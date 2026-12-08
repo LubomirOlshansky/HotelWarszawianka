@@ -1319,6 +1319,12 @@ func _again() -> void:
 
 
 func _notification(what: int) -> void:
+	# Astra bug hunt 2026-12-07 D11: the app switch may swallow a touch release.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_fingers.clear()
+		_steer_finger = -1
+		_kick_finger = -1
+		_item_finger = -1
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_paused = true
 	elif what == NOTIFICATION_APPLICATION_RESUMED:

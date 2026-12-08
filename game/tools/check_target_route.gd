@@ -132,6 +132,15 @@ func _run() -> void:
 	markers.set_target(other, pin["colour"])
 	_frames(tr, 2)
 	_expect(tr.searches == n7 + 2 and hud.route.size() >= 2, "the next place tracked: a new search and its route (%d)" % (tr.searches - n7))
+	# A tow beyond the tracked place flips the aim while the road line is replanned.
+	tr.line_clear = func(_from: Vector2, _to: Vector2) -> bool: return true
+	hud.car_at = other - Vector2(0, 24)
+	_frames(tr, 90)
+	hud.car_at = other + Vector2(0, 24)
+	_frames(tr, 1)
+	var want := (other - hud.car_at).normalized()
+	_expect(tr.straight and tr.arrow_way.dot(want) > 0.999,
+			"C15: the guide arrow slews after a tow instead of snapping to its new heading")
 	tr.free()
 	hud.queue_free()
 	map.queue_free()

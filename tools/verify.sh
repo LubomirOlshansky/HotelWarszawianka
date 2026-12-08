@@ -135,6 +135,7 @@
 # counts, the Frogs' and venues' picks and walls (2D), the Leżaks and metro entrances off the
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
+# `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -1875,6 +1876,8 @@ for s in $want; do
 		grades) check grades '^check_grades:' --script res://tools/check_grades.gd ;;
 		# 2026-11-08: the Adreno 6xx driver's shader size limit (gpu_quirks.gd); source only, CI too.
 		# The night clock (night build plan 1, B4): the lit shares by the hour and the weekday, no window rule without it (no map; CI too).
+		# F's night reel 2026-12-07: wet bridge decks, one deck decode, no puddles or mirrors under or on a deck (source only; CI too).
+		decksurface) check decksurface '^check_deck_surface:' --script res://tools/check_deck_surface.gd ;;
 		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
@@ -1901,6 +1904,7 @@ for s in $want; do
 		eventday) check eventday '^check_event_day:' --script res://tools/check_event_day.gd ;;
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
+		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
 		jobs2) check jobs2 '^check_side_jobs:' --script res://tools/check_side_jobs.gd ;;
 		# Trend job (2026-11-13): the trend courier's job on the activity kit, played.
@@ -2144,6 +2148,7 @@ for s in $want; do
 		# The quit fix (CI's firstlife EXIT HANG, 2026-11-27): a quit while the streamer's worker builds a
 		# runtime sector stops the build at its next step instead of waiting it out (~70 s, headless).
 		streamquit) check streamquit '^check_stream_quit:' --script res://tools/check_stream_quit.gd ;;
+		streamrace) skip_prebuilt streamrace || check streamrace '^check_stream_race:' --fixed-fps 60 --quit-after 600 --script res://tools/check_stream_race.gd -- --nosave ;;
 		streaming) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown streaming '^check_streaming:' --script res://tools/check_streaming.gd -- --keep=$logs/streaming ;;
 		# Build 19's gate (2026-12-06): a quit leaves no sound behind (quiet_quit.gd): looping sounds
 		# play up to the quit and the leak WARNING / "still in use" ERROR after the OK line fail it.

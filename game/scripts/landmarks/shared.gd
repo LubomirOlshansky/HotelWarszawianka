@@ -2579,6 +2579,11 @@ const GBC_GLASS := Color("#2c4a4d")    # the tower's dark green-teal curtain wal
 
 # --- from landmarks/srodmiescie.gd ------------------------------------------------------------------
 
+## Plan C's square-facing frieze. The storefront renderer uses this straight edge because
+## a pavement-level ray hits the columns in front of the recessed door.
+const ZBP_PLAN_C_FACE := [Vector2(-367.5, 1550.4), Vector2(-370.2, 1540.5)]
+const ZBP_PLAN_C_SIGN_Y := 6.18
+
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the streets of Śródmieście:
 ## MDM and Plac Zbawiciela's colonnades, Nowy Świat and Bracka, Foksal, Świętokrzyska,
 ## Marszałkowska, Nowogrodzka, Próżna and Plac Grzybowski, the modernism collection, the hotels and

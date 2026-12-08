@@ -35,6 +35,12 @@ const HERO := 8.0
 ## traffic.gd Driver.dress): 9 the driving school's L box, 10 a wedding car's ribbons and flowers.
 const DRESS_L := 9.0
 const DRESS_WEDDING := 10.0
+## Chain fronts (props.gd): custom RGB colours the fascia, alpha selects the interior.
+const SHOP_FASCIA := 11.0
+const SHOP_GLASS := 12.0
+const SHOP_DISPLAY := 13.0
+## ...and its plain frame (no glow): hidden with the rest where the wall faces away from the camera.
+const SHOP_FRAME := 14.0
 ## A BLINK lamp's UV.y at the hazard beat (actor.gdshader: over 9.5, all together at 1.4 Hz).
 const HAZARD_BEAT := 10.0
 const HAZARD := Color("#ffa51e")

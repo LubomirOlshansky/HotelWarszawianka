@@ -38,8 +38,11 @@ var problems: Array[String] = []
 ## A minimal prebuilt scene keeps this worker test independent of the asset bake.
 class PrebuiltFixture extends SectorStreamer:
 	var scene_path: String
+	var quit_during_load := false
 
 	func _scene_path(_key: Vector2i) -> String:
+		if quit_during_load:
+			_quitting = true
 		return scene_path
 
 
@@ -150,7 +153,41 @@ func _prebuilt_jump() -> void:
 		elif streamer._state[key]["s"] != SectorStreamer.ADDING:
 			problems.append("D08 a jump to the worker's own sector did not keep its scene")
 		streamer.free()
+	_prebuilt_quit_during_load(path, key)
+	await _prebuilt_quit_at_gate(path, key)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## A prebuilt worker woken by scene exit must not start loading its scene.
+func _prebuilt_quit_at_gate(path: String, key: Vector2i) -> void:
+	var streamer := PrebuiltFixture.new()
+	streamer.prebuilt = true
+	streamer.gate_pieces = false
+	streamer.scene_path = path
+	root.add_child(streamer)
+	streamer._thread = Thread.new()
+	streamer._thread.start(func() -> void:
+		streamer._wait_gate()
+		streamer._make(key))
+	while not streamer._gate_waiting:
+		await process_frame
+	root.remove_child(streamer)
+	if streamer._task_t[1] != 0:
+		problems.append("D17 quitting with a parked prebuilt worker still loaded its scene")
+	streamer.free()
+
+
+## A load already in flight may complete, but there is no need to instantiate it after quit.
+func _prebuilt_quit_during_load(path: String, key: Vector2i) -> void:
+	var streamer := PrebuiltFixture.new()
+	streamer.prebuilt = true
+	streamer.scene_path = path
+	streamer.quit_during_load = true
+	root.add_child(streamer)
+	streamer._make(key)
+	if streamer._task_t[1] == 0 or streamer._task_root != null:
+		problems.append("D17 the prebuilt task instantiated its scene after quit during load")
+	streamer.free()
 
 
 ## Starts the streamer's worker on `key` as `_poll_worker` does, lets it run `after_ms`, then takes

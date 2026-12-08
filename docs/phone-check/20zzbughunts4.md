@@ -1,0 +1,2 @@
+part: 1
+| 20zzbughunts4 | Switch PL/EN with a story card open and with the garage open; in a boat race jump a ramp over a rival and pass under a tram bridge; Settings → Restore Defaults; tap ✕ on the full map hold coach with a short tap; hear a church bell's last toll | the open card and garage change language; boats don't bump mid-air and trams don't brake for the boat; one blip on Restore Defaults; a short tap does not finish the coach; the last toll rings out | #1437 |

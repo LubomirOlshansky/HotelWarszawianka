@@ -16,7 +16,8 @@ extends Node
 ## Loading never stalls the frame: one sector at a time, a worker thread loads and instantiates
 ## its scene (prebuilt: map/sectors/s_<i>_<j>.scn) or builds it from its file (the runtime,
 ## editor path: map/sectors/<i>_<j>.json, map_builder.gd build_sector). The main thread then
-## adds its nodes a few a frame under a hidden root, spending at most BUDGET_USEC; the root
+## adds its nodes a few a frame under a hidden root, spending at most BUDGET_USEC; headless
+## prebuilt runs also load on the main thread for the dummy renderer. The root
 ## shows (and the proxy hides) once every node is in. A sector the car stands in that isn't
 ## in yet (a jump: a tow, a race start) loads at once.
 ##
@@ -109,6 +110,8 @@ var load_all := false
 ## --sectors=proxies: only the sectors the car needs, the rest as proxies (to look at them).
 var proxies_only := false
 var log := false
+## A soak or scripted pass needs timing and coverage even without verbose stream logs.
+var capture_stats := false
 ## Loop 3d-2b: --stream-ahead=0 switches the look-ahead off (a before/after on one build);
 ## --stream-slow=MS makes every worker load MS ms longer (a phone's slower loads on the Mac).
 var look_ahead := true
@@ -181,7 +184,7 @@ var _task_ticks := PackedInt64Array()
 var _task_phases: Array[PackedInt64Array] = []
 var _stamps := PackedInt64Array([0, 0, 0, 0])
 var frame := 0
-## Per frame: the main thread's streaming time (usec) and the frame's own (usec, wall clock).
+## During a capture: the main thread's streaming time (usec) and the frame's own (usec, wall clock).
 var stream_usec := PackedInt32Array()
 var frame_usec := PackedInt32Array()
 ## The same, only for the frames that loaded, added or unloaded something (0 for the others).
@@ -393,11 +396,14 @@ func _exit_tree() -> void:
 func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	var t0 := Time.get_ticks_usec()
 	_focus = focus
-	frame_usec.append(t0 - _last_tick)
+	# Astra bug hunt 2026-12-07 D09: keep per-frame timing samples only for a requested capture.
+	var capture := log or capture_stats
+	if capture:
+		frame_usec.append(t0 - _last_tick)
 	_last_tick = t0
 	frame += 1
 	_open_gate()
-	if _window_on and frame > WARM_UP:
+	if capture and _window_on and frame > WARM_UP:
 		_window_max = maxi(_window_max, frame_usec[-1])
 	if log:
 		if _thread != null:
@@ -406,8 +412,9 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		_stamps.fill(0)
 	_worked = false
 	if load_all:
-		stream_usec.append(0)
-		busy_usec.append(0)
+		if capture:
+			stream_usec.append(0)
+			busy_usec.append(0)
 		return
 	_view_planes = cam.get_frustum() if cam != null else []
 	_view_box(cam)
@@ -429,8 +436,9 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	var centre := _view_centre()
 	var first_waits := false
 	if proxies_only:
-		stream_usec.append(Time.get_ticks_usec() - t0)
-		busy_usec.append(stream_usec[-1] if _worked else 0)
+		if capture:
+			stream_usec.append(Time.get_ticks_usec() - t0)
+			busy_usec.append(stream_usec[-1] if _worked else 0)
 		return
 	var in_full := 0
 	var shown: Array[Vector2i] = []
@@ -498,10 +506,12 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			_load_now(key)
 		elif seen and st["s"] != IN:
 			missing = true
-			shown.append(key)
+			# Astra bug hunt 2026-12-07 D14: clipping the proxy footprint is capture-only.
+			if capture:
+				shown.append(key)
 		if _state[key]["s"] == WANTED and float(_state[key].get("prio", FIRST_REST)) < FIRST_REST:
 			first_waits = true
-		if not seen or st["s"] == IN:
+		if capture and (not seen or st["s"] == IN):
 			st.erase("vis_from")
 	if not shown.is_empty():
 		_count_proxies(shown)
@@ -519,9 +529,10 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if not _poll_worker(focus):
 		_add_nodes(t0)
 	var t2 := Time.get_ticks_usec()
-	stream_usec.append(t2 - t0)
-	busy_usec.append(t2 - t0 if _worked else 0)
-	_window_on = _thread != null or _any_adding()
+	if capture:
+		stream_usec.append(t2 - t0)
+		busy_usec.append(t2 - t0 if _worked else 0)
+	_window_on = capture and (_thread != null or _any_adding())
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
@@ -767,6 +778,10 @@ func _poll_worker(focus: Vector3) -> bool:
 			slot_waits += 1
 			return handed
 		_state[best]["s"] = LOADING
+		# streamer race 2026-12-07: Godot 4.7.2's headless renderer allocates mesh and
+		# MultiMesh RIDs without a lock. Load on the thread that also frees the old nodes.
+		if prebuilt and DisplayServer.get_name() == "headless":
+			return _load_for_adding(best)
 		_task_key = best
 		_task_ticks.clear()
 		_task_ticks.append(Time.get_ticks_usec())
@@ -797,12 +812,13 @@ func _make(key: Vector2i) -> void:
 				held.append(ResourceLoader.load(_piece_path(key, n)))
 				if (n + 1) % _pieces_per_frame == 0:
 					_wait_gate()
-		if _abort:
+		# Astra bug hunt 2026-12-07 D17: once quitting, skip any stage that has yet to start.
+		if _abort or _quitting:
 			_task_root = null
-			return  # the loading fix: given up for a sector in the view (it goes back in the queue)
+			return
 		var scene := ResourceLoader.load(_scene_path(key), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 		_task_t[1] = Time.get_ticks_usec()
-		_task_root = scene.instantiate() as Node3D if scene != null else null
+		_task_root = scene.instantiate() as Node3D if scene != null and not (_abort or _quitting) else null
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
@@ -1062,6 +1078,19 @@ func _finish(key: Vector2i) -> void:
 				(Time.get_ticks_usec() - int(st.get("t0", Time.get_ticks_usec()))) / 1000.0])
 
 
+## Loads a sector on the main thread and hands its root to the usual adding queue.
+func _load_for_adding(key: Vector2i) -> bool:
+	_make(key)
+	var root := _task_root
+	_task_root = null
+	if root == null:
+		push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
+		_state[key] = {"s": QUEUED}
+		return false
+	_start_adding(key, root)
+	return true
+
+
 ## Loads (or builds) and adds a sector at once (the start, a jump, a screenshot).
 func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
@@ -1073,14 +1102,8 @@ func _load_now(key: Vector2i) -> void:
 		_drop_task(key)  # the worker's sector (this one, or another stopped) goes into its queue
 		if _state[key]["s"] != ADDING:
 			_state[key] = {"s": LOADING, "t0": int(st.get("t0", t)), "ms": 0.0}
-			_make(key)
-			var root := _task_root
-			_task_root = null
-			if root == null:
-				push_error("sectors: can't load %s" % MapBuilder.sector_name(key))
-				_state[key] = {"s": QUEUED}
+			if not _load_for_adding(key):
 				return
-			_start_adding(key, root)
 	var queue: Array = _state[key]["queue"]
 	var parent: Node3D = _state[key]["root"]
 	var slices: Array = _state[key].get("maps", [])
@@ -1211,7 +1234,7 @@ func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
 ## is there (a square round the target missed the corners of a view turned 45° and tipped 30°, and
 ## the towers behind it: s_-6_0 west of a look at -2400, 600 loaded after the camera arrived).
 ## In order: the views' order, then the nearest their centres.
-func expect_shot(views: Array, yaw: float, pitch: float, aspect: float, seconds: float, rank := 0) -> void:
+func expect_shot(views: Array, yaw: float, pitch: float, aspect: float, seconds: float, rank := 0) -> Array:
 	var want := {}
 	for i in views.size():
 		var at: Vector3 = views[i][0]
@@ -1219,12 +1242,23 @@ func expect_shot(views: Array, yaw: float, pitch: float, aspect: float, seconds:
 		for key in keys:
 			if not want.has(key) and _in_view(key, 0.0, planes):
 				want[key] = float(i) + (Vector2(key) + Vector2(0.5, 0.5)).distance_squared_to(Vector2(at.x, at.z) / SECTOR) * 0.01
-	_add_expect(want, seconds, rank)
+	return _add_expect(want, seconds, rank)
 
 
-func _add_expect(want: Dictionary, seconds: float, rank: int) -> void:
-	_expect.append([want, _clock + seconds, rank])
+func _add_expect(want: Dictionary, seconds: float, rank: int) -> Array:
+	var request := [want, _clock + seconds, rank]
+	_expect.append(request)
 	_expect.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) < float(b[1]))
+	return request
+
+
+## Drop the cancelled look's requests by identity so other views keep their priorities.
+func drop_expected(requests: Array[Array]) -> void:
+	for i in range(_expect.size() - 1, -1, -1):
+		for request: Array in requests:
+			if is_same(_expect[i], request):
+				_expect.remove_at(i)
+				break
 
 
 ## The west-sectors fix: the views about to come last at least `seconds` more (main.gd, when the

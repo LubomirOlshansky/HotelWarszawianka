@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_key()
 	await process_frame
 	_consent()
+	_enable_while_playing()
 	_log()
 	_device()
 	_signals()
@@ -431,3 +432,31 @@ func _documented() -> void:
 			_expect(privacy.contains(PRIVACY_WORDS[k]), "docs/privacy.md doesn't say it sends the %s (%s)" % [PRIVACY_WORDS[k], k])
 	s.free()
 
+
+## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.
+func _enable_while_playing() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/play_stats.gd")
+	var toggle := source.get_slice("func set_enabled(", 1).get_slice("\n\n", 0)
+	toggle = toggle.replace("OS.is_debug_build()", "false")
+	var release_toggle := GDScript.new()
+	release_toggle.source_code = 'extends "res://scripts/play_stats.gd"\nfunc set_enabled(' + toggle \
+			+ "\nfunc _start_sdk(_explicit_opt_in := false) -> void:\n\tpass\n"
+	if release_toggle.reload() != OK:
+		_expect(false, "A25 the release stats toggle fixture did not compile")
+		return
+	var s: PlayStats = release_toggle.new()
+	root.add_child(s)
+	s.quality_now = func() -> String: return "High"
+	s._key = {"api_key": "phc_check"}
+	s._setting_on = false
+	s.begin()
+	_expect(s.tracked.is_empty(), "A25 stats OFF emitted a session event")
+	s.set_enabled(true)
+	for second in 120:
+		s._process(1.0)
+	s.pause()
+	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
+	_expect(_names(s).count("session_start") == 1 and _names(s).has("fps_sample")
+			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
+			"A25 opting in after entering the city emits no session start or summary")
+	s.free()

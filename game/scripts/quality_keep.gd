@@ -32,7 +32,7 @@ const DROP_CALM := 3
 var _auto_s := 0.0
 var _auto_heavy := 0.0
 var _auto_done := false
-var _clear_at := -1.0
+var _pending_s := -1.0
 ## The device's own level (auto_level's `base`), for `resumed`.
 var _base := -1
 var _gfx_said := false
@@ -43,6 +43,8 @@ func launch(m: Object) -> void:
 	if m.settings.quality_guarded:
 		print("quality: the last launch at Experimental never got going · Ultra this time (settings.gd quality_pending)")
 	_arm(m)
+	if _pending_s >= 0.0:
+		m.settings.save()
 
 
 ## Auto's level for this launch: the device's (`base`), less the steps the last sessions earned.
@@ -84,6 +86,9 @@ func _auto_verdict(m: Object) -> void:
 ## back from the background (main.gd `_notification`), Auto takes the level the sessions earned now,
 ## through the same path as a launch. A level the player picked is never touched.
 func resumed(m: Object) -> void:
+	if _pending_s >= 0.0 and not m.settings.quality_pending:
+		m.settings.quality_pending = true
+		m.settings.save()
 	if _base < 0 or m.quality_choice != Tiers.AUTO:
 		return
 	var level := auto_level(m, _base)
@@ -97,11 +102,20 @@ func resumed(m: Object) -> void:
 	_auto_done = false
 
 
+## Astra bug hunt 2026-12-07 D06: backgrounding cleanly is not an Experimental startup crash.
+func paused(m: Object) -> void:
+	if m.settings.quality_pending:
+		m.settings.quality_pending = false
+		m.settings.save()
+
+
 ## The player picked a level (main.gd `_set_quality`, after the start): saved, Experimental too.
-func chosen(m: Object) -> void:
+## Restore Defaults passes save_now false and saves all rows together (A27).
+func chosen(m: Object, save_now := true) -> void:
 	m.settings.quality = m.quality_choice
-	m.settings.save()
 	_arm(m)
+	if save_now:
+		m.settings.save()
 	_heavy_s = 0.0
 	_heavy_said = false
 
@@ -115,10 +129,13 @@ func applied() -> void:
 
 ## Once a frame, from main.gd `_govern`: the guard's clearing and the heavy level's one note.
 func frame(m: Object, dt: float) -> void:
-	if _clear_at >= 0.0 and m._clock_s() >= _clear_at:
-		_clear_at = -1.0
-		m.settings.quality_pending = false
-		m.settings.save()
+	# Astra bug hunt 2026-12-07 D06: credit play frames, with a cap so one stall cannot clear the guard.
+	if _pending_s >= 0.0 and m.settings.quality_pending and m.title == null and not m._opening_on:
+		_pending_s += minf(dt, 0.1)
+		if _pending_s >= PENDING_CLEAR_S:
+			_pending_s = -1.0
+			m.settings.quality_pending = false
+			m.settings.save()
 	if m._wide or m.flying or m.title != null or m._opening_on:
 		return
 	if m.quality_choice == Tiers.AUTO:
@@ -147,7 +164,5 @@ func frame(m: Object, dt: float) -> void:
 
 
 func _arm(m: Object) -> void:
-	if m.settings.quality == Tiers.EXPERIMENTAL and m.settings.persistent:
-		m.settings.quality_pending = true
-		m.settings.save()
-		_clear_at = m._clock_s() + PENDING_CLEAR_S
+	_pending_s = 0.0 if m.settings.quality == Tiers.EXPERIMENTAL and m.settings.persistent else -1.0
+	m.settings.quality_pending = _pending_s >= 0.0

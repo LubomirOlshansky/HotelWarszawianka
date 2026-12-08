@@ -47,6 +47,14 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## The venues that also get a glazed café front under their sign (Props.cafe_front, one MultiMesh
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
+const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
+## Fascia RGB, interior in alpha (0 cool, 1 warm, 2 warm with mannequins), and neon tube colour.
+const CHAIN_STYLES := {
+	"ROSOMAK": [Color("#cd223d00"), Color(1.0, 0.98, 0.96)],
+	"HEJ BEJBE": [Color("#db3286"), Color(1.0, 0.96, 0.91)],
+	"PO GROSZU": [Color("#2457bd"), Color(1.0, 0.79, 0.29)],
+	"SZAFISKO": [Color(Color("#25252b"), 2.0), Color(1.0, 0.98, 0.95)],
+}
 
 ## The sector size (the city's 512 m tiles: map_builder.gd SECTOR).
 const TILE := 512.0
@@ -128,7 +136,7 @@ const VENUES := {
 	"milosc_hipoteczna": [["MIŁOŚĆ", "HIPOTECZNA"], Color(1.0, 0.1, 0.55), 3.0],
 	"m2_1499": [["1499 M2"], Color(1.0, 1.0, 1.0), 3.2],
 	"hocki_bloki": [["HOCKI BLOKI"], Color(1.0, 0.85, 0.35), 2.6],
-	"plan_c": [["PLAN C"], Color(0.1, 0.9, 1.0), 3.0],
+	"plan_c": [["PLAN C"], Color(0.1, 0.9, 1.0), MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
 	"apteczka": [["APTECZKA"], Color(0.2, 1.0, 0.45), 2.8],
 	"przegryzki_zagryzki": [["PRZEGRYZKI", "ZAGRYZKI"], Color(1.0, 0.1, 0.55), 3.0],
 	"kasa_biletowa": [["KASA", "BILETOWA"], Color(0.85, 0.95, 1.0), 3.0],
@@ -286,10 +294,9 @@ const VENUES := {
 	"kp_pamiatki": [["PAMIĄTKI", "Z SYRENKĄ"], KP_BLUE, 2.8],
 	"kp_kantor": [["KANTOR", "ZAMKOWY"], Color(0.2, 1.0, 0.45), 2.8],
 	"marsz_zielarnia": [["ZIELARNIA", "NA WSZYSTKO"], MARSZ_GREEN, 2.8],
-	# Plac Zbawiciela's four (F's street-by-street, 2026-11-02): the terraces' own names.
+	# Plac Zbawiciela's three (F's street-by-street, 2026-11-02): the terraces' own names.
 	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
 	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), 2.8],
-	"zb_plan_z": [["PLAN Z", "BAR NA PLACU"], Color(0.1, 0.9, 1.0), 2.8],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
 	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
 	"zag_krol": [["KEBAB KRÓL", "MAZOWSZA"], Color(1.0, 0.72, 0.12), 2.8],
@@ -467,12 +474,12 @@ const KRAKOWSKIE := {
 }
 ## Plac Zbawiciela's cafés (F's street-by-street, 2026-11-02): the roundabout's blocks carry four
 ## terraces (tools/bake_street_details.py TERRACES): KAWA ZBAWIENIE (coffee as salvation), SZARLOTKA
-## NA ROGU (the apple-pie bakery on the corner), PLAN Z (the bar with the plan after the plan) and
-## PO MSZY SPRITZ (the one for after the service). Like the cafés, not notebook places.
+## NA ROGU (the apple-pie bakery on the corner) and
+## PO MSZY SPRITZ (the one for after the service). Like the cafés, not notebook places. The fourth,
+## PLAN Z, went on 2026-12-07: it was the real bar's spot, now the notebook's PLAN C (VENUES).
 const ZBAWICIELA := {
 	"zb_zbawienie": [52.21957, 21.01848],
 	"zb_szarlotka": [52.21971, 21.01863],
-	"zb_plan_z": [52.22013, 21.01848],
 	"zb_po_mszy": [52.21967, 21.01722],
 }
 ## Nowogrodzka's bars (street-by-street, 2026-11-03): eight parody fascias at the OpenStreetMap
@@ -586,6 +593,8 @@ var spent_usec := 0
 var shops: Array[Dictionary] = []
 ## Venues: {id, lines, colour, up, road, bld, key, state, xfs: Array[Transform3D], off (m from the wall)}.
 var venues: Array[Dictionary] = []
+## Chain fronts have their data row, its sector key and the wall transform once placed.
+var chains: Array[Dictionary] = []
 ## Leżaks: {at: Vector3, yaw, up (standing), key, zone (index or -1)}.
 var scooters: Array[Dictionary] = []
 var zones: Array[Dictionary] = []
@@ -608,6 +617,7 @@ var _triple_placed := {}
 var _pending: Array[Vector2i] = []
 var _shop_mesh: ArrayMesh
 var _cafe_mesh: ArrayMesh
+var _chain_mesh: ArrayMesh
 var _lezak_mesh: ArrayMesh
 var _atlas: ImageTexture
 var _rows := 0
@@ -677,6 +687,7 @@ func setup(data: Dictionary, places: Array) -> void:
 		_add_to_key("shops", shops[i]["key"], i)
 	for i in venues.size():
 		_add_to_key("venues", venues[i]["key"], i)
+	_load_chains()
 	for i in scooters.size():
 		_add_to_key("scooters", scooters[i]["key"], i)
 	for i in zones.size():
@@ -686,7 +697,7 @@ func setup(data: Dictionary, places: Array) -> void:
 	for i in docks.size():
 		_add_to_key("docks", docks[i]["key"], i)
 	if not payphone.is_empty() and not _by_key.has(payphone["key"]):
-		_by_key[payphone["key"]] = {"shops": [], "venues": [], "scooters": [], "zones": [], "metros": [], "docks": []}
+		_by_key[payphone["key"]] = _sector_sites()
 	_shop_mesh = Props.frogs_shop()
 	_lezak_mesh = Props.lezak()
 	await LoadYield.tick("storefronts meshes")
@@ -720,8 +731,26 @@ func setup(data: Dictionary, places: Array) -> void:
 
 func _add_to_key(kind: String, key: Vector2i, i: int) -> void:
 	if not _by_key.has(key):
-		_by_key[key] = {"shops": [], "venues": [], "scooters": [], "zones": [], "metros": [], "docks": []}
+		_by_key[key] = _sector_sites()
 	(_by_key[key][kind] as Array).append(i)
+
+
+static func _sector_sites() -> Dictionary:
+	return {"shops": [], "venues": [], "chains": [], "scooters": [], "zones": [], "metros": [], "docks": []}
+
+
+func _load_chains() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_FRONTS_PATH))
+	if not data is Dictionary:
+		push_warning("storefronts: could not read %s" % CHAIN_FRONTS_PATH)
+		return
+	for entry: Dictionary in data["fronts"]:
+		var road := Vector2(entry["road"][0], entry["road"][1])
+		var bld := Vector2(entry["bld"][0], entry["bld"][1])
+		var key := key_of(road)
+		_add_to_key("chains", key, chains.size())
+		chains.append({"id": entry["id"], "name": entry["name"], "width": float(entry["width"]),
+				"road": road, "bld": bld, "key": key, "relief": float(entry.get("relief", 0.0))})
 
 
 static func key_of(p: Vector2) -> Vector2i:
@@ -1031,15 +1060,17 @@ static func line_px(line: String) -> int:
 
 # --- the neon atlas ---------------------------------------------------------------------------
 
-## neon_signs.gd's atlas with the venues' lines as rows after its own (drawn with pixel_font.gd's
-## glyphs, the accents in the row's top padding): the shop words' rows keep their place, so the
-## baked signs read the same through the new texture.
+## Append venues and chain fascias after neon_signs.gd's rows. Baked signs keep their row numbers.
 func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows under the title (LoadYield)
 	var lines: Array[String] = []
 	for v in venues:
 		for l: String in v["lines"]:
 			if not lines.has(l):
 				lines.append(l)
+	for chain in chains:
+		var word: String = chain["name"]
+		if not lines.has(word):
+			lines.append(word)
 	var base := Neon.atlas().get_image()
 	var n0 := Neon.all_words().size()
 	_rows = n0 + lines.size()
@@ -1054,15 +1085,17 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 		PixelFont.each_pixel(lines[k], Neon.PAD, func(x: int, row: int) -> void:
 			if x < Neon.ATLAS_W:
 				tube[Vector2i(x, r * Neon.ROW_H + row)] = true)
-		for p: Vector2i in tube:
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					var q := Vector2i(p.x + dx, p.y + dy)
-					if q.x < 0 or q.y < r * Neon.ROW_H or q.x >= Neon.ATLAS_W or q.y >= (r + 1) * Neon.ROW_H:
-						continue
-					var g := 1.0 - (absi(dx) + absi(dy)) / 4.0
-					var c := img.get_pixelv(q)
-					img.set_pixelv(q, Color(c.r, maxf(c.g, g), 0, 1))
+		# Solid backlit letters stay sharp on the coloured chain fascias.
+		if not CHAIN_STYLES.has(lines[k]):
+			for p: Vector2i in tube:
+				for dy in range(-2, 3):
+					for dx in range(-2, 3):
+						var q := Vector2i(p.x + dx, p.y + dy)
+						if q.x < 0 or q.y < r * Neon.ROW_H or q.x >= Neon.ATLAS_W or q.y >= (r + 1) * Neon.ROW_H:
+							continue
+						var g := 1.0 - (absi(dx) + absi(dy)) / 4.0
+						var c := img.get_pixelv(q)
+						img.set_pixelv(q, Color(c.r, maxf(c.g, g), 0, 1))
 		for p: Vector2i in tube:
 			img.set_pixelv(p, Color(1, 1, 0, 1))
 	_atlas = ImageTexture.create_from_image(img)
@@ -1141,8 +1174,11 @@ func _physics_process(_dt: float) -> void:
 		for i: int in b["venues"]:
 			if int(venues[i]["state"]) == 0:
 				_place_venue(i, space)
+		for i: int in b["chains"]:
+			_place_chain(chains[i], space)
 		_build_shops(key, root)
 		_build_cafe_fronts(key, root)
+		_build_chain_fronts(key, root)
 		_venue_neon(key, root)
 		_write_lezaks(key)
 	_index_doors()
@@ -1265,7 +1301,16 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		widest = maxi(widest, line_px(l))
 	var px := VENUE_PX
 	var w := {}
-	while px >= VENUE_PX_MIN - 0.001:
+	if v["id"] == "plan_c":
+		var edge: Array = MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE
+		var mid: Vector2 = (edge[0] + edge[1]) * 0.5
+		var normal := (edge[0] as Vector2).direction_to(edge[1]).orthogonal()
+		var face := mid + normal * 0.16
+		var n := Vector3(normal.x, 0.0, normal.y)
+		w = {"p": Vector3(face.x, map.terrain_height(mid.x, mid.y), face.y),
+			"n": n, "t": Vector3(n.z, 0.0, -n.x)}
+		px = 0.11
+	while w.is_empty() and px >= VENUE_PX_MIN - 0.001:
 		w = _wall(space, v["road"], v["bld"], widest * px * 0.5, 0.0 if VIADUKT.has(v["id"]) else 2.5, RAY_FAR, VIADUKT.has(v["id"]))
 		if not w.is_empty():
 			break
@@ -1327,6 +1372,56 @@ func _build_cafe_fronts(key: Vector2i, root: Node3D) -> void:
 	root.add_child(mmi)
 
 
+## A single road-to-wall ray, with the same straight-wall and roof tests as the café fronts.
+func _place_chain(chain: Dictionary, space: PhysicsDirectSpaceState3D) -> void:
+	var width: float = chain["width"]
+	var height := Props.CHAIN_GLAZING_HEIGHT + Props.CHAIN_FASCIA_HEIGHT
+	var wall := _wall(space, chain["road"], chain["bld"], width * 0.5, height)
+	if wall.is_empty():
+		push_warning("storefronts: no wall for chain front %s" % chain["id"])
+		return
+	var p: Vector3 = wall["p"]
+	var n: Vector3 = wall["n"]
+	var t: Vector3 = wall["t"]
+	# Some rendered facades project out from their simplified collision wall.
+	p += n * float(chain["relief"])
+	chain["front"] = Transform3D(Basis(t * (width / Props.CHAIN_MESH_WIDTH), Vector3.UP, n), p + n * 0.05)
+	var sign_width := minf(width * 0.92, line_px(chain["name"]) * 0.18)
+	var sign_height := (Props.CHAIN_FASCIA_HEIGHT - 0.15) * float(Neon.ROW_H) / Neon.GLYPH_H
+	var sign_y := Props.CHAIN_GLAZING_HEIGHT + Props.CHAIN_FASCIA_HEIGHT * 0.5
+	chain["sign"] = Transform3D(Basis(t * sign_width, Vector3.UP * sign_height, n),
+			p + Vector3.UP * sign_y + n * 0.12)
+	if log_on:
+		print("storefronts: chain %s on the wall at %.1f, %.1f facing %d°" %
+				[chain["id"], p.x, p.z, roundi(rad_to_deg(atan2(n.x, n.z)))])
+
+
+## One MultiMesh for all chain fronts in this sector. Its custom data selects the fascia colour
+## and interior, while the actors' material fades the window emission with the café fronts.
+func _build_chain_fronts(key: Vector2i, root: Node3D) -> void:
+	var placed: Array[Transform3D] = []
+	var styles: Array[Color] = []
+	for i: int in _by_key[key]["chains"]:
+		var chain := chains[i]
+		if chain.has("front"):
+			placed.append(chain["front"])
+			styles.append(CHAIN_STYLES[chain["name"]][0])
+	if placed.is_empty():
+		return
+	if _chain_mesh == null:
+		_chain_mesh = Props.chain_front()
+	var mm := _static_mm(_chain_mesh, placed)
+	for i in styles.size():
+		mm.set_instance_custom_data(i, styles[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "ChainFronts"
+	mmi.multimesh = mm
+	mmi.material_override = Models.material()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(mmi)
+
+
 ## The sector's Frogs: one MultiMesh under its root.
 func _build_shops(key: Vector2i, root: Node3D) -> void:
 	var placed: Array[Transform3D] = []
@@ -1362,7 +1457,7 @@ func _static_mm(mesh: Mesh, xfs: Array[Transform3D]) -> MultiMesh:
 	return mm
 
 
-## The sector's venue signs into its Neon MultiMesh (a copy with the signs appended: +0 draw
+## The sector's venue and chain signs into its Neon MultiMesh (the signs append for +0 draw
 ## calls); a sector without signs of its own gets a Neon holder of its own (+1 at night there).
 func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	var adds: Array[Array] = []
@@ -1374,6 +1469,12 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 		for k in lines.size():
 			var c := Color(float(_row_of[lines[k]]), float(line_px(lines[k])) / Neon.ATLAS_W, 1.0, 0.3 + 0.05 * k)
 			adds.append([v["xfs"][k], v["colour"], c])
+	for i: int in _by_key[key]["chains"]:
+		var chain := chains[i]
+		if chain.has("sign"):
+			var word: String = chain["name"]
+			var c := Color(float(_row_of[word]), float(line_px(word)) / Neon.ATLAS_W, 0.0, 0.0)
+			adds.append([chain["sign"], CHAIN_STYLES[word][1], c])
 	if adds.is_empty():
 		return
 	var holder := root.get_node_or_null("Neon") as Node3D

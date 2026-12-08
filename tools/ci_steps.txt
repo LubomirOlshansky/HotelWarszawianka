@@ -42,6 +42,7 @@ carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
+chainfronts          quick
 chairrace            quick
 chairs-door          smokelong slow
 chairs-invite        runs      slow
@@ -70,6 +71,7 @@ cyclehang            roads
 decisions            quick
 decks                quick
 decks-run            local     slow
+decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
 dekalog              quick
@@ -269,6 +271,7 @@ storygoals           quick
 storypins            quick
 streaming            local     slow
 streamquit           smoke
+streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick

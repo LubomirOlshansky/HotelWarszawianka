@@ -1015,7 +1015,8 @@ func setup(places: Array, data: Dictionary, seed_value := 4404) -> void:
 	var start: Vector2 = _at.get("kolka_start", Vector2.INF)
 	var end: Vector2 = _at.get("most_poniatowskiego", Vector2.INF)
 	var paths: Array = (data.get("paths", []) as Array).duplicate()
-	var trees: Array = (data.get("trees3d", []) as Array).duplicate()
+	# Astra bug hunt 2026-12-07 D16: the worker reads the packed trees without an Array copy.
+	var trees: PackedFloat32Array = data.get("trees3d", PackedFloat32Array())
 	# Loop jobs-2: the armchair man's two ends on Mokotowska.
 	_arm_ends = armchair_ends(EggBook.street_pieces(data.get("roads", roads), ARMCHAIR_STREET), _at.get(ARMCHAIR_PLACE, Vector2.INF))
 	var walk := _arm_ends.duplicate()
@@ -1057,7 +1058,7 @@ static func armchair_ends(pieces: PackedVector2Array, place: Vector2) -> Array:
 ## ground) and cycle paths (`cycle`, any deck) with their 64 m grids and ends, the trees' 32 m grid,
 ## Kolka's route from `start` to `end` (A* over the footways in their box; [] without); loop jobs-2:
 ## the armchair man's way between `walk`'s two points (A* over the footways and crossings round them).
-static func build_index(paths: Array, trees: Array, start: Vector2, end: Vector2, walk: Array = []) -> Dictionary:
+static func build_index(paths: Array, trees: PackedFloat32Array, start: Vector2, end: Vector2, walk: Array = []) -> Dictionary:
 	var out := {"foot": [], "foot_dk": PackedInt32Array(), "cyc": [], "cyc_dk": PackedInt32Array(), "cyc_w": PackedFloat32Array(),
 			"foot_grid": {}, "cyc_grid": {}, "tree_grid": {}, "foot_ends": {}, "cyc_ends": {}, "kolka": {}, "armchair": {}}
 	var box := Rect2()

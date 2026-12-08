@@ -2083,8 +2083,13 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")
 	fm.call("_process", 0.016)
-	if fm.hints.coach != "" or fm.hints.seen.size() != 3 or not fm.hints.dirty:
+	if fm.hints.coach != "map_hold":
+		problems.append("%s: C24: a short tap completes the hold-to-teleport coach" % where)
+	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
+	fm.call("_process", fm.HOLD_S)
+	if fm.visible or fm.hints.coach != "" or fm.hints.seen.size() != 3 or not fm.hints.dirty:
 		problems.append("%s: a hold did not end the coach marks (%s, seen %s)" % [where, fm.hints.coach, fm.hints.seen])
+	fm.open(fm.car, fm.car_yaw)
 	fm.call("_process", 0.016)
 	if fm.rects().has("coach"):
 		problems.append("%s: a coach mark shows again once all three were seen" % where)

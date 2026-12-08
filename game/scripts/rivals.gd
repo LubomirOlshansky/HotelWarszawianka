@@ -354,6 +354,8 @@ var _cooldown := PackedFloat32Array()
 var _said := PackedFloat32Array()
 var _finishes: Array[Dictionary] = []
 var _finish: Dictionary = {}
+## Captured before the rival moves, so a result or rematch uses the original starting street.
+var _start_node := -1
 ## A street race's distances to its finish (the session's racer's, for the player's metres).
 var _dist := PackedFloat32Array()
 ## Finish node -> driving distances to it from every node (computed once each; the sessions share it).
@@ -813,6 +815,7 @@ func start_race(i: int, finish := {}) -> void:
 	_card_offer = ""
 	_next_rival = -1
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
+	_start_node = graph.e_a[d.edge]
 	_finish = _first_finish() if first_race else finish
 	if not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
@@ -1436,10 +1439,14 @@ func _finish_race(won: bool, why: String) -> void:
 			bonus_en += " · +20 % FOR THE ESCAPE"
 			print("race: +20 %% for the escape: %d → %d zł" % [base, stake])
 		var record := ""
+		var legacy := -1.0
 		var gain := Ladder.WIN_GAIN
 		if wallet != null:
-			var key := "race:%s" % _finish["name"]
+			# Astra bug hunt 2026-12-07 B-24: an old destination record has no known start.
+			var key := "race:%d:%s" % [_start_node, _finish["name"]]
 			var best: float = wallet.best_time(key)
+			if best <= 0.0:
+				legacy = wallet.best_time("race:%s" % _finish["name"])
 			if wallet.record(key, _race_time):
 				record = " · new best!" if best > 0.0 else ""
 			else:
@@ -1482,6 +1489,9 @@ func _finish_race(won: bool, why: String) -> void:
 		var total := (" · wallet %s · respect %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var total_pl := (" · w portfelu %s · szacunek %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var record_pl := record.replace("new best!", "nowy rekord!").replace("best", "rekord")
+		if legacy > 0.0:
+			record += " · old record (start unknown): %s" % _clock(legacy)
+			record_pl += " · dawny rekord (start nieznany): %s" % _clock(legacy)
 		show_card(["WYGRANA · 1. MIEJSCE", "Win · 1st"], [("Meta: %s, czas %s%s. %s za tobą%s.\n„%s”\n+%d zł (stawka%s) · szacunek +%d%s%s\n%s" % [
 				_finish["name"], _clock(_race_time), record_pl, who, by_pl, line[0], stake, bonus_pl, gain, total_pl, prog_pl, told[0]]).strip_edges(),
 				("You beat %s to %s in %s%s%s. %s +%d zł (the stake%s) · respect +%d%s%s\n%s" % [
