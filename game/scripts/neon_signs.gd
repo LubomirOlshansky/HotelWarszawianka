@@ -186,7 +186,11 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Warsztat u Mirka on Grzybowska (F, 2026-11-24): the fascia, the west wall, the roof's meme.
 		"WARSZTAT U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!",
 		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
-		"RADIO"]
+		"RADIO",
+		# Wiejska 12A: one glass panel for each letter of the publisher parody.
+		"C", "Y", "J", "i", "K"]
+## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
+const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
 const PINK := Color(1.0, 0.1, 0.55)
 const CYAN := Color(0.1, 0.9, 1.0)
@@ -209,6 +213,7 @@ const FONT := {
 	"E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
 	"H": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
 	"I": [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+	"i": ["..#..", ".....", ".##..", "..#..", "..#..", "..#..", ".###."],
 	"J": ["..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."],
 	"K": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
 	"L": ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],

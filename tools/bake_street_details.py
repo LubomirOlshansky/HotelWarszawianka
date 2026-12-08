@@ -28,6 +28,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import bake_street_pois as P  # noqa: E402
+from object_fixes import point_fixes  # noqa: E402
 
 SEED = "street-details-2026"
 OUT = os.path.join(ROOT, "game", "data", "street_details.json")
@@ -74,11 +75,11 @@ RONDO_SHELTER = 80.0     # a stop kit this near the island gets a shelter too
 RONDO_SHELTER_OFF = 5.0  # along the island from the bench
 LANDMARK_CLEAR = 6.0
 # Props: footprint radius (m), own-kind spacing (m), poster/awning colours.
-RADIUS = {"kiosk": 2.2, "stall": 1.9, "cafe": 1.7, "planter": 0.9, "column": 1.2, "bollards": 1.0,
+RADIUS = {"kiosk": 2.2, "stall": 1.9, "cafe": 1.7, "planter": 0.9, "column": 1.2, "bollards": 1.0, "ball_bollard": 0.12,
           "cart": 1.4, "post": 0.5, "ticket": 0.7, "bench": 1.0, "heater": 0.45, "shelter": 2.2}
 SPACING = {"kiosk": 250.0, "stall": 250.0, "column": 150.0, "cart": 400.0}
 SOLID = ("kiosk", "stall", "cart")
-KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "cart", "post", "ticket", "bench", "heater", "shelter"]
+KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
 # A stop kit on a tram island (a platform with no mapped shelter) carries this colour: the prop
 # stands on the slab (street_details.gd: map_builder.platform_top). Marszałkowska pass, 2026-11-02.
 ON_PLATFORM = "platform"
@@ -115,6 +116,8 @@ def src_hash(data):
     h = hashlib.sha1()
     for k in SRC_KEYS:
         h.update(json.dumps(data.get(k), separators=(",", ":"), sort_keys=True).encode("utf-8"))
+    bollards = [at for area in point_fixes(data).values() for at in area.get("bollards", [])]
+    h.update(json.dumps(bollards, separators=(",", ":")).encode("utf-8"))
     return h.hexdigest()
 
 
@@ -570,6 +573,11 @@ def zielona_planters(pl):
 
 def bake(data):
     pl = Placer(data)
+    for area in point_fixes(data).values():
+        for x, z in area.get("bollards", []):
+            if not pl.clear("ball_bollard", x, z):
+                raise ValueError(f"authored bollard at {x},{z} does not fit on the pavement")
+            pl.add("ball_bollard", x, z, (0.0, 1.0))
     rondo_items(pl)
     roads = corridor_roads(data)
     for ch, r in roads:

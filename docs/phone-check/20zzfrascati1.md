@@ -1,0 +1,2 @@
+part: 4
+| 20zzfrascati1 | Drive ulica Frascati from Wiejska to the Nullo bend by day, then at night in rain, and stop at Plac Trzech Krzyży | Frascati's villas and flats read as the real street, the blue CZYTAJNIK letters on the Wiejska 12A corner light at night, the lamps' warm pools cover the street, no shop neon on Frascati; on the square the gilt columns and Nepomuk stand, St Alexander's porticoes and drum glow warm, lamp pools warm white; the frame holds (iPhone and A56 night bench) | Frascati + Plac Trzech Krzyży PR |

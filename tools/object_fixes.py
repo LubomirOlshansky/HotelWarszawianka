@@ -53,8 +53,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import object_audit as oa  # noqa: E402
+from map_shape import Shape  # noqa: E402
 
 ROOT = oa.ROOT
+OVERRIDES = os.path.join(ROOT, "game", "data", "road_objects.json")
 VERSION = 3   # 3: T3; 2: L6, T1, T2 (F, 2026-11-08: trees and fences in the Vistula, trees in the lanes)
 PAVE = {"lamp": 0.7, "signal": 0.6}
 PAVE_OTHER = 0.9
@@ -76,11 +78,57 @@ CHECK_LEFT = {"P1": 0, "P2": 0, "P3": 0, "P4": 0, "P5": 0, "P6": 0, "P7": 0, "P1
 
 
 def overridden():
-    p = os.path.join(ROOT, "game", "data", "road_objects.json")
-    if not os.path.exists(p):
+    if not os.path.exists(OVERRIDES):
         return set()
-    with open(p, encoding="utf-8") as f:
+    with open(OVERRIDES, encoding="utf-8") as f:
         return set(json.load(f).get("items", {}))
+
+
+def point_fixes(data):
+    """The hand-kept positions within this map, grouped by street."""
+    if not os.path.exists(OVERRIDES):
+        return {}
+    with open(OVERRIDES, encoding="utf-8") as f:
+        areas = json.load(f).get("point_fixes", {})
+    shape = Shape(data["bounds"], data.get("outside", []))
+    return {name: {key: [row for row in rows if shape.contains(*row[:2])] if isinstance(rows, list) else rows
+                   for key, rows in area.items()}
+            for name, area in areas.items()}
+
+
+def apply_point_fixes(out, dry=False):
+    """Place photographed fixtures and parking bays on the baked map by their game coordinates."""
+    areas = point_fixes(out).values()
+    lamps = [row for area in areas for row in area.get("lamps", [])]
+    parked = [row for area in areas for row in area.get("parked", [])]
+    fixtures = [value for row in lamps for value in row]
+    authored_parking = [value for row in parked for value in row[:2]]
+    notes = []
+    for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked)):
+        retire = {tuple(at) for area in areas for at in area.get("remove_" + key, [])}
+        want = {tuple(row[:2]): row[:stride] for row in additions}
+        old = out.get(key, [])
+        keep = []
+        for i in range(0, len(old), stride):
+            row = old[i:i + stride]
+            at = tuple(row[:2])
+            if at in want:
+                keep.extend(want.pop(at))
+            elif at not in retire:
+                keep.extend(row)
+        for row in want.values():
+            keep.extend(row)
+        if keep != old:
+            notes.append(f"{key} {len(old) // stride} → {len(keep) // stride}")
+            if not dry:
+                out[key] = keep
+    for key, rows, note in (("lamp_fixtures", fixtures, f"{len(lamps)} styled lamps"),
+                            ("parked_authored", authored_parking, f"{len(parked)} authored bays")):
+        if rows != out.get(key, []):
+            notes.append(note)
+            if not dry:
+                out[key] = rows
+    return ", ".join(notes)
 
 
 def barrier_id(kind, flat):
@@ -243,14 +291,15 @@ def gate_cuts(w, line):
     return cuts
 
 
-def apply(out, dry=False):
+def apply(out, dry=False, *, authored=True):
     """Fixes the finished map data in place; returns a one-line summary. Up to PASSES passes, as a
     gate cut can leave a stub or a stair's balustrade piece for the next one."""
+    points = apply_point_fixes(out, dry) if authored else ""
     if int(out.get("object_fixes", 0)) >= VERSION:
-        return "already fixed"
+        return points or "already fixed"
     if dry:
         return "would: " + _pass(out, True)
-    notes = []
+    notes = [points] if points else []
     for _ in range(PASSES):
         note = _pass(out, False)
         if not note:
@@ -446,6 +495,9 @@ def check(path):
         d = json.load(f)
     if int(d.get("object_fixes", 0)) < VERSION:
         print("object_fixes: FAIL the map is not fixed: run python3 -I tools/object_fixes.py")
+        return 1
+    if apply_point_fixes(d, dry=True):
+        print("object_fixes: FAIL the authored lamp or parking positions are stale: run tools/object_fixes.py")
         return 1
     if move_surfaces(json.loads(json.dumps(d))):
         print("object_fixes: FAIL a SURFACE_MOVES outline is not moved: run python3 -I tools/object_fixes.py")

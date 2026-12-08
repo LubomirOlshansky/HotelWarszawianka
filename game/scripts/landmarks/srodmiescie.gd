@@ -4157,9 +4157,10 @@ func _build_sheraton(site: Dictionary) -> void:
 		_bays(c, 1.0, 5.6, 3.0, 2.2, SHER_GLASS)
 		_prism(c, g - 0.6, g + SHER_COURT_H, SHER_WHITE, SHER_COURT_GLASS, M_STONE, M_STONE)
 	var west := lows[lows.size() - 1]
-	_bays(west, 1.2, 3.4, 3.0, 1.8, SHER_GLASS)
-	_bays(west, 4.6, 6.6, 3.0, 1.8, SHER_GLASS)
-	_bays(west, 7.8, 9.8, 3.0, 1.8, SHER_GLASS)
+	kit_night("hotel_grid")
+	_bays(west, 1.2, 3.4, 3.0, 1.8, SHER_GLASS, PackedVector2Array(), M_PAVILION)
+	_bays(west, 4.6, 6.6, 3.0, 1.8, SHER_GLASS, PackedVector2Array(), M_PANE)
+	_bays(west, 7.8, 9.8, 3.0, 1.8, SHER_GLASS, PackedVector2Array(), M_PANE)
 	_prism(west, g - 0.6, g + SHER_WEST_H, SHER_WHITE, SHER_ROOF, M_STONE, M_STONE)
 	# The corner drum: bands of glass and white, its cap, then the steel ring frame with the name.
 	var drum := _circle(SHER_DRUM_C, SHER_DRUM_R, 16)
@@ -4169,7 +4170,10 @@ func _build_sheraton(site: Dictionary) -> void:
 		var glass := lv % 2 == 1
 		var h := 2.0 if glass else 1.4
 		var y1 := minf(y + h, g + SHER_DRUM_H)
-		_prism(drum, y, y1, SHER_GLASS if glass else SHER_WHITE, none, M_GLASS if glass else M_STONE)
+		var mode := M_STONE
+		if glass:
+			mode = M_PAVILION if lv == 1 else M_GLASS
+		_prism(drum, y, y1, SHER_GLASS if glass else SHER_WHITE, none, mode)
 		y = y1
 		lv += 1
 	_mode = M_STONE
@@ -10114,10 +10118,10 @@ func _ethos_elevations(outer: PackedVector2Array, main: PackedVector2Array,
 	kit_casements(cols, [_g + 12.0, _g + 16.05, _g + 20.1], 2.65, 0.76,
 			ETHOS_FRAME, ETHOS_GLASS, Bars.NONE, false)
 	kit_shade(0.1, width - 0.1, _g + 24.95, 0.42, ETHOS_WALL)
-	# Shop glazing switches in groups. The pavilion glass is reserved for the lobbies.
+	# The lower showroom retains two lit runs after the mezzanine switches off.
 	kit_night("office_rows", 10.7)
 	kit_curtain(0.2, width - 0.2, _g + 0.15, _g + 10.7, (width - 0.4) / 18.0, 5.3,
-			ETHOS_GLASS.darkened(0.16), ETHOS_BASE, ETHOS_FRAME)
+			ETHOS_GLASS.darkened(0.16), ETHOS_BASE, ETHOS_FRAME, [2, 3, 4, 10, 11])
 	kit_face(0.10)
 	kit_shade(0.2, width - 0.2, _g + 10.75, 0.5, ETHOS_BASE)
 	kit_lobby(2.55, 5.75, 7.35, ETHOS_LOBBY)

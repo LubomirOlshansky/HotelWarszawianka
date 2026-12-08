@@ -1600,6 +1600,29 @@ static func add_bollards(st: SurfaceTool, xf: Transform3D, n := 4) -> void:
 		_xbox(st, xf, Vector3(x, 0.78, 0), Vector3(0.18, 0.08, 0.18), Color("#e8e3d4"))
 
 
+## One black cast-iron bollard with a shoulder and ball finial.
+static func add_ball_top_bollard(st: SurfaceTool, xf: Transform3D) -> void:
+	# Height and radius of the foot, shaft, collar and finial.
+	var profile := [Vector2(0.0, 0.095), Vector2(0.14, 0.095), Vector2(0.17, 0.06),
+		Vector2(0.71, 0.048), Vector2(0.75, 0.066), Vector2(0.79, 0.034), Vector2(0.84, 0.061),
+		Vector2(0.88, 0.042), Vector2(0.9, 0.0)]
+	var iron := Color("#24282a")
+	for side in 6:
+		var left := Vector3(cos(TAU * side / 6.0), 0.0, sin(TAU * side / 6.0))
+		var right := Vector3(cos(TAU * (side + 1) / 6.0), 0.0, sin(TAU * (side + 1) / 6.0))
+		for row in profile.size() - 1:
+			var low: Vector2 = profile[row]
+			var high: Vector2 = profile[row + 1]
+			var a := xf * (left * low.y + Vector3.UP * low.x)
+			var b := xf * (right * low.y + Vector3.UP * low.x)
+			var c := xf * (right * high.y + Vector3.UP * high.x)
+			var d := xf * (left * high.y + Vector3.UP * high.x)
+			var normal := (c - a).cross(b - a).normalized()
+			tri(st, a, b, c, normal, iron)
+			if high.y > 0.0:
+				tri(st, a, c, d, normal, iron)
+
+
 ## The start area as real Warsaw (R7, docs/design/start-area-real.md): Warsaw's street name plate
 ## (the city information system's: a navy plate, the name in white, a red strip along the foot for
 ## the district) on a grey pole at a crossing. `along` is the street the plate runs along (its faces

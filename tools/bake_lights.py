@@ -35,6 +35,12 @@ STEP = 0.5           # ray march step, metres
 SINK = 1.5           # light reaches this far into a wall (lights the facade's own pixels)
 SCALE = 160.0        # byte value of brightness 1.0
 NEUTRAL_STREETS = {"Krakowskie Przedmieście"}  # named streets on the neutral-white channel (C2)
+# Keep the square's historic pastorałki on the warm-white channel. Their small
+# pools leave the church and the shop displays legible beyond the pavements.
+PLAC_TRZECH_KRZYZY = (-100.0, 590.0)
+PLAC_TRZECH_KRZYZY_REACH = 100.0
+PASTORAL_RADIUS = 12.5
+PASTORAL_PEAK = 0.78
 BRIDGE_SPACING = 34.0  # metres between the lamps added along bridges
 ROAD_KINDS = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
               "residential", "living_street", "unclassified", "service"}
@@ -505,11 +511,20 @@ def main(map_dir):
     warm = [0.0] * (w * h)
     cold = [0.0] * (w * h)
     lamps = osm.get("lamps", [])
+    fixtures = osm.get("lamp_fixtures", [])
+    styled = {(float(x), float(z)): (float(a), kind)
+              for x, z, a, kind in zip(fixtures[::4], fixtures[1::4], fixtures[2::4], fixtures[3::4])}
     # (x, z, arm angle, kind or None): mapped lamps turn their arm by position (as
     # map_builder.gd does); bridge lamps lean over the carriageway, all sodium.
     todo = []
     for n in range(0, len(lamps) - 1, 2):
         px, pz = float(lamps[n]), float(lamps[n + 1])
+        if (px, pz) in styled:
+            a, kind = styled[(px, pz)]
+            todo.append((px, pz, a, "sodium"))
+            if kind == "double_pendant":
+                todo.append((px, pz, a + math.pi, "sodium"))
+            continue
         a = math.fmod(px * 0.37 + pz * 0.11, math.tau)
         todo.append((px, pz, a + math.tau if a < 0 else a, None))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -583,9 +598,14 @@ def main(map_dir):
             # service way nearer to it doesn't decide), sodium on a street that carries a bridge.
             named = near if near[1] else roads.nearest(px, pz, named=True)
             kind = "led" if street_is_led(named[1] if named is not None and named[0] <= 14.0 else "") else "sodium"
+        pastoral = fixed is None and math.hypot(
+            px - PLAC_TRZECH_KRZYZY[0], pz - PLAC_TRZECH_KRZYZY[1]
+        ) <= PLAC_TRZECH_KRZYZY_REACH
+        if pastoral:
+            kind = "sodium"  # legacy channel name for the city's 3000 K LEDs
         counts[kind] += 1
-        radius = RADIUS[kind]
-        peak = PEAK[kind]
+        radius = PASTORAL_RADIUS if pastoral else RADIUS[kind]
+        peak = PASTORAL_PEAK if pastoral else PEAK[kind]
         target = warm if kind == "sodium" else cold
         # Map round 2 (D6): a lamp on a bridge deck lights its deck, not the river, the shoals
         # or the boulevard beside and under it 10-20 m down (the light map is flat: its pool fell

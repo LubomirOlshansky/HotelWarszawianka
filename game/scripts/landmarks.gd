@@ -198,6 +198,60 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"frascati_3": ["Frascati 3",
+		"Dom Lacherta i Szanajcy z długim balkonem na rogu.",
+		"Lachert and Szanajca’s flats turn the corner with a long balcony."],
+	"frascati_4": ["Willa Chmielewskich",
+		"Willa Wroczyńskiej i Schayera. Jej poziome pasy przetrwały wojnę.",
+		"Wroczyńska and Schayer’s villa still wears its horizontal bands."],
+	"frascati_6": ["Frascati 6",
+		"Ciepły piaskowiec i narożne okna nad chodnikiem.",
+		"Warm sandstone and corner windows above the pavement."],
+	"frascati_8_10": ["Frascati 8/10",
+		"Balkony willi Kostaneckiego otwierają się na zieleń.",
+		"The Kostanecki villa’s balconies look into the trees."],
+	"frascati_8_10a": ["Frascati 8/10A",
+		"Dom w głębi ogrodu, tuż za niskimi garażami.",
+		"A home tucked into the garden beyond the low garages."],
+	"frascati_12": ["Willa Handzelewicza",
+		"Willa z kolumnowym gankiem na zakręcie Frascati.",
+		"A villa with a columned porch at the bend in Frascati."],
+	"frascati_14": ["Frascati 14",
+		"Długie balkony wychodzą na cichy parkowy odcinek ulicy.",
+		"Long balconies face the quiet park end of the street."],
+	"nullo_13": ["Francesca Nullo 13",
+		"Jasny dom z szerokimi oknami nad kamiennym cokołem.",
+		"A pale house with wide windows above a stone base."],
+	"konopnickiej_3": ["Marii Konopnickiej 3",
+		"Piaskowcowe wykusze to podpis Gelbarda i Sigalina.",
+		"Sandstone bay windows are Gelbard and Sigalin’s signature."],
+	"konopnickiej_5": ["Marii Konopnickiej 5",
+		"Kamienica Pniewskiego z tarasem nad koronami drzew.",
+		"Pniewski’s apartment house has a terrace above the trees."],
+	"wiejska_12": ["Wiejska 12",
+		"Równe rzędy jasnych okien nad kamiennym parterem.",
+		"Even rows of white windows sit above a stone ground floor."],
+	"wiejska_12a": ["Wiejska 12A",
+		"Kamienna fasada zakręca razem z ulicą.",
+		"The stone facade turns with the street."],
+	"wiejska_14": ["Wiejska 14",
+		"Długie pasy okien podkreślają linię Wiejskiej.",
+		"Long bands of windows follow the line of Wiejska."],
+	"sejm_fr_front_wing": ["Skrzydło kompleksu sejmowego",
+		"Wąskie skrzydło biur za gmachem Kancelarii Senatu.",
+		"A narrow office wing behind the Senate Chancellery."],
+	"wiejska_10": ["Kancelaria Prezydenta RP",
+		"Gmach dawnej Izby Przemysłowo-Handlowej przy Wiejskiej.",
+		"The former Chamber of Commerce and Industry on Wiejska."],
+	"frascati_gate_north": ["Północna wartownia przy Wiejskiej",
+		"Mała biała wartownia przy bruku Frascati.",
+		"A small white guardhouse by the Frascati cobbles."],
+	"frascati_gate_south": ["Południowa wartownia przy Wiejskiej",
+		"Biała wartownia przy wejściu od Wiejskiej.",
+		"A white guardhouse beside the Wiejska entrance."],
+	"willa_pniewskiego": ["Willa Pniewskiego",
+		"Kamienny dom i pracownia architekta na skraju skarpy.",
+		"The architect’s stone home and studio on the escarpment."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -829,9 +883,15 @@ const INFO := {
 	"zbawiciela_plac": ["Plac Zbawiciela",
 			"Okrągły plac MDM z lat 50.: kolumnady wokół ronda, a pod nimi kawiarnie do późnej nocy.",
 			"MDM's round square of the 1950s: colonnades round the roundabout and cafés under them till late."],
+	"plac3krzyzy_crosses": ["Kolumny z krzyżami",
+			"Złote krzyże wyznaczały początek Kalwarii Ujazdowskiej.",
+			"The gilded crosses marked the start of the Ujazdów Calvary route."],
+	"nepomuk": ["Figura św. Jana Nepomucena",
+			"Kamienny święty trzyma trzeci krzyż placu. Stoi tu od 1752 roku.",
+			"The stone saint has held the square's third cross since 1752."],
 	"aleksander": ["Kościół Świętego Aleksandra",
-			"Rotunda Aignera z lat 1818-1825 z dwoma portykami; po wojnie odbudowana bez dawnych wież.",
-			"Aigner's rotunda of 1818-1825 with two porticoes; rebuilt after the war without its later towers."],
+			"Rotunda Aignera z dwoma portykami. Odbudowana po wojnie.",
+			"Aigner's two-portico rotunda, rebuilt after the war."],
 	"zelazna": ["Osiedle Za Żelazną Bramą",
 			"Jedenaście bloków z wielkiej płyty, zaprojektowanych przez Skolimowskiego.",
 			"Eleven large-panel blocks of the 1960s-70s, designed by Jerzy Skolimowski."],
@@ -1913,6 +1973,7 @@ const PARTS: Array[String] = [
 	"praga",
 	"praga2",
 	"praga3",
+	"plac3krzyzy",
 	"railway",
 	"river",
 	"row230",
@@ -1923,6 +1984,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"frascati",
 	"skyline",
 	"srodmiescie",
 	"ujazdow",
@@ -2442,6 +2504,7 @@ func _find_sites() -> void:
 	_run(&"_find_bbn", [])
 	# St Alexander's church (2026-11-01): a model instead of a skin.
 	_run(&"_find_aleksander", [])
+	_run(&"_find_plac3krzyzy_monuments", [])
 	# The Barbican (2026-11-02): a model instead of a skin.
 	_run(&"_find_barbakan", [])
 	_run(&"_find_arkady", [])
@@ -2817,6 +2880,7 @@ func _find_sites() -> void:
 	_run(&"_find_row_235", [])
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
+	_run(&"_find_frascati", [])
 	_run(&"_find_zoo_brama", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3122,6 +3186,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_prezydencki", [s])
 			"bbn":
 				_run(&"_build_bbn", [s])
+			"plac3krzyzy_crosses":
+				_run(&"_build_plac3krzyzy_crosses", [s])
+			"nepomuk":
+				_run(&"_build_nepomuk", [s])
 			"aleksander":
 				_run(&"_build_aleksander", [s])
 			"barbakan":
@@ -3729,6 +3797,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_memorial_wolnego_slowa", [])
 				var tip := [s["zone"][0]]
 				_mark_zone({"box": _box_of(tip), "zone": tip})
+			"frascati_3", "frascati_4", "frascati_6", "frascati_8_10", \
+					"frascati_8_10a", "frascati_12", "frascati_14", "nullo_13", \
+					"konopnickiej_3", "konopnickiej_5", "wiejska_12", "wiejska_12a", \
+					"wiejska_14", "sejm_fr_front_wing", "wiejska_10", "frascati_gate_north", \
+					"frascati_gate_south", "willa_pniewskiego":
+				_run(&"_build_frascati_site", [s])
 			"kancelaria_senatu":
 				_run(&"_build_kancelaria_senatu", [s])
 			"wolf_nullo":

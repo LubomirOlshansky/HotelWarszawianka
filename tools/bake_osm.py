@@ -603,7 +603,7 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # balustrades round stairs (tools/object_fixes.py; the same code runs on a baked map). Before
     # bus_stops: it paints at the shelters this leaves.
     import object_fixes
-    print("object_fixes: " + object_fixes.apply(out))
+    print("object_fixes: " + object_fixes.apply(out, authored=False))
     # The surfaces moved to where the orthophoto shows them (the Palace's fountain basins): run by
     # object_fixes.py's command line only until 4 Dec 2026, so a fresh bake missed them.
     print("object_fixes: %d surfaces moved (SURFACE_MOVES)" % object_fixes.move_surfaces(out))
@@ -666,6 +666,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Centralna's paving, car parks and lamps use the final walls, aisles and parked rows.
     import centralna_ground
     centralna_ground.apply(out)
+    # Exact bays from the street survey replace generated parking after the generic thinning pass.
+    # The object and lane checks still audit the final positions.
+    authored = object_fixes.apply_point_fixes(out)
+    if authored:
+        print("object_fixes: " + authored)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "
