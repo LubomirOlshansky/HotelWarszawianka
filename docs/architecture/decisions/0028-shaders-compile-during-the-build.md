@@ -1,6 +1,6 @@
 # ADR-0028: The city's shader pipelines compile during the build under the title, never all in the first drawn frame
 
-- Status: proposed (lands with #1436)
+- Status: accepted
 - Date: 2026-12-07
 - PRs: #1436 (the first-launch wait, F 2026-12-07)
 - Area: performance
@@ -56,6 +56,7 @@ Chosen against:
 
 ## History
 - 2026-12-07: written (the first-launch freeze, iPhone 11 fresh install 18.9 s frame).
+- 2026-12-07: A56 (cold 45.4/44.4 s, warm 39.4, PSS peak 2.39 GB, first city frame ~300 ms) and Nothing (cold 77.1/74.1 s, warm 48.0, PSS 1.25 GB, other apps closed by Android on cold runs, game not killed); no freezes, no kills. Reducing the count: TD-48.
 - 2026-12-07: iPhone 11, two fresh installs of #1436: launch to title ready 49.6 / 50.3 s (before
   47-51 s); build steps 35.2 / 35.3 s (before 16.6); first city frame 198 / 191 ms, 115 pipelines,
   12 compiled on draw; start sectors 2.5 / 2.7 s (before 18-19). Freeze gone, total unchanged.

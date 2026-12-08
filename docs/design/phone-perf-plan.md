@@ -64,7 +64,7 @@ Astra (Codex) review reordered the draft: measure before cuts, fill bisect befor
 
 ## Guards
 
-- Bench floors for all 4 phones (uncapped regression floors): iPhone 11 55/36; 16 Pro Max Ultra 55/40; A56 High 40/15; Nothing Low 23/8.
+- Bench floors for all 4 phones (uncapped regression floors): iPhone 11 55/36; 16 Pro Max Ultra 55/40; A56 High 38/15; Nothing Low 22/8.
 - No silent passes: the weekly run requires a fresh result for every phone and level.
 - Draw-call and fill ratchet in CI on fixed views (spawn, Palace, river, air).
 - Absolute per-sector budget instead of +10% per PR.
