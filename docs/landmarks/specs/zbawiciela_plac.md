@@ -1,12 +1,16 @@
-# Plac Zbawiciela colonnades
+# Plac Zbawiciela street ensemble
 
 ## Detail level and budget
 
-L3. Budget 6000 triangles for `zbawiciela_plac`, including the Plan C frontage.
-The previous mesh measured 2106 triangles. The build measures 5716 triangles including the
-backing walls, with a single shared building material and the existing storefront neon.
-Verify at driving zoom, with the two reel headings, a view into the southwest sweep,
-daylight, and rain at 02:00.
+L3. Budget 10000 triangles for `zbawiciela_plac`, including the Plan C frontage.
+This ensemble is an exception to the single-building L3 limit. Before the frontage refit,
+the arcades and Plan C measured 5716 triangles. The plan allows 2300 for the retained
+shells' street faces, 1000 for window and stringcourse work above the terraces, and 900
+for the two distinctive northern corners and transitions. Use shared building materials
+and the existing storefront neon. Verify the three reel views in 02:00 rain, daylight,
+and separate closeups of the street returns.
+
+The frontage refit measures 9786 triangles.
 
 ## Identity
 
@@ -15,6 +19,11 @@ Three sections curve around the square. The short frontage opposite the southwes
 and the street returns use round-headed bays. Recessed café glazing and pendants follow the
 curves. The Plan C frontage sits by the northern end of the northeast arcade, at
 Plac Zbawiciela 4 / Aleja Wyzwolenia 18.
+
+Cream masonry, projecting courses and warm shop bases link the four arcade runs to
+the first blocks along the adjoining streets. Domańskich keeps its splayed corner,
+Balcon keeps its glazed crown, and the older tenement north of Plan C keeps its higher
+roofline, green attic and layered balconies.
 
 ## Massing
 
@@ -33,12 +42,17 @@ them, with freestanding supports on the pavement side.
 | Northwest backing corner | Gap between the western MDM wing and Kamienica Domańskich | Four upper window rows and a compact flat roof behind the terrace | fixed, add the missing corner mass at the arcade |
 | Southwest backing curve | Roof-only strip meets the mapped west wing | Four upper rows across the sweep and a dark red flat roof | fixed, fill the gap behind the arcade up to the existing MDM west wing |
 | Northeast backing curve and Wyzwolenia end | Roof-only strip beyond the taller adjoining house | Three upper window rows and a stepped gray deck between that house and the Wyzwolenia wing | fixed, add the shallow missing block with the Plan C frontage |
-| MDM west wing | Existing `mdm` block at −517.8,1568.4 | Street wing feeds into the southwest curve | not ours, existing `mdm` mass and facade |
-| Plac Zbawiciela 2, MDM east | 24.1 m LoD2, 53 OSM corners | Gray roof over the curved apartments, with a terrace below the first full residential course | not ours, existing `mdm` upper volume and collision behind the new arcade |
+| MDM west wing | Existing `mdm` block at −517.8,1568.4 | Street wing feeds into the southwest curve | match, southern facade schedule in `mdm` |
+| Plac Zbawiciela 2, MDM east | 24.1 m LoD2, 53 OSM corners | Gray roof over the curved apartments, with a terrace below the first full residential course | match, upper volume and returns in `mdm` |
 | Church and twin towers | Church site and two mapped tower parts | Copper roofs and pair of towers interrupt the southern rim | not ours, `zbawiciela` church |
-| Kamienica Domańskich and Wyzwolenia wings | Existing LoD2 and OSM volumes | Separate taller corners and courtyard wings beyond the arcade runs | not ours, existing landmark and city buildings |
-| Mokotowska frontage and garden outbuildings | 14.2 m street wing and three 4.3 m parts | Smaller rear volumes outside the sweep | not ours, city buildings |
-| Balcon and the northern triangular block | Existing city buildings | Glass crowns to the north of the square | not ours, city buildings |
+| Kamienica Domańskich | LoD2 with eaves at about 18 m above grade, previously `pf_b6873` | Dark sloped roof behind the splayed street wall and a compact capped end | match, retain the city shell and refit the street elevations |
+| Balcon, Mokotowska 12 | LoD2 pointed plan with a 22–25 m stepped top | Cream base and dark green glass crown recessed from the cornice | match, dress the upper glazing and keep the setbacks |
+| Taller Mokotowska corner beside Plan C | LoD2, 35 m to the eaves on the tall street faces, behind the 20.5 m Plan C block | Older cream building, balcony courses, green crown, lower shop gallery | match, keep the height difference and dress the chamfer and approach |
+| Nowowiejska north connecting wing | LoD2, 22 m to the eaves, between the arcade and the western `mdm` wing | Repeated narrow windows and flat roof before the western step | match, retain the roof step and refit the street wall |
+| North and south Wyzwolenia wings | LoD2, about 18–19 m to the eaves | Shallow gray decks and a drop from the taller buildings around the roundabout | match, keep the height step into the near returns |
+| Marszałkowska by the church | LoD2, about 23 m to the eaves | Long cream wing continues south of the curved MDM east block | match, retain the mapped return and give it five upper rows |
+| Mokotowska 15 and garden outbuildings | 14.2 m OSM street wing, about 19–22 m LoD2 eaves, three 4.3 m OSM parts | Separate gray roof, rectangular shopfronts below four upper rows, low rear parts | match, keep the LoD2 street wing and refit the face formerly at `pf_b409` |
+| Rear courtyards, farther Wyzwolenia blocks and the MDM square | Separate LoD2/MDM blocks | Closed rear wings, red roofs farther down Wyzwolenia, and the MDM blocks north of the crossing | not ours, existing city or `mdm` |
 
 ## Facade
 
@@ -51,19 +65,30 @@ them, with freestanding supports on the pavement side.
 | Northeast return | Aleja Wyzwolenia | 315 | refs/zbp_e/street/map_1212942329273166.jpg | yes | Round-headed openings continue around the corner |
 | Plan C | Northeastern pavement of Plac Zbawiciela | 225 | refs/zbp_plan_c/streetview/Q3WkYJlNoBRbiz48dKc-Ig_h099.jpg | yes | Tall first-floor openings by the north end of the curved frontage and the approach beneath the arcade |
 | Southeast sweep | Roundabout, Wyzwolenia and the church crossing | 225 | refs/zbp_e/street/map_1653926638399971.jpg | yes | Roughly nine open bays, heavier round arches at the ends, dark storefront frames behind |
+| Nowowiejska north wing | Toward the southwest arcade | 0 | refs/zbp_r2_nowowiejska/streetview/0mkP_9LdjaWa-DUQL15FPg_h008.jpg | yes | Vertical casements and metal guards over shops, deep arched entrance at the change of block |
+| Domańskich | Roundabout and Marszałkowska north | 90 | refs/zbp_r2_domanskich/streetview/QJ9UnWtbq2i9Njnn-YVvHg_h306.jpg | yes | Splayed cream front under a grey roof and close upper casements behind the trees |
+| Balcon pointed front | Roundabout and Marszałkowska north | 0 | refs/zbp_r2_north/streetview/ao0CbtQaj8MwTM2NZgbe8g_h015.jpg | yes | Round-headed shopfronts in the dark base, pale piered upper rows, iron rail and dark glazing above the cornice |
+| Mokotowska tall corner | Roundabout and Mokotowska north | 225 | refs/zbp_r2_north/streetview/ao0CbtQaj8MwTM2NZgbe8g_h070.jpg | yes | Layered balconies and shallow pilasters, upper green attic, street shop gallery alongside Plan C |
+| Wyzwolenia wings | Both sides of Wyzwolenia | 270 | refs/zbp_e/street/map_198000965889510.jpg | yes | Arches on the corner returns give way to shorter glazed bays and repeated smaller upper windows |
+| Marszałkowska by the church | Toward the west pavement and the church | 270 | refs/zbp_r2_marszalkowska/streetview/D6Rug4okzEGTGRLwWvNJ7g_h105.jpg | yes | Tall round-headed bays end at the terrace, continuing into a rectilinear wing with a low stone base |
+| Mokotowska 15 | Street leaving the square southwest by the church | 90 | refs/zbp_r2_mokotowska/streetview/CAoSHENJQUJJaEFqV2VXTS1wRUhwSmdpNjBWckxwR0E._h290.jpg | yes | Lower street wing with ordered punched windows and broad rectangular glass set in horizontally coursed stone |
 
 Use approximately 3–3.5 m on ordinary runs, with the spacing measured across the sweep
 so the segment joins do not bunch the columns. The street-return arches are wider around
 the corner piers. The shaft diameter is about 1.0 m. The square plinth and abacus read
 through silhouette. Upper runs use the arcade rhythm and rectangular windows, one per
-bay per row. Their end pilasters separate the curved wall from the street wing.
+bay per row. The arcades carry taller divided sashes on the lower courses and shorter upper
+casements above a belt course. Projecting arch rings mark the street returns. Nowowiejska
+has guarded casements and a round-headed seam entrance, while the lower Mokotowska wing has
+a horizontally coursed base and divided shop glass.
 
 ## Roof
 
 The top view in `refs/zbp/3dtiles/zbp_top.png` shows thin walkable stone decks below the
 apartment roofs. Model the stepped architrave, frieze and projecting cornice continuously
 around each deck. The terrace rail is a pale stone coping and pierced balusters over a
-low sill. Keep the upper roofs flat and use the red-gray contrast seen on the two long sweeps.
+low sill. Keep the upper arcade roofs flat and use the red-gray contrast on the two long
+sweeps. On retained city shells keep their existing sloped roofs, eaves and setbacks.
 
 ## Colour and material
 
@@ -95,9 +120,13 @@ Profile: flats_warm
 | edges | Pendants set between columns, closer to the front than the glazing | Warm ivory | All night | `M_LAMP` |
 | letters | Plan C on the square-facing fascia by the entrance | Cyan | All night | Storefront neon |
 
+Upper `kit_panes` and `kit_casements` follow `kit_night("flats_warm")`. The crown
+offices at Balcon follow `office_rows`.
+
 By day and in rain: low sun picks out the separate column faces and the cornice lip.
 Warm shop glass and bright individual pendants read through the rain above the wet street,
-with the cyan sign marking the doorway.
+with the cyan sign marking the doorway. Each approach extends the warm ground-floor
+course beyond the arcades, with fewer lit windows in the rooms above.
 
 ## Parts table
 
@@ -110,3 +139,4 @@ with the cyan sign marking the doorway.
 | ceiling | Lit soffit with suspended pendants | 0.35–0.55 m pendants | Above pedestrian bays | `M_STONE_LIT`, `M_LAMP` | Warm interior ceiling |
 | glazing | Recessed frames, shop glass and transoms | Ground floor and first-floor bar bays | Arcade back wall | `M_STONE`, `M_PAVILION` | Shops and Plan C |
 | neon | Existing storefront tube lettering | One cyan sign | Northeast square-facing frontage | Storefront neon | Plan C entrance |
+| street elevations | Wall skins, casements, arches, eaves and balcony bands | First 40 m of the adjoining streets | Five approaches and the street corners | `M_STONE`, `M_PANE`, `M_PAVILION` | Warm shop bases and existing roofs above the stone courses |

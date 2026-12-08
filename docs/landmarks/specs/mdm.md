@@ -156,6 +156,18 @@ The square-facing north gateways carry round-headed shop openings, three per fro
 
 Use a deep stone cornice and a shallow parapet on the main elevations. Small punched windows and low finials articulate the existing attic pavilions. Keep their roof levels and footprints from Phase 1.
 
+Plac Zbawiciela's two MDM blocks use four taller residential courses and a small attic row.
+The shop rhythm and cornice tie into the terraces, whose geometry and recessed square-facing
+shops belong to `zbawiciela_plac`.
+
+| Side | Faces | View | Photo | Hero | Shows |
+| --- | --- | --- | --- | --- | --- |
+| Zbawiciela west north face | Below Nowowiejska | 180 | refs/zbp_r2_nowowiejska/streetview/0mkP_9LdjaWa-DUQL15FPg_h172.jpg | yes | Eleven upper bays with wider centres, lamps and wide shop windows in the rusticated base |
+| Zbawiciela west end | Arcade on the square and its near return | 90 | refs/zbp_w/street/map_205195872033614.jpg | yes | Round arch at the arcade juncture and first taller casements |
+| Zbawiciela east north face | Aleja Wyzwolenia | 180 | refs/zbp_e/street/map_1212942329273166.jpg | yes | Round-headed shop openings around the terrace return and four upper courses |
+| Zbawiciela east sweep | Curved square frontage | 270 | refs/zbp_e/street/map_1653926638399971.jpg | yes | Recessed shop windows in the arcade below three groups of punched casements |
+| Zbawiciela east south return | Marszałkowska opposite the church | 270 | refs/zbp_r2_marszalkowska/streetview/D6Rug4okzEGTGRLwWvNJ7g_h105.jpg | yes | Arcade end arch and flat-headed shops beyond it on the return |
+
 ## 4. Roof
 
 The NE roof is dark red sheet (`#7d3b36`) with short capped end pavilions. The long NW range is dark slate grey, the two northern gateway decks are dark grey behind pale stone cornices with green coping, and the pale eastern flank has a silver-grey cover. The Hotel MDM roof is charcoal with green copper edging near its Marszałkowska corner. The southern wings and the west returns are grey. Each side of the hotel court runs at a different height, with a low hipped restaurant. The 3D top views show open courts, roof steps and scattered small roof service structures.
@@ -186,6 +198,11 @@ python3 -I tools/facade_budget.py casement:166 panes:945 shade:285 lesenes:1:90 
 
 The Phase 2 mesh measured 7,920 triangles. The courtyard shader replaces the 358 original pane quads, bringing the mesh to 7,204 triangles.
 
+Plac Zbawiciela frontage plan within the same 8000-triangle budget: spend at most 796
+additional triangles on the two southern blocks' revised bay rows, arched shop bases,
+and local stonework. The 7,204-triangle baseline includes both of those blocks.
+The frontage refit measures 7,414 triangles for the whole site in this checkout.
+
 ## 8. Night and hours
 
 Night check: refs/mdm/night/mdm_night_1.jpg 2026-12-03
@@ -204,6 +221,7 @@ Residential and hotel glazing thins in the small hours. Street kit panes use the
 | letters | MDM roof and hotel entry; BYDŁO and XIAOMY roof signs | red-orange MDM, silver BYDŁO and orange XIAOMY | dusk to dawn in game | existing Neon.place |
 | lobby | Hotel MDM entrance on the north elevation | warm white | dusk to dawn | `kit_lobby` |
 | lobby | Retail and restaurant bays on the square, in the north gateways and along the south colonnades | warm white and amber | dusk and evening, with a few late openings | `kit_panes` with `retail_podium` and `public_dark`, closing `kit_lobby` in recessed bays |
+| lobby | Nowowiejska and Wyzwolenia returns at Plac Zbawiciela | Amber | Late trade and glazed entrances through the night | `kit_lobby` under arches, `kit_panes` with `retail_podium` on straight fronts |
 | edges | Under the entablatures of the southern colonnades and the west portico | soft amber | dusk to dawn | short recessed `kit_edge_line` fittings |
 
 By day and in rain: Low western sun warms the east square fronts and picks out the limestone cornices. Wet paving catches cool lamp points, red-orange rooftop letters and small amber pools under the shopfronts.

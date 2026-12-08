@@ -307,7 +307,6 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 marszalkowska94.md
-mdm.md
 medyczna.md
 memorial_wolnego_slowa.md
 mercure_centrum.md
