@@ -348,6 +348,10 @@ func _check_words(lines: Dictionary) -> void:
 	# The landmarks' own signs (towers' crowns, Centrum LIM's tenants, the roof screens' adverts).
 	for w: String in Neon.LANDMARK_WORDS:
 		world.append(w)
+	for shops: Array in Neon.MDM_SHOPS.values():
+		for shop: Array in shops:
+			world.append(shop[4])
+			_expect(str(shop[5]) != "", "MDM shop without an English gloss: %s" % shop[4])
 	for g: String in GROUPS:
 		_expect(lines.has(g), "dialogue.json: no group %s" % g)
 		for l: Array in lines.get(g, []):

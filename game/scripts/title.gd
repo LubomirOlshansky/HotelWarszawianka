@@ -60,6 +60,7 @@ var _prompt_pl: Label
 ## and the screen: CHOICE (continue or new game) or CONFIRM (TAK / NIE).
 var can_resume := false
 var resume_line := ""
+var _new_game_failed := false
 ## Save and resume: after "NOWA GRA" the city starts again with the title up; it goes by itself
 ## once the start is in (no second tap).
 var auto_go := false
@@ -313,11 +314,11 @@ func _set_prompt() -> void:
 	_new_btn.visible = choosing and screen == CHOICE
 	_yes_btn.visible = choosing and screen == CONFIRM
 	_no_btn.visible = choosing and screen == CONFIRM
-	_line.visible = choosing and screen == CHOICE and resume_line != ""
+	_line.visible = choosing and screen == CHOICE and (resume_line != "" or _new_game_failed)
 	_new_btn.text = Lang.pick("NOWA GRA", "NEW GAME")
 	_yes_btn.text = Lang.pick("TAK, OD NOWA", "YES, START OVER")
 	_no_btn.text = Lang.pick("NIE", "NO")
-	_line.text = resume_line
+	_line.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game") if _new_game_failed else resume_line
 	_tag_pl.text = Lang.pick(TAGLINE_PL, TAGLINE_EN)
 	for k in _lang_btns.size():
 		var code: String = Lang.CODES[k]
@@ -537,6 +538,7 @@ func choose(what: String) -> void:
 		"continue":
 			dismiss()
 		"new":
+			_new_game_failed = false
 			screen = CONFIRM
 			_set_prompt()
 			_prompt.modulate.a = 1.0
@@ -547,6 +549,13 @@ func choose(what: String) -> void:
 		"yes":
 			_gone = true
 			new_game.emit()
+
+
+## Return to the available career when the reset could not reach disk.
+func new_game_failed() -> void:
+	_gone = false
+	_new_game_failed = true
+	choose("no")
 
 
 func dismiss() -> void:

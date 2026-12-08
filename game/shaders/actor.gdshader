@@ -77,6 +77,12 @@ void vertex() {
 	if ((part == 9 && siren_mode < 2.5) || (part == 9 && siren_mode > 3.5) || (part == 10 && siren_mode < 3.5)) {
 		VERTEX = vec3(0.0);
 	}
+	// A chain front (parts 11-14) on a wall that faces away from the camera: the camera never sees
+	// that wall, but the occlusion ghost (building.gdshader) cuts the building and showed the
+	// front's dark back through it. Its basis z is the wall's outward normal (storefronts.gd).
+	if (part >= 11 && part <= 14 && dot(MODEL_MATRIX[2].xz, INV_VIEW_MATRIX[2].xz) < 0.0) {
+		VERTEX = vec3(0.0);
+	}
 	glow = vec3(0.0);
 	blink = 0.0;
 	siren = vec3(0.0);
@@ -105,6 +111,18 @@ void vertex() {
 		// the glow needs some green to climb clear of the road (kept red-orange, hue ~13
 		// degrees: the jobs' beacon is orange, 24).
 		glow = (c + vec3(0.0, 0.028, 0.008)) * UV.y * (0.75 + 0.25 * max(NORMAL.y, 0.0));
+	} else if (part == 11) {
+		// A painted chain-store fascia. Keep the saturated colour under the white lettering.
+		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
+		glow = c * 0.65;
+	} else if (part == 12) {
+		// The pane's vertex shade distinguishes the pale interior from the dark glass.
+		vec3 interior = INSTANCE_CUSTOM.a < 0.5 ? vec3(0.73, 0.88, 1.0) : vec3(1.0, 0.76, 0.53);
+		glow = c * interior * 1.55;
+		c *= 0.25;
+	} else if (part == 13 && INSTANCE_CUSTOM.a < 1.5) {
+		// The clothing shop's display silhouettes fold to a point in the other shops.
+		VERTEX = vec3(0.0);
 	}
 	tint = c;
 	// A pedestrian's alpha of 2 or more (trains.gd STAND_A): one waiting on a platform, standing still.

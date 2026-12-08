@@ -55,7 +55,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Ordinary house windows | `building.gdshader` `facade`, `house_facade`, `old_town_facade` | `HOUSE_N` rows from `house_types.json`, per-house spread `0.35 + 1.3 * fract(...)` | `night_share`, `lights_on` |
 | Tower skins (16 slots) | `building.gdshader` `skin` | a literal share per skin (`0.10`, `0.15`, `0.42` ...) times `HOUR_SHARE` | `night_hours` through `HOUR_SHARE`, `lights_on` |
 | Kit panes on landmarks | `facade_kit.gd` `kit_night`, `pack_pane` | 8 `NIGHT_PROFILES`, 32 ranks (`PANE_RANKS`) baked into the mesh | `night_share` |
-| Floodlit stone | `facade_kit.gd` `FLOODLIT_SITES` (27 sites), `FLOOD_CREAM/WARM/COOL`; shader `palace_flood`, `floodlight` | three presets, baked as material codes | `lights_on` |
+| Floodlit stone | `facade_kit.gd` `FLOODLIT_SITES`, `FLOOD_SOFT/CREAM/WARM/COOL`. The shader uses `palace_flood` and `floodlight` | four presets packed into material codes | `lights_on` |
 | Palace of Culture | `map_builder.gd` `_set_floodlit`, `palace_lights.gd`, `event_day.gd` | `flood_mode`, `flood_a/b` per date | `lights_on`, the date |
 | Street lamps: pools on the ground | `tools/bake_lights.py` to `lights.bin`, `night.gdshaderinc` `lamp_pool` | `STREET_WARM`, `STREET_WARM_POOL`, `LED` (equal to `night_look.gd`'s), `POOL_*` | `lights_on` |
 | Street lamps: heads and halos | `map_builder.gd` `WARM_GLOW`, `LED_GLOW` (aliases of `night_look.gd`'s), `fixture.gdshader`, `glow.gdshader` | colours baked per instance | `lights_on` |

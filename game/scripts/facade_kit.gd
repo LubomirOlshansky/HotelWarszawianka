@@ -73,7 +73,7 @@ const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kor
 		# C5 second part: Corazzi's Plac Bankowy (the Ratusz, the Voivode's office and the Bank and Exchange), Zachęta, and the
 		# churches of the Saviour and St Alexander. MDM on Plac Konstytucji is lit by its candelabra
 		# lamps, not floodlit, and stays as it is.
-		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander"]
+		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander", "plac3krzyzy_crosses", "nepomuk"]
 
 
 # --- state ---
@@ -726,14 +726,15 @@ func kit_night(profile: String, top := 0.0) -> void:
 
 ## `kit_flood` presets: the M_STONE fraction a floodlit site's stone walls take (building.gdshader's
 ## M_STONE branch). CREAM is Krakowskie Przedmieście's palaces (F's night photos, 2026-11-26).
+const FLOOD_SOFT := 0.65  # a low wash on the rotunda and small outdoor monuments
 const FLOOD_CREAM := 0.75
 const FLOOD_WARM := 0.85
 const FLOOD_COOL := 0.95
 
 
 ## Washes the current site's stone walls (`kit_wall`, M_STONE, M_MONUMENT) with floodlight at night,
-## brightest low, the cornice caught at the top: FLOOD_CREAM, FLOOD_WARM (amber) or FLOOD_COOL (LED
-## white). Only stone: panes, skins and the ordinary houses' walls don't take it. Lasts the site.
+## brightest low, the cornice caught at the top. Presets range from FLOOD_SOFT to the full cream,
+## amber and cool white washes. Only stone: panes, skins and the ordinary houses' walls don't take it. Lasts the site.
 func kit_flood(preset := FLOOD_CREAM) -> void:
 	_flood = true
 	_flood_frac = preset
@@ -770,11 +771,13 @@ func kit_crown_band(y0: float, y1: float, colour: Color, u0 := 0.0, u1 := -1.0, 
 
 ## Tall lit glass at the foot of the current front, warm or cool by colour. A closing lobby
 ## follows the evening-to-dead-of-night pane schedule, including on weekends.
-func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false) -> void:
+func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, bright := false) -> void:
 	var cool := colour.b > colour.r
 	var mode := M_PAVILION + (0.5 if cool else 0.0)
 	if closes:
 		mode = pack_pane(0, 0.25, 0.8 if cool else 0.7)
+	elif bright:
+		mode = _retail_glass((u0 + u1) * 0.5, _g + h)
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
@@ -852,9 +855,8 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 ## curtain-wall glass (M_GLASS: a transom every 4 m, some lit at night); none where a bay's
 ## foot falls in `skip` (a block standing in front of that wall).
 func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float, col: Color,
-		skip := PackedVector2Array()) -> void:
+		skip := PackedVector2Array(), mode := M_GLASS) -> void:
 	var keep := _mode
-	_mode = M_GLASS
 	var along := 0.0
 	for i in ring.size():
 		var a := ring[i]
@@ -874,6 +876,7 @@ func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float
 			# UV.x centred on a pane of the shader's 1.5 m grid (so its mullions frame the bay), at
 			# the bay's distance round the ring (so each bay draws its own lit rooms at night).
 			var pane := floorf((along + t0 + k * step) / 1.5) * 1.5
+			_mode = _lit(pane, _g + h0) if mode == M_PANE else mode
 			_wall(p - e * w * 0.5, p + e * w * 0.5, _g + h0, _g + h1, out, col, pane + 0.75 - w * 0.5)
 	_mode = keep
 
@@ -1647,16 +1650,33 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
 ## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
 ## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
-## ground floor of a block without a shop bay box per opening.
-func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color) -> void:
+## ground floor of a block without a shop bay box per opening. A nonnegative `late_share` keeps
+## that share of bays brightly lit from dusk to dawn, with a stable distribution along each face.
+func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color,
+		late_share := -1.0) -> void:
 	if u1 - u0 < 1.0:
 		return
 	var n := maxi(1, roundi((u1 - u0) / maxf(step, 1.0)))
 	var bay := (u1 - u0) / float(n)
 	for k in n:
 		var c := u0 + bay * (float(k) + 0.5)
-		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, _lit(c, y0))
+		var pane: float
+		if late_share < 0.0:
+			pane = _lit(c, y0)
+		else:
+			# Distribute closed bays through the run without losing the seed from this front.
+			var rank := fposmod(float(k) * 0.618034 + _hash01(u0, y0), 1.0)
+			var open := rank < late_share or (n == 1 and late_share >= 0.5)
+			pane = _retail_glass(c, y1) if open else M_PAVILION + 0.96875
+		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, pane)
 	_kquad(u0, u1, y1 - 0.12, y1, _face + 0.055, KIT_SHADE)
+
+
+## Bright shop glass in the existing pavilion mode. Seed the amber, warm and cool panes
+## independently of the number of shops that keep their lights on.
+func _retail_glass(u: float, y: float) -> float:
+	var tone := _hash01(u, y)
+	return M_PAVILION + (0.875 if tone < 0.29 else (0.90625 if tone < 0.92 else 0.9375))
 
 
 ## A loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide and `h` tall: the
@@ -1788,7 +1808,7 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 ## opening (lit when `lights`), `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
 ## corner pieces in every opening that turn its head into an arch. 4 + 4 an opening (6 arched).
 func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color, wall: Color,
-		glass := PAL_GLASS_DARK, arched := false, lights := true) -> void:
+		glass := PAL_GLASS_DARK, arched := false, lights := true, bright := false) -> void:
 	if n < 1 or u1 - u0 < 1.5:
 		return
 	var f := _face
@@ -1803,7 +1823,9 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 		var a := u0 + bay * k + 0.8
 		var b := u0 + bay * (k + 1)
 		var pane := _lit((a + b) * 0.5, y0) if lights else pack_pane(1, 0.99, 0.75)
-		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - 0.9, f + 0.08, glass, pane)
+		if lights and bright:
+			pane = _retail_glass((a + b) * 0.5, y1)
+		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - (0.2 if bright else 0.9), f + 0.08, glass, pane)
 		if arched:
 			var r := minf((b - a) * 0.3, head - y0 - 0.5)
 			_ktri(a, head, a, head - r, a + r, head, f + 0.055, pier)
@@ -1870,10 +1892,11 @@ func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Co
 ## A curtain wall from u0 to u1, y0 to y1 (absolute): the spandrel field in `spandrel`, a vision
 ## pane in every bay of about `bay` metres on every `floor` metres (lit by chance at night, pane
 ## by pane: an office after hours), and a mullion line 6 cm wide in `mullion` at every bay edge.
+## The optional display bays on the lowest row stay lit after hours.
 ## 2 triangles + 2 a pane + 2 a mullion: where a tower skin's even grid is not enough (the low
 ## floors of an office, a block under 12 storeys).
 func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: float, glass: Color,
-		spandrel: Color, mullion: Color) -> void:
+		spandrel: Color, mullion: Color, display_bays: Array[int] = []) -> void:
 	if u1 - u0 < 1.0 or y1 - y0 < 1.0:
 		return
 	var f := _face
@@ -1886,7 +1909,8 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		var y := y0 + fh * r
 		for k in nb:
 			var c := u0 + w * (float(k) + 0.5)
-			_kquad(c - w * 0.5, c + w * 0.5, y + fh * 0.3, y + fh, f + 0.055, glass, _lit(c, y))
+			var mode := M_PAVILION if r == 0 and k in display_bays else _lit(c, y)
+			_kquad(c - w * 0.5, c + w * 0.5, y + fh * 0.3, y + fh, f + 0.055, glass, mode)
 	for k in nb + 1:
 		var c := u0 + w * k
 		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)

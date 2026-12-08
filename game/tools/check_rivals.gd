@@ -68,7 +68,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!"
 const HALINA_CHALLENGE := ["Spieszę się %s. Dogonisz babcię?", "Promocja na ogórki się kończy! Jedziemy %s!"]
@@ -233,11 +233,12 @@ func _run() -> void:
 	_part_run("M", _m_rollup)
 	_part_run("N", _n_final_drive)
 	_part_run("O", _o_six)
+	_part_run("P", _route_records)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_rivals: OK (%d checks; A-O, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_rivals: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_rivals: PROBLEMS")
@@ -610,7 +611,7 @@ func _a_win() -> void:
 	_ok(HALINA_LOSE.has(_bub.said.back()), "the rival talks back with a grudging line (%s)" % str(_bub.said.back()))
 	_eq(_wallet.payments, [[60, 20, "race"]], "the win pays Halina's stake and a rematch's respect, once")
 	_eq(_wallet.money, 60, "the wallet has the stake")
-	_ok(_wallet.best.has("race:" + String(_rv._finish["name"])), "the win records the time on the finish")
+	_ok(_wallet.best.size() == 1, "the win records one course time")
 	_eq(_hud.arts, 1, "the win card has the picture of both ways")
 	_eq(_hud.status, "", "the result: the status line is down")
 	_ok(not _rv._beacon.visible, "the result: the beacon is down")
@@ -1792,3 +1793,33 @@ func _o_six() -> void:
 	for k in 6:
 		_rv._home_tick(Rivals.HOME_EVERY)
 	_ok(Vector2(seba.pos.x, seba.pos.z).distance_to(den) > Ladder.DEN_RADIUS, "in the player's sight he is not moved")
+
+
+## The same destination from two starting nodes keeps two records and preserves older saves.
+func _route_records() -> void:
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_rv.put_ahead(HALINA, 28.0)
+	var driver: Traffic.Driver = _rv._drivers[HALINA]
+	var destination: Dictionary = _rv._pick_finish(driver)
+	var legacy := "race:%s" % destination["name"]
+	_wallet.best[legacy] = 5.0
+	var first_node := _graph.e_a[driver.edge]
+	_rv.start_race(HALINA, destination)
+	_rv._race_time = 40.0
+	_rv._finish_race(true, "")
+	var first_card := _hud.body_en
+	_press_ok()
+	var other := driver.edge
+	for edge in _graph.e_a.size():
+		if _graph.e_a[edge] != first_node and _graph.node_scc[_graph.e_a[edge]] != 0:
+			other = edge
+			break
+	_traffic.teleport(driver, other, 0, _graph.e_s0[other])
+	_rv.start_race(HALINA, destination)
+	_rv._race_time = 80.0
+	_rv._finish_race(true, "")
+	var recorded := _wallet.best.values()
+	_ok(recorded.size() == 3 and recorded.has(40.0) and recorded.has(80.0) and _wallet.best[legacy] == 5.0
+			and first_card.contains("old record (start unknown)") and _hud.body_en.contains("old record (start unknown)"),
+			"B-24 two start nodes share a destination record (%s)" % _wallet.best)

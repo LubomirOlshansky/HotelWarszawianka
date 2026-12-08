@@ -57,6 +57,8 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 			Props.add_ad_column(st, xf, Color(colour))
 		"bollards":
 			Props.add_bollards(st, xf)
+		"ball_bollard":
+			Props.add_ball_top_bollard(st, xf)
 		"cart":
 			Props.add_ice_cream_cart(st, xf, Color(colour))
 		"post":

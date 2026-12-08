@@ -231,6 +231,11 @@ func _jobs(f: Dictionary) -> void:
 	var kebab: Dictionary = t["items"][0]
 	_expect(kebab["at"] == Vector2(100, 0), "the nearest kebab stand: %s" % kebab["at"])
 	_expect(str(kebab["sub"][1]).contains("3"), "kebabs done: 3 (%s)" % [kebab["sub"]])
+	# A legacy "trend" payout could be padel, so it cannot label another job as done.
+	var trend_entries := [Lines.entry("drop", "drop", Lines.Line.CAR, "Drop", "Drop", Vector2.ZERO, Color.RED)]
+	var drop: Dictionary = QuestBook._jobs(trend_entries, Vector2.ZERO, "", {"trend": 1})[0]
+	_expect(not (drop["facts"] as Array).any(func(row: Array) -> bool: return row[0] == QuestBook.words("f_done"))
+			and not str(drop["sub"][1]).contains("1×"), "A19 a shared padel payout appears as a completed drop")
 	var ride: Dictionary = t["items"][1]
 	_expect(str(ride["buttons"][0]["key"]) == "start" and ride["buttons"][0]["words"] == QuestBook.words("b_ride"), "a request: its own START words")
 	var now := Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", Vector2(5, 5), Color.RED, Lines.NOW)

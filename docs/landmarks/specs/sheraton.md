@@ -8,9 +8,28 @@ The hotel on Prusa by Plac Trzech Krzyży: a long white block in horizontal band
 
 ## 2. Massing
 
+3D check: refs/plac3krzyzy/day/sheraton_ortho.jpg 2026-12-08, no 3D view straight down for the square after the Cesium request failed. GUGiK supplies the roof plan. The square's h000, h045 and h135 orbits show the stepped roof edges and separate low return. This is a lighting refit of the existing volumes.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| main hotel | long footprint, 24.1 m on the map | Prusa slab, three wings, shallow setback and flat grey roof | match |
+| two hall roofs | two 7.6 m parts | separately enclosed wings with low glass roofs between | match |
+| west wing | 10.9 m part | low glass range pads the corner toward the square | match |
+| corner drum | rounded projection at Prusa | tall glazed corner with a steel crown frame | match |
+| Institute | separate low red-roof buildings north of the hotel | distinct historic range across Prusa | not ours: retained street blocks |
+
+
 The mapped outline simplified (0.4 m). The tall body is the outline less the two low halls between its three north wings (SHER_COURTS, the 7.6 m parts) and the lower west wing (10.9 m): white to 21.6 m, a top storey set back 1.4 m to 24.6 m under a flat roof slab overhanging 1.8 m. The drum (r 6.8 m) at the Plac Trzech Krzyży corner, on OSM's round corner (the report's ortho spot is ~15 m north: OSM trusted), to 28 m.
 
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | Prusa | 0 | refs/plac3krzyzy/day/sheraton_1.jpg | yes | rounded drum attached to a long slab with repeated narrow windows |
+| west | Plac Trzech Krzyży | 270 | refs/plac3krzyzy/day/sheraton_3.jpg | yes | low two-level glazed wing and restaurant glazing under the drum |
+| north | Institute side | 180 | none (the intervening property hides the backs of the wings) | no | separate courts from the ortho |
+| east | Prusa return | 90 | refs/plac3krzyzy/day/sheraton_2.jpg | no | setback and regular window rows continue down the long facade |
+
 
 Two lower storeys in white with four grey bands; five storeys of grey ribbon windows; the top storey's glass. The halls: window bays, glass roofs. The drum: alternating bands of glass (2 m) and white (1.4 m).
 
@@ -31,9 +50,24 @@ Grey flat roofs; on the drum eight steel posts and a 0.8 m hoop at 31.4 m carryi
 
 No new material or draw call.
 
-## 6. Ground and night
+## 6. Ground
 
 Car walls on the mapped outline and the drum, handed to the pocket bridging. SZERATON on the crown facing south and west; three flags on the Prusa side. Card "Szeraton Grand". Open (photo check): the forecourt's glazed restaurant pavilion and umbrellas (not built), the drum's size and spot, the band rhythm.
+
+## Night and hours
+
+Night check: no night photo (the hotel and hospitality image hosts block direct downloads), family default
+Family: screens and shop glass
+Profile: hotel_grid
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| lobby | square-facing glazed wing and first glass tier of the corner drum | warm white | dusk to dead of night | M_PAVILION on the existing ground bays |
+| letters | hotel name on drum crown | pale warm white | dusk to dead of night | existing neon sign |
+
+By day and in rain: The Prusa upper ribbons read blue-grey in reflected sky. Warm glazed pockets give the hotel a ground-level presence after dark, with the upper guest glazing in scattered groups.
+
+The indexed dusk photo shows warm lobby and dining glazing at street level. It cannot establish the exact late-night interior schedule. [Hotel dusk reference](https://www.mojekonferencje.pl/warszawa/sheraton-grand-warsaw)
 
 ## 7. Detail level and budget
 

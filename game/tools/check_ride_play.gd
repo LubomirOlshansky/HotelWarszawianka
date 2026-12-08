@@ -1254,7 +1254,8 @@ func _d_pickup() -> void:
 	var ch0 := hud.challenges_hidden
 	var rides0: int = q._rides
 	var tickers0 := hud.tickers
-	_by(pin, 300.0, 12.0)
+	_by(pin, STEP, 12.0)  # one block over, on the next parallel street
+	_frame()
 	_take()
 	_ok(_in_stage(Rides.Stage.PICKUP) and q.busy() and director.current() == q and director.busy_tag() == "podwózka",
 			"ACCEPT: the way to the passenger, busy, the director sees it")
@@ -1277,7 +1278,7 @@ func _d_pickup() -> void:
 	_ok(hud.distance == "%d m" % roundi(_flat(_car, pin)) and hud.tint == TEAL and hud.progress == 0.0, "the status line's metres, colour and bar: %s" % hud.distance)
 	_ok(hud.status == "Jedź do pinezki (turkusowe światło)" and hud.hint_en == "Head for the pin (the teal beacon)", "the hint from afar: %s" % hud.status)
 	_ok(q.target_position() == pin and q.stop_spot() == Vector3.INF, "far away the arrow is on the pin and the stop assist is not")
-	_ok(not dialogue.said.has("podwozka_pickup:"), "the passenger called out from 300 m")
+	_ok(not dialogue.said.has("podwozka_pickup:"), "the passenger called out from a block away")
 	_secs(7.1)
 	_ok(hud.count == "0:07", "the status line's clock after 7 s: %s" % hud.count)
 	# Their line, once, from 80 m.
@@ -3618,6 +3619,8 @@ func _p_hints() -> void:
 	var d_pin := _v2(_car3()).distance_to(pin)
 	_ok(hud.status == pin_hint and q.target_position() == r["board"] and hud.distance == "50 m" and d_pin > 60.0,
 			"50 m from the passenger, %.0f m from the pin: %s, the target the passenger, %s" % [d_pin, hud.status, hud.distance])
+	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(board),
+			"C10: the pickup line runs past the passenger when the arrow points at them")
 	_at(board + u * 20.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == pull_hint and hud.distance == "20 m", "20 m from the passenger: %s, %s" % [hud.status, hud.distance])
@@ -3627,6 +3630,8 @@ func _p_hints() -> void:
 	_at(board + u * 100.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == go_hint and q.target_position() == r["pin"], "100 m away: %s" % hud.status)
+	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(pin),
+			"C10: the pickup line should return to the pin outside passenger guidance")
 	_abort()
 	# A passenger at the pin: the pin hint is never theirs, and "pull up" starts at 25 m.
 	_rig()

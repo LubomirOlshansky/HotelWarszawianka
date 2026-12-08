@@ -78,13 +78,13 @@ var coach := ""
 var coach_for := 0.0
 var _replayed := {}
 var _was_fast := false
-var _words := {}
+static var _words := _load_words()
 
 
-func _init() -> void:
+## Astra bug hunt 2026-12-07 C26: the spotlight and the map coach share one parse of the hints.
+static func _load_words() -> Dictionary:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	if d is Dictionary:
-		_words = (d as Dictionary).get("hints", {})
+	return (d as Dictionary).get("hints", {}) if d is Dictionary else {}
 
 
 ## The run's flags (dev_flags.gd): off on the bench, the probe and the demo and with --no-hints;
@@ -99,8 +99,7 @@ func use_flags(flags: Object) -> void:
 
 ## The words of hint `id` in the game's language.
 func words(id: String) -> String:
-	var w: Dictionary = _words.get(id, {})
-	return Lang.pick(str(w.get("pl", "")), str(w.get("en", "")))
+	return words_of(id)
 
 
 ## Reads what was shown from the save's [intro] section.
@@ -126,8 +125,7 @@ func save_to(intro: Dictionary) -> void:
 
 ## Hint `id`'s words in the game's language without an instance (the map's coach marks).
 static func words_of(id: String) -> String:
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	var w: Dictionary = ((d as Dictionary).get("hints", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	var w: Dictionary = _words.get(id, {})
 	return Lang.pick(str(w.get("pl", "")), str(w.get("en", "")))
 
 

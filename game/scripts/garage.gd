@@ -32,6 +32,7 @@ signal painted(id: String)
 signal upgraded(id: String)
 
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const Lang := preload("res://scripts/lang.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
 const Upgrades := preload("res://scripts/upgrades.gd")
@@ -475,13 +476,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## G2: "garage" at Mirek's (buy, tune, paint), "mine" from the full map's MOJE AUTO (look and
 ## switch what is owned; buying waits for the workshop), "lot" for the car lot (later).
 var mode := "garage"
+var _card_language := ""
 
 
 func open_card(start_tab := "paint", how := "garage") -> void:
 	if _open or hud == null:
 		return
 	_open = true
+	# Astra bug hunt 2026-12-07 A24: tabs and swatches take their language when built.
+	if card != null and _card_language != Lang.code:
+		hud.remove_child(card)
+		card.queue_free()
+		card = null
 	if card == null:
+		_card_language = Lang.code
 		card = GarageCard.new()
 		card.name = "garage_card"
 		card.garage = self

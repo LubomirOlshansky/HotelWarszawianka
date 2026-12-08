@@ -149,6 +149,16 @@ void fragment() {
 		float water = smoothstep(0.66, 0.8, surf.b);
 		float road = smoothstep(0.3, 0.45, surf.b) * (1.0 - water);
 		float paving = smoothstep(0.12, 0.22, surf.b) * (1.0 - smoothstep(0.3, 0.45, surf.b));
+		// Bridge decks (F's night reel, 2026-12-07): the bake writes a deck's road over the water
+		// under it, so the river under Most Świętokrzyski got the street's puddles (pale blotches on
+		// the water), and the deck's own wet road mirrored the lit stays into white smears. Nothing
+		// on a deck's footprint mirrors, on it or under it: the deck still reads wet from the
+		// ground's darkening and sheen (Codex review 2026-12-08).
+		if (surf.a > 0.0) {
+			water = 0.0;
+			road = 0.0;
+			paving = 0.0;
+		}
 		float puddle = 0.0;
 		if (wetness > 0.0 && road + paving > 0.0) {
 			// The same puddles as ground.gdshader.

@@ -736,9 +736,17 @@ func _race_tick(car: Vector2, flying: bool) -> void:
 					flashes - int(race["flashes"])])
 		if won and egg_book != null and probe.is_valid():
 			egg_book.fire("e25", probe.call())
-		if alive and d.tag == "race":
-			traffic.let_go(d)
-		race = {}
+		cancel_race()
+
+
+## Astra bug hunt 2026-12-07 B-15: a map jump ends the race without a win or a stranded race bus.
+func cancel_race() -> void:
+	if race.is_empty():
+		return
+	var d: Traffic.Driver = race["d"]
+	if Traffic.same(d, Traffic.Kind.BUS, int(race["slot"])) and d.tag == "race":
+		traffic.let_go(d)
+	race = {}
 
 
 # --- the horn and E24 -------------------------------------------------------------------------

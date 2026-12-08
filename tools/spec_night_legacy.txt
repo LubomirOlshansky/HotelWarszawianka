@@ -4,7 +4,6 @@
 # the one exception is a spec that reached main before this rule did.
 adwentysci.md
 alberta.md
-aleksander.md
 anna.md
 antoniego.md
 archikatedra.md
@@ -212,7 +211,6 @@ saski.md
 scena_relax.md
 schodki_wisla.md
 sejm.md
-sheraton.md
 sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md

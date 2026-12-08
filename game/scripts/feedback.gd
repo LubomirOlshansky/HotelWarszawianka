@@ -38,7 +38,8 @@ var _card: PanelContainer
 var _lead: Label
 var _note: Label
 var _last_send_ms := -1000000
-var _built := false
+var _built_lang := ""
+var _sent_text := ""
 
 
 ## The JSON body Formspree gets. `email` stays out when it is empty (Formspree then has no reply-to).
@@ -110,9 +111,12 @@ func _px(points: float) -> int:
 	return UiKit.px(points, pt)
 
 
-## Builds the card (once) and shows it over the settings panel.
+## Astra bug hunt 2026-12-07 C18: a reused card opens with the current language's labels.
 func open() -> void:
-	if not _built:
+	if _built_lang != Lang.code:
+		for child: Node in get_children():
+			remove_child(child)
+			child.queue_free()
 		_build()
 	_text.text = ""
 	_status.text = ""
@@ -136,11 +140,15 @@ func _hide_keyboard() -> void:
 		_text.release_focus()
 	if _email != null:
 		_email.release_focus()
-	DisplayServer.virtual_keyboard_hide()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
 
 
 ## The keyboard's height in viewport units (0 on desktop and when it is down).
 func _keyboard_height() -> float:
+	# Desktop and headless have no on-screen keyboard (and warn when asked about one).
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return 0.0
 	var kb := float(DisplayServer.virtual_keyboard_get_height())
 	if kb <= 0.0:
 		return 0.0
@@ -149,7 +157,7 @@ func _keyboard_height() -> float:
 
 
 func _process(_delta: float) -> void:
-	if visible and _built:
+	if visible and _built_lang != "":
 		_layout()
 
 
@@ -182,7 +190,7 @@ func _layout() -> void:
 
 
 func _build() -> void:
-	_built = true
+	_built_lang = Lang.code
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
@@ -293,6 +301,7 @@ func send() -> void:
 		_status.text = reason_words("fail")
 		return
 	_last_send_ms = Time.get_ticks_msec()
+	_sent_text = _text.text
 	_hide_keyboard()
 	_send.disabled = true
 	_status.text = reason_words("sending")
@@ -302,7 +311,9 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 	_send.disabled = false
 	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
 		_status.text = reason_words("ok")
-		_text.text = ""
+		# Astra bug hunt 2026-12-07 C19: keep any draft edited after the POST began.
+		if _text.text == _sent_text:
+			_text.clear()
 	else:
 		push_warning("feedback.gd: post failed (result %d, http %d)" % [result, code])
 		_last_send_ms = -1000000  # a failed post may be tried again at once

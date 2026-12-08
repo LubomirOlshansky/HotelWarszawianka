@@ -12317,6 +12317,9 @@ func _make_shared() -> void:
 	_shared["lantern"] = _mark_head(lantern.commit())
 	_shared["candelabra"] = _mdm_candelabra_mesh()
 	_shared["kp_lamp"] = _mark_glow(_kp_lamp_mesh(), [LAMP_HEAD], [KP_GLASS, KP_GOLD])
+	_shared["bent_arm"] = _bent_arm_lamp_mesh()
+	_shared["single_pendant"] = _pendant_lamp_mesh(false)
+	_shared["double_pendant"] = _pendant_lamp_mesh(true)
 	var fixture := ShaderMaterial.new()
 	fixture.shader = load("res://shaders/fixture.gdshader")
 	_shared["fixture"] = fixture
@@ -12850,8 +12853,8 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 		var up := Vector3(0.0, 0.9, 0.0)
 		var faces := PackedVector3Array()
 		for i in 8:
-			var a := t * _mdm_fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
-			var b := t * _mdm_fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
+			var a := t * _fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
+			var b := t * _fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
 			faces.append_array([a, b, b + up, a, b + up, a + up])
 		_solid(&"landmark", faces)
 	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], spots, empty, colours):
@@ -12864,16 +12867,16 @@ func _mdm_candelabra_mesh() -> ArrayMesh:
 	var stone := Color("#a59b88")
 	var iron := Color("#34483f")
 	var o := Vector3.ZERO
-	_mdm_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
-	_mdm_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
-	_mdm_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
-	_mdm_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
-	_mdm_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
-	_mdm_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
-	_mdm_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
+	_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
+	_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
+	_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
+	_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
+	_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
+	_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
+	_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
+	_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
+	_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
 	for arm in CANDELABRA_ARMS:
 		var head := _mdm_lantern_centre(arm)
 		var radial := Vector3(head.x, 0.0, head.z).normalized()
@@ -12887,31 +12890,104 @@ func _mdm_candelabra_mesh() -> ArrayMesh:
 			var up := side.cross(b - a).normalized() * 0.065
 			_quad(st, a - up, b - up, b + up, a + up, side, iron)
 			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_mdm_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
-		_mdm_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
-		_mdm_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+		_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
+		_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
 	return _mark_head(st.commit())
 
 
 func _mdm_lantern_centre(arm: int) -> Vector3:
-	return _mdm_fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
+	return _fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
 
 
-func _mdm_fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
+func _fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
 	var angle := (float(i) + 0.5) * TAU / sides
 	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
 
 
-func _mdm_fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
-		r0: float, r1: float, sides: int, col: Color, cap := false) -> void:
+func _fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
+		r0: float, r1: float, sides: int, col: Color, cap := false, stretch := 1.0) -> void:
+	var oval := Vector3(stretch, 1.0, 1.0)
 	for i in sides:
-		var a := at + _mdm_fixture_rim(i, sides, r0, y0)
-		var b := at + _mdm_fixture_rim(i + 1, sides, r0, y0)
-		var c := at + _mdm_fixture_rim(i + 1, sides, r1, y1)
-		var d := at + _mdm_fixture_rim(i, sides, r1, y1)
+		var a := at + _fixture_rim(i, sides, r0, y0) * oval
+		var b := at + _fixture_rim(i + 1, sides, r0, y0) * oval
+		var c := at + _fixture_rim(i + 1, sides, r1, y1) * oval
+		var d := at + _fixture_rim(i, sides, r1, y1) * oval
 		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), col)
 		if cap and i > 0 and i < sides - 1:
-			_tri(st, at + _mdm_fixture_rim(0, sides, r1, y1), c, d, Vector3.UP, col)
+			_tri(st, at + _fixture_rim(0, sides, r1, y1) * oval, c, d, Vector3.UP, col)
+
+
+const BENT_ARM_HEAD := Vector3(1.2, 6.78, 0.0)
+const PENDANT_HEAD := Vector3(1.2, 5.40, 0.0)
+const STYLED_LAMP_HEADS := {
+	"bent_arm": [BENT_ARM_HEAD],
+	"single_pendant": [PENDANT_HEAD],
+	"double_pendant": [PENDANT_HEAD, Vector3(-PENDANT_HEAD.x, PENDANT_HEAD.y, 0.0)],
+}
+
+
+## A slender street pole with a curved arm and an oval head.
+func _bent_arm_lamp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#30363a")
+	_fixture_course(st, Vector3.ZERO, 0.0, 0.28, 0.10, 0.076, 6, iron)
+	_fixture_course(st, Vector3.ZERO, 0.28, 6.0, 0.076, 0.045, 6, iron)
+	var arm: Array[Vector3] = [Vector3(0, 5.98, 0), Vector3(0.07, 6.34, 0),
+		Vector3(0.25, 6.60, 0), Vector3(0.53, 6.76, 0), Vector3(0.84, 6.82, 0), BENT_ARM_HEAD]
+	for i in arm.size() - 1:
+		_strand(st, arm[i], arm[i + 1], 0.081, iron)
+	_fixture_course(st, BENT_ARM_HEAD, -0.06, -0.03, 0.13, 0.16, 8, LAMP_HEAD, false, 2.0)
+	_fixture_course(st, BENT_ARM_HEAD, -0.03, 0.10, 0.16, 0.12, 8, iron, true, 2.0)
+	return _mark_head(st.commit())
+
+
+## Black cast-iron post with one or two pendants on open scroll brackets.
+func _pendant_lamp_mesh(paired: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#242a29")
+	_fixture_course(st, Vector3.ZERO, 0.0, 0.20, 0.23, 0.22, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 0.20, 0.83, 0.22, 0.12, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 0.83, 4.97, 0.10, 0.064, 6, iron)
+	_fixture_course(st, Vector3.ZERO, 4.97, 5.16, 0.106, 0.11, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 5.16, 6.05, 0.074, 0.045, 6, iron, true)
+	for side: float in ([1.0, -1.0] if paired else [1.0]):
+		var mirror := Vector3(side, 1, 1)
+		var head := PENDANT_HEAD * mirror
+		var arch: Array[Vector3] = [Vector3(0, 5.64, 0), Vector3(0.26, 5.93, 0), Vector3(0.65, 6.04, 0),
+			Vector3(1.04, 5.92, 0), Vector3(1.20, 5.71, 0), Vector3(1.20, 5.60, 0)]
+		var scroll: Array[Vector3] = [Vector3(0, 5.26, 0), Vector3(0.35, 5.31, 0), Vector3(0.61, 5.47, 0),
+			Vector3(0.65, 5.67, 0), Vector3(0.53, 5.77, 0), Vector3(0.39, 5.71, 0), Vector3(0.41, 5.60, 0)]
+		for i in arch.size() - 1:
+			_strand(st, arch[i] * mirror, arch[i + 1] * mirror, 0.062, iron)
+		for i in scroll.size() - 1:
+			_strand(st, scroll[i] * mirror, scroll[i + 1] * mirror, 0.041, iron)
+		_fixture_course(st, head, -0.22, -0.16, 0.09, 0.127, 6, iron)
+		_fixture_course(st, head, -0.16, 0.15, 0.127, 0.184, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.15, 0.26, 0.20, 0.08, 6, iron, true)
+	return _mark_head(st.commit())
+
+
+func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows: Array[Color]) -> void:
+	for kind: String in STYLED_LAMP_HEADS:
+		var spots: Array[Transform3D] = []
+		var lamp_glows: Array[Color] = []
+		for at: Vector2 in fixtures:
+			var fixture: Array = fixtures[at]
+			if fixture[1] != kind:
+				continue
+			var t := Transform3D(Basis(Vector3.UP, float(fixture[0])), Vector3(at.x, street_height(at.x, at.y), at.y))
+			spots.append(t)
+			var first: Vector3 = t * (STYLED_LAMP_HEADS[kind][0] as Vector3)
+			var glow := WARM_GLOW if _warm_at(first.x, first.z) else LED_GLOW
+			lamp_glows.append(glow)
+			for head: Vector3 in STYLED_LAMP_HEADS[kind]:
+				heads.append(Transform3D(Basis(), t * head))
+				glows.append(glow)
+		for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], lamp_glows):
+			mmi.add_to_group(SMALL_CASTERS, true)
 
 
 func _build_street_furniture() -> void:
@@ -12925,10 +13001,16 @@ func _build_street_furniture() -> void:
 	var kp: Array[Transform3D] = []
 	var kp_glows: Array[Color] = []
 	var kp_segs := _street_segments(KP_STREET)
+	var fixtures := {}
+	var styles: Array = data.get("lamp_fixtures", [])
+	for i in range(0, styles.size() - 3, 4):
+		fixtures[Vector2(styles[i], styles[i + 1])] = [styles[i + 2], styles[i + 3]]
 	var list: Array = data.get("lamps", [])
 	for i in range(0, list.size() - 1, 2):
 		var x := float(list[i])
 		var z := float(list[i + 1])
+		if fixtures.has(Vector2(x, z)):
+			continue
 		if FirstScene.on_pasaz(Vector2(x, z)):
 			continue  # first_scene.gd's Y mast stands here
 		if Landmarks.mk_covers(Vector2(x, z), 1.0):
@@ -13004,6 +13086,7 @@ func _build_street_furniture() -> void:
 		heads.append(Transform3D(Basis(), t * KP_HEAD))
 	glows.append_array(lantern_glows)
 	glows.append_array(kp_glows)
+	_place_styled_lamps(fixtures, heads, glows)
 	_place_mdm_candelabras(heads, glows)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
@@ -13026,11 +13109,16 @@ func _build_street_furniture() -> void:
 	# the shape is models.gd's parked_mesh(), a small saloon like the traffic's).
 	spots = []
 	var paints: Array[Color] = []
+	var authored := {}
+	var bays: Array = data.get("parked_authored", [])
+	for i in range(0, bays.size() - 1, 2):
+		authored[Vector2(bays[i], bays[i + 1])] = true
 	list = data.get("parked", [])
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
-		if _parked_blocked(x, z) or not HouseTypes.keeps_parked(Vector2(x, z)):
+		var at := Vector2(x, z)
+		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
 		paints.append(Color(CAR_PAINT[int(list[i + 3]) % CAR_PAINT.size()]))
@@ -14341,11 +14429,15 @@ func _build_landmark_signs(marks) -> void:
 		var word: String = sign[0]
 		var t := Neon.place(word, sign[1], sign[2])
 		var k: float = sign[3]
-		t.basis = Basis(t.basis.x * k, t.basis.y * k, t.basis.z)
-		t.origin = sign[1] + Vector3.UP * (t.basis.y.length() * 0.5) + (sign[2] as Vector3).normalized() * 0.4
+		var style := float(sign[5]) if sign.size() > 5 else 2.0
+		var panel := style == Neon.LANTERN_PANEL
+		var width := Neon.ROW_H * Neon.PIXEL if panel else t.basis.x.length()
+		var depth := 0.0 if panel else 0.4
+		t.basis = Basis(t.basis.x.normalized() * width * k, t.basis.y * k, t.basis.z)
+		t.origin = sign[1] + Vector3.UP * (t.basis.y.length() * 0.5) + t.basis.z * depth
 		spots.append(t)
 		colours.append(sign[4])
-		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, 2.0, 0.0))
+		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, style, 0.0))
 	var holder := Node3D.new()
 	holder.name = "LandmarkSigns"
 	_out.add_child(holder)

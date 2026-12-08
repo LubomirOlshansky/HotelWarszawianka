@@ -114,8 +114,10 @@ MAP = os.path.join(ROOT, "game", "map")
 # 100 m seam band; tools/graft_proof.py), so trees3d 308982 and trees3d_crown 51497 (OSM and GUGiK
 # crowns, 6 values a tree), pois 5053, parked 21492, surfaces 1617, markings 13110, symbols 3824 and
 # lamps 11560. Before: the line above.
-EXPECTED = {"trees3d": 308982, "pois": 5053, "trees3d_crown": 51497, "parked": 21492,
-            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11560}
+# Frascati street furniture (2026-12-08): nine photo-matched masts replace three mapped ones.
+# Nineteen kerb bays replace two parked cars inside the office grounds.
+EXPECTED = {"trees3d": 308982, "pois": 5053, "trees3d_crown": 51497, "parked": 21560,
+            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km

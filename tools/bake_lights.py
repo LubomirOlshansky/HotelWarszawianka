@@ -7,6 +7,7 @@ ground, facade and tree shaders add it as emission when the lights are on, so
 Usage: python3 -I tools/bake_lights.py game/map
 
 Reads  game/map/centrum.json (lamps, roads, paths, buildings), game/map/lod2.json (footprints)
+       and game/data/mdm_shop_lights.json (oriented shop fronts and arcade depths)
 Writes game/map/lights.bin (uint32 width, uint32 height, float32 x0, z0, metres per pixel,
        then width*height pairs of bytes: warm, neutral; 160 = full brightness, so
        overlapping pools have headroom up to 255; then uint32 n and n triples of
@@ -25,6 +26,8 @@ import math
 import os
 import struct
 import sys
+from pathlib import Path
+from time import perf_counter
 
 PX = 1.0             # metres per pixel (matches ao.bin)
 RADIUS = {"sodium": 15.0, "led": 12.0}
@@ -35,6 +38,12 @@ STEP = 0.5           # ray march step, metres
 SINK = 1.5           # light reaches this far into a wall (lights the facade's own pixels)
 SCALE = 160.0        # byte value of brightness 1.0
 NEUTRAL_STREETS = {"Krakowskie Przedmieście"}  # named streets on the neutral-white channel (C2)
+# Keep the square's historic pastorałki on the warm-white channel. Their small
+# pools leave the church and the shop displays legible beyond the pavements.
+PLAC_TRZECH_KRZYZY = (-100.0, 590.0)
+PLAC_TRZECH_KRZYZY_REACH = 100.0
+PASTORAL_RADIUS = 12.5
+PASTORAL_PEAK = 0.78
 BRIDGE_SPACING = 34.0  # metres between the lamps added along bridges
 ROAD_KINDS = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
               "residential", "living_street", "unclassified", "service"}
@@ -392,6 +401,201 @@ def stadium_lamps(osm, lamps, blocked, taken):
     return out
 
 
+def paint_shop_spill(warm, w, h, x0, z0, blocked):
+    """Feather the shop bands across the footway in the existing warm channel."""
+    source = Path(__file__).resolve().parents[1] / "game/data/mdm_shop_lights.json"
+    fronts = json.loads(source.read_text(encoding="utf-8"))
+    start = perf_counter()
+    reach = 7.0
+    for ax, az, bx, bz, recess in fronts.values():
+        length = math.hypot(bx - ax, bz - az)
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        pad = reach + 1.0
+        i0 = max(0, math.floor((min(ax, bx) - pad - x0) / PX))
+        i1 = min(w, math.ceil((max(ax, bx) + pad - x0) / PX))
+        j0 = max(0, math.floor((min(az, bz) - pad - z0) / PX))
+        j1 = min(h, math.ceil((max(az, bz) + pad - z0) / PX))
+        for j in range(j0, j1):
+            z = z0 + (j + 0.5) * PX
+            for i in range(i0, i1):
+                x = x0 + (i + 0.5) * PX
+                along = (x - ax) * ux + (z - az) * uz
+                across = (z - az) * ux - (x - ax) * uz
+                if not (0.0 < along < length and -recess - 0.25 < across < reach):
+                    continue
+                # Mapped footprints include the arcade roofs. Their open floors are within
+                # the surveyed recess; ordinary shop spill stays outside mapped solid walls.
+                if across >= 0.0 and blocked(x, z):
+                    continue
+                end = min(1.0, along / 2.5, (length - along) / 2.5)
+                falloff = 1.0 - (max(0.0, across) / reach) ** 2
+                # The facade shader samples 1.2 m from the wall. Keep the stronger
+                # street-side wash beyond that sample so it stays at pavement level.
+                pavement = min(1.0, (max(0.0, across) / 2.9) ** 2)
+                edge = 0.82 if across < 0.0 and recess > 0.0 else 0.18 + 0.82 * pavement
+                at = j * w + i
+                spill = 0.77 * end * edge * falloff * falloff
+                warm[at] = max(warm[at], spill)
+    print(f"shop spill: {len(fronts)} MDM frontages in {perf_counter() - start:.3f} s")
+
+
+# Lit shop fronts (night-drive reel, F 2026-12-07): at night the high streets' ground floors read
+# by the light of their shop windows on the pavement, not only by the lamps. Along the named
+# streets below, the bake finds the building line on the street's outer side (a one-way
+# carriageway's right, both sides of a two-way street), splits it into SHOP_UNIT-metre shop units,
+# lights a share of them (a hash of the unit, so the same shops every bake), and adds a soft warm
+# spill in front of each lit unit to the warm channel. The building shader's lamp wash samples the
+# map 1.2 m out from a wall (building.gdshader), so the same spill lights the ground floor itself.
+# No lamp, no node, no draw call: one more pattern in the texture the ground already reads.
+# street -> share of shop units lit (Aleje Ujazdowskie is mostly villas and embassies: fewer).
+SHOP_STREETS = {"Marszałkowska": 0.8, "Aleje Jerozolimskie": 0.75, "Aleje Ujazdowskie": 0.4}
+SHOP_UNIT = 6.5       # metres of frontage a shop unit
+SHOP_WIDE = 4.6       # ...of which the lit window (the rest is pier, doorway, a dark unit's edge)
+SHOP_REACH = 24.0     # the building line is looked for up to this far past the kerb (wide pavements)
+SHOP_DEPTH = 3.4      # the spill's fall-off from the wall, metres (exp(-(d / depth)^2))
+SHOP_PEAK = 2.0       # its brightness at the wall foot (1 = a street lamp's core)
+SHOP_STEP = 0.5
+
+
+def shop_hash(a, b):
+    """A stable hash in [0, 1) of a unit (street index, unit index): the same shops lit every bake."""
+    v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return v - math.floor(v)
+
+
+def shop_fronts(roads, blocked, decks):
+    """The lit shop windows' wall feet: a list of (x, z, nx, nz) every metre of a lit unit's window,
+    (nx, nz) pointing from the wall out to the street."""
+    out = []
+    for ri, r in enumerate(roads):
+        share = SHOP_STREETS.get(r.get("name") or "")
+        if share is None or r.get("bridge") or r.get("dk") is not None or r.get("tn") is not None:
+            continue
+        pts = list(zip(r["p"][0::2], r["p"][1::2]))
+        shift = float(r.get("c", 0.0))
+        kerb = float(r.get("w", 7.0)) * 0.5
+        sides = (1.0,) if r.get("oneway") else (1.0, -1.0)
+        for side in sides:
+            run = 0.0
+            for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+                seg = math.hypot(bx - ax, bz - az)
+                if seg < 0.01:
+                    continue
+                dx, dz = (bx - ax) / seg, (bz - az) / seg
+                nx, nz = -dz * side, dx * side
+                t = (1.0 - math.fmod(run, 1.0)) % 1.0
+                while t < seg:
+                    s = run + t
+                    unit = math.floor(s / SHOP_UNIT)
+                    within = s - unit * SHOP_UNIT
+                    if abs(within - SHOP_UNIT * 0.5) <= SHOP_WIDE * 0.5 and shop_hash(ri * 2 + (side > 0), unit) < share:
+                        x, z = ax + dx * t, az + dz * t
+                        d = kerb + shift * side
+                        foot = None
+                        while d < kerb + SHOP_REACH:
+                            px, pz = x + nx * d, z + nz * d
+                            if blocked(px, pz):
+                                foot = (px - nx * SHOP_STEP, pz - nz * SHOP_STEP)
+                                break
+                            d += SHOP_STEP
+                        if foot is not None and not decks.at(*foot):
+                            out.append((foot[0], foot[1], -nx, -nz))
+                    t += 1.0
+                run += seg
+    return out
+
+
+# Lamps under the viaducts (night-drive reel, F 2026-12-07: Kruczkowskiego under the Al.
+# Jerozolimskie viaduct read as a black hole). The light map is flat: the deck's own lamps fill its
+# pixels, so the ground shader gives the ground under a deck none of them (ground.gdshader
+# under_deck). The street under a deck gets its own lamps instead, hung under the slab: a pool every
+# UNDER_SPACING along each street stretch with more than UNDER_AIR of air over it. They are not in
+# this map: bake_water.py writes them into the surface map's G byte on dry ground under a deck (G is
+# the river's flow, read only on the river), and the ground shader reads them only under a deck.
+UNDER_KINDS = STREET_KINDS | {"service", "living_street"}
+UNDER_AIR = 4.0       # metres of air between the street and the deck's road over it
+UNDER_SPACING = 12.0  # metres between the lamps along the street
+UNDER_MIN = 6.0       # a stretch under a deck shorter than this gets none (a footbridge's shade)
+UNDER_RADIUS = 10.0
+UNDER_PEAK = 0.9
+
+
+def under_deck_lamps(roads, decks, terrain):
+    """(x, z) of the lamps under the viaducts: along every ground street (UNDER_KINDS; no bridge,
+    deck or tunnel way) the stretches whose centre line has a deck's road more than UNDER_AIR
+    over it, a lamp every UNDER_SPACING, the first half a spacing in (one in the middle of a
+    short stretch)."""
+    def covered(x, z):
+        g = terrain.terrain(x, z)
+        return any(hd > g + UNDER_AIR for hd, _, _ in decks.at(x, z))
+    out = []
+    for r in roads:
+        if r["k"] not in UNDER_KINDS or r.get("bridge") or r.get("dk") is not None or r.get("tn") is not None:
+            continue
+        pts = list(zip(r["p"][0::2], r["p"][1::2]))
+        run = []   # the current stretch under a deck, points a metre apart
+
+        def close(run):
+            n = len(run)
+            if n < UNDER_MIN:
+                return
+            k = max(1, int(n // UNDER_SPACING))
+            first = (n - (k - 1) * UNDER_SPACING) * 0.5
+            for m in range(k):
+                out.append(run[min(n - 1, int(first + m * UNDER_SPACING))])
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            seg = math.hypot(bx - ax, bz - az)
+            t = 0.0
+            while t < seg:
+                x, z = ax + (bx - ax) * t / seg, az + (bz - az) * t / seg
+                if covered(x, z):
+                    run.append((x, z))
+                elif run:
+                    close(run)
+                    run = []
+                t += 1.0
+        if run:
+            close(run)
+    return out
+
+
+def under_deck_light(map_dir, x0, z0, w, h, px):
+    """The lamps under the viaducts at the surface map's grid (w x h texels of px metres from
+    x0, z0): one byte a texel, 160 = one lamp's full brightness as in lights.bin; 0 off the
+    ground under a deck. Returns (bytes, number of lamps)."""
+    osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_roads
+    terrain = check_roads.Map(map_dir)
+    decks = terrain.decks
+    lamps = under_deck_lamps(osm["roads"], decks, terrain)
+    val = {}
+    for (lx, lz) in lamps:
+        i0 = max(0, int((lx - UNDER_RADIUS - x0) / px))
+        i1 = min(w - 1, int((lx + UNDER_RADIUS - x0) / px) + 1)
+        j0 = max(0, int((lz - UNDER_RADIUS - z0) / px))
+        j1 = min(h - 1, int((lz + UNDER_RADIUS - z0) / px) + 1)
+        for j in range(j0, j1 + 1):
+            zc = z0 + (j + 0.5) * px
+            for i in range(i0, i1 + 1):
+                xc = x0 + (i + 0.5) * px
+                r = math.hypot(xc - lx, zc - lz)
+                if r >= UNDER_RADIUS:
+                    continue
+                q = 1.0 - (r / UNDER_RADIUS) ** 2
+                k = j * w + i
+                val[k] = val.get(k, 0.0) + UNDER_PEAK * (0.7 * q * q + 0.3 * math.exp(-(r / 3.2) ** 2))
+    out = bytearray(w * h)
+    for k, v in val.items():
+        i, j = k % w, k // w
+        xc, zc = x0 + (i + 0.5) * px, z0 + (j + 0.5) * px
+        g = terrain.terrain(xc, zc)
+        # Only the ground with a deck over it: the pool stops at the slab's edge, as its shade does.
+        if any(hd > g + UNDER_AIR for hd, _, _ in decks.at(xc, zc)):
+            out[k] = min(255, int(v * SCALE + 0.5))
+    return out, len(lamps)
+
+
 def main(map_dir):
     osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
     lod2 = json.load(open(os.path.join(map_dir, "lod2.json")))
@@ -439,11 +643,20 @@ def main(map_dir):
     warm = [0.0] * (w * h)
     cold = [0.0] * (w * h)
     lamps = osm.get("lamps", [])
+    fixtures = osm.get("lamp_fixtures", [])
+    styled = {(float(x), float(z)): (float(a), kind)
+              for x, z, a, kind in zip(fixtures[::4], fixtures[1::4], fixtures[2::4], fixtures[3::4])}
     # (x, z, arm angle, kind or None): mapped lamps turn their arm by position (as
     # map_builder.gd does); bridge lamps lean over the carriageway, all sodium.
     todo = []
     for n in range(0, len(lamps) - 1, 2):
         px, pz = float(lamps[n]), float(lamps[n + 1])
+        if (px, pz) in styled:
+            a, kind = styled[(px, pz)]
+            todo.append((px, pz, a, "sodium"))
+            if kind == "double_pendant":
+                todo.append((px, pz, a + math.pi, "sodium"))
+            continue
         a = math.fmod(px * 0.37 + pz * 0.11, math.tau)
         todo.append((px, pz, a + math.tau if a < 0 else a, None))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -517,9 +730,14 @@ def main(map_dir):
             # service way nearer to it doesn't decide), sodium on a street that carries a bridge.
             named = near if near[1] else roads.nearest(px, pz, named=True)
             kind = "led" if street_is_led(named[1] if named is not None and named[0] <= 14.0 else "") else "sodium"
+        pastoral = fixed is None and math.hypot(
+            px - PLAC_TRZECH_KRZYZY[0], pz - PLAC_TRZECH_KRZYZY[1]
+        ) <= PLAC_TRZECH_KRZYZY_REACH
+        if pastoral:
+            kind = "sodium"  # legacy channel name for the city's 3000 K LEDs
         counts[kind] += 1
-        radius = RADIUS[kind]
-        peak = PEAK[kind]
+        radius = PASTORAL_RADIUS if pastoral else RADIUS[kind]
+        peak = PASTORAL_PEAK if pastoral else PEAK[kind]
         target = warm if kind == "sodium" else cold
         # Map round 2 (D6): a lamp on a bridge deck lights its deck, not the river, the shoals
         # or the boulevard beside and under it 10-20 m down (the light map is flat: its pool fell
@@ -570,6 +788,35 @@ def main(map_dir):
                 v = peak * (0.7 * q * q + 0.3 * math.exp(-(r / 3.2) ** 2))
                 target[row + i] += v
 
+    # The lit shop fronts' spill (SHOP_STREETS): a strip of soft gaussians a metre apart along each
+    # lit window, falling off out into the street, kept off the buildings themselves.
+    fronts = shop_fronts(osm["roads"], blocked, decks)
+    far = SHOP_DEPTH * 2.2
+    side_w = 0.7
+    norm = 1.0 / (math.sqrt(math.pi) * side_w)   # the strip's sum of unit-spaced gaussians is ~1
+    for (fx, fz, nx, nz) in fronts:
+        i0 = max(0, int((fx - far - x0) / PX))
+        i1 = min(w - 1, int((fx + far - x0) / PX) + 1)
+        j0 = max(0, int((fz - far - z0) / PX))
+        j1 = min(h - 1, int((fz + far - z0) / PX) + 1)
+        for j in range(j0, j1 + 1):
+            zc = z0 + (j + 0.5) * PX - fz
+            row = j * w
+            for i in range(i0, i1 + 1):
+                if solid[row + i]:
+                    continue
+                xc = x0 + (i + 0.5) * PX - fx
+                out_d = xc * nx + zc * nz
+                if out_d < -0.6 or out_d > far:
+                    continue
+                lat = -xc * nz + zc * nx
+                if abs(lat) > 2.5 * side_w:
+                    continue
+                warm[row + i] += SHOP_PEAK * norm * math.exp(-(max(out_d, 0.0) / SHOP_DEPTH) ** 2 - (lat / side_w) ** 2)
+
+    # MDM's frontages after the high-street strip, with max(): they fill gaps, never stack past it.
+    paint_shop_spill(warm, w, h, x0, z0, blocked)
+
     data = bytearray(w * h * 2)
     lit = 0
     for k in range(w * h):
@@ -586,7 +833,7 @@ def main(map_dir):
         for (px, pz, a) in added:
             f.write(struct.pack("<fff", px, pz, a))
     print(f"lights {w}x{h} at {PX} m/px: {counts['sodium']} sodium, {counts['led']} LED lamps "
-          f"({n_bridge} added on bridges, {len(added) - n_bridge - len(stadium)} on unlit main streets, {len(stadium)} round the stadium), {100.0 * lit / (w * h):.1f}% of the map lit")
+          f"({n_bridge} added on bridges, {len(added) - n_bridge - len(stadium)} on unlit main streets, {len(stadium)} round the stadium), {100.0 * lit / (w * h):.1f}% of the map lit, {len(fronts)} m of lit shop windows")
 
 
 if __name__ == "__main__":
