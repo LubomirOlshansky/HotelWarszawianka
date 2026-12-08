@@ -258,8 +258,8 @@ const SKINS := [
 
 func _find_skins() -> void:
 	for t: Dictionary in SKINS:
-		if t["key"] == "wiktoria" and era in [1930, 2030]:
-			continue  # the hotel plot belongs to the reel sites in these eras
+		if t["key"] == "wiktoria" and era == 1930:
+			continue  # 1930: the hotel plot holds the Królewska houses; 2030 keeps today's Victoria (F 2026-12-08)
 		var zones: Array = []
 		if t.has("osm"):
 			# `near` picks one of several outlines that share a name (two "Pałac Branickich")
