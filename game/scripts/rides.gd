@@ -200,6 +200,7 @@ var _chat_t := 0.0
 var _detour_hold := 0.0
 var _detour_said := false
 var _route := PackedVector2Array()
+var _pickup_route_at := Vector3.INF
 var _legs: Array[Dictionary] = []
 var _leg := 0
 var _ghost = null
@@ -999,7 +1000,7 @@ func _begin() -> void:
 	_rider.rotation.y = _ride["spot_yaw"]
 	_rider.visible = true
 	_ride["pickup_eta"] = Rules.eta_for(maxf(float(_ride["away"]), 60.0))
-	# The app's line to the pin, then (once boarded) its route.
+	# The app's road path to the pickup, before adding the current endpoint.
 	var hit := _car_lane()
 	var board := Vector2(_ride["board"].x, _ride["board"].z)
 	_route = PackedVector2Array()
@@ -1009,8 +1010,8 @@ func _begin() -> void:
 		_path_to(hit[0], hit[2], _ride["p_e"], _ride["p_s"], graph.distances_to(graph.e_a[_ride["p_e"]]), _route)
 		if _flat(car.global_position, _ride["board"]) >= 60.0:
 			_legs.push_front({"node": to_node, "near": board})
-	_route.append(Vector2(_ride["pin"].x, _ride["pin"].z))
-	hud.set_minimap_route(_route, COLOUR)
+	_pickup_route_at = Vector3.INF
+	_show_pickup_route(target_position())
 	_leg = 0
 	_remove_ghost()
 	hud.toast("Kurs przyjęty: %s czeka" % _ride["name"], "Ride accepted: %s is waiting" % _ride["name"])
@@ -1035,6 +1036,16 @@ func _ended() -> void:
 	_remove_ghost()
 	_ride = {}
 	_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
+
+
+## Astra bug hunt 2026-12-07 C10: the line ends where the pickup arrow points.
+func _show_pickup_route(at: Vector3) -> void:
+	if at == _pickup_route_at:
+		return
+	_pickup_route_at = at
+	var line := _route.duplicate()
+	line.append(Vector2(at.x, at.z))
+	hud.set_minimap_route(line, COLOUR)
 
 
 func _pickup_tick(dt: float) -> void:
@@ -1062,7 +1073,9 @@ func _pickup_tick(dt: float) -> void:
 		hint = ["Stań przy pasażerze", "Pull up by the passenger"]
 	elif _ride["offset"] and (to_pin < 40.0 or to_rider < 70.0):
 		hint = ["Pinezka swoje, pasażer swoje: szukaj „!”", "The pin is here, the passenger isn't: look for the !"]
-	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target_position())),
+	var target := target_position()
+	_show_pickup_route(target)
+	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target)),
 			hint, _hold / BOARD_HOLD)
 
 

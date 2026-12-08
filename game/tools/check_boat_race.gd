@@ -100,7 +100,7 @@ class PlayMap extends WaterMap:
 
 ## The roadside path with no city colliders or lane graph on the race rig.
 class RoadsideMain extends Main:
-	func _free_car_spot(p: Vector3, _yaw: float) -> Vector3:
+	func _free_car_spot(p: Vector3, _yaw: float, _require_free := false) -> Vector3:
 		return p
 
 
@@ -216,6 +216,23 @@ func _boat(map: WaterMap) -> void:
 		b._hit(Vector2(1.0, 0.0), true)
 	if b.vel.length() < v0 * 0.6:
 		_fail("half a second along a bank leaves only %.0f%% of the speed" % (100.0 * b.vel.length() / v0))
+	# At the same X/Z separation, a hull above the other boat has no contact.
+	var other := Boat.new()
+	b.others.assign([other])
+	other.pos = p
+	b.pos = p + Vector2(0.5, 0.0)
+	b.y = 2.0
+	b.vel = Vector2(-5.0, 0.0)
+	var before := b.pos
+	b._boats()
+	if b.pos != before or b.vel != Vector2(-5.0, 0.0):
+		_fail("B-14 an airborne boat is pushed by the hull below it")
+	b.pos = before
+	b.y = other.y
+	b._boats()
+	if b.pos == before:
+		_fail("overlapping boats at the same height still collide")
+	other.free()
 	b.queue_free()
 
 
@@ -634,6 +651,8 @@ func _play(_water: WaterMap) -> void:
 	_p_classic_steering()
 	_p_player_input()
 	_p_roadside_assistance()
+	_p_finish_arch()
+	_p_boat_road_flags()
 	_p_way_out()
 	_p_pill()
 	_p_marina()
@@ -1567,3 +1586,65 @@ func _p_breaks() -> void:
 	await physics_frame
 	_ok(_r.solid_at(beside, 1.5).length() > 0.01, "a thing standing in the water pushes a hull")
 	pile.queue_free()
+
+
+## A wide finish crossing is retryable for every racer, and the race ranks crossings within a tick.
+func _p_finish_arch() -> void:
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	var last: int = _r.rings.size() - 1
+	var arch: Dictionary = _r.rings[last]
+	var yaw := float(arch["yaw"])
+	var forward := Vector2(sin(yaw), cos(yaw))
+	var centre := Vector2(arch["x"], arch["z"])
+	var beside := centre + forward.orthogonal() * (float(arch["w"]) * 0.5 + 10.0)
+	var rival: Boat = _r.boats[1]
+	var racer: Dictionary = _r.racers[1]
+	racer["next"] = last
+	racer["prev"] = beside - forward
+	rival.place(beside + forward, yaw)
+	rival.vel = forward * 16.0
+	_r._check_rings(1)
+	_ok(int(racer["next"]) == last and not bool(racer["finished"]) and int(racer["misses"]) == 0,
+			"B-18 a rival that misses the finish loses its chance to retry the arch")
+	for step in roundi(12.0 / STEP):
+		if bool(racer["finished"]):
+			break
+		_r._race_tick(STEP)
+	_ok(bool(racer["finished"]), "B-18 the rival finishes on the retry")
+
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	# Both boats cover at least 0.2 m on this tick. The rival reaches the line first.
+	for k in [0, 1]:
+		var b: Boat = _r.boats[k]
+		var offset := forward.orthogonal() * (-3.0 if k == 0 else 3.0)
+		b.place(centre + offset - forward * (0.20 if k == 0 else 0.04), yaw)
+		b.others = []
+		b.vel = forward * 21.0
+		_r.racers[k]["next"] = last
+	_r._race_tick(STEP)
+	_ok(_r.last_result().get("place", 0) == 2 and _r._finish_order.slice(0, 2) == [1, 0],
+			"B-19 a rival crossing earlier in the same tick ranks behind the player (order %s)" % [_r._finish_order])
+
+
+## Only road driving contributes the obstacle fed to trams and street traffic.
+func _p_boat_road_flags() -> void:
+	_rig()
+	var game := Main.new()
+	game.car = Main.Car.new()
+	_pw.add_child(game.car)
+	game.boat_race = _r
+	game.traffic = Main.Traffic.new()
+	game.trams = Main.Trams.new()
+	game.rivals = Main.Rivals.new()
+	game._feed_life(Vector3.ZERO)
+	_ok(game.traffic.player_on_road and game.trams.player_on_road, "driving to the pontoon still affects road traffic")
+	_r.board()
+	game._feed_life(Vector3.ZERO)
+	_ok(not game.traffic.player_on_road and not game.trams.player_on_road,
+			"B-20 a boat under a bridge is still a road obstacle for traffic and trams")
+	for node: Node in [game.traffic, game.trams, game.rivals, game]:
+		node.free()

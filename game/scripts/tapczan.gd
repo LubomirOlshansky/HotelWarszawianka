@@ -27,6 +27,7 @@ extends "res://scripts/activity.gd"
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m.
 
 const Room := preload("res://scripts/tapczan_room.gd")
+const Sim := preload("res://scripts/pong_sim.gd")
 const Tipsy := preload("res://scripts/tipsy.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
@@ -232,16 +233,16 @@ func _begin() -> void:
 	_log("in")
 
 
-func _on_pong(won: bool, stake: int, drinks: int) -> void:
+func _on_pong(result: int, stake: int, drinks: int) -> void:
 	tipsy.add(drinks)
 	var before := int(wallet.get("zl")) if wallet != null else 0
-	if won and stake > 0 and wallet != null:
+	if result == Sim.ME and stake > 0 and wallet != null:
 		wallet.pay(stake, 5, "pong")
 		_pong_won += stake
 	# Chair race PR 3b: a game against the open-space crew is how they meet you; chair_race.gd's COTAM invite follows.
 	if room.last_rival() == "office" and wallet != null and wallet.has_method("keep_set"):
 		wallet.keep_set("tapczan_office_played", 1)
-	_log("pong paid: %s vs %s, stake %d, wallet %d -> %d" % ["won" if won else "lost", room.last_rival(), stake,
+	_log("pong paid: %s vs %s, stake %d, wallet %d -> %d" % [Sim.RESULT_NAMES[result], room.last_rival(), stake,
 			before, int(wallet.get("zl")) if wallet != null else 0])
 
 

@@ -10,6 +10,22 @@ extends SceneTree
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Main := preload("res://scripts/main.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+
+
+class LookGame extends Main:
+	func _ready() -> void:
+		pass
+
+
+class LookHud extends CanvasLayer:
+	var gas := false
+
+	func stick_active() -> bool:
+		return false
+
 
 var _problems := 0
 
@@ -101,9 +117,40 @@ func _init() -> void:
 
 	_saves()
 	_wiring()
+	_finish.call_deferred(size)
+
+
+func _finish(size: float) -> void:
+	_cancel_look()
 	if _problems == 0:
 		print("check_camera: OK (35-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
 	quit(0 if _problems == 0 else 1)
+
+
+## A pedal pressed during a queued look releases the sector priorities that look requested.
+func _cancel_look() -> void:
+	var game := LookGame.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game.hud = LookHud.new()
+	game.add_child(game.hud)
+	game.streamer = SectorStreamer.new()
+	game.add_child(game.streamer)
+	game.streamer.map = MapBuilder.new()
+	game.streamer.add_child(game.streamer.map)
+	var key := Vector2i(3, 0)
+	game.streamer.keys.append(key)
+	game.streamer._state[key] = {"s": SectorStreamer.QUEUED}
+	var other := Vector2i(-5, -5)
+	game.streamer._add_expect({other: 0.0}, 10.0, 0)
+	game._queue_look(Vector3.ZERO, Vector3(1720, 0, 200))
+	_expect(game.streamer.expected_keys().has(key), "D12 the queued look requested its target sector")
+	game.hud.gas = true
+	game._look_frame()
+	_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),
+			"D12 pressing gas cancelled the look but kept its sector requests alive")
+	_expect(game.streamer.expected_keys().has(other), "D12 cancelling a look preserves unrelated requests")
+	game.free()
 
 
 ## Saves: Obraz's old 40° and 50° (players who wanted more road ahead) start on the rising chase once;

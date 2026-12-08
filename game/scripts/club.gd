@@ -134,6 +134,8 @@ var yaw := YAW
 var people: Array = []
 var danced := 0
 var streak := 0
+var _last_dance_beat := 0
+var _last_dance_t := -INF
 var title_pl := "SMOŁA"
 var title_en := "SMOŁA"
 ## Where one is: "sala" (the room) or "patio".
@@ -756,7 +758,6 @@ func enter(world: Node3D, pl: String, en: String, mordor: int) -> void:
 	title_en = en
 	_title.text = "%s · %s" % [Lang.pick(pl, en), Lang.pick("w środku", "inside")]
 	danced = 0
-	streak = 0
 	_red_in = _rng.randf_range(RED_GAP.x, RED_GAP.y)
 	inside = true
 	_mordor_i = mordor
@@ -800,6 +801,8 @@ func go_sala() -> void:
 
 func _go(where: String) -> void:
 	area = where
+	streak = 0
+	_last_dance_t = -INF
 	var patio := where == "patio"
 	centre = (PATIO_AT if patio else PLACE) + Vector3(0, 1.2, 0)
 	view_size = PATIO_VIEW if patio else VIEW
@@ -1201,13 +1204,26 @@ func crowd_group() -> String:
 	return "club_crowd"
 
 
-## TAŃCZ: a tap near a beat keeps the streak, else it starts again; STREAK in a row pays.
+## Astra bug hunt 2026-12-07 E18: STREAK consecutive beats pay, with one tap credited per beat.
 func _on_dance() -> void:
-	var off := beat_offset(_beat_time(), _bpm())
-	if off <= BEAT_WINDOW:
-		streak += 1
-	else:
+	var t := _beat_time()
+	var bpm := _bpm()
+	if beat_offset(t, bpm) > BEAT_WINDOW:
 		streak = 0
+		return
+	var beat := roundi(t * bpm / 60.0)
+	var step := beat - _last_dance_beat
+	if _music != null and _music.playing:
+		step = posmod(step, roundi(_music.stream.get_length() * bpm / 60.0))
+	if _clock - _last_dance_t > 60.0 / bpm + 2.0 * BEAT_WINDOW:
+		streak = 0  # enough time to miss a beat, even if playback has looped to the same one
+	elif step == 0:
+		return
+	elif step != 1:
+		streak = 0
+	_last_dance_beat = beat
+	_last_dance_t = _clock
+	streak += 1
 	if streak >= STREAK:
 		streak = 0
 		if danced < DANCE_MAX and wallet != null:

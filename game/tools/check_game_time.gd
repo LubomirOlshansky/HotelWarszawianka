@@ -23,6 +23,10 @@ const Fakes := preload("res://tools/fakes.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ClockDial := preload("res://scripts/clock_dial.gd")
 const FullMap := preload("res://scripts/full_map.gd")
+const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Shots := preload("res://scripts/camera_shots.gd")
 
@@ -126,6 +130,12 @@ func _game_clock() -> void:
 	t.next()
 	_expect(t.look_mode() == TimeOfDay.DUSK, "N after the day is not the dusk")
 	_expect(GameTime.jump(t, null, 21.0) and absf(float(t.local_clock()["hour"]) - 21.0) < 0.02, "the jump does not move the game clock")
+	for date: int in [20260329, 20261025]:
+		t._game_utc = TimeOfDay.warsaw_to_utc("23:50", date - 1)
+		GameTime.jump(t, null, 7.0)
+		c = t.local_clock()
+		_expect(int(c["weekday"]) == 7 and is_equal_approx(float(c["hour"]), 7.0),
+				"D20 jump across DST on %d requested 07:00, landed at %02d:00" % [date, int(c["hour"])])
 	# The watch: noon at the top, 6:00 left, quarter hours.
 	_expect(is_equal_approx(ClockDial.hour_at(Vector2(0, -50)), 12.0) and is_equal_approx(ClockDial.hour_at(Vector2(-50, 0)), 6.0)
 			and is_equal_approx(ClockDial.hour_at(Vector2(0, 50)), 0.0), "the watch's hours are wrong")
@@ -141,7 +151,35 @@ func _game_clock() -> void:
 	var dial := fm.find_child("clock_dial", true, false)
 	_expect(fm._picker.visible and dial != null and absf(float(dial.hour) - 14.0) < 0.05 and dial.day_name.size() == 2,
 			"the map's watch did not open on 14:00 with the weekday")
+	var main := Main.new()
+	main.car = CharacterBody3D.new()
+	root.add_child(main.car)
+	main.hud = Hud.new()
+	root.add_child(main.hud)
+	main.hud.full_map = fm
+	main.tod = t
+	main.stories = StoryQuests.new()
+	main.stories.clock = func() -> Array: return [t.local_clock()["hour"], t.local_clock()["weekday"]]
+	main.stories.defs = [{"id": "watch_test", "pl": "Wieczór", "en": "Evening", "who": ["Ada", "Ada"],
+			"at": Vector2(100, 0), "hours": Vector2(17, 22)}]
+	main._fill_map_list(main._quest_entries())
+	main._wire_full_map()
+	fm.open_screen("stories", "story_watch_test")
+	var row: Dictionary = fm._screen.picked()
+	_expect(row.get("id") == "story_watch_test" and row.get("sub", ["", ""])[1].contains("17:00"),
+			"C16 setup: the chapter is closed at 14:00")
+	fm.close_screen()
 	fm._hour_picked(17.5)
+	fm.open_screen("stories", "story_watch_test")
+	row = fm._screen.picked()
+	_expect(row.get("id") == "story_watch_test" and row.get("sub", ["", ""])[1].begins_with(QuestBook.words("v_open")[1]),
+			"C16: QUESTS still shows the chapter closed after the watch moves into its hours")
+	fm._screen.close()
+	main.car.free()
+	main.stories.free()
+	main.hud.full_map = null
+	main.hud.free()
+	main.free()
 	_expect(absf(float(t.local_clock()["hour"]) - 17.5) < 0.02 and fm._clock_btn.text.ends_with("17:30"), "the watch did not move the clock to 17:30")
 	fm._time_tapped(TimeOfDay.DAWN)
 	_expect(t.look_mode() == TimeOfDay.DAWN, "the map's Dawn did not make the dawn")

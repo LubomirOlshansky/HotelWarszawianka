@@ -140,6 +140,18 @@ func _check_clock() -> void:
 				"%s --clock %s: %s (want %s, day %d)" % [row[0], row[1], lc, row[2], row[3]])
 	var later := TimeOfDay.look_clock("Night", 0.5, 1.0)
 	_expect(absf(float(later["hour"]) - 1.5) < 0.001, "the clock runs on: %s" % later)
+	var c := Crowds.new()
+	var now := {"hour": 23.83, "weekday": 5}
+	c.clock = func() -> Dictionary: return now
+	c.tick(0.5)
+	var night := c._night_key
+	now.merge({"hour": 0.17, "weekday": 6}, true)
+	c.tick(0.5)
+	_expect(c._night_key == night, "D21 the once-a-night dialogue key changed at midnight (%d to %d)" % [night, c._night_key])
+	now["hour"] = 23.83
+	c.tick(0.5)
+	_expect(c._night_key != night, "D21 the next evening needs a fresh dialogue key")
+	c.free()
 
 
 # 2-3. -----------------------------------------------------------------------------------------

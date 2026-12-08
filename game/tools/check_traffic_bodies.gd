@@ -39,6 +39,10 @@ class LandingMap extends Fakes.FlatMap:
 		return 0.0
 
 
+	func nearest_dry(x: float, z: float) -> Vector2:
+		return Vector2(x, z)
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -134,6 +138,7 @@ func _run() -> void:
 			problems.append("4: a body keeps its layer with the player off the road")
 			break
 	_landing_spot(traffic)
+	await _blocked_tow()
 	_stacked_roads(traffic)
 	if verbose:
 		print("traffic bodies: %.1f µs a step" % (float(usec) / (60 * SECONDS)))
@@ -209,3 +214,37 @@ func _stacked_roads(traffic: Traffic) -> void:
 	traffic._bodies_step(0.0)
 	if not traffic._body_driver.has(beside):
 		problems.append("D05 twelve cars below the viaduct took every collider from the car on the deck")
+
+
+## A 2 m alley fits the 1.8 m car but none of the 2.2 m clearance boxes. The junction is open.
+func _blocked_tow() -> void:
+	var game := BlockedTow.new()
+	game.car = Main.Car.new()
+	game.car.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game.car)
+	game.map = LandingMap.new()
+	game.hud = Fakes.Hud.new()
+	var obstacle := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(26.0, 2.0, 54.0)
+	for x in [-14.0, 14.0]:
+		var shape := CollisionShape3D.new()
+		shape.shape = box
+		shape.position.x = x
+		obstacle.add_child(shape)
+	root.add_child(obstacle)
+	await physics_frame
+	await physics_frame
+	game._tow_to_lane("check")
+	if game.car.global_position.distance_to(Vector3(40.0, 0.0, 0.0)) > 0.01:
+		problems.append("B-22 roadside assistance reports success at the original blocked spot")
+	for node: Node in [obstacle, game.car, game.hud, game.map, game]:
+		node.free()
+
+
+class BlockedTow extends Main:
+	func _lane_spot(at: Vector3, yaw: float) -> Array:
+		return [at, yaw]
+
+	func _node_spot(_at: Vector3) -> Array:
+		return [Vector3(40.0, 0.0, 0.0), 0.0]
