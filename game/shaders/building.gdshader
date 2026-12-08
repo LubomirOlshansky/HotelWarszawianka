@@ -62,6 +62,12 @@ uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
 varying vec3 world_pos;
 varying vec2 style;
+// UV2.x unblended (2026-12-08, the castle's street-level shot): it is the same on a triangle's three
+// corners (a mode with its parameter, or a building's style seed), but a perspective camera's
+// interpolation rounded 5.0 to 4.9999995 on some pixels, so int() read the next mode down: the
+// Clock Tower's dials (M_DIAL) speckled as polished steel, the Bazyliszek's lamp gold (M_LAMP) as
+// attic stone. The orthographic game camera never showed it. `flat` keeps the value exact.
+varying flat float style_x;
 // The roofs lane: the plane's world normal (a roof's slope and which way it falls).
 varying vec3 world_n;
 
@@ -97,6 +103,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	style = UV2;
+	style_x = UV2.x;
 }
 
 // A lit room's colour: warm most often, cool white in offices, sometimes a TV.
@@ -1273,7 +1280,7 @@ float roof_lines(float x, float period, float w) {
 }
 
 // RF1: a roof plane's material from its slope (`n`, world), the building's R4 type and seed
-// (style.x) and its aerial-photo colour (`srgb`, as the bake gave it): red or orange pitches
+// (style_x) and its aerial-photo colour (`srgb`, as the bake gave it): red or orange pitches
 // are ceramic tile courses, other pitches sheet metal with standing seams down the slope,
 // steep faces zinc; flat roofs are tar-paper strips on the slabs and dark roofs, a light
 // membrane with welded seams and gravel on offices and pale roofs, sedum where the photo is
@@ -1363,7 +1370,7 @@ void fragment() {
 	bool walls = any(bvec2(UV.x >= 0.0, UV.y > -0.5));
 	// Metres per pixel along the wall, taken here in uniform control flow (house_facade's fade).
 	float px = max(fwidth(UV.x), fwidth(UV.y));
-	int mode = style.x >= 2.0 ? int(style.x) : 0;
+	int mode = style_x >= 2.0 ? int(style_x) : 0;
 	// The lamp-light map a step out from the wall, read once for the lamp wash below and the lit
 	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
 	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
@@ -1376,16 +1383,16 @@ void fragment() {
 	float sf = smoothstep(SHOP_FRONT_ON.x, SHOP_FRONT_ON.y, lm.r);
 	if (mode > 0) {
 		bool cut;
-		col = landmark(mode, fract(style.x), col, UV, style.y, walls, world_pos, glow, cut);
+		col = landmark(mode, fract(style_x), col, UV, style.y, walls, world_pos, glow, cut);
 		if (cut) {
 			discard;
 		}
 	} else if (!walls) {
 		// Roofs: their material (RF1, docs/design/roofs.md).
-		col = roof_surface(col, COLOR.rgb, normalize(world_n), style.x);
-	} else if (all(bvec3(windows > 0.5, style.x >= 1.0, COLOR.a >= 0.75))) {
+		col = roof_surface(col, COLOR.rgb, normalize(world_n), style_x);
+	} else if (all(bvec3(windows > 0.5, style_x >= 1.0, COLOR.a >= 0.75))) {
 		// Nudged off the row boundary (a varying can land one ulp under it), then the seed back.
-		float f = (style.x - 1.0) * 16.0 + 0.004;
+		float f = (style_x - 1.0) * 16.0 + 0.004;
 		int t = clamp(int(f), 1, 15);
 		float sd = max(fract(f) - 0.004, 0.0);
 		if (t == T_OLDTOWN) {
@@ -1394,7 +1401,7 @@ void fragment() {
 			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, glow);
 		}
 	} else if (windows > 0.5) {
-		col = facade(col, UV.x, UV.y, style.x, style.y, COLOR.a < 0.75, sf, glow);
+		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
 	}
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.95;
