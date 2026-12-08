@@ -71,6 +71,8 @@ func _run() -> void:
 		elif vy_before < -4.0 or absf(r.global_position.y - 8.0) > 0.1:
 			bad.append("roof landing (sling %.0f): touch %.1f m/s, rest at y %.2f" % [sling, -vy_before, r.global_position.y])
 		r.free()
+	_map_jump(bad)
+	_notebook_height(bad)
 	if bad.is_empty():
 		print("check_heli_switch: OK")
 		quit(0)
@@ -78,3 +80,34 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_switch: " + b)
 		quit(1)
+
+
+## A move on the full map invalidates the landing check made before the move.
+func _map_jump(bad: Array[String]) -> void:
+	var main: Node = load("res://scripts/main.gd").new()
+	main.heli = Heli.new()
+	main.heli.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(main.heli)
+	main.flying = true
+	main.heli.place(Vector3(0.0, 80.0, 0.0), 0.0, Heli.CRUISE)
+	main.heli.landing = true
+	main._teleport_from_map(Vector2(50.0, 50.0))
+	if main.heli.landing:
+		bad.append("B-07 a map jump keeps a descent authorized for the old spot")
+	main.heli.free()
+	main.free()
+
+
+## Read Main's probe, then resolve the reported height against the notebook's flight limit.
+func _notebook_height(bad: Array[String]) -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var probe := source.get_slice("notes.probe = ", 1).get_slice("if flags.place_flag", 0)
+	var height_member := probe.get_slice("true, heli.", 1).get_slice(",", 0)
+	var h := Heli.new()
+	h.height_above = 10.0
+	h.above_ground = 100.0
+	var height: Variant = h.get(height_member)
+	var notebook: GDScript = load("res://scripts/notebook.gd")
+	if height == null or notebook.finds(5.0, 0.0, 0.0, true, float(height), 25.0, 25.0):
+		bad.append("A26 the notebook sees a helicopter over a tall roof as below 60 m")
+	h.free()

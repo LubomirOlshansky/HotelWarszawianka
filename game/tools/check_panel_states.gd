@@ -211,12 +211,16 @@ func _path(name: String, make: Callable, sector: Vector2i, rows: Array, timing: 
 	live = _live(ps, node)
 	_expect(live == before_live, "%s S2: after the sector left and came back the pieces are as they were (%d floats differ)" % [
 			name, _differ(live, before_live)])
+	# D10: the finish signal repeats the ready signal for the same broken panels.
+	ps.add_sector(sec)
+	await _settle(ps)
 	# S3: repair_near, then broken again and reset.
 	var stood := 0
 	for at in spots:
 		stood += soft.repair_near(at, 30.0)
 	await _settle(ps)
 	live = _live(ps, node)
+	_expect(live == baked, "D10 %s: repair after the second ready left %d floats different from baked" % [name, _differ(live, baked)])
 	_expect(stood > 0 and soft.broken_count() == 0 and live == baked,
 			"%s S3: repair_near stood %d panels up, the buffer as baked (%d floats differ, %d still broken)" % [
 			name, stood, _differ(live, baked), soft.broken_count()])

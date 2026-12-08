@@ -21,12 +21,29 @@ func _initialize() -> void:
 	_fades()
 	_timed()
 	_buses()
+	_ui_effects()
 	_sources("res://scripts")
 	await _radio()
 	for p in problems:
 		print("  PROBLEM: " + p)
 	print("mixer: %d ducks, %s" % [Sfx.DUCKS.size(), "OK" if problems.is_empty() else "PROBLEM"])
 	quit(0 if problems.is_empty() else 1)
+
+
+## Astra bug hunt 2026-12-07 D04: the ringtone and menu blips follow the Effects slider (not
+## only Master), and they never sit on SFX, which the loading hold mutes.
+func _ui_effects() -> void:
+	Sfx.setup_buses()
+	Sfx.set_levels(1.0, 1.0, 0.0)
+	if not Sfx.ui_effects_muted():
+		problems.append("D04 the interface sounds still play with Effects at zero")
+	Sfx.set_levels(1.0, 1.0, 1.0)
+	if Sfx.ui_effects_muted():
+		problems.append("D04 the interface sounds are muted with Effects up")
+	var src := FileAccess.get_file_as_string("res://scripts/sfx.gd")
+	var body := src.substr(src.find("static func _ui_player"), 1200)
+	if body.find("p.bus = &\"Master\"") < 0:
+		problems.append("D04 interface players are not on Master (the loading hold mutes SFX)")
 
 
 func _near(a: float, b: float) -> bool:

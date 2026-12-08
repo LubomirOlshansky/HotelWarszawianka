@@ -116,8 +116,6 @@ func _run() -> void:
 	# (the cases above moved the clock across hours: let those tolls finish first)
 	for k in 200:
 		cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
-		if cs._tolls_left == 0 and k > 0:
-			break
 	cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
 	var bells_before := _live_kind(cs, "bells")
 	cs.tick(rynek, {"hour": 14.0, "weekday": 5}, 0.5)
@@ -128,6 +126,18 @@ func _run() -> void:
 	if bells_before != 0 or bells_on < 1 or tolls != 1 or _live_kind(cs, "bells") != 0:
 		problems.append("the bells: %d live before 14:00, %d striking (tolls left %d after the first, want 1), %d after" % [
 				bells_before, bells_on, tolls, _live_kind(cs, "bells")])
+	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, 0.5)
+	var bell_clip: AudioStream = cs._streams["bells"]
+	var tail_ticks := ceili(bell_clip.get_length() / CitySounds.TICK)
+	var held_tail := _live_kind(cs, "bells") > 0
+	for k in range(1, tail_ticks):
+		cs.tick(rynek, {"hour": 13.0, "weekday": 5}, CitySounds.TICK)
+		held_tail = held_tail and _live_kind(cs, "bells") > 0
+	if not held_tail:
+		problems.append("D22 the last bell lost its player before the %.1f-second clip finished" % bell_clip.get_length())
+	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, CitySounds.TICK)
+	if _live_kind(cs, "bells") != 0:
+		problems.append("D22 the final bell still held its player after the clip")
 	var metro: Dictionary = {}
 	for e in cs.emitters:
 		if e["kind"] == "metro":

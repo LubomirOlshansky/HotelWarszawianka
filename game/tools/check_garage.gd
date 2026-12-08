@@ -46,6 +46,7 @@ func _run() -> void:
 	_check_paints()
 	_check_rules()
 	_check_place()
+	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
 		_check_walk(seed_value + 1)
@@ -776,3 +777,29 @@ func _check_looks() -> void:
 	w.free()
 	car.queue_free()
 	await process_frame
+
+
+## The card is kept between visits, including when the language changes between them.
+func _check_card_language() -> void:
+	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
+	root.add_child(hud)
+	var garage := Garage.new()
+	garage.hud = hud
+	garage.wallet = _wallet(119)
+	var lang: GDScript = load("res://scripts/lang.gd")
+	var before: String = lang.code
+	lang.set_code("pl")
+	garage.open_card()
+	_expect("A24 the Polish garage opens with Polish tabs", garage.card._tab_buttons["paint"].text, "LAKIER")
+	garage.close_card()
+	lang.set_code("en")
+	garage.open_card()
+	var paint: Button = garage.card._swatches["red"]
+	var paint_name: Label = paint.get_child(0).get_child(2)
+	_expect("A24 reopened garage tab after switching to English", garage.card._tab_buttons["paint"].text, "PAINT")
+	_expect("A24 reopened garage paint after switching to English", paint_name.text, Garage.PAINTS[0]["name"][1])
+	garage.close_card()
+	lang.set_code(before)
+	garage.wallet.free()
+	garage.free()
+	hud.free()

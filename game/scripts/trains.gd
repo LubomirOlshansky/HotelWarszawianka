@@ -110,6 +110,8 @@ var last_usec := 0
 ## For check_trains.gd: the stops made, [platform index, kind] per stop, and the most trains that
 ## ever held one physical track piece at once.
 var stop_log: Array[Vector2i] = []
+## Checks can retain each stop to verify which trains served each platform.
+var log_stops := false
 var most_on_a_piece := 0
 ## Railway audit (F, 2026-11-07): the trains were silent. sfx.gd (main.gd sets it): the wheels'
 ## rumble and rail-joint beats while a train runs near the player (a steel drone over it on a
@@ -1068,7 +1070,9 @@ func _move(t: Train, dt: float) -> void:
 						t.served = int(halts[k + 1])
 						t.dwell = 0.0
 						t.stops_made += 1
-						stop_log.append(Vector2i(t.served, t.kind))
+						# Astra bug hunt 2026-12-07 B-25: ordinary sessions need no stop history.
+						if log_stops:
+							stop_log.append(Vector2i(t.served, t.kind))
 						if pass_ == 0 and _term[head] == 1:
 							_turn_back(t)
 							return

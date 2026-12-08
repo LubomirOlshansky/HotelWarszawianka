@@ -142,6 +142,8 @@ var _speed := 0.0
 var _vs := 0.0
 var _move_dir := Vector2.ZERO
 var _jumped := false
+## Astra bug hunt 2026-12-07 C15: the guide and the HUD still need the jump after the line updates.
+var _arrow_jump := false
 ## The slot's route as the arrow sees it (route_track.gd), the last walk from the car (ours, every
 ## REFRESH s) and its view, and the car's distance from the route on show.
 var _main: RouteTrack
@@ -207,7 +209,8 @@ func _search(at: Vector2) -> bool:
 	_goal = at
 	_since = 0.0
 	_shown = PackedVector2Array()
-	_jumped = true  # a new goal: the arrow turns at once
+	_jumped = true
+	_arrow_jump = true
 	var hit := graph.snap(at, SNAP_M, Vector2.ZERO, true)
 	if hit.is_empty():
 		return false
@@ -238,6 +241,7 @@ func _car_tick(dt: float) -> void:
 		var step := car.distance_to(_car_prev)
 		if step > JUMP_M:
 			_jumped = true
+			_arrow_jump = true
 			_speed = 0.0
 		else:
 			_speed = lerpf(_speed, step / dt, 1.0 - exp(-dt * 4.0))
@@ -457,6 +461,7 @@ func _guide_tick(dt: float, at: Vector2) -> void:
 	_turn_arrow(car, at, dt)
 	_flips(car)
 	_to_hud(car, at, dt)
+	_arrow_jump = false
 	_jumped = false
 
 
@@ -468,7 +473,7 @@ func _turn_arrow(car: Vector2, at: Vector2, dt: float) -> void:
 	if aim == Vector2.INF or aim.distance_to(car) < 1.0:
 		return
 	var want := (aim - car).normalized()
-	if _jumped or arrow_way == Vector2.ZERO:
+	if _arrow_jump or arrow_way == Vector2.ZERO:
 		arrow_way = want
 		return
 	var rate := SLEW_ON if on_route else SLEW_OFF
@@ -585,4 +590,4 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 		dir = (s1 - s0).normalized()
 		ok = dir != Vector2.ZERO
 	hud.set_guide(ok, dir, on_route, road_m, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
-			dt, _jumped or at == Vector2.INF)
+			dt, _arrow_jump or at == Vector2.INF)
