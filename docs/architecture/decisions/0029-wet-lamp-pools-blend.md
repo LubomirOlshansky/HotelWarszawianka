@@ -1,8 +1,8 @@
 # ADR-0029: On wet roads the street lamps' pools blend smooth and their streaks lead; dry nights keep the pixel bands
 
-- Status: proposed (lands with this PR)
+- Status: proposed (lands with #1441)
 - Date: 2026-12-08
-- PRs: this PR (F's night reel, 2026-12-08)
+- PRs: #1441 (F's night reel, 2026-12-08)
 - Area: graphics
 - Owner: game/shaders/night.gdshaderinc (`lamp_pool`, its `soft` argument), game/shaders/ground.gdshader (the call and the wet streak)
 - Guards: game/tools/check_deck_surface.gd (verify step `decksurface`): lamp_pool takes `soft`, ground passes the wetness, the wet pool dims and the streak brightens
