@@ -24,6 +24,8 @@ extends Control
 ## line and offers ROUTE (its start becomes the pin) and DETAILS (the screen on that questline).
 
 signal closed
+## Astra bug hunt 2026-12-07 C16: the paused map's clock changed, so Main refreshes the quest hours.
+signal time_changed
 ## G2 (F 2026-11-23): MOJE AUTO tapped: the map closes and the car screen opens (main.gd).
 signal my_car
 ## A place became the quest pin, or a request was taken (its entry, quest_lines.gd `entry`; {}: the
@@ -227,6 +229,7 @@ var hints: Hints
 var _coach: PanelContainer
 var _did_quests := false
 var _did_hold := false
+var _coach_words_id := ""
 var _did_pin := false
 
 
@@ -363,6 +366,7 @@ func _build() -> void:
 	_note.visible = false
 	add_child(_note)
 	_coach = _card([""], [T_SUB])
+	_coach_words_id = ""
 	_coach.name = "coach"
 	_coach.visible = false
 	add_child(_coach)
@@ -520,6 +524,7 @@ func _show_time() -> void:
 func _time_tapped(mode: int) -> void:
 	if tod != null:
 		tod.set_mode(mode)
+		time_changed.emit()
 	_picker.visible = false
 	_show_time()
 	print("full map: time picked %d, now %s" % [mode, _clock_words()])
@@ -530,6 +535,7 @@ func _time_tapped(mode: int) -> void:
 func _hour_picked(hour: float) -> void:
 	if tod != null:
 		tod.set_hour(hour)
+		time_changed.emit()
 	_picker_open.text = _open_words()
 	_show_time()
 	print("full map: watch set %.2f, now %s" % [hour, _clock_words()])
@@ -1599,8 +1605,11 @@ func _place_coach() -> void:
 	_coach.visible = id != "" and _built and not _screen.visible and not _picker.visible
 	if not _coach.visible:
 		return
-	var lbl := (_coach.get_child(0) as VBoxContainer).get_child(0) as Label
-	lbl.text = Hints.words_of(id) + (" ↓" if id == "map_quests" else "")
+	# Astra bug hunt 2026-12-07 C26: the label only needs new words when the coach changes.
+	if id != _coach_words_id:
+		_coach_words_id = id
+		var lbl := (_coach.get_child(0) as VBoxContainer).get_child(0) as Label
+		lbl.text = Hints.words_of(id) + (" ↓" if id == "map_quests" else "")
 	_coach.size = _coach.get_combined_minimum_size()
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
 	var m := 8.0 * pt
@@ -1638,7 +1647,6 @@ func _start_hold(index: int, at: Vector2) -> void:
 	_hold_index = -1
 	if not on_map(to_map(at)):
 		return
-	_did_hold = true
 	var why: Array = can_teleport.call() if can_teleport.is_valid() else []
 	if not why.is_empty():
 		_say(why)
@@ -1655,6 +1663,8 @@ func _cancel_hold() -> void:
 
 
 func _finish_hold() -> void:
+	# Astra bug hunt 2026-12-07 C24: a tap, drag, or refused hold does not complete the coach.
+	_did_hold = true
 	var p := to_map(_hold_at)
 	_hold_index = -1
 	last_teleport = p

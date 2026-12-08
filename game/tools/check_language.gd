@@ -60,6 +60,7 @@ func _run() -> void:
 		await _check_panel(code)
 		await _check_title(code)
 		_check_stock(code)
+	await _check_open_card()
 	Lang.set_code(Lang.PL)
 	if problems.is_empty():
 		print("check_language: OK (pl and en: the HUD, the settings panel, the title, the credits; one language on each)")
@@ -69,6 +70,29 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_language: %d problems" % problems.size())
 		quit(1)
+
+
+## A story decision stays owned and actionable when its words change under Settings.
+func _check_open_card() -> void:
+	Lang.set_code(Lang.PL)
+	var hud := Hud.new()
+	root.add_child(hud)
+	await process_frame
+	hud.show_card("Drzwi Kemala", "Wejdź do środka.", PackedStringArray(["WEJDŹ|ENTER", "POMIŃ|SKIP"]),
+			Color.GOLD, true, "Kemal's door", "Come inside.", true)
+	hud.own_card(self)
+	hud.set_card_close(1)
+	hud.set_card_button(1, "Poczekaj", "Wait")
+	var button: Button = hud._card_buttons.get_node("button0")
+	Lang.set_code(Lang.EN)
+	hud.language_changed({})
+	if hud._card_title.text != "Kemal's door" or hud._card_body.text != "Come inside.":
+		_fail("C12/E20: the open story card keeps its Polish title or body after switching to English")
+	if hud.card_button_text(0) != "Enter" or hud.card_button_text(1) != "Wait":
+		_fail("C12/E20: the open story card keeps Polish buttons after switching to English")
+	if not hud.card_showing() or hud._card_owner != self or hud.card_close() != 1 or hud._card_buttons.get_node("button0") != button:
+		_fail("C12/E20: relabeling should keep the open card, its owner, dismiss action and button")
+	hud.free()
 
 
 func _fail(msg: String) -> void:

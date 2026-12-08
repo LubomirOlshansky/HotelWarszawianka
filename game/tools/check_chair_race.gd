@@ -215,7 +215,7 @@ func _go() -> void:
 	for part: Array in [["C9", _c9], ["C2", _c2], ["BT", _bt], ["C1", _c1], ["C8", _c8], ["C7", _c7], ["C6", _c6],
 			["C10", _c10], ["DG", _dg], ["B1", _b1], ["B2", _b2], ["B3", _b3], ["C4", _c4], ["B4", _b4], ["B8", _b8],
 			["B9", _b9], ["RB", _rb], ["B6", _b6], ["C11", _c11], ["GP", _gp], ["C13", _c13], ["B10", _b10], ["RH", _rh], ["KQ", _kq],
-			["K", _kit], ["C12", _c12], ["AH", _ah], ["SK", _sk]]:
+			["K", _kit], ["C12", _c12], ["AH", _ah], ["SK", _sk], ["D11", _touch_suspend]]:
 		if not only.is_empty() and not str(part[0]) in only:
 			continue
 		var t := Time.get_ticks_msec()
@@ -244,6 +244,26 @@ func _warm() -> void:
 		for sc in ["hold", "clumsy", "decent", "ace", "nolift", "slider"]:
 			Sim.new(1, {"league": lg, "player": Sim.script(sc)})
 	Sim.new(1, {"player": _with(Sim.script("ace"), {"use": 0.0}), "chairs": 1})
+
+
+## Reproduce a foreground return with the previous finger's release missing.
+func _touch_suspend() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	var match_view := Match.new()
+	viewport.add_child(match_view)
+	match_view.sim = Sim.new(1)
+	var steer: Rect2 = Match.zones(match_view._screen(), match_view.pt)["steer"]
+	match_view._press(1, steer.get_center())
+	if match_view._steer_finger != 1:
+		_fail("D11 the first touch did not take chair steering")
+	match_view.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	match_view.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	match_view._press(2, steer.get_center())
+	if match_view._steer_finger != 2 or match_view._fingers.has(1):
+		_fail("D11 the old finger still owned chair steering after resume without a release")
+	viewport.free()
 
 
 static func _with(b: Dictionary, more: Dictionary) -> Dictionary:

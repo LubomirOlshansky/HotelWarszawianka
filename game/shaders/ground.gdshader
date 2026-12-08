@@ -107,15 +107,19 @@ vec3 lamp_columns(vec2 wp, vec2 away, float speed) {
 		float fk = float(k);
 		vec3 l = lamp_light(wp + away * (5.0 + fk * (3.0 + fk) + jitter * (1.0 + fk)));
 		float b = clamp(dot(l, vec3(0.45, 0.45, 0.1)), 0.0, 1.5);
-		float fall = 1.0 - 0.13 * fk;
-		// Only the pool's bright middle (a few metres round the lamp) makes the column.
-		core = max(core, l * smoothstep(0.5, 0.9, b) * fall);
+		// In the rain the far taps fall off faster: drops break a long column up sooner.
+		float fall = 1.0 - (0.13 + 0.04 * rain) * fk;
+		// Only the pool's bright middle (a few metres round the lamp) makes the column: a narrow
+		// core, so two neighbouring lamps stay two streaks with dark water between (F's night reel,
+		// 2026-12-07; Codex review: the wider core merged them into round blotches).
+		core = max(core, l * smoothstep(0.65, 0.95, b) * fall);
 		wash = max(wash, l * fall);
 	}
 	vec2 side = vec2(-away.y, away.x);
-	float dash = smoothstep(0.4, 0.7, value_noise(vec2(dot(wp, side) * 0.9, dot(wp, away) * 2.6 + TIME * speed)));
+	// Rain deepens the gaps between the dashes (drops on the surface), the column stays long.
+	float dash = smoothstep(0.4 + 0.15 * rain, 0.7 + 0.1 * rain, value_noise(vec2(dot(wp, side) * 0.9, dot(wp, away) * 2.6 + TIME * speed)));
 	float slow = value_noise(vec2(dot(wp, side) * 0.15, dot(wp, away) * 0.5 + TIME * 0.3));
-	return core * (0.15 + 1.2 * dash) + wash * 0.06 * (0.4 + slow);
+	return core * (0.15 + 1.2 * dash) + wash * 0.035 * (0.4 + slow);
 }
 
 // 1 on the joint lines of a square grid of the given size (metres), else 0.
@@ -753,7 +757,8 @@ void fragment() {
 		base *= mix(1.0, id == 6 ? 0.62 : (id == 7 ? 0.82 : 0.74), wetness);
 		// Loop 3i: the markings (7) lie in the same puddles as the asphalt under them, so a
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
-		if (any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0))) {
+		// No puddles on a bridge deck (A > 0): they mirrored the lit stays (F's night reel).
+		if (all(bvec2(any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0)), surf.a <= 0.0))) {
 			float pm = value_noise(wp * 0.16 + 11.3) * 0.6 + value_noise(wp * 0.53 + 2.1) * 0.4;
 			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
 		}
@@ -794,12 +799,17 @@ void fragment() {
 		// brightness, and tint grass, cycle lanes and flowerbeds instead of adding to them.
 		vec3 glow;
 		if (id == 3) {
-			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0);
+			// In the rain (F's night reel, 2026-12-07) the drops break the river's surface: the lamps'
+			// columns go a little dimmer (lamp_columns also breaks them up), so the dozens of deck
+			// lamps on a bridge stop paving the water beside it with bright blotches.
+			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
 		} else {
 			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
 			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
 			if (sheen > 0.0) {
-				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8;
+				// A bridge deck's wet road holds half the lamps' streaks: its lamps stand twice as dense
+				// as a street's and their streaks ran into one glare (F's night reel, 2026-12-07).
+				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8 * mix(1.0, 0.5, step(0.001, surf.a));
 			}
 		}
 		emit += glow * lights_on;

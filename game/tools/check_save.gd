@@ -478,6 +478,20 @@ func _resume() -> void:
 			and spot[2] == true and int(b.session.get("at", 0)) == 1793000010, "the spot's round trip: %s" % [spot])
 	_expect(b.remember_spot(Vector3(-680.0, 37.2, -1279.0), 0.5, true, 1793000011),
 			"going up a level at the same x/z updates the kept height")
+	# An unsealed legacy file can end partway through the session section.
+	var partial := ConfigFile.new()
+	partial.set_value("save", "version", Wallet.VERSION)
+	partial.set_value("wallet", "zl", 0)
+	partial.set_value("session", "x", -680.0)
+	partial.set_value("session", "y", 31.2)
+	partial.save(SCRATCH)
+	var repaired := Wallet.new()
+	repaired.path = SCRATCH
+	repaired.load_save()
+	var next := Vector3(-680.0, 31.2, -1279.0)
+	_expect(repaired.resume_spot().is_empty() and repaired.remember_spot(next, 0.5, false, 1793000012)
+			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
+	repaired.free()
 	b.pay(40, 2, "kebab")
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()
@@ -574,16 +588,22 @@ func _flush() -> void:
 	w.load_save()
 	w.save()
 	var saved := _bytes(SCRATCH_FLUSH)
+	var temp := ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp")
+	DirAccess.make_dir_absolute(temp)
+	w.flush()
+	_expect(w.save_failures == 0 and _bytes(SCRATCH_FLUSH) == saved, "an unchanged same-frame flush attempted another write")
+	DirAccess.remove_absolute(temp)
 	# What waits for the next save: the wallet's own counter and another script's direct write.
 	w.count_smash("fence")
 	w.keep["podwozka_stories"] = ["check_save"]
-	w.flush()
-	_expect(_bytes(SCRATCH_FLUSH) == saved, "flush wrote again in the frame of a save that worked")
-	await process_frame
-	w.flush()
+	var game: Node = load("res://scripts/main.gd").new()
+	game.wallet = w
+	game.notification(NOTIFICATION_APPLICATION_PAUSED)
+	game.free()
 	var cfg := ConfigFile.new()
 	_expect(Wallet.read_whole(SCRATCH_FLUSH, cfg) == "" and int(cfg.get_value("keep", "smash_fence", 0)) == 1
-			and cfg.get_value("keep", "podwozka_stories", []) == ["check_save"], "flush: the waiting changes not written: %s" % cfg.encode_to_text())
+			and cfg.get_value("keep", "podwozka_stories", []) == ["check_save"],
+			"A22 a same-frame pause loses unsaved changes made after the last save")
 	# The first failed write sends save_failed once, with its error; the later ones do not.
 	var heard := []
 	w.save_failed.connect(func(error: int) -> void: heard.append(error))
@@ -605,6 +625,25 @@ func _flush() -> void:
 	_expect(not w.start_over() and w.zl == 2 and _bytes(SCRATCH_FLUSH) == before and not FileAccess.file_exists(w.previous_path() + ".tmp"),
 			"NOWA GRA with a failed copy: %s, file changed %s" % [w.summary(), _bytes(SCRATCH_FLUSH) != before])
 	DirAccess.remove_absolute(prev_dir)
+	var primary_tmp := ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp")
+	DirAccess.make_dir_absolute(primary_tmp)
+	_expect(not w.start_over() and w.zl == 2 and _bytes(SCRATCH_FLUSH) == before and _bytes(w.previous_path()) == before,
+			"A21 New Game reports success or clears progress after the replacement write fails")
+	var title := Title.new()
+	root.add_child(title)
+	title.can_resume = true
+	title.set_ready()
+	var title_game: Node = load("res://scripts/main.gd").new()
+	title_game.wallet = w
+	title_game.title = title
+	title.new_game.connect(title_game._on_new_game)
+	title.choose("new")
+	title.choose("yes")
+	_expect(not title_game._new_game_pending and not title._gone and title._line.visible and title._line.text != "",
+			"A21 the title gets stuck or reloads after failed New Game")
+	title.free()
+	title_game.free()
+	DirAccess.remove_absolute(primary_tmp)
 	_expect(w.start_over() and w.zl == 0 and _bytes(w.previous_path()) == before, "NOWA GRA after the copy works again: %s" % w.summary())
 	var prev := w.previous_path()
 	w.free()

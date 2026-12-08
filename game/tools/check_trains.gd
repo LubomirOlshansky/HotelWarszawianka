@@ -31,6 +31,14 @@ func _initialize() -> void:
 	t.setup(null, data)
 	_check_graph(t, digest)
 	_check_look(digest)
+	var ordinary := Trains.new()
+	ordinary.setup(null, data)
+	for n in int(MINUTES * 60.0 / DT):
+		ordinary.step(DT)
+	if not ordinary.stop_log.is_empty():
+		problems.append("B-25 normal play retained %d test-only train stops" % ordinary.stop_log.size())
+	ordinary.free()
+	t.log_stops = true
 	_check_run(t, data, digest)
 	t.free()
 	if problems.is_empty():

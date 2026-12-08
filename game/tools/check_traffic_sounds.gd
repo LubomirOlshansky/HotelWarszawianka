@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_nearest()
 	_doppler()
 	var info := _choice()
+	_tram_choice()
 	var cost := _cost()
 	for p in problems:
 		print("  PROBLEM: " + p)
@@ -107,7 +108,7 @@ func _choice() -> String:
 	var tr := Trams.Tram.new()
 	tr.pos = Vector3(0.0, 0.0, 30.0)
 	tr.rear = Vector2(0.0, 60.0)
-	tr.v = 0.0
+	tr.v = 10.0
 	tram_list.append(tr)
 	var ts := _make()
 	_expect(ts.voices.size() == 8, "%d voices, not 3+1 cars, 1+1 bus, 1+1 tram" % ts.voices.size())
@@ -121,7 +122,7 @@ func _choice() -> String:
 	_run(ts, 1.5)
 	_expect(ts.live == 5, "%d voices sound, not 5" % ts.live)
 	_expect(is_equal_approx(_heard(ts, c5).level, 1.0), "a car at full speed is not at full level")
-	_expect(_heard(ts, tr).level == 0.0, "a standing tram is not silent")
+	_expect(_heard(ts, tr).level > 0.0, "a moving tram is not audible")
 	c10.v = 0.0
 	_run(ts, 1.5)
 	_expect(is_equal_approx(_heard(ts, c10).level, float(TrafficSounds.KINDS["car"]["idle"])), "a waiting car does not hum at its idle share")
@@ -161,6 +162,23 @@ func _choice() -> String:
 	_expect(lone.get_parent() == world and lone.live == 0, "build with no traffic is not a silent child of the world")
 	world.free()
 	return info
+
+
+## The silent tram at the stop must leave the sole tram voice to one that is moving.
+func _tram_choice() -> void:
+	cars.clear()
+	tram_list.clear()
+	for z: float in [10.0, 45.0]:
+		var tram := Trams.Tram.new()
+		tram.pos = Vector3(0.0, 0.0, z)
+		tram.rear = Vector2(0.0, z + 30.0)
+		tram.v = 0.0 if tram_list.is_empty() else 10.0
+		tram_list.append(tram)
+	var ts := _make()
+	ts.tick()
+	_expect(_heard(ts, tram_list[0]) == null and _heard(ts, tram_list[1]) != null,
+			"D19 a stopped tram took the only voice from a moving tram 45 m away")
+	ts.free()
 
 
 func _cost() -> String:

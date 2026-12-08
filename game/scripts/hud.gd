@@ -275,6 +275,8 @@ var _climb_index := -1
 var _card: PanelContainer
 var _card_title: Label
 var _card_body: Label
+var _card_title_words := PackedStringArray()
+var _card_body_words := PackedStringArray()
 ## Loop 2e: the English under the Polish title and text (smaller, the sub-text colour).
 var _card_title_en: Label
 var _card_body_en: Label
@@ -1486,6 +1488,13 @@ var _radio_name := "OFF"
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
 	_set_chip(_vehicle_button, "AUTO" if flying else "HELI", "CAR" if flying else "HELI")
+	if card_showing() and not _call_mode:
+		_label_card()
+		for b: Button in _card_buttons.get_children():
+			var words: PackedStringArray = b.get_meta("card_words")
+			_set_chip(b, words[0], words[1])
+		_card.reset_size()
+		_mark()
 	if settings_panel != null:
 		settings_panel.rebuild.call_deferred(state)
 
@@ -2050,10 +2059,8 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_card_owner = null  # a new card is nobody's until its maker calls own_card
 	_drop_card_art()  # ... and has no picture until its maker gives it one
 	_set_card_x(-1)  # ... and no ✕ until its maker asks for one (`set_card_close`)
-	title = Lang.pick(title, title_en)
-	body = Lang.pick(body, body_en)
-	title_en = ""
-	body_en = ""
+	_card_title_words = PackedStringArray([title, title_en])
+	_card_body_words = PackedStringArray([body, body_en])
 	# F 2026-11-10: back from the phone view, and no face unless show_side_card names one.
 	if _call_mode:
 		_set_call_mode(false)
@@ -2067,16 +2074,13 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_card_bottom = bottom
 	if not buttons.is_empty() and buttons[0].begins_with("ODBIERZ"):
 		messages.call_rang()  # an incoming call (ODBIERZ / ODRZUĆ): the next caller waits CALL_GAP
-	_card_title.text = title
+	_label_card()
 	# The kit (docs/design/ui-kit.md): every card title is gold capitals; the caller's accent
 	# stays on what the card is about (its pin, its ring), not on the words.
 	_card_title.add_theme_color_override("font_color", ACCENT)
 	_card_title.uppercase = true
-	_card_title_en.text = title_en
-	_card_title_en.visible = title_en != ""
-	_card_body.text = body
-	_card_body_en.text = body_en
-	_card_body_en.visible = body_en != ""
+	_card_title_en.hide()
+	_card_body_en.hide()
 	# The rave door's answers (rave.gd): one under another, so three long answers fit a narrow card.
 	_card_buttons.vertical = stacked
 	_card_buttons.add_theme_constant_override("separation", roundi((4.0 if stacked else 8.0) * pt))
@@ -2092,7 +2096,9 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 			en = en.get_slice("|", 1)
 		# An all-caps English word reads as a sentence-case gloss; a written answer keeps its case.
 		var gloss := en if en != en.to_upper() else en.substr(0, 1) + en.substr(1).to_lower()
-		var b := _chip(_card_buttons, pl, "" if pl == en else gloss)
+		var alternate := "" if pl == en else gloss
+		var b := _chip(_card_buttons, pl, alternate)
+		b.set_meta("card_words", PackedStringArray([pl, alternate]))
 		b.name = "button%d" % i
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): _press_card(i))
@@ -2105,11 +2111,18 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_mark()
 
 
+## Astra bug hunt 2026-12-07 C12, E20: relabel the live card without replacing it or its actions.
+func _label_card() -> void:
+	_card_title.text = Lang.pick(_card_title_words[0], _card_title_words[1])
+	_card_body.text = Lang.pick(_card_body_words[0], _card_body_words[1])
+
+
 ## PT-13 (2026-11-02): new words on a showing card's button `index` (a job card's GO counts down
 ## the seconds to the order's own start, so it no longer goes "without a tap" unexplained).
 func set_card_button(index: int, pl: String, en: String) -> void:
 	var b := _card_buttons.get_node_or_null("button%d" % index) as Button
 	if b != null and not b.is_queued_for_deletion():
+		b.set_meta("card_words", PackedStringArray([pl, en]))
 		_set_chip(b, pl, en)
 
 
@@ -2705,7 +2718,9 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
-	_messages_tick(dt)
+	# Astra bug hunt 2026-12-07 C11: paused overlays cover the toast and its waiting messages.
+	var covered := get_tree().paused  # the pause owner holds the world under full-screen UI
+	_messages_tick(dt, covered)
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
 	# The drag's shift button took GAZ's place: the gas stays down while it is up.
@@ -2735,7 +2750,7 @@ func _frame(dt: float) -> void:
 		_abort_armed -= dt
 		if _abort_armed <= 0.0:
 			_arm_abort(0.0)
-	if _toast_left > 0.0:
+	if not covered and _toast_left > 0.0:
 		_toast_left -= dt
 		_toast_box.modulate.a = clampf(_toast_left / 0.6, 0.0, 1.0)
 		if _toast_left <= 0.0:
@@ -5696,12 +5711,12 @@ func _decide(channel: String, priority: int) -> int:
 var _ctx_seen := Messages.FREE
 
 
-func _messages_tick(dt: float) -> void:
+func _messages_tick(dt: float, covered := false) -> void:
 	_quest_poll -= dt
 	if _quest_poll <= 0.0:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
-	messages.tick(dt, context_now())
+	messages.tick(0.0 if covered else dt, context_now())
 	if chatter != null:
 		chatter.context = messages.context
 	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
@@ -5711,17 +5726,18 @@ func _messages_tick(dt: float) -> void:
 	if messages.context > was and messages.context != Messages.FREE \
 			and Time.get_ticks_msec() - _radio_touch_ms >= RADIO_OWN_MS:
 		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
-	var item := messages.next_ready()
-	if not item.is_empty() and String(item["channel"]) == "note":
-		var a: Array = item["args"]
-		_show_note_now(a[0], a[1], a[2])
-	elif not item.is_empty() and String(item["channel"]) == "find":
-		toast(item["args"][0], item["args"][1])
-	if _toast_left > 0.0:
-		_toast_age += dt
-	elif not _toast_wait.is_empty():
-		var w: Array = _toast_wait.pop_front()
-		_toast_now(w[0], w[1])
+	if not covered:
+		var item := messages.next_ready()
+		if not item.is_empty() and String(item["channel"]) == "note":
+			var a: Array = item["args"]
+			_show_note_now(a[0], a[1], a[2])
+		elif not item.is_empty() and String(item["channel"]) == "find":
+			toast(item["args"][0], item["args"][1])
+		if _toast_left > 0.0:
+			_toast_age += dt
+		elif not _toast_wait.is_empty():
+			var w: Array = _toast_wait.pop_front()
+			_toast_now(w[0], w[1])
 	if _hint_left > 0.0 and bool(_wants.get(_status, false)):
 		_hint_left -= dt
 		if _hint_left <= 0.0 and _status_hint.visible:

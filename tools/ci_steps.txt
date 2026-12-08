@@ -71,6 +71,7 @@ cyclehang            roads
 decisions            quick
 decks                quick
 decks-run            local     slow
+decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
 dekalog              quick
@@ -270,6 +271,7 @@ storygoals           quick
 storypins            quick
 streaming            local     slow
 streamquit           smoke
+streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick

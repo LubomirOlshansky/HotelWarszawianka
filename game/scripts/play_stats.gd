@@ -162,6 +162,8 @@ var load_ms := 0
 
 var _sdk: Node
 var _setting_on := true
+## The city was entered, even if the player chose to keep stats off.
+var _in_game := false
 var _begun := false
 var _ended := true
 var _play := 0.0
@@ -503,6 +505,7 @@ var _pending_note := ""
 
 ## The player is in the game (the title went, or there was none).
 func begin(resumed := false) -> void:
+	_in_game = true
 	if mode == Mode.OFF or not _ended:
 		return
 	_begun = true
@@ -672,7 +675,8 @@ func set_enabled(on: bool, saved := true) -> void:
 		_sdk.opt_in()
 	set_process(true)
 	_ended = true
-	if _begun:
+	# Astra bug hunt 2026-12-07 A25: an opt-in can begin the first stats session mid-drive.
+	if _in_game:
 		begin(true)
 
 

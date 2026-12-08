@@ -366,6 +366,8 @@ func _run() -> void:
 	_flow()
 	_sources()
 	await _machine()
+	await _second_reply()
+	_caution_date()
 	await _part_two()
 	if _cases == 0:
 		problems.append("no cases ran (police.gd didn't load?)")
@@ -1117,3 +1119,36 @@ func _part_two() -> void:
 	_world.free()
 	_world = null
 	print("P14 part two: %d cases" % (_cases - before))
+
+
+## Use the existing gamepad command when Dialogue Manager offers two actual replies.
+func _second_reply() -> void:
+	_fresh(true)
+	p.phase = Police.Phase.PULLOVER
+	var lines: Array[String] = []
+	p.log_sink = lines
+	p._start_talk("trap")
+	var game: Node = load("res://scripts/main.gd").new()
+	game.police = p
+	var second := [""]
+	await _steps(12.0, func() -> void:
+		if second[0].is_empty() and p._line != null:
+			var allowed: Array = p._line.responses.filter(func(r) -> bool: return r.is_allowed)
+			if allowed.size() == 2:
+				second[0] = "reply: " + str(allowed[1].text)
+				game._pad_command("secondary"))
+	_case("B-13", not second[0].is_empty() and lines.any(func(line: String) -> bool: return line.contains(str(second[0]) + " (frame")),
+			"gamepad X cannot select the second police reply")
+	game.free()
+
+
+## The launch-day trap seed can be stale when the next caution is taken.
+func _caution_date() -> void:
+	_fresh()
+	p._today = 20000101
+	wallet.cautions_day = p._today
+	wallet.cautions_today = 4
+	p._on_caution()
+	var districts: GDScript = load("res://scripts/districts.gd")
+	_case("B-23", wallet.cautions_day == districts.today() and wallet.cautions_today == 1,
+			"the first caution after midnight increments the launch day's tally (%d, %d)" % [wallet.cautions_day, wallet.cautions_today])

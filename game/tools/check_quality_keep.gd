@@ -15,6 +15,7 @@ extends SceneTree
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const Main := preload("res://scripts/main.gd")
 
 const PATH := "user://check_quality_keep.cfg"
 
@@ -87,6 +88,32 @@ func _fresh() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
 
 
+## A load stall earns no play time, and backgrounding cleanly preserves the chosen tier on disk.
+func _experimental_guard() -> void:
+	_fresh()
+	var r := _launch(Tiers.HIGH, Tiers.EXPERIMENTAL)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	keep.launch(m)
+	m.t += QualityKeep.PENDING_CLEAR_S + 1.0
+	keep.frame(m, m.t)
+	_expect(bool(m.settings.quality_pending), "D06 a slow load cleared the Experimental guard on its first frame")
+	_play(m, keep, QualityKeep.PENDING_CLEAR_S + 1.0, 0.0)
+	_expect(not m.settings.quality_pending, "D06 sustained play clears the Experimental guard")
+
+	var main := Main.new()
+	main.settings = _settings()
+	main.settings.quality = Tiers.EXPERIMENTAL
+	main.quality_choice = Tiers.EXPERIMENTAL
+	main._keep.launch(main)
+	_expect(bool(_settings().quality_guarded), "D06 an interrupted Experimental launch still falls back to Ultra")
+	main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_expect(_settings().quality == Tiers.EXPERIMENTAL, "D06 an orderly background before 10 seconds made the next launch drop to Ultra")
+	main._keep.resumed(main)
+	_expect(bool(_settings().quality_guarded), "D06 resuming an unfinished Experimental trial re-arms the guard")
+	main.free()
+
+
 func _initialize() -> void:
 	_fresh()
 	print("a phone at 10 fps on Auto Medium:")
@@ -146,6 +173,7 @@ func _initialize() -> void:
 	p[1].resumed(pm)
 	_expect(pm.quality == Tiers.MEDIUM and pm.applied == 0, "resume keeps the player's Medium (%s)" % Tiers.NAMES[pm.quality])
 
+	_experimental_guard()
 	_fresh()
 	if problems.is_empty():
 		print("check_quality_keep: OK (step down saved, taken on resume and at a cold launch, manual kept)")

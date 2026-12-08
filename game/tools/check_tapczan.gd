@@ -745,8 +745,46 @@ func _room_and_door() -> void:
 	var cash := wallet.money
 	if not ui.press((row.position + row.size * 0.5) * ui.u) or t.room.pints != 1 or ui.taps_open:
 		_fail("a tap on the board's row should pour it (pints %d)" % t.room.pints)
-	t.room.pints = 0
-	t.room.bill = 0
+	t.room.leave()
+	hud.context_pressed.emit(Tapczan.PILL)
+	wallet.money = cash
+	if not t.room.order("zero"):
+		_fail("E19 setup: could not order the alcohol-free beer")
+	t.room.play("office")
+	var pong: PongMatch = t.room._pong
+	if not is_zero_approx(float(pong.sim.drinks)):
+		_fail("E19: alcohol-free beer adds wobble to a fresh match")
+	pong.sim.thrower = Sim.THEM
+	pong.sim._take(pong.sim.ids(Sim.ME)[0], "bounce_in")
+	pong.sim._over(Sim.DRAW, "draw")
+	pong._drain()
+	pong._process(PongMatch.RESULT_AFTER)
+	pong._rematch()
+	if not is_equal_approx(float(pong.sim.drinks), 2.0):
+		_fail("E19: an immediate rematch should carry the cups from the draw without alcohol-free beer")
+	if pong.last != Sim.DRAW:
+		_fail("E23: an immediate rematch remembers a draw as a loss")
+	pong.sim._over(Sim.DRAW, "draw")
+	pong.leave()
+	if not t.room._ui.line_text.is_empty():
+		_fail("E23: a draw should leave the pub without a win or loss taunt")
+	t.room._show_pick()
+	var office: Array = t.room._ui.rivals.filter(func(row: Dictionary) -> bool: return row["id"] == "office")
+	if office.is_empty() or office[0]["last"] != Room.say("last_draw"):
+		_fail("E23: a beer-pong draw appears as a loss on the rival card")
+	t.room.play("office")
+	if not is_equal_approx(float(pong.sim.drinks), 2.0):
+		_fail("E19: leaving the table loses the cups from the previous match")
+	pong.leave()
+	var stout_strength := Room.strength(Room.tap("stout"))
+	if not t.room.order("stout"):
+		_fail("E19 setup: could not order stout")
+	t.room.play("office")
+	if not is_equal_approx(pong.sim.drinks, 2.0 + stout_strength):
+		_fail("E19: a real beer should add its fractional strength to the cups lost")
+	pong.leave()
+	t.room.leave()
+	hud.context_pressed.emit(Tapczan.PILL)
 	wallet.money = cash
 	ui.tile.emit("play")
 	if not ui.rivals_open or ui.rivals.size() != 3:
@@ -794,7 +832,7 @@ func _room_and_door() -> void:
 	if t.room.order("neipa") or wallet.money != 5 or t.room.pints != 2 or t.room.bill != spent:
 		_fail("short of money: a refusal, nothing poured")
 	wallet.money = keep
-	t._on_pong(true, 120, 2)
+	t._on_pong(Sim.ME, 120, 2)
 	if wallet.money != keep + 120 or not "pong" in wallet.kinds:
 		_fail("a won game should pay its stake: %d zl" % wallet.money)
 	t.room.leave()
@@ -832,13 +870,13 @@ func _room_and_door() -> void:
 # --- 7. the view ---------------------------------------------------------------------------------
 
 ## pong_match.gd plays a whole match by itself (the expert against the crew, a seed it wins with):
-## `finished` (won, the stake, the drinks) then `closed`; a draw would pay nothing.
+## `finished` (result, the stake, the drinks) then `closed`; a draw pays nothing.
 func _view() -> void:
 	var v := PongMatch.new()
 	root.add_child(v)
 	var got: Array = []
 	var shut := [false]
-	v.finished.connect(func(won: bool, st: int, dr: int) -> void: got.append([won, st, dr]))
+	v.finished.connect(func(result: int, st: int, dr: int) -> void: got.append([result, st, dr]))
 	v.closed.connect(func() -> void: shut[0] = true)
 	v.auto_play = true
 	v.start("office", Room.rival("office"))
@@ -848,7 +886,7 @@ func _view() -> void:
 		n += 1
 	if got.size() != 1 or not shut[0]:
 		_fail("the view: finished %s, closed %s after %d steps" % [got, shut[0], n])
-	elif not bool(got[0][0]) or int(got[0][1]) != int(Room.rival("office")["stake"]) or int(got[0][2]) != v.sim.lost:
+	elif int(got[0][0]) != Sim.ME or int(got[0][1]) != int(Room.rival("office")["stake"]) or int(got[0][2]) != v.sim.lost:
 		_fail("the auto match should be won and paid: %s (lost %d)" % [got[0], v.sim.lost])
 	else:
 		print("check_tapczan: the view's auto match: won in %.0f s, %d cups lost" % [v.sim.t * Sim.DT, v.sim.lost])
@@ -860,7 +898,7 @@ func _view() -> void:
 		v._process(1.0 / 15.0)
 		n += 1
 	v.leave()
-	if not shut[0] or got.size() != 1 or not bool(got[0][0]) or int(got[0][1]) != v.stake:
+	if not shut[0] or got.size() != 1 or int(got[0][0]) != Sim.ME or int(got[0][1]) != v.stake:
 		_fail("the ✕ during a pong win's result delay pays the win once")
 	v.auto_play = false
 	v.start("office", Room.rival("office"))

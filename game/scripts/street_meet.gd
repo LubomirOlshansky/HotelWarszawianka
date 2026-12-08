@@ -2875,7 +2875,8 @@ func _restore_car() -> void:
 		_nitro_save = []
 	if car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.disconnect(_on_nitro)
-	car.nitro_charge = maxf(_nitro_charge_was, 0.0) if not _nitro_was else car.nitro_charge
+	# Astra bug hunt 2026-12-07 E22: the event's bottle must not change the player's charge.
+	car.nitro_charge = maxf(_nitro_charge_was, 0.0)
 	if police != null and "gentle" in police:
 		police.gentle = _gentle_was
 
