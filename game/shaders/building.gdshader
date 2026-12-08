@@ -82,6 +82,11 @@ const vec3 TV = vec3(0.22, 0.36, 1.0);
 // `rank < k * HOUR_SHARE.? * lights_on` and keeps its look at 19:00-22:00, then empties by the
 // hour (x homes, y work, z shops; the work column falls to about a fifth at the weekend and at 03:00).
 #define HOUR_SHARE night_hours
+// Lit shop fronts: the warm lamp-light level at 1.2 m out from a wall where a ground floor counts
+// as a lit shop front (a street lamp alone stays under it: its pool is about 0.3-0.8 at a facade, two overlapping rarely 1.3;
+// bake_lights.py SHOP_PEAK puts the spill over it), and how much brighter its windows glow.
+const vec2 SHOP_FRONT_ON = vec2(1.3, 1.6);
+const float SHOP_FRONT_GAIN = 0.7;
 const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
 // street seen beside them, by day and at night (the look loop).
@@ -112,7 +117,7 @@ vec3 room(float pick, bool office, vec2 cell) {
 }
 
 // The wall's colour at (u along, h up); `glow` gets what it gives off at night.
-vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, out vec3 glow) {
+vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float sf, out vec3 glow) {
 	glow = vec3(0.0);
 	bool night = lights_on > 0.001;
 	// Some buildings are mostly dark, some nearly all lit.
@@ -163,9 +168,9 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, out v
 				glow = tube * 2.6;
 				return tube * 0.25;
 			}
-			if (all(bvec2(shop, hash12(unit) < 0.72 * HOUR_SHARE.z * lights_on))) {
+			if (all(bvec2(shop, any(bvec2(hash12(unit) < 0.72 * HOUR_SHARE.z * lights_on, sf > 0.5))))) {
 				float tone = hash12(unit + 5.1);
-				glow = (tone < 0.65 ? WARM_PALE : vec3(0.9, 0.92, 1.0)) * 1.35;
+				glow = (tone < 0.65 ? WARM_PALE : vec3(0.9, 0.92, 1.0)) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
 				return window_col * 0.6;
 			}
 		}
@@ -315,7 +320,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // shadow or a flat attic band. Written as masks with one return like old_town_facade (every if,
 // && and ternary counts against the Adreno budget). Far away, where a window is a pixel or two
 // wide, the pattern fades to its average colour (fwidth) so it does not shimmer.
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -390,9 +395,10 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	// The ground floor: shop windows under a fascia on some axes, a door or a window on the rest.
 	vec2 unit = vec2(room_x, s * 77.0);
 	vec2 axis = vec2(bay, s * 77.0);
-	float shop = step(hash12(axis + 3.7), pc.x);
+	// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every axis is a lit shop.
+	float shop = max(step(hash12(axis + 3.7), pc.x), step(0.5, sf));
 	float shop_win = shop * step(ax, 0.38 * sp) * step(0.4, h) * step(h, g - 0.7);
-	float lit = on * shop_win * step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on);
+	float lit = on * shop_win * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
 	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
@@ -403,7 +409,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop_win);
 	ground = mix(ground, col * 0.42, door);
 	ground = mix(ground, glass, gwin);
-	vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, step(hash12(unit + 5.1), 0.65)) * 1.35;
+	vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
 	// Far away a window is a pixel or two: fade the pattern (and its lit rooms) to their average.
 	float detail = 1.0 - smoothstep(1.0 * hw, 3.0 * hw, px);
 	float cover = clamp(2.0 * hw * pb.y / (sp * fh), 0.0, 0.9);
@@ -1344,6 +1350,16 @@ void fragment() {
 	// Metres per pixel along the wall, taken here in uniform control flow (house_facade's fade).
 	float px = max(fwidth(UV.x), fwidth(UV.y));
 	int mode = style.x >= 2.0 ? int(style.x) : 0;
+	// The lamp-light map a step out from the wall, read once for the lamp wash below and the lit
+	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
+	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
+	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
+	vec2 lm = vec2(0.0);
+	if (lights_on > 0.001) {
+		lm = city_light_at(world_pos.xz + out_dir * 1.2) * (255.0 / 160.0);
+	}
+	float sf = smoothstep(SHOP_FRONT_ON.x, SHOP_FRONT_ON.y, lm.r);
 	if (mode > 0) {
 		bool cut;
 		col = landmark(mode, fract(style.x), col, UV, style.y, walls, world_pos, glow, cut);
@@ -1361,10 +1377,10 @@ void fragment() {
 		if (t == T_OLDTOWN) {
 			col = old_town_facade(col, UV.x, UV.y, sd, style.y, glow);
 		} else {
-			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, glow);
+			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, glow);
 		}
 	} else if (windows > 0.5) {
-		col = facade(col, UV.x, UV.y, style.x, style.y, COLOR.a < 0.75, glow);
+		col = facade(col, UV.x, UV.y, style.x, style.y, COLOR.a < 0.75, sf, glow);
 	}
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.95;
@@ -1379,9 +1395,8 @@ void fragment() {
 		if (walls) {
 			// Street lamps light the lower floors facing them: sample the pools a step
 			// out from the wall, so a wall only catches the lamps on its own side.
-			vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-			vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
-			vec3 lamp = lamp_light(world_pos.xz + out_dir * 1.2);
+			// On a lit shop front (sf) the spill lights the ground floor, not the floors above it (a dim lamp's wash there).
+			vec3 lamp = mix(lm.r, min(lm.r, 0.5), sf * smoothstep(3.5, 5.0, UV.y)) * STREET_WARM + lm.g * LED;
 			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6;
 			glow += col * night_sky * sky_lift * (1.0 - daylight) * smoothstep(8.0, 30.0, UV.y);
 		}

@@ -392,6 +392,72 @@ def stadium_lamps(osm, lamps, blocked, taken):
     return out
 
 
+# Lit shop fronts (night-drive reel, F 2026-12-07): at night the high streets' ground floors read
+# by the light of their shop windows on the pavement, not only by the lamps. Along the named
+# streets below, the bake finds the building line on the street's outer side (a one-way
+# carriageway's right, both sides of a two-way street), splits it into SHOP_UNIT-metre shop units,
+# lights a share of them (a hash of the unit, so the same shops every bake), and adds a soft warm
+# spill in front of each lit unit to the warm channel. The building shader's lamp wash samples the
+# map 1.2 m out from a wall (building.gdshader), so the same spill lights the ground floor itself.
+# No lamp, no node, no draw call: one more pattern in the texture the ground already reads.
+# street -> share of shop units lit (Aleje Ujazdowskie is mostly villas and embassies: fewer).
+SHOP_STREETS = {"Marszałkowska": 0.8, "Aleje Jerozolimskie": 0.75, "Aleje Ujazdowskie": 0.4}
+SHOP_UNIT = 6.5       # metres of frontage a shop unit
+SHOP_WIDE = 4.6       # ...of which the lit window (the rest is pier, doorway, a dark unit's edge)
+SHOP_REACH = 24.0     # the building line is looked for up to this far past the kerb (wide pavements)
+SHOP_DEPTH = 3.4      # the spill's fall-off from the wall, metres (exp(-(d / depth)^2))
+SHOP_PEAK = 2.0       # its brightness at the wall foot (1 = a street lamp's core)
+SHOP_STEP = 0.5
+
+
+def shop_hash(a, b):
+    """A stable hash in [0, 1) of a unit (street index, unit index): the same shops lit every bake."""
+    v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return v - math.floor(v)
+
+
+def shop_fronts(roads, blocked, decks):
+    """The lit shop windows' wall feet: a list of (x, z, nx, nz) every metre of a lit unit's window,
+    (nx, nz) pointing from the wall out to the street."""
+    out = []
+    for ri, r in enumerate(roads):
+        share = SHOP_STREETS.get(r.get("name") or "")
+        if share is None or r.get("bridge") or r.get("dk") is not None or r.get("tn") is not None:
+            continue
+        pts = list(zip(r["p"][0::2], r["p"][1::2]))
+        shift = float(r.get("c", 0.0))
+        kerb = float(r.get("w", 7.0)) * 0.5
+        sides = (1.0,) if r.get("oneway") else (1.0, -1.0)
+        for side in sides:
+            run = 0.0
+            for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+                seg = math.hypot(bx - ax, bz - az)
+                if seg < 0.01:
+                    continue
+                dx, dz = (bx - ax) / seg, (bz - az) / seg
+                nx, nz = -dz * side, dx * side
+                t = (1.0 - math.fmod(run, 1.0)) % 1.0
+                while t < seg:
+                    s = run + t
+                    unit = math.floor(s / SHOP_UNIT)
+                    within = s - unit * SHOP_UNIT
+                    if abs(within - SHOP_UNIT * 0.5) <= SHOP_WIDE * 0.5 and shop_hash(ri * 2 + (side > 0), unit) < share:
+                        x, z = ax + dx * t, az + dz * t
+                        d = kerb + shift * side
+                        foot = None
+                        while d < kerb + SHOP_REACH:
+                            px, pz = x + nx * d, z + nz * d
+                            if blocked(px, pz):
+                                foot = (px - nx * SHOP_STEP, pz - nz * SHOP_STEP)
+                                break
+                            d += SHOP_STEP
+                        if foot is not None and not decks.at(*foot):
+                            out.append((foot[0], foot[1], -nx, -nz))
+                    t += 1.0
+                run += seg
+    return out
+
+
 def main(map_dir):
     osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
     lod2 = json.load(open(os.path.join(map_dir, "lod2.json")))
@@ -570,6 +636,32 @@ def main(map_dir):
                 v = peak * (0.7 * q * q + 0.3 * math.exp(-(r / 3.2) ** 2))
                 target[row + i] += v
 
+    # The lit shop fronts' spill (SHOP_STREETS): a strip of soft gaussians a metre apart along each
+    # lit window, falling off out into the street, kept off the buildings themselves.
+    fronts = shop_fronts(osm["roads"], blocked, decks)
+    far = SHOP_DEPTH * 2.2
+    side_w = 0.7
+    norm = 1.0 / (math.sqrt(math.pi) * side_w)   # the strip's sum of unit-spaced gaussians is ~1
+    for (fx, fz, nx, nz) in fronts:
+        i0 = max(0, int((fx - far - x0) / PX))
+        i1 = min(w - 1, int((fx + far - x0) / PX) + 1)
+        j0 = max(0, int((fz - far - z0) / PX))
+        j1 = min(h - 1, int((fz + far - z0) / PX) + 1)
+        for j in range(j0, j1 + 1):
+            zc = z0 + (j + 0.5) * PX - fz
+            row = j * w
+            for i in range(i0, i1 + 1):
+                if solid[row + i]:
+                    continue
+                xc = x0 + (i + 0.5) * PX - fx
+                out_d = xc * nx + zc * nz
+                if out_d < -0.6 or out_d > far:
+                    continue
+                lat = -xc * nz + zc * nx
+                if abs(lat) > 2.5 * side_w:
+                    continue
+                warm[row + i] += SHOP_PEAK * norm * math.exp(-(max(out_d, 0.0) / SHOP_DEPTH) ** 2 - (lat / side_w) ** 2)
+
     data = bytearray(w * h * 2)
     lit = 0
     for k in range(w * h):
@@ -586,7 +678,7 @@ def main(map_dir):
         for (px, pz, a) in added:
             f.write(struct.pack("<fff", px, pz, a))
     print(f"lights {w}x{h} at {PX} m/px: {counts['sodium']} sodium, {counts['led']} LED lamps "
-          f"({n_bridge} added on bridges, {len(added) - n_bridge - len(stadium)} on unlit main streets, {len(stadium)} round the stadium), {100.0 * lit / (w * h):.1f}% of the map lit")
+          f"({n_bridge} added on bridges, {len(added) - n_bridge - len(stadium)} on unlit main streets, {len(stadium)} round the stadium), {100.0 * lit / (w * h):.1f}% of the map lit, {len(fronts)} m of lit shop windows")
 
 
 if __name__ == "__main__":
