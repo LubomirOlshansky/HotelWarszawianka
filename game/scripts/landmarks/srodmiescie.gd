@@ -96,8 +96,8 @@ const MDM_WARM_GLASS := Color("#a98d72")
 const MDM_SPANDREL := Color("#c5b49a")
 const MDM_RAIL := Color("#323637")
 const MDM_ARCADE_LIGHT := Color("#ffe2b7")
-const MDM_SOFFIT_GLOW := Color("#815b3b")
-const MDM_SHOP_SHARE := 0.78
+const MDM_SOFFIT_GLOW := Color("#c39b6c")
+const MDM_SHOP_SHARE := 0.90
 ## Existing stone material, with the MDM courtyard grid selected by the UV2.x fraction.
 const MDM_COURT_GRID := M_STONE + 0.125
 const MDM_COURT_BAY := 3.2
@@ -276,8 +276,8 @@ func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 			ground = ring.duplicate()
 			ground[arcade] += inward
 			ground[next] += inward
-			_mode = M_STONE
-			_soffit(PackedVector2Array([ring[arcade], ring[next], ground[next], ground[arcade]]), g + 5.8, MDM_SAND)
+			_mode = M_LAMP
+			_soffit(PackedVector2Array([ring[arcade], ring[next], ground[next], ground[arcade]]), g + 5.8, MDM_SOFFIT_GLOW)
 	_mode = M_STONE
 	var streets: Dictionary = MDM_STREETS.get(block, {})
 	var wall := MDM_PIER if block == "west_gallery" else MDM_STONE
@@ -416,6 +416,13 @@ func _mdm_elevations(block: String, ring: PackedVector2Array, streets: Dictionar
 		var colonnade_back := block == "zbawiciela_west" and i == 1
 		_mdm_street(streets[i], h, depth if i == arcade else 0.0,
 			MDM_BALCONIES.get(block, {}).get(i, []), colonnade_back)
+		for shop: Array in Neon.MDM_SHOPS.get(block, []):
+			if int(shop[0]) != i:
+				continue
+			var at := _w(_front_w * float(shop[1]), 0.12)
+			var word: String = shop[4]
+			signs.append([word, Vector3(at.x, _g + float(shop[3]), at.y), Vector3(_b.x, 0.0, _b.y),
+				float(shop[2]) / Neon.length_of(word), shop[6]])
 		kit_face(0.0)
 
 
@@ -548,17 +555,17 @@ func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: b
 	var bays := maxi(1, shops)
 	var span := (w - 1.20) / bays
 	var shop_cols := _spread(0.60, w - 0.60, bays)
-	var shop_h := 3.75 if depth > 0.0 else 4.62
+	var shop_h := 5.13 if depth > 0.0 else 6.10
 	kit_face(0.15 - depth)
 	match base:
 		MdmBase.STOREFRONT:
 			if colonnade_back:
-				kit_panes(shop_cols, [g + 0.27], span * 0.70, shop_h - 0.27, MDM_WARM_GLASS, 0.075)
-				kit_shade(0.45, w - 0.45, g + shop_h + 0.17, 0.15, MDM_SAND)
+				kit_panes(shop_cols, [g + 0.27], span * 0.70, 4.35, MDM_WARM_GLASS, 0.075)
+				kit_shade(0.45, w - 0.45, g + 4.79, 0.15, MDM_SAND)
 			else:
 				# Twin panes in wide bays break up the long glass fronts at driving distance.
 				var step := span * 0.5 if span > 5.5 else span
-				kit_shop_band(0.6, w - 0.6, g + 0.27, g + shop_h, step, MDM_WARM_GLASS, MDM_SHOP_SHARE)
+				kit_shop_band(0.6, w - 0.6, g + 0.27, g + shop_h, step, MDM_GLASS, MDM_SHOP_SHARE)
 				kit_shade(0.45, w - 0.45, g + shop_h + 0.40, 0.34, MDM_FRAME)
 		MdmBase.ARCHES:
 			for u: float in shop_cols:
@@ -566,34 +573,32 @@ func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: b
 				kit_face(0.15)
 				kit_gateway(u, g + 0.19, 3.75, arch, MDM_PIER)
 				kit_face(0.225)
-				kit_lobby(u - arch * 0.86, u + arch * 0.86, 3.57, MDM_WARM_GLASS)
+				kit_lobby(u - arch * 0.86, u + arch * 0.86, 3.88, MDM_GLASS, false, true)
 				_mdm_arcade_fixture(u, 0.28, g + 4.5, arch * 0.46, 0.0)
 		MdmBase.PORTICO:
 			if depth <= 0.0:
 				# The shallow run keeps its painted recess and front stone pier line.
-				kit_arcade(0.6, w - 0.6, g + 0.13, g + 5.77, shops, MDM_PIER, MDM_STONE, MDM_WARM_GLASS)
+				kit_arcade(0.6, w - 0.6, g + 0.13, g + 5.77, shops, MDM_PIER, MDM_STONE,
+					MDM_GLASS, false, true, true)
 				var opening := (w - 2.0) / bays
 				for j in bays:
 					var u := 1.0 + opening * (float(j) + 0.5)
 					_mdm_arcade_fixture(u, 0.30, g + 5.06, minf(opening * 0.27, 0.8), 0.0)
 			else:
 				for u: float in shop_cols:
-					kit_lobby(u - span * 0.39, u + span * 0.39, shop_h, MDM_WARM_GLASS)
+					kit_lobby(u - span * 0.44, u + span * 0.44, shop_h, MDM_GLASS, false, true)
 					_mdm_arcade_fixture(u, -depth * 0.43, g + 5.8, minf(span * 0.33, 1.25), depth)
 		MdmBase.LOBBY:
 			for j in shops:
 				var u := float(shop_cols[j])
-				var glass := MDM_WARM_GLASS.lightened(0.20) if j == 2 else MDM_WARM_GLASS
-				var top := 4.85 if j == 2 else shop_h
-				kit_lobby(u - span * 0.35, u + span * 0.35, top, glass)
+				kit_lobby(u - span * 0.41, u + span * 0.41, shop_h, MDM_GLASS, false, true)
 			kit_shade(0.45, w - 0.45, g + shop_h + 0.17, 0.15, MDM_SAND)
-	var mezzanine := g + (4.42 if depth > 2.0 else 7.0)
-	kit_face(0.19 - depth if depth > 2.0 else 0.17)
-	if shops > 0 and (main or w > 18.0):
-		# Keep the mezzanine on its original schedule, separate from the new shop glazing.
+	kit_face(0.17)
+	if depth <= 2.0 and shops > 0 and (main or w > 18.0):
+		# Keep the separate mezzanine above the new shop glass on the square fronts.
 		kit_night("public_dark" if base in [MdmBase.STOREFRONT, MdmBase.LOBBY] or depth > 0.0 else "retail_podium")
 		var mezzanine_cols := shop_cols if main else shop_cols.slice(0, shops, 2)
-		kit_panes(mezzanine_cols, [mezzanine], minf(span * 0.45, 1.7), 1.02, MDM_GLASS)
+		kit_panes(mezzanine_cols, [g + 7.0], minf(span * 0.45, 1.7), 1.02, MDM_GLASS)
 	if depth > 0.0:
 		for j in range(1, shops):
 			var u := 0.60 + span * j
@@ -608,15 +613,12 @@ func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: b
 	kit_night(profile)
 
 
-## A pendant and the stone it lights. In the shallow painted openings, a thin amber band
-## represents the reflected light at the head. In the deep colonnades it follows the soffit.
+## A pendant and a lit header, visible below the lip even from above street level.
 func _mdm_arcade_fixture(u: float, v: float, head: float, half: float, depth: float) -> void:
 	if depth > 0.0:
-		_mode = M_LAMP
-		_soffit(_rect(u, -depth * 0.53, half, depth * 0.37), head - 0.035, MDM_SOFFIT_GLOW)
-		_mode = M_STONE
+		_kquad(u - half, u + half, head - 0.54, head, 0.18 - depth, MDM_SOFFIT_GLOW, M_LAMP)
 	else:
-		_kquad(u - half, u + half, head - 0.12, head, v, MDM_SOFFIT_GLOW, M_LAMP)
+		_kquad(u - half, u + half, head - 0.19, head, v, MDM_SOFFIT_GLOW, M_LAMP)
 	_kquad(u - 0.15, u + 0.15, head - 0.56, head - 0.31, v + 0.04, MDM_ARCADE_LIGHT, M_LAMP)
 	_kquad(u - 0.035, u + 0.035, head - 0.32, head, v + 0.07, MDM_FRAME)
 
