@@ -1369,15 +1369,15 @@ func map_slices(key: Vector2i) -> Array:
 	var water := _slice_from_file(_water_file, _water_size, 4, Image.FORMAT_RGBA8, map_grids["surface"], key)
 	if ao == null or water == null:
 		return []
-	if Landmarks.era != 2026:
+	if Landmarks.era == 1930:  # 2030 keeps today's buildings there (the Victoria), so their shade stays
 		_era_clear_ao(ao, fine, key)
 	return [ao, CityMaps.cut(_light_image, fine, key), water]
 
 
-## The Pałac Saski reel's 1930 and 2030 (--era, editor runs only): the baked shade of today's
+## The Pałac Saski reel's 1930 (--era, editor runs only): the baked shade of today's
 ## buildings that the era's houses stand in place of (the Metropolitan and its neighbours) would
 ## lie on the streets round the lower old houses as dark smudges, so the buildings' channel of the
-## AO slice is lifted to none there (the trees' and cars' channel stays). Never runs at 2026.
+## AO slice is lifted to none there (the trees' and cars' channel stays). 1930 only.
 const ERA_AO_SITES := ["krolewska_1930", "plac_north_1930"]
 const ERA_AO_REACH := 30.0
 func _era_clear_ao(ao: Image, grid: Vector4, key: Vector2i) -> void:
