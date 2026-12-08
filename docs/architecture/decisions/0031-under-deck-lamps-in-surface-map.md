@@ -29,6 +29,9 @@ per loaded sector on the phone) or lights (draw calls).
 ## Consequences
 - A change to the decks or the streets under them re-runs `bake_water.py` and the prebuilt city (the
   surface map is in the sectors' slices).
+- In the rain the wet-road dimming (`pool.a *= 1.0 - 0.45 * wetness`, ADR-0029) also dims the pools under a deck,
+  though the ground under a slab stays dry: a small shading difference, left unguarded because
+  ground.gdshader is at its 260-instruction budget.
 - G means two things by place: a reader of G off the river must check R and the deck height first.
 
 ## Revisit when
