@@ -1,0 +1,30 @@
+# ADR-0029: On wet roads the street lamps' pools blend smooth and their streaks lead; dry nights keep the pixel bands
+
+- Status: proposed (lands with this PR)
+- Date: 2026-12-08
+- PRs: this PR (F's night reel, 2026-12-08)
+- Area: graphics
+- Owner: game/shaders/night.gdshaderinc (`lamp_pool`, its `soft` argument), game/shaders/ground.gdshader (the call and the wet streak)
+- Guards: game/tools/check_deck_surface.gd (verify step `decksurface`): lamp_pool takes `soft`, ground passes the wetness, the wet pool dims and the streak brightens
+
+## Context
+The look loop (2026-10-28) made every lamp pool pixel light: four hard bands with a dithered seam.
+On a dry night that reads as the game's style. F, filming a rainy 2 a.m. reel (2026-12-08): the
+lamps light the road "in circles, one after another". On real wet asphalt the round pool almost
+disappears and each lamp shows as a long streak towards the viewer.
+
+## Decision
+- `lamp_pool(xz, frag, soft)`: `soft` 0..1 blends the band level into a smooth falloff of the same
+  light map value (`POOL_LEVELS.w * smoothstep(0.03, 1.0, s) * 0.8`), so pools run into each other.
+- ground.gdshader passes `smoothstep(0.1, 0.6, wetness)`: dry roads keep the bands exactly.
+- Wet, the pool's level drops by up to 45 % and the lamp streak (`lamp_reflection`) grows by up to
+  90 % (look D of four rendered side by side for F; F picked "softer in the rain").
+- Cost: no texture reads, no draw calls; a few arithmetic operations; shader budget 251/260.
+
+Chosen against:
+- Smooth pools on every night (look B always): loses the October pixel style F kept for dry nights.
+- More reflection steps or more lamp taps: more bandwidth, and they catch thin bright things (the
+  bridge stays) rather than fixing the pools (Codex review 2026-12-08).
+
+## Revisit when
+F reviews the reel or the phone check 20zzwetpools1, or the rain gets a strength setting.

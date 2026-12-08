@@ -804,12 +804,15 @@ void fragment() {
 			// lamps on a bridge stop paving the water beside it with bright blotches.
 			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
 		} else {
-			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
+			vec4 pool = lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness));
+			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
+			// pool dims a little and the streak below brightens.
+			pool.a *= 1.0 - 0.45 * wetness;
 			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
 			if (sheen > 0.0) {
 				// A bridge deck's wet road holds half the lamps' streaks: its lamps stand twice as dense
 				// as a street's and their streaks ran into one glare (F's night reel, 2026-12-07).
-				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8 * mix(1.0, 0.5, step(0.001, surf.a));
+				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8 * (1.0 + 0.9 * wetness) * mix(1.0, 0.5, step(0.001, surf.a));
 			}
 		}
 		emit += glow * lights_on;

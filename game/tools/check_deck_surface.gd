@@ -10,7 +10,9 @@ extends SceneTree
 ##   2. ground.gdshader lays no puddles (and so no drop rings) on a deck, halves the lamp streaks on
 ##      a deck's wet road, and dims the river's lamp columns under a deck and in the rain;
 ##   3. lamp_columns keeps a narrow core (neighbouring lamps stay separate streaks), a faint wash,
-##      and breaks up harder in the rain.
+##      and breaks up harder in the rain;
+##   4. on wet roads the lamp pools blend smooth, dim a little, and the streaks lead (ADR-0029);
+##      dry roads keep the pixel bands.
 ## Source only, no map, no renderer (CI quick).
 ## Prints `check_deck_surface: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_deck_surface.gd
@@ -45,6 +47,14 @@ func _init() -> void:
 		_fail("lamp_columns' wash changed (it was 0.035; a stronger wash keeps the round pool footprint)")
 	if not ground.contains("smoothstep(0.4 + 0.15 * rain, 0.7 + 0.1 * rain,"):
 		_fail("lamp_columns no longer breaks up in the rain")
+	# 4. Wet lamp pools (ADR-0029).
+	var night := FileAccess.get_file_as_string("res://shaders/night.gdshaderinc")
+	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft)") or not night.contains("mix(level, smooth_level, soft)"):
+		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
+	if not ground.contains("lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness))"):
+		_fail("ground.gdshader no longer softens the lamp pools on wet roads (ADR-0029)")
+	if not ground.contains("pool.a *= 1.0 - 0.45 * wetness;") or not ground.contains("* (1.0 + 0.9 * wetness) *"):
+		_fail("ground.gdshader's wet pool dimming or wet streak boost is gone (ADR-0029)")
 	_finish()
 
 
