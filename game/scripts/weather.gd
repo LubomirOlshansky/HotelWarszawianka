@@ -88,17 +88,31 @@ var _from := 0.0
 var _held := false
 var _applied := Vector2(-1.0, -1.0)
 var _away_at := -1
+## Reel takes hold both values even if the player changes the weather.
+var _wet_held := false
 
 
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
 
 
-## main.gd at the start: the saved mode, unless a flag forced the weather; test runs never get
-## random showers unless --showers says so (`now,fast:6` together too). Nothing is written to the settings here.
+## main.gd at the start: --wet-hold pins both values, otherwise use the saved or forced mode.
+## Test runs only get random showers with --showers (`now,fast:6` together too).
 func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
+	var pinned: Vector2 = flags.get("wet_hold")
+	_wet_held = pinned != Vector2.INF
+	if _wet_held:
+		amount = pinned.x
+		wet = pinned.y
+		state = RAIN if amount > RAIN_ON else CLEAR
+		mode = M_RAIN if state == RAIN else M_CLEAR
+		showers = false
+		phase = IDLE
+		_apply()
+		changed.emit(state)
+		return
 	log_on = bool(flags.get("showers_log"))
 	var how := str(flags.get("showers_flag"))
 	var now := false
@@ -122,6 +136,8 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Changeable, 1 Clear, 2 Rain; kept in the settings.
 func set_mode(m: int) -> void:
+	if _wet_held:
+		return
 	_set_mode(clampi(m, 0, 2), false)
 	if _settings != null:
 		_settings.set("weather", mode)
@@ -147,6 +163,8 @@ func _set_mode(m: int, instant: bool) -> void:
 
 
 func set_state(s: int, instant := false) -> void:
+	if _wet_held:
+		return
 	state = s % NAMES.size()
 	if instant:
 		amount = 1.0 if state == RAIN else 0.0
@@ -157,6 +175,8 @@ func set_state(s: int, instant := false) -> void:
 
 ## Key O: Clear <-> Rain, forced (no showers) as before.
 func toggle() -> void:
+	if _wet_held:
+		return
 	mode = M_CLEAR if state == RAIN else M_RAIN
 	showers = false
 	phase = IDLE
@@ -186,6 +206,8 @@ func _notification(what: int) -> void:
 
 
 func _frame(dt: float) -> void:
+	if _wet_held:
+		return
 	if showers:
 		_shower(dt * speed)
 		return
