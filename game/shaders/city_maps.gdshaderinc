@@ -64,13 +64,4 @@ vec4 city_surface_at(vec2 xz) {
 	return texture(city_surface, vec3(city_slice_uv(xz, city_surface_map), slot));
 }
 
-// The height of the bridge deck over the surface map's texel `surf` (its alpha: (y + 32) * 4,
-// tools/bake_water.py), -1e4 where no deck stands. A fragment more than 1.5 m below it is under
-// the deck (in its shade: no lamp pools, no reflections); within that or above it, on the deck.
-// post.gdshader reads it; ground.gdshader keeps its inline copy for its Adreno budget
-// (check_shader_budget.gd). Kept in step by check_deck_surface.gd.
-float city_deck_y(vec4 surf) {
-	return surf.a > 0.0 ? surf.a * 255.0 / 4.0 - 32.0 : -1e4;
-}
-
 #endif
