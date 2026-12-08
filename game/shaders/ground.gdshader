@@ -79,8 +79,8 @@ void vertex() {
 
 // Lamp light seen in wet ground or water: the light map sampled further from the
 // viewer (a lamp head about 6-12 m up reflects that far towards the camera), peaked
-// so a lamp gives a narrow column, broken into short dashes across it.
-vec3 lamp_reflection(vec2 wp, vec2 away, float dashes, float speed) {
+// so a lamp gives a narrow column, broken into short dashes fixed on the asphalt.
+vec3 lamp_reflection(vec2 wp, vec2 away, float dashes) {
 	vec3 col = vec3(0.0);
 	for (int k = 0; k < 4; k++) {
 		vec3 l = lamp_light(wp + away * (9.0 + 4.0 * float(k)));
@@ -90,7 +90,7 @@ vec3 lamp_reflection(vec2 wp, vec2 away, float dashes, float speed) {
 		col = max(col, l * b2 * b2);
 	}
 	vec2 side = vec2(-away.y, away.x);
-	float dash = smoothstep(0.42, 0.72, value_noise(vec2(dot(wp, side) * 0.5, dot(wp, away) * dashes + TIME * speed)));
+	float dash = smoothstep(0.42, 0.72, value_noise(vec2(dot(wp, side) * 0.5, dot(wp, away) * dashes)));
 	return col * (0.25 + 1.5 * dash);
 }
 
@@ -767,12 +767,14 @@ void fragment() {
 		base *= 1.0 - 0.5 * puddle;
 		sheen = wetness * (id == 6 ? 0.14 : 0.09) + puddle * 0.32;
 		if (all(bvec2(puddle > 0.0, rain > 0.0))) {
-			// Rings where the drops land: one per 0.9 m cell, growing and fading.
+			// Rings grow and fade in 0.9 m cells. Drizzle only activates a share of them.
 			vec2 cell = floor(wp / 0.9);
-			vec2 c = (cell + 0.2 + 0.6 * vec2(hash12(cell), hash12(cell + 7.1))) * 0.9;
+			vec2 drop = vec2(hash12(cell), hash12(cell + 7.1));
+			vec2 c = (cell + 0.2 + 0.6 * drop) * 0.9;
 			float ph = fract(TIME * 1.3 + hash12(cell + 3.3));
 			float ring = 1.0 - smoothstep(0.0, 0.06, abs(length(wp - c) - ph * 0.42));
-			sheen += ring * (1.0 - ph) * puddle * rain * 0.6;
+			float active_cell = step(fract(drop.x + drop.y), rain);
+			sheen += ring * active_cell * (1.0 - ph) * puddle * rain * 0.6;
 		}
 	}
 	vec2 shade_map = city_ao_at(wp);
@@ -804,7 +806,7 @@ void fragment() {
 			// In the rain (F's night reel, 2026-12-07) the drops break the river's surface: the lamps'
 			// columns go a little dimmer (lamp_columns also breaks them up), so the dozens of deck
 			// lamps on a bridge stop paving the water beside it with bright blotches.
-			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
+			glow = lamp_columns(wp, away, 0.8) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
 		} else {
 			vec4 pool = lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness));
 			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
@@ -814,7 +816,7 @@ void fragment() {
 			if (sheen > 0.0) {
 				// A bridge deck's wet road holds a fifth of the lamps' streaks: its lamps stand twice as dense
 				// as a street's and their streaks ran into gold blotches (F's night reel, 2026-12-07/08).
-				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8 * (1.0 + 0.9 * wetness) * mix(1.0, 0.2, step(0.001, surf.a));
+				glow += lamp_reflection(wp, away, 1.4) * min(sheen * 2.2, 1.0) * 0.8 * (1.0 + 0.9 * wetness) * mix(1.0, 0.2, step(0.001, surf.a));
 			}
 		}
 		emit += glow * lights_on;
