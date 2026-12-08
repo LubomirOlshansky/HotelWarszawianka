@@ -249,6 +249,7 @@ sectorweight         smoke
 settings             quick
 sfx                  quick
 shaderbudget         quick
+shaderids            quick
 shisha               quick
 shisha-run           local     slow
 showers              quick
