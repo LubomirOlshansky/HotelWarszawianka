@@ -458,6 +458,97 @@ def shop_fronts(roads, blocked, decks):
     return out
 
 
+# Lamps under the viaducts (night-drive reel, F 2026-12-07: Kruczkowskiego under the Al.
+# Jerozolimskie viaduct read as a black hole). The light map is flat: the deck's own lamps fill its
+# pixels, so the ground shader gives the ground under a deck none of them (ground.gdshader
+# under_deck). The street under a deck gets its own lamps instead, hung under the slab: a pool every
+# UNDER_SPACING along each street stretch with more than UNDER_AIR of air over it. They are not in
+# this map: bake_water.py writes them into the surface map's G byte on dry ground under a deck (G is
+# the river's flow, read only on the river), and the ground shader reads them only under a deck.
+UNDER_KINDS = STREET_KINDS | {"service", "living_street"}
+UNDER_AIR = 4.0       # metres of air between the street and the deck's road over it
+UNDER_SPACING = 12.0  # metres between the lamps along the street
+UNDER_MIN = 6.0       # a stretch under a deck shorter than this gets none (a footbridge's shade)
+UNDER_RADIUS = 10.0
+UNDER_PEAK = 0.9
+
+
+def under_deck_lamps(roads, decks, terrain):
+    """(x, z) of the lamps under the viaducts: along every ground street (UNDER_KINDS; no bridge,
+    deck or tunnel way) the stretches whose centre line has a deck's road more than UNDER_AIR
+    over it, a lamp every UNDER_SPACING, the first half a spacing in (one in the middle of a
+    short stretch)."""
+    def covered(x, z):
+        g = terrain.terrain(x, z)
+        return any(hd > g + UNDER_AIR for hd, _, _ in decks.at(x, z))
+    out = []
+    for r in roads:
+        if r["k"] not in UNDER_KINDS or r.get("bridge") or r.get("dk") is not None or r.get("tn") is not None:
+            continue
+        pts = list(zip(r["p"][0::2], r["p"][1::2]))
+        run = []   # the current stretch under a deck, points a metre apart
+
+        def close(run):
+            n = len(run)
+            if n < UNDER_MIN:
+                return
+            k = max(1, int(n // UNDER_SPACING))
+            first = (n - (k - 1) * UNDER_SPACING) * 0.5
+            for m in range(k):
+                out.append(run[min(n - 1, int(first + m * UNDER_SPACING))])
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            seg = math.hypot(bx - ax, bz - az)
+            t = 0.0
+            while t < seg:
+                x, z = ax + (bx - ax) * t / seg, az + (bz - az) * t / seg
+                if covered(x, z):
+                    run.append((x, z))
+                elif run:
+                    close(run)
+                    run = []
+                t += 1.0
+        if run:
+            close(run)
+    return out
+
+
+def under_deck_light(map_dir, x0, z0, w, h, px):
+    """The lamps under the viaducts at the surface map's grid (w x h texels of px metres from
+    x0, z0): one byte a texel, 160 = one lamp's full brightness as in lights.bin; 0 off the
+    ground under a deck. Returns (bytes, number of lamps)."""
+    osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_roads
+    terrain = check_roads.Map(map_dir)
+    decks = terrain.decks
+    lamps = under_deck_lamps(osm["roads"], decks, terrain)
+    val = {}
+    for (lx, lz) in lamps:
+        i0 = max(0, int((lx - UNDER_RADIUS - x0) / px))
+        i1 = min(w - 1, int((lx + UNDER_RADIUS - x0) / px) + 1)
+        j0 = max(0, int((lz - UNDER_RADIUS - z0) / px))
+        j1 = min(h - 1, int((lz + UNDER_RADIUS - z0) / px) + 1)
+        for j in range(j0, j1 + 1):
+            zc = z0 + (j + 0.5) * px
+            for i in range(i0, i1 + 1):
+                xc = x0 + (i + 0.5) * px
+                r = math.hypot(xc - lx, zc - lz)
+                if r >= UNDER_RADIUS:
+                    continue
+                q = 1.0 - (r / UNDER_RADIUS) ** 2
+                k = j * w + i
+                val[k] = val.get(k, 0.0) + UNDER_PEAK * (0.7 * q * q + 0.3 * math.exp(-(r / 3.2) ** 2))
+    out = bytearray(w * h)
+    for k, v in val.items():
+        i, j = k % w, k // w
+        xc, zc = x0 + (i + 0.5) * px, z0 + (j + 0.5) * px
+        g = terrain.terrain(xc, zc)
+        # Only the ground with a deck over it: the pool stops at the slab's edge, as its shade does.
+        if any(hd > g + UNDER_AIR for hd, _, _ in decks.at(xc, zc)):
+            out[k] = min(255, int(v * SCALE + 0.5))
+    return out, len(lamps)
+
+
 def main(map_dir):
     osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
     lod2 = json.load(open(os.path.join(map_dir, "lod2.json")))

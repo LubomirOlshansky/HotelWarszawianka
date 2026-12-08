@@ -790,8 +790,8 @@ void fragment() {
 		emit += mix(srgb_to_linear(sky_colour) * 0.35, srgb_to_linear(vec3(0.72, 0.76, 0.8)), daylight) * sheen * (0.25 + 0.5 * daylight);
 	}
 	if (lights_on > 0.001) {
-		// Lamp pools, softened a little by the contact shadows; none under a bridge deck
-		// (its lamps stand on top). (A little light even on dark asphalt: sodium-lit roads
+		// Lamp pools, softened a little by the contact shadows; under a bridge deck only the
+		// lamps hung under it (its own lamps stand on top). (A little light even on dark asphalt: sodium-lit roads
 		// read orange.) On the water, the lamps reflect instead: broken columns of light
 		// towards the viewer, shimmering, on dark, calm water (loop 1: the pink and cyan
 		// glints that washed over half the river went; the mirror carries the neon).
@@ -804,8 +804,17 @@ void fragment() {
 			// lamps on a bridge stop paving the water beside it with bright blotches.
 			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
 		} else {
-			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
-			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
+			// Under a deck the lamp-light map holds the deck's own lamps (on top): the ground there
+			// takes the lamps hung under the slab instead, from the surface map's G byte (the
+			// river's flow on water; bake_water.py writes them on dry ground under a deck, 2 texels clear of
+			// any water).
+			// Kruczkowskiego under the Al. Jerozolimskie viaduct was a black hole (night-drive reel).
+			// A texel of water in the filter's reach (R, its shore distance, is never 0 on water)
+			// brings its flow into G: none there.
+			float under_lamps = surf.r > 0.0 ? 0.0 : surf.g * (255.0 / 160.0);
+			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy)
+					: lamp_pool(wp, FRAGCOORD.xy);
+			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
 			if (sheen > 0.0) {
 				// A bridge deck's wet road holds half the lamps' streaks: its lamps stand twice as dense
 				// as a street's and their streaks ran into one glare (F's night reel, 2026-12-07).

@@ -56,10 +56,10 @@ const vec3 STREET_WARM_POOL = vec3(1.0, 0.72, 0.44);
 // included (the art bible's value ladder: lamps > lit windows > lit ground > the car).
 const float POOL_CAP = 0.3;
 
-// The lamps' light at a point in bands: rgb = its colour (warm, neutral or a mix, at full
-// strength), a = the band's level (0 outside the pools). `frag` is FRAGCOORD.xy.
-vec4 lamp_pool(vec2 xz, vec2 frag) {
-	vec2 lm = city_light_at(xz) * (255.0 / 160.0);
+// The bands of a pool of light `lm` (warm, neutral; 1 = one lamp's full brightness): lamp_pool's
+// steps for a light that is not in the lamp-light map (the lamps under a viaduct, read from the
+// surface map's G byte under a deck: ground.gdshader).
+vec4 pool_bands(vec2 lm, vec2 frag) {
 	float s = lm.r + lm.g;
 	// How much s changes across one pixel: the width of the dithered seam.
 	float e = fwidth(s);
@@ -68,6 +68,12 @@ vec4 lamp_pool(vec2 xz, vec2 frag) {
 	float band = min(dot(above, vec4(1.0)), 4.0);
 	float level = band < 0.5 ? 0.0 : (band < 1.5 ? POOL_LEVELS.x : (band < 2.5 ? POOL_LEVELS.y : (band < 3.5 ? POOL_LEVELS.z : POOL_LEVELS.w)));
 	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), level);
+}
+
+// The lamps' light at a point in bands: rgb = its colour (warm, neutral or a mix, at full
+// strength), a = the band's level (0 outside the pools). `frag` is FRAGCOORD.xy.
+vec4 lamp_pool(vec2 xz, vec2 frag) {
+	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag);
 }
 
 // What a lamp pool adds to a surface of colour `surf` (linear) at the pool's band:
