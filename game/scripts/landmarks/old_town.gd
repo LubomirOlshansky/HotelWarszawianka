@@ -2694,15 +2694,15 @@ func _build_teatr(site: Dictionary) -> void:
 ## drops across the bow, while the roofs behind it and above the fly tower stay flat.
 func _teatr_auditorium_shell() -> void:
 	var deck := _g + 34.5
-	# The auditorium's white shell bows OUT towards Plac Piłsudskiego with a level coping (3D Tiles
-	# from the south, F 2026-12-08: the old bow went inwards and dipped, so it read as a saddle).
-	var shell := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -17.0]])
+	var shell := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -6.0]])
 	var coping := PackedFloat32Array([36.0, 36.0, 36.0])
-	for i in range(1, 13):
-		var t := float(i) / 12.0
-		var bow := sqrt(maxf(0.0, 1.0 - pow(2.0 * t - 1.0, 2.0)))
-		shell.append(_w(lerpf(89.4, 7.1, t), -17.0 + 10.5 * bow))
-		coping.append(36.0)
+	for i in 11:
+		var t := float(i) / 10.0
+		var bow := pow(4.0 * t * (1.0 - t), 1.35)
+		shell.append(_w(lerpf(79.7, 18.3, t), lerpf(-6.1, -7.0, t) - 8.0 * bow))
+		coping.append(36.0 - 1.2 * bow)
+	shell.append(_w(7.1, -7.0))
+	coping.append(36.0)
 
 	_prism(shell, _g + 22.5, deck, TEATR_WHITE, TEATR_ROOF)
 	kit_ledge_ring(shell, _g + 28.3, 0.36, TEATR_WHITE.darkened(0.08), 0.38)
