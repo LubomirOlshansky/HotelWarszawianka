@@ -39,6 +39,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0024](decisions/0024-natural-banks-open.md) | Natural banks have no wall; the water stops the car, sinks it and tows it back | gameplay | 2026-12-05 | proposed (lands with #1376) |
 | [ADR-0025](decisions/0025-see-through-gate-every-occluder.md) | The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car | graphics | 2026-12-07 | proposed (lands with #1431) |
 | [ADR-0028](decisions/0028-shaders-compile-during-the-build.md) | The city's shader pipelines compile during the build under the title, never all in the first drawn frame | performance | 2026-12-07 | proposed (lands with #1436) |
+| [ADR-0030](decisions/0030-lit-shop-fronts-from-light-map.md) | Lit shop fronts come from the lamp-light map; chain fronts are one MultiMesh a sector | graphics | 2026-12-08 | proposed (lands with #1443) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
