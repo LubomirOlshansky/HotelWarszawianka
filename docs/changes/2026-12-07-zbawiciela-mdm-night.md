@@ -7,6 +7,7 @@
 - fixed: Plac Zbawiciela's colonnades read as thin sticks under a slab; the south-east arc was missing from the map.
 - fixed: PLAN C had two signs (PLAN Z on the real bar's spot, PLAN C behind the church) and its crowd only came on summer weekends.
 - fixed: MDM's shop and arcade fronts were hard to read at 02:00 in the rain.
+- found: the south-east arc's street-end bay on Marszałkowska sat within a car's width of the kerb lane (check_drive sweep caught it); the arcade now starts at the sweep.
 
 ## Decisions
 

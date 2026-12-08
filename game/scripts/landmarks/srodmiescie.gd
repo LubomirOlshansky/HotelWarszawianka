@@ -2382,7 +2382,8 @@ const ZBP_ARCADES := [
 			Vector2(-373.1, 1536.0)]],
 	],
 	[
-		[1, true, [Vector2(-392.5, 1604.4), Vector2(-391.1, 1600.1)]],
+		# No street-end bay on Marszałkowska: its kerb lane runs within a car's width of the
+		# surveyed corner (-392.5, 1604.4), so the arcade starts at the sweep (check_drive, 2026-12-08).
 		[9, false, [Vector2(-391.1, 1600.1), Vector2(-385.3, 1597.5), Vector2(-380.7, 1593.2),
 			Vector2(-376.3, 1587.3), Vector2(-373.8, 1581.0), Vector2(-372.0, 1571.4)]],
 		[4, true, [Vector2(-372.0, 1571.4), Vector2(-356.0, 1572.3)]],
@@ -2522,7 +2523,7 @@ func _build_zbawiciela_plac(_site: Dictionary) -> void:
 			var run: Array = runs[j]
 			var end := start + (run[2] as Array).size() - 1
 			_zbp_bays(column_line.slice(start, end + 1), int(run[0]), bool(run[1]),
-					j == 0, back.slice(start, end + 1), i == 2 and j == 1, i == 3 and j != 1)
+					j == 0, back.slice(start, end + 1), i == 2 and j == 1, i == 3 and j == 1)
 			start = end
 	for plan: Array in ZBP_STREET_FRONTS:
 		_zbp_street_front(plan)
