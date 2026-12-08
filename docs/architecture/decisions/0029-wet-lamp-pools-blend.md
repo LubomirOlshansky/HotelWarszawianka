@@ -26,6 +26,11 @@ Chosen against:
 - More reflection steps or more lamp taps: more bandwidth, and they catch thin bright things (the
   bridge stays) rather than fixing the pools (Codex review 2026-12-08).
 
+## Consequences
+- Rainy nights and their reels read as wet asphalt: soft light along the street, lamp streaks.
+- Showers fade the pools between the two looks as the road dries (wetness lags the rain).
+- The bands' code stays the dry path; a change to POOL_STEPS or POOL_LEVELS moves the wet top level too.
+
 ## Revisit when
 F reviews the reel or the phone check 20zzwetpools1, or the rain gets a strength setting.
 
