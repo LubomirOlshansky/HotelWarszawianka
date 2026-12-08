@@ -42,7 +42,7 @@ void vertex() {
 	float wet = smoothstep(0.1, 0.6, wetness);
 	smooth_beam = mix(player * wet, 1.0, tail);
 	smooth_beam = max(smooth_beam, float(soft_fan) * wet * step(VERTEX.z, 0.0));
-	VERTEX.z -= tail * UV.y * 2.2 * (1.0 - braking);
+	VERTEX.z -= tail * UV.y * 0.9 * (1.0 - braking);
 	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);

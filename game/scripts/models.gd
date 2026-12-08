@@ -486,7 +486,7 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float) -> void:
 	if lamps.get_surface_count() == 0:
 		return
-	const BRAKE_LENGTH := 3.6
+	const BRAKE_LENGTH := 1.6
 	var vertices: PackedVector3Array = lamps.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var red := Color(1.0, 0.08, 0.05)
 	for side: float in [-1.0, 1.0]:
