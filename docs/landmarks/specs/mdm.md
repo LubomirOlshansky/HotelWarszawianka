@@ -11,9 +11,9 @@ Site `mdm` in `landmarks/srodmiescie.gd`. Surveyed on 3 December 2026 using both
 
 ## 2. Massing
 
-3D check: refs/mdm/3dtiles/mdm_top.png 2026-12-03
+3D check: refs/mdm_night/3dtiles/mdm_night_top.png 2026-12-07
 
-Read both north-up tops first (south approach in `refs/mdm_south/3dtiles/mdm_south_top.png`), then all eight orbits in each set. Plan comes from OSM and the independent GUGiK runs. The old selector used 95 m around the square and 60 m along the axis to Plac Zbawiciela. The table also covers the wider survey box and connected MDM returns missed by that selector. Approximate heights use ~3.2 m per flat floor and taller 5–7 m shop and colonnade levels. Roof decks are above local grade.
+The December 3 survey read both north-up tops (south approach in `refs/mdm_south/3dtiles/mdm_south_top.png`) and all eight orbits in each set. The night refit checked the square, corner pavilions and south colonnades against the top and eight orbits in `refs/mdm_night/3dtiles/`. Plan comes from OSM and the independent GUGiK runs. The old selector used 95 m around the square and 60 m along the axis to Plac Zbawiciela. The table also covers the wider survey box and connected MDM returns missed by that selector. Approximate heights use ~3.2 m per flat floor and taller 5–7 m shop and colonnade levels. Roof decks are above local grade.
 
 ```sh
 python3 -I tools/massing_parts.py -680,1130,-380,1600 --min-h=10 --heights
@@ -148,6 +148,19 @@ python3 -I tools/massing_parts.py -680,1130,-380,1600 --min-h=10 --heights
 
 ## 3. Facade, base to top
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| East long wall and Koszykowa corner | Plac Konstytucji | 270 | refs/mdm_gates/street/map_1074919837398196.jpg | yes | Repeated glazed shop bays between heavy masonry supports and a low mezzanine row |
+| West long wall and Śniadeckich corner | Plac Konstytucji and Waryńskiego | 90 | refs/mdm_west/street/map_1172410082147361.jpg | yes | Square-headed shop openings under a continuous stone beam, with lit fascias and dark upper rows |
+| North gateways | Piękna and upper Marszałkowska | 0 | refs/mdm_piekna/street/map_131113229160066.jpg | yes | Three tall round-headed openings below the squared gateway pavilion |
+| South closure and hotel corner | Plac Konstytucji and lower Marszałkowska | 180 | refs/mdm_north/street/map_1095850190054357.jpg, refs/mdm_south/street/map_817354557149012.jpg | yes | Projecting hotel and east head block, shop glass on the square and paving steps under the corner portico |
+| West colonnade | lower Marszałkowska | 90 | refs/mdm_marszalkowska/street/map_147234697420417.jpg | yes | Left of the northbound view, paired supports and a raised arcade walk continue from Hotel MDM |
+| East colonnade and terminal pavilion | lower Marszałkowska | 270 | refs/mdm_marszalkowska/street/map_1063616151818935.jpg, refs/mdm_marszalkowska/street/map_147234697420417.jpg | yes | Paired pilasters, recessed shop glazing and stone steps under a straight beam, capped by an end pavilion in the lengthwise view |
+| Waryńskiego long run | Waryńskiego | 270 | refs/mdm_warynskiego_front/street/map_1777571737004623.jpg, refs/mdm_warynskiego_front/street/map_29794807836876695.jpg | yes | Repeated tall upper bays over ground-floor shops, with separate storefronts visible after dark |
+| Piękna and Koszykowa wings | Piękna and Koszykowa | 180 | refs/mdm_piekna/street/map_597791558420736.jpg | no | Rusticated bases and repeated sash windows on the return wing |
+| South-west return | Nowowiejska and Waryńskiego | 180 | refs/mdm_nowowiejska/street/map_2266160530220616.jpg | no | Narrow shop fronts below dense sash rows, with a visible masonry return at the junction |
+| Zbawiciela approach | Nowowiejska, Wyzwolenia and Plac Zbawiciela | 270 | refs/mdm_zbawiciela_approach/street/map_1943262889715794.jpg | yes | Curving masonry fronts and ground-floor openings where the street fans out toward the roundabout |
+
 The street elevation schedules in `MDM_STREETS` record 65 exposed runs from the local street photographs and orbits. Each `kit_rhythm` list is read from left to right while facing the elevation. Paired sash groups on the long square and Marszałkowska fronts count as a single architectural bay, with two panes per row. Negative values reserve blank wall slots. The rear and courtyard walls use the same cream plaster with one tall window in each 3.2 m bay and each 3.2 m storey. The shared stone shader draws these windows on the wall faces.
 
 The sand-coloured base has horizontal rustication, broad masonry between shop windows, a small mezzanine row and a string course. Tall cream upper walls have thin sill bands and darker recessed panels. Window frames are dark bronze-grey. The most prominent fronts use dressed casements among the repeated rows. Some secondary stacks use the shared stone shader with one framed stack per measured bay to preserve the count within budget. Low projecting iron balconies belong to the individual bays documented in the facade schedule.
@@ -180,7 +193,7 @@ The NE roof is dark red sheet (`#7d3b36`) with short capped end pavilions. The l
 | Stone base accent | sandstone `#cdb98d` | M_STONE |
 | Window frames | shaded dark bronze `#554c42` | M_STONE frame and M_PANE glass |
 | Piers and trim | pale stone `#d3c39a`, `#ece4d0` | M_STONE |
-| Shop glass | ash grey `#34383b` | M_GLASS |
+| Shop glass and fascia | warm grey glass, dark bronze fascia | M_PANE and M_PAVILION glass, M_STONE fascia |
 | Roofs | red sheet, graphite membrane, silver-grey and copper green | M_STONE |
 | Candelabra | sand-grey stone `#a59b88`, aged green iron `#34483f`, cool white glass | shared fixture material, `_mark_head` |
 
@@ -196,7 +209,7 @@ L3 triangle budget 8000. The signed Phase 1 shell measures 1,354 triangles befor
 python3 -I tools/facade_budget.py casement:166 panes:945 shade:285 lesenes:1:90 balcony_run:22 shop_band:40:5 gateway:6 --base=3370 --budget=8000
 ```
 
-The Phase 2 mesh measured 7,920 triangles. The courtyard shader replaces the 358 original pane quads, bringing the mesh to 7,204 triangles.
+The Phase 2 mesh measured 7,920 triangles. The courtyard shader replaced 358 pane quads, bringing it to 7,204 triangles. The first night refit measured 7,812 triangles. Taller glazing now replaces the small transom panes behind the deep arcades, bringing the landmark mesh to 7,756 triangles.
 
 Plac Zbawiciela frontage plan within the same 8000-triangle budget: spend at most 796
 additional triangles on the two southern blocks' revised bay rows, arched shop bases,
@@ -205,11 +218,13 @@ The frontage refit measures 7,414 triangles for the whole site in this checkout.
 
 ## 8. Night and hours
 
-Night check: refs/mdm/night/mdm_night_1.jpg 2026-12-03
+Night check: refs/mdm_west/street/map_1172410082147361.jpg 2026-12-07
 
-Mapillary looking south from the square at 16:57 on 28 November 2026. The second photo shows cool green-white candelabras and wet pavement at night from the south gate in January 2020. The newer photo shows isolated lit rooms, bright storefronts and the signs above a fairly dark roof and façade.
+Driven2574's Mapillary photo at 16:57 on 28 November 2026 shows a line of lit shops below dark residential rows. Grobin's wet-night photo from 18 January 2020 (`refs/mdm_east/street/map_1624331607956696.jpg`) shows cool green-white candelabras and bright ground-floor glass against dark stone. The [Hotel MDM night facade photo](https://www.hotelmdm.com.pl/) shows the warmer lobby and adjacent café glazing under the illuminated signs.
 
-Family: residential grid / neon and letters
+Small Polish parody signs borrow the street-level scale and colours of the joint neon scheme for MDM and Marszałkowska. [Museum of Warsaw neon history](https://api.muzeumwarszawy.pl/pl/teksty/interpretacje/warszawa-rozswietlona-neony-19551980)
+
+Family: residential grid / screens and shop glass
 
 Profile: flats_warm for housing, hotel_grid for the hotel
 
@@ -217,14 +232,19 @@ Residential and hotel glazing thins in the small hours. Street kit panes use the
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
+| lobby | Shop band to 6.1 m on the square, street corners, lower Marszałkowska and Waryńskiego | Warm white and amber, occasional cool white, dark fascia | Dusk to dawn, with a seeded mix targeting 90% lit | `kit_shop_band` with bright `M_PAVILION` glazing |
+| lobby | Shop glass to 5.13 m behind the colonnades and taller glass at Hotel MDM | Warm white with amber accents and occasional cool glass | Dusk to dawn | `kit_lobby` behind the stone frontage |
+| edges | Arcade ceilings on the west square side and down both sides of Marszałkowska | Amber-lit soffit and one warm-white hanging lamp per bay | Dusk to dawn | existing `M_LAMP` on the soffit and fittings |
+| lobby | Glazed inner openings of the north gateway arches | Warm white glazing, amber at the arch head and a warm-white pendant | Dusk to dawn | `kit_gateway`, `kit_lobby` and `M_LAMP` |
+| flood | Footways and arcade floors in front of the square and Marszałkowska shops | Warm strips feathered at each end and across the footway | Dusk to dawn, visible on wet paving | warm channel of the existing `lights.bin` bake |
+| letters | Ground-floor fascias on the square and Marszałkowska | Peach, red, mint and cool white | Visible by day and brightest after dark | shop words in the existing landmark Neon batch |
 | crown | candelabra lanterns on the south islands | cool green-white | dusk to dawn | existing fixture mesh with `_mark_head` and shared lamp halo |
 | letters | MDM roof and hotel entry; BYDŁO and XIAOMY roof signs | red-orange MDM, silver BYDŁO and orange XIAOMY | dusk to dawn in game | existing Neon.place |
-| lobby | Hotel MDM entrance on the north elevation | warm white | dusk to dawn | `kit_lobby` |
-| lobby | Retail and restaurant bays on the square, in the north gateways and along the south colonnades | warm white and amber | dusk and evening, with a few late openings | `kit_panes` with `retail_podium` and `public_dark`, closing `kit_lobby` in recessed bays |
 | lobby | Nowowiejska and Wyzwolenia returns at Plac Zbawiciela | Amber | Late trade and glazed entrances through the night | `kit_lobby` under arches, `kit_panes` with `retail_podium` on straight fronts |
-| edges | Under the entablatures of the southern colonnades and the west portico | soft amber | dusk to dawn | short recessed `kit_edge_line` fittings |
 
-By day and in rain: Low western sun warms the east square fronts and picks out the limestone cornices. Wet paving catches cool lamp points, red-orange rooftop letters and small amber pools under the shopfronts.
+By day and in rain: Low western sun warms the east square fronts and picks out the limestone cornices. Ground-floor glass reads as grey-blue glazing by day. After dark the warm shop band and arcade light run along the wet streets, with cool candelabra points and red-orange letters above.
+
+The west inner end at Plac Zbawiciela meets the separate colonnade site. This pass treats the exposed Nowowiejska and Wyzwolenia runs and the open eastern sweep.
 
 ## 9. Parts table
 
@@ -233,7 +253,7 @@ By day and in rain: Low western sun warms the east square fronts and picks out t
 | shell | polygon walls with local setbacks | 22–32 m | survey footprints | M_STONE | cream-plaster apartment ranges |
 | roofs | decks, terminal pavilions, narrow copper edges | 0.5–2.4 m steps | outer corners and court wings | M_STONE | stepped skyline and red east roof |
 | arcade | inset straight-headed colonnades | ~2.9 m deep and 6 m tall | Marszałkowska faces south of the square | M_STONE | open shaded ground floor |
-| stone base | kit joints, ledges, masonry piers and shopfronts | about 9.5 m to the main course | plaza and facing streets | M_STONE and M_PANE | sand-coloured street-level stone |
+| stone base | kit joints, ledges, masonry piers and shopfronts | about 9.5 m to the main course | plaza and facing streets | M_STONE, M_PANE and M_PAVILION | sand-coloured street-level stone and tall shop glass |
 | courtyard gallery | separate low grey ranges | 8.9–12.5 m | behind the long runs | M_STONE | lower roof terraces |
 | candelabras | stepped plinth, pedestal, tapering fluted shaft and eight-arm iron crown with needle | about 19 m in the model | three south pavement islands | shared fixture mesh | mapped monuments and individually lit heads |
-| signs | existing neon words | widths 5–12 m | hotel and east gate | shared neon quad | night identity |
+| signs | existing roof lettering and six Polish shop words | widths 5–12 m | hotel, east gate, square shops and Marszałkowska | shared neon quad | night identity |

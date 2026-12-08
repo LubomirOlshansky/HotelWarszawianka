@@ -12,6 +12,18 @@ extends RefCounted
 const PixelFont := preload("res://scripts/pixel_font.gd")
 
 const WORDS := ["KEBAB 24H", "BAR MLECZNY", "APTEKA", "KWIATY", "HOTEL", "KANTOR", "PIZZA", "KLUB", "NOCNY"]
+## MDM storefronts use the baked landmark neon batch. Rows give the face, the fraction along
+## it, the width, the fascia height above grade, the Polish word, its English gloss and colour.
+const MDM_SHOPS := {
+	"east_square": [
+		[2, 0.72, 8.6, 6.46, "MIĘKKI LEN", "Soft Linen folk crafts", Color("#ffc184")],
+		[2, 0.20, 7.1, 6.46, "KAWA POD ŁUKIEM", "Coffee under the Arch", Color("#ff8f9a")],
+	],
+	"west_square": [[9, 0.61, 8.5, 5.98, "BAR ZSIADŁE", "Sour Milk Bar", Color("#ff977e")]],
+	"southeast_gate": [[2, 0.52, 9.1, 6.46, "KINO PÓŁKLATKA", "Half-frame Cinema", Color("#ff91c1")]],
+	"west_marszalkowska": [[2, 0.39, 7.0, 6.05, "+ APTEKA NAPAR", "Infusion Pharmacy", Color("#78ffaf")]],
+	"east_marszalkowska": [[5, 0.63, 7.3, 6.05, "KANTOR DROBNE", "Loose Change Bureau", Color("#b0e5ff")]],
+}
 ## The landmarks loop: words only the landmarks wear (never a shop's), after WORDS in the atlas:
 ## the parody of the brand on Warsaw Spire's crown, the mall by Rondo Radosława's.
 const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
@@ -314,6 +326,9 @@ static func all_words() -> Array:
 						for l: Variant in (spec as Dictionary).get("lines", []):
 							if not str(l) in out:
 								out.append(str(l))
+	for shops: Array in MDM_SHOPS.values():
+		for shop: Array in shops:
+			out.append(shop[4])
 	_all = out
 	return _all
 
