@@ -32,6 +32,13 @@ const Fakes := preload("res://tools/fakes.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+		# Frascati and Wiejska, from the pre-build site specs.
+		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
+		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
+		"frascati_14": 1250, "nullo_13": 1600, "konopnickiej_3": 1600,
+		"konopnickiej_5": 2000, "wiejska_12": 1300, "wiejska_12a": 1950,
+		"wiejska_14": 2200, "sejm_fr_front_wing": 1250, "wiejska_10": 2850,
+		"frascati_gate_north": 330, "frascati_gate_south": 330, "willa_pniewskiego": 2400,
 	"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230 spec budgets
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
@@ -161,6 +168,8 @@ const BUDGET := {
 	"church_zielonoswiatkowy": 1000,  # 2026-11-14: the whole modernist Pentecostal hall from photos (measured 919)
 	"church_zwycieska": 950,
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
+	"plac3krzyzy_crosses": 520,
+	"nepomuk": 1100,
 	"aleksander": 2600,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
 	"piano_house": 180,
@@ -619,7 +628,7 @@ const BUDGET := {
 	"arkady": 2600,
 	"kino_muranow": 11000,  # 2026-11-27 v2 whole complex: both 4-storey blocks, arch block, arcaded podium, square
 	"zbawiciela": 3400,
-	"zbawiciela_plac": 2200,
+	"zbawiciela_plac": 10000,  # Arcades, Plan C and the roundabout's retained street shells.
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
 	"mw_cen": 2100,  # 2026-11-26 (metro wells): the other stations' open wells, sunk; measured 1622 / 5530 / 2916 / 3048 / 1470 / 2353 / 824 in the order below

@@ -27,6 +27,8 @@ CI and audit. "F" marks what needs F's time or yes.
 | 7 | One busy test and the priority table (TD-1's end) | four private tests in `main.gd`; `main.gd` sits at its limit, 7,448 of 7,448 | 2-3 days | no |
 | 8 | Heights owner (TD-31): a spec PR first, then the pass and the 0.5 m walk check | most frequent bug class: falls through viaducts, holes over tunnels | 1 + 3-5 days | F's yes (given 2026-11-30, on hold) |
 | 9 | Places baked into the prebuilt city (TD-32); NOWA GRA keeps the city | 6.1 s of launch on the Nothing Phone, 2.3 s on the iPhone | 1-2 days each | no |
+| 9a | First launch: shader baker test, then ~115 -> ~50 shader pipelines (TD-48) | first launch 50 s iPhone 11 (~20 s shaders), 45 s A56, 75 s Nothing (7 Dec) | 0.5 + 2-3 days | parked by F (7 Dec) |
+| 9b | Traffic, police, crowds, buses, trams built after the tap, during the opening flight (TD-49) | ~5-10 s of every launch | ~2 days | parked by F (7 Dec) |
 | 10 | Decide the walls look default (`barrier_look`: classic, typed or panels) | W2 to W9 are built and unseen by players | A/B on the phone | F's pick |
 | 11 | Sites registry `sites.json` with per-site budgets (TD-35) | every building PR edits the same four tables; an OSM rename breaks a site silently | 1-2 days, in a pause of the building lanes | no |
 

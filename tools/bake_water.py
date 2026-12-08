@@ -9,7 +9,10 @@ Writes game/map/water.bin: uint32 width, uint32 height, float32 x0, z0, metres p
   R  distance to the shore inside water, 4 per metre (255 = 64 m or more; 0 off the
      water): the river's depth colour and the shore foam (ground.gdshader)
   G  the way the water flows, an angle: 128 = north, +-127 = +-180 degrees (east is
-     positive); only where B says river
+     positive); only where B says river. On dry ground under a bridge deck (more than 2
+     texels from any water) the light of the lamps hung under the deck instead, 160 = one
+     lamp's full brightness (bake_lights.py under_deck_light; ground.gdshader reads it
+     only under a deck, where the lamp-light map holds the deck's own lamps)
   B  what the top surface is: 0 nothing that reflects (grass, buildings, rails),
      64 paving (plazas, footways, paved squares), 128 road (strips, carriageway areas,
      bridge decks), 192 still water (ponds, fountains), 255 the river (flowing):
@@ -252,6 +255,22 @@ def main(map_dir):
             if river[row + i]:
                 flow[row + i] = code
 
+    # The lamps under the viaducts (night-drive reel, 2026-12-07): on dry ground only, two texels
+    # clear of any water, so the filtered texel never mixes them with the river's flow.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bake_lights
+    under, n_under = bake_lights.under_deck_light(map_dir, x0, z0, w, h, PX)
+    under_px = 0
+    for k in range(w * h):
+        if not under[k] or not deck[k]:
+            continue
+        i, j = k % w, k // w
+        if any(water[jj * w + ii] for jj in range(max(0, j - 2), min(h, j + 3))
+               for ii in range(max(0, i - 2), min(w, i + 3))):
+            continue
+        flow[k] = under[k]
+        under_px += 1
+
     out = bytearray(w * h * 4)
     out[0::4] = shore
     out[1::4] = flow
@@ -265,13 +284,13 @@ def main(map_dir):
     for v in kind:
         counts[v] = counts.get(v, 0) + 1
     deep = max(dist[k] for k in range(w * h) if water[k]) if any(water) else 0
-    angles = sorted(set(flow) - {0})
+    angles = sorted(set(flow[k] for k in range(w * h) if river[k]) - {0})
     print("%s: %dx%d at %.0f m, water %d px (deepest %.0f m from a shore), river flow %.0f..%.0f degrees, "
-          "paving %d, road %d, still water %d, river %d, under decks %d px" % (
+          "paving %d, road %d, still water %d, river %d, under decks %d px (%d lit by %d lamps under them)" % (
               path, w, h, PX, sum(water), deep,
               (angles[0] - 128) / 127 * 180 if angles else 0, (angles[-1] - 128) / 127 * 180 if angles else 0,
               counts.get(PAVING, 0), counts.get(ROAD, 0), counts.get(STILL, 0), counts.get(RIVER, 0),
-              sum(1 for v in deck if v)))
+              sum(1 for v in deck if v), under_px, n_under))
 
 
 if __name__ == "__main__":

@@ -27,6 +27,14 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
+		# Frascati and Wiejska, from the pre-build site specs.
+		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
+		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
+		"frascati_14": 1250, "nullo_13": 1600, "konopnickiej_3": 1600,
+		"konopnickiej_5": 2000, "wiejska_12": 1300, "wiejska_12a": 1950,
+		"wiejska_14": 2200, "sejm_fr_front_wing": 1250, "wiejska_10": 2850,
+		"frascati_gate_north": 330, "frascati_gate_south": 330, "willa_pniewskiego": 2400,
 		"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230
 		"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 		"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
@@ -1087,14 +1095,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Row 70: the palace replaces its LoD2 run. The residence postdates LoD2.
 	var powisle_sources := {
 		"bialy_palacyk": Vector2(317.02, 553.43),
+		"willa_pniewskiego": Vector2(261.91, 552.32),
 		"rezydencja_orlowicza": Vector2(589.20, 306.0),
 	}
 	for key: String in powisle_sources:
 		var at: Vector2 = powisle_sources[key]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: the old building at %s is not replaced by its model" % [key, at])
-	# Willa Pniewskiego, its outbuilding, the garage court and the surrounding flats stay.
-	for at: Vector2 in [Vector2(261.91, 552.32), Vector2(266.82, 537.64), Vector2(263, 572),
+	# The villa outbuilding, garage court and surrounding flats stay.
+	for at: Vector2 in [Vector2(266.82, 537.64), Vector2(263, 572),
 			Vector2(609.2, 346.1), Vector2(628.24, 271.77), Vector2(643.23, 318.01),
 			Vector2(550.1, 305.1), Vector2(562.0, 341.5)]:
 		if marks.replaces(at):
@@ -2392,6 +2401,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"frascati_3", "frascati_4", "frascati_6", "frascati_8_10", \
+				"frascati_8_10a", "frascati_12", "frascati_14", "nullo_13", \
+				"konopnickiej_3", "konopnickiej_5", "wiejska_12", "wiejska_12a", \
+				"wiejska_14", "sejm_fr_front_wing", "wiejska_10", "frascati_gate_north", \
+				"frascati_gate_south", "willa_pniewskiego":
+			marks.build(rec, Rect2(), key)
 		"m1", "m2", "m3", "m4", "m5", "m6", "m8", "m9", "m10", \
 		"m11", "m12", "m13", "m14", "m15", \
 		"m16", "m17", "m18", "m19", "m20", \
@@ -2691,6 +2706,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_wielopolskich", [s])
 		"ministerstwo_sprawiedliwosci":
 			marks._run(&"_build_ministerstwo_sprawiedliwosci", [s])
+		"plac3krzyzy_crosses", "nepomuk", "aleksander":
+			marks.build(rec, Rect2(), key)
 		"witos":
 			marks._run(&"_build_witos", [s])
 		"kancelaria_senatu":
