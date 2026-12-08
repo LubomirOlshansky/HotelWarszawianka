@@ -284,6 +284,7 @@ func _fly_checks() -> int:
 		heli.ground_height = map.ground_height
 		heli.top_height = map.top_height
 		heli.bounds = map.bounds
+		heli.auto_lift = false  # this flight proves the roof grid is solid; the lift (ADR-0026) would fly over it
 		root.add_child(heli)
 		# Fly at half the landmark's height (45 m at most), so it has to stop at its walls.
 		var top := 0.0
@@ -301,6 +302,8 @@ func _fly_checks() -> int:
 			c = top_at  # open yards, platforms, rows along the river (Ostrogski's courtyard between its two blocks), Umschlagplatz's open enclosure, the Eastern memorial's long low track, the two obelisks 350 m apart: the box's middle is air, aim at the tallest cell
 		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna"]:
 			c = top_at  # Aim at the building itself where the box includes a court or other roofs.
+		if info["key"] in ["port_halls", "szarytki_zaulek"]:
+			c = top_at  # the box's middle is open yard: the heli passed only by sliding 26 m past it into a wall; with the firmer brakes (ADR-0026) it hovers in the yard, so aim at the building
 		var alt := clampf(top * 0.5, 6.0, 45.0)
 		if info["key"] == "arkady":
 			alt = 5.0  # the arcade wall stands 7.5 m over the Lower Garden; the castle's roofs in the box are higher
@@ -344,6 +347,8 @@ func _fly_checks() -> int:
 			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
 		elif info["key"] == "wschodnia_podm":
 			alt = 4.0  # the suburban hall stands 4.3-4.8 m to its eaves (folds 7.1 m); the 14 m Koleje Mazowieckie office in its box lifts the default over it
+		elif info["key"] == "port_halls":
+			alt = 2.5  # the six halls stand 3.4-7.4 m: the 6 m floor flies over most of them (before ADR-0026 the slow brakes slid it into the 7.4 m workshop)
 		elif info["key"] == "zoo_akwarium":
 			alt = 4.5  # The aquarium's 6.3 m roof is within STEP of the default 6 m approach.
 		elif LOW_MONUMENTS.has(info["key"]):
