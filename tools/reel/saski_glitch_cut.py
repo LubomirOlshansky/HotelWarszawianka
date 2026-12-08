@@ -16,7 +16,8 @@ The story (one camera until 2 s):
            split, while the square, trees and neighbours stay still; the year glitches 2030 -> 2026
   1.5-2.0  today's dig and the three arches (the 2026 take)
   2.0-     the camera turns and the rebuild plays (v4's cut, 2 s later), the year counts to 2030,
-           the finished palace holds with the payoff line, then the end card (full length, no loop)
+           the finished palace holds with the payoff line, then the end card (no loop)
+These are TAKE seconds; TIMEMAP retimes them to a 10 s reel (F, 2026-12-08: the rebuild runs 2x).
 The palace mask is where FINISH and the 2026 take differ, inside the palace's screen box, so nothing
 else moves in the glitch. All words are Pixelify Sans (tools/reel/fonts/pixelify-sans.ttf), Polish
 over English. Needs numpy and Pillow (the cut machine's, not the game's), and ffmpeg.
@@ -38,8 +39,11 @@ END = 15.8         # the last second of the 2030 take (v4's 13.8 + PRE)
 YEARS = [(2026, 1.5, 5.4), (2027, 5.4, 7.6), (2028, 7.6, 9.6), (2029, 9.6, 11.6), (2030, 11.6, END)]
 LINE_AT = 12.4     # the payoff line, over the held finished palace
 LINE = ("W grze już stoi", "Already in the game")
-CARDLEN = 2.5
-CARDMIX = 0.35
+CARDLEN = 2.0
+CARDMIX = 0.3
+# F 2026-12-08 "10 max": output second -> take second. The opening plays nearly real time, the
+# rebuild (take 2.0-12.4) runs 2x, the finished palace holds 1.4 s; with the card the reel is 10 s.
+TIMEMAP = [(0.0, 0.0), (1.0, 1.0), (1.4, 1.5), (1.7, 2.0), (6.9, 12.4), (8.3, 13.8)]
 FIN_D = LATER_D = (0, 0)
 BLOCK = 24         # glitch block size at 1080 wide
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -150,6 +154,14 @@ def words(img, t, rng):
             text(img, LINE[1], int(h * 0.74) + h // 18, h // 34, shadow=3)
 
 
+def src_time(t):
+    """The take's second shown at output second t (TIMEMAP, piecewise linear)."""
+    for (a, sa), (b, sb) in zip(TIMEMAP, TIMEMAP[1:]):
+        if t < b:
+            return sa + (t - a) * (sb - sa) / (b - a)
+    return TIMEMAP[-1][1]
+
+
 def main(argv):
     pos = [a for a in argv if not a.startswith("--")]
     if len(pos) < 5:
@@ -172,9 +184,10 @@ def main(argv):
     print(f"saski_glitch_cut: offsets finish {FIN_D}, 2030 {LATER_D}")
     mask = palace_mask(fin, now, start)
     print(f"saski_glitch_cut: palace mask {mask.mean() * 100:.1f} % of the frame")
-    n_main = int(round(END * FPS))
-    for i in range(n_main):
-        t = i / FPS
+    n_main = int(round(TIMEMAP[-1][0] * FPS))
+    for o in range(n_main):
+        t = src_time(o / FPS)
+        i = int(round(t * FPS))
         BLOCKN = nrng.random((gy, gx))
         if t < PRE:
             top, base = shifted(frame(fin, start + i), FIN_D), frame(now, start + i)
@@ -193,8 +206,8 @@ def main(argv):
             px = shifted(frame(later, start + i), LATER_D)
         img = Image.fromarray(px)
         words(img, t, rng)
-        img.save(os.path.join(tmp, "m%05d.png" % i))
-    cardat = END - CARDMIX
+        img.save(os.path.join(tmp, "m%05d.png" % o))
+    cardat = TIMEMAP[-1][0] - CARDMIX
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "m%05d.png"),
            "-framerate", str(FPS), "-i", card, "-filter_complex",
            f"[0:v]scale={w}:{h},fps={FPS},eq=contrast=1.05:saturation=1.08,format=yuv420p[a];"
