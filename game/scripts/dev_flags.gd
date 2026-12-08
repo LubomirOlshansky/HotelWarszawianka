@@ -437,6 +437,8 @@ var tap_at := Vector2.INF
 var start_weather := 0
 ## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
 var weather_forced := false
+## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
+var wet_hold := Vector2.INF
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.
@@ -952,6 +954,12 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
+		elif arg.begins_with("--wet-hold="):
+			var pair := arg.trim_prefix("--wet-hold=").split(",")
+			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
+				wet_hold = Vector2(clampf(float(pair[0]), 0.0, 1.0), clampf(float(pair[1]), 0.0, 1.0))
+			else:
+				push_error("--wet-hold expects two numbers: AMOUNT,WET")
 		elif arg.begins_with("--showers="):
 			showers_flag = arg.trim_prefix("--showers=")
 		elif arg == "--showers-log":

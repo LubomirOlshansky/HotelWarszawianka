@@ -7,7 +7,8 @@ extends SceneTree
 ##   2. `state` turns Rain and back with its margin, never flickering inside one shower;
 ##   3. a hold (an activity) keeps a due shower from starting, and fades one that is on;
 ##   4. Clear and Rain never schedule one; the settings row keeps the mode;
-##   5. the flags: a test run gets no showers, --showers=now starts one, --weather= forces.
+##   5. the flags: a test run gets no showers, --showers=now starts one, --weather= forces,
+##      and --wet-hold keeps two independent values through weather changes.
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
@@ -24,6 +25,7 @@ class FakeFlags:
 	var showers_auto := true
 	var weather_forced := false
 	var start_weather := 0
+	var wet_hold := Vector2.INF
 
 
 class FakeSettings:
@@ -222,6 +224,21 @@ func _flags() -> void:
 	w.setup(f, FakeSettings.new(), func() -> bool: return false)
 	if w.showers or w.amount < 1.0:
 		problems.append("--weather=rain did not force the rain")
+	w.free()
+	f.wet_hold = Vector2(0.2, 0.8)
+	f.showers_flag = "now"
+	var s := FakeSettings.new()
+	w = _make(f, s)
+	if w._applied != f.wet_hold:
+		problems.append("--wet-hold did not apply both values at setup")
+	w.toggle()
+	w.set_mode(Weather.M_CLEAR)
+	w.set_state(Weather.CLEAR, true)
+	for i in 6000:
+		w._frame(DT)
+	if w.showers or w.phase != Weather.IDLE or w.state != Weather.RAIN \
+			or Vector2(w.amount, w.wet) != f.wet_hold or s.weather != Weather.M_CHANGEABLE:
+		problems.append("--wet-hold did not keep the weather pinned for the run")
 	w.free()
 
 
