@@ -40,7 +40,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0025](decisions/0025-see-through-gate-every-occluder.md) | The see-through gate opens for every occluder the ghost cuts (roofs and decks) and reaches ahead of the car | graphics | 2026-12-07 | proposed (lands with #1431) |
 | [ADR-0028](decisions/0028-shaders-compile-during-the-build.md) | The city's shader pipelines compile during the build under the title, never all in the first drawn frame | performance | 2026-12-07 | proposed (lands with #1436) |
 | [ADR-0030](decisions/0030-lit-shop-fronts-from-light-map.md) | Lit shop fronts come from the lamp-light map; chain fronts are one MultiMesh a sector | graphics | 2026-12-08 | proposed (lands with #1443) |
-| [ADR-0031](decisions/0031-under-deck-lamps-in-surface-map.md) | The lamps under a viaduct live in the surface map's G byte, read only under a deck | graphics | 2026-12-08 | proposed (lands with this PR) |
+| [ADR-0031](decisions/0031-under-deck-lamps-in-surface-map.md) | The lamps under a viaduct live in the surface map's G byte, read only under a deck | graphics | 2026-12-08 | proposed (lands with #1444) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

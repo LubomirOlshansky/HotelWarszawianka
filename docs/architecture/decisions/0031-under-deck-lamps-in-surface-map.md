@@ -1,8 +1,8 @@
 # ADR-0031: The lamps under a viaduct live in the surface map's G byte, read only under a deck
 
-- Status: proposed (lands with this PR)
+- Status: proposed (lands with #1444)
 - Date: 2026-12-08
-- PRs: this PR
+- PRs: #1444
 - Area: graphics
 - Owner: tools/bake_lights.py (`under_deck_lamps`, `under_deck_light`, `UNDER_*`), tools/bake_water.py (G on dry ground under a deck), game/shaders/ground.gdshader (`under_lamps`), game/shaders/night.gdshaderinc (`pool_bands`)
 - Guards: check_water (the river's flow and the water test keep R and the river's G), check_shader_budget, check_night_sync
@@ -36,4 +36,4 @@ Something else needs a value on dry ground in the surface map, or the ground und
 light from more than street lamps (then a third light-map channel, measured on the phone).
 
 ## History
-- 2026-12-08: written with the under-deck lamps PR.
+- 2026-12-08: written with #1444.
