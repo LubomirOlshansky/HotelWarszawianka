@@ -1,8 +1,8 @@
 # ADR-0032: A material id decoded with int() reaches the fragment through a flat varying
 
-- Status: proposed (lands with this PR)
+- Status: proposed (lands with #1446)
 - Date: 2026-12-08
-- PRs: (this PR)
+- PRs: #1446
 - Area: graphics
 - Owner: game/shaders/building.gdshader (`style_x`)
 - Guards: check_shader_ids (verify step `shaderids`, with `--selftest` on the old lines), check_shader_budget
