@@ -27,13 +27,20 @@ uniform bool radial = false;
 uniform bool blink = false;
 // Night plan C1: the least size in pixels of a halo whose instance is scaled under 1 (0: none).
 uniform float small_px = 0.0;
-// Only the player's road-light mesh uses the wet headlight falloff.
+// The player's road-light mesh uses smooth wet headlights and brake streaks.
 instance uniform bool player_beams = false;
-varying flat float wet_headlight;
+instance uniform float braking = 0.0;
+varying flat float smooth_beam;
 
 void vertex() {
-	// The headlight fan is in front of the car in local -Z.
-	wet_headlight = float(player_beams) * step(VERTEX.z, 0.0) * smoothstep(0.1, 0.6, wetness);
+	// The fan points down local -Z. Behind the lamps, UV.y runs along each 3.6 m
+	// streak. Shorten it to 1.4 m while cruising, with the base held at the lamp.
+	float player = float(player_beams);
+	float tail = player * step(0.0, VERTEX.z);
+	float wet = smoothstep(0.1, 0.6, wetness);
+	smooth_beam = mix(player * wet, 1.0, tail);
+	VERTEX.z -= tail * UV.y * 2.2 * (1.0 - braking);
+	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
 	if (billboard) {
@@ -71,7 +78,7 @@ void fragment() {
 		float d = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) * 0.024 - 0.012;
 		float b = a + d;
 		float bands = b > 0.22 ? 0.46 : (b > 0.11 ? 0.27 : (b > 0.035 ? 0.11 : 0.0));
-		a = mix(bands, a, wet_headlight);
+		a = mix(bands, a, smooth_beam);
 	}
 	if (blink) {
 		a *= step(0.42, fract(TIME * 1.15));
