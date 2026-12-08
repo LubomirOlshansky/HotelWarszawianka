@@ -53,7 +53,8 @@ const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
 const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
-		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
+		# Astra bug hunt 2026-12-07 A19: saved trend payouts do not identify the job played.
+		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",

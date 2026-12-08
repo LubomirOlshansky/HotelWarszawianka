@@ -44,6 +44,7 @@ var spent_usec := 0
 var trap_flashes := 0
 
 const Access := preload("res://scripts/access.gd")
+const Districts := preload("res://scripts/districts.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
@@ -388,10 +389,7 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	log_on = opts.get("log", false)
 	auto = String(opts.get("auto", ""))
 	day = int(opts.get("day", 0))
-	if day == 0:
-		var d := Time.get_date_dict_from_system()
-		day = int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
-	_today = day
+	_today = _caution_day()
 	for t in String(opts.get("offences", "")).split(",", false):
 		var fk := t.split(":")
 		if fk.size() == 2:
@@ -1791,7 +1789,7 @@ func _start_talk(tag: String) -> void:
 	talk.opener = tag
 	talk.first_contact = _routine
 	talk.has_reply = _has_reply(tag)
-	talk.caution_tag = "fifth" if wallet.cautions_on(_today) + 1 == 5 else "police"
+	talk.caution_tag = "fifth" if wallet.cautions_on(_caution_day()) + 1 == 5 else "police"
 	talk.on_caution = _on_caution
 	talk.on_routine = _on_routine
 	# Loop 3g-2: a guard's conversation (police.dialogue guard_stop), the zone's tag.
@@ -1866,6 +1864,17 @@ func _on_tap() -> void:
 		_on_reply(0)
 
 
+## Astra bug hunt 2026-12-07 B-13: the pad's secondary button picks the second visible reply.
+func secondary() -> bool:
+	if phase != Phase.PULLOVER or _line == null or guards.clamp == "on":
+		return false
+	var allowed: Array = _line.responses.filter(func(r) -> bool: return r.is_allowed)
+	if allowed.size() < 2:
+		return false
+	_on_reply(1)
+	return true
+
+
 func _on_reply(i: int) -> void:
 	if guards.clamp == "on":
 		guards.sorry()
@@ -1881,9 +1890,14 @@ func _on_reply(i: int) -> void:
 	_show_next(r.next_id)
 
 
+## Astra bug hunt 2026-12-07 B-23: cautions follow the real date after an overnight suspend.
+func _caution_day() -> int:
+	return day if day != 0 else Districts.today()
+
+
 ## police.dialogue's `done_caution`: one more in the joke notebook.
 func _on_caution() -> void:
-	_caution_n = wallet.add_caution(_today)
+	_caution_n = wallet.add_caution(_caution_day())
 	_log("caution n=%d today" % _caution_n)
 	sfx_cue("stamp")
 

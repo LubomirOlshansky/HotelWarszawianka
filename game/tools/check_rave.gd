@@ -90,6 +90,7 @@ func _run() -> void:
 	var digest := PackedStringArray()
 	_check_meshes(digest)
 	_check_lines(digest)
+	await _check_voice_pause()
 	_check_clock(digest)
 	_check_door(digest)
 	_check_targets(digest)
@@ -121,6 +122,29 @@ func _check_meshes(digest: PackedStringArray) -> void:
 	if absf(cone.size.y - 1.0) > 0.01 or cone.position.y < -0.01:
 		problems.append("cone mesh not unit length from the origin: %s" % cone)
 	digest.append("4 meshes, %d triangles" % tris)
+
+
+## Use silent playback in headless to check that the second clip waits through a pause.
+func _check_voice_pause() -> void:
+	var rave := Rave.new()
+	root.add_child(rave)
+	rave.set_process(false)
+	rave._voice = AudioStreamPlayer.new()
+	rave.add_child(rave._voice)
+	var intro := AudioStreamWAV.new()
+	var password := AudioStreamWAV.new()
+	rave._voice_queue.assign([intro, password])
+	rave._next_voice()
+	paused = true
+	await create_timer(Rave.VOICE_GAP + 0.15).timeout
+	if rave._voice.stream != intro:
+		problems.append("D18 LEKTI advanced to the password while the tree was paused")
+	paused = false
+	await create_timer(Rave.VOICE_GAP + 0.15).timeout
+	if rave._voice.stream != password:
+		problems.append("D18 LEKTI did not advance to the password after resuming")
+	rave._voice.stop()
+	rave.free()
 
 
 func _check_lines(digest: PackedStringArray) -> void:
@@ -294,6 +318,29 @@ func _check_door(digest: PackedStringArray) -> void:
 		problems.append("beat_offset off the beat")
 	if Club.beat_offset(60.0 / Club.PATIO_BPM * 5.0, Club.PATIO_BPM) > 0.001 or Club.beat_offset(60.0 / Club.PATIO_BPM * 5.5, Club.PATIO_BPM) < 0.2:
 		problems.append("beat_offset off the patio's beat")
+	var dancer := Club.new()
+	var purse := Fakes.Wallet.new()
+	dancer.wallet = purse
+	dancer.people = [["DJ", "", Vector3.ZERO], ["Mati", "club_dance", Vector3.ZERO]]
+	var period := 60.0 / Club.BPM
+	var paid_early := false
+	for i in Club.STREAK:
+		dancer._clock = float(i) * period
+		dancer._on_dance()
+		dancer._on_dance()
+		paid_early = paid_early or (i < Club.STREAK - 1 and dancer.danced != 0)
+	if paid_early:
+		problems.append("E18: repeated taps on one beat pay before eight distinct beats")
+	if dancer.danced != 1 or purse.respect != Club.DANCE_PAY:
+		problems.append("E18: eight distinct beats should pay exactly once")
+	dancer._clock += 2.0 * period
+	dancer._on_dance()
+	dancer._clock += 2.0 * period
+	dancer._on_dance()
+	if dancer.streak != 1:
+		problems.append("E18: skipping a beat leaves the dance streak intact")
+	dancer.free()
+	purse.free()
 	for f: String in [Club.MUSIC_SALA, Club.MUSIC_PATIO]:
 		if not ResourceLoader.exists(f):
 			problems.append("no club music " + f)

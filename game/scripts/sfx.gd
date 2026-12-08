@@ -422,9 +422,11 @@ static func ui(n: String, gain_db := 0.0) -> void:
 		return
 	if DisplayServer.get_name() == "headless":
 		return
+	if ui_effects_muted():
+		return
 	var p := _ui_player(n, row)
 	if p != null and p.stream != null and p.is_inside_tree():
-		p.volume_db = float(row[1]) + gain_db
+		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
 
 
@@ -442,6 +444,11 @@ static func ui_add(n: String, stream: AudioStream, db: float) -> void:
 
 ## Makes the interface's players ahead of the first sound (setup_buses): a player can only
 ## sound once it is in the tree, and the root takes a new child at the frame's end.
+## D04: the Effects slider at zero silences the ringtone and the menu blips too.
+static func ui_effects_muted() -> bool:
+	return user_db["SFX"] <= linear_to_db(0.001) + 0.01
+
+
 static func _ui_warm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -463,8 +470,10 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 		tree.root.add_child.call_deferred(_ui_root)
 	var p := AudioStreamPlayer.new()
 	p.name = n
-	if AudioServer.get_bus_index(&"SFX") >= 0:
-		p.bus = &"SFX"
+	# Astra bug hunt 2026-12-07 D04 (coordinator's call for F): interface sounds stay on Master, so
+	# the loading hold (world_hold mutes SFX) never silences a tap, and `ui` scales them by the
+	# Effects slider instead. They were on Master or SFX depending on when they were first made.
+	p.bus = &"Master"
 	if row[0] is AudioStream:
 		p.stream = row[0]
 	elif ResourceLoader.exists(String(row[0])):

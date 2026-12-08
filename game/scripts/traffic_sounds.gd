@@ -145,6 +145,9 @@ func tick() -> void:
 			dist[kind].append(e.distance_to(Vector2(d.pos.x, d.pos.z)))
 	if trams.is_valid():
 		for tr in trams.call():
+			# Astra bug hunt 2026-12-07 D19: a silent tram leaves the voice to a moving one.
+			if absf(tr.v) < 0.5:
+				continue
 			found["tram"].append(tr)
 			dist["tram"].append(e.distance_to(tram_point(tr, e)))
 	for kind: String in KINDS:

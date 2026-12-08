@@ -278,6 +278,27 @@ func _check_hud() -> void:
 	_tick(hud, b, hud.TOAST_GLANCE + 1.0)
 	_expect(hud._toast.text == "Drugi" and hud._wants.get(hud._toast_box, false), "the waiting toast never came")
 
+	# QUESTS can cover a reward just as it comes in, with another toast and a find waiting.
+	hud.clear_all()
+	hud.toast("Paused reward")
+	hud.toast("Waiting reward")
+	var reading: float = hud._toast_left
+	var age: float = hud._toast_age
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
+	hud.full_map.open_screen()
+	paused = true
+	hud.messages.defer("find", Messages.INFO, ["Waiting find", ""])
+	_tick(hud, b, Messages.TTL + 1.0)
+	_expect(hud._toast.text == "Paused reward" and hud._toast_left == reading and hud._toast_age == age,
+			"C11: QUESTS consumes the reward toast's reading time")
+	_expect(hud._toast_wait.size() == 1 and hud.messages.queued() == 1,
+			"C11: QUESTS drains the waiting toast or the deferred find")
+	hud.full_map.close()
+	paused = false
+	_tick(hud, b, reading + Messages.FLUSH_GAP + 3.0)
+	_expect(hud._toast_wait.is_empty() and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
+
 	# The compact quest card.
 	hud.clear_all()
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 92%", "410 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"),

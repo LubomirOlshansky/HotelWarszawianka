@@ -63,6 +63,11 @@ func _fixtures() -> void:
 	_expect(not First10.end_due(no_final), "10+ jobs without the final: no card")
 	var races := _wallet(true, {"kebab": 5, "rescue": 2, "sloik": 1, "trend": 1, "race": 9, "courier": 4})
 	_expect(races.jobs_done() == 9 and not First10.end_due(races), "races and the courier's bonus are not jobs: %d" % races.jobs_done())
+	# Eight jobs and three other race payouts must still leave two jobs to do.
+	var river_and_meet := _wallet(true, {"kebab": 8, "boat_race": 1, "meet_race": 1, "meet_drag": 1})
+	_expect(river_and_meet.jobs_done() == 8 and not First10.end_due(river_and_meet),
+			"A20 eight jobs plus boat and meet races unlock the end card (%d jobs)" % river_and_meet.jobs_done())
+	river_and_meet.free()
 	var only_final := _wallet(false, {"kebab": 10})
 	only_final.ladder[Ladder.FINAL_ID] = 20261031
 	_expect(First10.end_due(only_final), "the record is the final's key (trzy_mosty)")

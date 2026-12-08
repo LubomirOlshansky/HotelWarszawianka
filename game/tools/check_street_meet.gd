@@ -1285,6 +1285,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 
 	# Night 3: the spin, the nitro, the card nobody presses.
 	_director.release_calls("bench")
+	_car.nitro_owned = true
+	_car.nitro_charge = 0.4
 	_jump("stage")
 	_ok(_in(Meet.Stage.LINE), "(the jump to the stage) on the line")
 	_ok(_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 1.0) and m._spin_t > 0.0 and Meet.launch_grade(m._revs) == "spin", "gas held from the start: wheelspin")
@@ -1310,6 +1312,10 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_car.global_position += Vector3(right.x, 0.0, right.y) * 12.0
 	_driven(0.1, 1.0)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "POZA PASEM", "off the strip again")
+	_ok(_car.nitro_owned and is_equal_approx(_car.nitro_charge, 0.4),
+			"E22: the drag leaves owned nitro at the event's charge")
+	_car.nitro_owned = false
+	_car.nitro_charge = 0.4
 	_tune("the nitro run")
 	placed0 = _placed
 	_hud.abort_pressed.emit()

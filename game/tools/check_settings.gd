@@ -15,6 +15,7 @@ extends SceneTree
 ## (Sport to 1, Cruise to the default, Grounded to Realnie, the sensitivity's offset halved). Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_settings.gd
 
+const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
@@ -276,6 +277,8 @@ func _initialize() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
 	ok = _check_beacons() and ok
+	await process_frame
+	ok = _restore_defaults() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -372,3 +375,54 @@ func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 		else:
 			out["coloured"] += 1
 	return out
+
+
+## Apply Restore Defaults through the real settings handler, observing its save and sound calls.
+func _restore_defaults() -> bool:
+	var game := DefaultsGame.new()
+	var settings := CountingSettings.new()
+	settings.quality = Tiers.LOW
+	settings.character = 1.0
+	game.settings = settings
+	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
+	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
+	game._started = true
+	game.car = Main.Car.new()
+	root.add_child(game.car)
+	game.hud = Main.Hud.new()
+	root.add_child(game.hud)
+	game.sv = SubViewport.new()
+	game.weather = Main.Weather.new()
+	game.tod = Main.TimeOfDay.new()
+	game.tod.env = Environment.new()
+	game.tod.sun = DirectionalLight3D.new()
+	game.tod.post = ShaderMaterial.new()
+	game._on_setting("defaults", 1)
+	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
+			and not game.top_down and settings.camera_view == Main.FollowCamera.VIEW_NORMAL \
+			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
+	if not ok:
+		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
+	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
+		node.free()
+	return ok
+
+
+class CountingSettings extends Settings:
+	var writes := 0
+
+	func save() -> void:
+		writes += 1
+
+
+class DefaultsGame extends Main:
+	var blips := 0
+
+	func _blip_sound() -> void:
+		blips += 1
+
+	func _apply_style() -> void:
+		pass
+
+	func _apply_extras() -> void:
+		pass

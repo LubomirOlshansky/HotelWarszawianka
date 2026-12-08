@@ -70,7 +70,8 @@
     "taps_sub": ["CO LEJEMY?", "WHAT'LL IT BE?"],
     "wallet_chip": ["%d ZŁ", "%d ZŁ"],
     "last_won": ["OSTATNIO: WYGRANA", "LAST TIME: WON"],
-    "last_lost": ["OSTATNIO: PRZEGRANA", "LAST TIME: LOST"]
+    "last_lost": ["OSTATNIO: PRZEGRANA", "LAST TIME: LOST"],
+    "last_draw": ["OSTATNIO: REMIS", "LAST TIME: DRAW"]
   },
   "rivals": {
     "sommelier": {
