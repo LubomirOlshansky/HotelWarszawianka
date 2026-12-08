@@ -135,6 +135,7 @@
 # counts, the Frogs' and venues' picks and walls (2D), the Leżaks and metro entrances off the
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
+# `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -1901,6 +1902,7 @@ for s in $want; do
 		eventday) check eventday '^check_event_day:' --script res://tools/check_event_day.gd ;;
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
+		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
 		jobs2) check jobs2 '^check_side_jobs:' --script res://tools/check_side_jobs.gd ;;
 		# Trend job (2026-11-13): the trend courier's job on the activity kit, played.

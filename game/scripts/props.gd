@@ -714,6 +714,46 @@ static func cafe_front() -> ArrayMesh:
 		box(st, Vector3(1.1, 0.62 - k * 0.16, 0.795), Vector3(0.36 - k * 0.06, 0.035, 0.01), Color("#f2efe6"))
 	return st.commit()
 
+
+const CHAIN_MESH_WIDTH := 8.0
+const CHAIN_GLAZING_HEIGHT := 3.0
+const CHAIN_FASCIA_HEIGHT := 1.0
+
+## One chain front mesh, facing +z. The frame stands in front of the glass at z = 0.
+## The same pane colours describe the interior by day and its lit surfaces at night.
+static func chain_front() -> ArrayMesh:
+	var st := _begin()
+	var frame := Color("#28272a")
+	var height := CHAIN_GLAZING_HEIGHT + CHAIN_FASCIA_HEIGHT
+	var middle := CHAIN_GLAZING_HEIGHT + CHAIN_FASCIA_HEIGHT * 0.5
+	# Deep side returns close the gap at bays recessed behind the building's trim.
+	box(st, Vector3(0, height * 0.5, -0.18), Vector3(CHAIN_MESH_WIDTH, height, 0.32), frame, Models.SHOP_FRAME)
+	box(st, Vector3(0, middle, 0.02), Vector3(CHAIN_MESH_WIDTH, CHAIN_FASCIA_HEIGHT, 0.08),
+			Color.WHITE, Models.SHOP_FASCIA)
+	box(st, Vector3(0, 1.5, -0.015), Vector3(CHAIN_MESH_WIDTH, CHAIN_GLAZING_HEIGHT, 0.03),
+			Color("#b2b8bd"), Models.SHOP_GLASS)
+	box(st, Vector3(0, 2.55, 0.002), Vector3(7.85, 0.55, 0.004),
+			Color("#dce2e5"), Models.SHOP_GLASS)
+	box(st, Vector3(0, 0.48, 0.002), Vector3(7.85, 0.72, 0.004),
+			Color("#7d858c"), Models.SHOP_GLASS)
+	for x in [-3.94, -1.08, 0.0, 1.08, 3.94]:
+		box(st, Vector3(x, 1.51, 0.025), Vector3(0.12, 2.98, 0.05), frame, Models.SHOP_FRAME)
+	for y in [0.07, 2.96]:
+		box(st, Vector3(0, y, 0.025), Vector3(CHAIN_MESH_WIDTH, 0.14, 0.05), frame, Models.SHOP_FRAME)
+	for x in [-0.21, 0.21]:
+		box(st, Vector3(x, 1.24, 0.057), Vector3(0.052, 0.36, 0.04), Color("#9f9a90"), Models.SHOP_FRAME)
+	# Three display silhouettes in the outer bays, clear of the entrance's central mullions.
+	for x in [-2.88, -1.92, 2.61]:
+		var y := 0.1 if x < -2.0 else 0.0
+		var dark := Color("#29252c")
+		box(st, Vector3(x, 0.45, 0.019), Vector3(0.68, 0.1, 0.035), dark, Models.SHOP_DISPLAY)
+		for step in [-0.13, 0.13]:
+			box(st, Vector3(x + step, 0.84 + y, 0.019), Vector3(0.17, 0.72, 0.035), dark, Models.SHOP_DISPLAY)
+		box(st, Vector3(x, 1.53 + y, 0.02), Vector3(0.63, 0.71, 0.04), dark, Models.SHOP_DISPLAY)
+		box(st, Vector3(x, 2.03 + y, 0.02), Vector3(0.31, 0.32, 0.04), dark, Models.SHOP_DISPLAY)
+	return st.commit()
+
+
 ## A Leżak (parodies.md 5.1): a dumped e-scooter, ≤ 120 triangles, standing, its length along
 ## z: the violet deck 1.1 × 0.06 × 0.18 m, the dark stem 0.95 m and handlebar, two small
 ## wheels, a white front lamp. Lying on its side is the same mesh turned 90° about z.

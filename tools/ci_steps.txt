@@ -42,6 +42,7 @@ carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
+chainfronts          quick
 chairrace            quick
 chairs-door          smokelong slow
 chairs-invite        runs      slow

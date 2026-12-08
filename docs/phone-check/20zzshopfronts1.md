@@ -1,0 +1,2 @@
+part: 4
+| 20zzshopfronts1 | At night drive Marszałkowska from Al. Jerozolimskie to Plac Zbawiciela, then Al. Jerozolimskie to Nowy Świat; stop at the ROSOMAK by Rondo ONZ | warm light on the pavement in front of the shops, lit ground floors (not the floors above), the chain fronts' letters readable, no dark panel behind a building; night bench at Marszałkowska x Wspólna on iPhone 11 and A56 holds its floor | this PR |
