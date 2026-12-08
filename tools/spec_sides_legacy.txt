@@ -6,7 +6,6 @@
 adwentysci.md
 aktywa.md
 alberta.md
-aleksander.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
@@ -132,7 +131,6 @@ dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-ethos.md
 europejski.md
 faustyna_klasztor.md
 feniks.md
@@ -502,7 +500,6 @@ saski_park.md
 scena_relax.md
 schodki_wisla.md
 sejm.md
-sheraton.md
 sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md

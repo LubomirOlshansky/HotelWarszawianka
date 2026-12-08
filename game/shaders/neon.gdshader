@@ -46,7 +46,20 @@ void fragment() {
 		on *= n < 0.2 ? 0.12 : 1.0;
 	}
 	vec3 plate = vec3(0.014, 0.011, 0.024);
-	if (t.r > 0.5) {
+	if (info.z > 2.5) {
+		// A painted letter behind glass. The cream field lights up around the blue ink.
+		vec2 rim = min(UV, 1.0 - UV);
+		float edge = min(rim.x, rim.y);
+		vec3 glass = vec3(0.83, 0.88, 0.91);
+		if (edge < 0.035) {
+			glass = vec3(0.28, 0.30, 0.28);
+		} else if (edge < 0.09) {
+			glass = vec3(0.88, 0.63, 0.12);
+		} else if (t.r > 0.5) {
+			glass = tube;
+		}
+		ALBEDO = glass * mix(0.80, 1.85, lights_on);
+	} else if (t.r > 0.5) {
 		ALBEDO = mix(tube, vec3(1.0), 0.4) * 2.2 * on;
 	} else if (t.g > 0.3) {
 		ALBEDO = tube * t.g * 0.85 * on + plate * min(info.z, 1.0);

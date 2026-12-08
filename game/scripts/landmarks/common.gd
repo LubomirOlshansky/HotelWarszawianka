@@ -18,6 +18,7 @@ var sites: Array[Dictionary] = []
 
 ## The landmarks loop: big signs on the landmarks for map_builder's _build_landmark_signs:
 ## [word (neon_signs.gd LANDMARK_WORDS), bottom middle, outward normal, scale, tube colour].
+## A sixth value of Neon.LANTERN_PANEL puts a square backlit letter panel flush at the anchor.
 var signs: Array = []
 ## Collision outlines a site hands to map_builder's `_bridge_pockets`, so the slits and notches
 ## between it and the kept buildings next door get the same low collider walls as two kept

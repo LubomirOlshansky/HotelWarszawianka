@@ -82,15 +82,15 @@ SECTOR_LISTS = {
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3}
+                 "bikes": 3, "columns": 3, "shelters": 3, "lamp_fixtures": 4, "parked_authored": 2}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
 # index too: trains.gd runs on the whole network (docs/design/railway.md T1).
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
-               "steps", "lines", "walls", "garage_doors", "lamps", "benches", "bins",
+               "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls"}
+               "citywalls", "parked_authored"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -156,6 +156,8 @@ SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
 SITE_AREAS = [
+    (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
+    (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.
     (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
     (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3

@@ -1,5 +1,53 @@
 {
- "_about": "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map).",
+ "_about": "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map). `point_fixes` keeps photo-matched lamp, parking and bollard positions by street.",
+ "point_fixes": {
+  "frascati": {
+   "source": "July 2026 street views of the Wiejska gate, Frascati and the Nullo bend",
+   "remove_lamps": [[149.4, 803.7], [152.4, 791.8], [163.4, 781.2]],
+   "lamps": [
+    [117.5, 860.5, 1.02, "double_pendant"],
+    [132.0, 877.0, 1.02, "double_pendant"],
+    [138.0, 823.5, -0.54, "bent_arm"],
+    [148.5, 804.5, -0.54, "bent_arm"],
+    [151.0, 796.0, -0.54, "bent_arm"],
+    [165.0, 778.0, -0.54, "bent_arm"],
+    [181.8, 752.5, -0.54, "bent_arm"],
+    [195.0, 732.0, -0.54, "bent_arm"],
+    [213.0, 737.0, 1.03, "single_pendant"]
+   ],
+   "remove_parked": [[174.8, 824.9], [179.7, 824.3]],
+   "parked": [
+    [145.0, 833.0, -2.11, 6],
+    [147.1, 829.2, 1.03, 0],
+    [149.3, 825.4, -2.11, 3],
+    [151.5, 821.6, 1.03, 8],
+    [154.0, 816.5, -2.11, 2],
+    [140.0, 821.5, -0.53, 0],
+    [144.0, 814.5, -0.53, 7],
+    [164.0, 783.5, -0.55, 7],
+    [168.0, 778.0, -0.55, 2],
+    [172.5, 770.5, -0.55, 1],
+    [176.5, 764.0, -0.55, 8],
+    [180.5, 757.0, -0.55, 3],
+    [185.0, 750.0, -0.55, 0],
+    [189.0, 743.0, -0.55, 9],
+    [193.0, 736.0, -0.55, 6],
+    [199.0, 724.0, -0.55, 5],
+    [216.0, 727.0, -2.10, 4],
+    [222.5, 731.0, -2.10, 8],
+    [228.5, 734.5, -2.10, 0]
+   ],
+   "bollards": [
+    [107.5, 864.0], [109.6, 865.7], [111.6, 864.4], [113.8, 863.9], [115.5, 863.8],
+    [119.3, 877.1], [121.2, 876.1],
+    [165.0, 798.0], [166.2, 795.8], [167.5, 793.5], [168.8, 791.2], [170.0, 789.0],
+    [192.0, 755.0], [193.6, 753.1], [195.2, 751.2], [196.8, 749.3], [198.4, 747.4], [200.0, 745.5],
+    [201.6, 743.6], [203.2, 741.7], [204.8, 739.8], [206.4, 737.9], [208.0, 736.0],
+    [210.4, 737.0], [212.8, 738.0], [215.2, 739.0], [217.6, 740.0], [220.0, 741.0],
+    [159.0, 783.2], [161.0, 784.5]
+   ]
+  }
+ },
  "items": {
   "barrier:fence:-1024:-64": [
    "RETEXTURE",

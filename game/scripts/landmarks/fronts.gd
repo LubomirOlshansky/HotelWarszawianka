@@ -874,9 +874,17 @@ func _find_photo_fronts() -> void:
 
 func _build_photo_fronts(site: Dictionary) -> void:
 	var d: Dictionary = site["fronts"]
-	_g = _ground_under(_pts(d["outline"]))
+	var outline := _pts(d["outline"])
+	_g = _ground_under(outline)
 	for f: Dictionary in d["fronts"]:
 		_pf_front(f, d)
+	for face: Dictionary in d.get("shop_glazing", []):
+		var a := Vector2(face["a"][0], face["a"][1])
+		var b := Vector2(face["b"][0], face["b"][1])
+		kit_front_out(a, b, _out(outline, a, b))
+		kit_face(0.23)
+		for bay: Array in face["bays"]:
+			kit_lobby(float(bay[0]), float(bay[1]), float(face["h"]), Color(d["base"]))
 	match str(d["id"]):
 		"b1399":
 			_pz_12()
@@ -1001,11 +1009,13 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_lbox(mid, 0.12, mid, 0.16, g + gf, g + h, wall)
 	_lbox(mid, 0.34, mid, 0.08, g + gf - 0.25, g + gf, trim)
 	var shops: bool = d.get("shops", false)
+	var displays := PackedInt32Array(f.get("display_bays", []))
 	for k in bays:  # street level
 		var u := (k + 0.5) * bay
 		# `shops`: the ground floor is shops and cafés, every window lit warm at night (Krakowskie
 		# Przedmieście's row, F's night photos 2026-11-26); otherwise lit by chance.
-		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, M_PAVILION if shops else _lit(u, 1.0))
+		var mode := M_PAVILION if shops or k in displays else _lit(u, 1.0)
+		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, mode)
 	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh

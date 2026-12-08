@@ -61,6 +61,14 @@ Heights are relative to the lowest grade at the mapped outline.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | square | 270 | refs/plac3krzyzy/streetview/CAoSFkNJSE0wb2dLRUlDQWdJRHE0X3o1WHc._h090.jpg | yes | long retail podium beneath rows of pale punched stone |
+| north | Książęca | 180 | refs/plac3krzyzy/streetview/CAoSFkNJSE0wb2dLRUlDQWdJRDRnTVBMUUE._h000.jpg | no | step between the taller stone mass and lower glazing |
+| south | Institute side | 0 | refs/plac3krzyzy/streetview/cQGkjxuzvCGUJ95CBZmtig_h000.jpg | no | low return into the square and adjoining independent building |
+| east | garden and court | 90 | none (court and garden obscured from the square) | no | setbacks and ribbons in the massing orbits |
+
+
 Street photos include Hamilton's views of the Książęca head and the square
 and a Mapillary sunset panorama. See `refs/ethos/photos/SOURCES.md`. From the
 square, read three straight office rows above the tall glass base. Put the
@@ -100,7 +108,7 @@ need no collision boxes.
 
 ## 7. Night and hours
 
-Night check: no night photo (the architect’s twilight image host blocked the download and the street panorama shows sunset), family default
+Night check: no night photo (the architect and showroom hosts block direct downloads), family default
 
 Family: office tower, screens and shop glass
 
@@ -109,11 +117,11 @@ Profile: `public_dark`
 At dusk, the square elevation reads as a tall retail floor with blue sky
 in the upper windows. The shop and lowest garden panes switch in groups
 through the evening. The upper office rows stay dark under `public_dark`
-and the warm lobby pockets remain on all night.
+and the lobby and two separated lower display runs keep a warm glow. The mezzanine and side returns are quieter.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | Glazed square-front entrance, its warm shop pocket and the Książęca entry | Warm white | all night | kit_lobby |
+| lobby | Glazed square-front entrance, lower showroom display runs and Książęca entry | Warm white | all night | kit_lobby and kit_curtain display bays |
 
 By day and in rain: evening light warms the square stone and the base takes on the sky's cool tint. Warm shop glass catches on wet paving along the square.
 

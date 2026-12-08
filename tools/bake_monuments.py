@@ -76,6 +76,7 @@ SKIP = [
     ("Lech Kaczyński", -671.3, -762.7, 10.0),
     ("August Agboola Browne", -846.0, 228.0, 15.0),   # Ali's stone (first_scene.gd)
     ("Palma", -214.0, 237.0, 15.0),
+    ("Święty Jan Nepomucen", -87.81, 641.86, 6.0),      # Plac Trzech Krzyży hand-built site
     ("", -1233.0, -1700.0, 45.0),                     # Pomnik Powstania Warszawskiego: its own thread
     ("", -2030.0, -1741.0, 35.0),                     # Pomnik Bohaterów Getta: the POLIN thread
     # The monuments pass, part 2 (2026-11-02): photo builds in landmarks.gd from the Mac's

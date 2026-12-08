@@ -5500,6 +5500,14 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Frascati street furniture (2026-12-08)**. The hand-kept `point_fixes` in
+`game/data/road_objects.json` place nine masts in place of three mapped ones and add 19
+kerbside bays in place of two cars inside the offices. `tools/object_fixes.py` applies the
+positions after the generic parking pass. Both city paths retain the authored bays. The
+exact counts go from 11,560 to 11,572 lamp values and from 21,492 to 21,560
+parked values. The lamp bake follows the authored arm directions and gives the double
+pendants one pool source per head.
+
 **North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
 Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with
 `tools/graft_corner.py`, and then put on main's map: main's later passes (object_types, varso_lot,
