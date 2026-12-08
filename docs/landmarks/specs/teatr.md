@@ -38,12 +38,31 @@ photos. Map survey command
 | Foyer pavilion and plant | 29 × 16 m block near −933, −1066 with three small rooftop parts near −930, −1067 | A shorter pyramidal copper roof with a small rectangular rooftop light | match with 32.5 m eave, 37.5 m ridge and low roof light |
 | Auditorium podium and dome | 52 × 37 m podium at −920, −1049 and circular 34 m part at −914, −1047, tags 26 and 30 m | Shallow patinated dome occupies most of the flat white podium. Broad grey aprons remain visible at its flanks | fixed with 29.5 m podium, 17 m dome radius and roughly 38 m crown |
 | Rear skirt and service blocks | Rear outline under LoD2 bands around 24–35 m | 96 m Plac Piłsudskiego front, about 60 m side returns and two solid, coved corners. A flat grey apron separates the street attic from the upper white shell | fixed: 22.6 m attic above the rear giant order and side pilasters, with stepped roofs behind |
-| Stage house and fly tower | 82 × 57 m upper part near −877, −999 and 41 × 33 m tower part near −894, −1020, with highest LoD2 band near 49 m | F1 and face307 show the white stage-house wings, a dark flat deck and a distinct flat-topped fly tower with vertical reveals and a semicircular blind rear panel | fixed: keep the 34.5 m deck and 48.5 m fly-tower cap, and carry the shell's sweeping coping across the rear edge of the stage house |
+| Stage house and fly tower | 82 × 57 m upper part near −877, −999 and 41 × 33 m tower part near −894, −1020, with highest LoD2 band near 49 m | F1 and face307 show the white stage-house wings, a dark stepped deck and a distinct flat-topped fly tower with vertical reveals and a semicircular blind rear panel | fixed with a 48.5 m tower coping and roofs that step down from both sides to the terraces beside the tower and the central deck behind the shell |
 | Curved white auditorium shell | Piłsudskiego edge of the 82 × 57 m upper part, behind the street attic | F1, h000, h315 and the top show an inward bow across about 60 m between straight shoulders. From the square, F2 and F3 show the coping dipping toward mid-span. The copper dome is further inland | fixed: ten segments for the bow, about 8 m inward at centre, with a belt at 28.5 m and a coping at about 36 m at the ends and 34.8 m at the centre |
 | Separate Wierzbowa stages and adjoining frontage | Named Teatr Narodowy outline at −982, −950 and nearby part at −994, −911. Theatre LoD2 centre −988.84, −948.37 | Detached building on the far side of Wierzbowa, with its own street entrance | not ours, preserve both buildings |
 | Wierzbowa offices | Opposite parts at −1024, −989 and −1046, −1028 | The transverse street separates them from the return and rear yards | not ours, preserve their LoD2 and sites |
 | Moliera frontage | Parts at −802, −1051, −827, −1114, −813, −1107, −792, −1099 and −794, −1127 | Independent long street frontage and smaller houses across Moliera | not ours, preserve the full opposite frontage |
 | Curved office south of the opera | 87-corner OSM outline at −803, −935 and its wings and rooftop parts | Curved Metropolitan complex across the rear street | not ours, preserve the Metropolitan site |
+
+### Rear roof volumes
+
+Footprints are in local u/v metres. Heights are metres above pavement. Where a
+parapet is present, the table gives the roof surface first and the coping second.
+Dimensions are visual estimates from F4, the overhead tiles and the south close-up.
+
+| Part | Previous footprint and top | Footprint in local u/v | Top height | What the reference shows |
+| --- | --- | --- | --- | --- |
+| Rear attic apron | Full coved rear mass at 22.6 m | u −2.4 to 99.2, v −63.8 to −0.1, inset from the street walls | 22.6 | Broad lower grey apron between the colonnade and the shell in F1 and F4 |
+| Stage base and side terraces | One continuous deck at 34.5 m, u 7.1 to 89.8, v −63 to about −6 | Same stage outline. West terrace beside the tower at u 21.8 to 27.8, v −63 to −19.5. East recess about u 68.4 to 83.8, v −58 to −26 | 31.8 base deck, 32.15 in the paved east recess, 33.0 along the west passage | F4 and the south close-up show narrow lit passages below the stage roofs and a wider paved recess beside the east wall of the tower |
+| Wierzbowa stage range and shoulder | Slab at u 3 to 17.2, v −61.8 to −21.8, top 36.1 | Long range u 7.1 to 21.8, v −63 to −19.5. Shoulder u 7.1 to 20.8, v −19.5 to the shell end around −7 | 35.4 / 35.75, stepping to 35.25 at the shoulder | The dark long roof in F4 and F5 sits directly over the continuous windowed wall. A shorter roof at the square end joins the shell |
+| Moliera stage range and shoulder | Slab at u 73.7 to 85.7, v −61.7 to −31.9, top 35.8 | Outer strip u 83.8 to 89.8. Returns at v −62 to −58 and v −26 to the shell, widening toward u 68 around the south shoulder | 35.25 / 35.65 along the outside and recess | F4 and the overhead view show a dark strip wrapping the open recess and widening beside the skylight |
+| Central stage deck and curved shell | Common 34.5 m roof behind an inward bow with a 34.8–36 m coping | Deck from the fly tower's rear face at v −31.4 to the inward bow, about u 28 to 68. Shell spans u 7.1 to 89.4, about v −6 to −15 | Deck 34.15. Shell coping 34.8–36.0 | F4 and the south close-up show the lower dark membrane meeting the sweep of the white wall between solid shoulders |
+| Moliera skylight | Flat glass-topped plate at u 74.3 to 87.7, v −21 to −14.6, top 35.15 | u 72 to 85.4, v −19.8 to −12.9, set into the shoulder roof | 35.35 glass / 35.95 curb | A shallow glazed rectangle inside a pale curb in F4 |
+| Fly tower | u 27.8 to 68.4, v −64 to −31.4, projecting solid cap at 48.5 | Same tower plan, with a recessed membrane and a narrow perimeter coping within the walls | 48.0 / 48.5 | F4 shows the white tower and its blind lunette, with a thin light rim framing the dark roof |
+| West workshops and dome link | Scattered rectangles above a 20.4 m base, tallest at 28 m | Angled field behind the copper wing, about u −26.5 to 22.8, v −114 to −63. Tall room u −0.5 to 22.7, v −113.5 to −90.5. Cross-link u −0.5 to 22.45, v −71 to −62.8 | 20.4–22.5 field, 24.1 cross-link, 27.7 / 28.0 tall room | F4 and overhead show connected lower roofs, a single raised square room and a step up to the dome podium |
+| Dome podium and Moliera service roofs | Podium at 29.5 m. Detached upper strip at u 74.3 to 81.3, v −112.4 to −70.8, top 26 | Podium u 22.4 to 74.5, v −99.8 to the stage wall near −62.5. Court-side roof u 74.05 to 92.95, v −112.7 to −62.2, with the higher strip at u 81.3 to 92.95, v −112.4 to −76 | 20.0 low roof, 22.53 court return, 25.8 higher strip and 29.5 podium | The dark service roofs step down from the dome to the open Moliera court and join the rear range |
+| Links from the square wings to the podium | Short separate rooms stopping before the podium | West u 19.3 to 34, v −120.8 to −99.8. East u 63.5 to 80.1, v −118.8 to −99.8 | 20.7 west and 21.1 east | The overhead tiles show low roofs filling the space at both sides of the foyer |
 
 ## 3. Facades
 
@@ -110,8 +129,9 @@ the street returns, with scattered vents and low dormers. The central gable runs
 back to the smaller hipped foyer roof. Behind it the dome is low and broad, with
 subtle changes in the copper around the ring. Dark grey membrane covers the
 service rooms, stage terrace and fly tower. The fly roof carries two larger roof
-lights and small vents. The white shell has a sweeping coping in front of the
-stage deck, behind the flatter arcade roof.
+lights and small vents inside a narrow parapet. The white shell carries a sweeping
+coping across the lower middle stage deck. Its ends meet the short west shoulder
+and the wider Moliera shoulder with the glazed skylight.
 
 ## 5. Colour and material
 
@@ -150,8 +170,8 @@ in front of the portico catches the warm pool at the entrance.
 
 L2 with a triangle budget of 11,000. The budget exception covers the rear colonnades and
 curved stage-house shell requested by F, as well as the square front, roofs and
-courtyard. The pre-build estimate was 9,602 triangles. The mesh check measures
-10,826 triangles on the shared building surface.
+courtyard. The mesh check measures 10,993 triangles on the shared building surface,
+up from 10,826 before the rear roof refit.
 
 ```sh
 python3 -I tools/facade_budget.py casement:148 casement_dressed:102 gateway:49 arcade:2:10 joints:10:7 shade:42 --base=6550 --budget=11000

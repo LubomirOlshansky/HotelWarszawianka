@@ -2636,29 +2636,12 @@ func _build_teatr(site: Dictionary) -> void:
 		[97.2, -1.4], [96.4, -0.1], [0.0, -1.3], [-0.8, -2.3], [-1.5, -2.9], [-2.3, -3.3]])
 	_teatr_rear_mass(rear)
 	_teatr_auditorium_shell()
-	var fly := _lrect(Rect2(27.8, -64.0, 40.6, 32.6))
-	_prism(fly, _g + 34.5, _g + 47.5, TEATR_WHITE, Color.TRANSPARENT)
-	_prism(_ring_out(fly, 0.35), _g + 47.45, _g + 48.5, TEATR_BASE.lightened(0.30), TEATR_ROOF.darkened(0.08))
-	_lbox(10.1, -41.8, 7.1, 20.0, _g + 34.5, _g + 36.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(79.7, -46.8, 6.0, 14.9, _g + 34.5, _g + 35.8, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(81.0, -17.8, 6.7, 3.2, _g + 34.5, _g + 35.15, TEATR_WHITE, M_STONE, TEATR_GLASS)
-
-	# West workshops fill most of this yard. The open Moliera court stays between the
-	# side range and these narrower inner wings.
-	_prism(_lpoly([[-26.5, -113.0], [22.8, -114.0], [22.4, -62.0], [-13.8, -62.0]]),
-			_g - 1.1, _g + 20.4, TEATR_WHITE, TEATR_ROOF)
-	_lbox(11.45, -102.4, 11.2, 11.7, _g + 20.4, _g + 28.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(13.9, -73.6, 8.2, 11.4, _g + 20.4, _g + 23.6, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(-6.5, -95.0, 8.5, 16.6, _g + 20.4, _g + 22.5, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(83.5, -92.0, 9.45, 20.7, _g - 1.1, _g + 20.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(77.8, -91.6, 3.5, 20.8, _g + 20.0, _g + 26.0, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(94.9, -68.7, 18.2, 7.0, _g - 1.1, _g + 22.53, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(24.2, -111.2, 4.9, 9.6, _g - 1.1, _g + 20.7, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(71.8, -110.0, 8.3, 8.8, _g - 1.1, _g + 21.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
-	_lbox(30.1, -109.1, 4.1, 7.7, _g - 1.1, _g + 20.1, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_teatr_parapet_roof(_lrect(Rect2(27.8, -64.0, 40.6, 32.6)), _g + 29.5, _g + 48.0, _g + 48.5, 0.55)
+	_teatr_service_roofs()
 
 	# Auditorium podium, drum and shallow copper dome.
-	_lbox(48.7, -81.2, 25.8, 18.6, _g - 1.1, _g + 29.5, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_prism(_lpoly([[22.4, -99.8], [74.5, -99.8], [74.5, -62.17], [22.4, -62.80]]),
+			_g - 1.1, _g + 29.5, TEATR_WHITE, TEATR_ROOF)
 	_teatr_dome()
 	_lbox(48.4, -107.7, 14.7, 8.9, _g - 1.1, _g + 32.5, TEATR_WHITE, M_STONE, Color.TRANSPARENT)
 	_hip(48.4, -107.7, 15.0, 9.15, _g + 32.5, 5.0, TEATR_COPPER.darkened(0.17))
@@ -2690,25 +2673,30 @@ func _build_teatr(site: Dictionary) -> void:
 	_teatr_roof_details()
 
 
-## The rear wall of the stage deck bows away from the square. Its coping also
-## drops across the bow, while the roofs behind it and above the fly tower stay flat.
+## The stage walls rise from the attic apron. The low terrace floor also closes
+## the recesses between the higher roofs and the tower.
 func _teatr_auditorium_shell() -> void:
-	var deck := _g + 34.5
+	var deck := _g + 31.8
 	var shell := _lpoly([[7.1, -63.0], [89.8, -62.0], [89.4, -6.0]])
 	var coping := PackedFloat32Array([36.0, 36.0, 36.0])
 	for i in 11:
 		var t := float(i) / 10.0
 		var bow := pow(4.0 * t * (1.0 - t), 1.35)
-		shell.append(_w(lerpf(79.7, 18.3, t), lerpf(-6.1, -7.0, t) - 8.0 * bow))
+		shell.append(_w(lerpf(79.7, 20.8, t), lerpf(-6.1, -7.0, t) - 8.0 * bow))
 		coping.append(36.0 - 1.2 * bow)
 	shell.append(_w(7.1, -7.0))
 	coping.append(36.0)
 
 	_prism(shell, _g + 22.5, deck, TEATR_WHITE, TEATR_ROOF)
-	kit_ledge_ring(shell, _g + 28.3, 0.36, TEATR_WHITE.darkened(0.08), 0.38)
+	kit_ledge_ring(shell, _g + 28.3, 0.28, TEATR_WHITE.darkened(0.08), 0.15)
 
-	# The deck meets the inside of the coping. Mitre the ends around both shoulders.
+	# Follow the inside edge of the coping so each roof meets the curved wall.
+	# At the shoulders the coping ends square against the straight windowed walls.
 	var inner := _ring_out(shell, -0.45)
+	inner[2] = shell[2].lerp(shell[1], 0.45 / 56.0)
+	inner[-1] = shell[-1].lerp(shell[0], 0.45 / 56.0)
+	_teatr_stage_roofs(inner, deck)
+
 	for i in range(2, shell.size() - 1):
 		var j := i + 1
 		var a := shell[i]
@@ -2725,7 +2713,12 @@ func _teatr_auditorium_shell() -> void:
 		var normal := Vector3(out.x, 0.0, out.y)
 		_quad(foot_a, foot_b, crown_b, crown_a, normal, TEATR_WHITE)
 		var inner_normal := (back_b - back_a).cross(Vector3.UP).normalized()
-		_quad(Vector3(ai.x, deck, ai.y), Vector3(bi.x, deck, bi.y), back_b, back_a,
+		var roof := deck
+		if i <= 4 or i == 13:
+			roof = _g + 35.25
+		elif i <= 10:
+			roof = _g + 34.15
+		_quad(Vector3(ai.x, roof, ai.y), Vector3(bi.x, roof, bi.y), back_b, back_a,
 				-inner_normal if inner_normal.dot(normal) > 0.0 else inner_normal, TEATR_WHITE)
 		var top_normal := (crown_b - crown_a).cross(back_a - crown_a).normalized()
 		_quad(crown_a, crown_b, back_b, back_a,
@@ -2734,9 +2727,77 @@ func _teatr_auditorium_shell() -> void:
 		var a := shell[i]
 		var b := inner[i]
 		var along := (shell[i + 1] - a).normalized() if i == 2 else (shell[i - 1] - a).normalized()
-		_quad(Vector3(a.x, deck, a.y), Vector3(b.x, deck, b.y),
-				Vector3(b.x, _g + coping[i], b.y), Vector3(a.x, _g + coping[i], a.y),
-				Vector3(-along.x, 0.0, -along.y), TEATR_WHITE)
+		_wall(a, b, _g + 35.25, _g + coping[i], -along, TEATR_WHITE)
+
+
+func _teatr_stage_roofs(shell_inside: PackedVector2Array, deck: float) -> void:
+	# West range and its shorter shoulder continue the existing windowed wall.
+	var west := _lpoly([[7.1, -63.0], [21.8, -62.82], [21.8, -19.5], [7.1, -19.5]])
+	_teatr_parapet_roof(west, deck, _g + 35.4, _g + 35.75, 0.26, TEATR_ROOF)
+	var west_shoulder := _lpoly([[7.1, -19.5], [20.8, -19.5]])
+	west_shoulder.append_array(shell_inside.slice(13, 15))
+	_prism(west_shoulder, deck, _g + 35.25, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lpoly([[21.8, -62.82], [27.8, -62.75], [27.8, -20.0], [21.8, -19.5]]),
+			deck, _g + 33.0, TEATR_WHITE, TEATR_ROOF.lightened(0.08))
+
+	# The east roof wraps the recess and widens at the glazed shoulder.
+	var east := _lpoly([[68.4, -62.26], [89.8, -62.0]])
+	east.append_array(shell_inside.slice(2, 6))
+	var east_return := _w(67.92, -26.0)
+	east.append(east_return)
+	east.append_array(_lpoly([[83.8, -26.0], [83.8, -58.0], [68.4, -58.0]]))
+	_prism(east, deck, _g + 35.25, TEATR_WHITE, TEATR_ROOF)
+	var inset := _ring_out(east, -0.30)
+	var rim := PackedVector2Array([east[0], east[1], east[2], inset[2], inset[1], inset[0]])
+	_prism(rim, _g + 35.25, _g + 35.65, TEATR_WHITE, TEATR_ROOF)
+	var terrace := _lpoly([[68.4, -58.0], [83.8, -58.0], [83.8, -26.0], [67.92, -26.0], [68.4, -31.4]])
+	_prism(terrace, deck, _g + 32.15, TEATR_WHITE, TEATR_ROOF.lightened(0.08))
+	_teatr_parapet_roof(_lrect(Rect2(72.0, -19.8, 13.4, 6.9)), _g + 35.25, _g + 35.35, _g + 35.95,
+			0.50, TEATR_WHITE, TEATR_GLASS)
+
+	# The broad deck between the tower and bow stays below both side roofs.
+	var stage := _lpoly([[27.8, -31.4], [68.4, -31.4]])
+	stage.append(east_return)
+	stage.append_array(shell_inside.slice(5, 12))
+	stage.append_array(_lpoly([[32.58, -20.0], [27.8, -20.0]]))
+	_prism(stage, deck, _g + 34.15, TEATR_WHITE, TEATR_ROOF)
+
+
+## A recessed roof drains inside its perimeter coping. The outer face stays flush
+## with the volume below and the membrane meets the inner wall of the parapet.
+func _teatr_parapet_roof(ring: PackedVector2Array, base: float, roof: float, crown: float,
+		width: float, trim := TEATR_BASE.lightened(0.30), surface := TEATR_ROOF) -> void:
+	var inner := _ring_out(ring, -width)
+	_prism(ring, base, crown, TEATR_WHITE, Color.TRANSPARENT)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, roof, crown, -_out(inner, a, b), trim)
+	_strip(inner, ring, crown, trim)
+	_cap(inner, roof, surface)
+
+
+func _teatr_service_roofs() -> void:
+	var g := _g
+	# The western workshops share a base inside the copper return. The high room
+	# borders the lower workshop roofs and the cross-link closes against the podium.
+	_prism(_lpoly([[-26.5, -113.0], [22.8, -114.0], [22.4, -62.0], [-13.8, -62.0]]),
+			g - 1.1, g + 20.4, TEATR_WHITE, TEATR_ROOF)
+	var west_room := _lpoly([[-0.5, -113.5], [22.74, -113.5], [22.6, -90.5], [-0.5, -90.5]])
+	_teatr_parapet_roof(west_room, g + 20.4, g + 27.7, g + 28.0, 0.28, TEATR_ROOF)
+	_prism(_lpoly([[-26.1, -111.4], [-0.5, -111.4], [-0.5, -91.0], [-20.9, -91.0]]),
+			g + 20.4, g + 21.3, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lpoly([[-20.9, -91.0], [-0.5, -91.0], [-0.5, -66.9], [-14.9, -66.9]]),
+			g + 20.4, g + 22.5, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lrect(Rect2(-0.5, -90.5, 22.95, 19.5)), g + 20.4, g + 22.15, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lrect(Rect2(-0.5, -71.0, 22.95, 8.2)), g + 20.4, g + 24.1, TEATR_WHITE, TEATR_ROOF)
+
+	# The Moliera court stays open between the outer street range and its inner roof.
+	_prism(_lrect(Rect2(74.05, -112.7, 18.9, 50.5)), g - 1.1, g + 20.0, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lrect(Rect2(81.3, -112.4, 11.65, 36.4)), g + 20.0, g + 25.8, TEATR_WHITE, TEATR_ROOF)
+	_lbox(94.9, -68.7, 18.2, 7.0, g - 1.1, g + 22.53, TEATR_WHITE, M_STONE, TEATR_ROOF)
+	_prism(_lrect(Rect2(19.3, -120.8, 14.7, 21.0)), g - 1.1, g + 20.7, TEATR_WHITE, TEATR_ROOF)
+	_prism(_lrect(Rect2(63.5, -118.8, 16.6, 19.0)), g - 1.1, g + 21.1, TEATR_WHITE, TEATR_ROOF)
 
 
 func _teatr_wing_mass(ring: PackedVector2Array) -> void:
@@ -3115,10 +3176,10 @@ func _teatr_roof_details() -> void:
 			Vector3(107, 20.9, -121), Vector3(119, 20.6, -120), Vector3(126, 20.1, -113),
 			Vector3(122, 20.1, -94), Vector3(118, 20.1, -80), Vector3(114, 20.1, -66)]:
 		kit_chimney(at.x, at.z, g + 18.35, at.y - 16.7, TEATR_COPPER.darkened(0.30), 0.85)
-	_lbox(47.7, -54.8, 3.6, 2.65, g + 48.49, g + 49.12, TEATR_ROOF.darkened(0.19))
-	_lbox(48.8, -39.7, 3.38, 2.12, g + 48.49, g + 49.12, TEATR_ROOF.darkened(0.15))
+	_lbox(47.7, -54.8, 3.6, 2.65, g + 48.0, g + 48.65, TEATR_ROOF.darkened(0.19))
+	_lbox(48.8, -39.7, 3.38, 2.12, g + 48.0, g + 48.65, TEATR_ROOF.darkened(0.15))
 	for at: Vector2 in [Vector2(43, -52), Vector2(53, -47), Vector2(56, -39), Vector2(38, -48)]:
-		kit_chimney(at.x, at.y, g + 48.5, 0.65, TEATR_WHITE, 0.64)
+		kit_chimney(at.x, at.y, g + 48.0, 0.65, TEATR_WHITE, 0.64)
 
 
 # --- Plac Bankowy: Corazzi's palaces and the Bank Polski rotunda -----------------------------
