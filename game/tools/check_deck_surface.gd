@@ -36,7 +36,7 @@ func _init() -> void:
 	# 2. The ground's puddles and lamp light.
 	if not ground.contains("id < 0)), surf.a <= 0.0))) {\n\t\t\tfloat pm"):
 		_fail("ground.gdshader lays puddles on bridge decks again")
-	if not ground.contains("lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain)"):
+	if not ground.contains("lamp_columns(wp, away, 0.8) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain)"):
 		_fail("ground.gdshader's river lamp columns lost the deck shade or the rain dimming")
 	if not ground.contains("* mix(1.0, 0.2, step(0.001, surf.a))"):
 		_fail("ground.gdshader's lamp streaks on a deck's wet road are no longer cut to a fifth")
