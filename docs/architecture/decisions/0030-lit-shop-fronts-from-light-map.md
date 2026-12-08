@@ -1,8 +1,8 @@
 # ADR-0030: Lit shop fronts come from the lamp-light map; chain fronts are one MultiMesh a sector
 
-- Status: proposed (lands with this PR)
+- Status: proposed (lands with #1443)
 - Date: 2026-12-08
-- PRs: this PR
+- PRs: #1443
 - Area: graphics
 - Owner: tools/bake_lights.py (`SHOP_STREETS`, `shop_fronts`), game/shaders/building.gdshader (`SHOP_FRONT_ON`, `sf` in `facade` and `house_facade`), game/scripts/storefronts.gd (chain fronts from game/data/chain_fronts.json), game/shaders/actor.gdshader (parts 11-14)
 - Guards: check_chain_fronts (names against the brand deny list, spacing, keys), check_shader_budget (building.gdshader stays under the Adreno budget), check_night_sync
@@ -38,4 +38,4 @@ The phone checks show the extra light-map level wash out the lamp pools, or a st
 shop names (then the chain fronts' data grows, not the shader).
 
 ## History
-- 2026-12-08: written with this PR.
+- 2026-12-08: written with #1443.
