@@ -11,6 +11,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
 global uniform float lights_on;
+global uniform float wetness;
 
 #include "res://shaders/tunnel_cut.gdshaderinc"
 
@@ -26,8 +27,13 @@ uniform bool radial = false;
 uniform bool blink = false;
 // Night plan C1: the least size in pixels of a halo whose instance is scaled under 1 (0: none).
 uniform float small_px = 0.0;
+// Only the player's road-light mesh uses the wet headlight falloff.
+instance uniform bool player_beams = false;
+varying flat float wet_headlight;
 
 void vertex() {
+	// The headlight fan is in front of the car in local -Z.
+	wet_headlight = float(player_beams) * step(VERTEX.z, 0.0) * smoothstep(0.1, 0.6, wetness);
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
 	if (billboard) {
@@ -64,7 +70,8 @@ void fragment() {
 		// hard bands like the lamp pools, with a one-pixel checker where two bands meet.
 		float d = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) * 0.024 - 0.012;
 		float b = a + d;
-		a = b > 0.22 ? 0.46 : (b > 0.11 ? 0.27 : (b > 0.035 ? 0.11 : 0.0));
+		float bands = b > 0.22 ? 0.46 : (b > 0.11 ? 0.27 : (b > 0.035 ? 0.11 : 0.0));
+		a = mix(bands, a, wet_headlight);
 	}
 	if (blink) {
 		a *= step(0.42, fract(TIME * 1.15));

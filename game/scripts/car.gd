@@ -506,9 +506,10 @@ func _ready() -> void:
 	_flame = _make_flame()
 	_body.add_child(_flame)
 	_night_beams = MeshInstance3D.new()
-	# The look loop: the player's cone a little stronger and longer than traffic's.
-	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52)
+	# The player's two lobes blend on wet asphalt, using the shared road-light material.
+	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, true)
 	_night_beams.material_override = Models.glow_material()
+	_night_beams.set_instance_shader_parameter(&"player_beams", true)
 	_night_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_body.add_child(_night_beams)
 	# One real light, the player's own: it catches walls, cars and trees ahead.
