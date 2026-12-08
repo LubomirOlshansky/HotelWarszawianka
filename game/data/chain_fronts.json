@@ -1,0 +1,15 @@
+{
+  "_about": "Real shop sites: HEJ BEJBE at the first beauty drugstore's Aleje Jerozolimskie 11 address, and ROSOMAK at Rondo 1 by the metro. The eight real:false entries are look placements. Road and building points are [x, z] in game metres. The road point is on the pavement and the building point aims the wall ray. Relief is the distance in metres from the collider to the visible outer facade, where the facade projects.",
+  "fronts": [
+    {"id": "hej_jer_11", "name": "HEJ BEJBE", "en": "Hey, Baby", "street": "Aleje Jerozolimskie 11", "real": true, "road": [-435.3, 340.2], "bld": [-431.4, 351.5], "width": 8.8, "relief": 0.80},
+    {"id": "rosomak_rondo_1", "name": "ROSOMAK", "en": "Wolverine", "street": "Rondo ONZ 1", "real": true, "landmark": "Rondo 1", "road": [-1667.0, 81.4], "bld": [-1660.7, 100.3], "width": 8.4, "relief": 0.10},
+    {"id": "po_groszu_jer", "name": "PO GROSZU", "en": "A Penny Apiece", "street": "Aleje Jerozolimskie", "real": false, "road": [-694.9, 393.9], "bld": [-698.8, 382.5], "width": 8.5, "relief": 0.83},
+    {"id": "szafisko_jer", "name": "SZAFISKO", "en": "Big Wardrobe", "street": "Aleje Jerozolimskie", "real": false, "road": [-607.7, 362.8], "bld": [-611.6, 351.4], "width": 8.6},
+    {"id": "szafisko_marsz_north", "name": "SZAFISKO", "en": "Big Wardrobe", "street": "Marszałkowska", "real": false, "road": [-693.2, 783.5], "bld": [-681.9, 779.4], "width": 8.2},
+    {"id": "po_groszu_marsz", "name": "PO GROSZU", "en": "A Penny Apiece", "street": "Marszałkowska", "real": false, "road": [-654.1, 897.1], "bld": [-642.9, 893.0], "width": 8.5, "relief": 0.38},
+    {"id": "rosomak_marsz_north", "name": "ROSOMAK", "en": "Wolverine", "street": "Marszałkowska", "real": false, "road": [-640.9, 1053.1], "bld": [-652.2, 1057.3], "width": 8.0},
+    {"id": "hej_marsz", "name": "HEJ BEJBE", "en": "Hey, Baby", "street": "Marszałkowska", "real": false, "road": [-620.6, 1109.1], "bld": [-631.9, 1113.3], "width": 8.6, "relief": 0.23},
+    {"id": "rosomak_marsz_south", "name": "ROSOMAK", "en": "Wolverine", "street": "Marszałkowska", "real": false, "road": [-550.3, 1177.2], "bld": [-539.1, 1173.0], "width": 8.0, "relief": 0.23},
+    {"id": "szafisko_marsz_south", "name": "SZAFISKO", "en": "Big Wardrobe", "street": "Marszałkowska", "real": false, "road": [-485.9, 1385.5], "bld": [-497.1, 1389.8], "width": 8.6, "relief": 0.23}
+  ]
+}
