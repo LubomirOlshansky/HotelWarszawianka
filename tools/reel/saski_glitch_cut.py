@@ -38,7 +38,8 @@ MIXLEN = 0.6
 END = 15.8         # the last second of the 2030 take (v4's 13.8 + PRE)
 YEARS = [(2026, 1.5, 5.4), (2027, 5.4, 7.6), (2028, 7.6, 9.6), (2029, 9.6, 11.6), (2030, 11.6, END)]
 LINE_AT = 12.4     # the payoff line, over the held finished palace
-LINE = "Already in the game"   # English only (F, 2026-12-08)
+PLACE = "Pałac Saski, Warsaw"   # F 2026-12-08
+LINE = "Warsaw waits for 2030.|In our game, it's already built."   # English (F, 2026-12-08); --line=A|B
 CARDLEN = 1.7       # the card holds still 1.5 s after a 0.2 s fade (F, 2026-12-08: no build-up)
 CARDMIX = 0.2
 # F 2026-12-08: output second -> take second. The opening plays nearly real time, the rebuild
@@ -124,6 +125,9 @@ def glitch(top, base, mask, k, rng):
 def text(img, s, y, size, fill=(255, 255, 255), shadow=6, rgb=0):
     d = ImageDraw.Draw(img)
     f = ImageFont.truetype(FONT, size)
+    while d.textlength(s, font=f) > img.width * 0.9 and size > 20:   # fit the frame with a margin
+        size -= 2
+        f = ImageFont.truetype(FONT, size)
     w = d.textlength(s, font=f)
     x = (img.width - w) / 2
     if rgb:
@@ -139,19 +143,30 @@ def words(img, t, rng):
     sub_y, sub_s = ys + h // 7, h // 17
     if t < GLITCH[0]:
         text(img, "2030", ys, ss)
-        text(img, "Pałac Saski", sub_y, sub_s, shadow=5)
+        text(img, PLACE, sub_y, sub_s, shadow=5)
     elif t < GLITCH[1]:
         k = (t - GLITCH[0]) / (GLITCH[1] - GLITCH[0])
         year = "2030" if rng.random() > k else "2026"
         text(img, year, ys + rng.randrange(-8, 8), ss, rgb=rng.randrange(6, 18))
         if rng.random() > k:
-            text(img, "Pałac Saski", sub_y, sub_s, rgb=rng.randrange(3, 9))
+            text(img, PLACE, sub_y, sub_s, rgb=rng.randrange(3, 9))
     else:
         for y, a, b in YEARS:
             if a <= t < b:
                 text(img, str(y), ys, ss)
         if t >= LINE_AT:
-            text(img, LINE, int(h * 0.76), h // 20, shadow=5)
+            f = ImageFont.truetype(FONT, h // 20)
+            if "|" in LINE:   # a funny line over the plain fact, smaller
+                a, b = LINE.split("|", 1)
+                text(img, a, int(h * 0.73), h // 20, shadow=5)
+                text(img, b, int(h * 0.73) + h // 15, h // 28, shadow=4)
+            elif ImageDraw.Draw(img).textlength(LINE, font=f) <= img.width * 0.9:
+                text(img, LINE, int(h * 0.76), h // 20, shadow=5)
+            else:   # a long line wraps at its middle space
+                ws = LINE.split()
+                k = min(range(1, len(ws)), key=lambda i: abs(len(" ".join(ws[:i])) - len(" ".join(ws[i:]))))
+                text(img, " ".join(ws[:k]), int(h * 0.74), h // 20, shadow=5)
+                text(img, " ".join(ws[k:]), int(h * 0.74) + h // 16, h // 20, shadow=5)
 
 
 def src_time(t):
@@ -169,6 +184,8 @@ def main(argv):
     out, fin, now, later, card = pos[:5]
     opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     start = int(opts.get("start", "31"))
+    global LINE
+    LINE = opts.get("line", LINE)
     tmp = os.path.join(os.path.dirname(os.path.abspath(out)), "_glitch_frames")
     os.makedirs(tmp, exist_ok=True)
     rng = random.Random(7)
@@ -216,6 +233,15 @@ def main(argv):
            f"[a][c]xfade=transition=fade:duration={CARDMIX}:offset={cardat}[v]",
            "-map", "[v]", "-r", str(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "16",
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out]
+    music = opts.get("audio")
+    if music:   # the music bed, cut to the reel with a short fade at the very end
+        total = cardat + CARDLEN
+        cmd[cmd.index("-an")] = "-shortest"
+        i = cmd.index("-filter_complex")
+        cmd[i:i] = ["-i", music]
+        cmd[cmd.index("-filter_complex") + 1] += f";[2:a]atrim=0:{total},afade=t=out:st={total - 0.4}:d=0.4,apad=whole_dur={total}[m]"
+        j = cmd.index("[v]", cmd.index("-map"))
+        cmd[j + 1:j + 1] = ["-map", "[m]", "-c:a", "aac", "-b:a", "192k"]
     subprocess.run(cmd, check=True)
     print(f"saski_glitch_cut: {out}")
 
