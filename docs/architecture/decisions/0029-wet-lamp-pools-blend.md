@@ -28,3 +28,6 @@ Chosen against:
 
 ## Revisit when
 F reviews the reel or the phone check 20zzwetpools1, or the rain gets a strength setting.
+
+## History
+- 2026-12-08: written (F picked "softer in the rain", then look D of four cloud renders).
