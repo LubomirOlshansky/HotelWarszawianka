@@ -771,11 +771,13 @@ func kit_crown_band(y0: float, y1: float, colour: Color, u0 := 0.0, u1 := -1.0, 
 
 ## Tall lit glass at the foot of the current front, warm or cool by colour. A closing lobby
 ## follows the evening-to-dead-of-night pane schedule, including on weekends.
-func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false) -> void:
+func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, bright := false) -> void:
 	var cool := colour.b > colour.r
 	var mode := M_PAVILION + (0.5 if cool else 0.0)
 	if closes:
 		mode = pack_pane(0, 0.25, 0.8 if cool else 0.7)
+	elif bright:
+		mode = _retail_glass((u0 + u1) * 0.5, _g + h)
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
@@ -1648,16 +1650,33 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
 ## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
 ## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
-## ground floor of a block without a shop bay box per opening.
-func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color) -> void:
+## ground floor of a block without a shop bay box per opening. A nonnegative `late_share` keeps
+## that share of bays brightly lit from dusk to dawn, with a stable distribution along each face.
+func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glass: Color,
+		late_share := -1.0) -> void:
 	if u1 - u0 < 1.0:
 		return
 	var n := maxi(1, roundi((u1 - u0) / maxf(step, 1.0)))
 	var bay := (u1 - u0) / float(n)
 	for k in n:
 		var c := u0 + bay * (float(k) + 0.5)
-		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, _lit(c, y0))
+		var pane: float
+		if late_share < 0.0:
+			pane = _lit(c, y0)
+		else:
+			# Distribute closed bays through the run without losing the seed from this front.
+			var rank := fposmod(float(k) * 0.618034 + _hash01(u0, y0), 1.0)
+			var open := rank < late_share or (n == 1 and late_share >= 0.5)
+			pane = _retail_glass(c, y1) if open else M_PAVILION + 0.96875
+		_kquad(c - bay * 0.5 + 0.25, c + bay * 0.5 - 0.25, y0, y1, _face + 0.03, glass, pane)
 	_kquad(u0, u1, y1 - 0.12, y1, _face + 0.055, KIT_SHADE)
+
+
+## Bright shop glass in the existing pavilion mode. Seed the amber, warm and cool panes
+## independently of the number of shops that keep their lights on.
+func _retail_glass(u: float, y: float) -> float:
+	var tone := _hash01(u, y)
+	return M_PAVILION + (0.875 if tone < 0.29 else (0.90625 if tone < 0.92 else 0.9375))
 
 
 ## A loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide and `h` tall: the
@@ -1789,7 +1808,7 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 ## opening (lit when `lights`), `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
 ## corner pieces in every opening that turn its head into an arch. 4 + 4 an opening (6 arched).
 func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color, wall: Color,
-		glass := PAL_GLASS_DARK, arched := false, lights := true) -> void:
+		glass := PAL_GLASS_DARK, arched := false, lights := true, bright := false) -> void:
 	if n < 1 or u1 - u0 < 1.5:
 		return
 	var f := _face
@@ -1804,7 +1823,9 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 		var a := u0 + bay * k + 0.8
 		var b := u0 + bay * (k + 1)
 		var pane := _lit((a + b) * 0.5, y0) if lights else pack_pane(1, 0.99, 0.75)
-		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - 0.9, f + 0.08, glass, pane)
+		if lights and bright:
+			pane = _retail_glass((a + b) * 0.5, y1)
+		_kquad(a + 0.25, b - 0.25, y0 + 0.3, head - (0.2 if bright else 0.9), f + 0.08, glass, pane)
 		if arched:
 			var r := minf((b - a) * 0.3, head - y0 - 0.5)
 			_ktri(a, head, a, head - r, a + r, head, f + 0.055, pier)
