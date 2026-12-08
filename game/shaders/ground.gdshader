@@ -91,7 +91,7 @@ vec3 lamp_reflection(vec2 wp, vec2 away, float dashes) {
 	}
 	vec2 side = vec2(-away.y, away.x);
 	float dash = smoothstep(0.42, 0.72, value_noise(vec2(dot(wp, side) * 0.5, dot(wp, away) * dashes)));
-	return col * (0.25 + 1.5 * dash);
+	return col * (0.05 + 1.5 * dash);
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -761,8 +761,8 @@ void fragment() {
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
 		// No puddles on a bridge deck (A > 0): they mirrored the lit stays (F's night reel).
 		if (all(bvec2(any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0)), surf.a <= 0.0))) {
-			float pm = value_noise(wp * 0.16 + 11.3) * 0.6 + value_noise(wp * 0.53 + 2.1) * 0.4;
-			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
+			float pm = value_noise(wp * 0.16 + 11.3) * 0.7 + value_noise(wp * 0.53 + 2.1) * 0.3;
+			puddle = smoothstep(0.58, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
 		}
 		base *= 1.0 - 0.5 * puddle;
 		sheen = wetness * (id == 6 ? 0.14 : 0.09) + puddle * 0.32;
@@ -816,7 +816,7 @@ void fragment() {
 			if (sheen > 0.0) {
 				// A bridge deck's wet road holds a fifth of the lamps' streaks: its lamps stand twice as dense
 				// as a street's and their streaks ran into gold blotches (F's night reel, 2026-12-07/08).
-				glow += lamp_reflection(wp, away, 1.4) * min(sheen * 2.2, 1.0) * 0.8 * (1.0 + 0.9 * wetness) * mix(1.0, 0.2, step(0.001, surf.a));
+				glow += lamp_reflection(wp, away, 1.4) * min(sheen * 2.2, 1.0) * 0.4 * (1.0 + 0.9 * wetness) * (0.7 + 2.2 * puddle) * mix(1.0, 0.2, step(0.001, surf.a));
 			}
 		}
 		emit += glow * lights_on;
