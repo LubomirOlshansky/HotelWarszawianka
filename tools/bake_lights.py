@@ -7,6 +7,7 @@ ground, facade and tree shaders add it as emission when the lights are on, so
 Usage: python3 -I tools/bake_lights.py game/map
 
 Reads  game/map/centrum.json (lamps, roads, paths, buildings), game/map/lod2.json (footprints)
+       and game/data/mdm_shop_lights.json (oriented shop fronts and arcade depths)
 Writes game/map/lights.bin (uint32 width, uint32 height, float32 x0, z0, metres per pixel,
        then width*height pairs of bytes: warm, neutral; 160 = full brightness, so
        overlapping pools have headroom up to 255; then uint32 n and n triples of
@@ -25,6 +26,8 @@ import math
 import os
 import struct
 import sys
+from pathlib import Path
+from time import perf_counter
 
 PX = 1.0             # metres per pixel (matches ao.bin)
 RADIUS = {"sodium": 15.0, "led": 12.0}
@@ -392,6 +395,44 @@ def stadium_lamps(osm, lamps, blocked, taken):
     return out
 
 
+def paint_shop_spill(warm, w, h, x0, z0, blocked):
+    """Feather the shop bands across the footway in the existing warm channel."""
+    source = Path(__file__).resolve().parents[1] / "game/data/mdm_shop_lights.json"
+    fronts = json.loads(source.read_text(encoding="utf-8"))
+    start = perf_counter()
+    reach = 7.0
+    for ax, az, bx, bz, recess in fronts.values():
+        length = math.hypot(bx - ax, bz - az)
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        pad = reach + 1.0
+        i0 = max(0, math.floor((min(ax, bx) - pad - x0) / PX))
+        i1 = min(w, math.ceil((max(ax, bx) + pad - x0) / PX))
+        j0 = max(0, math.floor((min(az, bz) - pad - z0) / PX))
+        j1 = min(h, math.ceil((max(az, bz) + pad - z0) / PX))
+        for j in range(j0, j1):
+            z = z0 + (j + 0.5) * PX
+            for i in range(i0, i1):
+                x = x0 + (i + 0.5) * PX
+                along = (x - ax) * ux + (z - az) * uz
+                across = (z - az) * ux - (x - ax) * uz
+                if not (0.0 < along < length and -recess - 0.25 < across < reach):
+                    continue
+                # Mapped footprints include the arcade roofs. Their open floors are within
+                # the surveyed recess; ordinary shop spill stays outside mapped solid walls.
+                if across >= 0.0 and blocked(x, z):
+                    continue
+                end = min(1.0, along / 2.5, (length - along) / 2.5)
+                falloff = 1.0 - (max(0.0, across) / reach) ** 2
+                # The facade shader samples 1.2 m from the wall. Keep the stronger
+                # street-side wash beyond that sample so it stays at pavement level.
+                pavement = min(1.0, (max(0.0, across) / 2.9) ** 2)
+                edge = 0.82 if across < 0.0 and recess > 0.0 else 0.18 + 0.82 * pavement
+                at = j * w + i
+                spill = 0.77 * end * edge * falloff * falloff
+                warm[at] = max(warm[at], spill)
+    print(f"shop spill: {len(fronts)} MDM frontages in {perf_counter() - start:.3f} s")
+
+
 # Lit shop fronts (night-drive reel, F 2026-12-07): at night the high streets' ground floors read
 # by the light of their shop windows on the pavement, not only by the lamps. Along the named
 # streets below, the bake finds the building line on the street's outer side (a one-way
@@ -661,6 +702,9 @@ def main(map_dir):
                 if abs(lat) > 2.5 * side_w:
                     continue
                 warm[row + i] += SHOP_PEAK * norm * math.exp(-(max(out_d, 0.0) / SHOP_DEPTH) ** 2 - (lat / side_w) ** 2)
+
+    # MDM's frontages after the high-street strip, with max(): they fill gaps, never stack past it.
+    paint_shop_spill(warm, w, h, x0, z0, blocked)
 
     data = bytearray(w * h * 2)
     lit = 0
