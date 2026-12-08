@@ -420,9 +420,10 @@ static func glow_material() -> ShaderMaterial:
 ## ahead of its origin (fronts face -Z): one soft fan the width of the car that
 ## widens and fades over `reach` metres, brightest a few metres ahead and dark at
 ## its edges; and a faint red glow behind. A grid of vertices carries the falloff
-## in their colour's alpha (`peak` at its brightest; the look loop gives the player's car a
-## stronger one). Flat, a little above the road; the shader lifts it over the road layers.
-static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true, peak := 0.42) -> ArrayMesh:
+## in their colour's alpha (`peak` sets the strength). The player fan has two near lobes
+## that merge into one beam. The shader lifts the mesh over the road layers.
+static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
+		peak := 0.42, player := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var warm := Color(1.0, 0.84, 0.58)
@@ -432,14 +433,21 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 	var grid := []
 	for i in rings + 1:
 		var t := float(i) / rings
+		var distance := t * reach
 		var row := []
-		var half_w := spread + 0.35 + t * reach * 0.3
+		var half_w := spread + 0.35 + distance * 0.3
+		var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
+		var near := 1.0 - smoothstep(3.0, 6.5, distance) if player else 0.0
 		for j in cols + 1:
 			var u := float(j) / cols * 2.0 - 1.0
-			var p := Vector3(u * half_w, y, -half_length - 0.2 - t * reach)
-			var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
+			var p := Vector3(u * half_w, y, -half_length - 0.2 - distance)
 			var across := 1.0 - u * u
-			row.append([p, peak * along * across * across])
+			across *= across
+			if near > 0.0:
+				var from_lamp := absf(absf(p.x) - 0.72)
+				var lobe := 1.28 * (1.0 - smoothstep(0.0, 0.68, from_lamp))
+				across = lerpf(across, lobe, near)
+			row.append([p, peak * along * across])
 		grid.append(row)
 	for i in rings:
 		for j in cols:
