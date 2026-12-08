@@ -8,7 +8,7 @@ Usage:
 FINISH, 2026, 2030 are frame folders (fNNNNNNNN.png) from tools/reel/saski_take.sh, all with the same
 held start (`--reel=saski,1,quit,build,pre=2`; FINISH adds `,finish`), so their first two seconds share
 one camera. --start is the frame where the reel clock is 0 (the take prints it; usually 31).
-CARD: the end card's frame pattern (build/card/card/f_%04d.png from tools/reel/render.mjs).
+CARD: one still of the end card, all of it shown (its last frame, build/card/card/f_0074.png from tools/reel/render.mjs).
 
 The story (one camera until 2 s):
   0.0-1.0  the finished palace (FINISH), "2030" and "Pałac Saski"
@@ -38,12 +38,13 @@ MIXLEN = 0.6
 END = 15.8         # the last second of the 2030 take (v4's 13.8 + PRE)
 YEARS = [(2026, 1.5, 5.4), (2027, 5.4, 7.6), (2028, 7.6, 9.6), (2029, 9.6, 11.6), (2030, 11.6, END)]
 LINE_AT = 12.4     # the payoff line, over the held finished palace
-LINE = ("W grze już stoi", "Already in the game")
-CARDLEN = 2.0
-CARDMIX = 0.3
-# F 2026-12-08 "10 max": output second -> take second. The opening plays nearly real time, the
-# rebuild (take 2.0-12.4) runs 2x, the finished palace holds 1.4 s; with the card the reel is 10 s.
-TIMEMAP = [(0.0, 0.0), (1.0, 1.0), (1.4, 1.5), (1.7, 2.0), (6.9, 12.4), (8.3, 13.8)]
+LINE = "Already in the game"   # English only (F, 2026-12-08)
+CARDLEN = 1.7       # the card holds still 1.5 s after a 0.2 s fade (F, 2026-12-08: no build-up)
+CARDMIX = 0.2
+# F 2026-12-08: output second -> take second. The opening plays nearly real time, the rebuild
+# (take 2.0-12.4) runs 2x and eases to real time, the finished palace holds 2.5 s while the camera
+# keeps turning; with the still card the reel is 11 s.
+TIMEMAP = [(0.0, 0.0), (1.0, 1.0), (1.4, 1.5), (1.7, 2.0), (6.2, 11.2), (7.0, 12.4), (9.5, 15.0)]
 FIN_D = LATER_D = (0, 0)
 BLOCK = 24         # glitch block size at 1080 wide
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -134,11 +135,11 @@ def text(img, s, y, size, fill=(255, 255, 255), shadow=6, rgb=0):
 
 def words(img, t, rng):
     h = img.height
-    ys, ss = int(h * 0.13), h // 11
-    sub_y, sub_s = ys + h // 8, h // 30
+    ys, ss = int(h * 0.12), h // 9
+    sub_y, sub_s = ys + h // 7, h // 17
     if t < GLITCH[0]:
         text(img, "2030", ys, ss)
-        text(img, "Pałac Saski", sub_y, sub_s, shadow=3)
+        text(img, "Pałac Saski", sub_y, sub_s, shadow=5)
     elif t < GLITCH[1]:
         k = (t - GLITCH[0]) / (GLITCH[1] - GLITCH[0])
         year = "2030" if rng.random() > k else "2026"
@@ -150,8 +151,7 @@ def words(img, t, rng):
             if a <= t < b:
                 text(img, str(y), ys, ss)
         if t >= LINE_AT:
-            text(img, LINE[0], int(h * 0.74), h // 24, shadow=4)
-            text(img, LINE[1], int(h * 0.74) + h // 18, h // 34, shadow=3)
+            text(img, LINE, int(h * 0.76), h // 20, shadow=5)
 
 
 def src_time(t):
@@ -209,7 +209,7 @@ def main(argv):
         img.save(os.path.join(tmp, "m%05d.png" % o))
     cardat = TIMEMAP[-1][0] - CARDMIX
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "m%05d.png"),
-           "-framerate", str(FPS), "-i", card, "-filter_complex",
+           "-loop", "1", "-framerate", str(FPS), "-i", card, "-filter_complex",
            f"[0:v]scale={w}:{h},fps={FPS},eq=contrast=1.05:saturation=1.08,format=yuv420p[a];"
            f"[1:v]scale={w}:{h},fps={FPS},tpad=stop_mode=clone:stop_duration={CARDLEN},trim=0:{CARDLEN},"
            f"setpts=PTS-STARTPTS,format=yuv420p[c];"
