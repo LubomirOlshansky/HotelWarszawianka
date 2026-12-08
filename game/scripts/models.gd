@@ -430,7 +430,7 @@ static func glow_material() -> ShaderMaterial:
 ## two near lobes that merge into one beam and the tail streaks start under the rear lamps.
 ## The shader lifts the mesh over the road layers.
 static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
-		peak := 0.42, player_lamps: Mesh = null) -> ArrayMesh:
+		peak := 0.42, player_lamps: Mesh = null, twin := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if player_lamps != null:
@@ -446,7 +446,7 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 		var row := []
 		var half_w := spread + 0.35 + distance * 0.3
 		var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
-		var near := 1.0 - smoothstep(3.0, 6.5, distance) if player_lamps != null else 0.0
+		var near := 1.0 - smoothstep(3.0, 6.5, distance) if player_lamps != null or twin else 0.0
 		for j in cols + 1:
 			var u := float(j) / cols * 2.0 - 1.0
 			var p := Vector3(u * half_w, y, -half_length - 0.2 - distance)

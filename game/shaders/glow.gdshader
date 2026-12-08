@@ -30,6 +30,8 @@ uniform float small_px = 0.0;
 // The player's road-light mesh uses smooth wet headlights and brake streaks.
 instance uniform bool player_beams = false;
 instance uniform float braking = 0.0;
+// Traffic: the same wet smoothing on the fan ahead, without the player's brake streaks.
+instance uniform bool soft_fan = false;
 varying flat float smooth_beam;
 
 void vertex() {
@@ -39,6 +41,7 @@ void vertex() {
 	float tail = player * step(0.0, VERTEX.z);
 	float wet = smoothstep(0.1, 0.6, wetness);
 	smooth_beam = mix(player * wet, 1.0, tail);
+	smooth_beam = max(smooth_beam, float(soft_fan) * wet * step(VERTEX.z, 0.0));
 	VERTEX.z -= tail * UV.y * 2.2 * (1.0 - braking);
 	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
