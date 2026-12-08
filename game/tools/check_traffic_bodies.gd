@@ -38,6 +38,7 @@ class LandingMap extends Fakes.FlatMap:
 	func shore_distance(_x: float, _z: float) -> float:
 		return 0.0
 
+
 	func nearest_dry(x: float, z: float) -> Vector2:
 		return Vector2(x, z)
 

@@ -8373,8 +8373,8 @@
     ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
   ],
   "tajny_klient": [
-    ["Recenzuje kebaby. Pół miasta ogląda, pół je.", "Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
-    ["📞 KEBABULO · TAJNY KLIENT", "Kebabulo · Secret customer", {"only": "offer_title"}],
+    ["Historia 1/6 · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story 1/6 · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["HISTORIA 1/6 · TAJNY KLIENT", "Story 1/6 · Secret customer", {"only": "offer_title"}],
     ["„Siema, tu Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego jak cywil i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo here. KEBAB U KEMALA just opened on Aleje Jerozolimskie. Everyone knows me, nobody knows you. That's a compliment. Buy one like a civilian and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
@@ -8444,6 +8444,7 @@
     ["Miasto już o tobie gada.\nRozdział %d/%d: %s.\n%s zaraz zadzwoni.", "The city's already talking about you.\nChapter %d/%d: %s.\n%s will call any minute.", {"only": "next_body"}],
     ["Miasto już o tobie gada. Jeździj, Warszawa sama cię znajdzie.", "The city's already talking about you. Just drive, Warsaw will find you.", {"only": "next_free"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
+    ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
   ],
   "kemal_window": [

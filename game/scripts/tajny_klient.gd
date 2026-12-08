@@ -153,6 +153,8 @@ const RESPECT := 30
 
 static var CALL_AT: Vector2 = Pacer.span("tajny", "call_at")
 static var RETRY: float = Pacer.num("tajny", "retry")
+## Seconds of driving after the first win (first10.gd `first_win_waits`) before he rings.
+static var AFTER_WIN: float = Pacer.num("tajny", "after_win")
 static var RING_LIFE: float = Pacer.num("tajny", "ring_life")
 static var WARM: float = Pacer.num("tajny", "warm")
 static var BRIBE_AT: float = Pacer.num("tajny", "bribe_at")
@@ -171,6 +173,17 @@ var storefronts: Node
 var jobs: Node
 ## The QUESTS screen (main.gd, the same as the guide's beta card).
 var open_quests: Callable
+## First 10 minutes row 6: CO DALEJ's first button plays the next chapter now (main.gd wires
+## `stories.start`); the chapter id is the argument. Unset, the button opens QUESTS as before.
+var play_next: Callable
+var _next_id := ""
+## The first win runs (first10.gd `first_win_waits`, F 2026-12-07): his call clock waits for it and
+## rings AFTER_WIN s of driving after it.
+var wait_first: Callable
+## His first "not now" on this save (first10.gd `later_choice`, F 2026-12-07): the "what next?"
+## card (Halina's race, a ŁUBER passenger, the helicopter, or just driving) instead of silence.
+var on_later: Callable
+var _win_waited := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
 var on := false
 var active := false
@@ -287,7 +300,9 @@ func setup(world: Node3D) -> void:
 	if active:
 		_load_run()
 		_due = _rng.randf_range(CALL_AT.x, CALL_AT.y) if saved == Saved.NONE else CALL_AT.x * 0.5
-		if hud != null and hud.has_method("set_vehicle_shown"):
+		# HELI and the phone open with the first success (F 2026-12-07): a paid job already, or the
+		# first win (first10.gd), or this chapter's end (`_done`).
+		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and wallet.jobs_done() == 0:
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)
@@ -462,6 +477,12 @@ func _idle_tick(dt: float) -> void:
 	if resume_due:
 		_opening_resume()
 		return
+	if wait_first.is_valid() and bool(wait_first.call()):
+		_win_waited = true
+		return
+	if _win_waited:
+		_win_waited = false
+		_due = minf(_due, _drove + AFTER_WIN)
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
 	if _drove < _due:
@@ -522,6 +543,8 @@ func _refused(timed_out: bool) -> void:
 	var l := w("retry")
 	hud.toast(l[0], l[1])
 	_beat("declined", "timeout" if timed_out else "button")
+	if declines == 1 and not timed_out and on_later.is_valid():
+		on_later.call()
 
 
 func _ended() -> void:
@@ -1324,8 +1347,24 @@ func _window_done(r: Dictionary) -> void:
 		_beat("szyba_skip")
 	_beat("paragon")
 	step = "next"
-	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), wallet.intro if wallet != null and "intro" in wallet else {},
-			wallet.jobs if wallet != null and "jobs" in wallet else {}), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+	var intro: Dictionary = wallet.intro if wallet != null and "intro" in wallet else {}
+	var jobs: Dictionary = wallet.jobs if wallet != null and "jobs" in wallet else {}
+	_next_id = StoryArc.next_id(intro, jobs)
+	if _next_id == STAGE_KEY or not play_next.is_valid():
+		_next_id = ""
+	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), intro, jobs),
+			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
+
+
+## CO DALEJ's first button: "GRAJ 2/6" for the next chapter (one tap starts it, the plan's row 6),
+## QUESTS when no chapter is next (pure, for the check). `play` is [pl, en] with %d/%d; the
+## result is a card button "PL|EN".
+static func next_button(id: String, play: Array, quests: String) -> String:
+	var n := StoryArc.number(id)
+	if id == "" or n <= 0:
+		return quests
+	var of := StoryArc.ids().size()
+	return "%s|%s" % [str(play[0]) % [n, of], str(play[1]) % [n, of]]
 
 
 ## CO DALEJ's words name the story's next chapter and its friend, who calls next (F 2026-12-03: the
@@ -1373,9 +1412,13 @@ func _done(quests: bool) -> void:
 	active = false
 	if hud.has_method("set_vehicle_shown"):
 		hud.set_vehicle_shown(true)
-	_beat("done", "quests" if quests else "drive")
+	var nid := _next_id if quests else ""
+	_next_id = ""
+	_beat("done", ("play_" + nid) if nid != "" else ("quests" if quests else "drive"))
 	finish()
-	if quests and open_quests.is_valid():
+	if nid != "":
+		play_next.call_deferred(nid)
+	elif quests and open_quests.is_valid():
 		open_quests.call()
 
 

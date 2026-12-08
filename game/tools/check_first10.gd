@@ -82,6 +82,7 @@ func _initialize() -> void:
 	_effort()
 	_words()
 	_powisle()
+	_first_win()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
@@ -1060,3 +1061,47 @@ func _powisle() -> void:
 		_summary.append("Powiśle arrow at %.0f, %.0f" % [at.x, at.z])
 	f.free()
 	d.free()
+
+
+## F 2026-12-07 (the "First 10 minutes" plan): on Tajny klient's fresh save the first kebab comes
+## before his call. The beats, the outcome, the save rule and the call's wait.
+func _first_win() -> void:
+	var w := _fresh()
+	_expect(First10.first_win_due(w), "a fresh save gets the first win")
+	w.intro[First10.FIRST_WIN_KEY] = "skipped"
+	_expect(not First10.first_win_due(w), "a saved first win (even skipped) is never run again")
+	var w2 := _fresh()
+	w2.jobs["kebab"] = 1
+	_expect(not First10.first_win_due(w2), "a save with a job done skips the first win")
+	# The beats: the arrow at once (the car faces the stand), the finger at FINGER_IDLE, the lure at LURE_LATEST.
+	var f := {"free": true, "input": false, "ordered": false, "delivered_t": -1.0, "paid": false}
+	var out := First10.first_win_decide(First10.FIRST_WIN_STAND_AT, f, {})
+	_expect("stand" in out and not "lure" in out,
+			"the stand's arrow at %.0f s: %s" % [First10.FIRST_WIN_STAND_AT, out])
+	_expect(First10.FIRST_WIN_STAND_AT < First10.STAND_AT, "the first-win arrow comes before the guide's (%.0f < %.0f)" % [First10.FIRST_WIN_STAND_AT, First10.STAND_AT])
+	out = First10.first_win_decide(First10.FINGER_IDLE, f, {"stand": 2.0})
+	_expect("finger" in out, "the finger at %.0f s with no touch" % First10.FINGER_IDLE)
+	f["input"] = true
+	_expect(not "finger" in First10.first_win_decide(First10.FINGER_IDLE, f, {"stand": 2.0}), "no finger once the player touched")
+	_expect(First10.first_win_decide(First10.LURE_LATEST - 1.0, f, {"stand": 2.0, "finger": 4.0}).is_empty(), "nothing between the arrow and the lure")
+	_expect(Array(First10.first_win_decide(First10.LURE_LATEST, f, {"stand": 2.0, "finger": 4.0})) == ["lure"], "the lure at %.0f s with no order" % First10.LURE_LATEST)
+	var busy := f.duplicate()
+	busy["free"] = false
+	_expect(First10.first_win_decide(First10.LURE_LATEST, busy, {"finger": 4.0}).is_empty(), "no arrow and no lure while something else is on")
+	var ordered := f.duplicate()
+	ordered["ordered"] = true
+	_expect(First10.first_win_decide(First10.LURE_LATEST, ordered, {"stand": 2.0, "finger": 4.0}).is_empty(), "no lure once the order is on")
+	# The outcome.
+	_expect(First10.first_win_result(f, {"stand": 2.0}) == "", "the first win runs until paid or let go")
+	_expect(First10.first_win_result(f, {"stand": 2.0, "lure": 90.0}) == "skipped", "the lure made: skipped (the call comes, HELI waits)")
+	var paid := ordered.duplicate()
+	paid["delivered_t"] = 70.0
+	paid["paid"] = true
+	_expect(First10.first_win_result(paid, {"stand": 2.0}) == "paid", "a paid delivery is the win")
+	var gone := ordered.duplicate()
+	gone["delivered_t"] = 70.0
+	_expect(First10.first_win_result(gone, {"stand": 2.0}) == "skipped", "a guided order let go is no win, but the call comes")
+	_expect(First10.first_win_result(paid, {"stand": 2.0, "lure": 90.0}) == "paid", "a paid delivery wins over a lure the same tick")
+	_summary.append("first win")
+	w.free()
+	w2.free()

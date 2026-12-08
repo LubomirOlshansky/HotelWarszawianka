@@ -43,3 +43,25 @@ static func tick(what: String = "") -> void:
 		return
 	await tree.process_frame
 	_last_ms = Time.get_ticks_msec()
+
+
+## When the city was first shown (ticks; main.gd sets it as the title's view opens), until the next
+## frame prints how long that frame took (moved from main.gd for its line band, #1434).
+static var launch_mark := -1
+static var _launch_frame_at := -1
+
+
+## The first frame that shows the city, timed: `launch: first city frame N ms` (check_phone_bench.py
+## fails a launch log over its budget), with the pipelines compiled so far.
+static func launch_frame() -> void:
+	if launch_mark < 0 or Engine.get_process_frames() == _launch_frame_at:
+		return
+	if _launch_frame_at < 0:
+		_launch_frame_at = Engine.get_process_frames()  # the frame that made it visible; the draw comes after it
+		return
+	var pipes := 0
+	for m in [Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_MESH]:
+		pipes += int(Performance.get_monitor(m))
+	print("launch: first city frame %d ms · %d pipelines (%d compiled on draw)" % [Time.get_ticks_msec() - launch_mark, pipes,
+			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
+	launch_mark = -1
