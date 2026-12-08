@@ -1129,6 +1129,18 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		if (!wall) {
 			return col;
 		}
+		if (param >= 0.875) {
+			// Shop glass: amber, warm white, cool white and closed, in order. The same
+			// mullions and sky reflection are visible on all panes by day.
+			float frame = step(0.045, abs(fract(uv.x / 2.0) - 0.5));
+			float glass = frame * mix(0.80, 1.0, clamp(uv.y / max(top, 1.0), 0.0, 1.0));
+			if (lights_on > 0.001 && param < 0.96) {
+				vec3 tone = param < 0.89 ? vec3(1.0, 0.50, 0.18)
+					: (param < 0.92 ? vec3(1.0, 0.82, 0.62) : vec3(0.69, 0.88, 1.0));
+				glow = tone * glass * 2.05;
+			}
+			return mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
+		}
 		if (param > 0.6) {
 			// param 0.75: the Rotunda (the Mac photo check, 2026-11-01): green-grey panes floor
 			// to eave (its silver mullions are geometry), one transom near the top, a little sky
