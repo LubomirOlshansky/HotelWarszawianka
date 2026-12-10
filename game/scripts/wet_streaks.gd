@@ -141,6 +141,8 @@ func _rebuild(focus: Vector3, fwd: Vector3, size: float) -> void:
 		if box.grow(reach).has_point(c) == false:
 			continue
 		var slot := recs.size()
+		if slot > 0xFF:
+			break  # the packed key holds 256 sectors in reach; more (never seen) keeps the nearest found so far
 		var rec: PackedFloat32Array = entry[1]
 		recs.append(rec)
 		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
