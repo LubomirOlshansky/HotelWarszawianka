@@ -454,6 +454,22 @@ func write_count() -> int:
 
 func hold_save() -> void:
 	_held += 1
+	if _held == 1:
+		# GDScript has no finally: a script error between hold and release would keep every later
+		# save silent until a restart. The hold never outlives the frame it was taken in.
+		_drop_stuck_hold.call_deferred()
+
+
+## End of the frame that took the hold: still held means a release was skipped (an error in the
+## settlement): drop the hold and write what waited.
+func _drop_stuck_hold() -> void:
+	if _held <= 0:
+		return
+	print("wallet: a save hold was never released; dropped, the record is written now")
+	_held = 0
+	if _held_dirty:
+		_held_dirty = false
+		save()
 
 
 func release_save() -> void:

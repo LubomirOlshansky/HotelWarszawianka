@@ -220,7 +220,7 @@ func _go() -> void:
 	_clock()
 	_closed_story()
 	_story_results()
-	_resume()
+	await _resume()
 	_resume_kinds()
 	_cards()
 	_target_and_end()
@@ -468,6 +468,15 @@ func _resume() -> void:
 	_expect(w.write_count() == before + 1, "a nested hold writes only at the last release")
 	w.release_save()
 	_expect(w.write_count() == before + 2, "and then once")
+	# A settlement that errors between hold and release (no finally in GDScript) must not keep every
+	# later save silent: the hold is dropped at the end of its frame and the waiting write lands.
+	w.hold_save()
+	w.save()
+	_expect(w.write_count() == before + 2, "a skipped release: nothing written in its frame")
+	await process_frame
+	_expect(w.write_count() == before + 3, "a skipped release: the hold is dropped and the write lands next frame")
+	w.save()
+	_expect(w.write_count() == before + 4, "and saves write again at once")
 	a.finish()
 	a.wallet = null
 	a.story_mark = mark_was
