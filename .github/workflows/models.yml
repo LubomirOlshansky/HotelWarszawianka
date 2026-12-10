@@ -57,6 +57,19 @@ jobs:
 
       # The site list and every site's mesh from the game (export_sites.gd), the GLB packs, data.json and
       # index.html in build/models/. --prs marks the places named in open pull requests (gh uses GH_TOKEN).
+      # The LoD2 buildings under the skins and photo fronts come from the map pack's lod2.bin
+      # (export_sites.gd --dump); without it those sites would show only their trims.
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      - name: Fetch the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I tools/map_pack.py fetch
+
       # The viewer's port of building.gdshader is compiled as WebGL2 before anything ships (model_tracker.py
       # check_viewer_shader): a game shader edit the port cannot carry fails here, not as empty models.
       - name: GLSL compiler
