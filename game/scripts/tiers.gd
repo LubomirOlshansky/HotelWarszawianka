@@ -32,17 +32,17 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
 ## 2 km; Ultra's 4096 halves the texels again, 0.37 → 0.18 m); glow at night; rain streaks;
-## mirror-reflection steps a pixel; the traffic's share and the most pedestrians; whether
+## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0035, wet_streaks.gd; 256 when not set); the traffic's share and the most pedestrians; whether
 ## things over a metre that aren't buildings or trees (map_builder.gd SMALL_CASTERS: lamps,
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
-		"reflect": 0, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
+		"reflect": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
-		"reflect": 6, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
+		"reflect": 6, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "traffic": 1.0, "people": 60, "small_shadows": true},

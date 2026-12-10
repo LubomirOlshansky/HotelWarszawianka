@@ -47,6 +47,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0032](decisions/0032-material-ids-through-flat-varyings.md) | A material id decoded with int() reaches the fragment through a flat varying | graphics | 2026-12-08 | proposed (lands with #1446) |
 | [ADR-0033](decisions/0033-wet-night-car-lights-dark-road.md) | Wet nights: every car's headlights blend soft on wet asphalt, every car's tail lamps cast short red streaks, and the wet road mirrors mainly in puddles | graphics | 2026-12-10 | proposed (lands with #1448) |
 | [ADR-0034](decisions/0034-run-end-how-rearm-scene-hold.md) | A run ends as done, failed, quit or timeout; a run's start or end re-arms its greeting; scenes hold the world's sound | gameplay | 2026-12-10 | proposed (lands with #1451) |
+| [ADR-0035](decisions/0035-wet-streets-standing-water-lamp-streaks.md) | Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points | graphics | 2026-12-10 | proposed (lands with #1459) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

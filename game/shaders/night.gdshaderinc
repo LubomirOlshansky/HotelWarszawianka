@@ -60,8 +60,8 @@ const float POOL_CAP = 0.3;
 // colour (warm, neutral or a mix, at full strength), a = the band's level (0 outside the pools).
 // `frag` is FRAGCOORD.xy. `soft` 0..1 (the road's wetness, F's night reel 2026-12-08: "the lamps
 // light the road in circles, one after another"): on wet asphalt the bands blend into one smooth
-// falloff that runs into the next lamp's, and the lamps' long streaks (ground.gdshader
-// lamp_reflection) lead; dry nights keep the bands. Also for a light that is not in the lamp-light
+// falloff that runs into the next lamp's, and the lamps' streaks (wet_streaks.gdshader,
+// ADR-0035) lead; dry nights keep the bands. Also for a light that is not in the lamp-light
 // map (the lamps under a viaduct, read from the surface map's G byte under a deck: ground.gdshader).
 vec4 pool_bands(vec2 lm, vec2 frag, float soft) {
 	float s = lm.r + lm.g;
