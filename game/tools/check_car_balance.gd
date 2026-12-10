@@ -28,7 +28,7 @@ const REACH_MAX := 250.0
 const KNEE_FLOOR := 0.45
 const STAGE_GAIN := 0.15
 const REACTION := 0.4
-const START_VIEW := 65.0
+const START_VIEW := FollowCamera.START_VIEW
 ## ladder.gd car_class of each car at engine stage 0 and 3, pinned before the balance pass.
 const CLASSES := {"hatch": [0, 2], "bolonez": [0, 2], "paszat": [1, 3], "mjata": [1, 3], "kadilak": [1, 3],
 		"gr86": [2, 3], "tt": [3, 4], "porsza": [3, 4], "bawarka": [3, 4], "mruczelago": [3, 4]}
@@ -106,7 +106,7 @@ func _init() -> void:
 				for nitro: bool in [false, true]:
 					var v: float = r["top"] * (Car.NITRO_TOP if nitro else 1.0)
 					var stop: float = v * v / (2.0 * car.brake_decel) + REACTION * v
-					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.SIGHT_CAP * START_VIEW)
+					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.sight_cap(START_VIEW))
 					var ahead := size * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
 					_expect(ahead >= stop, "%s s3%s at %.0f km/h: %.0f m shown, %.0f m to stop" % [id, " nitro" if nitro else "", v * 3.6, ahead, stop])
 			car.free()

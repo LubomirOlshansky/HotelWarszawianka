@@ -30,6 +30,29 @@ const GEAR_TOP := [0.0, 6.5, 12.5, 19.0, 25.5, 40.0]
 const RPM_IDLE := 850.0
 const RPM_SHIFTED := 1900.0
 const RPM_TOP := 4600.0
+## Build 20 (F 2026-12-08, B20-16: "the engine at max rpm on long straights is grating, it never lets
+## up"; the plan's reviewers: the stock car's 30 m/s top sat in GEAR_TOP's 40 m/s fifth at ~2,700
+## rpm, the middle loop alone at full load for as long as the gas was held):
+## - the box fits the car (`gear_tops`): fifth tops out at GEAR_FIT × the car's own top speed, so
+##   every car cruises flat out at the stock car's ~2,740 rpm (its box is unchanged: 30 m/s × 4/3 is
+##   the old 40) and a faster car, a stage-3 engine or the nitro doesn't run up into the high loop;
+## - a steady cruise eases off (`cruise_share`): after CRUISE_AFTER s at a steady speed (the
+##   smoothed acceleration under STEADY m/s² and over CRUISE_FROM m/s) the held throttle's load eases
+##   to CRUISE_LOAD over CRUISE_EASE s, the engine ~3.5 dB quieter, as a real engine is at a light
+##   throttle; any push back (speeding up, a shift, a lift and re-press) brings it straight back.
+const GEAR_FIT := 4.0 / 3.0
+const CRUISE_AFTER := 1.5
+const CRUISE_EASE := 2.0
+const CRUISE_LOAD := 0.3
+const CRUISE_FROM := 8.0
+const STEADY := 0.6
+## The tyres' road roar (B20-15, F: "a hiss while driving, unpleasant"): full at TYRE_FULL m/s and
+## at most TYRE_CAP of the loop's level (it went to 1.0 at 28 m/s, over the engine at a cruise) and
+## TYRE_PITCH_TOP its pitch (1.25 made it a hiss); the wet roll at most TYRE_WET_CAP.
+const TYRE_FULL := 28.0
+const TYRE_CAP := 0.45
+const TYRE_WET_CAP := 0.7
+const TYRE_PITCH_TOP := 1.0
 ## Bus levels (dB). The radio player sits at -9 dB on Music (radio.gd).
 ## Voice sits where the spoken clips sat when they were on SFX, so they sound as before.
 ## Scene (fix 4, 2026-12-10) carries a scene's own sounds while the world is held (`scene_hold`: the
@@ -285,6 +308,9 @@ var _rpm := RPM_IDLE
 var _dip := 0.0
 var _last_v := 0.0
 var _load := 0.0
+## The smoothed acceleration (m/s²) and how long the speed has been steady (s): the cruise's ease-off.
+var _acc := 0.0
+var _steady := 0.0
 var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
@@ -667,7 +693,7 @@ func _process(dt: float) -> void:
 	var spin: float = heli.rotor_speed() if flying else 0.0
 	_rotor = move_toward(_rotor, spin, dt / (1.0 if flying else 2.5))
 	var climb := clampf(float(heli.vy) / 8.0, -1.0, 1.0) if flying else 0.0
-	var fast := clampf(heli.speed() / 35.0, 0.0, 1.0) if flying else 0.0
+	var fast := clampf(heli.speed() / float(heli.MAX_SPEED), 0.0, 1.0) if flying else 0.0
 	_drive("rotor", _rotor, 0.55 + 0.45 * _rotor + 0.05 * fast + 0.04 * climb, dt, 4.0)
 	# Ambience: day and night beds by the light, rain on top; dips under the radio.
 	var daylight: float = tod.daylight if tod != null else 1.0
@@ -710,14 +736,20 @@ func _engine(dt: float, wet: float) -> void:
 	var v := absf(car.forward_speed)
 	var accel := (v - _last_v) / dt
 	_last_v = v
-	_load = lerpf(_load, clampf(maxf(car.throttle, accel / 3.0), 0.0, 1.0), 1.0 - exp(-6.0 * dt))
-	if _gear < 5 and v > GEAR_TOP[_gear] + 0.3:
+	_acc = lerpf(_acc, accel, 1.0 - exp(-4.0 * dt))
+	_steady = _steady + dt if absf(_acc) < STEADY and v > CRUISE_FROM and _dip <= 0.0 else 0.0
+	_load = lerpf(_load, clampf(maxf(car.throttle * cruise_share(_steady), accel / 3.0), 0.0, 1.0), 1.0 - exp(-6.0 * dt))
+	var top_v: Variant = car.get(&"max_speed")
+	var mult_v: Variant = car.get(&"top_mult")
+	var gears := gear_tops(float(top_v if top_v != null else 30.0) * float(mult_v if mult_v != null else 1.0))
+	if _gear < 5 and v > gears[_gear] + 0.3:
 		_gear += 1
 		_dip = 0.22
-	elif _gear > 1 and v < GEAR_TOP[_gear - 1] - 1.5:
+		_steady = 0.0
+	elif _gear > 1 and v < gears[_gear - 1] - 1.5:
 		_gear -= 1
-	var lo: float = GEAR_TOP[_gear - 1]
-	var hi: float = GEAR_TOP[_gear]
+	var lo: float = gears[_gear - 1]
+	var hi: float = gears[_gear]
 	var target := lerpf(RPM_IDLE if _gear == 1 else RPM_SHIFTED, RPM_TOP, clampf((v - lo) / (hi - lo), 0.0, 1.0))
 	if _gear == 1 and v < 4.0:
 		target = maxf(target, RPM_IDLE + 1550.0 * _load)
@@ -737,9 +769,10 @@ func _engine(dt: float, wet: float) -> void:
 	var lift := motor_pitch if mode == "boat" else 1.0
 	for k in 3:
 		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note, 0.5, 2.2) * lift, dt, 14.0)
-	var fast := clampf(v / 28.0, 0.0, 1.0)
-	_drive("tyre_roll", pow(fast, 0.8) * (1.0 - 0.6 * wet) * float(on), 0.75 + 0.5 * fast, dt, 6.0)
-	_drive("tyre_wet", pow(fast, 0.9) * wet * float(on), 0.85 + 0.35 * fast, dt, 6.0)
+	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
+	var roll := tyre_levels(v, wet)
+	_drive("tyre_roll", roll.x * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
+	_drive("tyre_wet", roll.y * float(on), lerpf(0.85, TYRE_PITCH_TOP, fast), dt, 6.0)
 	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0)
 	if car.brakes_on and car.forward_speed > 9.0:
 		slide = maxf(slide, 0.55 * clampf((v - 9.0) / 10.0, 0.0, 1.0))
@@ -752,6 +785,37 @@ func _engine(dt: float, wet: float) -> void:
 	_drive("bike_roll", pow(ride, 0.7) * (1.0 - 0.4 * wet) * float(bike), 0.6 + 0.6 * ride, dt, 6.0)
 	var coast := float(bike and car.throttle < 0.05 and v > 1.0)
 	_drive("bike_freewheel", coast * (0.4 + 0.6 * ride), 0.55 + 0.75 * ride, dt, 10.0)
+
+
+## The gearbox for a car whose top speed is `top` m/s: GEAR_TOP scaled so fifth tops out at GEAR_FIT
+## × `top` (B20-16). Static so check_sfx.gd can hold every car to it.
+static func gear_tops(top: float) -> Array[float]:
+	var k := maxf(top, 5.0) * GEAR_FIT / float(GEAR_TOP[-1])
+	var out: Array[float] = []
+	for g: float in GEAR_TOP:
+		out.append(g * k)
+	return out
+
+
+## The held throttle's share of the load after `steady` s at a steady speed (B20-16): 1, then down to
+## CRUISE_LOAD over CRUISE_EASE s once CRUISE_AFTER s have passed.
+static func cruise_share(steady: float) -> float:
+	return lerpf(1.0, CRUISE_LOAD, smoothstep(CRUISE_AFTER, CRUISE_AFTER + CRUISE_EASE, steady))
+
+
+## The dry and wet tyre roll's levels (x, y; 0..1) at `v` m/s on a road `wet` (0..1) (B20-15).
+static func tyre_levels(v: float, wet: float) -> Vector2:
+	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
+	return Vector2(pow(fast, 0.8) * (1.0 - 0.6 * wet) * TYRE_CAP, pow(fast, 0.9) * wet * TYRE_WET_CAP)
+
+
+## The rpm a car whose top is `top` m/s turns at a steady `v` m/s in its gear (no launch, no dip).
+static func cruise_rpm(v: float, top: float) -> float:
+	var gears := gear_tops(top)
+	var g := 1
+	while g < 5 and v > gears[g]:
+		g += 1
+	return lerpf(RPM_IDLE if g == 1 else RPM_SHIFTED, RPM_TOP, clampf((v - gears[g - 1]) / (gears[g] - gears[g - 1]), 0.0, 1.0))
 
 
 ## Which of the player's own loops speak for `mode` (see `mode`): [the engine, the car's tyres,

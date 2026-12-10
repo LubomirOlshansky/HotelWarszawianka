@@ -224,8 +224,6 @@ const CAMERA_DISTANCE := 500.0
 ## Also written by a command-line flag (dev_flags.gd).
 var base_size := FollowCamera.DEFAULT_SIZE
 var _pinch_run := 1.0
-## The helicopter's view is this much wider than the car's (as before loop 2a: 1.3 × 110 m).
-const HELI_VIEW := 1.3 * 110.0 / FollowCamera.DEFAULT_SIZE
 
 var view: SubViewportContainer
 var sv: SubViewport
@@ -669,6 +667,7 @@ const TELEPORT_TESTS := [
 ]
 ## The helicopter's stick or keys are held (the follow camera waits, like Point).
 var _heli_held := false
+var _heli_ahead := false
 var _heli_release := 99.0
 ## The held stick's screen direction and the camera's yaw when it was set (as drive_controls.gd's).
 var _heli_set_aim := Vector2.ZERO
@@ -6532,12 +6531,15 @@ func _read_heli_input(left: bool, right: bool, up: bool, down: bool, dt: float) 
 	if not hud.stick_active() and pad_stick != Vector2.ZERO:
 		stick = pad_stick
 	var aim := Vector2(float(right) - float(left), float(down) - float(up))
-	_heli_held = hud.stick_active() or pad_stick != Vector2.ZERO or aim != Vector2.ZERO
-	_heli_release = 0.0 if _heli_held else _heli_release + dt
 	if stick.length() > 0.2:
 		aim = stick.normalized() * clampf((stick.length() - 0.2) / 0.8, 0.0, 1.0)
 	elif aim != Vector2.ZERO:
 		aim = aim.normalized()
+	# Held is the aim that steers (build 20, Astra B-12: a thumb resting in the stick's dead zone held
+	# the camera still for the whole flight); `_heli_ahead`: it points into the screen's top half.
+	_heli_held = aim != Vector2.ZERO
+	_heli_ahead = FollowCamera.aims_ahead(aim)
+	_heli_release = 0.0 if _heli_held else _heli_release + dt
 	# The camera follows the helicopter while the stick is held (as the car's Point does), so a
 	# held direction keeps the world direction it meant when it was set; pointing REAIM° or more
 	# away means the screen as it is now.
@@ -6816,6 +6818,9 @@ static func _shader_value(m: ShaderMaterial, key: String, fallback: Variant) -> 
 
 ## The follow-camera loop: the player's zoom, one VIEWS step wider (+1) or closer (-1), saved.
 func _zoom_view(steps: int) -> void:
+	if flying:
+		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
+		return
 	base_size = FollowCamera.view_step(base_size, steps)
 	settings.view = base_size
 	settings.save()
@@ -7024,7 +7029,7 @@ func _update_camera(dt: float) -> void:
 		# (drive_controls.gd FOLLOW_HELD keeps a held direction from turning with it).
 		var heading := rad_to_deg(vehicle.rotation.y)
 		if flying:
-			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt)
+			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt, _heli_ahead)
 		else:
 			var classic := controls.scheme == Controls.CLASSIC
 			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, controls.camera_waits(), controls.held,
@@ -7047,8 +7052,9 @@ func _update_camera(dt: float) -> void:
 		# higher up aim nearer the helicopter (the shadow leaves the view), so it stays in the
 		# middle of the screen, and widen the view a little, up to HELI_WIDEN_MAX.
 		focus.y -= heli.above_ground * heli_aim_share(heli.above_ground)
-		var heli_view := base_size * HELI_VIEW + heli_widen(heli.above_ground)
-		var heli_zoom := base_size * HELI_VIEW * 0.2 * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
+		fcam.fly_step(dt)  # the rising chase's flight angle
+		var heli_view := fcam.heli_view + heli_widen(heli.above_ground)  # its own zoom, not the car's
+		var heli_zoom := fcam.heli_view * FollowCamera.HELI_SPEED_ZOOM * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
 		size = heli_view + heli_zoom
 		_view_size = fcam.zoom_step(_view_size, heli_view, heli_zoom, dt)
 		focus_rate = 3.5
@@ -7069,7 +7075,7 @@ func _update_camera(dt: float) -> void:
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
 	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
-			_view_size, dt, forward)
+			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
@@ -7149,7 +7155,9 @@ const FAR_MARGIN := 130.0
 ## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
 ## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
 ## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
-const AIM_LOW_TOP := 50.0
+## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
+## was set at, put it 30 % from the top at 65-70 m up.
+const AIM_LOW_TOP := 40.0
 const AIM_HIGH_FROM := 140.0
 const AIM_HIGH := 0.1
 ## The view widens 0.8 m a metre over cruise height, never more than this (m): wider showed the
@@ -7183,7 +7191,7 @@ func _camera_far(distance: float, size: float) -> float:
 		above = maxf(cam_focus.y - minf(map.ground_height(cam_focus.x, cam_focus.z), heli.global_position.y - heli.above_ground), 0.0)
 	var low: float = FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
 	# The widest this zoom gets: the car's view at top speed, the helicopter's as it is.
-	var widest := maxf(cam.size, size if flying else base_size * (1.0 + fcam.zoom_share(top_down)))
+	var widest := maxf(cam.size, size if flying else fcam.widest(base_size, top_down))
 	var reach: float = maxf(CAMERA_DISTANCE, widest * 1.6) + 0.5 * widest * t + low
 	var diagonal := reach * reach + widest * widest * (aspect * aspect + 1.0)
 	var need: float = distance + 0.5 * cam.size * t + low

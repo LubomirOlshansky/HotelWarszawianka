@@ -86,9 +86,9 @@ var perf := false
 const FPS := [60, 30]
 var fps := 60
 ## The follow-camera loop (2026-10-30): the driving view's height in metres, the player's zoom
-## (follow_camera.gd VIEWS). The start view is 65 m (F, 2026-11-20: "start with a little bit closer
-## look, not so far"), one step in from the 80 m DEFAULT_SIZE the bench and the helicopter keep.
-var view := 65.0
+## (follow_camera.gd VIEWS). The start view is START_VIEW, 40 m (build 20, F 2026-12-08: players zoom
+## all the way in at once; was 65 m since 2026-11-20). A save keeps the zoom it has.
+var view := FollowCamera.START_VIEW
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
 ## game's look, is the default). Since the camera rework (2026-12-05) Obraz offers Klasyczna (30°)
 ## and Wznosząca (`camera_view` VIEW_RISING), key "angle"; the other angles are DEV's test slider.
@@ -101,8 +101,9 @@ var ghost_scale := 1.0
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
 ## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
 ## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
-## the rising chase once, then keeps the choice.
-var camera_view := FollowCamera.VIEW_NORMAL
+## the rising chase once, then keeps the choice. Build 20 (F 2026-12-08, B20-12): a new install
+## starts on the rising chase; a save keeps its view (one from before the views had a key is classic).
+var camera_view := FollowCamera.VIEW_RISING
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -251,7 +252,7 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", camera_view)), 0, FollowCamera.VIEW_TOP_FOLLOW)
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
 	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
 		camera_view = FollowCamera.VIEW_RISING
 		pitch = FollowCamera.DEFAULT_PITCH

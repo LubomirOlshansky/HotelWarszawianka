@@ -70,7 +70,7 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold():
+	for line in _door() + _scene_hold() + _drive_feel():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
@@ -280,3 +280,33 @@ func _private_players(dir_path: String, out: Array[String]) -> void:
 				var name := line.substr(at + 6).get_slice("\"", 0)
 				if not Sfx.UI.has(name):
 					out.append("%s/%s:%d cues \"%s\", which is not in Sfx.UI" % [dir_path, f, n, name])
+
+
+## Build 20 (F 2026-12-08): B20-16 "the engine at max rpm on long straights is grating, never lets
+## up" and B20-15 "a hiss while driving". Every car cruises flat out under the high loop (the box
+## fits its top speed, the nitro's too), a steady cruise eases the held throttle's load off and a
+## push brings it back, and the tyres' roll stays under its cap at any speed.
+func _drive_feel() -> Array[String]:
+	var out: Array[String] = []
+	for top: float in [24.0, 30.0, 30.0 * 1.15, 36.0, 42.0]:
+		var rpm := Sfx.cruise_rpm(top, top)
+		if rpm < 2400.0 or rpm > 3000.0:
+			out.append("a car with a %.1f m/s top cruises flat out at %.0f rpm (want 2400-3000, under the high loop)" % [top, rpm])
+	if absf(Sfx.cruise_rpm(30.0, 30.0) - 2738.0) > 20.0:
+		out.append("the stock car's cruise moved to %.0f rpm (was 2738)" % Sfx.cruise_rpm(30.0, 30.0))
+	if Sfx.cruise_share(0.0) < 0.999 or Sfx.cruise_share(Sfx.CRUISE_AFTER) < 0.999:
+		out.append("the engine eases off before CRUISE_AFTER s of steady speed")
+	if Sfx.cruise_share(Sfx.CRUISE_AFTER + Sfx.CRUISE_EASE + 0.1) > Sfx.CRUISE_LOAD + 0.001:
+		out.append("a long steady cruise keeps the engine at %.2f load" % Sfx.cruise_share(10.0))
+	var engine := FileAccess.get_file_as_string("res://scripts/sfx.gd")
+	for wire in ["car.throttle * cruise_share(_steady)", "var gears := gear_tops(", "var roll := tyre_levels(v, wet)"]:
+		if not engine.contains(wire):
+			out.append("sfx.gd _engine lost its wiring: " + wire)
+	for v: float in [5.0, 15.0, 28.0, 40.0, 60.0]:
+		for wet: float in [0.0, 1.0]:
+			var r := Sfx.tyre_levels(v, wet)
+			if r.x > Sfx.TYRE_CAP + 1e-4 or r.y > Sfx.TYRE_WET_CAP + 1e-4:
+				out.append("tyres at %.0f m/s wet %.0f: %.2f / %.2f over the cap" % [v, wet, r.x, r.y])
+	if Sfx.TYRE_PITCH_TOP > 1.0:
+		out.append("the tyres' roll pitches up to %.2f (a hiss)" % Sfx.TYRE_PITCH_TOP)
+	return out
