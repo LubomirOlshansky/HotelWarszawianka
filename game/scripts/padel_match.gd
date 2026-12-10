@@ -205,6 +205,7 @@ func enter(info: Dictionary) -> void:
 	_layer.visible = true
 	_resize()
 	Sfx.duck("padel")
+	Sfx.scene_hold("padel", true)  # fix 4: the engine, rotor, beds and horns fade out under the court
 	if _music != null:
 		_music.play()
 		_amb.play()
@@ -255,6 +256,7 @@ func _finish(g0: int, g1: int, quit := false) -> void:
 	_layer.visible = false
 	set_process(false)
 	Sfx.release("padel")
+	Sfx.scene_hold("padel", false)
 	if _music != null:
 		_music.stop()
 		_amb.stop()
@@ -1512,7 +1514,7 @@ func _press(shot: int) -> void:
 func _build_audio() -> void:
 	for i in 6:
 		var p := AudioStreamPlayer.new()
-		p.bus = &"SFX"
+		p.bus = &"Scene"  # fix 4: SFX and Ambience fade out under the court (sfx.gd scene_hold)
 		add_child(p)
 		_sfx.append(p)
 	_sounds = make_sounds()
@@ -1522,7 +1524,7 @@ func _build_audio() -> void:
 	_music.volume_db = -10.0
 	add_child(_music)
 	_amb = AudioStreamPlayer.new()
-	_amb.bus = &"Ambience"
+	_amb.bus = &"Scene"
 	var murmur := "res://audio/sfx/crowd_murmur.wav"
 	if ResourceLoader.exists(murmur):
 		_amb.stream = load(murmur)

@@ -38,3 +38,4 @@ cold-load rows of the plan land.
 
 ## History
 - 2026-12-07: written (F's go on the first-10-minutes plan).
+- 2026-12-10: the first win reads the guided order itself (`Jobs.first_on`), not "any order offered": a NOT NOW at another stand or station left the lure, the skip and Kebabulo's call waiting forever. HELI and the phone also open on the first paid job of any counted kind after a skipped first win. check_first10 `_first_win_runs`.

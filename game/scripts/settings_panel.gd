@@ -79,6 +79,7 @@ const DEV_TAPS := 7
 const DEV_TAP_GAP := 1.5
 const Credits := preload("res://scripts/credits.gd")
 const Feedback := preload("res://scripts/feedback.gd")  # the feedback card (F 2026-11-21)
+const PlayStats := preload("res://scripts/play_stats.gd")  # the build name under the title (fix 3a)
 const NotebookPage := preload("res://scripts/notebook_page.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
@@ -155,6 +156,8 @@ var _dev_tap_ms := -100000
 var touch := 132.0
 var _card: PanelContainer
 var _groups := {}
+## Fix 3b: each segment row's lit option (key -> index), as `_select` last set it; a tap on it is no change.
+var _lit := {}
 var _bars := {}
 var _values := {}
 ## G16: stepped sliders (traffic): key -> bar; the chosen step is in `_values`.
@@ -240,6 +243,9 @@ func _build() -> void:
 	_subtitle = _text(Lang.pick("gra wstrzymana", "game paused"), T_SUB, SUB)
 	# The version under the title; seven taps on it open the DEV page.
 	_subtitle.name = "version"
+	# The build number made the line longer (fix 3a): it is cut, never widens the head row.
+	_subtitle.clip_text = true
+	_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
 	_subtitle.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
@@ -627,9 +633,10 @@ func _credits_page(body: Control) -> void:
 	_pages.append(scroll)
 
 
-## The game's version as the card shows it ("v0.1"): project.godot's application/config/version.
+## The game's version as the card shows it ("v0.1 (20)"): project.godot's version and the export's
+## build number (play_stats.gd build_name without the commit; "(dev)" in a run with no stamp; fix 3a).
 static func version() -> String:
-	return "v%s" % str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return "v%s" % PlayStats.build_name(PlayStats.BUILD_STAMP, false).trim_suffix(" (dev)")
 
 
 ## A tap on the version: the seventh in a row (each within DEV_TAP_GAP s) opens the DEV page, and
@@ -1200,8 +1207,12 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
+			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
+			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
+			var again: bool = _lit.get(key, -1) == i
 			_select(key, i)
-			changed.emit(key, i))
+			if not again:
+				changed.emit(key, i))
 		row.add_child(b)
 		buttons.append(b)
 	_groups[key] = buttons
@@ -1264,6 +1275,7 @@ func _draw_steps(bar: Control, key: String, options: Array) -> void:
 
 
 func _select(key: String, index: int) -> void:
+	_lit[key] = index
 	var buttons: Array = _groups[key]
 	for k in buttons.size():
 		(buttons[k] as Button).set_pressed_no_signal(k == index)

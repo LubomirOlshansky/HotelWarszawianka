@@ -7,7 +7,9 @@ extends SceneTree
 ##   that settings file starts at Low;
 ## - back from the background (`resumed`) Auto takes Low at once, choice still Auto, nothing saved as
 ##   the player's;
-## - a manual Medium at 10 fps is kept (no drop, no change on resume);
+## - a manual Medium at 10 fps is kept (no drop, no change on resume) and named heavy once;
+## - a manual Low is never named heavy (nothing is lower), also after a fresh pick, and does not
+##   hold the governor (QualityKeep.holds_governor: only a manual level above Low does; fix 3d);
 ## - a struggle at Low resets the calm count (it can't climb back on the calm sessions around it);
 ## - three calm sessions take a step back, as before.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
@@ -172,6 +174,32 @@ func _initialize() -> void:
 	_expect(int(pm.settings.auto_drop) == 0, "manual Medium at 10 fps earns no Auto step (drop %d)" % pm.settings.auto_drop)
 	p[1].resumed(pm)
 	_expect(pm.quality == Tiers.MEDIUM and pm.applied == 0, "resume keeps the player's Medium (%s)" % Tiers.NAMES[pm.quality])
+	_expect(bool(p[1]._heavy_said), "a heavy manual Medium is named once (the note above Low)")
+
+	# Fix 3d (2026-12-10): at a manual Low there is nothing lower, so no "heavy" note, and the governor's
+	# cuts run there (held only on a manual level above Low; never at Auto).
+	print("a manual Low:")
+	_fresh()
+	var lo := _launch(Tiers.HIGH, Tiers.LOW)
+	var lm: FakeMain = lo[0]
+	_play(lm, lo[1], 200.0, 0.83)
+	_expect(not bool(lo[1]._heavy_said), "a heavy manual Low says nothing (Settings has nothing lower)")
+	lm.quality_choice = Tiers.MEDIUM
+	lm.quality = Tiers.MEDIUM
+	lo[1].chosen(lm, false)
+	lm.quality_choice = Tiers.LOW
+	lm.quality = Tiers.LOW
+	lo[1].chosen(lm, false)
+	_play(lm, lo[1], 200.0, 0.83)
+	_expect(not bool(lo[1]._heavy_said), "picking Low again (chosen re-arms) still says nothing at Low")
+	_expect(not QualityKeep.holds_governor(Tiers.LOW, Tiers.LOW), "a manual Low leaves the governor's cuts on")
+	_expect(QualityKeep.holds_governor(Tiers.MEDIUM, Tiers.MEDIUM) and QualityKeep.holds_governor(Tiers.EXPERIMENTAL, Tiers.EXPERIMENTAL),
+			"a manual Medium or Max holds the governor")
+	_expect(not QualityKeep.holds_governor(Tiers.AUTO, Tiers.LOW) and not QualityKeep.holds_governor(Tiers.AUTO, Tiers.HIGH),
+			"Auto never holds the governor")
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("QualityKeep.holds_governor(quality_choice, quality)") and not src.contains("or quality_choice != Tiers.AUTO) and flags._flag_governor"),
+			"main.gd _govern holds the governor by holds_governor, not by any manual level")
 
 	_experimental_guard()
 	_fresh()

@@ -839,8 +839,14 @@ func bank_result() -> void:
 ## The run is over and its last card closed.
 ## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
 ## `story_finished`; GOLD both `story_finished` and `story_gold`.
-func finish() -> void:
-	end_how = "done"
+## `how` is the run's `end_how` for the director and the play stats: "done" for a run that got to its
+## end, "failed" for one that failed by itself, "quit" for one the player left, "timeout" for a card
+## nobody answered (Astra fix 1b, 2026-12-10: a run that failed or was left was logged as "done").
+## Only a "done" run writes its result: anything else keeps the chapter open, whatever `result` says.
+func finish(how := "done") -> void:
+	end_how = how
+	if how != "done":
+		result = Result.NONE
 	ended_story = run_story
 	ended_result = result if run_story != "" else Result.NONE
 	if run_story != "" and result != Result.NONE and story_finished.is_valid():

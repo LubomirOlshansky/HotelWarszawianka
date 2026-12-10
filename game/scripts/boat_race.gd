@@ -575,7 +575,7 @@ func _process(dt: float) -> void:
 	if phase == Phase.RUN and stage == Stage.MENU:
 		var mv: Array = vehicle.call() if vehicle.is_valid() else []
 		if not mv.is_empty() and Vector2(mv[0].x, mv[0].z).distance_to(CAR_SPOT) > PILL_R:
-			finish()
+			finish(_leave_how("quit"))
 
 
 ## Every frame, whatever the phase: the stage's clock. Behind a result card (the kit does not
@@ -689,19 +689,26 @@ func _card_pressed(index: int) -> void:
 			if index == 0:
 				_start_grid()
 			else:
-				finish()
+				finish(_leave_how("quit"))
 		Stage.MENU:
 			if index < FLEET.size():
 				_free_start(index)
 			elif index == FLEET.size():
 				_board()
 			else:
-				finish()
+				finish(_leave_how("quit"))
 
 
 ## The marina's card nobody answered goes by itself (the only card of the run with a life).
 func _card_expired() -> void:
-	finish()
+	finish(_leave_how("timeout"))
+
+
+## How a run left at the marina or a result card ends (Astra fix 1b, 2026-12-10): "done" once a race
+## of this run has a result (default_result is NONE, `_finish` sets it), else `otherwise` ("quit",
+## "timeout"), so a visit with no race is not a finished chapter in the play stats.
+func _leave_how(otherwise: String) -> String:
+	return "done" if result != Result.NONE else otherwise
 
 
 ## The autopilot leaves a result card by WYJDŹ (a test run would race for ever), and does not

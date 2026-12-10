@@ -70,6 +70,7 @@ const Access := preload("res://scripts/access.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const QuestsScreen := preload("res://scripts/quests_screen.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 ## Five looks a second.
 const TICK := 0.2
@@ -361,13 +362,13 @@ static func end_due(w: Node) -> bool:
 
 
 ## The beats the facts say happened by themselves (the player's doing).
-## Facts: input, ordered, raced, trap, rang, tape, powisle, garage (bools), and `steps` (the First
-## steps ticked: an intro whose step is done is met).
+## Facts: input, ordered, offered, raced, trap, rang, tape, powisle, garage (bools), and `steps` (the
+## First steps ticked: an intro whose step is done is met).
 static func met(f: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if f.get("input", false):
 		out.append("finger")
-	if f.get("ordered", false):
+	if engaged(f):
 		out.append_array(["stand", "order"])
 	if f.get("raced", false):
 		out.append("race")
@@ -388,6 +389,13 @@ static func met(f: Dictionary) -> Array[String]:
 	return out
 
 
+## The player has been at a stand (fix 2, 2026-12-10): the guided order is on (`ordered`) or any
+## order was ever offered (`offered`, jobs.gd `orders_started`). The guide's `met` and `decide` read
+## this, as before; the first win reads `ordered` alone (`first_win_decide`).
+static func engaged(f: Dictionary) -> bool:
+	return bool(f.get("ordered", false)) or bool(f.get("offered", false))
+
+
 ## The beats the director fires now, at second `now`, from the facts `f` (met's, plus: free,
 ## free_for (seconds free without a break), delivered_t (-1: no delivery yet), calling (a rival is
 ## rolling up), rescued, earned, heli_call (a helicopter-only call is up), want (the intros the
@@ -400,11 +408,11 @@ static func decide(now: float, f: Dictionary, done: Dictionary) -> Array[String]
 	var is_done := func(id: String) -> bool: return done.has(id)
 	if not is_done.call("finger") and not f.get("input", false) and now >= FINGER_IDLE:
 		out.append("finger")
-	if not is_done.call("stand") and not f.get("ordered", false) and now >= STAND_AT and free:
+	if not is_done.call("stand") and not engaged(f) and now >= STAND_AT and free:
 		out.append("stand")
-	if not is_done.call("order") and f.get("scripted", false) and not f.get("ordered", false) and now >= ORDER_AT and free:
+	if not is_done.call("order") and f.get("scripted", false) and not engaged(f) and now >= ORDER_AT and free:
 		out.append("order")
-	if not is_done.call("lure") and is_done.call("stand") and not f.get("ordered", false) and now >= LURE_LATEST and free:
+	if not is_done.call("lure") and is_done.call("stand") and not engaged(f) and now >= LURE_LATEST and free:
 		out.append("lure")
 	var delivered: float = f.get("delivered_t", -1.0)
 	if delivered < 0.0 and is_done.call("lure"):
@@ -667,14 +675,19 @@ func first_win_waits() -> bool:
 ## the stand's arrow at FIRST_WIN_STAND_AT once free, the lure at LURE_LATEST with no order. Then
 ## the outcome (`first_win_result`): "paid" once a delivery was paid, "skipped" once the lure was made
 ## or the guided order was let go.
+## Fix 2 (2026-12-10): `ordered` is the guided order on now (jobs.gd `first_on`), not "any offer was
+## ever made": an offer at another stand or a station, declined, held the lure (and so the result and
+## Kebabulo's call) for the whole session. Neither the arrow nor the lure comes once a delivery has
+## ended (`delivered_t`): a paid job of any kind is the win, in the same tick.
 static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var free: bool = f.get("free", false)
+	var open: bool = not f.get("ordered", false) and float(f.get("delivered_t", -1.0)) < 0.0
 	if not done.has("finger") and not f.get("input", false) and now >= FINGER_IDLE:
 		out.append("finger")
-	if not done.has("stand") and not f.get("ordered", false) and now >= FIRST_WIN_STAND_AT and free:
+	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
 		out.append("stand")
-	if not done.has("lure") and done.has("stand") and not f.get("ordered", false) and now >= LURE_LATEST and free:
+	if not done.has("lure") and done.has("stand") and open and now >= LURE_LATEST and free:
 		out.append("lure")
 	return out
 
@@ -886,6 +899,7 @@ func facts() -> Dictionary:
 			or _choice_up or _choice_pending or _all_up or _beta_up or bool(side_busy.call())
 	var busy: bool = other or (jobs != null and bool(job_on.call()))
 	var orders: int = jobs.orders_started() if jobs != null else 0
+	var first_on: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
 	if _delivered_t < 0.0 and ((wallet != null and wallet.jobs_done() > 0) or gone) and not busy:
 		_delivered_t = t
@@ -896,7 +910,8 @@ func facts() -> Dictionary:
 	return {
 		"input": hud != null and int(hud.input_ms) > _input_base,
 		"free": not busy,
-		"ordered": orders > 0,
+		"ordered": first_on,
+		"offered": orders > 0,
 		"delivered_t": _delivered_t,
 		"raced": _raced,
 		"calling": rivals != null and rivals.first_waiting(),
@@ -947,7 +962,12 @@ func _steps_tick(f: Dictionary) -> void:
 
 
 ## Astra bug hunt 2026-12-07 A10, C02: add payout-backed steps before the wallet writes the job.
+## Fix 2 (2026-12-10): a paid job (any kind wallet.gd `jobs_done` counts) opens HELI and the phone,
+## which Tajny klient hides on a save with none (tajny_klient.gd `setup`); after a skipped first win
+## nothing else opened them for the rest of the session.
 func _on_job_paid(kind: String) -> void:
+	if hud != null and not kind in Wallet.NOT_JOBS:
+		hud.set_vehicle_shown(true)
 	match kind:
 		"kebab", "race":
 			_tick_step(kind, false, true)
@@ -1402,7 +1422,7 @@ func powisle_at() -> Vector3:
 func _hint_met(f: Dictionary) -> bool:
 	match hint_word:
 		"KEBAB":
-			return f["ordered"]
+			return engaged(f)
 		"KASETA":
 			return f["tape"]
 		"POWIŚLE":
