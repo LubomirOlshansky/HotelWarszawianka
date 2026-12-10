@@ -1439,7 +1439,8 @@ func _scene_stats() -> String:
 			var m: Mesh = c.multimesh.mesh
 			var per := 0
 			for surface in m.get_surface_count():
-				per += m.surface_get_array_len(surface)  # hunt B-23: the count, not the arrays fetched back from the GPU
+				# Hunt B-23: an ArrayMesh's count, not its arrays fetched back from the GPU (a primitive is small).
+				per += (m as ArrayMesh).surface_get_array_len(surface) if m is ArrayMesh else (m.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			vertices += c.multimesh.instance_count * per
 	return "%d vertices, %d instances" % [vertices, instances]
 
