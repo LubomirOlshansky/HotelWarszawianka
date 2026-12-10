@@ -15,7 +15,13 @@ extends SceneTree
 ##   5. the overtake: the car at 54 km/h with a kerb rider behind it: he speeds past it, says his line,
 ##      and is back to his speed when it stops;
 ##   6. the mob at 23:30: a column on one road, still together after 20 s; the gang at a stand with
-##      its line for a car rolling by; KEBAB FM's mob line; the step's cost.
+##      its line for a car rolling by; KEBAB FM's mob line; the step's cost;
+##   7. fun drives lane C (F 2026-12-10): the car driving at a Kukuryźnik or a Pędzik bumps him (he
+##      wobbles, tips over, lies, gets up, says his "bump" line, rides on), never closer to the car than
+##      the clearing, once per BUMP_AGAIN s, nothing for a car passing beside him; walkers on a real
+##      pedestrians.gd footway dive clear of a car coming along it and across it (the car's footprint
+##      never reaches them), get up and walk back onto the footway; none for a slow car or a car on
+##      another level.
 ## Prints "check_kukuryznik: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kukuryznik.gd [-- --verbose]
 
@@ -24,9 +30,10 @@ const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 ## The rider situations and the radio's tags, each with at least this many lines.
-const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss"]
+const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss", "bump"]
 const RADIO_TAGS := ["kukuryznik", "kukuryznik_mob"]
 const MIN_LINES := 2
 const BUBBLE_MAX := 75
@@ -65,10 +72,12 @@ func _run() -> void:
 	await _check_city(book, data)
 	book.queue_free()
 	await process_frame
+	_check_dives()
 	if problems.is_empty():
-		print("check_kukuryznik: OK (rules; mesh %s; words %s; city %s; overtake %s; mob %s; gang %s; radio %s; cost %s)" % [
+		print("check_kukuryznik: OK (rules; mesh %s; words %s; city %s; overtake %s; bump %s; mob %s; gang %s; radio %s; cost %s; dives %s)" % [
 				_summary.get("mesh", "?"), _summary.get("words", "?"), _summary.get("city", "?"), _summary.get("overtake", "?"),
-				_summary.get("mob", "?"), _summary.get("gang", "?"), _summary.get("radio", "?"), _summary.get("cost", "?")])
+				_summary.get("bump", "?"), _summary.get("mob", "?"), _summary.get("gang", "?"), _summary.get("radio", "?"),
+				_summary.get("cost", "?"), _summary.get("dives", "?")])
 		quit(0)
 	else:
 		print("check_kukuryznik: PROBLEM")
@@ -110,6 +119,26 @@ func _check_rules() -> void:
 	var front := xf * Vector3(0, 0, -0.52)
 	_expect(absf(back.y - 1.0) < 0.06, "a wheelie's back wheel %.2f m off the ground" % (back.y - 1.0))
 	_expect(front.y > 1.25, "a wheelie's front only %.2f m up" % (front.y - 1.0))
+	# Lane C: who is bumped, and the roll's course (a small wobble, down on his side, up again).
+	var v15 := Vector2(0, -8.3)
+	_expect(CityLife.bumped(Vector2(0.4, -3.0), v15, 30.0), "a rider straight ahead of the car not bumped")
+	_expect(not CityLife.bumped(Vector2(2.6, -3.0), v15, 30.0), "a rider in the next lane bumped")
+	_expect(not CityLife.bumped(Vector2(0.4, 4.0), v15, 30.0), "a rider behind the car bumped")
+	_expect(not CityLife.bumped(Vector2(0.4, -3.0), v15 * 0.2, 6.0), "a rider bumped by a crawling car")
+	var top := 0.0
+	var wob := 0.0
+	var e := 0.0
+	while e < CityLife.BUMP_T + 0.2:
+		var r := CityLife.bump_roll(e)
+		top = maxf(top, r)
+		if e < CityLife.WOBBLE_T:
+			wob = maxf(wob, absf(r))
+		e += 0.02
+	_expect(absf(top - CityLife.BUMP_ROLL) < 0.01 and wob > 0.1 and wob < 0.3, "the bump's roll: top %.2f, wobble %.2f" % [top, wob])
+	_expect(CityLife.bump_roll(0.0) == 0.0 and CityLife.bump_roll(CityLife.BUMP_T) == 0.0, "the bump doesn't start and end upright")
+	_expect(CityLife.bump_down(CityLife.WOBBLE_T + CityLife.FALL_T + 0.1) and not CityLife.bump_down(0.1), "the bump's time down")
+	_expect(Pedestrians.dive_pitch(0.0) == 0.0 and Pedestrians.dive_pitch(Pedestrians.DIVE_T + 0.1) == Pedestrians.DIVE_PITCH
+			and Pedestrians.dive_pitch(Pedestrians.DIVE_ALL) == 0.0, "the dive's pitch: up, down, up")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)
 	_expect(absf(buf[7] - 1.0) < 0.001 and absf(buf[15] - CityLife.SC_DUO) < 0.001, "an upright one's height and shape")
 
@@ -157,6 +186,16 @@ func _check_words() -> void:
 	for tg: String in RADIO_TAGS:
 		_expect(int(radio.get(tg, 0)) >= MIN_LINES, "radio_host %s: %d lines (want %d)" % [tg, int(radio.get(tg, 0)), MIN_LINES])
 	for l: Array in all:
+		_check_line(l, names, BUBBLE_MAX)
+	var pbump := 0
+	for l: Array in d.get("pedzik", []):
+		if l.size() > 2 and l[2] is Dictionary and str((l[2] as Dictionary).get("only", "")) == "bump":
+			pbump += 1
+			_check_line(l, names, BUBBLE_MAX)
+	_expect(pbump >= MIN_LINES, "pedzik bump: %d lines (want %d)" % [pbump, MIN_LINES])
+	var dive: Array = d.get("walker_dive", [])
+	_expect(dive.size() >= 5, "walker_dive: %d lines (want 5)" % dive.size())
+	for l: Array in dive:
 		_check_line(l, names, BUBBLE_MAX)
 	_summary["words"] = "%d rider, %d walker, %d radio lines" % [(d.get("kukuryznik", []) as Array).size(), walkers.size(),
 			int(radio.get("kukuryznik", 0)) + int(radio.get("kukuryznik_mob", 0))]
@@ -279,6 +318,8 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 			walkers.leaps, shouts, enc_note]
 	# 5. The overtake: a kerb rider, the car 8 m ahead of him on his line at 15 m/s.
 	_check_overtake(life, dlg, graph)
+	# 7. Lane C: the car drives at a rider (a Kukuryźnik, then a Pędzik).
+	_check_bumps(life, dlg)
 	# 6. 23:30: the mob and the gang.
 	now = {"hour": 23.5, "weekday": 5}
 	var day: int = life.days_now()
@@ -410,3 +451,119 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 	(life.get("_scoots") as Array).erase(m)
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	_summary["overtake"] = "%.0f km/h past a car at 54" % (top * 3.6)
+
+
+## 7. Lane C: the car 3 m behind a rider on his line at 30 km/h, coming at him: he is bumped once,
+## kept clear of the car, down and up, says his line, rides on; a car beside him bumps nobody.
+func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
+	var notes: Array[String] = []
+	for kind: String in ["scoot", "pedzik"]:
+		var list: Array = life.get("_scoots" if kind == "scoot" else "_pedziks")
+		if list.is_empty():
+			_expect(kind != "scoot", "no Kukuryźnik to bump")
+			continue
+		var m: Variant = list[0]
+		m.bump = 0.0
+		m.bump_t = -INF
+		m.stun = 0.0
+		m.boost = 0.0
+		var dir: Vector2 = (m.udir as Vector2) * float(m.dir)
+		var car2: Vector2 = (m.p2 as Vector2) - dir * 3.0
+		var bumps0: int = life.bumps
+		veh = [Vector3(car2.x, 0, car2.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		var closest := INF
+		var rolled := 0.0
+		var down := false
+		var words0 := dlg.count("kukuryznik" if kind == "scoot" else "pedzik", "bump")
+		var steps := ceili((CityLife.BUMP_T + 0.5) / CityLife.MOVE_TICK)
+		for k in steps:
+			life.t += CityLife.MOVE_TICK
+			life.call("_move", CityLife.MOVE_TICK)
+			closest = minf(closest, (m.p2 as Vector2).distance_to(car2))
+			if float(m.bump) > 0.0:
+				var e: float = CityLife.BUMP_T - float(m.bump)
+				var slot: int = list.find(m)
+				var b: PackedFloat32Array = life.get("_sc_buf" if kind == "scoot" else "_ped_buf")
+				down = down or (CityLife.bump_down(e) and (kind != "scoot" or absf(b[slot * 16 + 15] - CityLife.SC_GLEBA) < 0.01))
+				rolled = maxf(rolled, acos(clampf(b[slot * 16 + 5], -1.0, 1.0)))
+		_expect(int(life.bumps) - bumps0 == 1, "%s: %d bumps (want 1)" % [kind, int(life.bumps) - bumps0])
+		_expect(closest >= CityLife.CLEAR - 0.05, "%s: %.2f m from the car in his bump (want %.1f)" % [kind, closest, CityLife.CLEAR])
+		_expect(down, "%s never lay down" % kind)
+		_expect(kind == "scoot" or rolled > 1.0, "%s drawn rolled only %.2f rad" % [kind, rolled])
+		_expect(float(m.bump) <= 0.0 and int(m.shape) == int(m.base), "%s never got up" % kind)
+		_expect(dlg.count("kukuryznik" if kind == "scoot" else "pedzik", "bump") == words0 + 1, "%s: no bump line" % kind)
+		# Once per BUMP_AGAIN s: the car still at him, no second bump.
+		life.call("_move", CityLife.MOVE_TICK)
+		_expect(int(life.bumps) - bumps0 == 1, "%s bumped again at once" % kind)
+		# A car passing beside him in the next lane bumps nobody.
+		m.bump_t = -INF
+		var side := Vector2(-dir.y, dir.x)
+		var beside: Vector2 = (m.p2 as Vector2) - dir * 3.0 + side * 2.8
+		veh = [Vector3(beside.x, 0, beside.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		var b1: int = life.bumps
+		life.call("_move", CityLife.MOVE_TICK)
+		_expect(int(life.bumps) == b1, "%s bumped by a car passing beside him" % kind)
+		notes.append("%s %.1f m off the car" % [kind, closest])
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	_summary["bump"] = ", ".join(notes)
+
+
+class DryMap extends Fakes.FlatMap:
+	func shore_distance(_x: float, _z: float) -> float:
+		return -100.0  # far from any water (positive: in it)
+
+
+## 7. Lane C: walkers on a real pedestrians.gd: one footway along x (3 m wide), one across it at
+## x = 100. The car drives at 36 km/h along the first, then across the second's line; each walker
+## dives clear (the car's footprint grown by a body never reaches him), lies, gets up, walks back onto
+## his footway. A slow car or one 5 m up makes nobody dive.
+func _check_dives() -> void:
+	var map := DryMap.new()
+	root.add_child(map)
+	var people: Pedestrians = Pedestrians.new()
+	root.add_child(people)
+	people.set_process(false)
+	var data := {"areas": [], "paths": [
+		{"k": "foot", "p": [0.0, 0.0, 200.0, 0.0], "w": 3.0},
+		{"k": "foot", "p": [100.0, -30.0, 100.0, 30.0], "w": 3.0}]}
+	await people.setup(map, null, null, data)
+	var half := Vector2(CityLife.CAR_HALF.x + CityLife.BODY_R, CityLife.CAR_HALF.y + CityLife.BODY_R)
+	var notes: Array[String] = []
+	for c in 2:
+		for k in Pedestrians.MAX:
+			if people._alive[k] == 1:
+				people._kill(k)
+		people.is_wet(c)
+		people._spawn_on(c, 50.0 if c == 0 else 27.0, Vector2(100, 0), Vector2(1, 0), Vector2(0, 1), Vector2(500, 500), true, 1.0)
+		var n := people._alive.find(1)
+		people._off[n] = 0.15
+		people._speed[n] = 1.2
+		var car := Vector3(20.0, 0.0, 0.0) if c == 0 else Vector3(70.0, 0.0, 0.0)
+		var vel := Vector2(10.0, 0.0)
+		var dives0 := people.dives
+		var worst := INF
+		var dt := 1.0 / 60.0
+		for f in 600:
+			car.x += vel.x * dt
+			if f % 4 == 0:
+				people.dive(car, vel, CityLife.CAR_HALF.x)
+			people._walk(n, dt)
+			var q := Vector2(people._pos[n].x, people._pos[n].z) - Vector2(car.x, car.z)
+			if absf(q.x) < half.y:
+				worst = minf(worst, absf(q.y) - half.x)
+		_expect(people.dives - dives0 == 1, "walker %d: %d dives (want 1)" % [c, people.dives - dives0])
+		_expect(worst > 0.0, "walker %d: inside the car's footprint by %.2f m" % [c, -worst])
+		_expect(people._dive[n] == 0.0 and absf(people._buf[n * 16 + 5] - 1.0) < 0.01, "walker %d never got up" % c)
+		_expect(c == 1 or absf(people._off[n]) <= 3.0 * 0.45 + 0.05, "walker %d still %.2f m off his footway's middle" % [c, people._off[n]])
+		notes.append("%s %.1f m clear" % ["along" if c == 0 else "across", worst])
+	# A slow car, and a car on a bridge 5 m over him: nobody dives.
+	var n2 := people._alive.find(1)
+	var at := people._pos[n2]
+	var d0 := people.dives
+	people.dive(at - Vector3(3, 0, 0), Vector2(2.5, 0), CityLife.CAR_HALF.x)
+	people.dive(at + Vector3(-3, 5, 0), Vector2(10, 0), CityLife.CAR_HALF.x)
+	_expect(people.dives == d0, "a walker dived for a slow car or one on another level")
+	_summary["dives"] = ", ".join(notes)
+	people.queue_free()
+	map.queue_free()
+	await process_frame
