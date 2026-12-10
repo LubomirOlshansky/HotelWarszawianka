@@ -217,6 +217,8 @@ func _check_dialogue(digest: PackedStringArray) -> void:
 	ctx[0] = 1
 	dlg._frame(1.0)
 	_expect(fr.said.size() == 1, "the host did not say his held line once the chase ended (%d said)" % fr.said.size())
+	dlg.radio = null
+	fr.free()
 	digest.append("host line: %s" % String(l[0]).left(48))
 	life.free()
 	dlg.queue_free()
