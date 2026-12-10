@@ -215,9 +215,21 @@ func _check_call() -> void:
 	hud.press(0)
 	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
 	_expect("call: the arrow leads to the forecourt", Vector2(m.target_position().x, m.target_position().z).distance_to(Garage.SPOT) < 0.5, true)
+	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
+	m._run_tick(0.1)
+	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
 	at[0] = Vector3(Garage.SPOT.x + 5.0, 0.0, Garage.SPOT.y)
+	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
+	m._run_tick(0.1)
+	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
+	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
 	m._run_tick(0.1)
 	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
+	# The game joins it beside the garage, and draws the spanner (not the fallback square).
+	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
+		problems.append("call: main.gd `_build_garage` no longer joins Mirek's call")
+	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
+		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
 	m.free()
 	g.free()
 	w.free()

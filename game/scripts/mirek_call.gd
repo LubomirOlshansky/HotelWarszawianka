@@ -13,8 +13,9 @@ extends "res://scripts/activity.gd"
 const Garage := preload("res://scripts/garage.gd")
 const Lang := preload("res://scripts/lang.gd")
 
-## The run ends this close to the forecourt (m): the garage's own ring is Garage.RING.
-const THERE := Garage.RING * 2.0
+## The run ends inside the garage's own ring (Garage.RING), on the ground: there the garage asks its
+## WJEŻDŻAM card once the car stops (Codex review: ending at 16 m left the player short of the ask).
+const THERE := Garage.RING
 ## Already this close to the forecourt when the call is due: no call (the player found it).
 const NEAR := 150.0
 
@@ -56,6 +57,7 @@ func due() -> bool:
 	if not Garage.open_rule(wallet.jobs, int(wallet.zl), wallet.paints):
 		return false
 	if garage != null and garage.has_method("is_open") and bool(garage.is_open()):
+		wallet.keep_set("mirek_called", true)  # found the garage by themselves: no call needed
 		return false
 	if vehicle.is_valid():
 		var p: Vector3 = vehicle.call()[0]
@@ -109,9 +111,10 @@ func _begin() -> void:
 func _run_tick(_dt: float) -> void:
 	if not vehicle.is_valid():
 		return
-	var p: Vector3 = vehicle.call()[0]
+	var v: Array = vehicle.call()
+	var p: Vector3 = v[0]
 	var d := Vector2(p.x, p.z).distance_to(Garage.SPOT)
 	status(Lang.pick(Garage.NAME[0], Garage.NAME[1]), "", "%d m" % roundi(d), _w("go"), 0.0)
-	if d < THERE:
+	if d < THERE and not bool(v[2]):
 		_log("at the forecourt")
 		finish("done")
