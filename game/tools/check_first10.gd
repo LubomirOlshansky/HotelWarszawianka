@@ -47,6 +47,7 @@ extends SceneTree
 ##   name as README has it.
 ##   godot --headless --path game --script res://tools/check_first10.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Rivals := preload("res://scripts/rivals.gd")
@@ -1150,10 +1151,10 @@ func _first_win_runs() -> void:
 	_expect(g.fired.has("lure"), "the lure comes after a declined offer elsewhere")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
-	_expect(not hud.shown, "a skipped first win keeps HELI and the phone hidden")
+	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
 	# 1b. The first paid job of any kind after the skip opens them.
 	w.pay(60, 0, "sloik")
-	_expect(hud.shown, "the first paid job after a skipped win opens HELI and the phone")
+	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
 	_win_free(r)
 	# 2. An offer elsewhere accepted and paid: the first win is "paid", with no lure.
 	r = _win_rig()
@@ -1174,7 +1175,7 @@ func _first_win_runs() -> void:
 	_win_clock(g, First10.LURE_LATEST + 14.0)
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not g.fired.has("lure"), "no lure's toast over the win")
-	_expect(hud.shown, "the win opens HELI and the phone")
+	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
 	_win_free(r)
 	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
 	r = _win_rig()
@@ -1235,27 +1236,17 @@ func _win_clock(g: First10, until: float) -> void:
 		g.tick()
 
 
-## The HUD calls the first win makes; `shown` is HELI and the phone (hud.gd `set_vehicle_shown`).
-class ToyHud extends CanvasLayer:
-	signal card_pressed(index: int)
+## The HUD calls the first win makes, on the shared stand-in (fakes.gd `Hud`: toasts, cards, calls);
+## `shown` is HELI and the phone (hud.gd `set_vehicle_shown`), plus the ghost finger and `offer_ok`.
+class ToyHud extends Fakes.Hud:
 	var input_ms := 0
-	var shown := true
+	var vehicle_shown := true
 	var finger := false
-	func toast(_pl: String, _en: String = "") -> void:
-		pass
 	func ghost_finger(on: bool) -> void:
 		finger = on
 	func finger_shown() -> bool:
 		return finger
 	func set_vehicle_shown(on: bool) -> void:
-		shown = on
-	func cards_up() -> bool:
-		return false
-	func card_is(_who: Object) -> bool:
-		return false
-	func hide_card() -> void:
-		pass
+		vehicle_shown = on
 	func offer_ok() -> bool:
-		return true
-	func call_ok() -> bool:
 		return true
