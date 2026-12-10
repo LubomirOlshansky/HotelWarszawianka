@@ -1701,7 +1701,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install

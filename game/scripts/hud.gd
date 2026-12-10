@@ -1201,7 +1201,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _col_y), DOWN],
 				[beside, DOWN], [top, DOWN], [bottom, UP], [beside_low, UP]]
 	if c == _ticker:
-		return [[Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
+		# F 2026-12-10: the caption jumped between the bottom left, the middle and the top as other
+		# panels took its room. One fixed slot, the right-hand column under the top row (it flows
+		# down under what stands there, never sideways); the old spots stay as fallbacks.
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
 	return []
 
 
@@ -1750,6 +1753,21 @@ func ticker(text: String, colour: Color, subtitle := "") -> void:
 	_ticker_line(text, colour, subtitle, Messages.RADIO)
 
 
+## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
+## a friend). F's screenshot at 89 km/h (10 Dec): the radio ticker, the race prompt and the police
+## panel all covered the road at once. While this is true (or the car is fast) the host waits
+## (dialogue.host_context, main.gd) and a radio caption that still comes is dropped.
+func text_busy() -> bool:
+	var panel: bool = speech != null and speech.has_method("panel_busy") and bool(speech.call("panel_busy"))
+	return bool(_wants.get(_challenge, false)) or panel
+
+
+## The host's due line waits: a text block is up, or the car is fast (Chatter.MUTE_KMH), as with the
+## city's own chatter.
+func host_wait() -> bool:
+	return text_busy() or _kmh > Chatter.MUTE_KMH
+
+
 ## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
 ## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
 func ticker_city(text: String, colour: Color) -> void:
@@ -1762,6 +1780,8 @@ func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) 
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
+	if not own and text_busy():
+		return
 	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
