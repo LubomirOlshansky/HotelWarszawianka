@@ -1747,12 +1747,22 @@ func _build_ticker() -> void:
 ## Shows a line on the now-playing ticker for a few seconds: the radio's station changes, and
 ## the radio host's lines with an English subtitle (held longer and wrapped to a readable width).
 func ticker(text: String, colour: Color, subtitle := "") -> void:
+	_ticker_line(text, colour, subtitle, Messages.RADIO)
+
+
+## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
+## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
+func ticker_city(text: String, colour: Color) -> void:
+	_ticker_line(text, colour, "", Messages.INFO)
+
+
+func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) -> void:
 	if hush:
 		return
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
-	if _decide("ticker", Messages.ALERT if own else Messages.RADIO) != Messages.SHOW:
+	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
 	subtitle = ""
@@ -1825,6 +1835,8 @@ func ambient_toast(text: String, gloss := "") -> void:
 	if _kmh > 10 and now - _ambient_toast_at < AMBIENT_TOAST_GAP:
 		return
 	if chatter != null and not chatter.toast_ok():
+		return
+	if messages.new_player_quiet():
 		return
 	_ambient_toast_at = now
 	toast(text, gloss, Messages.AMBIENT)
@@ -5717,8 +5729,11 @@ func _messages_tick(dt: float, covered := false) -> void:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
 	messages.tick(0.0 if covered else dt, context_now())
+	if _kmh > 3.0 and not covered:
+		messages.driven += dt
 	if chatter != null:
 		chatter.context = messages.context
+		chatter.new_player = messages.new_player_quiet()
 	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
 	# the same frame), so a change read from it alone was often missed and the host talked on.
 	var was := _ctx_seen

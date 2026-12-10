@@ -342,7 +342,7 @@ class FakeRadio extends Node:
 	var station := 0
 	var duck_db := 0.0
 	var said: Array = []
-	func announce(text: String, sub := "") -> void:
+	func announce(text: String, sub := "", _city := false) -> void:
 		said.append([text, sub])
 
 

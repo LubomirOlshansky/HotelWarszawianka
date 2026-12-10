@@ -58,6 +58,8 @@ const POINTS_TO_GAME := 4
 const RALLY_MAX := 40.0
 ## The stick, not touched this long (s), hands the human back to the auto-run.
 const STICK_HOLD := 0.7
+## The stick moves your player past this deflection (`steering`); under it the auto-run runs you.
+const STICK_DEAD := 0.2
 ## The committed swing (docs/design/critique-padel.md 3.1): a tap books the best contact the ball's
 ## flight offers; the ideal tap is LEAD s before it. |tap error| up to CLEAN_S is CZYSTO (q 1.0),
 ## GOOD_S 0.8, OK_S 0.6, worse 0.4. A contact further than COMMIT_MAX ahead is not booked (a whiff).
@@ -447,6 +449,31 @@ func step(dt: float) -> void:
 
 func over() -> bool:
 	return phase == Phase.OVER
+
+
+## The team that has won the match (0 your pair, 1 the rivals), -1 while it is still open. True from
+## the point that decides it, not GAME_PAUSE later when `over` turns: the result is settled there
+## (build 20 plan T2, Astra hunt A02: a ✕ in the 2.2 s + END_HOLD after the deciding point threw a
+## won match away as "abandoned", no pay, the chapter open).
+func decided() -> int:
+	if warm_on:
+		return -1
+	for team in 2:
+		if int(games[team]) >= GAMES_TO_WIN:
+			return team
+	if phase == Phase.POINT and point_team >= 0 and int(points[point_team]) >= points_needed() \
+			and int(games[point_team]) + 1 >= GAMES_TO_WIN:
+		return point_team
+	return -1
+
+
+## The games as they stand once the deciding point's game is counted ([us, them]).
+func final_games() -> Array:
+	var g := [int(games[0]), int(games[1])]
+	var w := decided()
+	if w >= 0 and int(g[w]) < GAMES_TO_WIN:
+		g[w] = int(g[w]) + 1
+	return g
 
 
 # --- the ball and the rules -------------------------------------------------------------------
@@ -866,8 +893,11 @@ func _players_step(dt: float) -> void:
 			if pl.jump <= 0.0:
 				pl.jump_v = 0.0
 		var want := Vector2.ZERO
-		# The auto-run is always on (the stick aims, see _aim): it can no longer make you worse.
-		if pl.react > 0.0:
+		# B20-36 (F 2026-12-10, "it feels automatic"): while the left thumb holds the stick, it runs you
+		# (and still aims the shot at contact, `_aim`); let go and the auto-run takes you to the ball.
+		if pl.human and not auto_human and steering():
+			want = stick.limit_length(1.0) * pl.speed * 0.9
+		elif pl.react > 0.0:
 			pl.react -= dt
 		else:
 			var to := pl.target - pl.pos
@@ -903,6 +933,11 @@ func _players_step(dt: float) -> void:
 				events.append(["whiff", {"who": pl.idx}])
 		elif phase == Phase.PLAY and (not pl.human or auto_human):
 			_ai_tick(pl)
+
+
+## The stick runs your player now (held past a small dead zone); otherwise the auto-run does.
+func steering() -> bool:
+	return stick.length() > STICK_DEAD
 
 
 ## True when `pl` can hit the ball now: it is live, on their side, theirs to play (bounced at most

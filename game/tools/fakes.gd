@@ -520,6 +520,12 @@ class Bubbles extends Control:
 	func clear() -> void:
 		cleared += 1
 
+	## bubbles.gd's `forget`: the speakers whose lines were dropped.
+	var forgotten: Array[String] = []
+
+	func forget(speaker: String) -> void:
+		forgotten.append(speaker)
+
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
@@ -892,7 +898,7 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "") -> void:
+	func announce(text: String, subtitle := "", _city := false) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
 

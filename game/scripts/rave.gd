@@ -179,6 +179,8 @@ enum Stage { NONE, PICKUP, MEET, DRIVE, DOOR, RESULT }
 
 var graph: LaneGraph
 var radio: Node
+## The station tuned before Mati put on MORDOR FM (`_board`), -2 when he did not change it.
+var _station_before := -2
 var city_sounds: Node
 ## The view's focus (the rig is drawn near it).
 var focus: Callable
@@ -1128,6 +1130,7 @@ func _show_door() -> void:
 ## Mati in: the radio to MORDOR FM, the meeting point between here and the rave.
 func _board() -> void:
 	if radio != null and _mordor >= 0 and int(radio.station) != _mordor:
+		_station_before = int(radio.station)
 		radio.tune(_mordor)
 	if kind == "smola":
 		_show_door()
@@ -1301,8 +1304,16 @@ func _can_abort() -> bool:
 	return stage in [Stage.PICKUP, Stage.MEET, Stage.DRIVE]
 
 
+## Dropped on the way (the ✕, the clock): the toast says Mati takes the night bus, and nothing of
+## Mati's is left to say. B20-31/32 (F 2026-12-08): his "abort" line went into the portrait panel's
+## queue with no run to own it and played later in free roam ("Fine. I'll take the night bus. In
+## black. Great." at Plac Defilad with no mission), behind any other line of his still queued. The
+## radio goes back from MORDOR FM to what was on before he got in (build 20 plan T2).
 func drop(by_player: bool) -> void:
-	_say("abort")
+	if dialogue != null and dialogue.bubbles != null and dialogue.bubbles.has_method("forget"):
+		dialogue.bubbles.forget(FRIEND)
+	if radio != null and _station_before != -2 and int(radio.station) == _mordor:
+		radio.tune(_station_before, true)
 	super.drop(by_player)
 
 
@@ -1319,6 +1330,7 @@ func _ended() -> void:
 			night_spot = nights[(nights.find(night_spot) + 1) % nights.size()]
 	stage = Stage.NONE
 	_met = false
+	_station_before = -2
 	waiting = false
 	pickup = {}
 	meeting = {}

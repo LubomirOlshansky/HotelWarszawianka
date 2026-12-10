@@ -479,15 +479,29 @@ static func open_samples(ground: float, yaw: float, follow_xf: Transform3D, foll
 ## the opening is `due`, the streamer is asked for every sector the flight's views show, so the
 ## title (which waits for the streamer) offers "tap to drive" with no proxies in the first frame.
 ## The sectors stay wanted for the title's wait (8 s) and the flight. Returns the sectors still to
-## come (the loading bar's count), 0 without a streamer.
+## come (the loading bar's count), 0 without a streamer. The requests are kept (`opening_requests`)
+## so the flight's end lets them go (`drop_opening`; hunt B-22, build 20 T5: a skip left them wanted
+## for up to 8 + OPEN_TIME + 3 s, loading sectors the player had driven away from in the first
+## seconds of steering).
 static func preload_opening(streamer: SectorStreamer, due: bool, screen: Vector2, ground: float, yaw: float, follow_xf: Transform3D, follow_size: float) -> int:
 	if streamer == null:
 		return 0
 	if due:
 		var aspect := screen.x / maxf(screen.y, 1.0)
 		for v: Array in open_samples(ground, yaw, follow_xf, follow_size, 10):
-			streamer.expect_shot([[v[0], v[1]]], v[2], v[3], aspect, 8.0 + OPEN_TIME + 3.0)
+			opening_requests.append(streamer.expect_shot([[v[0], v[1]]], v[2], v[3], aspect, 8.0 + OPEN_TIME + 3.0))
 	return streamer.pending()
+
+
+## The opening's view requests still with the streamer (preload_opening).
+static var opening_requests: Array[Array] = []
+
+
+## The opening is over (played or skipped): its views are no longer wanted; other views keep theirs.
+static func drop_opening(streamer: SectorStreamer) -> void:
+	if streamer != null and not opening_requests.is_empty():
+		streamer.drop_expected(opening_requests)
+	opening_requests.clear()
 
 
 ## One frame of the flyover (the camera is placed here, not by the host).
