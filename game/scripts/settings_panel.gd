@@ -37,6 +37,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/u
 const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
+const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
@@ -675,7 +676,7 @@ func _dev_page(body: Control) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true  # the pad's focus brings the rows below into view
 	body.add_child(scroll)
-	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2])
+	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2, 2, 2])
 	_pages[_pages.size() - 1] = scroll
 	_heading(dev[0], "Kamera za autem", "Camera follows the car")
 	_segments(dev[0], "camera", CAMERA)
@@ -748,6 +749,14 @@ func _dev_page(body: Control) -> Control:
 		windows.append(["×%s" % str(s), "×%s" % str(s)])
 	_heading(dev[13], "Okno przez budynki (test)", "See-through window (test)")
 	_steps(dev[13], "ghost", windows, 200.0)
+	# The driving feel rethink PR 1 (F 2026-12-10): „Strojenie jazdy", the new speed curve, steering and
+	# nitro to feel on the phone (feel_tune.gd; session only, step 0 is today's car).
+	_heading(dev[14], "Strojenie: 0-100 km/h", "Tuning: 0-100 km/h")
+	_steps(dev[14], "feel_speed", FeelTune.options("feel_speed"), 200.0)
+	_heading(dev[15], "Strojenie: kierownica", "Tuning: steering")
+	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
+	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
+	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05

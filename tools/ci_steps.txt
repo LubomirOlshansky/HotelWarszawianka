@@ -315,6 +315,7 @@ walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
+wetstreaks           quick
 workerbuild          smoke
 yardfinder           quick
 zaglebie             quick

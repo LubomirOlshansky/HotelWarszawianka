@@ -15,6 +15,9 @@ extends SceneTree
 ##           camera (its depth over the layer's bias at the 30° pitch, check_drape's rule), in m2 of
 ##           each layer, map-wide; SUNK is the same with any physical depth over 2 cm;
 ##   CLEAR   a deck over the track leaves less than 5.6 m (catenary; trains 4.4 m): the deficit;
+##   HELD    a track in the cutting (rail_cut.gd) drawn more than HELD m over its floor: a street's
+##           apron or landing holds the ground up there, so the street covers the track (build 20,
+##           Plac Zawiszy: its beds tore through the paving); make it a covered way (Trains.COVERED);
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
 ##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
 ##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
@@ -36,6 +39,8 @@ const INDEX_SCENE := "res://map/index.res"
 const STEP := 1.0
 const MAX_GRADE := 0.035
 const CLEARANCE := 5.6
+## HELD: a track more than this over its cutting's floor.
+const HELD := 1.0
 const BASELINE := "../tools/check_rail_network_baseline.json"
 const CELL := 50.0
 ## A cell may grow by this share and this much (m, m2, car-end samples) before it fails.
@@ -145,6 +150,13 @@ func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
 			var bend := hs[i] - (hs[i - 10] + hs[i + 10]) * 0.5
 			if absf(bend) > 0.25:
 				_note("WOBBLE", p, bend, ri)
+		# Build 20 (Plac Zawiszy): a track in the cutting drawn over its floor, held up at a street's
+		# height by an apron or a landing where the street covers it: its beds tore through the paving.
+		# Such a stretch is a covered way (Trains.COVERED), not a track drawn under the street.
+		if dk < 0 and map._cut.has(p):
+			var c: Vector3 = map._cut.at(p.x, p.y, map._grid_height(p.x, p.y))
+			if c.y >= 0.5 and c.y < 1.5 and hs[i] - c.x > HELD:
+				_note("HELD", p, hs[i] - c.x, ri)
 		for top: float in map._decks_at(p.x, p.y):
 			var gap := top - hs[i]
 			if gap > 0.5 and gap < CLEARANCE:
@@ -153,7 +165,7 @@ func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
 
 
 func _in_tunnel(p: Vector2) -> bool:
-	for t: Array in Trains.TUNNELS:
+	for t: Array in Trains.all_tunnels():
 		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
 			return true
 	return false
@@ -339,7 +351,7 @@ func _process(_delta: float) -> bool:
 	for key in ["gravel", "ballast", "rails"]:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
-	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "MAST"]:
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
 	if _csv != "":

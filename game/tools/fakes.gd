@@ -671,6 +671,10 @@ class Wallet extends Node:
 			keep[key] = value
 		saves += 1
 
+	## wallet.gd's `keep_unset`: the key dropped, no save of its own.
+	func keep_unset(key: String) -> void:
+		keep.erase(key)
+
 	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
 	func add_respect(gain: int) -> void:
 		respect += gain

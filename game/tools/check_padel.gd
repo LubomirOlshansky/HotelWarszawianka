@@ -151,6 +151,28 @@ func _settle() -> void:
 	view.leave()
 	if got != [[1, 0, true]]:
 		_fail("two ✕ mid-match did not give it up as a quit: %s" % [got])
+	# Astra hunt A14: a match brought back after a cold app close starts at its games, no warm-up,
+	# and each game that leaves it open is told to the owner (who keeps it).
+	got.clear()
+	var told: Array = []
+	view.enter({"seed": 5, "games": [1, 1], "howto": true, "on_game": func(g: Array) -> void: told.append(g)})
+	await process_frame
+	if view.sim.games != [1, 1] or view.sim.warming() or view._howto:
+		_fail("A14: the resumed match is at %s, warm-up %s, how-to %s (want 1:1, none)" % [view.sim.games, view.sim.warming(), view._howto])
+	view.sim._game(0)
+	view._process(0.0)
+	if not told.is_empty():
+		_fail("A14: the deciding game was told as an open one: %s" % [told])
+	view.leave()
+	view.enter({"seed": 6, "on_game": func(g: Array) -> void: told.append(g)})
+	await process_frame
+	view._skip_warmup()
+	view.sim._game(1)
+	view._process(0.0)
+	if told != [[0, 1]]:
+		_fail("A14: an open game was not told to the owner: %s" % [told])
+	view.leave()
+	view.leave()
 	view.free()
 	for i in 3:
 		await process_frame  # the audio server lets go of the court's streams

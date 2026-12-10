@@ -544,7 +544,8 @@ const BUDGET := {
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
-	"powisle": 6800,
+	"powisle": 8400,   # 2026-12-10 gold channel letters, spots, door: 7010 +20 %
+	"kruczk_towers": 2400,   # the viaduct's gate over Kruczkowskiego: 2 towers, 2 wings, 2 pavilions, piers (2026-12-10, 2010)
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,

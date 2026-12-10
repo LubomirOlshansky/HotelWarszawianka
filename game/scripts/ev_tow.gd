@@ -872,9 +872,7 @@ func _set_down() -> void:
 	var p := pay(bool(job["stranger"]), _carry_clock)
 	last_pay = {"zl": p[0], "respect": p[1], "bonus": p[2], "secs": _carry_clock}
 	result = Result.GOLD if p[2] > 0 else Result.SILVER  # Bartek's chapter: gold for the quick-flight bonus
-	if wallet != null:
-		wallet.pay(p[0], p[1], "ev_tow")
-	bank_result()  # paid: the chapter's result now, not 10 s later in `finish` (S1-1)
+	pay_and_bank(p[0], p[1], "ev_tow")  # paid: the chapter's result now, one write (S1-1, A03)
 	carried += 1
 	_said_low = false
 	var title := "NAŁADOWANE: 3 %"

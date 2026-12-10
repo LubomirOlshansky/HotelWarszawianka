@@ -253,9 +253,11 @@ const TOTAL := 43589
 ## At M36 (2, -1), 22 landmark faces replace 22 LoD2 faces. The new landmark guard
 ## also moves 8 nearby fence faces from soft to hard collision.
 ## 2026-12-07 (beaches open, #1376: -1311, the natural banks' shore walls): then-main 44609 - 1311 = 43298 in panels.
+## 2026-12-10 (#1459, +60 in (0, 0): the Kruczkowskiego rail arches' abutments and middle pier, the
+## gate towers' and pavilions' stone piers): `--record` 43358.
 ## 2026-12-10 (build 20 M5, #1462: -16): River Cafe on two hulls and the old kaskada site taken out;
-## then-main 43298 - 16 = 43282 in panels.
-const TOTAL_TYPED := 43282
+## then-main 43358 - 16 = 43342 in panels, `--record` on the merged head.
+const TOTAL_TYPED := 43342
 
 var problems: Array[String] = []
 var verbose := false

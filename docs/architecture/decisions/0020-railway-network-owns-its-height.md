@@ -39,3 +39,10 @@ The network bake lands (step 1); this record then becomes accepted with its PRs.
   landing and over the grid's ripples; masts never on a platform or under a deck, portals square to
   their tracks; train cars pitch with the line. A street landing or apron over the tracks still holds
   the ground (Plac Zawiszy's street is the cover there) until the network bake gives it a tunnel.
+- 2026-12-10: Plac Zawiszy is a covered way (build 20, F's comments M4): the tracks are cut on the
+  street slab's two outer edge lines (`Trains.COVERED`: nothing drawn, ground solid), each a mouth
+  that stops under the slab (the slab is its roof and headwall); trains run through out of sight, so
+  the network stays whole (Główna's terminus is served from the east). With the street's part
+  covered, no apron or landing holds the ground over the tracks' own floor anywhere. Rule that
+  must not return: a track drawn in the cutting more than 1 m over its floor (held up by a street)
+  is a covered way, not a track under the paving (check_rail_network HELD).

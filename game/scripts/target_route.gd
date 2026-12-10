@@ -173,6 +173,7 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 	project = to_screen
 	line_clear = _ray_clear
 	name = "target_route"
+	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
 	if graph != null:
 		_line = RouteLine.new(graph)
 		_main = RouteTrack.new(graph)

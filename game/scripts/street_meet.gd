@@ -2793,9 +2793,8 @@ func _drag_end(won: bool, how: String) -> void:
 	if wallet != null and _drag_valid:
 		# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
 		wallet.set_pending_meet_pot(pot)
-		wallet.pay(int(pay[0]), int(pay[1]), "meet_drag")
-		if won:
-			bank_result()  # the won drag's gold now, not when the card closes (S2-1); a loss may be rematched
+		# The won drag's gold now, in the pay's write (S2-1, A03); a loss may be rematched.
+		pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag", true, won)
 		# The Bawarka (F 2026-11-27): gold gives Darek's car, a loss opens it at Mirek's.
 		var owned: Variant = wallet.get("cars")
 		var kept: Variant = wallet.get("keep")

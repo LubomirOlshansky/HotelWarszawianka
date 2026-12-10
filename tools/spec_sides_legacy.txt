@@ -439,7 +439,6 @@ port_majami.md
 port_praski.md
 port_wtw.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md

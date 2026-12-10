@@ -1812,8 +1812,18 @@ func _start_match() -> void:
 		order["stage"] = "arcade"
 		_t = 0.0
 		_hide_own_card()
-		enter_padel.call({"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
-				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0})
+		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
+				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
+				"on_game": _padel_game}
+		var kept: Variant = wallet.keep.get(PADEL_GAMES_KEY) if wallet != null else null
+		if kept is Array and (kept as Array).size() == 3:
+			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
+			info["games"] = [int(kept[0]), int(kept[1])]
+			info["seed"] = int(kept[2])
+			order["seed"] = int(kept[2])
+			if log_on:
+				print("trend job: DESKA arcade match resumes at games %d:%d" % [int(kept[0]), int(kept[1])])
+		enter_padel.call(info)
 		if log_on:
 			print("trend job: DESKA arcade match starts (%s)" % ("landed by helicopter" if bool(order["flew"]) else "by car"))
 		return
@@ -1835,9 +1845,30 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 	return 1 if g_us > 0 else 0
 
 
+## Astra hunt A14: the arcade match's games, kept after each game that leaves it open (padel_match.gd
+## `on_game`), so a match the OS closed under the player comes back at those games, not 0:0. The
+## match's end (any: the result or the ✕) and any end of the run forget them.
+const PADEL_GAMES_KEY := "padel_games"
+
+
+func _padel_game(g: Array) -> void:
+	if wallet != null and phase == Phase.RUN and str(order.get("stage", "")) == "arcade":
+		wallet.keep_set(PADEL_GAMES_KEY, [int(g[0]), int(g[1]), int(order.get("seed", done))])
+
+
+func _forget_games(save_now: bool) -> void:
+	if wallet == null or not wallet.keep.has(PADEL_GAMES_KEY):
+		return
+	if save_now:
+		wallet.keep_set(PADEL_GAMES_KEY, null)
+	else:
+		wallet.keep_unset(PADEL_GAMES_KEY)  # the settlement's own write takes it
+
+
 func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	if phase != Phase.RUN or stage != Stage.RESULT or str(order.get("stage", "")) != "arcade":
 		return
+	_forget_games(bool(stats.get("quit", false)))
 	if bool(stats.get("quit", false)):
 		# ✕ off the court before the end is never a loss (GDD §7, Astra critique #7): no pay, no
 		# result, the chapter stays open and Kuba rings again.
@@ -1913,8 +1944,7 @@ func _end_match() -> void:
 	var m := match_pay(won, flew)
 	var zl := int(r["zl"]) + int(m["zl"])
 	var respect := int(r["respect"]) + int(m["respect"])
-	wallet.pay(zl, respect, "trend")
-	bank_result()  # paid: the chapter's result now, not when the card closes (S1-1)
+	pay_and_bank(zl, respect, "trend")  # paid: the chapter's result now, one write (S1-1, A03)
 	done += 1
 	var score: Array = order.get("score", MATCH_SCORES[won])
 	var line: Array = [["Przegraliśmy, ale zdjęcie na story wyszło świetnie.", "We lost, but the story photo came out great."],
@@ -1984,6 +2014,7 @@ func _fail(words: Array, how := "failed") -> void:
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
 	_close_counter()
+	_forget_games(true)
 	stage = Stage.NONE
 	_met = false
 	if _is_cz() and bool(order.get("call", false)) and _padel_story():
