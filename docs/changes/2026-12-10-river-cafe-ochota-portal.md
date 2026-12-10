@@ -17,3 +17,12 @@
 
 ## Decisions
 - none: applies the existing barge pattern and the existing mast rules (railway step 1, `_under_deck`) to the beam (spec barki.md, `_find_barges`) to one more boat; ADR-0034 status set to accepted now that #1451 merged.
+
+## Specs
+
+barki.md and kaskada.md stay as they are: both are on the pre-rule legacy lists (S5-S7), and
+touching them needs their full 3D, night and sides sections first. For the record: River Cafe is
+site `barka_rzeczna` "Rzeczna Kawka", two white riverboats split from one outline by
+`_barge_split` (35 x 8.4 m and 55 x 8.8 m, BARGE_ONE_W 13 m) per Mapillary 2007 and 2020; Sauna
+Wisła joins `houseboats` by name (river.gd SAUNA_NAME, bake_sectors.py SITE_BUILDING_NAMES); the
+guessed `kaskada` vessel (kaskada.md) is retired, `barka_kaskada` is the one built there.

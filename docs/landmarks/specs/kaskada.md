@@ -1,7 +1,3 @@
-> **Retired 2026-12-10** (build 20 hunt C17): this guessed vessel drew a second hull in the same
-> outline as the concert barge `barka_kaskada` (spec barki.md), which is the one built now. The
-> site and `_build_kaskada` are gone; kept for history.
-
 # Kaskada: spec
 
 Site `kaskada` in `game/scripts/landmarks.gd` (`_build_kaskada`). Written 2026-11-01 in a cloud
