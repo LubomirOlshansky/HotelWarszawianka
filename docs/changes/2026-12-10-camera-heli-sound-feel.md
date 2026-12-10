@@ -1,11 +1,11 @@
-- New players start on the rising camera, zoomed in close: it climbs and widens as you speed up, so the road ahead still shows at full speed.
+- New players start on the rising camera, zoomed in close: it tilts up and widens a little as you speed up.
 - The helicopter flies faster, its camera turns with you when you fly ahead, and it keeps its own wide view however close you zoom the car.
 - The engine eases off on a long straight instead of droning at full throttle, and the tyre hiss is gone.
 
 ## Backlog
 - fixed (B20-12, B20-13): a fresh install starts on Wznosząca at 40 m (was Klasyczna at 65 m); zoom steps 35-80 m (100 and 125 m gone, a save there loads at 80); saves keep their view and zoom.
-- fixed (Astra B-03): the sight rule may widen a close zoom up to 104 m (65 m's old widest), so 40 m keeps ~2.7 s of road at 108 km/h instead of 1.7 s; it never draws more than the old default.
-- fixed (B20-12): the rise is whole from 30 to 80 km/h (was 40 to 90) and climbs 9°/s (was 7).
+- changed (F 2026-12-10, after the clips: 2.6x was too aggressive): the speed zoom adds at most 60 % of the player's zoom at the stock car's speeds (40 m -> 64 m flat out, ~1.7 s of road at 108 km/h); only past 110 km/h (garage cars, nitro) does it grow to +120 % at 180 km/h, so a stage-3 car in nitro still sees its stopping distance.
+- fixed (B20-12): the rising chase starts at 30° (was 35, F 2026-12-10) and is whole at 50° from 30 to 80 km/h (was 40 to 90), climbing 9°/s (was 7).
 - fixed (plan, Astra warning): the helicopter view no longer scales with the car's zoom (a 40 m car zoom would have flown a 71 m view); it starts at 116 m and pinch or − + steps 90/116/150 m while flying (not saved).
 - fixed (Astra B-11): the rising chase flies at its own 40° instead of keeping the car's angle from take-off.
 - fixed (Astra B-12, B20-14): a thumb resting in the stick's dead zone held the heli camera still for the whole flight; the camera now also comes round behind a turn while the stick points ahead (ADR-0026 History).

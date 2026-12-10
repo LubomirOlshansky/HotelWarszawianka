@@ -131,7 +131,8 @@ const VIEW_AERIAL := 2
 ## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
-const RISE_LOW := 35.0
+## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
+const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
 ## The felt speed (km/h) where the rise starts and where it is whole (build 20, B20-12, F: it should
 ## rise with speed and felt fixed: from 30 to 80 km/h, was 40 to 90, so the stock car's 108 km/h
@@ -151,16 +152,20 @@ const SPEED_TAU_UP := 0.5
 const SPEED_TAU_DOWN := 1.6
 ## The sight rule: the road shown ahead of the car is SIGHT_TIME s of its speed (easing to
 ## SIGHT_FLOOR s from SIGHT_FAST km/h, nitro), with the car SIGHT_SHARE of the screen from its top
-## edge; the speed zoom gives the view what that needs, at most SIGHT_CAP of the player's zoom or up
-## to SIGHT_REACH m tall, whichever is more (`sight_cap`; build 20 plan, Astra B-03: at the 40 m start
-## the share alone gave 64 m, 1.7 s of road at 108 km/h; 104 m is 65 m's old widest, so the close
-## start never draws more than the old default did).
+## edge; the speed zoom gives the view what that needs, at most SIGHT_CAP of the player's zoom
+## (`sight_cap`). Build 20 (F 2026-12-10, after the clips): a 104 m reach (2.6x a 40 m zoom) was "too
+## aggressive"; F chose the small one, so a 40 m start widens to 64 m flat out (~1.7 s of road at
+## 108 km/h, Astra B-03's warning taken knowingly). Past FAST_FROM km/h (a garage car's top, the
+## nitro) the cap grows to SIGHT_CAP_FAST at FAST_TO, so a stage-3 car in nitro still sees the road it
+## needs to stop (check_car_balance); the stock car (108 km/h) never gets there.
 const SIGHT_TIME := 2.8
 const SIGHT_FLOOR := 2.2
 const SIGHT_FAST := 120.0
 const SIGHT_SHARE := 0.6
 const SIGHT_CAP := 0.6
-const SIGHT_REACH := 104.0
+const SIGHT_CAP_FAST := 1.2
+const FAST_FROM := 110.0
+const FAST_TO := 180.0
 const TOP_FOLLOW_PITCH := 72.0
 const AERIAL_VIEW := 260.0
 ## The fastest the camera ever turns, degrees a second.
@@ -260,13 +265,14 @@ func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float
 	rise = clampf(want, rise - SETTLE_RATE * dt, rise + RISE_RATE * dt)
 	if sighted() and not top_down:
 		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
-		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view))
+		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view, kmh))
 	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
 
 
-## The most the sight rule's speed zoom adds to a `view` m tall (see SIGHT_REACH).
-static func sight_cap(view: float) -> float:
-	return maxf(SIGHT_CAP * view, SIGHT_REACH - view)
+## The most the sight rule's speed zoom adds to a `view` m tall at `kmh` (SIGHT_CAP of it, growing to
+## SIGHT_CAP_FAST between FAST_FROM and FAST_TO km/h).
+static func sight_cap(view: float, kmh := 0.0) -> float:
+	return view * lerpf(SIGHT_CAP, SIGHT_CAP_FAST, smoothstep(FAST_FROM, FAST_TO, kmh))
 
 
 ## The helicopter in the rising chase: the angle eases to RISE_FLY (see there). The car's felt speed
@@ -281,7 +287,7 @@ func fly_step(dt: float) -> void:
 func widest(view: float, top_down: bool) -> float:
 	if top_down:
 		return view * (1.0 + TOP_DOWN_ZOOM)
-	return view + (sight_cap(view) if sighted() else SPEED_ZOOM * view)
+	return view + (sight_cap(view, FAST_TO) if sighted() else SPEED_ZOOM * view)
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
