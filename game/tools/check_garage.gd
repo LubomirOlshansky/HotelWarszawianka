@@ -29,12 +29,14 @@ const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const MirekCall := preload("res://scripts/mirek_call.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
 
@@ -48,6 +50,7 @@ func _run() -> void:
 	_check_paints()
 	_check_rules()
 	_check_place()
+	_check_call()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -174,6 +177,52 @@ func _check_place() -> void:
 		for view in [MapMarkers.View.MINIMAP, MapMarkers.View.FULL_MAP]:
 			if not MapMarkers.shows(MapMarkers.Layer.SERVICE, view, ctx):
 				problems.append("map: the garage should show on both maps, free and in the air")
+
+
+## Mirek's one call (mirek_call.gd, F 2026-12-10: "how do we tell the player about Mirek's garage?"):
+## due only once something is earned and the car is not already by the forecourt; it rings once per
+## save (kept when the phone rings); ODBIERZ sends the player to SPOT with the kit's arrow, no second
+## card; the run ends at the forecourt; the first-earnings toast gives way to the call.
+func _check_call() -> void:
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	var world := Node3D.new()
+	root.add_child(world)
+	var w := _wallet(0)
+	var g := _garage(w)
+	g.hud = hud
+	var at := [Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)]
+	var m: Node = MirekCall.new(g)
+	m.hud = hud
+	m.wallet = w
+	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
+	root.add_child(m)
+	m.setup(world)
+	m.set_process(false)
+	_expect("call: not due with nothing earned", m.due(), false)
+	w.zl = 40
+	_expect("call: due once something is earned", m.due(), true)
+	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
+	_expect("call: not due by the forecourt (found it already)", m.due(), false)
+	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
+	g.call_tells = true
+	var toasts: int = hud.toasts.size()
+	g._refresh()
+	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
+	_expect("call: rings", m.ring(), true)
+	_expect("call: kept as made once the phone rings", bool(w.keep.get("mirek_called", false)), true)
+	_expect("call: due no more", m.due(), false)
+	hud.press(0)
+	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
+	_expect("call: the arrow leads to the forecourt", Vector2(m.target_position().x, m.target_position().z).distance_to(Garage.SPOT) < 0.5, true)
+	at[0] = Vector3(Garage.SPOT.x + 5.0, 0.0, Garage.SPOT.y)
+	m._run_tick(0.1)
+	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
+	m.free()
+	g.free()
+	w.free()
+	world.free()
+	hud.free()
 
 
 func _check_buying() -> void:

@@ -374,6 +374,10 @@ func is_open() -> bool:
 	return _open
 
 
+## Mirek's one call says where (mirek_call.gd, joined beside the garage): no first-earnings toast then.
+var call_tells := false
+
+
 ## The rule says the player has earned something (the first time: a toast saying where). The
 ## diamond on the maps does not wait for it (F 2026-11-24: always on the map; put in `setup`).
 func _refresh(quiet := false) -> void:
@@ -381,7 +385,7 @@ func _refresh(quiet := false) -> void:
 	if on == _shown:
 		return
 	_shown = on
-	if on and not quiet and not force and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
+	if on and not quiet and not force and not call_tells and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
 		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",

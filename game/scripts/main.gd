@@ -189,6 +189,8 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+## Mirek's one call after the first earnings, to the garage's forecourt (mirek_call.gd, an activity of the kit).
+const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
 const Hints := preload("res://scripts/hints.gd")
@@ -2948,10 +2950,8 @@ func _build_first10() -> void:
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
-	garage.wallet = wallet
-	garage.hud = hud
-	garage.dialogue = dialogue
-	garage.car = car
+	garage.wallet = wallet; garage.hud = hud
+	garage.dialogue = dialogue; garage.car = car
 	garage.map = map
 	garage.graph = graph
 	garage.log_on = flags.garage_log
@@ -2974,6 +2974,7 @@ func _build_garage(world: Node3D) -> void:
 	if flags.garage_parts:
 		garage.start_tab = "parts"
 	garage.setup(world)
+	_join(MirekCall.new(garage), world)  # Mirek phones once after the first earnings (the one offer slot)
 	if flags.upgrades_flag != "":
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
