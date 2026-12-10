@@ -174,20 +174,33 @@ func detail(p: Vector2) -> float:
 ## The well-built share (0-1) of the shortest way from lane point (e1, s1) to node `last` then
 ## `tail` m on along edge `e2` (or nothing more when e2 < 0), given `dist` = graph.distances_from(
 ## graph.e_b[e1], false). The way is walked back from `last` over the edges whose distances add up.
+## `to` (not INF): the way ends with a straight leg from `last` to it (a door the lanes don't reach).
 ## With `cells`, the visited map's squares the way passes are put in it as keys (PR 4).
-func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, e2 := -1, tail := 0.0, cells := {}) -> float:
+## -1 when the walk back can't reach the start (no score: the caller counts it as unbuilt).
+## Review fix (Codex, 2026-12-10): the first and last edges count only the metres driven on them.
+func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, e2 := -1, tail := 0.0, cells := {},
+		to := Vector2.INF) -> float:
 	if not ready:
 		return 0.0
-	var start_len: float = graph.e_len[e1] - s1
-	var total := start_len
-	var built: float = e_built[e1] * (start_len / maxf(graph.e_len[e1], 0.01))
-	for c in e_cells[e1]:
-		cells[c] = true
+	var total: float = maxf(graph.e_len[e1] - s1, 0.0)
+	var built := _part(graph, e1, s1, graph.e_len[e1], cells)
 	if e2 >= 0:
 		total += tail
-		built += e_built[e2] * (tail / maxf(graph.e_len[e2], 0.01))
-		for c in e_cells[e2]:
-			cells[c] = true
+		built += _part(graph, e2, 0.0, tail, cells)
+	if to != Vector2.INF:
+		var from: Vector2 = graph.node_pos[last]
+		var leg := from.distance_to(to)
+		var steps := maxi(1, ceili(leg / CELL))
+		var hit := 0
+		for k in steps:
+			var p := from.lerp(to, (k + 0.5) / steps)
+			if near(p):
+				hit += 1
+			var c := seen_cell(p)
+			if c >= 0:
+				cells[c] = true
+		total += leg
+		built += leg * float(hit) / float(steps)
 	var n := last
 	var source: int = graph.e_b[e1]
 	var guard := 0
@@ -200,13 +213,40 @@ func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, 
 				found = f
 				break
 		if found < 0:
-			break
+			return -1.0
 		total += graph.e_len[found]
 		built += e_built[found]
 		for c in e_cells[found]:
 			cells[c] = true
 		n = graph.e_a[found]
+	if n != source:
+		return -1.0
 	return built / total if total > 0.0 else 0.0
+
+
+## The well-built share (0-1) of a way along one edge `e` from `s0` to `s1` m (the door on the
+## start's own lane), its squares put in `cells`.
+func edge_share(graph, e: int, s0: float, s1: float, cells := {}) -> float:
+	if not ready or s1 <= s0:
+		return 0.0
+	return _part(graph, e, s0, s1, cells) / (s1 - s0)
+
+
+## Edge `e`'s well-built metres from `s0` to `s1` m, sampled every CELL m; its squares into `cells`.
+func _part(graph, e: int, s0: float, s1: float, cells: Dictionary) -> float:
+	var length := s1 - s0
+	if length <= 0.0:
+		return 0.0
+	var steps := maxi(1, ceili(length / CELL))
+	var hit := 0
+	for k in steps:
+		var p: Vector2 = graph.point_at(e, s0 + length * (k + 0.5) / steps)
+		if near(p):
+			hit += 1
+		var c := seen_cell(p)
+		if c >= 0:
+			cells[c] = true
+	return length * float(hit) / float(steps)
 
 
 ## A door's score: the trip's well-built share, the share of its squares not visited (weighted by

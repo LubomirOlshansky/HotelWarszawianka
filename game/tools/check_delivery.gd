@@ -52,6 +52,10 @@ const CHAIN := 12
 
 
 ## A wallet that only knows the visited map (wallet.gd `seen`) and the notebook's finds.
+class FakeNotes extends Node:
+	var places: Array[Dictionary] = []
+
+
 class SeenWallet extends Node:
 	var cells := {}
 	var notes := {}
@@ -360,7 +364,7 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			jobs.places.ready = true
 			if not raw.is_empty():
 				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
-				plain.append(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])) \
+				plain.append(maxf(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])), 0.0) \
 						if bool(raw["reached"]) else 0.0)
 	_expect(out_of_band == 0, "%d kebab orders outside %d-%d m" % [out_of_band, Jobs.ORDER_MIN, Jobs.ORDER_MAX])
 	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
@@ -485,4 +489,24 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 			and is_equal_approx(jobs.places.novelty(func(_c: int) -> bool: return true), 0.0), "the novelty's ends")
 	_expect(is_equal_approx(JobPlaces.score(0.5, 0.5, 0.5, 1.0, true) - JobPlaces.score(0.5, 0.5, 0.5, 1.0, false), JobPlaces.PLACE_W),
 			"a notebook place near the door adds PLACE_W")
+	# Review fix (Codex, 2026-12-10): the bonus follows the notebook: a found place gives none.
+	var ctx: Object = load("res://scripts/game_ctx.gd").new()
+	var nb := FakeNotes.new()
+	nb.places = [{"id": "a", "at": Vector2(5.0, 5.0)}, {"id": "b", "at": Vector2(500.0, 5.0)}, {"id": "c"}]
+	var sw := SeenWallet.new()
+	sw.notes = {"b": 20261210}
+	ctx.set("notes", nb)
+	var old_ctx: Variant = jobs.get("_ctx_ref")
+	jobs.set("_ctx_ref", ctx)
+	jobs.wallet = sw
+	var unfound: PackedVector2Array = jobs.call("_unfound_places")
+	_expect(unfound.size() == 1 and unfound[0] == Vector2(5.0, 5.0), "the notebook's unfound places: %s (want only a's)" % [unfound])
+	sw.notes["a"] = 20261210
+	_expect((jobs.call("_unfound_places") as PackedVector2Array).is_empty(), "a place found takes its bonus away")
+	jobs.set("_ctx_ref", old_ctx)
+	jobs.wallet = null
+	nb.free()
+	sw.free()
+	if ctx is Node:
+		ctx.free()
 	return "new squares %d %% with the visited map, %d %% without, built %d %%" % [roundi(means[0] * 100.0), roundi(means[1] * 100.0), roundi(_median(built) * 100.0)]

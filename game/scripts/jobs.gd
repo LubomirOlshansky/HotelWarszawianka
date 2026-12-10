@@ -1155,13 +1155,15 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 			var share := 0.0
 			var cells := {}
 			if reached and hit[0] == e and float(hit[2]) >= s:
-				share = places.e_built[e] / maxf(graph.e_len[e], 0.01)
-				for c in places.e_cells[e]:
-					cells[c] = true
+				share = places.edge_share(graph, e, s, float(hit[2]), cells)
 			elif reached:
 				share = places.trip_share(graph, dist, e, s, graph.e_a[hit[0]], hit[0], hit[2], cells)
 			else:
-				share = places.trip_share(graph, dist, e, s, last, -1, 0.0, cells)
+				share = places.trip_share(graph, dist, e, s, last, -1, 0.0, cells, door)
+			if share < 0.0:
+				# The way could not be walked back: it counts as unbuilt, with no new squares.
+				share = 0.0
+				cells.clear()
 			var fresh := 0
 			for c: int in cells:
 				if not seen_fn.is_valid() or not seen_fn.call(c):
