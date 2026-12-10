@@ -52,7 +52,7 @@ const OWED_CHAPTER_KEY := "qowed"
 const VERSION := 2
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
 const SECTIONS := ["save", "wallet", "jobs", "best", "eggs", "police", "keep", "notes", "notes_chapters",
-		"polnoc", "tapes", "kadr", "kadr_photos", "garage", "districts", "district_jobs", "syrenki", "ladder", "intro", "cassettes", "napkin", "session", "end"]
+		"polnoc", "tapes", "kadr", "kadr_photos", "garage", "districts", "district_jobs", "syrenki", "ladder", "intro", "cassettes", "napkin", "session", "seen", "end"]
 ## TD-8: the section that ends a file this build writes (`[end] ok=true`), promised by the file's
 ## first line (`[save] sealed=true`). An older build keeps `[end]` as a section it does not know
 ## and drops `sealed`, so its file reads as an unsealed one: no end is asked of it.
@@ -136,6 +136,12 @@ var cassettes := {}
 ## F 2026-11-26 (story-structure): the napkin's city lines done (napkin.gd), line id -> the real day
 ## (YYYYMMDD), like `eggs`. The save's [napkin] section; added, so no version bump.
 var napkin := {}
+## Discover jobs PR 3 (F 2026-12-10, docs/design/discover-jobs.md): the visited map, a bit per 100 m
+## square (job_places.gd SEEN_*: 64 x 48), set as the car drives or the heli flies low through it
+## (districts.gd), so the next jobs can send the player somewhere new. Private (the public-var
+## ratchet): `mark_seen`, `seen`, `seen_count`. The save's [seen] bits, base64; added, so no version
+## bump (an older build keeps the section as one it does not know). Saved with the next save.
+var _seen := PackedByteArray()
 ## Loop 3h slice 3: the rival ladder (ladder.gd): rung id ("halina" ... "mike", and "trzy_mosty" for
 ## the final race) -> the day it was first beaten (yyyymmdd). The save's [ladder] section; a v2 file
 ## without it (slices 1-2) loads as nothing beaten (no version bump: the section is only added).
@@ -274,6 +280,7 @@ func load_save() -> void:
 		napkin[key] = int(cfg.get_value("napkin", key, 1))
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
+	_seen = Marshalls.base64_to_raw(str(cfg.get_value("seen", "bits", ""))) if cfg.has_section("seen") else PackedByteArray()
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
 	StoryArc.settle_old(intro, jobs)
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
@@ -535,6 +542,8 @@ func _save_config() -> ConfigFile:
 		cfg.set_value("napkin", key, int(napkin[key]))
 	for key in session:
 		cfg.set_value("session", key, session[key])
+	if not _seen.is_empty():
+		cfg.set_value("seen", "bits", Marshalls.raw_to_base64(_seen))
 	for section in _extra:
 		for key in _extra[section]:
 			cfg.set_value(section, key, _extra[section][key])
@@ -622,6 +631,7 @@ func reset(write := true) -> void:
 	cassettes.clear()
 	napkin.clear()
 	session.clear()
+	_seen = PackedByteArray()
 	if write:
 		save()
 	changed.emit(zl, respect, 0)
@@ -872,3 +882,33 @@ static func money(amount: int) -> String:
 		out = " " + digits.substr(digits.length() - 3) + out
 		digits = digits.substr(0, digits.length() - 3)
 	return ("-" if amount < 0 else "") + digits + out + " zł"
+
+
+# --- the visited map (discover jobs PR 3) ------------------------------------------------------
+
+## Marks square `cell` (job_places.gd `seen_cell`) visited; true when it was new. Saved with the next save.
+func mark_seen(cell: int) -> bool:
+	if cell < 0:
+		return false
+	var byte := cell >> 3
+	if _seen.size() <= byte:
+		_seen.resize(byte + 1)
+	var bit := 1 << (cell & 7)
+	if _seen[byte] & bit:
+		return false
+	_seen[byte] = _seen[byte] | bit
+	return true
+
+
+func seen(cell: int) -> bool:
+	return cell >= 0 and (cell >> 3) < _seen.size() and (_seen[cell >> 3] & (1 << (cell & 7))) != 0
+
+
+func seen_count() -> int:
+	var n := 0
+	for b in _seen:
+		var v := b
+		while v:
+			n += v & 1
+			v >>= 1
+	return n

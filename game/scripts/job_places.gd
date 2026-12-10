@@ -28,6 +28,15 @@ const POOL := 12
 const TOP := 5
 const SHARE_W := 0.67
 const DOOR_W := 0.33
+## Discover jobs PR 3: the visited map (wallet.gd `mark_seen`, the save's [seen]): a SEEN_CELL m square
+## per bit over a fixed frame that holds the whole map (bounds -3136..2182 x -2775..1736 in 2026-12),
+## so a re-bake never moves a square. A bigger map later needs a new frame and a fresh map.
+const SEEN_X0 := -3200.0
+const SEEN_Z0 := -2800.0
+const SEEN_CELL := 100.0
+const SEEN_NX := 64
+const SEEN_NZ := 48
+const SEEN_BITS := SEEN_NX * SEEN_NZ
 
 var _x0 := 0.0
 var _z0 := 0.0
@@ -174,3 +183,12 @@ func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, 
 ## A door's score: the trip's share and the door's detail.
 static func score(share: float, door_detail: float) -> float:
 	return SHARE_W * share + DOOR_W * door_detail
+
+
+## The visited map's square holding `p` (-1 outside the frame).
+static func seen_cell(p: Vector2) -> int:
+	var i := floori((p.x - SEEN_X0) / SEEN_CELL)
+	var j := floori((p.y - SEEN_Z0) / SEEN_CELL)
+	if i < 0 or j < 0 or i >= SEEN_NX or j >= SEEN_NZ:
+		return -1
+	return j * SEEN_NX + i

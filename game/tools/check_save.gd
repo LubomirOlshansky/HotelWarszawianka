@@ -8,7 +8,7 @@ extends SceneTree
 ##   it unchanged (save.v1.cfg);
 ## - the next save writes version 2, keeps the unknown section, and a fresh load of it gives the
 ##   same record (and the v2 additions: districts, their jobs, the Syrenki round-trip; loop 3h
-##   slice 4: the [intro] section too);
+##   slice 4: the [intro] section too; discover jobs PR 3: the visited map's [seen] bits);
 ## - a job paid in a district counts there; reset() clears the v2 sections too;
 ## - the chair race (PR 3a, chair-race.md 13.9): its pay kind "chair_gp" counts neither as a job done
 ##   (`NOT_JOBS`) nor in the district (`NOT_DISTRICT`); `record` with a step of 0.01 snaps first, then
@@ -43,6 +43,7 @@ extends SceneTree
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -177,6 +178,9 @@ func _round_trip() -> void:
 	w.intro = {"finger": 20261031, "end_seen": 20261031}  # loop 3h slice 4
 	w.napkin = {"plan_c": 20261126, "karowa": 20261127}  # the napkin (story-structure, 2026-11-26)
 	w.district = "powisle"
+	# Discover jobs PR 3: the visited map's bits, saved with the next save.
+	_expect(w.mark_seen(0) and w.mark_seen(130) and w.mark_seen(JobPlaces.SEEN_BITS - 1) and not w.mark_seen(130) and not w.mark_seen(-1),
+			"mark_seen: true when new, false again and outside")
 	# Step 7: the smash counters (soft_things.gd), in [keep], saved with the next save.
 	w.count_smash("fence")
 	w.count_smash("fence")
@@ -199,6 +203,8 @@ func _round_trip() -> void:
 	_expect(b.district == "", "the district now is not saved: %s" % b.district)
 	_expect(b.intro == w.intro, "round trip of [intro] (loop 3h slice 4): %s" % b.intro)
 	_expect(b.napkin == w.napkin, "round trip of [napkin] (story-structure): %s" % b.napkin)
+	_expect(b.seen_count() == 3 and b.seen(0) and b.seen(130) and b.seen(JobPlaces.SEEN_BITS - 1) and not b.seen(131),
+			"round trip of [seen] (discover jobs PR 3): %d squares" % b.seen_count())
 	_expect(b.smashed("fence") == 2 and b.smashed("hedge") == 1 and b.smashed("wall") == 0,
 			"round trip of the smash counters (step 7): fence %d, hedge %d" % [b.smashed("fence"), b.smashed("hedge")])
 	_expect(b.pushed_cars() == 3, "round trip of the pushed cars' counter (step 8a): %d" % b.pushed_cars())
@@ -206,6 +212,7 @@ func _round_trip() -> void:
 	_expect(b.districts.is_empty() and b.district_jobs.is_empty() and b.syrenki.is_empty() and b.intro.is_empty() and b.napkin.is_empty() and b.zl == 0, "reset() left %s" % b.summary())
 	_expect(b.smashed("fence") == 0, "reset() left the smash counters: %d" % b.smashed("fence"))
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
+	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
 	w.free()
 	b.free()
 
