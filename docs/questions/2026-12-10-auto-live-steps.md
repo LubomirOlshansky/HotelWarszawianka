@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-10 · performance · Auto's live steps: quiet or a toast, and iOS heat (defaults built, build 20 Thread 5)** — Auto now steps a level down in play after 16 of 20 seconds under 20 fps and back up after two calm minutes (ADR-0035). Built quietly, with no toast (the player only sees smoother frames), and iOS decides by fps alone because Godot has no iOS heat reading. Alternatives: a short toast "Obraz: Auto → Średnia (płynniej)" on each step; a small native iOS plugin for ProcessInfo.thermalState (about half a day plus an iPhone run).

@@ -271,5 +271,6 @@ See [graphics.md](graphics.md).
 | `tiers.gd` | Quality levels and what Auto picks per device. |
 | `mac_mode.gd` | The iPhone app on a Mac: detection, `--mac`, the keys that hide the touch pads (tiers.gd and screen_points.gd read it). |
 | `governor.gd` | Steps extras down when frames run late, back up when calm. Acts only for Auto (perf thread 2026-11-19). |
-| `quality_keep.gd` | A level picked by hand is kept: the one "heavy here" note, Experimental saved with its crash guard, the `--gfx=` overrides line. |
+| `quality_keep.gd` | A level picked by hand is kept: the one "heavy here" note, Experimental saved with its crash guard, the `--gfx=` overrides line. Auto's level between sessions (`auto_drop`, the 180 s verdict, the resume step) and in the session (build 21, ADR-0035: the live step down on a steady low rate, back up after two calm minutes, heat-aware). |
+| `thermal.gd` | The phone's heat (`Thermal.status()`, every 10 s at most): Android's ADPF thermal headroom and status through the Java bridge, UNKNOWN elsewhere (iOS needs a plugin). Read by quality_keep.gd's live steps and play_stats.gd's `fps_sample.heat`; a check or test sets `Thermal.forced`. |
 | `gpu_quirks.gd` | Per-GPU workarounds (Adreno 6xx lite building shader; W4: `panels()`, false there, so a runtime city draws the panel fences typed). |
