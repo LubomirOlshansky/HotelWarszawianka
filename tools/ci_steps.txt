@@ -72,7 +72,6 @@ decisions            quick
 decks                quick
 decks-run            local     slow
 decksurface          quick
-tailstreaks          quick
 deckxray             smoke
 defiladobelisk       quick
 dekalog              quick
@@ -283,6 +282,7 @@ stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
 syrenki              quick
+tailstreaks          quick
 tajny                quick
 tajny-run            local     slow
 tamka                quick
