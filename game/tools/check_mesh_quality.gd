@@ -322,7 +322,7 @@ const BUDGET := {
 	"mostowski": 7000,  # the palace, portico and three open courts
 	"radisson_coll": 2800,  # Row 43 facade plan, Grzybowska 24.
 	"atelier": 2950,  # Row 43 facade plan, Bagno 2/6.
-	"hotel_saski": 5000,  # the whole hotel, its courtyard and roof dormers
+	"hotel_saski": 7200,  # whole hotel, courtyard, dormers, north stepped apron, Otto Pizzieri terrace and evening lights
 	"muzeum_niepodleglosci": 5000,
 	"muzeum_etnograficzne": 4400,
 	"powszechny": 6000,

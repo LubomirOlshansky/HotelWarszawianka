@@ -77,7 +77,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_saski.md
 hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md

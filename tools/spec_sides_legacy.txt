@@ -162,7 +162,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_saski.md
 hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
