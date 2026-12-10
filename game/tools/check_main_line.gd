@@ -55,7 +55,7 @@ func _check_gate(here: Vector2) -> void:
 	if MainLine.FIRST_JOB_ONLY:
 		st = MainLine.now({"guide": true, "jobs": 1, "target": here, "target_main": true})
 		_expect(st["id"] == "done" and st["at"] == Vector2.INF and st["pl"] == "", "gate: after the first job: %s" % [st])
-		st = MainLine.now({"next": 1, "open": true, "rival": "Dżony z Targówka", "rival_at": here, "jobs": 3})
+		st = MainLine.now({"next": 1, "open": true, "rival": "Janusz z Paszatem", "rival_at": here, "jobs": 3})
 		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "gate: the ladder's rival is off: %s" % [st])
 		st = MainLine.now({"guide": false, "jobs": 0})
 		_expect(st["id"] == "done", "gate: no guide, no main line: %s" % [st])

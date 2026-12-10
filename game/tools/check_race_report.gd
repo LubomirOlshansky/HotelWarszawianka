@@ -57,14 +57,14 @@ func _race(p_m: float, p_v: float, p_stood: float, r_m: float, r_v: float, r_sto
 
 
 func _lines_ok(rep: RaceReport, what: String) -> void:
-	var lines := rep.lines("Dżony z Targówka")
+	var lines := rep.lines("Janusz z Paszatem")
 	_expect(lines.size() >= 2, "%s: %d lines on the card, at least what decided it and the two ways" % [what, lines.size()])
 	for l: Array in lines:
 		_expect(l.size() == 2 and String(l[0]) != "" and String(l[1]) != "", "%s: a line without both languages: %s" % [what, l])
 		for text: String in l:
 			_expect(text.length() <= MAX_LINE, "%s: a line of %d characters (at most %d): %s" % [what, text.length(), MAX_LINE, text])
 			_expect(not "%" in text and not "nan" in text.to_lower() and not "inf" in text.to_lower(), "%s: a broken line: %s" % [what, text])
-	var texts := rep.texts("Dżony z Targówka")
+	var texts := rep.texts("Janusz z Paszatem")
 	_expect(texts.size() == 2 and String(texts[0]).count("\n") == lines.size() - 1, "%s: texts() is not a line each" % what)
 
 
@@ -82,22 +82,22 @@ func _run() -> void:
 	_expect(not rep.won and rep.cause == RaceReport.Cause.ROUTE, "a way 200 m longer at the same speed: cause %d, not the route" % rep.cause)
 	_expect(absf(rep.cause_s - 10.0) < 1.0, "200 m at 20 m/s is worth %.1f s, not 10" % rep.cause_s)
 	_expect(absf(rep.player_way - 1000.0) < RaceReport.STEP * 2.0 and absf(rep.rival_way - 800.0) < RaceReport.STEP, "the ways are %.0f and %.0f m, not 1000 and 800" % [rep.player_way, rep.rival_way])
-	var first: Array = rep.lines("Dżony z Targówka")[0]
+	var first: Array = rep.lines("Janusz z Paszatem")[0]
 	_expect("podwórko" in String(first[0]) and "yard" in String(first[1]) and "200 m" in String(first[0]), "a race lost to a yard does not say so: %s" % [first])
 	_lines_ok(rep, "lost on the route")
-	var ways: Array = rep.lines("Dżony z Targówka")[1]
+	var ways: Array = rep.lines("Janusz z Paszatem")[1]
 	_expect("1,00 km" in String(ways[0]) and "0,80 km" in String(ways[0]) and "1.00 km" in String(ways[1]), "the ways' line: %s" % [ways])
-	var last: Array = rep.lines("Dżony z Targówka")[rep.lines("Dżony z Targówka").size() - 1]
+	var last: Array = rep.lines("Janusz z Paszatem")[rep.lines("Janusz z Paszatem").size() - 1]
 	_expect(String(last[0]) == "Rywal: podwórka 1." and String(last[1]) == "The rival: yards 1.", "the rival's moments: %s" % [last])
 	# ... and with no shortcut, the plain words; with none of the moments, no third line.
 	rep = _race(1000.0, 20.0, 0.0, 800.0, 20.0, 0.0)
-	_expect(rep.lines("Dżony z Targówka").size() == 2, "a rival with no moments has a line of them")
-	_expect("bliżej" in String(rep.lines("Dżony z Targówka")[0][0]), "a shorter way with no shortcut: %s" % [rep.lines("Dżony z Targówka")[0]])
+	_expect(rep.lines("Janusz z Paszatem").size() == 2, "a rival with no moments has a line of them")
+	_expect("bliżej" in String(rep.lines("Janusz z Paszatem")[0][0]), "a shorter way with no shortcut: %s" % [rep.lines("Janusz z Paszatem")[0]])
 
 	# Lost standing: the same way, the player stood 8 s.
 	rep = _race(800.0, 20.0, 8.0, 800.0, 20.0, 0.0)
 	_expect(not rep.won and rep.cause == RaceReport.Cause.STILL and absf(rep.cause_s - 8.0) < 0.5, "8 s stood: cause %d worth %.1f s" % [rep.cause, rep.cause_s])
-	_expect("8 s" in String(rep.lines("Dżony z Targówka")[0][0]), "the standing's line: %s" % [rep.lines("Dżony z Targówka")[0]])
+	_expect("8 s" in String(rep.lines("Janusz z Paszatem")[0][0]), "the standing's line: %s" % [rep.lines("Janusz z Paszatem")[0]])
 	_lines_ok(rep, "lost standing")
 
 	# Lost on pace: the same way, 16 against 20 m/s.
@@ -154,7 +154,7 @@ func _run() -> void:
 		var hud: CanvasLayer = Hud.new()
 		vp.add_child(hud)
 		await process_frame
-		hud.show_card("PRZEGRANA · 2. MIEJSCE", "Dżony z Targówka pierwsza na mecie: Plac Trzech Krzyży. Zabrakło ci 120 m (o 6,2 s), czas 1:42.3.\n„Zjedz coś, dziecko, bo blade jesteś i wolne.”\n" + rep.texts("Dżony z Targówka")[0],
+		hud.show_card("PRZEGRANA · 2. MIEJSCE", "Janusz z Paszatem pierwsza na mecie: Plac Trzech Krzyży. Zabrakło ci 120 m (o 6,2 s), czas 1:42.3.\n„Zjedz coś, dziecko, bo blade jesteś i wolne.”\n" + rep.texts("Janusz z Paszatem")[0],
 				PackedStringArray(["OK"]), Color("#e2574c"), false, "Lose · 2nd", "x")
 		for k in 4:
 			await process_frame

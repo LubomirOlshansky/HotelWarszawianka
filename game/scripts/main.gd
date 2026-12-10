@@ -392,7 +392,7 @@ var syrenki: Syrenki
 var cassettes: Cassettes
 ## Loop 3h slice 4 (first10.gd): the guide on a fresh save in a normal launch; --first10 runs it in
 ## a test run too and scripts its triggers (with --autopilot: the headless replay); --end-card
-## shows the end card at once (screenshots); --first-race has Dżony roll up for the first race a
+## shows the end card at once (screenshots); --first-race has Janusz roll up for the first race a
 ## second in.
 var first10: First10
 ## First hour step 6: the hints in play (hints.gd), ticked five times a second by `_hints_frame`.
@@ -2925,7 +2925,7 @@ func _build_first10() -> void:
 	first10.garage = garage
 	first10.cassettes = cassettes
 	first10.flying = func() -> bool: return flying
-	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Dżony's card over a chapter)
+	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Janusz's card over a chapter)
 	first10.open_quests = func() -> void:  # the beta card's SEE QUESTS (2026-11-17)
 		(func() -> void:
 			quests_flag = true
@@ -4809,7 +4809,7 @@ func _restore_track() -> void:
 
 ## The place or request that does First step `id` ({} for none), from the list's entries by group:
 ## the nearest of a group with places, a request as it is; the race calls out the easiest rival
-## still to beat (Dżony z Targówka first).
+## still to beat (Janusz z Paszatem first).
 func _step_entry(id: String, by_group: Dictionary, here: Vector2) -> Dictionary:
 	var group := {"kebab": "kebab", "ride": "ride", "rescue": "call", "garage": "garage"}.get(id, "") as String
 	if group != "":
@@ -4875,7 +4875,7 @@ func _quest_entries() -> Array:
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var nxt: int = rivals.ladder.next_rung()
-		# Dżony z Targówka (rung 0) comes to the player in the guided first race, so she is listed only
+		# Janusz z Paszatem (rung 0) comes to the player in the guided first race, so she is listed only
 		# once that race is behind them.
 		if nxt < Ladder.FINAL and rivals.ladder.is_open(nxt) and (nxt > 0 or str(rivals.first_result) != ""):
 			var who := str(Ladder.RUNGS[nxt]["rival"])

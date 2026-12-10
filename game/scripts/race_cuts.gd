@@ -266,7 +266,7 @@ static func knows(i: int, share: float, seed: int) -> bool:
 ## streets of `no_hop` ({edge: true}: the hops it has refused this race, RacePlanner.Plan).
 ## A cut is not handed out onto a road of `shut` ({edge: true}: the streets its plan has found
 ## blocked. Step 6a: the metres round a blocked street counted the cut that joins the blocked
-## street itself, 720 m short for Dżony behind a wall on Leona Kruczkowskiego; the plan she
+## street itself, 720 m short for Janusz behind a wall on Leona Kruczkowskiego; the plan she
 ## drives by never did).
 func links(share: float, seed: int, yards := 0.0, narrow := 99.0, hops := 0.0, no_hop := {}, home := [], shut := {}) -> Array:
 	var table := {}

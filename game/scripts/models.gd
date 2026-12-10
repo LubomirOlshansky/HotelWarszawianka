@@ -1601,7 +1601,7 @@ static func rival_mesh(style: int) -> ArrayMesh:
 			var p := spec("estate")
 			_vehicle(s, p, grey, [], fin(Color("#1e2530")))
 			s.box(Vector3(0.0, p["roof_y"] + 0.26, 0.55), Vector3(0.95, 0.36, 1.9), fin(Color("#202124")))
-		2:  # Dżony z Targówka: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
+		2:  # Janusz z Paszatem: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
 			var p := spec("estate")
 			_vehicle(s, p, fin(Color("#9ad84a")), [], fin(Color("#1e2530")))
 			var roof_y: float = p["roof_y"]

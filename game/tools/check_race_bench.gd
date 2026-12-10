@@ -19,7 +19,7 @@ extends SceneTree
 ##     by hand in data/race_bench.json, `--write` leaves it, and the step that owns the mark
 ##     records it as a pass when it passes with room to spare.
 ## The quick matrix (the default: the prototype race Powiśle -> Plac Trzech Krzyży with Pani
-## Dżony, under a minute) is what tools/verify.sh and CI run; `--full` adds the second start, the
+## Janusz, under a minute) is what tools/verify.sh and CI run; `--full` adds the second start, the
 ## guided first race under every situation, two more draws of the traffic, all six rivals, and
 ## the first race to the Palace, a finish whose circle another road runs through (a few minutes;
 ## tools/race_bench.sh).
@@ -39,7 +39,7 @@ extends SceneTree
 
 const RaceBench := preload("res://tools/race_bench.gd")
 const BASELINE := "res://data/race_bench.json"
-const DŻONY := "Dżony z Targówka"
+const JANUSZ := "Janusz z Paszatem"
 const SEBA := "Seba z Pragi"
 ## The full matrix's other draws of the town's cars (a spec's `seed`), beside each race's own.
 const DRAWS := [3, 4]
@@ -204,7 +204,7 @@ func _run() -> void:
 		quit(1)
 
 
-## The races to run. Quick: the prototype race from Tamka (where F raced) with Dżony z Targówka: a
+## The races to run. Quick: the prototype race from Tamka (where F raced) with Janusz z Paszatem: a
 ## ladder race on clear roads against every test player, in heavy traffic, with the street
 ## blocked and with a crash; the guided first race; the three forced routes from Leszczyńska;
 ## one race twice. Full: both starts and both tunings under everything, all six rivals, and the
@@ -212,39 +212,39 @@ func _run() -> void:
 func _matrix(full: bool) -> Array:
 	var out: Array = []
 	for player: String in RaceBench.PLAYERS:
-		out.append(_spec(DŻONY, "ladder", "tamka", "clear", player))
+		out.append(_spec(JANUSZ, "ladder", "tamka", "clear", player))
 	for player: String in (RaceBench.PLAYERS if full else ["none", "stopped", "average", "follower"]):
-		out.append(_spec(DŻONY, "ladder", "tamka", "heavy", player))
+		out.append(_spec(JANUSZ, "ladder", "tamka", "heavy", player))
 	for situation: String in ["blocked", "crash"]:
 		for player: String in (["none", "average", "follower"] if full else ["none"]):
-			out.append(_spec(DŻONY, "ladder", "tamka", situation, player))
+			out.append(_spec(JANUSZ, "ladder", "tamka", situation, player))
 	for player: String in (RaceBench.PLAYERS if full else ["none", "stopped", "average", "follower"]):
-		out.append(_spec(DŻONY, "first", "tamka", "clear", player))
+		out.append(_spec(JANUSZ, "first", "tamka", "clear", player))
 	# Route sense: the free choice from Leszczyńska and each of the three routes forced.
-	out.append(_spec(DŻONY, "ladder", "leszczynska", "clear", "none"))
+	out.append(_spec(JANUSZ, "ladder", "leszczynska", "clear", "none"))
 	for route: String in RaceBench.ROUTES:
-		var s := _spec(DŻONY, "ladder", "leszczynska", "clear", "none")
+		var s := _spec(JANUSZ, "ladder", "leszczynska", "clear", "none")
 		s["via"] = RaceBench.ROUTES[route]
 		s["via_name"] = route
 		out.append(s)
 	# The same race twice (heavy traffic: the most there is to differ).
-	out.append(_spec(DŻONY, "ladder", "tamka", "heavy", "average"))
+	out.append(_spec(JANUSZ, "ladder", "tamka", "heavy", "average"))
 	# Racer AI step 5b: the wrong-way hop (one block of one-way Żelazna): Seba dares it on clear
 	# roads and refuses it with a car parked on the street, Zbyszek does not dare it.
 	for pair: Array in [[SEBA, "clear"], [SEBA, "parked"], ["Taksiarz Zbyszek", "clear"]]:
 		var hop := _spec(pair[0], "ladder", RaceBench.HOP_START, pair[1], "none")
 		hop["finish"] = RaceBench.HOP_FINISH
 		out.append(hop)
-	# The pro (RaceBench.PRO, F 2026-11-19): the best a real player does, against Dżony (her rung
+	# The pro (RaceBench.PRO, F 2026-11-19): the best a real player does, against Janusz (her rung
 	# and the guided first race), and in the full matrix against every rung.
 	for tuning: String in ["ladder", "first"]:
-		out.append(_spec(DŻONY, tuning, "tamka", "clear", RaceBench.PRO))
+		out.append(_spec(JANUSZ, tuning, "tamka", "clear", RaceBench.PRO))
 	if full:
 		for rung: Dictionary in RaceBench.Ladder.RUNGS:
-			if rung["rival"] != DŻONY:
+			if rung["rival"] != JANUSZ:
 				out.append(_spec(rung["rival"], "ladder", "tamka", "clear", RaceBench.PRO))
 		for tuning: String in ["ladder", "first"]:
-			out.append(_spec(DŻONY, tuning, "leszczynska", "clear", RaceBench.PRO))
+			out.append(_spec(JANUSZ, tuning, "leszczynska", "clear", RaceBench.PRO))
 	if not full:
 		out.append_array(_pack_matrix(false))
 		out.append_array(_chase_matrix(false))
@@ -252,19 +252,19 @@ func _matrix(full: bool) -> Array:
 		return out
 	# Route sense in traffic: the free choice from Leszczyńska is in the loop below.
 	for route: String in RaceBench.ROUTES:
-		var s := _spec(DŻONY, "ladder", "leszczynska", "heavy", "none")
+		var s := _spec(JANUSZ, "ladder", "leszczynska", "heavy", "none")
 		s["via"] = RaceBench.ROUTES[route]
 		s["via_name"] = route
 		out.append(s)
 	# Two more draws of the town's cars.
 	for draw: int in [1, 2]:
 		for player: String in ["none", "average"]:
-			var s := _spec(DŻONY, "ladder", "tamka", "heavy", player)
+			var s := _spec(JANUSZ, "ladder", "tamka", "heavy", player)
 			s["seed"] = draw
 			out.append(s)
 	for situation: String in ["heavy", "blocked", "crash"]:
 		for player: String in (RaceBench.PLAYERS if situation == "heavy" else ["none", "average"]):
-			out.append(_spec(DŻONY, "first", "tamka", situation, player))
+			out.append(_spec(JANUSZ, "first", "tamka", situation, player))
 	for tuning: String in ["ladder", "first"]:
 		for situation: String in RaceBench.SITUATIONS:
 			for player: String in RaceBench.PLAYERS:
@@ -274,9 +274,9 @@ func _matrix(full: bool) -> Array:
 					continue
 				if situation == "parked":
 					continue  # the hop course's own situation (step 5b, below)
-				out.append(_spec(DŻONY, tuning, "leszczynska", situation, player))
+				out.append(_spec(JANUSZ, tuning, "leszczynska", situation, player))
 	for rung: Dictionary in RaceBench.Ladder.RUNGS:
-		if rung["rival"] == DŻONY:
+		if rung["rival"] == JANUSZ:
 			continue
 		for situation: String in ["clear", "heavy"]:
 			for player: String in ["none", "stopped", "average"]:
@@ -285,14 +285,14 @@ func _matrix(full: bool) -> Array:
 	# game ran it, on clear roads and in traffic, alone and with a player about.
 	for situation: String in ["clear", "heavy"]:
 		for player: String in ["none", "average"]:
-			var s := _spec(DŻONY, "first", RaceBench.PALACE_START, situation, player)
+			var s := _spec(JANUSZ, "first", RaceBench.PALACE_START, situation, player)
 			s["finish"] = RaceBench.PALACE
 			out.append(s)
 	# Step 4b's courses (docs/design/race-ai.md 7.1; each had only been measured with a scratch
 	# spec). Every rung alone on clear roads on the two other courses: the ladder holds on a
 	# course with a choice of routes and on a wide, short one.
 	for rung: Dictionary in RaceBench.Ladder.RUNGS:
-		if rung["rival"] != DŻONY:
+		if rung["rival"] != JANUSZ:
 			out.append(_spec(rung["rival"], "ladder", "leszczynska", "clear", "none"))
 		var s := _spec(rung["rival"], "ladder", RaceBench.PALACE_START, "clear", "none")
 		s["finish"] = RaceBench.PALACE
@@ -313,22 +313,22 @@ func _matrix(full: bool) -> Array:
 			out.append(s)
 	# Low traffic on the prototype race, alone and with the average player.
 	for player: String in ["none", "average"]:
-		out.append(_spec(DŻONY, "ladder", "tamka", "low", player))
-		out.append(_spec(DŻONY, "first", "tamka", "low", player))
+		out.append(_spec(JANUSZ, "ladder", "tamka", "low", player))
+		out.append(_spec(JANUSZ, "first", "tamka", "low", player))
 	# The final's last stretch: from the middle of Most Poniatowskiego to Trzy mosty's finish.
 	for situation: String in ["clear", "low"]:
 		out.append(_spec(RaceBench.FINAL_RIVAL, "final", RaceBench.FINAL_START, situation, "none"))
-	# Racer AI step 5: the race through a yard (race links), on clear roads and in Low traffic: Dżony
+	# Racer AI step 5: the race through a yard (race links), on clear roads and in Low traffic: Janusz
 	# and Zbyszek know the yard, Słoik knows none.
-	for who: String in [DŻONY, "Słoik z Radomia", "Taksiarz Zbyszek"]:
+	for who: String in [JANUSZ, "Słoik z Radomia", "Taksiarz Zbyszek"]:
 		for situation: String in ["clear", "low"]:
 			var s := _spec(who, "ladder", RaceBench.YARD_START, situation, "none")
 			s["finish"] = RaceBench.YARD_FINISH
 			out.append(s)
 	# Racer AI step 5b: the rest of the hop course (Seba and Zbyszek on clear roads and Seba with
-	# a car parked on the street are in the quick matrix): Mike dares it too, Dżony does not;
+	# a car parked on the street are in the quick matrix): Mike dares it too, Janusz does not;
 	# and all four in Low traffic.
-	for who: String in [SEBA, "Mordor Mike", "Taksiarz Zbyszek", DŻONY]:
+	for who: String in [SEBA, "Mordor Mike", "Taksiarz Zbyszek", JANUSZ]:
 		for situation: String in ["clear", "parked", "low"]:
 			if situation != "low" and (who == SEBA or (who == "Taksiarz Zbyszek" and situation == "clear")):
 				continue

@@ -528,16 +528,16 @@ func _check_screen(screen: Vector2i) -> int:
 							Color("#4fd8c4"), "From work. Club hoodie before her first match.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"choice card":
-					# F's playtest 2026-11-16: Dżony's face, the title, the taunt and the reward (the longest the
+					# F's playtest 2026-11-16: Janusz's face, the title, the taunt and the reward (the longest the
 					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
 					# gold and taller, and the ✕ for "just drive".
-					hud.show_card("DŻONY MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
+					hud.show_card("JANUSZ MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
 							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Łuber · od 15 zł|Give a lift · from 15 zł",
 							"Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof"]), Color("#ffd23f"), false,
-							"Dżony is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
+							"Janusz is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
 					hud.own_card(_closer)
 					var face := Portraits.badge(72.0 * pt)
-					Portraits.set_badge(face, "Dżony z Targówka", Color("#86d3b0"))
+					Portraits.set_badge(face, "Janusz z Paszatem", Color("#86d3b0"))
 					hud.set_card_art(face, true)
 					hud.set_card_lead(0)
 					hud.set_card_close(3)

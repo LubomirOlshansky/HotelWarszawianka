@@ -12,7 +12,7 @@ extends RefCounted
 ##   final within the first hour; it was 0/100/250/400/600/850/1100, ~500) pull the
 ##   jobs, the districts and the Syrenki in between the rungs.
 ## - **Pace**: each rung's rival races at its own speed (`pace`: the traffic driver's
-##   speed_factor, `accel`: its accel_factor), rising up the ladder from Dżony's 1.25 to Mike's
+##   speed_factor, `accel`: its accel_factor), rising up the ladder from Janusz's 1.25 to Mike's
 ##   1.5 (the races were a flat 1.45 before loop 3h).
 ## - **Racing: difficulty from skill** (docs/design/race-ai.md 6, 2026-11-10; F 2026-11-09: "she
 ##   was still going very slow, and like the mob, not behave like real racer and competitive").
@@ -27,23 +27,23 @@ extends RefCounted
 ##   same number was worth about twice the pull and nothing held a bend in the middle of a
 ##   street (77 m/s² measured on Książęca); the numbers were set again with the line so that
 ##   each rival keeps its time.
-##   Dżony is steady and slow in the corners, Słoik quick on the straights and lost once a race
+##   Janusz is steady and slow in the corners, Słoik quick on the straights and lost once a race
 ##   (his wrong turn is in his time), Mike uses nearly all of the car, and the six run from about
 ##   100 s to 72 s over the bench's 1.75 km (tools/race_bench.sh; its Skill ladder mark holds the
 ##   order of the times, not of any one number). Nothing here reads the player's speed or place:
 ##   the rubber band that did (`band`, `aim`: a rival's speed as a mix of its own and the
-##   player's) made Dżony crawl at 0.3 of her pace in front of a waiting player, and is gone.
+##   player's) made Janusz crawl at 0.3 of her pace in front of a waiting player, and is gone.
 ##   What is left of "closeness" is race_session.gd `effort_of`: a rival far in front eases to
 ##   EFFORT_EASE of its own pace, one behind pushes a little, by the time gap alone. `pace` stays
 ##   as the cruise-time liveliness and the old tests' order.
 ## - **Racing: the streets it takes** (docs/design/race-ai.md 5, 2026-11-10; the friend's point 5:
-##   "Dżony z Targówka could be surprisingly competitive because she knows the city extremely well").
+##   "Janusz z Paszatem could be surprisingly competitive because she knows the city extremely well").
 ##   A rival plans its way by the seconds each street costs it (race_planner.gd), and two numbers
-##   say what it counts: `knows`, the share of the town's traffic it reckons with (Dżony and
+##   say what it counts: `knows`, the share of the town's traffic it reckons with (Janusz and
 ##   Zbyszek the taxi driver all of it; Słoik none, he plans as if the roads were empty), and
 ##   `caution`, how much more a one-lane one-way street with no way past a slow car costs it in
-##   traffic (Dżony goes round, Seba goes in). On clear roads neither changes anything.
-## - **Dżony's gentle day** (FIRST_RACER, `gentle`): the guided first race, and every race
+##   traffic (Janusz goes round, Seba goes in). On clear roads neither changes anything.
+## - **Janusz's gentle day** (FIRST_RACER, `gentle`): the guided first race, and every race
 ##   against her until the player has beaten her once. The easiest drive in the game, but a real
 ##   one: she holds her own pace whatever the player does (parked question 1 in docs/QUESTIONS.md:
 ##   a player who stops loses and races her again). On her rung's own numbers she drives only
@@ -55,25 +55,25 @@ extends RefCounted
 ##   each has a personality: `cuts` the share of the city's shortcuts it knows (race_cuts.gd: Słoik
 ##   none, he follows his satnav; Zbyszek all of them), `yards` the share of the race links through
 ##   yards, car parks and alleys it knows and `narrow` the narrowest of them it dares (m; racer AI
-##   step 5: Dżony knows every yard and takes the wide ones only, Słoik none, Seba and Mike the
+##   step 5: Janusz knows every yard and takes the wide ones only, Słoik none, Seba and Mike the
 ##   narrow ones too), `hops` the share of the wrong-way hops along small one-way streets it
 ##   takes when they are empty (step 5b: Seba and Mike only), `mistake` the chance of running wide out
-##   of a corner near the player (Dżony, Bartek; more when it pushes), `wrong` wrong turns a race
+##   of a corner near the player (Janusz, Bartek; more when it pushes), `wrong` wrong turns a race
 ##   (Słoik), `block` the chance of moving across the player's line when chased (Seba most),
 ##   `phone` a one-second brake for a call (Mike).
 ## - **Told apart by how they drive** (racer AI step 6a, docs/design/race-ai.md 6.1): `dare`, how
 ##   much clear oncoming road a pass over the centre line needs (× traffic.gd PASS_MARGIN, and
-##   over 1 the oncoming car's metres count that many times: Dżony takes wide gaps only, Seba
+##   over 1 the oncoming car's metres count that many times: Janusz takes wide gaps only, Seba
 ##   narrow ones, and nobody a pass that cannot be made); `indicate`, the seconds before a turn, a pass or a
-##   yard its indicator comes on (race_signals.gd: Dżony early, Mike late with his hands full,
+##   yard its indicator comes on (race_signals.gd: Janusz early, Mike late with his hands full,
 ##   Seba never); `flash`, the seconds it sits behind a slower car before it flashes its
 ##   headlights (0: never; Seba at once); `home`, the districts (data/districts.json ids) where it
-##   knows every shortcut and yard it dares, whatever its `cuts` and `yards` (Dżony's Powiśle and
+##   knows every shortcut and yard it dares, whatever its `cuts` and `yards` (Janusz's Powiśle and
 ##   Śródmieście, Bartek's riverside, Seba's Praga, Mike's office towers in Wola).
 ## - **The Six** (first hour step 5, F 2026-11-15; the spec "First hour for the beta", section 4):
 ##   with ANY_ORDER (`any_order`, on) the ladder's order and its respect gates are gone. All six
 ##   rivals are open from the first minute and beaten in any order; each shows its difficulty
-##   (`pips`: Dżony 1 to Mike 6, RUNGS' order); the final opens once all six are beaten
+##   (`pips`: Janusz 1 to Mike 6, RUNGS' order); the final opens once all six are beaten
 ##   (`beaten_count`), respect stays a score. `next_rung` is the easiest rival not beaten yet (the
 ##   main line's pointer). Each rival cruises a home area (`den`, `DEN_RADIUS`; rivals.gd brings it
 ##   back there unseen) so the player learns where to look. `any_order` off gives the old ladder
@@ -87,7 +87,7 @@ const Lang := preload("res://scripts/lang.gd")
 ## The rungs: id (the save's key), the rival's name as rivals.gd RIVALS has it, the short name for
 ## the locked prompt, the stake (zł, as RIVALS), the respect it needs, and the race pace.
 const RUNGS := [
-	{"id": "halina", "rival": "Dżony z Targówka", "short": "DŻONY", "stake": 60, "respect": 0, "pace": 1.25, "accel": 1.5,
+	{"id": "halina", "rival": "Janusz z Paszatem", "short": "JANUSZ", "stake": 60, "respect": 0, "pace": 1.25, "accel": 1.5,
 		"share": 0.775, "race_accel": 9.8, "brake": 7.0, "lat": 11.8, "knows": 1.0, "caution": 0.8,
 		"cuts": 0.3, "yards": 1.0, "narrow": 3.5, "hops": 0.0, "mistake": 0.2, "wrong": 0, "block": 0.0, "phone": false,
 		"dare": 2.5, "indicate": 3.0, "flash": 0.0, "home": ["powisle", "srodmiescie", "trakt"],
@@ -127,7 +127,7 @@ const FINAL_ZL := 500
 const FINAL_GAIN := 250
 ## Race respect (the designer pass, 2026-11-01, docs/design/pay-tables.md): a rung's first win
 ## gives WIN_GAIN, a rematch of a beaten rival (or a race the ladder doesn't count) REMATCH_GAIN, so
-## re-racing Dżony (+100 in about four minutes) is no shortcut past the gates; the stake is paid
+## re-racing Janusz (+100 in about four minutes) is no shortcut past the gates; the stake is paid
 ## every time. The final's rematches give REMATCH_GAIN too.
 const WIN_GAIN := 100
 const REMATCH_GAIN := 20
@@ -143,14 +143,14 @@ const FINAL_RACER := {"share": 0.98, "race_accel": 13.0, "brake": 12.5, "lat": 1
 const DEFAULT_RACER := {"share": 0.82, "race_accel": 10.5, "brake": 9.0, "lat": 12.5, "knows": 0.6, "caution": 0.3,
 		"cuts": 0.5, "yards": 0.5, "narrow": 3.0, "hops": 0.0, "mistake": 0.1, "wrong": 0, "block": 0.3, "phone": false,
 		"dare": 1.0, "indicate": 1.5, "flash": 2.0, "home": []}
-## Dżony on a gentle day: the guided first race (rivals.gd `call_first`) and every race against
+## Janusz on a gentle day: the guided first race (rivals.gd `call_first`) and every race against
 ## her until she has been beaten once (`gentle`). Since F's playtest of build 11 (2026-11-16: "too easy
 ## to beat") it is only a hair under her rung (share 0.76 against 0.78, about 91 s against 88 s on the
 ## bench course; it was 0.65 / 7.0 / 4.0 / 9.5, 108 s): a first race is a real race. The same day the
-## whole ladder from Dżony to Zbyszek was retuned (docs/design/race-ai.md 6): Mike already uses the
+## whole ladder from Janusz to Zbyszek was retuned (docs/design/race-ai.md 6): Mike already uses the
 ## car's whole top speed, so the rest were brought up to him, each 3 to 6 % quicker than the one below.
 ## Its `catch` (race_session.gd CATCH_*, F 2026-11-19): the guided first race chases a player who
-## pulls away. F's playtest of 2026-11-22 ("Dżony's race I did easily"): her gentle day now drives
+## pulls away. F's playtest of 2026-11-22 ("Janusz's race I did easily"): her gentle day now drives
 ## her rung's own numbers (share, off the line, brakes, grip) and the whole catch-up (CATCH_MAX,
 ## it was 1.55); what is still gentle is that she counts all of the town's traffic and goes round
 ## every narrow one-way (`caution` 1.0 against 0.8).
@@ -159,7 +159,7 @@ const FIRST_RACER := {"catch": 1.6, "share": 0.775, "race_accel": 9.8, "brake": 
 		"dare": 2.5, "indicate": 3.0, "flash": 0.0, "home": ["powisle", "srodmiescie", "trakt"]}
 ## Kebabulo in his Porsza, the race back from the Palm to Kemal's (tajny_klient.gd; F's playtest
 ## 2026-12-03: "too slow, waits at the roundabout for other cars, takes the turns properly; he
-## should drive like a racer"). It was Dżony's gentle day without a single shortcut: 23 m/s on the
+## should drive like a racer"). It was Janusz's gentle day without a single shortcut: 23 m/s on the
 ## straights, every queue at a red stood out to its end (18 s at Rondo Czterdziestolatka in Low
 ## traffic, 50 s at Rondo Dmowskiego in Busy). Now an influencer who races: Seba's straights,
 ## brakes and grip (`share` 0.89 of the race's class top), every shortcut and yard down to 3 m,
@@ -306,7 +306,7 @@ var wallet: Node
 var any_order := ANY_ORDER
 
 
-## Rung `i`'s difficulty, 1 (Dżony z Targówka) to 6 (Mordor Mike): RUNGS' order is the skill's.
+## Rung `i`'s difficulty, 1 (Janusz z Paszatem) to 6 (Mordor Mike): RUNGS' order is the skill's.
 static func pips(i: int) -> int:
 	return clampi(i, 0, RUNGS.size() - 1) + 1
 
@@ -405,7 +405,7 @@ static func race_ease(level: int, losses: int, first := false) -> float:
 
 
 ## Racer profile `profile` (before easing) at the player's level: EASIER without catch-up, HARDER its
-## clean day (see EASIER above). `gentle` (Dżony's gentle day, ladder.gd FIRST_RACER) and `first`
+## clean day (see EASIER above). `gentle` (Janusz's gentle day, ladder.gd FIRST_RACER) and `first`
 ## (the guided first race) never take HARDER; `first` takes no level at all.
 static func at_level(profile: Dictionary, level: int, gentle := false, first := false) -> Dictionary:
 	if first or level == NORMAL or (level == HARDER and gentle):
@@ -509,7 +509,7 @@ func final_won() -> bool:
 	return beaten(FINAL)
 
 
-## Rung `i`'s rival drives its gentle day (FIRST_RACER): Dżony z Targówka, the first rung, until the
+## Rung `i`'s rival drives its gentle day (FIRST_RACER): Janusz z Paszatem, the first rung, until the
 ## player has beaten her once. So a new player who loses the guided first race meets the same
 ## gentle driver again (and an easier one, `ease_of`), never a faster one.
 func gentle(i: int) -> bool:
@@ -559,7 +559,7 @@ func is_open(i: int) -> bool:
 	return respect() >= threshold(i)
 
 
-## What rung `i` is waiting for, [Polish, English] ("NAJPIERW DŻONY" / "beat Dżony z Targówka first",
+## What rung `i` is waiting for, [Polish, English] ("NAJPIERW JANUSZ" / "beat Janusz z Paszatem first",
 ## "SZACUNEK 220" / "respect 220"), or ["", ""] when it is open.
 func missing(i: int) -> PackedStringArray:
 	if is_open(i):
@@ -622,7 +622,7 @@ func title() -> Array:
 
 
 ## First hour step 4 (the map's one list): the six rivals as chips for the Rivals section, each
-## {"rung", "short" (DŻONY...), "state" ("won", "open", "locked"), "pips" ("•••")}, in the rungs'
+## {"rung", "short" (JANUSZ...), "state" ("won", "open", "locked"), "pips" ("•••")}, in the rungs'
 ## order. "open" can be called out (rivals.gd `call_out`); the old ladder's next rung reads "open"
 ## once its respect is there.
 func chips() -> Array:

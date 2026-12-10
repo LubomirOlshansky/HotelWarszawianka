@@ -10,7 +10,7 @@ extends SceneTree
 ##   LONGER longer than they are; a cut's curve is still one piece (LaneGraph `bezier` and
 ##   `bezier_length` are the same as before for it);
 ## - its speeds stay at or under RaceCuts.LINK_TOP and its bends' pull at the racer's grip;
-## - knowledge (ladder.gd `yards`, `narrow`): Słoik knows none, Dżony only the wide ones (none
+## - knowledge (ladder.gd `yards`, `narrow`): Słoik knows none, Janusz only the wide ones (none
 ##   under her `narrow`), Zbyszek every one he dares, and a link is never in a racer's table under
 ##   its width;
 ## - the wrong-way hops (step 5b, kind "wrong"; ladder.gd `hops`): each drives against a one-way
@@ -108,17 +108,17 @@ func _knowledge() -> void:
 	for i in Ladder.RUNGS.size():
 		by[Ladder.RUNGS[i]["id"]] = Ladder.racer(i)
 	_expect(float(by["sloik"]["yards"]) == 0.0, "Słoik knows yards (he follows his satnav)")
-	_expect(float(by["halina"]["yards"]) == 1.0, "Dżony doesn't know every yard")
-	_expect(float(by["halina"]["narrow"]) >= 3.5, "Dżony dares the narrow links")
+	_expect(float(by["halina"]["yards"]) == 1.0, "Janusz doesn't know every yard")
+	_expect(float(by["halina"]["narrow"]) >= 3.5, "Janusz dares the narrow links")
 	_expect(float(by["zbyszek"]["yards"]) == 1.0, "Zbyszek doesn't know every yard")
-	_expect(float(by["seba"]["narrow"]) < float(by["halina"]["narrow"]), "Seba dares no narrower links than Dżony")
-	_expect(float(Ladder.FIRST_RACER["yards"]) == float(by["halina"]["yards"]), "Dżony's gentle day knows other yards than Dżony")
+	_expect(float(by["seba"]["narrow"]) < float(by["halina"]["narrow"]), "Seba dares no narrower links than Janusz")
+	_expect(float(Ladder.FIRST_RACER["yards"]) == float(by["halina"]["yards"]), "Janusz's gentle day knows other yards than Janusz")
 	# Step 5b: the wrong way down a one-way street only for the two who dare (parked question 3).
 	for id: String in by:
 		_expect((float(by[id]["hops"]) == 1.0) == (id == "seba" or id == "mike"), "%s's wrong-way hops are %.1f (Seba and Mike only)" % [id, float(by[id]["hops"])])
 	_expect(float(Ladder.FINAL_RACER["hops"]) == 1.0, "Seba in the final takes no wrong-way hop")
-	_expect(float(Ladder.FIRST_RACER["hops"]) == 0.0 and float(Ladder.DEFAULT_RACER["hops"]) == 0.0, "Dżony's gentle day or a race off the ladder takes wrong-way hops")
-	_summary["knowledge"] = "Dżony %.0f %% over %.1f m, Seba %.0f %% over %.1f m" % [
+	_expect(float(Ladder.FIRST_RACER["hops"]) == 0.0 and float(Ladder.DEFAULT_RACER["hops"]) == 0.0, "Janusz's gentle day or a race off the ladder takes wrong-way hops")
+	_summary["knowledge"] = "Janusz %.0f %% over %.1f m, Seba %.0f %% over %.1f m" % [
 			float(by["halina"]["yards"]) * 100.0, float(by["halina"]["narrow"]), float(by["seba"]["yards"]) * 100.0, float(by["seba"]["narrow"])]
 
 

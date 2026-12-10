@@ -609,7 +609,7 @@ func _owed() -> void:
 ## synthetic clock; the director's gates are stubs. Each part fails on the code before the fix:
 ## - A06: after the first win his call came only once `free_now` (the offer pacing: 45 s quiet after the
 ##   delivery's run) let his driving clock count: now AFTER_WIN s after the win, parked, past the quiet.
-## - A08: a call left to ring out counted as the first NOT NOW: Dżony's offer never came for the
+## - A08: a call left to ring out counted as the first NOT NOW: Janusz's offer never came for the
 ##   player's own first no, and the save's count said "answered".
 ## - F's call 2: one NOT NOW is an answer, and he rings again RETRY (~3 min) later, not after a minute.
 func _first_call() -> void:
@@ -658,7 +658,7 @@ func _first_call() -> void:
 	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
 	t._refused(false)
 	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
-	_expect(later[0] == 1, "the player's first NOT NOW brings Dżony's race, even after a missed ring (A08): %d" % later[0])
+	_expect(later[0] == 1, "the player's first NOT NOW brings Janusz's race, even after a missed ring (A08): %d" % later[0])
 	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
 	t._refused(false)
 	_expect(later[0] == 1, "the racer's offer comes once")

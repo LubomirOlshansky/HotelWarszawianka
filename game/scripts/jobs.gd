@@ -604,7 +604,7 @@ func heat() -> float:
 
 
 ## PT-15 (2026-11-03): a Łuber request card is up (rides.gd OFFER, not "busy"): a rival's
-## prompt and Dżony's first-race call wait for it, so two offers never share the screen.
+## prompt and Janusz's first-race call wait for it, so two offers never share the screen.
 func ride_offered() -> bool:
 	return rides != null and rides.offering()
 

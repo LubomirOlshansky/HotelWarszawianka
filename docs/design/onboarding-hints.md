@@ -85,9 +85,9 @@ version).
 
 ## The choice card as a hook (F's playtest, 2026-11-16; Fable's spec)
 
-The first-hour "What now?" card was flat words with three equal buttons. It is now Dżony z Targówka asking.
+The first-hour "What now?" card was flat words with three equal buttons. It is now Janusz z Paszatem asking.
 
-- **Flow.** The choice beat (first10.gd `_fire("choice")`) calls `rivals.call_first("Dżony z Targówka", false)`: no
+- **Flow.** The choice beat (first10.gd `_fire("choice")`) calls `rivals.call_first("Janusz z Paszatem", false)`: no
   prompt, she rolls up, stops behind the car, held, and says her "call" line. The card shows when she has
   stopped, after `CHOICE_HALINA_WAIT` (12 s), or at once if `call_first` fails. START RACE goes straight to
   `rivals.first_start()` (the race to the Palm: no flash back, no second "Tap or L to race" prompt). The ✕,
@@ -102,7 +102,7 @@ The first-hour "What now?" card was flat words with three equal buttons. It is n
   straight line); the ride chip's "from" is `ride_rules.gd` BASE (15 zł). The FLY chip says a mixtape on the BUW
   roof, not a rescue. The words are dialogue.json's `first_steps` group (`choice_title`, `choice_body`,
   `choice_race`, `choice_ride`, `choice_fly`); `First10.choice_words(km)` fills the numbers.
-- **After the race.** Dżony's first win adds a button "NASTĘPNY: SŁOIK · 90 zł" (the next rung's name and
+- **After the race.** Janusz's first win adds a button "NASTĘPNY: SŁOIK · 90 zł" (the next rung's name and
   stake from `Ladder.RUNGS`) that calls `rivals.call_out(i)`; the count "Rywale 1/6" stays on the card. The race
   tick's toast names Mirek's garage, and the garage intro now follows the race (`INTROS`).
 - **Add-ons.** Beehave and Dialogue Manager not used: one card, one step, no branching scene.
