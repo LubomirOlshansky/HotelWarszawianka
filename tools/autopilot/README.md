@@ -41,7 +41,7 @@ Rows learned so far (2026-11-23):
   kebab (or from a save past it), never waits for the app.
 - A goal under 40 m straight whose way by road is over three times longer (a stand on the far
   carriageway) is driven to straight (`pull_in` in the state), as a player pulls in.
-- Pani Halina's race is not won at 70 km/h with stops (about 80 s against her 55 s on 1.5 km):
+- Dżony z Targówka's race is not won at 70 km/h with stops (about 80 s against her 55 s on 1.5 km):
   a race row sets `cruise_kmh = 95` (third run: won by 22.7 s).
 - Off every lane for 4 s with the goal over 40 m away (after a pickup inside Plac Grzybowski), the
   harness drives back along its own trail to the last lane it was on (`back_to_road`,

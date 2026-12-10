@@ -1,14 +1,14 @@
 extends SceneTree
 ## R1 race classes (F 2026-11-23): the class of each car and tune (D hatch ... S tuned Kurakan),
-## the rungs' classes (Halina and Słoik D, the starter car's), the rivals one class up against a
+## the rungs' classes (Dżony and Słoik D, the starter car's), the rivals one class up against a
 ## faster car and never down, the pay a third less a class over, the pack race a class a night.
 ## Loop 3h slice 3: the rival ladder (ladder.gd) and the final race's route (trzy_mosty.gd).
 ## Checks that:
-## - the rungs are the six rivals of rivals.gd in order of stake (Halina 60 ... Mike 300, the same
+## - the rungs are the six rivals of rivals.gd in order of stake (Dżony 60 ... Mike 300, the same
 ##   stakes as RIVALS), the respect thresholds are 0/100/220/340/480/640 and 850 for the final,
-##   and the pace rises up the ladder (Halina 1.25 ... Mike 1.5);
-## - the gating on a fresh in-memory wallet: only Halina open; a locked rung says what is missing
-##   ("NAJPIERW HALINA", "SZACUNEK 220") and cannot be won; race wins alone (+100 each) are not
+##   and the pace rises up the ladder (Dżony 1.25 ... Mike 1.5);
+## - the gating on a fresh in-memory wallet: only Dżony open; a locked rung says what is missing
+##   ("NAJPIERW DŻONY", "SZACUNEK 220") and cannot be won; race wins alone (+100 each) are not
 ##   enough past the second rung; the whole ladder walked to the final and `final_won`; open_count
 ##   only grows; next_rung; the full map's rows (★ / → / ·, the final "w nocy" by day);
 ##   (these with `any_order` off: the old ladder behind ladder.gd ANY_ORDER);
@@ -19,10 +19,10 @@ extends SceneTree
 ##   70 characters each;
 ## - difficulty from skill (the racer AI rebuild, step 2): every racer's skill is inside the
 ##   player's own car and over the floor, no rubber band is left, the gentle day is gentler than
-##   Halina's rung, the slowest racer at its least effort is over the race bench's crawl line; the
+##   Dżony's rung, the slowest racer at its least effort is over the race bench's crawl line; the
 ##   easier rematch (`ease_of`, `eased`) and the streak of lost races (`lost_streak`,
 ##   `note_result`: per rival, a win ends it, saved in [keep], cleared by a new game, --nosave
-##   writes nothing); Halina's gentle day until she is beaten once (`gentle`);
+##   writes nothing); Dżony's gentle day until she is beaten once (`gentle`);
 ## - the save: the record round-trips through a scratch file; a v2 file without [ladder] (slices
 ##   1-2) and a v1 file load as nothing beaten with their money kept; --nosave writes nothing;
 ##   --ladder=N's preset;
@@ -30,7 +30,7 @@ extends SceneTree
 ##   in the lane graph, going east, west, east; each leg routes; the shortest way from each span's
 ##   near end to its far end is the span itself; the finish is by the stadium, the start by Rondo
 ##   Daszyńskiego; a checkpoint counts on the deck and not 10 m under it or 30 m aside; PT-8: where
-##   Halina rolls up for the first race is behind the car on a lane its way, never in front.
+##   Dżony rolls up for the first race is behind the car on a lane its way, never in front.
 ##   godot --headless --path game --script res://tools/check_ladder.gd
 
 const Ladder := preload("res://scripts/ladder.gd")
@@ -100,7 +100,7 @@ func _classes() -> void:
 	for c: Array in cars:
 		var got := Ladder.car_class(float(c[1]), float(c[2]))
 		_expect(got == int(c[3]), "class of %s: %s, want %s" % [c[0], Ladder.CLASS_NAMES[got], Ladder.CLASS_NAMES[int(c[3])]])
-	_expect(Ladder.race_class(0) == 0 and Ladder.race_class(1) == 0, "Halina and Słoik are not the starter car's class D")
+	_expect(Ladder.race_class(0) == 0 and Ladder.race_class(1) == 0, "Dżony and Słoik are not the starter car's class D")
 	var last := 0
 	for i in Ladder.RUNGS.size():
 		_expect(Ladder.race_class(i) >= last, "rung %d's class drops (%d after %d)" % [i, Ladder.race_class(i), last])
@@ -148,7 +148,7 @@ func _data() -> void:
 		_expect(Ladder.rung_of(str(r["rival"])) == i, "rung_of(%s)" % r["rival"])
 	_expect(stakes == [60, 90, 120, 150, 200, 300], "stakes %s" % [stakes])
 	_expect(Ladder.threshold(Ladder.FINAL) == 850, "the final needs %d" % Ladder.threshold(Ladder.FINAL))
-	_expect(is_equal_approx(Ladder.pace(0).x, 1.25) and is_equal_approx(Ladder.pace(5).x, 1.5), "pace Halina %.2f, Mike %.2f" % [Ladder.pace(0).x, Ladder.pace(5).x])
+	_expect(is_equal_approx(Ladder.pace(0).x, 1.25) and is_equal_approx(Ladder.pace(5).x, 1.5), "pace Dżony %.2f, Mike %.2f" % [Ladder.pace(0).x, Ladder.pace(5).x])
 	_expect(Ladder.rung_of("Nobody") == -1 and is_equal_approx(Ladder.pace(-1).x, Ladder.DEFAULT_PACE), "an unknown rival")
 	# The designer pass (docs/design/pay-tables.md): the full respect once per rung, a rematch less.
 	_expect(Ladder.race_gain(0, true) == 100 and Ladder.race_gain(5, true) == 100, "a first win's respect")
@@ -156,11 +156,11 @@ func _data() -> void:
 	_expect(Ladder.race_gain(0, false) == Ladder.REMATCH_GAIN and Ladder.race_gain(Ladder.FINAL, false) == Ladder.REMATCH_GAIN, "a rematch's respect")
 	_expect(Ladder.REMATCH_GAIN * 3 < Ladder.WIN_GAIN, "a rematch pays %d respect, near a job's, not a rung's" % Ladder.REMATCH_GAIN)
 	# The racer AI rebuild, step 2 (docs/design/race-ai.md 6): difficulty from skill. The racers off
-	# the rungs too; the gentle day is gentler than Halina's rung in every skill; and no racer can
+	# the rungs too; the gentle day is gentler than Dżony's rung in every skill; and no racer can
 	# crawl: the floor of the share times the least effort stays over the race bench's crawl line.
 	_skill("the final's Seba", Ladder.FINAL_RACER)
 	_skill("the default racer", Ladder.DEFAULT_RACER)
-	_skill("Halina's gentle day", Ladder.FIRST_RACER)
+	_skill("Dżony's gentle day", Ladder.FIRST_RACER)
 	_expect(Ladder.racer(Ladder.FINAL) == Ladder.FINAL_RACER and Ladder.racer(-1) == Ladder.DEFAULT_RACER, "racer(FINAL) and racer(-1)")
 	# Racer AI step 6b part 1b: the night club's eight (street_meet.gd's pack race), every key of a
 	# racer, locals with no wrong-way hop, and nobody over the player's car.
@@ -239,7 +239,7 @@ func _gating() -> void:
 	l.any_order = false  # the old ladder: its gates and order
 	l.wallet = w
 	_expect(l.is_open(0) and not l.is_open(1) and l.open_count() == 1, "fresh: open %d" % l.open_count())
-	_expect(l.missing(1)[0] == "NAJPIERW HALINA" and l.missing(1)[1] == "beat Pani Halina first", "missing(1): %s" % [l.missing(1)])
+	_expect(l.missing(1)[0] == "NAJPIERW DŻONY" and l.missing(1)[1] == "beat Dżony z Targówka first", "missing(1): %s" % [l.missing(1)])
 	_expect(l.missing(0)[0] == "", "missing(0) on an open rung")
 	_expect(not l.win(1), "a locked rung was won")
 	_expect(l.next_rung() == 0, "next %d" % l.next_rung())
@@ -277,7 +277,7 @@ func _gating() -> void:
 	_expect(not l.final_won() and l.win(Ladder.FINAL, 20261031) and l.final_won() and l.next_rung() == Ladder.FINAL + 1, "the final won")
 	_expect(not l.win(Ladder.FINAL), "the final won twice")
 	_expect(str(l.rows(true)[6][0]).begins_with("★ "), "the final's row once won")
-	# The rows of a fresh ladder: Halina next and open, the rest locked.
+	# The rows of a fresh ladder: Dżony next and open, the rest locked.
 	var w2 := _fresh()
 	var l2 := Ladder.new()
 	l2.any_order = false  # the old ladder: its gates and order
@@ -347,8 +347,8 @@ func _words() -> void:
 func _race_hud() -> void:
 	_expect(absf(Rivals.time_gap(40.0, 22.2) - 1.8) < 0.05, "40 m at 80 km/h: %.2f s (want 1.8)" % Rivals.time_gap(40.0, 22.2))
 	_expect(absf(Rivals.time_gap(-40.0, 0.0) - 5.0) < 0.01, "40 m standing: %.2f s (want 5.0, the 8 m/s floor)" % Rivals.time_gap(-40.0, 0.0))
-	var behind: Array = Rivals.gap_words("Pani Halina", 40.0, 2.43, true)
-	_expect(behind[0] == "Pani Halina 2,4 s za tobą" and behind[1] == "Pani Halina 2.4 s behind", "gap words behind: %s" % [behind])
+	var behind: Array = Rivals.gap_words("Dżony z Targówka", 40.0, 2.43, true)
+	_expect(behind[0] == "Dżony z Targówka 2,4 s za tobą" and behind[1] == "Dżony z Targówka 2.4 s behind", "gap words behind: %s" % [behind])
 	var ahead: Array = Rivals.gap_words("Mordor Mike", 40.0, 1.0, false)
 	_expect(String(ahead[0]).ends_with("1,0 s przed tobą"), "gap words ahead: %s" % [ahead])
 	var level: Array = Rivals.gap_words("Seba z Pragi", 3.0, 0.1, true)
@@ -424,7 +424,7 @@ func _save() -> void:
 	_expect(ch == ["won", "won", "won", "open", "locked", "locked"] and not ln.final_waits_night(), "chips (old ladder, 3 beaten): %s" % [ch])
 	ln.any_order = true
 	ch = ln.chips().map(func(c: Dictionary) -> String: return str(c["state"]))
-	_expect(ch == ["won", "won", "won", "open", "open", "open"] and str(ln.chips()[0]["short"]) == "HALINA" \
+	_expect(ch == ["won", "won", "won", "open", "open", "open"] and str(ln.chips()[0]["short"]) == "DŻONY" \
 			and str(ln.chips()[5]["pips"]) == "••••••", "chips (any order, 3 beaten): %s" % [ch])
 	ln.preset(6)
 	_expect(ln.final_waits_night(), "all six beaten: the final waits for the night")
@@ -439,7 +439,7 @@ func _save() -> void:
 
 
 ## The racer AI rebuild, step 2: the races lost in a row to a rival (the easier rematch) and
-## Halina's gentle day until she is beaten once.
+## Dżony's gentle day until she is beaten once.
 ## The player's rivals level (docs/design/race-difficulty.md): EASIER eases on top of the rematch
 ## (at most EASE_TOP, never under SHARE_MIN or LAT_MIN) with no catch-up; HARDER is the clean day
 ## (half the mistakes, more pull and braking up to the ladder's best) and never raises the share or
@@ -496,8 +496,8 @@ func _rematch() -> void:
 	var w := _fresh()
 	var l := Ladder.new()
 	l.wallet = w
-	_expect(l.lost_streak(0) == 0 and l.gentle(0), "a fresh save: no race lost, Halina on her gentle day")
-	_expect(not l.gentle(1) and not l.gentle(5) and not l.gentle(Ladder.FINAL) and not l.gentle(-1), "only Halina has a gentle day")
+	_expect(l.lost_streak(0) == 0 and l.gentle(0), "a fresh save: no race lost, Dżony on her gentle day")
+	_expect(not l.gentle(1) and not l.gentle(5) and not l.gentle(Ladder.FINAL) and not l.gentle(-1), "only Dżony has a gentle day")
 	l.note_result(0, false)
 	l.note_result(0, false)
 	_expect(l.lost_streak(0) == 2 and is_equal_approx(Ladder.ease_of(l.lost_streak(0)), 2.0 * Ladder.EASE_STEP), "two lost in a row: %d" % l.lost_streak(0))
@@ -557,7 +557,7 @@ func _rematch() -> void:
 	ln.note_result(0, false)
 	_expect(ln.lost_streak(0) == 1 and not FileAccess.file_exists(SCRATCH), "--nosave: the streak counts and nothing is written")
 	n.free()
-	_summary["rematch"] = "easier rematch %d %% a loss in a row, %d %% at most, saved; Halina gentle until beaten" % [roundi(Ladder.EASE_STEP * 100.0), roundi(Ladder.EASE_MAX * 100.0)]
+	_summary["rematch"] = "easier rematch %d %% a loss in a row, %d %% at most, saved; Dżony gentle until beaten" % [roundi(Ladder.EASE_STEP * 100.0), roundi(Ladder.EASE_MAX * 100.0)]
 
 
 func _route() -> void:
@@ -617,7 +617,7 @@ func _route() -> void:
 	map.free()
 
 
-## PT-8 (docs/PLAYTEST.md): where Halina rolls up for the first race (rivals.gd `_spot_behind`).
+## PT-8 (docs/PLAYTEST.md): where Dżony rolls up for the first race (rivals.gd `_spot_behind`).
 ## At the end of one-way Hoża by Mokotowska facing west she was put 12 m in FRONT of the car on the
 ## 3 m street and held there (the car crawled into her for the whole prompt). Each case: a spot
 ## [x, z, compass heading, whether a spot must be found]; a spot found must be behind the car by
@@ -651,7 +651,7 @@ func _first_call(g: LaneGraph) -> void:
 			ok += 1
 	c.free()
 	r.free()
-	_summary["first_call"] = "Halina's roll-up spot: %d placed behind, PT-8 none in front" % ok
+	_summary["first_call"] = "Dżony's roll-up spot: %d placed behind, PT-8 none in front" % ok
 
 
 func _cleanup() -> void:

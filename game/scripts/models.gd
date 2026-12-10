@@ -1601,13 +1601,15 @@ static func rival_mesh(style: int) -> ArrayMesh:
 			var p := spec("estate")
 			_vehicle(s, p, grey, [], fin(Color("#1e2530")))
 			s.box(Vector3(0.0, p["roof_y"] + 0.26, 0.55), Vector3(0.95, 0.36, 1.9), fin(Color("#202124")))
-		2:  # Pani Halina: tiny mint two-tone hatch with a basket on the roof
-			var p := spec("city car")
-			_vehicle(s, p, fin(Color("#86d3b0")), fin(Color("#f4ead2")))
+		2:  # Dżony z Targówka: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
+			var p := spec("estate")
+			_vehicle(s, p, fin(Color("#9ad84a")), [], fin(Color("#1e2530")))
 			var roof_y: float = p["roof_y"]
-			s.box(Vector3(0.0, roof_y + 0.11, 0.35), Vector3(0.8, 0.22, 0.6), fin(Color("#c8a26a")))
-			s.box(Vector3(0.18, roof_y + 0.26, 0.35), Vector3(0.24, 0.16, 0.24), fin(Color("#7fb24a")))
-			s.box(Vector3(-0.16, roof_y + 0.25, 0.42), Vector3(0.22, 0.12, 0.16), fin(Color("#e8d9a8")))
+			s.box(Vector3(0.0, roof_y + 0.07, -0.4), Vector3(0.1, 0.08, 1.7), fin(Color("#f4f4ee")))  # roof rails, the taxi light's old spot
+			s.box(Vector3(0.0, roof_y + 0.16, 0.2), Vector3(0.5, 0.1, 0.22), fin(Color("#f2c230")))  # the old taxi sign, kept for the style
+			var tail_z: float = p["L"] * 0.5 - 0.3
+			s.box(Vector3(0.0, 1.0, tail_z), Vector3(1.2, 0.34, 0.1), fin(Color("#1c1c1e")))  # the subwoofer box through the tailgate glass
+
 		3:  # Słoik z Radomia: white van, a pickle-green stripe, mum's jars on the roof rack
 			var p := spec("panel van")
 			_vehicle(s, p, fin(Color("#f2f2ee")))

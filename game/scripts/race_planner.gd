@@ -25,7 +25,7 @@ extends RefCounted
 ## finish's point: whoever is inside is home), and a road that only passes the finish's junction
 ## can run through it: the other carriageway of the same street, the main road beside the end of
 ## a side road. A plan made with the circle (`plan`'s `at` and `radius`) ends on those roads too,
-## where each one enters it (`ends`); made to the junction alone, Halina's plan to the Palace gave
+## where each one enters it (`ends`); made to the junction alone, Dżony's plan to the Palace gave
 ## the race 101 s by a way that missed the circle, where the way through it took her 66 s.
 ##
 ## The planner itself (this script's instance) is one per lane graph: the turns' geometry, worked

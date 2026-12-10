@@ -582,7 +582,7 @@ func holds_opening() -> bool:
 
 
 ## An offer of this one's waits on the road outside its run: no other activity starts or phones
-## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Pani Halina rolls up for the
+## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Dżony z Targówka rolls up for the
 ## first race or stands behind the car for the choice card (nightly first10-run, 2026-11-30: the
 ## "Na czasie" call rang as the guide let the offers go, and she gave up 3 s into her roll-up, so the
 ## race came 8 minutes late). Not `busy`: everyone else reads that as a race on.

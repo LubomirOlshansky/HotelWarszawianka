@@ -586,7 +586,7 @@ func _free() -> bool:
 		return false  # no request over a result or win card (2026-11-08)
 	if jobs != null and jobs.side_busy():
 		return false  # loop MW-4: the "Na czasie" job too
-	# PT-15 (2026-11-03): nor while a rival's prompt is up or Pani Halina rolls up to flash for the
+	# PT-15 (2026-11-03): nor while a rival's prompt is up or Dżony z Targówka rolls up to flash for the
 	# first race (rivals.gd `calling`): a "ŁUBER · New ride" card came up over her flash-back offer.
 	return rivals == null or not (rivals.busy() or rivals.calling())
 

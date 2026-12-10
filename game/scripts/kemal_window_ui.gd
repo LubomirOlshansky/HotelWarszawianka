@@ -20,7 +20,7 @@ extends "res://scripts/palm_tasting_ui.gd"
 ##     Kebabulo's beige one from the right edge when he won the race), the slap's two squash
 ##     frames and PLASK!, the high five and PIONA!, the queue: QUEUE_N people of the street crowd
 ##     (Fable 4a: the oat-latte freelancer, the vinyl digger, the plant mum, the dog walker, the
-##     Mordor escapee, Pani Halina, a fixie courier, a film kid) walking in from both sides at 0.8
+##     Mordor escapee, Dżony z Targówka, a fixie courier, a film kid) walking in from both sides at 0.8
 ##     scale and lining up at the door;
 ##   - the 216-row layer in the kit's 5x7 font: the wipe, hold-× to skip, the winner's line, the tap
 ##     hint, Kemal's line, and PARAGON, the receipt (the order, the grade, the pay, the respect,
@@ -1175,7 +1175,7 @@ func _head(cx: float, hy: float, hh: float, skin: Array, hair: String, hair_c: C
 
 
 ## The torsos' marks: the trench's belt, the denim's cream collar, the dungarees over the stripes,
-## the puffer's quilting, the Mordor vest and lanyard, Halina's coat buttons, the courier's yellow
+## the puffer's quilting, the Mordor vest and lanyard, Dżony's coat buttons, the courier's yellow
 ## strap, the corduroy's cords.
 func _torso_extra(kind: String, ys: float, yh: float, tw: float, top: Array) -> void:
 	var l := -tw * 0.5

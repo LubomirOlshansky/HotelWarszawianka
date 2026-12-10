@@ -113,7 +113,7 @@ const STARTS := {
 	"hop": Vector2(-2611.7, -895.8),
 }
 ## Racer AI step 5: a start in Wola from which the way to Rondo ONZ is 670 m shorter through a
-## yard (the race link from the junction at (-2461, -21), 3.5 m wide: Halina dares it, Słoik knows
+## yard (the race link from the junction at (-2461, -21), 3.5 m wide: Dżony dares it, Słoik knows
 ## none; by road 1726 m).
 const YARD_START := "yard"
 const YARD_FINISH := "Rondo ONZ"
@@ -163,11 +163,11 @@ const PACK_TIE := 0.015
 ## the other must not either). Courses: an avenue (from the map's spawn by Marszałkowska, Aleje
 ## Jerozolimskie and Emilii Plater to the Palace), Powiśle's twisty
 ## streets (Leszczyńska to Plac Trzech Krzyży, Dobra and Topiel) and the yard course in Wola,
-## where the player knows the yard (Halina's shortcuts and plan) and the police do not.
+## where the player knows the yard (Dżony's shortcuts and plan) and the police do not.
 const CHASE_COURSES := {
 	"avenue": {"start": "spawn", "finish": "Pałac Kultury i Nauki"},
 	"powisle": {"start": "leszczynska", "finish": "Plac Trzech Krzyży"},
-	"yard": {"start": "yard", "finish": "Rondo ONZ", "cut": "Pani Halina"},
+	"yard": {"start": "yard", "finish": "Rondo ONZ", "cut": "Dżony z Targówka"},
 }
 const CHASE_PLAYERS := ["average", "fast"]
 const CHASE_BEHIND := 30.0
@@ -1071,7 +1071,7 @@ func race(spec: Dictionary) -> Dictionary:
 		return out
 
 	# The race session (race_session.gd), as rivals.gd races: the rival its one racer, with its
-	# rung's pace and racer stats (the final's in the final, Halina's gentle day in the first race),
+	# rung's pace and racer stats (the final's in the final, Dżony's gentle day in the first race),
 	# the shortcuts of its rung (the bench's own rule: the rival's rung's, also in the final), its own
 	# dice (the same for this rival and draw whoever the test player is). The metres left are summed
 	# leg by leg (`exact_left`), as the bench always did; every leg's distances now.
@@ -2183,7 +2183,7 @@ static func judge(results: Array) -> Array:
 			var allowed: float = _run(base) * float(r["wall"]["turn_m"]) / maxf(float(r["wall"]["base_m"]), 1.0) * REROUTE_SLACK + REROUTE_GRACE
 			# 2026-11-16: the test player's own car at the wall (`rams`) is not the town's traffic: the
 			# rival backs out of the wall as the player's car turns round in the same narrow street,
-			# and a faster Halina meets it there. No ghosting still counts it.
+			# and a faster Dżony meets it there. No ghosting still counts it.
 			if r["finished"] and int(r["overlaps"]) - int(r.get("rams", 0)) == 0 and _run(r) <= allowed:
 				rerouted += 1
 			elif worst == "":
@@ -2776,7 +2776,7 @@ static func _run(r: Dictionary) -> float:
 ## Tamka, 9.4 s on Leszczyńska, 9.5 s on Marszałkowska). It is partly bad luck, not pace: the ladder marks
 ## (Skill ladder, Ladder curve) compare a rival's pace, `_run` less this for each wrong turn it takes
 ## (about half the loss: it is what Słoik is, one lost turn a race, as well as luck, and on the short
-## Marszałkowska course the whole loss would put him behind Halina). Since F's playtest of 2026-11-22
+## Marszałkowska course the whole loss would put him behind Dżony). Since F's playtest of 2026-11-22
 ## his slip is a stop in doubt at a crossroads (traffic.gd WRONG_DOUBT) where a wrong road would end
 ## in a U-turn: 8.0 s on Tamka, 6.4 s on Marszałkowska against the race without it; this is 3 s.
 const WRONG_TURN_COST := 3.0

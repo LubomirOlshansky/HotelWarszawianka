@@ -10,7 +10,7 @@ extends SceneTree
 ##   none along the street for one slower than the town, and a careful racer's extra on a street
 ##   with no way past only;
 ## - a plan: it knows a way from the prototype race's start to the finish and Mike's is quicker
-##   than Halina's; one that knows nothing of the town's traffic (`knows` 0) is the clear roads'
+##   than Dżony's; one that knows nothing of the town's traffic (`knows` 0) is the clear roads'
 ##   plan, one that knows it gives the race more seconds, at most what its clear way costs in that
 ##   traffic, and caution never makes it quicker; `block` shuts a street once, and the new way goes
 ##   round it and is no quicker; a search in slices (`step`) and one of the whole map (`work`) come
@@ -19,7 +19,7 @@ extends SceneTree
 ##   over its best way and is never the way back; a curve tighter than a car turns counts as the
 ##   arc, and a hairpin is taken at Traffic.UTURN_SPEED (no U-turn in a third of a second);
 ## - in races on the bench: the plan's clock is within CLOCK of the race as driven on clear roads
-##   (Halina, Mike); at a wall across a one-way street the rival backs out to the junction behind,
+##   (Dżony, Mike); at a wall across a one-way street the rival backs out to the junction behind,
 ##   and across a two-way street it turns round in the street (the oncoming road next), each time
 ##   home by another way through no car; behind the player's car stopped in its only lane in the
 ##   first race it turns back too and comes home;
@@ -43,7 +43,7 @@ extends SceneTree
 ##   and the guided first race from Marszałkowska as the whole game ran it comes home on that
 ##   road, by its plan's clock, in Low traffic with a player about too (101 s by the plan to the
 ##   junction, 2026-11-12).;
-## - nerve (step 6a, a racer's `dare`): a car coming the other way 160 m off stops Halina's pass
+## - nerve (step 6a, a racer's `dare`): a car coming the other way 160 m off stops Dżony's pass
 ##   and not Seba's or Bartek's, and 100 m off it stops everybody's.
 ##   godot --headless --path game --script res://tools/check_race_planner.gd
 ## Prints "check_race_planner: OK (...)" or the problems (exit 1).
@@ -57,7 +57,7 @@ const RaceSession := preload("res://scripts/race_session.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
-const HALINA := "Pani Halina"
+const DŻONY := "Dżony z Targówka"
 const SLOIK := "Słoik z Radomia"
 const MIKE := "Mordor Mike"
 ## The plan's clock against the race as driven on clear roads (a share of the race).
@@ -182,27 +182,27 @@ func _delay() -> void:
 		var stats := Ladder.racer(i)
 		_expect(stats.has("knows") and stats.has("caution") and float(stats["knows"]) >= 0.0 and float(stats["knows"]) <= 1.0 and float(stats["caution"]) >= 0.0,
 				"racer %d has `knows` (0 to 1) and `caution`" % i)
-	_expect(Ladder.FIRST_RACER.has("knows") and Ladder.FIRST_RACER.has("caution"), "Halina's gentle day has `knows` and `caution`")
+	_expect(Ladder.FIRST_RACER.has("knows") and Ladder.FIRST_RACER.has("caution"), "Dżony's gentle day has `knows` and `caution`")
 	_notes.append("traffic delay %.1f s on %d m with no way past in Busy traffic" % [Traffic.race_delay(_graph, alone, v, 1.0), roundi(_graph.e_s1[alone] - _graph.e_s0[alone])])
 
 
 func _plans() -> void:
-	var at := _start(HALINA)
+	var at := _start(DŻONY)
 	var e: int = at[0]
 	var s: float = at[2]
-	var plan := _plan(HALINA)
+	var plan := _plan(DŻONY)
 	var clock := plan.left(e, s, 0.0)
-	_expect(clock < INF and clock > 30.0, "Halina's plan knows a way from Tamka (%.1f s)" % clock)
+	_expect(clock < INF and clock > 30.0, "Dżony's plan knows a way from Tamka (%.1f s)" % clock)
 	var route := plan.route(e, s)
 	_expect(_graph.e_b[route[route.size() - 1]] == at[3], "the plan's way ends at the finish")
 	var mike := _plan(MIKE)
 	var mike_at := _start(MIKE)
-	_expect(mike.left(mike_at[0], mike_at[2], 0.0) < clock * 0.85, "Mike's plan is quicker than Halina's (%.1f s, %.1f s)" % [mike.left(mike_at[0], mike_at[2], 0.0), clock])
+	_expect(mike.left(mike_at[0], mike_at[2], 0.0) < clock * 0.85, "Mike's plan is quicker than Dżony's (%.1f s, %.1f s)" % [mike.left(mike_at[0], mike_at[2], 0.0), clock])
 
 	# The town's traffic in the plan.
-	var blind := _plan(HALINA, 1.0, {"knows": 0.0})
+	var blind := _plan(DŻONY, 1.0, {"knows": 0.0})
 	_expect(absf(blind.left(e, s, 0.0) - clock) < 0.001, "a racer that knows nothing of the traffic plans as on clear roads (%.2f s, %.2f s)" % [blind.left(e, s, 0.0), clock])
-	var busy := _plan(HALINA, 1.0, {"knows": 1.0, "caution": 0.0})
+	var busy := _plan(DŻONY, 1.0, {"knows": 1.0, "caution": 0.0})
 	var busy_clock := busy.left(e, s, 0.0)
 	# Its clear way's cost in that traffic: the clock on clear roads and each street's delay.
 	var same_way := clock
@@ -210,9 +210,9 @@ func _plans() -> void:
 		same_way += Traffic.race_delay(_graph, route[k], plan.speed(route[k]), 1.0)
 	_expect(busy_clock > clock + 5.0, "a racer that knows the traffic gives the race more seconds in Busy traffic (%.1f s, clear %.1f s)" % [busy_clock, clock])
 	_expect(busy_clock <= same_way + 0.5, "... and never more than its clear way costs in that traffic (%.1f s, %.1f s)" % [busy_clock, same_way])
-	var careful := _plan(HALINA, 1.0, {"knows": 1.0, "caution": 1.0})
+	var careful := _plan(DŻONY, 1.0, {"knows": 1.0, "caution": 1.0})
 	_expect(careful.left(e, s, 0.0) >= busy_clock - 0.001, "caution never makes a plan quicker (%.1f s, %.1f s)" % [careful.left(e, s, 0.0), busy_clock])
-	var low := _plan(HALINA, 0.22, {"knows": 1.0, "caution": 0.0})
+	var low := _plan(DŻONY, 0.22, {"knows": 1.0, "caution": 0.0})
 	_expect(low.left(e, s, 0.0) > clock and low.left(e, s, 0.0) < busy_clock, "Low traffic costs the plan less than Busy (%.1f s)" % low.left(e, s, 0.0))
 
 	# A street shut: news once, the new way round it, no quicker.
@@ -223,7 +223,7 @@ func _plans() -> void:
 			break
 	_expect(shut >= 0, "the way has a street to shut")
 	if shut >= 0:
-		var other := _plan(HALINA)
+		var other := _plan(DŻONY)
 		_expect(other.block(PackedInt32Array([shut])), "shutting a street is news to the plan")
 		_expect(not other.block(PackedInt32Array([shut])), "... once")
 		var round := other.route(e, s)
@@ -233,19 +233,19 @@ func _plans() -> void:
 		_expect(other.searches == 2, "one more search for the shut street (%d)" % other.searches)
 
 	# In slices, and the whole map: the same way and time as at once.
-	var sliced := _plan(HALINA)
+	var sliced := _plan(DŻONY)
 	var slices := 0
 	while not sliced.step(e, Traffic.PLAN_SLICE) and slices < 100000:
 		slices += 1
 	_expect(slices > 0 and slices < 100000, "a plan is searched in slices (%d of %d states)" % [slices, Traffic.PLAN_SLICE])
 	_expect(sliced.choose(e, s, 0.0) == plan.choose(e, s, 0.0) and absf(sliced.chosen_time - plan.chosen_time) < 0.001, "the search in slices chooses the same way and time")
-	var whole := _plan(HALINA)
+	var whole := _plan(DŻONY)
 	var works := 0
 	while not whole.work(5000) and works < 10000:
 		works += 1
 	_expect(whole.work(1), "the search of the whole map ends")
 	_expect(whole.choose(e, s, 0.0) == plan.choose(e, s, 0.0) and absf(whole.chosen_time - plan.chosen_time) < 0.001, "... on the same way and time")
-	_notes.append("Halina's plan %.0f s on clear roads, %.0f s in Busy traffic, in %d slices" % [clock, busy_clock, slices + 1])
+	_notes.append("Dżony's plan %.0f s on clear roads, %.0f s in Busy traffic, in %d slices" % [clock, busy_clock, slices + 1])
 
 
 func _wrong_and_tight() -> void:
@@ -299,21 +299,21 @@ func _race(name: String, over := {}) -> Dictionary:
 
 func _races() -> void:
 	# The plan's clock against the race as driven.
-	var clear := _race(HALINA)
+	var clear := _race(DŻONY)
 	if clear.has("error"):
 		return
-	_expect(clear["finished"], "Halina finishes on clear roads")
-	_expect(absf(float(clear["plan_s"]) / float(clear["time"]) - 1.0) <= CLOCK, "Halina's plan gives the race %.1f s, she drives it in %.1f s (within %d %%)" % [clear["plan_s"], clear["time"], roundi(CLOCK * 100.0)])
+	_expect(clear["finished"], "Dżony finishes on clear roads")
+	_expect(absf(float(clear["plan_s"]) / float(clear["time"]) - 1.0) <= CLOCK, "Dżony's plan gives the race %.1f s, she drives it in %.1f s (within %d %%)" % [clear["plan_s"], clear["time"], roundi(CLOCK * 100.0)])
 	var fast := _race(MIKE)
 	_expect(fast["finished"] and absf(float(fast["plan_s"]) / float(fast["time"]) - 1.0) <= CLOCK, "Mike's plan gives the race %.1f s, he drives it in %.1f s (within %d %%)" % [fast["plan_s"], fast["time"], roundi(CLOCK * 100.0)])
 	var edges := PackedInt32Array(clear["edges"])
 
 	# A wall across a one-way street (the bench's own): backwards out to the junction behind.
-	var spec := {"rival": HALINA, "tuning": "ladder", "start": RaceBench.STARTS["tamka"], "start_name": "tamka", "situation": "blocked", "player": "none"}
+	var spec := {"rival": DŻONY, "tuning": "ladder", "start": RaceBench.STARTS["tamka"], "start_name": "tamka", "situation": "blocked", "player": "none"}
 	var wall: Dictionary = _bench.plan_wall(spec, edges)
 	_expect(not wall.is_empty() and _graph.e_reverse[int(wall.get("edge", 0))] < 0, "the bench's wall stands in a one-way street")
 	if not wall.is_empty():
-		var r := _race(HALINA, {"situation": "blocked", "wall": wall})
+		var r := _race(DŻONY, {"situation": "blocked", "wall": wall})
 		_turned(r, int(wall["edge"]), "a wall in a one-way street (%s)" % wall["street"])
 		_expect((3 in r["back"] or 4 in r["back"]) and not 5 in r["back"], "... she backs out to the junction behind (states %s)" % [r["back"]])
 
@@ -330,7 +330,7 @@ func _races() -> void:
 		var rev := _graph.e_reverse[two]
 		var here := {"edge": two, "s": (_graph.e_s0[two] + _graph.e_s1[two]) * 0.5, "street": _graph.e_name[two],
 				"base_m": float(clear["route_m"]), "alt_m": float(clear["route_m"]), "turn_m": float(clear["route_m"])}
-		var r := _race(HALINA, {"situation": "blocked", "wall": here})
+		var r := _race(DŻONY, {"situation": "blocked", "wall": here})
 		_turned(r, two, "a wall in a two-way street (%s)" % _graph.e_name[two])
 		_expect(5 in r["back"] and not 3 in r["back"], "... she turns round in the street (states %s)" % [r["back"]])
 		var driven := PackedInt32Array(r["edges"])
@@ -339,18 +339,18 @@ func _races() -> void:
 		_notes.append("a U-turn on %s, home in %.0f s" % [_graph.e_name[two], r["time"]])
 
 	# The player's car stopped in her only lane, the first race: she turns back and comes home.
-	var boxed := _race(HALINA, {"tuning": "first", "player": "stopped"})
+	var boxed := _race(DŻONY, {"tuning": "first", "player": "stopped"})
 	_expect(boxed["finished"], "behind the player's stopped car in the first race she comes home (%.0f s)" % boxed["time"])
 	_expect(int(boxed["turned_back"]) >= 1 and int(boxed["overlaps"]) == 0 and int(boxed["jumps_seen"]) == 0,
 			"... by turning back, through no car (turned back %d, through %d cars, put elsewhere %d times)" % [boxed["turned_back"], boxed["overlaps"], boxed["jumps_seen"]])
 
 	# Out of the town's cars: the view far from the race, no cars on the road, and Busy traffic
 	# owed street by street.
-	var alone := _race(HALINA, {"view": FAR_VIEW})
-	var away := _race(HALINA, {"view": FAR_VIEW, "traffic": 3})
+	var alone := _race(DŻONY, {"view": FAR_VIEW})
+	var away := _race(DŻONY, {"view": FAR_VIEW, "traffic": 3})
 	if alone["finished"] and away["finished"]:
 		var owed := 0.0
-		var share := float(RaceSession.race_stats(Ladder.rung_of(HALINA))["share"])
+		var share := float(RaceSession.race_stats(Ladder.rung_of(DŻONY))["share"])
 		var driven := PackedInt32Array(away["edges"])
 		for k in range(1, driven.size()):
 			owed += Traffic.race_delay(_graph, driven[k], minf(RaceBench.PLAYER_TOP, Traffic.RACE_CLASS_TOP[_graph.e_class[driven[k]]]) * share, 1.0)
@@ -367,9 +367,9 @@ func _races() -> void:
 	# A lane held: the first race from Leszczyńska, where the slow test player starts in front
 	# and the road has two lanes after 100 m.
 	var lanes := {"tuning": "first", "start": RaceBench.STARTS["leszczynska"], "start_name": "leszczynska"}
-	var free := _race(HALINA, lanes)
+	var free := _race(DŻONY, lanes)
 	lanes["player"] = "slow"
-	var slow := _race(HALINA, lanes)
+	var slow := _race(DŻONY, lanes)
 	if free["finished"] and slow["finished"]:
 		var moved := (float(slow["time"]) - float(slow["hold_s"])) / maxf(float(free["time"]) - float(free["hold_s"]), 1.0) - 1.0
 		_expect(moved <= RaceBench.INDEPENDENCE, "behind the slow player on two lanes she moves over and is past: %.1f s against %.1f s alone (%+.0f %%, at most %d %%)" % [
@@ -377,7 +377,7 @@ func _races() -> void:
 		_notes.append("past the slow player on two lanes, %+.0f %%" % (moved * 100.0))
 	else:
 		_expect(false, "she finishes the first race from Leszczyńska (alone %s, with the slow player %s)" % [free["finished"], slow["finished"]])
-	_notes.append("clock %+.0f %% (Halina), %+.0f %% (Mike)" % [(float(clear["plan_s"]) / float(clear["time"]) - 1.0) * 100.0, (float(fast["plan_s"]) / float(fast["time"]) - 1.0) * 100.0])
+	_notes.append("clock %+.0f %% (Dżony), %+.0f %% (Mike)" % [(float(clear["plan_s"]) / float(clear["time"]) - 1.0) * 100.0, (float(fast["plan_s"]) / float(fast["time"]) - 1.0) * 100.0])
 
 
 ## A race `r` with a wall on edge `wall`: home by another way, having turned back, through no car.
@@ -408,7 +408,7 @@ func _lane_gap(e: int, s: float, at: Vector2, far := false) -> Array:
 	return [best, lane]
 
 
-## A racer alone on the road: Halina on lane `lane` of edge e at s with `plan` (and its metres
+## A racer alone on the road: Dżony on lane `lane` of edge e at s with `plan` (and its metres
 ## `dist`) to finish `fin`, driven until she is home, leaves the street or `most` s pass:
 ## [home, the s she is at, her metres from the finish's point].
 func _drive(fin: Dictionary, plan: RacePlanner.Plan, dist: PackedFloat32Array, e: int, lane: int, s: float, most: float) -> Array:
@@ -423,8 +423,8 @@ func _drive(fin: Dictionary, plan: RacePlanner.Plan, dist: PackedFloat32Array, e
 	traffic.spawning = false
 	var body := Node3D.new()
 	traffic.add_child(body)
-	var d = traffic.add_node_driver(body, Rivals.RIVALS[RaceBench.rival_index(HALINA)]["size"], e, lane, s)
-	RaceSession.arm_racer(d, RaceSession.race_stats(Ladder.rung_of(HALINA), false, 0.0), Ladder.pace(Ladder.rung_of(HALINA)), RaceBench.PLAYER_TOP, {}, 1)
+	var d = traffic.add_node_driver(body, Rivals.RIVALS[RaceBench.rival_index(DŻONY)]["size"], e, lane, s)
+	RaceSession.arm_racer(d, RaceSession.race_stats(Ladder.rung_of(DŻONY), false, 0.0), Ladder.pace(Ladder.rung_of(DŻONY)), RaceBench.PLAYER_TOP, {}, 1)
 	traffic.race_to(d, fin["node"], dist, plan)
 	var t := 0.0
 	while t < most and not d.arrived and d.edge == e and not d.in_conn:
@@ -468,12 +468,12 @@ func _care() -> void:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	traffic.spawning = false
-	var size: Vector3 = Rivals.RIVALS[RaceBench.rival_index(HALINA)]["size"]
+	var size: Vector3 = Rivals.RIVALS[RaceBench.rival_index(DŻONY)]["size"]
 	var body := Node3D.new()
 	traffic.add_child(body)
 	var d = traffic.add_node_driver(body, size, e, 0, 20.0)
 	var took := PackedStringArray()
-	for name: String in ["Seba z Pragi", "Bulwar Bartek", HALINA]:
+	for name: String in ["Seba z Pragi", "Bulwar Bartek", DŻONY]:
 		var dare: float = Ladder.racer(Ladder.rung_of(name))["dare"]
 		d.race_dare = dare
 		var margin: float = Traffic.PASS_MARGIN * dare
@@ -491,7 +491,7 @@ func _care() -> void:
 		traffic.remove(o)
 		other.free()
 	_expect(took == PackedStringArray(["Seba z Pragi", "Bulwar Bartek"]), "with a car %d m off the pass is taken by %s, not by Seba and Bartek alone" % [int(CARE_GAP), ", ".join(took)])
-	_notes.append("dare: a car %d m off stops Halina's pass, not Seba's or Bartek's" % int(CARE_GAP))
+	_notes.append("dare: a car %d m off stops Dżony's pass, not Seba's or Bartek's" % int(CARE_GAP))
 	traffic.free()
 	cam.free()
 
@@ -505,9 +505,9 @@ func _circle() -> void:
 	# plan made for the circle is the plan to the junction, state for state.
 	var home: Dictionary = _bench.finish(RaceBench.FINISH)
 	_expect(home["ends"].is_empty(), "no other road runs through the circle at %s (%d)" % [RaceBench.FINISH, home["ends"].size()])
-	var at := _start(HALINA)
-	var plain := _plan(HALINA)
-	var same: RacePlanner.Plan = planner.plan(at[3], _stats(HALINA), top, _bench.links_of(HALINA)[0], 0.0, PackedInt32Array(), home["at"], radius)
+	var at := _start(DŻONY)
+	var plain := _plan(DŻONY)
+	var same: RacePlanner.Plan = planner.plan(at[3], _stats(DŻONY), top, _bench.links_of(DŻONY)[0], 0.0, PackedInt32Array(), home["at"], radius)
 	_expect(same.left(at[0], at[2], 0.0) == plain.left(at[0], at[2], 0.0) and same.settled == plain.settled,
 			"... so the plan to its circle is the plan to its junction (%.3f s in %d states, %.3f s in %d)" % [same.left(at[0], at[2], 0.0), same.settled, plain.left(at[0], at[2], 0.0), plain.settled])
 
@@ -555,8 +555,8 @@ func _circle() -> void:
 		return
 	var e0: int = places["rival"][0]
 	var s0: float = places["rival"][2]
-	var circle: RacePlanner.Plan = planner.plan(node, _stats(HALINA), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
-	var junction: RacePlanner.Plan = planner.plan(node, _stats(HALINA), top)
+	var circle: RacePlanner.Plan = planner.plan(node, _stats(DŻONY), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
+	var junction: RacePlanner.Plan = planner.plan(node, _stats(DŻONY), top)
 	var t_c := circle.left(e0, s0, 0.0)
 	var t_j := junction.left(e0, s0, 0.0)
 	_expect(t_c < t_j - CIRCLE_GAIN, "from Marszałkowska the plan to the Palace's circle is the quicker by %d s or more (%.1f s, %.1f s to the junction)" % [roundi(CIRCLE_GAIN), t_c, t_j])
@@ -612,7 +612,7 @@ func _circle() -> void:
 	_expect(merged[node].size() == 2 + 2 * ends.size() and merged[node][0] == 8.0 and own[node].size() == 2, "the circle's links come after the racer's own, which stay as they were")
 
 	# A road through the circle shut to the racer: no finish, and no link for its metres.
-	var shut: RacePlanner.Plan = planner.plan(node, _stats(HALINA), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
+	var shut: RacePlanner.Plan = planner.plan(node, _stats(DŻONY), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
 	_expect(shut.block(PackedInt32Array([f])), "shutting the road through the circle is news to the plan")
 	_expect(not shut.ends_on(f, before) and shut.end_of(f).x == INF, "... and it is no finish for that racer")
 	_expect(shut.left(e0, s0, 0.0) >= t_c - 0.001, "... whose plan is no quicker for it (%.1f s, %.1f s)" % [shut.left(e0, s0, 0.0), t_c])
@@ -693,7 +693,7 @@ func _circle() -> void:
 				to_circle[last["from"]], best_c, to_junction[last["from"]], best_j])
 
 	# The race itself, as the whole game ran it: the guided first race from Marszałkowska.
-	var spec := {"rival": HALINA, "tuning": "first", "start": RaceBench.STARTS[RaceBench.PALACE_START], "start_name": RaceBench.PALACE_START,
+	var spec := {"rival": DŻONY, "tuning": "first", "start": RaceBench.STARTS[RaceBench.PALACE_START], "start_name": RaceBench.PALACE_START,
 			"finish": RaceBench.PALACE, "situation": "clear", "player": "none"}
 	var clear: Dictionary = _bench.race(spec)
 	_expect(not clear.has("error") and clear["finished"], "the first race to the Palace runs and she comes home (%s)" % clear.get("error", ""))

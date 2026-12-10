@@ -15,7 +15,7 @@ const ALIAS := {"kuba": "kuba_padel", "bogdan": "bogdan_tenis", "sierzant": "sie
 		"mistrz": "pan_dymek", "taksiarz": "taksiarz_zbyszek", "sloik": "sloik", "mordor": "mordor_mike", "trener": "trener_dominik", "dj": "club_dj",
 		"bartek": "bartek_padel", "posterunkowy": "kacper", "zbyszek": "pan_zbyszek",
 		"kebabulo": "mrozulo", "barman": "barman_kuba"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
-## First words that are not a name on their own: the file key is this word and the next ("Pani Halina" ->
+## First words that are not a name on their own: the file key is this word and the next ("Dżony z Targówka" ->
 ## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek, "Dr Bernard" -> dr_bernard,
 ## "Lord Hector" -> lord_hector; the Łuber passengers' faces, 2026-11-27).
 const TITLES := ["pan", "pani", "bulwar", "dr", "lord"]
