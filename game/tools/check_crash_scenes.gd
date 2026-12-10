@@ -46,6 +46,7 @@ func _run() -> void:
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
 	_check_route_heading()
+	_check_van_leg()
 	_check_spots(g, digest)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
@@ -132,6 +133,21 @@ func _check_route_heading() -> void:
 		problems.append("route_heading without a route is not the heading")
 	if CrashScenes.route_heading(at, Vector3(105.0, 0.0, 100.0), fb) != fb:
 		problems.append("route_heading with the guide point on the car is not the heading")
+
+
+## Fun drives lane B: the van comes on a long leg, once per goal.
+func _check_van_leg() -> void:
+	var g := Vector2(500.0, 500.0)
+	if not CrashScenes.long_leg(1500.0, g, Vector2.INF):
+		problems.append("a 1.5 km leg got no van")
+	if CrashScenes.long_leg(400.0, g, Vector2.INF):
+		problems.append("a 400 m leg got a van")
+	if CrashScenes.long_leg(1500.0, Vector2.INF, Vector2.INF):
+		problems.append("no goal got a van")
+	if CrashScenes.long_leg(1500.0, g, g):
+		problems.append("the same leg got a second van")
+	if not CrashScenes.long_leg(1500.0, Vector2(900.0, 100.0), g):
+		problems.append("a new goal got no van")
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
