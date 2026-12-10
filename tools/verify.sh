@@ -1880,6 +1880,8 @@ for s in $want; do
 		# The night clock (night build plan 1, B4): the lit shares by the hour and the weekday, no window rule without it (no map; CI too).
 		# F's night reel 2026-12-07: wet bridge decks, one deck decode, no puddles or mirrors under or on a deck (source only; CI too).
 		decksurface) check decksurface '^check_deck_surface:' --script res://tools/check_deck_surface.gd ;;
+		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
+		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
