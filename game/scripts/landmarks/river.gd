@@ -722,6 +722,94 @@ func _find_powisle_towers() -> void:
 	_add_site("powisle_towers", zone)
 
 
+# --- Most Poniatowskiego's gate at Kruczkowskiego (F's reel ask, 2026-12-10; build-20 row M3) ------
+
+## The viaduct's third gate (1904-1914, the same hand as the river and Powiśle towers), where the
+## deck crosses Kruczkowskiego / Al. 3 Maja on its big concrete arch. Shape from the 3D Tiles
+## orbits (Cesium, refs/poniatowski_kruczk/3dtiles) and street photos (Mapillary 2019-2025,
+## refs/poniatowski_kruczk/street, refs/poniatowski 17 and 19): on the south edge two tall
+## stone towers rising from the street past the deck, one at each side of the arch, each with an
+## arcaded wing along the deck; on the north edge two crenellated arcade pavilions on the deck.
+## Under the deck every one stands on a stone pier with round-arched portals and windows.
+## OpenStreetMap draws the four as plain 10.9 m houses (buildings 3484-3486, 5477: 13.7 x 2.9 m
+## strips along the deck's edges); this site replaces them on their footprints.
+## [centre, side (-1 north, +1 south), tower end (+1 east, -1 west, 0 a pavilion)]
+const KRT_PARTS := [[Vector2(453.28, 8.15), -1.0, 0.0], [Vector2(461.85, 33.58), 1.0, 1.0],
+		[Vector2(488.98, -4.1), -1.0, 0.0], [Vector2(497.6, 21.75), 1.0, -1.0]]
+const KRT_AXIS := Vector2(0.9493, -0.3144)   # along the deck, east (the outlines' long edges)
+const KRT_HALF := Vector2(6.85, 1.45)        # the outlines' half length and half depth
+const KRT_TOWER := 3.1                       # a tower's half width
+const KRT_OUT := 1.3                         # the tower and the pavilions stand this far out past the outline
+const KRT_STONE := Color("#e3dccb")          # the piers' render, a shade cooler than the shafts (photo 19, Mapillary 2025)
+
+
+func _find_kruczk_towers() -> void:
+	var zone: Array = []
+	_a = KRT_AXIS
+	for part: Array in KRT_PARTS:
+		_o = part[0]
+		_b = Vector2(-_a.y, _a.x) * float(part[1])
+		zone.append(_rect(0.0, KRT_OUT * 0.5, KRT_HALF.x + 0.6, KRT_HALF.y + KRT_OUT * 0.5 + 0.6))
+	_add_site("kruczk_towers", zone)
+
+
+func _build_kruczk_towers(_site: Dictionary) -> void:
+	for part: Array in KRT_PARTS:
+		var c: Vector2 = part[0]
+		var side: float = part[1]
+		var end: float = part[2]
+		_a = KRT_AXIS
+		_b = Vector2(-_a.y, _a.x) * side   # +v away from the deck
+		_o = c + _b * (KRT_OUT * 0.5)
+		var hv := KRT_HALF.y + KRT_OUT * 0.5
+		var d := _pwt_walk(c, side, KRT_HALF.y)
+		_g = _ground_under(_rect(0.0, 0.0, KRT_HALF.x, hv))
+		if end == 0.0:
+			_pwt_arcade(KRT_HALF.x, hv, _g, d)
+			_krt_pier(KRT_HALF.x, hv, _g, d)
+			continue
+		# The tower at the arch's end of the outline, its wing (a shorter arcade) behind it.
+		var tu := end * (KRT_HALF.x - KRT_TOWER)
+		var wing := KRT_HALF.x - KRT_TOWER
+		var c0 := _o
+		_o = c0 + _a * tu + _b * (KRT_TOWER - hv)
+		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
+		_pwt_tower(KRT_TOWER, _g, d, false)
+		_o = c0 - _a * (end * KRT_TOWER)
+		_pwt_arcade(wing, hv, _g, d)
+		_krt_pier(wing, hv, _g, d)
+
+
+## The stone pier under a pavilion or tower, from the street to the walk (frame set by the
+## caller, +v away from the deck): round-arched portals on the outer face and on the ends over the
+## street, a row of small arched windows over them, rusticated bands (photos 17, 19).
+func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
+	var tall := d - g
+	if tall < 4.0:
+		return
+	_lbox(0.0, 0.0, hu + 0.32, hv + 0.32, g - 0.5, d + 0.3, KRT_STONE.darkened(0.1), M_STONE)
+	for y: float in [g + 1.0, g + tall * 0.55]:
+		_lbox(0.0, 0.0, hu + 0.4, hv + 0.4, y, y + 0.3, KRT_STONE.darkened(0.2), M_STONE)
+	var portal := minf(1.5, hu * 0.3)
+	for f in 3:
+		var nu: float = [0.0, 1.0, -1.0][f]
+		var nv: float = [1.0, 0.0, 0.0][f]
+		var out := _a * nu + _b * nv
+		var along := Vector2(-out.y, out.x)
+		var half := hu if nu == 0.0 else hv
+		var face := _w(nu * (hu + 0.32), nv * (hv + 0.32))
+		var n := 1 if half < 3.0 else 3
+		for k in n:
+			var at := face + along * ((k - (n - 1) * 0.5) * (2.0 * half / n))
+			if k == (n - 1) / 2:
+				_arch_panel(at, along, out, portal, g, g + minf(tall * 0.5, 4.2), PT_DARK, 0.04, M_STONE)
+			else:
+				_arch_panel(at, along, out, 0.55, g + 1.6, g + 3.2, PT_GLASS, 0.04, M_PAVILION)
+			if tall > 7.0:
+				_arch_panel(at, along, out, 0.35, g + tall * 0.62, g + tall * 0.62 + 1.1, PT_DARK, 0.04, M_STONE)
+	_collide_span(_rect(0.0, 0.0, hu + 0.3, hv + 0.3), g - 1.0, d)
+
+
 ## The walk's height by a tower or pavilion: the highest ground or deck a few metres from it
 ## towards the road (side = +1 when the road lies north of it).
 func _pwt_walk(c: Vector2, side: float, reach: float) -> float:

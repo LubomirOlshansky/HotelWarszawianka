@@ -603,7 +603,7 @@ const POW_FASCIA := Color("#6e3a2c")   # the edge band's red-brown (F's still)
 var _pow_twist := 1.0          # +1 or -1: which pair of the roof's corners stands up (_pow_upper)
 const POW_INSET := 1.6         # the glass hall's set-back under the roof's edges
 const POW_GRID := 10
-const POW_LOW_R := 14.6        # the saucer's radius (the Mac photo check: it overhangs the drum about twice)
+const POW_LOW_R := 10.6        # the saucer's radius: its OSM roof outline, confirmed on the 3D Tiles top view (2026-12-10; was 14.6)
 const POW_DRUM_H := 3.4
 const POW_RIM := 4.5           # the saucer's rim over the floor
 const POW_DISH := 0.8          # how far its middle dips under the rim
@@ -636,16 +636,21 @@ const POW_RIBS := 16           # the top's radial seams (F's archive photo), the
 const POW_RIB_W := 0.22
 const POW_RIB := Color("#c9c6bd")
 const POW_DRAIN_R := 0.75      # the round drain in the dish's middle
-const POW_LETTER_W := 1.05     # one letter box: width, depth, height, the gap between two
-const POW_LETTER_D := 0.32
-const POW_LETTER_H := 1.75
-const POW_LETTER_GAP := 0.18
+# F's reel ask (2026-12-10, his dusk photo and the 3D Tiles orbit): free-standing gold channel
+# letters on posts over the rim, no box behind them, about 1.9 m tall.
+const POW_LETTER_W := 1.1      # one letter: width, the strokes' depth, height, the gap between two
+const POW_LETTER_D := 0.24
+const POW_LETTER_H := 1.9
+const POW_LETTER_GAP := 0.14
 const POW_SPACE_W := 1.0       # between WARSZAWA and POWIŚLE
 const POW_RAIL_H := 0.35       # the steel rail the boxes stand on, over the rim's top
-const POW_BOX := Color("#22302f")          # the boxes: dark teal-black (the photos)
-const POW_TUBE := Color(1.0, 0.84, 0.3)    # the tubes by day; lit at night (M_LAMP)
+const POW_TUBE := Color("#f0bf3c")         # the letters' gold faces (M_LAMP: lit at night)
+const POW_TOP := Color("#8b8a86")          # the saucer's top: weathered grey membrane (3D Tiles)
+const POW_UNDER := Color("#ecebe6")        # its underside: white (the street photos)
+const POW_DOWNLIGHT := Color(1.0, 0.86, 0.62)   # the spots set in the underside
+const POW_POSTER := [Color("#d8442f"), Color("#2f6fb3"), Color("#efc541")]
 const POW_POSTS := [-22.0, 0.0, 22.0]    # the festoons' posts over the deck chairs (degrees)
-const POW_POST_R := 22.4
+const POW_POST_R := 18.6
 const POW_SLING := Color("#e8682a")        # the deck chairs' orange canvas, a white band across it
 const POW_SLING_BAND := Color("#f1ece2")
 const POW_TABLE_TOP := Color("#d9d2c4")
@@ -918,9 +923,9 @@ func _pow_lower() -> void:
 			if nt.y < 0.0:
 				nt = -nt
 			if r0 == 0.0:
-				_tri(q[0], q[1], q[2], nt, POW_WHITE.darkened(0.04), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+				_tri(q[0], q[1], q[2], nt, POW_TOP.darkened(0.06 * (1.0 - r0)), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 			else:
-				_quad(q[0], q[1], q[2], q[3], nt, POW_WHITE.darkened(0.04))
+				_quad(q[0], q[1], q[2], q[3], nt, POW_TOP.darkened(0.06 * (1.0 - r0)))
 	# The top's ribs (F's archive photo, 2026-11-06): radial seams from the round drain in the
 	# middle out to the rim, raised a little over the dish, following its rings; the drain dark.
 	var dish := func(t: float) -> float:
@@ -985,7 +990,9 @@ func _pow_lower() -> void:
 			var mid := (d0 + d1).normalized()
 			var nrm := Vector3(mid.x * (yb - ya), -(rb - ra), mid.y * (yb - ya)).normalized()
 			_quad(Vector3(a.x, yb, a.y), Vector3(b.x, yb, b.y), Vector3(b2.x, ya, b2.y), Vector3(a2.x, ya, a2.y), nrm,
-					POW_GREY.lightened(0.25 + 0.1 * j))
+					POW_UNDER.darkened(0.14 - 0.05 * j))
+	_pow_downlights(g, top_y)
+	_pow_front(c, g)
 	# The letters on the rim, the bulbs round its edge and out over the terrace, the terrace, the stage.
 	_pow_letters(top_y)
 	_pow_bulbs(top_y - POW_EDGE)
@@ -995,6 +1002,39 @@ func _pow_lower() -> void:
 	_no_roof = keep
 	_collide(drum)
 	_collide(plan["stage"])
+
+
+## The spots set in the saucer's white underside (F's dusk photo: a ring of small lights over the
+## terrace), two rings facing down, lit at night (M_LAMP), pale discs by day.
+func _pow_downlights(g: float, top_y: float) -> void:
+	var c := POW_LOW_C
+	var rise := top_y - POW_EDGE - g - POW_DRUM_H
+	_mode = M_LAMP
+	for ring: Array in [[0.25, 12], [0.62, 24]]:
+		var t: float = ring[0]
+		var n: int = ring[1]
+		var r := lerpf(POW_DRUM_R, POW_LOW_R, t)
+		var y := g + POW_DRUM_H + rise * (1.0 - (1.0 - t) * (1.0 - t)) - 0.06
+		for k in n:
+			var p := c + Vector2.from_angle(TAU * (k + 0.5) / n) * r
+			var h := 0.13
+			_quad(Vector3(p.x - h, y, p.y + h), Vector3(p.x + h, y, p.y + h), Vector3(p.x + h, y, p.y - h),
+					Vector3(p.x - h, y, p.y - h), Vector3.DOWN, POW_DOWNLIGHT)
+	_mode = M_STONE
+
+
+## The glazed ground floor's front (the street photos): the double door towards Kruczkowskiego in
+## a dark frame, and posters on the glass round the drum.
+func _pow_front(c: Vector2, g: float) -> void:
+	var door := Vector2.from_angle(deg_to_rad(10.0))
+	_pow_box(c + door * (POW_DRUM_R + 0.04), door, 0.06, 1.0, g, g + 2.5, POW_DARK, POW_DARK)
+	_pow_box(c + door * (POW_DRUM_R + 0.08), door, 0.04, 0.85, g + 0.05, g + 2.35, POW_GLASS.darkened(0.35), POW_DARK)
+	var k := 0
+	for deg: float in [38.0, -28.0, 75.0, 140.0, -120.0]:
+		var d := Vector2.from_angle(deg_to_rad(deg))
+		var col: Color = POW_POSTER[k % POW_POSTER.size()]
+		_pow_box(c + d * (POW_DRUM_R + 0.03), d, 0.02, 0.45, g + 0.6, g + 1.9, col, col)
+		k += 1
 
 
 func _pow_ring(c: Vector2, r: float) -> PackedVector2Array:
@@ -1031,18 +1071,17 @@ func _pow_letters(top_y: float) -> void:
 		var d := Vector2.from_angle(phi)
 		var p := c + d * r
 		var y0 := top_y + POW_RAIL_H
-		_pow_box(p, d, POW_LETTER_D * 0.5, POW_LETTER_W * 0.5, y0, y0 + POW_LETTER_H, POW_BOX, POW_BOX.lightened(0.08))
-		# Its two legs down to the rim.
+		# Its two legs down to the rim (the letters stand free: no box behind them).
 		var e := Vector2(-d.y, d.x)
 		for side: float in [-1.0, 1.0]:
 			var f := p + e * (side * POW_LETTER_W * 0.32)
-			_beam(Vector3(f.x, top_y - 0.05, f.y), Vector3(f.x, y0 + 0.02, f.y), 0.07, POW_DARK, false)
+			_beam(Vector3(f.x, top_y - 0.05, f.y), Vector3(f.x, y0 + POW_LETTER_H - 0.25, f.y), 0.05, POW_DARK, false)
 		rail.append(Vector3(p.x, top_y + POW_RAIL_H * 0.5, p.y))
 		# The strokes: the glyph's horizontal and vertical runs as tubes, odd pixels as dots.
 		var px := (POW_LETTER_H - 0.4) / 9.0
 		var right := Vector2(d.y, -d.x)  # the reader's right, facing the box
 		var gw := _pow_glyph_w(ch)
-		var face := p + d * (POW_LETTER_D * 0.5 + 0.1)
+		var face := p + d * (POW_LETTER_D * 0.5)
 		var bottom := y0 + 0.2 + px * 0.5   # the body's lowest row's centre (row BODY + 6)
 		var lit := {}
 		for q: Vector2i in _pow_glyph(ch):
@@ -1051,7 +1090,7 @@ func _pow_letters(top_y: float) -> void:
 			var w := face + right * ((x - (gw - 1) * 0.5) * px)
 			return Vector3(w.x, bottom + (PixelFont.BODY + 6 - row) * px, w.y)
 		var nrm := Vector3(d.x, 0.0, d.y)
-		var t := px * 0.32
+		var t := px * 0.45
 		var used := {}
 		_mode = M_LAMP
 		for q: Vector2i in lit:
@@ -1060,7 +1099,7 @@ func _pow_letters(top_y: float) -> void:
 				var e2 := q
 				while lit.has(e2 + Vector2i(1, 0)):
 					e2 += Vector2i(1, 0)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e2.x), float(e2.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e2.x), float(e2.y)), right, t, nrm, d)
 				for x in range(q.x, e2.x + 1):
 					used[Vector2i(x, q.y)] = true
 			# Vertical runs from their top.
@@ -1068,12 +1107,12 @@ func _pow_letters(top_y: float) -> void:
 				var e3 := q
 				while lit.has(e3 + Vector2i(0, 1)):
 					e3 += Vector2i(0, 1)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e3.x), float(e3.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e3.x), float(e3.y)), right, t, nrm, d)
 				for y in range(q.y, e3.y + 1):
 					used[Vector2i(q.x, y)] = true
 		for q: Vector2i in lit:
 			if not used.has(q):
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(q.x), float(q.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(q.x), float(q.y)), right, t, nrm, d)
 		_mode = M_STONE
 		# The night's glow over the box: the neon glyph of the same font, its body on the strokes.
 		var k := px / Neon.PIXEL
@@ -1084,19 +1123,17 @@ func _pow_letters(top_y: float) -> void:
 		_beam(rail[i], rail[i + 1], 0.12, POW_DARK, false)
 
 
-## One tube between two stroke ends (a dot when they meet): a flat strip on the letter's face,
-## `t` its half width.
-func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, nrm: Vector3) -> void:
-	var r3 := Vector3(right.x, 0.0, right.y)
-	var up := Vector3.UP
+## One stroke of a channel letter between two stroke ends (a square when they meet): a gold bar
+## `t` its half width, POW_LETTER_D deep behind the face (lit at night: the caller's M_LAMP).
+func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, _nrm: Vector3, d: Vector2) -> void:
+	var lo := minf(a.y, b.y) - t
+	var hi := maxf(a.y, b.y) + t
+	var pa := Vector2(a.x, a.z)
+	var pb := Vector2(b.x, b.z)
+	var m := (pa + pb) * 0.5 - d * (POW_LETTER_D * 0.5)
 	if absf(a.y - b.y) > 1e-4:
-		var lo := a if a.y < b.y else b
-		var hi := b if a.y < b.y else a
-		_quad(lo - up * t - r3 * t, lo - up * t + r3 * t, hi + up * t + r3 * t, hi + up * t - r3 * t, nrm, POW_TUBE)
-	else:
-		var l := a if (a - b).dot(r3) < 0.0 else b
-		var r := b if (a - b).dot(r3) < 0.0 else a
-		_quad(l - r3 * t - up * t, r + r3 * t - up * t, r + r3 * t + up * t, l - r3 * t + up * t, nrm, POW_TUBE)
+		m += d * 0.03   # an upright stands 3 cm proud of the bars it crosses: no shared face plane
+	_pow_box(m, d, POW_LETTER_D * 0.5, absf((pb - pa).dot(right)) * 0.5 + t, lo, hi, POW_TUBE, POW_TUBE.darkened(0.2), M_LAMP)
 
 
 ## Warm bulbs on a wire round the rim's lower edge (sagging between hooks), and three festoons

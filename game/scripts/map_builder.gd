@@ -1171,6 +1171,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_build_lazienkowski(walls)
 	_build_slasko(walls)
 	_build_powisle(walls)
+	_build_kruczk_rail(walls)
 	_build_garage_doors(walls)
 	_build_garage_mouths(walls)
 	barriers.build_guard_rails(walls)
@@ -6317,6 +6318,168 @@ func _build_powisle(st) -> void:
 	_uv2 = Vector2.ZERO
 
 
+## The cross-city line's bridge over Kruczkowskiego by Warszawa Powiśle (F's reel ask and his
+## note on the build-20 M3 sheet, 2026-12-10: "two tunnels"): a masonry viaduct under the four
+## tracks with two arches, one over each of Kruczkowskiego's carriageways (the north-bound one
+## with the cycle path, the south-bound one with the footway), a pier between them and the
+## abutments into the embankment either side (3D Tiles orbits refs/powisle_club, street photos
+## refs/powisle_club/street). The bake gave it a slab on two pairs of thin piers; those are
+## skipped here (`_kruczk_rail_skips`). Frame: KR_O on the bridge's middle, +u along the tracks
+## (east-north-east), +v across them (south-south-east, the club's side).
+const KR_O := Vector2(413.0, -59.6)
+const KR_U := Vector2(0.8, -0.6)
+const KR_SPAN := Vector2(-16.0, 28.5)    ## the faces' ends along u (the deck pieces run -22 to 28.6)
+const KR_HALF := 9.4                     ## the faces across the tracks (v = ±), under the slab's edges
+## The arches [u0, u1] (Kruczkowskiego's carriageways at u -0.5 and 17.7, the cycle path at -5.5,
+## the footway at 24.5): the pier between them u 8.0-10.5.
+const KR_ARCHES: Array[Vector2] = [Vector2(-9.0, 8.0), Vector2(10.5, 27.5)]
+const KR_SPRING := 3.0                   ## the arches spring this far over the road
+const KR_CROWN := 0.9                    ## and keep this much masonry under the slab at the crown
+const KR_STONE := Color("#cdb795")       ## the faces: weathered sandstone-beige (3D Tiles, photos)
+const KR_VAULT := Color("#8d8476")       ## the vaults' soffits, sooty
+const KR_RING := Color("#ddd0b6")        ## the arch rings' paler voussoirs
+
+
+## The rail deck group over the bridge, or -1 when the bake has none there.
+func _kruczk_rail_group() -> int:
+	var probe := KR_O + Vector2(-KR_U.y, KR_U.x) * -5.3
+	for d: Dictionary in _decks:
+		if d["k"] != "rail":
+			continue
+		var pts: PackedVector2Array = d["pts"]
+		for q in pts:
+			if q.distance_to(probe) < 6.0:
+				return int(d["g"])
+	return -1
+
+
+## True for a bake pier the masonry arches replace.
+func _kruczk_rail_skips(c: Vector2) -> bool:
+	var q := c - KR_O
+	var s := q.dot(KR_U)
+	var t := q.dot(Vector2(-KR_U.y, KR_U.x))
+	return s > KR_SPAN.x and s < KR_SPAN.y and absf(t) < KR_HALF + 1.5
+
+
+## The arch's intrados over the road at u, or NAN outside the arches (a segment of a circle
+## from the springing to the crown).
+func _kr_arch_y(u: float, ground: float, soffit: float) -> float:
+	for a: Vector2 in KR_ARCHES:
+		if u < a.x or u > a.y:
+			continue
+		var h := (a.y - a.x) * 0.5
+		var spring := ground + KR_SPRING
+		var rise := maxf(0.5, soffit - KR_CROWN - spring)
+		var r := (h * h + rise * rise) / (2.0 * rise)
+		var x := u - (a.x + a.y) * 0.5
+		return spring + sqrt(maxf(0.0, r * r - x * x)) - (r - rise)
+	return NAN
+
+
+func _build_kruczk_rail(st) -> void:
+	var grp := _kruczk_rail_group()
+	if grp < 0:
+		return
+	_uv2 = Vector2(0.5, -1.0)
+	var u := KR_U
+	var v := Vector2(-u.y, u.x)
+	var at := func(s: float, t: float) -> Vector2:
+		return KR_O + u * s + v * t
+	var soffit := func(s: float) -> float:
+		var p: Vector2 = at.call(s, 0.0)
+		return deck_height(grp, p.x, p.y) - 1.4
+	var ground := func(s: float) -> float:
+		var p: Vector2 = at.call(s, 0.0)
+		return minf(terrain_height(p.x, p.y), terrain_height(p.x + v.x * KR_HALF, p.y + v.y * KR_HALF))
+	var road_g := float(ground.call(-0.5))
+	var road_g2 := float(ground.call(17.7))
+	var step := 1.0
+	var n := int((KR_SPAN.y - KR_SPAN.x) / step)
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(v.x, 0.0, v.y) * side
+		for i in n:
+			var s0 := KR_SPAN.x + i * step
+			var s1 := s0 + step
+			var mid: Vector2 = at.call((s0 + s1) * 0.5, side * KR_HALF)
+			if _in_sector and not _sector_rect.has_point(mid):
+				continue
+			var rg := road_g if s0 < 9.0 else road_g2
+			var top0: float = soffit.call(s0)
+			var top1: float = soffit.call(s1)
+			var a0 := _kr_arch_y(s0, rg, top0)
+			var a1 := _kr_arch_y(s1, rg, top1)
+			var b0: float = a0 if not is_nan(a0) else float(ground.call(s0)) - 0.4
+			var b1: float = a1 if not is_nan(a1) else float(ground.call(s1)) - 0.4
+			if not is_nan(a0) and is_nan(a1):
+				b1 = rg + KR_SPRING
+			if is_nan(a0) and not is_nan(a1):
+				b0 = rg + KR_SPRING
+			if top0 - b0 < 0.05 and top1 - b1 < 0.05:
+				continue
+			var p0: Vector2 = at.call(s0, side * KR_HALF)
+			var p1: Vector2 = at.call(s1, side * KR_HALF)
+			# The face, a cornice band under the slab and the paler ring round each arch.
+			_quad(st, Vector3(p0.x, b0, p0.y), Vector3(p1.x, b1, p1.y), Vector3(p1.x, top1 - 0.6, p1.y),
+					Vector3(p0.x, top0 - 0.6, p0.y), out, KR_STONE)
+			var c0: Vector2 = p0 + v * side * 0.25
+			var c1: Vector2 = p1 + v * side * 0.25
+			_quad(st, Vector3(c0.x, top0 - 0.6, c0.y), Vector3(c1.x, top1 - 0.6, c1.y), Vector3(c1.x, top1 + 0.05, c1.y),
+					Vector3(c0.x, top0 + 0.05, c0.y), out, KR_RING.darkened(0.05))
+			_quad(st, Vector3(p0.x, top0 - 0.6, p0.y), Vector3(p1.x, top1 - 0.6, p1.y), Vector3(c1.x, top1 - 0.6, c1.y),
+					Vector3(c0.x, top0 - 0.6, c0.y), Vector3.DOWN, KR_STONE.darkened(0.2))
+			if not is_nan(a0) and not is_nan(a1):
+				var r0: Vector2 = p0 + v * side * 0.12
+				var r1: Vector2 = p1 + v * side * 0.12
+				_quad(st, Vector3(r0.x, a0, r0.y), Vector3(r1.x, a1, r1.y), Vector3(r1.x, a1 + 0.9, r1.y),
+						Vector3(r0.x, a0 + 0.9, r0.y), out, KR_RING)
+				_quad(st, Vector3(p0.x, a0, p0.y), Vector3(p1.x, a1, p1.y), Vector3(r1.x, a1, r1.y),
+						Vector3(r0.x, a0, r0.y), Vector3.DOWN, KR_RING.darkened(0.15))
+	# The vaults (their soffits face down into the road) and the walls under the springing.
+	for a: Vector2 in KR_ARCHES:
+		var rg := road_g if a.x < 9.0 else road_g2
+		var m := int(ceil((a.y - a.x) / 0.8))
+		for i in m:
+			var s0 := lerpf(a.x, a.y, float(i) / m)
+			var s1 := lerpf(a.x, a.y, float(i + 1) / m)
+			var mid: Vector2 = at.call((s0 + s1) * 0.5, 0.0)
+			if _in_sector and not _sector_rect.has_point(mid):
+				continue
+			var y0 := _kr_arch_y(s0, rg, soffit.call(s0))
+			var y1 := _kr_arch_y(s1, rg, soffit.call(s1))
+			var q0: Vector2 = at.call(s0, -KR_HALF)
+			var q1: Vector2 = at.call(s1, -KR_HALF)
+			var w0: Vector2 = at.call(s0, KR_HALF)
+			var w1: Vector2 = at.call(s1, KR_HALF)
+			var nrm := Vector3(KR_U.x * (y1 - y0), -(s1 - s0), KR_U.y * (y1 - y0)).normalized()
+			_quad(st, Vector3(q0.x, y0, q0.y), Vector3(w0.x, y0, w0.y), Vector3(w1.x, y1, w1.y), Vector3(q1.x, y1, q1.y), nrm, KR_VAULT)
+		for e: float in [a.x, a.y]:
+			var into := 1.0 if e == a.x else -1.0   # the wall faces into the arch
+			var c: Vector2 = at.call(e, 0.0)
+			if _in_sector and not _sector_rect.has_point(c):
+				continue
+			var q0: Vector2 = at.call(e, -KR_HALF)
+			var q1: Vector2 = at.call(e, KR_HALF)
+			var top := rg + KR_SPRING
+			_quad(st, Vector3(q0.x, rg - 0.4, q0.y), Vector3(q1.x, rg - 0.4, q1.y), Vector3(q1.x, top, q1.y), Vector3(q0.x, top, q0.y),
+					Vector3(KR_U.x, 0.0, KR_U.y) * into, KR_STONE.darkened(0.1))
+	# The solid masonry: the abutments and the pier between the arches.
+	var solids: Array[Vector2] = [Vector2(KR_SPAN.x, KR_ARCHES[0].x), Vector2(KR_ARCHES[0].y, KR_ARCHES[1].x),
+			Vector2(KR_ARCHES[1].y, KR_SPAN.y)]
+	for b: Vector2 in solids:
+		var c: Vector2 = at.call((b.x + b.y) * 0.5, 0.0)
+		if _in_sector and not _sector_rect.has_point(c):
+			continue
+		var y0 := float(ground.call((b.x + b.y) * 0.5)) - 1.0
+		var y1: float = soffit.call((b.x + b.y) * 0.5)
+		var ring: Array[Vector2] = [at.call(b.x, -KR_HALF), at.call(b.y, -KR_HALF), at.call(b.y, KR_HALF), at.call(b.x, KR_HALF)]
+		for k in 4:
+			var p := ring[k]
+			var q := ring[(k + 1) % 4]
+			_solid(&"pier", [Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y),
+					Vector3(p.x, y0, p.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y)])
+	_uv2 = Vector2.ZERO
+
+
 ## A point on side's arcade plane at s, `out` metres outwards of it (towards the street).
 func _pv_at(f: Array, side: int, s: float, out := 0.0) -> Vector2:
 	var o: Vector2 = f[0]
@@ -9750,6 +9913,8 @@ func _build_bridge_structures(st) -> void:
 			continue  # Most Poniatowskiego's stone piers and arches stand here (`_build_poniatowski`)
 		if _powisle_skips(pv, Vector2(float(p["c"][0]), float(p["c"][1]))):
 			continue  # the Powiśle viaduct's arcade stands here (`_build_powisle`)
+		if _kruczk_rail_skips(Vector2(float(p["c"][0]), float(p["c"][1]))):
+			continue  # the cross-city line's two masonry arches over Kruczkowskiego (`_build_kruczk_rail`)
 		_pier(st, p, concrete.darkened(0.1))
 	_build_lazienkowski_piers(st, lz)
 	_uv2 = Vector2.ZERO
