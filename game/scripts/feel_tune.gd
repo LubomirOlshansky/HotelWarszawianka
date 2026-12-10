@@ -1,0 +1,67 @@
+## Driving feel rethink PR 1 (F 2026-12-10: "0-100, max speed, how it behaves on a change of direction,
+## the steering's sensitivity, different cars ... make the research how arcade games do it"; the final
+## design: https://claude.ai/artifact/AWsjmLDCMLYjuejEyhkEQx): the DEV page's „Strojenie jazdy" rows,
+## so F can feel the new speed curve, steering and nitro on the phone before they become the game's.
+## Each row's step 0 is today's car exactly; nothing is saved (a relaunch drives today's car again).
+## The presets write car.gd `tune` (set_tune); check_car_balance.gd holds them to their targets.
+extends RefCounted
+
+## The rows' keys (settings_panel.gd DEV page, main.gd `_on_setting`).
+const KEYS := ["feel_speed", "feel_turn", "feel_nitro"]
+## „0-100": today, then the stock hatch's 0-50 / 0-100 targets of 1.5 / 5.0 s (the first plan),
+## 1.8 / 6.0 s (the final design's default) and 2.4 / 7.8 s (Astra's), all to a 116 km/h top.
+## [label pl, label en, a0 (m/s²), p, top multiplier, 0-50 target s, 0-100 target s]; fitted on the
+## real `_pull` at 120 Hz.
+const SPEED := [
+	["Teraz", "Today", 0.0, 0.0, 1.0, 0.0, 0.0],
+	["5 s", "5 s", 11.3, 1.2, 116.0 / 108.0, 1.5, 5.0],
+	["6 s", "6 s", 9.4, 1.2, 116.0 / 108.0, 1.8, 6.0],
+	["7,8 s", "7.8 s", 6.9, 1.3, 116.0 / 108.0, 2.4, 7.8],
+]
+## „Skręt": today, or the design's (car.gd TUNE_LAT, TUNE_STEER, TUNE_UNWIND).
+const TURN := [["Teraz", "Today"], ["Nowy", "New"]]
+## „Nitro": today, or the design's (car.gd TUNE_NITRO_*).
+const NITRO := [["Teraz", "Today"], ["Nowe", "New"]]
+
+
+## The step lists for the panel's sliders, by key.
+static func options(key: String) -> Array:
+	var rows: Array = SPEED if key == "feel_speed" else (TURN if key == "feel_turn" else NITRO)
+	var out: Array = []
+	for r: Array in rows:
+		out.append([r[0], r[1]])
+	return out
+
+
+## The `tune` dictionary for the three steps (speed, turn, nitro).
+static func tune_of(speed: int, turn: int, nitro: int) -> Dictionary:
+	var t := {}
+	var s: Array = SPEED[clampi(speed, 0, SPEED.size() - 1)]
+	if float(s[2]) > 0.0:
+		t["a0"] = float(s[2])
+		t["p"] = float(s[3])
+		t["top"] = float(s[4])
+	if turn > 0:
+		t["turn"] = true
+	if nitro > 0:
+		t["nitro"] = true
+	return t
+
+
+## The steps a car's `tune` stands at, by key (for the panel's sync).
+static func state(car: Object) -> Dictionary:
+	var t: Dictionary = car.tune if car != null else {}
+	var speed := 0
+	for i in SPEED.size():
+		if float(SPEED[i][2]) > 0.0 and is_equal_approx(float(t.get("a0", 0.0)), float(SPEED[i][2])):
+			speed = i
+	return {"feel_speed": speed, "feel_turn": int(t.get("turn", false)), "feel_nitro": int(t.get("nitro", false))}
+
+
+## A row moved: `key` to step `value` on the player's car.
+static func pick(car: Object, key: String, value: int) -> void:
+	if car == null:
+		return
+	var now := state(car)
+	now[key] = value
+	car.set_tune(tune_of(int(now["feel_speed"]), int(now["feel_turn"]), int(now["feel_nitro"])))

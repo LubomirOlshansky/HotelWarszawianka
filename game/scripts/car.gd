@@ -193,6 +193,25 @@ var accel_mult := 1.0
 ## The pull over the knee (`_pull`): the car's `feel.high` × the engine's stages (`set_tuning`).
 var high_mult := 0.75
 var _high_tune := 1.0
+## Driving feel rethink PR 1 (F 2026-12-10, docs: the final driving design): the DEV „Strojenie jazdy"
+## page tries the new speed curve, steering and nitro on the phone before they become the game's.
+## feel_tune.gd writes it (session only, never saved); {} is today's car exactly. Keys:
+## `a0`, `p` the pull curve a = a0 × (1 - (v / top)^p) (m/s², the car's pull_mult on top), `top`
+## a multiplier on the top speed, `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
+## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
+var tune := {}
+## The shop's top-speed multiplier before `tune`'s (set_tuning).
+var _base_top := 1.0
+## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
+## 15.3 → 18 m/s², a 10.7 m turn at 50 km/h and ~43 m at 100), the wheel's time × TUNE_STEER, and
+## × TUNE_UNWIND more while it swings back through the centre.
+const TUNE_LAT := 1.174
+const TUNE_STEER := 0.6
+const TUNE_UNWIND := 0.5
+## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
+const TUNE_NITRO_BURN := 2.0
+const TUNE_NITRO_KICK := 2.8
+const TUNE_NITRO_TOP := 1.08
 var grip_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
@@ -759,6 +778,8 @@ func _step(dt: float) -> void:
 			top = minf(top, maxf(speed, TURN_CRAWL))
 	# GROUNDED: the wheel answers a little slower the faster the car goes.
 	var st := steer_time / steer_gain * ((1.0 + absf(speed) / STEER_SLOW) if weighty else 1.0)
+	if tune.get("turn", false):
+		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
 	if tipsy_pull != 0.0:
@@ -1193,8 +1214,31 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 ## The gas's pull from `speed` towards `top` this step (every profile: the drag and the races
 ## measure it). A light push accelerates gently; the pull fades as the car nears its top speed.
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
+	if tune.has("a0") and model != "bike" and _drag_free():
+		var reach := clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)
+		var a := float(tune["a0"]) * accel_mult * (1.0 - pow(reach, float(tune.get("p", 1.2)))) * (onset + (1.0 - onset) * gas)
+		if nitro_on:
+			a = a * (1.0 if tune.get("nitro", false) and _drag_free() else nitro_accel_scale) + _nitro_kick(speed)
+		return minf(top, speed + maxf(a, 0.0) * dt)
+	if nitro_on and tune.get("nitro", false) and _drag_free():
+		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
+				* high_share(speed) + _nitro_kick(speed)) * dt)
 	return minf(top, speed + accel * (BIKE_PULL if model == "bike" else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
+
+
+## `tune.nitro`'s extra pull at `speed` (m/s²): TUNE_NITRO_KICK fading (with the square of the speed's
+## share) to nothing at the boosted top, so most of it is still there at 60-90 km/h.
+func _nitro_kick(speed: float) -> float:
+	if not tune.get("nitro", false) or not _drag_free():
+		return 0.0
+	return TUNE_NITRO_KICK * (1.0 - pow(clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0), 2.0))
+
+
+## The drag (street_meet.gd) has its own bottle: `tune.nitro` stays out while it is set.
+func _drag_free() -> bool:
+	return is_equal_approx(nitro_accel_scale, NITRO_ACCEL) and is_equal_approx(nitro_top_scale, NITRO_TOP) \
+			and is_equal_approx(nitro_burn_s, NITRO_BURN)
 
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
@@ -1481,7 +1525,7 @@ func _apply_handling() -> void:
 func top_speed() -> float:
 	if model == "bike":
 		return BIKE_TOP
-	return max_speed * top_mult * (nitro_top_scale if nitro_on else 1.0)
+	return max_speed * top_mult * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
 
 
 ## The pull's fade near the top (see `feel`).
@@ -1499,10 +1543,18 @@ func set_feel(f: Dictionary) -> void:
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
 func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
-	top_mult = top
+	_base_top = top
+	top_mult = top * float(tune.get("top", 1.0))
 	accel_mult = pull
 	_high_tune = high
 	grip_mult = grip_x
+	_apply_handling()
+
+
+## The DEV „Strojenie jazdy" tuning (see `tune`; feel_tune.gd): {} puts today's car back.
+func set_tune(t: Dictionary) -> void:
+	tune = t.duplicate()
+	top_mult = _base_top * float(tune.get("top", 1.0))
 	_apply_handling()
 
 
@@ -1598,7 +1650,7 @@ func _nitro_tick(dt: float) -> void:
 	if _nitro_burn <= 0.0 and nitro_queued > 0.0 and not nitro_wait and not parked and can \
 			and nitro_charge * n >= 0.999:
 		nitro_queued = 0.0
-		_nitro_burn = nitro_burn_s
+		_nitro_burn = _burn_len()
 		nitro_started.emit()
 	if _nitro_burn > 0.0 and (not can or braking or parked):
 		_nitro_burn = 0.0
@@ -1606,12 +1658,17 @@ func _nitro_tick(dt: float) -> void:
 		nitro_on = true
 		var step := minf(dt, _nitro_burn)
 		_nitro_burn -= step
-		nitro_charge = maxf(0.0, nitro_charge - step / (nitro_burn_s * n))
+		nitro_charge = maxf(0.0, nitro_charge - step / (_burn_len() * n))
 		if nitro_charge <= 0.0:
 			_nitro_burn = 0.0
 	else:
 		nitro_on = false
 		nitro_charge = minf(1.0, nitro_charge + dt / (NITRO_REFILL * n))
+
+
+## A bottle's burn (s): the kit's, or `tune.nitro`'s shorter one.
+func _burn_len() -> float:
+	return TUNE_NITRO_BURN if tune.get("nitro", false) and _drag_free() else nitro_burn_s
 
 
 ## The burn ends now and the bottle is gone (the drag: a bottle in a low gear is wheelspin).
@@ -1652,6 +1709,8 @@ func _lane_pull(fwd: Vector3, speed: float) -> float:
 
 func max_turn(v: float, gas := 0.0) -> float:
 	var w := minf(turn_cap, turn_pull / maxf(v, 0.1) + turn_floor)
+	if tune.get("turn", false):
+		w = minf(turn_cap, turn_pull * TUNE_LAT / maxf(v, 0.1))
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
