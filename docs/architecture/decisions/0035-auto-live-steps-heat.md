@@ -1,8 +1,8 @@
 # ADR-0035: Auto's level steps down in the session only on a steady low rate, back up after calm minutes, and reads the phone's heat
 
-- Status: proposed (lands with the build 20 Thread 5 PR)
+- Status: proposed (lands with #1456)
 - Date: 2026-12-10
-- PRs: (this PR)
+- PRs: #1456
 - Area: performance
 - Owner: game/scripts/quality_keep.gd (`_live_frame`, `_live_step`, `_auto_verdict`), game/scripts/thermal.gd
 - Guards: check_quality_keep (live steps: steady 12 fps steps down, dips and the settle never do, two calm minutes step up, the lock, heat, manual and held levels untouched), check_stats (quality_change `why`, fps_sample `heat`)
