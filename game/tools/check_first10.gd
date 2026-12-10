@@ -90,6 +90,8 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
+	_first_win_v2()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
@@ -1191,6 +1193,101 @@ func _first_win_runs() -> void:
 	_summary.append("first win runs")
 
 
+## Build 20 plan v3 T1, the first win v2 and the "not now" path. Each part fails on the code before it:
+## - B20-4: the run starts ~40 m before the first stand (it was ~340 m back), the stand ahead of it.
+## - B20-6, A09: driving past the stand ends the first win at once ("passed": the lure, Kebabulo's call),
+##   and driving off the guided order's open card lets it go instead of taking it.
+## - B20-5: the first delivery's card is the win and the money with one button (no NASTĘPNE).
+## - B20-7, A07: after Kebabulo's first NOT NOW, Halina's race alone (START RACE or ✕) within seconds,
+##   while the call gate (300 s after a turned-down call) is still shut.
+## - B20-8: the rivals' RACE prompts wait while Kebabulo's call is due and not answered.
+func _first_win_v2() -> void:
+	# The start: the stand ~40 m straight ahead.
+	var stand := Jobs.FIRST_STAND
+	var heading := Vector2(sin(deg_to_rad(First10.START_HEADING)), -cos(deg_to_rad(First10.START_HEADING)))
+	var to := stand - First10.START
+	_expect(to.length() < 70.0 and to.normalized().dot(heading) > 0.75,
+			"the run starts close before the first stand, facing it: %.0f m, dot %.2f" % [to.length(), to.normalized().dot(heading)])
+	# Driving past it.
+	var f := {"free": true, "input": true, "ordered": false, "delivered_t": -1.0, "paid": false, "passed": true}
+	_expect(Array(First10.first_win_decide(20.0, f, {"stand": 2.0})) == ["lure"], "driven past the stand: the lure at once, not at %.0f s" % First10.LURE_LATEST)
+	var r := _win_rig()
+	var g: First10 = r["g"]
+	var w: Wallet = r["w"]
+	var car := CharacterBody3D.new()
+	root.add_child(car)
+	g.car = car
+	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
+	car.position = ring + Vector3(0, 0, 60.0)
+	_win_clock(g, 10.0)
+	_expect(not g.fired.has("lure"), "far before the stand: nothing (the arrow only)")
+	car.position = ring + Vector3(0, 0, 10.0)
+	_win_clock(g, 12.0)
+	car.position = ring - Vector3(0, 0, First10.PASS_FAR + 5.0)
+	_win_clock(g, 14.0)
+	_expect(g.fired.has("lure") and str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+			"past the stand with no order: the first win ends skipped at 14 s, so Kebabulo calls (%s)" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	car.free()
+	_win_free(r)
+	# The guided order's open card: driving off lets it go, an ordinary one goes; parked through the
+	# countdown takes it.
+	_expect(Jobs.order_step(true, true, false) == "drop" and Jobs.order_step(false, true, false) == "go",
+			"driving off the guided order lets it go (A09); an ordinary order is taken (PT-13)")
+	_expect(Jobs.order_step(true, false, true) == "go" and Jobs.order_step(true, false, false) == "",
+			"parked through the countdown takes it; before that it waits")
+	_expect(Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, true) and not Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, false),
+			"the first stand's pull-in is wider and faster than an ordinary one's")
+	# The first delivery's card.
+	_expect(Array(Jobs.result_buttons(true)).size() == 1 and Array(Jobs.result_buttons(false)).size() == 2,
+			"the first delivery's card has one button, no NASTĘPNE: %s" % [Jobs.result_buttons(true)])
+	_expect(str(Jobs.result_title(true, 0.9)[1]).begins_with("First kebab"), "its title is the win")
+	# Kebabulo's first NOT NOW: Halina's race alone, at once, with the call gate shut.
+	r = _win_rig()
+	g = r["g"]
+	var hud: ToyHud = r["hud"]
+	w = r["w"]
+	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
+	_win_clock(g, 30.0)
+	g.later_choice()
+	_win_clock(g, 30.0 + First10.LATER_DELAY + 1.0)
+	_expect(g._choice_up and hud.card != "", "Halina's offer is up %.0f s after the NOT NOW, call gate shut (A07)" % (First10.LATER_DELAY + 1.0))
+	_expect(hud.buttons == 1 and hud.card_close() == 1, "one offer: START RACE and the ✕ (B20-7), %d buttons" % hud.buttons)
+	hud.press_card_close()
+	_expect(not g._choice_up and int(w.intro.get("choice_pick", 0)) == First10.CHOICE_PICKS.size(), "its ✕ is JUST DRIVE, saved once")
+	_expect(First10.choice_index(2, false) == 2 and First10.choice_close(false) == First10.CHOICE_CLOSE, "the guide's card keeps its four answers")
+	_win_free(r)
+	# The rivals' prompts wait for Kebabulo's answer.
+	r = _win_rig()
+	g = r["g"]
+	w = r["w"]
+	var riv := Rivals.new()
+	g.rivals = riv
+	var tk := ToyTajny.new()
+	g.link_tajny(tk, func() -> Node: return null)
+	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	_win_clock(g, 20.0)
+	_expect(riv.guide_hold, "after the first win, while Kebabulo is not answered: no rival's RACE prompt (B20-8)")
+	tk.held = false
+	_win_clock(g, 21.0)
+	_expect(not riv.guide_hold, "answered: the prompts come again")
+	riv.free()
+	tk.free()
+	_win_free(r)
+	_summary.append("first win v2")
+
+
+## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).
+class ToyTajny extends Node:
+	var held := true
+	var open_quests: Callable
+	var play_next: Callable
+	var wait_first: Callable
+	var on_later: Callable
+	func holds_opening() -> bool:
+		return held
+
+
 ## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
 ## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
 func _win_rig() -> Dictionary:
@@ -1240,6 +1337,11 @@ func _win_clock(g: First10, until: float) -> void:
 ## `shown` is HELI and the phone (hud.gd `set_vehicle_shown`), plus the ghost finger and `offer_ok`.
 class ToyHud extends Fakes.Hud:
 	var input_ms := 0
+	var pt := 1.0
+	func set_card_art(_art: Control, _left := false, _below := false) -> void:
+		pass
+	func set_card_lead(_i: int) -> void:
+		pass
 	var vehicle_shown := true
 	var finger := false
 	func ghost_finger(on: bool) -> void:

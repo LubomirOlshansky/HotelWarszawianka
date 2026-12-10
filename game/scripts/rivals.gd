@@ -147,6 +147,8 @@ const FIRST_FAR := 1600.0
 ## She rolls up from about FIRST_BACK m behind; the prompt waits FIRST_WAIT s for the flash, or
 ## until the player is FIRST_AWAY m from her; she gives up rolling up after FIRST_ROLL s.
 const FIRST_BACK := 45.0
+## The first race's grid on a one-lane road: the rival this far ahead of the car (`grid_spot`).
+const GRID_AHEAD := 8.0
 const FIRST_WAIT := 20.0
 const FIRST_AWAY := 90.0
 const FIRST_ROLL := 12.0
@@ -285,6 +287,13 @@ var chase_on: Callable = func() -> bool: return false
 ## Loop MW-6: Spacer (spacer.gd): the rivals don't call out their challenge (the prompt still
 ## shows behind one; flashing the lights still starts the race).
 var quiet := false
+## First10's hold (first10.gd `_hold_offers`): no RACE prompt comes by itself while the first win runs
+## or Kebabulo's first call is not answered (B20-8, F 2026-12-08: Pani Halina's prompt popped up right
+## after the first delivery, before his call). Her guided roll-ups (`call_first`) and a call-out are
+## asked for, so they do not wait.
+var guide_hold := false
+## The race's rival is on the minimap as a quest dot (`_rival_dot`).
+var _dot_on := false
 ## Loop 3g-2 (police.md 8.2): the player escaped the police during this race: a win pays the
 ## stake x 1.2 (police.gd sets it; start_race clears it).
 var escape_bonus := false
@@ -811,6 +820,8 @@ func start_race(i: int, finish := {}) -> void:
 	first_race = i == _caller
 	_caller = -1
 	var d = _drivers[i]
+	if first_race:
+		_grid_beside(d)
 	var t0 := Time.get_ticks_usec()
 	_card_offer = ""
 	_next_rival = -1
@@ -1066,6 +1077,7 @@ func _tick(dt: float) -> void:
 	for i in _cooldown.size():
 		_cooldown[i] = maxf(0.0, _cooldown[i] - dt)
 	_update_tags()
+	_rival_dot()
 	if state == State.RACE:
 		_signal_tick(dt)
 	elif _sig_on:
@@ -1140,7 +1152,7 @@ func _run_tick(dt: float) -> void:
 
 func _look_for_challenge() -> void:
 	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or not bool(free_now.call()) or bool(request_up.call()):
+	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()):
 		return
 	if hud != null and hud.cards_up():
 		return  # no prompt over a result or win card (2026-11-08)
@@ -1579,6 +1591,33 @@ func _say(i: int, pl: String, en: String, seconds: float) -> void:
 	_said[i] = _stage_t
 
 
+## The rival the player deals with now: racing (the challenge, the countdown, the race), rolling up
+## for the first race or waiting called out; -1 for none. Pure (the check).
+static func dot_rival(st: int, racer: int, caller: int, out: int) -> int:
+	if racer >= 0 and st in [State.CHALLENGE, State.COUNTDOWN, State.RACE]:
+		return racer
+	if caller >= 0:
+		return caller
+	return out
+
+
+## That rival on the minimap as a quest dot (hud.gd `set_quest_dots`: bigger, pinned to the rim when
+## out of its reach), so the side she took shows when she leaves the screen (B20-28, bug hunt 10 Dec
+## C06: the rivals' own dots are drawn only within the minimap's reach). Cleared once when it ends,
+## never every frame: other quests (street_meet.gd, tajny_klient.gd) own the dots between races.
+func _rival_dot() -> void:
+	if hud == null or not hud.has_method("set_quest_dots"):
+		return
+	var i := dot_rival(state, rival, _caller, called_out)
+	if i >= 0 and i < _drivers.size():
+		var d = _drivers[i]
+		hud.set_quest_dots(PackedVector2Array([Vector2(d.pos.x, d.pos.z)]), PackedColorArray([RIVALS[i]["colour"]]))
+		_dot_on = true
+	elif _dot_on:
+		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+		_dot_on = false
+
+
 ## Name tags over rivals near the player, and their dots on the minimap.
 func _update_tags() -> void:
 	var p := car.global_position
@@ -1799,6 +1838,35 @@ func call_first(name := "Pani Halina", prompt := true) -> bool:
 	rival = i
 	print("first race: %s rolls up %.0f m behind (edge %d)" % [name, FIRST_BACK, spot[0]])
 	return true
+
+
+## B20-9 (F 2026-12-08: at START she U-turned and the player reached the finish ~1 km ahead): the
+## first race's rival stood where she had rolled up, behind the car, often on the edge before the
+## car's (`_behind`), and planned the race from there. Now she lines up beside the car before the
+## countdown (as Kebabulo's Porsza does, tajny_klient.gd `_grid`): on the car's own edge, its next
+## lane, level with it; on a one-lane road GRID_AHEAD m in front of it in its lane. False (she stays)
+## when the car is on no lane its way.
+func _grid_beside(d) -> bool:
+	if graph == null or car == null:
+		return false
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	var hit := graph.snap(p, FIRST_SNAP, _car_heading(), true)
+	if hit.is_empty():
+		return false
+	var spot := grid_spot(graph, int(hit[0]), int(hit[1]), float(hit[2]))
+	traffic.teleport(d, spot[0], spot[1], spot[2])
+	print("first race: %s lines up beside the car (edge %d, lane %d)" % [RIVALS[rival]["name"] if rival >= 0 else "?", spot[0], spot[1]])
+	return true
+
+
+## Where the first race's rival lines up for a car at (e, lane, s): [edge, lane, s], the same edge (so
+## the same way and the same road to plan from), the next lane level with the car, or GRID_AHEAD m
+## ahead in its own lane on a one-lane edge (kept on the edge). Pure: check_rivals.gd.
+static func grid_spot(graph: LaneGraph, e: int, lane: int, s: float) -> Array:
+	var n: int = graph.e_lanes[e]
+	if n > 1:
+		return [e, lane + 1 if lane + 1 < n else lane - 1, s]
+	return [e, lane, minf(s + GRID_AHEAD, maxf(s, graph.e_s1[e] - 1.0))]
 
 
 ## PT-8: a lane point about `back` m behind the car, on a lane within FIRST_SNAP m that runs the

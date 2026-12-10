@@ -128,10 +128,11 @@
 		"invite_after": [20, 40]
 	},
 	"tajny": {
-		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a no; after_win s of driving after the first win (first10.gd, F 2026-12-07: the first kebab comes before his call; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
+		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a NOT NOW (one is an answer: the other friends may call, build 20 plan v3) and retry_missed s after a call left to ring out; after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
-		"retry": 60,
-		"after_win": 8,
+		"retry": 180,
+		"retry_missed": 60,
+		"after_win": 10,
 		"ring_life": 20,
 		"warm": 180,
 		"bribe_at": 35,

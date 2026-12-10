@@ -94,6 +94,7 @@ func _initialize() -> void:
 	_grades()
 	_due()
 	_owed()
+	_first_call()
 	_resume()
 	_settlement()
 	_queue()
@@ -185,10 +186,10 @@ func _due() -> void:
 	# Story PR 2: the other callers wait until Kebabulo is answered once.
 	var w3 := FakeWallet.new()
 	_expect(not Tajny.answered_once(w3), "a fresh save: not answered yet, the others wait")
+	# Build 20 plan v3 T1 (F's call 2): one "not now" is an answer; the others call (2 in 3 who said no quit in 5 min).
 	w3.intro[Tajny.NO_KEY] = 1
-	_expect(not Tajny.answered_once(w3), "one \"not now\": still waiting")
-	w3.intro[Tajny.NO_KEY] = Tajny.NO_FREE
-	_expect(Tajny.answered_once(w3), "two \"not now\"s free the others")
+	_expect(Tajny.answered_once(w3), "one \"not now\" frees the others")
+	_expect(Tajny.NO_FREE == 1, "NO_FREE is one answer: %d" % Tajny.NO_FREE)
 	w3.intro.erase(Tajny.NO_KEY)
 	w3.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
 	_expect(Tajny.answered_once(w3), "taken: answered")
@@ -602,6 +603,79 @@ func _owed() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
 	_expect(main_src.contains("(_teleport_refusal().is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
+
+
+## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a
+## synthetic clock; the director's gates are stubs. Each part fails on the code before the fix:
+## - A06: after the first win his call came only once `free_now` (the offer pacing: 45 s quiet after the
+##   delivery's run) let his driving clock count: now AFTER_WIN s after the win, parked, past the quiet.
+## - A08: a call left to ring out counted as the first NOT NOW: Halina's offer never came for the
+##   player's own first no, and the save's count said "answered".
+## - F's call 2: one NOT NOW is an answer, and he rings again RETRY (~3 min) later, not after a minute.
+func _first_call() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var w := SaveWallet.new()
+	var t := Tajny.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.active = true
+	t.phase = Tajny.Phase.IDLE
+	var first := [true]
+	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
+	var own_free := [true]  # nothing really in the way (no card, chase, run)
+	t.wait_first = func() -> bool: return first[0]
+	t.free_now = func() -> bool: return pacing_free[0]
+	t.first_call_ok = func() -> bool: return own_free[0]
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
+	var later := [0]
+	t.on_later = func() -> void: later[0] += 1
+	_tick_tajny(t, 30.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "no call while the first win runs")
+	first[0] = false  # the first delivery paid (first10.gd writes the first win)
+	_tick_tajny(t, Tajny.AFTER_WIN - 1.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not before AFTER_WIN s")
+	own_free[0] = false  # the result card still up
+	_tick_tajny(t, 3.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not over a card or a chase (first_call_ok)")
+	own_free[0] = true
+	_tick_tajny(t, 1.0)
+	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
+	_expect(Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
+	# The ring runs out: not an answer.
+	t.phase = Tajny.Phase.IDLE
+	t._refused(true)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 0 and t.declines == 0 and later[0] == 0 and not Tajny.answered_once(w),
+			"a call left to ring out is no answer: nothing saved, no racer, the others still wait (A08)")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "he tries again RETRY_MISSED s later: %.0f" % (t._due - t._drove))
+	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
+	t._refused(false)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
+	_expect(later[0] == 1, "the player's first NOT NOW brings Halina's race, even after a missed ring (A08): %d" % later[0])
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
+	t._refused(false)
+	_expect(later[0] == 1, "the racer's offer comes once")
+	var soft := t.w("retry")
+	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
+	t.free()
+	w.free()
+	hud.free()
+	dlg.free()
+
+
+## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
+func _tick_tajny(t: Tajny, seconds: float) -> void:
+	var n := roundi(seconds / 0.5)
+	for k in n:
+		t._played += 0.5
+		t._idle_tick(0.5)
 
 
 ## Astra critique #3, #4, #13: the payoff settles in one save; the checkpoints; the bribe's choice.

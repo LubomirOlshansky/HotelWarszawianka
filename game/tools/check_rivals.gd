@@ -68,7 +68,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!"
 const HALINA_CHALLENGE := ["Spieszę się %s. Dogonisz babcię?", "Promocja na ogórki się kończy! Jedziemy %s!"]
@@ -234,6 +234,7 @@ func _run() -> void:
 	_part_run("N", _n_final_drive)
 	_part_run("O", _o_six)
 	_part_run("P", _route_records)
+	_part_run("Q", _q_first_v2)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
@@ -946,6 +947,7 @@ func _f_first() -> void:
 	_eq(_hud.challenge, "", "rolling up: nothing on the HUD yet")
 	_ok(not _rv.call_first(), "a second call_first() while she rolls up is refused")
 	_ok(_reach(1, 1500), "Halina flashes: the PROMPT")
+	_eq(_hud.dots, 1, "rolling up and waiting: Halina is a quest dot on the minimap (pinned to its rim)")
 	_ok(_rv.first_waiting(), "the prompt waits for the flash back")
 	_ok(_rv.calling(), "the prompt is calling()")
 	_eq(_rv.phase, Activity.Phase.IDLE, "the prompt: IDLE")
@@ -959,6 +961,12 @@ func _f_first() -> void:
 	_eq(_car.flashes, 1, "the flash back flashes the car")
 	_eq(int(_rv.state), 2, "the flash back starts the race")
 	_ok(_rv.first_race, "it is the guided first race")
+	# B20-9: she lines up beside the car on its own edge before the countdown, not where she stopped.
+	var cp := Vector2(_car.global_position.x, _car.global_position.z)
+	var hit := _graph.snap(cp, Rivals.FIRST_SNAP, Vector2(-sin(_car.rotation.y), -cos(_car.rotation.y)), true)
+	var hd = _rv._drivers[HALINA]
+	_ok(not hit.is_empty() and hd.edge == int(hit[0]) and absf(hd.s - float(hit[2])) <= Rivals.GRID_AHEAD + 0.5,
+			"the first race's grid: Halina on the car's edge %s beside it (edge %d, %.0f m apart along it)" % [hit.slice(0, 1), hd.edge, absf(hd.s - float(hit[2])) if not hit.is_empty() else -1.0])
 	_ok(not _rv.first_waiting() and not _rv.calling(), "she is no longer rolling up")
 	_ok(_reach(3, 400), "the countdown")
 	_ok(_reach(4, 400), "the race")
@@ -974,10 +982,13 @@ func _f_first() -> void:
 	_run_frames(5)
 	_ok(not _hud.finger, "the car moving takes the finger away")
 	_ok(not _rv._drivers[HALINA].held, "the car moving changes nothing for Halina: she is already off")
+	_eq(_hud.dots, 1, "racing: the rival is a quest dot on the minimap")
 	_cross()
 	_eq(int(_rv.state), 5, "the cross gives the first race up")
 	_press_ok()
 	_ended("OK after the first race")
+	_run_frames(2)
+	_eq(_hud.dots, 0, "after the race the quest dot is cleared")
 	_ok(not _hud.finger, "no finger after the race")
 	# Declined: nobody flashes back.
 	_new_world(false)
@@ -1462,6 +1473,39 @@ func _j_stages() -> void:
 
 
 # --- K. the prompt -----------------------------------------------------------------------------------------
+
+## Build 20 plan v3 T1: the first win's hold (first10.gd `_hold_offers`, B20-8) keeps a rival's RACE
+## prompt down; let go, it comes. The grid's rule on a one- and a two-lane edge. The quest dot's owner.
+func _q_first_v2() -> void:
+	_new_world(true, WIN_PACE)
+	_old_ladder()
+	_rv.preset_ladder(6)
+	_rv.guide_hold = true
+	_tail(HALINA)
+	_run_frames(600)
+	_eq(int(_rv.state), 0, "held by the first win (Kebabulo not answered): no RACE prompt behind a rival")
+	_eq(_hud.challenge, "", "held: nothing on the HUD")
+	_rv.guide_hold = false
+	_ok(_reach(1, 600), "let go: the prompt comes")
+	var one := -1
+	var two := -1
+	for e in _graph.e_lanes.size():
+		if one < 0 and _graph.e_lanes[e] == 1 and _graph.e_s1[e] - _graph.e_s0[e] > 40.0:
+			one = e
+		if two < 0 and _graph.e_lanes[e] == 2:
+			two = e
+	var s2 := _graph.e_s0[two] + 5.0
+	_eq(Rivals.grid_spot(_graph, two, 0, s2), [two, 1, s2], "two lanes: the next lane, level with the car")
+	_eq(Rivals.grid_spot(_graph, two, 1, s2), [two, 0, s2], "from the outer lane: the inner one")
+	var s1 := _graph.e_s0[one] + 5.0
+	_eq(Rivals.grid_spot(_graph, one, 0, s1), [one, 0, s1 + Rivals.GRID_AHEAD], "one lane: GRID_AHEAD m ahead in it")
+	var end := _graph.e_s1[one] - 0.5
+	_ok(float(Rivals.grid_spot(_graph, one, 0, end)[2]) <= _graph.e_s1[one], "and never off the edge's end")
+	_eq(Rivals.dot_rival(Rivals.State.RACE, 2, -1, -1), 2, "racing: the race's rival is the dot")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, 2, -1, -1), -1, "cruising: none (the dots belong to other quests)")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, 0, -1), 0, "rolling up: the caller")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, -1, 3), 3, "called out: the one waiting")
+
 
 func _k_prompt() -> void:
 	# Sight: out of reach 1.0 s the prompt stays, back in reach the count starts again, 1.2 s and it goes.
