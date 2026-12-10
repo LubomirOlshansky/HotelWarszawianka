@@ -6,6 +6,8 @@
 ## The presets write car.gd `tune` (set_tune); check_car_balance.gd holds them to their targets.
 extends RefCounted
 
+## The kit that puts today's car back when a run starts (connected once, at the first pick).
+static var _watched: Object = null
 ## The rows' keys (settings_panel.gd DEV page, main.gd `_on_setting`).
 const KEYS := ["feel_speed", "feel_turn", "feel_nitro"]
 ## „0-100": today, then the stock hatch's 0-50 / 0-100 targets of 1.5 / 5.0 s (the first plan),
@@ -58,10 +60,26 @@ static func state(car: Object) -> Dictionary:
 	return {"feel_speed": speed, "feel_turn": int(t.get("turn", false)), "feel_nitro": int(t.get("nitro", false))}
 
 
-## A row moved: `key` to step `value` on the player's car.
-static func pick(car: Object, key: String, value: int) -> void:
+## A row moved: `key` to step `value` on the player's car. The audit (2026-12-10): the DEV page is
+## everyone's, so nothing timed is ever driven tuned: a row does nothing while an activity of the kit
+## (races, jobs, the drag, Tajny klient...) is on, and any run that starts puts today's car back.
+## False when it was refused (main.gd syncs the panel back).
+static func pick(car: Object, key: String, value: int, activities: Object = null) -> bool:
 	if car == null:
-		return
+		return false
+	if activities != null:
+		if activities.busy():
+			return false
+		if _watched != activities:
+			_watched = activities
+			activities.run_started.connect(clear.bind(car))
 	var now := state(car)
 	now[key] = value
 	car.set_tune(tune_of(int(now["feel_speed"]), int(now["feel_turn"]), int(now["feel_nitro"])))
+	return true
+
+
+## Today's car again (a run of the kit started: `_a` is the activity, unused).
+static func clear(_a: Object, car: Object) -> void:
+	if is_instance_valid(car) and not (car.tune as Dictionary).is_empty():
+		car.set_tune({})

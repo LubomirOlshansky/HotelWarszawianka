@@ -131,14 +131,43 @@ func _init() -> void:
 
 ## The DEV „Strojenie jazdy" presets (feel_tune.gd) on the stock hatch.
 func _tune_presets() -> void:
+	# Step 0 is today's car exactly, also after a tuned drive (0-100, top, top_mult, turn at 50 and 100).
 	var plain := _car("hatch", 0)
 	var same := _car("hatch", 0)
+	plain.set_character(0.65)
+	same.set_character(0.65)
+	same.set_tune(FeelTune.tune_of(2, 1, 1))
 	same.set_tune(FeelTune.tune_of(0, 0, 0))
 	var a := _run(plain)
 	var b := _run(same)
-	_expect(is_equal_approx(a[100][0], b[100][0]) and is_equal_approx(a["top"], b["top"]), "tuning step 0 is today's car exactly")
+	_expect(a[100][0] == b[100][0] and a["top"] == b["top"] and plain.top_mult == same.top_mult, "tuning step 0 is today's car exactly (0-100, top)")
+	for kmh: float in [50.0, 100.0]:
+		_expect(plain.max_turn(kmh / 3.6, 1.0) == same.max_turn(kmh / 3.6, 1.0), "tuning step 0 turns as today at %.0f km/h" % kmh)
 	plain.free()
 	same.free()
+	# The drag (street_meet.gd sets the bottle and writes top_mult itself): `tune` never touches
+	# top_mult and stays out of the pull and the top while the drag's bottle is set.
+	var drag := _car("hatch", 0)
+	var drag_top := drag.top_mult * 1.87
+	drag.top_mult = drag_top
+	drag.nitro_accel_scale = 1.6
+	var drag_plain := _run(drag)
+	drag.set_tune(FeelTune.tune_of(3, 1, 1))
+	var drag_tuned := _run(drag)
+	_expect(drag.top_mult == drag_top and drag_plain[100][0] == drag_tuned[100][0] and drag_plain["top"] == drag_tuned["top"],
+			"tuning stays out of the drag (top_mult %.3f kept, 0-100 %.2f = %.2f s)" % [drag.top_mult, drag_plain[100][0], drag_tuned[100][0]])
+	drag.set_tune({})
+	_expect(drag.top_mult == drag_top, "clearing the tuning leaves the drag's top_mult alone")
+	drag.free()
+	# The DEV page is everyone's: no tuning while an activity runs, and a run that starts clears it.
+	var kit := FakeKit.new()
+	var player := _car("hatch", 0)
+	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and not player.tune.is_empty(), "tuning: a row tunes the car when nothing runs")
+	kit.run_started.emit(null)
+	_expect(player.tune.is_empty(), "tuning: a run that starts puts today's car back")
+	kit.on = true
+	_expect(not FeelTune.pick(player, "feel_speed", 2, kit) and player.tune.is_empty(), "tuning: a row does nothing while an activity runs")
+	player.free()
 	print("tuning    0-50  0-100   top   98 %% in")
 	for i in range(1, FeelTune.SPEED.size()):
 		var row: Array = FeelTune.SPEED[i]
@@ -175,3 +204,13 @@ func _tune_presets() -> void:
 	var gain: float = gains[1] - gains[0]
 	print("tuning nitro: +%.1f km/h over %.1f s from 60 km/h" % [gain, Car.TUNE_NITRO_BURN])
 	_expect(gain >= NITRO_GAIN.x and gain <= NITRO_GAIN.y, "tuning nitro: +%.1f km/h in its burn (%.0f-%.0f)" % [gain, NITRO_GAIN.x, NITRO_GAIN.y])
+
+
+## The activity kit's two parts feel_tune.gd uses (activities.gd `busy`, `run_started`).
+class FakeKit:
+	extends RefCounted
+	signal run_started(a: Object)
+	var on := false
+
+	func busy() -> bool:
+		return on

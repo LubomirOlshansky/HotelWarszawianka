@@ -200,8 +200,6 @@ var _high_tune := 1.0
 ## a multiplier on the top speed, `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
 ## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
 var tune := {}
-## The shop's top-speed multiplier before `tune`'s (set_tuning).
-var _base_top := 1.0
 ## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
 ## 15.3 → 18 m/s², a 10.7 m turn at 50 km/h and ~43 m at 100), the wheel's time × TUNE_STEER, and
 ## × TUNE_UNWIND more while it swings back through the centre.
@@ -818,7 +816,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(NITRO_TOP, nitro_top_scale))
+	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * _tune_top() * maxf(NITRO_TOP, nitro_top_scale))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -1235,6 +1233,12 @@ func _nitro_kick(speed: float) -> float:
 	return TUNE_NITRO_KICK * (1.0 - pow(clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0), 2.0))
 
 
+## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
+## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
+func _tune_top() -> float:
+	return float(tune.get("top", 1.0)) if _drag_free() else 1.0
+
+
 ## The drag (street_meet.gd) has its own bottle: `tune.nitro` stays out while it is set.
 func _drag_free() -> bool:
 	return is_equal_approx(nitro_accel_scale, NITRO_ACCEL) and is_equal_approx(nitro_top_scale, NITRO_TOP) \
@@ -1525,7 +1529,7 @@ func _apply_handling() -> void:
 func top_speed() -> float:
 	if model == "bike":
 		return BIKE_TOP
-	return max_speed * top_mult * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
+	return max_speed * top_mult * _tune_top() * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
 
 
 ## The pull's fade near the top (see `feel`).
@@ -1543,8 +1547,7 @@ func set_feel(f: Dictionary) -> void:
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
 func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
-	_base_top = top
-	top_mult = top * float(tune.get("top", 1.0))
+	top_mult = top
 	accel_mult = pull
 	_high_tune = high
 	grip_mult = grip_x
@@ -1554,7 +1557,6 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
 ## The DEV „Strojenie jazdy" tuning (see `tune`; feel_tune.gd): {} puts today's car back.
 func set_tune(t: Dictionary) -> void:
 	tune = t.duplicate()
-	top_mult = _base_top * float(tune.get("top", 1.0))
 	_apply_handling()
 
 
