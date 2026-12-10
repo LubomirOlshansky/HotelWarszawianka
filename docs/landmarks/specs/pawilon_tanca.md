@@ -18,6 +18,19 @@ mapped LEMONIADA ones) in front along the boulevard, each with a lit hatch. Paro
 
 ## 2. Massing
 
+3D check: refs/pawilon_scene/pavilion/pawilon_tanca_top.png 2026-12-10
+
+Map: the OSM outline `Pawilon Tańca` (centre 209.5, -1007.3), read against the Cesium top view and the six orbits h000 to h300.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| pavilion box | oriented box 56.6 x 19.8 m, bake height 14 m | one long white flat-roofed box, about 8 m over the upper boulevard | fixed: 8.0 m, flat roof with parapet |
+| Palomka terrace | no outline | timber deck with white sails at the north-west (tunnel) end | fixed: moved from the south-east end to the north-west end (`pawilon_frame`) |
+| MUZEUM letters | no outline | letters on a frame over the roof's north-west end | fixed: moved to the north-west end |
+| roof units | no outline | a few small grey units and skylights | match: five units, two skylights |
+| kiosk row | mapped group 2 points | dark container kiosks along the boulevard | match: five containers in `bulwary_bary` |
+
+
 - The pavilion: the outline's smallest oriented box (about 56.6 x 19.8 m), its v axis to the river
   (`BULWAR_RIVER`), 8.0 m tall (F's photo: ~8 m; the bake's 14 m is a default), flat roof.
 - Palomka's terrace: 18 x 9 m, 0.18 m deck, past the north-west end (-u; `pawilon_frame` turns u so -u points north-west) and out from the river
@@ -34,6 +47,13 @@ a glazed door and a small window each side. The river face reads, south-east to 
 leaf, a blue crescent, the big red-teal swirl just south-east of the middle, a red curl, a blue shell,
 a red star, the black flower; three small dark windows (one near the south-east end, two towards
 Palomka). Where the lines below disagree, this paragraph wins.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| river face | NE, to the boulevard and the Vistula | 135 | refs/pawilon_scene/blvd/street/map_1502232557553481.jpg | yes | long white wall over the boulevard steps, a small dark window and a door, dark kiosks in front (Mapillary 2025-12-17: no murals readable; the 3D Tiles still show them) |
+| street face | SW, to Wybrzeże Kościuszkowskie | 315 | none (the Wisłostrada runs in the tunnel under it; only 3D Tiles face222) | no | white wall with line murals, a dark door |
+| north-west end | NW, the tunnel mouth | 225 | none (only 3D Tiles face312 and h300) | no | Palomka's glazing, sails and timber deck, MUZEUM over it |
+| south-east end | SE, to the viewing point | 45 | none (only 3D Tiles face132) | no | plain white end, the wire globe high on the river side, a glazed door and two small windows |
 
 
 - Long sides: white plaster `#eeece4`, a pale plinth band 0.9 m up (0.25 m tall, 8 cm proud); murals
@@ -59,19 +79,33 @@ murals `BBC_SWIRL` (pink, yellow, blue, green, purple, orange), lettering `#e23d
 M_PAVILION, M_LAMP): no new material, no new draw call. The kiosks: dark paint `#2d3238`, `#3b4046`,
 `#283338`, `#3a3534`, `#2c3a36` (the aerial photo's dark kiosks).
 
-## 6. Ground and night
+## 6. Ground
 
 Everything stands on the lowest ground under its box; the terrace deck on the highest under its
-corners. Car collision round the pavilion's box and the kiosks. At night the glazed bays glow, the
-MUZEUM letters light, the hatches glow, the kiosk words and PALOMKA burn in neon and the sails'
-bulbs light (M_LAMP).
+corners. Car collision round the pavilion's box and the kiosks.
 
-## 7. Detail level and budget
+## 7. Night and hours
+
+Night check: refs/pawilon_scene/pav/street/map_2886844705012802.jpg 2026-12-10 (Mapillary 2026-08-26 at dusk from the lower boulevard: the long white wall washed by warm lights along its foot, one small lit window)
+
+Family: neon and letters
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | MUZEUM on the roof frame, PALOMKA and the kiosk words | cool white-blue, kiosk neon colours | dusk to 01:00 | M_LAMP letter boxes, neon_signs words |
+| lobby | the glazed café and door bays at both ends | warm glass | dusk to 23:00 | M_PAVILION glass |
+| flood | warm wash along the foot of the long walls | warm white | dusk to 01:00 | the sails' bulbs and LED bars (M_LAMP) |
+
+By day and in rain: the white box is the brightest thing on the boulevard in the low sun; in rain the timber deck darkens and the letters keep their white.
+
+## 8. Detail level and budget
 
 L2, triangle budget 3800 for the site `pawilon_tanca`, an exception to L2's 3000 (one site, three bold line-mural faces, solid 3D letters on a frame, 13 cafe sets; built 2724 in round 1, 3532 in Phase D, 2026-11-19); `bulwary_bary` goes from 1760 to 2800
 (2282 with the five extra kiosks, +820). Both budgets are entries of `check_mesh_quality.gd`.
 
-## 8. Parts table
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
