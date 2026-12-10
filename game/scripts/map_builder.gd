@@ -4315,6 +4315,11 @@ func _build_footbridge_stairs(st) -> void:
 				continue
 			if _in_sector and not _sector_rect.has_point(at):
 				continue
+			# A station hall's site has its own way down (Warszawa Ochota: the stairs from the hall
+			# onto the island under it; F 2026-12-10 build 20 M2, "remove this building": a lift
+			# shaft stood on the platform under the bridge, which the real station has not).
+			if _marks != null and _marks.replaces(at):
+				continue
 			var axis: Vector2 = hits[0][1]
 			var top := float(plat[2]) if float(plat[2]) >= 0.0 else terrain_height(at.x, at.y) + RailYard.HEIGHT
 			var k := cum.bsearch(along) - 1
