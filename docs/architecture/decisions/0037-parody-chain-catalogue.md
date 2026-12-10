@@ -1,8 +1,8 @@
 # ADR-0037: Real brands stay bake-side; the game knows chains only by parody id from one catalogue
 
-- Status: proposed (lands with the living-city phase 2 PR)
+- Status: proposed (lands with #1494)
 - Date: 2026-12-10
-- PRs: the living-city phase 2 PR (commerce bake, chain catalogue)
+- PRs: #1494 (commerce bake, chain catalogue)
 - Area: pipeline
 - Owner: game/data/chains.json and game/scripts/chain_catalogue.gd (the catalogue); tools/chain_aliases.json and tools/bake_street_pois.py (`add_commerce`, the real-brand mapping)
 - Guards: check_chain_fronts (every catalogue sign and gloss denylist-clean and in the pixel font and neon atlas; every baked `c` known to the catalogue for its kind), check_pois Q7 (ids, doors, types, chain ids, locker poses)
