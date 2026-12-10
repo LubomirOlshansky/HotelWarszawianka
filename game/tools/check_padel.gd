@@ -44,6 +44,8 @@ func _initialize() -> void:
 	_hands()
 	_warmup()
 	_rules()
+	await _settle()
+	_steer()
 	_score_log()
 	_lines()
 	if fails.is_empty():
@@ -89,10 +91,106 @@ func _pad() -> void:
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
 	view._input(back)
+	if not view.inside or not view.quit_armed():
+		_fail("build 20 T2: one pad B left the match (a second ✕ confirms it)")
+	view._input(back)
 	if view.inside:
-		_fail("E14: pad B did not leave Padel")
+		_fail("E14: pad B (twice) did not leave Padel")
 		view.leave()
 	view.free()
+
+
+## Build 20 plan T2 (Astra hunt A02, A21, A25): the match is settled on the point that decides it: a
+## ✕ from there on hands back the result (it was a quit, no pay, the chapter open, for 2.2 s + 4 s);
+## before it, one ✕ only arms and a second gives up; the court's viewport stops rendering on the way
+## out; a reused view starts with no stale TWOJA! cue.
+func _settle() -> void:
+	var view := PadelMatch.new()
+	root.add_child(view)
+	view._build()
+	view._music = null  # a silent court: players started and freed within a few frames leak their playbacks
+	view._amb = null
+	view._sounds = {}
+	var got: Array = []
+	view.done.connect(func(a: int, b: int, st: Dictionary) -> void: got.append([a, b, bool(st.get("quit", false))]))
+	for winner in 2:
+		got.clear()
+		view._yours_t = 999.0
+		view.enter({"seed": 3})
+		await process_frame
+		if view._t - view._yours_t < 0.7:
+			_fail("A25: a reused view shows the last match's TWOJA! cue")
+		if view._vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+			_fail("A21: the court's viewport does not render while the match is on")
+		view._skip_warmup()
+		var sim := view.sim
+		sim.games = [1, 0] if winner == 0 else [0, 1]
+		sim.points = [3, 0] if winner == 0 else [0, 3]
+		sim.phase = PadelSim.Phase.PLAY
+		if sim.decided() != -1:
+			_fail("decided() before the deciding point: %d" % sim.decided())
+		view.leave()
+		if not got.is_empty() or not view.quit_armed():
+			_fail("build 20 T2: one ✕ mid-match ended it (%s)" % [got])
+		view._quit_arm = -100000.0  # the first tap has run out: a later ✕ arms again
+		sim._point(winner, "winner")
+		if sim.decided() != winner or sim.final_games() != ([2, 0] if winner == 0 else [0, 2]):
+			_fail("decided() %d / final_games() %s on the deciding point" % [sim.decided(), sim.final_games()])
+		view.leave()
+		if got != [[2, 0, false]] and winner == 0 or got != [[0, 2, false]] and winner == 1:
+			_fail("A02: a ✕ right after the deciding point (team %d) gave %s, not the settled result" % [winner, got])
+		if view._vp.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			_fail("A21: the court's viewport still renders after the match")
+	# Two ✕ before the end: given up, a quit with the games as they stood.
+	got.clear()
+	view.enter({"seed": 4})
+	await process_frame
+	view._skip_warmup()
+	view.sim.games = [1, 0]
+	view.leave()
+	view.leave()
+	if got != [[1, 0, true]]:
+		_fail("two ✕ mid-match did not give it up as a quit: %s" % [got])
+	view.free()
+	for i in 3:
+		await process_frame  # the audio server lets go of the court's streams
+
+
+## B20-36 (F 2026-12-10, "it feels automatic"): the held stick runs your player where it points,
+## whatever the auto-run planned; let go and the auto-run takes you back to its target. The partner
+## and the rivals never follow your stick.
+func _steer() -> void:
+	var sim := _fresh()
+	var me := sim.players[0]
+	var mate := sim.players[1]
+	me.pos = Vector2(4.0, 5.0)
+	me.target = Vector2(4.0, 2.0)  # the auto-run wants you towards the near fence
+	me.react = 0.0
+	mate.target = mate.pos
+	var mate0 := mate.pos
+	sim.stick = Vector2(0.0, 1.0)  # the thumb pushes away from the camera
+	for i in 30:
+		sim._players_step(STEP)
+	if not sim.steering() or me.pos.y < 5.5:
+		_fail("B20-36: the held stick did not run you away from the camera (y %.2f, the auto-run's target y 2)" % me.pos.y)
+	if mate.pos.distance_to(mate0) > 0.05:
+		_fail("B20-36: the partner followed your stick")
+	sim.stick = Vector2.ZERO
+	var y0 := me.pos.y
+	for i in 60:
+		sim._players_step(STEP)
+	if sim.steering() or me.pos.y > y0 - 1.0:
+		_fail("B20-36: let go, the auto-run did not take you back towards its target (y %.2f from %.2f)" % [me.pos.y, y0])
+	var auto := _fresh()
+	auto.auto_human = true
+	auto.stick = Vector2(0.0, 1.0)
+	auto.players[0].pos = Vector2(4.0, 5.0)
+	auto.players[0].target = Vector2(4.0, 2.0)
+	auto.players[0].react = 0.0
+	for i in 30:
+		auto._players_step(STEP)
+	if auto.players[0].pos.y > 5.0:
+		_fail("B20-36: the autopilot human followed a stick")
 
 
 func _fail(s: String) -> void:

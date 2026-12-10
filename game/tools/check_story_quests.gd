@@ -14,6 +14,24 @@ const Lines := preload("res://scripts/quest_lines.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
+
+## A questline's run as story_quests sees it: busy, and how its last run ended.
+class FakeRun extends RefCounted:
+	var on := false
+	var end_how := "done"
+	func busy() -> bool:
+		return on
+
+
+## A chapter's activity for `play`: rings, offers (or has nothing to offer), starts.
+class FakeAct extends "res://scripts/activity.gd":
+	var offer := true
+	var begun := 0
+	func _offer_card() -> Dictionary:
+		return {"title": ["T", "T"], "body": ["B", "B"]} if offer else {}
+	func _begin() -> void:
+		begun += 1
+
 var _problems := 0
 
 
@@ -219,6 +237,8 @@ func _initialize() -> void:
 			and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_play_now()
+	await _stale_greeting(world, hud)
 	if _problems == 0:
 		print("check_story_quests: OK")
 	quit(1 if _problems > 0 else 0)
@@ -411,3 +431,114 @@ func _owed() -> void:
 	hud.free()
 	world.free()
 	w.free()
+
+
+## Build 20 plan T2 (Astra hunt A13, A19, F's B20-37): the handoff's GRAJ (and CO DALEJ's) starts the
+## chapter at once: no phone card, no offer card, at the chapter's story hour; PÓŹNIEJ keeps the next
+## friend owed but phones OWED_LATER s later, not OWED_CALL; a call with nothing to offer keeps it owed.
+func _play_now() -> void:
+	var s := Story.new()
+	var hud := Fakes.Hud.new()
+	s.hud = hud
+	root.add_child(hud)
+	root.add_child(s)
+	var world := Node3D.new()
+	root.add_child(world)
+	s.setup(world)
+	s.set_process(false)
+	var w := Wallet.new()
+	w.persistent = false
+	root.add_child(w)
+	s.wallet = w
+	var act := FakeAct.new()
+	act.hud = hud
+	root.add_child(act)
+	act.setup(world)
+	act.set_process(false)
+	var jumps: Array = []
+	s.skip_to = func(h: float) -> bool:
+		jumps.append(h)
+		return true
+	s.add({"id": "tesla", "pl": "TESŁO", "en": "TESŁO", "who": ["Bartek", "Bartek"], "hello": ["", ""], "closed": ["", ""],
+			"at": Vector2.INF, "call": act.ring, "busy": act.busy, "idle": act.idle})
+	w.intro["tajny"] = 3
+	w.intro["qdone_padel"] = 1
+	s.chapter_finished()
+	_expect("play: Bartek is owed after padel", s.owed == "tesla")
+	hud.card = ""
+	_expect("play: GRAJ starts the chapter", s.play("tesla"))
+	_expect("play: no phone card, the run is on, begun once (%s, %d, %d)" % [hud.card, act.phase, act.begun],
+			not hud.card.contains("DZWONI") and act.phase == FakeAct.Phase.RUN and act.begun == 1)
+	_expect("play: at the chapter's hour (%s)" % [jumps], jumps == [19.5])
+	_expect("play: no longer owed", not s.owes())
+	act._end(0.0)
+	act.offer = false
+	s.chapter_finished()
+	_expect("play: nothing to offer: false, still owed, idle again", not s.play("tesla") and s.owed == "tesla" and act.phase == FakeAct.Phase.IDLE)
+	s._owed_in = Story.OWED_CALL
+	_expect("play: PÓŹNIEJ", s.play("tesla", false))
+	_expect("play: PÓŹNIEJ keeps Bartek owed, %.0f s off" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
+	act.free()
+	s.free()
+	hud.free()
+	world.free()
+	w.free()
+
+
+## B20-31 (F 2026-12-08: drop a mission, take another, drop it: the dialogues hang and the mission
+## can't be picked up again) and Astra hunt A17: the friend's card goes when the car leaves the ring
+## or another card covers it, and then nothing of it can start the questline; a run the player dropped
+## re-arms on a fresh entry into the ring (a finished one still needs REARM_R: no replay by accident).
+func _stale_greeting(world: Node3D, hud: Node) -> void:
+	var s := Story.new()
+	s.hud = hud
+	world.add_child(s)
+	await process_frame
+	s.setup(world)
+	s.set_process(false)
+	var car := [Vector3(5, 0, 0), 0.0, false]
+	var met := [0]
+	var run := FakeRun.new()
+	s.vehicle = func() -> Array: return car
+	s.clock = func() -> Array: return [12.0, 3]
+	s.add({"id": "rave", "pl": "Rave", "en": "Rave", "who": ["Mati", "Mati"], "hello": ["Siema", "Hi"],
+			"at": Vector2.ZERO, "busy": run.busy,
+			"meet": func() -> bool:
+				met[0] += 1
+				run.on = true
+				return true})
+	s.step()
+	_expect("stale: Mati walks up", s.talking() and hud.card_is(s))
+	car[0] = Vector3(Story.GREET_R + Story.LEAVE_M + 5.0, 0, 0)
+	s.step()
+	_expect("stale: driving out of the ring takes the card down", not s.talking() and hud.card == "")
+	hud.card_pressed.emit(0)
+	_expect("stale: a tap after leaving starts nothing", met[0] == 0)
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: back into the ring, Mati walks up again", s.talking())
+	hud.show_side_card("📞 KTOŚ DZWONI", "x", PackedStringArray(["A", "B"]), Color.WHITE)  # another card over it, nobody's
+	s._process(0.1)
+	_expect("stale: a card over the greeting withdraws it", not s.talking())
+	hud.card_pressed.emit(0)
+	_expect("stale: the other card's button does not start the questline", met[0] == 0)
+	hud.hide_card()
+	car[0] = Vector3(Story.GREET_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: a fresh entry greets again", s.talking())
+	hud.card_pressed.emit(0)
+	_expect("stale: WCHODZĘ starts the run", met[0] == 1 and run.on)
+	s.step()
+	run.end_how = "quit"  # dropped with the ✕ while still by the start
+	run.on = false
+	s.step()
+	_expect("stale: no walk-up right after the drop, inside the ring", not s.talking())
+	car[0] = Vector3(Story.GREET_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: dropped, a fresh entry into the ring offers it again (not 80 m away)", s.talking())
+	hud.card_pressed.emit(1)
+	s.queue_free()

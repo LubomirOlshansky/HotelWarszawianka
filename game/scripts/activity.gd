@@ -73,6 +73,10 @@ const AUTO_CARD := 2.5
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
 const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
+## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
+## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words
+## are the quest book's in dialogue.json: handoff_line, handoff_play, handoff_later, how_<vehicle>.
 
 ## Handed in by main.gd, as to every activity before the kit.
 var hud: CanvasLayer
@@ -153,6 +157,13 @@ var default_result := Result.SILVER
 ## friend's own clock is back (F: no repeated calls).
 var story_mark: Callable
 var story_cut: Callable
+## (id, now: bool): the handoff card's answer: GRAJ starts that chapter at once (now), PÓŹNIEJ has its
+## friend phone later (story_quests.gd `add` sets its `play`). Unset: no handoff.
+var handoff_to: Callable
+## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
+var handoff_sync := false
+## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
+var quiet_ring := false
 const RESUME_AT := Vector2(25, 40)
 ## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
@@ -201,6 +212,12 @@ var arrive := StopAssist.RING
 ## player is on the water): its arrow shows in the air too, and neither the stop assist nor the
 ## autopilot's car is sent to its target (main.gd).
 var flown := false
+
+
+## Its target shows in the air now (the director's `targeted`): `flown`, or a run that may be flown
+## to by choice (trend_job.gd: the DESKA call, "drive or fly").
+func flies_to_target() -> bool:
+	return flown
 ## One of the side jobs (a kebab, a ride, the round-up): while the first minutes' guide runs its
 ## target is the main line's (the first job is the guide's goal: main.gd `_show_target`), and the
 ## other jobs are not told the player is away on a tour (main.gd's "touring").
@@ -599,9 +616,64 @@ func ring() -> bool:
 	_waited = -INF
 	if on_ring.is_valid():
 		on_ring.call()
+	if quiet_ring:
+		_log("call put through (no ring: the player chose it)")
+		return true
 	_show_ring()
 	_log("call ringing")
 	return true
+
+
+## A ringing call answered and its offer taken at once, with no card (the player already said yes:
+## the handoff's GRAJ, story_quests.gd `play`; Astra hunt A13: GRAJ 2/6 rang the phone and asked
+## twice more). False when it was not ringing or has nothing to offer (then it goes back to idle).
+func answer_now() -> bool:
+	if phase != Phase.RING:
+		return false
+	_hide_own_card()
+	_call_said("taken")
+	var c := _offer_card()
+	if c.is_empty():
+		_end(call_cool)
+		return false
+	phase = Phase.OFFER
+	start()
+	return true
+
+
+## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
+## story chapter, the story's end, nobody wired `handoff_to`). Asked after `bank_result`.
+func handoff_id() -> String:
+	if run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
+		return ""
+	var nid := QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs)
+	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
+
+
+## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
+static func handoff_line(nid: String) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	var h := QuestBook.StoryArc.hour(nid)
+	var at := "%d:%02d" % [int(h), roundi(fmod(h, 1.0) * 60.0)] if h >= 0.0 else ""
+	return QuestBook.fmt("handoff_line", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(), c.get("friend", ["", ""]),
+			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
+
+
+## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+static func handoff_buttons(nid: String) -> PackedStringArray:
+	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
+	var later := QuestBook.words("handoff_later")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+
+
+## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
+func hand_off(nid: String, now: bool) -> void:
+	finish("done")
+	_log("handoff: %s %s" % [nid, "now" if now else "later"])
+	if handoff_sync:
+		handoff_to.call(nid, now)
+	else:
+		handoff_to.call_deferred(nid, now)  # after the HUD is done with this card's press
 
 
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
