@@ -18,6 +18,10 @@ extends SceneTree
 ##   HELD    a track in the cutting (rail_cut.gd) drawn more than HELD m over its floor: a street's
 ##           apron or landing holds the ground up there, so the street covers the track (build 20,
 ##           Plac Zawiszy: its beds tore through the paving); make it a covered way (Trains.COVERED);
+##   PHASE   where one track runs on (a bend, or two pieces joined end to end, no switch), the
+##           ballast's sleepers (ground.gdshader, every 0.65 m along street.x) out of step by more
+##           than PHASE_TOL m between the two sides: the track visibly jumps (Powiśle reel
+##           2026-12-10). More than PHASE_LOOPS fail, not only a cell worse than its baseline;
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
 ##           stands in a platform (mapped or an island the yard found), under a deck or a roof.
 ## Prints totals per kind and the worst spots (with x,z for shots); --csv=PATH writes every
@@ -214,6 +218,14 @@ func _masts(map: MapBuilder) -> void:
 ## when the drawn ground's height over it, halved, reaches its bias; sunk when it is under it at all.
 const PITCH_SIN := 0.5
 const LAYER_NAMES := {8: "rails", 9: "ballast", 15: "gravel"}
+## The sleepers' step (ground.gdshader) and how far out of it two sides of a join may be.
+const SLEEPER_STEP := 0.65
+const PHASE_TOL := 0.05
+const MIN_PHASE_JOINS := 500
+## Where a ring of track closes (both pieces at a join already placed from their other ends,
+## MapBuilder.rail_phases) the last join cannot match: one today (Stadion, 2182,-2069). The bug
+## this guards made 1,214.
+const PHASE_LOOPS := 2
 
 func _layers(map: MapBuilder) -> void:
 	var st := SurfaceTool.new()
@@ -227,6 +239,7 @@ func _layers(map: MapBuilder) -> void:
 	var arr := st.commit_to_arrays()
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	_phase(map, v, uv, arr[Mesh.ARRAY_TEX_UV2])
 	for t in range(0, v.size(), 3):
 		var id := int(round(uv[t].y))
 		if not LAYER_NAMES.has(id):
@@ -250,6 +263,85 @@ func _layers(map: MapBuilder) -> void:
 				var cell := Vector2i(floori(q.x / 50.0), floori(q.z / 50.0))
 				hid_cells[cell] = float(hid_cells.get(cell, 0.0)) + area * 0.25
 				rows.append(["BURIED_" + key, q.x, q.z, over, -1])
+
+
+## PHASE: at every point where one track runs on (a polyline's inner vertex, or an end shared by
+## exactly two polylines), the ballast triangles over it (their street.x, interpolated there) must
+## agree on where the sleepers fall, modulo SLEEPER_STEP. A switch (three or more ends) is left out.
+func _phase(map: MapBuilder, v: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array) -> void:
+	var grid := {}
+	for t in range(0, v.size(), 3):
+		if int(round(uv[t].y)) != 9:
+			continue
+		var lo := Vector2(minf(v[t].x, minf(v[t + 1].x, v[t + 2].x)), minf(v[t].z, minf(v[t + 1].z, v[t + 2].z)))
+		var hi := Vector2(maxf(v[t].x, maxf(v[t + 1].x, v[t + 2].x)), maxf(v[t].z, maxf(v[t + 1].z, v[t + 2].z)))
+		for cx in range(floori(lo.x / 4.0), floori(hi.x / 4.0) + 1):
+			for cz in range(floori(lo.y / 4.0), floori(hi.y / 4.0) + 1):
+				var c := Vector2i(cx, cz)
+				var list: PackedInt32Array = grid.get(c, PackedInt32Array())
+				list.append(t)
+				grid[c] = list
+	var rails: Array = Trains.trim_rails(map.data.get("rails", []))
+	var degree := {}
+	for r in rails:
+		var f: Array = r["p"]
+		for k: Vector2i in [MapBuilder._rail_key(f[0], f[1]), MapBuilder._rail_key(f[f.size() - 2], f[f.size() - 1])]:
+			degree[k] = int(degree.get(k, 0)) + 1
+	# Each polyline's segments by 4 m cell: a point within a ballast's width of a third track (a
+	# switch's diverging leg, a crossing) sees that track's ballast too, and is left out.
+	var segs := {}
+	for ri in rails.size():
+		var f: Array = rails[ri]["p"]
+		for i in range(0, f.size() - 3, 2):
+			var a := Vector2(f[i], f[i + 1])
+			var b := Vector2(f[i + 2], f[i + 3])
+			for cx in range(floori((minf(a.x, b.x) - 3.0) / 4.0), floori((maxf(a.x, b.x) + 3.0) / 4.0) + 1):
+				for cz in range(floori((minf(a.y, b.y) - 3.0) / 4.0), floori((maxf(a.y, b.y) + 3.0) / 4.0) + 1):
+					var list: Array = segs.get(Vector2i(cx, cz), [])
+					list.append([ri, a, b])
+					segs[Vector2i(cx, cz)] = list
+	var seen := {}
+	for ri in rails.size():
+		var f: Array = rails[ri]["p"]
+		var n := f.size() / 2
+		for i in n:
+			var key := MapBuilder._rail_key(f[i * 2], f[i * 2 + 1])
+			if (i == 0 or i == n - 1) and int(degree.get(key, 0)) != 2:
+				continue
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var p := Vector2(f[i * 2], f[i * 2 + 1])
+			var near := {ri: true}
+			for sg: Array in segs.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+				if Geometry2D.get_closest_point_to_segment(p, sg[1], sg[2]).distance_to(p) < 3.0:
+					near[sg[0]] = true
+			var at_end := i == 0 or i == n - 1
+			if near.size() > (2 if at_end else 1):
+				continue
+			var us := PackedFloat32Array()
+			for t: int in grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), PackedInt32Array()):
+				var a := Vector2(v[t].x, v[t].z)
+				var b := Vector2(v[t + 1].x, v[t + 1].z)
+				var c := Vector2(v[t + 2].x, v[t + 2].z)
+				var den := (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+				if absf(den) < 1e-6:
+					continue
+				var w0 := ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / den
+				var w1 := ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / den
+				var w2 := 1.0 - w0 - w1
+				if w0 < -1e-4 or w1 < -1e-4 or w2 < -1e-4:
+					continue
+				us.append(w0 * uv2[t].x + w1 * uv2[t + 1].x + w2 * uv2[t + 2].x)
+			if us.size() < 2:
+				continue
+			counts["PHASE_SEEN"] = int(counts.get("PHASE_SEEN", 0)) + 1
+			var off := 0.0
+			for j in range(1, us.size()):
+				var d := fposmod(us[j] - us[0], SLEEPER_STEP)
+				off = maxf(off, minf(d, SLEEPER_STEP - d))
+			if off > PHASE_TOL:
+				_note("PHASE", p, off, ri)
 
 
 ## Real trains on the real map: 20 simulated minutes at 2 updates a second, every car end checked
@@ -342,7 +434,7 @@ func _process(_delta: float) -> bool:
 	for key in ["gravel", "ballast", "rails"]:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
-	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "MAST"]:
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
 	if _csv != "":
@@ -363,6 +455,10 @@ func _gate() -> int:
 		problems.append("coverage: %d tracks, %.1f km" % [_seen, _total / 1000.0])
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
+	if int(counts.get("PHASE", 0)) > PHASE_LOOPS:
+		problems.append("PHASE: %d joins with the sleepers out of step (worst %s)" % [int(counts["PHASE"]), str(worst.get("PHASE"))])
+	if int(counts.get("PHASE_SEEN", 0)) < MIN_PHASE_JOINS:
+		problems.append("coverage: %d sleeper joins checked" % int(counts.get("PHASE_SEEN", 0)))
 	if int(counts.get("TRAIN_SAMPLES", 0)) < MIN_CAR_SAMPLES:
 		problems.append("coverage: %d car samples" % int(counts.get("TRAIN_SAMPLES", 0)))
 	if _record:

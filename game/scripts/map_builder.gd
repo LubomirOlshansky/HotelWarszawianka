@@ -225,6 +225,11 @@ var _layer := 0.0
 var _axis := Vector2.ZERO
 ## The street.y of a strip's centre line, taken off its UV2 (the ballast's, `_strip`).
 var _across0 := 0.0
+## The ballast's street.x shift: street.x is the distance run along the track (from `_along_start`
+## at the polyline's first point), not each segment's own world projection, so the sleepers keep
+## their 0.65 m step over a bend and across a join (Powiśle reel 2026-12-10: they jumped there).
+var _along0 := 0.0
+var _along_start := 0.0
 var _uv2 := Vector2.ZERO
 ## Bridge decks (tools/bake_roads.py): pieces with a height every few metres, one per
 ## bridge road, footway, tram track or railway, in groups (one structure each). Each
@@ -7186,7 +7191,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 		st.set_color(col)
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(_drape_bias, _layer))
-		st.set_uv2(Vector2(v.x * axis.x + v.z * axis.y, -v.x * axis.y + v.z * axis.x - _across0))
+		st.set_uv2(Vector2(v.x * axis.x + v.z * axis.y - _along0, -v.x * axis.y + v.z * axis.x - _across0))
 		st.add_vertex(v)
 	return noted
 
@@ -7381,6 +7386,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
 		col = SETTS
 	var hw := width * 0.5
+	var run := _along_start
 	for i in poly.size() - 1:
 		var a := poly[i]
 		var b := poly[i + 1]
@@ -7391,8 +7397,10 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		_axis = dir
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
-		# pixel read as dashes).
+		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
 		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST else 0.0
+		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
+		run += d.length()
 		if extend:
 			a -= dir * hw
 			b += dir * hw
@@ -7420,6 +7428,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		_on_grid = false
 	_axis = Vector2.ZERO
 	_across0 = 0.0
+	_along0 = 0.0
 
 
 # --- layers -------------------------------------------------------------------
@@ -9378,6 +9387,8 @@ func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vect
 func _build_rail_beds(st) -> void:
 	var bias := _drape_bias
 	_exact_strip = true
+	var starts := rail_phases(Trains.trim_rails(data.get("rails", [])))
+	var n := 0
 	for r in Trains.trim_rails(data.get("rails", [])):
 		_dk = int(r.get("dk", -1))
 		var poly := _pts(r["p"])
@@ -9386,11 +9397,65 @@ func _build_rail_beds(st) -> void:
 		_strip(st, poly, 4.6, Y_PATH, Color("#8d8579"))
 		_layer = L_BALLAST
 		_drape_bias = bias
+		_along_start = starts[n]
+		n += 1
 		_strip(st, poly, 2.7, Y_PATH, Color("#615b54"))
+	_along_start = 0.0
 	_drape_bias = bias
 	_exact_strip = false
 	_dk = -1
 	_layer = L_GROUND
+
+
+## Where each rail polyline's run starts (`_along_start`), so a track's sleepers run on unbroken
+## from one polyline into the next that joins it end to end: a start or end on an end already
+## placed takes its run there, the rest start at 0. Where three meet (a switch) the two first
+## placed line up.
+static func rail_phases(rails: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(rails.size())
+	var lens := PackedFloat32Array()
+	var ends: Array = []
+	for r in rails:
+		var p: Array = r["p"]
+		var l := 0.0
+		for i in range(0, p.size() - 3, 2):
+			l += Vector2(float(p[i + 2]) - float(p[i]), float(p[i + 3]) - float(p[i + 1])).length()
+		lens.append(l)
+		ends.append([_rail_key(p[0], p[1]), _rail_key(p[p.size() - 2], p[p.size() - 1])])
+	var placed := {}  # end key -> run there
+	var done := PackedByteArray()
+	done.resize(rails.size())
+	var left := rails.size()
+	while left > 0:
+		var grew := false
+		for i in rails.size():
+			if done[i]:
+				continue
+			var s0: Variant = placed.get(ends[i][0])
+			var s1: Variant = placed.get(ends[i][1])
+			if s0 == null and s1 == null:
+				continue
+			out[i] = float(s0) if s0 != null else float(s1) - lens[i]
+			placed[ends[i][0]] = out[i]
+			placed[ends[i][1]] = out[i] + lens[i]
+			done[i] = 1
+			left -= 1
+			grew = true
+		if not grew:
+			for i in rails.size():
+				if not done[i]:
+					out[i] = 0.0
+					placed[ends[i][0]] = 0.0
+					placed[ends[i][1]] = lens[i]
+					done[i] = 1
+					left -= 1
+					break
+	return out
+
+
+static func _rail_key(x: Variant, z: Variant) -> Vector2i:
+	return Vector2i(roundi(float(x) * 5.0), roundi(float(z) * 5.0))
 
 
 func _build_rails(st) -> void:
