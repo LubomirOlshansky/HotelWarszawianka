@@ -36,7 +36,7 @@ const SEEN_Z0 := -2800.0
 const SEEN_CELL := 100.0
 const SEEN_NX := 64
 const SEEN_NZ := 48
-const SEEN_BITS := SEEN_NX * SEEN_NZ
+const SEEN_BITS := SEEN_NX * SEEN_NZ  # wallet.gd SEEN_MAX keeps the same number
 
 var _x0 := 0.0
 var _z0 := 0.0

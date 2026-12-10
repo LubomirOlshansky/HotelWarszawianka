@@ -183,8 +183,9 @@ func setup(points: Dictionary) -> bool:
 				if wallet.eggs.has(e):
 					wallet.districts[id] = int(wallet.eggs[e])
 					break
-		# Discover jobs PR 3: a save from before the visited map has been where its places were found.
-		for id: String in place_at:
+		# Discover jobs PR 3: a save from before the visited map has been where its places were found
+		# (only that save: one that keeps the map already has those squares).
+		for id: String in (place_at if wallet.seen_count() == 0 else {}):
 			if wallet.notes.has(id) and place_at[id] != Vector2.INF:
 				wallet.mark_seen(JobPlaces.seen_cell(place_at[id]))
 	return true

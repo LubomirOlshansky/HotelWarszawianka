@@ -179,7 +179,8 @@ func _round_trip() -> void:
 	w.napkin = {"plan_c": 20261126, "karowa": 20261127}  # the napkin (story-structure, 2026-11-26)
 	w.district = "powisle"
 	# Discover jobs PR 3: the visited map's bits, saved with the next save.
-	_expect(w.mark_seen(0) and w.mark_seen(130) and w.mark_seen(JobPlaces.SEEN_BITS - 1) and not w.mark_seen(130) and not w.mark_seen(-1),
+	_expect(w.mark_seen(0) and w.mark_seen(130) and w.mark_seen(JobPlaces.SEEN_BITS - 1) and not w.mark_seen(130) and not w.mark_seen(-1) \
+			and not w.mark_seen(JobPlaces.SEEN_BITS) and Wallet.SEEN_MAX == JobPlaces.SEEN_BITS,
 			"mark_seen: true when new, false again and outside")
 	# Step 7: the smash counters (soft_things.gd), in [keep], saved with the next save.
 	w.count_smash("fence")

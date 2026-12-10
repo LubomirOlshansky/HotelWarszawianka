@@ -142,6 +142,8 @@ var napkin := {}
 ## ratchet): `mark_seen`, `seen`, `seen_count`. The save's [seen] bits, base64; added, so no version
 ## bump (an older build keeps the section as one it does not know). Saved with the next save.
 var _seen := PackedByteArray()
+## The visited map's squares (job_places.gd SEEN_BITS, 64 x 48): no bit at or past it is kept.
+const SEEN_MAX := 3072
 ## Loop 3h slice 3: the rival ladder (ladder.gd): rung id ("halina" ... "mike", and "trzy_mosty" for
 ## the final race) -> the day it was first beaten (yyyymmdd). The save's [ladder] section; a v2 file
 ## without it (slices 1-2) loads as nothing beaten (no version bump: the section is only added).
@@ -281,6 +283,8 @@ func load_save() -> void:
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
 	_seen = Marshalls.base64_to_raw(str(cfg.get_value("seen", "bits", ""))) if cfg.has_section("seen") else PackedByteArray()
+	if _seen.size() > SEEN_MAX / 8:
+		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
 	StoryArc.settle_old(intro, jobs)
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
@@ -888,7 +892,7 @@ static func money(amount: int) -> String:
 
 ## Marks square `cell` (job_places.gd `seen_cell`) visited; true when it was new. Saved with the next save.
 func mark_seen(cell: int) -> bool:
-	if cell < 0:
+	if cell < 0 or cell >= SEEN_MAX:
 		return false
 	var byte := cell >> 3
 	if _seen.size() <= byte:
@@ -901,7 +905,7 @@ func mark_seen(cell: int) -> bool:
 
 
 func seen(cell: int) -> bool:
-	return cell >= 0 and (cell >> 3) < _seen.size() and (_seen[cell >> 3] & (1 << (cell & 7))) != 0
+	return cell >= 0 and cell < SEEN_MAX and (cell >> 3) < _seen.size() and (_seen[cell >> 3] & (1 << (cell & 7))) != 0
 
 
 func seen_count() -> int:
