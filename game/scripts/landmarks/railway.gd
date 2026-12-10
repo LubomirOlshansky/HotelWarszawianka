@@ -286,6 +286,7 @@ const OCH_SHELL := 0.16        # the shell's edge thickness
 const OCH_GRID := 14           # rulings each way (the stripes underneath)
 const OCH_DECK := 1.1          # the deck slab's depth
 const OCH_STREET := 15.0       # the deck reaches this far (u) past the hall's street side
+const OCH_SIGN_OUT := 2.5      # the letters' frame stands this far past the deck's end, on the pavement
 const OCH_WHITE := Color("#e9e7e1")
 const OCH_BLACK := Color("#2b2c2e")
 const OCH_CONCRETE := Color("#b9b4aa")
@@ -442,17 +443,20 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_platform(g, hu, hv, low)
 	# The kiosk by the entrance on the street side.
 	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
-	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
+	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, on the street's
+	# pavement past the deck's end (build 20 map row M2, 2026-12-10: at hu + 7.5 they stood on the
+	# deck over the tracks and read as a sign over the rails), standing on the pavement's height.
 	var fs := 1.0 if _a.dot(BEHIND_FACE) >= 0.0 else -1.0
 	var out := _a * fs
 	var along := Vector2(-out.y, out.x)  # leftwards as read (Neon.place: right = (out.z, -out.x))
-	var base := _w(hu + 7.5, -hv + 1.0)
-	var top_y := g + 4.2
+	var base := _w(hu + OCH_STREET + OCH_SIGN_OUT, -hv + 1.0)
+	var foot := maxf(g, map.terrain_height(base.x, base.y))
+	var top_y := foot + 4.2
 	var k := 0.42
 	var half := (Neon.length_of("WARSZAWA") + Neon.length_of("OCHOTA")) * k * 0.5 + 0.6
 	for sgn in [-1.0, 1.0]:
 		var p := base + along * half * float(sgn)
-		_prism(_square(p, 0.09), g - 0.2, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+		_prism(_square(p, 0.09), foot - 0.2, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 	var b0 := base - along * half
 	var b1 := base + along * half
 	_beam(Vector3(b0.x, top_y, b0.y), Vector3(b1.x, top_y, b1.y), 0.16, OCH_FRAME)

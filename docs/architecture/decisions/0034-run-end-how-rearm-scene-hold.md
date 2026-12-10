@@ -1,6 +1,6 @@
 # ADR-0034: A run ends as done, failed, quit or timeout; a run's start or end re-arms its greeting; scenes hold the world's sound
 
-- Status: proposed (lands with #1451)
+- Status: accepted (#1451, merged 2026-12-10)
 - Date: 2026-12-10
 - PRs: #1451
 - Area: gameplay

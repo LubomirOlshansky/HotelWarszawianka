@@ -1,4 +1,4 @@
-# The river's barges (sites `barka_wieczor`, `barka_biala`, `barka_marina`, `barka_kaskada`, `houseboats`)
+# The river's barges (sites `barka_wieczor`, `barka_biala`, `barka_marina`, `barka_kaskada`, `barka_rzeczna`, `houseboats`)
 
 Written 2026-11-01 for F's ask ("the barges by the river should be real models"). OpenStreetMap
 maps the moored bar barges along the Vistula boulevards as buildings of kind `boat` and the
@@ -24,7 +24,18 @@ bulbs, a gangway to the boulevard. Four of them, under parody names:
   slim posts with bulbs strung along the eaves, tables, an orange neon MARINKA on the canopy.
 - `barka_kaskada` "Kaskadka" (OSM "Kaskada", 55 x 9 m): a long black concert barge, black and
   white, industrial: a long deckhouse with a plain roof under festoons.
-- `houseboats`: nine private houseboats in the right bank's harbour (no card).
+- `barka_rzeczna` "Rzeczna Kawka" (OSM "River Cafe", below Most Śląsko-Dąbrowski; added
+  2026-12-10, build 20 map row M5, where it stood in the river as a 14 m house): Mapillary
+  street views (2007, 2020) show two white riverboats moored side by side. The one outline holds
+  both, so `_barge_split` cuts it at two corners into hulls of 35 x 8.4 m and 55 x 8.8 m (any boat
+  outline wider than BARGE_ONE_W 13 m is split the same way). White hulls, glazed lower deck, an
+  open upper deck under a canopy on slim posts with bulbs, a cyan neon RZECZNA on the first hull.
+- `houseboats`: nine private houseboats in the right bank's harbour (no card), plus Sauna Wisła
+  (OSM a 3.6 m `pavilion` on the water, build 20 hunt C21): a houseboat hull and cabin, found by
+  name (river.gd SAUNA_NAME; tools/bake_sectors.py SITE_BUILDING_NAMES so the sectored city gets it).
+
+Kaskada: the older `kaskada` vessel site (spec kaskada.md, a white lounge boat guessed without a
+photo) drew a second hull in this barge's outline; it was removed on 2026-12-10 (hunt C17).
 
 ## 2. Massing
 
