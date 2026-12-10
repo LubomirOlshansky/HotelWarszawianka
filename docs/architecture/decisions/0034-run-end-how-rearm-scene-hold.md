@@ -1,8 +1,8 @@
 # ADR-0034: A run ends as done, failed, quit or timeout; a run's start or end re-arms its greeting; scenes hold the world's sound
 
-- Status: proposed
+- Status: proposed (lands with #1451)
 - Date: 2026-12-10
-- PRs: (this PR)
+- PRs: #1451
 - Area: gameplay
 - Owner: game/scripts/activity.gd (`finish(how)`), story_quests.gd (`step`, `_was_busy`), sfx.gd (`scene_hold`, `SCENE_DUCKS`, the Scene bus)
 - Guards: check_trend_job Q (court quit = "quit", late DESKA = "failed"), check_story_quests `_rearm_after_run`, check_sfx (stand hold, overlapping holds, padel)
