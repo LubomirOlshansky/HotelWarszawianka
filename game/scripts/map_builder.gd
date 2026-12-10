@@ -11876,7 +11876,7 @@ func _clip_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCol
 ## outline ends, near, drop}: walls whose centre is within `near` m of one of those edges). F's look
 ## check (2026-11-03): the Royal Castle's steep roof slopes and LoD2's walls standing up to 0.9 m
 ## proud of the model's Vistula front showed as a salmon band over the pale river front.
-func _skin_run(skin: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+static func _skin_run(skin: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
 		uv2: PackedVector2Array, t0: int, t1: int, dropped: PackedByteArray) -> void:
 	var steep: float = skin.get("steep", 0.7)
 	var pale: Dictionary = skin.get("pale", {})
@@ -13885,7 +13885,7 @@ const KP_ROOF_REACH := 45.0
 const KP_RED := 0.03
 
 
-func _krakowskie_roofs(at: Vector2) -> bool:
+static func _krakowskie_roofs(at: Vector2) -> bool:
 	for i in KP_LINE.size() - 1:
 		var a: Vector2 = KP_LINE[i]
 		if absf(at.x - a.x) > 160.0 or absf(at.y - a.y) > 160.0:
