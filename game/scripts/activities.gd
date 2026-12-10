@@ -101,7 +101,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
-	a.outranked = outranked.bind(a)
+	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
@@ -268,11 +268,19 @@ func my_turn(a: Activity) -> bool:
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
 ## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
 ## offers came by their own moment, outside the slot's order).
-func outranked(a: Activity) -> bool:
+## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
+## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
+func outranked(a: Activity, kind := -1) -> bool:
+	var mine: int = int(a.offer_kind()) if kind < 0 else kind
 	for o in list:
-		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), a.offer_kind()):
+		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), mine):
 			return true
 	return false
+
+
+## The kit's `outranked` callable: the offer's kind first (a bound call puts `a` last).
+func _outranked_as(kind: int, a: Activity) -> bool:
+	return outranked(a, kind)
 
 
 ## `a`'s call invites to a story chapter that comes before `b`'s (both chapters; StoryArc's order).

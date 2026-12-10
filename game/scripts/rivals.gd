@@ -1153,7 +1153,7 @@ func _run_tick(dt: float) -> void:
 
 func _look_for_challenge() -> void:
 	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call()):
+	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)):
 		return  # ... nor while any other call waits its turn: a rival's challenge comes last (the one offer slot)
 	if hud != null and hud.cards_up():
 		return  # no prompt over a result or win card (2026-11-08)

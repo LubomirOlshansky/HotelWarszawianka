@@ -1521,7 +1521,7 @@ func _offer_slot() -> void:
 	_expect(d.my_turn(c) and not d.my_turn(a), "slot: a story chapter's call before a friend's, even when it rang last")
 	# A roadside offer (a rival's challenge, a trend fare) gives way to a waiting call of a kind before its own.
 	_expect(d.outranked(b) and not d.outranked(c), "slot: a waiting friend's or chapter's call outranks a request from the road, not a chapter's call")
-	_expect(b.outranked.call(), "slot: the director wires `outranked` into every activity")
+	_expect(b.outranked.call(-1), "slot: the director wires `outranked` into every activity")
 	a._waited = -INF
 	b._waited = -INF
 	c._waited = -INF
