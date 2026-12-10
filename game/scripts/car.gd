@@ -1212,6 +1212,9 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 ## The gas's pull from `speed` towards `top` this step (every profile: the drag and the races
 ## measure it). A light push accelerates gently; the pull fades as the car nears its top speed.
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
+	if drag_fade >= 0.0:
+		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
+				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
 	if tune.has("a0") and model != "bike" and _drag_free():
 		var reach := clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)
 		var a := float(tune["a0"]) * accel_mult * (1.0 - pow(reach, float(tune.get("p", 1.2)))) * (onset + (1.0 - onset) * gas)
@@ -1241,8 +1244,7 @@ func _tune_top() -> float:
 
 ## The drag (street_meet.gd) has its own bottle: `tune.nitro` stays out while it is set.
 func _drag_free() -> bool:
-	return is_equal_approx(nitro_accel_scale, NITRO_ACCEL) and is_equal_approx(nitro_top_scale, NITRO_TOP) \
-			and is_equal_approx(nitro_burn_s, NITRO_BURN)
+	return drag_fade < 0.0
 
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
@@ -1532,6 +1534,11 @@ func top_speed() -> float:
 	return max_speed * top_mult * _tune_top() * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
 
 
+## The drag's own pull (street_meet.gd sets DRAG_FADE for its run, -1 off): the drive feel rethink
+## PR 2 (Astra 2026-12-10): the live drag and Tadek's simulator (street_meet.gd `sim_run`) pull with
+## one curve, a fixed fade and no knee, no car feel and no DEV tuning, so a road retune can't move
+## the drag's times or medals.
+var drag_fade := -1.0
 ## The pull's fade near the top (see `feel`).
 var _fade := 0.6
 

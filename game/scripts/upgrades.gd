@@ -27,7 +27,7 @@ const CARS: Array[Dictionary] = [
 			"price": 0, "top": 1.0, "pull": 1.0, "grip": 1.0},
 	{"id": "tt", "name": ["Ołdi TT", "Owdy TT"],
 			"blurb": ["Niski, szybki, trochę za drogi. Cztery kółka, żadne się nie zazębia.", "Low, fast, a bit overpriced. Four wheels, none interlocking."],
-			"price": 1500, "top": 1.2, "pull": 1.2, "grip": 1.1, "feel": {"high": 0.64}},
+			"price": 1500, "top": 1.2, "pull": 1.2, "grip": 1.1, "feel": {"high": 0.64}, "retired": true},
 	# C1a (F 2026-11-27: "a few different cars at Mirek's, meme cars, each drives its own way";
 	# parodies, no badges; F's pick of 2026-11-27). Classes (ladder.gd car_class): Bolonez D, Paszat,
 	# Mjata and Kadilak C, GieR 86 B, the TT, the Porsza, the Bawarka and the Mruczelago A (the top of
@@ -60,11 +60,11 @@ const CARS: Array[Dictionary] = [
 			"feel": {"turn": 0.8, "steer": 1.6, "slide": 1.3, "onset": 0.7, "fade": 0.9, "note": 0.6, "high": 0.65}},
 	{"id": "gr86", "name": ["Tojota GieR 86", "Toyoda GeeR 86"], "short": ["GieR 86", "GeeR 86"],
 			"blurb": ["Lekki, tylny napęd, zero wymówek. Bokiem do celu.", "Light, rear-drive, no excuses. Sideways to the goal."],
-			"price": 1200, "top": 1.15, "pull": 1.08, "grip": 1.08,
+			"price": 1200, "top": 1.15, "pull": 1.08, "grip": 1.08, "retired": true,
 			"feel": {"turn": 1.1, "steer": 0.85, "slide": 1.4, "onset": 1.05, "note": 1.1, "high": 0.68}},
 	{"id": "porsza", "name": ["Porsza 911 Kaczy Ogon", "Porshuh 911 Duck Tail"], "short": ["Porsza", "Porshuh"],
 			"blurb": ["Silnik z tyłu, rozum z przodu. Tył ma własne plany.", "Engine in the back, brain in the front. The rear has plans."],
-			"price": 2000, "top": 1.24, "pull": 1.2, "grip": 1.12, "respect": 340,
+			"price": 2000, "top": 1.24, "pull": 1.2, "grip": 1.12, "respect": 340, "retired": true,
 			"feel": {"turn": 1.1, "steer": 0.8, "slide": 1.45, "onset": 1.15, "note": 1.05, "high": 0.6}},
 	# The night meet's prize (story fix-plan-v2, F 2026-11-27): gold in the drag gives it free,
 	# a lost drag opens it here (`open`: street_meet.gd sets wallet.keep "car_open_bawarka").
@@ -81,6 +81,12 @@ const CARS: Array[Dictionary] = [
 const OPEN_KEY := "car_open_"
 ## The night meet's prize car.
 const MEET_CAR := "bawarka"
+## The driving feel rethink (F 2026-12-10: "maybe 5 to 6 cars now ... Porsza goes, Bolonez stays",
+## "GieR 86 goes as well"): seven cars for sale (the hatch, Bolonez, Paszat, Mjata, Kadilak, Bawarka,
+## Mruczelago). A row with `retired` is off sale: its tile shows only to a save that owns it (rule
+## RETIRED otherwise), and the owner keeps driving and switching to it with its parts. Kebabulo's
+## Porsza (models.gd body, tajny_klient.gd) is his story car and never reads this list.
+const RETIRED := "retired"
 const DEFAULT_CAR := "hatch"
 const NITRO := {"id": "nitro", "name": ["Nitro „Kebab Boost”", "Nitro: Kebab Boost"], "short": ["Nitro", "Nitro"],
 		"blurb": ["Dwie butle. Stuknij: 2,5 s mocy. Pusta butla ładuje się 12 s.", "Two bottles. Tap: 2.5 s of power. An empty bottle refills in 12 s."],
@@ -194,7 +200,8 @@ static func feel(car_id: String) -> Dictionary:
 
 ## What a tap on `id` would do. `st` is {car, cars (id -> day), nitro (bool), tune (id -> level),
 ## open (ids of cars with `open` that are for sale now), respect (wallet.respect)}:
-## cars: "on" (on the road now), "switch" (owned: free), "locked" (an `open` car not opened yet, or
+## cars: "on" (on the road now), "switch" (owned: free), RETIRED (off sale and not owned: no tile),
+## "locked" (an `open` car not opened yet, or
 ## a `respect` car with too little respect),
 ## "buy", "short"; nitro and looks: "owned",
 ## "buy", "short"; parts: "max", "buy" (the next level), "short"; "" for an unknown id.
@@ -205,6 +212,8 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 				return "on"
 			if id == DEFAULT_CAR or (st.get("cars", {}) as Dictionary).has(id):
 				return "switch"
+			if bool(car(id).get("retired", false)):
+				return RETIRED
 			if car(id).has("open") and not (st.get("open", []) as Array).has(id):
 				return "locked"
 			if int(st.get("respect", 0)) < int(car(id).get("respect", 0)):

@@ -158,7 +158,6 @@ pomnik_witosa.md
 poniatowski.md
 port_praski.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 prezydencki.md

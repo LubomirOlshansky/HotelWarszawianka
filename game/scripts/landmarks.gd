@@ -415,6 +415,9 @@ const INFO := {
 	"powisle_towers": ["Wieże wiaduktu przy Powiślu",
 			"Druga para bram mostu Poniatowskiego, nad torami linii średnicowej. W jednej z wież od lat działa klub.",
 			"The bridge's second pair of gates, over the cross-city line. One of the towers has held a club for years."],
+	"kruczk_towers": ["Brama wiaduktu nad Kruczkowskiego",
+			"Wieże i arkady mostu Poniatowskiego nad Kruczkowskiego i Alejami 3 Maja, z lat 1904-1914.",
+			"The Poniatowski viaduct's towers and arcades over Kruczkowskiego and Al. 3 Maja, 1904-1914."],
 	"zlota44": ["Złota 44",
 			"192 m. Apartamentowiec Daniela Libeskinda, zwany Żaglem: biała wieża, której narożnik wygina się jak skrzydło orła aż po ostry szczyt.",
 			"192 m. Daniel Libeskind's apartment tower, called the Sail: a white tower whose corner sweeps out like an eagle's wing to a sharp tip."],
@@ -2317,6 +2320,8 @@ func _find_sites() -> void:
 	_run(&"_find_towers", [])
 	# Most Poniatowskiego's towers over the railway at Warszawa Powiśle (F, 2026-11-13).
 	_run(&"_find_powisle_towers", [])
+	# Most Poniatowskiego's gate over Kruczkowskiego (F's Powiśle reel, 2026-12-10).
+	_run(&"_find_kruczk_towers", [])
 	# The landmarks loop: the skyline's towers, then Muzeum Narodowe.
 	for t: Dictionary in TOWERS:
 		var outline := _landmark(t["osm"]) if t.has("osm") else _tallest_at(t["at"])
@@ -3038,6 +3043,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_towers", [s])
 			"powisle_towers":
 				_run(&"_build_powisle_towers", [s])
+			"kruczk_towers":
+				_run(&"_build_kruczk_towers", [s])
 			"zygmunt":
 				_run(&"_build_zygmunt", [s])
 			"gaulle":
