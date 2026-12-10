@@ -29,7 +29,7 @@ const NAMES := ["Clear", "Rain"]
 ## The setting's modes (settings_panel.gd WEATHER, settings.gd `weather`).
 enum { M_CHANGEABLE, M_CLEAR, M_RAIN, M_DRIZZLE }
 ## Drizzle's steady amount (light rain: few, thin streaks; the streets still fully wet).
-const DRIZZLE := 0.3
+const DRIZZLE := 0.25
 ## Seconds for the rain to start or stop; the streets dry three times slower.
 const BLEND := 4.0
 ## A shower's phases.
@@ -361,7 +361,7 @@ func _apply(force := false) -> void:
 	RenderingServer.global_shader_parameter_set("rain", amount)
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
-		post.set_shader_parameter("rain", pow(amount, 0.6) * density)
+		post.set_shader_parameter("rain", pow(amount, 0.8) * density)
 		# mist with the rain, a drizzle already misty (a shower's long tail looks its foggiest)
 		post.set_shader_parameter("fog", fog * smoothstep(0.03, 0.3, amount))
 	if rain_changed and tod != null:
