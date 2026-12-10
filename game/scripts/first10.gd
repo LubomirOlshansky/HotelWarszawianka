@@ -49,7 +49,8 @@ extends Node
 ## its reward; the third opens the friends' calls early (`friends_wait`: until FRIENDS_STEPS steps or
 ## FRIENDS_AFTER s of just driving, saved as FRIENDS_KEY for later sessions, then at most one new
 ## friend every NEW_FRIEND_GAP s while the guide runs; main.gd `_free_block`), all seven bring the "First steps done" card. With steps left, WHAT_NEXT s of free
-## driving bring the gold arrow to the nearest one that has a place, for WHAT_NEXT_SHOW s.
+## driving bring the gold arrow to the nearest one that has a place, for WHAT_NEXT_SHOW s, at most
+## WHAT_NEXT_MAX times a step and never again once driven up to (`what_next_ids`).
 ##
 ## **The end card** (any save): once `Ladder.final_won()` (the "Trzy mosty" win, `trzy_mosty` in
 ## [ladder]) and END_JOBS jobs done (wallet.gd `jobs_done`), shown once when nothing else is on:
@@ -170,6 +171,13 @@ const FRIENDS_YIELD := 20.0
 ## "What next?": the gold arrow to the nearest step left after this much free driving, for so long.
 const WHAT_NEXT := 90.0
 const WHAT_NEXT_SHOW := 25.0
+## Help, not command (F 2026-12-10, "always randomly an arrow to Mirek's garage"): a step gets the
+## "what next?" arrow at most WHAT_NEXT_MAX times in the save (wallet.intro WHAT_NEXT_KEY + id),
+## and none again once the player has driven up to its place (seen it, chose not to go in). Before,
+## it came back every WHAT_NEXT s of free driving for good, and the garage, which ticks only when its
+## card opens at Mirek's, was most often the one step left with a place.
+const WHAT_NEXT_MAX := 2
+const WHAT_NEXT_KEY := "wn_"
 ## An intro that cannot be made now (Halina has no lane near, no ride request fits) is tried again
 ## after this many seconds, and given up after FIRE_TRIES tries (so the guide never stalls on it).
 const FIRE_RETRY := 2.0
@@ -341,6 +349,8 @@ var _intro_next := false
 ## "What next?": free seconds counted, and the arrow is the one it showed.
 var _next_free := 0.0
 var _what_next := false
+## The step the "what next?" arrow is up for ("" for none).
+var _what_next_id := ""
 
 
 # --- the rules (static: check_first10.gd tests them without the map) ---------------------------
@@ -640,7 +650,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				jobs.pin_first(_stand)
 	# First steps: what an existing save already shows ticks quietly, with no reward.
 	if wallet != null:
-		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder):
+		var bought: bool = not wallet.cars.is_empty() or not wallet.tune.is_empty() or bool(wallet.nitro)
+		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder, bought):
 			_tick_step(id, true)
 		if wallet.has_signal("job_paid"):
 			wallet.job_paid.connect(_on_job_paid)
@@ -882,6 +893,9 @@ func tick() -> void:
 	if _beta_up and t - _beta_t > BETA_LIFE:
 		_beta_pressed(1, "unanswered")
 	if hint_shown() and (t > hint_until or _hint_met(f)):
+		if _what_next and _hint_met(f) and wallet != null:
+			# Reached the place it pointed at: that step's "what next?" arrow is spent.
+			_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
 		hint_at = Vector3.INF
 		_what_next = false
 	_what_next_tick(f)
@@ -1442,21 +1456,36 @@ func _what_next_tick(f: Dictionary) -> void:
 	if left.is_empty():
 		return
 	var best := Vector3.INF
-	var word := ""
+	var best_id := ""
 	var here := car.global_position
-	for id in left:
+	for id in what_next_ids(left, wallet.intro):
 		var at := _step_at(id)
 		if at != Vector3.INF and (best == Vector3.INF or here.distance_to(at) < here.distance_to(best)):
 			best = at
-			word = {"kebab": "KEBAB", "race": "HALINA", "garage": "MIREK"}[id]
+			best_id = id
 	if best == Vector3.INF:
 		return
+	var word: String = {"kebab": "KEBAB", "race": "HALINA", "garage": "MIREK"}[best_id]
 	_hint(best, word, WHAT_NEXT_SHOW)
 	_what_next = true
+	_what_next_id = best_id
+	_keep(WHAT_NEXT_KEY + best_id, int(wallet.intro.get(WHAT_NEXT_KEY + best_id, 0)) + 1)
 	if hud != null:
 		var next_words: Array = FirstSteps.words("what_next")
 		hud.toast(next_words[0] % left.size(), next_words[1] % left.size())
-	print("first10: what next: %s, %d steps left" % [word, left.size()])
+	print("first10: what next: %s, %d steps left, shown %d/%d" % [word, left.size(),
+			int(wallet.intro[WHAT_NEXT_KEY + best_id]), WHAT_NEXT_MAX])
+
+
+## The steps of `left` the "what next?" arrow may still point at: it has a place (kebab, race,
+## garage) and was shown fewer than WHAT_NEXT_MAX times in the save (`intro`, wallet.gd). Pure:
+## check_first10.gd tests it.
+static func what_next_ids(left: Array[String], intro: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id in left:
+		if id in ["kebab", "race", "garage"] and int(intro.get(WHAT_NEXT_KEY + id, 0)) < WHAT_NEXT_MAX:
+			out.append(id)
+	return out
 
 
 ## Where step `id` can be done, for "what next?" (INF: nowhere to point at).
