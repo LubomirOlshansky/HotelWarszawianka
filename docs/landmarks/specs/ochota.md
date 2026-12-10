@@ -111,3 +111,12 @@ L2 for now (it was L3; L3 needs a real night photo, none found, so the level dro
 | canopy | slab on columns | 44 x 5.4 m, 3.4 m up | the platform west of the hall, along u | dark grey | the platform's roof |
 | stairs | step prisms | 3.2 m wide | from the hall down to the platform | concrete | the way down to the trains |
 | kiosk | box | 2.6 x 2 x 2.5 m | by the street-side entrance | cream | the old newsagent's |
+
+## 2026-12-10: the letters and the portal over the hall (build 20 map row M2)
+
+F's photo-mode shot showed the blue WARSZAWA OCHOTA letters on a frame standing on the deck over
+the tracks (u = hu + 7.5, along the line) and a catenary portal's beam through the shell. The
+letters now stand 0.12 m proud of the hall's glass wall that faces the Aleje and the game's camera
+(BEHIND_FACE), 2.2 m over the deck and 4 m off the middle so the footbridge does not hide them.
+The portal is no longer built where its beam runs through the hall (map_builder `beam_hit`;
+check_rail_network MAST why 4): the wire hangs from the hall there.

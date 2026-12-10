@@ -409,8 +409,9 @@ func _check_shop_rules() -> void:
 		if str(row["name"][0]).length() > 32:
 			problems.append("shop: %s's Polish name is over 32 characters" % id)
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}}
-	_expect("rule tt 1500", Upgrades.rule("tt", 1500, st), "buy")
-	_expect("rule tt 1499", Upgrades.rule("tt", 1499, st), "short")
+	_expect("rule mjata 800", Upgrades.rule("mjata", 800, st), "buy")
+	_expect("rule mjata 799", Upgrades.rule("mjata", 799, st), "short")
+	_expect("rule tt off sale", Upgrades.rule("tt", 99999, st), Upgrades.RETIRED)
 	_expect("rule hatch on", Upgrades.rule("hatch", 0, st), "on")
 	_expect("rule nitro 350", Upgrades.rule("nitro", 350, st), "buy")
 	_expect("rule nitro 349", Upgrades.rule("nitro", 349, st), "short")
@@ -470,8 +471,25 @@ func _check_meme_cars() -> void:
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": []}
 	_expect("bawarka locked", Upgrades.rule("bawarka", 99999, st), "locked")
 	_expect("bolonez to buy", Upgrades.rule("bolonez", 300, st), "buy")
+	# The driving feel rethink (F 2026-12-10): seven cars for sale; the TT, GieR 86 and Porsza are off
+	# sale (no tile, no purchase) but an owner keeps switching to them and they drive with their parts.
+	var for_sale: Array = []
+	for c: Dictionary in Upgrades.CARS:
+		var cid := str(c["id"])
+		if Upgrades.rule(cid, 99999, {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": ["bawarka"], "respect": 99999}) != Upgrades.RETIRED:
+			for_sale.append(cid)
+	_expect("cars for sale", ",".join(for_sale), "hatch,bolonez,paszat,mjata,kadilak,bawarka,mruczelago")
+	for rid: String in ["tt", "gr86", "porsza"]:
+		var owned := {"car": "hatch", "cars": {rid: 20261201}, "nitro": false, "tune": {"engine": 2}, "open": [], "respect": 0}
+		_expect("%s off sale" % rid, Upgrades.rule(rid, 99999, {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": [], "respect": 99999}), Upgrades.RETIRED)
+		_expect("%s kept by its owner" % rid, Upgrades.rule(rid, 0, owned), "switch")
+		owned["car"] = rid
+		_expect("%s on the road" % rid, Upgrades.rule(rid, 0, owned), "on")
+		var drives := Upgrades.stats(rid, owned["tune"])
+		if not is_equal_approx(float(drives["top_mult"]), float(Upgrades.car(rid)["top"]) * (1.0 + 2.0 * float(Upgrades.part("engine")["top"]))):
+			problems.append("cars: an owned %s does not drive as itself with its parts" % rid)
 	# F 2026-11-27: the top cars open with respect (wallet.respect), not at once.
-	for id: String in ["porsza", "mruczelago"]:
+	for id: String in ["mruczelago"]:
 		var need := int(Upgrades.car(id).get("respect", 0))
 		if need <= 0:
 			problems.append("cars: %s has no respect gate" % id)
@@ -479,8 +497,6 @@ func _check_meme_cars() -> void:
 		_expect("%s locked under %d respect" % [id, need], Upgrades.rule(id, 99999, st), "locked")
 		st["respect"] = need
 		_expect("%s open at %d respect" % [id, need], Upgrades.rule(id, 99999, st), "buy")
-	if int(Upgrades.car("mruczelago")["respect"]) <= int(Upgrades.car("porsza")["respect"]):
-		problems.append("cars: the Mruczelago does not need more respect than the Porsza")
 	st["respect"] = 0
 	st["open"] = ["bawarka"]
 	_expect("bawarka open", Upgrades.rule("bawarka", 2500, st), "buy")
@@ -500,7 +516,7 @@ func _check_shop_buying() -> void:
 	var w := _wallet(0)
 	var g := _garage(w)
 	_expect("tyres with 0 zł", g.choose_item("tyres"), "short")
-	w.zl = 100 + 180 + 280 + 120 + 220 + 320 + 350 + 1500 + 10
+	w.zl = 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800 + 10
 	var total := int(w.zl)
 	for lv in 3:
 		_expect("tyres level %d" % (lv + 1), g.choose_item("tyres"), "buy")
@@ -512,15 +528,20 @@ func _check_shop_buying() -> void:
 	_expect("nitro", g.choose_item("nitro"), "buy")
 	_expect("nitro owned", bool(w.nitro), true)
 	_expect("nitro again", g.choose_item("nitro"), "owned")
-	_expect("the TT", g.choose_item("tt"), "buy")
-	_expect("the TT on the road", str(w.car), "tt")
+	_expect("the TT, off sale", g.choose_item("tt"), Upgrades.RETIRED)
+	_expect("the Mjata", g.choose_item("mjata"), "buy")
+	_expect("the Mjata on the road", str(w.car), "mjata")
 	_expect("zł left", int(w.zl), 10)
-	_expect("the TT again", g.choose_item("tt"), "on")
+	_expect("the Mjata again", g.choose_item("mjata"), "on")
 	_expect("back to the hatch (free)", g.choose_item("hatch"), "switch")
 	_expect("on the hatch", str(w.car), "hatch")
-	_expect("the TT, owned, free", g.choose_item("tt"), "switch")
+	_expect("the Mjata, owned, free", g.choose_item("mjata"), "switch")
 	_expect("zł after switching", int(w.zl), 10)
-	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 1500)
+	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800)
+	# A save that bought the TT before it went off sale keeps it, free to switch to.
+	w.cars["tt"] = 20261201
+	_expect("an owned TT, off sale, free", g.choose_item("tt"), "switch")
+	_expect("zł after the owned TT", int(w.zl), 10)
 	g.free()
 	w.free()
 
@@ -530,7 +551,7 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	g.choose_item("tt")
+	g.choose_item("mjata")
 	g.choose_item("nitro")
 	g.choose_item("tyres")
 	g.choose_item("tyres")
@@ -540,12 +561,12 @@ func _check_shop_save() -> void:
 	back.persistent = true
 	back.path = SCRATCH
 	back.load_save()
-	_expect("saved car", str(back.car), "tt")
-	_expect("saved cars", back.cars.has("tt"), true)
+	_expect("saved car", str(back.car), "mjata")
+	_expect("saved cars", back.cars.has("mjata"), true)
 	_expect("saved nitro", bool(back.nitro), true)
 	_expect("saved tyres", Upgrades.level(back.tune, "tyres"), 2)
 	_expect("saved engine", Upgrades.level(back.tune, "engine"), 1)
-	_expect("saved zł", int(back.zl), 5000 - 1500 - 350 - 100 - 180 - 120)
+	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120)
 	_expect("has progress", back.has_progress(), true)
 	# A save from before G13 (a [garage] section with paints only): the hatch, untuned, no nitro.
 	var old := ConfigFile.new()
@@ -571,6 +592,21 @@ func _check_shop_save() -> void:
 	w3.path = SCRATCH
 	w3.load_save()
 	_expect("an unowned car in the file", str(w3.car), "hatch")
+	# Driving feel rethink PR 2 (audit): that car is retired, so no tile is left to show for it.
+	var st3 := {"car": str(w3.car), "cars": w3.cars, "nitro": false, "tune": w3.tune, "open": [], "respect": 0}
+	_expect("the retired TT after the fall-back", Upgrades.rule("tt", 99999, st3), Upgrades.RETIRED)
+	# A save that owns a retired car and drives it keeps it on the road after loading.
+	var keeps := ConfigFile.new()
+	keeps.set_value("garage", "car", "porsza")
+	keeps.set_value("garage", "ownc_porsza", 20261120)
+	keeps.save(SCRATCH)
+	var w4 := _wallet(0)
+	w4.persistent = true
+	w4.path = SCRATCH
+	w4.load_save()
+	_expect("an owned retired car loads", str(w4.car), "porsza")
+	_expect("its tile", Upgrades.rule("porsza", 0, {"car": str(w4.car), "cars": w4.cars, "nitro": false, "tune": w4.tune, "open": [], "respect": 0}), "on")
+	w4.free()
 	_expect("a level of 9 in the file", Upgrades.level(w3.tune, "tyres"), 3)
 	w3.reset()
 	_expect("reset car", str(w3.car), "hatch")
@@ -589,6 +625,9 @@ func _check_shop_car() -> void:
 	var nodes := car.find_children("*", "", true, false).size()
 	var mesh_before: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	var w := _wallet(100000)
+	# The TT and the GieR 86 are off sale (F 2026-12-10): a save that owns them drives them as ever.
+	w.cars["tt"] = 20261201
+	w.cars["gr86"] = 20261201
 	var g := _garage(w)
 	g.car = car
 	g.choose_item("tt")

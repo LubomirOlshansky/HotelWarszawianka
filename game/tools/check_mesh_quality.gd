@@ -254,7 +254,6 @@ const BUDGET := {
 	"syrenka": 480,
 	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
 	"dworzec_wodny": 310,
-	"kaskada": 260,
 	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 8000,
 	"flaga": 170,
@@ -552,6 +551,7 @@ const BUDGET := {
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
 	"barka_marina": 2240,
+	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
 	"bulwary_pawilony": 3500,

@@ -1447,9 +1447,6 @@ const INFO := {
 	"moderna": ["Modernka Powiśle",
 			"Od frontu odnowiona przedwojenna kamienica, z tyłu nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
 			"A restored pre-war tenement at the front, new glass and penthouses behind. The Vistula is three hundred steps away."],
-	"kaskada": ["Kaskada",
-			"Statek przycumowany do bulwarów. Zimą stoi, latem się kołysze.",
-			"A vessel moored to the boulevards. Still in winter, rocking in summer."],
 	"zygmunt": ["Kolumna Zygmunta",
 			"Najstarszy świecki pomnik Warszawy, z 1644 roku.",
 			"Warsaw's oldest secular monument, of 1644."],
@@ -1828,6 +1825,9 @@ const INFO := {
 	"barka_marina": ["Marinka Warszawka",
 			"Barka w stylu marynarskim między Kopernikiem a kładką. Granat, biel, cień.",
 			"A nautical barge between the Copernicus Centre and the footbridge: navy and white."],
+	"barka_rzeczna": ["Rzeczna Kawka",
+			"Dwa białe stateczki przycumowane burta w burtę pod mostem: kawa na dole, lampki na górnym pokładzie.",
+			"Two white riverboats moored side by side below the bridge: coffee below, fairy lights on the upper deck."],
 	"port_majami": ["Majami Wawa",
 			"Drewniane budki, płócienne żagle i pomost pod wierzbami.",
 			"Timber cabins, canvas sails and a landing under the willows."],
@@ -3980,7 +3980,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wschodnia_podm", [s])
 			"ncs":
 				_run(&"_build_ncs", [s])
-			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada":
+			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":
 				_run(&"_build_marina", [s])
@@ -4154,8 +4154,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka_powisle", [s])
 			"dworzec_wodny":
 				_run(&"_build_dworzec_wodny", [s])
-			"kaskada":
-				_run(&"_build_kaskada", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
 			"vitkac":

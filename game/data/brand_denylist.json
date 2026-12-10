@@ -118,7 +118,8 @@
     "lemon cafe",
     "coca-cola",
     "coca cola",
-    "sapko", "tendur"
+    "sapko", "tendur",
+    "inpost", "paczkomat", "paczkomaty", "biedronka", "lidl", "pepco", "kaufland", "hebe", "dhl", "orlen", "carrefour", "auchan", "aldi", "glovo"
   ],
   "rejected": [
     "ciemna 1",

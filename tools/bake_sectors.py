@@ -155,6 +155,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
+# Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
+# floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
+SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
@@ -828,7 +831,7 @@ def main(map_dir):
         cx = sum(p[0::2]) / (len(p) // 2)
         cz = sum(p[1::2]) / (len(p) // 2)
         # The river's barges and houseboats (landmarks.gd _find_barges reads them by kind).
-        if bld.get("kind") in SITE_KINDS or any(a[0] <= cx <= a[2] and a[1] <= cz <= a[3] for a in named + SITE_AREAS):
+        if bld.get("kind") in SITE_KINDS or bld.get("name") in SITE_BUILDING_NAMES or any(a[0] <= cx <= a[2] and a[1] <= cz <= a[3] for a in named + SITE_AREAS):
             site_parts.append(bld)
     index["site_parts"] = site_parts
     # The broad flights (landmarks/praga.gd lights the stadium's stairs; the prebuilt city's landmarks
