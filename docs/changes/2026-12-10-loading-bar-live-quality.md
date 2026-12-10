@@ -8,6 +8,7 @@
 - fixed: hunt B-07 fps_sample mixed levels and hid stalls (worst_ms, hitches, heat; a new window on a level or vehicle change)
 - fixed: hunt B-21 a level Auto took on a resume was never a quality_change; quality_change says why
 - fixed: A4 / hunt B-28 heli analytics: heli_takeoff, heli_landed with district, roof or ground and seconds, heli_end
+- privacy: docs/privacy.md names the heat level, the frame stalls and the heli flights (the site workflow rebuilds /privacy/)
 - found: iOS has no heat reading in Godot (needs a small native plugin for ProcessInfo.thermalState)
 
 ## Roadmap
