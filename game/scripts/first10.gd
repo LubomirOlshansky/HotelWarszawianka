@@ -93,10 +93,12 @@ const WINDOWS := {
 	"ride": Vector2(100.0, 740.0), "powisle": Vector2(100.0, 740.0), "garage": Vector2(100.0, 760.0),
 }
 ## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
-## level with the Museum of Modern Art, the Palace on the left, facing north up the street to the
-## Świętokrzyska stand ~350 m ahead (jobs.gd FIRST_STAND). The map's spawn (centrum.json) faces
-## south with the stand behind it; the bench and the other test runs keep that one.
-const START := Vector2(-961.6, 95.0)
+## just past the Świętokrzyska crossing, facing north up the street to the first stand ~40 m ahead
+## (jobs.gd FIRST_STAND). Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand ~20 m in
+## front of the player as soon as they drive off"): it was ~350 m back, level with the Museum of Modern
+## Art, and most new players never reached the stand (A3). The map's spawn (centrum.json) faces south
+## with the stand behind it; the bench and the other test runs keep that one.
+const START := Vector2(-1068.2, -195.4)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
 const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
@@ -106,6 +108,17 @@ const STAND_AT := 10.0
 ## before the choice card starts then, as after a delivery (or after the first order went back
 ## quietly, jobs.gd `first_gone`).
 const LURE_LATEST := 90.0
+## Build 20 plan v3 T1 (B20-6, F 2026-12-08: "if the player ignores the kebab, cancel it and go
+## straight to Kebabulo's call"): a car that came within PASS_NEAR m of the first stand's ring and is
+## now PASS_FAR m from it with no order on has driven past it: the lure is made at once (the first win
+## ends "skipped" and his call comes, tajny_klient.gd AFTER_WIN), not at LURE_LATEST.
+const PASS_NEAR := 30.0
+const PASS_FAR := 70.0
+## After Kebabulo's first NOT NOW (`later_choice`), Pani Halina's race offer starts rolling up this
+## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
+## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
+## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
+const LATER_DELAY := 3.0
 ## [intro] keys: the guide began on this save (it then carries on in later sessions until `done`),
 ## and the opening (the flyover, the Palace start) was seen.
 const GUIDE_KEY := "guide"
@@ -249,6 +262,14 @@ var opening := false
 var first_win := false
 ## The "what next?" card is owed (`later_choice`): Halina's choice card once, when calls may ring.
 var _later_due := false
+var _later_at := 0.0
+## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
+var _race_only := false
+## Chapter 1's opening (tajny_klient.gd, `link_tajny`): while Kebabulo is not answered yet the
+## roadside offers wait too (`_hold_offers`).
+var _tajny: Node
+## The car came within PASS_NEAR m of the first stand (the first win's "passed").
+var _stand_near := false
 ## --first-race: Halina rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -578,6 +599,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			_stand = jobs.first_stand()
 			if _stand >= 0:
 				jobs.pin_first(_stand)
+				var ring: Vector3 = jobs.stand_ring(_stand)
+				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
+						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:
@@ -687,7 +711,7 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 		out.append("finger")
 	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
 		out.append("stand")
-	if not done.has("lure") and done.has("stand") and open and now >= LURE_LATEST and free:
+	if not done.has("lure") and done.has("stand") and open and (now >= LURE_LATEST or f.get("passed", false)) and free:
 		out.append("lure")
 	return out
 
@@ -732,6 +756,7 @@ func link_tajny(tajny: Node, stories: Callable) -> void:
 			open_quests.call()
 	tajny.wait_first = first_win_waits
 	tajny.on_later = later_choice
+	_tajny = tajny
 
 
 ## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
@@ -754,6 +779,7 @@ func later_choice() -> void:
 	if guide or fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
 		return
 	_later_due = true
+	_later_at = t + LATER_DELAY
 
 
 ## The guide is running now (a fresh save, not finished yet): everything it points at is the main
@@ -834,17 +860,23 @@ func tick() -> void:
 		_follow_up(f)
 	if first_win_waits():
 		_first_win_tick(f)
-	if _later_due and not guide and f["free"]:
+	if _later_due and not guide and f["free"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
 			_later_due = false
 		else:
 			_fire("choice")  # waits while calls may not ring (hud.gd `call_ok`): tried again next tick
-	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits())
+	# Halina's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
+	# its LATER_DELAY s took her slot: call_first and call_out refuse a PROMPT, so START RACE did nothing).
+	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
+			or (not guide and (_later_due or _choice_pending or _choice_up)))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending and (t - _choice_wait_t > CHOICE_HALINA_WAIT or rivals == null or rivals.first_stopped() or not rivals.first_waiting()):
-		_choice_pending = false
-		_show_choice()
+		# Bug hunt 10 Dec (B): the card checked at the roll-up's start may have company 12 s on (a
+		# result, a call): the card waits for it (her hold keeps her behind the car meanwhile).
+		if hud == null or not hud.cards_up():
+			_choice_pending = false
+			_show_choice()
 	if _choice_up and t - _choice_t > CHOICE_LIFE:
 		_pick(CHOICE_PICKS.size() - 1, "unanswered")
 	if _beta_up and t - _beta_t > BETA_LIFE:
@@ -867,12 +899,23 @@ func tick() -> void:
 		_script(f)
 
 
-## Holds (or lets go of) what comes by itself: Łuber's requests and the "Na czasie" offers.
+## Kebabulo's call is due and not answered yet (tajny_klient.gd `holds_opening`: the opening's own
+## hold of every other caller, at most HOLD_MAX s a session): the roadside offers wait for him too.
+## B20-8 (F 2026-12-08): right after the first delivery Pani Halina's RACE prompt came up by itself,
+## before his call; the first win's hold had let go of the offers at the payout.
+func opening_unanswered() -> bool:
+	return _tajny != null and is_instance_valid(_tajny) and bool(_tajny.holds_opening())
+
+
+## Holds (or lets go of) what comes by itself: Łuber's requests, the "Na czasie" offers and the
+## rivals' RACE prompts.
 ## A ride already under way runs on; only new ones wait (the phone's ŁUBER app still finds one).
 func _hold_offers(on: bool) -> void:
 	if on == offers_held:
 		return
 	offers_held = on
+	if rivals != null and "guide_hold" in rivals:
+		rivals.guide_hold = on
 	if jobs == null:
 		return
 	for n: Variant in [jobs.get("rides"), jobs.get("trend")]:
@@ -905,12 +948,20 @@ func facts() -> Dictionary:
 		_delivered_t = t
 	if air:
 		_flown = true
+	var passed := false
+	if first_win and _stand >= 0 and jobs != null and car != null and not first_on:
+		var ring: Vector3 = jobs.stand_ring(_stand)
+		if ring != Vector3.INF:
+			var d := Vector2(car.global_position.x - ring.x, car.global_position.z - ring.z).length()
+			_stand_near = _stand_near or d < PASS_NEAR
+			passed = _stand_near and d > PASS_FAR
 	if rivals != null and (str(rivals.first_result) in ["won", "lost"] or rivals.raced()):
 		_raced = true
 	return {
 		"input": hud != null and int(hud.input_ms) > _input_base,
 		"free": not busy,
 		"ordered": first_on,
+		"passed": passed,
 		"offered": orders > 0,
 		"delivered_t": _delivered_t,
 		"raced": _raced,
@@ -1061,9 +1112,11 @@ func _fire(id: String) -> void:
 					return
 				_show_beta()
 		"choice":
-			# The one offer, in the guide's neutral voice, when calls may ring (hud.gd `call_ok`).
-			if hud == null or not hud.call_ok():
+			# The one offer, in the guide's neutral voice, when calls may ring (hud.gd `call_ok`). After
+			# Kebabulo's "not now" (no guide) it is the answer to that no: only no card up (LATER_DELAY).
+			if hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
 				return
+			_race_only = not guide
 			# Halina rolls up first (no prompt: she stops behind the car, held, and says her line); the
 			# card shows when she has stopped, after CHOICE_HALINA_WAIT s, or at once when she cannot.
 			if rivals != null and rivals.call_first(CHOICE_WHO, false):
@@ -1233,21 +1286,21 @@ func _show_choice() -> void:
 	if rivals != null and rivals.has_method("first_route_m"):
 		var m := float(rivals.first_route_m())
 		km = snappedf(m / 1000.0, 0.1) if m >= 0.0 else -1.0
-	var w := choice_words(km)
+	var w := choice_words(km, _race_only)
 	hud.show_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, false, w["title"][1], w["body"][1], true)
 	hud.own_card(self)
 	var face := Portraits.badge(CHOICE_FACE_PT * hud.pt)
 	Portraits.set_badge(face, CHOICE_WHO, Access.tint(CHOICE_FACE))
 	hud.set_card_art(face, true)
 	hud.set_card_lead(0)
-	hud.set_card_close(CHOICE_CLOSE)
+	hud.set_card_close(choice_close(_race_only))
 
 
 ## The choice card's words with the game's own numbers in them: {"title": [pl, en], "body": [pl, en],
 ## "buttons": PackedStringArray ("POLISH|ENGLISH" each)}. `km` is the road to the finish in km (rivals.gd
 ## `first_route_m`, rounded to 0.1; below 0: unknown, "?"); the reward is the ladder's first stake and
 ## WIN_GAIN, the ride chip's "from" Łuber's base fare (ride_rules.gd BASE). A pure function: check_first10.gd.
-static func choice_words(km: float) -> Dictionary:
+static func choice_words(km: float, race_only := false) -> Dictionary:
 	var stake: int = int(Ladder.RUNGS[0]["stake"])
 	var title: Array = FirstSteps.words("choice_title")
 	var body: Array = FirstSteps.words("choice_body")
@@ -1260,15 +1313,32 @@ static func choice_words(km: float) -> Dictionary:
 	return {
 		"title": title,
 		"body": [str(body[0]) % [km_pl, stake, Ladder.WIN_GAIN], str(body[1]) % [km_en, stake, Ladder.WIN_GAIN]],
-		"buttons": PackedStringArray(["%s|%s" % [str(race[0]) % stake, str(race[1]) % stake],
+		"buttons": PackedStringArray(["%s|%s" % [str(race[0]) % stake, str(race[1]) % stake]]) if race_only else
+				PackedStringArray(["%s|%s" % [str(race[0]) % stake, str(race[1]) % stake],
 				"%s|%s" % [str(ride[0]) % from, str(ride[1]) % from],
 				"%s|%s" % [fly[0], fly[1]]]),
 	}
 
 
+## The choice card's ✕ (its index after the buttons): CHOICE_CLOSE, or 1 on the racer's offer alone
+## (B20-7: after Kebabulo's "not now" one offer, Pani Halina's race, not a menu of four).
+static func choice_close(race_only: bool) -> int:
+	return 1 if race_only else CHOICE_CLOSE
+
+
+## A press on the choice card as CHOICE_PICKS' index: on the racer's offer alone anything but START
+## RACE is the ✕ (JUST DRIVE).
+static func choice_index(index: int, race_only: bool) -> int:
+	if race_only and index != 0:
+		return CHOICE_PICKS.size() - 1
+	return index
+
+
 ## The choice card's button `index` (0 to 2, CHOICE_LOG; CHOICE_CLOSE is the ✕), or "unanswered": the intros it asks for come
 ## first (`want`), at once when free; JUST DRIVE asks for none, and the card never comes again.
 func _pick(index: int, why := "pressed") -> void:
+	index = choice_index(index, _race_only)
+	_race_only = false
 	_choice_up = false
 	if hud != null and hud.card_is(self):
 		hud.hide_card()
@@ -1304,10 +1374,18 @@ func _pick(index: int, why := "pressed") -> void:
 
 
 ## The arrow to Pani Halina's ring and its toast (START RACE with no Halina behind the car, or her
-## roll-up given up): the race is still there to start.
+## roll-up given up): the race is still there to start. Bug hunt 10 Dec A12: the arrow pointed at where
+## she was driving at the press, with no ring there; now she is called out (rivals.gd `call_out`: held on
+## a lane 120-280 m away, the race beacon's ring on her, the car in it starts the race) and the arrow
+## points at that ring. When she cannot be called out (no lane, a race on) there is no arrow.
 func _race_ring() -> void:
-	var at := _step_at("race")
+	var at := Vector3.INF
+	if rivals != null and rivals.has_method("call_out"):
+		var q: Vector2 = rivals.call_out(rivals.index_of(CHOICE_WHO))
+		if q != Vector2.INF:
+			at = Vector3(q.x, map.ground_height(q.x, q.y) if map != null else 0.0, q.y)
 	if at == Vector3.INF:
+		print("first10: Halina could not be called out: no arrow")
 		return
 	_hint(at, "HALINA", HINT_S)
 	if hud != null:

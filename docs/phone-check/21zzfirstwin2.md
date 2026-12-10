@@ -1,0 +1,2 @@
+part: 1
+| 21zzfirstwin2 | Fresh install: drive off from the start, take the stand's order, deliver; then once more and drive past the stand; then say NOT NOW to Kebabulo | the stand is in view within seconds; the first card says "First kebab delivered!" with one button; Kebabulo rings ~10 s later even parked; driving past the stand also brings his call; after NOT NOW Halina rolls up within seconds with one START RACE card, lines up beside you, and shows on the minimap rim | first win v2 PR |
