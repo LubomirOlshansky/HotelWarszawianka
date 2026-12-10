@@ -358,6 +358,9 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var cars := soft_cars_data()
 	if not cars.is_empty():
 		set_meta(&"soft_cars", cars)
+	# ADR-0036: the whole city's street-lamp heads for the wet streaks.
+	if not _wet_lamps.is_empty():
+		set_meta(&"wet_lamps", _wet_lamps)
 	return data
 
 
@@ -999,10 +1002,14 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		var cars := soft_cars_data()
 		if not cars.is_empty():
 			root.set_meta(&"soft_cars", cars)
+		# ADR-0036: and its street-lamp heads, for the wet streaks (wet_streaks.gd).
+		if not _wet_lamps.is_empty():
+			root.set_meta(&"wet_lamps", _wet_lamps)
 	if merge and not _cancelled():
 		_merge_roofs()
 	_merge = true
 	_solids.clear()
+	_wet_lamps = PackedFloat32Array()
 	_powisle_segs.clear()
 	_nowy_segs.clear()
 	data = whole
@@ -13088,6 +13095,7 @@ func _build_street_furniture() -> void:
 	glows.append_array(kp_glows)
 	_place_styled_lamps(fixtures, heads, glows)
 	_place_mdm_candelabras(heads, glows)
+	_wet_lamps = _wet_lamp_records(heads, glows)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
 	for t in _av_heads:
@@ -14280,6 +14288,24 @@ func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
 	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## ADR-0036: this build's street-lamp heads for the wet streaks (wet_streaks.gd), 7 floats each:
+## head x, y, z, the ground's height under the head, the lamp's colour r, g, b. Only the heads of
+## the tiles this build owns (the rule `_tree_multimesh` keeps), so a lamp is in one sector's list.
+## Saved on the root as the "wet_lamps" meta (the whole city's map with --monolithic).
+var _wet_lamps := PackedFloat32Array()
+
+
+func _wet_lamp_records(heads: Array[Transform3D], glows: Array[Color]) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in heads.size():
+		var o := heads[i].origin
+		if _in_sector and Vector2i(floori(o.x / INSTANCE_TILE), floori(o.z / INSTANCE_TILE)) != _sector and note_reach == 0:
+			continue
+		var c: Color = glows[i] if i < glows.size() else LED_GLOW
+		out.append_array([o.x, o.y, o.z, ground_height(o.x, o.z), c.r, c.g, c.b])
+	return out
 
 
 ## Night plan C1 (docs/changes/2026-11-29-aviation-lamps.md): every building of AVIATION_H metres

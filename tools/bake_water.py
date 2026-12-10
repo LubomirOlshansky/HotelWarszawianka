@@ -12,7 +12,12 @@ Writes game/map/water.bin: uint32 width, uint32 height, float32 x0, z0, metres p
      positive); only where B says river. On dry ground under a bridge deck (more than 2
      texels from any water) the light of the lamps hung under the deck instead, 160 = one
      lamp's full brightness (bake_lights.py under_deck_light; ground.gdshader reads it
-     only under a deck, where the lamp-light map holds the deck's own lamps)
+     only under a deck, where the lamp-light map holds the deck's own lamps). On dry road and
+     paving with no deck over it and more than 2 texels from any deck or water texel: how
+     deep the rain's standing water lies (ADR-0036): 255 = the deepest (a kerb's gutter, a
+     dip), graded over a few texels so the shaders' threshold (it falls as the street gets
+     wetter) cuts sub-texel shapes; 0 = none. Gutters run along the carriageway's edges,
+     broken into lengths; dips are a sparse seeded set on roads and paving.
   B  what the top surface is: 0 nothing that reflects (grass, buildings, rails),
      64 paving (plazas, footways, paved squares), 128 road (strips, carriageway areas,
      bridge decks), 192 still water (ponds, fountains), 255 the river (flowing):
@@ -37,6 +42,18 @@ NONE, PAVING, ROAD, STILL, RIVER = 0, 64, 128, 192, 255
 # Fountains that are a water mirror on flush granite (a point inside each ring): they reflect like
 # still water but are no water to drive into. The same list as map_builder.gd's DRY_FOUNTAINS.
 DRY_FOUNTAINS = [(515.0, -660.5)]
+# Standing water (ADR-0036): a gutter is deepest at the carriageway's edge texel (2 m from the
+# nearest non-road texel) and gone GUTTER_REACH m in; GUTTER_CELL m noise cells break it into
+# lengths (GUTTER_KEEP: the share kept). Dips: one chance in DIP_ODDS per DIP_CELL m cell, a
+# disc DIP_R m across at most. GUARD m round any deck or water texel stays 0, so the filtered
+# G byte never mixes with the river's flow or the under-deck lamps (ADR-0031).
+GUTTER_REACH = 5.5
+GUTTER_CELL = 9.0
+GUTTER_KEEP = (0.32, 0.52)
+DIP_CELL = 14.0
+DIP_ODDS = 0.08
+DIP_R = (1.6, 3.6)
+GUARD = 6.0
 
 
 def inside(pt, poly):
@@ -173,6 +190,66 @@ def distance(water, w, h):
     return d
 
 
+def _hash(i, j, seed):
+    """A stable 0..1 hash of an integer cell (the same on every machine)."""
+    n = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFFFF) / float(0xFFFFFF)
+
+
+def _vnoise(x, z, seed):
+    """Value noise on unit cells (smoothstep blend of four cell hashes)."""
+    i, j = math.floor(x), math.floor(z)
+    fx, fz = x - i, z - j
+    ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a, b = _hash(i, j, seed), _hash(i + 1, j, seed)
+    c, d = _hash(i, j + 1, seed), _hash(i + 1, j + 1, seed)
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uz
+
+
+def _smooth(e0, e1, v):
+    t = min(1.0, max(0.0, (v - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def standing_water(kind, deck, water, w, h, x0, z0):
+    """The G byte's standing water on dry land (ADR-0036): gutters along the carriageway's
+    edges and sparse dips, 0..255, and 0 within GUARD m of any deck or water texel."""
+    road = bytearray(1 if kind[k] == ROAD and not deck[k] else 0 for k in range(w * h))
+    to_edge = distance(road, w, h)
+    wet_or_deck = bytearray(1 if (deck[k] or water[k]) else 0 for k in range(w * h))
+    clear = distance(bytearray(1 - v for v in wet_or_deck), w, h)
+    out = bytearray(w * h)
+    for j in range(h):
+        zc = z0 + (j + 0.5) * PX
+        row = j * w
+        for i in range(w):
+            k = row + i
+            if kind[k] not in (ROAD, PAVING) or wet_or_deck[k] or clear[k] <= GUARD:
+                continue
+            xc = x0 + (i + 0.5) * PX
+            depth = 0.0
+            if road[k]:
+                g = min(1.0, max(0.0, (GUTTER_REACH - to_edge[k]) / (GUTTER_REACH - PX)))
+                if g > 0.0:
+                    depth = g * _smooth(GUTTER_KEEP[0], GUTTER_KEEP[1], _vnoise(xc / GUTTER_CELL, zc / GUTTER_CELL, 7))
+            ci, cj = math.floor(xc / DIP_CELL), math.floor(zc / DIP_CELL)
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    a, b = ci + di, cj + dj
+                    if _hash(a, b, 11) >= DIP_ODDS:
+                        continue
+                    cx = (a + 0.2 + 0.6 * _hash(a, b, 13)) * DIP_CELL
+                    cz = (b + 0.2 + 0.6 * _hash(a, b, 17)) * DIP_CELL
+                    r = DIP_R[0] + (DIP_R[1] - DIP_R[0]) * _hash(a, b, 19)
+                    d = math.hypot(xc - cx, zc - cz)
+                    if d < r + PX:
+                        depth = max(depth, min(1.0, 1.6 * (r + PX - d) / (r + PX)))
+            if depth > 0.0:
+                out[k] = max(0, min(255, int(round(min(1.0, depth) * 255))))
+    return out
+
+
 def main(map_dir):
     data = json.load(open(os.path.join(map_dir, "centrum.json")))
     x0, z0, x1, z1 = data["bounds"]
@@ -271,6 +348,14 @@ def main(map_dir):
         flow[k] = under[k]
         under_px += 1
 
+    # Standing water on dry land (ADR-0036): G, where no flow or under-deck lamp lies.
+    puddles = standing_water(kind, deck, water, w, h, x0, z0)
+    puddle_px = 0
+    for k in range(w * h):
+        if puddles[k] and not flow[k]:
+            flow[k] = puddles[k]
+            puddle_px += 1
+
     out = bytearray(w * h * 4)
     out[0::4] = shore
     out[1::4] = flow
@@ -286,11 +371,12 @@ def main(map_dir):
     deep = max(dist[k] for k in range(w * h) if water[k]) if any(water) else 0
     angles = sorted(set(flow[k] for k in range(w * h) if river[k]) - {0})
     print("%s: %dx%d at %.0f m, water %d px (deepest %.0f m from a shore), river flow %.0f..%.0f degrees, "
-          "paving %d, road %d, still water %d, river %d, under decks %d px (%d lit by %d lamps under them)" % (
+          "paving %d, road %d, still water %d, river %d, under decks %d px (%d lit by %d lamps under them), "
+          "standing water %d px" % (
               path, w, h, PX, sum(water), deep,
               (angles[0] - 128) / 127 * 180 if angles else 0, (angles[-1] - 128) / 127 * 180 if angles else 0,
               counts.get(PAVING, 0), counts.get(ROAD, 0), counts.get(STILL, 0), counts.get(RIVER, 0),
-              sum(1 for v in deck if v), under_px, n_under))
+              sum(1 for v in deck if v), under_px, n_under, puddle_px))
 
 
 if __name__ == "__main__":
