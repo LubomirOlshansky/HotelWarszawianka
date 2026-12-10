@@ -198,7 +198,7 @@ const CHOICE_PICKS := [["race"], ["ride"], ["heli", "tape"], []]
 const CHOICE_COLOUR := Color("#ffd23f")
 ## Her badge on the card: the name Portraits looks the face up by, her colour (rivals.gd) and its size (pt).
 const CHOICE_WHO := "Janusz z Paszatem"
-const CHOICE_FACE := Color("#86d3b0")
+const CHOICE_FACE := Color("#9ad84a")
 const CHOICE_FACE_PT := 72.0
 ## The end card: the jobs it needs, its words ([Polish, English]), its button ("POLISH|ENGLISH",
 ## hud.gd) and the repo's name (README's; as text, no link).

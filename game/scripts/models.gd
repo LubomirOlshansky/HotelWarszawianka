@@ -1603,6 +1603,7 @@ static func rival_mesh(style: int) -> ArrayMesh:
 			s.box(Vector3(0.0, p["roof_y"] + 0.26, 0.55), Vector3(0.95, 0.36, 1.9), fin(Color("#202124")))
 		2:  # Janusz z Paszatem: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
 			var p := spec("estate")
+			p.merge({"L": 3.4, "axle_f": -1.05, "axle_r": 1.05}, true)  # a short Paszat: the rival's box stays 3.4 m (rivals.gd; the race bench is sensitive to it)
 			_vehicle(s, p, fin(Color("#9ad84a")), [], fin(Color("#1e2530")))
 			var roof_y: float = p["roof_y"]
 			s.box(Vector3(0.0, roof_y + 0.07, -0.4), Vector3(0.1, 0.08, 1.7), fin(Color("#f4f4ee")))  # roof rails, the taxi light's old spot

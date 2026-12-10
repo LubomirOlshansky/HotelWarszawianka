@@ -537,7 +537,7 @@ func _check_screen(screen: Vector2i) -> int:
 							"Janusz is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
 					hud.own_card(_closer)
 					var face := Portraits.badge(72.0 * pt)
-					Portraits.set_badge(face, "Janusz z Paszatem", Color("#86d3b0"))
+					Portraits.set_badge(face, "Janusz z Paszatem", Color("#9ad84a"))
 					hud.set_card_art(face, true)
 					hud.set_card_lead(0)
 					hud.set_card_close(3)

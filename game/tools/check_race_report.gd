@@ -154,7 +154,7 @@ func _run() -> void:
 		var hud: CanvasLayer = Hud.new()
 		vp.add_child(hud)
 		await process_frame
-		hud.show_card("PRZEGRANA · 2. MIEJSCE", "Janusz z Paszatem pierwsza na mecie: Plac Trzech Krzyży. Zabrakło ci 120 m (o 6,2 s), czas 1:42.3.\n„Zjedz coś, dziecko, bo blade jesteś i wolne.”\n" + rep.texts("Janusz z Paszatem")[0],
+		hud.show_card("PRZEGRANA · 2. MIEJSCE", "Janusz z Paszatem pierwszy na mecie: Plac Trzech Krzyży. Zabrakło ci 120 m (o 6,2 s), czas 1:42.3.\n„Szacun. Masz tu choinkę zapachową na drogę.”\n" + rep.texts("Janusz z Paszatem")[0],
 				PackedStringArray(["OK"]), Color("#e2574c"), false, "Lose · 2nd", "x")
 		for k in 4:
 			await process_frame

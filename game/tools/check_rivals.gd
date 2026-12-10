@@ -70,10 +70,10 @@ const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
 const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
-const HALINA_APPROACH := "Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!"
-const HALINA_CHALLENGE := ["Spieszę się %s. Dogonisz babcię?", "Promocja na ogórki się kończy! Jedziemy %s!"]
-const HALINA_WIN := ["W moich czasach to się jeździło, a nie wlokło!", "Zjedz coś, dziecko, bo blade jesteś i wolne."]
-const HALINA_LOSE := ["Ech, to przez te nowe progi zwalniające.", "Dobre dziecko. Masz tu pierogi na drogę."]
+const HALINA_APPROACH := "Panie, mrugnij pan, to się ścigamy do bazaru!"
+const HALINA_CHALLENGE := ["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy %s!", "Z Niemiec, od jednego pana, nieklepany. Jedziemy %s!"]
+const HALINA_WIN := ["Diesel to jest silnik na wieki, panie!", "Mówiłem, że jedzie jak nowy. Te 400 tysięcy to literówka."]
+const HALINA_LOSE := ["Normalnie, pierwszy raz mi tak szarpnęło. Turbo musi być.", "Szacun. Masz tu choinkę zapachową na drogę."]
 const SLOIK_CHALLENGE := ["W Radomiu nikt by się nie ścigał. Ale dobra: %s!", "Mam w bagażniku słoiki od mamy. Ostrożnie, ale szybko: %s!"]
 const MIKE_REFUSE := "Nie mam cię w kalendarzu. Umów się przez asystentkę."
 const MIKE_APPROACH := "Sorry, mam call. Ale jak mrugniesz, to wchodzę w to."
@@ -493,12 +493,12 @@ func _a_win() -> void:
 	_ok(_hud.challenge.begins_with("WYŚCIG · JANUSZ"), "the HUD shows Janusz's challenge (%s)" % _hud.challenge)
 	_eq(_hud.challenge_sub, "Dotknij albo L: mrugnij światłami", "the challenge's hint")
 	_eq(_hud.challenge_sub_en, "Tap or L: flash your lights", "the challenge's English hint")
-	_eq(_hud.challenge_accent, Color("#86d3b0"), "the challenge in Janusz's colour")
+	_eq(_hud.challenge_accent, Color("#9ad84a"), "the challenge in Janusz's colour")
 	_ok(_rv.calling(), "the prompt counts as calling()")
 	_ok(not _rv.first_waiting(), "the prompt is not the first race's roll-up")
 	_ok(not _rv.has_target() and _dir.targeted() == null, "the prompt has no target")
-	_ok(_bub.said.has(HALINA_APPROACH), "Janusz says her approach line")
-	_ok(_bub.tagged.has(_rv._nodes[JANUSZ]) and _bub.tagged[_rv._nodes[JANUSZ]] == "Janusz z Paszatem", "Janusz wears her name tag")
+	_ok(_bub.said.has(HALINA_APPROACH), "Janusz says his approach line")
+	_ok(_bub.tagged.has(_rv._nodes[JANUSZ]) and _bub.tagged[_rv._nodes[JANUSZ]] == "Janusz z Paszatem", "Janusz wears his name tag")
 	_eq(_hud.mini_dots, 6, "the minimap has a dot for each of the six rivals")
 	_eq(_hud.cards.size(), 0, "no card was shown by a prompt")
 	_run_frames(20)

@@ -7893,7 +7893,7 @@
     ["PIERWSZE KROKI ZALICZONE", "First steps done", {"only": "all_title"}],
     ["Znasz już całe miasto. Lakier „Żółty jak tramwaj” czeka u Mirka, +100 respektu. Teraz szóstka rywali.", "You know the whole city now. Tram yellow paint waits at Mirek's, +100 respect. Now the six rivals.", {"only": "all_body"}],
     ["Kebab przy Świętokrzyskiej wciąż czeka. Gorący.", "The kebab stand by Świętokrzyska still waits. Hot.", {"only": "intro_kebab"}],
-    ["Janusz czeka w swoim kole. Podjedź, to ruszycie.", "Janusz waits in her ring. Drive up and you're off.", {"only": "race_ring"}],
+    ["Janusz czeka w swoim kole. Podjedź, to ruszycie.", "Janusz waits in his ring. Drive up and you're off.", {"only": "race_ring"}],
     ["PIERWSZY KEBAB DOWIEZIONY!", "First kebab delivered!", {"only": "first_delivered"}],
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
