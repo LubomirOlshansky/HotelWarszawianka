@@ -213,6 +213,9 @@ const DRAG_LOSE := [0, 10]
 const DRAG_TOP := 1.87
 ## Five gears that fill the run (critique-drag-race.md 3.1): a taller gear pulls less (GEAR_PULL, a share of
 ## the car's pull), so the shifts spread over the strip and the car is still gaining at the line.
+## The drag's pull fades by this share of the gear's cap (sim_run, and car.gd `drag_fade` on the
+## live run: one curve for both, PR 2 of the driving feel rethink).
+const DRAG_FADE := 0.6
 const GEARS := [0.26, 0.44, 0.62, 0.81, 1.0]
 const GEAR_PULL := [1.0, 0.60, 0.40, 0.29, 0.22]
 ## The BIEG! button: shown from SHIFT_SHOW of the gear's top, "TERAZ" from SHIFT_AT; pressed within
@@ -674,7 +677,7 @@ static func sim_run(accel: float, top: float, react: float, delay: float, boost:
 			var a := accel * float(GEAR_PULL[gear]) * (nitro_accel if n else 1.0) * (SHIFT_BOOST if boost_t > 0.0 else 1.0) \
 					* (LATE_MULT if late_t > 0.0 else 1.0)
 			if v < cap:
-				v = minf(cap, v + a * dt * (1.0 - 0.6 * clampf(v / cap, 0.0, 1.0)))
+				v = minf(cap, v + a * dt * (1.0 - DRAG_FADE * clampf(v / cap, 0.0, 1.0)))
 			else:
 				v = move_toward(v, cap, 4.0 * dt)
 			boost_t = maxf(0.0, boost_t - dt)
@@ -2489,6 +2492,8 @@ func _stage() -> void:
 	car.nitro_charge = 1.0
 	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles, car.high_mult]
 	car.high_mult = 1.0  # car balance (PR 4): the drag keeps its own gearing, no top-end share
+	if "drag_fade" in car:
+		car.drag_fade = DRAG_FADE
 	car.nitro_bottles = 1
 	car.nitro_accel_scale = NITRO_PULL
 	car.nitro_top_scale = NITRO_CAP
@@ -2865,6 +2870,8 @@ func _restore_car() -> void:
 		car.nitro_wait = false
 	car.nitro_owned = _nitro_was
 	car.nitro_on = false
+	if "drag_fade" in car:
+		car.drag_fade = -1.0
 	if _nitro_save.size() == 5:
 		car.high_mult = _nitro_save[4]
 		car.nitro_accel_scale = _nitro_save[0]

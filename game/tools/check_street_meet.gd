@@ -34,6 +34,7 @@ extends SceneTree
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Meet := preload("res://scripts/street_meet.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Story := preload("res://scripts/story_quests.gd")
 const Market := preload("res://scripts/landmarks/jarmark.gd")
@@ -469,7 +470,9 @@ func _check_drag(digest: PackedStringArray) -> void:
 
 
 ## One real-car run: [time (s), Tadek's time]. The gear logic is street_meet.gd's _drag_frame.
-func _real_run(react: float, delay: float, handling := 0) -> Array:
+## One live 402 m run of `car_id` (its shop stats and feel, as garage.gd apply_car) with the drag's
+## pull (`fade`: Meet.DRAG_FADE as street_meet.gd `_stage`; -1 the road pull, for the before table).
+func _real_run(react: float, delay: float, handling := 0, car_id := "hatch", fade := Meet.DRAG_FADE) -> Array:
 	var world := Node3D.new()
 	root.add_child(world)
 	var floor_body := StaticBody3D.new()
@@ -483,6 +486,10 @@ func _real_run(react: float, delay: float, handling := 0) -> Array:
 	var car := Car.new()
 	car.set_handling(handling)
 	world.add_child(car)
+	var st := Upgrades.stats(car_id, {})
+	car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(car_id), true)
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.drag_fade = fade
 	car.high_mult = 1.0  # as street_meet.gd's drag: its own gearing, no top-end share (car balance)
 	var on := {"start": Vector2.ZERO, "dir": Vector2(0, -1), "right": Vector2(1, 0)}
 	var top0 := float(car.top_mult)
@@ -514,10 +521,11 @@ func _real_run(react: float, delay: float, handling := 0) -> Array:
 		if -car.global_position.z >= Meet.QUARTER:
 			break
 	var lat := absf(car.global_position.x)
+	var sim: Array = Meet.sim_run(float(car.accel) * acc0, float(car.max_speed) * top0 * Meet.DRAG_TOP, react, delay, delay <= Meet.PERFECT)
 	world.free()
 	if lat > 3.0:
 		problems.append("the held car wandered %.1f m off its line" % lat)
-	return [t, float(rr[2])]
+	return [t, float(rr[2]), float(sim[0])]
 
 
 func _check_real_car(digest: PackedStringArray) -> void:
@@ -563,6 +571,22 @@ func _check_real_car(digest: PackedStringArray) -> void:
 	if absf(float(g_clean[0]) - float(clean[0])) > 0.15:
 		problems.append("the drag in Grounded (%.2f s) differs from Cruise (%.2f s)" % [g_clean[0], clean[0]])
 	digest.append("Grounded: clean %.2f, lazy %.2f s" % [g_clean[0], g_lazy[0]])
+	# Driving feel rethink PR 2: every car in the shop and the retired ones runs the drag on the
+	# sim's curve (car.gd `drag_fade`), so its live time stays by its own Tadek's simulator and the
+	# medals hold: a clean run beats that car's Tadek, a lazy one loses, live within 0.3 s of sim_run.
+	for row: Dictionary in Upgrades.CARS:
+		var id := str(row["id"])
+		var cc: Array = await _real_run(0.46, 0.1, 0, id)
+		var cl: Array = await _real_run(0.6, 0.9, 0, id)
+		if float(cc[0]) >= float(cc[1]) or float(cl[0]) <= float(cl[1]):
+			problems.append("%s: clean %.2f s and lazy %.2f s don't straddle its Tadek %.2f s" % [id, cc[0], cl[0], cc[1]])
+		if absf(float(cc[0]) - float(cc[2])) > 0.3:
+			problems.append("%s: the live drag (%.2f s) and sim_run (%.2f s) differ" % [id, cc[0], cc[2]])
+		if verbose:
+			var oc: Array = await _real_run(0.46, 0.1, 0, id, -1.0)
+			var ol: Array = await _real_run(0.6, 0.9, 0, id, -1.0)
+			print("drag %s: Tadek %.2f, sim %.2f | clean before %.2f after %.2f | lazy before %.2f after %.2f"
+					% [id, cc[1], cc[2], oc[0], cc[0], ol[0], cl[0]])
 
 
 func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringArray, spawn: Vector2) -> void:
