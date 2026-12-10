@@ -282,6 +282,7 @@ stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
 syrenki              quick
+tailstreaks          quick
 tajny                quick
 tajny-run            local     slow
 tamka                quick

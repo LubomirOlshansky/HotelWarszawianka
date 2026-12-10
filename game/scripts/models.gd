@@ -428,12 +428,14 @@ static func glow_material() -> ShaderMaterial:
 ## its edges; and a faint red glow behind. A grid of vertices carries the falloff
 ## in their colour's alpha (`peak` sets the strength). With `player_lamps`, the fan has
 ## two near lobes that merge into one beam and the tail streaks start under the rear lamps.
+## With `twin` (traffic), the same two lobes and two tail streaks from the rear corners
+## (F, 2026-12-10: other cars had a round red blob, ours two streaks).
 ## The shader lifts the mesh over the road layers.
 static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
 		peak := 0.42, player_lamps: Mesh = null, twin := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if player_lamps != null:
+	if player_lamps != null or twin:
 		st.set_uv(Vector2.ZERO)
 	var warm := Color(1.0, 0.84, 0.58)
 	var y := 0.15
@@ -468,6 +470,10 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 				_glow_vertex(st, v[0], Color(warm, v[1]))
 	if tail and player_lamps != null:
 		_tail_streaks(st, player_lamps, y)
+	elif tail and twin:
+		# Rear lamps sit about 0.15 m inside the body's side; a bus is wider.
+		var lamp_x := 1.05 if spread > 0.7 else 0.68
+		_streak_pair(st, [Vector3(-lamp_x, y, half_length), Vector3(lamp_x, y, half_length)])
 	elif tail:
 		var red := Color(1.0, 0.08, 0.05)
 		var centre := Vector3(0.0, y, half_length + 0.9)
@@ -486,9 +492,8 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float) -> void:
 	if lamps.get_surface_count() == 0:
 		return
-	const BRAKE_LENGTH := 1.6
 	var vertices: PackedVector3Array = lamps.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var red := Color(1.0, 0.08, 0.05)
+	var starts: Array[Vector3] = []
 	for side: float in [-1.0, 1.0]:
 		var inner := INF
 		var outer := 0.0
@@ -501,7 +506,16 @@ static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float) -> void:
 				rear = maxf(rear, p.z)
 		if inner == INF:
 			continue
-		var start := Vector3(side * (inner + outer) * 0.5, y, rear)
+		starts.append(Vector3(side * (inner + outer) * 0.5, y, rear))
+	_streak_pair(st, starts)
+
+
+## One red streak behind each lamp position in `starts`, full brake length; UV.y is the
+## fraction along it, so glow.gdshader shortens it from the lamp while cruising.
+static func _streak_pair(st: SurfaceTool, starts: Array) -> void:
+	const BRAKE_LENGTH := 1.6
+	var red := Color(1.0, 0.08, 0.05)
+	for start: Vector3 in starts:
 		var shoulder := start + Vector3(0.0, 0.0, BRAKE_LENGTH / 3.0)
 		var tip := start + Vector3(0.0, 0.0, BRAKE_LENGTH)
 		var wide := Vector3.RIGHT * 0.28
