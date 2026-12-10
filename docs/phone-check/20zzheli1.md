@@ -1,2 +1,0 @@
-part: 2
-| 20zzheli1 | Take the helicopter at Rondo 1 and fly at the default height to the Palace of Culture, Varso and the Spire without touching ▲; stop over a square; turn round hard; steer sideways for a while with the thumb held | it climbs over each tower by itself without stopping and comes back down after; it stops within about a block and turns round quickly; the camera stays still while the thumb is down and the helicopter goes where the thumb points; no hitch as it lifts | #1432 |

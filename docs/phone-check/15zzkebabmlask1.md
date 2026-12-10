@@ -1,2 +1,0 @@
-part: 4
-| 15zzkebabmlask1 | After Tajny klient, take Kebabulo's MLASK requests by his van until one asks for a kebab at KEBAB U KEMALA (every 2nd). Make it at Kemal's counter with the thumb, once to his wish and once not, then drive it back. | The offer and the status line name the dish and sauce; the paper ticket stays readable top left and clear of the board; the BLIP card says KEBABULO PŁACI and nothing is charged; the review card names what he wanted and what he got, a 10 only for his exact kebab, hot and well poured, and the tip only from 8.5. | Kebab MLASK |

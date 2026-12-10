@@ -1,2 +1,0 @@
-part: 2
-| 20zzbughunts2 | On a phone: the boat race with Classic controls, hold a steering arrow; take Szymek's boat chapter while flying the helicopter and land by the pontoon; install fresh (or New Game) and look at the first title; on a Wednesday evening (game clock 19:00) drive beside the Kolka running club at about 12 km/h for 600 m | the boat reaches full lock; the helicopter lands and the car goes on to the pontoon; the title says TAP TO DRIVE, not CONTINUE; the club runs at a jogging pace and the Zając egg (E29) pays | #1429 |

@@ -1,2 +1,0 @@
-part: 4
-| 15zzchoinka3 | First time after dusk this session, drive to Plac Zamkowy and stop by the column; open BENCH by the tree | big gold 3, 2, 1 over the stage, then the tree lights band by band from the foot with flashes and the star last; people fill the whole square in ones, twos and threes; no cafe tables on the square; the frame holds with ~1,100 people in view (iPhone, A56, Nothing) | tree-lighting show 2026-12-05 |

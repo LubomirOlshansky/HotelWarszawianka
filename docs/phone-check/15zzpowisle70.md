@@ -1,2 +1,0 @@
-part: 4
-| 15zzpowisle70 | With the BENCH card open, visit Aleja Na Skarpie 20/26 and Orłowicza 12 by day, at dusk, at 22:00 and at 03:00. Tap both cards and fly over the roofs. | Check the palace columns and the residence balcony stacks at driving zoom. The museum entry dims late, and the residence lobby stays lit while flats and stair panes thin out. Watch for shimmer and note the frame time. | Powiśle landmarks, queue #70 |

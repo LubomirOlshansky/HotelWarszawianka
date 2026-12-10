@@ -1,2 +1,0 @@
-part: 4
-| 15zzkomuna95 | Open BENCH. Drive Nowogrodzka and Emilii Plater past Komuna, then Wilcza past the former Zoology Museum. Tap both cards and fly over the roofs. Repeat by day, at dusk, at 22:00 and at 03:00. | Check Komuna’s offset brick wings, white window bands and red garden sign. Watch the foyer and stair glazing thin out late. Check the museum’s recessed sash rows, green canopy and warm entrance wash while its upper floors stay dark. Watch for duplicate shells and record frame time with each card open. | Landmark row 95 |

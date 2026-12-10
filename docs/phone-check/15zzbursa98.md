@@ -1,2 +1,0 @@
-part: 4
-| 15zzbursa98 | With the BENCH card open, drive Wiślana and Gęsta past the Bursa on Powiśle. Repeat by day, at dusk, at 22:00 and at 03:00. Tap its card and fly over the court. | Check the cream walls, cross sashes, ground grilles and iron rail above the lower Wiślana range. Watch dorm rooms light individually and thin out by 03:00 while the passage and courtyard landing panes stay warm. Check the card and compare frame times with the neighbouring blocks. | Bursa Salezjańska, queue #98 |

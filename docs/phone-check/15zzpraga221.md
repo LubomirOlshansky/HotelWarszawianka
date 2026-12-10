@@ -1,2 +1,0 @@
-part: 4
-| 15zzpraga221 | Open BENCH and drive Targowa past GIS and Poczta Praska, then Brechta, Markowska and Kawęczyńska. Compare day, dusk, 21:00 and 03:00. Tap all six cards and fly over the roofs. | Check the postal grilles and bright letters, GIS office rows winding down, the warm sandstone front at Brechta, Arte Praga’s balcony stacks and lit stairs, the dark timber wing, and the school’s low entrance glow. Check that neighbouring roofs stay separate and watch for frame-time spikes. | Praga offices, Arte Praga and east edge, row 221 |

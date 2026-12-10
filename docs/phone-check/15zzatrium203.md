@@ -1,2 +1,0 @@
-part: 4
-| 15zzatrium203 | Open the BENCH card and drive past numbers 29, 27 and 19 on Aleja Jana Pawła II by day, at dusk, at 21:00 and at 03:00. Tap all three cards, try the drive under Plaza’s arch, then fly over the roofs. | Look for the rounded glazing and vaulted roofs, Plaza’s warm retail glass at dusk, and Atrium Garden’s ribbon windows and red roof lamps. Watch the office rows thin out by hour while the main lobby doors stay lit. Check the neighbours and the frame time in BENCH. | Atrium Plaza, Atrium Centrum and Atrium Garden, row 203 |

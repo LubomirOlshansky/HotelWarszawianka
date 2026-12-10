@@ -1,2 +1,0 @@
-part: 2
-| 20zzpeek1 | Drive under Trasa Łazienkowska and the Poniatowski viaduct; then drive fast through the Old Town's and Powiśle's narrow streets and turn corners | under the decks the car shows through a window in the deck; in narrow streets the window reaches ahead to the street you turn into, no flicker as you pass gaps between houses, and no window round the car on an open street; the frame holds (iPhone 11, A56) | #1431 |
