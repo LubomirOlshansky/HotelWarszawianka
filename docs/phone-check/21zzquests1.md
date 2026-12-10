@@ -1,0 +1,2 @@
+part: 3
+| 21zzquests1 | On a fresh save after the first kebab, open the map's QUESTS, then the phone's ŁUBER app at once | QUESTS opens on STORY (or FRIENDS), First steps is the last tab; RACES lists the boat race and a grey drift row saying how it opens, then the chair race and the Six; the rides row under SIDE JOBS shows the ŁUBER account; ŁUBER finds a passenger right away, no two-minute wait; no "That was just a kebab" card | first 10 minutes plan rows 4, 5, 7 |

@@ -1081,7 +1081,7 @@ func _after_finished(r: Dictionary) -> void:
 			_picked, "%.2f" % lap if lap < INF else "-", "%.2f" % prev if prev >= 0.0 else "-", got, had, zl, respect, g.size()])
 
 
-## QUESTS' row (main.gd `_quest_entries`): the staff door under SIDE JOBS once invited, [] before.
+## QUESTS' row (main.gd `_quest_entries`): the staff door under RACES once invited (plan row 7), [] before.
 func quest_entries() -> Array:
 	if not invited(wallet):
 		return []

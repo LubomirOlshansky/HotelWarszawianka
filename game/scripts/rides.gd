@@ -624,9 +624,11 @@ func _on_context(owner: String) -> void:
 
 
 ## The phone's ŁUBER app is on and may look for a passenger now (phone.gd `facts`; the ZADANIA row
-## "ask for a ride" opens that app): in the car, nothing else on, past the first FIRST_OFFER seconds.
+## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
+## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
+## that come by themselves (`_process`).
 func can_request() -> bool:
-	return idle() and _free() and _played >= FIRST_OFFER
+	return idle() and _free()
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.

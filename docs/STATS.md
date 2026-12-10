@@ -50,6 +50,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `settings_now` | angle (camera degrees, 90 top-down), camera (`classic`, `rising`, `top`, `aerial`, `top_follow`: the camera view, from 2026-12-05), choice (`auto` or the picked level), quality (the level drawn), auto_drop (Auto's saved steps down), fps, controls, pads, handling, grade, traffic, image_full, text_large, collide, lane_assist, calm | what each launch plays on, not only what was changed (once per launch, not after a resume; from 2026-12-04) |
 | `quality_change` | from, to, choice (`auto`: Auto moved, e.g. its step on a resume; else the level the player picked), t_play_s, why (`live_down` / `live_up`: Auto's live steps, `resume`, `player`, `auto`; from build 21) | when and why the level drawn changes during play (from 2026-12-04) |
 | `guide_beat` | beat, how, t_play_s | the first-hour funnel (first10.gd beats) |
+| `still_playing` | minute (2, 5, 10: minutes of play this launch), t_play_s | who is still playing 2, 5 and 10 minutes after the title, without waiting for the next launch's `session_end` (from build 21) |
 | `activity_start` / `activity_end` | activity, job, how (done/quit/timeout/ended; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
 | `chase_end` | how, t_play_s | police chases |
@@ -66,7 +67,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `save_problem` | kind | damaged or failed saves |
 | `stats_off` | | how many turn it off |
 
-Every event also carries `platform` (`ios`, `android`, or `mac_ios_app` for the iPhone app on a Mac, from the model code `iPhone99,x`), `device_model`, `device_name` (`mac_ios_app` on a Mac), `os_version`, `test_device`, `lang`, `quality_tier` (set again when the level drawn changes, from 2026-12-10), `controls`, `gpu` (a slug from the GPU's name, `mali_g52_mc2`, `adreno_610`; from 2026-12-04), `ram_gb` (the phone's memory, whole GiB) (put on every event by `before_send`, so the SDK's own Installed/Opened events carry them too; before 2026-11-21 they and `$device_model` were missing on those and on builds before 18 Nov) and the
+Every event also carries `platform` (`ios`, `android`, or `mac_ios_app` for the iPhone app on a Mac, from the model code `iPhone99,x`), `device_model`, `device_name` (`mac_ios_app` on a Mac), `os_version`, `test_device`, `lang`, `quality_tier` (set again when the level drawn changes, from 2026-12-10), `controls`, `gpu` (a slug from the GPU's name, `mali_g52_mc2`, `adreno_610`; from 2026-12-04), `ram_gb` (the phone's memory, whole GiB), `opening` (the launch's opening, set at the title's tap: `first_win` a fresh save that starts at the kebab stand, `guide` the old guide, `none` any later launch; from build 21) (put on every event by `before_send`, so the SDK's own Installed/Opened events carry them too; before 2026-11-21 they and `$device_model` were missing on those and on builds before 18 Nov) and the
 SDK's `$os`, `$os_version`, `$app_version`, `$session_id`. A string property must be a short slug
 (`[a-z0-9_.-]`, at most 32 characters) or it is dropped, so no free text can leave.
 
