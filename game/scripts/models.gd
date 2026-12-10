@@ -426,11 +426,15 @@ static func glow_material() -> ShaderMaterial:
 ## ahead of its origin (fronts face -Z): one soft fan the width of the car that
 ## widens and fades over `reach` metres, brightest a few metres ahead and dark at
 ## its edges; and a faint red glow behind. A grid of vertices carries the falloff
-## in their colour's alpha (`peak` at its brightest; the look loop gives the player's car a
-## stronger one). Flat, a little above the road; the shader lifts it over the road layers.
-static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true, peak := 0.42) -> ArrayMesh:
+## in their colour's alpha (`peak` sets the strength). With `player_lamps`, the fan has
+## two near lobes that merge into one beam and the tail streaks start under the rear lamps.
+## The shader lifts the mesh over the road layers.
+static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
+		peak := 0.42, player_lamps: Mesh = null, twin := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if player_lamps != null:
+		st.set_uv(Vector2.ZERO)
 	var warm := Color(1.0, 0.84, 0.58)
 	var y := 0.15
 	var rings := 7
@@ -438,14 +442,21 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 	var grid := []
 	for i in rings + 1:
 		var t := float(i) / rings
+		var distance := t * reach
 		var row := []
-		var half_w := spread + 0.35 + t * reach * 0.3
+		var half_w := spread + 0.35 + distance * 0.3
+		var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
+		var near := 1.0 - smoothstep(3.0, 6.5, distance) if player_lamps != null or twin else 0.0
 		for j in cols + 1:
 			var u := float(j) / cols * 2.0 - 1.0
-			var p := Vector3(u * half_w, y, -half_length - 0.2 - t * reach)
-			var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
+			var p := Vector3(u * half_w, y, -half_length - 0.2 - distance)
 			var across := 1.0 - u * u
-			row.append([p, peak * along * across * across])
+			across *= across
+			if near > 0.0:
+				var from_lamp := absf(absf(p.x) - 0.72)
+				var lobe := 1.28 * (1.0 - smoothstep(0.0, 0.68, from_lamp))
+				across = lerpf(across, lobe, near)
+			row.append([p, peak * along * across])
 		grid.append(row)
 	for i in rings:
 		for j in cols:
@@ -455,7 +466,9 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 			var d: Array = grid[i + 1][j]
 			for v in [a, b, c, a, c, d]:
 				_glow_vertex(st, v[0], Color(warm, v[1]))
-	if tail:
+	if tail and player_lamps != null:
+		_tail_streaks(st, player_lamps, y)
+	elif tail:
 		var red := Color(1.0, 0.08, 0.05)
 		var centre := Vector3(0.0, y, half_length + 0.9)
 		var n := 12
@@ -466,6 +479,42 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 			_glow_vertex(st, centre + Vector3(cos(a0) * 1.6, 0.0, sin(a0) * 1.3), Color(red, 0.0))
 			_glow_vertex(st, centre + Vector3(cos(a1) * 1.6, 0.0, sin(a1) * 1.3), Color(red, 0.0))
 	return st.commit()
+
+
+## Each streak runs behind its lamp at full brake length. UV.y is the fraction along it,
+## so glow.gdshader can shorten it from the lamp while cruising.
+static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float) -> void:
+	if lamps.get_surface_count() == 0:
+		return
+	const BRAKE_LENGTH := 1.6
+	var vertices: PackedVector3Array = lamps.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var red := Color(1.0, 0.08, 0.05)
+	for side: float in [-1.0, 1.0]:
+		var inner := INF
+		var outer := 0.0
+		var rear := -INF
+		for p: Vector3 in vertices:
+			var x := p.x * side
+			if x > 0.0:
+				inner = minf(inner, x)
+				outer = maxf(outer, x)
+				rear = maxf(rear, p.z)
+		if inner == INF:
+			continue
+		var start := Vector3(side * (inner + outer) * 0.5, y, rear)
+		var shoulder := start + Vector3(0.0, 0.0, BRAKE_LENGTH / 3.0)
+		var tip := start + Vector3(0.0, 0.0, BRAKE_LENGTH)
+		var wide := Vector3.RIGHT * 0.28
+		var narrow := Vector3.RIGHT * 0.15
+		var points: Array[Vector3] = [
+			start - wide, start, start + wide,
+			shoulder - narrow, shoulder, shoulder + narrow, tip,
+		]
+		var alpha: Array[float] = [0.0, 0.34, 0.0, 0.0, 0.12, 0.0, 0.0]
+		for k: int in [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4, 3, 4, 6, 4, 5, 6]:
+			var p := points[k]
+			st.set_uv(Vector2(0.0, (p.z - start.z) / BRAKE_LENGTH))
+			_glow_vertex(st, p, Color(red, alpha[k]))
 
 
 static func _glow_vertex(st: SurfaceTool, p: Vector3, c: Color) -> void:

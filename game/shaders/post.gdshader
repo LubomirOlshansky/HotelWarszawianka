@@ -162,13 +162,13 @@ void fragment() {
 		float puddle = 0.0;
 		if (wetness > 0.0 && road + paving > 0.0) {
 			// The same puddles as ground.gdshader.
-			float pm = value_noise(world.xz * 0.16 + 11.3) * 0.6 + value_noise(world.xz * 0.53 + 2.1) * 0.4;
-			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
+			float pm = value_noise(world.xz * 0.16 + 11.3) * 0.7 + value_noise(world.xz * 0.53 + 2.1) * 0.3;
+			puddle = smoothstep(0.58, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
 		}
 		// By day the water's mirror is half as strong as in loop 1 (the look loop: the deck's
 		// shade on the water, tinted to it, halved); at night as before.
 		float strength = water * mix(0.19, 0.85, lights_on)
-				+ wetness * (road * 0.3 + paving * 0.18) + puddle * (road + paving) * 0.4;
+				+ wetness * (road * 0.1 + paving * 0.08) + puddle * (road + paving) * 0.55;
 		if (abs(n.y) > 0.92 && strength > 0.01) {
 			// The mirrored view ray: into the screen and up. In view space it climbs the
 			// screen in a straight line; march it against the depth buffer.

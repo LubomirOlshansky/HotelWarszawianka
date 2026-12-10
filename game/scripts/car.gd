@@ -391,7 +391,13 @@ var tipsy_pull := 0.0
 ## What the car does this step (loop 2a): the brakes are on (the button, or pointing well
 ## behind at speed: skids and the tyres' squeal read this), the smoothed steering, and
 ## the yaw rate (rad/s, + is left).
-var brakes_on := false
+var brakes_on := false:
+	set(value):
+		if brakes_on == value:
+			return
+		brakes_on = value
+		if is_node_ready():
+			_apply_brake_lights()
 var steer_now := 0.0
 var yaw_rate := 0.0
 ## How many times it has been turned out of a wall (check_steering.gd counts them).
@@ -506,10 +512,10 @@ func _ready() -> void:
 	_flame = _make_flame()
 	_body.add_child(_flame)
 	_night_beams = MeshInstance3D.new()
-	# The look loop: the player's cone a little stronger and longer than traffic's.
-	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52)
 	_night_beams.material_override = Models.glow_material()
 	_night_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
+	_night_beams.set_instance_shader_parameter(&"player_beams", true)
 	_body.add_child(_night_beams)
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
@@ -532,10 +538,24 @@ func _apply_lights() -> void:
 	# to compile when the lamps come on.
 	for m in _headlights:
 		m.emission_energy_multiplier = 4.0 if night or _beams.visible else 0.0
-	for m in _tails:
-		m.emission_energy_multiplier = 3.0 if night else 0.0
+	_apply_brake_lights()
 	_night_beams.visible = night and model != "bike"
 	_spot.visible = night
+
+
+## Tail emission and streak length follow the player's brakes on the existing meshes.
+func _apply_brake_lights() -> void:
+	var energy := 0.0
+	if lights > 0.001:
+		energy = 5.0 if brakes_on else 3.0
+	for m in _tails:
+		m.emission_energy_multiplier = energy
+	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+
+
+## Fit the streaks to the current model's rear lamps on the same surface as the fan.
+func _fit_night_beams(lamps: Mesh) -> void:
+	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
 
 
 ## Two quick flashes of the headlights.
@@ -1497,6 +1517,7 @@ func set_model(id: String) -> void:
 		(_body.get_child(0) as MeshInstance3D).mesh = m[0]
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
+		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike

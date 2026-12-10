@@ -1100,7 +1100,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		beam.transform_format = MultiMesh.TRANSFORM_3D
 		beam.use_custom_data = true
 		InstanceBuffers.prepare(beam)
-		beam.mesh = Models.headlight_pools(LENGTH[k] * 0.5, 0.85 if k == Kind.BUS else 0.6, 15.0 if k == Kind.BUS else 13.0)
+		beam.mesh = Models.headlight_pools(LENGTH[k] * 0.5, 0.85 if k == Kind.BUS else 0.6, 15.0 if k == Kind.BUS else 13.0, true, 0.42, null, true)
 		beam.instance_count = POOL[k]
 		beam.visible_instance_count = 0
 		beam.custom_aabb = mm.custom_aabb
@@ -1108,6 +1108,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		var bmi := MultiMeshInstance3D.new()
 		bmi.multimesh = beam
 		bmi.material_override = Models.glow_material()
+		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
+		bmi.set_instance_shader_parameter(&"soft_fan", true)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
