@@ -17,6 +17,7 @@ extends SceneTree
 
 const CityNow := preload("res://scripts/city_now.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 
 var problems: Array[String] = []
@@ -197,6 +198,25 @@ func _check_dialogue(digest: PackedStringArray) -> void:
 	_expect("fat_thursday" in _tags(dlg.city_facts()), "city_facts misses the city life's Fat Thursday")
 	dlg.city_clock = Callable()
 	_expect(dlg.city_facts().is_empty(), "city_facts without a clock is not empty")
+	# Build 20 plan v3: a due host line waits out a chase or a scripted moment (context 2, 3) and is
+	# said when the game is free again, instead of the ticker dropping it unheard.
+	var fr = Fakes.Radio.new()
+	fr.station = 0
+	dlg.radio = fr
+	dlg.host_on = true
+	dlg.host_first = -1.0
+	dlg._host_next = 0.5
+	dlg._host_t = 0.0
+	var ctx := [2]
+	dlg.host_context = func() -> int: return int(ctx[0])
+	dlg._frame(1.0)
+	_expect(fr.said.is_empty(), "the host spoke in a chase")
+	ctx[0] = 3
+	dlg._frame(1.0)
+	_expect(fr.said.is_empty(), "the host spoke in a scripted moment")
+	ctx[0] = 1
+	dlg._frame(1.0)
+	_expect(fr.said.size() == 1, "the host did not say his held line once the chase ended (%d said)" % fr.said.size())
 	digest.append("host line: %s" % String(l[0]).left(48))
 	life.free()
 	dlg.queue_free()
