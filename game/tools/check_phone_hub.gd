@@ -60,9 +60,11 @@ func _initialize() -> void:
 	var food := Rules.food_offer(entries, Vector2.ZERO, ["80 m E", "80 m E"])
 	_expect(not food.is_empty() and food["entry"]["id"] == "b", "the nearest kebab place is offered, got %s" % [food.get("entry", {}).get("id", "none")])
 	_expect(Rules.food_offer([entries[2]], Vector2.ZERO, ["", ""]).is_empty(), "no kebab place: no food offer")
+	_co_teraz_rules()
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
+	await _co_teraz_view()
 	await _take_after_close()
 	await _modal_input(m)
 	if _problems == 0:
@@ -71,6 +73,53 @@ func _initialize() -> void:
 	else:
 		print("check_phone_hub: %d problems" % _problems)
 		quit(1)
+
+
+## CO TERAZ? (the one offer model, F 2026-12-10): the title, one suggestion (the story's next chapter
+## before an upgrade at Mirek's), the newest missed calls, none of them while something is on.
+func _co_teraz_rules() -> void:
+	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 2, "of": 6}
+	var missed := [{"tag": "rave", "who": "Mati"}, {"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}, {"tag": "mirek", "who": "Mirek"}]
+	var m := Rules.model({"can_ride": true, "busy": false, "story": story, "garage_buy": ["Nitro", "Nitro"], "missed": missed})
+	_expect(m["title"] == Rules.words("title") and str(m["title"][0]) == "CO TERAZ?", "the phone's title is CO TERAZ?: %s" % [m["title"]])
+	_expect(str(m["next"].get("kind", "")) == "story" and str(m["next"]["id"]) == "padel" and str(m["next"]["title"][1]).contains("Padel at the Deck")
+			and str(m["next"]["sub"][1]).contains("Kuba") and str(m["next"]["sub"][1]).contains("2/6"), "the story's next chapter comes first: %s" % [m["next"]])
+	var g := Rules.model({"busy": false, "garage_buy": ["Nitro", "Nitro"]})
+	_expect(str(g["next"].get("kind", "")) == "garage" and str(g["next"]["title"][1]).contains("Nitro"), "no chapter left: an upgrade Mirek can sell: %s" % [g["next"]])
+	_expect(Rules.model({"busy": false})["next"].is_empty(), "nothing to suggest: no row")
+	var rows: Array = m["missed"]
+	_expect(rows.size() == Rules.MISSED_ROWS and str(rows[0]["tag"]) == "mirek" and str(rows[0]["title"][1]).ends_with("(+2)"),
+			"the newest missed call first, at most MISSED_ROWS, the rest counted: %s" % [rows])
+	var one: Array = Rules.model({"busy": false, "missed": [{"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}]})["missed"]
+	_expect(str(one[0]["title"][0]).contains("Dyspozytor 112") and not str(one[0]["title"][0]).contains("|")
+			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
+	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
+	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
+
+
+## The home with CO TERAZ?'s rows: the suggestion and the missed calls press back their signals, and the
+## phone keeps its height (the tiles go smaller).
+func _co_teraz_view() -> void:
+	var hub := PhoneHub.new()
+	hub.pt = 3.0
+	hub.safe = Rect2(0, 0, 2532, 1170)
+	root.add_child(hub)
+	var got: Array = []
+	hub.next_pressed.connect(func(k: String, id: String) -> void: got.append("next:%s:%s" % [k, id]))
+	hub.missed_pressed.connect(func(t: String) -> void: got.append("missed:" + t))
+	var m := Rules.model({"can_ride": true, "busy": false, "garage_buy": ["Nitro", "Nitro"],
+			"missed": [{"tag": "rave", "who": "Mati"}]})
+	hub.open(m)
+	await process_frame
+	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion, one missed call
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
+	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
+	var body: Control = hub.get("_body")
+	_expect(body.get_combined_minimum_size().y <= (PhoneHub.PHONE_H + 1.0) * hub.pt,
+			"CO TERAZ?'s rows fit the phone (%.0f over %.0f)" % [body.get_combined_minimum_size().y, PhoneHub.PHONE_H * hub.pt])
+	hub.close()
+	hub.queue_free()
 
 
 ## The card: its screens, buttons, sizes and presses.

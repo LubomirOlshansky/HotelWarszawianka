@@ -57,6 +57,8 @@ signal run_started(a: Activity)
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
 signal call_answered(a: Activity, choice: String)
+## The phone's inbox of missed calls grew or shrank (its count: CO TERAZ?'s badge, phone.gd).
+signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
@@ -77,7 +79,12 @@ var wallet: Node
 ## The clock the inbox counts by, in seconds (real time; a check passes its own).
 var now: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 ## The phone's inbox (offer_slot.gd): the offers that rang out unanswered, for INBOX_LIFE s.
-var _inbox: Array = []
+var _inbox: Array = []:
+	set(v):
+		var was := _inbox.size()
+		_inbox = v
+		if v.size() != was:
+			inbox_changed.emit(v.size())
 ## An activity's own test in place of `world_free` (`add`'s second argument), by the activity.
 var _own_world := {}
 ## The activity whose phone rang last (`on_ring`), or null (`my_turn`).

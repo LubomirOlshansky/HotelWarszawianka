@@ -248,6 +248,8 @@ var _vehicle_button: Button
 ## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
 ## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
 var _phone_button: Button
+## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
+var phone_badge := 0
 var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
@@ -5041,6 +5043,22 @@ func _draw_phone() -> void:
 	_phone_button.draw_rect(body, ink, false, maxf(1.5, 1.6 * pt))
 	_phone_button.draw_rect(Rect2(body.position + Vector2(2.2, 3.0) * pt, Vector2(7.6, 11.0) * pt), Color(ink, 0.35))
 	_phone_button.draw_circle(c + Vector2(0, 8.0) * pt, 1.3 * pt, ink)
+	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
+		var bc := c + Vector2(13.0, -13.0) * pt
+		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var font := ThemeDB.fallback_font
+		var fs := _px(T_LABEL)
+		var txt := str(mini(phone_badge, 9))
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).
+func set_phone_badge(n: int) -> void:
+	if n == phone_badge:
+		return
+	phone_badge = n
+	_phone_button.queue_redraw()
 
 
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the

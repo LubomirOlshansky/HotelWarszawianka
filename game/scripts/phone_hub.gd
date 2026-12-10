@@ -18,6 +18,9 @@ signal home_pressed
 signal offer_taken(key: String)
 signal offer_skipped(key: String)
 signal closed
+## CO TERAZ?'s suggestion (phone_rules.gd `next_of`: "story" or "garage", its id) and a missed call (its tag).
+signal next_pressed(kind: String, id: String)
+signal missed_pressed(tag: String)
 
 const Gamepad := preload("res://scripts/gamepad.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -28,6 +31,9 @@ const Portraits := preload("res://scripts/portraits.gd")
 const PHONE_W := 214.0
 const PHONE_H := 372.0
 const TILE_H := 96.0
+## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
+const TILE_H_ROWS := 64.0
+const ROW_H := 44.0
 const EDGE_GAP := 20.0
 ## The generated app icons, one per app key (a missing file falls back to the drawn glyph).
 const ICON_DIR := "res://art/phone_icons/%s.png"
@@ -45,6 +51,8 @@ var _head: HBoxContainer
 ## The app on screen ("" home): the search timer only answers while it is still the one asked.
 var _app := ""
 var _search_id := 0
+## The tiles' height now (TILE_H, or TILE_H_ROWS under CO TERAZ?'s rows).
+var _tile_h := TILE_H
 
 
 func _init() -> void:
@@ -135,6 +143,23 @@ func show_home(model: Dictionary) -> void:
 	_search_id += 1
 	_clear()
 	_status_strip()
+	# CO TERAZ? (the one offer model): the title, one suggestion, the missed calls, then the apps.
+	var head := _label(model.get("title", ["", ""]), "title")
+	head.name = "title"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_child(head)
+	var nx: Dictionary = model.get("next", {})
+	var rows := 0
+	if not nx.is_empty():
+		var b := _row("next", nx["title"], nx["sub"], nx["colour"])
+		b.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
+		rows += 1
+	for e: Dictionary in model.get("missed", []):
+		var tag := str(e["tag"])
+		var b := _row("missed_" + tag, e["title"], e["sub"], UiKit.ALERT)
+		b.pressed.connect(func() -> void: missed_pressed.emit(tag))
+		rows += 1
+	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
 	tiles.columns = 2
@@ -341,13 +366,40 @@ func _button(name_: String, words: Array, kind: int, min_w := 120.0) -> Button:
 	return b
 
 
+## One CO TERAZ? row: a 44 pt button with its title in `colour` and a faint line under it.
+func _row(name_: String, title: Array, sub: Array, colour: Color) -> Button:
+	var b := Button.new()
+	b.name = name_
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, ROW_H * pt)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt)
+	var words := VBoxContainer.new()
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := _label(title, "body")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", colour)
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(t)
+	var s := _label(sub, "faint")
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(s)
+	b.add_child(words)
+	_body.add_child(b)
+	return b
+
+
 func _tile(a: Dictionary) -> Button:
 	var b := Button.new()
 	b.name = "app_" + str(a["key"])
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, TILE_H * pt)
+	b.custom_minimum_size = Vector2(0, _tile_h * pt)
 	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt)
 	var col: Color = a["colour"]
 	var on := bool(a["enabled"])
@@ -358,7 +410,7 @@ func _tile(a: Dictionary) -> Button:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The app's icon: a drawn glyph in the app's colour on a round disc.
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2.ONE * (64.0 if ResourceLoader.exists(ICON_DIR % str(a["key"])) else 48.0) * pt
+	icon.custom_minimum_size = Vector2.ONE * (64.0 if ResourceLoader.exists(ICON_DIR % str(a["key"])) else 48.0) * pt * (_tile_h / TILE_H)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var key := str(a["key"])
 	var art := ICON_DIR % key

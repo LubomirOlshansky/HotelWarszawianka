@@ -291,6 +291,21 @@ func shop_state() -> Dictionary:
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
 
 
+## The first thing in the shop's order (Upgrades.ORDER) the wallet pays for now, else the first paint
+## (PAINTS): its name [pl, en]; [] when nothing is affordable or the garage is not shown yet (CO TERAZ?'s
+## garage suggestion, phone.gd).
+func best_buy() -> Array:
+	if not _shown or wallet == null:
+		return []
+	for id: String in Upgrades.ORDER:
+		if item_rule_now(id) == "buy":
+			return Upgrades.find(id).get("name", ["", ""])
+	for p: Dictionary in PAINTS:
+		if rule_now(str(p["id"])) == "buy":
+			return p["name"]
+	return []
+
+
 ## What a tap on shop item `id` would do now (upgrades.gd `rule`).
 func item_rule_now(id: String) -> String:
 	return Upgrades.rule(id, int(wallet.zl) if wallet != null else 0, shop_state())

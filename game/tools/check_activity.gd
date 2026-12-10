@@ -1540,12 +1540,15 @@ func _offer_slot() -> void:
 	r.put(Activity.Phase.IDLE)
 	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
 	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")
+	var counts: Array = []
+	d.inbox_changed.connect(func(n: int) -> void: counts.append(n))
 	a.ring()
 	_run(a, a.card_life + 1.0)
 	_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call that rang out is in it")
 	_expect(str(d.inbox()[0]["who"]) == "Próba", "inbox: with the caller's name")
 	clock[0] += OfferSlot.INBOX_LIFE - 1.0
 	_expect(d.inbox().size() == 1, "inbox: still there just before INBOX_LIFE")
+	_expect(counts == [1], "inbox: CO TERAZ?'s badge hears the count when it grows: %s" % [counts])
 	_expect(d.take_from_inbox("friend") and a.phase == Activity.Phase.RING and d.inbox().is_empty(),
 			"inbox: taken from the inbox, the call rings at once and leaves it")
 	_run(a, a.card_life + 1.0)
