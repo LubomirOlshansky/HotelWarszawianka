@@ -15,7 +15,9 @@ extends SceneTree
 ##   5. the stands file (data/kebab_stands.json, F 2026-12-10: orders only where the city is well
 ##      built): every `closed` line still matches a map stand (no stale line), every `new` stand is
 ##      placed and open, a closed stand's ring is hidden, at least MIN_OPEN stands stay open and the
-##      guided first order's stand is one of them.
+##      guided first order's stand is one of them; each new stand's kiosk stands clear of the lanes
+##      (KIOSK_LANE m), outside every building's outline and KIOSK_CLEAR m from every lamp, bench,
+##      bin, advertising column and shelter of the map (the map's solids by its kiosk).
 ## Prints "check_delivery: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_delivery.gd [-- --verbose]
 
@@ -26,6 +28,10 @@ const Fakes := preload("res://tools/fakes.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
+## A new stand's kiosk (3.1 x 2.1 m): no lane within KIOSK_LANE m of its centre, no street solid within
+## KIOSK_CLEAR m.
+const KIOSK_LANE := 3.0
+const KIOSK_CLEAR := 1.6
 
 var problems: Array[String] = []
 var verbose := false
@@ -83,6 +89,7 @@ func _run() -> void:
 	summary["heat"] = _check_heat(jobs)
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
+	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	jobs.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
@@ -243,3 +250,35 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 	_expect(jobs.open_count() >= MIN_OPEN, "only %d stands open (want %d)" % [jobs.open_count(), MIN_OPEN])
 	_expect(jobs.first_stand() >= 0, "the guided first order's stand (by %s) is closed" % [Jobs.FIRST_STAND])
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
+
+
+## 5b. The new stands' kiosks against the lanes, the buildings and the street solids of the map.
+func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map: int) -> String:
+	var stands: Array = jobs.get("_stands")
+	var kiosks: Array[Vector2] = []
+	for i in range(placed_map, stands.size()):
+		kiosks.append(Vector2(stands[i]["at"].x, stands[i]["at"].z))
+	for k in kiosks:
+		_expect(graph.snap(k, KIOSK_LANE).is_empty(), "a new stand's kiosk at %.0f, %.0f stands on a lane" % [k.x, k.y])
+	var solids := 0
+	for key in ["lamps", "benches", "bins", "columns", "shelters"]:
+		var list: Array = data.get(key, [])
+		var stride := 2 if key == "lamps" else 3
+		for j in range(0, list.size() - 1, stride):
+			var q := Vector2(float(list[j]), float(list[j + 1]))
+			for k in kiosks:
+				if q.distance_to(k) < KIOSK_CLEAR:
+					solids += 1
+					_expect(false, "a new stand's kiosk at %.0f, %.0f is %.1f m from a %s item" % [k.x, k.y, q.distance_to(k), key])
+	for b: Dictionary in data.get("buildings", []):
+		var flat: Array = b["p"]
+		for k in kiosks:
+			if absf(float(flat[0]) - k.x) > 400.0 or absf(float(flat[1]) - k.y) > 400.0:
+				continue
+			var poly := PackedVector2Array()
+			for j in range(0, flat.size() - 1, 2):
+				poly.append(Vector2(float(flat[j]), float(flat[j + 1])))
+			if Geometry2D.is_point_in_polygon(k, poly):
+				solids += 1
+				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
+	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
