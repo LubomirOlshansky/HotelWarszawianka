@@ -91,6 +91,12 @@ const EVENTS := {
 	"first_job": {"stage": TYPE_STRING, "activity": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"activity_start": {"activity": TYPE_STRING, "job": TYPE_BOOL, "t_play_s": TYPE_INT},
 	"activity_end": {"activity": TYPE_STRING, "job": TYPE_BOOL, "how": TYPE_STRING, "duration_s": TYPE_INT, "t_play_s": TYPE_INT},
+	## Fun-drives sprint lane E (2026-12-10): one drive between two activities. `from` the activity
+	## that ended it before (its tag, "start" for the session's first leg), `to` the one that began,
+	## `how` started (a run began) or left (the app went away on the way; only legs of 10 s or more),
+	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
+	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
+			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
@@ -222,6 +228,13 @@ var _venues: Object
 var _streamer: Object
 ## The streamer's wait word while its worker holds the main thread (`_on_worker_stuck`), else "".
 var _hang := ""
+## The leg being driven (`leg_end`): open between one activity's end (or the session's start) and the
+## next one's start; its source tag, play seconds, metres by car and seconds in the heli.
+var _leg_open := false
+var _leg_from := "start"
+var _leg_s := 0.0
+var _leg_m := 0.0
+var _leg_fly := 0.0
 
 
 ## The rule for this run (pure: check_stats tests it). `flag`: --stats= ("", "log", "send", "off").
@@ -548,6 +561,8 @@ func begin(resumed := false) -> void:
 	_fly_s = 0.0
 	_runs = 0
 	_last_pos = Vector3.INF
+	if not resumed:
+		_leg_reset("start")
 	_zl0 = int(wallet.zl) if wallet != null else 0
 	if not resumed:
 		_play = 0.0
@@ -578,6 +593,7 @@ func pause() -> void:
 	if mode == Mode.OFF or not _begun or _ended:
 		return
 	_ended = true
+	_leg_close("left", "", 10.0)
 	_drop_checkpoint()  # ended in order: the session_end below is queued on the disk
 	var minutes := _stretch() / 60.0
 	track("session_end", {"minutes_played": minutes, "km_driven": _km / 1000.0,
@@ -763,6 +779,7 @@ func _first_time(mark: String) -> bool:
 
 
 func _on_run_started(a: Object) -> void:
+	_leg_close("started", str(a.get("tag")), 3.0)
 	if bool(a.get("is_job")) and _first_time("job_start"):
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
 	track("activity_start", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "t_play_s": _play})
@@ -774,6 +791,7 @@ func _on_run_started(a: Object) -> void:
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
+	_leg_reset(str(a.get("tag")))
 	if bool(a.get("is_job")) and how == "done" and _first_time("job_done"):
 		track("first_job", {"stage": "end", "activity": str(a.get("tag")), "how": how, "t_play_s": _play})
 	if how in ["done", "won", "lost"]:  # a race's end says who won (rivals.gd)
@@ -787,6 +805,26 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
 		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
 				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+
+
+## A new leg starts, coming from `from`.
+func _leg_reset(from: String) -> void:
+	_leg_open = true
+	_leg_from = from
+	_leg_s = 0.0
+	_leg_m = 0.0
+	_leg_fly = 0.0
+
+
+## The open leg ends: `leg_end` when it was `min_s` seconds or more, then nothing is open.
+func _leg_close(how: String, to: String, min_s: float) -> void:
+	if not _leg_open:
+		return
+	_leg_open = false
+	if _leg_s < min_s:
+		return
+	track("leg_end", {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
+			"fly_s": int(_leg_fly), "t_play_s": _play})
 
 
 ## activity.gd's Result as the stats' word: 0 none, 1 silver, 2 gold.
@@ -869,14 +907,20 @@ func _process(dt: float) -> void:
 func _second() -> void:
 	var flying: bool = is_flying.call()
 	_heli_second(flying)
+	if _leg_open:
+		_leg_s += TICK
 	if flying:
 		_fly_s += TICK
+		if _leg_open:
+			_leg_fly += TICK
 	if car != null and is_instance_valid(car) and not flying:
 		var p := car.global_position
 		if _last_pos != Vector3.INF:
 			var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
 			if d < JUMP:
 				_km += d
+				if _leg_open:
+					_leg_m += d
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
