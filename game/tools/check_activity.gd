@@ -286,7 +286,7 @@ func _run(a: Node, seconds: float) -> void:
 func _focus_wiring() -> void:
 	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)"),
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	var at := src.find("func _story_tick()")
 	var body := src.substr(at, 600) if at >= 0 else ""

@@ -196,6 +196,8 @@ func _take_after_close() -> void:
 	phone._food = {"entry": {"id": "b", "pl": "Bliski Kebab"}}
 	phone._taken("glodno")
 	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "b", "GŁODNO TAKE pinned nothing (the offer was wiped by the close)")
+	# F's playtest 2026-12-10: the pin is a taken order (it holds the race offers on the way, main.gd `_order_on`).
+	_expect(bool((main.get("quest_pin") as Dictionary).get("order", false)), "GŁODNO TAKE's pin is not marked as a taken order")
 	_expect((hud.get("toasts") as Array).is_empty(), "GŁODNO TAKE said busy: %s" % [hud.get("toasts")])
 	# Nothing on offer still says busy.
 	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))

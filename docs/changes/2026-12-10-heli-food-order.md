@@ -1,0 +1,6 @@
+- A food order taken on the phone in the helicopter now shows its arrow in the air, stays on the map after the landing and gets its road route; while you drive to it, no race offer or call pops up.
+
+## Backlog
+- fixed: F's playtest 10 Dec: a GŁODNO order taken in the helicopter lit no arrow and no route (car places hid in the air, and flying over the stand counted as reaching it)
+- fixed: F's playtest 10 Dec: Pani Halina's race offer came up on the drive to a taken GŁODNO order (the order was a plain map pin, not something on)
+- found: a taken order is not kept across a restart as an order (it comes back as a plain tracked place)
