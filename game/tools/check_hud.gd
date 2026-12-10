@@ -1297,11 +1297,13 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		if verbose:
 			print("  %s: card %s, action %s" % [where, _pts(card, pt), _pts(rects["action"], pt)])
 		states += 1
-	# G13: the parts tab, with every cell's state (the TT to buy, short, owned; the nitro; a maxed part).
+	# G13: the parts tab, with every cell's state (the Mjata to buy, short, owned; the nitro; a maxed part;
+	# the TT, off sale since 2026-12-10, as a save that owns it sees it).
 	g.card.show_tab("parts")
 	w.zl = 12345
-	for pick in ["tt", "nitro", "tyres", "engine", "hatch", "tt", "tyres", "bolonez", "paszat", "mjata", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
-		if pick == "tt" and states == 9:
+	w.cars["tt"] = 20261201
+	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
+		if pick == "mjata" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:
 			w.tune = {"tyres": 3, "engine": 1}  # maxed

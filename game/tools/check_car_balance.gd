@@ -151,6 +151,7 @@ func _tune_presets() -> void:
 	var drag_top := drag.top_mult * 1.87
 	drag.top_mult = drag_top
 	drag.nitro_accel_scale = 1.6
+	drag.drag_fade = 0.6
 	var drag_plain := _run(drag)
 	drag.set_tune(FeelTune.tune_of(3, 1, 1))
 	var drag_tuned := _run(drag)
