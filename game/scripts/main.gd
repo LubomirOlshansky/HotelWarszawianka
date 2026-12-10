@@ -1122,6 +1122,8 @@ func _remember_frame(dt: float, now := false) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and wet_streaks.get_parent() == null:
+		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_remember_frame(0.0, true)
 		# Whatever waited for the next save (a smashed fence, a pushed car...): iOS may close a
