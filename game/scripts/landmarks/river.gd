@@ -3235,17 +3235,19 @@ func _build_pawilon_tanca(site: Dictionary) -> void:
 func _bbc_end_door(hu: float, g: float) -> void:
 	var n := Vector3(_a.x, 0.0, _a.y)
 	_mode = M_STONE
-	_lbox(hu + 0.03, 0.0, 0.03, 0.75, g, g + 2.6, PAL_IRON)
+	# Depths: the plinth band's face is 8 cm proud, so the frame stands to 11 cm, the glass at 14 cm and
+	# its bar 17-21 cm, each at least 3 cm from the next (check_mesh_quality's coplanar window is 2 cm).
+	_lbox(hu + 0.055, 0.0, 0.055, 0.75, g, g + 2.6, PAL_IRON)
 	for wv: float in [-2.6, 2.6]:
 		var p0 := _w(hu + 0.04, wv - 0.55)
 		var p1 := _w(hu + 0.04, wv + 0.55)
 		_quad(Vector3(p0.x, g + 1.5, p0.y), Vector3(p1.x, g + 1.5, p1.y), Vector3(p1.x, g + 2.6, p1.y), Vector3(p0.x, g + 2.6, p0.y), n, PAL_IRON)
 	_mode = M_PAVILION
-	var d0 := _w(hu + 0.08, -0.6)
-	var d1 := _w(hu + 0.08, 0.6)
+	var d0 := _w(hu + 0.14, -0.6)
+	var d1 := _w(hu + 0.14, 0.6)
 	_quad(Vector3(d0.x, g + 0.1, d0.y), Vector3(d1.x, g + 0.1, d1.y), Vector3(d1.x, g + 2.45, d1.y), Vector3(d0.x, g + 2.45, d0.y), n, PAL_GLASS_NAVY)
 	_mode = M_STONE
-	_lbox(hu + 0.1, 0.0, 0.02, 0.03, g + 0.1, g + 2.45, PAL_IRON)
+	_lbox(hu + 0.19, 0.0, 0.02, 0.03, g + 0.1, g + 2.45, PAL_IRON)
 
 
 ## Two short drop wires from a wire at height `yw` to a bar hung 0.27 m below, at two local spots.
