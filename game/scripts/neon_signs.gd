@@ -200,7 +200,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
 		"RADIO",
 		# Wiejska 12A: one glass panel for each letter of the publisher parody.
-		"C", "Y", "J", "i", "K"]
+		"C", "Y", "J", "i", "K", "RZECZNA"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.

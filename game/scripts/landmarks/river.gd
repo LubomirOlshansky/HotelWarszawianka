@@ -60,7 +60,6 @@ const POWISLE_HALF_V := 5.15
 const POWISLE_FRONT_U := 3.7
 const WODNY_REACH := 60.0
 const WODNY_AT := Vector2(632.0, -680.0)
-const KASKADA_AT := Vector2(755.0, -521.0)
 const BOAT_TIMBER := Color("#8e6b47")
 const BOAT_TIMBER_HI := Color("#a98259")
 const BOAT_GLASS := Color("#9dc0cc")
@@ -75,9 +74,8 @@ func _find_bulwary() -> void:
 	var wodny := _landmark_near("Dworzec Wodny", WODNY_AT, WODNY_REACH)
 	if wodny.size() >= 3:
 		_add_site("dworzec_wodny", [wodny])
-	var kaskada := _landmark_near("Kaskada", KASKADA_AT, WODNY_REACH)
-	if kaskada.size() >= 3:
-		_add_site("kaskada", [kaskada])
+	# The old `kaskada` vessel site is gone (2026-12-10, build 20 hunt C17): it drew a second hull
+	# in the same outline as the concert barge `barka_kaskada` (spec barki.md), which is the one kept.
 
 
 ## The monument: the basin on the upper level (sandstone rim, water lit cool at night), the three
@@ -313,39 +311,6 @@ func _build_dworzec_wodny(site: Dictionary) -> void:
 	_lbox(0.0, -hv + 0.15, hu, 0.05, g + 0.5, g + 1.2, Color("#c9ccc9"), M_STONE, none)
 	for k in 9:
 		_lbox(lerpf(-hu, hu, k / 8.0), -hv + 0.15, 0.06, 0.06, g + 0.5, g + 1.25, BOAT_TIMBER_HI, M_STONE, none)
-	_collide(poly)
-
-
-## Kaskada: a vessel moored along the boulevard. The mapped outline (about 46 x 10 m, round at
-## both ends) is the hull: a dark skirt under a white top strake, a timber deck, a glazed
-## lounge amidships inside a rail, a flat roof with a sun deck and its awning on posts.
-func _build_kaskada(site: Dictionary) -> void:
-	var poly: PackedVector2Array = site["zone"][0]
-	_g = _ground_under(poly)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var half := _long_frame(poly)
-	_mode = M_STONE
-	_prism(poly, g - 1.6, g + 0.55, Color("#2c3d4f"), none, M_STONE)
-	_prism(poly, g + 0.55, g + 1.5, Color("#e5e6e2"), BOAT_TIMBER, M_STONE, M_STONE)
-	var deck := Geometry2D.offset_polygon(poly, -0.9, Geometry2D.JOIN_MITER)
-	if deck.is_empty():
-		_collide(poly)
-		return
-	var lounge: PackedVector2Array = deck[0]
-	var inner := Geometry2D.offset_polygon(lounge, -2.2, Geometry2D.JOIN_MITER)
-	if not inner.is_empty():
-		lounge = inner[0]
-	_prism(lounge, g + 1.5, g + 4.4, BOAT_GLASS, none, M_PAVILION)
-	_prism(Geometry2D.offset_polygon(lounge, 0.5, Geometry2D.JOIN_MITER)[0], g + 4.4, g + 4.7, Color("#e5e6e2"), Color("#6a716f"), M_STONE, M_STONE)
-	# The sun deck's posts and awning over the stern half, its rail along the roof's edge.
-	var hv := minf(half.y - 2.6, 3.0)
-	for s in [-1.0, 1.0]:
-		for k in 3:
-			_lbox(-6.0 - k * 4.0, s * (hv - 0.4), 0.07, 0.07, g + 4.7, g + 6.9, BOAT_TIMBER_HI, M_STONE, none)
-	_lbox(-10.0, 0.0, 6.4, hv, g + 6.9, g + 7.05, Color("#f0ede4"), M_STONE, Color("#c8282a"))
-	# The bow's mast and the deck's rail posts.
-	_lbox(9.0, 0.0, 0.1, 0.1, g + 4.7, g + 9.0, Color("#c9ccc9"), M_STONE, none)
 	_collide(poly)
 
 
@@ -987,8 +952,17 @@ func _pwt_kiosk() -> void:
 
 ## OSM name (or "" for the unnamed one) -> site key; the unnamed white barge is told apart by
 ## where it lies (the northernmost "boat" by the Old Town, at river km 512).
-const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada"}
+const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada",
+		"River Cafe": "barka_rzeczna"}
 const BARGE_WHITE_AT := Vector2(-465.0, -1848.0)
+## The floating sauna in the houseboat harbour (OSM a 3.6 m pavilion, mapped as a building on the
+## water): it gets a houseboat's hull and cabin (build 20 hunt C21).
+const SAUNA_NAME := "Sauna Wisła"
+## A mapped boat wider than this is two hulls moored side by side (River Cafe: two white
+## riverboats, 35 and 55 m, in one outline): `_barge_split` cuts it in two.
+const BARGE_ONE_W := 13.0
+## The bar barges built from their OSM outline, in build order.
+const BARGE_KEYS: Array[String] = ["barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna"]
 ## Per barge: hull, antifouling band, deck timber, the deckhouse's frame, its glass, the roof,
 ## the umbrellas, the neon word and tube, where the deckhouse sits along the hull (u0, u1 as
 ## fractions of the length from the -u end), and whether its roof is a terrace with umbrellas.
@@ -1017,6 +991,12 @@ const BARGE_STYLE := {
 			"frame": Color("#e6e6e2"), "glass": Color("#3d4f58"), "roof": Color("#2a2b2e"),
 			"brella": Color("#26272a"), "word": "KASKADKA", "tube": Color(1.0, 1.0, 1.0),
 			"house": Vector2(0.08, 0.72), "terrace": false, "stalls": 0},
+	# River Cafe below Most Śląsko-Dąbrowski (Mapillary 2007 and 2020, build 20 M5): two white
+	# riverboats moored side by side, a glazed lower deck and an open upper deck under a canopy.
+	"barka_rzeczna": {"hull": Color("#f0f1ee"), "band": Color("#2b3a4f"), "deck": Color("#a5805b"),
+			"frame": Color("#f6f6f2"), "glass": Color("#7f9aa6"), "roof": Color("#e4e2dc"),
+			"brella": Color("#f2f0ea"), "word": "RZECZNA", "tube": Color(0.4, 0.8, 1.0),
+			"house": Vector2(0.10, 0.88), "terrace": true, "stalls": 0, "canopy": true},
 }
 const BARGE_DRAFT := 0.5       # the hull's bottom under the water (into the river bed's drape)
 const BARGE_BAND := 0.3        # the antifouling band's top over the water
@@ -1039,6 +1019,8 @@ func _find_barges() -> void:
 	var named := {}
 	for bld in data.get("buildings", []):
 		var kind := str(bld.get("kind", ""))
+		if str(bld.get("name", "")) == SAUNA_NAME:
+			kind = "houseboat"
 		if kind != "boat" and kind != "houseboat":
 			continue
 		var q := _pts(bld["p"])
@@ -1055,13 +1037,19 @@ func _find_barges() -> void:
 			white = q
 	if white_d < 30.0:
 		named["barka_biala"] = white
-	for key: String in ["barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada"]:
+	for key: String in BARGE_KEYS:
 		if not named.has(key):
 			continue
 		var q: PackedVector2Array = named[key]
 		_add_site(key, [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["frame"] = _barge_frame(q)
+			var hulls := _barge_split(q)
+			sites[-1]["frame"] = _barge_frame(hulls[0])
+			if hulls.size() > 1:
+				var frames: Array = []
+				for h: PackedVector2Array in hulls:
+					frames.append(_barge_frame(h))
+				sites[-1]["frames"] = frames
 	if not homes.is_empty():
 		var zone: Array = []
 		var frames: Array = []
@@ -1071,6 +1059,37 @@ func _find_barges() -> void:
 		_add_site("houseboats", zone)
 		if not sites.is_empty() and sites[-1]["key"] == "houseboats":
 			sites[-1]["frames"] = frames
+
+
+## The outline cut into its hulls: itself when its box is one hull wide, else the two runs of its
+## ring (cut at two corners) whose boxes cover the least, when both are one hull wide. Static and
+## pure, so check_sites runs it on the map's boats.
+static func _barge_split(q: PackedVector2Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = [q]
+	var whole: Array = _barge_frame(q)
+	if whole.is_empty() or float(whole[4]) * 2.0 <= BARGE_ONE_W:
+		return out
+	var n := q.size()
+	var best := INF
+	for i in n:
+		for j in range(i + 3, i + n - 2):
+			var a := PackedVector2Array()
+			var b := PackedVector2Array()
+			for k in range(i, j):
+				a.append(q[k % n])
+			for k in range(j, i + n):
+				b.append(q[k % n])
+			var fa: Array = _barge_frame(a)
+			var fb: Array = _barge_frame(b)
+			if fa.is_empty() or fb.is_empty():
+				continue
+			if float(fa[4]) * 2.0 > BARGE_ONE_W or float(fb[4]) * 2.0 > BARGE_ONE_W:
+				continue
+			var cover := float(fa[3]) * float(fa[4]) + float(fb[3]) * float(fb[4])
+			if cover < best:
+				best = cover
+				out = [a, b]
+	return out
 
 
 ## Set the local frame from a barge's box and return the water's level under it (the lowest
@@ -1201,8 +1220,15 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 		_beam(ps + Vector3.UP * 1.0, qs + Vector3.UP * 1.0, 0.05, Color("#c9ccd0"))
 
 
+## A bar barge: every hull of the site (two for River Cafe), the neon name on the first.
 func _build_barge(site: Dictionary) -> void:
-	var f: Array = site["frame"]
+	var first := true
+	for f: Array in site.get("frames", [site["frame"]]):
+		_barge_one(site, f, first)
+		first = false
+
+
+func _barge_one(site: Dictionary, f: Array, named: bool) -> void:
 	var sty: Dictionary = BARGE_STYLE[site["key"]]
 	var g := _barge_set(f)
 	var hu: float = f[3]
@@ -1336,6 +1362,8 @@ func _build_barge(site: Dictionary) -> void:
 	# The name in neon standing on the roof's edge, on the face the game's camera sees most
 	# (BEHIND_FACE, as the other landmarks' signs): on the river's north-south run that is the
 	# deckhouse's southern end, read by whoever drives up the boulevard.
+	if not named:
+		return
 	var word: String = sty["word"]
 	var best := -INF
 	var at := Vector2.ZERO

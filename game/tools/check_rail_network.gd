@@ -19,7 +19,8 @@ extends SceneTree
 ##           apron or landing holds the ground up there, so the street covers the track (build 20,
 ##           Plac Zawiszy: its beds tore through the paving); make it a covered way (Trains.COVERED);
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
-##           stands in a platform (mapped or an island the yard found), under a deck or a roof.
+##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
+##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
 ## Prints totals per kind and the worst spots (with x,z for shots); --csv=PATH writes every
 ## finding. The gate (Astra's critique of the plan: a city-wide total lets a new break at one
 ## station hide behind a fix at another) is per 50 m cell and kind against
@@ -62,6 +63,8 @@ var area_total := {}
 var area_hid := {}
 var area_sunk := {}
 var hid_cells := {}
+## Gantry beams through a roof (build 20 M2): each one fails, whatever the baseline.
+var beams: Array[Vector2] = []
 
 
 func _initialize() -> void:
@@ -187,8 +190,14 @@ func _masts(map: MapBuilder) -> void:
 		var y := -INF
 		for r: Array in row:
 			y = maxf(y, float(r[3]))
-		for q: Vector2 in MapBuilder.gantry_feet(row):
+		var legs := MapBuilder.gantry_feet(row)
+		for q: Vector2 in legs:
 			feet.append([q, y])
+		# Build 20 M2: the beam between the legs runs through no roof (Ochota's hall).
+		var hit: Vector2 = map.beam_hit(legs[0], legs[1], y)
+		if hit != Vector2.INF:
+			_note("MAST", hit, 4.0, -1)
+			beams.append(hit)
 	for fy: Array in feet:
 		var foot: Vector2 = fy[0]
 		var y: float = fy[1]
@@ -361,6 +370,8 @@ func _gate() -> int:
 	var problems: Array[String] = []
 	if _seen < MIN_TRACKS or _total / 1000.0 < MIN_KM:
 		problems.append("coverage: %d tracks, %.1f km" % [_seen, _total / 1000.0])
+	for hit: Vector2 in beams:
+		problems.append("MAST: a gantry's beam runs through a roof at %.0f,%.0f (map_builder beam_hit)" % [hit.x, hit.y])
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
 	if int(counts.get("TRAIN_SAMPLES", 0)) < MIN_CAR_SAMPLES:

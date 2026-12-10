@@ -286,6 +286,9 @@ const OCH_SHELL := 0.16        # the shell's edge thickness
 const OCH_GRID := 14           # rulings each way (the stripes underneath)
 const OCH_DECK := 1.1          # the deck slab's depth
 const OCH_STREET := 15.0       # the deck reaches this far (u) past the hall's street side
+const OCH_SIGN_OUT := 0.12     # the letters stand this far proud of the hall's street-side glass
+const OCH_SIGN_Y := 2.2        # their foot over the deck (under the shell's low corners, OCH_LOW)
+const OCH_SIGN_U := -4.0       # along the wall, off its middle: the footbridge crosses the hall's other half
 const OCH_WHITE := Color("#e9e7e1")
 const OCH_BLACK := Color("#2b2c2e")
 const OCH_CONCRETE := Color("#b9b4aa")
@@ -442,24 +445,20 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_platform(g, hu, hv, low)
 	# The kiosk by the entrance on the street side.
 	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
-	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
-	var fs := 1.0 if _a.dot(BEHIND_FACE) >= 0.0 else -1.0
-	var out := _a * fs
-	var along := Vector2(-out.y, out.x)  # leftwards as read (Neon.place: right = (out.z, -out.x))
-	var base := _w(hu + 7.5, -hv + 1.0)
-	var top_y := g + 4.2
+	# The blue WARSZAWA OCHOTA letters on the hall's own glass wall (build 20 map row M2,
+	# 2026-12-10: on a frame at u = hu + 7.5 they stood on the deck along the tracks and read as a
+	# sign over the rails). The long wall the game's camera sees (BEHIND_FACE, as the other
+	# landmarks' signs): the street-side wall hides under the shell from the driving view.
+	var side := 1.0 if _b.dot(BEHIND_FACE) >= 0.0 else -1.0
+	var out := _b * side
+	var along := Vector2(-out.y, out.x)  # leftwards as read on this wall (WARSZAWA left of OCHOTA)
+	var base := _w(OCH_SIGN_U, side * (hv + OCH_SIGN_OUT))
+	var top_y := g + OCH_SIGN_Y
 	var k := 0.42
-	var half := (Neon.length_of("WARSZAWA") + Neon.length_of("OCHOTA")) * k * 0.5 + 0.6
-	for sgn in [-1.0, 1.0]:
-		var p := base + along * half * float(sgn)
-		_prism(_square(p, 0.09), g - 0.2, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	var b0 := base - along * half
-	var b1 := base + along * half
-	_beam(Vector3(b0.x, top_y, b0.y), Vector3(b1.x, top_y, b1.y), 0.16, OCH_FRAME)
 	for word: Array in [["WARSZAWA", 1.0], ["OCHOTA", -1.0]]:
 		var w: String = word[0]
 		var at := base + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.25))
-		signs.append([w, Vector3(at.x, top_y + 0.08, at.y), Vector3(out.x, 0.0, out.y), k, OCH_NEON])
+		signs.append([w, Vector3(at.x, top_y, at.y), Vector3(out.x, 0.0, out.y), k, OCH_NEON])
 	_collide_span(hall, low - 1.0, g + 4.0)
 
 
