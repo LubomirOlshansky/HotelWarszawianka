@@ -446,6 +446,21 @@ func hold_padel(on: bool) -> void:
 
 ## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
 ## it (or with no save to read) the random callers ring.
+## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
+func _deski_due(hour: float) -> bool:
+	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+			and _played >= _deski_at
+
+
+## The slot's kind (offer_slot.gd): idle with the padel chapter's DESKA call due, a story chapter's
+## call (it goes before a friend's); else the kit's (a ringing chapter call is STORY by its invite,
+## the fares are requests).
+func offer_kind() -> OfferSlot.Kind:
+	if phase == Phase.IDLE and _padel_story() and life != null and _deski_due(float(life.hour_now())):
+		return OfferSlot.Kind.STORY
+	return super()
+
+
 func _padel_story() -> bool:
 	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
@@ -603,6 +618,13 @@ func _look() -> void:
 	# The message director's call spacing and quiet time, and TD-3's variety (the director's `my_turn`).
 	var calls_ok: bool = not hold_calls(mission_on, _played, _call_rest, bool(call_waiting.call())) \
 			and _call_gate() and bool(my_turn.call())
+	# The one offer slot (Codex review 2026-12-10): Kuba's DESKA call that is due and held says so
+	# (`call_waits`, so a lower kind gives way to it), and the roadside fares give way to any call of a
+	# kind before a request's that waits (`outranked`).
+	if not calls_ok and _deski_due(hour):
+		_waited = _session
+	if bool(outranked.call()):
+		return
 	if calls_ok and not dz_done and not dz_off and van_out(hour) and _played >= _dz_at:
 		_dz_at = _played + DZ_COOL
 		if offer_dzemini():
@@ -618,7 +640,7 @@ func _look() -> void:
 		_kawa_at = _played + CoffeeRun.COOL
 		if offer_kawa_call():
 			return
-	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
+	if calls_ok and _deski_due(hour):
 		_deski_at = _played + (DESKI_RETRY if _padel_story() and _padel_next() else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return

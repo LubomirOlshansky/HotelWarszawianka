@@ -101,6 +101,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.outranked = outranked.bind(a)
 	a.on_start = _started.bind(a)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
@@ -262,6 +263,16 @@ func my_turn(a: Activity) -> bool:
 				and not OfferSlot.before(a.offer_kind(), o.offer_kind()):
 			return false
 	return true
+
+
+## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
+## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
+## offers came by their own moment, outside the slot's order).
+func outranked(a: Activity) -> bool:
+	for o in list:
+		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), a.offer_kind()):
+			return true
+	return false
 
 
 ## `a`'s call invites to a story chapter that comes before `b`'s (both chapters; StoryArc's order).

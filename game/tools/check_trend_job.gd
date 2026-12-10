@@ -1426,6 +1426,7 @@ func _g_deska() -> void:
 	tj._deski_at = tj._played
 	hud.calls_ok = false
 	_ok(_quiet(1.1), "no call when the message director says no")
+	_ok(tj.call_waits(), "the held DESKA call says it waits (the one offer slot: a lower kind gives way to it)")
 	hud.calls_ok = true
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings when the message director agrees")
 	_press(1)

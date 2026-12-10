@@ -1153,8 +1153,8 @@ func _run_tick(dt: float) -> void:
 
 func _look_for_challenge() -> void:
 	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()):
-		return
+	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call()):
+		return  # ... nor while any other call waits its turn: a rival's challenge comes last (the one offer slot)
 	if hud != null and hud.cards_up():
 		return  # no prompt over a result or win card (2026-11-08)
 	if _rest_t > 0.0:
@@ -2008,6 +2008,11 @@ func first_waiting() -> bool:
 ## behind the car for its flash back or the choice card; no other activity phones over her.
 func holds_road() -> bool:
 	return _caller >= 0
+
+
+## A rival's challenge is the slot's last kind (offer_slot.gd RIVAL): every waiting call goes first.
+func offer_kind() -> OfferSlot.Kind:
+	return OfferSlot.Kind.RIVAL
 
 
 ## The result card shows a NEXT button (the next rival's call-out) now.
