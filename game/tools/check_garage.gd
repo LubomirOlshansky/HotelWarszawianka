@@ -592,6 +592,21 @@ func _check_shop_save() -> void:
 	w3.path = SCRATCH
 	w3.load_save()
 	_expect("an unowned car in the file", str(w3.car), "hatch")
+	# Driving feel rethink PR 2 (audit): that car is retired, so no tile is left to show for it.
+	var st3 := {"car": str(w3.car), "cars": w3.cars, "nitro": false, "tune": w3.tune, "open": [], "respect": 0}
+	_expect("the retired TT after the fall-back", Upgrades.rule("tt", 99999, st3), Upgrades.RETIRED)
+	# A save that owns a retired car and drives it keeps it on the road after loading.
+	var keeps := ConfigFile.new()
+	keeps.set_value("garage", "car", "porsza")
+	keeps.set_value("garage", "ownc_porsza", 20261120)
+	keeps.save(SCRATCH)
+	var w4 := _wallet(0)
+	w4.persistent = true
+	w4.path = SCRATCH
+	w4.load_save()
+	_expect("an owned retired car loads", str(w4.car), "porsza")
+	_expect("its tile", Upgrades.rule("porsza", 0, {"car": str(w4.car), "cars": w4.cars, "nitro": false, "tune": w4.tune, "open": [], "respect": 0}), "on")
+	w4.free()
 	_expect("a level of 9 in the file", Upgrades.level(w3.tune, "tyres"), 3)
 	w3.reset()
 	_expect("reset car", str(w3.car), "hatch")
