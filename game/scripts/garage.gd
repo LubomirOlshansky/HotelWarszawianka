@@ -32,6 +32,7 @@ signal painted(id: String)
 signal upgraded(id: String)
 
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
@@ -173,7 +174,7 @@ func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
 	if hud != null:
-		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, 0, "garage")
+		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH, "garage")
 	apply_saved()
 	apply_car()
 	_refresh(true)

@@ -33,6 +33,8 @@ const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "loc
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
 
 var problems: Array[String] = []
 
@@ -161,6 +163,17 @@ func _check_place() -> void:
 	_expect("mine: a paint owned", GarageCard.mine_shows("paint", "switch"), true)
 	_expect("mine: a paint not bought", GarageCard.mine_shows("paint", "buy"), false)
 	_expect("mine: a locked paint", GarageCard.mine_shows("paint", "locked"), false)
+	# F 2026-12-10 ("how to tell the player there is Mirek's garage"): the maps show the garage as a
+	# spanner icon (a plain diamond said nothing), on both maps in free driving and in the air.
+	var src := FileAccess.get_file_as_string("res://scripts/garage.gd")
+	if not src.contains("MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH"):
+		problems.append("map: the garage's mark is not the spanner icon (MapIcons.POI_WRENCH)")
+	if not MapIcons.POI_WRENCH in MapIcons.SERVICE_ICONS:
+		problems.append("map: the spanner is not drawn as a SERVICE icon (map_icons.gd SERVICE_ICONS)")
+	for ctx in [MapMarkers.Context.FREE, MapMarkers.Context.AIR]:
+		for view in [MapMarkers.View.MINIMAP, MapMarkers.View.FULL_MAP]:
+			if not MapMarkers.shows(MapMarkers.Layer.SERVICE, view, ctx):
+				problems.append("map: the garage should show on both maps, free and in the air")
 
 
 func _check_buying() -> void:
