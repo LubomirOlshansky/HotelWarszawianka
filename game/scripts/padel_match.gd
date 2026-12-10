@@ -94,6 +94,9 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 
 ## The match's end: games won by your pair and by the rivals, the sim's stats.
 signal done(games_us: int, games_them: int, stats: Dictionary)
+## enter's `on_game` ([ours, theirs]): told after each game that leaves the match open, so the owner
+## can keep the games for a cold resume (Astra hunt A14, trend_job.gd `_padel_game`).
+var _on_game: Callable
 
 var hud: CanvasLayer
 var radio: Node
@@ -196,9 +199,14 @@ func enter(info: Dictionary) -> void:
 		_build()
 	sim = PadelSim.new()
 	sim.auto_human = auto_play
-	_howto = not auto_play and (not _taught or bool(info.get("howto", false)))
+	_on_game = info.get("on_game", Callable())
+	var back: Array = info.get("games", [])  # Astra hunt A14: the games a closed app left
+	var resumed := back.size() == 2 and int(back[0]) + int(back[1]) > 0
+	_howto = not auto_play and not resumed and (not _taught or bool(info.get("howto", false)))
 	_howto_shown = _howto
 	sim.setup(int(info.get("seed", 1)), partner, rivals, _howto)
+	if resumed:
+		sim.resume_at(back)
 	_palette = palette(hour)
 	_night = bool(_palette["night"])
 	_make_crowd()
@@ -651,6 +659,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				_say_sub(_line("hint", int(_t / 6.0)), 3.0)
 		"game":
 			var team := int(d["team"])
+			var gs: Array = d["games"]
+			if _on_game.is_valid() and maxi(int(gs[0]), int(gs[1])) < 2:
+				_on_game.call(gs.duplicate())
 			_say(_line("game_us") if team == 0 else _line("game_them"), US if team == 0 else THEM, PadelSim.GAME_PAUSE)
 			if team == 0:
 				# Prezes changes racket after every game he loses, then blames the strings.

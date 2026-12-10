@@ -818,7 +818,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_pos = Vector3.ZERO
 	_hud.toasts.clear()
 	var shown: int = _hud.shown
-	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty() and not c.heard, "met at his block: Mati is in, on to the meeting point, a password drawn, not heard")
+	var aired := _radio.said.size()
+	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty(), "met at his block: Mati is in, on to the meeting point, a password drawn")
+	# Build 20 hunt A20: the walk-up's fresh password never aired, yet the door asks it. Boarding
+	# (MORDOR FM on) airs LEKTI's invite once with that password.
+	_ok(c.heard and _radio.said.size() == aired + 1 and c.password.to_lower() in _radio.said.back().to_lower(),
+			"the walk-up's password goes on air at boarding (heard %s, %s)" % [c.heard, _radio.said.slice(aired)])
 	_nights += 1
 	_ok(not _toast("Jedź po Matiego") and _hud.shown == shown and c.quest_spot == c.night_spot and c._hood.visible, "no call, no offer and no pickup")
 	_ok(not c.meet_in_person("rave") and not c.ring() and not c.tease() and c.busy_kind("rave") and not c.busy_kind("smola"), "no second meeting or call during the night; busy for the rave only")

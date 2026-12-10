@@ -478,6 +478,20 @@ func _play_now() -> void:
 	s._owed_in = Story.OWED_CALL
 	_expect("play: PÓŹNIEJ", s.play("tesla", false))
 	_expect("play: PÓŹNIEJ keeps Bartek owed, %.0f s off" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
+	# Astra hunt A19: the owed call rings (the debt is paid on the ring), the player answers, and the
+	# offer finds no spot from here (Bartek's tow): no chapter began, so Bartek is owed again.
+	s._owed_in = 0.0
+	s.owed_tick(0.1, false, false)
+	_expect("owed call: Bartek rings and the debt is paid on the ring (%s, %d)" % [s.owed, act.phase],
+			s.owed == "" and act.phase == FakeAct.Phase.RING)
+	act.card_pressed(0)
+	_expect("owed call: answered with nothing to offer, Bartek owed again %.0f s off (%s, %d)" % [s._owed_in, s.owed, act.phase],
+			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE and w.intro.has(Wallet.OWED_CHAPTER_KEY))
+	act.offer = true
+	s._owed_in = 0.0
+	s.owed_tick(0.1, false, false)
+	act.card_pressed(1)
+	_expect("owed call: a refusal by the player still releases the debt (%s)" % s.owed, s.owed == "" and act.phase == FakeAct.Phase.IDLE)
 	act.free()
 	s.free()
 	hud.free()

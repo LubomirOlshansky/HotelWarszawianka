@@ -439,8 +439,39 @@ func _resume() -> void:
 	_expect(intro == banked, "finish after the bank writes nothing new: %s" % [intro])
 	for f: String in ["trend_job.gd", "ev_tow.gd", "rave.gd", "boat_race.gd", "street_meet.gd"]:
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)
-		var at := src.find("wallet.pay(", src.find("bank_result()") - 400)
-		_expect(src.contains("bank_result()") and at >= 0 and at < src.find("bank_result()"), "%s banks its chapter result right after the payout" % f)
+		_expect(src.contains("pay_and_bank(") and not src.contains("bank_result()"), "%s pays and banks its chapter result in one call" % f)
+	# Astra hunt A03 (build 20): the pay, the medal, the run mark and the next friend's priority are
+	# ONE write. Before, `wallet.pay` saved, then each chapter write saved again: a crash between them
+	# loaded a paid wallet with the chapter still open (and resumable, so paid twice).
+	var w: Node = (load("res://scripts/wallet.gd") as GDScript).new()
+	var mark_was: Callable = a.story_mark
+	w.persistent = false
+	root.add_child(w)
+	a.wallet = w
+	a.story_finished = func(id: String) -> void:
+		QuestBook.mark_result(w.intro, id, false)
+		w.save()
+	a.story_mark = func(id: String, on: bool) -> void:
+		QuestBook.mark_run(w.intro, id, on)
+		w.save()
+	a.start()
+	a.result = Activity.Result.SILVER
+	var before: int = w.write_count()
+	var zl: int = w.zl
+	a.pay_and_bank(120, 3, "trend")
+	_expect(w.write_count() == before + 1 and w.zl == zl + 120 and QuestBook.is_done(w.intro, "padel") and not w.intro.has(QuestBook.RUN_KEY + "padel"),
+			"pay and chapter in one write (%d writes, %d zł, %s)" % [w.write_count() - before, w.zl - zl, w.intro])
+	w.hold_save()
+	w.hold_save()
+	w.save()
+	w.release_save()
+	_expect(w.write_count() == before + 1, "a nested hold writes only at the last release")
+	w.release_save()
+	_expect(w.write_count() == before + 2, "and then once")
+	a.finish()
+	a.wallet = null
+	a.story_mark = mark_was
+	w.free()
 	intro.clear()
 	a.story_finished = Callable()
 	a.story_gold = Callable()

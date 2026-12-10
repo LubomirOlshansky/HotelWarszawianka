@@ -290,6 +290,16 @@ func end_warmup() -> void:
 	start_point()
 
 
+## Astra hunt A14: a match brought back after the app was closed starts at the games it had (a
+## serve boundary, no warm-up): `g` [ours, theirs], each under the two that win.
+func resume_at(g: Array) -> void:
+	warm_on = false
+	warm_left = 0
+	points = [0, 0]
+	games = [clampi(int(g[0]), 0, 1), clampi(int(g[1]), 0, 1)]
+	start_point()
+
+
 func warming() -> bool:
 	return warm_on
 

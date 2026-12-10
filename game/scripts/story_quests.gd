@@ -154,6 +154,8 @@ func add(def: Dictionary) -> int:
 	var act: Object = call.get_object() if call.is_valid() else null
 	if act != null and "handoff_to" in act:
 		act.set("handoff_to", play)
+	if act != null and "offer_empty" in act:
+		act.set("offer_empty", _offer_empty)
 	return defs.size() - 1
 
 
@@ -344,6 +346,28 @@ func _queue_owed(id: String) -> bool:
 	wallet.set_owed_chapter(StoryArc.number(id))
 	_log("%s: chapter %d's friend phones first" % [id, StoryArc.number(id)])
 	return true
+
+
+## Astra hunt A19: the owed friend's call was answered but had nothing to offer from here (Bartek's
+## tow found no road spot), so no chapter began. The debt was paid on the ring; it comes back, and
+## the friend phones again after OWED_LATER s of free play (somewhere else by then). Only when `act`
+## is the next chapter's own activity; a refusal by the player still releases the debt.
+func _offer_empty(act: Object) -> void:
+	if wallet == null or not ("intro" in wallet):
+		return
+	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
+	var i := find(nxt)
+	if i < 0:
+		return
+	var call: Callable = defs[i].get("call", Callable())
+	if not call.is_valid() or call.get_object() != act:
+		return
+	if owed != nxt and not _queue_owed(nxt):
+		return
+	_owed_in = maxf(_owed_in, OWED_LATER)
+	_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
+	wallet.save()
+	_log("%s: the call had nothing to offer, owed again in %.0f s" % [nxt, _owed_in])
 
 
 ## Release the call priority after the friend rings, starts in person, or runs out of free time.
