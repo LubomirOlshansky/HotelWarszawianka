@@ -55,4 +55,4 @@ high up; the race routes at full speed. `docs/GAMEPLAY_PLAN.md` 1.6 has the rows
 What ran (command, build, minutes), what was found (PT rows), what passed, what needs the phone,
 open questions with defaults.
 
-Counterpart agent: `.claude/agents/qa-tester.md`. Skills: autopilot-playtest, verify-game.
+Counterpart: the thread itself (the `qa-tester` agent was retired 2026-12-10). Skills: autopilot-playtest, verify-game.
