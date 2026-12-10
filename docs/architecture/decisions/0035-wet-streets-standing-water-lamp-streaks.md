@@ -1,8 +1,8 @@
 # ADR-0035: Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points
 
-- Status: proposed (lands with #1459)
+- Status: proposed (lands with #1460)
 - Date: 2026-12-10
-- PRs: #1459 (F, 2026-12-10: "real build of option 3", after the option sheets and drive videos)
+- PRs: #1460 (F, 2026-12-10: "real build of option 3", after the option sheets and drive videos)
 - Area: graphics
 - Owner: tools/bake_water.py (`standing_water`, surface map G byte), game/shaders/city_maps.gdshaderinc (`city_standing_water`), game/shaders/ground.gdshader and post.gdshader (dark wet street, water only where the map holds it), game/scripts/wet_streaks.gd + game/shaders/wet_streaks.gdshader (the streaks), game/scripts/map_builder.gd (`_wet_lamp_records`, sector meta `wet_lamps`)
 - Guards: game/tools/check_wet_streaks.gd (verify step `wetstreaks`), game/tools/check_deck_surface.gd (land mask, no noise puddles, no lamp_reflection), tools/check_ground.py G4, game/tools/check_shader_budget.gd
