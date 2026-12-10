@@ -7,6 +7,11 @@ Usage:
     python3 -I tools/ci_tier.py --full [--github-output]   the full set (pushes to main)
     python3 -I tools/ci_tier.py --nightly [--github-output]   the `local` group in shards (nightly.yml)
     python3 -I tools/ci_tier.py --check          tools/ci_steps.txt is sorted and lists every verify.sh step
+    python3 -I tools/ci_tier.py --fix            sort tools/ci_steps.txt by step name (the header stays on top)
+    git diff --name-only BASE HEAD | python3 -I tools/ci_tier.py --stdin --base=BASE
+                                                 as --stdin; a change that only registers new checks
+                                                 (new ci_steps.txt lines, new verify.sh case arms) keeps
+                                                 the tier of its other paths and runs the new map steps
     python3 -I tools/ci_tier.py --selftest       the path rules on known examples
 
 Why: every pull request used to run the whole set (46-61 min), so eight new ride stories waited
@@ -168,7 +173,10 @@ def matches(path: str, patterns: list[str]) -> bool:
 
 def tier_of(path: str) -> str:
     """The tier one changed path asks for."""
-    path = path.strip().lstrip("./")
+    path = path.strip()
+    # removeprefix, not lstrip("./"): lstrip took the dot of ".claude/..." and sent it to `full`.
+    while path.startswith("./"):
+        path = path[2:]
     # Godot's sidecar files follow the file they belong to.
     for suffix in (".uid", ".import"):
         if path.endswith(suffix):
@@ -194,6 +202,76 @@ def tier_for(paths: list[str]) -> str:
     if not paths:
         return "full"
     return max((tier_of(p) for p in paths), key=TIERS.index)
+
+
+# Registering a check (2026-12-10, workflow critique): every fix adds a guard, and the two files that
+# register it (tools/ci_steps.txt, tools/verify.sh) are under tools/, so every fix PR ran the full
+# tier (~54 min). When a change to them only ADDS steps (new lines, new `case` arms, nothing else in
+# verify.sh changed), they ask for `code` and the plan adds a shard of exactly the new map steps;
+# anything else in them (a removed or moved step, the runner itself) stays `full`. Pushes to main run
+# the full set either way.
+REGISTRY = ("tools/ci_steps.txt", "tools/verify.sh")
+
+
+def _git_show(base: str, rel: str) -> str | None:
+    import subprocess
+    r = subprocess.run(["git", "show", "%s:%s" % (base, rel)], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _without_cases(text: str) -> tuple[str, dict[str, str]]:
+    """verify.sh without its `case $s in` arms, and the arms by step name; comment lines don't count."""
+    text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+    start = text.index("\tcase $s in\n")
+    end = text.index("\n\tesac", start)
+    block = text[start:end]
+    arms: dict[str, str] = {}
+    for m in re.finditer(r"^\t\t([a-z0-9][a-z0-9-]*)\)(.*?)(?=^\t\t[a-z0-9][a-z0-9-]*\)|\Z)", block, re.M | re.S):
+        arms[m.group(1)] = m.group(2).strip()
+    return text[:start] + text[end:], arms
+
+
+def registry_only(base_steps: str, head_steps: str, base_sh: str, head_sh: str) -> list[tuple[str, str]] | None:
+    """The (step, group) pairs a change adds, if adding steps is all it does to the two files; else None."""
+    def lines(t: str) -> dict[str, str]:
+        out = {}
+        for line in t.splitlines():
+            if line.strip() and not line.startswith("#"):
+                parts = line.split()
+                out[parts[0]] = " ".join(parts[1:])
+        return out
+    old, new = lines(base_steps), lines(head_steps)
+    if any(n not in new or new[n] != g for n, g in old.items()):
+        return None
+    try:
+        old_rest, old_arms = _without_cases(base_sh)
+        new_rest, new_arms = _without_cases(head_sh)
+    except ValueError:
+        return None
+    if old_rest != new_rest or any(new_arms.get(n) != a for n, a in old_arms.items()):
+        return None
+    return [(n, new[n].split()[0]) for n in new if n not in old]
+
+
+def registry_plan(paths: list[str], base: str) -> tuple[str, list[str]]:
+    """The tier and the added map steps for a change that may register checks (see REGISTRY)."""
+    paths = [p.strip() for p in paths if p.strip()]
+    reg = [p for p in paths if p in REGISTRY]
+    if not reg:
+        return tier_for(paths), []
+    old_steps = _git_show(base, REGISTRY[0])
+    old_sh = _git_show(base, REGISTRY[1])
+    if old_steps is None or old_sh is None:
+        return "full", []
+    added = registry_only(old_steps, (ROOT / REGISTRY[0]).read_text(encoding="utf-8"),
+                          old_sh, (ROOT / REGISTRY[1]).read_text(encoding="utf-8"))
+    if added is None:
+        return "full", []
+    rest = [p for p in paths if p not in REGISTRY]
+    tier = max([tier_for(rest) if rest else "docs", "code"], key=TIERS.index)
+    covered = {g for _n, gs, _p in {"code": SMOKE_SHARDS, "landmarks": LANDMARK_SHARDS, "full": FULL_SHARDS}.get(tier, []) for g in gs}
+    extra = [n for n, g in added if g not in ("quick", LOCAL) and g not in covered]
+    return tier, extra
 
 
 # A step CI never runs (the Mac's tools/verify.sh does): the long autopilot runs and the soaks.
@@ -229,8 +307,8 @@ def verify_cases() -> list[str]:
     return [n for n in re.findall(r"^\t\t([a-z0-9][a-z0-9-]*)\)", block, re.M) if n != "ios"]
 
 
-def plan(tier: str) -> dict:
-    """What the verify workflow runs for a tier."""
+def plan(tier: str, extra: list[str] | None = None) -> dict:
+    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
     if tier == "code":
@@ -239,6 +317,8 @@ def plan(tier: str) -> dict:
         shards = expand(LANDMARK_SHARDS, groups)
     elif tier == "full":
         shards = expand(FULL_SHARDS, groups)
+    if extra:
+        shards = shards + [("new checks", list(extra))]
     quick = tier != "docs"
     quick_rows = expand([("quick", ["quick"], QUICK_PARTS)], groups) if quick else []
     return {
@@ -326,7 +406,7 @@ def check() -> int:
         print("ci_tier: FAIL: unknown group(s) %s (known: %s)" % (", ".join(bad), ", ".join(sorted(known_groups))))
         return 1
     if names != sorted(names):
-        print("ci_tier: FAIL: tools/ci_steps.txt is not sorted by step name")
+        print("ci_tier: FAIL: tools/ci_steps.txt is not sorted by step name (run: python3 -I tools/ci_tier.py --fix)")
         return 1
     twice = sorted({n for n in names if names.count(n) > 1})
     if twice:
@@ -345,6 +425,19 @@ def check() -> int:
         return 1
     in_ci = sum(len(v) for v in steps().values())
     print("ci_tier: OK (%d steps, %d in CI in %d groups, %d local)" % (len(names), in_ci, len(steps()), len(names) - in_ci))
+    return 0
+
+
+def fix() -> int:
+    """Sort tools/ci_steps.txt by step name; comment and blank lines at the top stay where they are."""
+    path = ROOT / "tools" / "ci_steps.txt"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    head = []
+    while lines and (not lines[0].strip() or lines[0].startswith("#")):
+        head.append(lines.pop(0))
+    body = sorted((l for l in lines if l.strip()), key=lambda l: l.split()[0])
+    path.write_text("\n".join(head + body) + "\n", encoding="utf-8")
+    print("ci_tier: sorted %d lines" % len(body))
     return 0
 
 
@@ -370,6 +463,8 @@ def selftest() -> int:
         (["game/shaders/building.gdshader"], "full"),
         (["game/map/centrum.json"], "full"),
         (["tools/verify.sh"], "full"),
+        ([".claude/agents/scout.md"], "docs"),
+        (["./docs/BACKLOG.md"], "docs"),
         ([".github/workflows/verify.yml"], "full"),
         (["some/new/folder/file.bin"], "full"),
         ([], "full"),
@@ -399,6 +494,25 @@ def selftest() -> int:
     if plan("docs")["quick_matrix"]["include"] != [{"part": "none", "steps": ""}]:
         print("ci_tier selftest: FAIL: a docs change gets quick jobs")
         failed += 1
+    # Registering checks: adding is cheap, anything else is full.
+    sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"
+    sh_new = sh.replace("\tesac", "\t\tc)\n\t\t\trun c ;;\n\tesac")
+    steps_old, steps_new = "# h\na quick\nb roads\n", "# h\na quick\nb roads\nc water\n"
+    if registry_only(steps_old, steps_new, sh, sh_new) != [("c", "water")]:
+        print("ci_tier selftest: FAIL: adding a step is not seen as registration only")
+        failed += 1
+    if registry_only(steps_old, "# h\na quick\nb ground\n", sh, sh) is not None:
+        print("ci_tier selftest: FAIL: moving a step to another group passes as registration")
+        failed += 1
+    if registry_only(steps_old, steps_new, sh, sh_new.replace("x\n", "z\n")) is not None:
+        print("ci_tier selftest: FAIL: a change to the runner passes as registration")
+        failed += 1
+    if registry_only(steps_old, steps_new, sh, sh_new.replace("run a", "run A")) is not None:
+        print("ci_tier selftest: FAIL: a changed case arm passes as registration")
+        failed += 1
+    if not any(r["part"] == "new checks" and r["steps"] == "c" for r in plan("code", ["c"])["matrix"]["include"]):
+        print("ci_tier selftest: FAIL: new map steps get no shard")
+        failed += 1
     if split(["a", "b", "c"], 5) != [["a"], ["b"], ["c"]] or split([], 3) != []:
         print("ci_tier selftest: FAIL: split() of fewer steps than parts")
         failed += 1
@@ -425,6 +539,8 @@ def main() -> int:
         return check()
     if "--selftest" in args:
         return selftest()
+    if "--fix" in args:
+        return fix()
     if "--nightly" in args:
         night = nightly_plan()
         for row in night["matrix"]["include"]:
@@ -436,7 +552,14 @@ def main() -> int:
     paths = [a for a in args if not a.startswith("--")]
     if "--stdin" in args:
         paths += sys.stdin.read().splitlines()
-    result = plan("full" if "--full" in args else tier_for(paths))
+    base = next((a.split("=", 1)[1] for a in args if a.startswith("--base=")), "")
+    if "--full" in args:
+        result = plan("full")
+    elif base:
+        tier, extra = registry_plan(paths, base)
+        result = plan(tier, extra)
+    else:
+        result = plan(tier_for(paths))
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
     for row in result["quick_matrix"]["include"]:

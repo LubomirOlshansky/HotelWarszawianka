@@ -22,6 +22,7 @@ Prints "check_decisions: OK" and exits 0, or one line per problem and exits 1.
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -30,6 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REC_DIR = "docs/architecture/decisions"
+REMIND = "REMINDER: "
 INDEX = "docs/architecture/decisions.md"
 CHANGES = "docs/changes"
 
@@ -44,29 +46,28 @@ NAME = re.compile(r"^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 # or say "## Decisions / - none: why" in its change note. Prefixes end in "/". Kept narrow on
 # purpose: the inventory pages (systems.md, city-ai.md), the verify step list and re-recorded
 # numbers change in most PRs without a decision. Tune it when it misses or nags (ADR-0001).
+# 2026-12-10 (F: "ADR only for the global architecture, not every change"): the paths are the
+# global ones only (platform and export, budgets and tiers, CI, the architecture pages), and a
+# change there with no record is a REMINDER in the run's summary, not a failure. A malformed record,
+# index or "## Decisions" line still fails.
 DECISION_PATHS = (
     "game/project.godot",
     "game/export_presets.cfg",
     "game/scripts/tiers.gd",
     "game/scripts/gpu_quirks.gd",
-    "game/scripts/settings.gd",
-    "game/data/pacing.json",
     ".github/workflows/",
     "tools/ci_tier.py",
-    "tools/check_architecture.py",
-    "tools/check_decisions.py",
     "tools/export_ios.sh",
     "tools/export_android.sh",
     "tools/release.sh",
     "docs/TECHNICAL_DESIGN.md",
     "docs/architecture/",
-    "CLAUDE.md",
-    "AGENTS.md",
 )
 NOT_DECISION_PATHS = (
     "docs/architecture/systems.md",
     "docs/architecture/city-ai.md",
     "docs/architecture/decisions.md",
+    "docs/architecture/tech-debt.md",
     REC_DIR + "/",
 )
 
@@ -236,7 +237,7 @@ def check_changed(root: Path, changed: list[tuple[str, str]], recs: dict[str, di
                 problems.append("%s: ## Decisions lines are '- ADR-NNNN' or '- none: why (8+ characters)': %s" % (n, ln[:60]))
     if not said:
         problems.append(
-            "this change touches %s, where technical decisions are made. Do one of: (a) a new decision: add "
+            REMIND + "this change touches %s, where technical decisions are made. Do one of: (a) a new decision: add "
             "%s/%s-short-name.md (format in its README.md) and its row in %s; (b) add to the change note "
             "(docs/changes/YYYY-MM-DD-name.md) the two lines '## Decisions' and '- ADR-NNNN' naming the record it "
             "applies, or '## Decisions' and '- none: <why, 8+ characters>' when it decides nothing"
@@ -309,20 +310,25 @@ def selftest() -> list[str]:
     note_none = "## Decisions\n- none: a new check for an existing rule\n"
     note_short = "## Decisions\n- none: n/a\n"
     note_bad = "## Decisions\n- ADR-0042\n"
-    expect("note names a record", {**base, CHANGES + "/2026-12-06-a.md": note_adr}, ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], True)
+    expect("note names a record", {**base, CHANGES + "/2026-12-06-a.md": note_adr}, [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], True)
     expect("note says none", {**base, CHANGES + "/2026-12-06-a.md": note_none}, [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], True)
-    expect("note none too short", {**base, CHANGES + "/2026-12-06-a.md": note_short}, ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], False, "none: why")
-    expect("note names missing record", {**base, CHANGES + "/2026-12-06-a.md": note_bad}, ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], False, "does not exist")
+    expect("note none too short", {**base, CHANGES + "/2026-12-06-a.md": note_short}, [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], False, "none: why")
+    expect("note names missing record", {**base, CHANGES + "/2026-12-06-a.md": note_bad}, [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], False, "does not exist")
     expect("inventory page is not a decision path", base, ["docs/architecture/systems.md"], True)
     expect("other architecture page is", base, ["docs/architecture/extending.md"], False, "where technical decisions")
     expect("plain code is not", base, ["game/scripts/car.gd"], True)
+    expect("CLAUDE.md is not (2026-12-10)", base, ["CLAUDE.md"], True)
+    expect("tech-debt rows are not", base, ["docs/architecture/tech-debt.md"], True)
+    got = run(tree(base), [("M", "game/scripts/tiers.gd")])
+    if not got or not all(g.startswith(REMIND) for g in got):
+        fails.append("a decision path with nothing said is a reminder, not a failure: %s" % got)
     expect("deleted record", base, [("D", REC_DIR + "/0002-gone.md")], False, "never deleted")
-    expect("deleted record does not satisfy", base, ["CLAUDE.md", ("D", REC_DIR + "/0002-gone.md")], False, "never deleted")
-    expect("nested file is not a record", base, ["CLAUDE.md", REC_DIR + "/fixtures/0001-x.md"], False, "where technical decisions")
+    expect("deleted record does not satisfy", base, [".github/workflows/verify.yml", ("D", REC_DIR + "/0002-gone.md")], False, "never deleted")
+    expect("nested file is not a record", base, [".github/workflows/verify.yml", REC_DIR + "/fixtures/0001-x.md"], False, "where technical decisions")
     expect("Decisions text in the player's line", {**base, CHANGES + "/2026-12-06-a.md": "- see ## Decisions ADR-0001\n"},
-           ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], False, "where technical decisions")
+           [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], False, "where technical decisions")
     expect("wrapped none line", {**base, CHANGES + "/2026-12-06-a.md": "## Decisions\n- none: a new check\n  for an existing rule\n"},
-           ["CLAUDE.md", CHANGES + "/2026-12-06-a.md"], True)
+           [".github/workflows/verify.yml", CHANGES + "/2026-12-06-a.md"], True)
     expect("index without header", {**base, INDEX: (index % row).replace("| Record | Decision | Area | Date | Status |\n| --- | --- | --- | --- | --- |\n", "")},
            None, False, "index table must start")
     expect("indented extra row", {**base, INDEX: index % (row + "  | [ADR-0009](decisions/0009-x.md) | X | process | 2026-12-06 | accepted |\n")},
@@ -357,7 +363,15 @@ def main(argv: list[str]) -> int:
                 parts = ln.split("\t")
                 if len(parts) >= 2:
                     changed.append((parts[0], parts[-1]))
-    problems = run(ROOT, changed)
+    found = run(ROOT, changed)
+    problems = [p for p in found if not p.startswith(REMIND)]
+    for r in (p for p in found if p.startswith(REMIND)):
+        # Not a failure (2026-12-10): a global-architecture path changed without a record.
+        print("::notice title=Decision record?::%s" % r[len(REMIND):])
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write("**Decision record?** %s\n" % r[len(REMIND):])
     for p in problems:
         print("check_decisions: %s" % p)
     if problems:

@@ -73,48 +73,12 @@ step (loop 3c) also opens a window for a minute or two.
 
 ## 6. Keep the set complete
 
-A loop that adds a check (loop 3b added `game/tools/check_drive.gd`) adds it as a step in `tools/verify.sh` in the same change, with
-its OK line, and lists it in this skill. A check that only exists outside the script gets
-forgotten.
-
-In the set now: `check_streaming.gd` (loop 3c: `streaming`, with a renderer: the sectors are the
-whole city, pixels at 10 spots, a 3-minute soak; loop 3d-2b: and a helicopter and a car pass,
-0 frames missing a sector in view; the loading fix: five more passes, the helicopter low and
-turning, a car→helicopter switch, the start, looks at far targets and jumps, no proxy over 5 % of
-the view's ground; ~13 min), `check_map_data.py` (map), `check_roads.py` (roads, loop 3a: C1-C10 over the
-whole map, ~4 s; any rule FAILs (loop 3b; until then C4, C5, C9, C10 were a WARN); the counts in the
-row), `check_drape.gd` (loop 3b-2: `drape`, the bare ground poking through the water, grass,
-plazas and sand, from the builder's own meshes; ~10 s), `check_ground.gd` (loop 3d-2a: `ground`,
-not in `--quick`: no ground left under what covers it whole, no hole where it was left out, the
-ground mesh on the height rule; ~2 min), `check_drive.gd` (loop 3b: `drive` and `drive-prebuilt`: a car and a bus along every lane
-against the colliders, the autopilot over 20 routes across bridges and tunnels; ~10 s and ~2 s),
-`check_lane_drive.gd --set=A --driver=sloppy --contacts=` with `tools/drive_report.py` (the city objects
-plan step 3: `drivelog`, route set A, ~99 km on the prebuilt city, the contact log and the per-street table;
-gates nothing yet, PASS when every contact has a class; ~3 min),
-`check_arrow_drive.gd --prebuilt` (2026-12-03: `arrowdrive`, local, the car steered only by the HUD's
-target arrow, three drivers over the story and guidance edge-case legs, missed turns by junction; a
-measurement, PASS when it ran; ~75 s),
-`check_solids.gd` (the city objects plan step 1: `solids`, the collider faces per solid class the same
-in six runtime and prebuilt sectors, their recorded total, every city collider body classed),
-`check_steering.gd`, `check_settings.gd`, `check_tiers.gd` and `check_governor.gd` (loop G1:
-`tiers`, model id → quality level and the pixel image's size at the phones' screens against loop
-2b's rule; `governor`, the frame governor's rules on scripted frames; ~1 s each),
-`check_hud.gd` (loop 2e: `hud`, the HUD at four screen sizes: 44 pt controls, 11 / 13 pt text,
-the safe area, no overlaps; it lists the passing panels that waited for room),
-`check_rides.gd` (loop 2d-1: `rides`, Podwózka's star and pay tables, the streak, the cancel
-rules and its dialogue groups on synthetic events; under a second), `check_cost_cuts.gd`
-(2026-10-30: `cost`, the index's packed arrays keep their numbers and packing twice changes
-nothing; traffic's on-screen test agrees with Camera3D.unproject_position; under a second),
-`check_landmarks.gd`, `check_sfx.gd`, `check_radio.gd` (radio-playlists loop: `radio`, radio.json, the Ogg tracks, the playlists, each looping station's loop point; an unknown licence is a WARN), `check_water.gd` (loop 10a:
-`water` and `water-prebuilt`, where a car can get into the water, ~17 s and ~10 s) and the
-game runs, among them `splash` (loop 10a: `--drive-into-water=1015,-85 --kebab=0`, the tow
-within 2 s with a job running) and `ride` (loop 2d-1: `--ride=8 --passenger=believer
---ride-quirk=river --autopilot --parody-log`, a Podwózka ride to its `ride: pay` line), `ride-police`
-(the same ride with a pull-over at frame 1500: exactly one star). Loop 3g-1: `police` (`check_police.gd`: the police's lines and
-the conversation's flow, P11; the state machine on synthetic inputs, P12; ~1 s), `police-runs`
-(P1-P7 as nine game runs on the prebuilt city, each judged by its `police:` lines and the wallet
-line; ~30 s) and `police-soak` (P13, the autopilot in Busy traffic with the police on at once;
-`NW_SOAK_MINUTES`, default 3, ~20 s; the full 10 minutes ~70 s).
+`tools/ci_steps.txt` is the list of every step (name, CI group, `slow`); `tools/verify.sh` has the
+case that runs it, with a comment saying what it proves. Prefer extending an existing check; a new
+check gets its line and its case in the same change (`python3 -I tools/ci_tier.py --check`, and
+`--fix` to sort). A check that only exists outside the script gets forgotten. To find what a step
+covers: `grep -n "STEP)" tools/verify.sh` and read its comment. (The hand-kept inventory that was
+here was retired 2026-12-10: it duplicated ci_steps.txt and went stale.)
 
 ## 7. Report
 

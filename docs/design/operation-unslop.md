@@ -1,5 +1,8 @@
 # Operation Unslop: one pipeline for every street
 
+> **2026-12-10:** the `road-objects-sweep` skill and the `road-auditor` and `qa-tester` agents were retired (unused since 26 Nov). The census tool (`tools/road_objects.py`) and the override file stay; a road-objects pass now runs inside the street-pass skill with `street-unslopper`.
+
+
 F, 2026-11-05: "unslop the roads and the objects on them, street by street, with every workflow we have; Marszałkowska between Centrum and Świętokrzyska is the test, so the same approach then improves the other places". Test street: Marszałkowska from Rondo Dmowskiego to Świętokrzyska, about 600 m, the first-ten-minutes street.
 
 **Status (2026-11-05):** the pipeline's tools are built (section 2a). The test street has its baseline (score 82). Fixes come next. Run it with the skill `street-pass`; the agent `street-unslopper` (Opus) audits a street against fresh photos. The dev console shows the records (Streets tab) and the model library (Models tab).

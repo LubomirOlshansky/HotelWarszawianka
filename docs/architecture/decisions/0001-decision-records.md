@@ -36,3 +36,4 @@ landing without a record (then widen it).
 
 ## History
 - 2026-12-06: written (F asked for every technical decision to be recorded).
+- 2026-12-10: narrowed (F: "ADR only for the global architecture, not every change"): DECISION_PATHS lose settings.gd, pacing.json, CLAUDE.md, AGENTS.md and the check scripts; tech-debt.md is not a decision path; a change there without a record is a reminder in the run summary, not a failure (workflow critique, https://claude.ai/artifact/3DakXQU5VAKtvLeNgzQ2Nu).

@@ -20,7 +20,7 @@ then checked before it is accepted.
             ▲                              ▼
    verify it yourself:            brief: goal, read-first, items, budget,
    verify.sh, shots, bench,       hard constraints, acceptance, report format
-   scope, docs                    (.claude/skills/loop-brief)
+   scope, docs                    (CLAUDE.md "Model routing")
             ▲                              │
             └──── one agent does it ◄──────┘
                   (measure → change → measure; stop cleanly after a finished item)
@@ -32,40 +32,27 @@ then checked before it is accepted.
   (a replay test, a debug render, a bench split) before anything is changed.
 - **One writer at a time on the Mac.** The folder there is shared and benches disturb each
   other; read-only reviews (art direction, design proposals) can run beside a writer. Cloud
-  threads each have their own clone and branch, one per lane (Backlog mode below).
+  threads each have their own clone and branch, one item per thread.
 - **The user's phone is the playtest.** Each report ends with what to try on the iPhone and
   what to tell back; those notes become the next loop or BACKLOG lines. From the demo on, add
   outside players: watch them play, don't explain, write down where they hesitate.
 
-## Backlog mode
+## Work and merging (2026-12-10)
 
-The user's standing rule (2026-10-30): **the work never stops for a question.** Loops run
-one after another, by priority, until the backlog is empty; the procedure is the
-backlog-loop skill (`.claude/skills/backlog-loop/SKILL.md`).
+The never-stop backlog mode and the street-by-street rule are retired (F, 2026-12-10). The
+rules now live in CLAUDE.md "Work and merging" and "Model routing"; in short:
 
-- **Next item.** When a loop or a subagent's item finishes, the orchestrator picks the next
-  one for that agent at once: the user's latest asks and answered questions, regressions,
-  ROADMAP "The road to the 1.0 demo" in order, BACKLOG-TRIAGE, then BACKLOG.
-- **When the checklist is done** (F, 2026-11-01): check ROADMAP "v1.0 checklist" for anything
-  left to improve. If nothing is, go street by street through the centre: analyse every
-  landmark and improve the houses, roads, parks and everything else, with our best approaches
-  (photos, the landmark lane, the street details), so the city feels alive and real.
-- **Park, don't wait.** A question for the user goes into `docs/QUESTIONS.md` "Waiting" with
-  its options and the safe, reversible default that was built; an item with no such default
-  is marked blocked and the next item starts. The user gets the parked list in one batch.
-- **Lanes.** Several sessions can run (the Mac orchestrator, cloud threads); each holds one
-  lane (driving, map, visuals, content, performance, landing, store release), claims it in
-  `docs/QUESTIONS.md` "In progress", and checks open PRs and recent main commits first.
-- **Merging.** A cloud session merges its own PR once the `gate` check is green on the PR's
-  head commit (the user's yes, 2026-10-30; `gate` since 2026-11-12); never on red, on a run for
-  an older commit, with open review comments, or with a force-push. Green on an older base is
-  fine: merge main into a branch only on a real conflict.
-- **Still the user's yes**: anything that can't be undone (store submissions, releases, the
-  live site, purchases), paid tools or services, device runs not allowed for this loop. Free
-  dev tools, data downloads and Godot add-ons are pre-approved (the user, 2026-10-30): install
-  them and name each in the PR with its source, size and licence.
-- **The end**: every item done, blocked on a parked question, or in another session's lane;
-  then one report with what landed, what to try on the phone and the whole parked list.
+- One item per thread; a question with a safe default is parked as a file in `docs/questions/`
+  and the work goes on. Irreversible steps, paid tools, device runs and store submissions wait
+  for F's yes. Free dev tools, data downloads and Godot add-ons are pre-approved: name each in
+  the PR with its source, size and licence.
+- Finished work always gets a PR. Run `tools/verify.sh --quick` (or the steps you touched)
+  before the first push and push once per fix.
+- The thread merges its own PR once `gate` is green on the head commit; never on red, on a run
+  for an older commit, or with a force-push. Merge main into a branch only on a real conflict.
+- The audit thread's GO is needed only for map data and bakes, shaders, per-frame or performance
+  code, save data, platform/export and CI. It is posted on the PR with the reviewed sha, and it
+  carries over commits that only merge main, add docs or sort `tools/ci_steps.txt`.
 
 ## Playtesting and the bug log
 
@@ -98,13 +85,13 @@ after merges") plays them from main.
 | Design, tuning, jokes, text, 2D art (PixelLab) | `game-designer` | design docs, `game/data`, `game/art` |
 | Applying an approved spec to landmarks, facades, signs, props | `object-modeler` (Sonnet) | the named object code |
 | Look and readability review | `art-director` | none (read-only) |
-| Running checks, shots, device runs, Autopilot playtests (Mac) | `qa-tester` | none in the project; the bug log in `docs/PLAYTEST.md` |
+| Running checks, shots, device runs, Autopilot playtests (Mac) | the thread itself (`scout` crunches logs) | none in the project; the bug log in `docs/PLAYTEST.md` |
 | Lookups, counts, log crunching | `scout` | none |
 | Planning, briefs, verification, docs that tie it together, talking to the user | the main session | `CLAUDE.md`, `docs/WORKFLOW.md`, ROADMAP/BACKLOG updates |
 
 ## Models: one loop, several tiers
 
-The main session runs on Sonnet by default (Opus only for map geometry, gameplay design, performance and device runs, chosen per thread) and picks a model for every delegation by the kind of
+The main session's model is chosen per thread by the work (CLAUDE.md "Model routing") and picks a model for every delegation by the kind of
 work (the table in CLAUDE.md, "Model routing"): **Opus** decides, **Sonnet** applies what is
 already decided, **Haiku** looks things up and counts. A loop is often split that way:
 
@@ -114,12 +101,13 @@ already decided, **Haiku** looks things up and counts. A loop is often split tha
 | Roads | `map-engineer` finds the defect classes, fixes the bake and writes the exact fix list | `gameplay-dev` applies that list across many files (each change spelled out) | `scout` re-counts the findings over the whole map |
 | Police | `game-designer` designs the police; then `gameplay-dev` builds their AI and the feel | `game-designer` or `gameplay-dev` adds the strings and translations from the approved text | `scout` checks `dialogue.json` parses and counts the new lines |
 | Landmarks and objects | the lane writes the spec with every value from the reference photos in `refs/` (home: the shared store, `tools/refs_store.py pull`; the model-from-photos skill: detail level L2/L3, identity features, triangle budget; missing photos are downloaded from any web source, any licence, reference only and never shipped, F 2026-11-08); `art-director` scores the matched shots against the photos and accepts | `object-modeler` builds it and renders before/after; escalates what the spec leaves open | `scout` / `Explore` find the functions and OSM ids |
-| Any loop's end | the main session verifies; `art-director` judges the shots | `qa-tester` runs `tools/verify.sh` and the shot set | |
+| Any loop's end | `art-director` judges the shots | the thread runs `tools/verify.sh` and the shot set once; a worker's verify table with the sha, command and log is accepted, not re-run | |
 
-A cheaper run that returns Open Questions, fails a gate, overshoots its files or can't be
-verified is re-run one tier up with the whole task, not patched. Performance and anything on
-the phone never go below Opus. Only the main session spawns agents; an agent that wants a
-helper asks for one in its report.
+A cheaper run that returns Open Questions sends those questions to Opus; it is not re-run one
+tier up with the whole task. Performance and anything on the phone never go below Opus. Only the
+main session spawns agents; an agent that wants a helper asks for one in its report. Codex: Sol
+(high) by default for builds, reviews and critiques; Astra only for a whole-game hunt or a
+cross-system plan; Fable only for one final critique of a plan of more than a day (F, 2026-12-10).
 
 ## Review sheet, status page and resumable bakes (from the Isometric Istanbul docs, 2026-11-04)
 
@@ -195,7 +183,11 @@ changes and picks the highest tier any of them asks for; a path no rule knows is
 | content | dialogue, audio, art and the `game/data` files the city build doesn't read | `quick` (three jobs) | about 13 min |
 | code | gameplay and check scripts | `quick` + the prebuilt city (`smoke` and `smoke long`, two parts each) | about 20 min on a city cache hit |
 | landmarks | landmark, model, sign and prop code and their data | code + `landmarks` (two parts) | about 20 min on a city cache hit |
-| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in fourteen map jobs | about 20 min on a city cache hit (44-51 min before 2026-12-01) |
+| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group, in fourteen map jobs | about 20 min on a city cache hit (44-51 min before 2026-12-01); measured median 54 min wall on PRs, 24 Nov-10 Dec |
+
+Registering a new check (new lines in `tools/ci_steps.txt`, new case arms in `tools/verify.sh`,
+nothing else changed in them) does not make a change `full` (2026-12-10): it keeps the tier of
+its other paths (at least `code`) and its new map steps run in a "new checks" shard.
 
 The full set took 42 min on its first run (2026-11-12; 46-61 min before), `quick` 6 min and the
 `tier` job 11 s. The other rows are estimates from the step times until a pull request of each
@@ -245,7 +237,7 @@ Every plan ends a stage with "F looks on the phone", so the build has a beat of 
 
 1. **When.** A build is cut when `docs/PHONE-CHECK.md` has 15 open lines or three days have
    passed since the last build, whichever comes first. The coordinator names the commit.
-2. **The build gate at that commit**, on the Mac (a `qa-tester` run): every `local` step of
+2. **The build gate at that commit**, on the Mac (one thread's run): every `local` step of
    `tools/ci_steps.txt` (no pull request runs them: the autopilot runs, the soaks, the streaming
    walk, the race marks, the sector order; the nightly runs them on Linux too, and its last
    summary goes into the build's note next to the Mac's run), `tools/verify.sh --ios`, the bench on both city paths

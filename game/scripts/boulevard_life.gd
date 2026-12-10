@@ -8,7 +8,7 @@ extends RefCounted
 ## The frame is the steps' own (the same C, A and N as the Phase A plan): `u` along the river,
 ## `v` towards the water (the steps' band is u -95 .. +104, v -6 top .. +9 foot). A pose is a pure
 ## function of the clock `t`, so nothing drifts, a check can walk it, and an off-screen figure
-## costs nothing. Not Beehave: one fixed loop per figure (beehave-trees: fewer than four
+## costs nothing. Not Beehave: one fixed loop per figure (docs/ADDONS.md Beehave: fewer than four
 ## behaviours, and a loop is not a choice).
 ##
 ## What there is:

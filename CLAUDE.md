@@ -16,32 +16,42 @@ The repo is meant to be private; the design wiki stays public until F decides.
 | `docs/architecture/` | **the architecture map**: README (one screen), systems, city-ai, map-markers, graphics, pipelines, extending (where each change plugs in), tech-debt (planned work, in order), decisions (what was chosen against). Read README and `extending.md` before adding a system |
 | `docs/DEVELOPMENT.md` | short INDEX. The full reference is `docs/archive/DEVELOPMENT-full.md` (~490 KB): never read it whole, grep a section and read that range |
 | `docs/WORKFLOW.md` | the loop, owners, light/full definition of done, milestone gates |
-| `docs/CITY_INVENTORY.md` (every characteristic place, ranked, street by street) · `docs/BACKLOG.md` (issues, decisions) · `docs/QUESTIONS.md` (parked questions, lanes in progress) · `docs/ROADMAP.md` (order of work) · `docs/DEMO.md` · `docs/LANDMARKS.md` · `docs/ADDONS.md` · `docs/PLAYTEST.md` (test plan, PT-n bug log) | read only the section you need |
+| `docs/CITY_INVENTORY.md` (every characteristic place, ranked, street by street) · `docs/BACKLOG.md` (issues, decisions) · `docs/QUESTIONS.md` (parked questions) · `docs/ROADMAP.md` (order of work) · `docs/DEMO.md` · `docs/LANDMARKS.md` · `docs/ADDONS.md` · `docs/PLAYTEST.md` (test plan, PT-n bug log) | read only the section you need |
 | `.claude/agents`, `.claude/skills` | agents and skills (their descriptions say when to use them) |
 | `data/raw/`, `build/`, `shots/`, `game_*/`, `refs/` | gitignored, never committed |
 | `game/map/index.*`, `sectors/`, `proxies.scn`, `shared/`, `lod2.*`, `terrain.json` | derived, gitignored; a fresh clone runs `tools/setup_map.sh` once (`--full` for GUGiK data) |
 
 ## Model routing
 
-The project default is **Sonnet**; the coordinator picks the model per thread. **Opus** only for
-map geometry, gameplay design and feel, performance, device-gated work, root causes, and accepting
-art. **Sonnet** for content, text, landing/site, docs, object polish and applying a spec.
-**Haiku** for lookups, counts and log crunching. Agent files follow this (`gameplay-dev`,
-`object-modeler`, `qa-tester` Sonnet; `map-engineer`, `perf-engineer`, `game-designer`,
-`art-director`, `road-auditor`, `street-unslopper` Opus; `scout`, `street-scout`, `Explore` Haiku). A cheaper run that fails its gates or returns
-open questions is re-run one tier up, not patched. Only the main session spawns agents. Delegate
-file dumps, logs and shot sets; keep the summary. Say which model each delegation used.
+Pick the model by the work, not by habit. **Opus**: map geometry, gameplay design and feel,
+performance, device-gated work, root causes, accepting art. **Sonnet** (the default): content,
+text, site, docs, object polish, applying a spec, CI and check fixes. **Haiku**: lookups, counts,
+logs, waiting on CI. Agent files carry their model; a brief does not override it. A worker that
+comes back with an open question sends that question to Opus; the task is not re-run a tier up.
 
-## Backlog mode (standing rule)
+**Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
+Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
+**Fable** only for one final critique of a plan that is more than a day of work or cannot be
+undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents;
+delegate file dumps, logs and shot sets and keep the summary. Say which model each delegation used.
 
-The work never stops for a question: park it (a file `docs/questions/YYYY-MM-DD-name.md`, never an
-edit of `docs/QUESTIONS.md`) with the default that was built, and take the next item by priority (backlog-loop skill). One item per thread, one session
-per area (driving, map, visuals, content, performance, landing, store); check open PRs, recent
-main commits and "In progress" first. A cloud session merges its own PR once every check is green. When an item is done, check
-ROADMAP "v1.0 checklist" for the next open line; if nothing is left, go street by street through
-the centre (F, 2026-11-01): analyse every landmark and improve the houses, roads, parks and
-everything else, with our best approaches, until the city feels alive and real.
-Irreversible things, paid tools, device runs and store submissions wait for the user's yes.
+## Work and merging
+
+- One item per thread. A question for F that has a safe default is parked as one file
+  `docs/questions/YYYY-MM-DD-name.md` (never an edit of `docs/QUESTIONS.md`) and the work goes on
+  with the default. Irreversible things, paid tools, device runs and store submissions wait for F's yes.
+- Finished work always gets a PR (unmerged branches get lost). Run `tools/verify.sh --quick` (or
+  the steps you touched) before the first push, and push once per fix: every push restarts CI.
+- **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
+  not an older one). Merge main into the PR only for a real conflict.
+- **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,
+  per-frame or performance code, save data, platform/export or CI and gates. The audit posts its
+  verdict and the reviewed sha on the PR itself. A GO carries over later commits that only merge
+  main, add docs or sort `tools/ci_steps.txt`; new code gets a re-read.
+- **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
+  first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
+  invariant, not a hash, an order or an exact count, unless that is the thing protected.
+  `python3 -I tools/ci_tier.py --fix` sorts `tools/ci_steps.txt`.
 
 ## Hard rules
 
@@ -74,6 +84,38 @@ Irreversible things, paid tools, device runs and store submissions wait for the 
   deleted in a parent of the worktree. In zsh `set -- $pair` does not split (use `${=pair}`).
   `tools/hooks/guard_delete.py` blocks the rest, verify step `safedelete` keeps tools/ clean.
 
+## Conventions
+
+- GDScript: static types, tabs, `##` doc comments saying what and why. Python: `python3 -I`,
+  standard library, a usage docstring. Checks are `game/tools/check_*.gd` printing `<name>: OK`
+  and exiting 0/1; a new check joins `tools/verify.sh` in the same change. New test flags are
+  parsed in `main.gd` and noted in the archive's flags table.
+- **Docs bookkeeping: one change note per pull request** (`docs/changes/YYYY-MM-DD-name.md`,
+  format in `docs/changes/README.md`): the plain line a player or visitor can see (it feeds the
+  live /progress/ page), what the change fixed and found for the BACKLOG, and the ROADMAP "v1.0
+  checklist" line it ticks or adds. A pull request does not edit `docs/CHANGELOG.md`,
+  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the weekly fold
+  moves the notes there. A phone check (only for a named risk only the phone can show, at most one per PR) is one file `docs/phone-check/<id>.md` and a parked question or
+  lane one file `docs/questions/YYYY-MM-DD-name.md` (formats in their READMEs; `tools/pr_lists.py`).
+- **Architecture.** A new activity, text, call, map target, sound, saved value or per-frame system plugs into the owner
+  named in `docs/architecture/extending.md`, never a private copy. A needed workaround is marked
+  `# WORKAROUND(arch)` and gets a row in `docs/architecture/tech-debt.md`; a new script gets a row in
+  `systems.md` or `city-ai.md` (`tools/check_architecture.py`, verify step `architecture`). The PR says which owner it used.
+- **Decision records** only for the global architecture (F, 2026-12-10): an owner or pattern
+  across systems, a platform or export path, a quality tier or budget, a gate or CI rule, a
+  pipeline tool everything depends on, a root cause that must never return. Format in
+  `docs/architecture/decisions/README.md`. A feature's or fix's own choices go in its change note.
+  `tools/check_decisions.py` only reminds.
+- **Definition of done** is light or full by change kind (docs/WORKFLOW.md): light for content,
+  text, site, docs, polish; full (verify, shots, bench, `--ios`) for gameplay, geometry and
+  anything per-frame. Name what only the phone can show.
+
+## Landmark and building models
+
+Every build or refit follows the model-from-photos skill, whose "Gates" section holds F's rules
+(turntable and facade sheets in the PR, shape first from the 3D view, the Night section, a photo
+of every side; `tools/check_spec.py` rules S5 to S7 enforce them).
+
 ## Commands
 
 ```zsh
@@ -86,64 +128,9 @@ tools/export_ios.sh   # splits the map, prebuilds sectors, exports build/ios
 tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
 ```
 
-## Conventions
-
-- GDScript: static types, tabs, `##` doc comments saying what and why. Python: `python3 -I`,
-  standard library, a usage docstring. Checks are `game/tools/check_*.gd` printing `<name>: OK`
-  and exiting 0/1; a new check joins `tools/verify.sh` in the same change. New test flags are
-  parsed in `main.gd` and noted in the archive's flags table.
-- **Docs bookkeeping: one change note per pull request** (`docs/changes/YYYY-MM-DD-name.md`,
-  format in `docs/changes/README.md`): the plain line a player or visitor can see (it feeds the
-  live /progress/ page), what the change fixed and found for the BACKLOG, and the ROADMAP "v1.0
-  checklist" line it ticks or adds. A pull request does not edit `docs/CHANGELOG.md`,
-  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the weekly fold
-  moves the notes there. A phone check is one file `docs/phone-check/<id>.md` and a parked question or
-  lane one file `docs/questions/YYYY-MM-DD-name.md` (formats in their READMEs; `tools/pr_lists.py`).
-- **Architecture.** A new activity, text, call, map target, sound, saved value or per-frame system plugs into the owner
-  named in `docs/architecture/extending.md`, never a private copy. A needed workaround is marked
-  `# WORKAROUND(arch)` and gets a row in `docs/architecture/tech-debt.md`; a new script gets a row in
-  `systems.md` or `city-ai.md` (`tools/check_architecture.py`, verify step `architecture`). The PR says which owner it used.
-- **Decision records** (F, 2026-12-06). Before an optimisation, a regression fix or a new pattern,
-  read the area's records in `docs/architecture/decisions.md`. A PR that makes a technical decision
-  (an owner or pattern, a default players get, a platform path, a budget, guard or gate, a tool the
-  pipeline depends on, a root cause that must not return) adds or updates a record in
-  `docs/architecture/decisions/` (README there; `python3 -I tools/check_decisions.py --next`).
-  `tools/check_decisions.py` (verify step `decisions`, CI `--changed`) asks for it when the PR
-  touches the paths where decisions are made; a PR there that decides nothing new names the record
-  it applies or says why in its change note (`## Decisions` / `- ADR-NNNN` or `- none: why`).
-- **Add-ons check.** Whenever you create or change NPC/agent behaviour or a conversation, decide
-  on Beehave / Dialogue Manager first (skills `beehave-trees`, `dialogue-scenes`) and write
-  "used / not used, because ..." in the PR. Default: not used outside the police and authored
-  branching scenes.
-- **Definition of done** is light or full by change kind (docs/WORKFLOW.md): light for content,
-  text, site, docs, polish; full (verify, shots, bench, `--ios`) for gameplay, geometry and
-  anything per-frame. Name what only the phone can show.
-- **Landmark and building models.** Before the pull request, run `tools/turntable.sh KEY` for
-  every site built or changed, look at the sheet (`shots/turntable_KEY/KEY_turntable.png`: all
-  sides, lit, flat and silhouette, the top; a kept skin shows its LoD2 building) and say in the
-  PR what it showed. City shots come after it, not instead of it (F, 2026-11-13). The "model
-  done" reply to F opens with the sheet itself, attached or on the lane's turntable page, never
-  only its path (F, 2026-11-16). Then `tools/closeups.sh KEY`: the facade sheet shows the windows,
-  balconies and colours at the driving camera's zoom; a new building follows the recipe in
-  docs/design/facade-kit.md section 9 (lean kit parts, the real bay rhythm, three colours) and
-  its PR shows that sheet too. **Shape first, from the 3D view, every build and every refit**
-  (F, 2026-11-28): the spec's Massing section holds the `3D check` line and the volumes table
-  (`tools/massing_parts.py` for the map side, the 3D Tiles top and orbit views for the rest:
-  storeys, setbacks, roof, and which parts in the zone are a neighbour's), `tools/check_spec.py`
-  fails without it (rule S5), `tools/refs_compare.py KEY` is looked at before any facade work,
-  and the PR repeats the table with our own top render (the recipe of 2026-11-28; F asked for windows, fronts, balconies
-  and colours that read as the real building, inside the budget). **Night and hours** (night build plan,
-  2026-11-29): the spec's Night section (`check_spec.py` rule S6) names the night photo, the family, the
-  profile and the light elements, and the PR shows the facade sheet's dusk and night rows. **Every side, a photo**
-  (F, 2026-12-06, after Teatr Wielki's columnless rear): the lane session fetches a street-level photo
-  of every side a street or square sees before the brief, the spec's Facade section holds the sides
-  table with the hero sides (`check_spec.py` rule S7), briefs name sources and never describe a
-  facade from memory, and a reviewer who did not build it reads `tools/refs_compare.py KEY --sides`
-  (skill model-from-photos 6c-6d).
-
 ## Git
 
-Commit or push only when the user asks in the current conversation. Never force-push, rewrite
-published history or delete a remote branch. Never commit `data/raw/`, `build/`, `shots/`,
-`game_*/` copies, logs, keys, device identifiers or personal data. Subagents don't touch git
-unless their brief says so.
+Work on your thread's branch; commit and push there, and merge your own PR as in "Work and
+merging". Never force-push, rewrite published history or delete a remote branch. Never commit
+`data/raw/`, `build/`, `shots/`, `game_*/` copies, logs, keys, device identifiers or personal data.
+Subagents don't touch git unless their brief says so.

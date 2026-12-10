@@ -23,7 +23,7 @@ fails its gate or comes back with open questions is re-run one tier up, not patc
 | 1 | Measure, record the baseline | `street_pass.py --street=SLUG --write` | thread | seconds |
 | 2a | Evidence pack: newest photos per block side and per CHECK object | `street_pass.py --street=SLUG --photos` | `street-scout` (Haiku) | ~1 min |
 | 2b | Block probe: ways, lines, zebras, objects, findings with causes | `street_pass.py --street=SLUG --dump[=BLOCK]` | `street-scout` (Haiku) | seconds |
-| 2c | Orthophoto crops (Mac) | `overlay_ortho.py` | Sonnet (`qa-tester`) | minutes |
+| 2c | Orthophoto crops (Mac) | `overlay_ortho.py` | Sonnet (a worker run) | minutes |
 | 2e | Target image, once per block (optional) | Codex on the Mac from the block's camera shot | Sonnet runs, F may veto | ~3 min, ~25k Codex tokens |
 | 3 | Audit: today's street vs the game, causes, verdicts, wanted models, the look pass and flags | reads 2a-2c, looks at the photos and shots | `street-unslopper` (Opus) | ~10 min |
 | 4a | A bake rule (lanes, zebras, tapers, surface) | `bake_roads.py`, `bake_osm.py` | Opus (main or `map-engineer`) | |

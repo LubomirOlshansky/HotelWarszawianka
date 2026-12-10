@@ -174,7 +174,7 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
 - **The pull-over talk** is Dialogue Manager (`game/dialogue/police.dialogue`,
   `police_balloon.gd`, `police_talk.gd`); words in `data/dialogue.json`.
 - **Rule from CLAUDE.md**: new behaviour that chooses between several actions decides on Beehave
-  first (skill `beehave-trees`). Default: not used outside the police and authored scenes.
+  first (docs/ADDONS.md). Default: not used outside the police and authored scenes.
 
 ## 5. Rail (`trams.gd`, `tram_fleet.gd`, `old_tram.gd`, `trains.gd`)
 
