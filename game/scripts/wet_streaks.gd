@@ -1,6 +1,6 @@
 class_name WetStreaks
 extends MultiMeshInstance3D
-## ADR-0035: the street lamps' reflections on the wet streets at night. One MultiMesh of flat cards
+## ADR-0036: the street lamps' reflections on the wet streets at night. One MultiMesh of flat cards
 ## (one draw call), one card per lamp near the view; wet_streaks.gdshader puts each at the lamp's
 ## mirror point for the camera's pitch and yaw and stretches it into a broken streak, on wet road and
 ## paving only, strongest over the standing water the surface map holds.
@@ -28,6 +28,7 @@ var shown := 0
 ## The shown cards' feet and lamp heights (x, ground y, z, h), the same as the MultiMesh holds; kept
 ## because a headless run's MultiMesh stores nothing (check_wet_streaks reads these).
 var feet := PackedVector4Array()
+var _buf := PackedFloat32Array()  # the MultiMesh buffer: 12 transform + 4 custom floats a card
 var _roots := {}  # instance id -> [root, PackedFloat32Array]
 var _dirty := true
 var _focus := Vector3(INF, 0.0, INF)
@@ -61,10 +62,24 @@ func add_sector(root: Node) -> void:
 	var id := root.get_instance_id()
 	if _roots.has(id):
 		return
-	_roots[id] = [root, root.get_meta(&"wet_lamps") as PackedFloat32Array]
+	var rec := root.get_meta(&"wet_lamps") as PackedFloat32Array
+	if rec.size() / STRIDE > 0xFFFF or _roots.size() >= 0xFF:
+		push_warning("wet_streaks: %s has too many lamps or sectors for the packed keys" % root.name)
+		return
+	_roots[id] = [root, rec, _bounds(rec)]
 	if not root.tree_exiting.is_connected(_on_root_gone):
 		root.tree_exiting.connect(_on_root_gone.bind(id), CONNECT_ONE_SHOT)
 	_dirty = true
+
+
+## The lamps' extent on the ground (x, z), to skip a sector out of reach whole.
+func _bounds(rec: PackedFloat32Array) -> Rect2:
+	if rec.size() < STRIDE:
+		return Rect2(Vector2(INF, INF), Vector2.ZERO)
+	var box := Rect2(rec[0], rec[2], 0.0, 0.0)
+	for i in range(0, rec.size() - STRIDE + 1, STRIDE):
+		box = box.expand(Vector2(rec[i], rec[i + 2]))
+	return box
 
 
 func _on_root_gone(id: int) -> void:
@@ -92,41 +107,66 @@ func update(cam: Camera3D, focus: Vector3, wet: float, lights: float) -> void:
 	visible = true
 	var fwd := -cam.global_transform.basis.z
 	var size := cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 60.0
-	var moved := Vector2(focus.x - _focus.x, focus.z - _focus.z).length() > MOVE
+	var moved := Vector2(focus.x - _focus.x, focus.z - _focus.z).length() > _move(size)
 	if _dirty or moved or fwd.dot(_fwd) < TURN or absf(size - _size) > _size * ZOOM:
 		_rebuild(focus, fwd, size)
 
 
+## How far the focus may move before a rebuild: MOVE at the driving zoom, a tenth of the view when
+## zoomed out (the reach holds the same margin, so no card goes missing in between).
+func _move(size: float) -> float:
+	return maxf(MOVE, size * 0.1)
+
+
 ## The `cap` lamps nearest the view's centre, inside the view's reach plus the farthest a lamp's
-## streak lands from its foot, nearest first (a stable order, so a card does not jump).
+## streak lands from its foot. Sectors whose lamps all lie out of reach are skipped whole; the rest
+## go into one packed key list (distance², sector slot, lamp), sorted natively only when there are
+## more than `cap`; the cards are written to the MultiMesh in one buffer.
 func _rebuild(focus: Vector3, fwd: Vector3, size: float) -> void:
 	_dirty = false
 	_focus = focus
 	_fwd = fwd
 	_size = size
 	var shift := minf(10.0 * Vector2(fwd.x, fwd.z).length() / maxf(-fwd.y, 0.08), 70.0)
-	var reach := size * 1.1 + shift + 12.0
+	var reach := size * 1.1 + shift + _move(size)
+	var r2 := reach * reach
 	var c := Vector2(focus.x, focus.z)
-	var near: Array = []  # [distance², record array, index]
+	var recs: Array[PackedFloat32Array] = []
+	var keys := PackedInt64Array()
 	for id in _roots:
 		var entry: Array = _roots[id]
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_visible_in_tree():
 			continue
+		var box: Rect2 = entry[2]
+		if box.grow(reach).has_point(c) == false:
+			continue
+		var slot := recs.size()
 		var rec: PackedFloat32Array = entry[1]
+		recs.append(rec)
 		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
 			var d := c.distance_squared_to(Vector2(rec[i], rec[i + 2]))
-			if d < reach * reach:
-				near.append([d, rec, i])
-	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var n := mini(near.size(), cap)
+			if d < r2:
+				keys.append((int(d) << 24) | (slot << 16) | (i / STRIDE))
+	if keys.size() > cap:
+		keys.sort()
+	var n := mini(keys.size(), cap)
 	feet.resize(n)
+	if _buf.size() != multimesh.instance_count * 16:
+		_buf.resize(multimesh.instance_count * 16)
+		_buf.fill(0.0)
 	for k in n:
-		var rec: PackedFloat32Array = near[k][1]
-		var i: int = near[k][2]
+		var key := keys[k]
+		var rec := recs[(key >> 16) & 0xFF]
+		var i := int(key & 0xFFFF) * STRIDE
+		var y := rec[i + 3] + 0.06
 		var h := maxf(rec[i + 1] - rec[i + 3], 0.5)
-		feet[k] = Vector4(rec[i], rec[i + 3] + 0.06, rec[i + 2], h)
-		multimesh.set_instance_transform(k, Transform3D(Basis(), Vector3(rec[i], rec[i + 3] + 0.06, rec[i + 2])))
-		multimesh.set_instance_custom_data(k, Color(rec[i + 4], rec[i + 5], rec[i + 6], h))
+		feet[k] = Vector4(rec[i], y, rec[i + 2], h)
+		var o := k * 16
+		_buf[o] = 1.0; _buf[o + 1] = 0.0; _buf[o + 2] = 0.0; _buf[o + 3] = rec[i]
+		_buf[o + 4] = 0.0; _buf[o + 5] = 1.0; _buf[o + 6] = 0.0; _buf[o + 7] = y
+		_buf[o + 8] = 0.0; _buf[o + 9] = 0.0; _buf[o + 10] = 1.0; _buf[o + 11] = rec[i + 2]
+		_buf[o + 12] = rec[i + 4]; _buf[o + 13] = rec[i + 5]; _buf[o + 14] = rec[i + 6]; _buf[o + 15] = h
+	multimesh.buffer = _buf
 	multimesh.visible_instance_count = n
 	shown = n
 	custom_aabb = AABB(Vector3(c.x - reach - 80.0, focus.y - 60.0, c.y - reach - 80.0),

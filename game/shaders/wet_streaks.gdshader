@@ -1,5 +1,5 @@
 shader_type spatial;
-// ADR-0035: a street lamp's reflection on the wet street, one flat card per lamp (wet_streaks.gd's
+// ADR-0036: a street lamp's reflection on the wet street, one flat card per lamp (wet_streaks.gd's
 // MultiMesh: one draw call). On level water a lamp head `h` m over the ground shows where the view
 // ray, mirrored, meets it: h * f.xz / -f.y from the lamp's foot, f the camera's forward (towards the
 // camera on screen; none straight down), as the lamp itself drawn again upside down. Rain and the

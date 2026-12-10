@@ -14,7 +14,7 @@ Writes game/map/water.bin: uint32 width, uint32 height, float32 x0, z0, metres p
      lamp's full brightness (bake_lights.py under_deck_light; ground.gdshader reads it
      only under a deck, where the lamp-light map holds the deck's own lamps). On dry road and
      paving with no deck over it and more than 2 texels from any deck or water texel: how
-     deep the rain's standing water lies (ADR-0035): 255 = the deepest (a kerb's gutter, a
+     deep the rain's standing water lies (ADR-0036): 255 = the deepest (a kerb's gutter, a
      dip), graded over a few texels so the shaders' threshold (it falls as the street gets
      wetter) cuts sub-texel shapes; 0 = none. Gutters run along the carriageway's edges,
      broken into lengths; dips are a sparse seeded set on roads and paving.
@@ -42,7 +42,7 @@ NONE, PAVING, ROAD, STILL, RIVER = 0, 64, 128, 192, 255
 # Fountains that are a water mirror on flush granite (a point inside each ring): they reflect like
 # still water but are no water to drive into. The same list as map_builder.gd's DRY_FOUNTAINS.
 DRY_FOUNTAINS = [(515.0, -660.5)]
-# Standing water (ADR-0035): a gutter is deepest at the carriageway's edge texel (2 m from the
+# Standing water (ADR-0036): a gutter is deepest at the carriageway's edge texel (2 m from the
 # nearest non-road texel) and gone GUTTER_REACH m in; GUTTER_CELL m noise cells break it into
 # lengths (GUTTER_KEEP: the share kept). Dips: one chance in DIP_ODDS per DIP_CELL m cell, a
 # disc DIP_R m across at most. GUARD m round any deck or water texel stays 0, so the filtered
@@ -213,7 +213,7 @@ def _smooth(e0, e1, v):
 
 
 def standing_water(kind, deck, water, w, h, x0, z0):
-    """The G byte's standing water on dry land (ADR-0035): gutters along the carriageway's
+    """The G byte's standing water on dry land (ADR-0036): gutters along the carriageway's
     edges and sparse dips, 0..255, and 0 within GUARD m of any deck or water texel."""
     road = bytearray(1 if kind[k] == ROAD and not deck[k] else 0 for k in range(w * h))
     to_edge = distance(road, w, h)
@@ -348,7 +348,7 @@ def main(map_dir):
         flow[k] = under[k]
         under_px += 1
 
-    # Standing water on dry land (ADR-0035): G, where no flow or under-deck lamp lies.
+    # Standing water on dry land (ADR-0036): G, where no flow or under-deck lamp lies.
     puddles = standing_water(kind, deck, water, w, h, x0, z0)
     puddle_px = 0
     for k in range(w * h):

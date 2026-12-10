@@ -8,13 +8,13 @@ extends SceneTree
 ## the root causes out (Codex review 2026-12-08):
 ##   1. post.gdshader mirrors nothing on a deck's footprint (A > 0), on the deck or under it;
 ##   2. ground.gdshader lays no standing water (and so no drop rings) on a deck: it is the surface
-##      map's (city_standing_water, 0 where A > 0; ADR-0035), and dims the river's lamp columns
+##      map's (city_standing_water, 0 where A > 0; ADR-0036), and dims the river's lamp columns
 ##      under a deck and in the rain; the bake keeps G clear of water near decks (bake_water.py GUARD);
 ##   3. lamp_columns keeps a narrow core (neighbouring lamps stay separate streaks), a faint wash,
 ##      and breaks up harder in the rain;
-##   4. on wet roads the lamp pools blend smooth and dim (ADR-0029, ADR-0035); dry roads keep
+##   4. on wet roads the lamp pools blend smooth and dim (ADR-0029, ADR-0036); dry roads keep
 ##      the pixel bands; the land's lamp streaks are wet_streaks.gdshader's cards, which draw
-##      nothing on a deck (A > 0) or water (R > 0), not the old light-map copy (ADR-0035).
+##      nothing on a deck (A > 0) or water (R > 0), not the old light-map copy (ADR-0036).
 ## Source only, no map, no renderer (CI quick).
 ## Prints `check_deck_surface: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_deck_surface.gd
@@ -38,18 +38,18 @@ func _init() -> void:
 	# 2. The ground's puddles and lamp light.
 	var maps := FileAccess.get_file_as_string("res://shaders/city_maps.gdshaderinc")
 	if not ground.contains("puddle = city_standing_water(surf, wetness)") or not post.contains("float puddle = city_standing_water(surf, wetness);"):
-		_fail("ground or post no longer take the standing water from the surface map (ADR-0035)")
+		_fail("ground or post no longer take the standing water from the surface map (ADR-0036)")
 	if not maps.contains("float land = step(surf.r, 0.0) * step(surf.a, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);"):
-		_fail("city_standing_water lays water on decks, under them or on the river again (ADR-0035)")
+		_fail("city_standing_water lays water on decks, under them or on the river again (ADR-0036)")
 	if ground.contains("value_noise(wp * 0.16 + 11.3)") or post.contains("value_noise(world.xz * 0.16 + 11.3)"):
-		_fail("the noise puddles are back (the cream blobs, ADR-0035)")
+		_fail("the noise puddles are back (the cream blobs, ADR-0036)")
 	if not ground.contains("lamp_columns(wp, away, 0.8) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain)"):
 		_fail("ground.gdshader's river lamp columns lost the deck shade or the rain dimming")
 	if ground.contains("lamp_reflection("):
-		_fail("ground.gdshader paints the lamp light map's offset copy on the land again (the cream, ADR-0035)")
+		_fail("ground.gdshader paints the lamp light map's offset copy on the land again (the cream, ADR-0036)")
 	var streaks := FileAccess.get_file_as_string("res://shaders/wet_streaks.gdshader")
 	if not streaks.contains("step(surf.a, 0.0) * step(surf.r, 0.0)"):
-		_fail("wet_streaks.gdshader draws on decks or water again (ADR-0035)")
+		_fail("wet_streaks.gdshader draws on decks or water again (ADR-0036)")
 	# 3. The columns' shape.
 	if not ground.contains("smoothstep(0.7, 1.0, b) * fall"):
 		_fail("lamp_columns' core widened again (neighbouring lamps merge into blotches)")
@@ -66,7 +66,7 @@ func _init() -> void:
 	if not ground.contains("lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness))"):
 		_fail("ground.gdshader no longer softens the lamp pools on wet roads (ADR-0029)")
 	if not ground.contains("pool.a *= 1.0 - 0.6 * wetness;"):
-		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0035)")
+		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0036)")
 	_finish()
 
 

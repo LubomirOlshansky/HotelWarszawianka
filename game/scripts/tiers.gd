@@ -32,7 +32,7 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
 ## 2 km; Ultra's 4096 halves the texels again, 0.37 → 0.18 m); glow at night; rain streaks;
-## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0035, wet_streaks.gd; 256 when not set); the traffic's share and the most pedestrians; whether
+## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0036, wet_streaks.gd; 256 when not set); the traffic's share and the most pedestrians; whether
 ## things over a metre that aren't buildings or trees (map_builder.gd SMALL_CASTERS: lamps,
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a

@@ -5,4 +5,4 @@
 - found: a lamp behind a wall still throws its streak (no visibility test); signal and neon streaks are the next step
 
 ## Decisions
-- ADR-0035
+- ADR-0036

@@ -358,7 +358,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var cars := soft_cars_data()
 	if not cars.is_empty():
 		set_meta(&"soft_cars", cars)
-	# ADR-0035: the whole city's street-lamp heads for the wet streaks.
+	# ADR-0036: the whole city's street-lamp heads for the wet streaks.
 	if not _wet_lamps.is_empty():
 		set_meta(&"wet_lamps", _wet_lamps)
 	return data
@@ -1002,7 +1002,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		var cars := soft_cars_data()
 		if not cars.is_empty():
 			root.set_meta(&"soft_cars", cars)
-		# ADR-0035: and its street-lamp heads, for the wet streaks (wet_streaks.gd).
+		# ADR-0036: and its street-lamp heads, for the wet streaks (wet_streaks.gd).
 		if not _wet_lamps.is_empty():
 			root.set_meta(&"wet_lamps", _wet_lamps)
 	if merge and not _cancelled():
@@ -14290,7 +14290,7 @@ func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## ADR-0035: this build's street-lamp heads for the wet streaks (wet_streaks.gd), 7 floats each:
+## ADR-0036: this build's street-lamp heads for the wet streaks (wet_streaks.gd), 7 floats each:
 ## head x, y, z, the ground's height under the head, the lamp's colour r, g, b. Only the heads of
 ## the tiles this build owns (the rule `_tree_multimesh` keeps), so a lamp is in one sector's list.
 ## Saved on the root as the "wet_lamps" meta (the whole city's map with --monolithic).

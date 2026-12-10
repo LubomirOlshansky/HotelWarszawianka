@@ -1,4 +1,4 @@
-# ADR-0035: Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points
+# ADR-0036: Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points
 
 - Status: proposed (lands with #1460)
 - Date: 2026-12-10

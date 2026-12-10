@@ -1,5 +1,5 @@
 extends SceneTree
-## ADR-0035: the street lamps' streaks on the wet streets at night (scripts/wet_streaks.gd, one
+## ADR-0036: the street lamps' streaks on the wet streets at night (scripts/wet_streaks.gd, one
 ## MultiMesh fed by every loaded sector's "wet_lamps" meta). This check keeps its bookkeeping and its
 ## bounds right, with no map and no renderer (CI quick):
 ##   1. a sector added twice counts once, and a sector leaving the tree drops its lamps;

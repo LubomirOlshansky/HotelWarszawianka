@@ -8,7 +8,7 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 //
 // v0.9: reflections and rain. Where the pixel is a level surface (its normal, from the
 // neighbours' depths, points up) that the surface map (tools/bake_water.py) calls water
-// or (when wet) standing water on road or paving (ADR-0035), it marches the mirrored view ray up the screen through
+// or (when wet) standing water on road or paving (ADR-0036), it marches the mirrored view ray up the screen through
 // the depth buffer (an orthographic camera: a straight line) and mixes in what it hits:
 // the bridges' dark undersides by day, every lamp, neon sign, signal and car light at
 // night, smeared a little along the ray (rough water, wet asphalt). Steps per pixel
@@ -159,7 +159,7 @@ void fragment() {
 			road = 0.0;
 			paving = 0.0;
 		}
-		// The standing water ground.gdshader draws (ADR-0035: the bake's gutters and dips, the
+		// The standing water ground.gdshader draws (ADR-0036: the bake's gutters and dips, the
 		// same surface sample); damp road around it mirrors nothing (it read as a pale sheet).
 		float puddle = city_standing_water(surf, wetness);
 		// By day the water's mirror is half as strong as in loop 1 (the look loop: the deck's

@@ -14,7 +14,7 @@ shader_type spatial;
 // lamps' light becomes broken columns of reflection on the water instead of pools,
 // and nothing under a bridge deck gets the deck lamps' pools. In the rain (`wetness`,
 // weather.gd) asphalt and paving go darker with a sheen of the sky; standing water (the
-// surface map's G byte on dry land: gutters along the kerbs and a few dips, ADR-0035) lies
+// surface map's G byte on dry land: gutters along the kerbs and a few dips, ADR-0036) lies
 // darker still with rings where the drops land. post.gdshader mirrors what stands on screen
 // into that water, and wet_streaks.gdshader draws each lamp's streak at its mirror point.
 //
@@ -743,10 +743,10 @@ void fragment() {
 		// Loop 3i: the markings (7) lie in the same puddles as the asphalt under them, so a
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
 		// No puddles on a bridge deck (A > 0): they mirrored the lit stays (F's night reel).
-		// ADR-0035: water stands where the bake says (gutters, dips), not in noise blobs; the same
+		// ADR-0036: water stands where the bake says (gutters, dips), not in noise blobs; the same
 		// surface sample as post.gdshader's mirror, so the two agree.
 		puddle = city_standing_water(surf, wetness) * float(any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0)));
-		// Wet asphalt reads near-black between the lights (ADR-0035), paving a little less.
+		// Wet asphalt reads near-black between the lights (ADR-0036), paving a little less.
 		base *= mix(1.0, id == 6 ? 0.72 : 0.85, wetness);
 		base *= 1.0 - 0.55 * puddle;
 		sheen = wetness * (id == 6 ? 0.14 : 0.09) + puddle * 0.32;

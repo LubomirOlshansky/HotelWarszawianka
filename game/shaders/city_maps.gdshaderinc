@@ -64,7 +64,7 @@ vec4 city_surface_at(vec2 xz) {
 	return texture(city_surface, vec3(city_slice_uv(xz, city_surface_map), slot));
 }
 
-// ADR-0035: the rain's standing water on dry land (bake_water.py, the G byte on road and paving
+// ADR-0036: the rain's standing water on dry land (bake_water.py, the G byte on road and paving
 // with no deck over it, clear of water): 0..1 at this surface sample for the street's wetness.
 // The deepest water (a kerb's gutter, a dip) shows first and stays longest as the street dries.
 // Exactly 0 where G holds none, on water (R), under or near a deck (A) and off road and paving (B).
