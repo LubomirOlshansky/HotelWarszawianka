@@ -1318,8 +1318,8 @@ func _napkin_lines() -> void:
 	var line: Array = StoryArc.napkin("padel")
 	_expect(hud.notes.size() == before + 1 and save.intro.has(StoryArc.NAPKIN_KEY + "padel") and save.saves > 0,
 			"padel's first finish: one napkin note, marked and saved (%s)" % [hud.notes.slice(before)])
-	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("2. " + str(line[0])),
-			"the note is in Kuba's hand, line 2 of the napkin: '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
+	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("3. " + str(line[0])),
+			"the note is in Kuba's hand, line 3 of the napkin (padel is chapter 3 since 2026-12-10): '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
 	a.start()
 	a.result = Activity.Result.GOLD
 	a.finish()
