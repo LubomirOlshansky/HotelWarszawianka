@@ -25,8 +25,6 @@ const GAME := "res://main.tscn"
 ## by while a thread loads: the run's --quit-after would end it before the game began. So a frame
 ## spent waiting for a thread waits this long there (about 120 frames a second): `wait_frame`.
 const HEADLESS_WAIT_MS := 8
-## The share of the title's loading bar the scripts' load may fill (main.gd's shares come after).
-const BAR_SHARE := 0.04
 
 ## What main.gd takes over: the title that is on screen, the trap that is running.
 static var title: Title
@@ -77,7 +75,9 @@ func _ready() -> void:
 	Lang.set_code(Lang.resolve(_settings.lang, Lang.launch_locale(args)))
 	title = Title.new()
 	title.process_mode = Node.PROCESS_MODE_ALWAYS  # main.gd pauses the tree while the city builds
-	title.cap = BAR_SHARE
+	# The loading bar's first phase (title.gd `phase`): its share is the time the scripts took last launch.
+	title.plan_settings = _settings  # not persistent under --nosave: nothing written
+	title.phase("scripts")
 	title.language_chosen.connect(_on_language_chosen)
 	# Under the root, not under this scene: the title stays when this scene goes.
 	get_tree().root.add_child.call_deferred(title)
@@ -89,7 +89,10 @@ func _process(_dt: float) -> void:
 	_frames += 1
 	if _failed:
 		return
-	if ResourceLoader.load_threaded_get_status(game) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var at := []
+	if ResourceLoader.load_threaded_get_status(game, at) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if title != null and not at.is_empty():
+			title.within(float(at[0]))
 		wait_frame()
 		return
 	var scene := ResourceLoader.load_threaded_get(game) as PackedScene

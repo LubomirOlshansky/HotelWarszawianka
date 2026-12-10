@@ -14,6 +14,7 @@ extends RefCounted
 ## Main is read untyped (`m`), as dev_harness.gd does, so this script needs nothing of its type.
 
 const Tiers := preload("res://scripts/tiers.gd")
+const Thermal := preload("res://scripts/thermal.gd")
 
 ## Perf thread (2026-11-23): 0.25, not 0.1: at 0.1 a phone at 55 fps (the Samsung A56 at High) read
 ## as heavy all the time and Auto stepped it down; a quarter of the refreshes missed is about 45 fps.
@@ -37,6 +38,42 @@ var _pending_s := -1.0
 ## The device's own level (auto_level's `base`), for `resumed`.
 var _base := -1
 var _gfx_said := false
+
+## Auto's live step down and back up (build 20 T5, A1/A2; F 2026-12-10: "only where we have
+## consistent 20 and lower fps, and step up as well; take the heat in as well"). Auto's level used to
+## change only at the next launch or a resume (above), so a phone Auto started too high played a
+## whole session at 10-20 fps. Now, in play (not under the title or the opening; flying counts):
+## - each second's own fps (frames over the second's wall time) goes into a LIVE_WINDOW-second
+##   window; **down** one level when LIVE_DOWN_SECONDS of those seconds were under LIVE_LOW_FPS. A
+##   hitch or a few slow seconds never does it; only a steady low rate does. A severe heat
+##   (thermal.gd, Android) uses LIVE_HOT_FPS instead: the phone is about to throttle harder.
+## - nothing is judged for LIVE_SETTLE seconds after any level change (the new level's shaders
+##   compile, its first seconds are not its rate);
+## - **up** one level (never above the device's level) after LIVE_UP_AFTER seconds in a row with
+##   at most LIVE_UP_LATE of the refreshes missed and the governor at its top on both sides (the
+##   level has room to spare), and only while the phone is not hot. A level stepped up to that drops
+##   again stays down for the session (`_up_locked`): no back and forth.
+## - only for Auto; a level the player picked is never touched (the heavy note above stays). A held
+##   governor (the bench, the probe, test runs) holds this too.
+## The live steps last the session; what the next launch starts at is still the session verdict's
+## (`_auto_verdict`), which no longer counts a struggle while the phone is hot (a warm phone's
+## slow minutes say nothing about the next cool launch).
+const LIVE_WINDOW := 20
+const LIVE_DOWN_SECONDS := 16
+const LIVE_LOW_FPS := 20.0
+const LIVE_HOT_FPS := 26.0
+const LIVE_SETTLE := 30.0
+const LIVE_UP_AFTER := 120.0
+const LIVE_UP_LATE := 0.02
+var live_steps := 0
+var _live_fps: Array[float] = []
+var _sec_t := 0.0
+var _sec_frames := 0
+var _live_settle := LIVE_SETTLE
+var _calm_up := 0.0
+var _up_locked := false
+var _stepped_up := false
+var heat := Thermal.UNKNOWN
 
 
 ## The launch: the guard's note, and the mark when this launch is at Experimental.
@@ -64,6 +101,11 @@ func _auto_verdict(m: Object) -> void:
 	_auto_done = true
 	var struggled := _auto_heavy > _auto_s * STRUGGLE_SHARE
 	var s: Object = m.settings
+	if struggled and Thermal.hot(heat):
+		# F 2026-12-10 (heat): a struggle on a hot phone does not make the next cool launch start lower.
+		print("quality: Auto at %s struggled while the phone was hot (%s) · not held against the next launch" % [
+				Tiers.NAMES[m.quality], Thermal.name_of(heat)])
+		return
 	if struggled:
 		# Quality audit (2026-12-04): a struggle resets the calm count at Low too, so a phone that
 		# struggles at Low can't climb back to Medium on the calm sessions around it.
@@ -93,7 +135,14 @@ func resumed(m: Object) -> void:
 	if _base < 0 or m.quality_choice != Tiers.AUTO:
 		return
 	var level := auto_level(m, _base)
+	live_steps = 0  # the earned level replaces the live steps of the stretch before the background
+	_up_locked = false
+	_stepped_up = false
+	_live_reset()
 	if level != int(m.auto_quality):
+		var stats: Object = m.get("play_stats")
+		if stats != null:
+			stats.change_why = "resume"
 		print("quality: back from the background, Auto takes %s (was %s)" % [Tiers.NAMES[level], Tiers.NAMES[m.auto_quality]])
 		m.auto_quality = level
 		m._set_quality(Tiers.AUTO)
@@ -144,6 +193,10 @@ func frame(m: Object, dt: float) -> void:
 			_pending_s = -1.0
 			m.settings.quality_pending = false
 			m.settings.save()
+	if m.title == null and not m._opening_on:
+		heat = Thermal.status()
+		if m.quality_choice == Tiers.AUTO:
+			_live_frame(m, dt)
 	if m._wide or m.flying or m.title != null or m._opening_on:
 		return
 	if m.quality_choice == Tiers.AUTO:
@@ -170,6 +223,87 @@ func frame(m: Object, dt: float) -> void:
 	if m.hud != null:
 		m.hud.toast("Jakość %s jest ciężka dla tego urządzenia (%d kl./s)" % [level, fps],
 				"%s is heavy on this device (%d fps) · Settings → Obraz" % [level, fps])
+
+
+## One frame of Auto's live steps: the second's fps is taken when a second has passed.
+func _live_frame(m: Object, dt: float) -> void:
+	if bool(m.governor.get("held")):
+		_live_reset()
+		return
+	_sec_t += dt
+	_sec_frames += 1
+	if _sec_t < 1.0:
+		return
+	var fps := float(_sec_frames) / _sec_t
+	var span := _sec_t
+	_sec_t = 0.0
+	_sec_frames = 0
+	if _live_settle > 0.0:
+		_live_settle -= span
+		return
+	_live_fps.append(fps)
+	if _live_fps.size() > LIVE_WINDOW:
+		_live_fps.pop_front()
+	# Down: a steady low rate over the window, never a dip.
+	var floor_fps := LIVE_HOT_FPS if heat >= Thermal.SEVERE else LIVE_LOW_FPS
+	if int(m.quality) > Tiers.LOW and _live_fps.size() >= LIVE_WINDOW:
+		var slow := 0
+		for f in _live_fps:
+			if f < floor_fps:
+				slow += 1
+		if slow >= LIVE_DOWN_SECONDS:
+			_live_step(m, -1, "%d of the last %d s under %.0f fps%s" % [slow, LIVE_WINDOW, floor_fps,
+					", the phone hot (%s)" % Thermal.name_of(heat) if heat >= Thermal.SEVERE else ""])
+			return
+	# Up: only after a live step down, with room to spare, and not while the phone is hot.
+	if live_steps <= 0 or _up_locked or Thermal.hot(heat):
+		_calm_up = 0.0
+		return
+	var top := int(m.governor.get("gpu")) >= TOP_LEVEL and int(m.governor.get("cpu")) >= TOP_LEVEL
+	if top and float(m.governor.get("late_share")) <= LIVE_UP_LATE:
+		_calm_up += span
+	else:
+		_calm_up = 0.0
+	if _calm_up >= LIVE_UP_AFTER:
+		_live_step(m, 1, "%.0f s calm (%.1f%% of refreshes missed)" % [_calm_up, float(m.governor.get("late_share")) * 100.0])
+
+
+## The governor's top level (governor.gd TOP), read untyped like the rest of main.
+const TOP_LEVEL := 2
+
+
+func _live_step(m: Object, by: int, why: String) -> void:
+	var was := int(m.auto_quality)
+	var level := clampi(was + by, Tiers.LOW, maxi(_base, was) if by > 0 else was)
+	if by > 0 and _base >= 0:
+		level = mini(level, _base)
+	if level == was:
+		_live_reset()
+		return
+	if by < 0:
+		live_steps += 1
+		if _stepped_up:
+			_up_locked = true  # it was stepped up and could not hold it: down for the session
+	else:
+		live_steps -= 1
+		_stepped_up = true
+	print("quality: Auto steps %s live, %s to %s (%s)%s" % ["down" if by < 0 else "up", Tiers.NAMES[was], Tiers.NAMES[level], why,
+			" · no more steps up this session" if _up_locked else ""])
+	var stats: Object = m.get("play_stats")
+	if stats != null:
+		stats.change_why = "live_down" if by < 0 else "live_up"
+	m.auto_quality = level
+	m._set_quality(Tiers.AUTO)
+	_live_reset()
+
+
+## A new start for the window (a level change, a held governor): the new level is judged on its own.
+func _live_reset() -> void:
+	_live_fps.clear()
+	_sec_t = 0.0
+	_sec_frames = 0
+	_live_settle = LIVE_SETTLE
+	_calm_up = 0.0
 
 
 func _arm(m: Object) -> void:
