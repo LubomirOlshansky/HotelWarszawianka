@@ -772,7 +772,7 @@ func _build_kruczk_towers(_site: Dictionary) -> void:
 		var tu := end * (KRT_HALF.x - KRT_TOWER)
 		var wing := KRT_HALF.x - KRT_TOWER
 		var c0 := _o
-		_o = c0 + _a * tu + _b * (KRT_TOWER - hv)
+		_o = c0 + _a * tu + _b * (hv - KRT_TOWER)   # outer face flush with the pier line: the street below runs past it (check_drive)
 		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
 		_pwt_tower(KRT_TOWER, _g, d, false)
 		_o = c0 - _a * (end * KRT_TOWER)
