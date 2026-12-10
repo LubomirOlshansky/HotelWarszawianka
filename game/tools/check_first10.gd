@@ -1371,8 +1371,10 @@ func _win_clock(g: First10, until: float) -> void:
 class ToyHud extends Fakes.Hud:
 	var input_ms := 0
 	var pt := 1.0
-	func set_card_art(_art: Control, _left := false, _below := false) -> void:
-		pass
+	## The real hud parents the art and frees it with the card; the toy has no card, so it frees it.
+	func set_card_art(art: Control, _left := false, _below := false) -> void:
+		if art != null:
+			art.free()
 	func set_card_lead(_i: int) -> void:
 		pass
 	var vehicle_shown := true
