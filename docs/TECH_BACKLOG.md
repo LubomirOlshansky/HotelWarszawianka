@@ -14,7 +14,7 @@ CI and audit. "F" marks what needs F's time or yes.
 | # | Item | Why | Effort | F |
 | --- | --- | --- | --- | --- |
 | 1 | Make `gate` a required check on `main` (TD-43) | today nothing forces green CI before a merge | 5 min | F's click |
-| 2 | Cut a build and run the phone top 20 (`docs/PHONE-CHECK.md` proposal) | 367 lines wait; the last build named is build 11 of 2026-11-15; a regression found later cannot be traced | 0.5 day + 1-2 h | F's phone |
+| 2 | Cut a build and run the phone top 20 (`docs/PHONE-CHECK.md`, F's yes 2026-12-10) | the rest were accepted unseen 2026-12-10; the last build named is build 11 of 2026-11-15; a regression found later cannot be traced | 0.5 day + 1-2 h | F's phone |
 | 3 | In that sitting: Adreno shader link and night bench on the Nothing Phone and A56 (TD-44); benches owed by house types, night plan, traffic cull box | a shader that fails to link draws no buildings; budgets are 40 and 60 fps | in item 2 | F's phones |
 | 4 | Worker check for every site that reads a file (TD-41) | the hang class is guarded by lint, but the run-time check knows one site | 0.5 day | no |
 | 5 | Read the crash crumbs after the build's first week and fix the top places | first real data on where release builds die | ongoing | no |
@@ -69,6 +69,6 @@ TD-21 decided (release engine for testers); night system audit; audit waves 1 an
 ## Waiting on F
 
 1. The `gate` setting (item 1).
-2. Yes or no to the phone top 20, and whether the other lines count as accepted unseen (item 2).
+2. ~~Yes or no to the phone top 20~~ answered 2026-12-10: yes, the other lines are accepted unseen (`docs/archive/phone-check-2026-12-10.md`).
 3. Whether items 6 to 9 and 11 may start (on hold since 2026-11-30).
 4. The walls look default after an A/B on the phone (item 10).

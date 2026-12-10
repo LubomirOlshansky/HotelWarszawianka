@@ -1,2 +1,0 @@
-part: 4
-| 15zzfortzoo220 | Open BENCH and drive past Fort Legionów, then use the helicopter over Słoniarnia, Ptaszarnia, the ape pavilion, Akwarium and Willa Żabińskich. Look by day, at dusk, at 21:00 and at 03:00. Tap all six. | Check the brick arches and warm court wash, the zoo’s different window rhythms and roof silhouettes, the lit public entrances and the sparse windows by the hour. Confirm that all cards open and compare BENCH with the nearby streets. | Landmark row 220 |

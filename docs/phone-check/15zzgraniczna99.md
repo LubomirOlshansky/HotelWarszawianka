@@ -1,2 +1,0 @@
-part: 4
-| 15zzgraniczna99 | With the BENCH card open, drive Grzybowska past the arcade and turn onto Graniczna by the garage. Repeat by day, at dusk, at 21:00 and at 03:00. Tap both blocks and fly over the park court. | Check the twin five-bay projections, the terraced court and the open passage below the gallery. The warm lobby glass should stay lit as flat and stair windows thin out after midnight. Look for duplicate shells, shimmer and frame-time changes with the cards open. | Osiedle Graniczna, row 99 |

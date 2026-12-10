@@ -1,2 +1,0 @@
-part: 5
-| 20zzautoimg1 | iPhone 11 at Auto: `tools/device_run.sh -- --bench`, then drive Rondo ONZ and Marszałkowska by night for 5 minutes; then Settings → Obraz shows `Auto · High` | the bench at or over its floor (`python3 -I tools/check_phone_bench.py` on the log: ≥ 55 fps, 1 % low ≥ 36); the quality line says `Auto→High ×2 (iPhone12,1) · image 896x414`; no `ostry` on the Auto button; the picture reads like High picked by hand | iPhone 11 slowdown fix (thread "Find the iPhone 11 slowdown") |

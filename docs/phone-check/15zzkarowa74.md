@@ -1,2 +1,0 @@
-part: 4
-| 15zzkarowa74 | Open the BENCH card. Look at Karowa 10 from the lower road, then drive the bend past Karowa 31 and 31A. Repeat by day, at dusk, at 21:00 and at 03:00. Fly over both roofs and tap both landmarks. | Check the green-grey ribbons under the flat deck, the cream columns and small attic arches on the bend, and the darker metal glazing on 31A. Lower panes thin out late. The warm entrances and face washes remain visible. The garden pavilion and buildings across Karowa stay separate. Compare frame times in BENCH. | Karowa 10, 31 and 31A, queue #74 |

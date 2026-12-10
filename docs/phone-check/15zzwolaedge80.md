@@ -1,2 +1,0 @@
-part: 4
-| 15zzwolaedge80 | Open the BENCH card and drive Hrubieszowska, Joteyki, Słupecka and Odrzykońska by day, at dusk, at 22:00 and at 03:00. Tap all three sites and fly over their roofs. | Check the silver fins and stepped terraces, the Joteyki entrance and court balconies, and the two pale editorial wings. Watch the office rows thin out, warm flats vary by household, and lobbies and stairwells stay visible. Check the late editorial sign, adjacent roofs and frame times. | Metropoint Office, Pauza Ochota and Słupecka 6, queue #80 |

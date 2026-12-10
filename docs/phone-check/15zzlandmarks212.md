@@ -1,2 +1,0 @@
-part: 4
-| 15zzlandmarks212 | With the BENCH card open, drive Sienna by Warsaw Towers and Słomińskiego by Dworzec Gdański. Repeat by day, at dusk, at 20:00 and at 03:00. Tap both buildings and fly past the office crown. | Check the office ribbons and brick base, the station's tall trackside glass and lit stair cover, the name above the station and the two red roof markers. Watch office floors thin out by the hour and the station's upper windows stay dark. Check both cards and note frame time with BENCH open. | Landmark row 212 |

@@ -1,2 +1,0 @@
-part: 2
-| 20zzrising1 | Settings → Obraz → Kamera → Wznosząca, then drive: town traffic, then flat out down Marszałkowska or Aleje, then a hard stop; swap back to Klasyczna and compare; check the frame rate flat out (iPhone 11, A56) | at a crawl the view is a little steeper than Klasyczna; flat out it rises and widens smoothly (no jump) so the next junction shows well before you reach it; a short brake doesn't drop it; after a stop it settles back in a few seconds; fps flat out stays within a few frames of Klasyczna's | camera and controls plan PR 3 |
