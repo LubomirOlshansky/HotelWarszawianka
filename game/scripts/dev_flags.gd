@@ -437,8 +437,12 @@ var tap_at := Vector2.INF
 var start_weather := 0
 ## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
 var weather_forced := false
+## --weather=drizzle (mzawka, light): the steady light rain (weather.gd M_DRIZZLE), for videos.
+var start_drizzle := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
+## --fog=X: the rain mist's strength (weather.gd `fog`, 0 off, 1 default, up to 2).
+var fog := 1.0
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.
@@ -953,7 +957,12 @@ func parse_with(args: PackedStringArray) -> void:
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
+			start_drizzle = arg.trim_prefix("--weather=").to_lower() in ["drizzle", "mzawka", "light"]
+			if start_drizzle:
+				start_weather = Weather.RAIN
 			weather_forced = true
+		elif arg.begins_with("--fog="):
+			fog = clampf(float(arg.trim_prefix("--fog=")), 0.0, 2.0)
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():

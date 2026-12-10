@@ -52,6 +52,8 @@ uniform float stars = 0.0;
 #include "res://shaders/city_maps.gdshaderinc"
 uniform int reflect_steps = 10;
 uniform float rain = 0.0;
+// Rain mist (weather.gd, proof of concept F 2026-12-10: "fog, the real Warsaw rain vibe"): 0 none.
+uniform float fog = 0.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
 global uniform float daylight;
@@ -221,6 +223,26 @@ void fragment() {
 				}
 			}
 		}
+	}
+	if (fog > 0.0 && texture(depth_tex, SCREEN_UV).r > 0.0) {
+		// Rain mist: thicker the farther a pixel lies below the view's centre (the street more than
+		// a roof, the far side of the screen more than the near), drifting slowly, grey by day and
+		// the low clouds' dark blue by night. By night it carries the street lamps' light a few
+		// metres over the ground (the lamp-light map read back along the view ray), so every lamp
+		// stands in a soft glow and the streets read as lit mist.
+		vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
+		vec3 fwd = -INV_VIEW_MATRIX[2].xyz;
+		vec2 back = -fwd.xz / max(-fwd.y, 0.2);
+		float c0 = linear_depth(vec2(0.5), INV_PROJECTION_MATRIX);
+		float deep = clamp(0.5 + (c - c0) / 80.0, 0.12, 1.0);
+		float drift = value_noise(wp.xz * 0.025 + vec2(TIME * 0.035, TIME * 0.013));
+		float thick = fog * deep * (0.65 + 0.7 * drift);
+		vec3 mist = mix(vec3(0.03, 0.036, 0.05), vec3(0.4, 0.42, 0.45), daylight);
+		// The lamp-light map's colours, as night.gdshaderinc's STREET_WARM and LED.
+		vec2 lm = city_light_at(wp.xz + back * 2.5) * 0.55 + city_light_at(wp.xz + back * 6.0) * 0.45;
+		lm *= 255.0 / 160.0;
+		vec3 glow = (lm.r * vec3(1.0, 0.7, 0.42) + lm.g * vec3(0.62, 0.74, 1.0)) * lights_on;
+		col = mix(col, mist, clamp(thick * 0.4, 0.0, 0.45)) + glow * thick * 0.16;
 	}
 	if (sky_amount > 0.0 && texture(depth_tex, SCREEN_UV).r <= 0.0) {
 		// Nothing drawn here (reversed depth: the far plane is 0): the sky.

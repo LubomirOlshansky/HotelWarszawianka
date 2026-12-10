@@ -294,6 +294,9 @@ var flying := false
 var _wash_on := false
 var building_mat: ShaderMaterial
 var post_mat: ShaderMaterial
+## The rain streaks' drift (Weather.rain_step) and the focus it last moved with.
+var _rain_shift := Vector2.ZERO
+var _rain_focus := Vector3.INF
 var map: Node3D
 
 var style_index := 0
@@ -5206,7 +5209,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
 			tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
-			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
+			weather.set_mode(int(value))  # Changeable, Clear, Rain, Drizzle (kept in settings.weather)
 		"time":
 			tod.set_mode(int(value))
 		"traffic":
@@ -5898,8 +5901,9 @@ func _process(dt: float) -> void:
 	if weather.amount > 0.0:
 		# The rain streaks drift with the view a little (parallax), in image pixels.
 		var px := float(maxi(sv.size.y, 1)) / cam.size
-		var b := cam.global_transform.basis
-		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
+		_rain_shift = Weather.rain_step(_rain_shift, _rain_focus, cam_focus, cam.global_transform.basis, px)
+		post_mat.set_shader_parameter("rain_shift", _rain_shift)
+	_rain_focus = cam_focus
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute

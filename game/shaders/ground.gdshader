@@ -745,7 +745,8 @@ void fragment() {
 		// No puddles on a bridge deck (A > 0): they mirrored the lit stays (F's night reel).
 		// ADR-0036: water stands where the bake says (gutters, dips), not in noise blobs; the same
 		// surface sample as post.gdshader's mirror, so the two agree.
-		puddle = city_standing_water(surf, wetness) * float(any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0)));
+		float hard = float(any(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), id < 0)));
+		puddle = city_standing_water(surf, wetness) * hard;
 		// Wet asphalt reads near-black between the lights (ADR-0036), paving a little less.
 		base *= mix(1.0, id == 6 ? 0.72 : 0.85, wetness);
 		base *= 1.0 - 0.55 * puddle;
@@ -753,15 +754,17 @@ void fragment() {
 		// Standing water carries the low clouds' city glow at night and the grey sky by day: a
 		// dark mirror's tone, never a pale stain.
 		emit += mix(vec3(0.03, 0.038, 0.07), vec3(0.03, 0.034, 0.04), daylight) * puddle;
-		if (all(bvec2(puddle > 0.0, rain > 0.0))) {
-			// Rings grow and fade in 0.9 m cells. Drizzle only activates a share of them.
+		if (all(bvec2(hard > 0.0, rain > 0.0))) {
+			// Rings grow and fade in 0.9 m cells. Drizzle only activates a share of them. Drops land
+			// on the whole wet road and paving (F 2026-12-10: the drops on the water were gone once
+			// the puddles shrank to the gutters), clearest in standing water.
 			vec2 cell = floor(wp / 0.9);
 			vec2 drop = vec2(hash12(cell), hash12(cell + 7.1));
 			vec2 c = (cell + 0.2 + 0.6 * drop) * 0.9;
 			float ph = fract(TIME * 1.3 + hash12(cell + 3.3));
 			float ring = 1.0 - smoothstep(0.0, 0.06, abs(length(wp - c) - ph * 0.42));
 			float active_cell = step(fract(drop.x + drop.y), rain);
-			sheen += ring * active_cell * (1.0 - ph) * puddle * rain * 0.6;
+			sheen += ring * active_cell * (1.0 - ph) * mix(0.45 * wetness, 1.0, puddle) * rain * 0.6;
 		}
 	}
 	vec2 shade_map = city_ao_at(wp);

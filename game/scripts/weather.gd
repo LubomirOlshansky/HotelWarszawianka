@@ -9,9 +9,11 @@ extends Node
 ##           less grip (car.gd), the tyres' hiss (sfx.gd)
 ## Random showers (F 2026-12-05, plan /mnt/project-files/rain-showers/plan.md): the setting
 ## Pogoda · Weather has three modes, Zmienna · Showers (the default: a short shower now and
-## then), Sucho · Dry and Deszcz · Rain. A shower is only a slow envelope on `amount`: a few
-## drops (onset), a build to its peak, a hold with a slow wobble, a fade; the streets stay wet a
-## while after. It never starts while anything the player took is on (`hold`, activities.gd
+## then), Sucho · Dry, Deszcz · Rain and Mżawka · Drizzle (steady light rain, for videos too). A
+## shower is only an envelope on `amount`, the way a Warsaw shower goes (F 2026-12-10: "it starts
+## heavy, then light, and ends"): it sets in hard within seconds (onset), pours a while with a slow
+## wobble (heavy), eases off (ease) into a long drizzle (light), and stops (fade); the streets stay
+## wet through the drizzle and a while after. It never starts while anything the player took is on (`hold`, activities.gd
 ## busy()), and one that is on fades out when something starts. Test runs never schedule one
 ## (dev_flags.gd `showers_auto`), so they repeat; --showers=now|on|off|fast:N, --showers-log.
 ## `state` stays the is-it-raining flag the rest of the game reads (Łuber, umbrellas, analytics),
@@ -25,31 +27,37 @@ signal changed(state: int)
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
 ## The setting's modes (settings_panel.gd WEATHER, settings.gd `weather`).
-enum { M_CHANGEABLE, M_CLEAR, M_RAIN }
+enum { M_CHANGEABLE, M_CLEAR, M_RAIN, M_DRIZZLE }
+## Drizzle's steady amount (light rain: few, thin streaks; the streets still fully wet).
+const DRIZZLE := 0.3
 ## Seconds for the rain to start or stop; the streets dry three times slower.
 const BLEND := 4.0
 ## A shower's phases.
-enum { IDLE, ONSET, BUILD, HOLD, FADE }
-const PHASE_NAMES := ["idle", "onset", "build", "hold", "fade"]
+enum { IDLE, ONSET, HEAVY, EASE, LIGHT, FADE }
+const PHASE_NAMES := ["idle", "onset", "heavy", "ease", "light", "fade"]
 ## Seconds (ranges): the first shower of a drive, then the gaps between them. About one shower
 ## of 3-4 min in every 15-24 min: rain on screen ~15 % of the time.
 const FIRST := Vector2(240.0, 480.0)
 const GAP := Vector2(720.0, 1200.0)
 ## After a hold (an activity) ends with a shower due, it waits a little more.
 const AFTER_HOLD := Vector2(20.0, 45.0)
-const ONSET_S := Vector2(10.0, 16.0)
-const BUILD_S := Vector2(30.0, 50.0)
-const HOLD_S := Vector2(40.0, 90.0)
-const FADE_S := Vector2(40.0, 60.0)
-## How hard: three showers in four are steady (0.4-0.75), one is a downpour (0.8-1).
-const PEAK := Vector2(0.4, 0.75)
-const DOWNPOUR := Vector2(0.8, 1.0)
+const ONSET_S := Vector2(6.0, 10.0)
+const HEAVY_S := Vector2(30.0, 50.0)
+const EASE_S := Vector2(25.0, 40.0)
+const LIGHT_S := Vector2(70.0, 110.0)
+const FADE_S := Vector2(20.0, 35.0)
+## How hard it pours at first: three showers in four are steady (0.6-0.8), one a downpour (0.85-1).
+const PEAK := Vector2(0.6, 0.8)
+const DOWNPOUR := Vector2(0.85, 1.0)
 const DOWNPOUR_SHARE := 0.25
-## The few drops the onset reaches (a share of the peak).
-const ONSET_SHARE := 0.25
-## The hold's wobble: amplitude and period (s).
+## The drizzle after it: this share of the peak, never under LIGHT_MIN (it stays rain).
+const LIGHT_SHARE := 0.3
+const LIGHT_MIN := 0.18
+## The heavy part's wobble: amplitude and period (s); the drizzle wobbles a third as much.
 const WOBBLE := 0.08
 const WOBBLE_PERIOD := 25.0
+## The streets stay at least this wet while it rains at all (heavy, ease, light).
+const WET_RAINING := 0.9
 ## `state` turns Rain above RAIN_ON and back to Clear under RAIN_OFF.
 const RAIN_ON := 0.15
 const RAIN_OFF := 0.08
@@ -67,6 +75,8 @@ var amount := 0.0
 var wet := 0.0
 ## Quality: how many streaks (1 = all).
 var density := 1.0
+## The rain mist's strength (--fog=, 0 off; proof of concept, F 2026-12-10).
+var fog := 1.0
 var tod: Node
 var post: ShaderMaterial
 ## Showers: true when random showers are scheduled (Changeable, in a normal launch or --showers=on).
@@ -92,6 +102,19 @@ var _away_at := -1
 var _wet_held := false
 
 
+## The rain streaks' drift in image pixels (post.gdshader `rain_shift`), moved by how far the view's
+## focus went this frame, seen on screen. It used to be the absolute focus times the zoom: any zoom
+## or turn (the camera easing in as the car stops) multiplied a kilometre-sized number and sent the
+## rain racing across the screen (F 2026-12-10: "when the car stops the rain behaves strangely").
+static func rain_step(shift: Vector2, prev_focus: Vector3, focus: Vector3, basis: Basis, px: float) -> Vector2:
+	if not prev_focus.is_finite():
+		return shift
+	var d := focus - prev_focus
+	if d.length() > 200.0:
+		return shift  # a jump (a teleport, a new start): no streak flies across the screen
+	return shift + Vector2(d.dot(basis.x), -d.dot(basis.y)) * px
+
+
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
 
@@ -101,13 +124,16 @@ static func parse(text: String) -> int:
 func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
+	var f: Variant = flags.get("fog")
+	if f is float:
+		fog = clampf(f, 0.0, 2.0)
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:
 		amount = pinned.x
 		wet = pinned.y
 		state = RAIN if amount > RAIN_ON else CLEAR
-		mode = M_RAIN if state == RAIN else M_CLEAR
+		mode = M_RAIN if amount > 0.5 else (M_DRIZZLE if state == RAIN else M_CLEAR)
 		showers = false
 		phase = IDLE
 		_apply()
@@ -121,9 +147,11 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 			speed = maxf(1.0, float(part.trim_prefix("fast:")))
 		now = now or part == "now"
 	how = "on" if how != "" and how != "off" else how
-	var m: int = clampi(int(settings.get("weather")), 0, 2) if settings != null else M_CHANGEABLE
+	var m: int = clampi(int(settings.get("weather")), 0, 3) if settings != null else M_CHANGEABLE
 	if bool(flags.get("weather_forced")):
 		m = M_RAIN if int(flags.get("start_weather")) == RAIN else M_CLEAR
+		if flags.get("start_drizzle") == true:
+			m = M_DRIZZLE
 	elif how == "off" or (how == "" and not bool(flags.get("showers_auto"))):
 		m = M_CLEAR if m == M_CHANGEABLE else m
 	elif how != "":
@@ -134,11 +162,11 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 		gap = 0.0
 
 
-## The settings row (main.gd `_on_setting`): 0 Changeable, 1 Clear, 2 Rain; kept in the settings.
+## The settings row (main.gd `_on_setting`): 0 Changeable, 1 Clear, 2 Rain, 3 Drizzle; kept.
 func set_mode(m: int) -> void:
 	if _wet_held:
 		return
-	_set_mode(clampi(m, 0, 2), false)
+	_set_mode(clampi(m, 0, 3), false)
 	if _settings != null:
 		_settings.set("weather", mode)
 
@@ -159,7 +187,7 @@ func _set_mode(m: int, instant: bool) -> void:
 		changed.emit(state)
 	else:
 		phase = IDLE
-		set_state(RAIN if mode == M_RAIN else CLEAR, instant)
+		set_state(RAIN if mode in [M_RAIN, M_DRIZZLE] else CLEAR, instant)
 
 
 func set_state(s: int, instant := false) -> void:
@@ -167,8 +195,8 @@ func set_state(s: int, instant := false) -> void:
 		return
 	state = s % NAMES.size()
 	if instant:
-		amount = 1.0 if state == RAIN else 0.0
-		wet = amount
+		amount = _target()
+		wet = 1.0 if state == RAIN else 0.0
 	_apply()
 	changed.emit(state)
 
@@ -211,12 +239,20 @@ func _frame(dt: float) -> void:
 	if showers:
 		_shower(dt * speed)
 		return
-	var target := 1.0 if state == RAIN else 0.0
-	if amount == target and wet == target:
+	var target := _target()
+	var wet_to := 1.0 if state == RAIN else 0.0
+	if amount == target and wet == wet_to:
 		return
 	amount = move_toward(amount, target, dt / BLEND)
-	wet = move_toward(wet, target, dt / (BLEND * (1.0 if target > wet else 3.0)))
+	wet = move_toward(wet, wet_to, dt / (BLEND * (1.0 if wet_to > wet else 3.0)))
 	_apply()
+
+
+## The forced modes' amount: Rain pours, Drizzle drizzles, Clear none.
+func _target() -> float:
+	if state != RAIN:
+		return 0.0
+	return DRIZZLE if mode == M_DRIZZLE else 1.0
 
 
 ## One step of the shower scheduler and its envelope (`dt` already scaled by `speed`).
@@ -241,20 +277,25 @@ func _shower(dt: float) -> void:
 		var s := k * k * (3.0 - 2.0 * k)
 		match phase:
 			ONSET:
-				amount = peak * ONSET_SHARE * k
-			BUILD:
-				amount = lerpf(peak * ONSET_SHARE, peak, s)
-			HOLD:
+				amount = peak * s
+			HEAVY:
 				amount = clampf(peak + WOBBLE * sin(TAU * _pt / WOBBLE_PERIOD) * minf(1.0, _pt / 5.0), 0.05, 1.0)
+			EASE:
+				amount = lerpf(_from, _light(), s)
+			LIGHT:
+				amount = clampf(_light() + WOBBLE / 3.0 * sin(TAU * _pt / WOBBLE_PERIOD) * minf(1.0, _pt / 5.0), 0.05, 1.0)
 			FADE:
 				amount = lerpf(_from, 0.0, s)
 		if k >= 1.0:
 			match phase:
 				ONSET:
-					_start_phase(BUILD, _range(BUILD_S))
-				BUILD:
-					_start_phase(HOLD, _range(HOLD_S))
-				HOLD:
+					_start_phase(HEAVY, _range(HEAVY_S))
+				HEAVY:
+					_from = amount
+					_start_phase(EASE, _range(EASE_S))
+				EASE:
+					_start_phase(LIGHT, _range(LIGHT_S))
+				LIGHT:
 					_from = amount
 					_start_phase(FADE, _range(FADE_S))
 				FADE:
@@ -263,8 +304,10 @@ func _shower(dt: float) -> void:
 					gap = _range(GAP)
 					_log("over, next in %.0f s" % gap)
 	_held = held
-	# the streets follow the rain (a light shower leaves them damp) and dry slowly after it
+	# the streets follow the rain, stay wet through its drizzle and dry slowly after it
 	var wet_to := minf(1.0, amount * 1.8)
+	if phase in [HEAVY, EASE, LIGHT]:
+		wet_to = maxf(wet_to, WET_RAINING)
 	wet = move_toward(wet, wet_to, dt / (WET_IN if wet_to > wet else DRY_OUT))
 	_flip()
 	_apply()
@@ -274,6 +317,11 @@ func _begin() -> void:
 	peak = _range(DOWNPOUR if rng.randf() < DOWNPOUR_SHARE else PEAK)
 	_start_phase(ONSET, _range(ONSET_S))
 	_log("start, peak %.2f" % peak)
+
+
+## The drizzle a shower eases into.
+func _light() -> float:
+	return maxf(peak * LIGHT_SHARE, LIGHT_MIN)
 
 
 func _start_phase(p: int, length: float) -> void:
@@ -314,6 +362,8 @@ func _apply(force := false) -> void:
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
 		post.set_shader_parameter("rain", pow(amount, 0.6) * density)
+		# mist with the rain, a drizzle already misty (a shower's long tail looks its foggiest)
+		post.set_shader_parameter("fog", fog * smoothstep(0.03, 0.3, amount))
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
 
