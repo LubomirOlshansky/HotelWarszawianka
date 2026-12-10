@@ -9387,8 +9387,7 @@ func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vect
 func _build_rail_beds(st) -> void:
 	var bias := _drape_bias
 	_exact_strip = true
-	var starts := rail_phases(Trains.trim_rails(data.get("rails", [])))
-	var n := 0
+	var starts := _rail_starts()
 	for r in Trains.trim_rails(data.get("rails", [])):
 		_dk = int(r.get("dk", -1))
 		var poly := _pts(r["p"])
@@ -9397,14 +9396,33 @@ func _build_rail_beds(st) -> void:
 		_strip(st, poly, 4.6, Y_PATH, Color("#8d8579"))
 		_layer = L_BALLAST
 		_drape_bias = bias
-		_along_start = starts[n]
-		n += 1
+		_along_start = float(starts.get(_rail_id(r["p"]), 0.0))
 		_strip(st, poly, 2.7, Y_PATH, Color("#615b54"))
 	_along_start = 0.0
 	_drape_bias = bias
 	_exact_strip = false
 	_dk = -1
 	_layer = L_GROUND
+
+
+## Each rail polyline's run start (`rail_phases`) by `_rail_id`, from the whole network (the
+## index's rails, which a sector's file only holds a share of), so both city paths and every sector
+## agree whatever the build order. ~3 ms for 261 polylines, once per map.
+var _rail_start_cache := {}
+
+
+func _rail_starts() -> Dictionary:
+	if _rail_start_cache.is_empty():
+		var src: Dictionary = index_data if index_data.has("rails") else data
+		var rails: Array = Trains.trim_rails(src.get("rails", []))
+		var ph := rail_phases(rails)
+		for i in rails.size():
+			_rail_start_cache[_rail_id(rails[i]["p"])] = ph[i]
+	return _rail_start_cache
+
+
+static func _rail_id(p: Array) -> String:
+	return "%.1f,%.1f|%.1f,%.1f|%d" % [p[0], p[1], p[p.size() - 2], p[p.size() - 1], p.size()]
 
 
 ## Where each rail polyline's run starts (`_along_start`), so a track's sleepers run on unbroken
@@ -9451,7 +9469,15 @@ static func rail_phases(rails: Array) -> PackedFloat32Array:
 					done[i] = 1
 					left -= 1
 					break
+	# Only the phase counts: kept under one sleeper step, so street.x stays as small as a polyline's
+	# own length (it was a world coordinate before), full precision on a phone.
+	for i in out.size():
+		out[i] = fposmod(out[i], SLEEPER_STEP)
 	return out
+
+
+## ground.gdshader's sleeper step along street.x (`rail_phases`).
+const SLEEPER_STEP := 0.65
 
 
 static func _rail_key(x: Variant, z: Variant) -> Vector2i:
