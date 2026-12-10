@@ -68,7 +68,7 @@ func _run() -> void:
 func _rules() -> void:
 	var want := {
 		L.TARGET: [true, true, true, true, true, true],
-		L.MAIN: [true, true, true, true, true, true],
+		L.MAIN: [true, false, true, true, true, true],  # off the minimap during a job (one offer model)
 		L.STORY: [true, false, false, true, true, true],
 		L.JOB: [true, false, true, true, false, true],
 		L.PLACE: [true, false, true, false, false, false],
@@ -229,13 +229,14 @@ func _hud() -> void:
 	_expect(st_free > base and st_air == air_base and st_focus == focus_base2,
 			"minimap: the questline badge in free drive (%d over %d), not in the air (%d, %d), not in focus (%d, %d)" % [st_free, base, st_air, air_base, st_focus, focus_base2])
 	markers.clear("stories")
-	# The main line's star: shown in free drive and in focus (dimmed).
+	# The main line's star: shown in free drive, off the minimap in focus (the one offer model, F 2026-12-10:
+	# during a job the minimap shows only the job).
 	markers.put_all("main", MainLine.map_marks(Vector2(-60, 10)))
 	var star_free := await _tris(hud)
 	hud.quest_focus = true
 	var star_focus := await _tris(hud)
 	hud.quest_focus = false
-	_expect(star_free > base and star_focus > focus_base2, "minimap: the main star in free drive (%d) and in focus (%d over %d)" % [star_free, star_focus, focus_base2])
+	_expect(star_free > base and star_focus == focus_base2, "minimap: the main star in free drive (%d), not in focus (%d, %d)" % [star_free, star_focus, focus_base2])
 	markers.clear("main")
 	# The active target: drawn in free drive, in focus and in the air; gone with its mark.
 	markers.put(MapMarkers.ACTIVE_TARGET, L.TARGET, Vector2(50, -20), Color.ORANGE, 0, "target")
