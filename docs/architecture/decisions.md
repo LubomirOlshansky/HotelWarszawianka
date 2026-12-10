@@ -45,7 +45,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0030](decisions/0030-lit-shop-fronts-from-light-map.md) | Lit shop fronts come from the lamp-light map; chain fronts are one MultiMesh a sector | graphics | 2026-12-08 | proposed (lands with #1443) |
 | [ADR-0031](decisions/0031-under-deck-lamps-in-surface-map.md) | The lamps under a viaduct live in the surface map's G byte, read only under a deck | graphics | 2026-12-08 | proposed (lands with #1444) |
 | [ADR-0032](decisions/0032-material-ids-through-flat-varyings.md) | A material id decoded with int() reaches the fragment through a flat varying | graphics | 2026-12-08 | proposed (lands with #1446) |
-| [ADR-0033](decisions/0033-wet-night-car-lights-dark-road.md) | Wet nights: every car's headlights blend soft on wet asphalt, the player's tail lamps cast short brake streaks, and the wet road mirrors mainly in puddles | graphics | 2026-12-10 | proposed (lands with #1448) |
+| [ADR-0033](decisions/0033-wet-night-car-lights-dark-road.md) | Wet nights: every car's headlights blend soft on wet asphalt, every car's tail lamps cast short red streaks, and the wet road mirrors mainly in puddles | graphics | 2026-12-10 | proposed (lands with #1448) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

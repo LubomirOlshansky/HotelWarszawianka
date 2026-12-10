@@ -30,7 +30,8 @@ uniform float small_px = 0.0;
 // The player's road-light mesh uses smooth wet headlights and brake streaks.
 instance uniform bool player_beams = false;
 instance uniform float braking = 0.0;
-// Traffic: the same wet smoothing on the fan ahead, without the player's brake streaks.
+// Traffic: the same wet smoothing on the fan ahead and the same tail streaks, always at
+// cruising length (traffic has no per-car brake state on this mesh).
 instance uniform bool soft_fan = false;
 varying flat float smooth_beam;
 
@@ -38,7 +39,7 @@ void vertex() {
 	// The fan points down local -Z. Behind the lamps, UV.y runs along each 3.6 m
 	// streak. Shorten it to 1.4 m while cruising, with the base held at the lamp.
 	float player = float(player_beams);
-	float tail = player * step(0.0, VERTEX.z);
+	float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);
 	float wet = smoothstep(0.1, 0.6, wetness);
 	smooth_beam = mix(player * wet, 1.0, tail);
 	smooth_beam = max(smooth_beam, float(soft_fan) * wet * step(VERTEX.z, 0.0));
