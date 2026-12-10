@@ -3,7 +3,7 @@ extends "res://scripts/activity.gd"
 ##
 ## Kebab: stands at real places (the mapped kebab places and a few busy corners,
 ## `kebab` pois) glow on the minimap and wear a ring on the road. Pull into one and
-## the vendor hands over an order for a real address 400-1500 m away by road
+## the vendor hands over an order for a real address 600-1,800 m away by road
 ## (sometimes across the river, "basically the centre"). There is no hard clock: a
 ## heat meter (the steam over the kebab) fades as you drive, the tip goes with the
 ## heat, nights pay more. The customer waits at the door and says how it arrived.
@@ -40,6 +40,7 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 
 const KEBAB_COLOUR := Color("#ff8a3d")
 const SLOIK_COLOUR := Color("#4fd8c4")
@@ -54,12 +55,14 @@ const ARRIVE_SPEED := StopAssist.STOP_SPEED
 ## back to the customer still standing in the ring six times, and every beat of the guide waited.
 const RESULT_LIFE := 12.0
 const RESULT_OFF := 25.0
-const ORDER_MIN := 400.0
-const ORDER_MAX := 1500.0
-## Across the river it is "basically the centre": the customer's word, not the map's.
-## (Rondo Dmowskiego to the Saska Kępa streets is 3-3.9 km by road, round by Rondo
-## Waszyngtona just off the map.)
-const ACROSS_MAX := 3600.0
+## Discover jobs PR 2 (F 2026-12-10: "not 4 km through who knows what"): 600-1,800 m by road, about
+## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
+const ORDER_MIN := 600.0
+const ORDER_MAX := 1800.0
+## Across the river it is "basically the centre": the customer's word, not the map's. At most
+## 2.2 km now, so only the stands near a bridge find a door over the river (was 3.6 km: Rondo
+## Dmowskiego to the Saska Kępa streets round by Rondo Waszyngtona).
+const ACROSS_MAX := 2200.0
 const JARS := 6
 ## Słoiki pay (the designer pass, 2026-11-01, docs/design/pay-tables.md): a fare plus a sum per
 ## jar that arrives whole (was 50 + 35 a jar: about twice a kebab's złoty a minute).
@@ -86,6 +89,9 @@ const STANDS_PATH := "res://data/kebab_stands.json"
 const CLOSED_R := 30.0
 ## The stands file this game reads (checks set "" for the map's stands all open).
 var stands_path := STANDS_PATH
+## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
+## map's sites; `_pick_address` prefers the doors reached through the modelled city.
+var places: JobPlaces = JobPlaces.new()
 ## First hour, step 1 (the spec "First hour for the beta", 2026-11-15): the guided first order is a
 ## lure, not a duty. It goes back to the stand quietly (one toast, no red card, the stand keeps the
 ## short order: `drop_quiet`) on the ✕, on NOT NOW, or once the car has come no closer to the door
@@ -307,6 +313,11 @@ func setup(world: Node3D) -> void:
 		_add_station(GDANSKI, world)
 	_world = world
 	_stand_mesh = stand_mesh
+	var tp := Time.get_ticks_usec()
+	if map != null and "landmark_info" in map:
+		places.build(map.landmark_info, graph)
+	print("jobs: well-built roads from %d sites in %d ms" % [map.landmark_info.size() if map != null and "landmark_info" in map else 0,
+			(Time.get_ticks_usec() - tp) / 1000])
 	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
 	_name_zaglebie()
@@ -1060,6 +1071,10 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 			list[k] = list[j]
 			list[j] = t
 	var best: Dictionary = {}
+	# Discover jobs PR 2: up to JobPlaces.POOL fitting doors, then one of the best TOP by how well
+	# built the way there is and the door's street (job_places.gd); without the sites, the first fits.
+	var scored := aim <= 0.0 and places.ready
+	var pool: Array = []
 	for a in list.slice(0, 400 if aim > 0.0 else 80):
 		var hit := graph.snap(a["door"], 30.0)
 		if hit.is_empty():
@@ -1086,10 +1101,26 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		out["s"] = hit[2]
 		out["reached"] = reached
 		out["finish"] = last
+		if scored:
+			var share := 0.0
+			if reached and hit[0] == e and float(hit[2]) >= s:
+				share = places.e_built[e] / maxf(graph.e_len[e], 0.01)
+			elif reached:
+				share = places.trip_share(graph, dist, e, s, graph.e_a[hit[0]], hit[0], hit[2])
+			else:
+				share = places.trip_share(graph, dist, e, s, last)
+			out["built"] = share
+			pool.append([JobPlaces.score(share, places.detail(door)), out])
+			if pool.size() >= JobPlaces.POOL:
+				break
+			continue
 		if aim <= 0.0:
 			return out
 		if best.is_empty() or absf(road - aim) < absf(float(best["road"]) - aim):
 			best = out
+	if scored and not pool.is_empty():
+		pool.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+		return pool[rng.randi() % mini(JobPlaces.TOP, pool.size())][1]
 	return best
 
 

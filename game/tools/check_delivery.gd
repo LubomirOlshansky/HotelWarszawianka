@@ -17,7 +17,11 @@ extends SceneTree
 ##      placed and open, a closed stand's ring is hidden, at least MIN_OPEN stands stay open and the
 ##      guided first order's stand is one of them; each new stand's kiosk stands clear of the lanes
 ##      (KIOSK_LANE m), outside every building's outline and KIOSK_CLEAR m from every lamp, bench,
-##      bin, advertising column and shelter of the map (the map's solids by its kiosk).
+##      bin, advertising column and shelter of the map (the map's solids by its kiosk);
+##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
+##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
+##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
+##      than the same picks with no scoring, and a pick costs under PICK_MS (the median).
 ## Prints "check_delivery: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_delivery.gd [-- --verbose]
 
@@ -25,6 +29,9 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
+const Rides := preload("res://scripts/rides.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
@@ -32,6 +39,10 @@ const MIN_OPEN := 20
 ## KIOSK_CLEAR m.
 const KIOSK_LANE := 3.0
 const KIOSK_CLEAR := 1.6
+const ORDERS_PER_STAND := 10
+const RIDES := 60
+const MIN_BUILT := 0.7
+const PICK_MS := 25.0
 
 var problems: Array[String] = []
 var verbose := false
@@ -90,6 +101,7 @@ func _run() -> void:
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
+	summary["built"] = _check_built(jobs, graph, data)
 	jobs.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
@@ -282,3 +294,95 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## 6. The picks through the modelled city (job_places.gd), against the same picks unscored.
+func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
+	var bm := Fakes.BuilderMap.new()
+	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
+	bm._roof_x0 = float(bounds[0])
+	bm._roof_z0 = float(bounds[1])
+	bm._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / bm.ROOF_CELL)
+	bm._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / bm.ROOF_CELL)
+	var marks = Landmarks.new(bm, data)
+	var t0 := Time.get_ticks_usec()
+	jobs.places.build(marks.info, graph)
+	var build_ms := (Time.get_ticks_usec() - t0) / 1000
+	bm.free()
+	_expect(jobs.places.ready, "the well-built grid has no sites")
+	var stands: Array = jobs.get("_stands")
+	var shares: Array[float] = []
+	var plain: Array[float] = []
+	var times: Array[float] = []
+	var raw_times: Array[float] = []
+	var out_of_band := 0
+	for i in stands.size():
+		if not jobs.stand_open(i):
+			continue
+		var s: Dictionary = stands[i]
+		var from := Vector2(s["ring"].x, s["ring"].z)
+		for n in ORDERS_PER_STAND:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = n * 7907 + i * 131 + 3
+			var t1 := Time.get_ticks_usec()
+			var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+					func(_a: Dictionary) -> bool: return true)
+			times.append(float(Time.get_ticks_usec() - t1) / 1000.0)
+			if pick.is_empty():
+				continue
+			var road: float = pick["road"]
+			if road < Jobs.ORDER_MIN or road > Jobs.ORDER_MAX:
+				out_of_band += 1
+			shares.append(float(pick["built"]))
+			# The same order with no scoring: the first door that fits, as before PR 2.
+			jobs.places.ready = false
+			rng.seed = n * 7907 + i * 131 + 3
+			var t2 := Time.get_ticks_usec()
+			var raw: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+					func(_a: Dictionary) -> bool: return true)
+			raw_times.append(float(Time.get_ticks_usec() - t2) / 1000.0)
+			jobs.places.ready = true
+			if not raw.is_empty():
+				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+				plain.append(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])) \
+						if bool(raw["reached"]) else 0.0)
+	_expect(out_of_band == 0, "%d kebab orders outside %d-%d m" % [out_of_band, Jobs.ORDER_MIN, Jobs.ORDER_MAX])
+	var med := _median(shares)
+	var med_plain := _median(plain)
+	_expect(med >= MIN_BUILT, "kebab orders: the way passes modelled sites for a median %d %% (want %d %%)" % [roundi(med * 100.0), roundi(MIN_BUILT * 100.0)])
+	_expect(med > med_plain, "kebab orders: scored %d %% is no better than unscored %d %%" % [roundi(med * 100.0), roundi(med_plain * 100.0)])
+	_expect(_median(times) < PICK_MS, "a scored pick takes a median %.1f ms (want under %.0f)" % [_median(times), PICK_MS])
+	# ŁUBER: rides from doors in the modelled centre, in the ride's band.
+	var ride_shares: Array[float] = []
+	var ride_out := 0
+	var addrs: Array = jobs.get("_addresses")
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 17
+	var tries := 0
+	while ride_shares.size() < RIDES and tries < RIDES * 4:
+		tries += 1
+		var a: Dictionary = addrs[rng2.randi() % addrs.size()]
+		if jobs.places.detail(a["door"]) < 0.5:
+			continue
+		var hit := graph.snap(a["door"], 30.0, Vector2.ZERO, true)
+		if hit.is_empty():
+			continue
+		var pick: Dictionary = jobs.call("_pick_address", hit[0], hit[2], a["door"], Rides.RIDE_MIN, Rides.RIDE_MAX, rng2,
+				func(b: Dictionary) -> bool: return b["d"] != "praga")
+		if pick.is_empty():
+			continue
+		if float(pick["road"]) < Rides.RIDE_MIN or float(pick["road"]) > Rides.RIDE_MAX:
+			ride_out += 1
+		ride_shares.append(float(pick["built"]))
+	_expect(ride_out == 0, "%d rides outside %d-%d m" % [ride_out, Rides.RIDE_MIN, Rides.RIDE_MAX])
+	_expect(_median(ride_shares) >= MIN_BUILT, "rides: the way passes modelled sites for a median %d %%" % roundi(_median(ride_shares) * 100.0))
+	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f); rides %d, built %d %%" % [marks.info.size(), build_ms,
+			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
+
+
+static func _median(v: Array[float]) -> float:
+	if v.is_empty():
+		return 0.0
+	var c := v.duplicate()
+	c.sort()
+	return c[c.size() / 2]
