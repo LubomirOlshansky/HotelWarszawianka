@@ -10,7 +10,7 @@
 - fixed (build 20 map row M2): the WARSZAWA OCHOTA letters stood on a frame on the deck along the tracks; they are now on the hall's camera-facing glass wall (spec ochota.md).
 - found: Ochota's deck and hall sit at track level under the Aleje's retaining wall (the street is higher); the bank and platforms are the railway thread's (PLAN T6 split).
 - found: a building mapped on the water with any other name would still fall back to a building; the check names the boat kinds only.
-- phone check: none needed beyond the usual look; the barges add no material or draw call (same barge builder).
+- phone check: 21zzbarges1 (the two hulls from the river and the heli, the sauna houseboat, the Ochota hall without a gantry through it).
 
 ## Roadmap
 - v1.0 checklist: "Beta feedback build 20 fixes" (map rows M5 and M2 of /mnt/project-files/build20-feedback/PLAN.md v3)
