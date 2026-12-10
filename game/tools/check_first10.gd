@@ -1248,13 +1248,21 @@ func _first_win_v2() -> void:
 	w = r["w"]
 	w.intro[First10.FIRST_WIN_KEY] = "paid"
 	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
+	var toy_riv := ToyRivals.new()
+	g.rivals = toy_riv
 	_win_clock(g, 30.0)
 	g.later_choice()
+	_win_clock(g, 30.0 + 1.0)
+	_expect(toy_riv.guide_hold, "in the seconds before Halina's offer no rival's own prompt takes her slot (review)")
 	_win_clock(g, 30.0 + First10.LATER_DELAY + 1.0)
 	_expect(g._choice_up and hud.card != "", "Halina's offer is up %.0f s after the NOT NOW, call gate shut (A07)" % (First10.LATER_DELAY + 1.0))
+	_expect(toy_riv.guide_hold, "and while it is up")
 	_expect(hud.buttons == 1 and hud.card_close() == 1, "one offer: START RACE and the ✕ (B20-7), %d buttons" % hud.buttons)
 	hud.press_card_close()
 	_expect(not g._choice_up and int(w.intro.get("choice_pick", 0)) == First10.CHOICE_PICKS.size(), "its ✕ is JUST DRIVE, saved once")
+	_win_clock(g, 40.0)
+	_expect(not toy_riv.guide_hold, "answered: the rivals' prompts come again")
+	toy_riv.free()
 	_expect(First10.choice_index(2, false) == 2 and First10.choice_close(false) == First10.CHOICE_CLOSE, "the guide's card keeps its four answers")
 	_win_free(r)
 	# The rivals' prompts wait for Kebabulo's answer.
@@ -1275,6 +1283,31 @@ func _first_win_v2() -> void:
 	tk.free()
 	_win_free(r)
 	_summary.append("first win v2")
+
+
+## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
+class ToyRivals extends Node:
+	var guide_hold := false
+	var first_result := ""
+	var state := 0
+	func busy() -> bool:
+		return false
+	func raced() -> bool:
+		return false
+	func first_waiting() -> bool:
+		return false
+	func first_stopped() -> bool:
+		return false
+	func call_first(_name := "", _prompt := true) -> bool:
+		return false
+	func first_route_m() -> float:
+		return -1.0
+	func first_decline() -> void:
+		pass
+	func call_out(_i: int) -> Vector2:
+		return Vector2.INF
+	func index_of(_name: String) -> int:
+		return 0
 
 
 ## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).

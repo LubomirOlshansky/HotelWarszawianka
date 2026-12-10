@@ -865,7 +865,10 @@ func tick() -> void:
 			_later_due = false
 		else:
 			_fire("choice")  # waits while calls may not ring (hud.gd `call_ok`): tried again next tick
-	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered())
+	# Halina's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
+	# its LATER_DELAY s took her slot: call_first and call_out refuse a PROMPT, so START RACE did nothing).
+	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
+			or (not guide and (_later_due or _choice_pending or _choice_up)))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending and (t - _choice_wait_t > CHOICE_HALINA_WAIT or rivals == null or rivals.first_stopped() or not rivals.first_waiting()):

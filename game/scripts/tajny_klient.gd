@@ -544,7 +544,17 @@ func call_now() -> bool:
 	if not ring():
 		return false
 	_due = INF
+	_win_waited = false  # the first win's call is this one (bug hunt review: it stayed armed and rang over the answer)
+	_win_ring_at = INF
 	_beat("call", "list")
+	return true
+
+
+## His call's own clock (`_idle_tick`) does not wait the friends' call gap (messages.gd `call_ok`: 300 s
+## after a turned-down call, pacing.json calls.decline_gap): his "I'll ring later" (RETRY) and "in a
+## minute" (RETRY_MISSED) are his own promise, and the gap made both ~5 min (review of the first win v2).
+## The offer pacing (the settle, the spacing, the quiet after a run) still holds him: `free_now`.
+func _call_gate() -> bool:
 	return true
 
 

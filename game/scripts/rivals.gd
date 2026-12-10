@@ -810,6 +810,7 @@ func rung_open(i: int) -> bool:
 ## down and go.
 func start_race(i: int, finish := {}) -> void:
 	_end_as = ""
+	var from_out := i == called_out  # driven into her called-out ring: she lines up beside the car too
 	end_call_out()
 	_marker(false)
 	_release_seba()
@@ -820,7 +821,7 @@ func start_race(i: int, finish := {}) -> void:
 	first_race = i == _caller
 	_caller = -1
 	var d = _drivers[i]
-	if first_race:
+	if first_race or from_out:
 		_grid_beside(d)
 	var t0 := Time.get_ticks_usec()
 	_card_offer = ""
@@ -1591,14 +1592,13 @@ func _say(i: int, pl: String, en: String, seconds: float) -> void:
 	_said[i] = _stage_t
 
 
-## The rival the player deals with now: racing (the challenge, the countdown, the race), rolling up
-## for the first race or waiting called out; -1 for none. Pure (the check).
-static func dot_rival(st: int, racer: int, caller: int, out: int) -> int:
+## The rival the player deals with now: racing (the challenge, the countdown, the race) or rolling up
+## for the first race; -1 for none. Not one waiting called out (its ring has the arrow, and it can wait
+## through another quest's race, whose dots it would overwrite). Pure (the check).
+static func dot_rival(st: int, racer: int, caller: int) -> int:
 	if racer >= 0 and st in [State.CHALLENGE, State.COUNTDOWN, State.RACE]:
 		return racer
-	if caller >= 0:
-		return caller
-	return out
+	return caller
 
 
 ## That rival on the minimap as a quest dot (hud.gd `set_quest_dots`: bigger, pinned to the rim when
@@ -1608,7 +1608,7 @@ static func dot_rival(st: int, racer: int, caller: int, out: int) -> int:
 func _rival_dot() -> void:
 	if hud == null or not hud.has_method("set_quest_dots"):
 		return
-	var i := dot_rival(state, rival, _caller, called_out)
+	var i := dot_rival(state, rival, _caller)
 	if i >= 0 and i < _drivers.size():
 		var d = _drivers[i]
 		hud.set_quest_dots(PackedVector2Array([Vector2(d.pos.x, d.pos.z)]), PackedColorArray([RIVALS[i]["colour"]]))
@@ -1840,6 +1840,8 @@ func call_first(name := "Pani Halina", prompt := true) -> bool:
 	return true
 
 
+## Also a rival called out (`call_out`, START RACE's ring): the car stopped in her ring, beside or behind
+## her, and she would plan from her own lane.
 ## B20-9 (F 2026-12-08: at START she U-turned and the player reached the finish ~1 km ahead): the
 ## first race's rival stood where she had rolled up, behind the car, often on the edge before the
 ## car's (`_behind`), and planned the race from there. Now she lines up beside the car before the
@@ -1861,12 +1863,14 @@ func _grid_beside(d) -> bool:
 
 ## Where the first race's rival lines up for a car at (e, lane, s): [edge, lane, s], the same edge (so
 ## the same way and the same road to plan from), the next lane level with the car, or GRID_AHEAD m
-## ahead in its own lane on a one-lane edge (kept on the edge). Pure: check_rivals.gd.
+## ahead in its own lane on a one-lane edge, behind the car when the edge ends first. Pure: check_rivals.gd.
 static func grid_spot(graph: LaneGraph, e: int, lane: int, s: float) -> Array:
 	var n: int = graph.e_lanes[e]
 	if n > 1:
 		return [e, lane + 1 if lane + 1 < n else lane - 1, s]
-	return [e, lane, minf(s + GRID_AHEAD, maxf(s, graph.e_s1[e] - 1.0))]
+	if s + GRID_AHEAD <= graph.e_s1[e] - 1.0:
+		return [e, lane, s + GRID_AHEAD]
+	return [e, lane, maxf(graph.e_s0[e] + 1.0, s - GRID_AHEAD)]  # no room ahead: behind the car
 
 
 ## PT-8: a lane point about `back` m behind the car, on a lane within FIRST_SNAP m that runs the

@@ -965,7 +965,8 @@ func _f_first() -> void:
 	var cp := Vector2(_car.global_position.x, _car.global_position.z)
 	var hit := _graph.snap(cp, Rivals.FIRST_SNAP, Vector2(-sin(_car.rotation.y), -cos(_car.rotation.y)), true)
 	var hd = _rv._drivers[HALINA]
-	_ok(not hit.is_empty() and hd.edge == int(hit[0]) and absf(hd.s - float(hit[2])) <= Rivals.GRID_AHEAD + 0.5,
+	_ok(not hit.is_empty() and hd.edge == int(hit[0]) and absf(hd.s - float(hit[2])) <= Rivals.GRID_AHEAD + 0.5
+			and (hd.lane != int(hit[1]) or absf(hd.s - float(hit[2])) >= Rivals.GRID_AHEAD - 0.5),
 			"the first race's grid: Halina on the car's edge %s beside it (edge %d, %.0f m apart along it)" % [hit.slice(0, 1), hd.edge, absf(hd.s - float(hit[2])) if not hit.is_empty() else -1.0])
 	_ok(not _rv.first_waiting() and not _rv.calling(), "she is no longer rolling up")
 	_ok(_reach(3, 400), "the countdown")
@@ -1500,11 +1501,12 @@ func _q_first_v2() -> void:
 	var s1 := _graph.e_s0[one] + 5.0
 	_eq(Rivals.grid_spot(_graph, one, 0, s1), [one, 0, s1 + Rivals.GRID_AHEAD], "one lane: GRID_AHEAD m ahead in it")
 	var end := _graph.e_s1[one] - 0.5
-	_ok(float(Rivals.grid_spot(_graph, one, 0, end)[2]) <= _graph.e_s1[one], "and never off the edge's end")
-	_eq(Rivals.dot_rival(Rivals.State.RACE, 2, -1, -1), 2, "racing: the race's rival is the dot")
-	_eq(Rivals.dot_rival(Rivals.State.CRUISE, 2, -1, -1), -1, "cruising: none (the dots belong to other quests)")
-	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, 0, -1), 0, "rolling up: the caller")
-	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, -1, 3), 3, "called out: the one waiting")
+	var at_end := Rivals.grid_spot(_graph, one, 0, end)
+	_ok(float(at_end[2]) <= _graph.e_s1[one] and absf(float(at_end[2]) - end) >= Rivals.GRID_AHEAD - 0.5,
+			"at an edge's end: behind the car, never on it (%.1f vs %.1f)" % [float(at_end[2]), end])
+	_eq(Rivals.dot_rival(Rivals.State.RACE, 2, -1), 2, "racing: the race's rival is the dot")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, 2, -1), -1, "cruising: none (the dots belong to other quests)")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, 0), 0, "rolling up: the caller")
 
 
 func _k_prompt() -> void:

@@ -648,7 +648,7 @@ func _first_call() -> void:
 	own_free[0] = true
 	_tick_tajny(t, 1.0)
 	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
-	_expect(Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
+	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
 	# The ring runs out: not an answer.
 	t.phase = Tajny.Phase.IDLE
 	t._refused(true)
@@ -662,6 +662,21 @@ func _first_call() -> void:
 	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
 	t._refused(false)
 	_expect(later[0] == 1, "the racer's offer comes once")
+	# His retry rings when due, driving, though the friends' call gap (300 s after a no) is shut.
+	t.phase = Tajny.Phase.IDLE
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	pacing_free[0] = true
+	hud.calls_ok = false
+	_tick_tajny(t, Tajny.RETRY + 2.0)
+	_expect(t.phase == Tajny.Phase.RING, "his \"I'll ring later\" rings at RETRY s of driving, not behind the 300 s call gap (review)")
+	# QUESTS rings him during the first win's wait: the armed call goes with it.
+	t.phase = Tajny.Phase.IDLE
+	t._win_ring_at = t._played + 5.0
+	_expect(t.call_now() and t._win_ring_at == INF, "a call from QUESTS takes the first win's call with it")
+	t.phase = Tajny.Phase.IDLE
+	t._due = INF
+	_tick_tajny(t, 8.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "and it does not ring again over the answer")
 	var soft := t.w("retry")
 	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
 	t.free()

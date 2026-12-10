@@ -1564,8 +1564,9 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand.
-			var next := index == 1 and job == Job.KEBAB and _delivered
+			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand (not on the
+			# first delivery's card, which has none: `result_buttons`).
+			var next := index == 1 and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
 			finish()
 			if next:
 				point_next_stand()
@@ -1586,7 +1587,7 @@ func primary() -> bool:
 
 
 func secondary() -> bool:
-	if stage == Stage.ORDER or (stage == Stage.RESULT and _delivered and job == Job.KEBAB):
+	if stage == Stage.ORDER or (stage == Stage.RESULT and _delivered and job == Job.KEBAB and not bool(_order.get("first", false))):
 		_key(1)
 		return true
 	return false
