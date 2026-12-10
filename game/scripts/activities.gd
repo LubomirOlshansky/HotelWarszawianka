@@ -23,8 +23,8 @@ extends RefCounted
 ##     job's), each joined activity's `request_up`;
 ##   - `holds_calls(a)`: another activity's run holds the rescue calls (its `rescue_calls`), or one of
 ##     main.gd's own holds does (`hold_calls`, `release_calls`: the phone bench, a boat ride, with the
-##     same values), each joined activity's `calls_held`; `call_on_pill(a)`: another activity's call
-##     waits on the context button (the rescue line's WEZWANIE), each joined activity's
+##     same values), each joined activity's `calls_held`; `call_on_pill(a)`: the rescue line's call
+##     rings (in the call card since the one offer slot), each joined activity's
 ##     `call_waiting`; `rescue_busy(a)`: the rescue line's card or run is up (the ride app, the
 ##     deliveries and the trend job ask it, as they asked missions.gd by name before);
 ##   - `my_turn(a)`: TD-3's variety (F 2026-11-15): the activity whose phone rang last (`on_ring`) does
@@ -218,9 +218,9 @@ func _blocking_activity(a: Activity) -> Activity:
 
 ## `o`'s call rings in the one offer slot (offer_slot.gd, F 2026-12-10): nobody else starts or phones
 ## while it does, whatever their own test for the world says (the EV tow's skips the card test).
-## The rescue line's ring on the context button is left to `call_fresh` until it rings in the slot too.
+## The rescue line's call rings there too (PR 2: no longer on the context button).
 func _rings_in_slot(o: Activity) -> bool:
-	return o.phase == Activity.Phase.RING and not o.pill_call
+	return o.phase == Activity.Phase.RING
 
 
 ## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): never while another activity holds

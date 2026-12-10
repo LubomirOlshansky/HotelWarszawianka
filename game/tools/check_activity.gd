@@ -41,8 +41,7 @@ extends SceneTree
 ##   time (`finished`);
 ## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
 ##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
-##   in the slot holds every other activity, its own test for the world or not; the rescue line's ring on
-##   its button does not (yet); a call that rang out goes to the phone's inbox, one per activity, for
+##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per activity, for
 ##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
 ##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
@@ -1442,7 +1441,7 @@ func _pacer_rules() -> void:
 	root.add_child(calls)
 	d.add(calls)
 	calls.put(Activity.Phase.RING)
-	_expect(d.may_start(a), "the rescue call ringing on the button: the director holds nobody (main.gd's `call_on_pill` does)")
+	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call ringing in the call card holds every other activity (one offer slot)")
 	calls.put(Activity.Phase.OFFER)
 	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call's card is up: no other activity may start")
 	calls.put(Activity.Phase.RUN)
@@ -1533,7 +1532,7 @@ func _offer_slot() -> void:
 	hud.press(1)
 	_expect(a.idle() and d.may_start(b), "slot: the call turned down, the slot is free")
 	r.put(Activity.Phase.RING)
-	_expect(d.may_start(b), "slot: the rescue line's ring on its button holds nobody yet (PR 2 moves it into the slot)")
+	_expect(not d.may_start(b) and not d.may_start(a), "slot: the rescue line's call rings in the slot too: it holds the others")
 	r.put(Activity.Phase.IDLE)
 	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
 	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")

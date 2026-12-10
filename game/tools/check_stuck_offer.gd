@@ -15,9 +15,10 @@ extends SceneTree
 ##   pill     the real HUD's context button (PT-23): POMOC DROGOWA takes it from the ride app's
 ##            ŁUBER (up whenever a ride could be taken) and from KASETA, never from a rescue
 ##            call; ŁUBER can't take it back while the offer is up, and can once it goes
-##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car's POMOC DROGOWA takes the button
-##            from a ringing call (the ranks above stay), WEZWANIE comes back when the offer goes
-##            and when it is pressed; with no call ringing the button is left free
+##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car gets POMOC DROGOWA with a rescue
+##            call ringing, and the button is left free when the offer goes or is pressed; since the
+##            one offer slot (F 2026-12-10) no offer is ever put on the button: missions.gd never
+##            calls show_pill, and stuck_offer.gd never puts WEZWANIE back
 ## Exits 1 on a problem.
 ##
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_offer.gd
@@ -215,7 +216,7 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 			seen += 1
 			if not rank.has(owner):
 				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
-	if seen < 9:
+	if seen < 7:
 		out.append("only %d show_pill calls found: the scan is broken" % seen)
 	var sh_src := FileAccess.get_file_as_string("res://scripts/shisha.gd")
 	var at := sh_src.find("\nfunc ring(")
@@ -255,27 +256,26 @@ func _call_part() -> void:
 	root.add_child(car)
 	var offer := StuckOffer.new(hud)
 	var fails: Array[String] = []
-	hud.show_pill("WEZWANIE", "rescue call")
 	car.stalled = Car.STALL_TIME + 0.5
 	offer.frame(true, car, true, 1)
 	if not hud.pill_shown("unstuck"):
-		fails.append("a stalled car got no POMOC DROGOWA over a ringing call")
+		fails.append("a stalled car got no POMOC DROGOWA with a call ringing")
 	car.stalled = 0.0
 	offer.frame(false, car, true, 2)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back when the offer went")
+	if not hud.pill_free():
+		fails.append("the button was not left free when the offer went (a call ringing)")
 	car.stalled = Car.STALL_TIME + 0.5
 	offer.frame(true, car, true, 3)
 	offer.pressed(true)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back after the tow was pressed")
-	hud.hide_pill()
-	offer.frame(true, car, false, 4)
-	offer.pressed(false)
 	if not hud.pill_free():
-		fails.append("the button was not left free after a tow with no call")
+		fails.append("the button was not left free after the tow was pressed (a call ringing)")
+	# One offer slot (F 2026-12-10): no offer on the context button, only actions.
+	for f: String in ["missions.gd", "stuck_offer.gd"]:
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		if src.contains("show_pill(\"WEZWANIE\"") or (f == "missions.gd" and src.contains("show_pill(")):
+			fails.append("%s puts the rescue call on the context button again (it rings in the call card)" % f)
 	car.queue_free()
 	hud.queue_free()
 	if not fails.is_empty():
 		_problems += 1
-	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow takes a ringing call's button and gives it back"])
+	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow with a call ringing; no offer on the button"])
