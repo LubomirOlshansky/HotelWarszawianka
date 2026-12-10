@@ -60,7 +60,7 @@ jobs:
           python3 -I tools/ci_tier.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             set -o pipefail
-            git diff --name-only HEAD^1 HEAD | python3 -I tools/ci_tier.py --stdin --github-output | tee -a "$GITHUB_STEP_SUMMARY"
+            git diff --name-only HEAD^1 HEAD | python3 -I tools/ci_tier.py --stdin --base=HEAD^1 --github-output | tee -a "$GITHUB_STEP_SUMMARY"
           else
             set -o pipefail
             python3 -I tools/ci_tier.py --full --github-output | tee -a "$GITHUB_STEP_SUMMARY"
@@ -346,5 +346,11 @@ jobs:
           echo "tier=${{ needs.tier.result }} quick=${{ needs.quick.result }} map-setup=${{ needs.map-setup.result }} map=${{ needs.map.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.tier.result != 'success' }}" = "true" ]; then
             echo "::error::a job of the ${{ needs.tier.outputs.tier }} tier did not pass"
+            exit 1
+          fi
+          # 2026-12-10 (workflow critique, Astra): a tier that asked for map checks is not green when
+          # they did not run (an unpublished map pack skips them with a warning): publish the pack first.
+          if [ "${{ needs.tier.outputs.map }}" = "true" ] && [ "${{ needs.map-setup.outputs.ready }}" != "true" -o "${{ needs.map.result }}" != "success" ]; then
+            echo "::error::the ${{ needs.tier.outputs.tier }} tier asked for the map checks and they did not run (map pack ready=${{ needs.map-setup.outputs.ready }}, map=${{ needs.map.result }})"
             exit 1
           fi

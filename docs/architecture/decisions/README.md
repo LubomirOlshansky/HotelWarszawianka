@@ -11,36 +11,28 @@ game is built the way it is before it changes it (F, 2026-12-06).
 
 ## When a pull request writes one
 
-Write or update a record when the change picks one way over another and a later reader could
-undo it by accident:
+Only for the **global architecture** (F, 2026-12-10): a decision a later change in another part of
+the game could undo by accident.
 
-- a new owner, pattern or rule for a whole system (who writes a value, where a kind of code
-  lives, what a thread may call);
-- a default players get (quality, collisions, a look, the clock) or a platform-specific path;
-- a budget, ratchet, guard or gate, or a tool or service the pipeline depends on;
-- a root cause that showed a pattern must never come back (the record names the guard).
+- a new owner, pattern or rule across systems (who writes a value, where a kind of code lives,
+  what a thread may call);
+- a platform or export path, a quality tier or a performance budget, a gate or a CI rule;
+- a pipeline tool everything depends on, or a root cause that showed a pattern must never come
+  back (the record names the guard).
 
-**One rule:** a new or changed decision gets a record, whatever files it touches. The check can
-only see paths, so a pull request whose files are on the list in `tools/check_decisions.py`
-(`DECISION_PATHS`: project settings, export and release scripts, CI, the quality tiers, settings
-defaults, the game clock's numbers, the architecture pages, the TDD, CLAUDE.md) and that adds or
-changes no record must say in its change note which record it applies, or that it decides
-nothing:
+A feature's or a fix's own choices go in its change note and its PR, not in a record.
+
+The check can only see paths. A pull request that touches `DECISION_PATHS` in
+`tools/check_decisions.py` (project settings, export and release scripts, CI, the quality tiers,
+the architecture pages, the TDD) and adds no record gets a **reminder** in the run's summary, not a
+failure. If it applies an existing record you may name it in the change note:
 
 ```markdown
 ## Decisions
 - ADR-0021
 ```
 
-or
-
-```markdown
-## Decisions
-- none: a new check for an existing rule
-```
-
-`none` is only for a change that applies an existing decision or decides nothing; it is never a
-way to skip the record for a new decision.
+A `- none: why` line is still accepted but no longer needed.
 
 A record that only grows a guard of an existing decision changes that record (its `Guards` line
 and a line under History) rather than starting a new one.
