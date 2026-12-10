@@ -609,6 +609,8 @@ var _shout_t := -SHOUT_GAP
 var bumps := 0
 var walker_dives := 0
 var dive_lines := 0
+## Full rewrites of every instance (_write_all): the check holds a crowd of bumps to a few.
+var full_writes := 0
 var _dive_t := 0.0
 var _dive_say_t := -DIVE_SAY_GAP
 var _enc_t := 60.0
@@ -3082,6 +3084,7 @@ func _write_moved(car2: Vector2) -> void:
 ## the guests; and where each sits, for the steps until the next change.
 func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_full = false
+	full_writes += 1
 	_dogs_moved = false
 	_bikes_moved = false
 	_shown = _shown_now

@@ -3352,14 +3352,14 @@
       }
     ]
 ,
-    ["Zupa cała, ja w kawałkach! Pięć gwiazdek dla zupy!", "The soup's fine, I'm in bits! Five stars for the soup!", {"only": "bump"}],
-    ["Spokojnie, kierowniku. Upadek wliczony w stawkę.", "Relax, boss. Falling over is included in the rate.", {"only": "bump"}],
+    ["Spokojnie, zupa cała! Klient się nie dowie.", "Relax, the soup's fine! The customer will never know.", {"only": "bump"}],
+    ["Spokojnie, kierowniku. Leżenie wliczone w stawkę.", "Relax, boss. Lying down is included in the rate.", {"only": "bump"}],
     ["Leżę na trasie! Aplikacja pisze: kurier w drodze.", "I'm lying on the route! The app says: courier on the way.", {"only": "bump"}]
   ],
   "walker_dive": [
     ["Chodnik! To był chodnik!", "Pavement! That was a pavement!"],
     ["Kto ci dał prawo jazdy? Karta z chipsów?", "Who gave you your licence? A crisp packet?"],
-    ["Prawie mnie wyprasowałeś! Razem z zakupami!", "You nearly ironed me flat! Shopping and all!"],
+    ["Tu się chodzi, a nie lata! A jednak poleciałem.", "This is for walking, not flying! And yet I flew."],
     ["Ja tylko po bułki szedłem!", "I was only popping out for bread rolls!"],
     ["Pięćdziesiąt lat tu chodzę i pierwszy raz skakałem.", "Fifty years I've walked here and that's my first ever dive."],
     ["Na olimpiadę! Skok w krzaki, złoty medal!", "Olympics! The dive into the bushes, gold medal!"]

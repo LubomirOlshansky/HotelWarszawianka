@@ -504,6 +504,24 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 		life.call("_move", CityLife.MOVE_TICK)
 		_expect(int(life.bumps) == b1, "%s bumped by a car passing beside him" % kind)
 		notes.append("%s %.1f m off the car" % [kind, closest])
+	# Everyone bumped at once (the audit's crowd): the steps still slide their instances, a full
+	# rewrite only as the bumps end (one step), not every step.
+	var all: Array = []
+	for name: String in ["_scoots", "_mob", "_pedziks", "_kerbers"]:
+		all.append_array(life.get(name))
+	var car0: Vector2 = (all[0].p2 as Vector2) + Vector2(40, 0) if not all.is_empty() else Vector2.ZERO
+	for m in all:
+		m.stun = 0.0
+		life.call("_bump", m, car0)
+	life.call("_move", CityLife.MOVE_TICK)
+	var fw0: int = life.full_writes
+	var steps := ceili((CityLife.BUMP_T + 0.5) / CityLife.MOVE_TICK)
+	for k in steps:
+		life.t += CityLife.MOVE_TICK
+		life.call("_move", CityLife.MOVE_TICK)
+	var fw: int = life.full_writes - fw0
+	_expect(fw <= 2, "%d riders bumped at once: %d full rewrites in %d steps (want 2 at most)" % [all.size(), fw, steps])
+	notes.append("%d at once: %d full rewrites in %d steps" % [all.size(), fw, steps])
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	_summary["bump"] = ", ".join(notes)
 
