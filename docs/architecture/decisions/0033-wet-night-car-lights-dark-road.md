@@ -1,8 +1,8 @@
 # ADR-0033: Wet nights: every car's headlights blend soft on wet asphalt, the player's tail lamps cast short brake streaks, and the wet road mirrors mainly in puddles
 
-- Status: proposed (lands with #NNNN)
+- Status: proposed (lands with #1448)
 - Date: 2026-12-10
-- PRs: #NNNN (F's night reel, look samples of 2026-12-08)
+- PRs: #1448 (F's night reel, look samples of 2026-12-08)
 - Area: graphics
 - Owner: game/shaders/glow.gdshader (`player_beams`, `braking`, `soft_fan`), game/scripts/models.gd (`headlight_pools`, `_tail_streaks`), game/scripts/car.gd (`_apply_brake_lights`), game/scripts/traffic.gd (beam MultiMesh), game/shaders/ground.gdshader and post.gdshader (puddles, lamp streaks)
 - Guards: game/tools/check_shader_budget.gd (ground 251/260, glow under 320), game/tools/check_deck_surface.gd (no puddles or mirrors on decks, ADR-0029 pools)
