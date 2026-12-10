@@ -9,6 +9,7 @@
 - fixed (A2): Xclipse 9xx (S22 family) starts at Medium, not High.
 - fixed (A1): a manual Low keeps the governor's traffic and people cuts and never shows the "heavy" toast; `fps_sample` carries cpu_ms, governor state and tris, and `quality_tier` follows level changes.
 - fixed (B20-34): stand scenes and the padel court fade radio, engine, rotor, traffic and city beds (Sfx.scene_hold, new Scene bus); the money ting is quiet during a stand scene.
+- perf: `Sfx.apply_buses()` runs each mix frame over the six buses (`BUSES`) but only calls `AudioServer.set_bus_volume_db` when a level changed (an `is_equal_approx` compare per bus), so a steady frame costs six reads and compares, no writes.
 - found: site Worker (site/forms.js) drops the new feedback keys; they also ride in `device` until the site lane adds them. privacy page needs a site_build regenerate.
 - phone check: 21zzstep0a
 
