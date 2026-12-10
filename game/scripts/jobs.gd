@@ -1226,7 +1226,7 @@ func drop_quiet(reason: String) -> void:
 	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
 	first_dropped.emit(reason)
-	finish()
+	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
@@ -1507,7 +1507,7 @@ func _card_pressed(index: int) -> void:
 					_station["cool"] = true
 				bubbles.hush(_stands[_order["stand"]]["node"] if job == Job.KEBAB else _station["person"])
 				courier.cancel()
-				finish()
+				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
 			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand.
 			var next := index == 1 and job == Job.KEBAB and _delivered
@@ -1643,6 +1643,13 @@ func start_first(i: int) -> bool:
 ## Kebab orders made since the start (the guide's "order" beat).
 func orders_started() -> int:
 	return _orders
+
+
+## The guided first order (`pinned`'s, `_order["first"]`) is on now: its card up, its drive or its
+## result. First10's first win reads this, not `orders_started`: any offer counts there, and a declined
+## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
+func first_on() -> bool:
+	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
 
 
 ## The ring of stand `i` (Vector3.INF if none): the guide's pointer.

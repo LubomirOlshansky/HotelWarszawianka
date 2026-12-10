@@ -65,9 +65,11 @@ const EVENTS := {
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
+	## Fix 3e (2026-12-10): with the governor's CPU work per frame (`cpu_ms`), its levels (`governor`,
+	## "g2_c2", "_held" when a manual level or a test holds it) and the frame's triangles (`tris`).
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
-			"t_play_s": TYPE_INT},
+			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
@@ -156,6 +158,8 @@ var image_scale: Callable = func() -> int: return 0
 var frame_cap: Callable = func() -> int: return Engine.max_fps
 ## main.gd's Settings (`watch`), for the launch's snapshot (`settings_now`) and Auto vs the player's pick.
 var settings: Object
+## The frame governor (governor.gd, main.gd's), for fps_sample's cpu_ms and levels; null in a check.
+var governor: Object
 ## The level drawn at the last second (`_second`), to see it change.
 var _quality_was := ""
 var load_ms := 0
@@ -309,14 +313,15 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 
 
 ## Reads the token file; {} without one.
-## "0.1 (14, 839dfd2)": the version, the build and its commit (PostHog's app_build).
-static func build_name(path := BUILD_STAMP) -> String:
+## "0.1 (14, 839dfd2)": the version, the build and its commit (PostHog's app_build, the feedback
+## card's `build`); `commit` false gives "0.1 (14)" (Settings' subtitle, fix 3a 2026-12-10).
+static func build_name(path := BUILD_STAMP, commit := true) -> String:
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not d is Dictionary:
 		return version + " (dev)"
-	var commit := str((d as Dictionary).get("commit", ""))
-	return "%s (%s%s)" % [version, str((d as Dictionary).get("build", "dev")), ", " + commit if commit != "" else ""]
+	var sha := str((d as Dictionary).get("commit", "")) if commit else ""
+	return "%s (%s%s)" % [version, str((d as Dictionary).get("build", "dev")), ", " + sha if sha != "" else ""]
 
 
 static func read_key(path := KEY_PATH) -> Dictionary:
@@ -437,6 +442,7 @@ func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
 	settings = ctx.get("settings")
+	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
 		is_flying = ctx["is_flying"]
 	if ctx.get("look") is Callable:  # main.gd: [the level's name, the image's scale, the frame cap]
@@ -775,11 +781,37 @@ func _chapters_done() -> int:
 	return StoryArc.done_count(wallet.intro, wallet.jobs) if wallet != null else 0
 
 
+## Each setting's last counted value: a repeat of the same value is not counted again (fix 3b).
+var _setting_was: Dictionary = {}
+
+
 func _on_setting(key: String, value: Variant) -> void:
 	if key == "stats":
 		return  # set_enabled answers it
 	if key in SETTING_KEYS:
-		track("setting", {"key": key, "value": str(value)})
+		var v := str(value)
+		if _setting_was.get(key, null) == v:
+			return
+		_setting_was[key] = v
+		track("setting", {"key": key, "value": v})
+
+
+## Fix 3e (2026-12-10): a super property set again (the SDK's register), e.g. `quality_tier` when
+## the level drawn changes; the same value is left alone. Not sent when it is not a slug.
+func set_super(key: String, value: String) -> void:
+	var s := slug(value)
+	if s.is_empty() or _supers.get(key, "") == s:
+		return
+	_supers[key] = s
+	if _sdk != null:
+		_sdk.register(key, s)
+
+
+## The governor's levels as a slug: "g2_c2", "_held" while it is held; "" without one.
+func governor_name() -> String:
+	if governor == null:
+		return ""
+	return "g%d_c%d%s" % [int(governor.get("gpu")), int(governor.get("cpu")), "_held" if bool(governor.get("held")) else ""]
 
 
 func _process(dt: float) -> void:
@@ -816,6 +848,7 @@ func _second() -> void:
 	if q != _quality_was:
 		if _quality_was != "":
 			track("quality_change", {"from": _quality_was, "to": q, "choice": choice_name(), "t_play_s": _play})
+			set_super("quality_tier", q)  # fix 3e: was only the launch's level
 		_quality_was = q
 	if _fps_sent >= FPS_AT.size():
 		return
@@ -830,4 +863,6 @@ func _second() -> void:
 		track("fps_sample", {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
-				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play})
+				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
+				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
+				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))})

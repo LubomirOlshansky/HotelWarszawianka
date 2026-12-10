@@ -315,7 +315,7 @@ func offer(i: int) -> bool:
 ## here only).
 func _begin() -> void:
 	if depot < 0 or targets.is_empty():
-		finish()  # started with nothing to collect (nobody does): over at once
+		finish("failed")  # started with nothing to collect (nobody does): over at once
 		return
 	stage = Stage.OFFER
 	_show_depots(false)
@@ -338,14 +338,14 @@ func _card_pressed(index: int) -> void:
 			if index == 0:
 				_go()
 			else:
-				finish()
+				finish("quit")  # NOT NOW: no run was played (Astra fix 1b)
 		Stage.RESULT:
 			finish()
 
 
 ## A card nobody answered: the offer as NOT NOW, the result as OK.
 func _card_expired() -> void:
-	finish()
+	finish("timeout" if stage == Stage.OFFER else "done")
 
 
 func _go() -> void:

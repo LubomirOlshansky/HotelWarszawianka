@@ -2262,7 +2262,7 @@ func _govern() -> void:
 		print("governor: view %s (%.0f m%s) · small things' sun shadows %s" % ["wide" if wide else "back in",
 				cam.size, ", flying" if flying else "", "off" if wide else "as the quality sets them"])
 		_apply_extras()
-	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or quality_choice != Tiers.AUTO) and flags._flag_governor != 1
+	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	_keep.frame(self, get_process_delta_time())  # perf thread: a manual level is kept, with a note (quality_keep.gd)
 	governor.frame(_stats.last_ms, _stats.last_cpu)
 	var now := _clock_s()
@@ -2890,7 +2890,7 @@ func _build_play_stats() -> void:
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:

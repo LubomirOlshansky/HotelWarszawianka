@@ -36,12 +36,18 @@ extends SceneTree
 ##   line for a player who sits still after START! (`first_start_step`: wait, the GO nudge,
 ##   release at FIRST_HOLD), and the stall nudge mid-race (`first_stall_due`) skips red-light
 ##   stops, the last stretch and comes at most FIRST_STALLS times;
+## - the first win (Tajny klient's fresh save): its beats and outcome on synthetic facts, then the
+##   real jobs.gd state with the real First10 on a clock (fix 2, 2026-12-10): an offer elsewhere
+##   declined still brings the lure and a "skipped" result (the call comes), an unrelated paid job
+##   is the win, the guided order on its way holds the lure, and the first paid job after a skip
+##   opens HELI and the phone;
 ## - PT-30: the Powiśle arrow's spot comes from the real districts data (it read "at" off an index);
 ## - the words (the director's, Halina's, the choice card's, the First steps', the end card's) in
 ##   Polish and English, each line at most 70 characters (a card's body at most 110), the repo's
 ##   name as README has it.
 ##   godot --headless --path game --script res://tools/check_first10.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Rivals := preload("res://scripts/rivals.gd")
@@ -52,6 +58,7 @@ const Districts := preload("res://scripts/districts.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -1102,6 +1109,144 @@ func _first_win() -> void:
 	gone["delivered_t"] = 70.0
 	_expect(First10.first_win_result(gone, {"stand": 2.0}) == "skipped", "a guided order let go is no win, but the call comes")
 	_expect(First10.first_win_result(paid, {"stand": 2.0, "lure": 90.0}) == "paid", "a paid delivery wins over a lure the same tick")
+	# Fix 2 (2026-12-10): `ordered` is the guided order alone; a lure never comes after a delivery ended.
+	var offered := f.duplicate()
+	offered["offered"] = true
+	_expect(Array(First10.first_win_decide(First10.LURE_LATEST, offered, {"stand": 2.0, "finger": 4.0})) == ["lure"],
+			"an offer made elsewhere (and declined) does not hold the lure")
+	var after := f.duplicate()
+	after["delivered_t"] = 70.0
+	after["paid"] = true
+	_expect(First10.first_win_decide(First10.LURE_LATEST, after, {"stand": 2.0, "finger": 4.0}).is_empty(),
+			"no lure once a paid job ended (the win, not the lure's toast)")
 	_summary.append("first win")
 	w.free()
 	w2.free()
+	_first_win_runs()
+
+
+## Fix 2 (2026-12-10): the first win against the real Jobs (jobs.gd: its order state and getters, no
+## city) and the real First10 (`setup`, `facts`, `tick`) on a synthetic clock; only the HUD is a toy.
+## Before the fix, an offer at another stand that the player declined kept "ordered" true (jobs.gd
+## `orders_started` > 0): no lure, no result, and Kebabulo's call (tajny_klient.gd `wait_first`)
+## waited for the whole session. Also: an unrelated paid job is the win, and after a skipped win
+## the first paid job opens HELI and the phone.
+func _first_win_runs() -> void:
+	# 1. An offer at another stand, NOT NOW, drive on: the lure comes, the result is "skipped".
+	var r := _win_rig()
+	var g: First10 = r["g"]
+	var jobs: Jobs = r["jobs"]
+	var hud: ToyHud = r["hud"]
+	var w: Wallet = r["w"]
+	_expect(g.first_win and g.first_win_waits(), "a fresh save runs the first win")
+	_expect(jobs.pinned == 0, "the first stand's order is the guided one: pinned %d" % jobs.pinned)
+	_win_clock(g, 20.0)
+	_offer(jobs, 1, false)
+	_win_clock(g, 26.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "nothing while the other stand's card is up")
+	jobs.stage = Jobs.Stage.NONE  # NOT NOW (jobs.gd `_card_pressed`, then `_ended`)
+	jobs.job = Jobs.Job.NONE
+	_expect(jobs.orders_started() == 1 and not jobs.first_on(), "the old rule's trap is set: an order made, not the guided one")
+	_win_clock(g, First10.LURE_LATEST + 2.0)
+	_expect(g.fired.has("lure"), "the lure comes after a declined offer elsewhere")
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
+	# 1b. The first paid job of any kind after the skip opens them.
+	w.pay(60, 0, "sloik")
+	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
+	_win_free(r)
+	# 2. An offer elsewhere accepted and paid: the first win is "paid", with no lure.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	_win_clock(g, 20.0)
+	_offer(jobs, 1, false)
+	jobs.stage = Jobs.Stage.DELIVER  # GO!
+	_win_clock(g, First10.LURE_LATEST + 10.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "no lure while the other stand's kebab is on its way")
+	w.pay(80, 10, "kebab")
+	jobs.stage = Jobs.Stage.RESULT
+	_win_clock(g, First10.LURE_LATEST + 12.0)
+	jobs.stage = Jobs.Stage.NONE
+	jobs.job = Jobs.Job.NONE
+	_win_clock(g, First10.LURE_LATEST + 14.0)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(not g.fired.has("lure"), "no lure's toast over the win")
+	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
+	_win_free(r)
+	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	_win_clock(g, 20.0)
+	_offer(jobs, 0, true)
+	jobs.stage = Jobs.Stage.DELIVER
+	_expect(jobs.first_on(), "jobs.gd `first_on`: the guided order on its way")
+	_win_clock(g, First10.LURE_LATEST + 10.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "the guided order on its way holds the lure")
+	_win_free(r)
+	_summary.append("first win runs")
+
+
+## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
+## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
+func _win_rig() -> Dictionary:
+	var w := _fresh()
+	var jobs: Jobs = Jobs.new()
+	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
+	var far := at + Vector3(600.0, 0.0, 0.0)
+	jobs._stands.append({"at": at, "ring": at})
+	jobs._stands.append({"at": far, "ring": far})
+	var hud := ToyHud.new()
+	hud.set_vehicle_shown(false)
+	var g := First10.new()
+	g.wallet = w
+	g.hud = hud
+	g.jobs = jobs
+	g.job_on = func() -> bool: return jobs.stage != Jobs.Stage.NONE
+	g.setup(false, false, true)
+	g.begin()
+	hud.input_ms = 1  # the player touched: no finger
+	return {"w": w, "jobs": jobs, "hud": hud, "g": g}
+
+
+func _win_free(r: Dictionary) -> void:
+	for k: String in ["g", "jobs", "hud", "w"]:
+		(r[k] as Object).free()
+
+
+## An order offered at stand `i` (jobs.gd `_begin_kebab`'s state, without the card): the count goes
+## up at the offer, before GO or NOT NOW.
+func _offer(jobs: Jobs, i: int, first: bool) -> void:
+	jobs._orders += 1
+	jobs.job = Jobs.Job.KEBAB
+	jobs.stage = Jobs.Stage.ORDER
+	jobs._order = {"stand": i, "first": first}
+	if i == jobs.pinned:
+		jobs.pinned = -1
+
+
+## Runs First10's clock to second `until`, a look every TICK s (as `_process`).
+func _win_clock(g: First10, until: float) -> void:
+	while g.t < until:
+		g.t += First10.TICK
+		g.tick()
+
+
+## The HUD calls the first win makes, on the shared stand-in (fakes.gd `Hud`: toasts, cards, calls);
+## `shown` is HELI and the phone (hud.gd `set_vehicle_shown`), plus the ghost finger and `offer_ok`.
+class ToyHud extends Fakes.Hud:
+	var input_ms := 0
+	var vehicle_shown := true
+	var finger := false
+	func ghost_finger(on: bool) -> void:
+		finger = on
+	func finger_shown() -> bool:
+		return finger
+	func set_vehicle_shown(on: bool) -> void:
+		vehicle_shown = on
+	func offer_ok() -> bool:
+		return true

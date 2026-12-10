@@ -106,6 +106,13 @@ var _greet_t := 0.0
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
+## Per def id: its `busy` at the last look (Astra fix 1a, 2026-12-10). A run that starts or ends flips
+## it, and the flip re-arms that questline's greeting (`_greeted` REARM_R) wherever it happened: a
+## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
+## run's dock) left the car parked inside GREET_R at 0 km/h, and a tick later the friend walked up with
+## the pre-chapter invitation, so one tap replayed the chapter. A replay stays the player's choice
+## (MISSIONS RULE): drive REARM_R away and back, or the WĄTKI list.
+var _was_busy := {}
 var _tick := 0.0
 var _beacon: Node3D
 var _beacon_at := -1
@@ -376,8 +383,14 @@ func step() -> void:
 	var any_busy := focus
 	for d: Dictionary in defs:
 		var b: Callable = d.get("busy", Callable())
-		if b.is_valid() and bool(b.call()):
+		var on := b.is_valid() and bool(b.call())
+		if on:
 			any_busy = true
+		var id := str(d["id"])
+		if on != bool(_was_busy.get(id, false)):
+			_was_busy[id] = on
+			_greeted[id] = REARM_R
+			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", REARM_R])
 	owed_tick(TICK, any_busy, flying)
 	var near := -1 if any_busy or flying else nearest(defs, at, BEACON_R)
 	if near != _beacon_at:

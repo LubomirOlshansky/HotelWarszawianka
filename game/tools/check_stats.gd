@@ -158,6 +158,19 @@ func _consent() -> void:
 func _device() -> void:
 	# Perf thread (2026-11-23): app_build names the build when the export wrote its stamp.
 	_expect(PlayStats.build_name("res://no/such/stamp.json").ends_with(" (dev)"), "no stamp: %s" % PlayStats.build_name("res://no/such/stamp.json"))
+	# Fix 3a (2026-12-10): with a stamp, the whole name (feedback, PostHog) and Settings' number only.
+	var stamp := "user://check_stats_stamp.json"
+	var sf := FileAccess.open(stamp, FileAccess.WRITE)
+	sf.store_string("{\"build\": \"20\", \"commit\": \"839dfd2\"}")
+	sf.close()
+	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	_expect(PlayStats.build_name(stamp) == "%s (20, 839dfd2)" % ver, "build_name with a stamp: %s" % PlayStats.build_name(stamp))
+	_expect(PlayStats.build_name(stamp, false) == "%s (20)" % ver, "build_name without the commit: %s" % PlayStats.build_name(stamp, false))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(stamp))
+	var panel_src := FileAccess.get_file_as_string("res://scripts/settings_panel.gd")
+	var card_src := FileAccess.get_file_as_string("res://scripts/feedback.gd")
+	_expect(panel_src.contains("PlayStats.build_name(PlayStats.BUILD_STAMP, false)"), "Settings' version is not the stamp's build number")
+	_expect(card_src.contains("return PlayStats.build_name()"), "the feedback card does not send the whole build name")
 	_expect(PlayStats.device_name("iPhone17,2") == "iphone_16_pro_max", "iPhone17,2 is not the 16 Pro Max")
 	_expect(PlayStats.device_name("iPhone99,1") == "iphone99.1", "an unknown iPhone code: %s" % PlayStats.device_name("iPhone99,1"))
 	_expect(PlayStats.device_name("SM-S918B") == "sm-s918b", "an Android model code: %s" % PlayStats.device_name("SM-S918B"))
@@ -198,6 +211,12 @@ func _log() -> void:
 	s.quality_now = func() -> String: return level[0]
 	s.image_scale = func() -> int: return 2
 	s.frame_cap = func() -> int: return 60
+	# Fix 3e (2026-12-10): the governor's CPU ms per frame, its levels and the frame's triangles.
+	var gov: RefCounted = load("res://scripts/governor.gd").new()
+	gov.cpu_ms = 7.2
+	gov.gpu = 1
+	gov.held = true
+	s.governor = gov
 	for t: float in [31.0, 121.0, 301.0, 601.0, 1201.0, 1300.0]:
 		s._play = t
 		for i in PlayStats.FPS_WINDOW + 1:
@@ -208,6 +227,8 @@ func _log() -> void:
 		var p0: Dictionary = samples[1]["props"]
 		_expect(int(p0["minute"]) == 2 and int(samples[3]["props"]["minute"]) == 10 and p0["quality"] == "high"
 				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
+		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
+				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
 	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
 	level[0] = "Low"
 	s._second()
@@ -215,9 +236,12 @@ func _log() -> void:
 	var changes := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
 	_expect(changes.size() == 1 and changes[0]["props"]["from"] == "high" and changes[0]["props"]["to"] == "low"
 			and changes[0]["props"]["choice"] == "auto", "quality_change: %s" % [changes])
+	# Fix 3e: the quality_tier super property follows the level drawn (it was the launch's only).
+	_expect(s._supers.get("quality_tier") == "low", "quality_tier after a change to Low: %s" % s._supers.get("quality_tier"))
 	level[0] = "High"
 	s._on_setting("traffic", 2)
 	s._on_setting("master", 0.4)
+	s._on_setting("traffic", 2)  # fix 3b: the same value again is not counted
 	_expect(_names(s).count("setting") == 1, "settings counted: %d (traffic yes, a volume slider no)" % _names(s).count("setting"))
 	_expect(FileAccess.file_exists(PlayStats.CHECKPOINT_PATH), "no session checkpoint while playing")
 	s.pause()

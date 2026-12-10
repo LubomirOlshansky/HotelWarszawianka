@@ -3393,6 +3393,12 @@ func _q_padel_story() -> void:
 	_ok(_toast(str(Trend.PADEL_LEFT[0]), str(Trend.PADEL_LEFT[1])), "left the court: the PADEL_LEFT toast through _fail, like PADEL_CLOSED")
 	_ok(finished.is_empty() and tj.ended_result == Activity.Result.NONE, "left the court: the chapter stays open (finished %s)" % [finished])
 	_ok(_idle(), "left the court: the run is over")
+	# Astra fix 1b (2026-12-10): the court left is a quit, not a finished run (activity_end `how`,
+	# play_stats.gd's chapter_done and the napkin line read it).
+	_ok(tj.end_how == "quit" and tj.end_how != "done", "left the court: the run ends as 'quit', not 'done' (end_how '%s')" % tj.end_how)
+	# play_stats.gd `_on_run_ended` sends chapter_done only for how "done" with a result.
+	_ok(tj.ended_story == "padel" and not (tj.end_how == "done" and tj.ended_result != Activity.Result.NONE),
+			"left the court: the chapter is not done (ended %s, how %s, result %d)" % [tj.ended_story, tj.end_how, tj.ended_result])
 	_deska_go()
 	tj._clock = Trend.DESKI_LIMIT + 1.0
 	_by(_terrain(GATE), 3.0)
@@ -3401,4 +3407,5 @@ func _q_padel_story() -> void:
 	_press(0)
 	_ok(_idle() and finished.is_empty() and tj.ended_result == Activity.Result.NONE,
 			"OK after arriving late to DESKA leaves Kuba's chapter open (finished %s)" % [finished])
+	_ok(tj.end_how == "failed", "late to Kuba's chapter: the run ends as 'failed', not 'done' (end_how '%s')" % tj.end_how)
 	_mark("Q")

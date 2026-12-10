@@ -217,10 +217,82 @@ func _initialize() -> void:
 	f = s.star_facts(intro, {}, true)
 	_expect("star: the TESŁO next has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
 			and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
+	await _rearm_after_run(world, hud)
 	_owed()
 	if _problems == 0:
 		print("check_story_quests: OK")
 	quit(1 if _problems > 0 else 0)
+
+
+## Astra fix 1a (2026-12-10): a chapter that ends at its own start (padel at the DESKA gate, the boat
+## race at CAR_SPOT, the coffee run's dock) left the car parked in the greeting ring, and a tick later
+## the friend walked up with the pre-chapter invitation: one tap replayed the chapter. Now a run's start
+## or end re-arms the greeting: no walk-up at the start spot right after the run, for several ticks;
+## the friend comes back after the car has been REARM_R away and back (a replay by the player's choice).
+func _rearm_after_run(world: Node3D, hud: Node) -> void:
+	var s := Story.new()
+	s.hud = hud
+	world.add_child(s)
+	await process_frame
+	s.setup(world)
+	var car := [Vector3(5, 0, 0), 0.0, false]
+	var busy := [false]
+	var met := [0]
+	s.vehicle = func() -> Array: return car
+	s.clock = func() -> Array: return [12.0, 3]
+	s.add({"id": "padel", "pl": "Padel", "en": "Padel", "who": ["Kuba", "Kuba"], "hello": ["Siema", "Hi"],
+			"at": Vector2.ZERO, "busy": func() -> bool: return busy[0],
+			"meet": func() -> bool:
+				met[0] += 1
+				busy[0] = true
+				return true})
+	s.step()
+	_expect("rearm: the friend walks up at the gate before the chapter", s.talking())
+	hud.card_pressed.emit(0)
+	_expect("rearm: WCHODZĘ starts the chapter", met[0] == 1)
+	# The chapter's drive and match: the car may leave the gate for a while (the court, a lap), which
+	# alone erased the old re-arm, and comes back to it before the result card.
+	car[0] = Vector3(Story.REARM_R + 40.0, 0, 0)
+	for k in 4:
+		s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	busy[0] = false  # the result card's OK: the run ends with the car still parked at the gate
+	var greeted := false
+	for k in 12:
+		s.step()
+		greeted = greeted or s.talking()
+	_expect("rearm: no greeting at the start spot right after that chapter's run ends", not greeted and met[0] == 1)
+	car[0] = Vector3(Story.GREET_R + 10.0, 0, 0)  # out of the ring but inside REARM_R: still quiet
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("rearm: a short hop out of the ring does not re-arm it", not s.talking())
+	car[0] = Vector3(Story.REARM_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("rearm: the greeting returns after driving past the re-arm distance and back", s.talking())
+	hud.card_pressed.emit(1)
+	# A run started some other way (the list's call) while parked at the start, driven away from and
+	# ended back at the start (the boat race's CAR_SPOT): no walk-up either.
+	car[0] = Vector3(Story.REARM_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	busy[0] = true
+	s.step()
+	_expect("rearm: no greeting while the run is on", not s.talking())
+	car[0] = Vector3(600, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	busy[0] = false
+	greeted = false
+	for k in 12:
+		s.step()
+		greeted = greeted or s.talking()
+	_expect("rearm: a run that comes back to its start and ends there brings no walk-up", not greeted)
+	s.queue_free()
 
 
 ## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main

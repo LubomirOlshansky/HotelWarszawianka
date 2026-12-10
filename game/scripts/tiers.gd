@@ -289,8 +289,8 @@ static func gpu_id(adapter: String) -> Dictionary:
 ## G68 (4 cores or fewer), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
-## under 540. High: Adreno 740 and up (S23, S25+), 825 and up, Xclipse 540 and up (Galaxy A56's 540
-## 58.6 fps; the S24's 940), Immortalis. Every level can still step down after a session that
+## under 540 and the Xclipse 9xx (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
+## 740 and up (S23, S25+), 825 and up, Xclipse 540-899 (Galaxy A56's 540 58.6 fps), Immortalis. Every level can still step down after a session that
 ## struggled (quality_keep.gd).
 static func android_gpu_level(adapter: String) -> int:
 	var g := gpu_id(adapter)
@@ -315,7 +315,12 @@ static func android_gpu_level(adapter: String) -> int:
 		"immortalis":
 			return HIGH
 		"xclipse":
-			return HIGH if int(model) >= 540 else MEDIUM
+			# Fix 3c (2026-12-10): the flagship 9xx (920 Exynos 2200, S22 family: the S22 Ultra 32 fps at
+			# High in PostHog; 930, 940, 960 with them) Medium; the 540 (Galaxy A56, 58.6 fps) High.
+			var x := int(model)
+			if x >= 900:
+				return MEDIUM
+			return HIGH if x >= 540 else MEDIUM
 		"powervr":
 			return LOW if model.begins_with("ge8") else MEDIUM
 		"maleoon":

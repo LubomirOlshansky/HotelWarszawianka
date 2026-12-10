@@ -10,6 +10,8 @@ extends Control
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 signal closed
 
@@ -43,7 +45,10 @@ var _sent_text := ""
 
 
 ## The JSON body Formspree gets. `email` stays out when it is empty (Formspree then has no reply-to).
-static func payload(message: String, email: String, where_: String, lang: String, build: String, device: String) -> Dictionary:
+## `look` (fix 3a, 2026-12-10): the quality level drawn, the frame rate and the GPU slug
+## (`look()`), added as their own keys and at the end of `device`; {} adds nothing.
+static func payload(message: String, email: String, where_: String, lang: String, build: String, device: String,
+		look := {}) -> Dictionary:
 	var d := {
 		"message": message.strip_edges().left(MESSAGE_MAX),
 		"_subject": "Around Warsaw: in-game feedback",
@@ -53,6 +58,15 @@ static func payload(message: String, email: String, where_: String, lang: String
 		"where": where_,
 		"language": lang,
 	}
+	var said: PackedStringArray = []
+	for k: String in ["quality", "fps", "gpu"]:
+		if look.has(k):
+			d[k] = look[k]
+			said.append("%s %s" % [k, str(look[k])])
+	# The site's Worker (site/forms.js) keeps only the fields it knows (build, device, where, ...):
+	# the look rides in `device` too, so it reaches the author before the Worker learns the new keys.
+	if not said.is_empty():
+		d["device"] = "%s · %s" % [device, " · ".join(said)]
 	var mail := email.strip_edges().left(EMAIL_MAX)
 	if mail != "":
 		d["email"] = mail
@@ -293,7 +307,7 @@ func send() -> void:
 	if reason != "":
 		_status.text = reason_words(reason)
 		return
-	var body := JSON.stringify(payload(_text.text, _email.text, where, Lang.code, _build_name(), _device()))
+	var body := JSON.stringify(payload(_text.text, _email.text, where, Lang.code, _build_name(), _device(), look()))
 	var err := _http.request(FORM_URL, PackedStringArray(["Content-Type: application/json", "Accept: application/json"]),
 			HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -320,8 +334,18 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 		_status.text = reason_words("fail")
 
 
+## The whole build name, "0.1 (20, 839dfd2)" (play_stats.gd build_name, the export's stamp); it
+## was project.godot's version alone ("0.1") before fix 3a.
 static func _build_name() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return PlayStats.build_name()
+
+
+## The level drawn (Tiers.level, set by main.gd _set_quality), the frames per second now and the GPU.
+static func look() -> Dictionary:
+	var lv := Tiers.level
+	return {"quality": Tiers.NAMES[lv] if lv >= 0 and lv < Tiers.NAMES.size() else str(lv),
+			"fps": roundi(Engine.get_frames_per_second()),
+			"gpu": PlayStats.gpu_slug(RenderingServer.get_video_adapter_name())}
 
 
 static func _device() -> String:

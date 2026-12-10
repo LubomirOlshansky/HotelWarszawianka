@@ -751,9 +751,9 @@ func drop(by_player: bool) -> void:
 var _end_as := ""
 
 
-func finish() -> void:
+func finish(how := "done") -> void:
 	if _end_as == "":
-		super.finish()
+		super.finish(how)
 		return
 	end_how = _end_as
 	_end_as = ""

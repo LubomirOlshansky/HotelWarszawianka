@@ -1502,7 +1502,7 @@ func _card_pressed(index: int) -> void:
 	elif _is_dz() and sub == "review":
 		_dz_tygram()
 	else:
-		finish()
+		finish("failed" if bool(order.get("missed", false)) else "done")
 
 
 ## A card nobody pressed: a padel point is lost, anything else as its first button.
@@ -1726,6 +1726,7 @@ func _arrive_cz() -> void:
 			return
 		# Astra bug hunt 2026-12-07 S2-5 (E05): Kuba can call again when no match was played.
 		result = Result.NONE
+		order["missed"] = true  # the card's OK ends the run "failed", not "done" (Astra fix 1b)
 	var r := cz_pay(float(order["road"]), on_time)
 	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
@@ -1803,7 +1804,7 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		# result, the chapter stays open and Kuba rings again.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
-		_fail(PADEL_LEFT)
+		_fail(PADEL_LEFT, "quit")
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
@@ -1917,13 +1918,15 @@ func _quit_words() -> Array:
 	return ["Anulowane", "Cancelled"]
 
 
-## The run fails by itself (the drop sold out, the bike in the air): the words, then the end.
-func _fail(words: Array) -> void:
+## The run fails by itself (the drop sold out, the bike in the air) or the player left it (`how`
+## "quit": the padel court left with the ✕): the words, then the end. The run ends as `how`, not
+## "done" (Astra fix 1b): no chapter_done, no napkin line, the questline stays open.
+func _fail(words: Array, how := "failed") -> void:
 	result = Result.NONE  # no match played: the questline stays open, Kuba rings again
 	hud.toast(str(words[0]), str(words[1]))
 	if log_on:
-		print("trend job: %s" % words[1])
-	finish()
+		print("trend job: %s (%s)" % [words[1], how])
+	finish(how)
 
 
 ## Back to idle. After a run: the old `_release`. After a call or a request nobody took: nothing

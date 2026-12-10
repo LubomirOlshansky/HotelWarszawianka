@@ -2,10 +2,11 @@ extends RefCounted
 ## Perf thread (F 2026-11-19, "remove the switch to lower graphics from Experimental"): a quality
 ## level the player picked by hand is kept, and Experimental is remembered like any level.
 ##
-## - The governor acts only for Auto (main.gd `_govern` holds it on a manual level). On a manual
-##   level it only counts: after HEAVY_AFTER seconds of play with over HEAVY_SHARE of the refreshes
-##   missed (not flying, not in a wide view, not under the title or the opening: a stall of a
-##   second can't add up to a minute), the game says once a session that the level is heavy here.
+## - The governor acts only for Auto and a manual Low (main.gd `_govern` holds it on any other
+##   manual level, `holds_governor`). On a manual level above Low it only counts: after HEAVY_AFTER
+##   seconds of play with over HEAVY_SHARE of the refreshes missed (not flying, not in a wide view,
+##   not under the title or the opening: a stall of a second can't add up to a minute), the game
+##   says once a session that the level is heavy here (never at Low: nothing is lower).
 ## - The guard: a launch at Experimental marks the save (settings.gd `quality_pending`) and clears
 ##   the mark after PENDING_CLEAR_S of frames; a launch that finds the mark (the last one never got
 ##   going: a crash on the 8192 shadow map) loads Ultra once (settings.gd `quality_guarded`).
@@ -120,6 +121,13 @@ func chosen(m: Object, save_now := true) -> void:
 	_heavy_said = false
 
 
+## Whether a level the player picked holds the frame governor (main.gd `_govern`): a manual level is
+## kept as it is, except Low (fix 3d, 2026-12-10): nothing is below it, so the governor's traffic
+## and pedestrian cuts still run there. Auto never holds it.
+static func holds_governor(choice: int, level: int) -> bool:
+	return choice != Tiers.AUTO and level != Tiers.LOW
+
+
 ## Once a quality is applied: the overrides line, once.
 func applied() -> void:
 	if not Tiers.overrides.is_empty() and not _gfx_said:
@@ -146,7 +154,8 @@ func frame(m: Object, dt: float) -> void:
 			if _auto_s >= AUTO_TALLY:
 				_auto_verdict(m)
 		return
-	if _heavy_said:
+	# Fix 3d (2026-12-10): at Low there is nothing lower to go to; the governor's cuts work there instead.
+	if _heavy_said or m.quality == Tiers.LOW:
 		return
 	if float(m.governor.late_share) <= HEAVY_SHARE:
 		return
