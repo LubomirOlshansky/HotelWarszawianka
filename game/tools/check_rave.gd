@@ -794,15 +794,21 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	for row: Array in [[Rave.Stage.PICKUP, false], [Rave.Stage.MEET, true], [Rave.Stage.DRIVE, false]]:
 		if bool(row[1]):
 			_director.hold_calls("bench", Activity.RescueCalls.HOLD)  # main.gd's own hold, through the director
+		_radio.station = 0
 		_reach(int(row[0]))
 		_ok(_is(int(row[0])) and _calls._held(), "the ✕ night at stage %d is on" % int(row[0]))
 		var kept: int = c.night_spot
+		var boarded: bool = c._station_before != -2
 		money = _wallet.money
 		_hud.toasts.clear()
 		_talk.said.clear()
+		_bubbles.forgotten.clear()
 		_hud.abort_pressed.emit()
 		_ok(c.idle() and _hud.status == "" and not b.visible and not c._hood.visible and not c.has_target() and not _director.busy(), "the ✕ at stage %d ends the night: idle, nothing up" % int(row[0]))
-		_ok(_toast("Mati łapie nocny autobus") and "rave_ziomek:abort" in _talk.said and _wallet.money == money, "with the night-bus words and Mati's goodbye, nothing paid")
+		# B20-31/32 (F 2026-12-08): Mati's "abort" line queued with no run and played later in free roam.
+		_ok(_toast("Mati łapie nocny autobus") and not "rave_ziomek:abort" in _talk.said and _bubbles.forgotten == ["Mati"] and _wallet.money == money,
+				"the night-bus toast only: no Mati line queued, his unsaid lines dropped (%s, %s), nothing paid" % [_talk.said, _bubbles.forgotten])
+		_ok(not boarded or _radio.station == 0, "dropped after boarding: the radio is back from MORDOR FM (station %d)" % _radio.station)
 		_ok(_calls._held() == bool(row[1]) and c.night_spot == kept, "the calls as they were (%s) and the night spot kept" % [row[1]])
 		_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y, "LEKTI far off again")
 		_director.release_calls("bench")

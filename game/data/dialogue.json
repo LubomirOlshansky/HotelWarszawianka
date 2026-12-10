@@ -8014,6 +8014,15 @@
     ["WYNIK", "RESULT", {"only": "f_arc_result"}],
     ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
+    ["Dalej %d/%d: %s · %s, %s", "Next %d/%d: %s · %s, %s", {"only": "handoff_line"}],
+    ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
+    ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
+    ["autem", "by car", {"only": "how_car"}],
+    ["na korcie", "on court", {"only": "how_foot"}],
+    ["śmigłowcem", "by helicopter", {"only": "how_heli"}],
+    ["wyścig", "a race", {"only": "how_race"}],
+    ["klub", "a club", {"only": "how_club"}],
+    ["łodzią", "by boat", {"only": "how_boat"}],
     ["Wracamy do roboty: dokańczamy, gdzie się urwało.", "Back to it: we finish where it cut off.", {"only": "resumed"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
@@ -8469,7 +8478,7 @@
   "padel_match": [
     ["PADEL NA DESCE", "PADEL AT DESKA", {"only": "title"}],
     ["UDERZ, GDY KÓŁKO SIĘ ZAMKNIE. WYSOKA PIŁKA: SMECZ.", "HIT WHEN THE RING CLOSES. A HIGH BALL: SMASH.", {"only": "hint"}],
-    ["BIEGASZ SAM. LEWY KCIUK CELUJE: W RÓG, GŁĘBOKO, SKRÓT.", "YOU RUN BY YOURSELF. THE LEFT THUMB AIMS: A CORNER, DEEP, A DROP.", {"only": "hint"}],
+    ["LEWY KCIUK BIEGA I CELUJE. PUŚĆ, A POBIEGNIESZ DO PIŁKI SAM.", "THE LEFT THUMB RUNS YOU AND AIMS. LET GO AND YOU RUN TO THE BALL BY YOURSELF.", {"only": "hint"}],
     ["LOB NAD PARĄ PRZY SIATCE. SZYBA JEST CZĘŚCIĄ GRY.", "LOB OVER A PAIR AT THE NET. THE GLASS IS PART OF THE GAME.", {"only": "hint"}],
     ["TWÓJ SERWIS: UDERZ", "YOUR SERVE: HIT", {"only": "serve"}],
     ["SIATKA", "NET", {"only": "net"}],
@@ -8512,7 +8521,7 @@
     ["JAK GRAĆ", "HOW TO PLAY", {"only": "howto_title"}],
     ["UDERZ, GDY KÓŁKO ZAMKNIE SIĘ NA PIŁCE: CZYSTO!", "HIT AS THE RING CLOSES ON THE BALL: CLEAN!", {"only": "howto"}],
     ["ZA WCZEŚNIE: PO SKOSIE. ZA PÓŹNO: PO LINII.", "EARLY: CROSS-COURT. LATE: DOWN THE LINE.", {"only": "howto"}],
-    ["BIEGASZ SAM. LEWY KCIUK CELUJE: W RÓG, GŁĘBOKO, SKRÓT.", "YOU RUN BY YOURSELF. THE LEFT THUMB AIMS: A CORNER, DEEP, A DROP.", {"only": "howto"}],
+    ["LEWY KCIUK BIEGA I CELUJE. PUŚĆ, A POBIEGNIESZ DO PIŁKI SAM.", "THE LEFT THUMB RUNS YOU AND AIMS. LET GO AND YOU RUN TO THE BALL BY YOURSELF.", {"only": "howto"}],
     ["WYSOKA PIŁKA: SMECZ. ONI PRZY SIATCE: LOB.", "A HIGH BALL: SMASH. THEY'RE AT THE NET: LOB.", {"only": "howto"}],
     ["DOTKNIJ: ROZGRZEWKA", "TAP: WARM-UP", {"only": "howto_go"}],
     ["DOMINIK: „TRZY PIŁKI NA ROZGRZEWKĘ. NIE MACHAJ, CZEKAJ NA KÓŁKO.”", "DOMINIK: THREE BALLS TO WARM UP. DON'T FLAIL, WAIT FOR THE RING.", {"only": "howto_coach"}],
@@ -8525,7 +8534,8 @@
     ["DOMINIK: „ZA PÓŹNO. KÓŁKO JUŻ BYŁO.”", "DOMINIK: TOO LATE. THE RING HAD CLOSED.", {"only": "warm_late"}],
     ["DOMINIK: „SPOKOJNIE. JESZCZE RAZ.”", "DOMINIK: EASY. AGAIN.", {"only": "warm_miss"}],
     ["GRAMY NA SERIO!", "NOW FOR REAL!", {"only": "warm_done"}],
-    ["PREZES: „JA SIĘ NIE ROZGRZEWAM. JA OD RAZU GRAM.”", "PREZES: I DON'T WARM UP. I JUST PLAY.", {"only": "prezes_warm"}]
+    ["PREZES: „JA SIĘ NIE ROZGRZEWAM. JA OD RAZU GRAM.”", "PREZES: I DON'T WARM UP. I JUST PLAY.", {"only": "prezes_warm"}],
+    ["JESZCZE RAZ X = PODDAJESZ MECZ. KUBA ZADZWONI.", "X AGAIN = YOU GIVE UP THE MATCH. KUBA WILL CALL.", {"only": "quit_confirm"}]
   ],
   "bokiem": [
     ["„Lena wypadła, słoik ogórków wygrał z jej nadgarstkiem. Dziś Puchar Bokiem na Narodowym. Wchodzisz?”", "\"Lena's out, a pickle jar beat her wrist. Puchar Bokiem at the Narodowy tonight. You in?\"", {"only": "call", "who": "Darek „Bawarka”"}],

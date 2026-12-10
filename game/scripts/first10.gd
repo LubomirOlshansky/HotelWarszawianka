@@ -728,7 +728,7 @@ func link_tajny(tajny: Node, stories: Callable) -> void:
 	tajny.open_quests = open_quests
 	tajny.play_next = func(sid: String) -> void:
 		var s: Node = stories.call()
-		if (s == null or not bool(s.start(sid))) and open_quests.is_valid():
+		if (s == null or not bool(s.play(sid))) and open_quests.is_valid():  # one tap, no ring (Astra hunt A13)
 			open_quests.call()
 	tajny.wait_first = first_win_waits
 	tajny.on_later = later_choice

@@ -520,6 +520,12 @@ class Bubbles extends Control:
 	func clear() -> void:
 		cleared += 1
 
+	## bubbles.gd's `forget`: the speakers whose lines were dropped.
+	var forgotten: Array[String] = []
+
+	func forget(speaker: String) -> void:
+		forgotten.append(speaker)
+
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
