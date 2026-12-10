@@ -63,6 +63,7 @@ const StopAssist := preload("res://scripts/stop_assist.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 
@@ -588,6 +589,14 @@ func holds_opening() -> bool:
 ## race came 8 minutes late). Not `busy`: everyone else reads that as a race on.
 func holds_road() -> bool:
 	return false
+
+
+## The kind of this one's offer in the one offer slot (offer_slot.gd `Kind`: a story chapter's call, a
+## friend's, the rescue line's, a side job's request, a rival's): when several calls are due at once the
+## director lets the lower kind ring first (`my_turn`). An activity whose kind the kit can't tell (a rival)
+## gives its own.
+func offer_kind() -> OfferSlot.Kind:
+	return OfferSlot.kind_of(self)
 
 
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
