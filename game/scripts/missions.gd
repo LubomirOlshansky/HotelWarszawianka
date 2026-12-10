@@ -393,7 +393,7 @@ func primary() -> bool:
 	if state != State.OFFER and state != State.RESULT and state != State.RINGING:
 		return false
 	if not _held():
-		_on_card(0)
+		_key(0)
 	return true
 
 
@@ -410,8 +410,16 @@ func secondary() -> bool:
 	if state != State.OFFER and state != State.RESULT and state != State.RINGING:
 		return false
 	if not _held():
-		_on_card(0 if state == State.RESULT and _success else 1)
+		_key(0 if state == State.RESULT and _success else 1)
 	return true
+
+
+## A key on the line's own card goes the way a tap does (hud.gd `press_card`), so an answer by M or
+## the pad's A counts as answered, not as a hidden call's no (Codex review 2026-12-10, finding 6).
+func _key(index: int) -> void:
+	if hud.card_is(self) and hud.press_card(index):
+		return
+	_on_card(index)
 
 
 ## The line's cards are its own (`hud.own_card`): the HUD sends their buttons here.
@@ -531,7 +539,10 @@ func _idle_tick(dt: float) -> void:
 		# HUD's call gate says so (free roam, settled, spaced from any other call, past the quiet
 		# time after a finish), and not straight again while another's call waits (TD-3's variety:
 		# `_ring_turn`); till then it waits at zero (`call_waits`).
-		if not _call_gate():
+		# Codex review 2026-12-10 (finding 1): the call card is the one offer slot, so the
+		# dispatcher waits while any card is up (a friend's greeting at a quest marker included),
+		# as every other caller does through `free_now`; another's ringing call holds it in `my_turn`.
+		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
 		elif not _ring_turn():
@@ -735,8 +746,17 @@ func calls_put_off() -> void:
 
 ## The questline friend walked up (main.gd): a call still ringing is put off.
 func put_off() -> void:
-	if state == State.RINGING:
-		close()
+	set_aside()
+
+
+## The kit's set-aside, as the line's: the ringing call goes to the phone's inbox (`rang_out`), the
+## line closes (the next call NEXT_CALL away, as `close` sets).
+func set_aside() -> void:
+	if state != State.RINGING:
+		return
+	_hide_own_card()
+	_call_said("rang_out")
+	close()
 
 
 ## The guide's questions (first10.gd): the pill is up; the result card is up.

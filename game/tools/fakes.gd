@@ -412,6 +412,13 @@ class Hud extends CanvasLayer:
 	func call_ok() -> bool:
 		return calls_ok
 
+	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
+	func press_card(i: int) -> bool:
+		if card == "":
+			return false
+		press(i)
+		return true
+
 	## A tap on the card's button `i`: to the card's owner, else to every listener.
 	func press(i: int) -> void:
 		if _owner != null and is_instance_valid(_owner):

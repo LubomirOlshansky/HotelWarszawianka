@@ -27,10 +27,10 @@ func _init(h: CanvasLayer) -> void:
 	hud = h
 
 
-## Once a frame: `want` is main.gd's test (stalled long enough, on the ground, nothing parked it);
-## `ringing` is the rescue line's call ringing (missions.gd `ringing`): in the call card now, not on the
-## button, so it no longer changes what the button does.
-func frame(want: bool, car: Car, _ringing: bool, frame_no: int) -> void:
+## Once a frame: `want` is main.gd's test (stalled long enough, on the ground, nothing parked it). A
+## ringing rescue call is in the call card now, not on the button, so it changes nothing here
+## (one offer slot, F 2026-12-10).
+func frame(want: bool, car: Car, frame_no: int) -> void:
 	if car.stalled < Car.STALL_TIME:
 		_noted = false
 	var up: bool = hud.pill_shown("unstuck")
@@ -51,5 +51,5 @@ func frame(want: bool, car: Car, _ringing: bool, frame_no: int) -> void:
 
 
 ## The button's tap on POMOC DROGOWA (main.gd tows after it).
-func pressed(_ringing: bool) -> void:
+func pressed() -> void:
 	hud.hide_pill()

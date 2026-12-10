@@ -1560,6 +1560,24 @@ func _offer_slot() -> void:
 	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
 	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
 			"inbox: at most INBOX_MAX, one per activity, the newest last")
+	# Codex review 2026-12-10: a call the player rings over another (QUESTS' CALL) sets the ringing one
+	# aside into the inbox; a ringing call holds every other's turn, the rescue line's too (it flies, so
+	# it does not ask `free_now`); an inbox entry rings again only for the chapter it rang for.
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	a.ring()
+	_expect(not d.my_turn(r) and not d.my_turn(b), "slot: a ringing call holds the others' turn, the rescue line's too")
+	c.ring()
+	_expect(a.idle() and c.phase == Activity.Phase.RING, "slot: a call rung over a ringing one sets that one aside")
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call set aside is in it")
+	hud.press(1)
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["story"]) == "padel", "inbox: keeps the chapter the call rang for")
+	c.kind = ""
+	_expect(not d.take_from_inbox("story") and c.idle() and d.inbox().is_empty(),
+			"inbox: the activity now invites to another chapter: no ring, the stale entry goes")
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

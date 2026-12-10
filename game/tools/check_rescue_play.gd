@@ -140,6 +140,14 @@ class RescueHud extends Fakes.Hud:
 		messages.call_rang()  # hud.gd's show_call tells the message director itself
 		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
 
+	## Presses by key (M, K, the pad's A, X): hud.gd's `press_card` goes the way a tap does, so the
+	## message director hears an answer, not a hidden call's no (Codex review 2026-12-10).
+	var key_presses := 0
+
+	func press_card(i: int) -> bool:
+		key_presses += 1
+		return super.press_card(i)
+
 	func show_pill(pl: String, en := "", who := "call") -> void:
 		super.show_pill(pl, en, who)
 		record.append("pill %s | %s | %s | rings %d" % [pl, en, who, messages.calls])
@@ -618,7 +626,13 @@ func _ring_facts() -> void:
 			"C nobody answered: the call goes after the card's life, nothing left up: %d %s" % [int(m.state), hud.card])
 	_expect(m.call_in() > Missions.NEXT_CALL * 0.5 - 1.0 and m.call_in() <= Missions.NEXT_CALL * 0.5,
 			"C the next call in half the wait, as any call nobody answered: %.1f" % m.call_in())
+	# Codex review 2026-12-10: the call card is the one slot, so the call waits while another card is
+	# up (a friend's greeting at a quest marker), past the call gate's spacing.
+	hud.show_card("Kuba", "Siema!", PackedStringArray(["WCHODZĘ|IN"]), Color.WHITE)
 	m.ring_in(0.05)
+	_ticks(0.5)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "Kuba", "C the call waits while another card is up: %d %s" % [int(m.state), hud.card])
+	hud.hide_card()
 	_ticks(0.2)
 	_expect(int(m.state) == Missions.State.RINGING, "C rings again")
 
@@ -929,8 +943,10 @@ func _keys() -> void:
 	hud.press(2)
 	_ticks(90.5)
 	_expect(int(m.state) == Missions.State.RINGING, "J 90 s after LATER the next call rings")
+	var keyed := hud.key_presses
 	_key_m()
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 4, "J M while ringing: the call's card")
+	_expect(hud.key_presses == keyed + 1, "J M on the ringing call goes the way a tap does (hud.press_card: counted as answered)")
 	hud.pad_mode = true
 	hud.press(2)
 	m.ring_in(0.05)

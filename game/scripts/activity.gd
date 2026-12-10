@@ -746,6 +746,20 @@ func _offer() -> void:
 	_own_card()
 
 
+## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
+## ring is set aside into the phone's inbox, as a call nobody answered (`rang_out`), not lost and not
+## left ringing under the other's card (Codex review 2026-12-10). The director calls it (`_rang`).
+func set_aside() -> void:
+	if phase != Phase.RING:
+		return
+	_hide_own_card()
+	_call_said("rang_out")
+	_declined()
+	_refused(true)
+	_end(call_cool * 0.5)
+	_log("call set aside (another taken)")
+
+
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
 func meet() -> bool:
 	if phase != Phase.IDLE:

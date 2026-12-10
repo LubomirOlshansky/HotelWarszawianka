@@ -256,19 +256,27 @@ func _call_part() -> void:
 	root.add_child(car)
 	var offer := StuckOffer.new(hud)
 	var fails: Array[String] = []
+	# A real rescue call ringing in the call card (missions.gd `_show_ring`'s show_call), not a flag.
+	hud.show_call("Dyspozytor 112|Dispatch 112", "Wezwanie ratunkowe.", Color.RED, "A rescue call.")
+	if not hud.call_showing():
+		fails.append("the test call card did not show")
 	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 1)
+	offer.frame(true, car, 1)
 	if not hud.pill_shown("unstuck"):
 		fails.append("a stalled car got no POMOC DROGOWA with a call ringing")
 	car.stalled = 0.0
-	offer.frame(false, car, true, 2)
+	offer.frame(false, car, 2)
 	if not hud.pill_free():
 		fails.append("the button was not left free when the offer went (a call ringing)")
 	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 3)
-	offer.pressed(true)
+	offer.frame(true, car, 3)
+	if not hud.press_pill():
+		fails.append("POMOC DROGOWA could not be pressed with a call ringing")
+	offer.pressed()
 	if not hud.pill_free():
 		fails.append("the button was not left free after the tow was pressed (a call ringing)")
+	if not hud.call_showing():
+		fails.append("pressing the tow took the ringing call card down")
 	# One offer slot (F 2026-12-10): no offer on the context button, only actions.
 	for f: String in ["missions.gd", "stuck_offer.gd"]:
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)

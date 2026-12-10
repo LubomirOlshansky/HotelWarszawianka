@@ -2176,6 +2176,16 @@ func hide_card() -> void:
 	_set_card_x(-1)
 
 
+## A key's press of the showing card's button `index` (M / K, the pad's A / X): the same path as a
+## tap, so a call answered by key counts as answered (messages.gd `call_closed`), not as a hidden
+## card's no (Codex review 2026-12-10). False with no card up.
+func press_card(index: int) -> bool:
+	if not card_showing():
+		return false
+	_press_card(index)
+	return true
+
+
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
 ## `index` (to the card's owner, as a tap on that button would). Call it right after `show_card`
 ## or `show_side_card` (and `own_card`); the next card shown, or `hide_card`, takes it away. The
