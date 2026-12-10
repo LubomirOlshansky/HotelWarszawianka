@@ -116,7 +116,10 @@ MAP = os.path.join(ROOT, "game", "map")
 # lamps 11560. Before: the line above.
 # Frascati street furniture (2026-12-08): nine photo-matched masts replace three mapped ones.
 # Nineteen kerb bays replace two parked cars inside the office grounds.
-EXPECTED = {"trees3d": 308982, "pois": 5053, "trees3d_crown": 51497, "parked": 21560,
+# Commerce layer (living-city phase 2, 2026-12-10, tools/bake_street_pois.py --commerce from
+# Geofabrik's extract, appended after every older poi): pois 7527 (+2474: shop 392, food 1434,
+# money 453, fuel 12, locker 183; 229 of the 282 convenience shops gain a chain id). Before: 5053.
+EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
             "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context

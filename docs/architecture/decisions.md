@@ -49,6 +49,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0034](decisions/0034-run-end-how-rearm-scene-hold.md) | A run ends as done, failed, quit or timeout; a run's start or end re-arms its greeting; scenes hold the world's sound | gameplay | 2026-12-10 | accepted |
 | [ADR-0035](decisions/0035-auto-live-steps-heat.md) | Auto's level steps down in the session only on a steady low rate, back up after calm minutes, and reads the phone's heat | performance | 2026-12-10 | proposed (lands with #1456) |
 | [ADR-0036](decisions/0036-wet-streets-standing-water-lamp-streaks.md) | Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points | graphics | 2026-12-10 | proposed (lands with #1460) |
+| [ADR-0037](decisions/0037-parody-chain-catalogue.md) | Real brands stay bake-side; the game knows chains only by parody id from one catalogue | pipeline | 2026-12-10 | proposed (lands with the living-city phase 2 PR) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

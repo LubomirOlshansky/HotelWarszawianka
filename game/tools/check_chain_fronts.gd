@@ -1,5 +1,7 @@
 extends SceneTree
-## Verify chain-front data, name and font rules, and spacing against the storefront owner's city picks.
+## Verify the parody chain catalogue (game/data/chains.json: every sign denylist-clean, uppercase,
+## in the pixel font and the neon atlas; the baked pois' chain ids known to it) and the chain-front
+## data, name and font rules, and spacing against the storefront owner's city picks.
 
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -7,10 +9,13 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const CheckPlaces := preload("res://tools/check_places.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
 
 const CHAIN_GAP := 40.0
 const SITE_GAP := 25.0
-const REQUIRED := ["id", "name", "en", "street", "real", "road", "bld", "width"]
+const REQUIRED := ["id", "chain", "street", "real", "road", "bld", "width"]
+const CHAIN_KEYS := ["name", "en", "kinds", "fascia", "interior", "tube", "about"]
+const KINDS := ["convenience", "shop", "food", "money", "fuel", "locker"]
 
 var problems: Array[String] = []
 
@@ -32,6 +37,8 @@ func _run() -> void:
 	var names: Array[String] = []
 	names.assign(deny["names"] + deny["rejected"])
 	var fronts: Array = data["fronts"]
+	_check_catalogue(names)
+	_check_baked(city)
 	_check_rows(fronts, names)
 	if problems.is_empty():
 		await _check_spacing(fronts, city)
@@ -55,18 +62,9 @@ func _check_rows(fronts: Array, deny: Array[String]) -> void:
 		if not row["id"] is String or id.is_empty() or ids.has(id):
 			problems.append("front %d has an empty or duplicate id (%s)" % [i, id])
 		ids[id] = true
-		var name := str(row["name"])
-		var hit := CheckPlaces._deny_hit(name, deny)
-		if hit != "":
-			problems.append("%s uses a denylisted name (%s)" % [id, hit])
-		if not row["name"] is String or not Storefronts.CHAIN_STYLES.has(name):
-			problems.append("%s has no chain style for %s" % [id, name])
-		if name != name.to_upper() or Storefronts.line_px(name) > Storefronts.Neon.ATLAS_W:
-			problems.append("%s does not fit the uppercase neon atlas" % id)
-		for ch in name:
-			if ch != " " and not PixelFont.GLYPHS.has(ch):
-				problems.append("%s has no pixel glyph for %s" % [id, ch])
-		if not (row["en"] is String and not row["en"].is_empty() and row["street"] is String
+		if not row["chain"] is String or not ChainCatalogue.has(str(row["chain"])):
+			problems.append("%s names no catalogue chain (%s)" % [id, row["chain"]])
+		if not (row["street"] is String
 				and not row["street"].is_empty() and row["real"] is bool and _point_ok(row["road"])
 				and _point_ok(row["bld"]) and _number(row["width"]) and row["width"] >= 5.0
 				and row["width"] <= 9.0):
@@ -77,6 +75,59 @@ func _check_rows(fronts: Array, deny: Array[String]) -> void:
 			problems.append("%s has invalid facade relief" % id)
 		if row.has("landmark") and (id != "rosomak_rondo_1" or not row["real"] or row["landmark"] != "Rondo 1"):
 			problems.append("%s has an unexpected host landmark" % id)
+
+
+## Every catalogue chain: all keys, a known kind, a denylist-clean sign and gloss that fit the
+## uppercase neon atlas in pixel glyphs, colours that parse, an interior 0-2. Two chains never share a sign.
+func _check_catalogue(deny: Array[String]) -> void:
+	var rows := ChainCatalogue.rows()
+	if rows.size() < 4:
+		problems.append("the chain catalogue is missing or nearly empty")
+		return
+	var signs := {}
+	for id: String in rows:
+		var row: Variant = rows[id]
+		if not row is Dictionary or not row.has_all(CHAIN_KEYS):
+			problems.append("chain %s is missing keys" % id)
+			continue
+		var name := str(row["name"])
+		for text: String in [name, str(row["en"])]:
+			var hit := CheckPlaces._deny_hit(text, deny)
+			if hit != "":
+				problems.append("chain %s uses a denylisted name (%s)" % [id, hit])
+		if signs.has(name):
+			problems.append("chains %s and %s share the sign %s" % [signs[name], id, name])
+		signs[name] = id
+		if name.is_empty() or name != name.to_upper() or Storefronts.line_px(name) > Storefronts.Neon.ATLAS_W:
+			problems.append("chain %s does not fit the uppercase neon atlas" % id)
+		for ch in name:
+			if ch != " " and not PixelFont.GLYPHS.has(ch) and not PixelFont.MARKED.has(ch):
+				problems.append("chain %s has no pixel glyph for %s" % [id, ch])
+		if not (row["kinds"] is Array and not row["kinds"].is_empty()):
+			problems.append("chain %s has no kinds" % id)
+		else:
+			for k in row["kinds"]:
+				if not KINDS.has(k):
+					problems.append("chain %s has an unknown kind %s" % [id, k])
+		for key in ["fascia", "tube"]:
+			if not (row[key] is String and Color.html_is_valid(row[key])):
+				problems.append("chain %s has an invalid %s colour" % [id, key])
+		if not (_number(row["interior"]) and int(row["interior"]) in [0, 1, 2]):
+			problems.append("chain %s has an invalid interior" % id)
+
+
+## The baked pois (centrum.json) name only catalogue chains, of a kind the chain allows.
+func _check_baked(city: Dictionary) -> void:
+	var rows := ChainCatalogue.rows()
+	var bad := {}
+	for p: Dictionary in city.get("pois", []):
+		if not p.has("c"):
+			continue
+		var c := str(p["c"])
+		if not rows.has(c) or not (rows[c]["kinds"] as Array).has(str(p["k"])):
+			bad["%s on a %s" % [c, p["k"]]] = true
+	for b: String in bad:
+		problems.append("a baked poi names chain %s, which the catalogue lacks or doesn't allow" % b)
 
 
 func _check_spacing(fronts: Array, city: Dictionary) -> void:
