@@ -161,7 +161,7 @@ def _snap(ways, stats):
     return ways
 
 
-def _join(ways, widths, stats):
+def _join(ways, widths, surfaces, stats):
     changed = True
     while changed:
         changed = False
@@ -175,6 +175,8 @@ def _join(ways, widths, stats):
             if len(lst) != 2 or lst[0][0] == lst[1][0]:
                 continue
             (i, ei), (j, ej) = lst
+            if surfaces[i] != surfaces[j]:
+                continue  # each strip's surface ends where the other one starts
             if abs(widths[i] - widths[j]) > JOIN_W:
                 continue
             a = ways[i] if ei == 1 else ways[i][::-1]       # ends at pt
@@ -236,7 +238,7 @@ def tidy(paths):
         ways = _snap(ways, stats)
         if stats["gaps"] + stats["tees"] == before:
             break
-    ways = _join(ways, widths, stats)
+    ways = _join(ways, widths, [paths[i].get("sf") for i in idx], stats)
     keep = [i for i in range(len(idx)) if ways[i] is not None]
     new = {}
     for k in keep:

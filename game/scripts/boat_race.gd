@@ -289,6 +289,7 @@ var free_boat: Boat
 var _free_status_t := 0.0
 var boats: Array[Boat] = []          # player first, then the rivals
 var racers: Array = []         # per boat: {name, next, misses, rhythm, gold_t, out, finished, place, time, li, ...}
+var _last_passed_ring := -1
 var clock_t := 0.0
 ## The water's own clock (runs on after the finish, so the wakes keep moving).
 var wave_t := 0.0
@@ -502,6 +503,32 @@ func boating() -> bool:
 	return phase == Phase.RUN and stage in [Stage.COUNTDOWN, Stage.RACE, Stage.OUT, Stage.DONE, Stage.FREE]
 
 
+## Roadside assistance on the race course: put the boat back without changing which rings count.
+func recover_player() -> bool:
+	if not boating() or stage == Stage.FREE:
+		return false
+	var r: Dictionary = racers[0]
+	var at := Vector2(grid[0][0], grid[0][1])
+	var toast_key := "hud_recover_grid"
+	r["li"] = 0.0
+	if _last_passed_ring >= 0:
+		var ring: Dictionary = rings[_last_passed_ring]
+		at = Vector2(ring["x"], ring["z"])
+		r["li"] = float(ring["i"])
+		toast_key = "hud_recover_ring"
+	var to := flow_dir
+	var next := int(r["next"])
+	if next < rings.size():
+		var ring: Dictionary = rings[next]
+		to = Vector2(ring["x"], ring["z"]) - at
+	player.place(at, atan2(to.x, to.y))
+	player.reset_physics_interpolation()
+	r["prev"] = at
+	r["jumping"] = false
+	_toast_words(toast_key)
+	return true
+
+
 ## In the race the next ring is the target (the minimap's dot; no arrow, see `target_arrow`).
 func has_target() -> bool:
 	return super.has_target() or (phase == Phase.RUN and stage == Stage.RACE)
@@ -528,8 +555,10 @@ func stop_spot() -> Vector3:
 	return Vector3.INF
 
 
-## No helicopter while the race, the marina's card or a free ride is on.
+## Astra bug hunt 2026-12-07 S2-7 (E09, B-03): let the helicopter land on the way to the pontoon.
 func grounded() -> Array:
+	if stage == Stage.TO_PIER:
+		return []
 	return ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"]
 
 
@@ -546,7 +575,7 @@ func _process(dt: float) -> void:
 	if phase == Phase.RUN and stage == Stage.MENU:
 		var mv: Array = vehicle.call() if vehicle.is_valid() else []
 		if not mv.is_empty() and Vector2(mv[0].x, mv[0].z).distance_to(CAR_SPOT) > PILL_R:
-			finish()
+			finish(_leave_how("quit"))
 
 
 ## Every frame, whatever the phase: the stage's clock. Behind a result card (the kit does not
@@ -660,19 +689,26 @@ func _card_pressed(index: int) -> void:
 			if index == 0:
 				_start_grid()
 			else:
-				finish()
+				finish(_leave_how("quit"))
 		Stage.MENU:
 			if index < FLEET.size():
 				_free_start(index)
 			elif index == FLEET.size():
 				_board()
 			else:
-				finish()
+				finish(_leave_how("quit"))
 
 
 ## The marina's card nobody answered goes by itself (the only card of the run with a life).
 func _card_expired() -> void:
-	finish()
+	finish(_leave_how("timeout"))
+
+
+## How a run left at the marina or a result card ends (Astra fix 1b, 2026-12-10): "done" once a race
+## of this run has a result (default_result is NONE, `_finish` sets it), else `otherwise` ("quit",
+## "timeout"), so a visit with no race is not a finished chapter in the play stats.
+func _leave_how(otherwise: String) -> String:
+	return "done" if result != Result.NONE else otherwise
 
 
 ## The autopilot leaves a result card by WYJDŹ (a test run would race for ever), and does not
@@ -749,6 +785,7 @@ func _start_grid() -> void:
 	var f := flow_dir
 	var heading := atan2(f.x, f.y)
 	racers.clear()
+	_last_passed_ring = -1
 	_finish_order.clear()
 	jumps = 0
 	_arcade_reset()
@@ -832,6 +869,7 @@ func _hold_boats(dt: float) -> void:
 
 
 func _idle_boats(dt: float) -> void:
+	var first_finisher := _finish_order.size()
 	if stage == Stage.DONE:
 		clock_t += dt  # the rivals still out there get their times
 	_tick_wakes(dt)
@@ -842,7 +880,7 @@ func _idle_boats(dt: float) -> void:
 			racers[k]["prev"] = b.pos
 			_drive_rival(k, dt)
 			b.step(dt)
-			_check_rings(k)
+			_check_rings(k, dt if stage == Stage.DONE else 0.0)
 			_progress(k)
 			continue
 		else:
@@ -850,6 +888,7 @@ func _idle_boats(dt: float) -> void:
 			b.target_dir = Vector3.ZERO
 			b.braking = b.forward_speed() > 1.0
 		b.step(dt)
+	_rank_finishers(first_finisher)
 	_spray_tick(dt)
 	_draw_crates()
 	_draw_foam()
@@ -985,6 +1024,7 @@ func _race_tick(dt: float) -> void:
 	_ducks_tick(dt)
 	_start_tick()
 	_nitro_tick(dt)
+	var first_finisher := _finish_order.size()
 	for k in boats.size():
 		var b: Boat = boats[k]
 		var r: Dictionary = racers[k]
@@ -1016,7 +1056,7 @@ func _race_tick(dt: float) -> void:
 			b.boost *= _rubber(k) * RIVAL_NITRO  # the rivals have a little nitro of their own (the player's is the disc)
 		b.step(dt)
 		_ramps_tick(k, dt)
-		_check_rings(k)
+		_check_rings(k, dt)
 		_progress(k)
 		if k == 0:
 			_hug_tick(dt)
@@ -1030,6 +1070,7 @@ func _race_tick(dt: float) -> void:
 			# A hop off a wake: a slap of spray.
 			_play("boat_spray")
 			_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST / 2, 0.7)
+	_rank_finishers(first_finisher)
 	_update_rings()
 	_spray_tick(dt)
 	_streaks_tick(dt)
@@ -1041,8 +1082,25 @@ func _race_tick(dt: float) -> void:
 		_finish()
 
 
+## Astra bug hunt 2026-12-07 B-19: rank this tick's finishers by their crossing times.
+func _rank_finishers(first: int) -> void:
+	if first == _finish_order.size():
+		return
+	var finishers := _finish_order.slice(first)
+	finishers.sort_custom(func(a: int, b: int) -> bool:
+		var ta: float = racers[a]["time"]
+		var tb: float = racers[b]["time"]
+		return a < b if ta == tb else ta < tb)
+	for i in finishers.size():
+		var k: int = finishers[i]
+		_finish_order[first + i] = k
+		_log("%s finishes %d. in %.1f s" % [racers[k]["name"], first + i + 1, racers[k]["time"]])
+		if k > 0:
+			_say(k, "finish")
+
+
 ## Did boat k go through its next ring this step?
-func _check_rings(k: int) -> void:
+func _check_rings(k: int, dt := 0.0) -> void:
 	var r: Dictionary = racers[k]
 	if bool(r["out"]) or bool(r["finished"]):
 		return
@@ -1064,13 +1122,12 @@ func _check_rings(k: int) -> void:
 				continue
 			return
 		if hit > 0:
+			if k == 0:
+				_last_passed_ring = i
 			if bool(g["finish"]):
 				r["finished"] = true
-				r["time"] = clock_t
+				r["time"] = clock_t - (1.0 - _last_crossing_fraction) * dt
 				_finish_order.append(k)
-				_log("%s finishes %d. in %.1f s" % [r["name"], _finish_order.size(), clock_t])
-				if k > 0:
-					_say(k, "finish")
 			elif bool(g["gold"]):
 				r["gold_t"] = GOLD_TIME
 				if k == 0:
@@ -1095,12 +1152,11 @@ func _check_rings(k: int) -> void:
 				_maybe_stunt(k)
 				if k == 0 and int(r["rhythm"]) > 1 and int(r["rhythm"]) <= RHYTHM_MAX:
 					hud.ambient_toast("Rytm ×%d" % int(r["rhythm"]), "Rhythm ×%d" % int(r["rhythm"]))
-		elif bool(g["finish"]) and k == 0:
-			# Over the finish line but beside the arch (the river is ~4x wider than it): not a miss
-			# that ends the rings for good (nothing was left to check, so the race never finished
-			# and only the ✕ got out); the player turns and goes through the arch.
-			var w: Array = FirstSteps.words("finish_arch")
-			hud.toast(str(w[0]), str(w[1]))
+		elif bool(g["finish"]):
+			# Astra bug hunt 2026-12-07 B-18: every boat can turn back and retry the arch.
+			if k == 0:
+				var w: Array = FirstSteps.words("finish_arch")
+				hud.toast(str(w[0]), str(w[1]))
 			return
 		elif not bool(g["gold"]) and _last_across * float(g["in"]) > 0.0 \
 				and _last_across * float(g["in"]) <= float(g["w"]) * 0.5 - 0.4 + CLIP_W:
@@ -1118,6 +1174,7 @@ func _check_rings(k: int) -> void:
 		return
 
 
+var _last_crossing_fraction := 0.0
 var _last_across := 0.0  ## the last `_crossing`'s offset from the ring's middle (+ towards local +x)
 ## Camera shake 0..1 (bumps, landings, the buoy line); eased down here, read by `shake_cam`.
 var shake := 0.0
@@ -1132,7 +1189,8 @@ func _crossing(g: Dictionary, p0: Vector2, p1: Vector2) -> int:
 	var s1 := (p1 - c).dot(f)
 	if not (s0 < 0.0 and s1 >= 0.0):
 		return 0
-	var x := p0 + (p1 - p0) * (s0 / (s0 - s1))
+	_last_crossing_fraction = s0 / (s0 - s1)
+	var x := p0.lerp(p1, _last_crossing_fraction)
 	_last_across = (x - c).dot(Vector2(f.y, -f.x))
 	var across := absf(_last_across)
 	if across > 260.0:
@@ -1188,8 +1246,7 @@ func _finish() -> void:
 	var pay: Array = PAY[clampi(place - 1, 0, PAY.size() - 1)]
 	# The crates are paid with the place, once (CRATE_PAY zł a tin).
 	var cash := int(pay[0]) + CRATE_PAY * sprats
-	if wallet != null and cash > 0:
-		wallet.pay(cash, int(pay[1]), "boat_race")
+	pay_and_bank(cash, int(pay[1]), "boat_race", cash > 0)  # paid: the place (gold) now, one write (S2-1, A03)
 	_nitro_set(false)
 	hugging = false
 	if _streaks != null:
@@ -1253,7 +1310,8 @@ func _drive_rival(k: int, dt: float) -> void:
 	var i := mini(int(r["next"]), rings.size() - 1)
 	if bool(r["finished"]):
 		# Ease off down the river after the line.
-		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y) * 0.3
+		b.target_dir = Vector3(flow_dir.x, 0.0, flow_dir.y)
+		b.throttle = 0.4  # Astra bug hunt 2026-12-07 B-06: the old 0.3 / 0.75 thrust.
 		return
 	var g: Dictionary = rings[i]
 	var aim := _ring_aim(k, i, cfg)
@@ -1519,7 +1577,7 @@ func _status() -> void:
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
 	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
 			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1])
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1], {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):

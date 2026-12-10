@@ -18,6 +18,7 @@ management, physics and AI as the game needs them).
 | Game design document | **what** the game is for the player: the fantasy, the loop, the activities, the story, the economy | [`docs/GDD.md`](GDD.md); this page links to it and does not repeat it |
 | This document | **how** it is built | `docs/TECHNICAL_DESIGN.md` |
 | Technical backlog | what technical work is open, in order | [TECH_BACKLOG.md](TECH_BACKLOG.md) |
+| Decision records | **why** each system is built the way it is: one file per decision with its context, consequences, guards and when to revisit (ADR-0001, since 2026-12-06); read the area's records before an optimisation or a regression fix | [`docs/architecture/decisions.md`](architecture/decisions.md) (index) and `docs/architecture/decisions/` |
 | Area references | the detail per area, every script and every rule | `docs/architecture/` (`systems.md`, `city-ai.md`, `pipelines.md`, `graphics.md`, `night.md`, `map-markers.md`, `extending.md`, `decisions.md`, `tech-debt.md`) |
 
 ## 2. The game features the technology must serve
@@ -182,6 +183,8 @@ plus `ao.bin`, `lights.bin`, `water.bin`. `bake_sectors.py` splits it into 512 m
 - Known limits: the graph guesses some lanes and turns (TD-23, RT-2 built), every link is treated
   as a short junction curve (TD-27), 586 links still jump a lane (TD-28). All parked until after
   the beta. The race bench that judges changes here needs the Mac.
+- Wawa-life (`docs/design/wawa-life.md`): the town's happenings keep their own hours on the game
+  clock; `city_now.gd` asks them what is on for KEBAB FM's host. No director, no off-screen agents.
 - Detail: `docs/architecture/city-ai.md`, `docs/design/race-ai.md`.
 
 ### 7.5 Player, collisions and city objects
@@ -333,4 +336,5 @@ export) by the kind of change: `docs/WORKFLOW.md`.
 | 2026-11-28 on | Facade recipe, shape rule, night plan A to C | spec rules S5 and S6, sheets, night kit | phone night benches |
 | 2026-11-30 | Night system audit, 4 PRs | one night table, one clock, `check_night_sync` | none |
 | 2026-11-30 | Architecture audit, waves 1 and 2 | guards and lint, crash crumbs, docs fold and inboxes, sector weight ratchet, TD-26, nightly long checks, release smoke | waves 3 and 4 (in the backlog) |
+| 2026-12-06 | Decision records (ADR-0001) | `docs/architecture/decisions/`, 19 records backfilled (2026-11-16 to 2026-12-06), `check_decisions` | decisions before 2026-11-16 stay as short rows |
 

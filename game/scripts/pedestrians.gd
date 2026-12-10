@@ -46,6 +46,14 @@ var _width := PackedFloat32Array()
 var _deck := PackedInt32Array()
 ## Over the ground: a footway that is an island platform's (map_builder footway_lift), else 0.
 var _lift := PackedFloat32Array()
+## TD-31 PR 4: the map has portal lids to read (`lid_height`; a stub map may not).
+var _street := false
+## TD-31 PR 4: a ground footway over a portal lid (the square over a tunnel's mouth): its height every
+## LID_STEP metres, carried along it as a car's is (`_carry_lids`), by footway index.
+var _lid_h := {}
+const LID_STEP := 0.5
+## A walker steps onto a lid, or off it, within this of the ground it walks on (a kerb's step).
+const LID_REACH := 0.5
 ## Loop 2b: a deck footway's height every DECK_STEP metres along it (filled on first use):
 ## asking the deck solver per walker per frame cost ~1 ms on a bridge.
 var _deck_h: Array[PackedFloat32Array] = []
@@ -123,6 +131,7 @@ var _busy_s := PackedFloat32Array()
 
 func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary) -> void:
 	map = map_node
+	_street = map != null and map.has_method("lid_height")
 	cam = camera
 	traffic = traffic_node
 	_rng.seed = 1611
@@ -178,6 +187,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			if _grid[key].is_empty() or _grid[key][_grid[key].size() - 1] != i:
 				_grid[key].append(i)
 			s += CELL * 0.5
+	_carry_lids()
 	# The underpasses' ways in: a footway each, joined at its street end like the mapped ones.
 	for e: Dictionary in MapBuilderStatic.SUNKEN:
 		var walk := PackedVector2Array(e.get("walk", []))
@@ -601,7 +611,7 @@ func _process(dt: float) -> void:
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
 	InstanceBuffers.send(_mm.get_rid(), _buf)
-	Models.rain_sync(_umb, _mmi, weather != null and float(weather.get("amount")) > 0.2, _buf)
+	Models.rain_sync(_umb, _mmi, weather != null and int(weather.get("state")) == 1, _buf)
 	last_usec = Time.get_ticks_usec() - t0
 
 
@@ -609,7 +619,12 @@ func _process(dt: float) -> void:
 ## height from samples along the footway (bridge decks rise and fall slowly).
 func _height(i: int, s: float, q: Vector2) -> float:
 	if _deck[i] == -1:
-		return map.deck_height(-1, q.x, q.y) + _lift[i]
+		var lid: PackedFloat32Array = _lid_h.get(i, PackedFloat32Array())
+		if lid.is_empty():
+			return map.deck_height(-1, q.x, q.y) + _lift[i]
+		var g := clampf(s / maxf(_len[i], 0.001), 0.0, 1.0) * (lid.size() - 1)
+		var g0 := mini(floori(g), lid.size() - 2)
+		return lerpf(lid[g0], lid[g0 + 1], g - g0) + _lift[i]
 	var h := _deck_h[i]
 	if h.is_empty() and _deck[i] == PORTAL:
 		# A way in: the ground (the sunken floor) every metre while in a sunken ring, then that
@@ -633,6 +648,73 @@ func _height(i: int, s: float, q: Vector2) -> float:
 	var f := clampf(s / maxf(_len[i], 0.001), 0.0, 1.0) * (h.size() - 1)
 	var k0 := mini(floori(f), h.size() - 2)
 	return lerpf(h[k0], h[k0 + 1], f - k0)
+
+
+## TD-31 PR 4: the ground footways that cross a portal lid get their heights carried along them: from
+## an end off the lid, a walker steps onto the lid where it lies within LID_REACH of the ground it
+## walks on and stays on it while it lasts. A footway down in the cut beside the road keeps to the
+## ground (Trasa Łazienkowska's lid is 6 m over its footway there); one on the square walks over the
+## mouth instead of 11 m down in it (the W-Z's under Plac Zamkowy).
+func _carry_lids() -> void:
+	_lid_h.clear()
+	if not _street:
+		return
+	var boxes: Array = map.call("lid_boxes")
+	if boxes.is_empty():
+		return
+	for i in _first.size():
+		if _deck[i] != -1:
+			continue
+		var box := Rect2(_pts[_first[i]], Vector2.ZERO)
+		for k in _count[i]:
+			box = box.expand(_pts[_first[i] + k])
+		var near := false
+		for b: Rect2 in boxes:
+			near = near or b.grow(1.0).intersects(box)
+		if not near:
+			continue
+		var n := maxi(2, ceili(_len[i] / LID_STEP) + 1)
+		var ground := PackedFloat32Array()
+		var lids := PackedFloat32Array()
+		var start := -1
+		for k in n:
+			var at := _at(i, _len[i] * k / (n - 1))
+			ground.append(map.deck_height(-1, at.x, at.y))
+			lids.append(map.lid_height(at.x, at.y))
+			if start < 0 and lids[k] == -INF:
+				start = k
+		if start < 0:
+			continue  # all of it on a lid: no way on from the ground to carry (a 3 m stub over Trasa's mouth)
+		var h := PackedFloat32Array()
+		h.resize(n)
+		h[start] = ground[start]
+		for k in range(start + 1, n):
+			h[k] = _lid_step(h[k - 1], ground[k], lids[k])
+		for k in range(start - 1, -1, -1):
+			h[k] = _lid_step(h[k + 1], ground[k], lids[k])
+		# A stretch on the lid it cannot step off again (a ledge over the dip by the mouth) stays on
+		# the ground: no walker drops off a lid's edge.
+		var k := 0
+		while k < n:
+			if h[k] == ground[k]:
+				k += 1
+				continue
+			var a := k
+			while k < n and h[k] != ground[k]:
+				k += 1
+			var ok := (a == 0 or absf(h[a] - h[a - 1]) <= LID_REACH) and (k == n or absf(h[k - 1] - h[k]) <= LID_REACH)
+			if not ok:
+				for m in range(a, k):
+					h[m] = ground[m]
+		var changed := false
+		for m in n:
+			changed = changed or h[m] != ground[m]
+		if changed:
+			_lid_h[i] = h
+
+
+static func _lid_step(prev: float, ground: float, lid: float) -> float:
+	return lid if lid != -INF and lid > ground and absf(lid - prev) <= LID_REACH else ground
 
 
 func _try_spawn(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2, anywhere: bool) -> void:

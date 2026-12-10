@@ -736,14 +736,27 @@ func _race_tick(car: Vector2, flying: bool) -> void:
 					flashes - int(race["flashes"])])
 		if won and egg_book != null and probe.is_valid():
 			egg_book.fire("e25", probe.call())
-		if alive and d.tag == "race":
-			traffic.let_go(d)
-		race = {}
+		cancel_race()
+
+
+## Astra bug hunt 2026-12-07 B-15: a map jump ends the race without a win or a stranded race bus.
+func cancel_race() -> void:
+	if race.is_empty():
+		return
+	var d: Traffic.Driver = race["d"]
+	if Traffic.same(d, Traffic.Kind.BUS, int(race["slot"])) and d.tag == "race":
+		traffic.let_go(d)
+	race = {}
 
 
 # --- the horn and E24 -------------------------------------------------------------------------
 
 ## The player's horn (the B key, L3 on a pad). False if too soon after the last.
+## The horn's listeners outside this script (places.gd: Park Fontann's jets burst): nodes in this
+## group get `honk(at: Vector3)` after the rate limit, in the car.
+const HORN_GROUP := "horn_listeners"
+
+
 func honk() -> bool:
 	if not horn_ok(_now, _last_honk):
 		return false
@@ -756,6 +769,8 @@ func honk() -> bool:
 		sfx.horn_player()
 	if life != null:
 		life.horn(car3)
+	if is_inside_tree() and not bool(v[2]):
+		get_tree().call_group(HORN_GROUP, "honk", car3)
 	var turned := 0
 	if walkers != null:
 		turned = walkers.startle(car, STARTLE)

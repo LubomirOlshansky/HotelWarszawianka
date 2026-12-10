@@ -1,0 +1,396 @@
+extends SceneTree
+## The railway end to end (F 2026-12-06, "run the trains end to end, find where it breaks"):
+## walks every track the trains run on (trains.gd's pieces, both city paths' map index) every
+## STEP m and measures what a player sees break:
+##   STEP_V  the rails' height jumps more than 0.15 m within one metre;
+##   GRADE   the line climbs or falls more than MAX_GRADE over 20 m (real main lines stay under
+##           ~2.5 %; a 4 % run is a ramp a train never takes);
+##   WOBBLE  the profile bends (second difference over 10 m) more than 0.25 m: a bump the DEM's
+##           platforms or kerbs made, which a real track never has;
+##   TRAIN   a running train's car (trains.gd, 20 simulated minutes on the real map) stands more
+##           than 0.15 m off the rails' height under its front, middle or rear (it floats over them
+##           or sinks into them), counted per car end per second;
+##   BURIED  the builder's own rail layers (gravel, ballast and sleepers, rails: the triangles
+##           _build_rail_beds and _build_rails emit) where the drawn ground hides them from the
+##           camera (its depth over the layer's bias at the 30° pitch, check_drape's rule), in m2 of
+##           each layer, map-wide; SUNK is the same with any physical depth over 2 cm;
+##   CLEAR   a deck over the track leaves less than 5.6 m (catenary; trains 4.4 m): the deficit;
+##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
+##           stands in a platform (mapped or an island the yard found), under a deck or a roof.
+## Prints totals per kind and the worst spots (with x,z for shots); --csv=PATH writes every
+## finding. The gate (Astra's critique of the plan: a city-wide total lets a new break at one
+## station hide behind a fix at another) is per 50 m cell and kind against
+## tools/check_rail_network_baseline.json: a cell worse than its baseline (+5 % and a small
+## slack) or a new cell fails, and so does too little coverage (tracks, km, mast feet, train
+## samples). Fixes lower the baseline with --record. ~1 min.
+##   godot --headless --path game --script res://tools/check_rail_network.gd [-- --record] [--path=runtime|prebuilt] [--csv=/tmp/rail.csv]
+## docs/design/rail-network.md is the plan these numbers drive.
+
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const Trains := preload("res://scripts/trains.gd")
+const INDEX_JSON := "res://map/index.json"
+const INDEX_SCENE := "res://map/index.res"
+
+const STEP := 1.0
+const MAX_GRADE := 0.035
+const CLEARANCE := 5.6
+const BASELINE := "../tools/check_rail_network_baseline.json"
+const CELL := 50.0
+## A cell may grow by this share and this much (m, m2, car-end samples) before it fails.
+const SLACK_SHARE := 0.05
+const SLACK := 3.0
+## Coverage floors: a run under these measured nothing worth gating.
+const MIN_TRACKS := 200
+const MIN_KM := 35.0
+const MIN_FEET := 300
+const MIN_CAR_SAMPLES := 20000
+
+var _path := "runtime"
+var _csv := ""
+var _record := false
+var cells := {}   # "KIND i,j" -> amount
+var rows: Array = []   # [kind, x, z, value, piece]
+var counts := {}
+var worst := {}
+var area_total := {}
+var area_hid := {}
+var area_sunk := {}
+var hid_cells := {}
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--path="):
+			_path = a.trim_prefix("--path=")
+		elif a == "--record":
+			_record = true
+		elif a.begins_with("--csv="):
+			_csv = a.trim_prefix("--csv=")
+	var t0 := Time.get_ticks_msec()
+	var map := _open_map(_path == "prebuilt")
+	if map == null:
+		quit(1)
+		return
+	print("check_rail_network: map open in %d ms" % (Time.get_ticks_msec() - t0))
+	var data: Dictionary = map.data
+	var rails: Array = Trains.service_rails(data.get("rails", []))
+	var total := 0.0
+	var seen := {}
+	for ri in rails.size():
+		var r: Dictionary = rails[ri]
+		var pts := PackedVector2Array()
+		var f: Array = r["p"]
+		for i in range(0, f.size() - 1, 2):
+			pts.append(Vector2(f[i], f[i + 1]))
+		var key := "%.1f,%.1f|%.1f,%.1f" % [pts[0].x, pts[0].y, pts[pts.size() - 1].x, pts[pts.size() - 1].y]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		total += _walk(map, pts, int(r.get("dk", -1)), ri)
+	_masts(map)
+	_layers(map)
+	_map = map
+	_t0 = t0
+	_seen = seen.size()
+	_total = total
+
+
+func _cell_add(kind: String, p: Vector2, amount: float) -> void:
+	var key := "%s %d,%d" % [kind, floori(p.x / CELL), floori(p.y / CELL)]
+	cells[key] = float(cells.get(key, 0.0)) + amount
+
+
+func _note(kind: String, p: Vector2, v: float, track: int) -> void:
+	_cell_add(kind, p, 1.0)
+	counts[kind] = int(counts.get(kind, 0)) + 1
+	rows.append([kind, p.x, p.y, v, track])
+	var w: Array = worst.get(kind, [0.0, 0.0, 0.0, -1])
+	if absf(v) > absf(w[0]):
+		worst[kind] = [v, p.x, p.y, track]
+
+
+func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
+	var cum := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		cum.append(cum[i - 1] + pts[i].distance_to(pts[i - 1]))
+	var length := cum[cum.size() - 1]
+	if length < 2.0:
+		return 0.0
+	var n := int(length / STEP) + 1
+	var ps := PackedVector2Array()
+	var hs := PackedFloat32Array()
+	var k := 0
+	for s_i in n + 1:
+		var s := minf(s_i * STEP, length)
+		while k < pts.size() - 2 and cum[k + 1] < s:
+			k += 1
+		var seg := cum[k + 1] - cum[k]
+		var p := pts[k].lerp(pts[k + 1], (s - cum[k]) / seg if seg > 0.0001 else 0.0)
+		ps.append(p)
+		hs.append(map.deck_height(dk, p.x, p.y))
+	for i in ps.size():
+		var s := i * STEP
+		var p := ps[i]
+		if i > 0 and absf(hs[i] - hs[i - 1]) > 0.15:
+			_note("STEP_V", p, hs[i] - hs[i - 1], ri)
+		if i >= 20 and i % 5 == 0:
+			var g := (hs[i] - hs[i - 20]) / 20.0
+			if absf(g) > MAX_GRADE:
+				_note("GRADE", p, g, ri)
+		if i >= 10 and i + 10 < ps.size() and i % 5 == 0:
+			var bend := hs[i] - (hs[i - 10] + hs[i + 10]) * 0.5
+			if absf(bend) > 0.25:
+				_note("WOBBLE", p, bend, ri)
+		for top: float in map._decks_at(p.x, p.y):
+			var gap := top - hs[i]
+			if gap > 0.5 and gap < CLEARANCE:
+				_note("CLEAR", p, CLEARANCE - gap, ri)
+	return length
+
+
+func _in_tunnel(p: Vector2) -> bool:
+	for t: Array in Trains.TUNNELS:
+		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
+			return true
+	return false
+
+
+## The builder's own mast and gantry feet (map_builder.catenary_plan): each tested against the
+## mapped platforms, the islands the yard found (`_yard.base_at`), the decks and the roofs over it.
+func _masts(map: MapBuilder) -> void:
+	var plats: Array[PackedVector2Array] = []
+	for pl in map.data.get("platforms", []):
+		var q := PackedVector2Array()
+		var f: Array = pl["p"]
+		for i in range(0, f.size() - 1, 2):
+			q.append(Vector2(f[i], f[i + 1]))
+		if q.size() >= 3:
+			plats.append(q)
+	var plan := map.catenary_plan()
+	var feet: Array = []
+	for m: Array in plan.get("masts", []):
+		feet.append([(m[0] as Vector2) + (m[1] as Vector2) * MapBuilder.MAST_OUT, float(m[3])])
+	for row: Array in plan.get("gantries", []):
+		var y := -INF
+		for r: Array in row:
+			y = maxf(y, float(r[3]))
+		for q: Vector2 in MapBuilder.gantry_feet(row):
+			feet.append([q, y])
+	for fy: Array in feet:
+		var foot: Vector2 = fy[0]
+		var y: float = fy[1]
+		var why := 0.0
+		for pl in plats:
+			if Geometry2D.is_point_in_polygon(foot, pl):
+				why = 1.0
+		if why == 0.0 and map._yard != null and not is_nan(map._yard.base_at(foot)):
+			why = 1.0
+		for top: float in map._decks_at(foot.x, foot.y):
+			if top > y + 1.0 and top < y + MapBuilder.CATENARY_H + 3.0:
+				why = 2.0
+		var roof: float = map.roof_height(foot.x, foot.y)
+		if why == 0.0 and roof > y + 1.0 and roof < y + MapBuilder.CATENARY_H + 3.0:
+			why = 3.0
+		if why > 0.0:
+			_note("MAST", foot, why, -1)
+	counts["MAST_ALL"] = feet.size()
+
+
+## The builder's rail layers (map_builder _build_rail_beds at bias 0.2, _build_rails at 0.46, as in
+## build), each triangle sampled at four points (check_drape's rule): hidden from the 30° camera
+## when the drawn ground's height over it, halved, reaches its bias; sunk when it is under it at all.
+const PITCH_SIN := 0.5
+const LAYER_NAMES := {8: "rails", 9: "ballast", 15: "gravel"}
+
+func _layers(map: MapBuilder) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	map._cover_on = false
+	map._drape_bias = 0.2
+	map._build_rail_beds(st)
+	map._drape_bias = 0.46
+	map._build_rails(st)
+	map._drape_bias = -1.0
+	var arr := st.commit_to_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	for t in range(0, v.size(), 3):
+		var id := int(round(uv[t].y))
+		if not LAYER_NAMES.has(id):
+			continue
+		var bias := uv[t].x
+		var a := v[t]
+		var b := v[t + 1]
+		var c := v[t + 2]
+		var area := absf((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) * 0.5
+		var centre := (a + b + c) / 3.0
+		var key: String = LAYER_NAMES[id]
+		area_total[key] = float(area_total.get(key, 0.0)) + area
+		for q: Vector3 in [centre, (centre + a) * 0.5, (centre + b) * 0.5, (centre + c) * 0.5]:
+			var over: float = map._drawn_height(q.x, q.z) - q.y
+			if over > 0.02:
+				area_sunk[key] = float(area_sunk.get(key, 0.0)) + area * 0.25
+				_cell_add("SUNK_" + key, Vector2(q.x, q.z), area * 0.25)
+			if over * PITCH_SIN >= bias:
+				area_hid[key] = float(area_hid.get(key, 0.0)) + area * 0.25
+				_cell_add("HID_" + key, Vector2(q.x, q.z), area * 0.25)
+				var cell := Vector2i(floori(q.x / 50.0), floori(q.z / 50.0))
+				hid_cells[cell] = float(hid_cells.get(cell, 0.0)) + area * 0.25
+				rows.append(["BURIED_" + key, q.x, q.z, over, -1])
+
+
+## Real trains on the real map: 20 simulated minutes at 2 updates a second, every car end checked
+## against the rails' height there (deck_height on the track's deck).
+func _trains(map: MapBuilder) -> void:
+	var t: Trains = Trains.new()
+	root.add_child(t)
+	t.setup(map, map.data)
+	t.view_reach = 1e6
+	var dt := 0.5
+	var cars := 0
+	for k in int(20.0 * 60.0 / dt):
+		t.step(dt)
+		for tr: Trains.Train in t.trains:
+			if not tr.active:
+				continue
+			for ci in tr.cars.size():
+				var body := tr.cars[ci]
+				if not body.visible:
+					continue
+				cars += 1
+				var half := (body.get_child(0) as Node3D).scale.z * Trains.CAR * 0.5
+				var fwd := -body.global_transform.basis.z.normalized()
+				var o := body.global_transform.origin
+				for e in [-half, 0.0, half]:
+					var q := Vector2(o.x + fwd.x * e, o.z + fwd.z * e)
+					var y: float = o.y + fwd.y * e - 0.15  # the car's floor line at this end (pitched)
+					var rail := _rail_y(map, t, tr, q, y)
+					if is_nan(rail):
+						continue
+					if absf(y - rail) > 0.15:
+						_note("TRAIN", q, y - rail, tr.kind)
+	counts["TRAIN_SAMPLES"] = cars
+	t.queue_free()
+
+
+## The rails' height at q on the train's own pieces (the nearest piece of its trail).
+func _rail_y(map: MapBuilder, t: Trains, tr: Trains.Train, q: Vector2, y: float) -> float:
+	var best := INF
+	var dk := -1
+	for j in tr.trail:
+		var pr := t._project(j, q)
+		if pr.y < best:
+			best = pr.y
+			dk = t._deck[j]
+	if best > 2.0:
+		return NAN
+	return map.deck_height(dk, q.x, q.y)
+
+
+func _open_map(prebuilt: bool) -> MapBuilder:
+	var map: MapBuilder
+	if prebuilt:
+		var scene := load(INDEX_SCENE) as PackedScene
+		if scene == null:
+			print("check_rail_network: no map/index.res (tools/setup_map.sh)")
+			return null
+		map = scene.instantiate() as MapBuilder
+		root.add_child(map)
+		SectorStreamer.ready_prebuilt(map)
+	else:
+		var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(INDEX_JSON))
+		if not index is Dictionary:
+			print("check_rail_network: no map/index.json (tools/setup_map.sh)")
+			return null
+		map = MapBuilder.new()
+		root.add_child(map)
+		map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
+		map.data = map.index_data
+	return map
+
+
+var _map: MapBuilder
+var _t0 := 0
+var _seen := 0
+var _total := 0.0
+var _done := false
+
+
+## The trains run once the tree is up (their cars' poses are global transforms).
+func _process(_delta: float) -> bool:
+	if _done or _map == null:
+		return false
+	_done = true
+	var map := _map
+	var t0 := _t0
+	var total := _total
+	_trains(map)
+	print("check_rail_network: %d tracks, %.1f km walked in %d ms (%s)" % [_seen, total / 1000.0, Time.get_ticks_msec() - t0, _path])
+	for key in ["gravel", "ballast", "rails"]:
+		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
+	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "MAST"]:
+		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
+		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
+	if _csv != "":
+		var fa := FileAccess.open(_csv, FileAccess.WRITE)
+		fa.store_line("kind,x,z,value,track")
+		for row in rows:
+			fa.store_line("%s,%.1f,%.1f,%.3f,%d" % row)
+		fa.close()
+	map.free()
+	quit(_gate())
+	return false
+
+
+## The per-cell gate (or, with --record, the new baseline). 0 passes.
+func _gate() -> int:
+	var problems: Array[String] = []
+	if _seen < MIN_TRACKS or _total / 1000.0 < MIN_KM:
+		problems.append("coverage: %d tracks, %.1f km" % [_seen, _total / 1000.0])
+	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
+		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
+	if int(counts.get("TRAIN_SAMPLES", 0)) < MIN_CAR_SAMPLES:
+		problems.append("coverage: %d car samples" % int(counts.get("TRAIN_SAMPLES", 0)))
+	if _record:
+		if not problems.is_empty():
+			print("check_rail_network: not recorded, " + "; ".join(problems))
+			return 1
+		var out := {}
+		var keys := cells.keys()
+		keys.sort()
+		for k: String in keys:
+			out[k] = snappedf(float(cells[k]), 0.1)
+		var fa := FileAccess.open(BASELINE, FileAccess.WRITE)
+		fa.store_string(JSON.stringify(out, "\t", true) + "\n")
+		fa.close()
+		print("check_rail_network: OK (recorded %d cells)" % out.size())
+		return 0
+	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(BASELINE)) if FileAccess.file_exists(BASELINE) else null
+	if not base is Dictionary:
+		problems.append("no baseline %s (run with --record)" % BASELINE)
+	else:
+		var worse := 0
+		for k: String in cells:
+			var now := float(cells[k])
+			var was := float((base as Dictionary).get(k, 0.0))
+			if now > was * (1.0 + SLACK_SHARE) + SLACK:
+				worse += 1
+				if worse <= 20:
+					problems.append("%s: %.1f, baseline %.1f" % [k, now, was])
+		if worse > 20:
+			problems.append("... %d cells worse in all" % worse)
+		var better := 0
+		for k: String in base:
+			if float(cells.get(k, 0.0)) < float(base[k]) * (1.0 - SLACK_SHARE) - SLACK:
+				better += 1
+		if better > 0:
+			print("check_rail_network: %d cells better than the baseline (lower it: --record)" % better)
+	if problems.is_empty():
+		print("check_rail_network: OK (%d cells within the baseline)" % cells.size())
+		return 0
+	for p in problems:
+		print("  PROBLEM " + p)
+	print("check_rail_network: %d problems" % problems.size())
+	return 1

@@ -77,15 +77,25 @@ const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
 enum Saved {NONE, TAKEN, BOUGHT, DONE}
-## Astra critique #2 (2026-12-04): this save owes the opening, written at the first launch that finds
-## it due (`mark_owed`). Before, "due" was guessed from an empty wallet, so 50 zł from First Steps or a
-## mermaid before the player answered Kebabulo lost the opening for good while STORY still showed
-## chapter 1 open (story_arc.gd reads the same key).
+## Astra critique #2/#3/#4/#13 (2026-12-04), the chapter's own save, each written at the moment it
+## changes and with the money in the same write:
+## - OWED_KEY: this save owes the opening (written at the first launch that finds it due). Before, "due"
+##   was guessed from an empty wallet, so 50 zł from First Steps or a mermaid before the player answered
+##   Kebabulo lost the opening for good while STORY still showed chapter 1 open.
+## - CP_KEY: how far a bought run got (CP_TASTED: the tasting done, GRADE_KEY its grade x10;
+##   CP_RACED: the race back done, WON_KEY who won). A closed app resumes there, not at the Palm.
+##   The payoff (the sticker, the pay, DONE) is one write before CO DALEJ shows (`_window_done`).
 const OWED_KEY := "tajny_owed"
-## The save's count of "not now"s to Kebabulo's call; after NO_FREE of them the other callers stop
-## waiting for him (he still rings again, `RETRY`).
+const CP_KEY := "tajny_cp"
+const GRADE_KEY := "tajny_grade"
+const WON_KEY := "tajny_won"
+enum Cp {BOUGHT, TASTED, RACED}
+## The save's count of "not now"s to Kebabulo's call (a NOT NOW pressed; a call left to ring out is not
+## one); after NO_FREE of them the other callers stop waiting for him (he still rings again, `RETRY`).
+## Build 20 plan v3 T1 (F's call 2, 10 Dec): one "not now" is an answer. Two players in three who said
+## no quit within 5 min (A3) while every other friend still waited for a second no.
 const NO_KEY := "tajny_no"
-const NO_FREE := 2
+const NO_FREE := 1
 ## The longest the other callers wait for Kebabulo in one session (s of play).
 const HOLD_MAX := 600.0
 
@@ -145,6 +155,11 @@ const RESPECT := 30
 
 static var CALL_AT: Vector2 = Pacer.span("tajny", "call_at")
 static var RETRY: float = Pacer.num("tajny", "retry")
+## A call left to ring out is no answer: he tries again sooner (the player was busy steering).
+static var RETRY_MISSED: float = Pacer.num("tajny", "retry_missed")
+## Seconds after the first win ends (first10.gd `first_win_waits`: paid, or the kebab let go) before he
+## rings, moving or parked (F's call 1, 10 Dec: "~10 s after the first payout, even if you stop").
+static var AFTER_WIN: float = Pacer.num("tajny", "after_win")
 static var RING_LIFE: float = Pacer.num("tajny", "ring_life")
 static var WARM: float = Pacer.num("tajny", "warm")
 static var BRIBE_AT: float = Pacer.num("tajny", "bribe_at")
@@ -163,6 +178,26 @@ var storefronts: Node
 var jobs: Node
 ## The QUESTS screen (main.gd, the same as the guide's beta card).
 var open_quests: Callable
+## First 10 minutes row 6: CO DALEJ's first button plays the next chapter now (main.gd wires
+## `stories.start`); the chapter id is the argument. Unset, the button opens QUESTS as before.
+var play_next: Callable
+var _next_id := ""
+## The first win runs (first10.gd `first_win_waits`, F 2026-12-07): his call clock waits for it and
+## rings AFTER_WIN s of driving after it.
+var wait_first: Callable
+## His first "not now" on this save (first10.gd `later_choice`, F 2026-12-07): the "what next?"
+## card (Halina's race, a ŁUBER passenger, the helicopter, or just driving) instead of silence.
+var on_later: Callable
+## The first win's call may ring now. Unset: the player's own start gate (the director's
+## `start_blocker`: no run, card, chase, camera moment, air or water). Not the offer pacing
+## (`free_now`): the 45 s quiet after the delivery's run (pacing.json calls.quiet) made his "10 s
+## later" call a minute late (bug hunt 10 Dec A06). A check sets its own.
+var first_call_ok: Callable
+var _win_waited := false
+## When the first win's call rings (s of `_played`; INF: not armed).
+var _win_ring_at := INF
+## Kebabulo's minimap dot is up (`_porsza_dot`).
+var _dot_on := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
 var on := false
 var active := false
@@ -183,6 +218,8 @@ var grade := 0.0
 var bumps := 0
 var won := false
 var declines := 0
+## How far a bought run got (CP_KEY): a resume skips what is done.
+var cp := Cp.BOUGHT
 ## A chapter taken in an earlier session and not finished (`resumes`): it starts again by itself
 ## at the first free moment of this one, no call (F 2026-12-03: the app closed mid-mission, the next
 ## launch showed no mission and no phone, and Wiktor's cinema call rang first). Until then every
@@ -275,13 +312,11 @@ func setup(world: Node3D) -> void:
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and crowds != null:
 		crowds.kemal_mlask()
 	if active:
-		dish = int(wallet.intro.get(DISH_KEY, 0))
-		sauce = int(wallet.intro.get(SAUCE_KEY, 0))
-		cam = int(wallet.intro.get(CAM_KEY, 0)) == 1
-		bribe = int(wallet.intro.get(BRIBE_KEY, 0))
-		pour = POURS[clampi(int(wallet.intro.get(POUR_KEY, 0)), 0, POURS.size() - 1)]
+		_load_run()
 		_due = _rng.randf_range(CALL_AT.x, CALL_AT.y) if saved == Saved.NONE else CALL_AT.x * 0.5
-		if hud != null and hud.has_method("set_vehicle_shown"):
+		# HELI and the phone open with the first success (F 2026-12-07): a paid job already, or the
+		# first win (first10.gd), or this chapter's end (`_done`).
+		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and wallet.jobs_done() == 0:
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)
@@ -296,6 +331,18 @@ func setup(world: Node3D) -> void:
 	_porsza.visible = false
 	world.add_child(_porsza)
 	_log("%s, saved chapter %d, call in %.0f s" % ["on" if active else ("on, done" if on else "off"), saved, _due])
+
+
+## The run so far from the save: the order's picks and the checkpoint (`_begin` resumes there).
+func _load_run() -> void:
+	dish = int(wallet.intro.get(DISH_KEY, 0))
+	sauce = int(wallet.intro.get(SAUCE_KEY, 0))
+	cam = int(wallet.intro.get(CAM_KEY, 0)) == 1
+	bribe = int(wallet.intro.get(BRIBE_KEY, 0))
+	pour = POURS[clampi(int(wallet.intro.get(POUR_KEY, 0)), 0, POURS.size() - 1)]
+	cp = clampi(int(wallet.intro.get(CP_KEY, 0)), Cp.BOUGHT, Cp.RACED) as Cp
+	grade = float(wallet.intro.get(GRADE_KEY, 0)) / 10.0
+	won = int(wallet.intro.get(WON_KEY, 0)) == 1
 
 
 func joined(_ctx: GameCtx) -> void:
@@ -342,9 +389,13 @@ static func is_due(w: Node) -> bool:
 	return fresh(w)
 
 
-## A save that never played (the old guide's rule): no guide end, no job, no złoty, no rival.
+## A save the opening is still ahead on: STORY counts chapter 1 open (story_arc.gd `is_done`: no done
+## mark, no guide end, no job; one rule for both owners). Until 2026-12-07 this also asked for 0 zł and no
+## rival, so a save with First Steps or mermaid money and no job (from before the owed mark, #1335)
+## showed chapter 1 open while Kebabulo never rang and its STORY button did nothing (Astra bug hunt
+## 2026-12-07, S1-4). Money is not play: a job or the guide's end is.
 static func fresh(w: Node) -> bool:
-	return not w.intro.has("done") and w.jobs_done() == 0 and int(w.zl) == 0 and w.ladder.is_empty()
+	return not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
 ## The first launch that finds the opening due on a fresh save writes that it is owed (saved at
@@ -376,13 +427,21 @@ func _save(st: Saved) -> void:
 	saved = st
 	if wallet == null:
 		return
-	wallet.intro[STAGE_KEY] = int(st)
-	wallet.intro[DISH_KEY] = dish
-	wallet.intro[SAUCE_KEY] = sauce
-	wallet.intro[CAM_KEY] = 1 if cam else 0
-	wallet.intro[BRIBE_KEY] = bribe
-	wallet.intro[POUR_KEY] = maxi(0, POURS.find(pour))
+	_put_run()
 	wallet.save()
+
+
+## The run's keys into the save's `intro` in one write (not saved here: the caller's write carries
+## them, so a choice and its money land in the same save).
+func _put_run() -> void:
+	wallet.intro.merge({STAGE_KEY: int(saved), DISH_KEY: dish, SAUCE_KEY: sauce, CAM_KEY: 1 if cam else 0, BRIBE_KEY: bribe,
+			POUR_KEY: maxi(0, POURS.find(pour)), CP_KEY: int(cp), GRADE_KEY: roundi(grade * 10.0), WON_KEY: 1 if won else 0}, true)
+
+
+## A checkpoint inside the bought chapter, saved now.
+func _save_cp(at: Cp) -> void:
+	cp = at
+	_save(saved)
 
 
 ## A line of the group by its tag: [Polish, English] (["", ""] and a warning when it is missing).
@@ -426,6 +485,8 @@ func _idle_tick(dt: float) -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
+	if not resume_due and win_call_tick():
+		return
 	if not free_now.call():
 		_free_t = 0.0
 		return
@@ -442,6 +503,35 @@ func _idle_tick(dt: float) -> void:
 		_beat("call", "resume" if saved > Saved.NONE else "")
 
 
+## The first win's call (first10.gd `first_win_waits`), twice a second from `_idle_tick`: while the
+## first win runs nothing rings; when it ends (paid or let go) the call is armed AFTER_WIN s of play
+## later and rings at the first moment `first_call_ok` allows, moving or parked. True while the first
+## win holds the call clock (the caller returns: no other clock counts meanwhile).
+func win_call_tick() -> bool:
+	if wait_first.is_valid() and bool(wait_first.call()):
+		_win_waited = true
+		return true
+	if _win_waited:
+		_win_waited = false
+		_win_ring_at = _played + AFTER_WIN
+		_log("first win over: the call at %.1f s" % _win_ring_at)
+	if _win_ring_at == INF:
+		return false
+	if phase != Phase.IDLE:
+		_win_ring_at = INF  # he rang or a run started another way (QUESTS)
+		return false
+	if _played < _win_ring_at:
+		return true
+	var ok := bool(first_call_ok.call()) if first_call_ok.is_valid() else str(start_blocker.call()) == ""
+	if not ok:
+		return true
+	_win_ring_at = INF
+	if ring():
+		_due = INF
+		_beat("call", "after_win")
+	return true
+
+
 ## QUESTS' chapter 1 row (Astra critique #2/#12): Kebabulo rings now while the opening is ahead
 ## (a chapter left mid-way resumes at once instead). False when it is done or something is on.
 func call_now() -> bool:
@@ -454,7 +544,17 @@ func call_now() -> bool:
 	if not ring():
 		return false
 	_due = INF
+	_win_waited = false  # the first win's call is this one (bug hunt review: it stayed armed and rang over the answer)
+	_win_ring_at = INF
 	_beat("call", "list")
+	return true
+
+
+## His call's own clock (`_idle_tick`) does not wait the friends' call gap (messages.gd `call_ok`: 300 s
+## after a turned-down call, pacing.json calls.decline_gap): his "I'll ring later" (RETRY) and "in a
+## minute" (RETRY_MISSED) are his own promise, and the gap made both ~5 min (review of the first win v2).
+## The offer pacing (the settle, the spacing, the quiet after a run) still holds him: `free_now`.
+func _call_gate() -> bool:
 	return true
 
 
@@ -483,7 +583,18 @@ func _offer_card() -> Dictionary:
 			"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_in"), _b("btn_not_now")])}
 
 
+## The call or the offer went without a yes. A NOT NOW is an answer (`declines`, NO_KEY: the other
+## friends may call now, NO_FREE), he rings again RETRY s later with a soft line, and the first one
+## brings Pani Halina's race (first10.gd `later_choice`, B20-7). A call left to ring out is not an
+## answer (bug hunt 10 Dec A08: a missed ring used up the first "no", so the player's own first NOT
+## NOW brought no racer): nothing saved, and he tries again RETRY_MISSED s later.
 func _refused(timed_out: bool) -> void:
+	_beat("declined", "timeout" if timed_out else "button")
+	if timed_out:
+		_due = _drove + RETRY_MISSED
+		var m := w("retry_missed")
+		hud.toast(m[0], m[1])
+		return
 	declines += 1
 	if wallet != null:
 		wallet.intro[NO_KEY] = int(wallet.intro.get(NO_KEY, 0)) + 1
@@ -491,7 +602,8 @@ func _refused(timed_out: bool) -> void:
 	_due = _drove + RETRY
 	var l := w("retry")
 	hud.toast(l[0], l[1])
-	_beat("declined", "timeout" if timed_out else "button")
+	if declines == 1 and on_later.is_valid():
+		on_later.call()
 
 
 func _ended() -> void:
@@ -525,6 +637,10 @@ func _begin() -> void:
 	hud.cue("sting")
 	Access.buzz(120, 0.9)
 	if saved >= Saved.BOUGHT:
+		if cp == Cp.RACED:
+			_shop_kerb = _kerb_at(SITE)
+			_payoff(won)  # the race was run: straight to SZYBA and the pay
+			return
 		_to_palm(true)
 		return
 	if first and wallet != null:
@@ -582,10 +698,13 @@ func _run_tick(dt: float) -> void:
 			_bag_t += dt
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
-			if bribe == 0 and _bag_t >= BRIBE_AT:
+			if bribe == 0 and cp < Cp.TASTED and _bag_t >= BRIBE_AT:
 				_bribe()
 			elif _arrived(dt, at, kmh, r, PALM):
-				_taste()
+				if cp >= Cp.TASTED:
+					_race_call()  # tasted in an earlier session: his grade stands, the race back is next
+				else:
+					_taste()
 		Stage.RACE:
 			_race_tick(dt, at)
 
@@ -646,19 +765,7 @@ func _open_stand() -> void:
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_stand_ui)
 		_stand_ui.finished.connect(_stand_done)
-	_stand_ui.auto_play = autopilot
-	_stand_ui.auto_pour = Access.auto_pour
-	_stand_ui.log_on = log_on
-	_stand_ui.zl = int(wallet.zl) if wallet != null else 0
-	_stand_ui.pay_tip = func() -> bool:
-		if wallet == null or int(wallet.zl) < KebabStand.TIP:
-			return false
-		wallet.spend(KebabStand.TIP)
-		_stand_ui.zl = int(wallet.zl)
-		return true
-	_stand_ui.cue = func(n: String) -> void:
-		if hud != null:
-			hud.cue(n)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
 	_hold_world(true)
 	_stand_ui.open(STAND, true)
 	_beat("stand")
@@ -666,19 +773,7 @@ func _open_stand() -> void:
 
 ## The world held while the stand is up, and let go after.
 func _hold_world(held: bool) -> void:
-	if held:
-		_hud_was = hud.visible if hud != null else true
-	if hud != null:
-		hud.visible = _hud_was if not held else false
-	if _city_drawn.is_valid():
-		_city_drawn.call(not held)
-	if car != null:
-		if held:
-			if "vel" in car:
-				car.set("vel", Vector3.ZERO)
-			if "forward_speed" in car:
-				car.set("forward_speed", 0.0)
-		car.process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+	_hud_was = KebabStandUi.hold_world(held, car, hud, _city_drawn, _hud_was)
 
 
 func _close_stand() -> void:
@@ -701,6 +796,7 @@ func _stand_done(r: Dictionary) -> void:
 		wallet.spend(mini(price, int(wallet.zl)))
 	_beat("order", "cam" if cam else "self")
 	_beat("pour", pour)
+	cp = Cp.BOUGHT
 	_save(Saved.BOUGHT)
 	_to_palm(false)
 
@@ -829,6 +925,7 @@ func _bribe_answer(index: int) -> void:
 	if index == 0:
 		bribe = 1
 		if wallet != null:
+			_put_run()  # the choice in the same save as the money (Astra critique #13)
 			wallet.pay(BRIBE, 0)
 		var l := w("bribe_taken")
 		hud.toast(l[0], l[1], Messages.QUEST_LINE)
@@ -838,6 +935,8 @@ func _bribe_answer(index: int) -> void:
 		hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	else:
 		bribe = 3
+	if wallet != null and index != 0:
+		_save(saved)
 	_beat("bribe", ["", "take", "show", "ignore"][bribe])
 
 
@@ -902,6 +1001,16 @@ func _palm_done(r: Dictionary) -> void:
 	_beat("mlask", roast)
 	if bool(r.get("skipped", false)):
 		_beat("tasting_skip")
+	_save_cp(Cp.TASTED)
+	_race_call()
+
+
+## Kebabulo calls the race back (after the tasting, or at the Palm again when it was done before).
+func _race_call() -> void:
+	if stage == Stage.TO_PALM:
+		stage = Stage.TASTE
+		hide_status()
+		clear_target()
 	step = "race_call"
 	card_face = "Kebabulo"
 	show_card(w("kebabulo"), w("race_call"), PackedStringArray([_b("btn_race")]), 0.0)
@@ -1123,6 +1232,7 @@ func _player_left() -> float:
 func _race_tick(dt: float, at: Vector3) -> void:
 	if _race == null:
 		return
+	_porsza_dot()
 	if _count > 0.0:
 		_count_tick(dt)
 		return
@@ -1139,7 +1249,7 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var hint: Array = _race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race")
-	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2")
+	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2", {}, true)
 	if RaceSession.home_at(graph, at, goal, _race.ends):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
@@ -1203,7 +1313,21 @@ func _pick(t: String) -> String:
 	return Lang.pick(l[0], l[1])
 
 
+## Kebabulo on the minimap through the race back (bug hunt 10 Dec C06, B20-28): the quest racers' dot
+## (hud.gd `set_quest_dots`), pinned to the rim when he is out of its reach, so the side he took shows
+## when he leaves the screen. Cleared at the race's end (`_race_end`: finish, ✕, replay).
+func _porsza_dot() -> void:
+	if hud == null or not hud.has_method("set_quest_dots") or _porsza == null:
+		return
+	var p := _porsza.global_position
+	hud.set_quest_dots(PackedVector2Array([Vector2(p.x, p.z)]), PackedColorArray([COLOUR]))
+	_dot_on = true
+
+
 func _race_end() -> void:
+	if _dot_on and hud != null and hud.has_method("set_quest_dots"):
+		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+	_dot_on = false
 	if bubbles != null and _porsza != null:
 		bubbles.untag(_porsza)
 	if _race != null:
@@ -1218,6 +1342,7 @@ func _race_end() -> void:
 func _payoff(player_first: bool) -> void:
 	won = player_first
 	result = Result.GOLD if won else Result.SILVER  # chapter 1: the race back to Kemal's won is gold
+	_save_cp(Cp.RACED)
 	_race_end()
 	stage = Stage.PAYOFF
 	hide_status()
@@ -1278,22 +1403,42 @@ func _window_done(r: Dictionary) -> void:
 	_hold_world(false)
 	if phase != Phase.RUN or stage != Stage.PAYOFF:
 		return
+	# The settlement is one write (Astra critique #3): the sticker kept, the chapter DONE and the pay
+	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
+	# chapter nor pay it twice. `pay` saves the keys written just before it.
 	if wallet != null:
 		wallet.keep[KEEP] = true
+		settle(wallet.intro)
+		saved = Saved.DONE
+		wallet.pay(PAY, RESPECT, "tajny")
 	if crowds != null:
 		crowds.kemal_mlask()
 	_place_sticker()
 	var radio := w("radio")
 	hud.toast(radio[0], radio[1], Messages.RADIO)
-	if wallet != null:
-		wallet.pay(PAY, RESPECT, "tajny")
 	_beat("sticker", "player" if won else "kebabulo")
 	if bool(r.get("skipped", false)):
 		_beat("szyba_skip")
 	_beat("paragon")
 	step = "next"
-	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), wallet.intro if wallet != null and "intro" in wallet else {},
-			wallet.jobs if wallet != null and "jobs" in wallet else {}), PackedStringArray([_b("btn_quests"), _b("btn_drive")]), 0.0, true)
+	var intro: Dictionary = wallet.intro if wallet != null and "intro" in wallet else {}
+	var jobs: Dictionary = wallet.jobs if wallet != null and "jobs" in wallet else {}
+	_next_id = StoryArc.next_id(intro, jobs)
+	if _next_id == STAGE_KEY or not play_next.is_valid():
+		_next_id = ""
+	show_card(w("next_title"), next_body(w("next_body"), w("next_free"), intro, jobs),
+			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
+
+
+## CO DALEJ's first button: "GRAJ 2/6" for the next chapter (one tap starts it, the plan's row 6),
+## QUESTS when no chapter is next (pure, for the check). `play` is [pl, en] with %d/%d; the
+## result is a card button "PL|EN".
+static func next_button(id: String, play: Array, quests: String) -> String:
+	var n := StoryArc.number(id)
+	if id == "" or n <= 0:
+		return quests
+	var of := StoryArc.ids().size()
+	return "%s|%s" % [str(play[0]) % [n, of], str(play[1]) % [n, of]]
 
 
 ## CO DALEJ's words name the story's next chapter and its friend, who calls next (F 2026-12-03: the
@@ -1324,17 +1469,30 @@ func badges() -> Array:
 	return out
 
 
+## The chapter's end in the save's `intro` (pure, for the check): DONE, the old guide's end too (it
+## does not start after this), the checkpoint and the owed mark gone.
+static func settle(intro: Dictionary) -> void:
+	intro[STAGE_KEY] = int(Saved.DONE)
+	intro["done"] = 1
+	intro.erase(CP_KEY)
+	intro.erase(OWED_KEY)
+
+
 func _done(quests: bool) -> void:
-	_save(Saved.DONE)
-	if wallet != null:
-		wallet.intro["done"] = 1  # the old guide's end too: it does not start after this
+	if wallet != null and saved != Saved.DONE:  # settled at SZYBA's end already; a test run's end
+		settle(wallet.intro)
 		wallet.save()
+	saved = Saved.DONE
 	active = false
 	if hud.has_method("set_vehicle_shown"):
 		hud.set_vehicle_shown(true)
-	_beat("done", "quests" if quests else "drive")
+	var nid := _next_id if quests else ""
+	_next_id = ""
+	_beat("done", ("play_" + nid) if nid != "" else ("quests" if quests else "drive"))
 	finish()
-	if quests and open_quests.is_valid():
+	if nid != "":
+		play_next.call_deferred(nid)
+	elif quests and open_quests.is_valid():
 		open_quests.call()
 
 
@@ -1369,6 +1527,7 @@ func _jump(to: String) -> void:
 	sauce = 0
 	cam = false
 	pour = "good"
+	cp = Cp.BOUGHT
 	_save(Saved.BOUGHT)
 	start()
 	if stage != Stage.TO_PALM:

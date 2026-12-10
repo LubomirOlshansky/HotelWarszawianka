@@ -71,6 +71,7 @@ func _initialize() -> void:
 	_free_slow()
 	_fast()
 	_cards()
+	_new_player()
 	_levels()
 	_ride_toasts()
 	_reading_time()
@@ -202,7 +203,32 @@ func _fast() -> void:
 	speed = 60.0
 	_run(30.0, 0.5)
 	var c: Chatter = bubbles.chatter
-	_expect(c.shown[Chatter.REACTION] + c.shown[Chatter.AMBIENT] == 0, "60 km/h: %d city lines" % (c.shown[Chatter.REACTION] + c.shown[Chatter.AMBIENT]))
+	# Build 20 plan v3: a bump's shout is the answer to a hit, so it speaks at speed (never muted
+	# above MUTE_KMH), at most one per LOUD_GAP s; every other city line is still muted.
+	_expect(c.shown[Chatter.AMBIENT] == 0, "60 km/h: %d ambient lines" % c.shown[Chatter.AMBIENT])
+	_expect(c.shown[Chatter.REACTION] >= 1, "60 km/h: a hard bump drew no shout (it was muted)")
+	_expect(c.shown[Chatter.REACTION] <= int(30.0 / Chatter.LOUD_GAP) + 1, "60 km/h: %d shouts in 30 s (max one per %d s)" % [c.shown[Chatter.REACTION], int(Chatter.LOUD_GAP)])
+	_expect(not bubbles.allows(Chatter.REACTION, "near_miss"), "60 km/h: a near miss spoke")
+	# In a chase or a race the same bump still gets its shout, a near miss does not.
+	_reset()
+	speed = 90.0
+	bubbles.chatter.context = 2
+	bubbles.chatter.clock = 100.0
+	bubbles.chatter.hit(50.0)
+	_expect(bubbles.allows(Chatter.REACTION, "bump"), "a race: a 50 km/h bump drew no shout")
+	_expect(not bubbles.allows(Chatter.REACTION, "near_miss"), "a race: a near miss spoke")
+	_expect(not bubbles.allows(Chatter.AMBIENT), "a race: an ambient line spoke")
+	_expect(bubbles.chatter.take(Chatter.REACTION, 0, "bump"), "a race: the shout was not taken")
+	bubbles.chatter.hit(50.0)
+	_expect(not bubbles.allows(Chatter.REACTION, "bump"), "two shouts inside LOUD_GAP")
+	bubbles.chatter.clock += Chatter.LOUD_GAP + 1.0
+	bubbles.chatter.hit(50.0)
+	_expect(bubbles.allows(Chatter.REACTION, "bump"), "no shout after LOUD_GAP")
+	bubbles.chatter.hit(5.0)
+	bubbles.chatter._hit_kmh = 5.0
+	_expect(not bubbles.allows(Chatter.REACTION, "bump"), "a 5 km/h scrape drew a shout")
+	_reset()
+	speed = 60.0
 	# A quest line and a police line show at speed; a third makes room, never 3 on screen.
 	speed = 20.0
 	for s in roundi(10.0 / DT):
@@ -217,6 +243,23 @@ func _fast() -> void:
 	_expect(bubbles.count() == 2, "quest + police with an ambient up: %d on screen (want 2)" % bubbles.count())
 	_expect(not bubbles.is_talking(amb), "the ambient bubble did not make room for the quest line")
 	print("60 km/h, 30 s: 0 city lines; quest and police show and make room (2 on screen)")
+
+
+## Build 20 plan v3: no reaction or ambient line in a new player's first driving seconds, a quest's
+## line still shows; a bump's shout comes once they are past it.
+func _new_player() -> void:
+	_reset()
+	speed = 10.0
+	bubbles.chatter.new_player = true
+	var a := func() -> Vector3: return Vector3.ZERO
+	_expect(not bubbles.say_ambient(a, "", "Hej", "Hey"), "new player: an ambient line showed")
+	bubbles.chatter.hit(30.0)
+	_expect(not bubbles.allows(Chatter.REACTION, "bump"), "new player: a bump drew a shout")
+	_expect(bubbles.say(a, "Klient", "Jedziemy?", "Shall we?"), "new player: a quest line was dropped")
+	bubbles.chatter.new_player = false
+	bubbles.chatter.clock += 30.0
+	bubbles.chatter.hit(30.0)
+	_expect(bubbles.allows(Chatter.REACTION, "bump"), "past the new-player quiet: no shout")
 
 
 func _cards() -> void:

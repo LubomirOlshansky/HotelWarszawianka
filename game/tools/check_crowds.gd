@@ -140,6 +140,18 @@ func _check_clock() -> void:
 				"%s --clock %s: %s (want %s, day %d)" % [row[0], row[1], lc, row[2], row[3]])
 	var later := TimeOfDay.look_clock("Night", 0.5, 1.0)
 	_expect(absf(float(later["hour"]) - 1.5) < 0.001, "the clock runs on: %s" % later)
+	var c := Crowds.new()
+	var now := {"hour": 23.83, "weekday": 5}
+	c.clock = func() -> Dictionary: return now
+	c.tick(0.5)
+	var night := c._night_key
+	now.merge({"hour": 0.17, "weekday": 6}, true)
+	c.tick(0.5)
+	_expect(c._night_key == night, "D21 the once-a-night dialogue key changed at midnight (%d to %d)" % [night, c._night_key])
+	now["hour"] = 23.83
+	c.tick(0.5)
+	_expect(c._night_key != night, "D21 the next evening needs a fresh dialogue key")
+	c.free()
 
 
 # 2-3. -----------------------------------------------------------------------------------------
@@ -192,12 +204,14 @@ func _check_rules() -> void:
 		var n := Crowds.steps_count(h * 0.5, 7, false, 19.5, 2.0)
 		_expect(n <= 360, "steps doubled at %.1f: %d (≤ 360)" % [h * 0.5, n])
 	_expect(Crowds.guitar_on(24, 19.5) and not Crowds.guitar_on(6, 19.5) and not Crowds.guitar_on(24, 10.0), "the guitarist's rule")
-	# Plac Zbawiciela: Fri/Sat nights in summer.
+	# Plac Zbawiciela: every night of the year, Fri/Sat full, winter and rain thinner (2026-12-07).
 	_expect(roundi(40 * Crowds.plan_c_level(23.0, 5, 7, false)) == 40, "Plan C Friday 23:00: 40")
-	_expect(roundi(40 * Crowds.plan_c_level(1.0, 6, 7, false)) == 28, "Plan C Saturday 01:00 (Friday's night): 28")
-	_expect(Crowds.plan_c_level(23.0, 3, 7, false) == 0.0, "Plan C on a Wednesday: none")
-	_expect(Crowds.plan_c_level(3.0, 6, 7, false) == 0.0, "Plan C at 03:00: none")
-	_expect(Crowds.plan_c_level(23.0, 5, 11, false) == 0.0, "Plan C in November: none")
+	_expect(roundi(40 * Crowds.plan_c_level(1.0, 6, 7, false)) == 34, "Plan C Saturday 01:00 (Friday's night): 34")
+	_expect(roundi(40 * Crowds.plan_c_level(23.0, 3, 7, false)) == 24, "Plan C on a Wednesday: 24")
+	_expect(Crowds.plan_c_level(4.0, 6, 7, false) == 0.0, "Plan C at 04:00: none")
+	_expect(Crowds.plan_c_level(15.0, 5, 7, false) == 0.0, "Plan C in the afternoon: none")
+	var dec := roundi(40 * Crowds.plan_c_level(2.0, 6, 12, true))
+	_expect(dec >= 10 and dec <= 16, "Plan C, a rainy December Friday at 02:00: %d (10-16, the reel's night)" % dec)
 	# The police by the clubs: Fri/Sat nights 00-08.
 	for r: Array in [[1.0, 6, true], [7.5, 7, true], [1.0, 1, false], [9.0, 6, false], [23.0, 5, false], [1.0, 5, false]]:
 		_expect(Crowds.police_time(float(r[0]), int(r[1])) == bool(r[2]), "police at %.1f day %d: want %s" % [r[0], r[1], r[2]])
@@ -211,6 +225,11 @@ func _check_rules() -> void:
 	_expect(Crowds.dawn_count(5.75) == 30, "dawn walkers at 05:45: %d (want 30)" % Crowds.dawn_count(5.75))
 	_expect(Crowds.car_at_door(6.0, 8.0, false) and not Crowds.car_at_door(9.0, 5.0, false) and not Crowds.car_at_door(4.0, 12.0, false)
 			and not Crowds.car_at_door(2.0, 0.0, true), "the car at the door: within 8 m under 10 km/h, on the ground")
+	# Park Fontann: the show's crowd 19:00-22:30, half in the cold months, a quarter in the rain.
+	_expect(Crowds.fontann_level(20.0, 7, false) == 1.0 and Crowds.fontann_level(20.0, 12, false) == 0.5
+			and Crowds.fontann_level(20.0, 7, true) == 0.25, "Park Fontann at 20:00: full, half in December, a quarter in the rain")
+	_expect(Crowds.fontann_level(3.0, 7, false) == 0.0 and Crowds.fontann_level(12.0, 7, false) == 0.15
+			and Crowds.fontann_level(23.0, 7, false) == 0.35, "Park Fontann: none at night, thin at noon, thinning at 23:00")
 
 
 # 9. -------------------------------------------------------------------------------------------
@@ -285,6 +304,17 @@ func _check_decks(c: Crowds, data: Dictionary) -> void:
 
 
 func _check_sites(c: Crowds) -> void:
+	# Park Fontann's evening crowd: one site, every place on the park's own ground, facing the head.
+	_expect(c.by_id.has(Crowds.FONTANN_ID), "Park Fontann's crowd site")
+	if c.by_id.has(Crowds.FONTANN_ID):
+		var fs: Dictionary = c.sites[c.by_id[Crowds.FONTANN_ID]]
+		_expect(int(fs["max"]) == Crowds.FONTANN_MAX and (fs["slots"] as Array).size() >= Crowds.FONTANN_MAX,
+				"Park Fontann: %d places for %d people" % [(fs["slots"] as Array).size(), Crowds.FONTANN_MAX])
+		for sl: Dictionary in fs["slots"]:
+			var p: Vector2 = sl["p"]
+			var d := p.distance_to(Crowds.ParkFontann.HEAD)
+			if d < 14.0 and p.distance_to(Crowds.ParkFontann.TAIL) > 14.0:
+				problems.append("Park Fontann: a place in the head's water at %s" % p)
 	# Trend follow-up: PISTACJA's line, its Friday drop and its site on a footway.
 	_expect(Crowds.pistacja_queue(9.0, 5)[0] == 0 and Crowds.pistacja_queue(22.5, 5)[0] == 0, "PISTACJA: a line outside 10-22")
 	_expect(Crowds.pistacja_queue(12.0, 2) == [Crowds.PISTACJA_BASE, "queue"], "PISTACJA: a Tuesday noon line %s" % [Crowds.pistacja_queue(12.0, 2)])

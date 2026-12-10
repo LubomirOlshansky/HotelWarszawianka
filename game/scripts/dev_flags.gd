@@ -25,6 +25,7 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Police := preload("res://scripts/police.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Main
@@ -39,6 +40,9 @@ var grade := ""
 var grade_sweep: Array = []
 ## --pitch= was given: the saved camera angle (Settings → Obraz) doesn't override it.
 var _flag_pitch := false
+## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
+## 3 the rising chase, 4 the top that follows), over the saved one; -1 the saved one.
+var camera_view := -1
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -151,6 +155,9 @@ var _flag_left_handed := false
 ## --color-safe: colour-safe markers for this run (Settings → DOSTĘP keeps it otherwise): the HUD's
 ## tint and the race and rescue rings' shapes (beacon.gd), for shots.
 var _flag_color_safe := false
+## --pin=X,Z: a picked place there as the active target (main.gd `quest_pin`) from the first frames,
+## for shots and runs of the road arrow (target_route.gd, 2026-12-03); dev_harness.gd puts it.
+var pin_flag := Vector2.INF
 ## --lang=pl|en: the language for this run (not saved), over the saved choice and the phone's.
 var _flag_lang := ""
 ## --lift=M: aim the camera M metres above the vehicle (close-ups of tall landmarks).
@@ -161,6 +168,12 @@ var cam_lift := 0.0
 ## it (default: under the camera, so the city streams in around the view) and is hidden unless
 ## --cam-car; no occlusion ghost. follow_camera.gd parse_free / free_view.
 var free_cam := false
+## --cam-move=SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]] (with --cam; reels, not for players): after DELAY s
+## the free camera glides (smoothstep, size geometrically) from its --cam view to this size, pitch and
+## yaw, and to the ground point X,Z when given, in SECONDS. main.gd _update_free_camera.
+var cam_move: Array = []
+var _cam_move_t := 0.0
+var _cam_move_from: Array = []
 var _free_cam_car := false
 ## --cams=NAME:X,Y,Z,YAW,PITCH,SIZE+NAME2:...: one run, several free cameras, one shot each
 ## (files NAME_FFFF.png; the --spots machinery moves the car under each). follow_camera.gd parse_cams.
@@ -355,6 +368,9 @@ var trend_job_flag := 0
 ## --dzemini: Kebabulo's MLASK already on DŻEMINI KEBAB (the queue for good, the sticker), the car by
 ## the shop (trend_job.gd "Dżemini"; shots without driving the job).
 var dzemini_flag := false
+## --mlask-kebab: every Kebabulo MLASK request is the kebab one at KEBAB U KEMALA's 2D stand
+## (trend_job.gd `_kebab_turn`), with or without Tajny klient done; with --trend-job=6 for test runs.
+var mlask_kebab := false
 ## --tajny[=palm|race|0]: the Tajny klient opening (tajny_klient.gd) on, whatever the DEV setting:
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
@@ -419,6 +435,16 @@ var _flag_style := -1
 ## --tap=X,Y: tap that screen pixel at frame 60, as if a finger did (landmark cards).
 var tap_at := Vector2.INF
 var start_weather := 0
+## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
+var weather_forced := false
+## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
+var wet_hold := Vector2.INF
+## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
+## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
+## does not unless the flag says so.
+var showers_flag := ""
+var showers_log := false
+var showers_auto := false
 var live_clock := ""
 var live_date := 0
 ## F 2026-11-19: the game clock (time_of_day.gd `start_clock`, 30x, the sun by the date): on in a
@@ -428,8 +454,6 @@ var game_clock := false
 ## ("gold" for the nightly gold), whatever the date (shots).
 var palace_lights_id := ""
 var _flag_model := ""
-var _image_write := true
-var _flag_last_session := ""
 var _flag_governor := -1
 var _governor_on := true
 var _governor_log := false
@@ -462,8 +486,8 @@ var _no_soft := false
 ## 7 pass it). --no-soft wins over it and over the setting for the whole run (its sectors are built
 ## with no soft list, so nothing could turn them breakable).
 var _flag_soft := false
-## W2 of the walls look: --barriers=classic|typed (&"" when not given), set into solidity.gd before
-## the city is built.
+## W2 of the walls look: --barriers=classic|typed|panels (&"" when not given: the palette's, panels
+## since 2026-12-05), set into solidity.gd before the city is built.
 var _flag_barriers := &""
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).
@@ -476,6 +500,8 @@ var _flag_push_parked := Vector2.INF
 ## from that camera's start as its shots are.
 var _flag_smash_fence: Array[Vector4] = []
 var _flag_traffic := -1
+## --traffic=none: the town's cars off (the police, buses and scenes keep theirs).
+var traffic_none := false
 var _flag_fixed := false
 var _flag_perf := false
 var open_settings_at_start := false
@@ -500,6 +526,9 @@ var drags: Array[PackedInt32Array] = []
 ## --sound-check: play every sound once and print the bus meters (sfx.gd).
 var sound_check := false
 var _water_test_at := Vector2.INF
+## --drive-into-water=X,Z,wade: the collision stays on all the way (a natural bank has no wall:
+## the car drives off the sand into the river by itself).
+var _water_test_wade := false
 ## --traffic-overlaps (testing aid): traffic counts its cars' overlapping boxes, printed at the end.
 var _traffic_overlaps := false
 ## The traffic loop, --tram-watch=N (testing aid): the car (no collisions, standing still) is put
@@ -568,7 +597,8 @@ func wants_harness() -> bool:
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
-			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0
+			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0 \
+			or pin_flag != Vector2.INF
 
 
 ## The flags of `args`, in their order.
@@ -583,6 +613,9 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
 			_flag_color_safe = true  # accessibility (2026-11-03): colour-safe rings and tint, for shots
+		elif arg.begins_with("--pin="):
+			var pv := arg.trim_prefix("--pin=").split(",")
+			pin_flag = Vector2(float(pv[0]), float(pv[1])) if pv.size() >= 2 else Vector2.INF
 		elif arg.begins_with("--shots="):
 			for s in arg.trim_prefix("--shots=").split(","):
 				m.shots.append(int(s))
@@ -614,6 +647,9 @@ func parse_with(args: PackedStringArray) -> void:
 			m.start_at = Vector3(float(xz[0]), 0.0, float(xz[1]))
 		elif arg.begins_with("--heading="):
 			m.start_heading = float(arg.trim_prefix("--heading="))
+		elif arg == "--fountain-show":
+			# Park Fontann's evening show starts at once once the car is near (fountain_show.gd).
+			preload("res://scripts/fountain_show.gd").force_now = true
 		elif arg.begins_with("--pitch="):
 			m.camera_pitch = float(arg.trim_prefix("--pitch="))
 			_flag_pitch = true
@@ -659,6 +695,16 @@ func parse_with(args: PackedStringArray) -> void:
 				no_ghost = true
 				if not _has_arg("--at="):
 					m.start_at = Vector3(fc[0], 0.0, fc[2])
+		elif arg.begins_with("--cam-move="):
+			var cmv := arg.trim_prefix("--cam-move=").split(",")
+			var ok := cmv.size() >= 4 and cmv.size() != 6 and cmv.size() <= 7
+			for cv in cmv:
+				ok = ok and cv.strip_edges().is_valid_float()
+			if ok:
+				for cv in cmv:
+					cam_move.append(float(cv))
+			else:
+				push_error("--cam-move: '%s' is not SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]]" % arg)
 		elif arg == "--cam-car":
 			_free_cam_car = true
 		elif arg.begins_with("--cams="):
@@ -898,6 +944,8 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--no-ghost":
 			no_ghost = true
+		elif arg.begins_with("--camview="):
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_TOP_FOLLOW)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -905,8 +953,23 @@ func parse_with(args: PackedStringArray) -> void:
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
+			weather_forced = true
+		elif arg.begins_with("--wet-hold="):
+			var pair := arg.trim_prefix("--wet-hold=").split(",")
+			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
+				wet_hold = Vector2(clampf(float(pair[0]), 0.0, 1.0), clampf(float(pair[1]), 0.0, 1.0))
+			else:
+				push_error("--wet-hold expects two numbers: AMOUNT,WET")
+		elif arg.begins_with("--showers="):
+			showers_flag = arg.trim_prefix("--showers=")
+		elif arg == "--showers-log":
+			showers_log = true
 		elif arg.begins_with("--clock="):
 			live_clock = arg.trim_prefix("--clock=")
+		elif arg.begins_with("--tree-show="):
+			# The Plac Zamkowy tree-lighting video (F 2026-12-05): the tree waits dark and the 3-2-1
+			# starts this many seconds after the square wakes (plac_zamkowy_life.gd show_delay).
+			PlacZamkowyLife.show_delay = maxf(0.0, float(arg.trim_prefix("--tree-show=")))
 		elif arg.begins_with("--night-share="):
 			var hws := arg.trim_prefix("--night-share=").split(",")
 			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
@@ -936,9 +999,6 @@ func parse_with(args: PackedStringArray) -> void:
 			Tiers.overrides = Tiers.parse_overrides(arg.trim_prefix("--gfx="))
 		elif arg.begins_with("--model="):
 			_flag_model = arg.trim_prefix("--model=")
-		elif arg.begins_with("--last-session="):
-			# Loop G1b: Auto as if the last session at the sharp image struggled or was calm.
-			_flag_last_session = arg.trim_prefix("--last-session=")
 		elif arg.begins_with("--governor="):
 			_flag_governor = 0 if arg.trim_prefix("--governor=") in ["off", "0", "no"] else 1
 			_governor_log = arg == "--governor=log"
@@ -960,6 +1020,11 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_collide = Car.CollideRules.parse(arg.trim_prefix("--collide="))
 		elif arg.begins_with("--lane-assist="):
 			_flag_lane = 1 if arg.trim_prefix("--lane-assist=") in ["on", "1", "true"] else 0
+		elif arg == "--traffic=none":
+			# Build 19 gate (police part two E1): no town cars at all, for the runs that must have
+			# none between their cars (Almost empty still keeps at least 6 near the view).
+			_flag_traffic = 0
+			traffic_none = true
 		elif arg.begins_with("--traffic="):
 			_flag_traffic = Settings.parse_traffic(arg.trim_prefix("--traffic="))
 		elif arg == "--settings":
@@ -1205,6 +1270,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--dzemini":
 			dzemini_flag = true
 			trend_log = true
+		elif arg == "--mlask-kebab":
+			mlask_kebab = true
+			trend_log = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
 		elif arg == "--zajac":
@@ -1308,6 +1376,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--drive-into-water="):
 			var wz := arg.trim_prefix("--drive-into-water=").split(",")
 			_water_test_at = Vector2(float(wz[0]), float(wz[1]))
+			_water_test_wade = wz.size() > 2 and wz[2] == "wade"
 		elif arg == "--ram-test":
 			m.ram_test = 1
 		elif arg == "--first-life":
@@ -1387,9 +1456,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_meet_auto = not test_run
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
-	# Loop G1b: test runs (and --last-session=) never write Auto's image state, even with the
-	# governor on and without --nosave.
-	_image_write = not test_run and _flag_last_session == ""
+	showers_auto = not test_run
 
 
 func parse_stream() -> void:
@@ -1550,6 +1617,7 @@ func _egg_moment() -> void:
 				live_date = EggBook.fat_thursday(2027)
 		if bool(t.get("dry", false)):
 			start_weather = 0
+			weather_forced = true
 		if t.has("station"):
 			station_flag = str(t["station"])
 			radio_picked = true
@@ -1592,3 +1660,25 @@ func _has_arg(prefix: String) -> bool:
 		if a.begins_with(prefix):
 			return true
 	return false
+
+
+## --cam-move: glide main's free camera (size, pitch, yaw, focus) towards the target; returns the
+## focus point for this frame (main.gd _update_free_camera). Without the flag it is main._free_cam_at.
+func step_cam_move(m: Node, dt: float) -> Vector3:
+	var mv := cam_move
+	if mv.is_empty():
+		return m._free_cam_at
+	if _cam_move_from.is_empty():
+		_cam_move_from = [m.base_size, m.camera_pitch, m.cam_yaw, m._free_cam_at]
+	_cam_move_t += dt
+	var delay: float = mv[4] if mv.size() > 4 else 0.0
+	var k := smoothstep(0.0, 1.0, clampf((_cam_move_t - delay) / maxf(float(mv[3]), 0.001), 0.0, 1.0))
+	var f0: float = _cam_move_from[0]
+	m.base_size = f0 * pow(float(mv[0]) / f0, k)
+	m.camera_pitch = lerpf(float(_cam_move_from[1]), float(mv[1]), k)
+	m.cam_yaw = lerpf(float(_cam_move_from[2]), float(mv[2]), k)
+	m.cam_yaw_target = m.cam_yaw
+	var a: Vector3 = _cam_move_from[3]
+	if mv.size() == 7:
+		m._free_cam_at = Vector3(lerpf(a.x, float(mv[5]), k), a.y, lerpf(a.z, float(mv[6]), k))
+	return m._free_cam_at

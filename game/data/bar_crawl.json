@@ -1,5 +1,5 @@
 {
-  "_about": "Bar-crawl taxi quests (F, 2026-11-04; docs/design/bar-crawl.md). bar_crawl.gd rings with one of these groups at night: `name` is the call's title, `speaker` the bubble's name, `call` the card's body ({route} becomes the route's name, {bars} the bar count), `board` said on getting in, `ride` in the car between bars (one per leg, in order), `in` on the way into a bar, `out` back in the car, `bump` after a knock, `late` once the clock is under 45 s, `end_good` / `end_late` the result card's quote. Each line [Polish, English], under ~70 characters (the call and the end lines under ~150), warsaw-tone rules: invented people, parody names only, no brands. tools: game/tools/check_bar_crawl.gd checks the table.",
+  "_about": "Bar-crawl taxi quests (F, 2026-11-04; docs/design/bar-crawl.md). bar_crawl.gd rings with one of these groups at night: `name` is the call's title, `speaker` the bubble's name, `call` the card's body ({route} becomes the route's name, {bars} the bar count), `board` said on getting in, `ride` in the car between bars (one per leg, in order), `in` on the way into a bar, `out` back in the car, `bump` after a knock, `late` once the clock is under 45 s, `end_good` / `end_late` the result card's quote; on a route with a kebab stop (the Craft Route) `kebab` is said on the way out of the last bar and `kebab_good` / `kebab_bad` follow the result's quote (docs/design/crawl-kebab.md). Each line [Polish, English], under ~70 characters (the call and the end lines under ~150), warsaw-tone rules: invented people, parody names only, no brands. tools: game/tools/check_bar_crawl.gd checks the table.",
   "groups": [
     {
       "id": "panienski",
@@ -26,7 +26,10 @@
       ],
       "late": ["Panie, zamykają nam bary! Gaz!", "They're closing our bars! Step on it!"],
       "end_good": ["„Najlepszy panieński w historii Śródmieścia. Zapraszamy pana na wesele. Serio. Chyba.”", "\"Best hen night in the history of Śródmieście. You're invited to the wedding. Seriously. Probably.\""],
-      "end_late": ["„No trudno. Ostatnia runda w domu u świadkowej. Ona i tak ma najlepszą lodówkę.”", "\"Oh well. Last round at the maid of honour's. She has the best fridge anyway.\""]
+      "end_late": ["„No trudno. Ostatnia runda w domu u świadkowej. Ona i tak ma najlepszą lodówkę.”", "\"Oh well. Last round at the maid of honour's. She has the best fridge anyway.\""],
+      "kebab": ["Kebab! Na ostro! Ola mówi, że to tradycja. Od dziś.", "Kebab! Hot! Ola says it's tradition. As of today."],
+      "kebab_good": ["Kebab jak marzenie. Ola się popłakała. Drugi raz dziś.", "A dream of a kebab. Ola cried. Second time tonight."],
+      "kebab_bad": ["Nie taki, ale zjadłyśmy. Welon już i tak był w sosie.", "Not the one, but we ate it. The veil had sauce on it anyway."]
     },
     {
       "id": "kawalerski",
@@ -53,7 +56,10 @@
       ],
       "late": ["Szybciej, bo ostatnie zamówienia!", "Faster, it's last orders!"],
       "end_good": ["„Jest pan legendą. Opowiemy o panu na weselu, zaraz po toaście.”", "\"You're a legend. We'll tell them about you at the wedding, right after the toast.\""],
-      "end_late": ["„No to kebab i do domu. Michał, ogon zostaw kierowcy na pamiątkę.”", "\"Right, a kebab and home. Michał, leave the tail with the driver as a souvenir.\""]
+      "end_late": ["„No to kebab i do domu. Michał, ogon zostaw kierowcy na pamiątkę.”", "\"Right, a kebab and home. Michał, leave the tail with the driver as a souvenir.\""],
+      "kebab": ["Panowie, kebab! Na ostro, bo syrenka musi wytrzeźwieć.", "Lads, kebab! Hot, the mermaid needs sobering up."],
+      "kebab_good": ["Kebab na ostro, pan młody płacze ze szczęścia. Albo od sosu.", "Hot kebab, the groom's crying with joy. Or from the sauce."],
+      "kebab_bad": ["Kebab inny niż zamawialiśmy. Michał i tak zjadł dwa.", "Not the kebab we ordered. Michał ate two anyway."]
     },
     {
       "id": "sesja",
@@ -80,7 +86,10 @@
       ],
       "late": ["Zamykają za chwilę, a my mamy jeszcze budżet!", "They're closing soon and we've still got budget!"],
       "end_good": ["„Pięć gwiazdek! W ankiecie dla prowadzącego też by pan dostał pięć.”", "\"Five stars! You'd get five in the lecturer survey too.\""],
-      "end_late": ["„Trudno. Akademik ma swój bar: lodówkę na trzecim piętrze.”", "\"Oh well. The halls have a bar too: the fridge on the third floor.\""]
+      "end_late": ["„Trudno. Akademik ma swój bar: lodówkę na trzecim piętrze.”", "\"Oh well. The halls have a bar too: the fridge on the third floor.\""],
+      "kebab": ["Na kebab! Na ostro! Mózg po sesji potrzebuje kapsaicyny.", "Kebab time! Hot! A post-exam brain needs capsaicin."],
+      "kebab_good": ["Kebab na piątkę. Pierwsza piątka w tej sesji.", "A top-grade kebab. The first top grade this term."],
+      "kebab_bad": ["Kebab na trójkę. Zdane, ale bez szału.", "A pass-mark kebab. Passed, but nothing special."]
     },
     {
       "id": "wdrozenie",
@@ -107,7 +116,10 @@
       ],
       "late": ["Deadline się zbliża! Ostatnie zamówienia!", "The deadline's coming! Last orders!"],
       "end_good": ["„Dowieźliśmy w terminie! Pierwszy raz w tym kwartale. Daje pan pięć gwiazdek naszemu sprintowi.”", "\"Delivered on time! First time this quarter. You've earned our sprint five stars.\""],
-      "end_late": ["„Nie zdążyliśmy. Jak zawsze. Przenosimy resztę na następny sprint.”", "\"We didn't make it. As usual. The rest moves to the next sprint.\""]
+      "end_late": ["„Nie zdążyliśmy. Jak zawsze. Przenosimy resztę na następny sprint.”", "\"We didn't make it. As usual. The rest moves to the next sprint.\""],
+      "kebab": ["Wdrożenie zamknięte, teraz kebab. Na ostro, jak deadline.", "Launch shipped, now kebab. Hot, like the deadline."],
+      "kebab_good": ["Kebab zgodny ze specyfikacją. Zamykamy ticket.", "A kebab to spec. Closing the ticket."],
+      "kebab_bad": ["Kebab nie ze specyfikacji. Zgłosimy buga po weekendzie.", "A kebab off spec. We'll file a bug after the weekend."]
     }
   ]
 }

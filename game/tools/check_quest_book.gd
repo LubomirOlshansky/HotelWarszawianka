@@ -160,6 +160,11 @@ func _tabs(f: Dictionary) -> void:
 	for s: Dictionary in g["steps"]:
 		s["done"] = true
 	g["syrenki"] = [1, 10]
+	g["tapes"] = [1, 2]
+	var tapes: Array = QuestBook._collection(g).filter(func(it: Dictionary) -> bool: return it["id"] == "col_tapes")
+	_expect(tapes.size() == 1 and not (tapes[0]["buttons"] as Array).any(
+			func(b: Dictionary) -> bool: return b["entry"].get("target", "") == "tape"),
+			"the rooftop mixtape count never links to the historical Tape notebook")
 	keys = QuestBook.tabs(g).map(func(t: Dictionary) -> String: return str(t["key"]))
 	_expect(keys == ["stories", "jobs", "rivals", "collection"], "all seven done: no First steps; a find: the collection: %s" % [keys])
 	_expect(QuestBook.first_tab(QuestBook.tabs(g)) == "stories", "then QUESTS opens on the questlines")
@@ -226,6 +231,11 @@ func _jobs(f: Dictionary) -> void:
 	var kebab: Dictionary = t["items"][0]
 	_expect(kebab["at"] == Vector2(100, 0), "the nearest kebab stand: %s" % kebab["at"])
 	_expect(str(kebab["sub"][1]).contains("3"), "kebabs done: 3 (%s)" % [kebab["sub"]])
+	# A legacy "trend" payout could be padel, so it cannot label another job as done.
+	var trend_entries := [Lines.entry("drop", "drop", Lines.Line.CAR, "Drop", "Drop", Vector2.ZERO, Color.RED)]
+	var drop: Dictionary = QuestBook._jobs(trend_entries, Vector2.ZERO, "", {"trend": 1})[0]
+	_expect(not (drop["facts"] as Array).any(func(row: Array) -> bool: return row[0] == QuestBook.words("f_done"))
+			and not str(drop["sub"][1]).contains("1×"), "A19 a shared padel payout appears as a completed drop")
 	var ride: Dictionary = t["items"][1]
 	_expect(str(ride["buttons"][0]["key"]) == "start" and ride["buttons"][0]["words"] == QuestBook.words("b_ride"), "a request: its own START words")
 	var now := Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", Vector2(5, 5), Color.RED, Lines.NOW)
@@ -284,6 +294,9 @@ func _invites() -> void:
 	_expect(not QuestBook.mark_result(r, "rave", false), "mark_result silver again writes nothing")
 	_expect(QuestBook.mark_result(r, "rave", true) and r.has("qgold_rave") and not QuestBook.mark_result(r, "rave", true), "mark_result gold once: %s" % [r])
 	_expect(not intro.has(QuestBook.NEW_KEY + "boat"), "a finished questline is no longer NEW: %s" % [intro])
+	var again := QuestBook.mark_invite(intro, defs, "boat")
+	_expect(not again.is_empty() and not intro.has(QuestBook.NEW_KEY + "boat"),
+			"a declined replay of a finished questline marked it NEW again (Astra #35): %s" % [intro])
 	intro.erase(QuestBook.DONE_KEY + "boat")
 	intro.erase(QuestBook.NEW_KEY + "boat")
 	QuestBook.mark_invite(intro, defs, "boat")

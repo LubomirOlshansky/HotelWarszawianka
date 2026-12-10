@@ -82,6 +82,23 @@ and 5.7 m at the south-east corner. Walls always go down into the ground.
   inner i+1, inner i for i = 0..4), plus the SE tower, the turrets and the Clock Tower. The
   courtyard stays open.
 
+3D check: refs/zamek_court/3dtiles/zamek_court_top.png 2026-12-04 (with the h000..h270 orbit views; the
+first build read refs/zamek/3dtiles)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| courtyard | `ZAMEK_COURT` pentagon, open | open pentagon, paved in setts with granite walks | match, paving added 2026-12-04 |
+| A, Saxon wing | `ZAMEK_SAXON` quad, eave 17.0 m | one 87 m block on the river line, hipped roof | match |
+| B-E, the U | `ZAMEK_U_OUT` / `ZAMEK_U_IN`, eave 15.9 m | four wings round the yard, one roof ring | match |
+| SE corner tower | 9.5 m square, 11.0 m over the yard | low square tower on the falling ground | match |
+| Grodzka Tower | 7.0 m shaft to 25.0 m | square shaft at the yard's E corner | match |
+| north wing tower | 4.5 m gabled risalit to 18.9 m | cream gabled risalit on B's yard face | match |
+| Clock Tower | 9.2 m shaft to 29.5 m, helm to 56 m | the tall helm over the square front | match |
+| turrets | `ZAMEK_TURRETS` | two corner turrets on the square front | match |
+| river front risalits and ends | `_zamek_river_front` parts, ends closed 2026-12-04 | three risalits, closed north and south ends | fixed, the open ends are faced since 2026-12-04 |
+| Kubicki Arcades and gardens | site `arkady` | arcaded terrace below the river front | not ours, site arkady builds it with the gardens |
+| Pałac pod Blachą | LoD2 block south of the castle | separate palace on the slope | not ours, a neighbour dressed by the LoD2 city |
+
 ## 3. Facade
 
 - **The plinth** round the whole outline: unchanged (cream stone, 3.2 m, 0.7 m proud).
@@ -221,6 +238,24 @@ No new material, light, node or MultiMesh.
   - `pale` with `drop`, and `_zamek_river_edges`;
   - `_zamek_tops` and its `lod2_tops` cut.
 
+## Night and hours
+
+Night check: refs/zamek_reel/f_night_river_front.png 2026-12-04 (F's photo of the river front at night)
+
+Family: floodlit stone
+
+Profile: palace_warm (warm cream windows, few lit, the castle only)
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| flood | river front and the square front, from below | warm cream | dusk to dawn | `kit_night("palace_warm")` on `_zamek_river_front` |
+| lobby | the loggia's inner arch and the arcade portal passage | amber `#4a3526`, `#6e4c2e` | dusk to dawn | M_LAMP quads (`ZV_LOGGIA`, `_ark_night`) |
+| edges | the Upper Garden terrace rim, a spot every 4.5 m | cool white `#d6e8ff` | dusk to dawn | `_ark_night` `_cap_piece` spots |
+| screen | the Upper Garden fountain jets | ice blue `#bfe0f6` | dusk to midnight | M_LAMP jets in `_build_arkady` |
+
+By day and in rain: the low western sun lights the square front's brick-red plaster and the copper helm;
+in rain the yard's setts and the river terrace mirror the warm windows.
+
 ## 7. Detail level and budget
 
 - L3, the hero landmark (docs/LANDMARKS.md), triangle budget 24500.
@@ -268,7 +303,7 @@ No new material, light, node or MultiMesh.
 
 - The arcades against the real terrain: the wall's top meeting the terrace, and the gravel walk.
 - Not built:
-  - the courtyard's fan-patterned setts and its gates' passages (the car cannot enter);
+  - the courtyard gates' passages (the car cannot enter);
   - the Lower Garden's stairs and its boskets beyond the map's hedges;
   - the south quarter garden's embroidered parterre;
   - Pałac pod Blachą's model.
@@ -316,3 +351,28 @@ check cut the surround away, so they read as bare dark holes.
 - Each is a kit window (`kit_window`) in cream, with the white sash cross (its `sash` argument).
 - The glass is grey-green #3b4744, lit by chance at night.
 - Three thin string courses run at 4.15, 8.3 and 11.75 m (0.22 m tall).
+
+## Update 2026-12-04: the river ends, the courtyard and the gardens' evening lights (F's reel notes)
+
+F's notes on the castle reel (4 Dec): "palace have some holes in this side", "unner yard can be
+better", the gardens under the palace and their evening lighting (F's night photo from the Lower
+Garden: a row of cool-white ground spots along the terrace, the portal lit, the jets lit).
+
+- **The river ends.** The two gabled risalits of the Vistula front are 1.2 m deep facade boxes
+  standing 5-7 m proud of wing A; their inner sides had return walls, the outer ones (u -16 and
+  u 75.3) did not, so from the north and the south the gap behind the box showed as a blank
+  hole. Both outer sides are now walls from A's river face out to the risalit's face, cream with
+  the shader's windows (`_zamek_face`), and A's south end (its east part stands proud of wing E)
+  carries windows too.
+- **The courtyard** (`_zamek_court_paving`, photo report "Courtyard"): setts #b0a590 over the whole
+  pentagon, a granite band (#a9adad, 1.4 m) along the walls, the two 3 m granite walks on the
+  axes x -635 and z -1523, and the fans as four rings of slightly darker setts a quarter round
+  the cross's corners. About 400 triangles; the castle stays at 19,703 of 24,500.
+- **The gardens' evening lights** (`_ark_night` in the arcades' site): about 40 cool-white spots
+  (#d6e8ff, M_LAMP, face-up squares) along the terrace edge over the arcades, the portal's
+  passage a warm glow at night (a dark wooden gate by day), and every fountain jet M_LAMP
+  (#bfe0f6). Fixtures only, no lights. The arcades stay at 2,380 of 2,400 triangles.
+- **The river front at night** (F's night photo): the front takes the new night profile
+  `palace_warm` (facade_kit.gd: nearly every window lit, one warm pale tone, instead of the
+  homes' random lit windows), and the loggias' depth glows warm (`ZV_LOGGIA`, M_LAMP; a dark warm
+  brown by day).

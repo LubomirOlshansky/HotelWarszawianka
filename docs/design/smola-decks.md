@@ -542,3 +542,65 @@ Read section 11 with these changes; where they differ, this section wins.
    in mix 1 for the mid bot, lower the streak bonus before touching anything else.
 9. Accepted as planned: risks 4, 5, 6, 7, 10; `decks.json` for the numbers; the sim and view
    split; the check's sections (without the bass items of 8 and without 15).
+
+## 14. The pixel-art glow-up (2026-12-04)
+
+F asked on 4 Dec for "more detailed pixel art, like the office chair race got". Two looks were shown
+as mock frames (`smola-decks/glowup-mocks/` on the project mount): **A**, a lit crowd in a concrete
+club, and **B**, silhouettes against an LED wall. A was built (the recommended one; closest to the chair
+race's pass 1 style F picked, and the bands read at a glance: phones out when cold, arms up when hot).
+
+**The canvas.** The layout stays 216 rows (every position, touch zone and the receipt are unchanged);
+the canvas is drawn at `FINE` 2, so the SubViewport is twice the layout (934 x 432 on a 19.5:9 phone)
+and the words and the receipt keep their size on the layout pen (`pixel_kit.gd` at u 2, its text
+stamped: one texture a word, `stamp_text`). The room, the crowd and the desk are drawn 1:1 at the fine
+pixel through a second pen from three sheets.
+
+**The sheets** (`game/art/club_decks/`, drawn by `tools/decks_art_sheets.py`, standard library, on
+the chair race's ray caster; rects in `game/data/decks_art.json`; owner `game/scripts/decks_art.gd`):
+
+| Sheet | Size | What |
+| --- | --- | --- |
+| crowd.png | 1024 x 677 | 10 looks x 5 poses (bob, up, pump, clap, phone) x the 4 rows, each row at its own size and darkness, each with a rim mask tinted live by the nearest truss head; Mati (hand over his eyes, bob, arms up), Pan Kołek (shades, eyes), the bartender |
+| room.png | 512 x 305 | concrete wall, floor, pillar and truss tiles, a moving head, the neon SMOŁA, the BEZ FOT sticker (the club's taped cameras), two posters, red LED bars, the bar with its bottles and amber light, a monitor wedge, dithered beam slices, the floor pool, haze |
+| desk.png | 1024 x 173 | brushed metal, the player (screen, platter with its sheen and strobe dots, CUE and PLAY), the platter's label, the mixer (cropped to the zone) and its right end with the EQ knobs, the pitch panel, the fader caps |
+
+The live parts stay drawn: the beams (21 slices a head, tinted), the lasers (two lines each), the
+lens colours, the level columns (the track's loudness at the heard position), the phase meter, the
+cue mark, the screen's progress bar, the lanes (6 px columns with a bright core ahead of NOW, one dim
+rect behind it, scanlines, a glow on NOW).
+
+**Cost.** The sheets are loaded when a set starts (`decks_art.gd open`) and dropped when the view
+closes (`close`): about 1.03 M pixels, 3.9 MiB RGBA8, never in the city. A frame is at most about 1,020
+draws (perfect bot, blend of mix 1 in band 3) against the 1,500 budget (was 1,443): the crowd is 3
+draws a person instead of about 6 rects, and the words are one draw a line. The fine pen's flat rects are
+drawn from the current sheet's white block (`pixel_kit.gd` `solid`, `decks_art.gd` `use`), so each part
+batches with its sprites: the set's frame note reads 17 draw calls, 681 objects (122 without the white
+block; the old flat view 4 draw calls, 836 objects). The canvas has 4x the
+pixels of the old one (as the chair race's); the city's 3D is off during a set, so the phone's fill is
+the only thing to watch (phone check 15zzdecksglow).
+
+**Check** (`check_decks.gd` section 15): the canvas at FINE 2; the sheets not loaded at launch, loaded
+in a set (at most 1.2 M pixels), dropped after a played set and after the ✕; every sprite key the view
+can ask for in the JSON, the PNGs' sizes as the JSON says, no draw asking for a missing key.
+
+**The ravers (F, 4 Dec 14:42, after the mini-games reel: "they don't look like ravers").** The crowd was
+redrawn as a techno floor: slim figures with grown-up heads (0.85 of the first pass), mostly black,
+tank, crop, mesh and tee tops with bare arms, harness straps with a chest ring, bucket hats, a backwards
+cap and a bandana, shades, bleached, pink and mullet hair, a few neon tops, and glow sticks (green, pink,
+cyan, yellow) in a raised hand that stay lit in the dark rows with a soft halo. The arms are the techno
+stomp (fists at the chest, elbows out), both up, one fist up, a clap over the head, and the phone (the
+cold band only). The floor is fuller: 14, 15, 13 and 11 a row (was 10, 11, 10, 9): at most about 1,050
+draws a frame.
+
+**The Berlin floor (F, 4 Dec 17:04: "black glasses make them look like a Berlin club").** Eight of the ten
+looks wear black wraparound shades with a cold glint on one lens, and every top but one white tee is black
+(the neon tank and pink crop went black; colour comes from hair and glow sticks), as a Berlin techno
+floor dresses. From band 2 the floor moves on the kick: the stomp (heel down on the beat, a quick bounce,
+a hold; phases spread 0.06 of a beat, not 0.3), every other raver shuffles one step side to side a beat,
+and in a hot room a bar's downbeat throws every raised arm straight up. The lights move with the beat:
+from band 2 the moving heads jump to a new mark on every kick in a fifth of a beat and hold it (all
+together left and right; in a hot room fanning out and in, with the together sweep every other bar),
+their beams flare on the kick, the lasers step with the beat, and the haze flares on the bar's
+downbeat. A cold room keeps the slow drift. With reduced flashing the heads stay still and nothing
+flares, as before.

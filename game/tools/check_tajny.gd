@@ -5,7 +5,7 @@ extends SceneTree
 ##     kebab and a dry or spilt pour cost tenths; the roast names what cost the most;
 ##   - the grade's text ("9,4 / 10", "11 / 10");
 ##   - when it is due: a fresh save and one where it was taken, never once done, never on a save
-##     with play in it;
+##     with a job in it; due exactly while STORY shows chapter 1 open (money alone is not play);
 ##   - KEBAB U KEMALA's line: nobody before the MLASK, the long line after it, short in the small hours;
 ##   - every line the mission asks for is in dialogue.json's "tajny_klient" group, both languages,
 ##     and F's three phrases are there; the shop is in the storefronts' tables;
@@ -24,8 +24,11 @@ extends SceneTree
 ##   - F 2026-12-03 (closed the app mid-mission: no mission, no phone, Wiktor's cinema call first): a
 ##     save left mid-chapter resumes by itself at the first free moment of the next launch, parked or
 ##     not, no call; until then it holds every other caller; the 50 zł advance is paid once per save.
-##   - Astra critique 2026-12-04 #2: a save owes the opening from its first launch, so money earned
-##     before Kebabulo is answered never loses it (and STORY never counts it done).
+##   - Astra critique 2026-12-04 (#2, #3, #4, #13): a save owes the opening from its first launch, so
+##     money earned before Kebabulo is answered never loses it (and STORY never counts it done); the
+##     payoff's pay and DONE are one save before CO DALEJ waits (a close there neither replays nor pays
+##     twice); a tasted or raced run resumes at its checkpoint, not at the Palm; the bribe's choice is
+##     saved with its money.
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -38,6 +41,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
 var checks := 0
@@ -62,25 +67,36 @@ class FakeWallet extends Node:
 		return jobs.size()
 
 
-## wallet.gd's saving: `pay` saves at once; each save keeps a copy of `intro` and the money then.
+## wallet.gd's saving: `pay` and `spend` save at once; each save keeps a copy of `intro` (what a
+## closed app would find next launch) and the money then.
 class SaveWallet extends FakeWallet:
+	var keep := {}
+	var respect := 0
 	var saved: Array = []
 
 	func save() -> void:
 		saved.append({"intro": intro.duplicate(), "zl": zl})
 
-	func pay(amount: int, _gain := 0, kind := "") -> void:
+	func pay(amount: int, gain := 0, kind := "") -> void:
 		zl += amount
+		respect += gain
 		if kind != "":
 			jobs[kind] = int(jobs.get(kind, 0)) + 1
 		save()
+
+	func spend(amount: int) -> bool:
+		zl -= amount
+		save()
+		return true
 
 
 func _initialize() -> void:
 	_grades()
 	_due()
 	_owed()
+	_first_call()
 	_resume()
+	_settlement()
 	_queue()
 	_words()
 	_tables()
@@ -143,13 +159,22 @@ func _grades() -> void:
 	for id in ["padel", "tesla", "meet", "smola", "boat"]:
 		all["qdone_" + id] = 1
 	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
+	# First 10 minutes row 6: CO DALEJ's first button plays chapter 2 in one tap; QUESTS with none next.
+	var nbt := Tajny.next_button(StoryArc.next_id({"tajny": 3}, {}), ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q")
+	_expect(nbt == "GRAJ 2/6|PLAY 2/6", "CO DALEJ's button plays chapter 2, got %s" % nbt)
+	_expect(Tajny.next_button("", ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q") == "Q|Q", "no chapter next: the QUESTS button")
 
 
 func _due() -> void:
 	var w := FakeWallet.new()
 	_expect(Tajny.is_due(w), "a fresh save gets the opening")
 	w.zl = 40
-	_expect(not Tajny.is_due(w), "a save with money and nothing taken does not")
+	w.ladder["halina"] = 1
+	_expect(Tajny.is_due(w), "a save with money or a rival raced but no job still gets it (S1-4)")
+	_expect(Tajny.is_due(w) == not StoryArc.is_done("tajny", w.intro, w.jobs), "due exactly while STORY shows chapter 1 open")
+	w.jobs["kebab"] = 1
+	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs), "a save with a job and nothing taken does not, and STORY counts it done")
+	w.jobs.clear()
 	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 	_expect(Tajny.is_due(w), "a save where it was taken goes on with it")
 	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.DONE
@@ -161,10 +186,10 @@ func _due() -> void:
 	# Story PR 2: the other callers wait until Kebabulo is answered once.
 	var w3 := FakeWallet.new()
 	_expect(not Tajny.answered_once(w3), "a fresh save: not answered yet, the others wait")
+	# Build 20 plan v3 T1 (F's call 2): one "not now" is an answer; the others call (2 in 3 who said no quit in 5 min).
 	w3.intro[Tajny.NO_KEY] = 1
-	_expect(not Tajny.answered_once(w3), "one \"not now\": still waiting")
-	w3.intro[Tajny.NO_KEY] = Tajny.NO_FREE
-	_expect(Tajny.answered_once(w3), "two \"not now\"s free the others")
+	_expect(Tajny.answered_once(w3), "one \"not now\" frees the others")
+	_expect(Tajny.NO_FREE == 1, "NO_FREE is one answer: %d" % Tajny.NO_FREE)
 	w3.intro.erase(Tajny.NO_KEY)
 	w3.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
 	_expect(Tajny.answered_once(w3), "taken: answered")
@@ -513,6 +538,14 @@ func _palm_toast(words: Array) -> void:
 ## Astra critique #2: the opening owed from the first launch. 50 zł from First Steps (kind "") or the
 ## mermaids before Kebabulo was answered made `is_due` false for good while STORY showed chapter 1 open.
 func _owed() -> void:
+	var fresh := Wallet.new()
+	fresh.persistent = false
+	_expect(Tajny.mark_owed(fresh) and not fresh.has_progress(), "marking Tajny owed on first launch still offers TAP TO DRIVE")
+	fresh.intro["opened"] = 20261207
+	_expect(not fresh.has_progress(), "the opening flyover and owed marks alone are still a fresh save")
+	fresh.intro[Tajny.CP_KEY] = 1
+	_expect(fresh.has_progress(), "a Tajny checkpoint is progress")
+	fresh.free()
 	var w := SaveWallet.new()
 	_expect(Tajny.mark_owed(w) and w.intro.has(Tajny.OWED_KEY) and w.saved.size() == 1, "a fresh save's first launch writes that it owes the opening, saved at once")
 	_expect(not Tajny.mark_owed(w), "written once")
@@ -520,6 +553,15 @@ func _owed() -> void:
 	w.pay(150, 0, "syrenki")
 	_expect(Tajny.is_due(w), "money and a job earned before Kebabulo is answered never lose the opening")
 	_expect(not StoryArc.is_done("tajny", w.intro, w.jobs), "and STORY does not count chapter 1 done")
+	# Astra bug hunt 2026-12-07 S1-4: a save from before the owed mark with money and no job (First
+	# Steps, the mermaids): STORY shows chapter 1 open, so the opening is due and the launch marks it.
+	var stranded := SaveWallet.new()
+	stranded.zl = 200
+	stranded.jobs["syrenki"] = 0
+	stranded.jobs.erase("syrenki")
+	_expect(not StoryArc.is_done("tajny", stranded.intro, stranded.jobs) and Tajny.is_due(stranded)
+			and Tajny.mark_owed(stranded) and stranded.intro.has(Tajny.OWED_KEY), "a pre-mark save with money and no job is due and marked owed")
+	stranded.free()
 	var rang := SaveWallet.new()
 	rang.zl = 200
 	rang.intro[Tajny.NO_KEY] = 1  # a save from before the mark: he rang and was put off, then money came
@@ -548,6 +590,9 @@ func _owed() -> void:
 	by_mark.free()
 	by_stage.free()
 	mid.free()
+	Tajny.settle(w.intro)
+	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs) and not w.intro.has(Tajny.OWED_KEY)
+			and not w.intro.has(Tajny.CP_KEY), "settled: done, not owed, no checkpoint")
 	# QUESTS' chapter 1 row rings Kebabulo (main.gd -> `call_now`), only while the opening is on.
 	var t := Tajny.new()
 	_expect(not t.call_now(), "call_now: nothing when the opening is not on")
@@ -557,3 +602,201 @@ func _owed() -> void:
 	old.free()
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
+	_expect(main_src.contains("(_teleport_refusal().is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
+
+
+## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a
+## synthetic clock; the director's gates are stubs. Each part fails on the code before the fix:
+## - A06: after the first win his call came only once `free_now` (the offer pacing: 45 s quiet after the
+##   delivery's run) let his driving clock count: now AFTER_WIN s after the win, parked, past the quiet.
+## - A08: a call left to ring out counted as the first NOT NOW: Halina's offer never came for the
+##   player's own first no, and the save's count said "answered".
+## - F's call 2: one NOT NOW is an answer, and he rings again RETRY (~3 min) later, not after a minute.
+func _first_call() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var w := SaveWallet.new()
+	var t := Tajny.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.active = true
+	t.phase = Tajny.Phase.IDLE
+	var first := [true]
+	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
+	var own_free := [true]  # nothing really in the way (no card, chase, run)
+	t.wait_first = func() -> bool: return first[0]
+	t.free_now = func() -> bool: return pacing_free[0]
+	t.first_call_ok = func() -> bool: return own_free[0]
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
+	var later := [0]
+	t.on_later = func() -> void: later[0] += 1
+	_tick_tajny(t, 30.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "no call while the first win runs")
+	first[0] = false  # the first delivery paid (first10.gd writes the first win)
+	_tick_tajny(t, Tajny.AFTER_WIN - 1.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not before AFTER_WIN s")
+	own_free[0] = false  # the result card still up
+	_tick_tajny(t, 3.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not over a card or a chase (first_call_ok)")
+	own_free[0] = true
+	_tick_tajny(t, 1.0)
+	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
+	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
+	# The ring runs out: not an answer.
+	t.phase = Tajny.Phase.IDLE
+	t._refused(true)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 0 and t.declines == 0 and later[0] == 0 and not Tajny.answered_once(w),
+			"a call left to ring out is no answer: nothing saved, no racer, the others still wait (A08)")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "he tries again RETRY_MISSED s later: %.0f" % (t._due - t._drove))
+	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
+	t._refused(false)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
+	_expect(later[0] == 1, "the player's first NOT NOW brings Halina's race, even after a missed ring (A08): %d" % later[0])
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
+	t._refused(false)
+	_expect(later[0] == 1, "the racer's offer comes once")
+	# His retry rings when due, driving, though the friends' call gap (300 s after a no) is shut.
+	t.phase = Tajny.Phase.IDLE
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	pacing_free[0] = true
+	hud.calls_ok = false
+	_tick_tajny(t, Tajny.RETRY + 2.0)
+	_expect(t.phase == Tajny.Phase.RING, "his \"I'll ring later\" rings at RETRY s of driving, not behind the 300 s call gap (review)")
+	# QUESTS rings him during the first win's wait: the armed call goes with it.
+	t.phase = Tajny.Phase.IDLE
+	t._win_ring_at = t._played + 5.0
+	_expect(t.call_now() and t._win_ring_at == INF, "a call from QUESTS takes the first win's call with it")
+	t.phase = Tajny.Phase.IDLE
+	t._due = INF
+	_tick_tajny(t, 8.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "and it does not ring again over the answer")
+	var soft := t.w("retry")
+	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
+	t.free()
+	w.free()
+	hud.free()
+	dlg.free()
+
+
+## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
+func _tick_tajny(t: Tajny, seconds: float) -> void:
+	var n := roundi(seconds / 0.5)
+	for k in n:
+		t._played += 0.5
+		t._idle_tick(0.5)
+
+
+## Astra critique #3, #4, #13: the payoff settles in one save; the checkpoints; the bribe's choice.
+func _settlement() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	# SZYBA over: the pay and DONE in the same save, before CO DALEJ waits for its tap.
+	var w := SaveWallet.new()
+	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	var t := _tajny(w, hud, dlg)
+	t.stage = Tajny.Stage.PAYOFF
+	t._window_done({})
+	var paid: Dictionary = {}
+	for snap: Dictionary in w.saved:
+		if int(snap["zl"]) >= Tajny.PAY:
+			paid = snap
+			break
+	_expect(not paid.is_empty() and int((paid["intro"] as Dictionary).get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE,
+			"the save that carries the 120 zł already says DONE (closing on CO DALEJ replayed the chapter and paid twice)")
+	_expect(t.step == "next" and hud.card_showing(), "then CO DALEJ waits for a tap")
+	_expect(not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY])) and not Tajny.is_due(w), "a launch after closing on CO DALEJ: nothing to resume or replay")
+	t._card_pressed(0)
+	_expect(w.zl == Tajny.PAY, "the tap pays nothing more (%d zł)" % w.zl)
+	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
+	# proves nothing for the game.
+	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")
+	var at := wsrc.find("\nfunc pay(")
+	var body := wsrc.substr(at, wsrc.find("\nfunc ", at + 1) - at) if at >= 0 else ""
+	_expect(body.contains("\tsave()"), "wallet.gd pay() saves in the same call (the settle-then-pay write relies on it)")
+	# A later write after DONE (stray checkpoint, grade, winner) still reads as done, whatever they hold.
+	t.cp = Tajny.Cp.TASTED
+	t.grade = 9.9
+	t.won = true
+	t._save(t.saved)
+	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	_expect(int(w.intro[Tajny.STAGE_KEY]) == Tajny.Saved.DONE and not Tajny.is_due(w) and not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY]))
+			and StoryArc.is_done("tajny", w.intro, w.jobs), "a DONE save with stray CP/GRADE/WON keys is still done: no resume, no replay, STORY done")
+	t.queue_free()
+	# Raced last session: the resume opens SZYBA straight away (not the Palm drive again).
+	var r := SaveWallet.new()
+	r.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+	r.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+	r.intro[Tajny.WON_KEY] = 1
+	r.intro[Tajny.GRADE_KEY] = 94
+	var t2 := _tajny(r, hud, dlg)
+	t2._load_run()
+	_expect(t2.cp == Tajny.Cp.RACED and t2.won and is_equal_approx(t2.grade, 9.4), "the checkpoint, the winner and the grade come back from the save")
+	t2._begin()
+	_expect(t2.stage == Tajny.Stage.PAYOFF and t2.step == "slap", "raced, then closed: the resume is SZYBA, not the Palm (stage %d, step %s)" % [t2.stage, t2.step])
+	t2._close_window()
+	t2.queue_free()
+	# Tasted last session: at the Palm again the race call comes, not a second tasting.
+	var g := SaveWallet.new()
+	var t3 := _tajny(g, hud, dlg)
+	t3.stage = Tajny.Stage.TASTE
+	t3.grade = 8.7
+	t3._palm_done({})
+	_expect(int(g.intro.get(Tajny.CP_KEY, -1)) == Tajny.Cp.TASTED and int(g.intro.get(Tajny.GRADE_KEY, 0)) == 87,
+			"the tasting's end saves its checkpoint and grade: %s" % [g.intro])
+	t3._hide_own_card()
+	t3.cp = Tajny.Cp.TASTED
+	t3.stage = Tajny.Stage.TO_PALM
+	t3.step = ""
+	t3._palm_kerb = {"ring": Vector3.ZERO}
+	t3.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	for i in 4:
+		t3._run_tick(0.3)
+	_expect(t3.step == "race_call" and t3._palm_ui == null, "tasted before: at the Palm the race is called, no second tasting (step %s)" % t3.step)
+	t3.queue_free()
+	# The bribe: the choice in the save that carries the money.
+	var b := SaveWallet.new()
+	var t4 := _tajny(b, hud, dlg)
+	t4._bribe_answer(0)
+	var with_money: Dictionary = b.saved.back() if not b.saved.is_empty() else {}
+	_expect(int(with_money.get("zl", 0)) == Tajny.BRIBE and int((with_money.get("intro", {}) as Dictionary).get(Tajny.BRIBE_KEY, 0)) == 1,
+			"the bribe's 100 zł and the choice are one save (it could be offered and paid again): %s" % [with_money])
+	t4._bribe_answer(1)
+	_expect(int(b.intro.get(Tajny.BRIBE_KEY, 0)) == 2 and int((b.saved.back()["intro"] as Dictionary).get(Tajny.BRIBE_KEY, 0)) == 2, "showing it to the camera is saved too")
+	t4.queue_free()
+	if t2._window_ui != null:
+		t2._window_ui.queue_free()
+	for sw: Node in [w, r, g, b]:
+		sw.free()
+	hud.queue_free()
+	dlg.queue_free()
+
+
+## The opening in a run with a save, a HUD and the words; no map.
+func _tajny(w: Node, hud: CanvasLayer, dlg: Node) -> Tajny:
+	var t := Tajny.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.saved = int(w.intro.get(Tajny.STAGE_KEY, 0)) as Tajny.Saved
+	t.phase = Tajny.Phase.RUN
+	t.active = true
+	t._porsza = Node3D.new()
+	t.add_child(t._porsza)
+	t._beacon = Tajny.Beacon.new()
+	t.add_child(t._beacon)
+	t._beacon.setup(Tajny.COLOUR, Tajny.DARK)
+	return t

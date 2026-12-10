@@ -1,5 +1,8 @@
 # Road objects and collisions: a city that drives smoothly
 
+> **2026-12-10:** the `road-objects-sweep` skill and the `road-auditor` and `qa-tester` agents were retired (unused since 26 Nov). The census tool (`tools/road_objects.py`) and the override file stay; a road-objects pass now runs inside the street-pass skill with `street-unslopper`.
+
+
 **Status (2026-11-04):** research and a plan, plus one cloud tool (`tools/road_objects.py`, the
 census in section 2) and the skill and agent that run the plan street by street (section 6). No
 game code changed with it. Part of the driving-first work (docs/GAMEPLAY_PLAN.md); it builds on

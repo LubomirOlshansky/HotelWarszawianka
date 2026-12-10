@@ -221,6 +221,20 @@ static func _same(a: Variant, b: Variant) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
 
+## Drops every line of `speaker` from the portrait panel (the one up and the queued ones) and their
+## floating bubbles: a run that ends takes its friend's unsaid lines with it (rave.gd `drop`, B20-31).
+func forget(speaker: String) -> void:
+	for i in range(_queue.size() - 1, -1, -1):
+		if str(_queue[i]["speaker"]) == speaker:
+			_queue.remove_at(i)
+	if str(_cur.get("speaker", "")) == speaker:
+		_next_line()
+	for i in range(_bubbles.size() - 1, -1, -1):
+		if str(_bubbles[i].get("speaker", "")) == speaker:
+			_bubbles.remove_at(i)
+	queue_redraw()
+
+
 func clear() -> void:
 	_bubbles.clear()
 	_queue.clear()

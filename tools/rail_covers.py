@@ -19,6 +19,12 @@ lie under DECK_JOIN (6 m, map_builder.gd) apart. Two places came out wrong:
             becomes the ground's there (an "s" fill, so the grid's bumps don't show through). map_builder.gd `_over_tunnel` keeps the cutting's bank
             from digging under a street over a tunnel, which the deck used to hide.
 
+  "level"   Ochota's walkway (2026-12-06, railway step 1): the bake drapes a footbridge's levels on the
+            10 m grid, which dips into the cutting between its rims, so the deck sagged to 9.3 m over
+            rails at 8.0 m (1.3 m of air, trains ran through it). Its levels become a straight line
+            between its two end heights (the ends stay, so the pass is a fixed point), and the check
+            asks for "min_air" over the cutting's floor along it (check_rail_network CLEAR).
+
 A ground road meets its neighbours differently from a deck road (lane lines cut at junction mouths
 and under zebras, lane drops tapered where two ways differed only by `dk`). The passes that do that
 (road_fixes, lane_tapers, road_smooth) are stamped and do not run again on a baked map, so `_local`
@@ -41,13 +47,19 @@ import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 KEY = "rail_covers"
-VERSION = 7
+VERSION = 8
 
-# One entry a place. "group" is the deck group (`decks.pieces[].g`, `dk` on the things on it).
+# One entry a place. "at" is a map point on the deck: the place's deck group (`decks.pieces[].g`, `dk` on
+# the things on it) is the one with a piece within AT_NEAR of it. Not the group's number: a bake with more
+# bridges (the north-east corner, 3 Dec 2026) renumbers the groups, and number 26 then named a railway
+# bridge at (1452, 1225), which this pass took off its deck.
 COVERS = [
-    {"id": "zawiszy", "kind": "slab", "group": 14, "join": 8.0, "name": "Al. Jerozolimskie arm at Plac Zawiszy"},
-    {"id": "zelazna", "kind": "dedeck", "group": 26, "name": "Żelazna by Al. Jerozolimskie"},
+    {"id": "zawiszy", "kind": "slab", "at": [-2412.7, 957.9], "join": 8.0, "name": "Al. Jerozolimskie arm at Plac Zawiszy"},
+    {"id": "zelazna", "kind": "dedeck", "at": [-1935.6, 800.2], "name": "Żelazna by Al. Jerozolimskie"},
+    {"id": "ochota_walk", "kind": "level", "at": [-2326.2, 921.8], "floor": 8.1, "min_air": 5.0,
+     "name": "the footbridge over Ochota station"},
 ]
+AT_NEAR = 40.0
 
 APRON_NEAR = 10.0    # an apron this near a removed deck's end goes with it
 APRON = 10.0         # a slab end's apron reaches this far onto the street (bake_structures.APRON)...
@@ -65,8 +77,23 @@ def _stamp():
     return hashlib.sha1(json.dumps(keys, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def _group_pieces(out, group):
-    return [p for p in out["decks"]["pieces"] if p.get("g") == group]
+def _group_of(out, c):
+    """The deck group at c["at"]: the group with the piece vertex nearest to it, within AT_NEAR; None
+    when no deck lies there (Żelazna's once the pass has run)."""
+    ax, az = c["at"]
+    best, group = AT_NEAR, None
+    for pc in out["decks"]["pieces"]:
+        p = pc["p"]
+        for i in range(0, len(p) - 1, 2):
+            d = math.hypot(p[i] - ax, p[i + 1] - az)
+            if d < best:
+                best, group = d, pc.get("g")
+    return group
+
+
+def _group_pieces(out, c):
+    group = _group_of(out, c)
+    return [p for p in out["decks"]["pieces"] if p.get("g") == group] if group is not None else []
 
 
 def _slab(out, c, pieces):
@@ -84,7 +111,7 @@ def _slab(out, c, pieces):
     # the street over the tunnel there are kerbs only (they stay). The parapets on the slab's two
     # outer edges, over the cutting's mouths, are the deck's own (map_builder.gd) and stay.
     guards = out.get("guards", [])
-    keep = [q for q in guards if q.get("dk", -1) != c["group"]]
+    keep = [q for q in guards if q.get("dk", -1) != pieces[0]["g"]]
     out["guards"] = keep
     n_guards = len(guards) - len(keep)
     # The same for the bridge railings in `lines` (object_types' hazard "deck": the tram corridor's
@@ -139,9 +166,27 @@ def _slab(out, c, pieces):
             "under": sum(len(v) for v in gone.values())}
 
 
+def _level(out, c, pieces):
+    """Each piece's levels a straight line, by distance along it, between its end heights."""
+    worst = None
+    for p in pieces:
+        pp = _pairs(p["p"])
+        h = p["h"]
+        if len(pp) < 2 or len(h) != len(pp):
+            continue
+        run = [0.0]
+        for a, b in zip(pp, pp[1:]):
+            run.append(run[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+        h0, h1, L = float(h[0]), float(h[-1]), run[-1] or 1.0
+        p["h"] = [round(h0 + (h1 - h0) * u / L, 2) for u in run]
+        low = min(p["h"])
+        worst = low if worst is None else min(worst, low)
+    return {"pieces": len(pieces), "low": worst}
+
+
 def _undeck(out, c, pieces):
     """Take the deck group out: pieces, piers, aprons, `dk`, `bridge`, the lane graph's `dk` and `br`."""
-    g = c["group"]
+    g = pieces[0]["g"]
     pts = [q for p in pieces for q in _pairs(p["p"])]
     pad = 4.0 + max(max(p.get("l", 0), p.get("r", 0)) for p in pieces)
     x0, x1 = min(q[0] for q in pts) - pad, max(q[0] for q in pts) + pad
@@ -243,17 +288,25 @@ def apply(out, map_dir=None, force=False):
     msgs = []
     boxes = []
     for c in COVERS:
-        pieces = _group_pieces(out, c["group"])
+        pieces = _group_pieces(out, c)
         if not pieces:
             prev = old.get("covers", {}).get(c["id"])
             if prev:
                 rec["covers"][c["id"]] = prev
                 msgs.append("%s: kept (deck already gone)" % c["id"])
                 continue
-            msgs.append("%s: deck group %d not found" % (c["id"], c["group"]))
+            msgs.append("%s: no deck within %.0f m of %s" % (c["id"], AT_NEAR, c["at"]))
+            continue
+        prev = old.get("covers", {}).get(c["id"])
+        if c["kind"] == "slab" and prev and all(p.get("st") == 1 for p in pieces):
+            # Already one slab: widening again would widen it again (a new cover bumps the stamp).
+            rec["covers"][c["id"]] = prev
+            msgs.append("%s: kept (already one slab)" % c["id"])
             continue
         if c["kind"] == "slab":
             info = _slab(out, c, pieces)
+        elif c["kind"] == "level":
+            info = _level(out, c, pieces)
         else:
             info = _undeck(out, c, pieces)
             boxes.append(tuple(info["box"]))
@@ -273,11 +326,15 @@ def check(out, map_dir=None):
     for c in COVERS:
         if c["id"] not in rec.get("covers", {}):
             bad.append("%s not applied" % c["id"])
-        pieces = _group_pieces(out, c["group"])
+        pieces = _group_pieces(out, c)
         if c["kind"] == "dedeck" and pieces:
-            bad.append("%s: deck group %d still on the map" % (c["id"], c["group"]))
-        if c["kind"] == "slab" and any(p.get("st") != 1 for p in pieces):
-            bad.append("%s: deck group %d is not one slab" % (c["id"], c["group"]))
+            bad.append("%s: a deck still stands at %s" % (c["id"], c["at"]))
+        if c["kind"] == "slab" and (not pieces or any(p.get("st") != 1 for p in pieces)):
+            bad.append("%s: the deck at %s is not one slab" % (c["id"], c["at"]))
+        if c["kind"] == "level":
+            low = min((min(p["h"]) for p in pieces), default=None)
+            if low is None or low - c["floor"] < c["min_air"]:
+                bad.append("%s: the deck at %s sags to %s over a floor at %s" % (c["id"], c["at"], low, c["floor"]))
     return bad
 
 

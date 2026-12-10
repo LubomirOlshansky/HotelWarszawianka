@@ -92,6 +92,7 @@ var _said := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_drift_event")
 	_go.call_deferred()
 
 

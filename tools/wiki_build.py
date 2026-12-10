@@ -31,9 +31,12 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from safe_rm import safe_rmtree  # noqa: E402  every folder clear goes through it (CLAUDE.md)
 GAME = ROOT / "game"
 DATA = GAME / "data"
 SCRIPTS = GAME / "scripts"
@@ -1348,8 +1351,8 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "build" / "wiki"))
     args = ap.parse_args()
     out = Path(args.out).resolve()
-    if out.exists():
-        shutil.rmtree(out)
+    # Only a folder under build/ or the temp dir is wiped (a wrong --out must never clear a checkout).
+    safe_rmtree(out, [ROOT / "build", tempfile.gettempdir()])
     out.mkdir(parents=True)
     site = Site(out)
 

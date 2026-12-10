@@ -118,6 +118,7 @@ func open(spec: Dictionary) -> void:
 	_leaving = false
 	_skip_held = false
 	_key_skip = false
+	_pad_skip = false
 	_last_phase = -1
 	_last_said = ""
 	_shake = 0.0
@@ -214,7 +215,7 @@ func _process(dt: float) -> void:
 			_close()
 			return
 	else:
-		win.tick(dt, _skip_held or _key_skip)
+		win.tick(dt, _skip_held or _key_skip or _pad_skip)
 		_wipe = clampf(1.0 - win.total / Win.IN_S, 0.0, 1.0) if win.phase == Win.Phase.IN else 0.0
 		if win.done():
 			_leaving = true
@@ -288,7 +289,17 @@ func _input(event: InputEvent) -> void:
 	if not inside or _leaving or win == null:
 		return
 	var vp := get_viewport()
-	if event is InputEventScreenTouch:
+	# Astra bug hunt 2026-12-07 C08: A taps the scene and B uses the existing hold-to-skip.
+	if event is InputEventJoypadButton:
+		var button := event as InputEventJoypadButton
+		if button.button_index == JOY_BUTTON_B:
+			_pad_skip = button.pressed
+		if button.pressed and (button.button_index == JOY_BUTTON_A
+				or (button.button_index == JOY_BUTTON_B and win.phase == Win.Phase.PARAGON)):
+			if win.tap():
+				_cue("tick")
+		vp.set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.index != 0:
 			return

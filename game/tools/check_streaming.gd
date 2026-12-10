@@ -28,7 +28,7 @@ extends SceneTree
 ##     distance from the view's centre and the most of the view's ground they covered.
 ## Needs a renderer (the pixels, and the meshes' data): a window opens.
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
-##       [-- --only=identity,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
+##       [-- --only=stats,identity,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
 ##       the prebuilt city in it first)]
 ## Prints `check_streaming: OK` (exit 0) or the problems (exit 1). --soak=15 is the 15-minute
@@ -36,6 +36,7 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
 const SPOTS := [
 	[-911.6, 278.6, 0.0],     # the spawn (Plac Defilad), inside sector -2,0
@@ -95,6 +96,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	await _runtime_stats()
 	if "identity" in only:
 		_identity()
 	if "pixels" in only:
@@ -112,6 +114,57 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_streaming: %d problems" % problems.size())
 		quit(1)
+
+
+## Leave a sector pending so the counters can be exercised without loading map assets.
+class StatsFixture extends SectorStreamer:
+	func _poll_worker(_focus: Vector3) -> bool:
+		return true
+
+
+## Keep the missing-sector count in play and collect detailed diagnostics on demand.
+func _runtime_stats() -> void:
+	var s := StatsFixture.new()
+	root.add_child(s)
+	s.map = MapBuilder.new()
+	s.add_child(s.map)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	s.add_child(viewport)
+	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	viewport.add_child(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 60.0
+	var focus := Vector3(200, 0, 200)
+	cam.position = focus + Vector3.UP * 200.0
+	cam.rotation_degrees.x = -90.0
+	await process_frame
+	var key := Vector2i.ZERO
+	s.keys.append(key)
+	s._state[key] = {"s": SectorStreamer.WANTED}
+	var car := Vector3(2000, 0, 2000)
+	for i in 10:
+		s.update(focus, car, cam)
+	if not s.stream_usec.is_empty() or not s.frame_usec.is_empty() or not s.busy_usec.is_empty():
+		problems.append("D09 ordinary streaming stored %d/%d/%d frame timing samples" % [
+				s.stream_usec.size(), s.frame_usec.size(), s.busy_usec.size()])
+	if s.missing_frames != 10:
+		problems.append("D14 needed 10 missing frames, got %d" % s.missing_frames)
+	if s.proxy_share > 0.0:
+		problems.append("D14 ordinary streaming measured proxy coverage with capture off")
+	for log: bool in [true, false]:
+		s.reset_stats()
+		s.log = log
+		s.capture_stats = not log
+		s.update(focus, car, cam)
+		var mode := "stream log" if log else "scripted capture"
+		if s.stream_usec.size() != 1 or s.frame_usec.size() != 1 or s.busy_usec.size() != 1:
+			problems.append("D09 the %s did not record its frame timings" % mode)
+		if s.missing_frames != 1 or s.proxy_share < 0.9:
+			problems.append("D14 the %s did not measure the visible proxy" % mode)
+	s.free()
+	notes.append("frame and proxy diagnostics")
 
 
 # --- (c) identity ---------------------------------------------------------------------------

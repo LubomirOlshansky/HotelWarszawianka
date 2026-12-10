@@ -6,7 +6,7 @@ extends RefCounted
 ## pedestrians' guest slots (people) and the scooters' MultiMesh (scooters, the rollerblader and the
 ## cyclists: the scooter family's third shape), so the draw calls are +0. The people who stay (the
 ## seats, the railing, the meridian pair) are crowds.gd's `kladka` sites. Not Beehave: one fixed
-## back-and-forth loop per figure (beehave-trees: no choice between behaviours).
+## back-and-forth loop per figure (docs/ADDONS.md Beehave: no choice between behaviours).
 ##
 ## The frame is the bridge's centre line from the map's stamp (`data["kladka"]`, tools/kladka.py):
 ## `s` metres from the Powiśle end, a lane `v` metres to the right of the line (the walk is

@@ -41,6 +41,12 @@ func build() -> void:
 	pass
 
 
+## The player's horn at `at` (Places.honk, from buses.gd `honk`). Virtual: a place that answers
+## the horn overrides it.
+func honk(_at: Vector3) -> void:
+	pass
+
+
 ## Hands over a committed mesh of static dressing, drawn in `Models.material()`. `label` names the
 ## stand-alone instance only. Dressing spanning a sector boundary may use a point in its bounds
 ## as the batch anchor so that it shares a neighbouring sector's existing batch.

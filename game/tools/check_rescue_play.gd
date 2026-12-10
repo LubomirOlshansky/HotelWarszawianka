@@ -122,8 +122,8 @@ class RescueHud extends Fakes.Hud:
 		super.hide_card()
 		record.append("card down | " + snap())
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "") -> void:
-		super.show_status(t, c, d, h, p, a, b, i, he)
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
+		super.show_status(t, c, d, h, p, a, b, i, he, chase)
 		record.append("status %s | %s | %s | %s | %.3f | %s | %s | %s" % [t, c, d, h, p, a.to_html(), he, snap()])
 
 	func hide_status() -> void:
@@ -703,7 +703,9 @@ func _car_run() -> void:
 			"E the card: URATOWANI, NEXT CALL / FREE ROAM: %s %s" % [hud.card, str(hud.button_words)])
 	_expect(hud.body == "Cali i zdrowi: Szpital Testowy.\nCzas %s z %s · punkty +%d (razem %d) · +%d zł" % [_clock(limit - left), _clock(limit), score, score, pay],
 			"E its body: the time, the score, the pay: %s" % hud.body)
-	_expect(hud.body_en == "Safe and sound at the hospital: time, score and pay above.", "E its English body: %s" % hud.body_en)
+	var figures := [_clock(limit - left), _clock(limit), str(score), str(pay) + " zł"]
+	_expect(figures.all(func(figure: String) -> bool: return hud.body_en.contains(figure)),
+			"E25 English rescue result lacks time, score or pay: %s" % hud.body_en)
 	_expect(hud.accent == GREEN and hud.status_title == "", "E the card green, the status line down")
 	_expect(dialogue.said[-1] == "rescue_done:" and dialogue.speakers[-1] == "Ratownik" and dialogue.anchors[-1] == _dropoff(),
 			"E the crew's line at the hospital: %s %s" % [dialogue.said[-1], dialogue.speakers[-1]])

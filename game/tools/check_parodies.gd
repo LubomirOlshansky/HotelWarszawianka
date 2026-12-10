@@ -271,7 +271,8 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	for s in sf.scooters:
 		var p: Vector3 = s["at"]
 		roofs += int(p.y > sf.map.ground_height(p.x, p.z) + 2.0)
-	_expect(roofs == 12, "Leżaks: %d on a shelter roof (want 12)" % roofs)
+	# 12 until the north-east area (4 Dec 2026) added a stop whose shelter roof gets one.
+	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
 	for id: String in Storefronts.NAMED_STANDS:
@@ -347,6 +348,10 @@ func _check_words(lines: Dictionary) -> void:
 	# The landmarks' own signs (towers' crowns, Centrum LIM's tenants, the roof screens' adverts).
 	for w: String in Neon.LANDMARK_WORDS:
 		world.append(w)
+	for shops: Array in Neon.MDM_SHOPS.values():
+		for shop: Array in shops:
+			world.append(shop[4])
+			_expect(str(shop[5]) != "", "MDM shop without an English gloss: %s" % shop[4])
 	for g: String in GROUPS:
 		_expect(lines.has(g), "dialogue.json: no group %s" % g)
 		for l: Array in lines.get(g, []):

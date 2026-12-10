@@ -381,6 +381,7 @@ var _boarded_at := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_ride_play")
 	_go.call_deferred()
 
 
@@ -1253,7 +1254,8 @@ func _d_pickup() -> void:
 	var ch0 := hud.challenges_hidden
 	var rides0: int = q._rides
 	var tickers0 := hud.tickers
-	_by(pin, 300.0, 12.0)
+	_by(pin, STEP, 12.0)  # one block over, on the next parallel street
+	_frame()
 	_take()
 	_ok(_in_stage(Rides.Stage.PICKUP) and q.busy() and director.current() == q and director.busy_tag() == "podwózka",
 			"ACCEPT: the way to the passenger, busy, the director sees it")
@@ -1276,7 +1278,7 @@ func _d_pickup() -> void:
 	_ok(hud.distance == "%d m" % roundi(_flat(_car, pin)) and hud.tint == TEAL and hud.progress == 0.0, "the status line's metres, colour and bar: %s" % hud.distance)
 	_ok(hud.status == "Jedź do pinezki (turkusowe światło)" and hud.hint_en == "Head for the pin (the teal beacon)", "the hint from afar: %s" % hud.status)
 	_ok(q.target_position() == pin and q.stop_spot() == Vector3.INF, "far away the arrow is on the pin and the stop assist is not")
-	_ok(not dialogue.said.has("podwozka_pickup:"), "the passenger called out from 300 m")
+	_ok(not dialogue.said.has("podwozka_pickup:"), "the passenger called out from a block away")
 	_secs(7.1)
 	_ok(hud.count == "0:07", "the status line's clock after 7 s: %s" % hud.count)
 	# Their line, once, from 80 m.
@@ -1637,6 +1639,24 @@ func _e_talk(n: int) -> void:
 
 
 func _e_driving(n: int) -> void:
+	_ride_ready(n)
+	# Drive hard enough to leave a lateral sample above the penalty threshold.
+	q.car.forward_speed = 20.0
+	q._step(DT)
+	for i in 12:
+		q.car.rotation.y += 0.055
+		q._step(DT)
+	_ok(q._lat_s > 25.0, "C13 setup: the last ride built up a lateral sample")
+	_abort()
+	_secs(1.0)
+	_ok(_request(n), "C13 setup: a second fare is offered")
+	_take()
+	var next_ride: Dictionary = q._ride.duplicate(true)
+	_ok(_board(next_ride), "C13 setup: the second passenger boarded")
+	q._step(DT)
+	q._step(DT)
+	_ok(is_equal_approx(q._rules.stars(), 5.0), "C13: the new passenger lost half a star while driving straight")
+
 	# A bump: not at 5.5 m/s, at 7 m/s half a star, its toast 3 s after the last penalty (F 2026-11-20: the
 	# penalties are 5 s apart, 1.5 stars at most, and need a harder hit than before).
 	var r := _ride_ready(n)
@@ -3599,6 +3619,8 @@ func _p_hints() -> void:
 	var d_pin := _v2(_car3()).distance_to(pin)
 	_ok(hud.status == pin_hint and q.target_position() == r["board"] and hud.distance == "50 m" and d_pin > 60.0,
 			"50 m from the passenger, %.0f m from the pin: %s, the target the passenger, %s" % [d_pin, hud.status, hud.distance])
+	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(board),
+			"C10: the pickup line runs past the passenger when the arrow points at them")
 	_at(board + u * 20.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == pull_hint and hud.distance == "20 m", "20 m from the passenger: %s, %s" % [hud.status, hud.distance])
@@ -3608,6 +3630,8 @@ func _p_hints() -> void:
 	_at(board + u * 100.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == go_hint and q.target_position() == r["pin"], "100 m away: %s" % hud.status)
+	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(pin),
+			"C10: the pickup line should return to the pin outside passenger guidance")
 	_abort()
 	# A passenger at the pin: the pin hint is never theirs, and "pull up" starts at 25 m.
 	_rig()
@@ -4183,8 +4207,7 @@ func _s_scans() -> void:
 
 
 ## The first RIDE frames after a harsh stop and then a pause in the air ("fly") or the ✕ and the
-## next ride ("next"): [the driving penalty after each frame, ...]. The smoothed braking of the stop
-## carries over (a found defect, see `_s_steps`).
+## next ride ("next"): the driving penalty after each frame, to check when the filter carries over.
 func _after_stop(pause: String) -> Array:
 	_rig()
 	q.force_story = "none"
@@ -4293,15 +4316,12 @@ func _s_steps() -> void:
 	_board(r)
 	_secs(3.2)
 	_ok(q.drive_toasts == 0 and hud.count == "★★★★★ 5,0", "a harsh stop on the way to the passenger marked the ride: %s" % hud.count)
-	# As the script is today, and a found defect (BACKLOG, 2026-11-13; the old script the same): the
-	# smoothed braking of a harsh stop is never set back, so it marks the ride again a frame after a
-	# pause and marks the next ride in its third frame. These two facts pin the frames (they are what
-	# shows that the first sample after a pause or a boarding is not measured); a fix that sets
-	# `_brake_s` and `_lat_s` back changes them on purpose.
+	# The current fare resumes its braking filter after a pause in the air.
 	var seq := _after_stop("fly")
 	_ok(seq == [0.5, 1.0, 1.0, 1.0], "after the pause in the air the penalty came %s" % [seq])
+	# C13: boarding a new fare starts the braking filter fresh too.
 	seq = _after_stop("next")
-	_ok(seq == [0.0, 0.0, 0.5, 0.5], "on the next ride the penalty came %s" % [seq])
+	_ok(seq == [0.0, 0.0, 0.0, 0.0], "the last ride's braking marked the next ride: %s" % [seq])
 
 
 func _t_statics() -> void:

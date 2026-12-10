@@ -766,14 +766,7 @@
 				3
 			],
 			"trigger": {
-				"kind": "event",
-				"weekday": [
-					3
-				],
-				"hours": [
-					19,
-					20
-				]
+				"kind": "event"
 			},
 			"reward": {
 				"respect": 40

@@ -39,6 +39,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "centralny_ramp", "script": "res://scripts/centralny_ramp.gd", "node": "CentralnyRamp", "tris": 5900, "own": 0},
 	{"key": "centralna_north", "script": "res://scripts/centralna_north.gd", "node": "CentralnaNorth", "tris": 7000, "own": 1},
 	{"key": "centralna_taxis", "script": "res://scripts/centralna_taxis.gd", "node": "CentralnaTaxis", "tris": 780, "own": 0},
+	{"key": "zbawiciela_night", "script": "res://scripts/zbawiciela_night.gd", "node": "ZbawicielaNight", "tris": 800, "own": 0},
 	{"key": "trasa_wz", "script": "res://scripts/trasa_wz.gd", "node": "TrasaWZ", "tris": 20300, "own": 0},
 	{"key": "patelnia", "script": "res://scripts/patelnia.gd", "node": "Patelnia", "tris": 19300, "own": 0},
 	{"key": "plac_pieciu_rogow", "script": "res://scripts/plac_pieciu_rogow.gd", "node": "PlacPieciuRogow", "tris": 10200, "own": 0},
@@ -60,6 +61,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "towarowa22_life", "script": "res://scripts/towarowa22_life.gd", "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
 	{"key": "spire_staff_door", "script": "res://scripts/spire_staff_door.gd", "node": "SpireStaffDoor", "tris": 1700, "own": 0},
+	{"key": "park_fontann", "script": "res://scripts/park_fontann.gd", "node": "ParkFontann", "tris": 11800, "own": 2},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
@@ -106,6 +108,19 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	_merge()
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
+
+
+## In the horn's group (buses.gd HORN_GROUP), so the player's horn reaches the places.
+func _ready() -> void:
+	add_to_group("horn_listeners")
+
+
+## The player's horn at `at` (buses.gd `honk`, after its rate limit, through HORN_GROUP): every place
+## hears it (Place.honk; the fountain park's jets burst).
+func honk(at: Vector3) -> void:
+	for c in get_children():
+		if c.has_method("honk"):
+			c.call("honk", at)
 
 
 ## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.

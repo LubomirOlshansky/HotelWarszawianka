@@ -10,7 +10,8 @@ Usage:
 Change notes (2026-11-12): a pull request no longer edits docs/CHANGELOG.md, BACKLOG.md or ROADMAP.md
 (the three most edited files in the repo, so nearly every pull request conflicted on them). It adds
 one file of its own, docs/changes/YYYY-MM-DD-short-name.md (docs/changes/README.md has the format):
-"- " lines a player would understand, then optional "## Backlog" and "## Roadmap" sections. Two
+"- " lines a player would understand, then optional "## Backlog", "## Roadmap" and "## Decisions"
+(ADR-0001: the decision record the change wrote, or why none) sections. Two
 pull requests never touch the same file. The pages read the notes straight away; one bookkeeping
 pull request a week folds them into the three big files with --fold.
 
@@ -32,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHANGES = ROOT / "docs" / "changes"
 NOTE_NAME = re.compile(r"(20\d\d-\d\d-\d\d)-[a-z0-9][a-z0-9-]*\.md$")
-NOTE_SECTIONS = ("Backlog", "Roadmap")
+NOTE_SECTIONS = ("Backlog", "Roadmap", "Decisions")
 
 
 def log_rows() -> list[tuple[str, str]]:

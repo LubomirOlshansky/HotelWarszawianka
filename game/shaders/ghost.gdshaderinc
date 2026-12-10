@@ -21,6 +21,18 @@ uniform float occlusion_lift = 0.2;
 // top fades out into the thin ghost instead of ending at a cut (it never floats over a
 // hole), while the skyline above stays whole.
 uniform float occlusion_up = 1.35;
+// The forward peek (F 2026-12-07; follow_camera.gd PEEK_*): the point ahead on the car's travel the
+// window reaches to, its view-space x, y and its map x, z. The region is the ellipse swept from the
+// car to it (a capsule on screen), so the street the car drives into shows through the block in
+// front; equal to the car's own (car_view.xy, occluder.xy) there is no peek.
+uniform vec4 peek_view = vec4(0.0, 0.0, 0.0, 0.0);
+
+// Where along the car -> peek segment the fragment sits on screen (0 the car, 1 the peek point).
+float ghost_along(vec2 view_xy) {
+	vec2 seg = peek_view.xy - car_view.xy;
+	float len2 = dot(seg, seg);
+	return len2 > 0.01 ? clamp(dot(view_xy - car_view.xy, seg) / len2, 0.0, 1.0) : 0.0;
+}
 
 // The ellipse on screen alone (no matter which side of the vehicle): 1 in the core, 0
 // outside, soft over the rim. The look loop (2026-10-28) tightened the rim from 0.55-1.0
@@ -32,7 +44,8 @@ float ghost_region(vec2 view_xy) {
 	if (occlusion_radius <= 0.0) {
 		return 0.0;
 	}
-	vec2 dv = (view_xy - car_view.xy) / occlusion_radius - vec2(0.0, occlusion_lift);
+	vec2 mid = mix(car_view.xy, peek_view.xy, ghost_along(view_xy));
+	vec2 dv = (view_xy - mid) / occlusion_radius - vec2(0.0, occlusion_lift);
 	dv.x *= 0.78;
 	float r = length(vec2(dv.x, dv.y > 0.0 ? dv.y / occlusion_up : dv.y));
 	return 1.0 - smoothstep(0.74, 0.84, r);
@@ -44,7 +57,9 @@ float ghost_fade(vec2 view_xy, vec2 world_xz) {
 	if (occlusion_radius <= 0.0) {
 		return 0.0;
 	}
-	float side = dot(world_xz - occluder.xy, occluder.zw);
+	// nearer the camera than the car, or than the point of the peek it covers on screen
+	vec2 ref = mix(occluder.xy, peek_view.zw, ghost_along(view_xy));
+	float side = dot(world_xz - ref, occluder.zw);
 	if (side > -1.0) {
 		return 0.0;
 	}

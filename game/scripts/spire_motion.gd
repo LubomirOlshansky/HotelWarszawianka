@@ -7,11 +7,12 @@ extends "res://scripts/place.gd"
 ## moves, on both city paths (it isn't in the sector scenes), like tarasy_screen.gd.
 ## Two meshes, two draw calls: the lights (shaders/spire_ticker.gdshader: the text is one small
 ## texture scrolled in the shader, the lines lit by `lights_on`, no per-frame script work) and every jet together
-## (shaders/spire_jets.gdshader: each jet bobs in the vertex shader).
+## (fountain_jets.gd and its shader: each jet bobs in the vertex shader).
 ## The tower's plan and its flare are here too (`plan`, `k_at`), so landmarks.gd lofts the tower and
 ## this node wraps the ticker round the same rings.
 
 const Pixel := preload("res://scripts/pixel_font.gd")
+const FountainJets := preload("res://scripts/fountain_jets.gd")
 
 const TOWER := "Warsaw Spire"
 ## The tower's shape (F's photos IMG_7349 to 7352, 2026-11-06: "concave, not convex"): a vase. A
@@ -495,49 +496,22 @@ func _part_width(text: String) -> int:
 	return Pixel.width(text)
 
 
-## The jets: each a slim six-sided cone of water with a wider splash ring at its foot. UV2.x is the
-## jet's foot height (world y), UV2.y its phase, for the shader's bob.
+## The jets (fountain_jets.gd, the kit): each a slim six-sided cone of water with a wider splash
+## ring at its foot, all in one mesh; they only bob (no car, no show).
 func _build_jets() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var k := 0
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
+	var tallest := 0.0
 	for j: Array in jets():
 		var p := Vector2(float(j[0]), float(j[1]))
 		var y: float = (map.terrain_height(p.x, p.y) if map != null else 0.0) + 0.3
-		var h := float(j[2])
-		var r := float(j[3])
-		var phase := float(k) * 1.37
+		FountainJets.add(st, Vector3(p.x, y, p.y), float(j[2]), float(j[3]), float(k) * 1.37)
 		k += 1
-		_cone(st, p, y, y + h, r * 1.6, r * 0.45, y, phase)
-		_cone(st, p, y, y + h * 0.18, r * 4.0, r * 2.2, y, phase + 0.6)
-		lo = lo.min(Vector3(p.x - 1.0, y, p.y - 1.0))
-		hi = hi.max(Vector3(p.x + 1.0, y + h * 1.3, p.y + 1.0))
-	jet_mesh = MeshInstance3D.new()
-	jet_mesh.name = "SpireJets"
-	jet_mesh.mesh = st.commit()
-	jet_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	jet_mesh.custom_aabb = AABB(lo, hi - lo)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/spire_jets.gdshader")
-	jet_mesh.material_override = mat
+		lo = lo.min(Vector3(p.x, y, p.y))
+		hi = hi.max(Vector3(p.x, y, p.y))
+		tallest = maxf(tallest, float(j[2]) * 1.3)
+	jet_mesh = FountainJets.instance(st, "SpireJets", lo, hi, tallest)
 	part(jet_mesh)
-
-
-func _cone(st: SurfaceTool, p: Vector2, y0: float, y1: float, r0: float, r1: float, foot: float, phase: float) -> void:
-	var sides := 6
-	for i in sides:
-		var a0 := TAU * i / sides
-		var a1 := TAU * (i + 1) / sides
-		var d0 := Vector2.from_angle(a0)
-		var d1 := Vector2.from_angle(a1)
-		var q := [Vector3(p.x + d0.x * r0, y0, p.y + d0.y * r0), Vector3(p.x + d1.x * r0, y0, p.y + d1.y * r0),
-				Vector3(p.x + d1.x * r1, y1, p.y + d1.y * r1), Vector3(p.x + d0.x * r1, y1, p.y + d0.y * r1)]
-		var mid := (d0 + d1).normalized()
-		var nrm := Vector3(mid.x, 0.35, mid.y).normalized()
-		for v in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(nrm)
-			st.set_uv(Vector2(float(i) / sides, (q[v] as Vector3).y - y0))
-			st.set_uv2(Vector2(foot, phase))
-			st.add_vertex(q[v])

@@ -13,10 +13,10 @@ shader_type spatial;
 // current drifting north along the river, shore foam and sun sparkles; at night the
 // lamps' light becomes broken columns of reflection on the water instead of pools,
 // and nothing under a bridge deck gets the deck lamps' pools. In the rain (`wetness`,
-// weather.gd) asphalt and paving go darker with a sheen of the sky, puddles (a noise
-// mask, on roads and paving only, never kerbs) lie darker still with rings where the
-// drops land, and the lamps reflect in long streaks. post.gdshader adds the mirror
-// reflections of what stands on screen above the water and the wet streets.
+// weather.gd) asphalt and paving go darker with a sheen of the sky; standing water (the
+// surface map's G byte on dry land: gutters along the kerbs and a few dips, ADR-0036) lies
+// darker still with rings where the drops land. post.gdshader mirrors what stands on screen
+// into that water, and wet_streaks.gdshader draws each lamp's streak at its mirror point.
 //
 // Loop 1: where the occlusion ghost (ghost.gdshaderinc) shows a building's footprint
 // through its dither, the buildings' baked shade is lifted (ao_map red; the parked cars'
@@ -80,23 +80,6 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * view;
 }
 
-// Lamp light seen in wet ground or water: the light map sampled further from the
-// viewer (a lamp head about 6-12 m up reflects that far towards the camera), peaked
-// so a lamp gives a narrow column, broken into short dashes across it.
-vec3 lamp_reflection(vec2 wp, vec2 away, float dashes, float speed) {
-	vec3 col = vec3(0.0);
-	for (int k = 0; k < 4; k++) {
-		vec3 l = lamp_light(wp + away * (9.0 + 4.0 * float(k)));
-		// Peaked on brightness (not per channel: that would turn sodium red).
-		float b = clamp(dot(l, vec3(0.45, 0.45, 0.1)), 0.0, 1.5);
-		float b2 = b * b;
-		col = max(col, l * b2 * b2);
-	}
-	vec2 side = vec2(-away.y, away.x);
-	float dash = smoothstep(0.42, 0.72, value_noise(vec2(dot(wp, side) * 0.5, dot(wp, away) * dashes + TIME * speed)));
-	return col * (0.25 + 1.5 * dash);
-}
-
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
 // a long, narrow, broken column of light running towards the viewer (a point light on rippled
 // water), not a copy of its round pool, and under it a faint slow wash of the whole lit deck.
@@ -105,20 +88,26 @@ vec3 lamp_columns(vec2 wp, vec2 away, float speed) {
 	vec3 core = vec3(0.0);
 	vec3 wash = vec3(0.0);
 	// The taps slide a little from place to place, so the column has no even rungs.
-	float jitter = (value_noise(wp * 0.45) - 0.5) * 3.0;
+	float jitter = (value_noise(wp * 0.45) - 0.5) * 0.4;
 	for (int k = 0; k < 6; k++) {
 		float fk = float(k);
-		vec3 l = lamp_light(wp + away * (5.0 + fk * (3.0 + fk) + jitter * (1.0 + fk)));
+		vec3 l = lamp_light(wp + away * (5.0 + fk * (8.0 + fk) + jitter * (1.0 + fk)));
 		float b = clamp(dot(l, vec3(0.45, 0.45, 0.1)), 0.0, 1.5);
-		float fall = 1.0 - 0.13 * fk;
-		// Only the pool's bright middle (a few metres round the lamp) makes the column.
-		core = max(core, l * smoothstep(0.5, 0.9, b) * fall);
+		// In the rain the far taps fall off faster: drops break a long column up sooner.
+		float fall = 1.0 - (0.13 + 0.04 * rain) * fk;
+		// Only the pool's bright middle makes the column: a narrow core (F's night reel,
+		// 2026-12-07; Codex review: the wider core merged neighbouring lamps into round blotches).
+		core = max(core, l * smoothstep(0.7, 1.0, b) * fall);
 		wash = max(wash, l * fall);
 	}
 	vec2 side = vec2(-away.y, away.x);
-	float dash = smoothstep(0.4, 0.7, value_noise(vec2(dot(wp, side) * 0.9, dot(wp, away) * 2.6 + TIME * speed)));
+	// Rain deepens the gaps between the dashes (drops on the surface), the column stays long.
+	float dash = smoothstep(0.4 + 0.15 * rain, 0.7 + 0.1 * rain, value_noise(vec2(dot(wp, side) * 0.45, dot(wp, away) * 1.4 + TIME * speed)));
 	float slow = value_noise(vec2(dot(wp, side) * 0.15, dot(wp, away) * 0.5 + TIME * 0.3));
-	return core * (0.15 + 1.2 * dash) + wash * 0.06 * (0.4 + slow);
+	// Narrow streaks across the lit water with dark water between them (tuned on the Mac,
+	// 2026-12-08: the core alone left one wide speckled patch below a lit boulevard).
+	float column = smoothstep(0.48, 0.68, value_noise(vec2(dot(wp, side) * 0.56 + (slow - 0.5) * 0.55, 0.5)));
+	return core * column * (0.2 + 1.7 * dash) + wash * 0.01 * (0.4 + slow);
 }
 
 // 1 on the joint lines of a square grid of the given size (metres), else 0.
@@ -435,6 +424,13 @@ void fragment() {
 	vec2 pave_q = wp / 0.5;
 	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
 	vec2 lot_aa = max(fwidth(street), vec2(0.002));
+	// The track's sleepers (every 0.65 m) and ballast grains (7 a metre): filtered by the pixel's
+	// footprint (railway step 3, 2026-12-06: unfiltered they shimmered into moire at the game's
+	// zoom, F's "texture like artifacts"). Derivatives here, in uniform control flow.
+	float sleeper_u = street.x / 0.65;
+	float sleeper_w = max(fwidth(sleeper_u), 0.001);
+	float grain_aa = clamp(max(fwidth(wp.x), fwidth(wp.y)) * 7.0 - 0.35, 0.0, 1.0);
+	float rail_px = max(fwidth(street.y), 0.001);  // the ballast's street.y: metres off the track's centre
 	vec3 wz = wz_frame(wp);  // Trasa W-Z's cobbled slip roads (a box test elsewhere)
 	vec4 surf = city_surface_at(wp);  // loop 3d-2b: per sector (city_maps.gdshaderinc)
 	// A bridge deck over this point, and whether this fragment lies under it.
@@ -459,7 +455,6 @@ void fragment() {
 	float puddle = 0.0;
 	float sheen = 0.0;
 	vec4 aom = city_ao_at(wp);
-	float lawn = 0.0;
 	float asp = 0.0;
 	if (any(bvec2(id == 4, id == 2))) {
 		// Paving slabs: small along footpaths, large granite on plazas.
@@ -554,14 +549,27 @@ void fragment() {
 		shade = 0.88 + 0.12 * value_noise(wp * 1.3); // worn paint
 	} else if (any(bvec2(id == 9, id == 15))) {
 		// Ballast gravel; along a track, concrete sleepers across it every 0.65 m.
-		shade = 0.86 + 0.24 * hash12(floor(wp * 7.0));
+		// Grains fade to their mean once a pixel holds several (no sparkle).
+		shade = mix(0.86 + 0.24 * hash12(floor(wp * 7.0)), 0.98, grain_aa);
 		if (id == 9) {
-			float sl = fract(street.x / 0.65);
-			if (all(bvec2(sl > 0.18, sl < 0.62))) {
-				// A concrete sleeper (0.28 m wide), each a little different.
-				base = srgb_to_linear(vec3(0.66, 0.64, 0.6));
-				shade = 0.9 + 0.14 * hash12(vec2(floor(street.x / 0.65), 3.0));
-			}
+			// A concrete sleeper (0.44 of each 0.65 m bay), each a little different: its share of the
+			// pixel's footprint (a box filter of the bay pulse), so far away it reads as an even mix.
+			float lo = sleeper_u - 0.5 * sleeper_w;
+			float hi = sleeper_u + 0.5 * sleeper_w;
+			float cover_hi = floor(hi) * 0.44 + clamp(fract(hi) - 0.18, 0.0, 0.44);
+			float cover_lo = floor(lo) * 0.44 + clamp(fract(lo) - 0.18, 0.0, 0.44);
+			float cover = clamp((cover_hi - cover_lo) / sleeper_w, 0.0, 1.0);
+			float own = mix(0.9 + 0.14 * hash12(vec2(floor(sleeper_u), 3.0)), 0.97, clamp(sleeper_w - 0.5, 0.0, 1.0));
+			base = mix(base, srgb_to_linear(vec3(0.66, 0.64, 0.6)), cover);
+			shade = mix(shade, own, cover);
+			// The two rails, 0.72 m either side of the centre: never thinner than a pixel, so
+			// they read as two unbroken lines at the game's zoom (the 0.2 m rail strips on top
+			// of them broke into dashes there).
+			float half_w = max(0.1, 0.5 * rail_px);
+			float off = abs(abs(street.y) - 0.72);
+			float rail = (1.0 - smoothstep(half_w - 0.5 * rail_px, half_w + 0.5 * rail_px, off)) * min(1.0, 0.2 / (2.0 * half_w) + 0.35);
+			base = mix(base, srgb_to_linear(vec3(0.23, 0.22, 0.21)), rail);
+			shade = mix(shade, 1.0, rail);
 		}
 	} else if (id == 10) {
 		// Steps: a darker edge line on every tread.
@@ -619,7 +627,6 @@ void fragment() {
 			float joint = step(0.43, max(e.x, e.y));
 			base = mix(base, srgb_to_linear(START_PAVING), f.z);
 			shade = mix(shade, 0.95 + 0.06 * hash12(floor(q)) - 0.07 * joint, f.z);
-			lawn *= 1.0 - f.z;
 			asp *= 1.0 - f.z;
 		}
 	} else if (id == 20) {
@@ -762,26 +769,33 @@ void fragment() {
 		}
 	}
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
+	// The painted car parks (22, 23) and the asphalt lots on bare ground (asp) wet like a road.
 	bool asphalt = any(bvec3(id == 6, id == 22, id == 23));
 	if (all(bvec2(wetness > 0.001, any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 5)), any(bvec4(id == 7, id == 14, id == 19, id < 0))))))) {
-		float pavement_wetness = wetness * (1.0 - lawn);
 		float road_share = max(float(asphalt), asp);
-		base *= mix(1.0, mix(id == 7 ? 0.82 : 0.74, 0.62, road_share), pavement_wetness);
+		base *= mix(1.0, mix(id == 7 ? 0.82 : 0.74, 0.62, road_share), wetness);
 		// Loop 3i: the markings (7) lie in the same puddles as the asphalt under them, so a
 		// painted line goes dark and mirrors the sky where it crosses one, not over it.
-		if (any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 7)), id < 0))) {
-			float pm = value_noise(wp * 0.16 + 11.3) * 0.6 + value_noise(wp * 0.53 + 2.1) * 0.4;
-			puddle = smoothstep(0.64, 0.69, pm) * smoothstep(0.35, 0.9, wetness) * (1.0 - lawn);
-		}
-		base *= 1.0 - 0.5 * puddle;
-		sheen = pavement_wetness * mix(0.09, 0.14, road_share) + puddle * 0.32;
+		// No puddles on a bridge deck (A > 0): they mirrored the lit stays (F's night reel).
+		// ADR-0036: water stands where the bake says (gutters, dips), not in noise blobs; the same
+		// surface sample as post.gdshader's mirror, so the two agree.
+		puddle = city_standing_water(surf, wetness) * float(any(bvec2(any(bvec4(asphalt, id == 2, id == 4, id == 7)), id < 0)));
+		// Wet asphalt reads near-black between the lights (ADR-0036), paving a little less.
+		base *= mix(1.0, mix(0.85, 0.72, road_share), wetness);
+		base *= 1.0 - 0.55 * puddle;
+		sheen = wetness * mix(0.09, 0.14, road_share) + puddle * 0.32;
+		// Standing water carries the low clouds' city glow at night and the grey sky by day: a
+		// dark mirror's tone, never a pale stain.
+		emit += mix(vec3(0.03, 0.038, 0.07), vec3(0.03, 0.034, 0.04), daylight) * puddle;
 		if (all(bvec2(puddle > 0.0, rain > 0.0))) {
-			// Rings where the drops land: one per 0.9 m cell, growing and fading.
+			// Rings grow and fade in 0.9 m cells. Drizzle only activates a share of them.
 			vec2 cell = floor(wp / 0.9);
-			vec2 c = (cell + 0.2 + 0.6 * vec2(hash12(cell), hash12(cell + 7.1))) * 0.9;
+			vec2 drop = vec2(hash12(cell), hash12(cell + 7.1));
+			vec2 c = (cell + 0.2 + 0.6 * drop) * 0.9;
 			float ph = fract(TIME * 1.3 + hash12(cell + 3.3));
 			float ring = 1.0 - smoothstep(0.0, 0.06, abs(length(wp - c) - ph * 0.42));
-			sheen += ring * (1.0 - ph) * puddle * rain * 0.6;
+			float active_cell = step(fract(drop.x + drop.y), rain);
+			sheen += ring * active_cell * (1.0 - ph) * puddle * rain * 0.6;
 		}
 	}
 	float ghost = ghost_fade(VERTEX.xy, wp);
@@ -800,8 +814,8 @@ void fragment() {
 		emit += mix(srgb_to_linear(sky_colour) * 0.35, srgb_to_linear(vec3(0.72, 0.76, 0.8)), daylight) * sheen * (0.25 + 0.5 * daylight);
 	}
 	if (lights_on > 0.001) {
-		// Lamp pools, softened a little by the contact shadows; none under a bridge deck
-		// (its lamps stand on top). (A little light even on dark asphalt: sodium-lit roads
+		// Lamp pools, softened a little by the contact shadows; under a bridge deck only the
+		// lamps hung under it (its own lamps stand on top). (A little light even on dark asphalt: sodium-lit roads
 		// read orange.) On the water, the lamps reflect instead: broken columns of light
 		// towards the viewer, shimmering, on dark, calm water (loop 1: the pink and cyan
 		// glints that washed over half the river went; the mirror carries the neon).
@@ -809,13 +823,24 @@ void fragment() {
 		// brightness, and tint grass, cycle lanes and flowerbeds instead of adding to them.
 		vec3 glow;
 		if (id == 3) {
-			glow = lamp_columns(wp, away, 1.6) * 0.7 * (under_deck ? 0.3 : 1.0);
+			// In the rain (F's night reel, 2026-12-07) the drops break the river's surface: the lamps'
+			// columns go a little dimmer (lamp_columns also breaks them up), so the dozens of deck
+			// lamps on a bridge stop paving the water beside it with bright blotches.
+			glow = lamp_columns(wp, away, 0.8) * 0.7 * (under_deck ? 0.3 : 1.0) * (1.0 - 0.3 * rain);
 		} else {
-			vec4 pool = lamp_pool(wp, FRAGCOORD.xy);
-			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec4(id == 1, lawn > 0.5, id == 5, id == 11))) * (under_deck ? 0.05 : 1.0);
-			if (sheen > 0.0) {
-				glow += lamp_reflection(wp, away, 1.4, 0.4) * min(sheen * 2.2, 1.0) * 0.8;
-			}
+			// Under a deck the lamp-light map holds the deck's own lamps (on top): the ground there
+			// takes the lamps hung under the slab instead, from the surface map's G byte (the
+			// river's flow on water; bake_water.py writes them on dry ground under a deck, 2 texels clear of
+			// any water). Kruczkowskiego under the Al. Jerozolimskie viaduct was a black hole (night-drive reel).
+			// A texel of water in the filter's reach (R, its shore distance, is never 0 on water)
+			// brings its flow into G: none there.
+			float under_lamps = surf.r > 0.0 ? 0.0 : surf.g * (255.0 / 160.0);
+			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 0.0)
+					: lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness));
+			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
+			// pool dims a little and the streak below brightens.
+			pool.a *= 1.0 - 0.6 * wetness;
+			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
 		}
 		emit += glow * lights_on;
 	}

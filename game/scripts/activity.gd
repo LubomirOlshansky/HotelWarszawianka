@@ -73,6 +73,10 @@ const AUTO_CARD := 2.5
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
 const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
+## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
+## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words
+## are the quest book's in dialogue.json: handoff_line, handoff_play, handoff_later, how_<vehicle>.
 
 ## Handed in by main.gd, as to every activity before the kit.
 var hud: CanvasLayer
@@ -153,19 +157,37 @@ var default_result := Result.SILVER
 ## friend's own clock is back (F: no repeated calls).
 var story_mark: Callable
 var story_cut: Callable
+## (id, now: bool): the handoff card's answer: GRAJ starts that chapter at once (now), PÓŹNIEJ has its
+## friend phone later (story_quests.gd `add` sets its `play`). Unset: no handoff.
+var handoff_to: Callable
+## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
+var handoff_sync := false
+## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
+var quiet_ring := false
+## (activity): an answered call had nothing to offer (no spot to meet found from here), so the run
+## never began; story_quests.gd `add` sets it so a chapter's owed call stays owed (Astra hunt A19).
+var offer_empty: Callable
 const RESUME_AT := Vector2(25, 40)
 ## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
 ## ground, when it is its turn (`my_turn`: the opening, an earlier chapter's resume first). Until then
 ## its pending resume counts as a waiting call (`call_waits`), so no other caller rings before it.
-## Not resumed by RESUME_GIVE_UP s of the session (always flying, never free), it falls back to the
-## "Dokończymy?" call back. Side jobs and tours never mark, so they keep their own clocks.
+## At RESUME_GIVE_UP s a first run falls back to "Dokończymy?". A replay keeps waiting for a free
+## moment because a completed chapter has no regular call. Side jobs and tours keep their clocks.
 const RESUME_SETTLE := 2.0
 const RESUME_GIVE_UP := 120.0
 var resume_due := false
 var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
+var _resume_replay := false
+## Astra critique #5 (2026-12-04): the chapter this activity resumes ("" none), found once per session
+## by `_resume_step`, and each chapter's own call by its id (main.gd wires the QUESTS row's `call`:
+## trend_job.gd `padel_ring`, rave.gd `ring("smola")`...). An activity with several questlines
+## (trend_job.gd, rave.gd) knows which one only once that call has set its state, so after a restart
+## `_invite_id` is "" and its chapter never resumed; the ring by id puts the state back first.
+var resume_rings := {}
+var _resume_id := ""
 ## The last run's questline and result, kept after `finish` clears `run_story` (play_stats.gd's
 ## `chapter_done`, read in the director's `run_ended`).
 var ended_story := ""
@@ -193,6 +215,12 @@ var arrive := StopAssist.RING
 ## player is on the water): its arrow shows in the air too, and neither the stop assist nor the
 ## autopilot's car is sent to its target (main.gd).
 var flown := false
+
+
+## Its target shows in the air now (the director's `targeted`): `flown`, or a run that may be flown
+## to by choice (trend_job.gd: the DESKA call, "drive or fly").
+func flies_to_target() -> bool:
+	return flown
 ## One of the side jobs (a kebab, a ride, the round-up): while the first minutes' guide runs its
 ## target is the main line's (the first job is the guide's goal: main.gd `_show_target`), and the
 ## other jobs are not told the player is away on a tour (main.gd's "touring").
@@ -388,7 +416,10 @@ func _process(dt: float) -> void:
 	_tick(dt)
 	match phase:
 		Phase.IDLE:
-			_idle_tick(dt)
+			# The resume is the kit's, before the subclass's own idle tick: four chapters' activities
+			# override `_idle_tick` without `super` and so never resumed (Astra critique #5).
+			if not _resume_step(dt):
+				_idle_tick(dt)
 		Phase.RING, Phase.OFFER:
 			if _t > card_life:
 				_hide_own_card()
@@ -426,14 +457,6 @@ func _process(dt: float) -> void:
 ## Twice a second while idle: is it time to phone? The call that is due waits while the call gate
 ## holds it (`call_waits`), and lets another caller's waiting call go first when this one rang last (`_ring_turn`).
 func _idle_tick(dt: float) -> void:
-	if not _resume_seen:
-		_resume_seen = true
-		if cut_short():
-			resume_due = true
-			_log("a chapter cut short last time: it resumes by itself")
-	if resume_due:
-		_resume_tick(dt)
-		return
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
@@ -449,31 +472,69 @@ func _idle_tick(dt: float) -> void:
 		ring()
 
 
+## The kit's own part of the idle tick, which no subclass overrides (`_process`): once per session,
+## is a chapter of this activity cut short (`_resume_find`)? While its resume is pending this tick is
+## the resume's (true: the subclass's own idle tick waits). An activity with a resume of its own
+## (tajny_klient.gd, no chapter here) is left alone: false.
+func _resume_step(dt: float) -> bool:
+	if not _resume_seen:
+		_resume_seen = true
+		_resume_id = _resume_find()
+		if _resume_id != "":
+			_resume_replay = resume_rings.has(_resume_id) and story_closed_now(_resume_id)
+			resume_due = true
+			_log("chapter %s cut short last time: it resumes by itself" % _resume_id)
+	if _resume_id == "" or not resume_due:
+		return false
+	_resume_tick(dt)
+	return true
+
+
+## The chapter of this activity whose run was cut short by a closed app ("" none): of the chapters it
+## has a ring for (`resume_rings`), the first; without any, the one its call invites to now.
+func _resume_find() -> String:
+	if not story_cut.is_valid():
+		return ""
+	for id: String in resume_rings:
+		if bool(story_cut.call(id)):
+			return id
+	var own := _invite_id()
+	return own if own != "" and bool(story_cut.call(own)) else ""
+
+
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
 ## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
-## RESUME_GIVE_UP s, the early call back instead.
+## RESUME_GIVE_UP s, a first run falls back to an early call while a replay keeps waiting.
 func _resume_tick(dt: float) -> void:
-	if not cut_short():  # finished or cleared meanwhile
+	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	if _session > RESUME_GIVE_UP:
+	# Astra bug hunt 2026-12-07 E10: a completed chapter won't call by its own clock.
+	if _session > RESUME_GIVE_UP and not _resume_replay:
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
 		return
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
-	if flying or not free_now.call() or not bool(my_turn.call()):
+	if (flying and not flown) or not free_now.call() or not bool(my_turn.call()):  # the TESŁO tow starts from the air
 		_resume_free = 0.0
 		return
 	_resume_free += dt
 	if _resume_free < RESUME_SETTLE:
 		return
 	resume_due = false
-	# The real accept path, the player's two taps: the call (`ring`, a subclass's own setup and
-	# preconditions), "taken", the offer (`_offer`, `_offer_card`), its first button (`start`). So
-	# a resume marks, pays and starts exactly as a taken call does, all in this frame.
-	if not ring():  # not possible now (a subclass's precondition): the call back as before
-		_next_call = minf(_next_call, _session + RESUME_AT.x)
+	# The real accept path, the player's two taps: the call (the chapter's own ring by id, else
+	# `ring`: a subclass's own setup and preconditions), "taken", the offer (`_offer`, `_offer_card`),
+	# its first button (`start`). So a resume marks, pays and starts exactly as a taken call does, all
+	# in this frame.
+	var own: Callable = resume_rings.get(_resume_id, Callable())
+	var rang := bool(own.call()) if own.is_valid() else ring()
+	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
+		if _resume_replay:
+			resume_due = true
+			_resume_free = 0.0
+		else:
+			_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
 	card_pressed(0)
@@ -499,9 +560,12 @@ func _ring_turn(story := "?") -> bool:
 	return false
 
 
-## The questline this call invites to was cut short last session (a closed app mid-run).
+## The questline this call invites to was cut short last session (a closed app mid-run), or the
+## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
 	var id := _invite_id()
+	if id == "":
+		id = _resume_id
 	return id != "" and story_cut.is_valid() and bool(story_cut.call(id))
 
 
@@ -555,9 +619,72 @@ func ring() -> bool:
 	_waited = -INF
 	if on_ring.is_valid():
 		on_ring.call()
+	if quiet_ring:
+		_log("call put through (no ring: the player chose it)")
+		return true
 	_show_ring()
 	_log("call ringing")
 	return true
+
+
+## A ringing call answered and its offer taken at once, with no card (the player already said yes:
+## the handoff's GRAJ, story_quests.gd `play`; Astra hunt A13: GRAJ 2/6 rang the phone and asked
+## twice more). False when it was not ringing or has nothing to offer (then it goes back to idle).
+func answer_now() -> bool:
+	if phase != Phase.RING:
+		return false
+	_hide_own_card()
+	_call_said("taken")
+	var c := _offer_card()
+	if c.is_empty():
+		_end(call_cool)
+		_offer_was_empty()
+		return false
+	phase = Phase.OFFER
+	start()
+	return true
+
+
+## An answered call found nothing to offer: tell `offer_empty` (after `_end`, so the activity is idle).
+func _offer_was_empty() -> void:
+	_log("the call had nothing to offer from here")
+	if offer_empty.is_valid():
+		offer_empty.call(self)
+
+
+## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
+## story chapter, the story's end, nobody wired `handoff_to`). Asked after `bank_result`.
+func handoff_id() -> String:
+	if run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
+		return ""
+	var nid := QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs)
+	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
+
+
+## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
+static func handoff_line(nid: String) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	var h := QuestBook.StoryArc.hour(nid)
+	var at := "%d:%02d" % [int(h), roundi(fmod(h, 1.0) * 60.0)] if h >= 0.0 else ""
+	return QuestBook.fmt("handoff_line", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(), c.get("friend", ["", ""]),
+			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
+
+
+## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+static func handoff_buttons(nid: String) -> PackedStringArray:
+	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
+	var later := QuestBook.words("handoff_later")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+
+
+## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
+func hand_off(nid: String, now: bool) -> void:
+	finish("done")
+	_log("handoff: %s %s" % [nid, "now" if now else "later"])
+	if handoff_sync:
+		handoff_to.call(nid, now)
+	else:
+		handoff_to.call_deferred(nid, now)  # after the HUD is done with this card's press
 
 
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
@@ -598,6 +725,7 @@ func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
 		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
+		_offer_was_empty()
 		return
 	phase = Phase.OFFER
 	_t = 0.0
@@ -733,12 +861,12 @@ func card_pressed(index: int) -> void:
 
 
 ## The status line at the top while the run is on, in the activity's colour or in `tint`. `badge`:
-## a short word beside the title (a race's place: "2/9", "1ST"). `icons`: the line's small pictures
-## (hud.gd `show_status`: {"heat": 0..1} the kebab's steam, {"jars": [whole, all], "shake": 0..1}).
+## a short word beside the title. `icons`: the line's small pictures (hud.gd `show_status`).
+## `chase` selects the HUD's race/chase message rules for an active race.
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
-		icons := {}) -> void:
+		icons := {}, chase := false) -> void:
 	_status_up = true
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]))
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
 
 
 func hide_status() -> void:
@@ -773,11 +901,50 @@ func drop(by_player: bool) -> void:
 	_log("quit")
 
 
+## The run's result is in and paid: write it now (done, and gold) and drop the run mark, in the same
+## frame as the payout's save. Called by an owner right after `wallet.pay` for the chapter's end,
+## before its result card. Before, the mark and the result waited for the card to close (`finish`), so
+## an app closed on the card resumed the chapter on the next launch and paid it a second time, and a
+## won boat race or drag came back silver (Astra bug hunt 2026-12-07, S1-1, S2-1). `finish` writes
+## the same marks again, which changes nothing.
+## The run's payout and its chapter result in ONE save (Astra hunt A03): `wallet.pay` (when `pay_it`),
+## then `bank_result` (when `bank`), the wallet's saves held between them.
+func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := true) -> void:
+	var hold := wallet != null and wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
+	if wallet != null and pay_it:
+		wallet.pay(zl, respect, kind)
+	if bank:
+		bank_result()
+	if hold:
+		wallet.release_save()
+
+
+func bank_result() -> void:
+	if run_story == "" or result == Result.NONE:
+		return
+	if story_finished.is_valid():
+		story_finished.call(run_story)
+	if result == Result.GOLD and story_gold.is_valid():
+		story_gold.call(run_story)
+	if _marked != "":
+		if story_mark.is_valid():
+			story_mark.call(_marked, false)
+		_marked = ""
+
+
 ## The run is over and its last card closed.
 ## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
 ## `story_finished`; GOLD both `story_finished` and `story_gold`.
-func finish() -> void:
-	end_how = "done"
+## `how` is the run's `end_how` for the director and the play stats: "done" for a run that got to its
+## end, "failed" for one that failed by itself, "quit" for one the player left, "timeout" for a card
+## nobody answered (Astra fix 1b, 2026-12-10: a run that failed or was left was logged as "done").
+## Only a "done" run writes its result: anything else keeps the chapter open, whatever `result` says.
+func finish(how := "done") -> void:
+	end_how = how
+	if how != "done":
+		result = Result.NONE
 	ended_story = run_story
 	ended_result = result if run_story != "" else Result.NONE
 	if run_story != "" and result != Result.NONE and story_finished.is_valid():

@@ -44,6 +44,7 @@ var spent_usec := 0
 var trap_flashes := 0
 
 const Access := preload("res://scripts/access.gd")
+const Districts := preload("res://scripts/districts.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
@@ -108,6 +109,7 @@ const LEVEL_HOLD := 5.0
 const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
 const PULL_HOLD := 1.5
+const PULL_LEVEL_GAP := 3.0
 const ESCAPE_RESPECT := 15
 ## Hiding spots on the minimap during a chase (first-hour step 2): the road edges in a tunnel or
 ## under a deck (the `_hidden` test at an edge's middle), found HIDE_SCAN edges a frame while a
@@ -189,6 +191,9 @@ const ESCORT_BONUS := 10.0
 const ESCORT_PACE := 12.5
 ## It stops this many metres before the route's end (the hospital) and waits for the hand-over.
 const ESCORT_THERE := 20.0
+## A town car between the player and the escort (within this many metres of the line from one to
+## the other): the player can't close up through it, so the escort doesn't slow down to wait.
+const ESCORT_BETWEEN := 4.0
 const ESCORT_SPEAKER := "Sierżant Bogdan"
 ## Loop 3g-2, races (police.md 3, 8.2): a race seen within this of a patrol car or a trap.
 const RACE_REACH := 60.0
@@ -244,6 +249,9 @@ var gentle := false
 var opts := {}
 var now := false
 var log_on := false
+## check_police.gd: when set, every `police:` line `_log` makes is also appended here (printed or
+## not), so the check can hold the lines against the patterns tools/verify.sh's police runs grep.
+var log_sink = null
 var auto := ""
 ## --pedal (main.gd's hold_pedal) and --autopilot, for the test drivers.
 var pedal := ""
@@ -381,10 +389,7 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	log_on = opts.get("log", false)
 	auto = String(opts.get("auto", ""))
 	day = int(opts.get("day", 0))
-	if day == 0:
-		var d := Time.get_date_dict_from_system()
-		day = int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
-	_today = day
+	_today = _caution_day()
 	for t in String(opts.get("offences", "")).split(",", false):
 		var fk := t.split(":")
 		if fk.size() == 2:
@@ -450,8 +455,12 @@ func _untangle() -> void:
 
 
 func _log(text: String) -> void:
-	if log_on:
-		print("police: %s (frame %d, %.1f s)" % [text, _frame, clock])
+	if log_on or log_sink != null:
+		var line := "police: %s (frame %d, %.1f s)" % [text, _frame, clock]
+		if log_on:
+			print(line)
+		if log_sink != null:
+			log_sink.append(line)
 
 
 # --- the frame -------------------------------------------------------------------------------
@@ -668,6 +677,10 @@ func _perceive() -> void:
 	if in_car and _may_offend():
 		_offences_seen()
 		_race_seen()
+	else:
+		# Astra bug hunt 2026-12-07 B-17: a rescue's offences expire on the tick they happen.
+		_ran_red = false
+		_wrong_t = 0.0
 	if log_on and _frame % 3600 < 12 and _frame > 12:
 		var cars := 0
 		for u in _units:
@@ -951,7 +964,8 @@ func _chase_frame(dt: float) -> void:
 			far = false
 		if u.sees:
 			seen = true
-		if u.role() == "chaser" and u.dist < near:
+		# Astra bug hunt 2026-12-07 B-12: only a chaser on this level can pull the player over.
+		if u.role() == "chaser" and u.dist < near and absf(u.driver.pos.y - p.y) < PULL_LEVEL_GAP:
 			near = u.dist
 			nearest = u
 	if _engaged.is_empty():
@@ -983,12 +997,15 @@ func _chase_frame(dt: float) -> void:
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
 		if speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
-				_log("stopped by unit %d (%.1f m between the bumpers)" % [nearest.number, gap])
+				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
 			if _still >= PULL_HOLD:
 				_pull_over(_opener(""), nearest)
 				return
 		else:
+			# PT-75: a stop shorter than PULL_HOLD is not a pull-over; the chase goes on, and the log says so.
+			if _still > 0.0:
+				_log("drove off after %.1f s still: the chase goes on" % _still)
 			_still = 0.0
 		if _chase_line <= 0.0 and nearest != null:
 			_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
@@ -1772,7 +1789,7 @@ func _start_talk(tag: String) -> void:
 	talk.opener = tag
 	talk.first_contact = _routine
 	talk.has_reply = _has_reply(tag)
-	talk.caution_tag = "fifth" if wallet.cautions_on(_today) + 1 == 5 else "police"
+	talk.caution_tag = "fifth" if wallet.cautions_on(_caution_day()) + 1 == 5 else "police"
 	talk.on_caution = _on_caution
 	talk.on_routine = _on_routine
 	# Loop 3g-2: a guard's conversation (police.dialogue guard_stop), the zone's tag.
@@ -1847,6 +1864,17 @@ func _on_tap() -> void:
 		_on_reply(0)
 
 
+## Astra bug hunt 2026-12-07 B-13: the pad's secondary button picks the second visible reply.
+func secondary() -> bool:
+	if phase != Phase.PULLOVER or _line == null or guards.clamp == "on":
+		return false
+	var allowed: Array = _line.responses.filter(func(r) -> bool: return r.is_allowed)
+	if allowed.size() < 2:
+		return false
+	_on_reply(1)
+	return true
+
+
 func _on_reply(i: int) -> void:
 	if guards.clamp == "on":
 		guards.sorry()
@@ -1862,9 +1890,14 @@ func _on_reply(i: int) -> void:
 	_show_next(r.next_id)
 
 
+## Astra bug hunt 2026-12-07 B-23: cautions follow the real date after an overnight suspend.
+func _caution_day() -> int:
+	return day if day != 0 else Districts.today()
+
+
 ## police.dialogue's `done_caution`: one more in the joke notebook.
 func _on_caution() -> void:
-	_caution_n = wallet.add_caution(_today)
+	_caution_n = wallet.add_caution(_caution_day())
 	_log("caution n=%d today" % _caution_n)
 	sfx_cue("stamp")
 
@@ -2223,11 +2256,15 @@ func _escort_pace() -> void:
 	bb.set_value("escort_wait", wait)
 	# It sets the pace (ESCORT_PACE, or a little over the player's): slower while the player is more
 	# than 25 m back, faster while closer than 15 m.
+	# Build 19 gate (2026-12-06, police part two E1): with town cars between them the player can't
+	# close up, and slowing down only slowed the cars too, down to 11 km/h all the way: so with one
+	# between, it holds its own pace.
 	var pace := chase_top()
+	var between := _cars_between(d, _xz(car.global_position)) if _escort_state == "lead" and lead > ESCORT_LEAD.y else 0
 	if _escort_state == "lead":
 		if lead < ESCORT_LEAD.x:
 			pace = maxf(v + 5.0, ESCORT_PACE + 2.0)
-		elif lead > ESCORT_LEAD.y:
+		elif lead > ESCORT_LEAD.y and between == 0:
 			pace = maxf(v - 3.0, 3.0)
 		else:
 			pace = maxf(v + 2.0, ESCORT_PACE)
@@ -2235,8 +2272,28 @@ func _escort_pace() -> void:
 	bb.set_value("escort_v", pace)
 	_escort_lead = lead
 	if log_on and _frame % 300 < 12:
-		_log("escort status: %s, %.0f m ahead on the route, %.0f m apart, player %d km/h, escort %d km/h (cap %d)" % [
-				_escort_state, lead, u.dist, roundi(v * 3.6), roundi(d.v * 3.6), roundi(pace * 3.6)])
+		_log("escort status: %s, %.0f m ahead on the route, %.0f m apart, player %d km/h, escort %d km/h (cap %d)%s" % [
+				_escort_state, lead, u.dist, roundi(v * 3.6), roundi(d.v * 3.6), roundi(pace * 3.6),
+				", %d cars between" % between if between > 0 else ""])
+
+
+## The town's cars between the escort's car `d` and the player at `p` (within ESCORT_BETWEEN m of
+## the line from one to the other, not at either end): any car but the player's ghost and parked ones.
+func _cars_between(d, p: Vector2) -> int:
+	var a := _xz(d.pos)
+	var ab := a - p
+	var len2 := ab.length_squared()
+	if len2 < 1.0:
+		return 0
+	var n := 0
+	for o in traffic.drivers():
+		if o == d or o.ghost or o.parked:
+			continue
+		var q: Vector2 = _xz(o.pos) - p
+		var t := q.dot(ab) / len2
+		if t > 0.05 and t < 0.95 and absf(q.cross(ab)) / sqrt(len2) < ESCORT_BETWEEN:
+			n += 1
+	return n
 
 
 func _escort_end(why: String) -> void:
@@ -2826,7 +2883,7 @@ func _drop_ghost(c: CharacterBody3D) -> void:
 
 
 ## The soak's checks (--police-log): the player's car on screen during a chase (DEMO bar B4: never
-## within 20 % of an edge), and how far moving police cars stray from a lane.
+## within 20 % of an edge), and how far moving police cars stray outside their road's lanes.
 func _b4() -> void:
 	if cam == null or flying:
 		return
@@ -2844,10 +2901,18 @@ func _lane_check() -> void:
 		var d = u.driver
 		if d == null or d.parked or d.in_conn:
 			continue
-		var best := INF
+		# How far outside the road's lanes (the span from the outermost lane to the other): a car
+		# changing lanes mid-chase sits between two lanes, up to half a lane plus a lane-change
+		# carry-over away from either (2.07 m seen on a 3-lane edge, 2026-12-04), and is still on the road.
+		var lo := INF
+		var hi := -INF
 		for k in graph.e_lanes[d.edge]:
-			best = minf(best, absf(d.off - graph.lane_offset(d.edge, k)))
-		_lane_worst = maxf(_lane_worst, best)
+			var o := graph.lane_offset(d.edge, k)
+			lo = minf(lo, o)
+			hi = maxf(hi, o)
+		if lo == INF:
+			continue
+		_lane_worst = maxf(_lane_worst, maxf(lo - d.off, d.off - hi))
 
 
 static func _xz(v: Vector3) -> Vector2:

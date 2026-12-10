@@ -355,6 +355,8 @@ const STAGES := ["none", "to_meet", "meet", "raid", "race", "meet2", "raid2", "t
 var graph: LaneGraph
 var traffic: Node3D
 var police: Node
+## settings.gd (its `rivals`, Ladder.level_of); null in a check: NORMAL.
+var settings: Variant = null
 var flat_mat: Material
 ## {hour, weekday} (time_of_day.gd local_clock). The kit's `clock` is a float hour, not this.
 var calendar: Callable
@@ -381,6 +383,9 @@ var place := 0
 var last_pay := []
 var drag_time := 0.0
 var drag_won := false
+var _drag_valid := false
+## A real drag was lost this night: its halved pot is owed when the card closes (a later false start keeps it owed).
+var _pot_halved := false
 var nights := 0
 ## The night's pot in zł (unpaid until the drag), its sums for the result card, seconds since the yes,
 ## the siren tell's clock (-1: none), the cautions seen so far.
@@ -474,6 +479,8 @@ var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
 var _rival_time := 0.0
 var _tree: DragTree
+## The false-start lights timeout belongs to the attempt that armed it.
+var _drag_attempt := 0
 var _tacho: DragTacho
 var _gate: MeshInstance3D
 var _tree_t := 0.0
@@ -512,6 +519,7 @@ var spent_usec := 0
 
 func _init() -> void:
 	tag = "meet"
+	default_result = Result.NONE
 	colour = COLOUR
 	rescue_calls = RescueCalls.HOLD  # the rescue calls wait for the night and go on after it (the director)
 	dark = Color("#1a1a1e")
@@ -532,6 +540,7 @@ func install(ctx: GameCtx) -> bool:
 	traffic = ctx.traffic
 	police = ctx.police
 	car = ctx.car
+	settings = ctx.settings
 	flat_mat = ctx.ground_mat
 	origin = ctx.data.get("origin", [52.234, 21.024])
 	log_on = ctx.flags.meet_log
@@ -1390,9 +1399,9 @@ func stop_spot() -> Vector3:
 	return Vector3.INF
 
 
-func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vector3, tint: Color, badge := "") -> void:
+func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vector3, tint: Color, badge := "", chase := false) -> void:
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)))
-	status(title, night_bar(), "%d m" % m, [hint, hint_en], _hold_t / HOLD, tint, badge)
+	status(title, night_bar(), "%d m" % m, [hint, hint_en], _hold_t / HOLD, tint, badge, {}, chase)
 
 
 ## Which of the night's five beats (PIPS) a stage is.
@@ -1565,6 +1574,7 @@ func _meet_directions() -> Array:
 func _begin() -> void:
 	nights += 1
 	pot = 0
+	_pot_halved = false
 	pot_parts.clear()
 	_night_t = 0.0
 	_tell_t = -1.0
@@ -2128,10 +2138,13 @@ func _race_prepare() -> void:
 	_race.course(PackedInt32Array([_race_node]))
 	_race.round_robin = true
 	_race.home_within = THERE_M
+	var level := Ladder.level_of(settings)
 	for r in _racers:
 		var k := int(r.get("glow", 0))
-		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.club(k), Ladder.CLUB_PACE,
-				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"])})
+		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
+		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
+				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"]),
+				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
 	_rank_t = 0.0
@@ -2245,7 +2258,7 @@ func _t_race(dt: float, at: Vector3) -> void:
 	var p := _race.place_of(_player_left()) if _race != null else 1
 	var n := _racers.size() + 1
 	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
-			at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST")
+			at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST", true)
 	if Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)) <= ARRIVE_R:
 		_race_done(_race.place_of(0.0) if _race != null else 1)
 
@@ -2436,6 +2449,7 @@ func _shows_frame(dt: float) -> void:
 
 ## START DRAG (and REWANŻ): the car on the line next to Tadek, the tree, drag tune, nitro on loan.
 func _stage() -> void:
+	_drag_attempt += 1
 	for sh in _shows:
 		for c: Node3D in sh["cars"]:
 			c.visible = false
@@ -2473,7 +2487,8 @@ func _stage() -> void:
 	car.nitro_owned = _night >= 2
 	car.nitro_on = false
 	car.nitro_charge = 1.0
-	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles]
+	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles, car.high_mult]
+	car.high_mult = 1.0  # car balance (PR 4): the drag keeps its own gearing, no top-end share
 	car.nitro_bottles = 1
 	car.nitro_accel_scale = NITRO_PULL
 	car.nitro_top_scale = NITRO_CAP
@@ -2743,7 +2758,10 @@ func _shift(how: String, k := 1.0) -> void:
 func _drag_end(won: bool, how: String) -> void:
 	stage = Stage.RESULT
 	drag_won = won
-	result = Result.GOLD if won else Result.SILVER  # Darek's chapter: the drag won is gold, lost silver
+	# Astra bug hunt 2026-12-07 S2-4 (E07, A09): a void run leaves the chapter's last real result alone.
+	_drag_valid = how not in ["false", "off"]
+	if _drag_valid:
+		result = Result.GOLD if won else Result.SILVER
 	_restore_car()
 	hud.hide_pill()
 	hud.hide_banner()
@@ -2751,24 +2769,32 @@ func _drag_end(won: bool, how: String) -> void:
 	_quiet(false)
 	_tree.visible = how == "false"
 	if _tree.visible:
-		get_tree().create_timer(2.0).timeout.connect(func() -> void: _tree.visible = false)
+		# Astra bug hunt 2026-12-07 E21: this timeout must leave a rematch's lights alone.
+		var attempt := _drag_attempt
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			if attempt == _drag_attempt:
+				_tree.visible = false)
 	hud.cue("win" if won else "fail")
 	var pay: Array = DRAG_PAY if won else DRAG_LOSE
 	# The night's pot (critique 3.1): a win doubles it and pays it all; a loss halves it, and it is
 	# paid when the card is closed (a rematch risks it again).
 	var pot_was := pot
 	var cashed := 0
-	if how not in ["false", "off"]:
+	if _drag_valid:
 		if won:
 			cashed = pot * 2
 			pot = 0
 		else:
 			pot = pot / 2
+			_pot_halved = true
 	pay = [cashed, int(pay[1])]
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
-	if wallet != null and how not in ["false", "off"]:
-		wallet.pay(int(pay[0]), int(pay[1]), "meet_drag")
+	if wallet != null and _drag_valid:
+		# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
+		wallet.set_pending_meet_pot(pot)
+		# The won drag's gold now, in the pay's write (S2-1, A03); a loss may be rematched.
+		pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag", true, won)
 		# The Bawarka (F 2026-11-27): gold gives Darek's car, a loss opens it at Mirek's.
 		var owned: Variant = wallet.get("cars")
 		var kept: Variant = wallet.get("keep")
@@ -2781,6 +2807,10 @@ func _drag_end(won: bool, how: String) -> void:
 			wallet.keep["wnrc_member"] = true
 			wallet.keep["wnrc_wins"] = int(wallet.keep.get("wnrc_wins", 0)) + 1
 			wallet.record("drag_402", drag_time)
+	elif wallet != null and _pot_halved and pot > 0:
+		# A void rematch leaves the last real loss's payout available again on this card.
+		wallet.set_pending_meet_pot(pot)
+		wallet.save()
 	var react := "%.2f s" % _react if _react >= 0.0 else "—"
 	# Not across yet: his run's own time (he finishes it behind you).
 	var tad := "%.2f s" % (_rival_done if _rival_done > 0.0 else maxf(_rival_time, drag_time + 0.01))
@@ -2806,7 +2836,7 @@ func _drag_end(won: bool, how: String) -> void:
 					"Karta klubu %s jest twoja." % CLUB if won else MOTTO[0]]
 			body_en = "You %s · reaction %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
 					"The %s card is yours." % CLUB if won else MOTTO[1]]
-	if how in ["false", "off"]:
+	if not _drag_valid:
 		var w := _w("pot_wait")
 		body += str(w[0]) % pot
 		body_en += str(w[1]) % pot
@@ -2835,7 +2865,8 @@ func _restore_car() -> void:
 		car.nitro_wait = false
 	car.nitro_owned = _nitro_was
 	car.nitro_on = false
-	if _nitro_save.size() == 4:
+	if _nitro_save.size() == 5:
+		car.high_mult = _nitro_save[4]
 		car.nitro_accel_scale = _nitro_save[0]
 		car.nitro_top_scale = _nitro_save[1]
 		car.nitro_burn_s = _nitro_save[2]
@@ -2843,7 +2874,8 @@ func _restore_car() -> void:
 		_nitro_save = []
 	if car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.disconnect(_on_nitro)
-	car.nitro_charge = maxf(_nitro_charge_was, 0.0) if not _nitro_was else car.nitro_charge
+	# Astra bug hunt 2026-12-07 E22: the event's bottle must not change the player's charge.
+	car.nitro_charge = maxf(_nitro_charge_was, 0.0)
 	if police != null and "gentle" in police:
 		police.gentle = _gentle_was
 
@@ -2869,6 +2901,8 @@ func _clear_strip(all := false) -> void:
 ## KONIEC end the night.
 func _card_pressed(i: int) -> void:
 	if i == 0 and not drag_won:
+		if wallet != null and wallet.clear_pending_meet_pot():
+			wallet.save()  # REWANŻ stakes the payout again.
 		_stage()
 	else:
 		_pay_pot()
@@ -2881,10 +2915,12 @@ func _card_expired() -> void:
 	finish()
 
 
-## What is left in the pot goes to the wallet (a lost drag's halved pot; a win paid it already).
-## Giving the night up with the ✕ pays nothing.
+## A completed loss pays the halved pot when the card closes. Wins are paid at the line.
 func _pay_pot() -> void:
+	if not _pot_halved:
+		return
 	if pot > 0 and wallet != null:
+		wallet.clear_pending_meet_pot()
 		wallet.pay(pot, 0, "")
 		var w := _w("pot_paid")
 		hud.toast(str(w[0]) % pot, str(w[1]) % pot)

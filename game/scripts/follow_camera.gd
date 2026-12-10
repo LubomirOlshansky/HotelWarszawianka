@@ -63,15 +63,28 @@ const GATE_STEP := 3.0
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
 const GATE_NEAR := 6.0
-## How often the walk runs, s: one of the three points each GATE_EVERY / 3 s, so a frame pays for
-## one point's walk at most (the cloud's CPU, a car in an open street, the longest walk: with all
-## three points every 0.1 s it was 0.04 ms a frame on average and 0.46 ms on the walk's frame).
+## How often the walk runs, s: one of the four points (the vehicle's three and the forward peek's)
+## each GATE_EVERY / 4 s, so a frame pays for one point's walk at most (the cloud's CPU, a car in an
+## open street, the longest walk: with all three points every 0.1 s it was 0.04 ms a frame on
+## average and 0.46 ms on the walk's frame).
 const GATE_EVERY := 0.15
 ## The window opens over GATE_OPEN s, stays open GATE_HOLD s after the vehicle shows again (a gap
 ## between two houses doesn't flicker it) and then closes over GATE_CLOSE s.
 const GATE_OPEN := 0.2
 const GATE_CLOSE := 0.35
 const GATE_HOLD := 0.6
+## The forward peek (F 2026-12-07, "the windows when the car is behind a building"; the camera
+## critique of 5 Dec, Astra S1: at 30 degrees a 20 m front hides ~35 m of street behind it, so the
+## window showed the car and still hid the corner it must turn into). The gate walks a fourth point
+## this far ahead along the car's travel (PEEK_TIME s of it, PEEK_MIN..PEEK_MAX m; none under
+## PEEK_SPEED m/s or for the helicopter), and the window (ghost.gdshaderinc) stretches from the car to
+## it, so the street the car is driving into shows through the block that hides it.
+const PEEK_TIME := 0.45
+const PEEK_MIN := 6.0
+const PEEK_MAX := 12.0
+const PEEK_SPEED := 3.0
+## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
+const PEEK_EASE := 3.0
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed.
@@ -88,6 +101,34 @@ const TOP_DOWN_ZOOM := 0.5
 const VIEW_NORMAL := 0
 const VIEW_TOP_DOWN := 1
 const VIEW_AERIAL := 2
+## Camera rework (F 2026-12-05, players found the 30° view hard to drive: what is ahead comes too
+## late): the rising chase (Obraz → Kamera "Wznosząca") sits at RISE_LOW over the ground at a crawl
+## and rises to RISE_HIGH as the car speeds up, widening the view by the sight rule (`sight_size`),
+## heading-up like the classic view. VIEW_TOP_FOLLOW (DEV only): a near-top view that turns with
+## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
+const VIEW_RISING := 3
+const VIEW_TOP_FOLLOW := 4
+const RISE_LOW := 35.0
+const RISE_HIGH := 50.0
+## The felt speed (km/h) where the rise starts and where it is whole.
+const RISE_FROM := 40.0
+const RISE_TO := 90.0
+## How fast the angle may change, degrees a second: up as the car speeds up, down as it settles.
+const RISE_RATE := 7.0
+const SETTLE_RATE := 4.0
+## The felt speed follows the real one over SPEED_TAU_UP s speeding up and SPEED_TAU_DOWN s slowing
+## down, so a dab of the brake (a corner, a tram) doesn't drop the view and lift it again.
+const SPEED_TAU_UP := 0.5
+const SPEED_TAU_DOWN := 1.6
+## The sight rule: the road shown ahead of the car is SIGHT_TIME s of its speed (easing to
+## SIGHT_FLOOR s from SIGHT_FAST km/h, nitro), with the car SIGHT_SHARE of the screen from its top
+## edge; the speed zoom gives the view what that needs, at most SIGHT_CAP of the player's zoom.
+const SIGHT_TIME := 2.8
+const SIGHT_FLOOR := 2.2
+const SIGHT_FAST := 120.0
+const SIGHT_SHARE := 0.6
+const SIGHT_CAP := 0.6
+const TOP_FOLLOW_PITCH := 72.0
 const AERIAL_VIEW := 260.0
 ## The fastest the camera ever turns, degrees a second.
 const MAX_TURN := 64.0
@@ -131,6 +172,68 @@ var lead := Vector3.ZERO
 var _window := Vector3.INF
 var _base := -1.0
 var _extra := 0.0
+## The camera view (VIEW_*), set by main.gd through `set_mode`.
+var mode := VIEW_NORMAL
+## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
+var felt := 0.0
+var rise := RISE_LOW
+
+
+## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
+## is the north-up top-down view (main.gd `top_down`). The rise starts from the bottom.
+func set_mode(view: int) -> bool:
+	mode = view
+	felt = 0.0
+	rise = RISE_LOW
+	return view == VIEW_TOP_DOWN
+
+
+## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
+func sighted() -> bool:
+	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+
+
+## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
+## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
+func pitch_now(classic: float) -> float:
+	if mode == VIEW_RISING:
+		return -rise
+	if mode == VIEW_TOP_FOLLOW:
+		return -TOP_FOLLOW_PITCH
+	return classic
+
+
+## The rising chase's angle for a felt speed (km/h): RISE_LOW to RISE_HIGH, eased.
+static func rise_target(kmh: float) -> float:
+	return lerpf(RISE_LOW, RISE_HIGH, smoothstep(RISE_FROM, RISE_TO, kmh))
+
+
+## The view height (m) that shows SIGHT_TIME s of road ahead at `kmh` with the camera `pitch`
+## degrees over the ground: the ground ahead of the car is SIGHT_SHARE × size / sin(pitch).
+static func sight_size(kmh: float, pitch: float) -> float:
+	var t := lerpf(SIGHT_TIME, SIGHT_FLOOR, smoothstep(SIGHT_FAST, SIGHT_FAST + 40.0, kmh))
+	return t * kmh / 3.6 * sin(deg_to_rad(pitch)) / SIGHT_SHARE
+
+
+## The speed zoom (metres more than `view`, the player's zoom) for a car going `speed` m/s with a
+## top speed of `top`; steps the rising chase's angle too. Classic and the top-down view keep the
+## old share of the top speed (SPEED_ZOOM, TOP_DOWN_ZOOM).
+func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float) -> float:
+	var kmh := absf(speed) * 3.6
+	felt = lerpf(felt, kmh, 1.0 - exp(-dt / (SPEED_TAU_UP if kmh > felt else SPEED_TAU_DOWN)))
+	var want := rise_target(felt)
+	rise = clampf(want, rise - SETTLE_RATE * dt, rise + RISE_RATE * dt)
+	if sighted() and not top_down:
+		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
+		return clampf(sight_size(kmh, pitch) - view, 0.0, SIGHT_CAP * view)
+	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
+
+
+## The widest share the speed zoom adds in this mode (main.gd `_camera_far`).
+func zoom_share(top_down: bool) -> float:
+	if top_down:
+		return TOP_DOWN_ZOOM
+	return SIGHT_CAP if sighted() else SPEED_ZOOM
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
@@ -148,6 +251,16 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 		var ease := smoothstep(HOLD_DELAY, HOLD_DELAY + RETURN_EASE, since_release)
 		return turn_towards(yaw, heading, RETURN_GAIN, ease * share, dt)
 	return turn_towards(yaw, heading, gain, share, dt)
+
+
+## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0026): it waits
+## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
+## in screen space and a held direction keeps the world way it meant when it was set (main.gd
+## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the
+## screen than the thumb, and the next small correction (REAIM°) re-read the turned screen and sent
+## the helicopter round in a spiral after its own camera.
+func heli_yaw(yaw: float, heading: float, held: bool, since_release: float, dt: float) -> float:
+	return follow_yaw(yaw, heading, 0.0, true, held, since_release, FULL_SPEED_HELI, dt, RETURN_GAIN)
 
 
 ## One step of the turn towards `heading`: the rate `gain` × error (less YAW_DEAD), times `share`
@@ -237,11 +350,26 @@ static func test_pitch_step(angle: float) -> int:
 	return best
 
 
-## Settings → Obraz's angle choice (`test` false: PITCHES) or DEV's test slider's (`test`: TEST_PITCHES)
-## as degrees over the ground; -1 for the step past the last, the top-down view.
+## Settings → Obraz's camera choice (`test` false: 0 Klasyczna, DEFAULT_PITCH; 1 Wznosząca, -2) or
+## DEV's test slider's (`test`: TEST_PITCHES, -1 for the step past the last, the top-down view) as
+## degrees over the ground. A minus answer is a view: `view_of`.
 static func angle_of(test: bool, step: int) -> float:
-	var angles: Array[float] = TEST_PITCHES if test else PITCHES
-	return -1.0 if step >= angles.size() else angles[clampi(step, 0, angles.size() - 1)]
+	if not test:
+		return -2.0 if step >= 1 else DEFAULT_PITCH
+	return -1.0 if step >= TEST_PITCHES.size() else TEST_PITCHES[clampi(step, 0, TEST_PITCHES.size() - 1)]
+
+
+## The camera view for `angle_of`'s minus answers: -1 top-down, -2 the rising chase.
+static func view_of(angle: float) -> int:
+	return VIEW_RISING if angle < -1.5 else VIEW_TOP_DOWN
+
+
+## Obraz's lit camera choice: 0 Klasyczna (the normal view at DEFAULT_PITCH), 1 Wznosząca, -1 none
+## (a DEV view or test angle).
+static func camera_row(view: int, pitch: float) -> int:
+	if view == VIEW_RISING:
+		return 1
+	return 0 if view == VIEW_NORMAL and is_equal_approx(pitch, DEFAULT_PITCH) else -1
 
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus
@@ -350,28 +478,54 @@ var gate_open := 0.0
 var gate_since := GATE_HOLD + 1.0
 var gate_clock := 0.0
 var gate_covered := false
-var gate_hits: Array[bool] = [false, false, false]
+var gate_hits: Array[bool] = [false, false, false, false]
 var gate_next := 0
+## The forward peek's offset from the vehicle (map metres, on the ground), eased (`peek_step`).
+var peek_off := Vector3.ZERO
+
+
+## The forward peek's target offset for a vehicle moving at `vel`: PEEK_TIME s of travel on the
+## ground, PEEK_MIN..PEEK_MAX m, nothing when slow or flying.
+static func peek_target(vel: Vector3, flying: bool) -> Vector3:
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	var speed := flat.length()
+	if flying or speed < PEEK_SPEED:
+		return Vector3.ZERO
+	return flat / speed * clampf(speed * PEEK_TIME, PEEK_MIN, PEEK_MAX)
+
+
+## Eases the forward peek towards `vel`'s target and returns the point the window reaches to.
+func peek_point(pos: Vector3, vel: Vector3, flying: bool, dt: float) -> Vector3:
+	peek_off = peek_off.lerp(peek_target(vel, flying), 1.0 - exp(-PEEK_EASE * dt))
+	return pos + peek_off
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's
-## middle and its two ends on screen (`basis`: the camera's), eases the opening between the walks
-## and returns the share (0..1) the see-through hole and the ghost take. `always` (--ghost-debug)
-## keeps it open, as before the gate.
-func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float) -> float:
+## middle, its two ends on screen (`basis`: the camera's) and the forward peek's point (`peek`, the
+## vehicle's own position when there is none), eases the opening between the walks and returns the
+## share (0..1) the see-through hole and the ghost take. `deck` (main.gd `_deck_hid`, map_builder.gd
+## `deck_hides`): a bridge or viaduct deck hides the vehicle, which the roof grid doesn't hold (the
+## gate of 3 Dec kept the window shut under Trasa Łazienkowska, so the deck ghost of 7 Nov never
+## opened). `always` (--ghost-debug) keeps it open, as before the gate.
+func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float, deck := false, peek := Vector3.INF) -> float:
 	if always:
 		gate_open = 1.0
 		return 1.0
 	gate_clock -= dt
 	if gate_clock <= 0.0:
-		gate_clock = GATE_EVERY / 3.0
-		var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
-		var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
-		var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
-		gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
-		gate_next = (gate_next + 1) % 3
+		gate_clock = GATE_EVERY / float(gate_hits.size())
+		if gate_next == 3:
+			# the forward peek: nothing to walk when the vehicle stands, flies or has none
+			var far := peek != Vector3.INF and Vector2(peek.x - pos.x, peek.z - pos.z).length() > 1.0
+			gate_hits[3] = far and covered(roofs, [peek + Vector3(0.0, 1.0, 0.0)] as Array[Vector3], basis.z)
+		else:
+			var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized() * (1.2 if flying else 1.8)
+			var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
+			var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
+			gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
+		gate_next = (gate_next + 1) % gate_hits.size()
 		gate_covered = gate_hits.has(true)
-	var step := gate_step(gate_open, gate_since, gate_covered, dt)
+	var step := gate_step(gate_open, gate_since, gate_covered or deck, dt)
 	gate_open = step[0]
 	gate_since = step[1]
 	return gate_shown()

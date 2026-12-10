@@ -23,6 +23,9 @@ extends RefCounted
 ##                  `set_left_handed`, applied by main.gd at once, no restart).
 ##   auto_pour      true: the kebab stand pours the sauce itself, to the middle of the green
 ##                  (kebab_stand.gd, the plan's accessibility option; the hold-to-pour beat off).
+##   arrow          the mission arrow (F 2026-12-03): ARROW_ROUTE (the default) follows the road
+##                  route (target_route.gd's guide point, hud.gd `set_guide`), ARROW_DIRECTION points
+##                  straight at the target (the arrow before), ARROW_OFF shows no edge arrow.
 
 const LARGE_TEXT := 1.25
 
@@ -33,6 +36,10 @@ static var vibration := true
 static var stop_assist := true
 static var left_handed := false
 static var auto_pour := false
+const ARROW_ROUTE := 0
+const ARROW_DIRECTION := 1
+const ARROW_OFF := 2
+static var arrow := ARROW_ROUTE
 
 
 ## Take the values from the saved settings (settings.gd).
@@ -44,6 +51,7 @@ static func apply(s: RefCounted) -> void:
 	stop_assist = s.stop_assist
 	left_handed = s.left_handed
 	auto_pour = s.auto_pour
+	arrow = clampi(int(s.arrow), ARROW_ROUTE, ARROW_OFF)
 
 
 ## The game's success green (missions DROPOFF_COLOUR, rivals WIN_COLOUR, the 1ST badge) and fail

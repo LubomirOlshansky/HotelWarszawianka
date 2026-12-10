@@ -68,7 +68,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!"
 const HALINA_CHALLENGE := ["Spieszę się %s. Dogonisz babcię?", "Promocja na ogórki się kończy! Jedziemy %s!"]
@@ -233,11 +233,13 @@ func _run() -> void:
 	_part_run("M", _m_rollup)
 	_part_run("N", _n_final_drive)
 	_part_run("O", _o_six)
+	_part_run("P", _route_records)
+	_part_run("Q", _q_first_v2)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_rivals: OK (%d checks; A-O, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_rivals: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_rivals: PROBLEMS")
@@ -610,7 +612,7 @@ func _a_win() -> void:
 	_ok(HALINA_LOSE.has(_bub.said.back()), "the rival talks back with a grudging line (%s)" % str(_bub.said.back()))
 	_eq(_wallet.payments, [[60, 20, "race"]], "the win pays Halina's stake and a rematch's respect, once")
 	_eq(_wallet.money, 60, "the wallet has the stake")
-	_ok(_wallet.best.has("race:" + String(_rv._finish["name"])), "the win records the time on the finish")
+	_ok(_wallet.best.size() == 1, "the win records one course time")
 	_eq(_hud.arts, 1, "the win card has the picture of both ways")
 	_eq(_hud.status, "", "the result: the status line is down")
 	_ok(not _rv._beacon.visible, "the result: the beacon is down")
@@ -729,6 +731,13 @@ func _c_lose() -> void:
 	_ok(_rv.main_race(), "Halina is the ladder's next rung: the race is the main line's")
 	_ok(_rv.main_target(false), "main_target(false) is true for the next rung")
 	_ok(not _rv.first_race, "an ordinary race is not the guided first one")
+	# The rivals level is read at the race's start (race-difficulty.md): a change mid-race waits.
+	var share_then := float(_rv._racer.stats["share"])
+	var catch_then := float(_rv._racer.stats.get("catch", -1.0))
+	_rv.settings = {"rivals": Ladder.EASIER}
+	_run_frames(30)
+	_ok(is_equal_approx(float(_rv._racer.stats["share"]), share_then) and is_equal_approx(float(_rv._racer.stats.get("catch", -1.0)), catch_then), "a mid-race change of the rivals level leaves the running race alone")
+	_rv.settings = null
 	_ok(_reach(5, 16000), "the slow ghost loses the race")
 	_card_is_result("PRZEGRANA", "Lose · 2nd", LOSE_RED, ["REMATCH", "OK"])
 	_eq(_hud.card, "PRZEGRANA · 2. MIEJSCE", "the lose card's title")
@@ -743,6 +752,16 @@ func _c_lose() -> void:
 	_eq(_wallet.money, 0, "the wallet is empty")
 	_ok(_wallet.ladder.is_empty(), "no rung is beaten")
 	_eq(_rv.ladder.lost_streak(0), 1, "the loss counts toward the easier rematch")
+	# The player's rivals level (docs/design/race-difficulty.md), read by the next race's `_tuning`:
+	# EASIER adds to the rematch's ease, HARDER keeps it, a missing setting is NORMAL.
+	_rv.settings = {"rivals": Ladder.EASIER}
+	var easy: Array = _rv._tuning()
+	_ok(easy[3] == Ladder.EASIER and is_equal_approx(float(easy[2]), Ladder.ease_of(1) + Ladder.LEVEL_EASE[0]), "EASIER on top of the rematch: %s" % [easy])
+	_rv.settings = {"rivals": Ladder.HARDER}
+	var hard: Array = _rv._tuning()
+	_ok(hard[3] == Ladder.HARDER and is_equal_approx(float(hard[2]), Ladder.ease_of(1)), "HARDER keeps the rematch's ease: %s" % [hard])
+	_rv.settings = null
+	_ok(_rv._tuning()[3] == Ladder.NORMAL, "no settings: NORMAL")
 	_ok(_wallet.saves > 0, "the loss was saved")
 	_eq(_hud.arts, 1, "the lose card has the picture of both ways")
 	_eq(_hud.status, "", "the status line is down")
@@ -928,6 +947,7 @@ func _f_first() -> void:
 	_eq(_hud.challenge, "", "rolling up: nothing on the HUD yet")
 	_ok(not _rv.call_first(), "a second call_first() while she rolls up is refused")
 	_ok(_reach(1, 1500), "Halina flashes: the PROMPT")
+	_eq(_hud.dots, 1, "rolling up and waiting: Halina is a quest dot on the minimap (pinned to its rim)")
 	_ok(_rv.first_waiting(), "the prompt waits for the flash back")
 	_ok(_rv.calling(), "the prompt is calling()")
 	_eq(_rv.phase, Activity.Phase.IDLE, "the prompt: IDLE")
@@ -941,6 +961,13 @@ func _f_first() -> void:
 	_eq(_car.flashes, 1, "the flash back flashes the car")
 	_eq(int(_rv.state), 2, "the flash back starts the race")
 	_ok(_rv.first_race, "it is the guided first race")
+	# B20-9: she lines up beside the car on its own edge before the countdown, not where she stopped.
+	var cp := Vector2(_car.global_position.x, _car.global_position.z)
+	var hit := _graph.snap(cp, Rivals.FIRST_SNAP, Vector2(-sin(_car.rotation.y), -cos(_car.rotation.y)), true)
+	var hd = _rv._drivers[HALINA]
+	_ok(not hit.is_empty() and hd.edge == int(hit[0]) and absf(hd.s - float(hit[2])) <= Rivals.GRID_AHEAD + 0.5
+			and (hd.lane != int(hit[1]) or absf(hd.s - float(hit[2])) >= Rivals.GRID_AHEAD - 0.5),
+			"the first race's grid: Halina on the car's edge %s beside it (edge %d, %.0f m apart along it)" % [hit.slice(0, 1), hd.edge, absf(hd.s - float(hit[2])) if not hit.is_empty() else -1.0])
 	_ok(not _rv.first_waiting() and not _rv.calling(), "she is no longer rolling up")
 	_ok(_reach(3, 400), "the countdown")
 	_ok(_reach(4, 400), "the race")
@@ -956,10 +983,13 @@ func _f_first() -> void:
 	_run_frames(5)
 	_ok(not _hud.finger, "the car moving takes the finger away")
 	_ok(not _rv._drivers[HALINA].held, "the car moving changes nothing for Halina: she is already off")
+	_eq(_hud.dots, 1, "racing: the rival is a quest dot on the minimap")
 	_cross()
 	_eq(int(_rv.state), 5, "the cross gives the first race up")
 	_press_ok()
 	_ended("OK after the first race")
+	_run_frames(2)
+	_eq(_hud.dots, 0, "after the race the quest dot is cleared")
 	_ok(not _hud.finger, "no finger after the race")
 	# Declined: nobody flashes back.
 	_new_world(false)
@@ -979,6 +1009,24 @@ func _f_first() -> void:
 	_ok(_bub.said.has(FIRST_GONE), "declined: her parting line")
 	_ok(not _rv.first_race, "declined: no first race")
 	_eq(_car.flashes, 0, "declined: the car never flashed")
+	# Declined with another rival close by: no RACE prompt in the same breath as her goodbye
+	# (2026-12-04: on the bigger map Seba cruised past HOME as her wait ran out and his prompt came up
+	# the next frame); his comes after the rest.
+	_new_world(false)
+	_frame()
+	_rv.call_first()
+	_ok(_reach(1, 1500), "declined, Seba by: the prompt")
+	var by: Array = _rv._spot_behind(12.0)
+	_ok(not by.is_empty(), "declined, Seba by: a place 12 m behind the car")
+	if not by.is_empty():
+		_traffic.teleport(_rv._drivers[SEBA], by[0], by[1], by[2])
+		_rv._drivers[SEBA].held = true
+		_rv._first_give_up(true)
+		_run_frames(60)
+		_eq(int(_rv.state), 0, "declined, Seba by: no prompt a second after her goodbye")
+		_eq(_hud.challenge, "", "declined, Seba by: the HUD's challenge stays down")
+		_run_frames(240)
+		_eq(int(_rv.state), 1, "declined, Seba by: his prompt once the rest is over")
 	# Another activity already on when she is called: she gives up on the next frame.
 	_new_world(false)
 	_probe.phase = Activity.Phase.RUN
@@ -1427,6 +1475,40 @@ func _j_stages() -> void:
 
 # --- K. the prompt -----------------------------------------------------------------------------------------
 
+## Build 20 plan v3 T1: the first win's hold (first10.gd `_hold_offers`, B20-8) keeps a rival's RACE
+## prompt down; let go, it comes. The grid's rule on a one- and a two-lane edge. The quest dot's owner.
+func _q_first_v2() -> void:
+	_new_world(true, WIN_PACE)
+	_old_ladder()
+	_rv.preset_ladder(6)
+	_rv.guide_hold = true
+	_tail(HALINA)
+	_run_frames(600)
+	_eq(int(_rv.state), 0, "held by the first win (Kebabulo not answered): no RACE prompt behind a rival")
+	_eq(_hud.challenge, "", "held: nothing on the HUD")
+	_rv.guide_hold = false
+	_ok(_reach(1, 600), "let go: the prompt comes")
+	var one := -1
+	var two := -1
+	for e in _graph.e_lanes.size():
+		if one < 0 and _graph.e_lanes[e] == 1 and _graph.e_s1[e] - _graph.e_s0[e] > 40.0:
+			one = e
+		if two < 0 and _graph.e_lanes[e] == 2:
+			two = e
+	var s2 := _graph.e_s0[two] + 5.0
+	_eq(Rivals.grid_spot(_graph, two, 0, s2), [two, 1, s2], "two lanes: the next lane, level with the car")
+	_eq(Rivals.grid_spot(_graph, two, 1, s2), [two, 0, s2], "from the outer lane: the inner one")
+	var s1 := _graph.e_s0[one] + 5.0
+	_eq(Rivals.grid_spot(_graph, one, 0, s1), [one, 0, s1 + Rivals.GRID_AHEAD], "one lane: GRID_AHEAD m ahead in it")
+	var end := _graph.e_s1[one] - 0.5
+	var at_end := Rivals.grid_spot(_graph, one, 0, end)
+	_ok(float(at_end[2]) <= _graph.e_s1[one] and absf(float(at_end[2]) - end) >= Rivals.GRID_AHEAD - 0.5,
+			"at an edge's end: behind the car, never on it (%.1f vs %.1f)" % [float(at_end[2]), end])
+	_eq(Rivals.dot_rival(Rivals.State.RACE, 2, -1), 2, "racing: the race's rival is the dot")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, 2, -1), -1, "cruising: none (the dots belong to other quests)")
+	_eq(Rivals.dot_rival(Rivals.State.CRUISE, -1, 0), 0, "rolling up: the caller")
+
+
 func _k_prompt() -> void:
 	# Sight: out of reach 1.0 s the prompt stays, back in reach the count starts again, 1.2 s and it goes.
 	_new_world(true, WIN_PACE)
@@ -1757,3 +1839,33 @@ func _o_six() -> void:
 	for k in 6:
 		_rv._home_tick(Rivals.HOME_EVERY)
 	_ok(Vector2(seba.pos.x, seba.pos.z).distance_to(den) > Ladder.DEN_RADIUS, "in the player's sight he is not moved")
+
+
+## The same destination from two starting nodes keeps two records and preserves older saves.
+func _route_records() -> void:
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_rv.put_ahead(HALINA, 28.0)
+	var driver: Traffic.Driver = _rv._drivers[HALINA]
+	var destination: Dictionary = _rv._pick_finish(driver)
+	var legacy := "race:%s" % destination["name"]
+	_wallet.best[legacy] = 5.0
+	var first_node := _graph.e_a[driver.edge]
+	_rv.start_race(HALINA, destination)
+	_rv._race_time = 40.0
+	_rv._finish_race(true, "")
+	var first_card := _hud.body_en
+	_press_ok()
+	var other := driver.edge
+	for edge in _graph.e_a.size():
+		if _graph.e_a[edge] != first_node and _graph.node_scc[_graph.e_a[edge]] != 0:
+			other = edge
+			break
+	_traffic.teleport(driver, other, 0, _graph.e_s0[other])
+	_rv.start_race(HALINA, destination)
+	_rv._race_time = 80.0
+	_rv._finish_race(true, "")
+	var recorded := _wallet.best.values()
+	_ok(recorded.size() == 3 and recorded.has(40.0) and recorded.has(80.0) and _wallet.best[legacy] == 5.0
+			and first_card.contains("old record (start unknown)") and _hud.body_en.contains("old record (start unknown)"),
+			"B-24 two start nodes share a destination record (%s)" % _wallet.best)

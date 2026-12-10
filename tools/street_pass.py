@@ -823,7 +823,7 @@ def type_problems(doc, d):
 
 
 ## game/data/road_objects.json's own description (--apply writes it).
-ABOUT_OBJECTS = "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map)."
+ABOUT_OBJECTS = "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map). `point_fixes` keeps photo-matched lamp, parking and bollard positions by street."
 
 
 def main():
@@ -890,7 +890,7 @@ def main():
             types[bid] = [ty, f"{SWEEP_PREFIX}{slug}: {why} ({photo}, {date})"]
         with open(out, "w", encoding="utf-8") as fh:
             json.dump({"_about": ABOUT_OBJECTS, "items": dict(sorted(items.items())), "hard_lines": dict(sorted(hard.items())),
-                       "types": dict(sorted(types.items()))},
+                       "types": dict(sorted(types.items())), "point_fixes": old.get("point_fixes", {})},
                       fh, ensure_ascii=False, indent=1)
             fh.write("\n")
         if unreviewed:

@@ -28,8 +28,9 @@ extends CharacterBody3D
 ## the raised ground drags at 0.25/s (was 0.6).
 ##
 ## Loop 10a: in the water (the river, a pond: `water_at`, the map's test) it splashes once
-## (`splashed`), takes no gas or steering, slows hard and settles a little, bobbing, until the
-## game tows it out (`leave_water`).
+## (`splashed`), takes no gas or steering, slows hard and settles a little, bobbing, then goes
+## under nose first (2026-12-05, F: drive in at a beach, drown, come back), until the game tows
+## it out onto dry land (`leave_water`).
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -107,6 +108,14 @@ const PROFILES := {
 	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 1.7, "turn_pull": 12.0, "turn_floor": 0.0,
 			"pivot": 1.2, "steer_time": 0.12, "onset": 0.22, "weighty": true},
 }
+## The controls plan PR 2: Realnie's steering at the slider's sharp end (STEER_FULL and on): the
+## turn limit and pivot of Sport, a quicker wheel and a little more of the tyres' sideways grip used.
+const GROUNDED_SHARP := {"turn_cap": 2.2, "turn_pull": 14.0, "pivot": 1.45, "steer_time": 0.08}
+## ... and at CRUISE_AT (calmer than Realnie was; left of CRUISE_AT the slider's gain calms it more).
+const GROUNDED_CALM := {"turn_cap": 1.45, "turn_pull": 10.5, "pivot": 1.05, "steer_time": 0.16}
+## The slider's setting default (settings.gd CHARACTER_DEFAULT), where Realnie keeps its own numbers,
+## so a player who never moved the slider drives Realnie exactly as before.
+const REALNIE_AT := 0.65
 ## GROUNDED's numbers (see PROFILES). The brakes' peak (m/s²) and how long they take to build to it
 ## from BRAKE_FIRST of it (s); the coast off the gas (m/s², plus AIR_DRAG × speed²) and the engine
 ## braking when the gas asks for less than the speed now.
@@ -181,14 +190,27 @@ const BIKE_TOP := 11.5
 const BIKE_PULL := 0.8
 var top_mult := 1.0
 var accel_mult := 1.0
+## The pull over the knee (`_pull`): the car's `feel.high` × the engine's stages (`set_tuning`).
+var high_mult := 0.75
+var _high_tune := 1.0
 var grip_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
 ## `turn` the turning (turn limit, sideways pull, pivot), `steer` the steering's lag (more is
 ## lazier), `slide` how far the tail lets go (only on the slider's sporty end, as the slider's own
 ## slides), `onset` the gas's first bite, `fade` how much the pull fades near the top (0.6 the
-## hatch's; a diesel fades more), `note` the engine sound's pitch (sfx.gd).
-const FEEL_PLAIN := {"turn": 1.0, "steer": 1.0, "slide": 1.0, "onset": 1.0, "fade": 0.6, "note": 1.0}
+## hatch's; a diesel fades more), `note` the engine sound's pitch (sfx.gd), `high` the pull over
+## the knee (car balance, camera rework PR 4: the car's top end; see `_pull`).
+const FEEL_PLAIN := {"turn": 1.0, "steer": 1.0, "slide": 1.0, "onset": 1.0, "fade": 0.6, "note": 1.0, "high": 0.75}
+## Car balance (camera rework PR 4, F 2026-12-05: top speed and pull against the camera, the cars'
+## characters, the garage): every car was at its top speed ~3 s and ~50 m after any corner, so the
+## cars differed by a 0.2 s launch and the rising chase never caught up. Now the launch stays (the
+## city feel G4 tuned, 0-50 km/h in about a second), and over the knee, KNEE_SHARE of the car's
+## top (blended over KNEE_BLEND m/s each side), the pull is the car's `high` share: that range
+## (60-110 km/h, out of a corner onto Aleje) is where the cars differ and the engine stages
+## (upgrades.gd "high") are felt. The drag on Aleja Zieleniecka keeps its own gearing (`high_mult` 1).
+const KNEE_SHARE := 0.58
+const KNEE_BLEND := 2.1
 var feel := FEEL_PLAIN.duplicate()
 ## The engine's pitch for sfx.gd (`feel.note`): the strongest cue of which car you are in.
 var engine_note := 1.0
@@ -202,7 +224,8 @@ var engine_note := 1.0
 ## 1.0. A tap that cannot fire yet (parked, a bottle not full, `nitro_wait` on the drag's line) is
 ## kept NITRO_KEEP s, or for as long as `nitro_wait` holds it, and fires the moment it can: a tap
 ## a moment before the green goes off with the green, never as a false start.
-const NITRO_TOP := 1.3
+## F 2026-12-05 (camera rework): ×1.15, was ×1.3 (~200 km/h outran the view); the pull kick stays.
+const NITRO_TOP := 1.15
 const NITRO_ACCEL := 2.2
 const NITRO_BURN := 2.5
 const NITRO_REFILL := 12.0
@@ -268,6 +291,11 @@ const SLIP_WIDE := 1.1
 const CAR_PUSH_TIME := 0.35
 ## Classic against a wall: the strip leaning more than this picks the side the car slides off to.
 const CLASSIC_WALL_LEAN := 0.2
+## The controls plan PR 2: the pause at a standstill before BRAKE, held from forward travel, backs
+## the car up (s), and its state (`_reverse_gate`).
+const REVERSE_PAUSE := 0.25
+var _brake_from_forward := false
+var _rest_held := 0.0
 ## G17 ("stuck with another cars"): held against a traffic car or tram this long with the gas on
 ## and going nowhere, the car ghosts through it for GHOST_TIME s (a collision exception, never
 ## for walls); still among cars within JAM_RADIUS m of where it began after JAM_TIME s, `jammed`.
@@ -308,6 +336,11 @@ var pivots := 0
 ## ~6 m) and settles this far (m) into it.
 const WATER_DRAG := 4.0
 const SINK := 0.45
+## 2026-12-05: after FLOAT_S s afloat it goes under, DROWN m more over DROWN_S s (below the roof:
+## the water's surface, drawn in the ground's mesh, hides it); main.gd's TOW_DELAY waits for it.
+const FLOAT_S := 0.5
+const DROWN_S := 1.2
+const DROWN := 2.0
 ## Loop 3b-2: kerbs you feel. Hopping a kerb keeps KERB_JOLT of the speed and bounces the body
 ## KERB_BOUNCE m; rolling over an island or a grass median loses KERB_DRAG of the speed per
 ## second (map_builder.kerb_feel says where; drive_height lifts the car onto them).
@@ -358,7 +391,13 @@ var tipsy_pull := 0.0
 ## What the car does this step (loop 2a): the brakes are on (the button, or pointing well
 ## behind at speed: skids and the tyres' squeal read this), the smoothed steering, and
 ## the yaw rate (rad/s, + is left).
-var brakes_on := false
+var brakes_on := false:
+	set(value):
+		if brakes_on == value:
+			return
+		brakes_on = value
+		if is_node_ready():
+			_apply_brake_lights()
 var steer_now := 0.0
 var yaw_rate := 0.0
 ## How many times it has been turned out of a wall (check_steering.gd counts them).
@@ -473,10 +512,10 @@ func _ready() -> void:
 	_flame = _make_flame()
 	_body.add_child(_flame)
 	_night_beams = MeshInstance3D.new()
-	# The look loop: the player's cone a little stronger and longer than traffic's.
-	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52)
 	_night_beams.material_override = Models.glow_material()
 	_night_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
+	_night_beams.set_instance_shader_parameter(&"player_beams", true)
 	_body.add_child(_night_beams)
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
@@ -499,10 +538,24 @@ func _apply_lights() -> void:
 	# to compile when the lamps come on.
 	for m in _headlights:
 		m.emission_energy_multiplier = 4.0 if night or _beams.visible else 0.0
-	for m in _tails:
-		m.emission_energy_multiplier = 3.0 if night else 0.0
+	_apply_brake_lights()
 	_night_beams.visible = night and model != "bike"
 	_spot.visible = night
+
+
+## Tail emission and streak length follow the player's brakes on the existing meshes.
+func _apply_brake_lights() -> void:
+	var energy := 0.0
+	if lights > 0.001:
+		energy = 5.0 if brakes_on else 3.0
+	for m in _tails:
+		m.emission_energy_multiplier = energy
+	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+
+
+## Fit the streaks to the current model's rear lamps on the same surface as the fan.
+func _fit_night_beams(lamps: Mesh) -> void:
+	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
 
 
 ## Two quick flashes of the headlights.
@@ -745,6 +798,7 @@ func _step(dt: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
 	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(NITRO_TOP, nitro_top_scale))
+	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
 		speed = move_toward(speed, cap, brake_decel * dt)
@@ -1140,7 +1194,34 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 ## measure it). A light push accelerates gently; the pull fades as the car nears its top speed.
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
 	return minf(top, speed + accel * (BIKE_PULL if model == "bike" else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
-			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)))
+			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
+
+
+## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
+func high_share(speed: float) -> float:
+	if model == "bike":
+		return 1.0
+	var knee := KNEE_SHARE * max_speed * top_mult
+	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
+
+
+## The controls plan PR 2 (Astra critique 2026-12-05): BRAKE held from forward travel stops the
+## car and holds it at a standstill for REVERSE_PAUSE s before it backs up, so a hard stop held a
+## moment too long doesn't send a newcomer backwards; a fresh BRAKE press at a standstill (a
+## three-point turn, backing out of a wall) reverses at once, as before. Every handling profile.
+func _reverse_gate(speed: float, speed_in: float, brake_now: bool, dt: float) -> float:
+	if not brake_now:
+		_brake_from_forward = false
+		_rest_held = 0.0
+		return speed
+	if speed_in > 0.5:
+		_brake_from_forward = true
+		_rest_held = 0.0
+	if _brake_from_forward and speed < 0.0:
+		_rest_held += dt
+		if _rest_held < REVERSE_PAUSE:
+			return 0.0
+	return speed
 
 
 ## GROUNDED's forward speed this step: brakes that build to GR_BRAKE over BRAKE_BUILD s (a
@@ -1217,7 +1298,7 @@ func _feel_kerbs(dt: float) -> void:
 
 
 ## Loop 10a: in the water: no engine, no grip, no steering; it glides to a stop, settles
-## SINK metres nose first and bobs.
+## SINK metres nose first and bobs, then sinks out of sight (`drowned`).
 func _float(dt: float) -> void:
 	vel *= exp(-WATER_DRAG * dt)
 	vel.y = 0.0
@@ -1231,10 +1312,18 @@ func _float(dt: float) -> void:
 	steer_now = 0.0
 	yaw_rate = 0.0
 	_sink += dt
-	var settle := SINK * (1.0 - exp(-5.0 * _sink))
-	_body.position.y = -settle + sin(_sink * 7.0) * 0.04 * minf(_sink * 2.0, 1.0)
-	_body.rotation.x = lerpf(_body.rotation.x, -0.09, 1.0 - exp(-6.0 * dt))
+	var under := drowned()
+	var settle := SINK * (1.0 - exp(-5.0 * _sink)) + DROWN * under * under
+	_body.position.y = -settle + sin(_sink * 7.0) * 0.04 * minf(_sink * 2.0, 1.0) * (1.0 - under)
+	_body.rotation.x = lerpf(_body.rotation.x, -0.09 - 0.3 * under, 1.0 - exp(-6.0 * dt))
 	_body.rotation.z = lerpf(_body.rotation.z, sin(_sink * 4.5) * 0.03, 1.0 - exp(-6.0 * dt))
+
+
+## 2026-12-05: how far the car has gone under, 0 (afloat) to 1 (out of sight).
+func drowned() -> float:
+	if not in_water:
+		return 0.0
+	return clampf((_sink - FLOAT_S) / DROWN_S, 0.0, 1.0)
 
 
 ## Loop 10a: the tow has put the car back on dry land (the game moves it first).
@@ -1337,6 +1426,15 @@ static func character_blend(level: float) -> Vector3:
 	return Vector3(steer, slide, gain)
 
 
+## The controls plan PR 2: where `level` puts Realnie's steering: -1 GROUNDED_CALM (at CRUISE_AT and
+## left of it), 0 Realnie's own (REALNIE_AT), +1 GROUNDED_SHARP (STEER_FULL and right of it).
+static func realnie_blend(level: float) -> float:
+	var c := clampf(level, 0.0, 1.0)
+	if c >= REALNIE_AT:
+		return clampf((c - REALNIE_AT) / (STEER_FULL - REALNIE_AT), 0.0, 1.0)
+	return -clampf((REALNIE_AT - c) / (REALNIE_AT - CRUISE_AT), 0.0, 1.0)
+
+
 ## Writes the numbers for `handling` and `character` (see PROFILES and CRUISE_AT), then the tuning.
 func _apply_handling() -> void:
 	var b := character_blend(character)
@@ -1345,6 +1443,14 @@ func _apply_handling() -> void:
 		var g: Dictionary = PROFILES[Handling.GROUNDED]
 		for k: String in g:
 			set(k, g[k])
+		# The controls plan PR 2 (F 2026-12-05: "does the slider work in Grounded too?"): before,
+		# Realnie kept only the slider's gain, so past CRUISE_AT the slider did nothing. Now the
+		# steering (turn limit, sideways grip it may use, pivot, steering lag) blends to
+		# GROUNDED_SHARP along the same stretch as the arcade's; the tyres' grip stays Realnie's.
+		var r := realnie_blend(character)
+		for k: String in GROUNDED_SHARP:
+			var to: float = float(GROUNDED_SHARP[k]) if r >= 0.0 else float(GROUNDED_CALM[k])
+			set(k, lerpf(float(g[k]), to, absf(r)))
 	else:
 		var cr: Dictionary = PROFILES[Handling.CRUISE]
 		var sp: Dictionary = PROFILES[Handling.SPORT]
@@ -1367,6 +1473,7 @@ func _apply_handling() -> void:
 	grip *= tail
 	drift_grip *= tail
 	_fade = float(feel.get("fade", 0.6))
+	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
 	engine_note = float(feel.get("note", 1.0))
 
 
@@ -1391,9 +1498,10 @@ func set_feel(f: Dictionary) -> void:
 
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
-func set_tuning(top: float, pull: float, grip_x: float) -> void:
+func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
 	top_mult = top
 	accel_mult = pull
+	_high_tune = high
 	grip_mult = grip_x
 	_apply_handling()
 
@@ -1409,6 +1517,7 @@ func set_model(id: String) -> void:
 		(_body.get_child(0) as MeshInstance3D).mesh = m[0]
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
+		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike

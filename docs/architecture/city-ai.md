@@ -42,7 +42,8 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ packs.gd         running clubs and coffee crowds
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
-plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd)
+plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd); also the Christmas tree's light-up ramp (shader global tree_light)
+  └─ zamkowy_christmas.gd  its Christmas evening: the tree-lighting crowd (phones up, a cheer at the star), Santas by the stage, Santa's sleigh with the flying boars (santa_sleigh.gd, boar.gd) circling over the castle; shown only after dusk
 ```
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
@@ -173,7 +174,7 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
 - **The pull-over talk** is Dialogue Manager (`game/dialogue/police.dialogue`,
   `police_balloon.gd`, `police_talk.gd`); words in `data/dialogue.json`.
 - **Rule from CLAUDE.md**: new behaviour that chooses between several actions decides on Beehave
-  first (skill `beehave-trees`). Default: not used outside the police and authored scenes.
+  first (docs/ADDONS.md). Default: not used outside the police and authored scenes.
 
 ## 5. Rail (`trams.gd`, `tram_fleet.gd`, `old_tram.gd`, `trains.gd`)
 
@@ -235,3 +236,9 @@ town census (a number for "alive"), T1 lane links from `turn:lanes` (RT-2, parke
 seam between the rail car and the line car in `traffic.gd` written into this page, T3 walkers
 that answer the car, T4 one population budget (TD-7), T5 trams and buses on a timetable. T0 and
 T2 need no answer from F. No new behaviour goes into `traffic.gd` before T2.
+
+Wawa-life (docs/design/wawa-life.md, F 2026-12-05) is how the town feels alive without a city
+director or off-screen agents: each owner of a happening (packs.gd, fans.gd, rave.gd, crowds.gd,
+city_life.gd, event_day.gd) keeps its own hours on the game clock, and `city_now.gd` only asks them
+what is on now, for KEBAB FM's host (step 1). Gatherings, the "what's new" radio, rush hour (after
+T2), closures and road works follow in that page's order.

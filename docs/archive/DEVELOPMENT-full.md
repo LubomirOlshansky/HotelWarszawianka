@@ -5500,6 +5500,31 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Frascati street furniture (2026-12-08)**. The hand-kept `point_fixes` in
+`game/data/road_objects.json` place nine masts in place of three mapped ones and add 19
+kerbside bays in place of two cars inside the offices. `tools/object_fixes.py` applies the
+positions after the generic parking pass. Both city paths retain the authored bays. The
+exact counts go from 11,560 to 11,572 lamp values and from 21,492 to 21,560
+parked values. The lamp bake follows the authored arm directions and gives the double
+pendants one pool source per head.
+
+**North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
+Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with
+`tools/graft_corner.py`, and then put on main's map: main's later passes (object_types, varso_lot,
+barrier_gates, centralna_ground) re-run to a fixed point, main's elements kept everywhere away from the
+corner and its 100 m seam band, and main's raster pixels outside the re-bake windows. `tools/graft_proof.py`
+against main's committed map then differs only in five pass counters (ctx_bars, lim_bridge's deck group,
+defilad_obelisk's and rail_covers' run records). New counts, on purpose, in `tools/check_map_data.py`
+(main's in brackets): trees3d 308982 (269232), trees3d_crown 51497 (44872), pois 5053 (4572), parked
+21492 (19632), surfaces 1617 (1533), markings 13110 (12093), symbols 3824 (3357), lamps 11560 (10742);
+barrier gates 856 lines, 372 gaps (951.3 m), 613 ends (759, 326, 834.4 m, 554). The fence default
+ceilings stay at 9.1 and 11.3 % (measured 8.7 and 11.0 % with object_types v5). The steps are
+`tools/graft_main.py` (passes, patch, ground, rasters): patch also renumbers the deck groups (`dk`) of
+the elements and lane edges kept from main, since the corner's deck shifts every group after it, and
+ground puts main's LoD2 triangles (lod2.bin, map pack 3) back away from the corner. check_map_data's
+"deck refs" fails any element that lies away from its deck group's pieces. #1297's access lanes go on
+with `tools/graft_graph.py` (main as FRESH, the merged map as BASE). Walk keys: new or changed only in
+the corner and its seam band (280 new, 19 changed); check_solids TOTAL 46796 unchanged.
 **Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
 after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
 the station fronts and at the south stair wells, paints bays along each lot's whole frontage in
@@ -5543,6 +5568,8 @@ The reviewed bake selects 100 lots (95 asphalt, 2 gravel, 3 pavers) and keeps 2,
 It omits 24 short runs containing 49 bays, realigns two lots and moves 26 parked cars. It moves 116
 trunks, removes 37 trunks and removes 18 parked cars. The split contains 269,010 scanned-tree values,
 44,835 crown scales and 19,212 parked-car values.
+
+**The walk check's baseline after TD-31 PR 4 (levels, 2026-12-04)**: re-recorded on main 33b93de5 plus PR 4 (both paths): FALL 0, HIDDEN 0, GRADE 102 / 102, HOLE 20,194 / 438, LEVEL 0 (Andersa's lanes read their own road piece, not the footway under the viaduct), SAG 31,084 / 1,381, CROSS 0, PROBE 0 (the W-Z probe, moved 6.25 m inside the mouth so its walks end at the headwall, walks the lid now), PATHS 0, NAN 0. New: the ground footways over a portal lid are walked at their carried heights (no step the ground does not take; a walker on the W-Z's lid where the car drives). Lids: 2,230 quads at 14 mouths, kept with the seams in `index.res`.
 
 **Parked rows thinned in the pinches (city objects plan item 4, step 8b, 2026-11-15)**: `tools/parked_thin.py`
 is a pass on main's centrum.json (TD-25: stamp `parked_thin: 1`, a second run changes nothing; the last
@@ -5626,6 +5653,42 @@ Koszykowa and Raszyńska (`bars_pier`), Al. Poniatowskiego's two kerb railings b
 basin (`basin_rim`, no top rail). Default share 11.47 → 11.29 % of 278.3 km (fences 9.08 → 9.04 %):
 `ALL_DEFAULT_MAX` 11.3 and `FENCE_DEFAULT_MAX` 9.1. Class km H 80.3 → 79.2, S 190.2 → 190.8,
 R 7.8 → 8.2. The game reads `sc` only for fences and hedges, whose class did not change.
+
+**The second wall sweep (walls look W10b, made 2026-11-21, applied 2026-12-05)**: the same path
+(object_types v8, one `places` entry `walls-<street>` per street, no street's stage moved) over the
+barrier lines within 40 m of the axis of the five recorded streets (Marszałkowska, Świętokrzyska east
+and west, Emilii Plater, Aleje Jerozolimskie): 105 lines judged on Mapillary photos, 4 typed. The 4: the
+Palace forecourt's bollard row (`bars_black` to `post_row`) and three default plastered 1.6 m "walls"
+along the Świętokrzyska promenade that are a stone edge about 0.35 m high (`low_wall`, H to R, 138 m;
+in the Palace grounds' zone, so still drawn as the knee-high `pkin_wall`: data only).
+All default 28.0 → 27.8 km (10.0 % of 278.3 km; fences 7.2 %, unchanged; the ratchets stay 11.3 and
+9.1). Barrier gates 759 → 757 lines with a gate and 554 → 552 ends (`GATES_EXPECTED`): the path opening
+between the promenade's low edge and the plastered wall east of it is no longer an opening in a hard line.
+
+**The low walls break (object_types v7 (v6 before #1312), F 2026-12-03: "thin low hard things stop trapping players")**:
+`fix_types` ends with `soft_low`: a fence, wall or hedge of class H whose setting height `hs` is 1.2 m or
+lower becomes S, unless its `hz` is drop, water, deck or railway, its type is guard_rail,
+parapet_concrete, deck_railing or rail_waterfront (none without a hazard today), it is a styled
+`SITE_WALLS` line (Plac Zamkowy's balustrades and tram railings) or it touches Plac Defilad's
+south-west corner box (x -1570..-1250, z 455..700) or one of `SOFT_LOW_SKIP_IDS` (another thread's,
+2026-12-03), or one of `SOFT_LOW_TRAPS` (the `--wander` survey's traps). OSM's own `h` is not read
+(42 H lines mapped 1.2 m or lower keep their class). On main's map: 729 lines, 21.4 km, H → S
+(rail_tram fences 164 / 10.7 km, wall_plaster housing-yard walls at 1.2 m 287 / 7.1 km,
+balustrade_rail walls and fences 168 / 2.2 km, balustrade walls 110 / 1.4 km); kept hard on purpose
+198 (`check_map_data.py` LOW_KEPT: 182 by a hazard, deck 93, drop 66, water 23; 8 site looks; 7 of
+the other thread's; 1 trap). Class km H 79.4 → 57.9, S 190.7 → 212.1. The defect class:
+`python3 -I tools/object_types.py --low-hard` and `check_map_data.py` "low hard", 730 → 0. The
+`--wander --soft --prebuilt` survey of the whole map: 1824 soft lines near a lane, 1741 ok, 82 missed,
+0 falls, 0 sinks, 1 trap (a tram stop's railing at -2436, -1542, kept hard by id). The game
+(city_barriers.gd `_is_soft`, `SOFT_CLASSES`) breaks S walls and stairs' balustrades as it breaks S
+fences and hedges, and no longer keeps an S line hard by its tram-railing or balustrade style
+(`HARD_RAILS`, gone): the bake's class alone decides, on both city paths. A wall's panel costs 12 %
+of the speed (Solidity `SMASH_COST`, the build plan's masonry smash), its debris `stone`; the soft
+list carries the class (`stair_wall` for a stair's balustrade), so `SoftHard_<class>` bodies hold the
+very faces the hard build files. The 30 walls already S (0.6-1.2 m, 2.6 km) break too. The rail_tram
+looks row is a panel row now (black steel, posts every 2 m, broken `down`), so under the panels look a
+knocked tram railing lies down; lines a street pass or a site gave the placed tram_railing keep that
+look. street_details.json and park_details.json: only their `src` hash moved.
 
 **Barrier gates (walls look W8, 2026-11-20)**: `tools/barrier_gates.py` is a post-pass on main's map
 (TD-25; last in `bake_osm.py` and in `tools/check_post_passes.py`; verify step `barriergates` runs its
@@ -6031,6 +6094,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--nohud` | hide the controls |
 | `--left-handed` | accessibility (2026-11-01): the left-handed layout for this run (the pedals, the horn and the helicopter's pads bottom left, the stick's side and Classic's strip on the right, the credit line bottom right), as Settings → DOSTĘP → "Dla leworęcznych" sets it; for shots (`tools/check_hud.gd` checks it) |
 | `--color-safe` | accessibility (2026-11-03): colour-safe markers for this run, as Settings → DOSTĘP sets them: the HUD's green and red tinted, the drop-off ring blue, the rescue pickup's ring dashed and the race ring chequered (`beacon.gd`); for shots |
+| `--pin=X,Z` | the road arrow (2026-12-03): a picked place at X,Z as the active target (main.gd `quest_pin`) once the world is up, so the edge arrow follows the road route there (`target_route.gd` guide point, the turn hint); for shots with `--at= --heading=` (dev_harness.gd) |
 | `--lang=pl\|en` | the language for this run (2026-11-02): over the saved choice and the phone's, not saved; `tools/check_language.gd` runs every screen in both |
 | `--no-touch` | desktop (trailer loop, 2026-10-29): no touch-only controls on screen (the pedals and HAMULEC, the stick's knob and Classic's strip hint, the helicopter's ▲/▼ pads, the title's "tap to drive"); the top row, minimap, wallet, cards, bubbles and the radio caption stay, and the panels get the pedals' room; the keys still drive. For recording on the computer (`tools/check_hud.gd` checks it) |
 | `--no-input` | loop 3d-1: the window never takes the keyboard focus (`WINDOW_FLAG_NO_FOCUS`): test renders whose windows hold the focus for minutes (`check_streaming.gd` passes it; keys typed in another app had toggled the time of day, the overlay and the radio) |
@@ -6050,6 +6114,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--era=1930\|2026\|2030` | Saxon Palace reel. The runtime city builds Pałac Saski with the Tomb inside its colonnade in 1930 and 2030. The default 2026 city has the surviving Tomb arcade and the Brühl dig with its terrain cut. Prebuilt sectors use 2026. |
 | `--no-ghost` | 2026-10-31, for the landing's screenshots: no occlusion ghost and no see-through hole round the car (the dither and the hole that open buildings between the camera and the car), so a wide framed shot (`--yaw` / `--pitch` / `--size`) centred on a spot behind a building keeps it whole. The landing's Palace shot: `--at=-1180,215 --yaw=225 --pitch=-38 --size=400 --time=live --clock=18:15 --date=20260915 --nohud --no-ghost` at 1920x1080 |
 | `--topdown` | 2026-11-07, F: road photos from height, like GTA: the camera looks straight down, north up, with no occlusion ghost, to check kerbs, asphalt and paint. T toggles the same road view in a running game (keyboard). Since 2026-11-17 it is also DEV → "Widok kamery · Camera view" → Top (saved; Aerial there is the 30° view 260 m tall, the website's shots): it follows the car north up, the look-ahead along the car's way, the view widening by half at top speed, the tunnel cut on. With `--at=X,Z --size=55 --nohud --no-traffic --shots=30 --out=DIR` it makes a road plan shot of any spot |
+| `--camview=N` | 2026-12-05, camera rework: the camera view for this run over the saved one (follow_camera.gd VIEW_*): 0 classic, 1 top-down, 2 aerial, 3 the rising chase (Obraz → Kamera "Wznosząca": 35° at a crawl rising to 50° and wider at speed by the sight rule), 4 DEV's top that turns with the car (72°). For camera shots and checks |
 | `--debug-ao` / `--no-ao` | show / switch off the baked ground shadows |
 | `--lite-shaders` | 2026-11-08: the Adreno 6xx shaders on any GPU (`gpu_quirks.gd`: building.gdshader without its specular lobe), to see on the Mac what the Nothing Phone 1 draws |
 | `--stats=log\|send\|off` | the beta's play stats (play_stats.gd, docs/STATS.md): `log` prints each event as `play_stats: <event> <json>` and sends none (check `stats`), `send` sends from a debug build when `game/data/stats_key.json` is there (a device test), `off` none. Without it a debug build sends nothing |
@@ -6136,16 +6201,19 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--resume=x,z[,heading]` | save and resume: a kept spot in memory (the title forced on; with `--nosave` the resume path without a real save) |
 | `--time=live` | v0.9: the real sun for the device's clock (TIME's fourth mode) |
 | `--clock=HH:MM` / `--date=YYYYMMDD` | start Live's clock at that Warsaw time (and date; default today); loop MW-3: with a fixed look (`--time=night --clock=01:00`) the game clock starts there, the look stays |
+| `--tree-show=S` | Plac Zamkowy tree-lighting video: the tree waits dark, then the 3-2-1 and the band-by-band switch-on start S s after the square wakes (plac_zamkowy_life.gd `show_delay`) |
 | `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.125,0.0625,0.3` the Dead of night); for one-off experiments: the repo's scripts name a phase with `--night-phase=` instead (check_night_sync rule c). Without a pin a fixed look with no `--clock=` pins its own phase (Dusk the dusk, Dawn the dawn, Night and Day the Evening; night audit PR 4), Promo Mode the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
+| `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
-| `--weather=clear\|rain` | start dry or in the rain (default clear) |
+| `--weather=clear\|rain` | the whole run dry or in the rain (no random showers; default: the saved mode, Clear in test runs) |
+| `--showers=now\|on\|off\|fast:N` | random showers (weather.gd, Changeable): `now` starts one at once, `on`/`off` override the test-run default (off), `fast:N` runs their clock xN; `--showers-log` prints the `showers:` lines |
 | `--perf` | show the performance overlay (loop 2e: four lines: fps, frame time, worst, cap · CPU process + physics + draw, GPU, memory · draw calls by pass · objects, triangles) |
 | `--quality=auto\|low\|medium\|high\|ultra\|experimental` | the quality for this run (not saved; loop G1: default Auto, the level `tiers.gd` picks for the device; 0–3 are Low–Ultra; `experimental`/`exp`/`max` by name only, F 2026-11-10: Ultra plus the trailer's extras; saved from Settings since 2026-11-19, with a guard that falls back to Ultra once after a launch that never got going; since 2026-11-20 it is Max, every extra at the x2 image, and the screen's own pixels are `--gfx=full=true` or Settings → Obraz Pełny on any level) |
 | `--gfx=key=value,...` | per-option overrides on top of the quality level, for this run (perf thread 2026-11-19, `tiers.gd value`/`parse_overrides`): any key of `Tiers.QUALITY` (`shadows`, `shadow_size`, `soft` 0-5, `small_shadows`, `reflect`, `glow`, `rain`, `traffic`, `people`, `tree_limbs`, `fine_trees`, `panel_holes`, `screen_fx` (Low false: the tipsy drive's screen pass off), `step`, `budget`, `full`, `msaa` 0/2/4/8, `aniso` 0-16, `lod`) plus `scale`, the image's exact screen pixels per image pixel. The bench card's quality line names them |
 | `--mac` / `--mac=off` | Mac step 1 (2026-11-20, `mac_mode.gd`): the rules of the iPhone app on a Mac on any computer, or off on one: Auto Ultra (High on a base M1 / M2), the image x2 inside 2 MP (Low / Medium x3) with MSAA 4x from High up, the HUD at least the window's height / 600 px a point, and a letter, arrow or space key hides the touch pads (a touch or click brings them back). Every launch logs `mac: on/off · OS · model · GPU`. `--gfx=` still wins |
 | `--model=ID` | loop G1: pick Auto's level as if on that device (`--model=iPhone12,1` is the iPhone 11: High; since loop G1b Auto draws it sharp, 1792×828 ×1, and 896×414 ×2 in the fallback; `iPhone17,2` the Pro Max: Ultra) |
-| `--last-session=struggled\|calm` | loop G1b: start Auto as if the last session at the sharp image struggled (this launch is the ×2 fallback) or was calm (the sharp image), whatever the settings file says; nothing of it is written. The `quality:` lines say what Auto picked and why (`quality: Auto→High ×1 sharp (iPhone12,1) · image 1792x828`, `quality: Auto→High ×2 fallback (last session: GPU extras down 74 s of 410) · …`) |
+| ~~`--last-session=struggled\|calm`~~ | **Removed 2026-12-06** with G1b's sharp start (iPhone 11 slowdown; Auto draws the level's own image). Was: loop G1b: start Auto as if the last session at the sharp image struggled (this launch is the ×2 fallback) or was calm (the sharp image), whatever the settings file says; nothing of it is written. The `quality:` lines say what Auto picked and why (`quality: Auto→High ×1 sharp (iPhone12,1) · image 1792x828`, `quality: Auto→High ×2 fallback (last session: GPU extras down 74 s of 410) · …`) |
 | `--governor=on\|off\|log` | loop G1: the frame governor on or off for this run (default: on in a normal launch, held in test runs, the bench, the probe and the BENCH minute; `on` lets it act in those too); `log` is on plus a `governor status:` line every 5 s (loop G1b: with the session's tally where Auto's sharp rule applies) and a `governor minute N:` line per counted minute (fps, missed refreshes, GPU-bound ones, GPU extras down) |
 | `--stress=cpu:N\|wait:N`, `--stress-from=S`, `--stress-to=S` | loop G1 testing aid: N × 0.5 ms of busy work a frame from S to S2 seconds after the city is up, in the game loop (`cpu`: the CPU's extras go first) or in the draw phase (`wait`: how waiting for the GPU looks to the main thread, the GPU's go first), to watch the governor drop and come back |
 | `--sound-check` | play every sound once and print the bus meters, then quit (needs an audio device) |
@@ -6153,6 +6221,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--controls=point\|classic\|fixed` | loop 2a: the control scheme for this run (not saved) |
 | `--pads=arrows\|slider` | F 2026-11-13: Classic's touch controls for this run, the fixed arrows or the sliding strip (default since 2026-11-14), both with the see-through pedals (not saved) |
 | `--traffic=empty\|low\|normal\|busy` (or 0-3) | loop 2a: the traffic level for this run (not saved) |
+| `--traffic=none` | build 19 gate (2026-12-06): no town cars at all (Almost empty still keeps at least 6 near the view); the police, buses and scenes keep theirs. Police part two E1 runs with it |
 | `--settings` | loop 2a: open the settings panel at the start (screenshots) |
 | `--fullmap` | F's asks (2026-10-30): open the full-screen map at the start (the game paused; screenshots) |
 | `--fullmap=M` | 2026-10-31: the same, M metres across the screen's height (the game map's shots) |
@@ -6206,6 +6275,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--zajac` | loop MW-4: Live on Wednesday 2026-10-28 at 19:00 (`--clock=` and a Wednesday `--date=` change them), the car by Kolka's start (free roam, no title); with `--autopilot` the car paces the club 10 m to its side from 19:00 (the Zając: `life: zajac paid +40 respect (E29)`) |
 | `--trend-day=N` | loop MW-4: the Wiralek cycle's day number (0 = slot 1 on day 1, slot 2 on day 3, slot 3 on day 5; 88 = all three on day 1) instead of Live's date or the session's |
 | `--trend-job[=1\|2\|3\|4\|5\|6\|7\|8]` | loop MW-4: start by that Wiralek slot (1 Plac Zbawiciela, 2 Chmielna, 3 Tamka; 4: PISTACJA's "Limitka" drop job, whatever the clock; 5: PADELNIA's "Czwarty"; 6: Mrożulo's van parked by the car near KUKŁA on Nowy Świat with his "Mlask" request, docs/design/gaulle-and-food-hype.md G5; 7: the DESKA padel call; 8: Mrożulo's "Dżemini" call, the car by DŻEMINI KEBAB on Świętokrzyska, G5b) with its request offered; with `--autopilot` accepted and driven (Mlask: the review card closes by itself); implies `--trend-log` |
+| `--mlask-kebab` | every Kebabulo MLASK request is the kebab one at KEBAB U KEMALA's 2D stand, his wish on a ticket, the grade from the kebab made (docs/design/kebab-minigame.md); with `--trend-job=6` (and `--autopilot`) for test runs; implies `--trend-log` |
 | `--dzemini` | G5b: Mrożulo's MLASK already on DŻEMINI KEBAB (its queue for good, the sticker on its wall), the car by the shop; implies `--trend-log` (docs/design/gaulle-and-food-hype.md G5b) |
 | `--tajny[=palm\|race\|0]` | The Tajny klient opening (tajny_klient.gd, F 2026-11-26) on whatever the DEV setting: Kebabulo calls 2 s in; `=palm` the order made and the car at the Palm's kerb; `=race` the tasting done and the race back to KEBAB U KEMALA on; `=0` off. No title |
 | `--night-hub` | night-buses loop: a gathering of night buses at Dworzec Centralny now, whatever the time (with `--time=night`, the N signs too); its buses park at their bays at once |
@@ -6284,6 +6354,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crazy-log` | crazy drivers: print each cut-in or block near the player and KEBAB FM's Pasatini sightings |
 | `--loud-log` | loud cars: print `loud:` lines: each rev (where), the meet's revs, KEBAB FM's line |
 | `--honk=F1,F2,...` | night-buses loop: the player honks on those frames (as the horn button; rate-limited) |
+| `--fountain-show` | Park Fontann: the evening show starts at once while the car is near the park (fountain_show.gd `force_now`; otherwise dusk to 23:00, parked 2 s at the amphitheatre, 120 s apart) |
 | `--life-soak` | loop MW-4: a Friday dusk; the car is driven at the nearest dog walker or rider at 7 m/s, every frame counts a dog, walker or rider inside the car's footprint (`life: soak done … overlaps 0`); verify step `life-soak` |
 | `--paint=<id>` | garage loop: the car starts in that paint (`red`, `cream`, `green`, `blue`, `yellow`, `black`, `pink`, `gold`), owned for the run (use with `--nosave`) |
 | `--garage` / `--garage=ring` | garage loop: start in Warsztat u Mirka's ring on Brzeska, the garage shown whatever the wallet, the paint card open a moment in (free roam, no title; implies `--garage-log`); `=ring`: 16 m short of the ring, no card |
@@ -6298,6 +6369,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--clicks=X:Y:F,...` / `--drag=X:Y:F:DX:DY:F2` | loop 2a testing aids: a click at screen pixel X,Y on frame F; a finger down at X,Y on frame F, moved by DX,DY over ten frames, lifted on frame F2 (through the real input path) |
 | `--lift=M` | loop 1: aim the camera M metres above the vehicle (close-ups of tall landmarks: `--at=-1206,244 --lift=156 --yaw=110 --size=24 --lines=1080` looks at the Palace clock's east dial) |
 | `--cam=X,Z` or `--cam=X,Y,Z` | free camera (2026-11-13, F: before/after shots without the car): the view looks at that world point (Y left out: the ground there), fixed, whatever the car does; turned by `--yaw=`, `--pitch=`, `--size=` tall, `--lift=` raises it; the car stands under it (or at `--at=`, keep that within ~150 m so the city streams) and is hidden, `--cam-car` keeps it, no occlusion ghost. Same on the runtime and `--prebuilt` city. Several in one run (a run costs ~40 s): `--cams="NAME:X,Y,Z,YAW,PITCH,SIZE+NAME2:..."` (Y empty = ground; YAW, PITCH, SIZE optional), one shot each as NAME_FFFF.png. `--solo=` runs hide the car too. Not in the Settings, never for players: `tools/shots.sh --set=NAME -- --cam=X,Z --yaw=135 --size=60` |
+| `--cam-move=SIZE,PITCH,YAW,SECONDS[,DELAY[,X,Z]]` | reel flag (2026-12-04, F's map-rise story): with `--cam=`, glides the free camera from its start view to SIZE, PITCH, YAW (and optionally the focus X,Z) over SECONDS after DELAY, smoothstep with a geometric size glide (dev_flags.gd `step_cam_move`). Not in the Settings, never for players |
 | `tools/turntable.sh KEY [--looks=lit,flat,sil] [--out=DIR] [--tile=480x360] [-- game flags]` (2026-11-13, tool) | every side of one landmark on one sheet in about 50 s: `game/tools/site_cams.gd` builds the site alone (the mesh check's stub map) and works out `--cams` and `--lift` from its triangles' box (8 yaws at pitch -25 `lo_*`, 8 at -50 `hi_*`, `top`, the view sized to fit with 15 % margin); one game run per look in parallel (`--solo=KEY --solo-look=lit\|flat\|sil`, `--nohud --no-traffic --quality=low --time=day`); `game/tools/shot_sheet.gd` pastes the tiles. Sheet `shots/turntable_KEY/KEY_turntable.png`: rows lit lo, lit hi, flat lo, sil lo, tops; 8 columns, yaw 0 to 315. Check: verify step `turntable`. A `--solo` run now also has no crowds, life, parodies (Leżak scooters), people, easter-egg markers or kebab stands |
 | `--probe` | loop 2b: stand where `--at` / `--heading` put the car (free roam), let 240 frames (or 8 s) pass, measure the next `--bench-frames` (default 600, or `--bench-seconds`, default 30) and print the bench's lines plus what is in view (nodes, instances, shadow casters, materials, shaders, kinds); quits |
 | `--no-map-edge` | railway lane (2026-11-01): the city without the land past the map's edge (`map_edge.gd`: the ring of ground, tree line, far blocks and the rails and roads running on), for a before/after `--probe` at the edge |
@@ -6313,7 +6385,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--debug-roads` | loop 3a: draw the bridge decks, approaches, tunnels, lane heights and piers round the car (Debug Draw add-on); loop 3b: the piers, portal legs and cap beams the bake placed; RT-4: each lane from its edge's s0 to s1 and the links across every node in amber |
 | `--tunnel` | loop 3b: with `--at`, start on the floor of the tunnel under that point (the car shows through the ground as a silhouette) |
 | `--under` | GAMEPLAY_PLAN 0.3: with `--at`, start on the road under a bridge or viaduct deck there, not on top of it (the car shows through the deck as the tunnel silhouette) |
-| `--drive-into-water=X,Z` | loop 10a: start at X,Z and drive flat out at the nearest water (within 120 m), the collision off until 3 m past the edge as if the car had jumped it; prints `water test:`, `water: splash at …` and `water: towed after … s …` (where to, how far from a lane, dry or not, the job / rescue / race / wallet), each with its frame. With `--kebab=0` a delivery is running (`tools/verify.sh` step `splash`) |
+| `--drive-into-water=X,Z` | loop 10a: start at X,Z and drive flat out at the nearest water (within 120 m), the collision off until 3 m past the edge as if the car had jumped it; prints `water test:`, `water: splash at …` and `water: towed after … s …` (where to, how far from a lane, dry or not, the job / rescue / race / wallet), each with its frame. With `--kebab=0` a delivery is running (`tools/verify.sh` step `splash`). `--drive-into-water=X,Z,wade` (2026-12-05) keeps the collision on all the way, for a natural bank with no wall (step `beach`, the Poniatówka sand); the tow line ends `under N %` (how far the car had sunk) |
 | `--ram-test` | the driving-feel loop: after 2 s, the car is put 14 m behind the moving traffic car with the longest straight lane ahead, 6 m/s faster, and drives on along that lane (Point, 65 km/h); prints `ram test:` lines: the hit (speed, the rammed car shoved to), then `past it N s after the hit` or `NEVER PAST it after 10 s` (`tools/verify.sh` step `ram`, with `--no-police`) |
 | `--first-life` | first scene items 6-7 (2026-11-02): with `--at=` and `--heading=` on the start, after 15 s of play prints `first life: OK (...)` or its problems: walkers on Marszałkowska's busy pavements (6+, the boost on), people at the start's furniture (8+), a tram bell as one passes the car, the square's bed (`tools/verify.sh` step `firstlife`) |
 | `--traffic-overlaps` | the traffic loop: the traffic counts the pairs of its cars whose boxes overlap each frame and prints `traffic overlaps:` at the end (car-pair frames, how many on a junction curve, the spots and the worst one, knots given up), then `traffic tram overlaps:` (tram-car frames, with the tram moving, spots, the tram frames standing); use with `--traffic=busy --no-police` and an engine `--quit-after` |

@@ -2,7 +2,8 @@ extends SceneTree
 ## Screenshots of the 2D kebab stand (kebab_stand_ui.gd) on its own, no city: the order plays itself
 ## and frames are saved at set moments. Needs a renderer (not --headless).
 ##   godot --path game --resolution 2532x1170 --script res://tools/shot_kebab_stand.gd -- --out=DIR [--lang=en|pl]
-##       [--at=a,b,c] [--cam] [--pour=good|dry|jacket] [--sauce=0|1|2] [--dish=0..3]
+##       [--at=a,b,c] [--cam] [--pour=good|dry|jacket] [--sauce=0|1|2] [--dish=0..3] [--wish=D,S]
+## --wish: Kebabulo's MLASK order (trend_job.gd): his ticket pinned, his tab, no "Dla kogo?".
 ## --cam orders for the mate with the camera; --pour holds the finger to a verdict (good: auto).
 
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
@@ -16,6 +17,7 @@ var cam := false
 var pour := "good"
 var sauce := 0
 var dish := 0
+var wish := Vector2i(-1, -1)
 var _t := 0.0
 var _k := 0
 
@@ -38,13 +40,16 @@ func _initialize() -> void:
 			sauce = int(a.trim_prefix("--sauce="))
 		elif a.begins_with("--dish="):
 			dish = int(a.trim_prefix("--dish="))
+		elif a.begins_with("--wish="):
+			var w := a.trim_prefix("--wish=").split(",")
+			wish = Vector2i(int(w[0]), int(w[1]))
 	DirAccess.make_dir_recursive_absolute(out)
 	view = StandUi.new()
 	view.auto_play = true
 	view.log_on = true
 	view.zl = 50
 	root.add_child(view)
-	view.open.call_deferred("kemal", true)
+	view.open.call_deferred("kemal", wish.x < 0, wish)
 
 
 func _process(_dt: float) -> bool:

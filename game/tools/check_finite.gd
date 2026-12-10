@@ -39,6 +39,7 @@ var _cases: Array = []
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_finite")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--step="):
 			step = float(a.trim_prefix("--step="))

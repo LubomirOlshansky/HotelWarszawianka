@@ -74,6 +74,19 @@ const OFF_MAP_REACH := 6000.0
 ## The stick's (and Classic's steering strip's) reach: a full push is this far from where the
 ## thumb came down (loop 2a's 70 HUD units were 43 pt on the user's Pro Max, 38 on a 6.1").
 const STICK_R := 42.0
+## The slider loop (tester 2026-12-05, "like other games, the button on the line should grow when
+## you press it and the slider should move left and right"): the strip's knob shows at rest
+## (STRIP_KNOB_REST pt) and grows to STRIP_KNOB_HELD over STRIP_KNOB_GROW ms when the thumb comes
+## down, in the accent; a bar STRIP_BAR pt thick runs from the centre to the knob (how much you
+## steer), and the end you steer towards lights from STRIP_LIT of a full push. The hint's plate is
+## STRIP_HINT_HALF (half size, pt); a thumb within STRIP_HINT_GRACE pt of it steers from its centre.
+const STRIP_KNOB_REST := 8.0
+const STRIP_KNOB_HELD := 14.0
+const STRIP_KNOB_GROW := 80.0
+const STRIP_BAR := 5.0
+const STRIP_LIT := 0.08
+const STRIP_HINT_HALF := Vector2(52.0, 12.0)
+const STRIP_HINT_GRACE := 14.0
 ## The pedals and the helicopter's pads: drawn radius and touch reach.
 const BRAKE_R := 36.0
 const BRAKE_REACH := 46.0
@@ -161,6 +174,10 @@ signal pinched(ratio: float)          # finger distance now / before
 ## The follow-camera loop: a second finger turns the stick's finger into a pinch while the stick is
 ## pushed less than this (a share of its radius: inside its dead zone).
 const PINCH_STICK := 0.15
+## The controls plan PR 2: how far (pt) two fingers must spread or close before the steering thumb
+## becomes half of a pinch, and how far past the pedals' reach a finger still counts as a missed pedal.
+const PINCH_SPREAD := 12.0
+const PEDAL_MISS := 40.0
 ## Loop 3h slice 4: the ghost finger's gesture, once every this many seconds.
 const FINGER_LOOP := 1.8
 signal vehicle_pressed
@@ -258,6 +275,8 @@ var _climb_index := -1
 var _card: PanelContainer
 var _card_title: Label
 var _card_body: Label
+var _card_title_words := PackedStringArray()
+var _card_body_words := PackedStringArray()
 ## Loop 2e: the English under the Polish title and text (smaller, the sub-text colour).
 var _card_title_en: Label
 var _card_body_en: Label
@@ -319,6 +338,7 @@ var _status_hint_en: Label
 var _status_bar: ColorRect
 var _status_track: Control
 var _status_badge: Label
+var _status_chase := false
 ## The status line's ✕ (`press_abort`): the first tap arms it for ABORT_CONFIRM_S, the second drops.
 var _status_abort: Button
 ## s left of an armed ✕; 0 when not armed.
@@ -429,6 +449,20 @@ var _target_visible := false
 var _target_at := Vector2.ZERO
 var _target_label := ""
 var _target_colour := Color.WHITE
+## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
+## arrow points along the road route (the guide point's way on the screen, turned at most
+## GUIDE_SLEW rad/s) instead of straight at the target; `_guide_quiet` (0..1) eases it smaller and
+## dimmer while the car is on the route; the metres are the road's; the turn hint (`_hint_*`: side,
+## the second turn's side, the street, the roundabout's exit) sits under them before a junction.
+var _guide_ok := false
+var _guide_angle := 0.0
+var _guide_quiet := 0.0
+var _guide_road_m := -1.0
+var _hint_side := 0
+var _hint_then := 0
+var _hint_street := ""
+var _hint_exit := 0
+var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
 ## which rivals.gd writes every frame.
@@ -459,6 +493,14 @@ var _mini_yaw := 0.0
 var _stick_index := -1
 var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
+## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
+var _stick_down_ms := 0
+## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
+## and the span between them when it came down.
+var _pinch_wait := -1
+var _pinch_wait_span := 0.0
+## The controls plan PR 2: the car is backing up (main.gd via `set_speed`): the brake pedal says so.
+var reversing := false
 var _brake_index := -1
 ## G13: the nitro bought (the disc shows), the tank 0..1 (the ring), and the finger on it (-1: none).
 var nitro_owned := false
@@ -699,6 +741,7 @@ func _ready() -> void:
 	add_child(_phone_button)
 	phone_hub = PhoneHub.new()
 	phone_hub.name = "PhoneHub"
+	phone_hub.closed.connect(func() -> void: _map_tap.clear())
 	phone_hub.pt = pt
 	phone_hub.safe = _safe
 	phone_hub.local_clock = func() -> Dictionary: return local_clock.call() if local_clock.is_valid() else {"hour": 12.0}
@@ -1365,8 +1408,12 @@ func named_rects() -> Dictionary:
 # --- the top row -----------------------------------------------------------------------------
 
 ## The speed (and the helicopter's height) beside the gear.
-func set_speed(kmh: int, metres := -1) -> void:
+## `back`: the car is backing up (the controls plan PR 2: HAMULEC then reads WSTECZ · REVERSE).
+func set_speed(kmh: int, metres := -1, back := false) -> void:
 	_kmh = kmh
+	if back != reversing:
+		reversing = back
+		_pad.queue_redraw()
 	var text := "%d km/h" % kmh if metres < 0 else "%d km/h · %d m" % [kmh, metres]
 	if text != _speed_text:
 		_speed_text = text
@@ -1441,6 +1488,13 @@ var _radio_name := "OFF"
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
 	_set_chip(_vehicle_button, "AUTO" if flying else "HELI", "CAR" if flying else "HELI")
+	if card_showing() and not _call_mode:
+		_label_card()
+		for b: Button in _card_buttons.get_children():
+			var words: PackedStringArray = b.get_meta("card_words")
+			_set_chip(b, words[0], words[1])
+		_card.reset_size()
+		_mark()
 	if settings_panel != null:
 		settings_panel.rebuild.call_deferred(state)
 
@@ -1693,12 +1747,22 @@ func _build_ticker() -> void:
 ## Shows a line on the now-playing ticker for a few seconds: the radio's station changes, and
 ## the radio host's lines with an English subtitle (held longer and wrapped to a readable width).
 func ticker(text: String, colour: Color, subtitle := "") -> void:
+	_ticker_line(text, colour, subtitle, Messages.RADIO)
+
+
+## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
+## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
+func ticker_city(text: String, colour: Color) -> void:
+	_ticker_line(text, colour, "", Messages.INFO)
+
+
+func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) -> void:
 	if hush:
 		return
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
-	if _decide("ticker", Messages.ALERT if own else Messages.RADIO) != Messages.SHOW:
+	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
 	subtitle = ""
@@ -1771,6 +1835,8 @@ func ambient_toast(text: String, gloss := "") -> void:
 	if _kmh > 10 and now - _ambient_toast_at < AMBIENT_TOAST_GAP:
 		return
 	if chatter != null and not chatter.toast_ok():
+		return
+	if messages.new_player_quiet():
 		return
 	_ambient_toast_at = now
 	toast(text, gloss, Messages.AMBIENT)
@@ -2005,10 +2071,8 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_card_owner = null  # a new card is nobody's until its maker calls own_card
 	_drop_card_art()  # ... and has no picture until its maker gives it one
 	_set_card_x(-1)  # ... and no ✕ until its maker asks for one (`set_card_close`)
-	title = Lang.pick(title, title_en)
-	body = Lang.pick(body, body_en)
-	title_en = ""
-	body_en = ""
+	_card_title_words = PackedStringArray([title, title_en])
+	_card_body_words = PackedStringArray([body, body_en])
 	# F 2026-11-10: back from the phone view, and no face unless show_side_card names one.
 	if _call_mode:
 		_set_call_mode(false)
@@ -2022,16 +2086,13 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_card_bottom = bottom
 	if not buttons.is_empty() and buttons[0].begins_with("ODBIERZ"):
 		messages.call_rang()  # an incoming call (ODBIERZ / ODRZUĆ): the next caller waits CALL_GAP
-	_card_title.text = title
+	_label_card()
 	# The kit (docs/design/ui-kit.md): every card title is gold capitals; the caller's accent
 	# stays on what the card is about (its pin, its ring), not on the words.
 	_card_title.add_theme_color_override("font_color", ACCENT)
 	_card_title.uppercase = true
-	_card_title_en.text = title_en
-	_card_title_en.visible = title_en != ""
-	_card_body.text = body
-	_card_body_en.text = body_en
-	_card_body_en.visible = body_en != ""
+	_card_title_en.hide()
+	_card_body_en.hide()
 	# The rave door's answers (rave.gd): one under another, so three long answers fit a narrow card.
 	_card_buttons.vertical = stacked
 	_card_buttons.add_theme_constant_override("separation", roundi((4.0 if stacked else 8.0) * pt))
@@ -2047,7 +2108,9 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 			en = en.get_slice("|", 1)
 		# An all-caps English word reads as a sentence-case gloss; a written answer keeps its case.
 		var gloss := en if en != en.to_upper() else en.substr(0, 1) + en.substr(1).to_lower()
-		var b := _chip(_card_buttons, pl, "" if pl == en else gloss)
+		var alternate := "" if pl == en else gloss
+		var b := _chip(_card_buttons, pl, alternate)
+		b.set_meta("card_words", PackedStringArray([pl, alternate]))
 		b.name = "button%d" % i
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): _press_card(i))
@@ -2060,11 +2123,18 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_mark()
 
 
+## Astra bug hunt 2026-12-07 C12, E20: relabel the live card without replacing it or its actions.
+func _label_card() -> void:
+	_card_title.text = Lang.pick(_card_title_words[0], _card_title_words[1])
+	_card_body.text = Lang.pick(_card_body_words[0], _card_body_words[1])
+
+
 ## PT-13 (2026-11-02): new words on a showing card's button `index` (a job card's GO counts down
 ## the seconds to the order's own start, so it no longer goes "without a tap" unexplained).
 func set_card_button(index: int, pl: String, en: String) -> void:
 	var b := _card_buttons.get_node_or_null("button%d" % index) as Button
 	if b != null and not b.is_queued_for_deletion():
+		b.set_meta("card_words", PackedStringArray([pl, en]))
 		_set_chip(b, pl, en)
 
 
@@ -2506,9 +2576,10 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 
 ## The running mission or race: where to, the clock, the distance, a hint, how much of the
 ## hold-still is done (0..1), and an optional badge (race position). Loop 2e: the hint in
-## Polish, `hint_en` under it in English.
+## Polish, `hint_en` under it in English. `chase` selects the race/chase message rules.
 func show_status(title: String, clock: String, distance: String, hint: String, progress: float, accent: Color,
-		badge := "", icons := {}, hint_en := "") -> void:
+		badge := "", icons := {}, hint_en := "", chase := false) -> void:
+	_status_chase = chase
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	hint = Lang.pick(hint, hint_en)
 	hint_en = ""
@@ -2659,7 +2730,11 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
-	_messages_tick(dt)
+	# Astra bug hunt 2026-12-07 C11: paused overlays cover the toast and its waiting messages.
+	var covered := get_tree().paused  # the pause owner holds the world under full-screen UI
+	_messages_tick(dt, covered)
+	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
+		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
 	# The drag's shift button took GAZ's place: the gas stays down while it is up.
 	if _gas_on_pill():
 		gas = true
@@ -2687,7 +2762,7 @@ func _frame(dt: float) -> void:
 		_abort_armed -= dt
 		if _abort_armed <= 0.0:
 			_arm_abort(0.0)
-	if _toast_left > 0.0:
+	if not covered and _toast_left > 0.0:
 		_toast_left -= dt
 		_toast_box.modulate.a = clampf(_toast_left / 0.6, 0.0, 1.0)
 		if _toast_left <= 0.0:
@@ -2770,15 +2845,64 @@ func add_speech(b: Control) -> void:
 
 
 ## The mission target as seen on screen (`at` in screen pixels); an arrow on the screen edge
-## points to it when it's off screen.
+## points to it when it's off screen. The road arrow (2026-12-03): the label's metres become the
+## road's while the guide has a route.
 func set_target(at: Vector2, label: String, colour: Color, show: bool) -> void:
 	colour = Access.tint(colour)  # colour-safe (access.gd)
+	if _road_arrow() and _guide_road_m >= 0.0:
+		var m := _label_metres.search_all(label)
+		if not m.is_empty():
+			var last: RegExMatch = m[m.size() - 1]
+			label = label.substr(0, last.get_start()) + "%d m" % roundi(_guide_road_m) + label.substr(last.get_end())
 	if show or _target_visible:
 		_overlay.queue_redraw()
 	_target_visible = show
 	_target_at = at
 	_target_label = label
 	_target_colour = colour
+
+
+## The slowest turn of the road arrow (rad/s): it swings, it never jumps (but for a new goal or a tow).
+const GUIDE_SLEW := PI
+## The road arrow on the route: its size and strength (the quiet look) against off it.
+const GUIDE_QUIET_SIZE := 0.72
+const GUIDE_QUIET_ALPHA := 0.55
+
+
+## The road arrow (target_route.gd, every frame): `dir` the guide's way on the screen (ok false: no
+## road route, the arrow points straight at the target), whether the car is on the route, the road
+## metres left (-1: none), the turn hint (side -1/+1, 0 none; the second turn's side; the street, ""
+## unnamed; the roundabout's exit, 0 none); `jump` turns the arrow at once (a new goal, a tow).
+func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, then: int, street: String, exit: int,
+		dt: float, jump := false) -> void:
+	var want := dir.angle()
+	if ok and (jump or not _guide_ok):
+		_guide_angle = want
+	elif ok:
+		_guide_angle = rotate_toward(_guide_angle, want, GUIDE_SLEW * dt)
+	_guide_ok = ok
+	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
+	_guide_road_m = road_m if ok else -1.0
+	_hint_side = side if ok else 0
+	_hint_then = then if ok else 0
+	_hint_street = street if ok else ""
+	_hint_exit = exit if ok else 0
+	if _target_visible:
+		_overlay.queue_redraw()
+
+
+## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
+## on the ground.
+func _road_arrow() -> bool:
+	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and not flying
+
+
+## Where the edge arrow points from the screen's middle: the guide's way (the road arrow), else the
+## target itself.
+func _aim(centre: Vector2) -> Vector2:
+	if _road_arrow():
+		return centre + Vector2.from_angle(_guide_angle) * 100000.0
+	return _target_at
 
 
 ## Touches on the buttons and cards belong to them, not to the stick.
@@ -3885,6 +4009,59 @@ func stick_active() -> bool:
 	return _stick_index != -1
 
 
+## The controls plan PR 2: a second finger waits as a maybe-pinch (`_pinch_wait`); once the span
+## between it and the steering thumb changes by PINCH_SPREAD, the steering thumb joins the pinch.
+func _drag_pinch_wait(drag: InputEventScreenDrag) -> void:
+	if _stick_index == -1 or not _free_touches.has(_pinch_wait):
+		_pinch_wait = -1
+		return
+	var other: Vector2 = drag.position if drag.index == _pinch_wait else _free_touches[_pinch_wait]
+	var thumb: Vector2 = drag.position if drag.index == _stick_index else _stick_point
+	if absf(other.distance_to(thumb) - _pinch_wait_span) < PINCH_SPREAD * pt:
+		return
+	_free_touches[_stick_index] = thumb
+	_free_touches[_pinch_wait] = other
+	_stick_index = -1
+	stick = Vector2.ZERO
+	_pinch_wait = -1
+	_pinch_distance = _pinch_span()
+	_twist_angle = _pinch_angle()
+	_twist = 0.0
+
+
+## The controls plan PR 2: whether `p` is close to GAZ, HAMULEC or the nitro (a thumb that missed them).
+func _near_pedals(p: Vector2) -> bool:
+	if flying or touch_off:
+		return false
+	var near := PEDAL_MISS * pt
+	return p.distance_to(_brake_centre()) < _brake_reach() + near or (scheme == CLASSIC and p.distance_to(_gas_centre()) < GAS_REACH * pt + near) \
+			or (nitro_owned and p.distance_to(_nitro_centre()) < NITRO_R * pt + near)
+
+
+## The steering strip: left / right only; its centre follows a thumb that runs past the end.
+func _strip_to(p: Vector2) -> void:
+	var radius := STICK_R * pt
+	var dx := p.x - _stick_origin.x
+	if absf(dx) > radius:
+		_stick_origin.x += signf(dx) * (absf(dx) - radius)
+	_stick_point = Vector2(p.x, _stick_origin.y)
+	stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+
+
+## The slider loop: whether `p` is on the hinted strip (its plate and STRIP_HINT_GRACE round it),
+## where a thumb steers from the strip's centre instead of from where it landed.
+func _on_strip_hint(p: Vector2) -> bool:
+	var o := _strip_hint_centre()
+	var g := STRIP_HINT_GRACE * pt
+	return absf(p.x - o.x) <= (STRIP_HINT_HALF.x * pt + g) and absf(p.y - o.y) <= (STRIP_HINT_HALF.y * pt + g)
+
+
+## The slider loop: the knob's radius (pt) `ms` after the thumb came down: STRIP_KNOB_REST growing
+## to STRIP_KNOB_HELD over STRIP_KNOB_GROW ms (eased), so the press shows.
+static func strip_knob_r(ms: float) -> float:
+	return lerpf(STRIP_KNOB_REST, STRIP_KNOB_HELD, smoothstep(0.0, STRIP_KNOB_GROW, ms))
+
+
 ## Loop 2a, for screenshots and replays (--stick=x,y --pedal=gas|brake): hold the stick at a
 ## deflection with its centre at `origin` (screen pixels), and a pedal.
 func hold_stick(origin: Vector2, v: Vector2) -> void:
@@ -3932,7 +4109,9 @@ func release_all() -> void:
 	_climb_index = -1
 	climb = 0.0
 	_free_touches.clear()
+	_pinch_wait = -1
 	_taps.clear()
+	_map_tap.clear()
 	_pad.queue_redraw()
 
 
@@ -4030,7 +4209,8 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 	if away:
 		return
-	if settings_open() or full_map_open():
+	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
+	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -4072,19 +4252,32 @@ func _input(event: InputEvent) -> void:
 				_stick_origin = touch.position
 				_stick_point = touch.position
 				stick = Vector2.ZERO
+				_stick_down_ms = Time.get_ticks_msec()
+				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
+					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
+					# a thumb that lands on the hinted strip steers from the strip's own centre,
+					# so a touch on its arrow steers that way at once (before, the strip centred
+					# under the thumb wherever it landed, so a tap on an arrow steered zero).
+					_stick_origin = Vector2(_strip_hint_centre().x, touch.position.y)
+					_strip_to(touch.position)
 			elif touch.position.y > _row_bottom():
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
 				# is a pinch (the first finger always took the stick, so a pinch on the left half
 				# drove the car instead of zooming).
-				if _stick_index != -1 and stick.length() < PINCH_STICK:
-					_free_touches[_stick_index] = _stick_point
-					_stick_index = -1
-					stick = Vector2.ZERO
+				# The controls plan PR 2 (Astra 2026-12-05): a right thumb that just misses GAZ used to
+				# take the steering thumb into a pinch at once (the player had to lift and touch again).
+				# Now the steering thumb turns into a pinch only once the two fingers really spread or
+				# close by PINCH_SPREAD (`_drag_pinch_wait`), and never for a finger near the pedals.
+				if _stick_index != -1 and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
+					_pinch_wait = touch.index
+					_pinch_wait_span = touch.position.distance_to(_stick_point)
 				_free_touches[touch.index] = touch.position
 				_pinch_distance = _pinch_span()
 				_twist_angle = _pinch_angle()
 				_twist = 0.0
 		else:
+			if touch.index == _pinch_wait or touch.index == _stick_index:
+				_pinch_wait = -1
 			if touch.index == _stick_index:
 				_stick_index = -1
 				stick = Vector2.ZERO
@@ -4116,6 +4309,8 @@ func _input(event: InputEvent) -> void:
 		var drag := event as InputEventScreenDrag
 		if _taps.has(drag.index) and drag.position.distance_to(_taps[drag.index][0]) > 10.0 * pt:
 			_taps.erase(drag.index)  # a drag (steering, a pinch), not a tap
+		if _pinch_wait != -1 and (drag.index == _pinch_wait or drag.index == _stick_index):
+			_drag_pinch_wait(drag)
 		if _free_touches.has(drag.index):
 			_free_touches[drag.index] = drag.position
 			var span := _pinch_span()
@@ -4135,12 +4330,7 @@ func _input(event: InputEvent) -> void:
 			var radius := STICK_R * pt
 			var d := drag.position - _stick_origin
 			if scheme == CLASSIC and not flying:
-				# The steering strip: left / right only; its centre follows a thumb that runs past the end.
-				d.y = 0.0
-				if absf(d.x) > radius:
-					_stick_origin.x += signf(d.x) * (absf(d.x) - radius)
-				_stick_point = Vector2(drag.position.x, _stick_origin.y)
-				stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+				_strip_to(drag.position)
 			else:
 				if d.length() > radius:
 					_stick_origin += d.normalized() * (d.length() - radius)
@@ -4278,7 +4468,8 @@ func finger_shown() -> bool:
 	return _finger
 
 
-## The ghost finger's two-line hint for the scheme and input now: {"lines", "at" (the first
+## The ghost finger's hint for the scheme and input now, in the chosen language (the second line
+## stays empty, lang.gd `pair`): {"lines", "at" (the first
 ## line's baseline), "w"}; both _draw_finger and _draw_finger_classic draw it from here.
 func _finger_hint() -> Dictionary:
 	var font := ThemeDB.fallback_font
@@ -4299,6 +4490,8 @@ func _finger_hint() -> Dictionary:
 			lines = ["Lewa gałka: wskaż, dokąd jechać", "Left stick: point the way"]
 		elif touch_off:
 			lines = ["W A S D albo strzałki: jazda", "W A S D or the arrow keys to drive"]
+	# 2026-12-07: one language (lang.gd); the first screen of a first start had shown both.
+	lines = [Lang.pick(lines[0], lines[1]), ""]
 	var w := maxf(font.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_string_size(lines[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x)
 	var at: Vector2
 	if _arrows_on():
@@ -4568,15 +4761,7 @@ func _draw_pad() -> void:
 	if touch_off:
 		return  # desktop: --no-touch, nothing below is drawn
 	if _stick_index != -1 and scheme == CLASSIC and not flying:
-		# The steering strip on its plate: arrows at the ends and the thumb's knob.
-		var half := STICK_R * pt
-		var o := _stick_origin
-		_strip_plate.set_corner_radius_all(roundi(16.0 * pt))
-		_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(half + 16.0 * pt, 16.0 * pt), Vector2(half * 2.0 + 32.0 * pt, 32.0 * pt)))
-		for side in [-1.0, 1.0]:
-			var tip := o + Vector2(side * (half + 8.0 * pt), 0)
-			_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7, -5.5) * pt, tip + Vector2(-side * 7, 5.5) * pt]), SUB)
-		_pad.draw_circle(_stick_point, 13.0 * pt, INK)
+		_draw_strip_held()
 	elif _stick_index != -1:
 		_pad.draw_circle(_stick_origin, STICK_R * pt, Color(CARD_BG, 0.72))
 		_pad.draw_arc(_stick_origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
@@ -4606,15 +4791,44 @@ func _draw_pad() -> void:
 		_draw_nitro(_nitro_centre(), nitro_held)
 
 
-## Where the steering strip lives, on a small plate, until a thumb comes down.
+## Where the steering strip lives, on a small plate, until a thumb comes down: the line, the
+## arrows at its ends and the knob resting in the middle (the slider loop).
 func _draw_strip_hint() -> void:
 	var o := _strip_hint_centre()
 	_strip_plate.set_corner_radius_all(roundi(12.0 * pt))
-	_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(52, 12) * pt, Vector2(104, 24) * pt))
+	_pad.draw_style_box(_strip_plate, Rect2(o - STRIP_HINT_HALF * pt, STRIP_HINT_HALF * 2.0 * pt))
 	_pad.draw_line(o - Vector2(30, 0) * pt, o + Vector2(30, 0) * pt, SUB, 1.6 * pt)
 	for side in [-1.0, 1.0]:
 		var tip := o + Vector2(side * 44, 0) * pt
 		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.5, -6) * pt, tip + Vector2(-side * 7.5, 6) * pt]), INK)
+	_draw_knob(o, STRIP_KNOB_REST * pt, false)
+
+
+## The slider loop: the strip under a thumb: its plate, the centre mark, the bar from the centre to
+## the knob in the accent (how much the car is told to steer), the arrow it steers towards lit,
+## and the knob, grown and lit.
+func _draw_strip_held() -> void:
+	var half := STICK_R * pt
+	var o := _stick_origin
+	_strip_plate.set_corner_radius_all(roundi(16.0 * pt))
+	_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(half + 16.0 * pt, 16.0 * pt), Vector2(half * 2.0 + 32.0 * pt, 32.0 * pt)))
+	_pad.draw_line(o - Vector2(half, 0), o + Vector2(half, 0), Color(SUB, 0.6), 1.6 * pt)
+	_pad.draw_line(o - Vector2(0, 7.0 * pt), o + Vector2(0, 7.0 * pt), SUB, 1.6 * pt)
+	var amount := stick.x
+	if absf(amount) > 0.0:
+		_pad.draw_line(o, Vector2(_stick_point.x, o.y), ACCENT, STRIP_BAR * pt)
+	for side: float in [-1.0, 1.0]:
+		var tip := o + Vector2(side * (half + 8.0 * pt), 0)
+		var lit: bool = amount * side >= STRIP_LIT
+		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7, -5.5) * pt, tip + Vector2(-side * 7, 5.5) * pt]),
+				ACCENT if lit else SUB)
+	_draw_knob(_stick_point, strip_knob_r(float(Time.get_ticks_msec() - _stick_down_ms)) * pt, true)
+
+
+## The strip's knob: a dark rim, then the accent (held) or the ink (resting).
+func _draw_knob(c: Vector2, r: float, held: bool) -> void:
+	_pad.draw_circle(c, r + 1.5 * pt, Color(OUTLINE, 0.55))
+	_pad.draw_circle(c, r, ACCENT if held else INK)
 
 
 ## F 2026-11-13: the arrows layout's steering: two see-through round arrows bottom left, in fixed
@@ -4646,7 +4860,10 @@ func _draw_pedals() -> void:
 	var bc := _brake_centre()
 	var br := ARROWS_BRAKE_R * pt
 	_pedal_plate(Rect2(bc - Vector2(br, br * 0.8), Vector2(br * 2.0, br * 1.6)), brake, 3)
-	_pad_words(bc + Vector2(0, 2.0 * pt), br, "HAMULEC", "brake")
+	if reversing:
+		_pad_words(bc + Vector2(0, 2.0 * pt), br, "WSTECZ", "reverse")
+	else:
+		_pad_words(bc + Vector2(0, 2.0 * pt), br, "HAMULEC", "brake")
 	if nitro_owned:
 		_draw_nitro(_nitro_centre(), nitro_held)
 	if not _gas_on_pill():
@@ -4800,14 +5017,80 @@ func _draw_target() -> void:
 	var tip: Vector2 = e["tip"]
 	var dir: Vector2 = e["dir"]
 	var side := Vector2(-dir.y, dir.x)
-	var a := EDGE_ARROW * pt
-	o.draw_colored_polygon(PackedVector2Array([tip + dir * 2.5 * pt, tip - dir * (a + 2.5 * pt) + side * (a * 0.7 + 2.0 * pt),
-			tip - dir * (a + 2.5 * pt) - side * (a * 0.7 + 2.0 * pt)]), OUTLINE)
-	o.draw_colored_polygon(PackedVector2Array([tip, tip - dir * a + side * a * 0.6, tip - dir * a - side * a * 0.6]), _target_colour)
+	# The road arrow's quiet look (2026-12-03): smaller and dimmer while the car is on the route.
+	var quiet := _guide_quiet if _road_arrow() else 0.0
+	var a := EDGE_ARROW * pt * lerpf(1.0, GUIDE_QUIET_SIZE, quiet)
+	var fade := lerpf(1.0, GUIDE_QUIET_ALPHA, quiet)
+	var ink := Color(OUTLINE, OUTLINE.a * fade)
+	var tint := Color(_target_colour, _target_colour.a * fade)
+	# The road arrow is slimmer (its way, not its place on the edge, is what it says: a near
+	# equilateral triangle read as pointing down at the top edge, 2026-12-03 shots).
+	var wide := 0.42 if _road_arrow() else 0.6
+	var tail := a * (1.3 if _road_arrow() else 1.0)
+	o.draw_colored_polygon(PackedVector2Array([tip + dir * 2.5 * pt, tip - dir * (tail + 2.5 * pt) + side * (a * (wide + 0.1) + 2.0 * pt),
+			tip - dir * (tail + 2.5 * pt) - side * (a * (wide + 0.1) + 2.0 * pt)]), ink)
+	o.draw_colored_polygon(PackedVector2Array([tip, tip - dir * tail + side * a * wide, tip - dir * tail - side * a * wide]), tint)
 	var label: Rect2 = e["label"]
 	var at := Vector2(label.position.x, label.get_center().y + fs * 0.35)
-	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _target_colour)
+	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
+	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
+	_draw_turn_hint(label, inside)
+
+
+## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
+## junction, the next street's name (a second turn close behind adds "potem →"; a roundabout "zjazd 2");
+## none for an unnamed road. Gone after the turn and while off the route (target_route.gd).
+func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
+	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
+		return
+	var o := _overlay
+	var font := ThemeDB.fallback_font
+	var fs := _px(T_SUB)
+	var outline := _px(2.5)
+	var words := _hint_street
+	if _hint_exit > 0:
+		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit + ("  " + _hint_street if _hint_street != "" else "")
+	var then_word := Lang.pick("potem", "then") if _hint_then != 0 else ""
+	var g := float(fs) * 0.8  # a chevron's size
+	var gap := 4.0 * pt
+	# No first chevron: the edge arrow above already points into the turn (F 2026-12-03: "two arrows?").
+	var w := (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
+			+ font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var y := label.end.y + 4.0 * pt + fs
+	if y > inside.end.y:
+		y = label.position.y - 6.0 * pt
+	var x := clampf(label.get_center().x - w * 0.5, inside.position.x, maxf(inside.position.x, inside.end.x - w))
+	var mid := y - float(fs) * 0.35
+	if then_word != "":
+		o.draw_string_outline(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
+		o.draw_string(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		x += font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap
+		x = _hint_chevron(Vector2(x, mid), g, _hint_then) + gap
+	if words != "":
+		o.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
+		o.draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+
+
+## One drawn turn chevron (the font may have no arrows) at `left` (its left end's middle), `g` wide,
+## pointing left (-1) or right (+1); 0 draws a small dot (a roundabout's exit going straight on).
+## Returns where it ends.
+func _hint_chevron(left: Vector2, g: float, side: int) -> float:
+	var o := _overlay
+	var c := left + Vector2(g * 0.5, 0)
+	if side == 0:
+		o.draw_circle(c, g * 0.3, OUTLINE)
+		o.draw_circle(c, g * 0.2, _target_colour)
+		return left.x + g
+	var d := Vector2(float(side), 0)
+	var n := Vector2(0, 1)
+	var pts := PackedVector2Array([c + d * g * 0.5, c - d * g * 0.5 + n * g * 0.45, c - d * g * 0.5 - n * g * 0.45])
+	var cen := (pts[0] + pts[1] + pts[2]) / 3.0
+	var rim := PackedVector2Array()
+	for p in pts:
+		rim.append(cen + (p - cen) * 1.4)
+	o.draw_colored_polygon(rim, OUTLINE)
+	o.draw_colored_polygon(pts, _target_colour)
+	return left.x + g
 
 
 ## The edge arrow's length (points).
@@ -4831,8 +5114,10 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
+	if Access.arrow == Access.ARROW_OFF:
+		return {}  # Settings → Kierunek: Wył. (the pointer over a target on screen stays)
 	var centre := inside.get_center()
-	var d := _target_at - centre
+	var d := _aim(centre) - centre
 	if d.length() < 1.0:
 		return {}
 	var fs := _px(T_BODY)
@@ -4842,7 +5127,7 @@ func edge_pointer() -> Dictionary:
 	# Scale the line from the centre so it ends on the inset screen edge.
 	var t := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
 	var tip := _edge_spot(centre + d * t, inside, w, h, a)
-	var dir := (_target_at - tip).normalized()
+	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return {"tip": tip, "dir": dir, "label": Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))}
 
@@ -4876,7 +5161,7 @@ func _blocks(banner_only: bool) -> Array[Rect2]:
 
 ## The box the edge arrow and its distance take, for the arrow's tip at `tip`.
 func _edge_box(tip: Vector2, w: float, h: float, a: float) -> Rect2:
-	var dir := (_target_at - tip).normalized()
+	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)).merge(Rect2(tip, Vector2.ZERO).grow(a + 3.0 * pt))
 
@@ -5418,11 +5703,12 @@ func radio_touched() -> void:
 
 
 ## The context now (messages.gd): a scripted moment (`hush`), a chase (the police after the car or
-## searching, a race's position badge, the countdown banner), a quest (the status card, `quest_on`).
+## searching, an active race, the countdown banner), a quest (the status card, `quest_on`).
 func context_now() -> int:
 	var status := bool(_wants.get(_status, false))
+	# Astra bug hunt 2026-12-07 C17: progress badges do not silence notebook finds.
 	var chase := _koguty_mode == 1 or _koguty_mode == 2 or bool(_wants.get(_banner, false)) \
-			or (status and _status_badge.text != "")
+			or (status and _status_chase)
 	return Messages.context_of(status or _quest_now, chase, hush)
 
 
@@ -5437,14 +5723,17 @@ func _decide(channel: String, priority: int) -> int:
 var _ctx_seen := Messages.FREE
 
 
-func _messages_tick(dt: float) -> void:
+func _messages_tick(dt: float, covered := false) -> void:
 	_quest_poll -= dt
 	if _quest_poll <= 0.0:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
-	messages.tick(dt, context_now())
+	messages.tick(0.0 if covered else dt, context_now())
+	if _kmh > 3.0 and not covered:
+		messages.driven += dt
 	if chatter != null:
 		chatter.context = messages.context
+		chatter.new_player = messages.new_player_quiet()
 	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
 	# the same frame), so a change read from it alone was often missed and the host talked on.
 	var was := _ctx_seen
@@ -5452,17 +5741,18 @@ func _messages_tick(dt: float) -> void:
 	if messages.context > was and messages.context != Messages.FREE \
 			and Time.get_ticks_msec() - _radio_touch_ms >= RADIO_OWN_MS:
 		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
-	var item := messages.next_ready()
-	if not item.is_empty() and String(item["channel"]) == "note":
-		var a: Array = item["args"]
-		_show_note_now(a[0], a[1], a[2])
-	elif not item.is_empty() and String(item["channel"]) == "find":
-		toast(item["args"][0], item["args"][1])
-	if _toast_left > 0.0:
-		_toast_age += dt
-	elif not _toast_wait.is_empty():
-		var w: Array = _toast_wait.pop_front()
-		_toast_now(w[0], w[1])
+	if not covered:
+		var item := messages.next_ready()
+		if not item.is_empty() and String(item["channel"]) == "note":
+			var a: Array = item["args"]
+			_show_note_now(a[0], a[1], a[2])
+		elif not item.is_empty() and String(item["channel"]) == "find":
+			toast(item["args"][0], item["args"][1])
+		if _toast_left > 0.0:
+			_toast_age += dt
+		elif not _toast_wait.is_empty():
+			var w: Array = _toast_wait.pop_front()
+			_toast_now(w[0], w[1])
 	if _hint_left > 0.0 and bool(_wants.get(_status, false)):
 		_hint_left -= dt
 		if _hint_left <= 0.0 and _status_hint.visible:

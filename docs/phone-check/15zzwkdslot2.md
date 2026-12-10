@@ -1,2 +1,0 @@
-part: 5
-| 15zzwkdslot2 | On the iPhone and the Samsung A56, before the next store build: start at the Varso car park (`--at=-1700,735` or drive there), open the BENCH card, stand 20 s, then drive along the WKD slot to Plac Starynkiewicza | the frame and memory hold near the street's usual: sector s_-4_1 is 19 % heavier in bytes (the slot's cut, recorded on purpose, no new draw calls); note the frame time and memory from BENCH | Varso WKD slot sector weight (#1289, audit exception) |

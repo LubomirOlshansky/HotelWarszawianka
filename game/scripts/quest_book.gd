@@ -53,7 +53,8 @@ const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
 const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
-		"trend": "trend", "mlask": "trend", "drop": "trend", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
+		# Astra bug hunt 2026-12-07 A19: saved trend payouts do not identify the job played.
+		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
@@ -73,6 +74,8 @@ const GOLD_KEY := "qgold_"
 ## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
 ## calls back early to finish it.
 const RUN_KEY := "qrun_"
+## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
+const RUN_REPLAY := 2
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel",
@@ -140,20 +143,25 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 
 
 ## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
-## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd).
+## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd). A chapter already done
+## is a replay the player chose from QUESTS: its mark says so (RUN_REPLAY), so a replay cut short by
+## a closed app resumes too (Astra #17, rule 3), while an older stray mark on a done chapter does not.
 static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
 	if not resumable(id) or intro.has(RUN_KEY + id) == on:
 		return false
 	if on:
-		intro[RUN_KEY + id] = 1
+		intro[RUN_KEY + id] = RUN_REPLAY if is_done(intro, id) else 1
 	else:
 		intro.erase(RUN_KEY + id)
 	return true
 
 
-## Chapter `id`'s last run was cut short by a closed app: its mark survived and it is not done.
+## Chapter `id`'s last run was cut short by a closed app: its mark survived, and it is not done or
+## the run was a replay of a done chapter (Astra #17: a chosen replay resumes as a first run does).
 static func cut_short(intro: Dictionary, id: String) -> bool:
-	return resumable(id) and intro.has(RUN_KEY + id) and not intro.has(DONE_KEY + id)
+	if not resumable(id) or not intro.has(RUN_KEY + id):
+		return false
+	return not intro.has(DONE_KEY + id) or int(intro[RUN_KEY + id]) == RUN_REPLAY
 
 
 ## A story chapter after the opening (story_arc.gd: number 2 to 6).
@@ -193,7 +201,8 @@ static func mark_result(intro: Dictionary, id: String, gold: bool) -> bool:
 static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 	for d: Dictionary in defs:
 		if str(d.get("id", "")) == id:
-			intro[NEW_KEY + id] = 1
+			if not is_done(intro, id):  # a declined replay of a finished one is not new (Astra #35)
+				intro[NEW_KEY + id] = 1
 			return fmt("invite_later", [[str(d.get("pl", id)), str(d.get("en", id))]])
 	return []
 
@@ -607,10 +616,9 @@ static func _collection(f: Dictionary) -> Array:
 		it["sub"] = v
 		it["done"] = int(n[0]) >= int(n[1])
 		it["facts"] = [[words("f_found"), v]]
-		# Settings redesign step 2 (F 2026-11-23): the notebook (MOJA WARSZAWA) left the settings tabs;
-		# its places and tapes open it from here (full_map.gd `notebook`, at the tapes' chapter).
-		if key != "syrenki":
+		# Astra bug hunt 2026-12-07 A18: the notebook's Tape chapter covers Warsaw history.
+		if key == "places":
 			it["buttons"].append({"key": "notebook", "words": words("b_notebook"), "gold": true,
-					"entry": {"id": "col_" + key, "target": "tape" if key == "tapes" else ""}})
+					"entry": {"id": "col_places", "target": ""}})
 		out.append(it)
 	return out

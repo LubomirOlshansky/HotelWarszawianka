@@ -111,6 +111,9 @@ func add_sector(root: Node3D) -> void:
 func _add_tile(key: Vector2i, node: MultiMeshInstance3D, meta: Dictionary) -> bool:
 	if node.multimesh == null or node.multimesh.instance_count == 0:
 		return false
+	# Astra bug hunt 2026-12-07 D10: repeated ready signals must keep the original baked buffer.
+	if _tiles.has(key) and is_same(_tiles[key]["node"], node):
+		return false
 	var tile := {"key": key, "node": node, "meta": meta, "baked": PackedFloat32Array(), "stride": 0, "asked": false,
 			"pending": []}
 	_tiles[key] = tile

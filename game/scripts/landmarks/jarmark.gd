@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/kladka.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Jarmark Warszawski 2026, the Christmas market at the foot of the Palace (F, 2026-11-20: "make it
 ## 10 over 10, like for the best trailer", by day and by night). One link of landmarks.gd's base
 ## chain (TD-10): it uses this file, common.gd and the facade kit, never another area. Refs (never
@@ -31,9 +31,6 @@ extends "res://scripts/landmarks/kladka.gd"
 ## The real market's object kit (shutters, flaps, plank grooves, multicolour bulbs on every chalet).
 const JmKit := preload("res://scripts/landmarks/jarmark_kit.gd")
 
-const JM_O := Vector2(-1022.4, 100.15)
-const JM_AXIS := Vector2(0.3445, 0.9388)
-
 const JM_WHITE := Color("#f2f0ea")
 const JM_TRIM := Color("#2a2b2f")
 const JM_ROOF := Color("#323438")
@@ -52,85 +49,6 @@ const JM_ASPHALT := Color("#56585c")
 const JM_WIRE := Color("#2b2c2f")
 const JM_RAINBOW := [Color("#e8333a"), Color("#f08a24"), Color("#f2d230"), Color("#4cc35a"), Color("#2fa8e0"),
 		Color("#3a5be0"), Color("#9a4ad8")]
-
-## Hut kinds: white with black trim, white half-timbered (black frame and cross braces), red, the
-## small dark food stall with a yellow roof, the big white chalet (a double stand on the map).
-enum Hut { WHITE, TIMBER, RED, FOOD, BIG }
-
-## Every chalet of the official map, [u, v, quarter (front turned from -v: 0 faces -v, 2 faces +v,
-## 1 faces +u, 3 faces -u), kind (-1 mixed)], row by row (the map's domek numbers in the comments).
-## Made from objects.json by a small script (refs/jarmark-2026/official-map; the scratch script
-## geo.py + gen.py of 2026-11-21): each hut's box bottom through the homography, half a hut back
-## from its front edge; snapped to its row's median v (a column's median u) so the rows run straight
-## along the street; a map width over 46 px (two stands in one) a BIG; fronts so that rows face each
-## other across the aisles. Moved off what stands there: domki 86-90 1.8 m south of the metro tube,
-## 91-94 1.5 m off the vent box, 71 into its row's gap; 126 dropped (inside the tree's bench ring).
-const JM_HUT_LIST := [
-	# Main market, the Palace side to the street. R1 (domki 1, 3-9) behind the stage's plaza.
-	[249.0, 85.5, 0, -1], [245.0, 85.5, 0, -1], [241.1, 85.5, 0, -1], [237.3, 85.5, 0, -1], [233.6, 85.5, 0, -1],
-	[229.6, 85.5, 0, -1], [225.8, 85.5, 0, -1], [219.9, 85.5, 0, -1],
-	# R2 (2, 10-23) facing the stage's plaza.
-	[159.4, 75.0, 2, -1], [151.1, 75.0, 2, Hut.BIG], [165.3, 75.0, 2, -1], [169.2, 75.0, 2, -1],
-	[173.4, 75.0, 2, -1], [177.3, 75.0, 2, -1], [181.4, 75.0, 2, -1], [185.4, 75.0, 2, -1], [196.9, 75.0, 2, -1],
-	[200.8, 75.0, 2, -1], [204.8, 75.0, 2, -1], [208.5, 75.0, 2, -1], [212.2, 75.0, 2, -1], [216.1, 75.0, 2, -1],
-	[221.6, 75.0, 2, -1],
-	# R3 (25-43, 186-187) and R4 (45-60) face each other; R3b (24) faces R1 beside Santa's house.
-	[249.6, 67.0, 0, -1], [245.6, 67.0, 0, -1], [241.7, 67.0, 0, -1], [237.8, 67.0, 0, -1], [234.1, 67.0, 0, -1],
-	[230.0, 67.0, 0, -1], [216.3, 67.0, 0, -1], [211.9, 67.0, 0, -1], [206.6, 67.0, 0, Hut.BIG],
-	[201.4, 67.0, 0, -1], [197.1, 67.0, 0, -1], [193.7, 67.0, 0, -1], [188.1, 67.0, 0, -1], [184.4, 67.0, 0, -1],
-	[179.3, 67.0, 0, -1], [174.9, 67.0, 0, -1], [170.2, 67.0, 0, -1], [165.7, 67.0, 0, -1], [148.9, 67.0, 0, -1],
-	[152.4, 67.0, 0, -1],
-	[237.8, 72.0, 2, Hut.BIG],
-	[165.8, 53.5, 2, -1], [170.7, 53.5, 2, -1], [175.1, 53.5, 2, -1], [181.3, 53.5, 2, Hut.BIG],
-	[186.5, 53.5, 2, -1], [197.0, 53.5, 2, Hut.BIG], [201.6, 53.5, 2, -1], [205.7, 53.5, 2, -1],
-	[209.6, 53.5, 2, -1], [222.9, 53.5, 2, -1], [227.2, 53.5, 2, -1], [232.8, 53.5, 2, Hut.BIG],
-	[239.8, 53.5, 2, Hut.BIG], [248.9, 53.5, 2, Hut.BIG],
-	# R5 (30a, 61-78) and R6 (79-85, 85a-d, 69).
-	[162.1, 46.5, 0, -1], [225.8, 46.5, 0, -1], [222.3, 46.5, 0, -1], [217.0, 46.5, 0, -1], [213.4, 46.5, 0, -1],
-	[209.4, 46.5, 0, -1], [204.4, 46.5, 0, Hut.BIG], [199.4, 46.5, 0, -1], [194.2, 46.5, 0, -1],
-	[190.8, 46.5, 0, -1], [187.3, 46.5, 0, -1], [182.1, 46.5, 0, Hut.BIG], [177.1, 46.5, 0, -1],
-	[173.4, 46.5, 0, -1], [169.6, 46.5, 0, -1], [165.5, 46.5, 0, -1],
-	[167.3, 33.0, 2, -1], [171.3, 33.0, 2, -1], [176.5, 33.0, 2, Hut.BIG], [181.3, 33.0, 2, -1],
-	[185.6, 33.0, 2, -1], [189.2, 33.0, 2, -1],
-	[203.2, 35.5, 2, -1], [208.5, 35.5, 2, -1], [221.7, 35.5, 2, -1], [225.7, 35.5, 2, -1], [229.0, 35.5, 2, -1],
-	# R7 (95-96), R8 (97-100), R8b (91-94), R8c (86-90) and R9 (101-102) round the tree's north aisle.
-	[195.3, 28.5, 0, -1], [189.6, 28.5, 0, -1],
-	[179.2, 25.0, 0, -1], [174.8, 25.0, 0, -1], [170.5, 25.0, 0, -1], [165.9, 25.0, 0, -1],
-	[209.2, 22.0, 0, Hut.BIG], [203.8, 22.0, 0, -1], [198.3, 22.0, 0, Hut.BIG],
-	[245.5, 21.5, 0, -1], [241.8, 21.5, 0, -1], [237.8, 21.5, 0, -1], [233.9, 21.5, 0, -1], [230.5, 21.5, 0, -1],
-	[174.8, 16.5, 2, -1], [179.2, 16.5, 2, -1],
-	# The yellow-roofed food stalls between the tree and the kurant: R10 (123-125), R11 (127-129), 122.
-	[220.3, 11.0, 2, Hut.FOOD], [215.1, 11.0, 2, Hut.FOOD], [210.4, 11.0, 2, Hut.FOOD],
-	[210.3, 6.5, 0, Hut.FOOD], [215.4, 6.5, 0, Hut.FOOD], [220.2, 6.5, 0, Hut.FOOD],
-	[230.1, 5.0, 0, Hut.FOOD],
-	# The two short columns: C1 (103-105) facing the tree, C2 (119-121) facing the kurant.
-	[182.0, 12.4, 1, -1], [182.0, 7.4, 1, -1], [182.0, 2.6, 1, -1],
-	[255.0, 1.8, 3, -1], [255.0, 7.5, 3, -1], [255.0, 10.9, 3, -1],
-	# R12 (106-118): the row along the street fence, facing in.
-	[185.7, -5.0, 2, -1], [190.2, -5.0, 2, -1], [195.0, -5.0, 2, -1], [199.5, -5.0, 2, -1], [204.8, -5.0, 2, -1],
-	[216.4, -5.0, 2, -1], [221.1, -5.0, 2, -1], [235.0, -5.0, 2, -1], [230.8, -5.0, 2, -1], [239.2, -5.0, 2, -1],
-	[243.2, -5.0, 2, -1], [246.8, -5.0, 2, -1], [251.3, -5.0, 2, -1],
-	# Plac Centralny: P1 (130-134, 139, 182-183) and P2 (135-141) by the Venetian carousel.
-	[115.4, 133.0, 0, -1], [110.4, 133.0, 0, -1], [105.4, 133.0, 0, -1], [94.7, 133.0, 0, -1],
-	[99.8, 133.0, 0, -1], [79.9, 133.0, 0, -1], [74.2, 133.0, 0, -1],
-	[126.6, 117.0, 2, -1], [121.8, 117.0, 2, -1], [111.7, 117.0, 2, -1], [106.8, 117.0, 2, -1],
-	[102.1, 117.0, 2, -1], [96.6, 117.0, 2, -1],
-	# The promenade: PC1 (164-172) and PC2 (173-181) back to back, PC3 (142-147) facing PC2.
-	[82.0, 49.5, 3, -1], [82.0, 55.6, 3, -1], [82.0, 62.1, 3, -1], [82.0, 68.2, 3, -1], [82.0, 74.6, 3, -1],
-	[82.0, 81.2, 3, -1], [82.0, 88.1, 3, -1], [82.0, 94.8, 3, -1],
-	[86.5, 49.2, 1, -1], [86.5, 55.4, 1, -1], [86.5, 61.8, 1, -1], [86.5, 68.1, 1, -1], [86.5, 74.5, 1, -1],
-	[86.5, 81.0, 1, -1], [86.5, 87.7, 1, -1], [86.5, 94.6, 1, -1],
-	[94.5, 75.1, 3, -1], [94.5, 69.4, 3, -1], [94.5, 63.5, 3, -1], [94.5, 57.7, 3, -1], [94.5, 52.2, 3, -1],
-	[94.5, 46.3, 3, -1],
-	# P3 (148-151) facing the teacups; P4 (158-163) and P5 (152-157) back to back along the museum's
-	# south wall (F's photos on site, 2026-11-22: the rows stand beside the wall, a planted walk between;
-	# moved 12 m along and 3 m in from the map's spot).
-	[99.3, 44.0, 0, -1], [104.3, 44.0, 0, -1], [108.4, 44.0, 0, -1], [113.4, 44.0, 0, -1],
-	[41.3, 39.5, 2, -1], [46.1, 39.5, 2, -1], [51.1, 39.5, 2, -1], [55.9, 39.5, 2, -1], [60.9, 39.5, 2, -1],
-	[65.8, 39.5, 2, -1],
-	[64.8, 35.0, 0, -1], [60.3, 35.0, 0, -1], [55.6, 35.0, 0, -1], [50.7, 35.0, 0, -1], [45.8, 35.0, 0, -1],
-	[40.8, 35.0, 0, -1],
-]
 
 ## Every other object of the official map at its georeferenced spot (u, v): the box's bottom through
 ## the homography, a ride's radius back. Placeholder anchors for the kit's new models
@@ -330,54 +248,21 @@ const JM_ANCHORS := {
 	"led-angel-9-3a": ["led_figure", 83.5, 31.3, 2, 1],
 	"led-angel-9-3b": ["led_figure", 83.5, 35.1, 0, 1],
 }
-
-## The rides and the big pieces (from JM_PLAN, nudged where the map's 1-5 m error put them on huts).
-const JM_TREE := Vector2(197.0, 9.5)
-const JM_CAROUSEL := Vector2(134.8, 124.4)
-const JM_TOWER := Vector2(137.7, 63.2)
-## The teacups stand 3 m along and 2 m in from the map's spot (101.3, 25.8): there the ride's platform
-## and the WESOŁYCH ŚWIĄT sign's rail left a 3.6 m funnel where a car crossing the plaza got pinned
-## for a minute (Autopilot PT-60, 2026-11-26); now the gap is about 7 m.
-const JM_TEACUPS := Vector2(104.3, 27.8)
-## The tree is the tree carousel (the map's karuzela-choinka): its bauble cars go round its foot.
-const JM_TREE_RIDE := JM_TREE
-const JM_SANTA := Vector2(246.6, 71.5)
-## The kurant, the tiered Christmas pyramid (pyramid-real.png, the drone's frames): until the kit's
-## model stands here, the red hexagonal bar is its stand-in.
-const JM_KURANT := Vector2(243.4, 7.2)
 const JM_HEXBAR := JM_KURANT
 ## The south gate's sign and GRZANIEC booth (F's drone img4); the LED hat stands 16 m towards the
 ## street from it. Strings and figures keep clear of both.
 const JM_SOUTH_GATE := Vector2(258.5, 66.0)
-## The castle stage (the map's p1-k, Zamek Krakus) and the red food-zone pavilion beside it.
-const JM_STAGE := Vector2(205.6, 88.0)
-const JM_FOODZONE := Vector2(192.5, 88.5)
 ## The mast the drone frame shows strings fanning from, between the tree and the kurant.
 const JM_FAN := Vector2(214.0, 1.6)
-## The main market's part of the crowds (crowds.gd: 0 from here on along u, 1 Plac Centralny).
-const JM_SPLIT_U := 147.0
-
-## The strings of bulbs zig-zagging over the aisles: [u0, u1, v_a, v_b, step along u] (v_a, v_b the
-## two rows' fronts).
-const JM_STRINGS := [[221.0, 250.0, 76.8, 84.0, 5.0], [151.0, 219.0, 76.8, 82.0, 6.0],
-		[150.0, 250.0, 55.2, 65.4, 6.0], [163.0, 190.0, 34.6, 45.0, 6.0], [200.0, 230.0, 37.2, 45.0, 6.0],
-		[166.0, 186.0, 17.8, 23.4, 5.0], [209.0, 232.0, 12.4, 17.8, 5.0], [96.0, 127.0, 118.6, 131.4, 6.0],
-		[41.0, 80.0, 23.0, 33.4, 6.0]]
 ## Straight strings along v down the cross aisles: [u, v0, v1].
 const JM_LINES := [[158.0, 0.0, 60.0], [259.0, -3.0, 80.0], [90.5, 46.0, 95.0]]
-
-## The market's ground: the car park's asphalt under the main market (over its lawn islands).
-const JM_PAVED := [[147.0, 263.0, -9.5, 93.0]]
 ## Kept clear of parked cars besides JM_PAVED: the Plac Centralny part, [u0, u1, v0, v1] (its chalets, rides
 ## and kit objects span u 14-147, v -24-135; v from -9.5 so Marszałkowska's own parking lane stays).
 const JM_PARK_FREE := [[10.0, 147.0, -9.5, 140.0]]
 ## The car park's old bay lines that still show in the aisles (v).
 const JM_BAYS := [17.0, 40.0, 60.0]
-const JM_LIFT := 0.28
 ## The tower carousel's carrier at its top (metres over the ground); jarmark_rides.gd runs it down to the base.
 const TOWER_TOP := 26.0
-## How far the carrier comes down to load: the chairs (6 m under it) stop just over the base.
-const TOWER_DROP := 18.9
 ## The riders' coats (the reels: dark winter coats, a few bright ones).
 const JM_SHIRTS := [Color("#2c3440"), Color("#7a1f26"), Color("#e7e2d6"), Color("#344a2e"), Color("#1c1d22"),
 		Color("#c25a2a"), Color("#4a5a8a"), Color("#8a7a62")]
@@ -421,91 +306,6 @@ func _jm_at(u: float, v: float, quarter: int) -> float:
 	return _g
 
 
-## Every hut: [u, v, quarter, kind, n], JM_HUT_LIST with the mixed kinds dealt (white, half-timbered,
-## a red one in seven).
-static func _jm_huts() -> Array:
-	var out: Array = []
-	var n := 0
-	for h: Array in JM_HUT_LIST:
-		var kind: int = h[3]
-		if kind < 0:
-			kind = Hut.RED if n % 7 == 3 else (Hut.TIMBER if n % 3 == 0 else Hut.WHITE)
-		out.append([float(h[0]), float(h[1]), int(h[2]), kind, n])
-		n += 1
-	return out
-
-
-## A market point (u, v) in the world plan, without the instance frame (crowds.gd's plan).
-static func _jm_world(u: float, v: float) -> Vector2:
-	var a := JM_AXIS.normalized()
-	return JM_O + a * u + Vector2(-a.y, a.x) * v
-
-
-## How far over the terrain the market's ground is at a world point: the asphalt's JM_LIFT on the
-## paved parts (over the lawns' own lift), 0 elsewhere (crowds.gd stands the shoppers on it).
-static func jarmark_lift(p: Vector2) -> float:
-	var a := JM_AXIS.normalized()
-	var d := p - JM_O
-	var u := d.dot(a)
-	var v := d.dot(Vector2(-a.y, a.x))
-	for r: Array in JM_PAVED:
-		if u >= float(r[0]) and u <= float(r[1]) and v >= float(r[2]) and v <= float(r[3]):
-			return JM_LIFT
-	return 0.0
-
-
-## Where the market's shoppers stand (crowds.gd, kind `jarmark`): [plan point, the way they face,
-## part (0 the main market, 1 the annex and Plac Centralny)]. Two at most counters, looking at the
-## goods; a ring round the tree; queues at the carousel, the tower and the teacups; a few in the
-## aisles looking about. Deterministic, so both city paths and every run agree.
-static func jarmark_plan() -> Array:
-	var out: Array = []
-	var a := JM_AXIS.normalized()
-	var b := Vector2(-a.y, a.x)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
-	for h: Array in _jm_huts():
-		var au := a
-		for q in int(h[2]):
-			au = Vector2(-au.y, au.x)
-		var bv := Vector2(-au.y, au.x)
-		var hv := 1.0 if h[3] == Hut.FOOD else 1.15
-		var c := _jm_world(h[0], h[1])
-		var part := 0 if float(h[0]) >= JM_SPLIT_U else 1
-		for k in [0, 1, 2, 3]:
-			if k == 3 and int(h[4]) % 2 != 0:
-				continue
-			var off := rng.randf_range(-1.3, 1.3)
-			var p: Vector2 = c - bv * (hv + rng.randf_range(0.75, 1.3)) + au * off
-			out.append([p, bv.rotated(rng.randf_range(-0.4, 0.4)), part])
-	for k in 26:
-		var t := TAU * (float(k) + rng.randf()) / 26.0
-		var d := (a * cos(t) + b * sin(t))
-		out.append([_jm_world(JM_TREE.x, JM_TREE.y) + d * rng.randf_range(8.3, 11.0), -d, 0])
-	for ride: Array in [[JM_CAROUSEL, 7.5, 18, 1], [JM_TOWER, 6.0, 16, 1], [JM_TEACUPS, 6.8, 10, 1], [JM_TREE_RIDE, 8.0, 9, 0]]:
-		var rc: Vector2 = ride[0]
-		for k in int(ride[2]):
-			var t := -PI * 0.5 + rng.randf_range(-1.2, 1.2)
-			var d := (a * cos(t) + b * sin(t))
-			out.append([_jm_world(rc.x, rc.y) + d * (float(ride[1]) + rng.randf_range(0.0, 2.5)), -d, ride[3]])
-	for s: Array in JM_STRINGS:
-		var u := float(s[0]) + 2.0
-		while u < float(s[1]) - 2.0:
-			# To one side of the aisle (the strollers of jarmark_life.gd keep to its middle).
-			var f := rng.randf_range(0.28, 0.36)
-			var v := lerpf(float(s[2]), float(s[3]), f if rng.randf() < 0.5 else 1.0 - f)
-			var t := rng.randf() * TAU
-			var at := _jm_world(u, v)
-			var part := 0 if u >= JM_SPLIT_U else 1
-			out.append([at, Vector2(cos(t), sin(t)), part])
-			# Half the time a friend: two who stopped to talk, face to face.
-			if rng.randf() < 0.5:
-				var d := Vector2(cos(t), sin(t))
-				out.append([at + d * 0.8, -d, part])
-			u += rng.randf_range(2.2, 4.5)
-	return out
-
-
 func _find_jarmark() -> void:
 	_jm_frame()
 	var zones: Array = []
@@ -531,10 +331,6 @@ func _find_jarmark() -> void:
 	for h: Array in _jm_huts():
 		if jarmark_lift(_w(h[0], h[1])) == 0.0:
 			tree_free.append([_w(h[0], h[1]), 2.6])
-
-
-## Loop 3c: the box a sector build keeps, its own tiles (landmarks.gd build; empty: the whole map).
-var _near := Rect2()
 ## How far one market part (a chalet, a ride, a sign, a kit object) reaches from its spot, with slack.
 const JM_PART_REACH := 30.0
 

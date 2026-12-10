@@ -264,7 +264,15 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	p.focus = func() -> Vector3: return eye
 	p.vehicle = func() -> Array: return [Vector3.INF, 0.0, false]
 	root.add_child(p)
+	var source := FileAccess.get_file_as_string("res://scripts/packs.gd")
+	var setup := source.get_slice("func setup(", 1).get_slice("\nfunc ", 0)
+	var worker_at := setup.find("WorkerThreadPool.add_task(")
+	var scan_at := setup.find("paths_for(")
+	_expect(scan_at < 0 or (worker_at >= 0 and scan_at > worker_at),
+			"D15 Packs.setup scans the city paths before handing work to the worker")
+	var start := Time.get_ticks_usec()
 	p.setup(data, [])
+	print("D15 Packs.setup main thread: %.2f ms" % ((Time.get_ticks_usec() - start) / 1000.0))
 	_expect(p.raves.size() == Storefronts.CAFES.size(), "%d of %d cafés got a rave booth" % [p.raves.size(), Storefronts.CAFES.size()])
 	for r: Dictionary in p.raves:
 		_expect((r["slots"] as Array).size() >= Packs.RAVE_WEEKEND, "%s has room for %d dancers" % [r["id"], (r["slots"] as Array).size()])

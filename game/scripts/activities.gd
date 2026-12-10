@@ -250,10 +250,10 @@ static func _chapter_before(a: Activity, b: Activity) -> bool:
 
 
 ## The activity that sends the player somewhere now, or null. `flying`: only one whose target shows
-## in the air (`flown`: the EV tow, the rescue line), as main.gd's arrow asks.
+## in the air (`flown`: the EV tow, the rescue line; `flies_to_target`: the DESKA call), as main.gd's arrow asks.
 func targeted(flying := false) -> Activity:
 	for a in list:
-		if a.has_target() and (not flying or a.flown):
+		if a.has_target() and (not flying or a.flies_to_target()):
 			return a
 	return null
 

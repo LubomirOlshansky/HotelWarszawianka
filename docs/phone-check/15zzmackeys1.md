@@ -1,2 +1,0 @@
-part: 5
-| 15zzmackeys1 | MacBook (the TestFlight app on the Mac), Classic controls: drive Marszałkowska with A / D (then ← / →), tapping for lane changes and holding through a corner; then once on the iPhone with the on-screen arrows | a tap of A or D nudges the car instead of throwing it across the lane; a held key reaches full lock in about a third of a second and takes a 90° corner; letting go straightens as before; the on-screen arrows feel the same as before | Mac keyboard steering ramp |

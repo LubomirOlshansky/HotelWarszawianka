@@ -34,6 +34,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PongMatch := preload("res://scripts/pong_match.gd")
+const Sim := preload("res://scripts/pong_sim.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const PixelKit := preload("res://scripts/pixel_kit.gd")
 const TapczanUi := preload("res://scripts/tapczan_ui.gd")
@@ -73,8 +74,8 @@ const DOG := Vector3(-4.2, 0.0, 5.0)
 signal left
 ## A glass was poured (tapczan.gd: the drive after it): its strength in drinks (0 for the zero).
 signal drank(drinks: float)
-## A pong game ended: won, the stake paid, the drinks it cost.
-signal pong_over(won: bool, stake: int, drinks: int)
+## A pong game ended: the result, the stake paid, and the cups the rival took.
+signal pong_over(result: int, stake: int, drinks: int)
 
 var hud: CanvasLayer
 var wallet: Node
@@ -90,7 +91,7 @@ var auto_rival := ""
 var panel_off := false
 ## (bool) -> void: the city's 3D on or off (GameCtx.city_drawn, main.gd): off under the pong view.
 var city_drawn := Callable()
-## The last result against each rival this visit {id: won}: the card's line and REWANŻ's memory.
+## The last result against each rival this visit {id: result}: the rival card and REWANŻ remember it.
 var results: Dictionary = {}
 
 var inside := false
@@ -99,6 +100,8 @@ var centre := PLACE + Vector3(-0.6, 2.4, -0.8)
 var view_size := VIEW
 var yaw := YAW
 var pints := 0
+## Astra bug hunt 2026-12-07 E19: pong uses the beers' strength and cups lost this visit.
+var _drinks := 0.0
 ## The visit's bill (zł): every glass's price.
 var bill := 0
 ## [name [pl, en], data key, room-local position]: people to tap ("r:" rivals) and boards ("m:").
@@ -805,6 +808,7 @@ func enter(world: Node3D) -> void:
 		_build(world)
 	inside = true
 	pints = 0
+	_drinks = 0.0
 	bill = 0
 	results.clear()
 	_update_bill()
@@ -893,6 +897,8 @@ func order(id: String) -> bool:
 		house = true
 		price = 0
 	pints += 1
+	var drinks := strength(t)
+	_drinks += drinks
 	bill += price
 	_update_bill()
 	_sound("beer_pour")
@@ -911,8 +917,8 @@ func order(id: String) -> bool:
 				_sound("glass_clink")
 				_say_text(pair("sip"), line, PLACE + PONG + Vector3(-3.0, 1.8, -1.0), UiKit.HEAT))
 	_log("pour %s: %d zl, bill %d, wallet %d, strength %.2f" % [id, price, bill,
-			int(wallet.get("zl")) if wallet != null else -1, strength(t)])
-	drank.emit(strength(t))
+			int(wallet.get("zl")) if wallet != null else -1, drinks])
+	drank.emit(drinks)
 	return true
 
 
@@ -934,7 +940,7 @@ func _show_pick() -> void:
 		var how: Array = r.get("how", ["", ""])
 		var last := ""
 		if results.has(id):
-			last = say("last_won" if bool(results[id]) else "last_lost")
+			last = say("last_" + Sim.RESULT_NAMES[int(results[id])])
 		_ui.rivals.append({"id": id, "short": Lang.pick(str(sh[0]), str(sh[1])), "stake": int(r.get("stake", 0)),
 				"how": Lang.pick(str(how[0]), str(how[1])), "last": last})
 	_ui.open_rivals()
@@ -965,8 +971,8 @@ func play(id: String) -> void:
 			hud.cue(n)
 		_log("cue " + n)
 	_pong.pt = _ui.pt
-	_pong.start_drinks = pints
-	_pong.last = (1 if bool(results[id]) else 0) if results.has(id) else -1
+	_pong.start_drinks = _drinks
+	_pong.last = int(results.get(id, -1))
 	_ui_layer.visible = false
 	_ui.hide_line()
 	if city_drawn.is_valid():
@@ -975,16 +981,19 @@ func play(id: String) -> void:
 	_log("pong vs %s" % id)
 
 
-func _on_pong_finished(won: bool, stake: int, drinks: int) -> void:
+## Astra bug hunt 2026-12-07 E19, E23: settle the visit's cups and remember the exact result.
+func _on_pong_finished(result: int, stake: int, drinks: int) -> void:
 	var id := str(_pong.rival_id)
-	results[id] = won
-	_log("pong over: %s, %d zl, %d drinks" % ["won" if won else ("draw" if stake == 0 and _pong.draw else "lost"), stake, drinks])
-	pong_over.emit(won, stake, drinks)
+	results[id] = result
+	_drinks += drinks
+	_log("pong over: %s, %d zl, %d drinks" % [Sim.RESULT_NAMES[result], stake, drinks])
+	pong_over.emit(result, stake, drinks)
 	_update_bill()
-	var r: Dictionary = rival(id)
-	var lines: Array = r.get("win" if not won else "lose", [])
-	if not lines.is_empty():
-		_say_text(r.get("name", ["", ""]), lines[_rng.randi() % lines.size()], _rival_head(id), PixelKit.THEM)
+	if result != Sim.DRAW:
+		var r: Dictionary = rival(id)
+		var lines: Array = r.get("lose" if result == Sim.ME else "win", [])
+		if not lines.is_empty():
+			_say_text(r.get("name", ["", ""]), lines[_rng.randi() % lines.size()], _rival_head(id), PixelKit.THEM)
 	if auto_play:
 		get_tree().create_timer(2.5).timeout.connect(leave)
 

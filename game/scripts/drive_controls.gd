@@ -32,6 +32,8 @@ const DEAD := 0.15
 const FULL := 0.75
 ## CLASSIC: the left / right dead zone.
 const STEER_DEAD := 0.08
+## CLASSIC: the slider's curve: the share of lock per share of travel at the start (u (c + (1 - c) u)).
+const STRIP_CURVE := 0.55
 ## The follow-camera loop (2026-10-30, the user's call from the phone): POINT's camera turns with
 ## the car while the finger is down (false: loop 2a's camera, which waited for the finger to lift).
 const FOLLOW_HELD := true
@@ -87,8 +89,10 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 			_arrow_t = 0.0
 		if stick_on and absf(stick.x) > STEER_DEAD:
 			var u := clampf((absf(stick.x) - STEER_DEAD) / (1.0 - STEER_DEAD), 0.0, 1.0)
-			# A gentle curve: fine corrections near the middle, full lock at the edge.
-			s = -signf(stick.x) * u * (0.4 + 0.6 * u)
+			# A gentle curve: fine corrections near the middle, full lock at the edge. The controls
+			# plan PR 2 (Astra 2026-12-05): STRIP_CURVE 0.4 -> 0.55, so the last quarter of the
+			# slider no longer gives 39 % of the lock in one bite (half travel 31 % -> 35 %).
+			s = -signf(stick.x) * u * (STRIP_CURVE + (1.0 - STRIP_CURVE) * u)
 		car.target_dir = Vector3.ZERO
 		car.steer = s
 		car.throttle = 1.0 if gas or up else 0.0

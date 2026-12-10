@@ -71,7 +71,7 @@ run() {
 
 if (( ! skip_build )); then
 	[[ -d $ROOT/build/ios/NocnaWarszawa.xcodeproj ]] || { print -r -- "no build/ios: run tools/export_ios.sh first"; exit 1; }
-	run rm -rf $work/ios
+	run python3 -I $ROOT/tools/safe_rm.py --root $ROOT/build/device $work/ios  # never `rm -rf $var` (CLAUDE.md)
 	run mkdir -p $work
 	# APFS clone (-c): instant and takes no space until something changes.
 	run cp -cR $ROOT/build/ios $work/ios

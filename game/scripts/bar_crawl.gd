@@ -34,6 +34,8 @@ const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
+const KebabStand := preload("res://scripts/kebab_stand.gd")
+const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 
 const DATA_PATH := "res://data/bar_crawl.json"
 const COLOUR := Color("#ff8a3d")        ## the crawl's colour: last-orders orange
@@ -65,8 +67,22 @@ const ROUTES := [
 	{"id": "kraftowa", "name": ["Kraftowa", "The Craft Route"], "stops": [
 		{"ll": [52.23438, 21.012551], "name": "THE TAPCZAN"},
 		{"sign": "nowo_kraftownia", "name": "KRAFTOWNIA"},
-		{"sign": "wil_macki", "name": "MACKI I KUFLE"}]},
+		{"sign": "wil_macki", "name": "MACKI I KUFLE"}],
+		# The night ends with a kebab "na ostro" at Kemal's 2D stand (docs/design/crawl-kebab.md).
+		"kebab": {"sign": "kemal_kebab", "name": "KEBAB U KEMALA"}},
 ]
+
+## The kebab stop (a route's `kebab`): the stand, the sauce they mostly want ("na ostro": OSTRY,
+## KEBAB_HOT_P of nights), and what the kebab pays on top of the bars (`kebab_pay`): złoty for their
+## dish, their sauce and the pour (dry is a dry kebab, the jacket is sauce on the back seat), respect
+## for the exact one well poured. The kebab leg has its own clock (`leg_time`), started at the last bar.
+const KEBAB_STAND := "kemal"
+const KEBAB_HOT := 2
+const KEBAB_HOT_P := 0.7
+const KEBAB_DISH := 15
+const KEBAB_SAUCE := 10
+const KEBAB_POUR := {"good": 5, "dry": -5, "jacket": -10}
+const KEBAB_RESPECT := 10
 
 ## The call's window (wraps past midnight) and the free-play seconds before the first and the
 ## next call.
@@ -116,7 +132,7 @@ const RESULT_LIFE := 14.0
 const TICK := 0.25
 
 ## The run's stages (the kit's phases come before them: idle, the call, the offer).
-enum Stage { PICKUP, DRIVE, WAIT, RESULT }
+enum Stage { PICKUP, DRIVE, WAIT, RESULT, COUNTER }
 
 var bubbles: Control
 var graph: LaneGraph
@@ -145,6 +161,13 @@ var time_left := 0.0
 var stay_left := 0.0
 var crawls := 0
 var last_pay := {}
+## On the kebab leg (after the last bar of a route with a `kebab` stop), and the night's order
+## (dish, sauce) for the stand.
+var kebab_leg := false
+var kebab_wish := Vector2i(-1, -1)
+## (bool) -> void: the city's 3D drawn or not while the stand is up (GameCtx.city_drawn).
+var city_drawn: Callable
+var _stand_ui: KebabStandUi
 
 var _rng := RandomNumberGenerator.new()
 ## The step's clock, and the step that is due this frame (s; 0: none).
@@ -205,6 +228,8 @@ func install(ctx: GameCtx) -> bool:
 	force_group = ctx.flags.crawl_group
 	vehicle = ctx.vehicle
 	clock = ctx.hour
+	city_drawn = ctx.city_drawn
+	car = ctx.car
 	return true
 
 
@@ -265,6 +290,12 @@ static func find_routes(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary
 		if stops.size() == (r["stops"] as Array).size():
 			var e := r.duplicate(true)
 			e["stops"] = stops
+			e.erase("kebab")
+			if r.has("kebab"):
+				var kp := stop_point(r["kebab"], org)
+				var kk := Rave.kerb_near(g, kp, 120.0) if kp != Vector2.INF else {}
+				if not kk.is_empty():
+					e["kebab"] = {"name": r["kebab"]["name"], "at": kk}
 			out.append(e)
 	return out
 
@@ -281,6 +312,23 @@ static func budget(points: Array) -> float:
 	for i in range(1, points.size()):
 		t += leg_time((points[i - 1] as Vector2).distance_to(points[i]))
 	return t + STAY * maxi(points.size() - 2, 0)
+
+
+## What the kebab pays on top of the bars (pure): [zł, respect]. Their dish, their sauce and the
+## pour (KEBAB_POUR); never under 0; respect only for the exact kebab, well poured.
+static func kebab_pay(dish_ok: bool, sauce_ok: bool, pour: String) -> Array:
+	var zl := (KEBAB_DISH if dish_ok else 0) + (KEBAB_SAUCE if sauce_ok else 0) + int(KEBAB_POUR.get(pour, 0))
+	return [maxi(zl, 0), KEBAB_RESPECT if dish_ok and sauce_ok and pour == "good" else 0]
+
+
+## The night's order (pure, from `rng`): a dish of `dishes`, and OSTRY KEBAB_HOT_P of nights, else
+## one of the other `sauces`.
+static func kebab_order(rng: RandomNumberGenerator, dishes: int, sauces: int) -> Vector2i:
+	var d := rng.randi() % maxi(dishes, 1)
+	if sauces <= 1 or rng.randf() < KEBAB_HOT_P:
+		return Vector2i(d, mini(KEBAB_HOT, maxi(sauces - 1, 0)))
+	var c := rng.randi() % (sauces - 1)
+	return Vector2i(d, c if c < KEBAB_HOT else c + 1)
 
 
 ## [zł, respect] for `done` of `total` bars at `mood`, and whether all were made in time.
@@ -388,6 +436,9 @@ func _offer_card() -> Dictionary:
 	var t := clock_text(budget(_points()))
 	body_pl += " %s. Czas: %s." % [" → ".join(bars), t]
 	body_en += " %s. Time: %s." % [" → ".join(bars), t]
+	if r.has("kebab"):
+		body_pl += " Potem kebab u Kemala!"
+		body_en += " Then a kebab at Kemal's!"
 	var n := _group_name()
 	_log("offer: pickup at %d,%d, clock %s" % [roundi(pickup["at"].x), roundi(pickup["at"].z), t])
 	return {"title": [String(n[0]), String(n[1])], "body": [body_pl, body_en], "face": String(n[1]),
@@ -507,8 +558,14 @@ func _drive(dt: float, at: Vector3, kmh: float) -> void:
 	_status_to(at, to, "Stań pod %s" % bar_name, "Pull up outside %s" % bar_name, COLOUR, true)
 	if _arrived(dt, at, kmh, to, BAR_R):
 		_log("bar %d (%s) at %s left, mood %.0f" % [bar + 1, _stop()["name"], clock_text(time_left), mood])
+		if kebab_leg:
+			_open_counter()
+			return
 		if bar >= (routes[route]["stops"] as Array).size() - 1:
-			_result(true)
+			if routes[route].has("kebab"):
+				_to_kebab()
+			else:
+				_result(true)
 			return
 		stage = Stage.WAIT
 		stay_left = STAY
@@ -556,11 +613,19 @@ func on_bump(speed: float) -> void:
 
 ## The crawl ends: `made` true at the last bar, false when the clock ran out. The result card
 ## closes by itself (RESULT_LIFE) or with OK.
-func _result(made: bool) -> void:
+## On the kebab leg the bars were all made in time (locked at the last bar): out of its own clock
+## the night ends made all the same, with no kebab (`kebab` "late"); after the stand, `kebab` is
+## "good" or "bad" and `kp` its pay ([zł, respect], `kebab_pay`) on top.
+func _result(made: bool, kebab := "", kp: Array = [0, 0]) -> void:
+	if kebab_leg and not made:
+		made = true
+		kebab = "late"
 	var total := (routes[route]["stops"] as Array).size()
 	var done := total if made else bar
 	var p := pay_for(done, total, mood, made)
-	last_pay = {"zl": p[0], "respect": p[1], "done": done, "total": total, "mood": roundi(mood), "on_time": made}
+	p = [int(p[0]) + int(kp[0]), int(p[1]) + int(kp[1])]
+	last_pay = {"zl": p[0], "respect": p[1], "done": done, "total": total, "mood": roundi(mood), "on_time": made,
+			"kebab_zl": int(kp[0])}
 	if wallet != null and p[0] > 0:
 		wallet.pay(p[0], p[1], "crawl")
 	clear_target()
@@ -568,9 +633,18 @@ func _result(made: bool) -> void:
 	stage = Stage.RESULT
 	crawls += 1
 	var q: Array = _group().get("end_good" if made else "end_late", ["", ""])
+	if kebab != "":
+		# The kebab's line instead of the night's quote (the card stays its size).
+		var k: Array = ["„Kemal już zamknął. Kebab jutro.”", "\"Kemal had closed. Kebab tomorrow.\""] if kebab == "late" \
+				else _group().get("kebab_good" if kebab == "good" else "kebab_bad", ["", ""])
+		q = ["„%s”" % k[0], "\"%s\"" % k[1]] if kebab != "late" else k
 	var mw := mood_word(mood)
 	var pl := "%s %d z %d barów, nastrój: %s. Za kurs %d zł, +%d szacunku." % [q[0], done, total, mw[0], p[0], p[1]]
 	var en := "%s %d of %d bars, mood: %s. %d zł for the ride, +%d respect." % [q[1], done, total, mw[1], p[0], p[1]]
+	if int(kp[0]) > 0:
+		pl = pl.replace(" zł, +", " zł (kebab %d zł), +" % int(kp[0]))
+		en = en.replace(" zł for the ride", " zł for the ride (kebab %d zł)" % int(kp[0]))
+	last_pay["kebab"] = kebab
 	var title := ["RAJD PO BARACH", "BAR CRAWL"] if made else ["OSTATNIE ZAMÓWIENIA", "LAST ORDERS"]
 	show_card(title, [pl, en], PackedStringArray(["OK"]), RESULT_LIFE)
 	hud.cue("win" if made else "fail")
@@ -588,6 +662,9 @@ func _quit_words() -> Array:
 
 ## Back to free play: the calls back on, the next call later.
 func _ended() -> void:
+	_close_counter()
+	kebab_leg = false
+	kebab_wish = Vector2i(-1, -1)
 	pickup = {}
 	route = -1
 	group = -1
@@ -608,7 +685,7 @@ func _group_name() -> Array:
 
 
 func _stop() -> Dictionary:
-	return (routes[route]["stops"] as Array)[bar]
+	return routes[route]["kebab"] if kebab_leg else (routes[route]["stops"] as Array)[bar]
 
 
 ## The pickup and the bars as game points (x, z), for the clock.
@@ -621,7 +698,66 @@ func _points() -> Array:
 
 func _title() -> String:
 	var r: Dictionary = routes[route]
+	if kebab_leg:
+		return "%s · KEBAB" % String(r["name"][0]).to_upper()
 	return "%s · %d/%d" % [String(r["name"][0]).to_upper(), bar + 1, (r["stops"] as Array).size()]
+
+
+# --- the kebab stop (docs/design/crawl-kebab.md) ------------------------------------------------
+
+## Out of the last bar on a kebab route, at once: "Na kebab! Na ostro!". The bars are made (and in
+## time); the kebab leg gets its own clock, the order is rolled and shouted in the car.
+func _to_kebab() -> void:
+	var from: Vector3 = _stop()["at"]["at"]  # the last bar's kerb (before `kebab_leg` turns `_stop` to Kemal's)
+	kebab_leg = true
+	var to: Vector3 = routes[route]["kebab"]["at"]["at"]
+	time_left = leg_time(Vector2(from.x, from.z).distance_to(Vector2(to.x, to.z)))
+	_said_late = false
+	var n := (KebabStand.stand_of(KEBAB_STAND).get("dishes", []) as Array).size()
+	var m := (KebabStand.stand_of(KEBAB_STAND).get("sauces", []) as Array).size()
+	kebab_wish = kebab_order(_rng, n, m)
+	_say(_group().get("kebab", []))
+	_talk_t = 10.0
+	_to_bar()
+	_log("to the kebab: %s, the order %d/%d, %s on its clock" % [_stop()["name"], kebab_wish.x, kebab_wish.y, clock_text(time_left)])
+
+
+## At Kemal's kerb: the 2D stand for the crew's order (their ticket, their tab), the world held
+## (kebab_stand_ui.gd `hold_world`, the one copy); the clock stops while it is up. WYJDŹ: `_counter_done`.
+func _open_counter() -> void:
+	stage = Stage.COUNTER
+	hide_status()
+	if bubbles != null and bubbles.has_method("clear"):
+		bubbles.clear()
+	if _stand_ui == null:
+		_stand_ui = KebabStandUi.new()
+		_stand_ui.name = "KebabStand"
+		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
+		host.add_child(_stand_ui)
+		_stand_ui.finished.connect(_counter_done)
+	_stand_ui.wire(hud, wallet, autopilot, log_on)
+	_stand_ui.hold(car, hud, city_drawn)
+	_stand_ui.open(KEBAB_STAND, false, kebab_wish, "crew")
+	_log("the kebab counter: dish %d, hot, %s left" % [kebab_wish.x, clock_text(time_left)])
+
+
+## WYJDŹ: the kebab's pay, then the night's end.
+func _counter_done(r: Dictionary) -> void:
+	_stand_ui.release()
+	if phase != Phase.RUN or stage != Stage.COUNTER:
+		return
+	var dish_ok := int(r.get("dish", -1)) == kebab_wish.x
+	var sauce_ok := int(r.get("sauce", -1)) == kebab_wish.y
+	var pour := str(r.get("pour", "good"))
+	var kp := kebab_pay(dish_ok, sauce_ok, pour)
+	_log("the kebab: dish %s, sauce %s, pour %s: +%d zł, +%d respect" % [dish_ok, sauce_ok, pour, int(kp[0]), int(kp[1])])
+	_result(true, "good" if int(kp[1]) > 0 else "bad", kp)
+
+
+## The stand taken down with the run, any way it ends (`_ended`).
+func _close_counter() -> void:
+	if _stand_ui != null and _stand_ui.inside:
+		_stand_ui.hide_now()
 
 
 func _status_to(at: Vector3, to: Vector3, hint: String, hint_en: String, tint: Color, crawl: bool) -> void:

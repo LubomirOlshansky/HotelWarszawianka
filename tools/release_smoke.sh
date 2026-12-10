@@ -87,7 +87,7 @@ CRASHES=0
 run() {
 	local name=$1; shift
 	local logf=$OUT/run_$name.log t0 code secs
-	rm -rf "$OUT/userdata_$name"
+	python3 -I "$ROOT/tools/safe_rm.py" --root "$OUT" "$OUT/userdata_$name" || exit 2  # never `rm -rf $var` (CLAUDE.md)
 	t0=$(now)
 	XDG_DATA_HOME=$OUT/userdata_$name timeout -k 10 $LIMIT "$OUT/AroundWarsaw.x86_64" --headless \
 		--fixed-fps 60 --quit-after $(( SECONDS_RUN * 60 )) -- --nosave "$@" > "$logf" 2>&1

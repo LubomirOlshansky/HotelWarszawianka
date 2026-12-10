@@ -81,6 +81,8 @@ const TRAM_LOOK := 1.5
 ## Kinematic bodies for the cars nearest the player.
 const BODIES := 12
 const BODY_RANGE := 40.0
+## A car several metres above or below the player is on another road level.
+const BODY_LEVEL_GAP := 3.0
 ## The driving-feel loop: a hit car takes SHOVE_ALONG of the player's speed beyond its own along
 ## its lane and slides sideways at SHOVE_SIDE of the player's speed across it (at most
 ## SHOVE_SLIDE m/s, slowing at SLIDE_DECEL m/s², at most SHOVE_ACROSS m off its line), and is
@@ -491,6 +493,9 @@ const PLAYER_WIDE := 1.9
 ## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
 ## (ladder.gd `knot`: Kebabulo's few seconds) stands for it.
 const RACE_KNOT_LAST := 30.0
+## A town car in a junction's curve waits this long for a racer standing across its way before it
+## goes on (the racer that ran a red is the one in the wrong; the 8 s for other crossing cars stays).
+const KNOT_BOX_WAIT := 2.0
 ## Cars across a junction (`_race_cross`). A racer took a crossing car for a car in its way only
 ## within 7 m, and after 1.5 s of waiting for one no longer: at speed that was a dead
 ## stop or a drive through (the race bench: most of the 382 dead stops). Now, coming to a
@@ -1095,7 +1100,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		beam.transform_format = MultiMesh.TRANSFORM_3D
 		beam.use_custom_data = true
 		InstanceBuffers.prepare(beam)
-		beam.mesh = Models.headlight_pools(LENGTH[k] * 0.5, 0.85 if k == Kind.BUS else 0.6, 15.0 if k == Kind.BUS else 13.0)
+		beam.mesh = Models.headlight_pools(LENGTH[k] * 0.5, 0.85 if k == Kind.BUS else 0.6, 15.0 if k == Kind.BUS else 13.0, true, 0.42, null, true)
 		beam.instance_count = POOL[k]
 		beam.visible_instance_count = 0
 		beam.custom_aabb = mm.custom_aabb
@@ -1103,6 +1108,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		var bmi := MultiMeshInstance3D.new()
 		bmi.multimesh = beam
 		bmi.material_override = Models.glow_material()
+		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
+		bmi.set_instance_shader_parameter(&"soft_fan", true)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
@@ -1205,7 +1212,8 @@ func _bodies_step(_dt: float) -> void:
 	_body_d2.resize(0)
 	if player_on_road:
 		for d in _active:
-			if d.ghost:
+			# Astra bug hunt 2026-12-07 D05: another deck must not use up the collision pool.
+			if d.ghost or absf(d.pos.y - player_pos.y) > BODY_LEVEL_GAP:
 				continue
 			var d2 := Vector2(d.pos.x, d.pos.z).distance_squared_to(p)
 			if d2 > BODY_RANGE * BODY_RANGE:
@@ -1246,6 +1254,22 @@ func _bodies_step(_dt: float) -> void:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
 			_bodies[k].collision_layer = 0
 			_bodies[k].global_position = Vector3(0, -500 - k * 10, 0)
+
+
+## Tests the live traffic boxes independently of their pooled colliders, for car placement.
+func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
+	var fwd := Vector2(pose.basis.z.x, pose.basis.z.z)
+	var radius := Vector2(size.x, size.z).length() * 0.5
+	for d in _active:
+		var centre_y := d.pos.y + d.size.y * 0.5 + 0.1
+		if d.ghost or absf(centre_y - pose.origin.y) > (size.y + d.size.y) * 0.5:
+			continue
+		var rel := Vector2(d.pos.x - pose.origin.x, d.pos.z - pose.origin.z)
+		var reach := radius + Vector2(d.size.x, d.size.z).length() * 0.5
+		if rel.length_squared() <= reach * reach and _sat(fwd, size.z, size.x,
+				Vector2(-sin(d.yaw), -cos(d.yaw)), d.size.z, d.size.x, rel, 0.0):
+			return true
+	return false
 
 
 ## The player's car hit something; if it was one of ours, that car stops a moment.
@@ -1400,6 +1424,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
+				# PT-63: no town car starts on the stadium or port access lanes.
+				if graph.e_access[e]:
+					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
 				while at < graph.e_s1[e] - 6.0:
@@ -1415,7 +1442,8 @@ func _count_target() -> int:
 			x += cell
 		z += cell
 	_slot_weight = total
-	return clampi(int(total * density), 6, MAX_CARS)
+	# (At least 6 at any level; none only at density 0, main.gd's --traffic=none.)
+	return clampi(int(total * density), 6 if density > 0.0 else 0, MAX_CARS)
 
 
 func _try_spawn(anywhere: bool) -> bool:
@@ -2291,14 +2319,14 @@ func _count_overlaps() -> void:
 					_ov_tram_spots[key] = int(_ov_tram_spots.get(key, 0)) + 1
 
 
-## Two boxes (forward axis, length, width) overlap by more than 0.15 m, the second at rel.
-static func _sat(pf: Vector2, pl: float, pw: float, qf: Vector2, ql: float, qw: float, rel: Vector2) -> bool:
+## Two boxes (forward axis, length, width) overlap beyond the margin, the second at rel.
+static func _sat(pf: Vector2, pl: float, pw: float, qf: Vector2, ql: float, qw: float, rel: Vector2, margin := 0.15) -> bool:
 	var pr := Vector2(-pf.y, pf.x)
 	var qr := Vector2(-qf.y, qf.x)
 	for ax: Vector2 in [pf, pr, qf, qr]:
 		var rp := absf(pf.dot(ax)) * pl * 0.5 + absf(pr.dot(ax)) * pw * 0.5
 		var rq := absf(qf.dot(ax)) * ql * 0.5 + absf(qr.dot(ax)) * qw * 0.5
-		if absf(rel.dot(ax)) > rp + rq - 0.15:
+		if absf(rel.dot(ax)) > rp + rq - margin:
 			return false
 	return true
 
@@ -2538,6 +2566,9 @@ func _choose_way(d: Driver) -> void:
 			var w := 0.0
 			if f != rev and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
+				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
+				if graph.e_access[f]:
+					w *= 0.001
 				# The edge roadworks: a road closed at the map's edge only when nothing else is open.
 				if graph.e_shut[f] < INF:
 					w *= 0.02
@@ -3050,7 +3081,11 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and not d.sees_tram:
 			d.cross_wait += dt
-			if d.cross_wait > (d.race_cross_wait if racer else 8.0):
+			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
+			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
+			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
+			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
+			if d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				d.cross_wait = 0.0
 				_ov_knots += 1

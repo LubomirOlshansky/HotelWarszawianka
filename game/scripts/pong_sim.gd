@@ -109,6 +109,8 @@ const NUDGE_BUSY := 0.6
 enum { AIM, FLIGHT, SPIN, WAIT, DONE }
 const ME := 0
 const THEM := 1
+const DRAW := 2
+const RESULT_NAMES := ["won", "lost", "draw"]
 enum After { START_ROUND, NEXT_BALL, RIVAL_THROW }
 
 ## The bots (the prototype's thumbs): a release-time error (s), the flick chance, how much of the
@@ -154,8 +156,8 @@ var balls := 0
 var back_used := false
 var turn_takes := 0
 var heat := 0
-## Pints at the bar count; every cup lost adds one (the wobble and the lung).
-var drinks := 0
+## Alcohol from the bar and cups lost affect the wobble and the lung.
+var drinks := 0.0
 ## Cups the rival took: what the view reports as `drinks`.
 var lost := 0
 var took := 0
@@ -228,7 +230,7 @@ static func _bnc_t2() -> float:
 	return (v_up + sqrt(v_up * v_up - 2.0 * G * (RIM_Y - BALL_R))) / G
 
 
-func _init(seed_value: int, rival: Dictionary, start_drinks := 0) -> void:
+func _init(seed_value: int, rival: Dictionary, start_drinks := 0.0) -> void:
 	rng.seed = seed_value
 	r = rival
 	late = r.get("late", {}) if r.get("late", {}) is Dictionary else {}
@@ -423,7 +425,7 @@ func _end_turn() -> void:
 			_over(ME if a else THEM, "sudden")
 			return
 		if sudden >= SUDDEN:
-			_over(2, "draw")
+			_over(DRAW, "draw")
 			return
 		sudden += 1
 		sudden_hit = [false, false]
@@ -1031,7 +1033,7 @@ func bot_finger() -> Array:
 
 
 ## One whole match by the bot (the check, and nothing else): the sim at its end.
-static func play_bot(rival: Dictionary, thumb: String, seed_value: int, start_drinks := 0, policy: Dictionary = {}) -> RefCounted:
+static func play_bot(rival: Dictionary, thumb: String, seed_value: int, start_drinks := 0.0, policy: Dictionary = {}) -> RefCounted:
 	var s: RefCounted = (load("res://scripts/pong_sim.gd") as GDScript).new(seed_value, rival, start_drinks)
 	s.keep_events = false
 	s.bot_setup(thumb, seed_value * 7919 + 13, policy)

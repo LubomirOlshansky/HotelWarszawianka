@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/karowa.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Warsztat u Mirka, Mirek's tuning workshop on Grzybowska (F, 2026-11-24: "a real garage on
 ## Grzybowska, on an empty plot, really cool, like a pimp-my-ride show, supercars and stripped cars
 ## beside it, something meme-y, lit up"; spec docs/landmarks/specs/warsztat_mirka.md). An invented

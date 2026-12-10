@@ -1,2 +1,0 @@
-part: 4
-| 15zzrow77 | Open the BENCH card and drive Długa past number 26, then Ogrodowa past 51A. Repeat by day, at dusk, at 22:00 and at 03:00. Tap both buildings and fly over their roofs. | Check the palace's seven axes, tiled hips, dormer rows and cream forecourt wash. Check the court's stepped window rows, double attic and warm lobby. Watch the lower windows thin out by the hour while the forecourt wash and lobby stay visible. Note frame times and verify that the neighbouring ranges stay separate. | Pałac Marii Radziwiłłowej and Sąd Rejonowy, queue #77 |

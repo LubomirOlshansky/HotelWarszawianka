@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/common.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the churches: the church kit
 ## (CHURCHES) and every church built from photos. Moved as it was from the one big file.
 ## landmarks.gd is the class the game makes; every file of game/scripts/landmarks/ is one link of
@@ -328,196 +328,6 @@ func _krzyz_tower(cu: float) -> void:
 	_lbox(cu, cv, 0.3, 0.3, g + 45.0, g + 45.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
 	_lbox(cu, cv, 0.18, 0.18, g + 45.6, g + 48.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
 	_lbox(cu, cv, 0.7, 0.18, g + 47.2, g + 47.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
-
-
-## St Alexander's church (Kościół Świętego Aleksandra; Chrystian Piotr Aigner's rotunda of
-## 1818-1825 in the middle of Plac Trzech Krzyży, given towers in the 1890s, burnt in 1944 and
-## rebuilt in Aigner's form without them). Rebuilt 2026-11-13 from Mapillary photos (refs/aleksander,
-## never shipped), F's photos (top-50 T23) and the GUGiK LoD2 heights (eaves 13.8 m, upper drum 18.9 m, dome 25.7 m).
-## Spec docs/landmarks/specs/aleksander.md. White plaster, copper-flashed cornices, a green copper dome:
-## - a stepped stone podium round the whole church;
-## - a tall blank lower drum (no windows) with a string course and a dentilled cornice in line
-##   with the porticoes' entablature, then a plain set-back band;
-## - a lower, set-back upper drum where round-headed windows alternate with blind arched niches,
-##   its own cornice, a plain attic ring and the low dome with a small cross on top (no lantern);
-## - a portico of six Corinthian columns on each end of the long axis (one more column on each
-##   side behind the corner ones), a pediment with a cross, a cella front with a big door and two
-##   side doors, small windows in the cella block's sides, and steps down to the square.
-## Frame: origin at the rotunda's centre, u along the long axis to the north (Nowy Świat), +v east.
-const ALEKS := Vector2(-110.8, 541.7)
-const ALEKS_AXIS := Vector2(-0.232, -0.973)
-const ALEKS_R := 11.3            ## the lower drum (a circle fitted to the outline's arcs)
-const ALEKS_UP_R := 10.2         ## the upper drum
-const ALEKS_HALF := 6.4          ## the porticoes' half width (the outline)
-const ALEKS_ENDS := [18.0, -17.4]
-const ALEKS_PODIUM := 0.8        ## the podium's top above the street
-const ALEKS_FLOOR := 1.4         ## the porticoes' floor
-const ALEKS_WALL := Color("#f1f0eb")    ## white plaster (F's photos: white, not cream)
-const ALEKS_TRIM := Color("#faf9f5")    ## cornices, columns, surrounds
-const ALEKS_NICHE := Color("#dedcd4")   ## the blind niches' shade
-const ALEKS_BASE := PAL_PALE_CONCRETE    ## the plinth band
-const ALEKS_LEDGE := Color("#7aa892")   ## the copper flashing on the cornices' tops (the aerial)
-const ALEKS_STEP := PAL_GREY_STONE    ## granite steps and podium
-const ALEKS_COPPER := PAL_PATINA_COPPER  ## the dome's green copper
-const ALEKS_ROOF := Color("#5f8a76")    ## the porticoes' copper roofs
-const ALEKS_DARK := PAL_GLASS_DARK
-const ALEKS_DOOR := PAL_OAK
-const ALEKS_IRON := PAL_IRON    ## the crosses (they read dark against the sky)
-## The dome over the attic: [radius, height above the street] (LoD2: apex 25.7 m).
-const ALEKS_DOME := [[9.6, 20.0], [9.1, 20.9], [8.0, 21.9], [6.4, 22.9], [4.5, 23.8], [2.4, 24.6], [0.7, 25.0]]
-## A portico's column spots across it (v) and the return columns' setback from the front.
-const ALEKS_COLS := [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]
-const ALEKS_RETURN := 2.3
-
-
-func _find_aleksander() -> void:
-	var outline := _landmark("Kościół Świętego Aleksandra")
-	if outline.size() >= 3:
-		_add_site("aleksander", [outline])
-		if not sites.is_empty() and sites[-1]["key"] == "aleksander":
-			sites[-1]["ring"] = outline
-
-
-## A ring of n points round the rotunda, turned with the long axis: face k's middle sits at the
-## local angle k * TAU / n from u (so faces line up with the porticoes and the windows).
-func _aleks_ring(r: float, n: int) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for k in n:
-		var ang := TAU * (k + 0.5) / n
-		out.append(ALEKS + (_a * cos(ang) + _b * sin(ang)) * r)
-	return out
-
-
-func _build_aleksander(_site: Dictionary) -> void:
-	_o = ALEKS
-	_a = ALEKS_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	var c := ALEKS
-	var r := ALEKS_R
-	var ru := ALEKS_UP_R
-	_g = _ground_under(_circle(c, r, 8))
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var p := g + ALEKS_PODIUM
-	var fl := g + ALEKS_FLOOR
-	var face_c := cos(PI / 24.0)  # a 24-gon's face distance over its vertex radius
-	_mode = M_STONE
-	# the podium: a step all round, then the platform the church stands on
-	_prism(_aleks_ring(r + 2.3, 24), g - 0.5, g + 0.4, ALEKS_STEP, ALEKS_STEP.lightened(0.04), M_STONE, M_STONE)
-	_prism(_aleks_ring(r + 1.4, 24), g + 0.4, p, ALEKS_STEP, ALEKS_STEP.lightened(0.07), M_STONE, M_STONE)
-	# the lower drum: a plinth band, the blank wall, a string course, the dentilled cornice in two
-	# tiers, then the plain set-back band and its cap
-	_prism(_aleks_ring(r + 0.15, 24), p - 0.1, p + 0.9, ALEKS_BASE, none, M_STONE)
-	_prism(_aleks_ring(r, 24), p + 0.9, g + 11.0, ALEKS_WALL, none, M_STONE)
-	# small square vents in the plinth band, two to a face, clear of the porticoes
-	_mode = M_GLASS
-	for k in 24:
-		if k % 12 <= 2 or k % 12 >= 10:
-			continue
-		var va := TAU * k / 24.0
-		var vo := _a * cos(va) + _b * sin(va)
-		var vt := Vector2(vo.y, -vo.x)
-		var vp := c + vo * ((r + 0.15) * face_c + 0.03)
-		for dt: float in [-0.6, 0.6]:
-			_wall(vp + vt * (dt - 0.18), vp + vt * (dt + 0.18), p + 0.3, p + 0.66, vo, ALEKS_DARK)
-	_mode = M_STONE
-	_prism(_aleks_ring(r + 0.08, 24), g + 9.7, g + 9.95, ALEKS_TRIM, none, M_STONE)
-	_prism(_aleks_ring(r + 0.25, 24), g + 11.0, g + 11.4, ALEKS_TRIM, none, M_STONE)
-	_prism(_aleks_ring(r + 0.55, 24), g + 11.4, g + 11.9, ALEKS_TRIM, ALEKS_LEDGE, M_STONE, M_STONE)
-	_prism(_aleks_ring(r - 0.3, 24), g + 11.9, g + 13.6, ALEKS_WALL, none, M_STONE)
-	_prism(_aleks_ring(r - 0.15, 24), g + 13.6, g + 13.8, ALEKS_TRIM, ALEKS_LEDGE, M_STONE, M_STONE)
-	# the upper drum, its cornice and the plain attic ring
-	_prism(_aleks_ring(ru, 24), g + 13.8, g + 18.0, ALEKS_WALL, none, M_STONE)
-	_prism(_aleks_ring(ru + 0.45, 24), g + 18.0, g + 18.9, ALEKS_TRIM, ALEKS_LEDGE, M_STONE, M_STONE)
-	_prism(_aleks_ring(ru - 0.6, 24), g + 18.9, g + 20.0, ALEKS_WALL, none, M_STONE)
-	# round-headed windows on the even faces, blind niches on the odd ones; none on the axis,
-	# where the pediments stand in front of the upper drum
-	for k in 24:
-		if k % 12 == 0:
-			continue
-		var ang := TAU * k / 24.0
-		var out := _a * cos(ang) + _b * sin(ang)
-		var along := Vector2(out.y, -out.x)
-		var at := c + out * (ru * face_c)
-		if k % 2 == 0:
-			_arch_panel(at, along, out, 1.0, g + 14.4, g + 16.3, ALEKS_TRIM, 0.04, M_STONE)
-			_arch_panel(at, along, out, 0.72, g + 14.6, g + 16.3, ALEKS_DARK, 0.08, M_GLASS)
-		else:
-			_arch_panel(at, along, out, 0.8, g + 14.5, g + 16.3, ALEKS_NICHE, 0.04, M_STONE)
-	# the dome, lighter toward the top, then the cross on a small pedestal
-	_mode = M_STONE
-	for k in ALEKS_DOME.size() - 1:
-		var da: Array = ALEKS_DOME[k]
-		var db: Array = ALEKS_DOME[k + 1]
-		var col := ALEKS_COPPER.lerp(ALEKS_COPPER.lightened(0.15), float(k) / ALEKS_DOME.size())
-		var top := ALEKS_COPPER.lightened(0.15) if k == ALEKS_DOME.size() - 2 else none
-		_frustum(_aleks_ring(da[0], 24), g + float(da[1]), _aleks_ring(db[0], 24), g + float(db[1]), col, top)
-	_prism(_circle(c, 0.35, 6), g + 24.9, g + 25.6, ALEKS_IRON, ALEKS_IRON, M_STONE, M_STONE)
-	_lbox(0.0, 0.0, 0.09, 0.09, g + 25.6, g + 28.2, ALEKS_IRON, M_STONE, ALEKS_IRON)
-	_lbox(0.0, 0.0, 0.09, 0.6, g + 27.2, g + 27.42, ALEKS_IRON, M_STONE, ALEKS_IRON)
-	# the two porticoes
-	var ring := _aleks_ring(r + 2.3, 24)
-	for end: float in ALEKS_ENDS:
-		var sgn := signf(end)
-		var face := absf(end)
-		var back := face - 4.8           # the cella front
-		var root := r - 1.5              # where the cella block meets the drum
-		var hv := ALEKS_HALF
-		# the cella front's doors first, so its wall stays whole behind them
-		var du := sgn * (back + 0.08)
-		_mode = M_STONE
-		_wall(_w(du, sgn * 1.75), _w(du, -sgn * 1.75), fl, fl + 6.6, _a * sgn, ALEKS_TRIM)
-		_mode = M_GLASS
-		_wall(_w(du + sgn * 0.04, sgn * 1.3), _w(du + sgn * 0.04, -sgn * 1.3), fl, fl + 5.9, _a * sgn, ALEKS_DOOR)
-		for dv: float in [-4.6, 4.6]:
-			_wall(_w(du, dv + sgn * 0.6), _w(du, dv - sgn * 0.6), fl, fl + 3.2, _a * sgn, ALEKS_DOOR)
-		# small windows, two up, in the cella block's side walls
-		for side: float in [-1.0, 1.0]:
-			var sv := side * (hv - 0.3 + 0.06)
-			var su := sgn * (back - 1.4)
-			for wy: float in [3.6, 7.0]:
-				_wall(_w(su - 0.35, sv), _w(su + 0.35, sv), g + wy, g + wy + 1.1, _b * side, ALEKS_DARK)
-		_mode = M_STONE
-		# the cella block, the floor and the steps down to the square
-		_lbox(sgn * (root + back) * 0.5, 0.0, (back - root) * 0.5, hv - 0.3, p - 0.2, g + 9.9, ALEKS_WALL, M_STONE)
-		# the south portico has a broad flight in front; the north one (the ground falls toward
-		# Nowy Świat) stands on a white base wall with a flight down each side (F's photos)
-		var front := sgn < 0.0
-		var reach := 1.8 if front else 0.3
-		_lbox(sgn * (back + face + 0.3) * 0.5, 0.0, (face + 0.3 - back) * 0.5, hv + 0.3, g - 0.5, fl,
-				ALEKS_STEP if front else ALEKS_WALL, M_STONE, ALEKS_STEP.lightened(0.08))
-		var flight := [[0.3, 0.8, 1.0], [0.8, 1.3, 0.6], [1.3, 1.8, 0.25]]
-		for st: Array in flight:
-			var s0 := float(st[0])
-			var s1 := float(st[1])
-			if front:
-				_lbox(sgn * (face + (s0 + s1) * 0.5), 0.0, (s1 - s0) * 0.5, hv + 0.3, g - 0.5, g + float(st[2]), ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.05))
-			else:
-				for side: float in [-1.0, 1.0]:
-					_lbox(sgn * (face - 1.6), side * (hv + 0.3 + (s0 + s1) * 0.5 - 0.3), 1.9, (s1 - s0) * 0.5,
-							g - 0.5, g + float(st[2]), ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.05))
-		# the antae at the cella front's corners, then the columns: six across, one more each side
-		for side: float in [-1.0, 1.0]:
-			_lbox(sgn * (back + 0.2), side * 5.75, 0.2, 0.45, fl, g + 9.9, ALEKS_TRIM, M_STONE)
-		for v: float in ALEKS_COLS:
-			kit_column(sgn * (face - 0.75), v, fl, g + 9.9, ALEKS_TRIM, 0.46, Order.CORINTHIAN)
-		for v: float in [ALEKS_COLS[0], ALEKS_COLS[-1]]:
-			kit_column(sgn * (face - 0.75 - ALEKS_RETURN), v, fl, g + 9.9, ALEKS_TRIM, 0.46, Order.CORINTHIAN)
-		# the entablature (architrave and frieze, then the cornice), the pediment and its cross
-		var e0 := root
-		var e1 := face + 0.05
-		_lbox(sgn * (e0 + e1) * 0.5, 0.0, (e1 - e0) * 0.5, hv + 0.05, g + 9.9, g + 11.2, ALEKS_TRIM, M_STONE)
-		_lbox(sgn * (e0 + e1 + 0.25) * 0.5, 0.0, (e1 + 0.25 - e0) * 0.5, hv + 0.3, g + 11.2, g + 11.9, ALEKS_TRIM, M_STONE, ALEKS_TRIM.darkened(0.1))
-		# the pediment roof stops against a plain block over the cella's back, as high as the band
-		_gable(sgn * (face + 0.2), sgn * (root + 1.6), 0.0, hv + 0.3, g + 11.9, 3.3, ALEKS_WALL, ALEKS_ROOF, true)
-		_lbox(sgn * (root + 0.8), 0.0, 0.8, hv - 1.2, g + 11.9, g + 13.8, ALEKS_WALL, M_STONE, ALEKS_LEDGE)
-		_lbox(sgn * (face + 0.05), 0.0, 0.08, 0.08, g + 15.2, g + 16.9, ALEKS_IRON, M_STONE, ALEKS_IRON)
-		_lbox(sgn * (face + 0.05), 0.0, 0.08, 0.45, g + 16.2, g + 16.38, ALEKS_IRON, M_STONE, ALEKS_IRON)
-		var arm := _rect(sgn * (root + face + reach) * 0.5, 0.0, (face + reach - root) * 0.5, hv + (0.3 if front else 1.8))
-		var merged := Geometry2D.merge_polygons(ring, arm)
-		if not merged.is_empty():
-			ring = _largest(merged)
-	_collide(ring)
 
 
 ## The Jesuit church (Sanktuarium Matki Bożej Łaskawej, Świętojańska 10, next to the Cathedral):
@@ -4593,112 +4403,6 @@ func _build_siostry_milosierdzia_zytnia(site: Dictionary) -> void:
 	kit_front(MBM_O, MBM_O + MBM_A)
 	_collide(outline)
 
-## The rest of the Sisters of Our Lady of Mercy's convent round St Faustina's shrine (Zgromadzenie
-## Sióstr Matki Bożej Miłosierdzia, Żytnia 3/9, Wola): the house on the street east of the church
-## (OSM 4468), the long wing that runs north from it (4469) and the house north of the church
-## (10477), unnamed `religious` buildings. Their roofs are irregular (hips and gables at several
-## heights), so the mass stays GUGiK's LoD2 in a skin: white plaster like the church's (photos of
-## the shrine, refs/churches/faustina_zytnia, and two Mapillary photos on Żytnia, reference only,
-## never shipped) under the church's grey roofs. The church is `church_miloserdzie`, the brick range
-## on the street `church_siostry_milosierdzia_zytnia`. Spec docs/landmarks/specs/faustyna_klasztor.md.
-const FKL_AT := [Vector2(-2735.0, -713.0), Vector2(-2718.0, -700.0), Vector2(-2760.0, -658.0)]  ## one point inside each outline
-const FKL_WALL := Color("#ece9e2")      ## white plaster (the shrine's, photos)
-const FKL_ROOF := Color("#606366")      ## grey sheet roofs (the church's, photos)
-
-## The two houses of the Sisters of Charity's grounds north of their convent on Tamka, by Zaułek Ku
-## Szarytkom (OSM 2380, the tall one with a steep gable roof, and 2379, the low one east of it;
-## unnamed `religious` buildings). No photo shows them: the street photos near them look along Tamka,
-## and the convent's Commons photos (refs/churches/szarytki_tamka, reference only, never shipped)
-## show the ranges round the courtyard. Provisional: the mass stays GUGiK's LoD2 in the convent's
-## white plaster and green copper (`szarytki`'s skin), until a photo of them turns up. Spec
-## docs/landmarks/specs/szarytki_zaulek.md.
-const SZZ_AT := [Vector2(66.0, -262.0), Vector2(100.0, -278.0)]  ## one point inside each outline
-
-## Dom Parafialny im. Prymasa Tysiąclecia, St Barbara's parish house on Świętej Barbary (OSM
-## building 1525, the only named one of these blocks): a pale yellow plastered house along the
-## street's west side, its back block taller. Its outline is ragged (18 corners) and its LoD2 has
-## two heights, so the mass stays GUGiK's LoD2 in a skin: yellow plaster from three Mapillary
-## photos along Świętej Barbary (2020, refs/churches/dom_parafialny_barbara, reference only, never
-## shipped), which show it only at a slant behind trees, under a grey roof (a default). Spec
-## docs/landmarks/specs/dom_parafialny_barbara.md.
-const DPB_AT := Vector2(-1166.0, 740.0)      ## inside the outline
-const DPB_WALL := Color("#e6d49e")           ## pale yellow plaster (photos)
-const DPB_ROOF := Color("#6c6a66")           ## grey roof, a default
-
-## Dom przy kościele Świętej Trójcy na Solcu (Holy Trinity parish's house, Powiśle): OSM building 1000,
-## `religious`, beside Holy Trinity on Solec, Powiśle. Its mass stays the map's block in a skin in the colours of
-## Holy Trinity church on Solec (`church_trojca_praga`, SL_*): no open photo within 45 m, so it is provisional.
-## Spec docs/landmarks/specs/solec_dom.md.
-const SLD_AT := Vector2(1079.7, 297.8)
-const SLD_WALL := Color("#e2d6bc")
-const SLD_ROOF := Color("#63696e")
-
-## Dom zakonny Księży Misjonarzy (the back wing of the Missionaries' house, Krakowskie Przedmieście): OSM building 5803,
-## `monastery`, behind the Missionaries' house by Holy Cross, Krakowskie Przedmieście. Its mass stays the map's block in a skin in the colours of
-## the Missionaries' house on Krakowskie Przedmieście (`church_misjonarze`, MS_*): no open photo reaches the yard behind the street wing, so it is provisional.
-## Spec docs/landmarks/specs/misjonarze_tyl.md.
-const MST_AT := Vector2(-519.4, -546.9)
-const MST_WALL := Color("#d7c08a")
-const MST_ROOF := Color("#5b5d60")
-
-## Plebania parafii Narodzenia NMP (the presbytery of the Nativity church on Leszno, Wola): OSM building 10100,
-## `presbytery`, behind the Nativity church on Leszno, Wola. Its mass stays the map's block in a skin in the colours of
-## the Nativity of the Virgin Mary church on Leszno (`church_narodzenia`, NR_*): one Mapillary photo within 45 m faces it at a steep slant from 42 m (2022), too far and too slanted to read, so it is provisional.
-## Spec docs/landmarks/specs/plebania_leszno.md.
-const PLS_AT := Vector2(-1991.4, -975.4)
-const PLS_WALL := Color("#d49885")
-const PLS_ROOF := Color("#a3553f")
-
-## The low house east of the Franciscan Sisters of the Family of Mary's convent (OSM building 10482,
-## `religious`, unnamed, Wola), at the street corner beside the long banded house
-## (`church_rodziny_maryi`, RM_*). Its mass stays the map's block in a skin: the convent's warm peach
-## plaster (RM_WALL) under green copper, from Mapillary photos along the street (2020-2021,
-## refs/churches/religious_10482, reference only, never shipped), which show a low pavilion with a
-## green hipped roof behind the iron railings and gate pavilions. Spec
-## docs/landmarks/specs/rodziny_maryi_pawilon.md.
-const RMP_AT := Vector2(-2595.0, -765.0)
-const RMP_WALL := Color("#e6c2a2")
-const RMP_ROOF := Color("#7f9e86")
-
-## The parish house of Our Lady of Częstochowa on Zagórna (OSM building 2197, `presbytery`,
-## unnamed, Powiśle): the block joined to the back of the 1960s church (`church_czestochowska`, MC_*).
-## Its mass stays the map's block in a skin: the church's grey render (MC_WALL) from two Mapillary
-## photos at its south-west corner (2026, refs/churches/plebania_2197, reference only, never shipped),
-## which show the grey wall with gold window frames, the gilt Mass-times cross and the stair down;
-## the roof is a grey default. Spec docs/landmarks/specs/plebania_zagorna.md.
-const PZG_AT := Vector2(1145.0, 846.0)
-const PZG_WALL := Color("#c8c5be")
-const PZG_ROOF := Color("#6c6a66")
-
-## The Pallottine fathers' house on Skaryszewska (OSM building 3049, `monastery`, unnamed, Praga):
-## the tall block at the north corner of the Christ the King church's plot (`church_chrystusa_krola`,
-## CK_*). Its mass stays the map's block (17.5 m) in a skin in the parish wings' plaster and grey roof
-## (CK_WING, CK_TILE). No open photo faces it (one Mapillary photo within 45 m, looking away), so
-## it is provisional. Spec docs/landmarks/specs/pallotyni_dom.md.
-const PDM_AT := Vector2(1745.0, -1650.0)
-const PDM_WALL := Color("#e6dcc4")
-const PDM_ROOF := Color("#8a8a84")
-
-## The presbytery of Christ the King on Skaryszewska (Plebania, OSM building 6054, Praga, the
-## Pallottines' parish): a low house at the west corner of the church's block (`church_chrystusa_krola`,
-## CK_*), beside the cream chapel on the street. Its mass stays the map's block in a skin in the parish
-## wings' plaster and grey roof (CK_WING, CK_TILE), from eight Mapillary photos along Skaryszewska
-## (2026, refs/churches/plebania_6054, reference only, never shipped), which show the chapel's front
-## and the iron fence and gate beside it; the house itself stands behind the fence. Spec
-## docs/landmarks/specs/plebania_pallotynow.md.
-const PPL_AT := Vector2(1709.0, -1676.0)
-const PPL_WALL := Color("#e6dcc4")
-const PPL_ROOF := Color("#8a8a84")
-
-## The presbytery of Our Lady of Victory (Plebania, OSM building 394, Praga, 43 m from the church):
-## a two-storey house behind iron railings on a stone wall. Its mass stays the map's block in a skin:
-## cream plaster from two Mapillary photos down the street (2015, refs/churches/plebania_394,
-## reference only, never shipped), which show its end wall over the railings and trees; the roof is
-## a grey default. Spec docs/landmarks/specs/plebania_zwycieskiej.md.
-const PZW_AT := Vector2(1928.0, -1366.0)
-const PZW_WALL := Color("#e6d9b5")
-const PZW_ROOF := Color("#6c6a66")
-
 
 ## The presbytery of St Florian's cathedral (Plebania katedry św. Floriana, Floriańska, Praga):
 ## an L of two plastered houses behind the cathedral. The range on Floriańska, three tall storeys
@@ -4976,7 +4680,6 @@ func _flat_chapel(outline: PackedVector2Array, h: float, wall: Color, door_out: 
 	_o = c
 
 
-
 ## The yard chapel behind Łucka 2/4/6, off Żelazna (unnamed `chapel`, OSM building 7458, Wola):
 ## a single storey about 5.3 m tall under a flat roof (GUGiK's LoD2), in a pale plaster. A model
 ## that replaces the plain OpenStreetMap block (no landmark until 2026-11-15). **Provisional, no
@@ -5173,10 +4876,6 @@ func _build_plebania_florian(site: Dictionary) -> void:
 	kit_door(29.66 - 9.0, g, 3.4, 0.85, PFL_TRIM, PFL_DOOR, true)
 	kit_front(PFL_O, PFL_O + PFL_A)
 	_collide(outline)
-
-
-const SZT_WALL := Color("#e9e7e0")           ## white plaster (photos 01, 03, 11)
-const SZT_ROOF := Color("#7c9171")           ## dull green copper (photos 01, 02)
 const SZT_TURRET := Vector2(57.0, -162.0)    ## where the south range meets the west one (a default: photo 02)
 const SZT_RIDGE := 8.4                       ## LoD2's ridge there (absolute y)
 
@@ -5200,17 +4899,6 @@ func _build_szarytki(_site: Dictionary) -> void:
 	_prism(_circle(c, 0.08, 4), top + 1.6, top + 2.6, copper, copper, M_STONE, M_STONE)
 	_lbox(0.0, 0.0, 0.32, 0.05, top + 2.2, top + 2.3, copper)
 	_mode = keep
-
-
-## The Seventh-day Adventist church on Foksal 8 (Kościół Adwentystów Dnia Siódmego; the hall is
-## inside a four-storey pale yellow house set back behind a front garden and a fence): the mass
-## stays GUGiK's LoD2 (OSM building 5399, unnamed) in its yellow plaster; the street front's
-## arched gate at its west end, the two iron balconies at its east end and the white band where
-## the church's name runs over the ground floor are ours. From F's 5 Commons photos
-## (refs/churches/adwentysci_foksal, reference only, never shipped). Spec
-## docs/landmarks/specs/adwentysci.md.
-## Frame: origin at the front's east corner, u to the west along Foksal, +v out of the front.
-const ADW_AT := Vector2(-82.0, -48.0)        ## inside the outline
 const ADW_E := Vector2(-70.3, -42.5)         ## the front's east corner
 const ADW_W := Vector2(-92.2, -34.6)         ## the front's west corner
 
@@ -5237,19 +4925,6 @@ func _build_adwentysci(_site: Dictionary) -> void:
 	for y: float in [g + 4.6, g + 7.9]:
 		kit_balcony(2.0, y, 1.3, Balcony.IRON, ADW_IRON, ADW_TRIM, 0.9)
 	_mode = keep
-
-
-## The Elizabethan sisters' provincial house (Dom Prowincjalny Sióstr Elżbietanek, OSM building
-## named so, in the block between Piekarska, Piwna and Podwale, behind St Martin's): a two-storey
-## range along the Podwale gardens with a taller block at its west end and a rounded east end
-## (read as the chapel's apse, a default). No photo shows it (F's 12 Commons photos of Piekarska
-## show the street fronts in front of it, not this range), so the colours are defaults, parked in
-## docs/QUESTIONS.md. The mass stays GUGiK's LoD2 (eaves about 8.5 m, ridge 11, the west block
-## 14) in its skin; LoD2 has nothing over the rounded end, so that is ours: a half drum to the
-## eaves under a half cone. Spec docs/landmarks/specs/elzbietanki.md.
-const ELZ_AT := Vector2(-830.0, -1578.0)     ## inside the outline (the main range)
-const ELZ_WALL := Color("#e2cfa6")           ## pale ochre plaster (a default, the Old Town's tone)
-const ELZ_ROOF := Color("#a4553f")           ## red tiles (a default, as the Old Town's roofs)
 const ELZ_APSE := Vector2(-821.5, -1587.1)   ## the rounded end's centre (the outline's arc)
 const ELZ_AXIS := Vector2(0.709, -0.705)     ## out of the range through the rounded end
 const ELZ_TRIM := Color("#f1ebdd")
@@ -7679,7 +7354,6 @@ func _anna_link(g: float) -> void:
 ## octagonal lantern with arched openings, a low dome and a cross. Frame: u east, v south.
 const ANNA_T_WALL := Color("#e6dbbe")  # a warmer cream, so the white arcades read on it
 const ANNA_T_PANEL := Color("#f6f2e8")
-const ANNA_IRON := Color("#2a2b2c")
 
 
 func _anna_tower() -> void:
@@ -8050,7 +7724,6 @@ func _build_karmelici(_site: Dictionary) -> void:
 ## of it; the nave is u -10..21.8, v -7.8..14.3, the front gable at u +21.8 (towards Tamka).
 const TERESY := Vector2(369.93, -579.04)
 const TERESY_AXIS := Vector2(0.6428, 0.7660)
-const TERESY_BRICK := Color("#e4dbb8")      # the plaster (the name is from the first model)
 const TERESY_BRICK_LOW := Color("#d9d0ac")  # the lower blocks and the panels under the windows
 const TERESY_TILE := Color("#5f6c66")       # the roof's grey-green
 const TERESY_TRIM := Color("#efe8cf")
@@ -8701,7 +8374,6 @@ func _church_onion(g: float, y: float, l_half: float, ch: Dictionary) -> void:
 const FL_O := Vector2(434.89, -1980.8)
 const FL_A := Vector2(-0.5232, 0.8522)
 const FL_OSM := "Bazylika Katedralna Świętego Michała Archanioła i Świętego Floriana Męczennika"
-const FL_BRICK := Color("#a4472e")
 const FL_BRICK_DARK := Color("#8e3c28")
 const FL_TRIM := Color("#e9e3d3")
 const FL_BASE := Color("#a8a08e")

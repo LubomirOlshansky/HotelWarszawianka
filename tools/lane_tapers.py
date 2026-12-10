@@ -66,6 +66,8 @@ VERSION = 1
 # 111 before the first pass, 39 after it (ways drawn by a carriageway area are not counted: the
 # area's outline is the edge there); lower it when a change leaves fewer, never raise it.
 CHECK_ABRUPT = 39
+# North-east area (4 Dec 2026, PR #1319): 41; 37 away from the corner and its seam band, 4 in it.
+CHECK_ABRUPT = 41
 ABRUPT_RATIO = 5.0
 STEP_MIN = 0.3          # m: a smaller edge change is invisible
 STEP_MAX = 6.0          # m: a bigger one is a bay, a slip or a parking strip, not a lane

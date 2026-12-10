@@ -702,7 +702,8 @@ static func _money_en(amount: int) -> String:
 
 ## The card in the middle of the safe area at its natural size.
 func _place() -> void:
-	if _card == null:
+	# A card replaced after a language switch (garage.gd A24) can still hear a refresh before it is freed.
+	if _card == null or not is_inside_tree():
 		return
 	# This Control covers the screen (sized by hand: top-left anchors), dims it in `_draw` and
 	# takes the touches that would reach the HUD under it.

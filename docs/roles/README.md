@@ -24,7 +24,7 @@ brief names a repo file, the session reads it if it can, and says so if it can't
 | [environment-artist.md](environment-artist.md) | streets, buildings, parks, props | `object-modeler` + `map-engineer` |
 | [narrative-writer.md](narrative-writer.md) | Warsaw humour, parodies, lines in Polish and English | `game-designer` (writing part) |
 | [sound-designer.md](sound-designer.md) | radio, city sound, feedback sounds, haptics | none yet |
-| [playtest-lead.md](playtest-lead.md) | test plans, the PT bug log, Autopilot and phone runs | `qa-tester` |
+| [playtest-lead.md](playtest-lead.md) | test plans, the PT bug log, Autopilot and phone runs | the thread itself |
 
 Keep them short. When a rule changes in CLAUDE.md, the art bible or the warsaw-tone skill, those files
 win; update the brief's line that repeats it.

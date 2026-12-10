@@ -58,4 +58,4 @@ the scripts the feature touches (`jobs.gd`, `rides.gd`, `ladder.gd`, `first10.gd
 The spec (or the diff to one), the numbers table, the lines, the checks, and open questions with
 defaults. Name the reference games you drew on; never copy their content.
 
-Counterpart agent: `.claude/agents/game-designer.md`. Skills: warsaw-tone, dialogue-scenes.
+Counterpart agent: `.claude/agents/game-designer.md`. Skills: warsaw-tone; add-on rules in docs/ADDONS.md.

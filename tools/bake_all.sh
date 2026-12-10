@@ -39,7 +39,7 @@ fi
 ROADS_SKIP=("prepare (data/raw -> data/work/demo)" "terrain" "trees (GUGiK sheets, ~5 min)" "OpenStreetMap, pass 1" "GUGiK LoD2")
 typeset -F T0 T_ALL
 T_ALL=$SECONDS
-(( RESUME )) || rm -rf build/bake/done
+(( RESUME )) || python3 -I $ROOT/tools/safe_rm.py --root $ROOT/build $ROOT/build/bake/done  # never `rm -rf` (CLAUDE.md)
 mkdir -p build/bake/done
 # step NAME: prints the header; returns 1 (skip) when --resume and NAME already finished.
 # Every step ends with `stamp NAME`, so an interruption costs at most the step it was in.

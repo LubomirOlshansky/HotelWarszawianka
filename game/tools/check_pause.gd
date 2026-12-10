@@ -20,11 +20,13 @@ extends SceneTree
 ##   B4 the same with Esc closing the map;
 ##   B5 Esc closes the garage card: the game runs;
 ##   B6 the map alone: paused while it is up, running after Esc;
-##   B7 the settings card alone (Esc opens it, Esc closes it): paused while it is up, running after.
+##   B7 the settings card alone (Esc opens it, Esc closes it): paused while it is up, running after;
+##   B8 the HUD hidden (Kemal's counter, padel): Esc and Android Back open nothing, the game runs.
 ##
 ##   godot --headless --path game --script res://tools/check_pause.gd
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage
 
+const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
@@ -38,11 +40,15 @@ var _game: Node
 
 func _initialize() -> void:
 	if "--garage" in OS.get_cmdline_user_args():
+		# The garage play (verify `pause-run`) loads the prebuilt city.
+		preload("res://tools/fakes.gd").require_fixed_fps(self, "check_pause")
 		_play.call_deferred()
 		return
 	_reasons()
 	_scripts()
-	_finish("the reasons on a real tree, the scripts' pause writers")
+	await process_frame
+	_map_hint()
+	_finish("the reasons on a real tree, the scripts' pause writers and the map hint")
 
 
 func _ok(fact: bool, what: String) -> void:
@@ -153,8 +159,32 @@ func _scripts() -> void:
 	# The cards' own functions.
 	_ok(_body(main, "func _open_settings() -> void:").contains("_pause.hold(PauseReasons.SETTINGS)") \
 			and _body(main, "func _close_settings() -> void:").contains("_pause.release(PauseReasons.SETTINGS)"), "the settings card's hold and release are not in _open_settings and _close_settings")
+	_ok(_body(main, "func _open_settings() -> void:").contains("if not hud.visible:"), "_open_settings opens the card behind a hidden HUD (S1-2)")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
+
+
+## The map pauses Main, so opening it must count before any normal hint tick.
+func _map_hint() -> void:
+	var main := Main.new()
+	main._started = true
+	main._pause = PauseReasons.new(self)
+	main.hints = Main.Hints.new()
+	main.tod = Main.TimeOfDay.new()
+	main.car = Main.Car.new()
+	root.add_child(main.car)
+	main.hud = Main.Hud.new()
+	root.add_child(main.hud)
+	main.hud.setup_minimap({"areas": [], "roads": [], "landmarks": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
+	main._open_full_map()
+	_ok(paused and main.hud.full_map_open(), "C23 setup: opening the full map paused the tree")
+	_ok(main.hints.did.has("map") and main.hints.dirty,
+			"C23: opening the paused map did not mark the minimap hint done")
+	main.hud.full_map.close()
+	main.hud.free()
+	main.car.free()
+	main.tod.free()
+	main.free()
 
 
 ## The text of the function that starts with `head`, up to the next top-level `func`.
@@ -228,7 +258,15 @@ func _play() -> void:
 	_ok(hud.settings_open() and paused and p.held(PauseReasons.SETTINGS), "B7 Esc did not open the settings card, or the game is not paused for it")
 	await _key(KEY_ESCAPE)
 	_ok(not hud.settings_open() and not paused and p.still() == "", "B7 the settings card closed and the game does not run%s" % p.still())
-	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone")
+	# B8: a screen that hides the HUD (Kemal's counter, padel): Esc and Android Back open nothing and
+	# the game runs on (Astra bug hunt 2026-12-07, S1-2: before, an invisible settings card paused it).
+	hud.visible = false
+	await _key(KEY_ESCAPE)
+	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	_ok(not hud.settings_open() and not paused and p.still() == "", "B8 with the HUD hidden, Esc or Back opened the settings card or paused the game%s" % p.still())
+	hud.visible = true
+	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone; nothing behind a hidden HUD")
 
 
 func _garage_open() -> bool:

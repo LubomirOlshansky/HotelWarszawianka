@@ -826,6 +826,28 @@
 			},
 			"grey_override": true,
 			"parked": 1.0
+		},
+		{
+			"id": "nowe_miasto",
+			"about": "Nowe Miasto and the Bonifraterska/Konwiktorska strip, north of the old map seam (rebuilt houses, 1950s blocks)",
+			"p": [
+				-1363.5,
+				-2045.6,
+				-702.2,
+				-2045.6,
+				-702.2,
+				-2797.5,
+				-1363.5,
+				-2797.5
+			],
+			"mix": {
+				"4": 55,
+				"6": 25,
+				"1": 10,
+				"7": 10
+			},
+			"grey_override": true,
+			"parked": 1.0
 		}
 	]
 }

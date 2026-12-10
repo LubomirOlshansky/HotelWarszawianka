@@ -4,9 +4,9 @@ extends SceneTree
 ## traffic, High, full volumes, overlay off, 60 fps; loop 2e: Classic's camera following, the
 ## Sharp style, no VHS; loop G1: quality Auto instead of High); with persistent = false (--nosave)
 ## nothing is written. Loop G1: a file saved before G1 (no `tiers` key) that says High loads as
-## Auto, once (a file saved since keeps High, Medium stays Medium, Ultra round-trips). Loop G1b:
-## Auto's image state (`[auto_image]`) round-trips, a file without it starts sharp, hand-edited
-## values are cleaned, and --nosave writes none of it either. F's asks (2026-10-30): the
+## Auto, once (a file saved since keeps High, Medium stays Medium, Ultra round-trips). A file
+## with loop G1b's old `[auto_image]` section loads, and its next save leaves the section out (the
+## iPhone 11 slowdown fix, 2026-12-06). --nosave writes nothing. F's asks (2026-10-30): the
 ## pedestrian zones' cap (`zone_cap`) is off in a missing file and round-trips on. F (2026-11-07): the closest zoom (40 m) and
 ## the camera angle (`pitch`) round-trip; an angle that isn't a choice loads as 30°. Settings rows
 ## (2026-11-14): a missing file has the collision answer v1 (`collide` 0) and the fences hard
@@ -15,6 +15,7 @@ extends SceneTree
 ## (Sport to 1, Cruise to the default, Grounded to Realnie, the sensitivity's offset halved). Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_settings.gd
 
+const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
@@ -34,7 +35,8 @@ func _initialize() -> void:
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
-			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT
+			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
+			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
 
@@ -115,17 +117,29 @@ func _initialize() -> void:
 	a.stop_assist = false
 	a.left_handed = true
 	a.auto_pour = true
+	a.arrow = 2  # the mission arrow off by choice (Trasa, the road route, is the default; 2026-12-03)
 	a.lane_assist = true  # on by choice (off is the default since 2026-12-03, PT-81) survives the round trip
 	a.pads = Settings.PADS_ARROWS  # the arrows by choice (the slider is the default since 2026-11-14) survive
 	a.view = 40.0
 	a.pitch = 50.0
 	a.camera_view = 2
+	a.rivals = 2  # Ostro (race-difficulty.md) survives the round trip
 	a.save()
 	var b := Settings.new()
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2
+	# The rivals level (race-difficulty.md): a value out of range loads clamped.
+	var bad := ConfigFile.new()
+	bad.set_value("game", "rivals", 9)
+	bad.save(SCRATCH_OLD)
+	var br := Settings.new()
+	br.path = SCRATCH_OLD
+	br.load_file()
+	if br.rivals != Settings.RIVALS_LEVELS - 1:
+		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
+		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
@@ -136,6 +150,9 @@ func _initialize() -> void:
 		var m := Settings.new()
 		m.path = SCRATCH_OLD
 		m.load_file()
+		if m.rivals != 1:
+			print("check_settings: an old save with no rivals key loads as %d, not Normalnie" % m.rivals)
+			same = false
 		if not is_equal_approx(m.character, float(row[2])) or m.handling != int(row[3]):
 			print("check_settings: an old save %s loads as character %.2f handling %d" % [row, m.character, m.handling])
 			ok = false
@@ -227,41 +244,29 @@ func _initialize() -> void:
 	print("round trip: %s\n  saved  %s\n  loaded %s" % ["OK" if same else "DIFFERENT", a.summary(), b.summary()])
 	ok = ok and same
 
-	# Loop G1b: Auto's image state round-trips; a file without it (from before G1b) or with
-	# hand-edited values starts sharp / is cleaned.
-	var img := Settings.new()
-	img.path = SCRATCH
-	img.auto_image = {"fallback": true, "calm": 1, "wait": 4, "trial": -1, "why": "GPU extras down 74 s of 410", "told": false}
-	img.save()
-	var img_back := Settings.new()
-	img_back.path = SCRATCH
-	img_back.load_file()
-	var cfg_pre := ConfigFile.new()
-	cfg_pre.set_value("world", "quality", -1)
-	cfg_pre.set_value("world", "tiers", 1)
-	cfg_pre.save(SCRATCH_OLD)
-	var pre := Settings.new()
-	pre.path = SCRATCH_OLD
-	pre.load_file()
-	var cfg_odd := ConfigFile.new()
-	cfg_odd.set_value("auto_image", "fallback", true)
-	cfg_odd.set_value("auto_image", "wait", 500)
-	cfg_odd.set_value("auto_image", "calm", -2)
-	cfg_odd.save(SCRATCH_OLD)
-	var odd := Settings.new()
-	odd.path = SCRATCH_OLD
-	odd.load_file()
-	var image_ok: bool = img_back.auto_image == img.auto_image and pre.auto_image == Tiers.sharp_state() \
-			and odd.auto_image["fallback"] and int(odd.auto_image["wait"]) == Tiers.SHARP_WAIT_MAX and int(odd.auto_image["calm"]) == 0
-	print("Auto's image state: %s (round trip: %s; a file from before G1b: %s; hand-edited: %s)" % ["OK" if image_ok else "WRONG",
-			img_back.image_summary(), pre.image_summary(), odd.image_summary()])
+	# The iPhone 11 slowdown fix (2026-12-06): a file from loop G1b with its `[auto_image]` section
+	# loads as before and the next save drops the section.
+	var cfg_image := ConfigFile.new()
+	cfg_image.set_value("world", "quality", -1)
+	cfg_image.set_value("world", "tiers", 1)
+	cfg_image.set_value("auto_image", "fallback", true)
+	cfg_image.set_value("auto_image", "wait", 4)
+	cfg_image.save(SCRATCH_OLD)
+	var g1b := Settings.new()
+	g1b.path = SCRATCH_OLD
+	g1b.load_file()
+	g1b.save()
+	var cfg_back := ConfigFile.new()
+	cfg_back.load(SCRATCH_OLD)
+	var image_ok: bool = g1b.quality == Settings.AUTO and not cfg_back.has_section("auto_image")
+	print("a G1b file's [auto_image]: %s (quality %d, section kept: %s)" % ["OK" if image_ok else "WRONG", g1b.quality,
+			cfg_back.has_section("auto_image")])
 	ok = ok and image_ok
 
 	var off := Settings.new()
 	off.path = SCRATCH_OFF
 	off.persistent = false
 	off.traffic = 3
-	off.auto_image = Tiers.sharp_struggled(Tiers.sharp_state(), true, "nosave")
 	off.save()
 	var wrote := FileAccess.file_exists(SCRATCH_OFF)
 	print("--nosave writes nothing: %s" % ("OK" if not wrote else "WROTE A FILE"))
@@ -272,6 +277,9 @@ func _initialize() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
 	ok = _check_beacons() and ok
+	await process_frame
+	ok = _restore_defaults() and ok
+	ok = await _check_retap() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -368,3 +376,96 @@ func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 		else:
 			out["coloured"] += 1
 	return out
+
+
+## Apply Restore Defaults through the real settings handler, observing its save and sound calls.
+func _restore_defaults() -> bool:
+	var game := DefaultsGame.new()
+	var settings := CountingSettings.new()
+	settings.quality = Tiers.LOW
+	settings.character = 1.0
+	game.settings = settings
+	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
+	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
+	game._started = true
+	game.car = Main.Car.new()
+	root.add_child(game.car)
+	game.hud = Main.Hud.new()
+	root.add_child(game.hud)
+	game.sv = SubViewport.new()
+	game.weather = Main.Weather.new()
+	game.tod = Main.TimeOfDay.new()
+	game.tod.env = Environment.new()
+	game.tod.sun = DirectionalLight3D.new()
+	game.tod.post = ShaderMaterial.new()
+	game._on_setting("defaults", 1)
+	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
+			and not game.top_down and settings.camera_view == Main.FollowCamera.VIEW_NORMAL \
+			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
+	if not ok:
+		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
+	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
+		node.free()
+	return ok
+
+
+## Fix 3b (2026-12-10): a tap on a segment row's lit option (the quality's, any row's) keeps it lit and
+## asks nothing of main.gd (a re-tap re-applied the whole quality level and saved); another option
+## asks once, and a tap on it again asks nothing more. play_stats.gd counts a repeated value once.
+func _check_retap() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	panel.open({"controls": 1, "follow": true, "traffic": 1, "quality": 0, "auto": "High", "master": 1.0, "music": 1.0,
+			"effects": 1.0, "fps": 0, "weather": 0, "time": 0})
+	await process_frame
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append([k, v]))
+	var tap := func(key: String, i: int) -> void:
+		var b: Button = panel._groups[key][i]
+		b.set_pressed_no_signal(not b.button_pressed)  # what a real tap on a toggle button does first
+		b.pressed.emit()
+	tap.call("quality", 0)
+	var good: bool = asked.is_empty() and panel._chosen("quality") == 0
+	tap.call("quality", 2)
+	tap.call("quality", 2)
+	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
+	tap.call("weather", 0)
+	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var stats: Node = load("res://scripts/play_stats.gd").new()
+	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
+	stats._on_setting("quality", 2)
+	stats._on_setting("quality", 2)
+	stats._on_setting("quality", 3)
+	var counted: int = stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "setting").size()
+	good = good and counted == 2
+	print("segment re-tap: %s (asked %s, lit quality %d, stats counted %d of 3 with one repeat)" % ["OK" if good else "WRONG",
+			asked, panel._chosen("quality"), counted])
+	stats.free()
+	vp.queue_free()
+	await process_frame
+	return good
+
+
+class CountingSettings extends Settings:
+	var writes := 0
+
+	func save() -> void:
+		writes += 1
+
+
+class DefaultsGame extends Main:
+	var blips := 0
+
+	func _blip_sound() -> void:
+		blips += 1
+
+	func _apply_style() -> void:
+		pass
+
+	func _apply_extras() -> void:
+		pass

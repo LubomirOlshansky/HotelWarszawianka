@@ -262,9 +262,13 @@ func _check_run(trams: Trams, g: LaneGraph, digest: PackedStringArray) -> void:
 	var stayed := old.tram == t and t.vintage
 	trams.view_at = Vector2(1e6, 1e6)
 	old.tick(0.5)
-	if not stayed or old.tram != null or t.vintage or t.n_cars != 3:
-		problems.append("run: at its end the set %s in sight, %s out of it" % ["stayed" if stayed else "did not stay",
-				"still old" if t.vintage else "modern again"])
+	# Modern again in its own fleet kind's cars (a pair set has 2, the rest 3: which tram the run takes
+	# depends on where the seeded trams start, so on the map's tracks).
+	var own_cars: int = Trams._kind_look(t.kind)["meshes"].size()
+	if not stayed or old.tram != null or t.vintage or t.n_cars != own_cars:
+		problems.append("run: at its end the set %s in sight, %s out of it (still taken %s, %d cars)" % [
+				"stayed" if stayed else "did not stay", "still old" if t.vintage else "modern again",
+				old.tram != null, t.n_cars])
 	digest.append("a run on the real tracks: E39 once at %.0f m (+%d), the count reset 100 m back, modern again out of sight (%d frames)" % [
 			found_at, r1 - r0, frames])
 	old.free()

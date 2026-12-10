@@ -1,0 +1,9 @@
+- The iPhone 11 and the iPhone SE run smoothly again on Auto graphics: Auto now draws the same picture as High picked by hand, at a steady 60 fps on the iPhone 11 (it had fallen to about 35, and 25 at Rondo ONZ by night).
+
+## Backlog
+- fixed: iPhone 11 slowdown (phone checks 2026-12-06: bench 34.7 fps at Auto against 60 in loop G1b). Cause: loop G1b's "sharp start" drew Auto's High at the screen's own ×1 (1792×828, 1.48 MP, over High's 0.96 MP budget) on the iPhone 11 and the SE 2 / 3, and fell back to ×2 only on the launch after a session that struggled, then tried ×1 again after every 2 calm sessions. The city outgrew ×1 (41.8 fps on 19 Nov, 35 now); ×2 on the same build and phone: bench 60.0 fps, 1 % low 42.6 (×1: 35.2 / 21.3), Rondo ONZ by night 59.9 (×1: 25.2). The sharp start, its saved state (`[auto_image]`), the fallback toast and `--last-session=` are removed; Auto and every level picked by hand draw `Tiers.image_scale`. Settings → Obraz → Pełny still gives the ×1 picture by choice.
+- fixed (guard): check_tiers fails if Auto's image on any phone is over its level's budget, or if main.gd sets the image's scale from anything but `Tiers.image_scale` (or the exact `--lines=`); new verify step `phonebench` (tools/check_phone_bench.py, floors in tools/phone_bench.json: iPhone 11 at Auto / High ≥ 55 fps, 1 % low ≥ 36) checks the newest device bench log on the Mac, so a phone's bench is compared with what it held before.
+- found: video memory on the iPhone 11 is 620-650 MB on the bench at ×2 (buffers 474 MB) against ~336 MB in loop G1b; static memory 469-508 MB; s_-4_1 (Varso) holds +40 MB static. The mesh buffers grew with the city (bisect on the Mac in thread "Find the iPhone 11 slowdown").
+
+## Roadmap
+- added: "Phone bench floors for every test phone (A56, Nothing, 16 Pro Max) in tools/phone_bench.json"

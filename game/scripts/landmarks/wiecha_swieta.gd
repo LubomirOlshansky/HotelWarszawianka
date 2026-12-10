@@ -1,31 +1,5 @@
-extends "res://scripts/landmarks/jarmark.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## Pasaż Wiecha's Christmas lights, 2026 (F, 2026-11-22: "model Pasaż Wiecha, improve what is there,
-## add people, fly over it with a drone", from F's six night photos and an Instagram carousel of the
-## opening night). One link of landmarks.gd's base chain (TD-10): it uses this file, common.gd and
-## the facade kit, never another area (the pasaż's frame and lamp masts are read from
-## first_scene.gd, which owns them). Refs (never shipped): /mnt/project-files/refs/pasaz-wiecha-2026/.
-## Spec docs/landmarks/specs/wiecha_swieta.md.
-##
-## The frame is the first scene's (first_scene.gd FRAME_*): u = s, metres north along Marszałkowska,
-## v = t, metres east of it; the stores' backs stand at v 61-62, the pavilions' fronts at v 72-77.
-## What the photos show, south (Aleje Jerozolimskie) to north (Złota):
-##  - a pair of shooting stars on every white Y mast: an eight-petalled white LED star with a gold
-##    heart, its tail of white strands and warm bulbs falling towards the pole;
-##  - by Wars: the big neon fir of crossed fins (yellow tube outside, red inside, pale film between),
-##    an orange wire bauble and a gold open bauble the children stand in, a bench, flat yellow
-##    zig-zag firs on the glass, a heart and a candy cane in neon further south;
-##  - the purple and gold bauble benches, one by Zodiak's square, one on the square at Chmielna;
-##  - the WARSIK SAWKA JUNIOREK photo frame (the stores' own sign, parodied as everywhere in the
-##    game): white words on a starry navy panel, a purple glitter foot, a rainbow neon border;
-##  - the gingerbread-man tunnel: five neon outlines one behind another (blue, green, cream,
-##    yellow, red), each smaller, on two grated rails, by the cafés of Złota 11;
-##  - the blue tinsel photo frame by Słoik's (here SŁOICZEK's) terrace;
-##  - white LED curtains on the stores' back glass.
-## Everything is the city's building surface (+0 draw calls); every light is M_LAMP (its colour by
-## day, glowing at night). `wiecha_plan` gives crowds.gd its standing people (photo-takers by the
-## decorations); wiecha_life.gd walks the strollers up and down the pasaż.
-
-const FirstScene := preload("res://scripts/first_scene.gd")
 
 const WX_LED := Color(0.86, 0.93, 1.0)
 const WX_LED_DIM := Color(0.42, 0.52, 0.72)
@@ -41,18 +15,7 @@ const WX_GINGER := [Color(0.14, 0.3, 1.0), Color(0.18, 0.95, 0.3), Color(1.0, 0.
 		Color(1.0, 0.16, 0.1)]
 const WX_RAINBOW := [Color(1.0, 0.15, 0.2), Color(1.0, 0.55, 0.1), Color(1.0, 0.9, 0.2), Color(0.2, 0.95, 0.35),
 		Color(0.2, 0.6, 1.0), Color(0.7, 0.25, 1.0)]
-
-## Where things stand, (u, v) in the frame. From the photos against the OSM shops (Boardriders on
-## Wars' back, the cafés of Złota 11, Słoik, Kiseki) and the masts' own places.
-const WX_FRAME_AT := Vector2(-83.0, 65.4)       # the photo frame, just south of the mast at -80
-const WX_GINGER_AT := Vector2(-27.5, 68.6)      # the tunnel, opposite WEGE FUD and AUREOLA
-const WX_TINSEL_AT := Vector2(13.6, 66.9)       # the blue frame, north of the mast at 10
-const WX_TREE_AT := Vector2(-127.0, 68.4)       # the neon fir by Wars
 const WX_BENCH_AT := Vector2(-121.4, 66.6)
-const WX_ORANGE_AT := Vector2(-112.4, 64.9)
-const WX_HALF_AT := Vector2(-118.2, 63.9)
-## The purple and gold bauble benches: [u, v, which way the opening looks (radians from +u)].
-const WX_BAUBLES := [[-97.0, 75.6, -2.2], [-69.6, 83.2, -2.6]]
 ## The LED curtains on the stores' back glass: [u0, u1, v of the glass].
 const WX_CURTAINS := [[-38.0, -31.0, 62.0], [1.0, 9.0, 62.0], [73.0, 80.0, 62.0], [-104.5, -99.5, 61.0]]
 ## The flat neon firs on Wars' glass: [u, v].
@@ -98,11 +61,6 @@ static func _wx_masts() -> Array[Vector2]:
 	for m: Array in FirstScene.PASAZ_MASTS:
 		out.append(Vector2(float(m[0]), float(m[1])))
 	return out
-
-
-static func _wx_world(u: float, v: float) -> Vector2:
-	var a := FirstScene.FRAME_S.normalized()
-	return FirstScene.FRAME_O + a * u + Vector2(-a.y, a.x) * v
 
 
 func _find_wiecha_swieta() -> void:
@@ -663,41 +621,3 @@ func _wx_shape(kind: String, u: float, v: float) -> void:
 			_wx_tube(pts, 0.09, Color(0.75, 0.3, 1.0))
 			_wx_tube([_wx_p(u, v - 0.2, g + 2.45), _wx_p(u, v + 0.2, g + 2.45), _wx_p(u, v + 0.2, g + 2.7),
 					_wx_p(u, v - 0.2, g + 2.7), _wx_p(u, v - 0.2, g + 2.45)], 0.07, WX_GOLD)
-
-
-# --- people -------------------------------------------------------------------------------------
-
-## Where the pasaż's standing people are (crowds.gd, kind `wiecha`): [plan point, the way they face].
-## A few at each decoration taking a photo or posing in it, a pair at each café front, someone on
-## each bauble bench; scattered, never a crowd (F: "not overdone"). Deterministic, so both city
-## paths and every run agree.
-static func wiecha_plan() -> Array:
-	var out: Array = []
-	var a := FirstScene.FRAME_S.normalized()
-	var b := Vector2(-a.y, a.x)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2212
-	# [u, v, how many, how far they stand, the side they stand on (radians from +u)].
-	var spots := [[WX_FRAME_AT.x, WX_FRAME_AT.y, 3, 2.6, 0.0], [WX_FRAME_AT.x, WX_FRAME_AT.y, 2, 2.4, PI],
-			[WX_GINGER_AT.x, WX_GINGER_AT.y, 3, 3.4, PI], [WX_GINGER_AT.x, WX_GINGER_AT.y, 2, 3.2, 0.0],
-			[WX_TINSEL_AT.x, WX_TINSEL_AT.y, 2, 2.3, PI], [WX_TREE_AT.x, WX_TREE_AT.y, 3, 3.3, 0.4],
-			[WX_ORANGE_AT.x, WX_ORANGE_AT.y, 2, 1.8, 1.4], [WX_HALF_AT.x, WX_HALF_AT.y, 2, 1.6, 1.6],
-			[WX_BAUBLES[0][0], WX_BAUBLES[0][1], 3, 3.0, WX_BAUBLES[0][2]],
-			[WX_BAUBLES[1][0], WX_BAUBLES[1][1], 2, 2.9, WX_BAUBLES[1][2]]]
-	for s: Array in spots:
-		var c := _wx_world(s[0], s[1])
-		for k in int(s[2]):
-			var t := float(s[4]) + rng.randf_range(-0.6, 0.6)
-			var d := a * cos(t) + b * sin(t)
-			var p := c + d * (float(s[3]) + rng.randf_range(0.0, 1.2))
-			out.append([p, -d.rotated(rng.randf_range(-0.3, 0.3))])
-	# The café fronts of Złota 11 and the terraces: in twos, talking or reading the menu.
-	for u: float in [-31.0, -21.0, -12.0, -1.0, 8.0, 20.0, 92.0, 110.0, -50.0, -140.0]:
-		var v := 75.6 if u > -40.0 and u < 40.0 else (71.0 if u > 80.0 else (88.0 if u > -60.0 else 72.5))
-		var p := _wx_world(u + rng.randf_range(-1.0, 1.0), v - rng.randf_range(0.4, 1.2))
-		var t := rng.randf() * TAU
-		var d := Vector2(cos(t), sin(t))
-		out.append([p, d])
-		if rng.randf() < 0.7:
-			out.append([p + d * 0.8, -d])
-	return out

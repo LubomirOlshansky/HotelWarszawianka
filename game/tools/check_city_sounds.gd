@@ -58,8 +58,8 @@ func _run() -> void:
 		if Vector2(p.x, p.z).distance_to(at) > 0.01 or absf(p.y - float(CitySounds.KINDS[e["kind"]]["up"])) > 0.01:
 			problems.append("%s %s at %s, its place at %s" % [e["kind"], e["id"], p, at])
 	if cs.emitters.size() != want or counts.get("club", 0) < 1 or counts.get("metro", 0) < 1 or counts.get("bells", 0) < 1 \
-			or counts.get("busker", 0) != 1:
-		problems.append("%d emitters %s (want %d, with clubs, metro, bells and one busker)" % [cs.emitters.size(), counts, want])
+			or counts.get("busker", 0) != 1 or counts.get("fountain", 0) != 1:
+		problems.append("%d emitters %s (want %d, with clubs, metro, bells, one busker and one fountain)" % [cs.emitters.size(), counts, want])
 	if cs.quiet_at == Vector3.INF:
 		problems.append("no place tagged quiet (Plac Trzech Krzyży) for the 02:00 beat")
 	# 2. the hours
@@ -110,13 +110,12 @@ func _run() -> void:
 	_expect(problems, cs, book, "patelnia", DAY, "busker", false)
 	_expect(problems, cs, book, "patelnia", DUSK, "busker", true)
 	_expect(problems, cs, book, "patelnia", DAY, "metro", true)
+	_expect(problems, cs, book, "fontanny_podzamcze", NIGHT, "fountain", true)
 	# 4. the bells at the hour; the metro's chimes
 	var rynek := _at(book, "rynek_starego_miasta")
 	# (the cases above moved the clock across hours: let those tolls finish first)
 	for k in 200:
 		cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
-		if cs._tolls_left == 0 and k > 0:
-			break
 	cs.tick(rynek, {"hour": 13.99, "weekday": 5}, 0.5)
 	var bells_before := _live_kind(cs, "bells")
 	cs.tick(rynek, {"hour": 14.0, "weekday": 5}, 0.5)
@@ -127,6 +126,18 @@ func _run() -> void:
 	if bells_before != 0 or bells_on < 1 or tolls != 1 or _live_kind(cs, "bells") != 0:
 		problems.append("the bells: %d live before 14:00, %d striking (tolls left %d after the first, want 1), %d after" % [
 				bells_before, bells_on, tolls, _live_kind(cs, "bells")])
+	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, 0.5)
+	var bell_clip: AudioStream = cs._streams["bells"]
+	var tail_ticks := ceili(bell_clip.get_length() / CitySounds.TICK)
+	var held_tail := _live_kind(cs, "bells") > 0
+	for k in range(1, tail_ticks):
+		cs.tick(rynek, {"hour": 13.0, "weekday": 5}, CitySounds.TICK)
+		held_tail = held_tail and _live_kind(cs, "bells") > 0
+	if not held_tail:
+		problems.append("D22 the last bell lost its player before the %.1f-second clip finished" % bell_clip.get_length())
+	cs.tick(rynek, {"hour": 13.0, "weekday": 5}, CitySounds.TICK)
+	if _live_kind(cs, "bells") != 0:
+		problems.append("D22 the final bell still held its player after the clip")
 	var metro: Dictionary = {}
 	for e in cs.emitters:
 		if e["kind"] == "metro":

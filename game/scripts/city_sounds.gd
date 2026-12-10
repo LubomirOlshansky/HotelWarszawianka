@@ -9,6 +9,8 @@ extends Node3D
 ##    church bell (`church_bell`, 1-12 tolls);
 ##  - **busker**: a place tagged `buskers` (the Patelnia): a street-guitar loop (`busker`) from
 ##    19:00 to 22:00;
+##  - **fountain**: a place tagged `fountains` (Park Fontann): the jets' water (`fountain_water`),
+##    all day;
 ##  - **the 02:00 beat**: at the place tagged `quiet` (Plac Trzech Krzyży), between 02:00 and
 ##    02:15, the car within BEAT_RADIUS m: the radio drops to PÓŁNOC FM's host (radio.gd
 ##    host_moment) and the engine sounds softer for BEAT_SECONDS (sfx.gd soften_engine), once a
@@ -50,8 +52,10 @@ const KINDS := {
 	# F (2026-11-13): THE WJU's DJ on Spektrum Tower's roof (crowds.gd's `view_dj` site), 125 m up:
 	# a wide unit so the beat carries down to Twarda faintly and fills the helicopter by the roof.
 	"rooftop": {"file": "techno_thump", "db": -8.0, "unit": 35.0, "reach": 150.0, "up": 1.5},
+	# Park Fontann (a place tagged `fountains`): the jets falling back into the pool, all day.
+	"fountain": {"file": "fountain_water", "db": -14.0, "unit": 10.0, "reach": 80.0, "up": 0.5},
 }
-const LOOPING := ["club", "busker", "murmur", "guitar", "queue", "chant", "gong", "thump", "jazz", "rooftop"]
+const LOOPING := ["club", "busker", "murmur", "guitar", "queue", "chant", "gong", "thump", "jazz", "rooftop", "fountain"]
 ## A train below a metro entrance every 3-4 minutes (vision.md 3.5).
 const METRO_GAP := Vector2(180.0, 240.0)
 ## The Patelnia's busker from 19:00 to 22:00 (vision.md 3.10: "at 19:00").
@@ -150,6 +154,8 @@ static func kinds_of(place: Dictionary) -> Array[String]:
 		out.append("metro")
 	if "church" in tags or ("old_town" in tags and not "bridge" in tags):
 		out.append("bells")
+	if "fountains" in tags:
+		out.append("fountain")
 	return out
 
 
@@ -206,10 +212,11 @@ func sounding(e: Dictionary, now: Dictionary) -> bool:
 			return is_open(e["hours"], float(now["hour"]), int(now["weekday"]))
 		"busker":
 			return float(now["hour"]) >= BUSKER_HOURS.x and float(now["hour"]) < BUSKER_HOURS.y
-		"metro":
+		"metro", "fountain":
 			return true
 		"bells":
-			return _tolls_left > 0
+			# Astra bug hunt 2026-12-07 D22: hold the player for the last toll's tail.
+			return _tolls_left > 0 or _toll_wait > 0.0
 	return false
 
 
@@ -236,12 +243,13 @@ func tick(ear2: Vector2, now: Dictionary, step: float) -> void:
 	if _hour_seen >= 0 and h != _hour_seen:
 		strike(h)
 	_hour_seen = h
-	if _tolls_left > 0:
+	if _toll_wait > 0.0:
 		_toll_wait -= step
 	_assign(ear2, now)
 	if _tolls_left > 0 and _toll_wait <= 0.0:
 		_tolls_left -= 1
-		_toll_wait = TOLL_GAP
+		var bell: AudioStream = _streams.get("bells")
+		_toll_wait = TOLL_GAP if _tolls_left > 0 else (bell.get_length() if bell != null else 0.0)
 		for e in emitters:
 			if e["kind"] == "bells" and e["player"] != null:
 				_fire(e)

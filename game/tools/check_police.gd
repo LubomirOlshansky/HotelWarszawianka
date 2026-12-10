@@ -157,6 +157,8 @@ class FakeTraffic extends Node3D:
 	var screen := true
 	func on_screen(_p: Vector3, _h: float) -> bool:
 		return screen
+	func drivers() -> Array:
+		return cars
 	func remaining(d) -> float:
 		if d.route.is_empty():
 			return INF
@@ -216,7 +218,7 @@ class FakeMap extends Node3D:
 		return 6.0 if hide_at != Vector2.INF and Vector2(x, z).distance_to(hide_at) < 30.0 else 0.0
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
 		return 0.0
@@ -340,7 +342,7 @@ class FakeRadio extends Node:
 	var station := 0
 	var duck_db := 0.0
 	var said: Array = []
-	func announce(text: String, sub := "") -> void:
+	func announce(text: String, sub := "", _city := false) -> void:
 		said.append([text, sub])
 
 
@@ -364,6 +366,8 @@ func _run() -> void:
 	_flow()
 	_sources()
 	await _machine()
+	await _second_reply()
+	_caution_date()
 	await _part_two()
 	if _cases == 0:
 		problems.append("no cases ran (police.gd didn't load?)")
@@ -733,7 +737,8 @@ func _machine() -> void:
 	p._start_chase(1, u, "check")
 	car.vel = Vector3.ZERO
 	u.driver.pos = car.global_position - Vector3(17.0, 0.0, 0.0)
-	var pk := {"t": p.clock, "pulled": -1.0, "talked": -1.0}
+	var pk := {"t": p.clock, "pulled": -1.0, "talked": -1.0, "lines": [] as Array[String]}
+	p.log_sink = pk["lines"]
 	await _steps(12.0, func() -> void:
 		if pk["pulled"] < 0.0 and p.phase == Police.Phase.PULLOVER:
 			pk["pulled"] = p.clock - pk["t"]
@@ -741,6 +746,7 @@ func _machine() -> void:
 			pk["talked"] = p.clock - pk["t"] - pk["pulled"])
 	var pulled: float = pk["pulled"]
 	var talked: float = pk["talked"]
+	_case("P4 lines", _p4_problem(pk["lines"]) == "", _p4_problem(pk["lines"]))
 	_case("pull-over", absf(pulled - Police.PULL_HOLD) < 0.25 and talked > 0.0 and talked < 10.0 and wallet.cautions_today == 1,
 			"pulled over %.2f s after stopping, caution %.1f s later (n=%d)" % [pulled, talked, wallet.cautions_today])
 	_case("cooldown", p.cooldown > 170.0, "cooldown %.0f s" % p.cooldown)
@@ -760,8 +766,59 @@ func _machine() -> void:
 	# Every case: the złoty untouched; every chase that started ended.
 	_case("wallet", wallet.zl == 120 and wallet.forbidden == 0, "%d zł, %d forbidden writes" % [wallet.zl, wallet.forbidden])
 	_case("starts = ends", p.chases_started == p.chases_ended, "%d started, %d ended" % [p.chases_started, p.chases_ended])
+	await _stacked_pull_over()
+	# PT-75: a stop shorter than PULL_HOLD, then driving off, is no pull-over: the chase goes on.
+	_fresh(true)
+	p.now = false
+	p.grace_over = true
+	var ub = _patrol(470.0)
+	p._start_chase(1, ub, "check")
+	car.vel = Vector3.ZERO
+	ub.driver.pos = car.global_position - Vector3(17.0, 0.0, 0.0)
+	await _steps(Police.PULL_HOLD * 0.6)
+	car.vel = Vector3(8.0, 0.0, 0.0)
+	await _steps(Police.PULL_HOLD)
+	_case("short stop", p.phase == Police.Phase.CHASE and p._still == 0.0,
+			"stopped %.1f s, drove off: %s" % [Police.PULL_HOLD * 0.6, Police.PHASES[p.phase]])
 	_world.free()
 	print("P12 state machine: %d cases" % _cases)
+
+
+## Build 19's Mac gate (2026-12-06): P4 failed with "stopped at frame -1" for two days although
+## the pull-over and the caution happened, because PT-75 renamed the log line ("stopped by unit"
+## -> "stopping by unit") and tools/verify.sh still grepped the old words. So this case reads the
+## P4 patterns from verify.sh itself and holds them against the lines this pull-over logged:
+## each must match a line, in the run's order (stop, pull-over, caution). "" when all do.
+func _p4_problem(lines: Array[String]) -> String:
+	var path := ProjectSettings.globalize_path("res://").path_join("../tools/verify.sh").simplify_path()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return "cannot read %s" % path
+	var pats: Array[String] = []
+	var inside := false
+	var quoted := RegEx.create_from_string("frame_of '([^']+)'")
+	for row in f.get_as_text().split("\n"):
+		if row.strip_edges().begins_with("police_run "):
+			inside = row.strip_edges().begins_with("police_run p4 ")
+		elif inside:
+			for m in quoted.search_all(row):
+				pats.append(m.get_string(1))
+	if pats.size() < 3:
+		return "found %d frame_of patterns for P4 in verify.sh, want 3 (stop, pull-over, caution)" % pats.size()
+	var last := -1
+	for pat in pats:
+		var re := RegEx.create_from_string(pat)
+		var at := -1
+		for i in lines.size():
+			if re.search(lines[i]) != null:
+				at = i
+				break
+		if at < 0:
+			return "verify.sh's P4 pattern '%s' matches none of the %d police lines (%s)" % [pat, lines.size(), " | ".join(lines.slice(0, 6))]
+		if at < last:
+			return "verify.sh's P4 pattern '%s' matches line %d, before the previous pattern's %d" % [pat, at, last]
+		last = at
+	return ""
 
 
 # --- part two (loop 3g-2) --------------------------------------------------------------------
@@ -783,8 +840,52 @@ func _guard_at(x: float, z: float):
 	return g
 
 
+## A unit on the overpass must neither pull over the player nor mask a unit on the same road.
+func _stacked_pull_over() -> void:
+	_fresh(true)
+	var overhead: Unit = _patrol(495.0)
+	p._start_chase(1, overhead, "check")
+	overhead.driver.pos = car.global_position + Vector3(-5.0, 6.0, 0.0)
+	await _steps(Police.PULL_HOLD + 0.25)
+	_case("B-12 overhead chaser", p.phase == Police.Phase.CHASE,
+			"stopped below an overpass, phase %s" % Police.PHASES[p.phase])
+	if p.phase == Police.Phase.CHASE:
+		var same_road: Unit = _patrol(485.0)
+		p._engage(same_road, "chaser")
+		await _steps(Police.PULL_HOLD + 0.25)
+		_case("B-12 same-level chaser", p.phase == Police.Phase.PULLOVER and p._talk_unit == same_road,
+				"the nearer overhead unit hid the chaser on the player's road")
+
+
+## Cross an actual red stop line during a rescue, then let a nearby patrol see the player.
+func _rescue_red_light() -> void:
+	_fresh()
+	_patrol(520.0)
+	p.clock = 200.0
+	car.vel = Vector3(5.0, 0.0, 0.0)
+	p._perceive()
+	var graph: LaneGraph = traffic.graph
+	graph.ctrl_groups.append(1)
+	graph.ctrl_offset.append(0.0)
+	graph.clock = LaneGraph.PED_GREEN + LaneGraph.AMBER_TIME + 1.0
+	graph.e_stops[p._edge] = PackedFloat32Array([p._s + 4.0, 0.0, 0.0])
+	missions.state = 4
+	car.global_position.x += 5.0
+	p._perceive()
+	missions.state = 5
+	p._perceive()
+	_case("B-17 red light during rescue", p.strikes == 0,
+			"the first patrol tick after the escort gave %d strike(s) for its red light" % p.strikes)
+	car.global_position.x -= 5.0
+	p._perceive()
+	car.global_position.x += 5.0
+	p._perceive()
+	_case("B-17 red light after rescue", p.strikes == 1, "a new red-light offence gave %d strike(s)" % p.strikes)
+
+
 func _part_two() -> void:
 	var before := _cases
+	_rescue_red_light()
 	# On a rescue the police see nothing (PICKUP and DROPOFF).
 	for st in [3, 4]:
 		_fresh()
@@ -848,6 +949,23 @@ func _part_two() -> void:
 		await _steps(0.5)
 		var far: float = bb.get_value("escort_v", 0.0)
 		_case("escort pace", close > Police.ESCORT_PACE and far < Police.ESCORT_PACE, "8 m ahead %.1f m/s, 40 m ahead %.1f m/s" % [close, far])
+		# Build 19's gate (police part two E1): a town car between the player and the escort. The
+		# player can't close up through it, so the escort keeps its pace instead of slowing (it
+		# slowed the car too, and all three crawled at 11 km/h).
+		var town := FakeDriver.new()
+		town.kind = 0
+		town.pos = Vector3(520.0, 0.0, 6.5)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var through: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		town.pos = Vector3(520.0, 0.0, 30.0)
+		traffic.cars.append(town)
+		await _steps(0.5)
+		var aside: float = bb.get_value("escort_v", 0.0)
+		traffic.cars.erase(town)
+		_case("escort, a car between", through >= Police.ESCORT_PACE and aside < Police.ESCORT_PACE,
+				"40 m ahead: a town car between %.1f m/s, one off the line %.1f m/s (alone %.1f)" % [through, aside, far])
 		_put(d, 490.0)
 		await _steps(1.6)
 		_case("escort overtaken", p._escort_state == "behind", "10 m behind the player for 1.6 s: %s" % p._escort_state)
@@ -1001,3 +1119,36 @@ func _part_two() -> void:
 	_world.free()
 	_world = null
 	print("P14 part two: %d cases" % (_cases - before))
+
+
+## Use the existing gamepad command when Dialogue Manager offers two actual replies.
+func _second_reply() -> void:
+	_fresh(true)
+	p.phase = Police.Phase.PULLOVER
+	var lines: Array[String] = []
+	p.log_sink = lines
+	p._start_talk("trap")
+	var game: Node = load("res://scripts/main.gd").new()
+	game.police = p
+	var second := [""]
+	await _steps(12.0, func() -> void:
+		if second[0].is_empty() and p._line != null:
+			var allowed: Array = p._line.responses.filter(func(r) -> bool: return r.is_allowed)
+			if allowed.size() == 2:
+				second[0] = "reply: " + str(allowed[1].text)
+				game._pad_command("secondary"))
+	_case("B-13", not second[0].is_empty() and lines.any(func(line: String) -> bool: return line.contains(str(second[0]) + " (frame")),
+			"gamepad X cannot select the second police reply")
+	game.free()
+
+
+## The launch-day trap seed can be stale when the next caution is taken.
+func _caution_date() -> void:
+	_fresh()
+	p._today = 20000101
+	wallet.cautions_day = p._today
+	wallet.cautions_today = 4
+	p._on_caution()
+	var districts: GDScript = load("res://scripts/districts.gd")
+	_case("B-23", wallet.cautions_day == districts.today() and wallet.cautions_today == 1,
+			"the first caution after midnight increments the launch day's tally (%d, %d)" % [wallet.cautions_day, wallet.cautions_today])

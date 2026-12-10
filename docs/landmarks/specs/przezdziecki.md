@@ -99,6 +99,8 @@ Profile: public_dark
 
 By day and in rain: Low sun from the west warms the Foksal return and picks out the columns. The upper sashes mirror the sky and the wet entry court carries a subdued cream reflection. The entry light reads brighter than the lit windows and the wall wash.
 
+Keep the plain service-court panes dark throughout the night.
+
 ## 8. Detail level and budget
 
 L2 triangle budget 1500. The pre-build estimate is 1392 triangles,

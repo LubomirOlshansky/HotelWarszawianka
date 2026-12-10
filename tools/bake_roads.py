@@ -305,6 +305,37 @@ def lane_split(t, width):
     return ow, nf, nb
 
 
+def node_crossing_geometry(road, crossings):
+    """Project OSM nodes onto the kept road piece and use its measured kerb and lane offsets."""
+    pts = pairs(road["p"])
+    cum = _cum(pts)
+    left, right, cl, cr, _, _ = road["_ext"]
+    ow, nf, nb = lane_split(road["_t"], cl + cr)
+    divider = cr - (cl + cr) * nf / (nf + nb)
+    approaches = {
+        0: ((-1, divider, cr), (1, -cl, divider)),
+        1: ((-1, -cl, cr),),
+        -1: ((1, -cl, cr),),
+    }[ow]
+    lv = road.get("dk", -1)
+    for nid, (x, z), signal in crossings:
+        hit = project_onto(pts, cum, x, z)
+        if hit is None or hit[2] > 0.1 ** 2:
+            continue  # clipping and garage ramps may have removed this node from the road
+        s = hit[0]
+        ends = [_edge_point(pts, cum, s, off) for off in (-left, right)]
+        stops = []
+        if signal:
+            for direction, lo, hi in approaches:
+                # Leave one metre between the approach line and the first stripe.
+                at = s + direction * (ZEBRA_HALF + 1.0)
+                if 0 <= at <= cum[-1]:
+                    a = _edge_point(pts, cum, at, lo + 0.15)
+                    b = _edge_point(pts, cum, at, hi - 0.15)
+                    stops.append({"k": "stop", "p": flat([a, b]), "dk": lv})
+        yield nid, ends, stops
+
+
 # --- geometry ----------------------------------------------------------------------
 
 def ring_area(pts):

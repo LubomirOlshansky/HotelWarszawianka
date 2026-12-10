@@ -1,0 +1,2 @@
+part: 3
+| 21zzsaves1 | (a) Win padel, the rave door and a boat race; each time swipe the app away the moment the pay card shows, then launch again. (b) Play padel to one game each, swipe the app away mid-rally, launch, answer Kuba's call and drive back to DESKA | (a) the money counted once, the chapter done (no "Dokończymy?" call back, CO DALEJ names the next friend); (b) the court opens at 1:1 with no warm-up and the match finishes from there | #1461 |

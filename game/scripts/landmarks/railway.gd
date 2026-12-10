@@ -1,4 +1,4 @@
-extends "res://scripts/landmarks/wola.gd"
+extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the railway: Warszawa
 ## Centralna, Ochota, Powiśle, Stadion, Wschodnia, Śródmieście and the WKD stops. Moved as it was
 ## from the one big file. landmarks.gd is the class the game makes; every file of
@@ -292,6 +292,13 @@ const OCH_CONCRETE := Color("#b9b4aa")
 const OCH_GLASS := Color("#6a7c86")
 const OCH_FRAME := Color("#3a3f44")
 const OCH_NEON := Color(0.2, 0.55, 1.0)
+# Street View, 2016-2026 (S7 photos under refs/ochota_b/streetview): the platform has a long flat
+# canopy on steel columns with a truss edge, a dark-blue name board "Warszawa Ochota" on two posts
+# with a yellow edge line along the platform.
+const OCH_BOARD := Color("#1f3b6e")
+const OCH_CANOPY := Color("#4b4743")
+const OCH_CANOPY_LEN := 44.0    # the canopy's length along the platform (-v) from the stairs' foot
+const OCH_CANOPY_H := 3.4       # its underside over the platform
 
 var _och_v := 1.0              # 1 or -1: which diagonal is high (the one whose far corner shows the stripes to the camera)
 
@@ -432,6 +439,7 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_roof(g, h)
 	_och_supports(g, h)
 	_och_stairs(g, hu, hv, low)
+	_och_platform(g, hu, hv, low)
 	# The kiosk by the entrance on the street side.
 	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
 	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
@@ -544,6 +552,33 @@ func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
 
 
+## The platform west of the hall (Street View photos; the Mac render of PR 1417 measured the first
+## placement 5 m off): the OSM platform (h 0.9, ~5-8 m wide) runs along +u in the site frame, its
+## centre line at v -5.6, beside the hall. A long flat canopy on steel columns stands over it from the
+## hall's west end along -u. The platform already has its dark-blue name board from the map, so none is
+## added here. The platform's top is the terrain there + 0.9 m (no cutting in the terrain, so no drop is
+## assumed). One stone material, no new draw call.
+const OCH_PLAT_V := -5.6
+func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
+	var u_end := -hu - 2.0
+	var u_far := u_end - OCH_CANOPY_LEN
+	var mid := _w((u_end + u_far) * 0.5, OCH_PLAT_V)
+	var floor_y: float = map.terrain_height(mid.x, mid.y) + 0.9
+	var half_w := 2.7
+	var top_y: float = floor_y + OCH_CANOPY_H
+	var half_l := OCH_CANOPY_LEN * 0.5
+	var cu := (u_end + u_far) * 0.5
+	_prism(_rect(cu, OCH_PLAT_V, half_l, half_w), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
+	for side in [-1.0, 1.0]:
+		_prism(_rect(cu, OCH_PLAT_V + side * (half_w - 0.1), half_l, 0.1), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	var n := roundi(OCH_CANOPY_LEN / 7.0)
+	for k in n + 1:
+		var u := u_end - k * (OCH_CANOPY_LEN / n)
+		var c := _w(u, OCH_PLAT_V)
+		var fy: float = map.terrain_height(c.x, c.y) + 0.9
+		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+
+
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------
 
 ## The cross-city line's station on the embankment between the tunnel's east mouth and the
@@ -568,9 +603,7 @@ const POW_FASCIA := Color("#6e3a2c")   # the edge band's red-brown (F's still)
 var _pow_twist := 1.0          # +1 or -1: which pair of the roof's corners stands up (_pow_upper)
 const POW_INSET := 1.6         # the glass hall's set-back under the roof's edges
 const POW_GRID := 10
-const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
 const POW_LOW_R := 14.6        # the saucer's radius (the Mac photo check: it overhangs the drum about twice)
-const POW_DRUM_R := 7.8        # the glass drum's radius
 const POW_DRUM_H := 3.4
 const POW_RIM := 4.5           # the saucer's rim over the floor
 const POW_DISH := 0.8          # how far its middle dips under the rim
@@ -613,19 +646,6 @@ const POW_BOX := Color("#22302f")          # the boxes: dark teal-black (the pho
 const POW_TUBE := Color(1.0, 0.84, 0.3)    # the tubes by day; lit at night (M_LAMP)
 const POW_POSTS := [-22.0, 0.0, 22.0]    # the festoons' posts over the deck chairs (degrees)
 const POW_POST_R := 22.4
-const POW_STAGE_DEG := -5.0    # the stage's direction from the saucer's middle (degrees from +x to +z): east, the open
-                               # paving towards Kruczkowskiego the game's camera sees past the saucer (south of it the viaduct hides the ground)
-const POW_STAGE_R := 13.0      # its middle from the saucer's (under the canopy's edge: the camera sees the band)
-const POW_STAGE_HU := 1.5      # half its depth (out) and width (across)
-const POW_STAGE_HV := 3.6
-const POW_STAGE_H := 0.6
-const POW_CROWD_R := 18.2      # the standing audience: out to here, in a fan this wide (degrees)
-const POW_CROWD_SPAN := 46.0
-const POW_CROWD_MAX := 48
-const POW_CHAIR_R := 19.4      # the deck chairs' first arc behind the standing audience, between these directions
-const POW_CHAIR_DEG := Vector2(-20.0, 14.0)
-## The café tables: direction (degrees), distance from the saucer's middle, chairs round it.
-const POW_TABLES := [[-36.0, 18.0, 4], [-48.0, 17.2, 3], [-60.0, 18.6, 4], [-42.0, 21.4, 2], [-54.0, 21.0, 3], [-68.0, 21.6, 2]]
 const POW_SLING := Color("#e8682a")        # the deck chairs' orange canvas, a white band across it
 const POW_SLING_BAND := Color("#f1ece2")
 const POW_TABLE_TOP := Color("#d9d2c4")
@@ -977,18 +997,6 @@ func _pow_lower() -> void:
 	_collide(plan["stage"])
 
 
-## The round pavilion's floor: the lowest ground under its drum (the landmark and the crowds
-## stand on it alike).
-static func powisle_floor(m: Object) -> float:
-	if m == null or not m.has_method("terrain_height"):
-		return 0.0
-	var g := INF
-	for k in 8:
-		var p := POW_LOW_C + Vector2.from_angle(TAU * k / 8.0) * POW_DRUM_R
-		g = minf(g, float(m.call("terrain_height", p.x, p.y)))
-	return g
-
-
 func _pow_ring(c: Vector2, r: float) -> PackedVector2Array:
 	var ring := PackedVector2Array()
 	for k in POW_SIDES:
@@ -1107,65 +1115,6 @@ func _pow_bulbs(edge_y: float) -> void:
 		_beam(Vector3(foot.x, y - 0.3, foot.y), Vector3(foot.x, y + 3.4, foot.y), 0.1, POW_DARK)
 		var from := c + d * (POW_LOW_R + 0.05)
 		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6)
-
-
-## The jazz evenings' plan (F, 2026-11-06), the same for the model (the stage, the deck chairs,
-## the tables) and crowds.gd (the band on the stage, the audience in front, sitters in the deck
-## chairs and at the tables). Angles round the saucer's middle in the map's plan (degrees from
-## +x towards +z): the stage under the canopy's edge towards Kruczkowskiego, the standing
-## audience out in front of it, the deck chairs facing it on the camera's side, the café tables
-## to the south-west. Stage local: u out from the saucer's middle, v across.
-static func powisle_jazz_plan() -> Dictionary:
-	var c := POW_LOW_C
-	var sd := Vector2.from_angle(deg_to_rad(POW_STAGE_DEG))
-	var sv := Vector2(-sd.y, sd.x)
-	var sc := c + sd * POW_STAGE_R
-	var stage := PackedVector2Array([sc - sd * POW_STAGE_HU - sv * POW_STAGE_HV, sc + sd * POW_STAGE_HU - sv * POW_STAGE_HV,
-			sc + sd * POW_STAGE_HU + sv * POW_STAGE_HV, sc - sd * POW_STAGE_HU + sv * POW_STAGE_HV])
-	var face_out := atan2(-sd.x, -sd.y)   # a figure's yaw facing out from the stage (crowds.gd)
-	# The band: bass, piano (sitting at the upright, its back to the saucer), drums (sitting), vibraphone.
-	var band: Array = []
-	# [u, v, sits, faces in]: the pianist faces the upright behind him, the others the audience.
-	for b: Array in [[0.7, -2.2, 0, false], [0.0, -0.4, 1, true], [-0.1, 2.3, 1, false], [0.7, 1.0, 0, false]]:
-		band.append([sc + sd * float(b[0]) + sv * float(b[1]), face_out + (PI if bool(b[3]) else 0.0), int(b[2])])
-	var front := c + sd * (POW_STAGE_R + POW_STAGE_HU)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1963
-	var standing: Array = []
-	var rr := POW_STAGE_R + POW_STAGE_HU + 1.4
-	while rr < POW_CROWD_R:
-		var span := deg_to_rad(POW_CROWD_SPAN) * (0.55 + 0.45 * (rr - POW_STAGE_R) / (POW_CROWD_R - POW_STAGE_R))
-		var n := maxi(3, int(span * rr / 0.85))
-		for i in n:
-			var a := deg_to_rad(POW_STAGE_DEG) + (float(i) / maxf(n - 1, 1) - 0.5) * span + rng.randf_range(-0.03, 0.03)
-			var p := c + Vector2.from_angle(a) * (rr + rng.randf_range(-0.25, 0.25))
-			var to := front - p
-			standing.append([p, atan2(-to.x, -to.y) + rng.randf_range(-0.35, 0.35)])
-		rr += 1.0
-	standing.resize(mini(standing.size(), POW_CROWD_MAX))
-	# The deck chairs, in two arcs facing the stage.
-	var chairs: Array = []
-	for arc: Array in [[POW_CHAIR_R, 6], [POW_CHAIR_R + 2.2, 7]]:
-		var n: int = arc[1]
-		for i in n:
-			var a := deg_to_rad(lerpf(POW_CHAIR_DEG.x, POW_CHAIR_DEG.y, (float(i) + 0.5 * (n % 2)) / float(n)))
-			var p := c + Vector2.from_angle(a) * float(arc[0])
-			var to := (front - p).normalized()
-			chairs.append([p, to])
-	# The café tables, each with two to four folding chairs round it.
-	var tables: Array = []
-	var seats: Array = []
-	for t: Array in POW_TABLES:
-		var p := c + Vector2.from_angle(deg_to_rad(float(t[0]))) * float(t[1])
-		var spin := rng.randf_range(0.0, PI * 0.5)
-		tables.append([p, spin])
-		for k in int(t[2]):
-			var a := spin + TAU * k / float(t[2])
-			var q := p + Vector2.from_angle(a) * 0.62
-			var to := p - q
-			seats.append([q, atan2(-to.x, -to.y), to.normalized()])
-	return {"stage": stage, "centre": sc, "out": sd, "across": sv, "band": band, "standing": standing,
-			"chairs": chairs, "tables": tables, "seats": seats}
 
 
 ## The terrace: deck chairs (orange slings with a white band, dark frames) and café tables (red

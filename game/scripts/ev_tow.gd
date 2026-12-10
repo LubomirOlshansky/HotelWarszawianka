@@ -643,12 +643,18 @@ func _refused(timed_out: bool) -> void:
 		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
 
 
+## A stranger's car is a tip, not Bartek's questline (Astra #32): no questline, so the kit's `start`
+## writes no run mark (`qrun_tesla`, no "Dokończymy?" or resume after a close mid-tow) and its end never
+## closes the chapter. `job` is the stranger's before `start` (`_stranger_hook`).
+func _invite() -> Array:
+	return [] if bool(job.get("stranger", false)) else super()
+
+
 ## The run begins: LECĘ! (--ev-tow too), his car on the road, the helicopter up, the pickup ring
 ## with Bartek; or a stranger's car already hooked on (`_stranger_hook`), straight to the carry.
 func _begin() -> void:
 	_towing = true
 	if bool(job.get("stranger", false)):
-		run_story = ""  # a stranger's car is a tip, not Bartek's questline: it never closes it
 		_hook()
 		return
 	calls += 1
@@ -866,8 +872,7 @@ func _set_down() -> void:
 	var p := pay(bool(job["stranger"]), _carry_clock)
 	last_pay = {"zl": p[0], "respect": p[1], "bonus": p[2], "secs": _carry_clock}
 	result = Result.GOLD if p[2] > 0 else Result.SILVER  # Bartek's chapter: gold for the quick-flight bonus
-	if wallet != null:
-		wallet.pay(p[0], p[1], "ev_tow")
+	pay_and_bank(p[0], p[1], "ev_tow")  # paid: the chapter's result now, one write (S1-1, A03)
 	carried += 1
 	_said_low = false
 	var title := "NAŁADOWANE: 3 %"

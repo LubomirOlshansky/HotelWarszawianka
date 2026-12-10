@@ -34,6 +34,7 @@
       ["Install and drive", "Install, Open, go."]
     ],
     "ios_note": "Turn on Automatic Updates in TestFlight and new builds arrive on their own. Your progress stays.",
+    "ios_tf_link": "Get TestFlight in the App Store",
     "and_title": "Android",
     "and_intro": "An open test on Google Play, with the Google account your phone already uses.",
     "and_steps": [
@@ -99,6 +100,7 @@
       ["Zainstaluj i jedź", "Install, Open, w drogę."]
     ],
     "ios_note": "Włącz w TestFlight automatyczne aktualizacje, a nowe wersje przyjdą same. Postępy zostają.",
+    "ios_tf_link": "Pobierz TestFlight z App Store",
     "and_title": "Android",
     "and_intro": "Otwarty test w Google Play, na koncie Google, którego już używasz w telefonie.",
     "and_steps": [

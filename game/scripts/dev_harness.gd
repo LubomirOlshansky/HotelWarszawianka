@@ -29,6 +29,8 @@ var _bench_done := false
 var _spot_i := 0
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
+## --pin: the target was put (once).
+var _pin_done := false
 var _smash_done := 0
 var _sweep_i := 0
 var _rig_path := PackedVector2Array()
@@ -464,6 +466,8 @@ static func _triangles(mesh: Mesh) -> int:
 ## Loop 10a, --drive-into-water=X,Z: the car at X,Z, facing the nearest water at least 4 m past
 ## its edge (within 120 m), flat out, its collision off as if it had jumped the edge (a ramp, a
 ## glitch); the collision comes back on 3 m past the edge, and the splash and the tow follow.
+## With `,wade` (the beaches, 2026-12-05) the collision stays on from the start: a natural bank
+## has no wall, so the car must roll off the sand into the water by itself, sink and be towed.
 func _start_water_test() -> void:
 	var p := m.flags._water_test_at
 	var best := Vector2.ZERO
@@ -485,11 +489,12 @@ func _start_water_test() -> void:
 	m.car.rotation.y = atan2(-best.x, -best.y)
 	m.car.vel = Vector3.ZERO
 	m.car.reset_physics_interpolation()
-	m.car.collision_mask = 0
+	var wade: bool = m.flags._water_test_wade
+	m.car.collision_mask = 1 if wade else 0
 	m.cam_focus = m.car.global_position
-	m.water_test = 1
-	print("water test: from %.0f, %.0f towards the water %.0f m away (heading %03.0f°); %s" % [p.x, p.y, best_r,
-			fposmod(rad_to_deg(atan2(best.x, -best.y)), 360.0), m._activity()])
+	m.water_test = 2 if wade else 1
+	print("water test: from %.0f, %.0f towards the water %.0f m away (heading %03.0f°, %s); %s" % [p.x, p.y, best_r,
+			fposmod(rad_to_deg(atan2(best.x, -best.y)), 360.0), "wading in, collision on" if wade else "collision off", m._activity()])
 
 
 ## Loop 10a: the water test drives flat out, straight on; collision back on past the edge.
@@ -689,7 +694,12 @@ func _cam_log_frame(dt: float) -> void:
 
 
 ## --clicks: press on frame F, release on F + 2 (through Input, as a real click would come).
+## --pin=X,Z (2026-12-03): the picked place there as the target, once the world is up.
 func _inject_clicks() -> void:
+	if m.flags.pin_flag != Vector2.INF and not _pin_done and m._started:
+		_pin_done = true
+		m.quest_pin = {"at": m.flags.pin_flag, "id": "pin", "group": "pin", "line": 0, "colour": Color("#ffb347")}
+		print("pin: the target at %d,%d" % [roundi(m.flags.pin_flag.x), roundi(m.flags.pin_flag.y)])
 	for c in m.flags.clicks:
 		if m.frame != c.z and m.frame != c.z + 2:
 			continue
@@ -965,20 +975,10 @@ func _next_spot() -> void:
 
 
 ## Sweep 2: windowed `--shots` runs sometimes ended with "8 ObjectDB instances were leaked at
-## exit" / "4 resources still in use": the sounds playing at the quit (an AudioStreamWAV and
-## its playback each: the radio's station, the engine's idle and mid loops, the city bed),
-## still held by the audio server because the tree went before its mixing thread let them
-## go (headless runs have no audio device, so they never showed it). The game stops updating
-## (sfx.gd would start a loop again), every player is stopped, and the server gets
-## QUIET_QUIT_MS of real time before the quit.
+## exit" / "4 resources still in use": the sounds playing at the quit, still held by the audio
+## server. That was every quit's problem, headless ones too (build 19's gate, 2026-12-06), so
+## quiet_quit.gd now stops the sounds and lets them go at the exit of every run; this is a plain quit.
 func _quit_quietly() -> void:
-	m.process_mode = Node.PROCESS_MODE_DISABLED
-	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
-		for p: Node in m.get_tree().root.find_children("*", kind, true, false):
-			p.call("stop")
-	var until := Time.get_ticks_msec() + Main.QUIET_QUIT_MS
-	while Time.get_ticks_msec() < until:
-		await m.get_tree().process_frame
 	m.get_tree().quit()
 
 

@@ -14,7 +14,7 @@ CI and audit. "F" marks what needs F's time or yes.
 | # | Item | Why | Effort | F |
 | --- | --- | --- | --- | --- |
 | 1 | Make `gate` a required check on `main` (TD-43) | today nothing forces green CI before a merge | 5 min | F's click |
-| 2 | Cut a build and run the phone top 20 (`docs/PHONE-CHECK.md` proposal) | 367 lines wait; the last build named is build 11 of 2026-11-15; a regression found later cannot be traced | 0.5 day + 1-2 h | F's phone |
+| 2 | Cut a build and run the phone top 20 (`docs/PHONE-CHECK.md`, F's yes 2026-12-10) | the rest were accepted unseen 2026-12-10; the last build named is build 11 of 2026-11-15; a regression found later cannot be traced | 0.5 day + 1-2 h | F's phone |
 | 3 | In that sitting: Adreno shader link and night bench on the Nothing Phone and A56 (TD-44); benches owed by house types, night plan, traffic cull box | a shader that fails to link draws no buildings; budgets are 40 and 60 fps | in item 2 | F's phones |
 | 4 | Worker check for every site that reads a file (TD-41) | the hang class is guarded by lint, but the run-time check knows one site | 0.5 day | no |
 | 5 | Read the crash crumbs after the build's first week and fix the top places | first real data on where release builds die | ongoing | no |
@@ -27,6 +27,8 @@ CI and audit. "F" marks what needs F's time or yes.
 | 7 | One busy test and the priority table (TD-1's end) | four private tests in `main.gd`; `main.gd` sits at its limit, 7,448 of 7,448 | 2-3 days | no |
 | 8 | Heights owner (TD-31): a spec PR first, then the pass and the 0.5 m walk check | most frequent bug class: falls through viaducts, holes over tunnels | 1 + 3-5 days | F's yes (given 2026-11-30, on hold) |
 | 9 | Places baked into the prebuilt city (TD-32); NOWA GRA keeps the city | 6.1 s of launch on the Nothing Phone, 2.3 s on the iPhone | 1-2 days each | no |
+| 9a | First launch: shader baker test, then ~115 -> ~50 shader pipelines (TD-48) | first launch 50 s iPhone 11 (~20 s shaders), 45 s A56, 75 s Nothing (7 Dec) | 0.5 + 2-3 days | parked by F (7 Dec) |
+| 9b | Traffic, police, crowds, buses, trams built after the tap, during the opening flight (TD-49) | ~5-10 s of every launch | ~2 days | parked by F (7 Dec) |
 | 10 | Decide the walls look default (`barrier_look`: classic, typed or panels) | W2 to W9 are built and unseen by players | A/B on the phone | F's pick |
 | 11 | Sites registry `sites.json` with per-site budgets (TD-35) | every building PR edits the same four tables; an OSM rename breaks a site silently | 1-2 days, in a pause of the building lanes | no |
 
@@ -67,6 +69,6 @@ TD-21 decided (release engine for testers); night system audit; audit waves 1 an
 ## Waiting on F
 
 1. The `gate` setting (item 1).
-2. Yes or no to the phone top 20, and whether the other lines count as accepted unseen (item 2).
+2. ~~Yes or no to the phone top 20~~ answered 2026-12-10: yes, the other lines are accepted unseen (`docs/archive/phone-check-2026-12-10.md`).
 3. Whether items 6 to 9 and 11 may start (on hold since 2026-11-30).
 4. The walls look default after an A/B on the phone (item 10).

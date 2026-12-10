@@ -58,6 +58,35 @@ const LAND_TOUCH := 2.5       # m/s, the sink at the skids' touch
 const LAND_FLARE := 0.65       # 1/s: sink = LAND_TOUCH + height over the roof * LAND_FLARE
 const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 
+## Easy flying (F, 2026-12-07: "people say it's hard to go with the heli"; ADR-0026). Before, the
+## cruise height (45 m) was under every tower in the centre and a roof taller than the skids
+## stopped the helicopter dead until the player found the climb pad (PT-70); and it braked as
+## slowly as it sped up (1.3/s: 26 m and 3.3 s to stop from full speed, past every pad).
+## The lift: every LIFT_EVERY s the roof grid is read along the way it flies (and the way the stick
+## pushes), from under it to LOOK_T s ahead (at most LOOK_MAX m), every LOOK_STEP m, LOOK_PAD m wider
+## than the fuselage; the tallest top plus LIFT_CLEAR (plus LIFT_ROPE with a car on the sling)
+## becomes a floor the height may not go under, held LIFT_HOLD s after the last tall read so a row
+## of towers doesn't bob it. The player's own height (`alt_target`) is untouched, so past the tower
+## it comes back down. It climbs up to LIFT_CLIMB m/s for a lift, and if even that can't clear the
+## roof in time it slows (never under LIFT_SLOWEST of top speed) instead of meeting the wall.
+## Off while landing, under LIFT_MOVING m/s (hovering and the small moves by a pickup; a push
+## into a wall still lifts over it), and, while the player sinks on
+## purpose, for roofs lower than the skids (a rescue roof is still reachable).
+const LIFT_EVERY := 0.1
+const LOOK_T := 4.5
+const LOOK_MAX := 150.0
+const LOOK_STEP := 6.0
+const LOOK_PAD := 2.0
+const LIFT_CLEAR := 8.0
+const LIFT_ROPE := 12.0       # the rope (ev_tow.gd ROPE 10 m) and the car's height under the hook
+const LIFT_HOLD := 1.0
+const LIFT_CLIMB := 26.0      # m/s, as the take-off
+const LIFT_SLOWEST := 0.2
+const LIFT_MOVING := 8.0
+## Speeding up eases at EASE_GO, braking, turning and letting go at EASE_BRAKE (1/s): ~11 m to stop.
+const EASE_GO := 1.6
+const EASE_BRAKE := 3.2
+
 ## The world, set by the game: ground or bridge deck under a point, and the top of
 ## anything (ground, deck, roof) within a radius of a point.
 var ground_height: Callable = func(_x: float, _z: float) -> float: return 0.0
@@ -88,6 +117,15 @@ var ceiling := MAX_HEIGHT
 var _ceiling_wait := 0.0
 ## True on a frame where a building stopped the helicopter.
 var blocked := false
+## False: no lift at all, the roofs stop it as before ADR-0026 (check_landmarks.gd flies at each
+## site to prove its roof grid is solid; the lift would carry it over and prove nothing).
+var auto_lift := true
+## The lift's floor (world y, -INF: none), how long it is held yet, and the clock of its reads.
+var lift_y := -INF
+var _lift_hold := 0.0
+var _lift_wait := 0.0
+## How far ahead along the stick the read last met a roof above the skids (m; INF: none).
+var _lift_hit := INF
 
 ## 0..1, how far the city's lights are on; the game sets it every frame.
 var lights := 0.0
@@ -139,6 +177,9 @@ func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
 	vel = Vector3.ZERO
 	vy = 0.0
 	_acc = Vector3.ZERO
+	lift_y = -INF
+	_lift_hold = 0.0
+	_lift_wait = 0.0
 	landing = false
 	_launching = true
 	alt_target = height_above_ground
@@ -170,8 +211,11 @@ func _step(dt: float) -> void:
 		input_dir = Vector3(to.x, 0.0, to.y).normalized() * auto_share if to.length() > 8.0 else Vector3.ZERO
 	var before := vel
 	# A heavy machine, not a cursor: ease towards the wanted velocity.
-	var want := Vector3.ZERO if landing else input_dir.limit_length(1.0) * MAX_SPEED * (1.0 - LOAD_SLOW * sling)
-	var ease_rate := LAND_BRAKE if landing else 1.3
+	var top := MAX_SPEED * (1.0 - LOAD_SLOW * sling)
+	var want := Vector3.ZERO if landing else input_dir.limit_length(1.0) * top
+	_lift_step(p, want, dt)
+	want = _lift_slow(p, want, top)
+	var ease_rate := LAND_BRAKE if landing else _ease_rate(want)
 	vel = vel.lerp(want, 1.0 - exp(-ease_rate * (1.0 - LOAD_EASE * sling) * dt))
 
 	# Move sideways, but never into anything taller than the skids; slide along it instead.
@@ -190,6 +234,12 @@ func _step(dt: float) -> void:
 			nx = p.x
 			nz = p.z
 			vel = Vector3.ZERO
+		# Pushed into a wall it wasn't flying at (the read ahead missed it): lift over that wall.
+		if auto_lift and not landing and input_dir != Vector3.ZERO:
+			var wall: float = top_height.call(p.x + input_dir.x * (RADIUS + LOOK_PAD),
+					p.z + input_dir.z * (RADIUS + LOOK_PAD), RADIUS)
+			lift_y = maxf(lift_y, wall + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0))
+			_lift_hold = LIFT_HOLD
 	# Vector2 is single precision: a moved axis is one the clamp changed by more than its rounding.
 	var kept := clamp_to_map(Vector2(p.x, p.z), Vector2(nx, nz))
 	if absf(kept.x - nx) > 1e-3:
@@ -207,9 +257,20 @@ func _step(dt: float) -> void:
 	if _ceiling_wait <= 0.0:
 		_ceiling_wait = CEILING_EVERY
 		ceiling = ceiling_at(nx, nz, ground)
-	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, surface - ground, maxf(ceiling, surface - ground))
+	# While the lift holds it over a roof, the roof doesn't become the player's own height (it
+	# would never come back down); a climb asked for then starts from where it is.
+	var floor_alt := surface - ground
+	if lift_y > -INF:
+		if climb > 0.0 and ground + alt_target < p.y:
+			alt_target = p.y - ground
+		floor_alt = minf(floor_alt, alt_target)
+	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, floor_alt, maxf(ceiling, surface - ground))
 	var target_y := surface if landing else ground + alt_target
-	var want_vy := clampf((target_y - p.y) * 1.5, -11.0, 13.0)
+	var rise := 13.0
+	if not landing and lift_y > target_y:
+		target_y = minf(lift_y, ground + maxf(ceiling, surface - ground))
+		rise = LIFT_CLIMB
+	var want_vy := clampf((target_y - p.y) * 1.5, -11.0, rise)
 	if landing:
 		# Straight down fast, then a flare; no asymptote to the roof (the old tail was seconds long).
 		want_vy = -clampf(LAND_TOUCH + (p.y - surface) * LAND_FLARE, LAND_TOUCH, LAND_SINK)
@@ -237,6 +298,71 @@ func _step(dt: float) -> void:
 	_tail_rotor.rotate_x(40.0 * _spin * dt)
 	_update_shadow(nx, nz)
 	_update_lights(dt, nx, nz)
+
+
+## The ease rate towards `want`: EASE_GO while it asks for more speed the way it already flies,
+## EASE_BRAKE when it asks for less or another way (braking, turning, the stick let go).
+func _ease_rate(want: Vector3) -> float:
+	var v := vel.length()
+	if v < 1.0 or (want.length() >= v - 0.5 and vel.dot(want) > 0.9 * v * want.length()):
+		return EASE_GO
+	return EASE_BRAKE
+
+
+## The lift's read (see LIFT_EVERY): the tallest top along the way it flies and the way the stick
+## points, from under the helicopter to LOOK_T s ahead; sets `lift_y` or lets it go after LIFT_HOLD.
+func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
+	_lift_hold -= dt
+	_lift_wait -= dt
+	if landing or not auto_lift:
+		lift_y = -INF
+		_lift_hold = 0.0
+		return
+	if _lift_wait > 0.0:
+		if _lift_hold <= 0.0:
+			lift_y = -INF
+		return
+	_lift_wait = LIFT_EVERY
+	var found := -INF
+	var hang := LIFT_ROPE if sling > 0.0 else 0.0
+	_lift_hit = INF
+	for k in 2:
+		var way: Vector3 = Vector3(vel.x, 0.0, vel.z) if k == 0 else want
+		var v := way.length()
+		if v < LIFT_MOVING:
+			continue
+		var dir := way / v
+		var reach := minf(maxf(speed(), v * 0.5) * LOOK_T, LOOK_MAX)
+		var d := 0.0
+		while d <= reach:
+			var t: float = top_height.call(p.x + dir.x * d, p.z + dir.z * d, RADIUS + LOOK_PAD)
+			# Sinking on purpose: a roof under the skids is where the player means to go.
+			if not (climb < 0.0 and t < p.y - STEP):
+				found = maxf(found, t)
+			if k == 1 and t + hang > p.y - STEP:
+				_lift_hit = minf(_lift_hit, d)
+			d += LOOK_STEP
+	var ground: float = ground_height.call(p.x, p.z)
+	if found > ground + 1.0 and found + LIFT_CLEAR + hang > ground + alt_target:
+		lift_y = found + LIFT_CLEAR + hang
+		_lift_hold = LIFT_HOLD
+	elif _lift_hold <= 0.0:
+		lift_y = -INF
+
+
+## The wanted velocity `want`, slowed so the climb to `lift_y` ends before the roof that set it:
+## the distance to it over the time the climb takes, never under LIFT_SLOWEST of `top`.
+func _lift_slow(p: Vector3, want: Vector3, top: float) -> Vector3:
+	var need := lift_y - p.y
+	var w := want.length()
+	if need <= 1.0 or w < LIFT_MOVING or landing:
+		return want
+	if _lift_hit == INF:
+		return want
+	var dir := want / w
+	var hit := _lift_hit
+	var allowed := maxf(hit - RADIUS, 0.0) / (need / LIFT_CLIMB + 0.6)
+	return dir * clampf(allowed, LIFT_SLOWEST * top, w)
 
 
 ## Map north: the bounds and the parts outside, as `map` (map_builder.gd) has them.

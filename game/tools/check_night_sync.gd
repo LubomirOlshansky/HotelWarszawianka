@@ -31,7 +31,8 @@ extends SceneTree
 ##      (r >= g >= b), LED cool (b >= g >= r)
 ##   h. scripts that test `lights_on` against a number or as a truth value (`not tod.lights_on`,
 ##      `bool(...lights_on)`) to ask "is it night": none outside time_of_day.gd, whose `lit()` and
-##      `is_night()` they call (audit PR 3); no file above PREDICATES (empty since PR 3)
+##      `is_night()` they call (audit PR 3); no file above PREDICATES (empty since PR 3).
+##      Gameplay also uses `is_night()` in place of testing the clock's fixed Night mode.
 ## Each rule's helper reads text only; `_selftest` feeds it broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
@@ -51,8 +52,8 @@ const WINDOW_SHADERS := ["building.gdshader", "map_edge.gdshader"]
 ## Shaders allowed to hold the Night look's sky colour as a literal (rule f), present or not. Empty
 ## since audit PR 2: building.gdshader's sky lift reads the `night_sky` global.
 const SKY_EXCEPTIONS := {}
-## Rule h, a ratchet: lines per script (path under game/scripts/) that test `lights_on` against a
-## number or as a truth value. Measured on main 2026-11-30 (38754de): main.gd 4, police.gd, rides.gd
+## Rule h, a ratchet: lines per script (path under game/scripts/) that test the light level
+## or fixed Night mode directly. Measured on main 2026-11-30 (38754de): main.gd 4, police.gd, rides.gd
 ## and rivals.gd 1 each; audit PR 3 replaced them all with `tod.lit()` / `tod.is_night()`, so it is
 ## empty and stays so (a script asks the clock). time_of_day.gd, where the predicates live, is exempt.
 const PREDICATES := {}
@@ -375,34 +376,36 @@ static func _lamp_table() -> Dictionary:
 	return out
 
 
-## h. Lines that compare `lights_on` with a number, per script, against `allowed`.
+## h. Direct night tests per script, against `allowed`.
 func predicate_problems(texts: Dictionary, allowed: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var counts := predicate_counts(texts)
 	for f: String in counts:
 		var limit: int = allowed.get(f, 0)
 		if counts[f] > limit:
-			out.append("%s tests lights_on against a number or as a truth value on %d lines (allowed %d): ask tod.lit() (the lights are on) or tod.is_night() (night for a game rule)" % [f, counts[f], limit])
+			out.append("%s has %d direct night tests (allowed %d). Ask tod.lit() or tod.is_night()" % [f, counts[f], limit])
 		elif counts[f] < limit:
-			_notes.append("%s has %d lights_on tests, PREDICATES allows %d: lower it" % [f, counts[f], limit])
+			_notes.append("%s has %d direct night tests, PREDICATES allows %d: lower it" % [f, counts[f], limit])
 	for f: String in allowed:
 		if not counts.has(f) and texts.has(f):
-			_notes.append("%s has no lights_on tests left: drop it from PREDICATES" % f)
+			_notes.append("%s has no direct night tests left: drop it from PREDICATES" % f)
 	return out
 
 
-## h. {script: lines testing lights_on}, comments left out: compared with a number (`lights_on >
+## h. {script: direct night tests}, comments left out. Testing `lights_on` against a number (`lights_on >
 ## 0.5`, `0.01 > x.lights_on`), or taken as a truth value (`not tod.lights_on`, `!tod.lights_on`,
 ## `bool(tod.lights_on)`, `if tod.lights_on:`, `and tod.lights_on` at the end of a test). Reading
 ## the number (`car.lights = tod.lights_on`, `hud.set_night(tod.lights_on)`) is not a test.
+## Testing the fixed Night mode leaves out night on the Live game clock.
 func predicate_counts(texts: Dictionary) -> Dictionary:
 	var re := RegEx.create_from_string("lights_on\\)?\\s*(<=|>=|<|>|==|!=)\\s*-?\\.?[0-9]|[0-9]\\s*(<=|>=|<|>|==|!=)\\s*[\\w.(]*lights_on\\b")
 	var truth := RegEx.create_from_string("(\\bnot\\s+|!\\s*|\\bbool\\(\\s*)[\\w.]*\\blights_on\\b(?!\\s*[<>=!(])|\\b(if|elif|while|and|or)\\s+[\\w.]*\\blights_on\\b\\s*(:|$|\\)|\\band\\b|\\bor\\b)")
+	var mode := RegEx.create_from_string("\\btod\\.mode\\s*(==|!=)\\s*(2|\\w+\\.NIGHT)\\b|\\b(2|\\w+\\.NIGHT)\\s*(==|!=)\\s*tod\\.mode\\b")
 	var out := {}
 	for f: String in texts:
 		var n := 0
 		for line: String in _gd_code(texts[f]).split("\n"):
-			if re.search(line) != null or truth.search(line) != null:
+			if re.search(line) != null or truth.search(line) != null or mode.search(line) != null:
 				n += 1
 		if n > 0:
 			out[f] = n
@@ -467,6 +470,7 @@ func _selftest() -> void:
 	var pred := "\tif tod.lights_on " + "> 0.2:\n"
 	cases["h fires"] = not predicate_problems({"x.gd": pred}, {}).is_empty()
 	cases["h allowed"] = predicate_problems({"x.gd": pred + "\t# lights_on " + "> 0\n"}, {"x.gd": 1}).is_empty()
+	cases["h fixed Night mode"] = predicate_counts({"x.gd": "\treturn tod.mode == 2\n\treturn TOD.NIGHT != tod.mode\n"}).get("x.gd", 0) == 2
 	for t: String in ["\tf = a and not tod.lights_" + "on and b\n", "\tif !tod.lights_" + "on:\n",
 			"\treturn bool(tod.lights_" + "on)\n", "\tif tod.lights_" + "on:\n", "\treturn x != null and tod.lights_" + "on\n"]:
 		cases["h truthiness: " + t.strip_edges()] = not predicate_problems({"x.gd": t}, {}).is_empty()

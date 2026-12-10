@@ -5,7 +5,8 @@ extends SceneTree
 ## per-read fallback hiding a gap (STRIP did, until TD-31 PR 3 made the gaps seams); 0 since.
 ## GRADE: the driving grade exceeds 12% over 4 m, outside 12 m of deck ends and portals.
 ## HOLE: drawn and sampled level-zero ground differ by over 0.10 m outside tunnel corridors.
-## LEVEL: the traffic surface and driving height differ by over 0.5 m at the lane point.
+## LEVEL: the traffic surface and driving height differ by over 0.5 m at the lane point (and, TD-31 PR 4,
+## no walker on the W-Z portal's lid where the car drives; FALL also on walkers over a lid).
 ## SAG: traffic's interpolated height differs from its own surface by over 0.10 m.
 ## CROSS: a dip over 1.2 m across a corridor recovers before the far edge.
 ## PROBE: FALL, HIDDEN and CROSS along eight headings, keyed by site and finding kind.
@@ -20,6 +21,7 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
 const INDEX_JSON := "res://map/index.json"
 const INDEX_SCENE := "res://map/index.res"
 const BASELINE := "../tools/check_walk_baseline.json"
@@ -62,8 +64,10 @@ const PROBES := [
 	# f8ba22d3 (once DECK_JOINT_SLACK, a seam since TD-31 PR 3). Shared road-piece ends in deck group 2.
 	["Świętokrzyski pylon joint north carriageway", Vector2(876.0, -1002.7), Vector2(0.814, -0.581), -11.53],
 	["Świętokrzyski pylon joint south carriageway", Vector2(875.1, -990.5), Vector2(0.827, -0.562), -11.25],
-	# #1019 / 1220267e. Midpoint of the inner apron under the lid at frame (-681.5, -1406.1).
-	[PORTAL_PROBE, Vector2(-683.496, -1405.951), Vector2(0.9971, -0.0757), 5.47],
+	# #1019 / 1220267e: the square over the W-Z's east mouth (frame (-681.5, -1406.1)), a level since
+	# TD-31 PR 4 (map_builder `_make_lids`). 6.25 m inside the mouth, so the walks end on the lid at the
+	# headwall's solid face and never step off it into the open cut (a wall stands there).
+	[PORTAL_PROBE, Vector2(-687.734, -1405.630), Vector2(0.9971, -0.0757), 5.47],
 ]
 
 var _path := "both"
@@ -229,6 +233,7 @@ func _walk_path(prebuilt: bool) -> bool:
 		if not bool(piece["s"]):
 			_walk_corridor(map, piece, "fill")
 	_walk_probes(map)
+	_walk_lid_footways(map)
 	var path_name := "prebuilt" if prebuilt else "runtime"
 	if not _portal_trace.is_empty():
 		_portal_drawn[path_name] = _portal_trace
@@ -443,6 +448,42 @@ func _walk_probes(map: MapBuilder) -> void:
 			var heading := along.rotated(axis * PI / 4.0)
 			for direction: Vector2 in [heading, -heading]:
 				_walk_across(map, name, centre, direction, height, PROBE_REACH, PROBE_REACH, PROBE_STEP, true)
+
+
+## TD-31 PR 4: the walkers on the ground footways that cross a portal lid (pedestrians.gd `_carry_lids`),
+## at the carried heights' own samples: no step over FALL_DROP the ground there does not take itself
+## (a walker in the cut beside the road never jumps onto a lid over it, none drops off a lid's edge),
+## and on the W-Z's square some walk on the lid where the car drives (a LEVEL at the probe if none).
+func _walk_lid_footways(map: MapBuilder) -> void:
+	var people := Pedestrians.new()
+	people.setup(map, null, null, map.data)
+	var centre: Vector2 = PROBES[PROBES.size() - 1][1]
+	var on_square := 0
+	for i: int in people._lid_h:
+		var h: PackedFloat32Array = people._lid_h[i]
+		var prev := NAN
+		var prev_ground := NAN
+		for k in h.size():
+			var s: float = people._len[i] * k / (h.size() - 1)
+			var q: Vector2 = people._at(i, s)
+			var ground := map.terrain_height(q.x, q.y)
+			if not _boxed or _box.has_point(q):
+				if _path == "both":
+					_compare_paths(q, "walkers", h[k], h[k], INF, INF, INF, INF)
+				_sample_count += 1
+				if not is_finite(h[k]):
+					_add("NAN", q, "walkers", 1.0)
+				elif is_finite(prev) and absf(h[k] - prev) > FALL_DROP and absf((h[k] - prev) - (ground - prev_ground)) > 0.01:
+					_add("FALL", q, "walkers", absf(h[k] - prev))
+				var lid := map.lid_height(q.x, q.y)
+				if q.distance_to(centre) < PROBE_REACH and lid > ground + FALL_DROP and absf(h[k] - lid) <= 0.05 \
+						and absf(map.drive_height(q.x, q.y, lid) - lid) <= 0.05:
+					on_square += 1
+			prev = h[k]
+			prev_ground = ground
+	people.free()
+	if on_square == 0 and (not _boxed or _box.encloses(Rect2(centre - Vector2.ONE * PROBE_REACH, Vector2.ONE * 2.0 * PROBE_REACH))):
+		_add("LEVEL", centre, PORTAL_PROBE, 99.0)
 
 
 func _compare_paths(p: Vector2, name: String, drive: float, raw: float,

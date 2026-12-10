@@ -18,11 +18,18 @@ extends SceneTree
 ##             end carries them (a key off the list, a position, never does); a worker that holds
 ##             the main thread (sector_streamer.gd `_join_worker`, `stuck_ms` shortened here) writes
 ##             `hang` into the checkpoint at once, and a wait that ends says `stall` and clears it
+##   build 20 T5: fps_sample carries the window's longest frame and its hitches (real frame times)
+##             and the heat, and a level or vehicle change starts a new window; quality_change says
+##             why (live_down / live_up / resume / player / auto); a level Auto took on the way back
+##             from the background is a quality_change (hunt B-21); the heli's outings: takeoff,
+##             landing with district, roof or ground and seconds, and a flight that ended without a
+##             landing (hunt B-28, A4)
 ## No map, no network. Exits 1 on a problem.
 ##
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
@@ -38,10 +45,15 @@ func _initialize() -> void:
 	_mode()
 	_list()
 	_key()
+	await process_frame
+	_consent()
+	_enable_while_playing()
 	_log()
 	_device()
 	_signals()
 	_crumbs()
+	_heli()
+	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
 		quit(0)
@@ -107,9 +119,65 @@ func _key() -> void:
 	DirAccess.remove_absolute(path)
 
 
+## A stale ON setting must not undo the SDK's already persisted opt-out at startup.
+func _consent() -> void:
+	var key := {"api_key": "phc_check_stats_consent", "host": "http://127.0.0.1:1"}
+	var dir := "user://posthog".path_join((str(key["host"]) + "|" + str(key["api_key"])).sha256_text())
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var state := dir.path_join("state.json")
+	var f := FileAccess.open(state, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "data": {"opted_out": true}}))
+	f.close()
+	var s := PlayStats.new()
+	s._key = key
+	s._setting_on = true
+	s.mode = PlayStats.Mode.SEND
+	root.add_child(s)
+	s._start_sdk()
+	var opted_out: bool = s._sdk != null and s._sdk.is_initialized and s._sdk.is_opted_out
+	_expect(opted_out and s.mode == PlayStats.Mode.OFF and not s._setting_on,
+			"a stale stats ON setting does not opt the SDK back in on launch")
+	if opted_out:
+		var settings := Settings.new()
+		settings.path = dir.path_join("settings.cfg")
+		settings.save()
+		var tmp := ProjectSettings.globalize_path(settings.path + ".tmp")
+		DirAccess.make_dir_absolute(tmp)
+		settings.stats = false
+		settings.save()
+		s._sdk.opt_in()
+		s._setting_on = true
+		s.mode = PlayStats.Mode.SEND
+		s.set_enabled(false, settings.last_save_ok)
+		var stale := Settings.new()
+		stale.path = settings.path
+		stale.load_file()
+		var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
+		_expect(stale.stats and s.mode == PlayStats.Mode.OFF and persisted["data"]["opted_out"],
+				"a failed settings write persists the SDK opt-out before the flush grace period")
+		DirAccess.remove_absolute(tmp)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
+	s.free()
+	for file: String in [state, dir.path_join("events"), dir]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+
 func _device() -> void:
 	# Perf thread (2026-11-23): app_build names the build when the export wrote its stamp.
 	_expect(PlayStats.build_name("res://no/such/stamp.json").ends_with(" (dev)"), "no stamp: %s" % PlayStats.build_name("res://no/such/stamp.json"))
+	# Fix 3a (2026-12-10): with a stamp, the whole name (feedback, PostHog) and Settings' number only.
+	var stamp := "user://check_stats_stamp.json"
+	var sf := FileAccess.open(stamp, FileAccess.WRITE)
+	sf.store_string("{\"build\": \"20\", \"commit\": \"839dfd2\"}")
+	sf.close()
+	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	_expect(PlayStats.build_name(stamp) == "%s (20, 839dfd2)" % ver, "build_name with a stamp: %s" % PlayStats.build_name(stamp))
+	_expect(PlayStats.build_name(stamp, false) == "%s (20)" % ver, "build_name without the commit: %s" % PlayStats.build_name(stamp, false))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(stamp))
+	var panel_src := FileAccess.get_file_as_string("res://scripts/settings_panel.gd")
+	var card_src := FileAccess.get_file_as_string("res://scripts/feedback.gd")
+	_expect(panel_src.contains("PlayStats.build_name(PlayStats.BUILD_STAMP, false)"), "Settings' version is not the stamp's build number")
+	_expect(card_src.contains("return PlayStats.build_name()"), "the feedback card does not send the whole build name")
 	_expect(PlayStats.device_name("iPhone17,2") == "iphone_16_pro_max", "iPhone17,2 is not the 16 Pro Max")
 	_expect(PlayStats.device_name("iPhone99,1") == "iphone99.1", "an unknown iPhone code: %s" % PlayStats.device_name("iPhone99,1"))
 	_expect(PlayStats.device_name("SM-S918B") == "sm-s918b", "an Android model code: %s" % PlayStats.device_name("SM-S918B"))
@@ -119,6 +187,9 @@ func _device() -> void:
 	_expect(PlayStats.platform_for("macOS", "MacBookPro18,1") == "macos", "a native Mac build is macos")
 	_expect(PlayStats.is_mac_model("iPad99,2") and not PlayStats.is_mac_model("iPad13,1"), "is_mac_model")
 	_expect(not PlayStats.STRIPPED.has("$device_model") and PlayStats.STRIPPED.has("$locale"), "STRIPPED is not just the locale")
+	# Quality audit 2026-12-04: the GPU super property, a short slug.
+	for row: Array in [["Mali-G52 MC2", "mali_g52_mc2"], ["Adreno (TM) 610", "adreno_610"], ["Apple A18 Pro GPU", "apple_a18_pro_gpu"], ["", ""]]:
+		_expect(PlayStats.gpu_slug(row[0]) == row[1], "gpu_slug(%s): %s, wanted %s" % [row[0], PlayStats.gpu_slug(row[0]), row[1]])
 
 
 func _log() -> void:
@@ -130,25 +201,70 @@ func _log() -> void:
 	_expect(s.tracked.is_empty(), "an OFF run tracked")
 	s.setup(true, false, true, "log", {"platform": "Linux"})
 	s.load_ms = 4321
+	# Quality audit 2026-12-04: a launch says what it plays on (settings_now), a resume doesn't.
+	var st := Settings.new()
+	st.pitch = 40.0
+	s.settings = st
 	s.begin()
 	_expect(_names(s).has("session_start"), "no session_start")
-	_expect(int(s.tracked.back()["props"].get("load_ms", -1)) == 4321 and s.load_ms == 0, "session_start's load_ms: %s" % s.tracked.back())
-	# Perf thread: two fps samples, at 2 and 10 minutes of play, with the level, the image's scale and the cap.
-	s.quality_now = func() -> String: return "High"
+	var snap: Array = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "settings_now")
+	_expect(snap.size() == 1 and int(snap[0]["props"]["angle"]) == 40 and snap[0]["props"]["choice"] == "auto"
+			and snap[0]["props"].has("fps") and snap[0]["props"].has("controls"), "settings_now: %s" % [snap])
+	var sess: Dictionary = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_start")[0]
+	_expect(int(sess["props"].get("load_ms", -1)) == 4321 and s.load_ms == 0, "session_start's load_ms: %s" % sess)
+	# Perf thread: fps samples at FPS_AT (quality audit 2026-12-04: 0.5, 2, 5, 10 and 20 minutes of
+	# play), with the level, the image's scale, the cap and Auto vs the player's pick.
+	var level := ["High"]
+	s.quality_now = func() -> String: return level[0]
 	s.image_scale = func() -> int: return 2
 	s.frame_cap = func() -> int: return 60
-	for t: float in [121.0, 601.0, 1300.0]:
+	# Fix 3e (2026-12-10): the governor's CPU ms per frame, its levels and the frame's triangles.
+	var gov: RefCounted = load("res://scripts/governor.gd").new()
+	gov.cpu_ms = 7.2
+	gov.gpu = 1
+	gov.held = true
+	s.governor = gov
+	for t: float in [31.0, 121.0, 301.0, 601.0, 1201.0, 1300.0]:
 		s._play = t
 		for i in PlayStats.FPS_WINDOW + 1:
 			s._second()
 	var samples := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "fps_sample")
-	_expect(samples.size() == 2, "fps samples: %d, wanted 2" % samples.size())
-	if samples.size() == 2:
-		var p0: Dictionary = samples[0]["props"]
-		_expect(int(p0["minute"]) == 2 and int(samples[1]["props"]["minute"]) == 10 and p0["quality"] == "high"
-				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60, "fps_sample's props: %s" % p0)
+	_expect(samples.size() == PlayStats.FPS_AT.size(), "fps samples: %d, wanted %d" % [samples.size(), PlayStats.FPS_AT.size()])
+	if samples.size() == PlayStats.FPS_AT.size():
+		var p0: Dictionary = samples[1]["props"]
+		_expect(int(p0["minute"]) == 2 and int(samples[3]["props"]["minute"]) == 10 and p0["quality"] == "high"
+				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
+		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
+				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
+		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
+	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
+	s._fps_sent = 0  # the window runs again (it stops once every sample is sent)
+	level[0] = "Low"
+	s._second()
+	s._second()
+	var changes := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 1 and changes[0]["props"]["from"] == "high" and changes[0]["props"]["to"] == "low"
+			and changes[0]["props"]["choice"] == "auto" and changes[0]["props"].get("why") == "auto", "quality_change: %s" % [changes])
+	_expect(s._fps.size() == 2, "a new level starts a new fps window (two seconds since) (%d seconds in it)" % s._fps.size())
+	# Build 20 T5: a hitch in the window is named by its real frame time.
+	s._process(0.25)
+	s._tick = PlayStats.TICK
+	s._process(0.0)
+	_expect(s._worst.back() >= 249 and s._hitch.back() == 1, "a 250 ms frame is the second's worst and one hitch (%s, %s)" % [s._worst, s._hitch])
+	s.change_why = "live_down"
+	level[0] = "Medium"
+	s._second()
+	level[0] = "Low"
+	s._second()
+	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 3 and changes[1]["props"].get("why") == "live_down" and changes[2]["props"].get("why") == "auto",
+			"quality_change's why: the live step's once, then Auto's (%s)" % [changes])
+	# Fix 3e: the quality_tier super property follows the level drawn (it was the launch's only).
+	_expect(s._supers.get("quality_tier") == "low", "quality_tier after a change to Low: %s" % s._supers.get("quality_tier"))
+	level[0] = "High"
 	s._on_setting("traffic", 2)
 	s._on_setting("master", 0.4)
+	s._on_setting("traffic", 2)  # fix 3b: the same value again is not counted
 	_expect(_names(s).count("setting") == 1, "settings counted: %d (traffic yes, a volume slider no)" % _names(s).count("setting"))
 	_expect(FileAccess.file_exists(PlayStats.CHECKPOINT_PATH), "no session checkpoint while playing")
 	s.pause()
@@ -157,13 +273,21 @@ func _log() -> void:
 	_expect(_names(s).count("session_end") == 1, "session_end %d times" % _names(s).count("session_end"))
 	s.resume()
 	_expect(_names(s).count("session_start") == 2, "resume did not start a new stretch")
+	_expect(_names(s).count("settings_now") == 1, "a resume sent settings_now again (%d)" % _names(s).count("settings_now"))
 	# A resumed stretch counts its own minutes (1300 s before the background, 180 s after it).
 	s._play += 180.0
 	s.pause()
 	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
 	_expect(ends.size() == 2 and is_equal_approx(float(ends[1]["props"]["minutes_played"]), 3.0),
 			"the resumed stretch's minutes_played: %s, wanted 3.0 (not the whole launch)" % [ends.back()["props"] if not ends.is_empty() else {}])
+	# Hunt B-21: Auto takes a level on the way back from the background (quality_keep.gd `resumed`,
+	# before play_stats.resume): it is a quality_change, not the new stretch's starting point.
+	level[0] = "Medium"
 	s.resume()
+	s._second()
+	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 4 and changes[3]["props"]["from"] == "low" and changes[3]["props"]["to"] == "medium",
+			"a level taken on the resume is a quality_change (%s)" % [changes.back() if not changes.is_empty() else {}])
 	s.set_enabled(false)
 	_expect(_names(s).back() == "stats_off", "turning off did not say stats_off")
 	var n := s.tracked.size()
@@ -324,3 +448,113 @@ func _chapters() -> void:
 class FakeWallet extends Node:
 	var intro := {}
 	var jobs := {}
+
+
+## Quality audit 2026-12-04: nothing leaves the phone that docs/STATS.md and the privacy text don't
+## name. Every white-listed event has a row in STATS.md that names each of its properties, every
+## super property is named there, and the device facts are named in docs/privacy.md (and so on the
+## site's /privacy/, which tools/site_build.py makes from it).
+const PRIVACY_WORDS := {"gpu": "graphics chip", "ram_gb": "memory size", "device_model": "model", "os_version": "system version"}
+
+
+func _documented() -> void:
+	var docs := ProjectSettings.globalize_path("res://").path_join("../docs")
+	var stats := FileAccess.get_file_as_string(docs.path_join("STATS.md"))
+	var privacy := FileAccess.get_file_as_string(docs.path_join("privacy.md"))
+	if stats.is_empty() or privacy.is_empty():
+		_expect(false, "docs/STATS.md or docs/privacy.md not readable from %s" % docs)
+		return
+	var rows: PackedStringArray = []
+	for line in stats.split("\n"):
+		if line.begins_with("| `") or line.begins_with("| (every"):
+			rows.append(line)
+	for event: String in PlayStats.EVENTS:
+		var row := ""
+		for r in rows:
+			if r.split("|")[1].contains("`%s`" % event):
+				row = r
+		if row == "":
+			_expect(false, "docs/STATS.md has no row for the event %s" % event)
+			continue
+		for prop: String in PlayStats.EVENTS[event]:
+			_expect(row.contains(prop), "docs/STATS.md's %s row doesn't name %s" % [event, prop])
+	var s: PlayStats = PlayStats.new()
+	s.setup(true, false, true, "log", {"lang": "pl", "quality_tier": "low", "controls": "pads", "test_device": false})
+	for k: String in s._supers:
+		_expect(stats.contains("`%s`" % k), "docs/STATS.md doesn't name the super property %s" % k)
+		if PRIVACY_WORDS.has(k):
+			_expect(privacy.contains(PRIVACY_WORDS[k]), "docs/privacy.md doesn't say it sends the %s (%s)" % [PRIVACY_WORDS[k], k])
+	s.free()
+
+
+## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.
+func _enable_while_playing() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/play_stats.gd")
+	var toggle := source.get_slice("func set_enabled(", 1).get_slice("\n\n", 0)
+	toggle = toggle.replace("OS.is_debug_build()", "false")
+	var release_toggle := GDScript.new()
+	release_toggle.source_code = 'extends "res://scripts/play_stats.gd"\nfunc set_enabled(' + toggle \
+			+ "\nfunc _start_sdk(_explicit_opt_in := false) -> void:\n\tpass\n"
+	if release_toggle.reload() != OK:
+		_expect(false, "A25 the release stats toggle fixture did not compile")
+		return
+	var s: PlayStats = release_toggle.new()
+	root.add_child(s)
+	s.quality_now = func() -> String: return "High"
+	s._key = {"api_key": "phc_check"}
+	s._setting_on = false
+	s.begin()
+	_expect(s.tracked.is_empty(), "A25 stats OFF emitted a session event")
+	s.set_enabled(true)
+	for second in 120:
+		s._process(1.0)
+	s.pause()
+	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
+	_expect(_names(s).count("session_start") == 1 and _names(s).has("fps_sample")
+			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
+			"A25 opting in after entering the city emits no session start or summary (%s)" % [_names(s)])
+	s.free()
+
+
+class FakeHeli:
+	extends Node3D
+	signal landed
+	var above_ground := 0.0
+
+
+## Hunt B-28 / A4: takeoff, a landing with where and how long, and a flight that ended another way.
+func _heli() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	var heli := FakeHeli.new()
+	root.add_child(heli)
+	var flying := [false]
+	s.watch({"heli": heli, "is_flying": func() -> bool: return flying[0]})
+	s.begin()
+	s._play = 100.0
+	s._second()
+	flying[0] = true
+	s._second()
+	s._play = 160.0
+	heli.above_ground = 25.0
+	heli.landed.emit()
+	flying[0] = false
+	s._second()
+	flying[0] = true
+	s._play = 200.0
+	s._second()
+	s._play = 230.0
+	flying[0] = false
+	s._second()
+	var ups := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_takeoff")
+	var lands := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_landed")
+	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_end")
+	_expect(ups.size() == 2, "two takeoffs: %d" % ups.size())
+	_expect(lands.size() == 1 and lands[0]["props"].get("spot") == "roof" and int(lands[0]["props"].get("seconds", -1)) == 60,
+			"the landing: on a roof after 60 s (%s)" % [lands])
+	_expect(ends.size() == 1 and ends[0]["props"].get("how") == "no_landing" and int(ends[0]["props"].get("seconds", -1)) == 30,
+			"a flight that ended without a landing is heli_end, 30 s (%s)" % [ends])
+	s.pause()  # ends in order: no checkpoint left for the next run to read as a lost session
+	s.free()
+	heli.free()

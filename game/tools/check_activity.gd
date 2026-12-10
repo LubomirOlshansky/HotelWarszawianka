@@ -175,6 +175,23 @@ class Probe extends Activity:
 		ended += 1
 
 
+## Astra critique #5 (2026-12-04): an activity like trend_job.gd or rave.gd: its own idle tick with no
+## `super`, and two questlines whose call says which only once it rang (`kind`, "" while idle).
+class TwoLines extends Probe:
+	var kind := ""
+	var own_ticks := 0
+
+	func _idle_tick(_dt: float) -> void:
+		own_ticks += 1
+
+	func _invite() -> Array:
+		return invites.get(kind, [])
+
+	func ring_padel() -> bool:
+		kind = "padel"
+		return ring()
+
+
 class SlopeMap extends Fakes.FlatMap:
 	func ground_height(x: float, _z: float) -> float:
 		return 2.0 + x * 0.01
@@ -203,7 +220,8 @@ func _go() -> void:
 	_clock()
 	_closed_story()
 	_story_results()
-	_resume()
+	await _resume()
+	_resume_kinds()
 	_cards()
 	_target_and_end()
 	_refusals_and_looks()
@@ -406,6 +424,66 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	# Astra bug hunt 2026-12-07 S1-1, S2-1: the chapter's payout banks its result and drops the run mark
+	# at once, so an app closed on the result card neither resumes the chapter nor pays it again, and
+	# a gold stays gold. `finish` after it changes nothing.
+	a.story_finished = func(id: String) -> void: QuestBook.mark_result(intro, id, false)
+	a.story_gold = func(id: String) -> void: QuestBook.mark_result(intro, id, true)
+	a.start()
+	a.result = Activity.Result.GOLD
+	a.bank_result()
+	var banked := intro.duplicate()
+	_expect(QuestBook.is_done(intro, "padel") and intro.has(QuestBook.GOLD_KEY + "padel") and not QuestBook.cut_short(intro, "padel")
+			and not intro.has(QuestBook.RUN_KEY + "padel"), "a paid chapter is done and gold with no run mark before its card closes: %s" % [intro])
+	a.finish()
+	_expect(intro == banked, "finish after the bank writes nothing new: %s" % [intro])
+	for f: String in ["trend_job.gd", "ev_tow.gd", "rave.gd", "boat_race.gd", "street_meet.gd"]:
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		_expect(src.contains("pay_and_bank(") and not src.contains("bank_result()"), "%s pays and banks its chapter result in one call" % f)
+	# Astra hunt A03 (build 20): the pay, the medal, the run mark and the next friend's priority are
+	# ONE write. Before, `wallet.pay` saved, then each chapter write saved again: a crash between them
+	# loaded a paid wallet with the chapter still open (and resumable, so paid twice).
+	var w: Node = (load("res://scripts/wallet.gd") as GDScript).new()
+	var mark_was: Callable = a.story_mark
+	w.persistent = false
+	root.add_child(w)
+	a.wallet = w
+	a.story_finished = func(id: String) -> void:
+		QuestBook.mark_result(w.intro, id, false)
+		w.save()
+	a.story_mark = func(id: String, on: bool) -> void:
+		QuestBook.mark_run(w.intro, id, on)
+		w.save()
+	a.start()
+	a.result = Activity.Result.SILVER
+	var before: int = w.write_count()
+	var zl: int = w.zl
+	a.pay_and_bank(120, 3, "trend")
+	_expect(w.write_count() == before + 1 and w.zl == zl + 120 and QuestBook.is_done(w.intro, "padel") and not w.intro.has(QuestBook.RUN_KEY + "padel"),
+			"pay and chapter in one write (%d writes, %d zł, %s)" % [w.write_count() - before, w.zl - zl, w.intro])
+	w.hold_save()
+	w.hold_save()
+	w.save()
+	w.release_save()
+	_expect(w.write_count() == before + 1, "a nested hold writes only at the last release")
+	w.release_save()
+	_expect(w.write_count() == before + 2, "and then once")
+	# A settlement that errors between hold and release (no finally in GDScript) must not keep every
+	# later save silent: the hold is dropped at the end of its frame and the waiting write lands.
+	w.hold_save()
+	w.save()
+	_expect(w.write_count() == before + 2, "a skipped release: nothing written in its frame")
+	await process_frame
+	_expect(w.write_count() == before + 3, "a skipped release: the hold is dropped and the write lands next frame")
+	w.save()
+	_expect(w.write_count() == before + 4, "and saves write again at once")
+	a.finish()
+	a.wallet = null
+	a.story_mark = mark_was
+	w.free()
+	intro.clear()
+	a.story_finished = Callable()
+	a.story_gold = Callable()
 	# The app closed mid-run: the mark stays, and the next session's chapter starts again by itself
 	# (F 2026-12-03, decision card "Story chapters auto-resume"): no call, RESUME_SETTLE s into the
 	# first free moment on the ground, parked or not.
@@ -466,13 +544,81 @@ func _resume() -> void:
 	hud.press(1)
 	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
 	intro[QuestBook.DONE_KEY + "padel"] = 1
-	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done is never cut short")
+	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done with no run mark is not cut short")
+	# Astra #17: a replay of a done chapter, chosen from QUESTS and cut short by a closed app, resumes
+	# as a first run does (rule 3); a stray old mark (value 1) on a done chapter still does not.
+	intro[QuestBook.RUN_KEY + "padel"] = 1
+	_expect(not QuestBook.cut_short(intro, "padel"), "an old stray mark on a done chapter resumes it")
+	intro.erase(QuestBook.RUN_KEY + "padel")
+	var r := _probe(hud, "replay")
+	r.invites["padel"] = ["Padel", "Padel"]
+	r.story_mark = a.story_mark
+	r.story_cut = a.story_cut
+	r.start()
+	_expect(int(intro.get(QuestBook.RUN_KEY + "padel", 0)) == QuestBook.RUN_REPLAY, "a replay's run marks the save as a replay: %s" % [intro])
+	_expect(QuestBook.cut_short(intro, "padel"), "a replay cut short by a closed app is forgotten (Astra #17)")
+	r.finish()
+	_expect(not intro.has(QuestBook.RUN_KEY + "padel") and not QuestBook.cut_short(intro, "padel"), "a finished replay clears its mark: %s" % [intro])
 	var c := _probe(hud, "fresh")
 	c._next_call = 600.0
 	c.invites["padel"] = ["Padel", "Padel"]
 	c.story_cut = a.story_cut
 	_run(c, Activity.RESUME_AT.y + 2.0)
 	_expect(c.idle(), "without a mark the first call keeps its own clock")
+
+
+## Astra critique #5: four chapters never resumed by themselves, because their activities override
+## `_idle_tick` without `super` (the resume lived there) and, with two questlines, could not tell
+## which one was cut short until their call had rung. The resume is now the kit's (`_resume_step`, in
+## `_process`) and rings the chapter's own call by id (`resume_rings`, main.gd wires the QUESTS
+## row's call), so it starts as that chapter.
+func _resume_kinds() -> void:
+	var intro := {}
+	QuestBook.mark_run(intro, "padel", true)
+	var hud := _hud()
+	_hour = 12.0
+	_fly = false
+	var a := TwoLines.new()
+	a.tag = "two lines"
+	a.hud = hud
+	a.map = _map
+	a.first_call = 600.0
+	a.call_cool = 100.0
+	a.hours = Vector2(8.0, 20.0)
+	a.vehicle = func() -> Array: return [_pos, _kmh, _fly, 0.0]
+	a.clock = func() -> float: return _hour
+	root.add_child(a)
+	a.setup(_world)
+	a.set_process(false)
+	a.invites["padel"] = ["Padel", "Padel"]
+	a.invites["kawa"] = ["Kawa", "Kawa"]
+	a.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(intro, id, on)
+	a.story_cut = func(id: String) -> bool: return QuestBook.cut_short(intro, id)
+	a.resume_rings["padel"] = a.ring_padel
+	a.resume_rings["kawa"] = func() -> bool: return false
+	# In the air: an activity that is not flown waits; a flown one (the TESŁO tow) may start from the air.
+	_fly = true
+	var t := 0.0
+	while t < Activity.RESUME_SETTLE + 2.0:
+		a._process(STEP)
+		t += STEP
+	_expect(a.idle() and a.begun == 0, "not flown: the resume waits while the player flies (phase %d)" % a.phase)
+	a.flown = true
+	t = 0.0
+	while a.phase != Activity.Phase.RUN and t < Activity.RESUME_SETTLE + 1.0:
+		a._process(STEP)
+		t += STEP
+	_expect(a.phase == Activity.Phase.RUN and a.begun > 0, "a chapter whose activity overrides _idle_tick resumes by itself, a flown one from the air (%.1f s)" % t)
+	_fly = false
+	_expect(a.run_story == "padel", "it resumes as the chapter that was cut short, through that chapter's own call (run_story '%s')" % a.run_story)
+	_expect(a.own_ticks == 0, "its own idle tick waits while the resume is pending (%d ticks)" % a.own_ticks)
+	_expect(a.cut_short(), "while it runs it is the chapter that was cut short")
+	a.finish()
+	_expect(not QuestBook.cut_short(intro, "padel") and QuestBook.is_done(intro, "padel") == false, "finished: the mark goes (the director writes the result)")
+	# Every story chapter's QUESTS call is wired as its resume (main.gd).
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(main_src.contains("act.resume_rings[str(d[\"id\"])] = d[\"call\"]"), "main.gd wires each chapter's call as its resume ring")
+	a.queue_free()
 
 
 func _clock() -> void:

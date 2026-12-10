@@ -1,2 +1,0 @@
-part: 5
-| 15zzground1 | Drive the courtyards and car parks west of Nowy Świat (Kopernika, Foksal), then Powiśle by day, at dusk and in rain; switch to HELI over the same blocks | the empty ground between buildings is grey concrete pavement, not beige or brown; no shimmering slab lines while driving or from the heli; the map's edge cliff still shows brown soil; wet pavement darkens with puddles in rain; far blocks match the near ground (no colour pop) | Empty ground: pavement |

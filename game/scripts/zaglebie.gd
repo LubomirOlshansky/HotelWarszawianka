@@ -10,7 +10,7 @@ extends RefCounted
 ## The Szlak Szpili (the Skewer Trail): one delivery from each of the five shops pays a bonus once.
 ## Dialogue Manager: not used. The only choice is the craft shop's two-button job card (wait for
 ## the hand-carved kebab or take the plain one), the same card shape as every job's GO / NOT NOW;
-## the rest is single vendor lines (`line()` bags), which the dialogue-scenes skill keeps in JSON.
+## the rest is single vendor lines (`line()` bags), which docs/ADDONS.md keeps in JSON.
 
 const Notebook := preload("res://scripts/notebook.gd")
 

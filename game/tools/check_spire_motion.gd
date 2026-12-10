@@ -100,7 +100,7 @@ func _init() -> void:
 			ok = ok or p.distance_to(q) < SpireMotion.CHANNEL_W * 0.5
 		_expect(ok, "jet at %s is not in the water" % p)
 	_expect(load("res://shaders/spire_ticker.gdshader") is Shader, "ticker shader missing")
-	_expect(load("res://shaders/spire_jets.gdshader") is Shader, "jets shader missing")
+	_expect(load("res://shaders/fountain_jets.gdshader") is Shader, "jets shader missing")
 	var jets := SpireMotion.jets().size()
 	var length := s.tick_length
 	var full_len: int = s.ticker.mesh.surface_get_array_len(0) if s.ticker != null else -1

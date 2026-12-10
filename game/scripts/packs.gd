@@ -428,11 +428,12 @@ func setup(data: Dictionary, venues: Array = [], seed_value := 2611) -> void:
 			clubs.append(_new_club(id, kind, spec, via))
 	var jobs: Array = []
 	var all_paths: Array = data.get("paths", [])
-	for c in clubs:
-		jobs.append([paths_for(all_paths, c["kind"], c["via"]), c["via"]])
+	for c: Dictionary in clubs:
+		jobs.append([c["kind"], c["via"]])
 	_route_out = [null]
 	var out := _route_out
-	_route_task = WorkerThreadPool.add_task(func() -> void: out[0] = _find_loops(jobs), false, "pack routes")
+	# Astra bug hunt 2026-12-07 D15: hand off the read-only map paths before scanning them.
+	_route_task = WorkerThreadPool.add_task(func() -> void: out[0] = _find_loops(all_paths, jobs), false, "pack routes")
 	_setup_raves(data, venues, origin)
 	_build_drawing()
 	print("packs: %d running clubs, %d cycling packs, %d rave cafés, routes being found, amount %.2f" % [
@@ -462,11 +463,11 @@ func _new_club(id: String, kind: String, spec: Dictionary, via: Array) -> Dictio
 			"line_t": _rng.randf_range(4.0, 10.0), "met": false, "cap": cap}
 
 
-## The worker's job: each club's loop ([paths, via] each).
-static func _find_loops(jobs: Array) -> Array:
+## The worker filters the city's paths and builds each club's loop from its [kind, via] job.
+static func _find_loops(all_paths: Array, jobs: Array) -> Array:
 	var out: Array = []
 	for j: Array in jobs:
-		out.append(build_loop(j[0], j[1]))
+		out.append(build_loop(paths_for(all_paths, j[0], j[1]), j[1]))
 	return out
 
 

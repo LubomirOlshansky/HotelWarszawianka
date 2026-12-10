@@ -1,0 +1,2 @@
+## Backlog
+- fixed: the 18 checks verify.sh runs with `--fixed-fps 60` (steering, handling, lane drive, pause, street meet, the jobs and rides and the rest) gave misleading failures when run without the flag. Each now calls one shared guard (Fakes.require_fixed_fps) that stops the run and names the flag. Verify step `fixedfps` holds every flagged check to it (tools/check_fixed_fps.py with a selftest) and runs two of them without the flag to prove they stop.

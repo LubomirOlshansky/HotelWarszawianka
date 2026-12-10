@@ -50,7 +50,7 @@ func _init() -> void:
 	if GpuQuirks.lite_code("render_mode cull_disabled;") == "render_mode cull_disabled;" \
 			or not (load(GpuQuirks.BUILDING) as Shader).code.contains(GpuQuirks.BUILDING_MODE):
 		over.append("gpu_quirks.gd's lite anchor \"%s\" is not in building.gdshader" % GpuQuirks.BUILDING_MODE)
-	if not GpuQuirks.is_old_adreno("Adreno (TM) 642L") or GpuQuirks.is_old_adreno("Adreno (TM) 740") \
+	if not GpuQuirks.is_old_adreno("Adreno (TM) 642L") or not GpuQuirks.is_old_adreno("adreno (tm) 642l") or GpuQuirks.is_old_adreno("Adreno (TM) 740") \
 			or GpuQuirks.is_old_adreno("Apple A13 GPU") or GpuQuirks.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
 	if over.is_empty():

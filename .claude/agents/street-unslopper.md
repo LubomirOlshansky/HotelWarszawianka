@@ -6,7 +6,6 @@ model: opus
 effort: high
 skills:
   - street-pass
-  - road-objects-sweep
   - model-from-photos
 ---
 

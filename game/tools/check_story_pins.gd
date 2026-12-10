@@ -29,12 +29,6 @@ const Zaglebie := preload("res://scripts/zaglebie.gd")
 ## PT-63: identify known off-graph pins by label and position so a new pin cannot inherit an exception.
 ## Distances are to the nearest SCC lane reachable from the map spawn.
 const KNOWN_OFF_GRAPH: Array[String] = [
-	# The nearest lanes are on Sokola, across railway fences. The plaza needs its actual entrance.
-	"Parking pod Narodowym gate at 1326.0,-787.0", # 136.5 m
-	"Chapter 4 / meet2 race finish at 1326.0,-787.0", # 136.5 m
-	"meet2 start / exit at 1316.0,-795.3", # 123.6 m
-	# The boat parking spot needs an access lane. The closest connected lane is across water.
-	"Szymek / boat CAR_SPOT at 1446.0,716.0", # 164.0 m
 	# The rave door snaps onto the depot's isolated pocket, with no in-map route from spawn.
 	"Rave door / zajezdnia at 1246.4,-2029.7", # 201.4 m
 	# Existing gaps at rescue doors and kebab stands, including an unreachable job ring.

@@ -35,12 +35,24 @@ const MIN_STOP_MS := 300
 var problems: Array[String] = []
 
 
+## A minimal prebuilt scene keeps this worker test independent of the asset bake.
+class PrebuiltFixture extends SectorStreamer:
+	var scene_path: String
+	var quit_during_load := false
+
+	func _scene_path(_key: Vector2i) -> String:
+		if quit_during_load:
+			_quitting = true
+		return scene_path
+
+
 func _initialize() -> void:
 	_run()
 
 
 func _run() -> void:
 	await process_frame
+	await _prebuilt_jump()
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(SectorStreamer.INDEX_JSON))
 	if not index is Dictionary:
 		print("check_stream_quit: FAIL (no %s: run tools/bake_sectors.py)" % SectorStreamer.INDEX_JSON)
@@ -103,6 +115,81 @@ func _run() -> void:
 		quit(1)
 
 
+## Park the worker just before its load to prove what it does when a jump wakes it up.
+func _prebuilt_jump() -> void:
+	var path := "user://check_stream_quit_%d.scn" % OS.get_process_id()
+	var node := Node3D.new()
+	var scene := PackedScene.new()
+	scene.pack(node)
+	node.free()
+	if ResourceSaver.save(scene, path) != OK:
+		problems.append("D08 could not save the prebuilt scene fixture")
+		return
+	var key := Vector2i.ZERO
+	var other := Vector2i.RIGHT
+	for need: Vector2i in [other, key]:
+		var streamer := PrebuiltFixture.new()
+		streamer.prebuilt = true
+		streamer.gate_pieces = false
+		streamer.scene_path = path
+		streamer._sectors = Node3D.new()
+		streamer.add_child(streamer._sectors)
+		root.add_child(streamer)
+		streamer._state[key] = {"s": SectorStreamer.LOADING}
+		streamer._task_key = key
+		streamer._thread = Thread.new()
+		streamer._thread.start(func() -> void:
+			streamer._wait_gate()
+			streamer._make(key))
+		while not streamer._gate_waiting:
+			await process_frame
+		streamer._drop_task(need)
+		if need == other:
+			if streamer._state[key]["s"] != SectorStreamer.WANTED or streamer._task_t[1] != 0:
+				problems.append("D08 a jump to another sector loaded the old prebuilt scene before requeuing it")
+			streamer._make(other)
+			if streamer._task_root == null:
+				problems.append("D08 the old task's abort also blocked the destination load")
+		elif streamer._state[key]["s"] != SectorStreamer.ADDING:
+			problems.append("D08 a jump to the worker's own sector did not keep its scene")
+		streamer.free()
+	_prebuilt_quit_during_load(path, key)
+	await _prebuilt_quit_at_gate(path, key)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## A prebuilt worker woken by scene exit must not start loading its scene.
+func _prebuilt_quit_at_gate(path: String, key: Vector2i) -> void:
+	var streamer := PrebuiltFixture.new()
+	streamer.prebuilt = true
+	streamer.gate_pieces = false
+	streamer.scene_path = path
+	root.add_child(streamer)
+	streamer._thread = Thread.new()
+	streamer._thread.start(func() -> void:
+		streamer._wait_gate()
+		streamer._make(key))
+	while not streamer._gate_waiting:
+		await process_frame
+	root.remove_child(streamer)
+	if streamer._task_t[1] != 0:
+		problems.append("D17 quitting with a parked prebuilt worker still loaded its scene")
+	streamer.free()
+
+
+## A load already in flight may complete, but there is no need to instantiate it after quit.
+func _prebuilt_quit_during_load(path: String, key: Vector2i) -> void:
+	var streamer := PrebuiltFixture.new()
+	streamer.prebuilt = true
+	streamer.scene_path = path
+	streamer.quit_during_load = true
+	root.add_child(streamer)
+	streamer._make(key)
+	if streamer._task_t[1] == 0 or streamer._task_root != null:
+		problems.append("D17 the prebuilt task instantiated its scene after quit during load")
+	streamer.free()
+
+
 ## Starts the streamer's worker on `key` as `_poll_worker` does, lets it run `after_ms`, then takes
 ## the streamer out of the tree as quitting does (`_exit_tree`): the ms that took.
 ## With `jump_to` (a sector key), the main thread loads that one at once instead (a teleport, a tow,
@@ -154,11 +241,14 @@ func _by_size(index: Dictionary) -> Array[Vector2i]:
 
 
 ## A built sector's nodes (path, class, and a mesh's vertex count and a MultiMesh's instances),
-## sorted; the root is freed.
+## sorted; the root is freed. An unnamed node's path carries Godot's running counter
+## (`@MeshInstance3D@304`), which differs between two builders by how many nodes each made before,
+## so the counter is dropped: only the shape is compared.
 func _shape(sector: Node3D) -> Array[String]:
 	var out: Array[String] = []
+	var auto := RegEx.create_from_string("@([A-Za-z0-9_]+)@[0-9]+")
 	for n in sector.find_children("*", "", true, false):
-		var s := "%s %s" % [sector.get_path_to(n), n.get_class()]
+		var s := "%s %s" % [auto.sub(str(sector.get_path_to(n)), "@$1@", true), n.get_class()]
 		var mm := n as MultiMeshInstance3D
 		if mm != null and mm.multimesh != null:
 			s += " x%d" % mm.multimesh.instance_count

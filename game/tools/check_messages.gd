@@ -187,16 +187,43 @@ func _check_hud() -> void:
 	_tick(hud, b, Messages.CALL_SETTLE + 1.0)
 	_expect(hud.call_ok(), "hud: no call may ring in free roam")
 
+	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
+	_tick(hud, b, 0.2)
+	hud.find_toast("New entry")
+	_tick(hud, b, hud.TOAST_GLANCE + 0.2)
+	_expect(hud.messages.context == Messages.QUEST and hud.messages.queued() == 0 and hud._toast.text == "New entry",
+			"C17: the shopper's progress badge deferred a notebook find")
+	hud.clear_all()
+
+	var fresh := Messages.new()
+	_expect(fresh.new_player_quiet(), "a fresh session is not in the new-player quiet")
+	fresh.driven = Messages.NEW_PLAYER_S
+	_expect(not fresh.new_player_quiet(), "the new-player quiet never ends")
+	# Build 20 plan v3: the first hour is all quests; the host's "what is on" line (INFO) shows in a
+	# quest, his jokes (RADIO) do not.
+	hud.hide_status()
+	hud.clear_all()
+	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
+	_tick(hud, b, 0.2)
+	hud.ticker("87,3 KEBAB FM:  Dowcip.", Color("#ff5fc8"), "")
+	_expect(not hud._wants.get(hud._ticker, false), "a host joke showed in a quest")
+	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	_expect(hud._wants.get(hud._ticker, false), "the host's what's-on line was dropped in a quest")
+	hud.clear_all()
+
 	# F's night race (IMG_7733): the race's status with its position, the police chase's pill and
 	# koguty, the COTAM pin, the partner's line, the radio's news, the GPS joke and an easter egg.
 	hud.show_status("PARKING POD NARODOWYM · WYŚCIG", "", "2523 m", "Bądź pierwszy", 0.0, Color("#38f6ff"), "2/9", {},
-			"Be first there")
+			"Be first there", true)
+	_expect(hud.context_now() == Messages.CHASE, "C17: an explicitly marked race did not use chase message rules")
 	hud.set_koguty(1, 1)
 	hud.police_pill("UCIEKAJ", "GET AWAY", 0.3, 1)
 	_tick(hud, b, 0.2)
 	_expect(hud.messages.context == Messages.CHASE, "the night race with the police isn't a chase (%s)" % Messages.CONTEXT_NAMES[hud.messages.context])
 	hud.ticker("87,3 KEBAB FM:  Aleje Jerozolimskie: stłuczka.", Color("#ff5fc8"), "Aleje Jerozolimskie: a fender bender.")
 	_expect(not hud._wants.get(hud._ticker, false), "the radio's news showed in the chase")
+	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	_expect(not hud._wants.get(hud._ticker, false), "the host's what's-on line showed in the chase (dialogue.gd holds it)")
 	hud.show_note("COTAM · WNRC", "📍 Parking pod Narodowym. Kto pierwszy, ten lepszy.", Color("#38f6ff"), Messages.QUEST_LINE)
 	_expect(hud._wants.get(hud._note, false), "the COTAM pin (the quest's own message) waited in the chase")
 	hud.show_note("SEKRET 2/5 · EASTER EGG", "Gołębie na placu Defilad", Color("#ff4fd8"))
@@ -269,6 +296,27 @@ func _check_hud() -> void:
 	_tick(hud, b, hud.TOAST_GLANCE + 1.0)
 	_expect(hud._toast.text == "Drugi" and hud._wants.get(hud._toast_box, false), "the waiting toast never came")
 
+	# QUESTS can cover a reward just as it comes in, with another toast and a find waiting.
+	hud.clear_all()
+	hud.toast("Paused reward")
+	hud.toast("Waiting reward")
+	var reading: float = hud._toast_left
+	var age: float = hud._toast_age
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
+	hud.full_map.open_screen()
+	paused = true
+	hud.messages.defer("find", Messages.INFO, ["Waiting find", ""])
+	_tick(hud, b, Messages.TTL + 1.0)
+	_expect(hud._toast.text == "Paused reward" and hud._toast_left == reading and hud._toast_age == age,
+			"C11: QUESTS consumes the reward toast's reading time")
+	_expect(hud._toast_wait.size() == 1 and hud.messages.queued() == 1,
+			"C11: QUESTS drains the waiting toast or the deferred find")
+	hud.full_map.close()
+	paused = false
+	_tick(hud, b, reading + Messages.FLUSH_GAP + 3.0)
+	_expect(hud._toast_wait.is_empty() and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
+
 	# The compact quest card.
 	hud.clear_all()
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 92%", "410 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"),
@@ -283,10 +331,10 @@ func _check_hud() -> void:
 	_expect(not hud._status_hint.visible, "the quest card's hint never folded away")
 	var folded_h: float = hud._status.get_combined_minimum_size().y
 	_expect(folded_h < open_h - 10.0 * pt, "the folded quest card isn't smaller (%.0f vs %.0f pt)" % [folded_h / pt, open_h / pt])
-	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9")
+	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
 	_expect(hud._status_hint.visible, "a new hint didn't open the card")
 	_tick(hud, b, 12.0)
-	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9")
+	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
 	_expect(not hud._status_hint.visible, "a hint that only counted opened the card again")
 	print("quest card: %.0f pt open, %.0f pt folded" % [open_h / pt, folded_h / pt])
 

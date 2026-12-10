@@ -6,7 +6,7 @@ extends SceneTree
 ##     70 characters (the "NOWY WPIS · <name>" toast too), 8 places in each of the 9 chapters
 ##     (map north: up to 10),
 ##     unique ids;
-##   - its `near` hint is inside the demo box and where notebook.gd puts it is inside the map;
+##   - its `near` hint is inside the demo box, map north or the north-east corner, and where notebook.gd puts it is inside the map;
 ##   - nothing the notebook shows (names, fact, joke, the card's address and hours line, the
 ##     toast) holds a name from data/brand_denylist.json (`names` and `rejected`, as a whole
 ##     word or phrase, lower case);
@@ -28,6 +28,9 @@ const BOX := [52.2183, 20.9780, 52.2525, 21.0500]
 ## Map north (2026-10-31; docs/DEMO.md 2.1): the strip on the box's west side up to Arkadia
 ## (bake_osm.py BBOX_NORTH: east to 20.99897).
 const BOX_NORTH := [52.2525, 20.9780, 52.2591, 20.99897]
+## The north-east corner (#1319, bake_osm.py BBOX_CORNER: the box's north edge to map north's, map
+## north's east edge to the box's): Nowe Miasto, Park Fontann, the river and Praga.
+const BOX_CORNER := [52.2525, 20.99897, 52.2591, 21.0500]
 const MAX_PL := 70
 const REACH_SLACK := 10.0
 const SEG_CELL := 50.0
@@ -74,8 +77,9 @@ func _run() -> void:
 		var lon := float(near[1])
 		var in_box := lat >= BOX[0] and lat <= BOX[2] and lon >= BOX[1] and lon <= BOX[3]
 		var in_north := lat >= BOX_NORTH[0] and lat <= BOX_NORTH[2] and lon >= BOX_NORTH[1] and lon <= BOX_NORTH[3]
-		if not in_box and not in_north:
-			problems.append("%s: the hint %.4f, %.4f is outside the demo box and map north" % [id, lat, lon])
+		var in_corner := lat >= BOX_CORNER[0] and lat <= BOX_CORNER[2] and lon >= BOX_CORNER[1] and lon <= BOX_CORNER[3]
+		if not in_box and not in_north and not in_corner:
+			problems.append("%s: the hint %.4f, %.4f is outside the demo box, map north and the north-east corner" % [id, lat, lon])
 		var at: Vector2 = place["at"]
 		if not shape.in_map(at):
 			problems.append("%s: placed at %.0f, %.0f, outside the map" % [id, at.x, at.y])

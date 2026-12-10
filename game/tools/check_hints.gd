@@ -62,6 +62,10 @@ func _tip_count() -> int:
 
 
 func _words() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/hints.gd")
+	var words_of := source.get_slice("static func words_of", 1).get_slice("\nfunc ", 0)
+	_expect(not words_of.contains("FileAccess") and not words_of.contains("JSON.parse"),
+			"C26: the map coach reads and parses tips.json on every text lookup")
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Hints.FILE))
 	_expect(d is Dictionary, "tips.json parses")
 	if not d is Dictionary:

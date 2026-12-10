@@ -14,8 +14,8 @@ extends SceneTree
 ##      REPAIR_AFTER s or a dawn after it broke; `repair_near`, `reset`, MEMORY (the oldest goes);
 ##   T8 the contact log writes a smash as a `soft` contact line, apart from the hard ones;
 ##   M1 in SECTORS, the runtime build's soft list (map_builder.gd build_sector, the root's "soft"
-##      meta) is the prebuilt sector's, number for number, and only S fences and hedges are in it
-##      (centrum.json `sc`);
+##      meta) is the prebuilt sector's, number for number, and only S fences, hedges and (the low
+##      walls, 2026-12-03) walls are in it (centrum.json `sc`);
 ##   M2 `--no-soft`: the builder's faces with CityBarriers.soft_off are the build's own, class by class
 ##      (TD-26: the sector carries its soft lines' colliders, `SoftHard_<class>` bodies on), and those
 ##      bodies hold exactly SoftThings.hard_faces of its soft list (the build's faces with them off plus
@@ -711,11 +711,11 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 			keys.append(Vector2i(int(k[0]), int(k[1])))
 	else:
 		keys = SECTORS
-	# The lines the bake classed S (fence, hedge), by stable id.
+	# The lines the bake classed S (fence, hedge; since 2026-12-03 wall too), by stable id.
 	var s_ids := {}
 	var centrum: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	for l: Dictionary in (centrum as Dictionary).get("lines", []):
-		if (l["k"] == "fence" or l["k"] == "hedge") and str(l.get("sc", "")) == "S":
+		if (l["k"] == "fence" or l["k"] == "hedge" or l["k"] == "wall") and str(l.get("sc", "")) == "S":
 			s_ids[CityBarriers.barrier_id(l["k"], l["p"])] = true
 	var runtime: Node3D = MapBuilder.new()
 	root.add_child(runtime)
@@ -777,7 +777,7 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 			for id: String in soft["ids"]:
 				if not s_ids.has(id):
 					not_s += 1
-			_expect(not_s == 0, "M1 %s: every soft line is an S fence or hedge of centrum.json (%d are not)" % [key, not_s])
+			_expect(not_s == 0, "M1 %s: every soft line is an S fence, hedge or wall of centrum.json (%d are not)" % [key, not_s])
 			lines += (soft["ids"] as PackedStringArray).size()
 			segs += (soft["segs"] as PackedFloat64Array).size() / CityBarriers.SOFT_STRIDE
 		# M2: the builder with --no-soft against the soft build plus the restore.
@@ -1013,8 +1013,9 @@ func _m3_toggle(sector: Node3D, key: Vector2i, path: String, hard: Dictionary, s
 	st.free()
 
 
-## The classes the soft things restore (step 7's fences and hedges, step 8a's parked cars).
-const SAME_CLASSES: Array[StringName] = [&"fence", &"hedge", &"parked"]
+## The classes the soft things restore (step 7's fences and hedges, step 8a's parked cars, the low
+## walls' walls and stairs' balustrades of 2026-12-03).
+const SAME_CLASSES: Array[StringName] = [&"fence", &"hedge", &"parked", &"wall", &"stair_wall"]
 
 
 ## Fence, hedge and parked faces the same in `a` and `b` (sorted byte keys by class).

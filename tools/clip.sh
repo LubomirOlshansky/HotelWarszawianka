@@ -85,8 +85,7 @@ start=$(date +%s)
 mkdir -p $out
 # One take: render, then check. Returns 0 for a good take, 1 for a broken one that a retry may fix.
 take() {
-rm -rf $frames
-mkdir -p $frames
+python3 -I $ROOT/tools/safe_rm.py --root $out --mkdir $frames  # never `rm -rf $var` (CLAUDE.md)
 # perl alarm: macOS has no timeout(1). 20 min is far more than any clip needs.
 caffeinate -dimsu perl -e 'alarm shift; exec @ARGV' 1200 $GODOT --path $ROOT/game --fixed-fps $fps --quit-after $total \
 	--write-movie $frames/f.png -- $game > $out/$name.log 2>&1 || true
@@ -142,5 +141,5 @@ moving=$(ffmpeg -i $out/$name.mp4 -vf "mpdecimate=hi=256:lo=64:frac=0.1,showinfo
 echo "clip: $name moving frames $moving of $(( ${secs%.*} * fps )), longest repeat $run, retries $try, $(grep -o 'quality: [^·]*' $out/$name.log | tail -1)"
 grep -q 'back to Ultra' $out/$name.log && print -r -- "tools/clip.sh: WARNING $name dropped from Experimental to Ultra mid-take"
 ffmpeg -v error -y -i $out/$name.mp4 -vf "fps=8/${secs},scale=-2:480,tile=8x1" -frames:v 1 $out/$name-sheet.png
-rm -rf $frames
+python3 -I $ROOT/tools/safe_rm.py --root $out $frames
 print -r -- "$out/$name.mp4 (${w}x${h}, ${secs} s at $fps fps, $(( $(date +%s) - start )) s to render)"

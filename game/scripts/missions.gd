@@ -619,10 +619,12 @@ func _finish(success: bool, why: Array) -> void:
 		_dropoff.place(at, CAR_REACH + 2.0, false, true)
 		_pickup.waving = false
 		_pickup.place(at + Vector3(1.6, 0, 0.8), HELI_REACH, false, true)
+		# Astra bug hunt 2026-12-07 E25: the HUD displays only the selected language.
 		hud.show_card("URATOWANI", "Cali i zdrowi: %s.\nCzas %s z %s · punkty +%d (razem %d) · +%d zł" % [
 				_mission["hospital"]["name"], _clock(_limit - _time_left), _clock(_limit), score, total_score, pay],
 				PackedStringArray(["NEXT CALL", "FREE ROAM"]), _dropoff_colour(), false, "Rescued",
-				"Safe and sound at the hospital: time, score and pay above.")
+				"Safe and sound: %s.\nTime %s of %s · score +%d (%d total) · +%d zł" % [
+						_mission["hospital"]["name"], _clock(_limit - _time_left), _clock(_limit), score, total_score, pay])
 		hud.own_card(self)
 		Access.buzz(120, 0.8)
 		hud.cue("win")

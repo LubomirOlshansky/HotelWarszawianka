@@ -1,2 +1,0 @@
-part: 4
-| 15zzfiltry1 | Drive along Koszykowa and Filtrowa past the Filtry by day, at dusk and at night, then fly over the precinct; run the bench there (about 7.5k triangles in about 96 parts) | the brick tower stands with its tank windows and cap, the gatehouses and gates read, the filter lawns sit as raised grass with vents, the tower wash and gate lamps read at night, the frame holds | #1318 |

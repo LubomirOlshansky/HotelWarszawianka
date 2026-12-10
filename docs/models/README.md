@@ -50,14 +50,25 @@ cd build/models && python3 -m http.server 8000                   # then open htt
 
 It runs Godot (`GODOT`, default `godot`) to build every site alone on flat ground
 (`game/tools/export_sites.gd --dump`, about a minute), turns each into a GLB (welded, quantized
-positions, vertex colours, the building shader's material code in `TEXCOORD_0`) and packs them into
-files of about 1 MB (`glb/pN.bin`; an artifact holds at most 511 files). Street blocks get GLBs only
+positions, vertex colours with the glass flag in alpha, the game's wall UV in `TEXCOORD_0` and UV2, the
+material code or style seed and the wall's top, in `TEXCOORD_1`) and packs them into
+files of about 1 MB (`glb/pN-HASH.bin`, named by content so a cached pack never mixes with a newer list; an artifact holds at most 511 files). Street blocks get GLBs only
 with `--blocks`. The page shows the map with a dot a place (colour = status, shape = kind), filters
 (status, kind, district, priority, search, only with a 3D model), the list by priority, and a model
 sheet: the model to turn round (drag, pinch, Spin), Day, Dusk and Night, the sun's direction, and the
-status, approach, sources, spec and code links. The night look is the viewer's own sketch of the
-game's (lamps, dials, lit glass pavilions, floodlit stone, a share of lit panes and windows), not the
-game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a model.
+status, approach, sources, spec and code links. The walls are drawn by the game's own building shader:
+`game_shader()` turns `game/shaders/building.gdshader` (with `common.gdshaderinc`) into WebGL2 GLSL at
+every build, so the windows, shop fronts, panes, glass, roofs, floodlit Palace and night windows are the
+game's, not a copy that drifts. Left out: the street-lamp wash (the lamp maps are the map's, not the
+model's), the ghost and tunnel cuts, and the game's lighting (the viewer lights with a plain sun). The port
+(`game_shader()`) carries the game's `fragment()` too, up to its shadow-pass block, so a new
+parameter there reaches the site; the viewer only lights its ALBEDO and EMISSION. Both shaders are
+compiled as WebGL2 with `glslangValidator` (apt `glslang-tools`) at every build, and the build fails
+when they don't compile or when the game adds a varying the port does not know (8 Dec: a new
+argument to `facade()` emptied every model on the live site). Fine window patterns shimmer a
+little zoomed out on a low-DPI screen (the game fades them through its own lighting); accepted. The GLB
+packs have a ceiling, `MAX_GLB_BYTES` (140 MB; 123 MB on 7 Dec): the build fails over it. The
+turntable (`tools/turntable.sh KEY`) is still the check for a model.
 
 ## When you add or change a model
 
@@ -66,6 +77,17 @@ game's shader; the turntable (`tools/turntable.sh KEY`) is still the check for a
 2. `python3 -I tools/model_tracker.py --check` (verify step `tracker`) must stay OK. The new site shows
    up in the tracker by itself.
 
-The published copy (an artifact F opens on the phone, https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW) is built
-with `--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`,
-22 MB for 817 models) and published again after a batch of models lands.
+## Where it lives
+
+**https://models.aroundwarsaw.app**, public (F, 2026-12-04), kept out of search engines
+(`site/models/_headers`, `robots.txt`). `.github/workflows/models.yml` builds it with `--viewer --prs`
+on every merge to main that touches the queue rows, the specs or the tracker, every night (new models,
+the map, the "In PR" marks) and by hand (Actions, "models", Run workflow), and deploys `build/models/` as the
+Cloudflare Worker `aroundwarsaw-models` (`site/models/wrangler.jsonc`, the same Cloudflare secrets as
+the landing page). It holds only the game's own geometry and the tracker's data: never put 3D Tiles,
+Street View or reference photos in it: `python3 -I tools/model_tracker.py --guard=build/models` (run by
+the viewer build and again before the deploy) fails on `refs/`, 3D Tiles or Street View names, home paths
+and key-looking strings, and the build rewrites a note's `refs/...` folder as "reference photos".
+
+The earlier copy, an artifact (https://claude.ai/artifact/5M4fXwnAJGZY5yvfWwTuiW), was built with
+`--prs --text-packs` (an artifact serves no binary files, so the packs are gzip in base64 `.txt`).

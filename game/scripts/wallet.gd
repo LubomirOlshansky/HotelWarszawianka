@@ -35,6 +35,8 @@ extends Node
 ## first write of a session that fails sends `save_failed`, once, for main.gd's note to the player.
 
 signal changed(zl: int, respect: int, gained: int)
+## A job count was added. First Steps can add its reward before the same save reaches disk.
+signal job_paid(kind: String)
 ## The first write of this session that failed (the file is as it was): main.gd tells the player once.
 signal save_failed(error: int)
 
@@ -42,6 +44,10 @@ const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
+## A lost drag's remaining pot, still in play during a rematch and cashed on reload.
+const MEET_POT_KEY := "meet_pending_pot"
+## Chapter number of the friend who should call first after a story result.
+const OWED_CHAPTER_KEY := "qowed"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 2
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
@@ -61,7 +67,8 @@ const EGGS := {"palma": "The Palm on Rondo de Gaulle'a", "pigeons": "Pigeons on 
 ## is a race, and the courier's bonus rides on a kebab delivery that counts already. Chair race PR 3a
 ## (chair-race.md 13.9, critique-2 item 18): a one-minute office-chair race ("chair_gp") is not a
 ## finished job either.
-const NOT_JOBS := ["race", "courier", "chair_gp"]
+# Astra bug hunt 2026-12-07 A20: river and meet race payouts are also race results.
+const NOT_JOBS := ["race", "courier", "chair_gp", "boat_race", "meet_race", "meet_drag"]
 ## Chair race PR 3a (critique-2 item 18): the paid kinds that do not count as a job done in the
 ## district the vehicle is in (`district_jobs`): the chair race is played on floor 45, not on Wola's
 ## streets, and three paid races a day must not grow the district's count.
@@ -160,7 +167,8 @@ var _extra := {}
 ## TD-8: what happened to a damaged file at load, for main.gd's note to the player: "" (the file
 ## was whole, or there was none), "restored" (the last launch's copy was loaded), "lost" (no good
 ## copy: a fresh start) or "blocked" (the file could not be moved aside: nothing is written this
-## session). `bad_why` is what was wrong with it and `bad_path` where it is kept now.
+## session), or "newer" (read-only). `bad_why` is what was wrong with a damaged file and
+## `bad_path` where it is kept now.
 var load_note := ""
 var bad_why := ""
 var bad_path := ""
@@ -168,7 +176,7 @@ var blocked := false
 ## TD-8: the writes that failed (the file is then as it was) and the last one's error.
 var save_failures := 0
 var save_error := OK
-## The process frame of the last write that worked: `flush` skips a second write in that frame.
+## The last successful write's frame, when a flush may already match the on-disk record.
 var _saved_frame := -1
 
 
@@ -189,6 +197,8 @@ func load_save() -> void:
 	loaded_version = int(cfg.get_value("save", "version", 1))
 	newer = loaded_version > VERSION
 	if newer:
+		# Astra bug hunt 2026-12-07 A05: the title dismissal shows why this session is read-only.
+		load_note = "newer"
 		print("wallet: %s is save version %d, newer than this build's %d: read, never overwritten" % [path, loaded_version, VERSION])
 	elif loaded_version < VERSION:
 		migrated_from = loaded_version
@@ -266,6 +276,11 @@ func load_save() -> void:
 		session[key] = cfg.get_value("session", key)
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
 	StoryArc.settle_old(intro, jobs)
+	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
+	if not newer and keep.has(MEET_POT_KEY):
+		zl += maxi(0, int(keep[MEET_POT_KEY]))
+		clear_pending_meet_pot()
+		save()
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -321,22 +336,25 @@ func keep_copy() -> void:
 		print("wallet: could not keep a copy of %s as %s (%s)" % [path, copy_path(), error_string(err)])
 
 
-## TD-8: the file at `path` is damaged (`why`). It is moved aside, then the last launch's copy is
-## tried. Returns the ConfigFile to load from, or null: a fresh start (`lost`), or nothing read
-## and nothing written this session when the file could not be moved (`blocked`).
+## TD-8: preserve the damaged file, then load the last launch's copy or start fresh.
+## If the damaged file cannot be preserved, block writes for the session.
 func _recover(why: String) -> ConfigFile:
 	bad_why = why
 	var aside := _bad_name()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside)) != OK:
+	var cfg := ConfigFile.new()
+	var copy := copy_path()
+	var good_copy := FileAccess.file_exists(copy) and read_whole(copy, cfg) == ""
+	# Astra bug hunt 2026-12-07 A02: keep the primary present until its atomic replacement.
+	var kept := SafeFile.copy(path, aside) if good_copy else DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside))
+	if kept != OK:
 		blocked = true
 		load_note = "blocked"
-		print("wallet: %s is damaged (%s) and could not be moved aside: nothing is written this session" % [path, why])
+		print("wallet: %s is damaged (%s) and could not be kept aside: nothing is written this session" % [path, why])
 		return null
 	bad_path = aside
 	_trim_bad()
-	var cfg := ConfigFile.new()
-	var copy := copy_path()
-	if FileAccess.file_exists(copy) and read_whole(copy, cfg) == "":
+	if good_copy:
 		# The copy becomes the save again at once, so a quit before the next write keeps it.
 		var err := SafeFile.copy(copy, path)
 		load_note = "restored"
@@ -412,8 +430,57 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 
 
 func save() -> void:
-	if not persistent or newer or blocked:
+	if _held > 0:
+		_held_dirty = true
 		return
+	_writes += 1
+	if persistent and not newer and not blocked:
+		_write_config(_save_config())
+
+
+## Astra hunt A03 (build 20): a settlement (the pay, the chapter's medal, its run mark, the next
+## friend's priority) is one write, so a crash between them can't leave a paid wallet with an open
+## chapter. Saves asked while held wait for the last `release_save`, which writes once if any did.
+var _held := 0
+var _held_dirty := false
+var _writes := 0
+
+
+## How many times the record was written (or would have been, with --nosave): the checks count
+## write boundaries with it.
+func write_count() -> int:
+	return _writes
+
+
+func hold_save() -> void:
+	_held += 1
+	if _held == 1:
+		# GDScript has no finally: a script error between hold and release would keep every later
+		# save silent until a restart. The hold never outlives the frame it was taken in.
+		_drop_stuck_hold.call_deferred()
+
+
+## End of the frame that took the hold: still held means a release was skipped (an error in the
+## settlement): drop the hold and write what waited.
+func _drop_stuck_hold() -> void:
+	if _held <= 0:
+		return
+	print("wallet: a save hold was never released; dropped, the record is written now")
+	_held = 0
+	if _held_dirty:
+		_held_dirty = false
+		save()
+
+
+func release_save() -> void:
+	_held = maxi(_held - 1, 0)
+	if _held == 0 and _held_dirty:
+		_held_dirty = false
+		save()
+
+
+## Build the record before writing it so a reset can save a fresh record before clearing this one.
+func _save_config() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "sealed", true)  # TD-8: the file's first line; `[end]` below must follow
 	cfg.set_value("save", "version", VERSION)
@@ -472,6 +539,11 @@ func save() -> void:
 		for key in _extra[section]:
 			cfg.set_value(section, key, _extra[section][key])
 	cfg.set_value(END, "ok", true)  # TD-8: the file's last section; without it the file was cut short
+	return cfg
+
+
+## Track the result of an atomic write, including a failed replacement from New Game.
+func _write_config(cfg: ConfigFile) -> void:
 	save_error = SafeFile.write(cfg, path)
 	if save_error == OK:
 		_saved_frame = Engine.get_process_frames()
@@ -482,13 +554,15 @@ func save() -> void:
 			save_failed.emit(save_error)
 
 
-## Saves now, whatever changed since the last save (main.gd `_notification`: the app is paused,
-## loses focus or is closed). Skipped when a save already worked in this frame, as the spot's
-## save just before it often did. With --nosave, a newer build's file or a blocked file, nothing.
+## Save when the app pauses, loses focus or closes, including changes made since a same-frame write.
 func flush() -> void:
-	if _saved_frame == Engine.get_process_frames():
+	if not persistent or newer or blocked:
 		return
-	save()
+	var cfg := _save_config()
+	# Astra bug hunt 2026-12-07 A22: callers can update kept data after that frame's save.
+	if _saved_frame == Engine.get_process_frames() and cfg.encode_to_text() == FileAccess.get_file_as_string(path):
+		return
+	_write_config(cfg)
 
 
 ## The city objects plan, step 7 (docs/design/drivable-city-build.md 5.2): a fence or hedge panel
@@ -516,8 +590,8 @@ func pushed_cars() -> int:
 	return int(keep.get("pushed_cars", 0))
 
 
-## Wipes the record (--reset-save).
-func reset() -> void:
+## Wipes the record (--reset-save). New Game writes the fresh record before clearing this one.
+func reset(write := true) -> void:
 	zl = 0
 	respect = 0
 	jobs.clear()
@@ -548,7 +622,8 @@ func reset() -> void:
 	cassettes.clear()
 	napkin.clear()
 	session.clear()
-	save()
+	if write:
+		save()
 	changed.emit(zl, respect, 0)
 
 
@@ -560,35 +635,49 @@ func previous_path() -> String:
 ## Save and resume: anything worth resuming (money, respect, a job, a find, a beaten rival, a
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
+	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
+	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened"))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
-			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.is_empty()
+			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and session.is_empty())
 
 
-## Save and resume: "NOWA GRA" confirmed. The old file is copied to previous_path() first (one
-## copy, the last one replaced), then the record is wiped as --reset-save does. Not with --nosave
-## (nothing is written) or a newer build's file (never overwritten: false, nothing done). When the
-## copy cannot be made (safe_file.gd checks it), false too: nothing is wiped without its copy.
+## Save and resume: "NOWA GRA" copies the existing file to previous_path(), then replaces it.
+## Keep the live career when either write fails or the file is protected. With --nosave, clear
+## the live career without touching the disk.
 func start_over() -> bool:
-	if newer:
+	if newer or blocked:
 		return false
 	if persistent and FileAccess.file_exists(path):
 		var copied := SafeFile.copy(path, previous_path())
 		if copied != OK:
 			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
 			return false
-	reset()
+	# Astra bug hunt 2026-12-07 A21: commit the fresh file before clearing the live career.
+	if persistent:
+		var fresh := new()
+		fresh._extra = _extra
+		var cfg: ConfigFile = fresh._save_config()
+		fresh.free()
+		_write_config(cfg)
+		if save_error != OK:
+			return false
+	reset(false)
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
 
 
-## Save and resume: the car's spot for the next launch, saved only when it moved more than
-## `min_move` metres from the one kept (a parked car writes nothing). True when it was written.
+## Save and resume: write the car's spot after `min_move` metres or a change of level.
+## True when written. Old saves pick up a height on their next write.
 func remember_spot(pos: Vector3, yaw: float, tunnel: bool, now: int, min_move := 5.0) -> bool:
-	if session.has("x") and Vector2(float(session["x"]), float(session["z"])).distance_to(Vector2(pos.x, pos.z)) < min_move \
+	# Astra bug hunt 2026-12-07 A14, B-04, D03: stacked roads can share the same x and z.
+	if session.has("x") and session.has("z") and session.has("y") \
+			and absf(float(session["y"]) - pos.y) < 1.0 \
+			and Vector2(float(session["x"]), float(session["z"])).distance_to(Vector2(pos.x, pos.z)) < min_move \
 			and bool(int(session.get("tunnel", 0))) == tunnel:
 		return false
 	session["x"] = snappedf(pos.x, 0.01)
+	session["y"] = snappedf(pos.y, 0.01)
 	session["z"] = snappedf(pos.z, 0.01)
 	session["yaw"] = snappedf(yaw, 0.001)
 	session["tunnel"] = 1 if tunnel else 0
@@ -597,11 +686,11 @@ func remember_spot(pos: Vector3, yaw: float, tunnel: bool, now: int, min_move :=
 	return true
 
 
-## Save and resume: the kept spot as [Vector3(x, 0, z), yaw, tunnel], or [] (none).
+## Save and resume: [position, yaw, tunnel] or []. Legacy spots have no session["y"].
 func resume_spot() -> Array:
 	if not session.has("x") or not session.has("z"):
 		return []
-	return [Vector3(float(session["x"]), 0.0, float(session["z"])), float(session.get("yaw", 0.0)), int(session.get("tunnel", 0)) == 1]
+	return [Vector3(float(session["x"]), float(session.get("y", 0.0)), float(session["z"])), float(session.get("yaw", 0.0)), int(session.get("tunnel", 0)) == 1]
 
 
 ## Pays `amount` złoty and `gain` respect, counts a finished job of `kind` (if any)
@@ -613,9 +702,42 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 		jobs[kind] = int(jobs.get(kind, 0)) + 1
 		if district != "" and not kind in NOT_DISTRICT:
 			district_jobs[district] = int(district_jobs.get(district, 0)) + 1
+	var paid := zl
+	if kind != "":
+		# Astra bug hunt 2026-12-07 A10, C02: the job and its First Step share one write.
+		job_paid.emit(kind)
 	save()
-	changed.emit(zl, respect, amount)
+	changed.emit(zl, respect, amount + (zl - paid))
 	print("wallet: +%d zł, +%d respect (%s) -> %d zł, respect %d" % [amount, gain, kind if kind != "" else "-", zl, respect])
+
+
+## Adds a reward during job_paid so pay() saves it and emits the total with the job.
+func add_job_bonus(amount: int, gain: int) -> void:
+	zl += amount
+	respect += gain
+
+
+## Records the next friend's priority so it can be saved with the chapter result.
+func set_owed_chapter(chapter: int) -> void:
+	intro[OWED_CHAPTER_KEY] = chapter
+
+
+## Clears the next friend's priority and reports whether the caller has a change to save.
+func clear_owed_chapter() -> bool:
+	return intro.erase(OWED_CHAPTER_KEY)
+
+
+## Keeps the unclaimed drag pot for the same save as the result or payout.
+func set_pending_meet_pot(amount: int) -> void:
+	if amount > 0:
+		keep[MEET_POT_KEY] = amount
+	else:
+		clear_pending_meet_pot()
+
+
+## Clears the drag pot before payout or rematch. True when a saved pot was pending.
+func clear_pending_meet_pot() -> bool:
+	return keep.erase(MEET_POT_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,
@@ -709,6 +831,12 @@ func keep_set(key: String, value: Variant) -> void:
 	else:
 		keep[key] = value
 	save()
+
+
+## Drops `key` from [keep] without a save of its own: the caller's next write takes it (a settlement
+## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
+func keep_unset(key: String) -> void:
+	keep.erase(key)
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

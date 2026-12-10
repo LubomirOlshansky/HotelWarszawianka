@@ -17,8 +17,8 @@ extends Node
 ## Touch only (the project emulates touch from the mouse).
 ##
 ## The end: WYGRANA / PRZEGRANA / REMIS and a receipt (cups, stake, drinks, respect, total), then
-## REWANŻ (the same rival at once) or DO BARU. `finished(won, stake, drinks)` as the result shows
-## (a draw: false, 0, drinks), `closed` at DO BARU or the ✕.
+## REWANŻ (the same rival at once) or DO BARU. `finished(result, stake, drinks)` as the result
+## shows, `closed` at DO BARU or the ✕.
 ##
 ## Sound (tapczan_room.gd hands `sound` and `cue` in; empty in checks): addendum 3.9 from sfx.gd's
 ## shots (pong_bounce, pong_rim, pong_cup, glass_clink, thump_soft, cafe_bell, coin) and the UI
@@ -28,6 +28,7 @@ extends Node
 ## about 467 x 216 px, redrawn each frame (about 700 untextured rects) and one small native Control.
 ## Nothing allocated per frame but the sim's event dictionaries; the particles are a fixed pool.
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Sim := preload("res://scripts/pong_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Room := preload("res://scripts/tapczan_room.gd")
@@ -51,8 +52,8 @@ const AUTO_DONE := 2.0
 const PARTS := 24
 const REG_GAP := 6.0
 
-## A match ended: won, the stake paid, the drinks it cost (the cups the rival took).
-signal finished(won: bool, stake: int, drinks: int)
+## Astra bug hunt 2026-12-07 E23: carry the simulator's win, loss or draw with the stake and cups.
+signal finished(result: int, stake: int, drinks: int)
 ## The view handed back (DO BARU, the ✕).
 signal closed
 
@@ -62,16 +63,14 @@ var log_on := false
 var rival_id := ""
 var sim: Sim
 var stake := 0
-## Pints at the bar before the game (they widen the wobble and shorten the lung; not reported).
-var start_drinks := 0
-## The last result against this rival this visit: -1 none, 0 lost, 1 won (the first line says so).
+## Drinks from the bar and earlier games widen the wobble and shorten the lung.
+var start_drinks := 0.0
+## The last result against this rival this visit, or -1 on the first game.
 var last := -1
 ## (name) -> void: a one-shot (sfx.gd play); (name) -> void: a UI cue (hud.gd cue).
 var sound := Callable()
 var cue := Callable()
 var inside := false
-## The match just ended in a draw.
-var draw := false
 var W := MIN_W
 
 var _rival: Dictionary = {}
@@ -87,6 +86,8 @@ var _finger := false
 var _low := false
 var _key_finger := false
 var _key_low := false
+var _pad_finger := false
+var _pad_low := false
 var _touch := -1
 var _touch_y := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -167,9 +168,10 @@ func start(id: String, r: Dictionary) -> void:
 	_t = 0.0
 	_done_t = -1.0
 	_paid = false
-	draw = false
 	_finger = false
 	_low = false
+	_pad_finger = false
+	_pad_low = false
 	_touch = -1
 	for side in 2:
 		_cx[side].clear()
@@ -189,22 +191,26 @@ func start(id: String, r: Dictionary) -> void:
 	_layer.visible = true
 	_resize()
 	var hello := "hello"
-	if last >= 0:
-		hello = "again_won" if last == 0 else "again_lost"
+	if last == Sim.ME or last == Sim.THEM:
+		hello = "again_won" if last == Sim.THEM else "again_lost"
 	_rival_says(hello)
 	set_process(true)
-	_log("start vs %s, seed %d, start drinks %d" % [id, seed_value, start_drinks])
+	_log("start vs %s, seed %d, start drinks %.2f" % [id, seed_value, start_drinks])
 	if log_on and is_inside_tree():
 		get_tree().create_timer(3.0).timeout.connect(func() -> void: _log("frame: " + Room.frame_note()))
 
 
-## The ✕: giving up is a loss.
+## The ✕ settles a finished match or counts an unfinished one as a loss.
 func leave() -> void:
 	if not inside:
 		return
 	if not _paid:
-		_paid = true
-		finished.emit(false, 0, sim.lost if sim != null else 0)
+		# Astra bug hunt 2026-12-07 D02, E15: the delay is for the receipt.
+		if sim != null and sim.phase == Sim.DONE:
+			_pay()
+		else:
+			_paid = true
+			finished.emit(Sim.THEM, 0, sim.lost if sim != null else 0)
 	_close()
 
 
@@ -348,8 +354,8 @@ func _process(dt: float) -> void:
 		while _acc >= Sim.DT and n < 4:
 			_acc -= Sim.DT
 			n += 1
-			var f := _finger or _key_finger
-			var lo := _low or _key_low
+			var f := _finger or _key_finger or _pad_finger
+			var lo := _low or _key_low or _pad_low
 			if auto_play:
 				var b := sim.bot_finger()
 				f = bool(b[0])
@@ -576,14 +582,13 @@ func _story() -> void:
 
 func _over(who: int) -> void:
 	_done_t = 0.0
-	draw = who == 2
-	if who == 0:
+	if who == Sim.ME:
 		_say(_w("won"), Kit.GOLD, 99.0, 3)
 		_reg_mood = 2
 		_reg_mood_t = 99.0
 		_rival_says("lose")
 		_cue("win")
-	elif who == 1:
+	elif who == Sim.THEM:
 		_say(_w("lost"), Kit.THEM, 99.0, 3)
 		_reg_mood = 3
 		_reg_mood_t = 99.0
@@ -591,21 +596,22 @@ func _over(who: int) -> void:
 		_cue("fail")
 	else:
 		_say(_w("draw"), Kit.LINE, 99.0, 2)
-	_log("over: %s (%s), took %d, lost %d, %.0f s" % [["won", "lost", "draw"][clampi(who, 0, 2)], sim.end, sim.took, sim.lost, sim.t * Sim.DT])
+	_log("over: %s (%s), took %d, lost %d, %.0f s" % [Sim.RESULT_NAMES[who], sim.end, sim.took, sim.lost, sim.t * Sim.DT])
 
 
 func _pay() -> void:
 	_paid = true
-	var won := sim.winner == 0
+	var won := sim.winner == Sim.ME
 	if won:
 		_snd("coin")
-	finished.emit(won, stake if won else 0, sim.lost)
+	finished.emit(sim.winner, stake if won else 0, sim.lost)
 
 
 ## The rematch: the same rival at once; the cups lost are drunk.
 func _rematch() -> void:
-	start_drinks += sim.lost
-	last = 1 if sim.winner == 0 else 0
+	# Astra bug hunt 2026-12-07 E19, E23: carry the full drink total and exact result into the rematch.
+	start_drinks = sim.drinks
+	last = sim.winner
 	start(rival_id, _rival)
 
 
@@ -614,7 +620,25 @@ func _rematch() -> void:
 func _input(event: InputEvent) -> void:
 	if not inside:
 		return
-	if event is InputEventScreenTouch:
+	# Astra bug hunt 2026-12-07 E14: hold and release A to throw, with X for the low shot.
+	if event is InputEventJoypadButton:
+		var button := event as InputEventJoypadButton
+		if Gamepad.closes(event):
+			leave()
+		elif sim.phase == Sim.DONE:
+			if button.pressed and _done_t >= RESULT_AFTER and button.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]:
+				if not _paid:
+					_pay()
+				if button.button_index == JOY_BUTTON_X:
+					_rematch()
+				else:
+					_close()
+		elif button.button_index == JOY_BUTTON_A:
+			_pad_finger = button.pressed
+		elif button.button_index == JOY_BUTTON_X:
+			_pad_low = button.pressed
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			if e.position.distance_to(_quit_c()) <= 30.0 * pt:
@@ -892,7 +916,7 @@ func _draw_figures() -> void:
 	var pose := ""
 	if sim.phase == Sim.AIM and sim.thrower == Sim.ME:
 		arm = 0.25 - 0.55 * (1.0 - cos(sim.phi)) * 0.5
-		if sim.held > 0.0 and (_finger or _key_finger or auto_play):
+		if sim.held > 0.0 and (_finger or _key_finger or _pad_finger or auto_play):
 			arm -= 0.1
 	if _throw_t > 0.0:
 		arm = -0.9
@@ -934,7 +958,7 @@ func _draw_aim() -> void:
 	if sim.phase != Sim.AIM or sim.thrower != Sim.ME:
 		return
 	var p := _pen
-	var lo := _low or _key_low or (auto_play and sim.low)
+	var lo := _low or _key_low or _pad_low or (auto_play and sim.low)
 	var rx := sim.ring_x()
 	var sx := _sx(Sim.THEM, rx)
 	var row := TABLE_Y - Sim.RIM_Y
@@ -1023,7 +1047,8 @@ func _draw_strips() -> void:
 	var rnd := (_w("round") % maxi(1, sim.round_no)) if sim.sudden == 0 else _w("sudden").get_slice("·", 0).strip_edges()
 	var x := left
 	x += p.chip(x, 4, rnd) + 3.0
-	var bw := 8.0 + maxi(0, sim.balls) * 5.0 + 22.0
+	var drinks_text := String.num(sim.drinks, 1)
+	var bw := 24.0 + maxi(0, sim.balls) * 5.0 + Kit.text_w(drinks_text)
 	p.rect(x, 4, bw, 13, Color(Kit.INK, 0.86))
 	p.rect(x, 4, bw, 1, Kit.SLATE_L)
 	var showing := sim.balls + (1 if sim.thrower == Sim.ME and sim.phase == Sim.AIM else 0)
@@ -1031,7 +1056,7 @@ func _draw_strips() -> void:
 		p.rect(x + 4 + i * 5, 8, 3, 3, Kit.BALL if sim.thrower == Sim.ME else Kit.THEM)
 	var dx := x + 6 + showing * 5
 	p.mug(dx, 6, Kit.BEER)
-	p.text(str(sim.drinks), dx + 11, 5, Kit.AMBER)
+	p.text(drinks_text, dx + 11, 5, Kit.AMBER)
 	# The score: cups taken each side with five pips, the rival's name and its eye pip, the heat.
 	var mid := W * 0.5
 	var s := "%s  %d : %d  %s" % [_w("you"), sim.took, sim.lost, _short()]
@@ -1129,7 +1154,7 @@ func _draw_result() -> void:
 	p.rect(rx, ry, 90, ch - 12, Kit.FOAM)
 	p.text("THE TAPCZAN", rx + 45, ry + 1, Kit.INK, 1, true)
 	p.rect(rx + 4, ry + 12, 82, 1, Kit.PAPER_D)
-	var won := sim.winner == 0
+	var won := sim.winner == Sim.ME
 	var rows := [
 		[_w("receipt_cups"), "%d:%d" % [sim.took, sim.lost]],
 		[_w("receipt_stake"), _w("wallet_chip") % stake],

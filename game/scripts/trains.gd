@@ -110,6 +110,8 @@ var last_usec := 0
 ## For check_trains.gd: the stops made, [platform index, kind] per stop, and the most trains that
 ## ever held one physical track piece at once.
 var stop_log: Array[Vector2i] = []
+## Checks can retain each stop to verify which trains served each platform.
+var log_stops := false
 var most_on_a_piece := 0
 ## Railway audit (F, 2026-11-07): the trains were silent. sfx.gd (main.gd sets it): the wheels'
 ## rumble and rail-joint beats while a train runs near the player (a steel drone over it on a
@@ -1068,7 +1070,9 @@ func _move(t: Train, dt: float) -> void:
 						t.served = int(halts[k + 1])
 						t.dwell = 0.0
 						t.stops_made += 1
-						stop_log.append(Vector2i(t.served, t.kind))
+						# Astra bug hunt 2026-12-07 B-25: ordinary sessions need no stop history.
+						if log_stops:
+							stop_log.append(Vector2i(t.served, t.kind))
 						if pass_ == 0 and _term[head] == 1:
 							_turn_back(t)
 							return
@@ -1238,11 +1242,19 @@ func _pose(t: Train) -> void:
 			continue
 		var front := _back_point(t, b0)
 		var rear := _back_point(t, b1)
-		var y := (_back_height(t, b0) + _back_height(t, b1)) * 0.5
+		var yf := _back_height(t, b0)
+		var yr := _back_height(t, b1)
+		var y := (yf + yr) * 0.5
 		var mid := (front + rear) * 0.5
 		var d := front - rear
 		body.visible = true
-		body.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(mid.x, y + 0.15, mid.y))
+		# Pitched along its rails (railway step 1, 2026-12-06): a level car on a 2.5 % grade sank
+		# its low end 0.25-0.5 m into the track (check_rail_network TRAIN).
+		var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
+		var run := d.length()
+		if run > 0.01:
+			basis = basis * Basis(Vector3.RIGHT, atan2(yf - yr, run))
+		body.global_transform = Transform3D(basis, Vector3(mid.x, y + 0.15, mid.y))
 		(body.get_child(0) as Node3D).scale.z = (b1 - b0) / CAR
 		var near := Vector2(mid.x - player_pos.x, mid.y - player_pos.z).length_squared() < 90.0 * 90.0
 		body.collision_layer = 1 if near and player_on_road else 0

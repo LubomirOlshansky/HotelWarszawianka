@@ -106,6 +106,12 @@ const JARMARK_MAX := {"jarmark_main": 360, "jarmark_annex": 150}
 ## overdone"). Its strollers are wiecha_life.gd.
 const WIECHA_ID := "wiecha_swieta"
 const WIECHA_MAX := 44
+## Park Fontann's evening crowd (park_fontann.gd crowd_plan): on the amphitheatre's bands, round the
+## head's rim and on the tail's bench, facing the jets; kind `fontann`, one site, fullest in the show's
+## hours (fontann_level).
+const ParkFontann := preload("res://scripts/park_fontann.gd")
+const FONTANN_ID := "park_fontann"
+const FONTANN_MAX := 70
 const KLADKA_IDS := ["kladka_w", "kladka_e"]
 const KLADKA_SPLIT := 250.0
 const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
@@ -124,6 +130,11 @@ const BLANKETS := ["#c0392b", "#2f6fb5", "#e0b23a", "#3b8f5a", "#d8d2c0", "#7a4f
 const BOTTLES := ["#2f6b3a", "#6b4423", "#c8ccd0", "#3f7a4a"]
 const PACKS := ["#2b2c2f", "#c96b2c", "#2f6fb5", "#7a2f3a", "#3b6f5a"]
 const PLAN_C_MAX := 40
+## Plan C's night by weekday, Monday..Sunday (the night's day, `night_day`) *guess*.
+const PLAN_C_WEEKDAY := [0.55, 0.55, 0.6, 0.75, 1.0, 1.0, 0.5]
+## Plan C's floor out of season and its share in the rain *guesses* (F 2026-12-07).
+const PLAN_C_WINTER := 0.7
+const PLAN_C_RAIN := 0.75
 ## City-life satire #1 (loud_cars.gd, 2026-11-02): the car meet at Browary's gate square, people
 ## standing round the parked supercars with their phones (kind `meet`, loud_cars.gd meet_slots():
 ## PER_CAR a car, facing it), on `meet_level`; their `car_meet` lines every CHAT_GAP s on screen.
@@ -554,8 +565,8 @@ const CURVES := {
 	"club": {22: 0.1, 23: 0.3, 0: 0.6, 1: 1.0, 2: 1.0, 3: 0.7, 4: 0.4, 5: 0.1},
 	"after": {0: 0.2, 1: 0.4, 2: 0.6, 3: 0.9, 4: 1.0, 5: 1.0, 6: 0.8, 7: 0.8, 8: 0.8},
 	"roof": {22: 0.3, 23: 0.6, 0: 1.0, 1: 1.0, 2: 0.8, 3: 0.4},
-	# *guess* (vision gives only "up to 40, Fri/Sat 21:00-02:00")
-	"plan_c": {21: 0.5, 22: 0.8, 23: 1.0, 0: 1.0, 1: 0.7},
+	# *guess* (vision gave "up to 40, Fri/Sat 21:00-02:00"; 2026-12-07 the bar's night runs to 03:00)
+	"plan_c": {20: 0.3, 21: 0.5, 22: 0.8, 23: 1.0, 0: 1.0, 1: 0.85, 2: 0.65, 3: 0.3},
 	# *guess*: lunch crowd, the long summer evening on the benches, thinning after 23:00
 	"chill": {11: 0.25, 12: 0.4, 13: 0.5, 14: 0.5, 15: 0.55, 16: 0.7, 17: 0.85, 18: 1.0, 19: 1.0, 20: 1.0, 21: 0.9,
 			22: 0.7, 23: 0.45, 0: 0.2},
@@ -903,10 +914,14 @@ static func meet_level(hour: float, weekday: int, rain: bool) -> float:
 	return lvl * (0.3 if rain else 1.0)
 
 
+## Plan C's standers (F 2026-12-07, the night-drive reel: "people at the Zbawiciela bar, some with
+## umbrellas"): the real bar's crowd stands outside with a beer every night of the year, so every
+## night has some (PLAN_C_WEEKDAY: Friday and Saturday full), winter keeps PLAN_C_WINTER (they
+## smoke outside in the snow), rain PLAN_C_RAIN (umbrellas and the colonnade's roof) *guesses*.
 static func plan_c_level(hour: float, weekday: int, month: int, rain: bool) -> float:
-	if not night_day(hour, weekday) in [5, 6] or not month in [6, 7, 8]:
-		return 0.0
-	return curve_at("plan_c", hour) * (0.1 if rain else 1.0)
+	var w := float(PLAN_C_WEEKDAY[night_day(hour, weekday) - 1])
+	var season := maxf(month_factor(month), PLAN_C_WINTER)
+	return curve_at("plan_c", hour) * w * season * (PLAN_C_RAIN if rain else 1.0)
 
 
 ## An observation deck's level 0..1 (F's asks, 2026-11-01): 0 outside `open`..`close`, a ramp over
@@ -1331,6 +1346,7 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	_add_kladka(data.get("kladka", {}))
 	_add_jarmark()
 	_add_wiecha()
+	_add_fontann()
 	var yards := CHILL.duplicate()
 	yards.merge(BULWARY)
 	yards.merge(NOWY_SWIAT)
@@ -1674,6 +1690,50 @@ func _add_wiecha() -> void:
 			"slots": mixed})
 
 
+## Park Fontann's people from the park's plan, in a seeded order so a thin afternoon still spreads
+## round the head.
+func _add_fontann() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1412
+	var slots: Array = []
+	var c := Vector2.ZERO
+	for e: Array in ParkFontann.crowd_plan():
+		var p: Vector2 = e[0]
+		var d: Vector2 = e[1]
+		slots.append({"p": p, "y": _ground(p).y + float(e[2]), "pose": SIT if bool(e[3]) else STAND,
+				"yaw": atan2(-d.x, -d.y), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]})
+		c += p
+	if slots.is_empty():
+		return
+	var order := range(slots.size())
+	_shuffle(order, rng)
+	var mixed: Array = []
+	for i: int in order:
+		mixed.append(slots[i])
+	_add_site({"id": FONTANN_ID, "kind": "fontann", "at": c / slots.size(), "max": mini(FONTANN_MAX, mixed.size()),
+			"slots": mixed})
+
+
+## How full Park Fontann is (0..1): strollers from 10:00, more from 16:00, the show's crowd from
+## 19:00 to 22:30 (fountain_show.gd's hours), thinning to 23:30; half in the cold months (Nov-Mar),
+## a quarter in the rain.
+static func fontann_level(hour: float, month: int, rain: bool) -> float:
+	var lvl := 0.0
+	if hour >= 10.0 and hour < 23.5:
+		lvl = 0.15
+		if hour >= 16.0:
+			lvl = 0.4
+		if hour >= 19.0 and hour < 22.5:
+			lvl = 1.0
+		elif hour >= 22.5:
+			lvl = 0.35
+	if month >= 11 or (month >= 1 and month <= 3):
+		lvl *= 0.5
+	if rain:
+		lvl *= 0.25
+	return lvl
+
+
 ## How busy the pasaż is (0..1): a few from 9:00, the afternoon's shoppers, fullest from dusk to 21:00
 ## when the lights are on, thinning to 23:00; a third in the rain.
 static func wiecha_level(hour: float, rain: bool) -> float:
@@ -1858,7 +1918,7 @@ func _place_site(s: Dictionary) -> void:
 			_place_view(s)
 		"deck":
 			_place_deck(s)
-		"meet", "kladka", "jarmark", "wiecha":
+		"meet", "kladka", "jarmark", "wiecha", "fontann":
 			s["door"] = s["at"]
 
 
@@ -2647,7 +2707,7 @@ func _figures(s: Dictionary) -> Array:
 				var gp: Vector2 = s["guitar"]
 				var gy := float(s["guitar_y"]) if not is_nan(float(s.get("guitar_y", NAN))) else _ground(gp).y
 				out.append([Vector3(gp.x, gy, gp.y), atan2(-face.x, -face.y), SIT, GUITAR_SHIRT, 0.0])
-		"plan_c", "roof", "terrace", "chill", "deck", "stop", "office", "meet", "jazz", "jazz_cafe", "view", "view_dj", "bar", "kladka", "jarmark", "wiecha":
+		"plan_c", "roof", "terrace", "chill", "deck", "stop", "office", "meet", "jazz", "jazz_cafe", "view", "view_dj", "bar", "kladka", "jarmark", "wiecha", "fontann":
 			var slots: Array = s["slots"]
 			for k in mini(n, slots.size()):
 				var sl: Dictionary = slots[k]
@@ -2665,7 +2725,7 @@ func _ground(p: Vector2) -> Vector3:
 
 ## True while it rains enough for umbrellas (the same line as the pedestrians').
 func _raining() -> bool:
-	return weather != null and float(weather.get("amount")) > 0.2
+	return weather != null and int(weather.get("state")) == 1
 
 
 ## Phase D: writes the steps' props whose anchor sitter is there (`n` of the slots) into the one MultiMesh,
@@ -2794,7 +2854,8 @@ func tick(step: float) -> void:
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye2 := Vector2(eye.x, eye.z)
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
-	var night := night_day(hour, weekday) * 100 + (0 if hour >= 12.0 else 1)
+	# Astra bug hunt 2026-12-07 D21: the door and patrol share the evening's key after midnight.
+	var night := night_day(hour, weekday)
 	if night != _night_key:
 		_night_key = night
 	_last_hour = hour
@@ -2825,6 +2886,8 @@ func tick(step: float) -> void:
 				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
 			"wiecha":
 				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+			"fontann":
+				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
 				plan_lvl = plan_c_level(hour, weekday, month, rain)
 				want = roundi(PLAN_C_MAX * k * plan_lvl)

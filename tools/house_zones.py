@@ -25,6 +25,7 @@ Z = [
  ("port_praski", "Praga riverside and Port Praski: new builds by old brick", box(52.2440, 21.0270, 52.2505, 21.0360), {"13": 6, "2": 4}),
  ("praga_polnoc", "Praga Północ: Ząbkowska, Targowa, Brzeska, Stalowa (brick kamienice)", box(52.2440, 21.0270, 52.2620, 21.0600), {"2": 65, "9": 15, "13": 10, "15": 10}),
  ("kamionek", "Kamionek and Praga Południe west: blocks, brick, new builds", box(52.2280, 21.0400, 52.2440, 21.0600), {"9": 4, "2": 3, "13": 3}),
+ ("nowe_miasto", "Nowe Miasto and the Bonifraterska/Konwiktorska strip, north of the old map seam (rebuilt houses, 1950s blocks)", box(52.2525, 21.0040, 52.2593, 21.0137), {"4": 55, "6": 25, "1": 10, "7": 10}),
 ]
 TYPES = {
  "1": {"name": "kamienica", "rhythm": 1, "family": "prewar", "walls": ["#d9c7a0", "#c9b38a", "#bfb8a8", "#e3d3b0", "#d1a77f", "#c8a89a", "#a9a89a", "#d8cdb8", "#b8a184", "#cfc0a2"]},

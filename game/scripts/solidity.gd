@@ -13,8 +13,9 @@ extends RefCounted
 ## Step 2 (the wall builder) adds the palette's barrier types ("types": one row per wall, fence,
 ## hedge, rail and guard rail look; `types`, `type_row`), drawn by city_barriers.gd. W2 of the walls
 ## look (docs/design/walls-true-to-life.md 6.1) adds the `looks` rows (one per barrier line type
-## `ty`; `looks`, `look_row`) and the key that picks between the two, `barrier_look` (classic, the
-## `types` rows, by default; `set_barrier_look` for `--barriers=`).
+## `ty`; `looks`, `look_row`) and the key that picks between the two, `barrier_look` (panels by
+## default since the switch-on of 2026-12-05; classic, the `types` rows, the fallback;
+## `set_barrier_look` for `--barriers=`).
 ##
 ## The answers: H hard (the car stops and slides, today's wall), S smash (it breaks, the car goes
 ## through for a share of its speed), P push (it gives way), R ride (the car drives over it),
@@ -22,6 +23,8 @@ extends RefCounted
 ## Step 7: a collider face is always hard; the fences and hedges the bake classed S (`sc`) file no
 ## faces at all (city_barriers.gd `_is_soft`) and break through soft_things.gd at the costs below, so
 ## the faces left under `fence` and `hedge` are the hard ones (a hazard behind, a railing, `--no-soft`).
+## The low walls (2026-12-03): walls and stairs' balustrades the bake classed S break the same way
+## (object_types v7: every one of 1.2 m or lower with nothing behind it), under `wall` and `stair_wall`.
 ## The research's verdicts (docs/design/drivable-city.md 3, for later steps; nothing reads them):
 ## building H; lod2 H; small_building H (kiosk-size ones Smash candidates later); fence S (H where
 ## a drop, a railway or water is behind); hedge S; wall by height (under 0.6 m R, 0.6-1.2 m S,
@@ -39,7 +42,9 @@ const ANSWERS := ["H", "S", "P", "R", "G"]
 ## the speed within SMASH_CAP_TIME s however many panels go; grinding along a line (under
 ## GRIND_ANGLE deg between the car's way and the line) costs GRIND_COST of the speed a second and
 ## pushes the car out of the line at GRIND_NUDGE m/s. A class not listed costs DEFAULT_SMASH.
-const SMASH_COST := {&"fence": 0.06, &"hedge": 0.10}
+## The low walls (F, 2026-12-03): a wall's or a stair balustrade's panel costs the build plan's
+## masonry smash, 12 % (docs/design/drivable-city-build.md item 8), still under SMASH_CAP together.
+const SMASH_COST := {&"fence": 0.06, &"hedge": 0.10, &"wall": 0.12, &"stair_wall": 0.12}
 const DEFAULT_SMASH := 0.06
 const SMASH_CAP := 0.15
 const SMASH_CAP_TIME := 0.5
@@ -132,7 +137,8 @@ static func type_row(id: StringName) -> Dictionary:
 
 
 ## W2: the look the city's barriers are drawn in: `set_barrier_look`'s override, else the palette's
-## `barrier_look` (classic: the `types` rows, today's drawing; typed: the `looks` rows).
+## `barrier_look` (panels by default since 2026-12-05: the `looks` rows with the panel rows as
+## instanced panels; typed: the `looks` rows; classic: the `types` rows, the drawing before).
 static func barrier_look() -> StringName:
 	return _look_override if _look_override != &"" else StringName(_looks["key"])
 

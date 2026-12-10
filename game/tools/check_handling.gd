@@ -21,6 +21,7 @@ extends SceneTree
 const Car := preload("res://scripts/car.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Controls := preload("res://scripts/drive_controls.gd")
 const KMH := 1.0 / 3.6
 ## The most sideways speed (m/s) Cruise may show in the tests below.
 const CRUISE_SLIP := 1.2
@@ -63,6 +64,7 @@ const CASES := [
 
 
 func _initialize() -> void:
+	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_handling")
 	# The profile numbers: Cruise holds the road harder and turns less sharply than Sport.
 	var c: Dictionary = Car.PROFILES[Car.Handling.CRUISE]
 	var s: Dictionary = Car.PROFILES[Car.Handling.SPORT]
@@ -272,6 +274,52 @@ func _finish() -> bool:
 	print("  max turn at 36 km/h by character 0 / Cruise / default / 1: %.2f / %.2f / %.2f / %.2f rad/s" % [turns[0], turns[1], turns[2], turns[3]])
 	if not (turns[0] < turns[1] and turns[1] < turns[2] and turns[2] <= turns[3]):
 		_problems.append("the character slider does not order the steering (%s)" % [turns])
+	# The controls plan PR 2 (F 2026-12-05): in Realnie the slider steers along its whole length:
+	# every step to the right turns more (it did nothing past CRUISE_AT before), the default keeps
+	# Realnie's own numbers, and the tyres' grip never moves with it.
+	var gr: Dictionary = Car.PROFILES[Car.Handling.GROUNDED]
+	var rturns: Array[float] = []
+	for lv in [0.0, Car.CRUISE_AT, 0.5, Settings.CHARACTER_DEFAULT, 0.75, 1.0]:
+		var rc := Car.new()
+		rc.set_character(lv, true)
+		rturns.append(rc.max_turn(10.0) * rc.steer_gain)
+		if rc.grip != gr["grip"] or rc.drift_grip != gr["drift_grip"]:
+			_problems.append("Realnie: character %.2f changes the tyres' grip (%.1f)" % [lv, rc.grip])
+		if lv == Settings.CHARACTER_DEFAULT and (rc.turn_cap != gr["turn_cap"] or rc.turn_pull != gr["turn_pull"] or rc.steer_time != gr["steer_time"]):
+			_problems.append("Realnie: the default slider is not Realnie's own numbers")
+		rc.free()
+	print("  Realnie max turn at 36 km/h along the slider: %s" % [rturns])
+	for i in range(1, rturns.size()):
+		if rturns[i] <= rturns[i - 1] + 0.001:
+			_problems.append("Realnie: the slider step %d does not sharpen the steering (%s)" % [i, rturns])
+			break
+	# The controls plan PR 2: BRAKE held from forward travel holds the car still REVERSE_PAUSE s
+	# before it backs up; a fresh press at a standstill reverses at once.
+	# The controls plan PR 2: the slider's curve: half travel gives about 35 % of the lock (31 %
+	# before), full travel full lock, and it rises all the way.
+	var dc := Controls.new()
+	dc.scheme = Controls.CLASSIC
+	var sc2 := Car.new()
+	var prev := 0.0
+	for k in 11:
+		var x := float(k) / 10.0
+		dc.drive(sc2, Vector2(x, 0.0), true, {}, false, false, 0.0, 1.0 / 60.0)
+		var got := -sc2.steer
+		if got < prev - 0.0001:
+			_problems.append("the slider's curve falls at %.1f (%.3f)" % [x, got])
+		prev = got
+		if k == 5 and absf(got - 0.35) > 0.03:
+			_problems.append("half the slider gives %.0f %% of the lock (aim 35 %%)" % (got * 100.0))
+		if k == 10 and absf(got - 1.0) > 0.001:
+			_problems.append("the full slider is not full lock (%.2f)" % got)
+	sc2.free()
+	var rv := _reverse_after(true)
+	if rv.x < 0.0:
+		_problems.append("braking from forward travel backs up within the pause (%.2f m/s)" % rv.x)
+	if rv.y >= 0.0:
+		_problems.append("braking held past the pause does not back up (%.2f m/s)" % rv.y)
+	if _reverse_after(false).x >= 0.0:
+		_problems.append("a fresh BRAKE at a standstill does not back up at once")
 	var mid := Car.new()
 	if not is_equal_approx(mid.steer_gain, 1.0):
 		_problems.append("a new car's steering gain is not 1.0")
@@ -297,6 +345,27 @@ func _finish() -> bool:
 		print("check_handling: %d PROBLEM(S)" % _problems.size())
 		quit(1)
 	return true
+
+
+## The controls plan PR 2: car.gd `_reverse_gate` on a stop: `from_forward` brakes from 1 m/s first.
+## x: the speed it lets through just inside REVERSE_PAUSE; y: just after it (both asked -1 m/s).
+func _reverse_after(from_forward: bool) -> Vector2:
+	var car := Car.new()
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	if from_forward:
+		car.call("_reverse_gate", 0.4, 1.0, true, dt)
+	var inside: float = car.call("_reverse_gate", -1.0, 0.0, true, dt)
+	t += dt
+	var last := inside
+	while t < Car.REVERSE_PAUSE - 2.0 * dt:
+		inside = car.call("_reverse_gate", -1.0, 0.0, true, dt)
+		t += dt
+	while t < Car.REVERSE_PAUSE + 2.0 * dt:
+		last = car.call("_reverse_gate", -1.0, 0.0, true, dt)
+		t += dt
+	car.free()
+	return Vector2(inside, last)
 
 
 func _pull_away(h: int) -> float:

@@ -85,6 +85,13 @@ MIN_SCORE = 0.2     # ...and a place scoring less is a sliver (a few centimetres
 # are fixed; never raise them without a reason in the pull request.
 CHECK_STREETS = 27
 CHECK_SERVICE = 73
+# North-east area (4 Dec 2026, PR #1319): 30 and 76. The corner adds Wybrzeże Gdańskie (-865, -2379),
+# Solidarności's service way (968, -2427), a Praga living street (1526, -2085) and Wybrzeże Gdańskie's
+# service way in the seam band (-584, -1948); the place on Wybrzeże Gdańskie at (-402, -1665) grows
+# (score 1.0 -> 6.2) under the boulevard's road and fill chains that reach into the corner and come
+# from its bake. To come down with the new area's street passes.
+CHECK_STREETS = 30
+CHECK_SERVICE = 76
 
 # One entry per place, in the order they were fixed. "id" is the record's key; "a" and "b" the
 # chain's ends (map metres); "name" keeps the chain on ways of that name (optional).

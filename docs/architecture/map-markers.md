@@ -143,8 +143,31 @@ search on the cloud CPU), walks the line again from the car every second, and pu
 one route slot under the owner "target". An activity that draws its own route (jobs.gd's
 deliveries and next stand, the street races, Łuber) wins the slot and this one steps aside. The
 full map's dotted line follows the slot's route when it ends at the target, else it stays straight.
-In the air there is no road route. The edge arrow still points straight at the target: a road
-arrow would change how the drive feels, so it waits for F (QUESTIONS.md).
+In the air there is no road route.
+
+Step 5 as built (the road arrow, F 2026-12-03: "help, not command", Burnout Paradise's): the edge
+arrow follows the road. `target_route.gd` `guide_point()` is a point on the HUD's route slot (any
+owner's route that ends within 60 m of the target, so a delivery's or a race's too) about 3.5 s of
+the car's speed ahead (60-160 m), pinned 20 m past the next turn (at the turn when that point would
+lie behind the car), so the arrow points into the turn, not across the corner. Its way on the map is
+slewed (180°/s on the route, 45°/s off it) and `hud.set_guide` gets it as a screen direction with the
+road metres (the label's "N m" becomes the road's), whether the car is on the route (within 12 m and
+heading along: the quiet look, the arrow 0.72 the size and 0.55 the strength) and the turn hint:
+~80 m before a turn a drawn chevron and the next street's name (none for an unnamed road; two
+chevrons "← potem →" for two turns within 80 m; "zjazd N" for a `Rondo …` ring; none for a U-turn),
+gone after the turn and while off the route. Straight at the goal: in the air, with no road within
+60 m of the goal, and in the last 60 m when the line there is clear (a physics ray at the car's
+height: an island goal like Klub DESKA's or the Palm's). Off the roads (no lane within 20 m) the route
+goes to the road entry that leads best toward the goal, or straight at a goal within 150 m over clear
+ground. The re-plan is a walk down the goal's distance field from the car's lane (the one running
+along its velocity, at its level), no search: the route on show changes only when the car has been
+30 m off it for 1.5 s or the walk is clearly shorter (hysteresis), not while it jumps, falls or
+stands; while a re-plan waits the arrow already follows the walk from the car; a tow or a new goal
+turns it at once. Settings → DOSTĘP → Kierunek: Trasa (this, the default), Prosto (straight at the
+target, the arrow before), Wył. (no edge arrow); access.gd `arrow`, settings.gd key `arrow`. Checks:
+`check_road_arrow` (six simulated drives: Rondo ONZ → Kemal, the Palm → Kemal and → Klub DESKA;
+follower, shortcut, stubborn; arrival, `arrow_flips`, `replans`, the guide on the lanes and off the
+buildings, the hints), `check_target_route`, `check_settings`.
 
 ## 6. Track, filters and "?" marks (F's map ask, 2026-11-16; `map_track.gd`)
 

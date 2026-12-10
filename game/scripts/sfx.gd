@@ -21,6 +21,8 @@ extends Node3D
 ## pitches. Headless runs (tests) have no audio device and play nothing.
 
 const DIR := "res://audio/sfx/"
+## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
+const QuietQuit := preload("res://scripts/quiet_quit.gd")
 ## The rpm each engine loop was recorded at (tools/make_sfx.py prints them).
 const ENGINE_RPM := [850.0, 2397.0, 4500.0]
 ## Gearbox: the speed (m/s) where each gear tops out; first gear starts at rest.
@@ -30,7 +32,9 @@ const RPM_SHIFTED := 1900.0
 const RPM_TOP := 4600.0
 ## Bus levels (dB). The radio player sits at -9 dB on Music (radio.gd).
 ## Voice sits where the spoken clips sat when they were on SFX, so they sound as before.
-const BUSES := {"Music": 0.0, "SFX": -3.0, "Ambience": -9.0, "Voice": -3.0}
+## Scene (fix 4, 2026-12-10) carries a scene's own sounds while the world is held (`scene_hold`: the
+## padel court's hits and crowd); it follows the effects slider and is never held or ducked.
+const BUSES := {"Music": 0.0, "SFX": -3.0, "Ambience": -9.0, "Voice": -3.0, "Scene": -3.0}
 ## The Master bus's limiter: the loudest the sum may get (dBFS), so the engine, a crash and the
 ## radio together never clip. It does nothing below that.
 const LIMIT_DB := -0.5
@@ -46,6 +50,8 @@ const DUCKS := {
 	# Smolna's own loops (club.gd) and the padel court's music (padel_match.gd): the radio is off.
 	"club": ["radio", -60.0, 0.0, 0.0],
 	"padel": ["radio", -60.0, 0.0, 0.0],
+	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
+	"fountain_show": ["radio", -60.0, 0.5, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],
@@ -58,7 +64,18 @@ const DUCKS := {
 	# Floor 45's office-chair race (chair_match.gd, chair-race.md 13.2 F): the pub's values, the station a
 	# bed under the kicks, the crowd and the lift's ding.
 	"chairs": ["radio", -18.0, 0.6, 1.5],
+	# Fix 4 (2026-12-10, F: the city, the engine and the radio played under Kemal's tasting): a scene
+	# holds the world (`scene_hold`: a kebab stand's counter, the Palm tasting, Kemal's window, the
+	# padel court) and these four fade it out together: the radio, then the engine, tyres, rotor,
+	# horns and one-shots (SFX), the beds and the traffic (Ambience) and the spoken clips (Voice).
+	# The scene's own sounds are on Master (Sfx.ui) or the Scene bus and keep playing.
+	"scene": ["radio", -60.0, 0.6, 1.5],
+	"scene_sfx": ["SFX", -60.0, 0.6, 1.5],
+	"scene_amb": ["Ambience", -60.0, 0.6, 1.5],
+	"scene_voice": ["Voice", -60.0, 0.6, 1.5],
 }
+## The DUCKS rows a scene hold takes (fix 4).
+const SCENE_DUCKS := ["scene", "scene_sfx", "scene_amb", "scene_voice"]
 ## Loops: name, bus, level (dB) at full.
 const LOOPS := {
 	"engine_idle": ["SFX", -10.0], "engine_mid": ["SFX", -10.0], "engine_high": ["SFX", -10.0],
@@ -307,7 +324,11 @@ const ENGINE_SOFT := 0.45
 ## before the tap): the SFX, Ambience and Voice buses are muted, the radio (Music) is not.
 ## `world_hold` is the one place that sets it; set_levels keeps it.
 static var world_held := false
-static var user_db := {"Master": 0.0, "Music": 0.0, "SFX": 0.0, "Ambience": 0.0, "Voice": 0.0}
+static var user_db := {"Master": 0.0, "Music": 0.0, "SFX": 0.0, "Ambience": 0.0, "Voice": 0.0, "Scene": 0.0}
+## Fix 4: why the world is held for a scene now (reason -> true; `scene_hold`). A set, not a count:
+## holding a reason twice or letting it go twice changes nothing, so an owner that lets go twice,
+## or two scenes that overlap, can never leave the world quiet after the last one ends.
+static var _scenes := {}
 ## The mixer's state: the ducks held now (name -> seconds left, INF: until released), each
 ## target's level now (dB, eased) and how fast it is moving (dB per second).
 static var _held := {}
@@ -353,6 +374,30 @@ static func _fade_to(target: String, span_db: float, seconds: float) -> void:
 		_fade[target] = span_db / seconds
 
 
+## Fix 4: the world held for a scene (`reason`: who holds it, e.g. "stand", "padel") or let go.
+## The first reason fades the world out (SCENE_DUCKS), the last one to go brings it back; the title's
+## `world_hold` is its own switch (it mutes the buses), so either may end first.
+static func scene_hold(reason: String, on: bool) -> void:
+	var was := not _scenes.is_empty()
+	if on:
+		_scenes[reason] = true
+	else:
+		_scenes.erase(reason)
+	var now := not _scenes.is_empty()
+	if now == was:
+		return
+	for d: String in SCENE_DUCKS:
+		if now:
+			duck(d)
+		else:
+			release(d)
+
+
+## Is the world held for a scene now (any reason)?
+static func scene_held() -> bool:
+	return not _scenes.is_empty()
+
+
 ## Is duck `name` held now?
 static func ducked(name: String) -> bool:
 	return _held.has(name)
@@ -393,11 +438,26 @@ static func mix_frame(dt: float) -> void:
 		return
 	_mix_frame = f
 	mix_step(dt)
+	apply_buses()
+
+
+## The buses' levels: each one's own, less what the mixer holds on it, plus the player's volume
+## (fix 4: every bus, not only Ambience, so a scene hold fades SFX and Voice too). Set only on a
+## change. Called by mix_frame; the checks call it after mix_step.
+static func apply_buses() -> void:
+	for bus: String in BUSES:
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			continue
+		var db: float = BUSES[bus] + mix_db(bus) + user_db[bus]
+		if not is_equal_approx(AudioServer.get_bus_volume_db(i), db):
+			AudioServer.set_bus_volume_db(i, db)
 
 
 ## Forgets every duck (a new game reloads the scene; the checks start clean).
 static func mix_reset() -> void:
 	_held.clear()
+	_scenes.clear()
 	_mix.clear()
 	_fade.clear()
 	_mix_frame = -1
@@ -418,9 +478,11 @@ static func ui(n: String, gain_db := 0.0) -> void:
 		return
 	if DisplayServer.get_name() == "headless":
 		return
+	if ui_effects_muted():
+		return
 	var p := _ui_player(n, row)
 	if p != null and p.stream != null and p.is_inside_tree():
-		p.volume_db = float(row[1]) + gain_db
+		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
 
 
@@ -438,6 +500,11 @@ static func ui_add(n: String, stream: AudioStream, db: float) -> void:
 
 ## Makes the interface's players ahead of the first sound (setup_buses): a player can only
 ## sound once it is in the tree, and the root takes a new child at the frame's end.
+## D04: the Effects slider at zero silences the ringtone and the menu blips too.
+static func ui_effects_muted() -> bool:
+	return user_db["SFX"] <= linear_to_db(0.001) + 0.01
+
+
 static func _ui_warm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -459,8 +526,10 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 		tree.root.add_child.call_deferred(_ui_root)
 	var p := AudioStreamPlayer.new()
 	p.name = n
-	if AudioServer.get_bus_index(&"SFX") >= 0:
-		p.bus = &"SFX"
+	# Astra bug hunt 2026-12-07 D04 (coordinator's call for F): interface sounds stay on Master, so
+	# the loading hold (world_hold mutes SFX) never silences a tap, and `ui` scales them by the
+	# Effects slider instead. They were on Master or SFX depending on when they were first made.
+	p.bus = &"Master"
 	if row[0] is AudioStream:
 		p.stream = row[0]
 	elif ResourceLoader.exists(String(row[0])):
@@ -500,7 +569,7 @@ static func world_hold(on: bool) -> void:
 
 
 static func set_levels(master: float, music: float, effects: float) -> void:
-	var levels := {"Master": master, "Music": music, "SFX": effects, "Ambience": effects, "Voice": effects}
+	var levels := {"Master": master, "Music": music, "SFX": effects, "Ambience": effects, "Voice": effects, "Scene": effects}
 	for bus in levels:
 		var v: float = levels[bus]
 		user_db[bus] = linear_to_db(maxf(v, 0.001))
@@ -508,7 +577,7 @@ static func set_levels(master: float, music: float, effects: float) -> void:
 		if i < 0:
 			continue
 		AudioServer.set_bus_mute(i, v <= 0.001 or (world_held and bus in ["SFX", "Ambience", "Voice"]))
-		AudioServer.set_bus_volume_db(i, BUSES.get(bus, 0.0) + user_db[bus])
+		AudioServer.set_bus_volume_db(i, BUSES.get(bus, 0.0) + mix_db(bus) + user_db[bus])
 
 
 func setup(data: Dictionary) -> void:
@@ -566,6 +635,9 @@ func setup(data: Dictionary) -> void:
 	_wash.stream = _streams.get("rain")
 	_wash.bus = &"SFX"
 	add_child(_wash)
+	# Whatever ends the run (the engine's --quit-after, a quit by the game), the sounds stop and
+	# are let go before the engine's exit, so none leaks.
+	QuietQuit.install(get_tree())
 
 
 func _exit_tree() -> void:
@@ -616,8 +688,6 @@ func _process(dt: float) -> void:
 	else:
 		release("radio_on")
 	mix_frame(dt)
-	if not _silent:
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Ambience"), BUSES["Ambience"] + mix_db("Ambience") + user_db["Ambience"])
 	_events(dt, daylight, raining)
 	if _wash_t > 0.0:
 		_wash_t -= dt

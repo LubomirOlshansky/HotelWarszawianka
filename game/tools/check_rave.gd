@@ -90,6 +90,7 @@ func _run() -> void:
 	var digest := PackedStringArray()
 	_check_meshes(digest)
 	_check_lines(digest)
+	await _check_voice_pause()
 	_check_clock(digest)
 	_check_door(digest)
 	_check_targets(digest)
@@ -121,6 +122,29 @@ func _check_meshes(digest: PackedStringArray) -> void:
 	if absf(cone.size.y - 1.0) > 0.01 or cone.position.y < -0.01:
 		problems.append("cone mesh not unit length from the origin: %s" % cone)
 	digest.append("4 meshes, %d triangles" % tris)
+
+
+## Use silent playback in headless to check that the second clip waits through a pause.
+func _check_voice_pause() -> void:
+	var rave := Rave.new()
+	root.add_child(rave)
+	rave.set_process(false)
+	rave._voice = AudioStreamPlayer.new()
+	rave.add_child(rave._voice)
+	var intro := AudioStreamWAV.new()
+	var password := AudioStreamWAV.new()
+	rave._voice_queue.assign([intro, password])
+	rave._next_voice()
+	paused = true
+	await create_timer(Rave.VOICE_GAP + 0.15).timeout
+	if rave._voice.stream != intro:
+		problems.append("D18 LEKTI advanced to the password while the tree was paused")
+	paused = false
+	await create_timer(Rave.VOICE_GAP + 0.15).timeout
+	if rave._voice.stream != password:
+		problems.append("D18 LEKTI did not advance to the password after resuming")
+	rave._voice.stop()
+	rave.free()
 
 
 func _check_lines(digest: PackedStringArray) -> void:
@@ -294,6 +318,29 @@ func _check_door(digest: PackedStringArray) -> void:
 		problems.append("beat_offset off the beat")
 	if Club.beat_offset(60.0 / Club.PATIO_BPM * 5.0, Club.PATIO_BPM) > 0.001 or Club.beat_offset(60.0 / Club.PATIO_BPM * 5.5, Club.PATIO_BPM) < 0.2:
 		problems.append("beat_offset off the patio's beat")
+	var dancer := Club.new()
+	var purse := Fakes.Wallet.new()
+	dancer.wallet = purse
+	dancer.people = [["DJ", "", Vector3.ZERO], ["Mati", "club_dance", Vector3.ZERO]]
+	var period := 60.0 / Club.BPM
+	var paid_early := false
+	for i in Club.STREAK:
+		dancer._clock = float(i) * period
+		dancer._on_dance()
+		dancer._on_dance()
+		paid_early = paid_early or (i < Club.STREAK - 1 and dancer.danced != 0)
+	if paid_early:
+		problems.append("E18: repeated taps on one beat pay before eight distinct beats")
+	if dancer.danced != 1 or purse.respect != Club.DANCE_PAY:
+		problems.append("E18: eight distinct beats should pay exactly once")
+	dancer._clock += 2.0 * period
+	dancer._on_dance()
+	dancer._clock += 2.0 * period
+	dancer._on_dance()
+	if dancer.streak != 1:
+		problems.append("E18: skipping a beat leaves the dance streak intact")
+	dancer.free()
+	purse.free()
 	for f: String in [Club.MUSIC_SALA, Club.MUSIC_PATIO]:
 		if not ResourceLoader.exists(f):
 			problems.append("no club music " + f)
@@ -747,15 +794,21 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	for row: Array in [[Rave.Stage.PICKUP, false], [Rave.Stage.MEET, true], [Rave.Stage.DRIVE, false]]:
 		if bool(row[1]):
 			_director.hold_calls("bench", Activity.RescueCalls.HOLD)  # main.gd's own hold, through the director
+		_radio.station = 0
 		_reach(int(row[0]))
 		_ok(_is(int(row[0])) and _calls._held(), "the ✕ night at stage %d is on" % int(row[0]))
 		var kept: int = c.night_spot
+		var boarded: bool = c._station_before != -2
 		money = _wallet.money
 		_hud.toasts.clear()
 		_talk.said.clear()
+		_bubbles.forgotten.clear()
 		_hud.abort_pressed.emit()
 		_ok(c.idle() and _hud.status == "" and not b.visible and not c._hood.visible and not c.has_target() and not _director.busy(), "the ✕ at stage %d ends the night: idle, nothing up" % int(row[0]))
-		_ok(_toast("Mati łapie nocny autobus") and "rave_ziomek:abort" in _talk.said and _wallet.money == money, "with the night-bus words and Mati's goodbye, nothing paid")
+		# B20-31/32 (F 2026-12-08): Mati's "abort" line queued with no run and played later in free roam.
+		_ok(_toast("Mati łapie nocny autobus") and not "rave_ziomek:abort" in _talk.said and _bubbles.forgotten == ["Mati"] and _wallet.money == money,
+				"the night-bus toast only: no Mati line queued, his unsaid lines dropped (%s, %s), nothing paid" % [_talk.said, _bubbles.forgotten])
+		_ok(not boarded or _radio.station == 0, "dropped after boarding: the radio is back from MORDOR FM (station %d)" % _radio.station)
 		_ok(_calls._held() == bool(row[1]) and c.night_spot == kept, "the calls as they were (%s) and the night spot kept" % [row[1]])
 		_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y, "LEKTI far off again")
 		_director.release_calls("bench")
@@ -765,7 +818,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_pos = Vector3.ZERO
 	_hud.toasts.clear()
 	var shown: int = _hud.shown
-	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty() and not c.heard, "met at his block: Mati is in, on to the meeting point, a password drawn, not heard")
+	var aired := _radio.said.size()
+	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty(), "met at his block: Mati is in, on to the meeting point, a password drawn")
+	# Build 20 hunt A20: the walk-up's fresh password never aired, yet the door asks it. Boarding
+	# (MORDOR FM on) airs LEKTI's invite once with that password.
+	_ok(c.heard and _radio.said.size() == aired + 1 and c.password.to_lower() in _radio.said.back().to_lower(),
+			"the walk-up's password goes on air at boarding (heard %s, %s)" % [c.heard, _radio.said.slice(aired)])
 	_nights += 1
 	_ok(not _toast("Jedź po Matiego") and _hud.shown == shown and c.quest_spot == c.night_spot and c._hood.visible, "no call, no offer and no pickup")
 	_ok(not c.meet_in_person("rave") and not c.ring() and not c.tease() and c.busy_kind("rave") and not c.busy_kind("smola"), "no second meeting or call during the night; busy for the rave only")

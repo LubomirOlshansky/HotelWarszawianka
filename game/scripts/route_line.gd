@@ -19,6 +19,8 @@ const REFRESH := 1.0
 const SNAP := 40.0
 ## The longest walk (junctions), a guard against a loop in the distances.
 const MAX_STEPS := 600
+## The road arrow (2026-12-03): the car's lane is looked for first this far ahead (m) along its way.
+const AHEAD := 8.0
 
 var graph: LaneGraph
 ## The distances to `_node` (LaneGraph.distances_to), the goal's lane point (`_e`, `_s`; -1: none,
@@ -34,6 +36,9 @@ var _tail := Vector2.INF
 var _ends := {}
 var _t := 0.0
 var points := PackedVector2Array()
+## The road arrow (2026-12-03): the lane edge of each point of the last `candidate` / `from_lane`
+## (-1: the car's own spot off the roads, the goal's tail), for the turn hint's street names.
+var ids := PackedInt32Array()
 
 
 func _init(lane_graph: LaneGraph) -> void:
@@ -84,35 +89,80 @@ func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
 	if _t < REFRESH:
 		return false
 	_t = 0.0
-	var hit := graph.snap(car_at, SNAP, heading, true)
-	if hit.is_empty():
-		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
-	var out := PackedVector2Array()
-	if hit.is_empty():
-		# Off the roads (a plaza, the helicopter's landing): the straight line to the goal.
-		out.append(car_at)
-	else:
-		walk(int(hit[0]), float(hit[2]), out)
-	if _tail != Vector2.INF:
-		out.append(_tail)
-	points = out
+	points = candidate(car_at, heading)
 	return true
 
 
+## The line from the car now (no timer, no search): from the lane the car is on, looked for first a
+## lane running along `heading` (the road arrow, 2026-12-03: a re-plan starts on the lane in the
+## travel direction, never the one the other way), then AHEAD m on, then round the car.
+func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
+	var hit: Array = []
+	heading = heading.normalized()
+	if heading != Vector2.ZERO:
+		hit = graph.snap(car_at, SNAP, heading, true)
+		if hit.is_empty():
+			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true)
+	if hit.is_empty():
+		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
+	if hit.is_empty():
+		# Off the roads (a plaza, the helicopter's landing): the straight line to the goal.
+		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
+	return from_lane(int(hit[0]), float(hit[2]))
+
+
+## The line from lane point (e, s) (e -1: none) after the points `lead` (the car's spot off the
+## roads), to the goal; `ids` gets each point's edge.
+## `uturn`: walk's cost of turning back (a walk that loops is made again without it).
+func from_lane(e: int, s: float, lead := PackedVector2Array(), uturn := 0.0) -> PackedVector2Array:
+	var out := lead.duplicate()
+	ids = PackedInt32Array()
+	for k in lead.size():
+		ids.append(-1)
+	if e >= 0 and not walk(e, s, out, ids, uturn) and uturn > 0.0:
+		out = lead.duplicate()
+		ids = PackedInt32Array()
+		for k in lead.size():
+			ids.append(-1)
+		walk(e, s, out, ids)
+	if _tail != Vector2.INF:
+		out.append(_tail)
+		ids.append(-1)
+	return out
+
+
+## The road metres left to the goal from lane point (e, s) (INF: no way from there).
+func remaining(e: int, s: float) -> float:
+	if _node < 0:
+		return INF
+	if _e >= 0 and e == _e and _s >= s:
+		return _s - s
+	var d := graph.remaining(_dist, e, s)
+	return d + (_s if _e >= 0 else 0.0)
+
+
 ## The polyline from lane point (e, s) to the goal (appended to `out`).
-func walk(e: int, s: float, out: PackedVector2Array) -> void:
+## `edges` (optional) gets the lane edge of each point appended. The road arrow (2026-12-03):
+## `uturn` m are added to turning back at a node (the arrow's route goes round by the next turn
+## rather than send the car back where it came from, guidance-edge-cases.md 13); the walk then may
+## leave the distance field's downhill way, so it stops on a road taken twice and returns false.
+func walk(e: int, s: float, out: PackedVector2Array, edges := PackedInt32Array(), uturn := 0.0) -> bool:
 	if _e >= 0 and e == _e and _s >= s:
 		out.append(graph.point_at(e, s))
-		_edge_points(e, s, _s, out)
-		return
+		edges.append(e)
+		_edge_points(e, s, _s, out, edges)
+		return true
 	out.append(graph.point_at(e, s))
+	edges.append(e)
 	if _ends.has(e) and s <= _ends[e].y:
 		# On a road through the goal's circle: to where it enters (or here, inside it already).
-		_edge_points(e, s, maxf(_ends[e].x, s), out)
-		return
-	_edge_points(e, s, graph.e_len[e], out)
+		_edge_points(e, s, maxf(_ends[e].x, s), out, edges)
+		return true
+	_edge_points(e, s, graph.e_len[e], out, edges)
 	var n: int = graph.e_b[e]
 	var steps := 0
+	var prev := e
+	var taken := {}
 	while n != _node and steps < MAX_STEPS:
 		steps += 1
 		var best := -1
@@ -120,6 +170,8 @@ func walk(e: int, s: float, out: PackedVector2Array) -> void:
 		var best_to := -1.0
 		for f in graph.node_out[n]:
 			var c: float = graph.e_len[f] + _dist[graph.e_b[f]]
+			if uturn > 0.0 and f == graph.e_reverse[prev]:
+				c += uturn
 			var to := -1.0
 			if _ends.has(f) and _ends[f].x < c:
 				# This road runs through the goal's circle: its metres end where it enters.
@@ -129,21 +181,29 @@ func walk(e: int, s: float, out: PackedVector2Array) -> void:
 				best_d = c
 				best = f
 				best_to = to
-		if best < 0 or best_d >= INF or best_d > _dist[n] + 1.0:
+		if best < 0 or best_d >= INF or (uturn <= 0.0 and best_d > _dist[n] + 1.0):
 			break
+		if uturn > 0.0:
+			if taken.has(best):
+				return false
+			taken[best] = true
 		if best_to >= 0.0:
-			_edge_points(best, 0.0, best_to, out)
-			return
-		_edge_points(best, 0.0, graph.e_len[best], out)
+			_edge_points(best, 0.0, best_to, out, edges)
+			return true
+		_edge_points(best, 0.0, graph.e_len[best], out, edges)
+		prev = best
 		n = graph.e_b[best]
 	if _e >= 0 and n == _node:
-		_edge_points(_e, 0.0, _s, out)
+		_edge_points(_e, 0.0, _s, out, edges)
+	return n == _node
 
 
-func _edge_points(e: int, a: float, b: float, out: PackedVector2Array) -> void:
+func _edge_points(e: int, a: float, b: float, out: PackedVector2Array, edges := PackedInt32Array()) -> void:
 	var i0: int = graph.e_first[e]
 	for k in graph.e_count[e]:
 		var c: float = graph.cum[i0 + k]
 		if c > a and c < b:
 			out.append(graph.pts[i0 + k])
+			edges.append(e)
 	out.append(graph.point_at(e, b))
+	edges.append(e)

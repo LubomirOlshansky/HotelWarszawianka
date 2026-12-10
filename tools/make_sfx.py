@@ -28,6 +28,8 @@ levels (if their folder is given) to balance the buses against.
   rotor        a light helicopter: four-blade slap at ~18 Hz, turbine whine, tail rotor
   city_day / city_night   distant traffic beds (stereo)
   rain         a rain bed with droplets (stereo)
+  fountain_water   Park Fontann's jets falling back into the pool: water wash, small splashes,
+      a slow surge (city_sounds.gd `fountain`, 6 s loop)
   thump_soft / thump_hard / crash / clang   collisions (clang: a guard rail)
   jar_clink / jar_break   the słoiki run's jars
   tram_bell    the tram's two-tone bell
@@ -1016,6 +1018,31 @@ def busker(seed):
 
 
 # --- loop MW-3: the crowds' sounds (docs/design/vision.md 3.1, 3.3) ------------------
+
+def fountain_water(seed):
+    """Park Fontann's jets (city_sounds.gd `fountain`): many jets falling back into a pool, a
+    broad wash of water noise (high-passed, a soft top), a bed of small splashes (short bright
+    bursts) and a slow surge as the jets bob; periodic by construction, 6 s, so it loops."""
+    rnd = random.Random(seed)
+    n = int(6.0 * RATE)
+    w = noise(n, rnd)
+    wash = biquad(biquad(w, "hp", 350.0, 0.6, True), "lp", 5200.0, 0.6, True)
+    body = biquad(w, "bp", 900.0, 0.6, True)
+    splash = zeros(n)
+    for _ in range(int(260 * 6.0)):
+        at = rnd.randrange(n)
+        f = rnd.uniform(1200.0, 4200.0)
+        a = rnd.uniform(0.15, 1.0) ** 2
+        length = int(RATE * rnd.uniform(0.004, 0.014))
+        for i in range(length):
+            splash[(at + i) % n] += a * (rnd.random() * 2.0 - 1.0) * math.sin(TAU * f * i / RATE * 0.5) * (1 - i / length) ** 2
+    splash = biquad(splash, "bp", 2400.0, 0.7, True)
+    out = mix((0.6, wash), (0.35, body), (0.5, splash))
+    for i in range(n):
+        t = i / n
+        out[i] *= 1.0 + 0.12 * math.sin(TAU * 3 * t) + 0.05 * math.sin(TAU * 7 * t + 1.1)
+    return biquad(out, "hp", 90.0, 0.7, True)
+
 
 def crowd_murmur(seed):
     """A crowd talking (a club's queue, the river steps): fourteen voices, each a band of
@@ -2029,7 +2056,7 @@ def station_gong(seed):
     return fade(echo(out, [(0.13, 0.22), (0.29, 0.12)], 0.4), 0.0, 0.4)
 
 LOOPS = ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_wet", "tyre_squeal", "rotor",
-         "city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "steps_guitar",
+         "city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
          "queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
          "jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "boat_nitro_loop"]
 
@@ -2325,6 +2352,8 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
+        # Park Fontann's jets (city_sounds.gd `fountain`).
+        "fountain_water": lambda: [fountain_water(77)],
         # Loop MW-4: everyday life's (city_life.gd, the trend queues through city_sounds.gd).
         "bark_small": lambda: [bark(81, 0)], "bark_mid": lambda: [bark(82, 1)], "bark_big": lambda: [bark(83, 2)],
         "bike_bell": lambda: [bike_bell(84)], "watch_beep": lambda: [watch_beep(85)],

@@ -18,7 +18,7 @@ the file for the area you touch.
 | [night.md](night.md) | you add or change anything that lights up at night (windows, lamps, signs, floodlights) or asks "is it night": the clock, its four globals, the layers and their rules |
 | [extending.md](extending.md) | **before adding anything**: the one place each kind of change goes |
 | [tech-debt.md](tech-debt.md) | you hit a workaround, or you want to know what to clean up next and in what order |
-| [decisions.md](decisions.md) | you are about to propose a new pattern (an event bus, an autoload, a save format): what was decided, and what was decided against |
+| [decisions.md](decisions.md) and [decisions/](decisions/README.md) | **before you optimise, fix a regression or propose a new pattern**: what was decided and why, what was decided against, what guards each decision. A PR that makes a technical decision writes a record there (ADR-0001) |
 
 ## The game in one screen
 

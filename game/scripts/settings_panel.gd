@@ -13,7 +13,7 @@ extends Control
 ##     "Kamera za autem · Camera follows the car" On / Off (the old CAM button, now with its
 ##     state in view; Point with the camera off is the Fixed camera scheme);
 ##   Świat · World: Time of day (the old TIME button), Weather (RAIN), Traffic;
-##   Obraz · Picture: the camera angle (F, 2026-11-07: 30°, 40°, 50°), Quality (loop G1: Auto, the default, then Low, Medium,
+##   Obraz · Picture: the camera (Klasyczna or Wznosząca, 2026-12-05), Quality (loop G1: Auto, the default, then Low, Medium,
 ##     High, Ultra, Experimental; Auto's English line names the level it picked here), Frame
 ##     rate, the performance overlay and the TEST bench;
 ##   Dźwięk · Sound: volume, radio, effects (− and + in tenths, or drag along the bar).
@@ -79,6 +79,7 @@ const DEV_TAPS := 7
 const DEV_TAP_GAP := 1.5
 const Credits := preload("res://scripts/credits.gd")
 const Feedback := preload("res://scripts/feedback.gd")  # the feedback card (F 2026-11-21)
+const PlayStats := preload("res://scripts/play_stats.gd")  # the build name under the title (fix 3a)
 const NotebookPage := preload("res://scripts/notebook_page.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
@@ -95,7 +96,9 @@ const CONTROLS_SAY := [
 ]
 ## Loop MW-3: Świt (Dawn) last, the mode's index (time_of_day.gd DAWN after LIVE).
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
-const WEATHER := [["Pogodnie", "Clear"], ["Deszcz", "Rain"]]
+## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
+## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
+const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -112,13 +115,17 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
+const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
-const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"]]
+const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"]]
-## F (2026-11-07): the camera's angle over the ground, follow_camera.gd PITCHES (30° the default).
-## F 2026-11-24: a fourth choice, straight down (main.gd `top_down`, the same view as DEV's "Z góry").
-const ANGLE := [["30°", "30°"], ["40°", "40°"], ["50°", "50°"], ["Z góry", "Top"]]
+## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
+## straight down. Camera rework (F 2026-12-05): Klasyczna (the 30° view) or Wznosząca, the rising
+## chase (follow_camera.gd VIEW_RISING: steeper and wider as the car speeds up); the other angles
+## and the north-up top (0 of 7 players who tried it kept it) are DEV's.
+const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"]]
 ## Loop 2b: frames per second (settings.gd FPS: 60, 30) and the benchmark button.
 const FPS := [["60 płynnie", "60 smooth"], ["30 bateria", "30 battery"]]
 ## H1: the Realnie switch on the DEV page (settings.gd `handling`: 0 off, 1 the car with weight);
@@ -129,6 +136,10 @@ const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
 const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
+## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
+## the Polish words stay inside the architecture check's band).
+const ARROW := [["Trasa", "Route"], ["Prosto", "Straight"]]
 const LEVELS := [["master", "Głośność", "Volume"], ["music", "Radio", "Radio"], ["effects", "Efekty", "Effects"]]
 
 ## Loop 2e: pixels per point and the safe area in pixels (from the HUD, screen_points.gd).
@@ -145,6 +156,8 @@ var _dev_tap_ms := -100000
 var touch := 132.0
 var _card: PanelContainer
 var _groups := {}
+## Fix 3b: each segment row's lit option (key -> index), as `_select` last set it; a tap on it is no change.
+var _lit := {}
 var _bars := {}
 var _values := {}
 ## G16: stepped sliders (traffic): key -> bar; the chosen step is in `_values`.
@@ -230,6 +243,9 @@ func _build() -> void:
 	_subtitle = _text(Lang.pick("gra wstrzymana", "game paused"), T_SUB, SUB)
 	# The version under the title; seven taps on it open the DEV page.
 	_subtitle.name = "version"
+	# The build number made the line longer (fix 3a): it is cut, never widens the head row.
+	_subtitle.clip_text = true
+	_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
 	_subtitle.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
@@ -314,21 +330,28 @@ func _build() -> void:
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
 	_segments(drive[1], "weather", WEATHER)
-	_heading(drive[1], "Ruch uliczny", "Traffic")
-	_steps(drive[1], "traffic", TRAFFIC, 200.0)  # narrower in GRA's second column (375 pt phones)
+	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
+	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", _px(8))
+	drive[1].add_child(pair)
+	for row: Array in [["Ruch uliczny", "Traffic", "traffic", TRAFFIC], ["Rywale", "Race rivals", "rivals", RIVALS]]:
+		var half := VBoxContainer.new()
+		pair.add_child(half)
+		_heading(half, row[0], row[1])
+		_steps(half, row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
-	# the Retro filter too. Camera angle: follow_camera.gd PITCHES, key "angle".
+	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
 	var picture := _rows(body, [2, 1, 1])
-	_heading(picture[0], "Kąt kamery", "Camera angle")
+	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), beside them.
 	_heading(picture[1], "Kolory", "Colours")
 	_segments(picture[1], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
 	for b: Button in _groups["angle"]:
-		b.custom_minimum_size.x = touch * 1.05
-	(_groups["angle"][ANGLE.size() - 1] as Button).custom_minimum_size.x = touch * 1.5
+		b.custom_minimum_size.x = touch * 2.1
 	for b: Button in _groups["grade"]:
 		b.custom_minimum_size.x = touch * 1.6
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and ZAAWANSOWANE for the level, the frame
@@ -378,6 +401,10 @@ func _build() -> void:
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
 	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
 	_segments(access[2], "auto_pour", ON_OFF)
+	_heading(access[2], "Kierunek", "Mission arrow")
+	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
+	for b: Button in _groups["arrow"]:
+		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -458,6 +485,9 @@ func rebuild(state: Dictionary) -> void:
 	if not _built:
 		return
 	var was_visible := visible
+	if _feedback != null and _feedback.visible:
+		_feedback.close()
+	_feedback = null
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -603,9 +633,10 @@ func _credits_page(body: Control) -> void:
 	_pages.append(scroll)
 
 
-## The game's version as the card shows it ("v0.1"): project.godot's application/config/version.
+## The game's version as the card shows it ("v0.1 (20)"): project.godot's version and the export's
+## build number (play_stats.gd build_name without the commit; "(dev)" in a run with no stamp; fix 3a).
 static func version() -> String:
-	return "v%s" % str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return "v%s" % PlayStats.build_name(PlayStats.BUILD_STAMP, false).trim_suffix(" (dev)")
 
 
 ## A tap on the version: the seventh in a row (each within DEV_TAP_GAP s) opens the DEV page, and
@@ -850,8 +881,8 @@ func open(state: Dictionary) -> void:
 		pad_focus()
 	elif _built:
 		Gamepad.focus_none(_card)
-		for key in _bars:
-			(_bars[key] as Control).focus_mode = Control.FOCUS_NONE
+		for bar: Control in _bars.values() + _stepbars.values():
+			bar.focus_mode = Control.FOCUS_NONE
 		if notebook_page != null:
 			notebook_page.focus_mode = Control.FOCUS_NONE
 
@@ -865,8 +896,8 @@ func pad_focus() -> void:
 	Gamepad.focus_all(_card, pt)
 	# The follow-ups: the volume bars (D-pad left / right step them) and the notebook's page (its
 	# own cursor over the drawn targets, notebook_page.gd) take focus too.
-	for key in _bars:
-		(_bars[key] as Control).focus_mode = Control.FOCUS_ALL
+	for bar: Control in _bars.values() + _stepbars.values():
+		bar.focus_mode = Control.FOCUS_ALL
 	if notebook_page != null:
 		notebook_page.focus_mode = Control.FOCUS_ALL
 	focus_target().grab_focus()
@@ -887,7 +918,7 @@ func sync(state: Dictionary) -> void:
 	var values := state.duplicate()
 	values["drive"] = 1 if scheme == 1 else 0
 	values["camera"] = 0 if follow else 1
-	# Loop G1b: what Auto draws can change with the style ("High ostry" / "High ×2" / "High").
+	# What Auto picked on this device ("High", "Ultra"), kept up to date while the panel is open.
 	_set_auto_name(str(state.get("auto", _auto_name)))
 	for key in _groups:
 		if key != "preset":  # step 4: a view over quality, fps and image (_sync_preset)
@@ -915,9 +946,26 @@ func _open_feedback() -> void:
 	_feedback.open()
 
 
+## Astra bug hunt 2026-12-07 A17: report a failed stats write where the player changed it.
+func stats_save_notice(saved: bool) -> void:
+	if _built:
+		_subtitle.text = "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()] if saved else Lang.pick(
+				"Nie zapisano ustawienia statystyk", "Stats setting could not be saved")
+		_fit()
+
+
+## Keep the settings open with the reason the requested restart did not happen.
+func new_game_failed() -> void:
+	if _built:
+		_subtitle.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
+		_fit()
+
+
 func close() -> void:
 	if not visible:
 		return
+	if _feedback != null and _feedback.visible:
+		_feedback.close()
 	Gamepad.drop_focus(_card)
 	visible = false
 	closed.emit()
@@ -972,6 +1020,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## The gamepad loop: B, Start or Back close the card; LB / RB change the tab.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	# Astra bug hunt 2026-12-07 C20: Back dismisses the top card before Settings.
+	if _feedback != null and _feedback.visible:
+		if Gamepad.closes(event):
+			_feedback.close()
+			pad_focus()
+			get_viewport().set_input_as_handled()
 		return
 	if Gamepad.closes(event):
 		close()
@@ -1125,8 +1180,7 @@ func _tighten(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch, w)
 
 
-## Loop G1b: the Auto button's English line, "auto · High ostry" (the sharp image), "auto · High
-## ×2" (its fallback) or "auto · High", kept up to date while the panel is open.
+## The Auto button's English line, "auto · High", kept up to date while the panel is open.
 func _set_auto_name(name: String) -> void:
 	if name == _auto_name and _built:
 		return
@@ -1153,8 +1207,12 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
+			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
+			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
+			var again: bool = _lit.get(key, -1) == i
 			_select(key, i)
-			changed.emit(key, i))
+			if not again:
+				changed.emit(key, i))
 		row.add_child(b)
 		buttons.append(b)
 	_groups[key] = buttons
@@ -1167,7 +1225,15 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 	bar.custom_minimum_size = Vector2(width * pt, touch + 22.0 * pt)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.draw.connect(_draw_steps.bind(bar, key, options))
+	bar.focus_entered.connect(bar.queue_redraw)
+	bar.focus_exited.connect(bar.queue_redraw)
 	bar.gui_input.connect(func(e: InputEvent):
+		var current := int(_values[key])
+		var next := current
+		# Astra bug hunt 2026-12-07 C22: the focused slider steps through the same mouse values.
+		if bar.has_focus() and (e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true)):
+			next = clampi(current + (-1 if e.is_action_pressed("ui_left", true) else 1), 0, options.size() - 1)
+			bar.accept_event()
 		var at := -1.0
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
 			at = (e as InputEventMouseButton).position.x
@@ -1176,11 +1242,11 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 		if at >= 0.0:
 			var pad := 14.0 * pt
 			var f := clampf((at - pad) / maxf(bar.size.x - pad * 2.0, 1.0), 0.0, 1.0)
-			var i := roundi(f * (options.size() - 1))
-			if i != int(_values.get(key, -1)):
-				_values[key] = i
-				bar.queue_redraw()
-				changed.emit(key, i))
+			next = roundi(f * (options.size() - 1))
+		if next != current:
+			_values[key] = next
+			bar.queue_redraw()
+			changed.emit(key, next))
 	parent.add_child(bar)
 	_stepbars[key] = bar
 	_values[key] = 0
@@ -1194,6 +1260,8 @@ func _draw_steps(bar: Control, key: String, options: Array) -> void:
 	var x0 := pad
 	var span := maxf(bar.size.x - pad * 2.0, 1.0)
 	var h := 9.0 * pt
+	if bar.has_focus():
+		bar.draw_rect(Rect2(Vector2.ZERO, bar.size).grow(pt), Gamepad.RING, false, maxf(2.0, 2.0 * pt))
 	bar.draw_rect(Rect2(x0 - 1.2 * pt, y - h * 0.5 - 1.2 * pt, span + 2.4 * pt, h + 2.4 * pt), UiKit.OUTLINE)
 	bar.draw_rect(Rect2(x0, y - h * 0.5, span, h), UiKit.DIM)
 	var lit := span * float(v) / maxf(n - 1.0, 1.0)
@@ -1207,6 +1275,7 @@ func _draw_steps(bar: Control, key: String, options: Array) -> void:
 
 
 func _select(key: String, index: int) -> void:
+	_lit[key] = index
 	var buttons: Array = _groups[key]
 	for k in buttons.size():
 		(buttons[k] as Button).set_pressed_no_signal(k == index)

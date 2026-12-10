@@ -299,6 +299,10 @@ func set_hour(hour: float, instant := false) -> void:
 	var target := floorf(local / 86400.0) * 86400.0 + hour * 3600.0
 	if target < local - 600.0:
 		target += 86400.0
+	# Astra bug hunt 2026-12-07 D20: use the destination's offset if it resolves this local time.
+	var target_off := warsaw_offset(target - off)
+	if warsaw_offset(target - target_off) == target_off:
+		off = target_off
 	_game_utc = target - off
 	_from = _current()
 	_to = _live_look()

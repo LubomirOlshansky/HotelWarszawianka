@@ -10,6 +10,7 @@ extends SceneTree
 ##   with at most CAREFUL_MISSES misses inside the expected time, the times spread (they are not one boat four times);
 ## - the course has 2+ jump ramps in open water and the boats take them (2026-11-08);
 ## - three misses put the player out (ODPADASZ!), JESZCZE RAZ starts the grid again, WYJDŹ ends it;
+## - roadside assistance returns the boat to the grid or its last passed ring, even after a miss;
 ## - the free ride (F 2026-11-07): three boats moored in open water, clear of each other; each one
 ##   picked on the marina card goes out, gets away from the pontoon at full throttle without the
 ##   rivals or the rings, ✕ ends the ride and it is back at its mooring; and they feel different:
@@ -26,6 +27,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_boat_race.gd
 
 const BoatRace := preload("res://scripts/boat_race.gd")
+const Main := preload("res://scripts/main.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -93,6 +96,12 @@ class PlayMap extends WaterMap:
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 1.5
+
+
+## The roadside path with no city colliders or lane graph on the race rig.
+class RoadsideMain extends Main:
+	func _free_car_spot(p: Vector3, _yaw: float, _require_free := false) -> Vector3:
+		return p
 
 
 var _fails: Array[String] = []
@@ -207,6 +216,23 @@ func _boat(map: WaterMap) -> void:
 		b._hit(Vector2(1.0, 0.0), true)
 	if b.vel.length() < v0 * 0.6:
 		_fail("half a second along a bank leaves only %.0f%% of the speed" % (100.0 * b.vel.length() / v0))
+	# At the same X/Z separation, a hull above the other boat has no contact.
+	var other := Boat.new()
+	b.others.assign([other])
+	other.pos = p
+	b.pos = p + Vector2(0.5, 0.0)
+	b.y = 2.0
+	b.vel = Vector2(-5.0, 0.0)
+	var before := b.pos
+	b._boats()
+	if b.pos != before or b.vel != Vector2(-5.0, 0.0):
+		_fail("B-14 an airborne boat is pushed by the hull below it")
+	b.pos = before
+	b.y = other.y
+	b._boats()
+	if b.pos == before:
+		_fail("overlapping boats at the same height still collide")
+	other.free()
 	b.queue_free()
 
 
@@ -300,6 +326,7 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 		var li := clampi(int(race.racers[0]["li"]) + 6, 0, race.line.size() - 1)
 		var to: Vector2 = race.line[li] - b.pos
 		b.target_dir = Vector3(to.x, 0.0, to.y).normalized()
+		b.throttle = 1.0
 		race._process(STEP)
 		t += STEP
 	if race.stage != BoatRace.Stage.OUT:
@@ -541,6 +568,7 @@ func _steer() -> void:
 	var li := clampi(int(_r.racers[0]["li"]) + 6, 0, _r.line.size() - 1) if not _r.racers.is_empty() else 0
 	var to: Vector2 = _r.line[li] - b.pos
 	b.target_dir = Vector3(to.x, 0.0, to.y).normalized()
+	b.throttle = 1.0
 
 
 func _afloat() -> bool:
@@ -619,6 +647,12 @@ func _play(_water: WaterMap) -> void:
 	_p_clock()
 	_p_call()
 	_p_chain()
+	_p_story_rematch()
+	_p_classic_steering()
+	_p_player_input()
+	_p_roadside_assistance()
+	_p_finish_arch()
+	_p_boat_road_flags()
 	_p_way_out()
 	_p_pill()
 	_p_marina()
@@ -700,8 +734,10 @@ func _p_call() -> void:
 # 3 to 7. The way, the arrival, the grid, the race, out, the finish: one rig.
 func _p_chain() -> void:
 	_rig()
+	_at(Vector2(100.0, 0.0), 0.0, true)
 	_start_way()
 	_ok(_r.stage == BoatRace.Stage.TO_PIER and _r.phase == Activity.Phase.RUN, "PŁYNĘ! far away: the way to the pontoon")
+	_police_boat_flag(false)
 	_ok(_toast("Na przystań"), "the toast 'Na przystań…'")
 	var bc: Node3D = _r._beacon
 	_ok(bc.visible and is_equal_approx(bc._ring_radius, BoatRace.ARRIVE - 0.5) and bc._person.visible, "the kit's ring stands at the pontoon, ARRIVE - 0.5 wide, with the figure")
@@ -709,7 +745,7 @@ func _p_chain() -> void:
 	_ok(_r.target_position().is_equal_approx(Vector3(BoatRace.CAR_SPOT.x, 1.5, BoatRace.CAR_SPOT.y)), "the target is CAR_SPOT at the bank's 1.5 m")
 	_ok(_r.target_colour() == BoatRace.COLOUR and _r.target_arrow() and _r.stop_spot() == Vector3.INF, "target colour COLOUR, an arrow, no stop assist")
 	_ok(not _r.flown and not _r.boating(), "on the way: not flown, not boating")
-	_ok(_r.grounded() == ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"], "grounded() says the two sentences")
+	_ok(_dir.grounded().is_empty(), "Szymek's call accepted in flight: the director lets the helicopter land on the way to the pontoon")
 	_ok(_dir.targeted() == _r and _dir.busy() and _dir.busy_tag() == "boat race" and not _dir.may_start(_other), "the director: targeted, busy, 'boat race', nobody else may start")
 	_ok(_r._auto_button() == 1, "TO_PIER: the autopilot's button is 1")
 	# 4. Arriving.
@@ -726,8 +762,10 @@ func _p_chain() -> void:
 	_at(Vector2(3.0, 0.0), 5.0)
 	_fr(2 * STEP)
 	_ok(_nb == 1 and _r.stage == BoatRace.Stage.COUNTDOWN, "boarded within two frames of standing inside at 5 km/h: boarded once, the grid")
+	_police_boat_flag(true)
 	_ok(not _r._beacon.visible and not _r.has_target(), "boarded: the ring gone, no target")
 	_ok(_r.boating() and _r.flown and not _r.target_arrow(), "boarded: boating, flown, no arrow")
+	_ok(_dir.grounded() == ["Najpierw dokończ wyścig łodzi (albo ✕)", "Finish the boat race first (or ✕)"], "boarded: the director vetoes switching to the helicopter")
 	_ok(_visible_boats() == 4 and _h.pill == "", "boarded: four boats, the pill down")
 	_ok(_r._auto_button() == 1, "COUNTDOWN: the autopilot's button is 1")
 	# 5. The grid and the race.
@@ -821,6 +859,166 @@ func _p_chain() -> void:
 	_fr(0.2)
 	_ok(_idle() and _nl == nl0 + 1, "autopilot: WYJDŹ at 2.6 s (AUTO_CARD)")
 	_r.autopilot = false
+
+
+## A win followed by a rematch and ✕ keeps the medals written by the finish.
+func _p_story_rematch() -> void:
+	_rig()
+	var intro := {}
+	_r.invites["boat"] = ["Wyścig łodzi", "Boat race"]
+	_r.story_finished = func(id: String) -> void: QuestBook.mark_result(intro, id, false)
+	_r.story_gold = func(id: String) -> void: QuestBook.mark_result(intro, id, true)
+	_r.story_mark = func(id: String, active: bool) -> void: QuestBook.mark_run(intro, id, active)
+	_at(Vector2.ZERO)
+	_start_way()
+	_fr(BoatRace.COUNT + 1.0)
+	_ok(_r.stage == BoatRace.Stage.RACE and intro.has("qrun_boat"), "Szymek's chapter is running")
+	# Put the player across the finish first, with the earlier rings already passed.
+	var goal: Dictionary = _r.rings.back()
+	var mid := Vector2(float(goal["x"]), float(goal["z"]))
+	var forward := Vector2(sin(float(goal["yaw"])), cos(float(goal["yaw"])))
+	_r.racers[0]["next"] = _r.rings.size() - 1
+	_r.racers[0]["prev"] = mid - forward * 2.0
+	_r.player.pos = mid + forward * 2.0
+	_r._check_rings(0)
+	_r._race_tick(STEP)
+	_ok(_r.stage == BoatRace.Stage.DONE and _r.result == Activity.Result.GOLD, "crossing the line first earns gold")
+	_ok(not intro.has("qrun_boat"), "the finish clears the chapter's run mark before the result card closes")
+	_h.press(0)
+	_fr(BoatRace.COUNT + 1.0)
+	_ok(_r.stage == BoatRace.Stage.RACE, "REWANŻ starts another race")
+	_h.abort_pressed.emit()
+	_ok(_idle() and intro.has("qdone_boat") and intro.has("qgold_boat") and not intro.has("qrun_boat"),
+			"REWANŻ then ✕ keeps Szymek's chapter done and gold, with the run mark cleared")
+
+
+## Evaluate the police flag from main.gd against the real race on the road and on the river.
+func _police_boat_flag(expected: bool) -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var rhs := source.get_slice("police.flying = ", 1).get_slice("\n", 0).get_slice("#", 0).strip_edges()
+	var flag := Expression.new()
+	if flag.parse(rhs, ["flying", "boat_race", "boating"]) != OK:
+		_fail("B-09 could not read Main's police flag")
+		return
+	var ignored: Variant = flag.execute([false, _r, _r.busy()])
+	_ok(not flag.has_execute_failed() and ignored == expected,
+			"B-09 police ignore the player on the drive to the pontoon (flag %s, want %s)" % [ignored, expected])
+
+
+## Main's boat input keeps the Classic arrow ramp across frames.
+func _p_classic_steering() -> void:
+	var main := Main.new()
+	var hud := Main.Hud.new()
+	main.hud = hud
+	main.car = Main.Car.new()
+	main.boat_race = BoatRace.new()
+	main.boat_race.hud = hud
+	main.boat_race.player = Boat.new()
+	main.boat_race.phase = Activity.Phase.RUN
+	main.boat_race.stage = BoatRace.Stage.RACE
+	hud.steer_left = true
+	for i in 30:
+		main._read_input(STEP)
+	var steer: float = main.boat_race.player.steer
+	_ok(is_equal_approx(steer, 1.0), "a held Classic steering arrow reaches full boat lock (got %.2f)" % steer)
+	main.boat_race.player.free()
+	main.boat_race.free()
+	main.car.free()
+	hud.free()
+	main.free()
+
+
+## Point and Fixed throttle is analogue, crosses the rocket-start threshold, and releases for Fotka.
+func _p_player_input() -> void:
+	var main := Main.new()
+	main.hud = Main.Hud.new()
+	main.car = Main.Car.new()
+	main.heli = Main.Heli.new()
+	main.boat_race = BoatRace.new()
+	main.boat_race.hud = main.hud
+	var boat := Boat.new()
+	main.boat_race.player = boat
+	main.boat_race.phase = Activity.Phase.RUN
+	main.boat_race.stage = BoatRace.Stage.COUNTDOWN
+	main.hud._stick_index = 0
+	for scheme: int in [Main.Controls.POINT, Main.Controls.FIXED]:
+		main.controls.scheme = scheme
+		boat.vel = Vector2.ZERO
+		boat.yaw = PI
+		main.cam_yaw = 0.0
+		main.hud.stick = Vector2(0.0, -0.25)
+		main._read_input(STEP)
+		boat.step(STEP)
+		var partial := boat.speed()
+		boat.vel = Vector2.ZERO
+		main.hud.stick = Vector2.UP
+		main._read_input(STEP)
+		boat.step(STEP)
+		_ok(partial > 0.0 and partial < boat.speed() * 0.5, "B-06: scheme %d gave full thrust on a light stick push" % scheme)
+		_ok(main.boat_race.gas_hold, "B-11: scheme %d did not pass the touch stick to the rocket-start judge" % scheme)
+	main.fotka = Main.Fotka.new()
+	main.fotka._open = true
+	boat.steer = 0.5
+	main._read_input(STEP)
+	_ok(is_zero_approx(boat.throttle) and is_zero_approx(boat.steer) and boat.target_dir == Vector3.ZERO,
+			"B-10: Fotka left the boat driving on its last input")
+	main.fotka.free()
+	boat.free()
+	main.boat_race.free()
+	main.heli.free()
+	main.car.free()
+	main.hud.free()
+	main.free()
+
+
+## Roadside assistance before the first ring and after passing one ring and missing the next.
+func _p_roadside_assistance() -> void:
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	var boat: Boat = _r.player
+	var racer: Dictionary = _r.racers[0]
+	var main := RoadsideMain.new()
+	main._started = true
+	main.boat_race = _r
+	main.hud = _h
+	main.car = Main.Car.new()
+	main.car.process_mode = Node.PROCESS_MODE_DISABLED
+	_pw.add_child(main.car)
+	var grid := Vector2(_r.grid[0][0], _r.grid[0][1])
+	boat.place(grid + Vector2(10.0, 0.0), 0.0)
+	main._boat_frame()
+	main._unstuck()
+	_ok(boat.pos.is_equal_approx(grid) and _h.toasts.back() == "Łódź wróciła na pozycję startową"
+			and _h.toasts_en.back() == "Boat returned to the starting grid",
+			"B-21 roadside assistance before the first ring returns the boat to the grid and says so")
+	for i in range(2):
+		var ring: Dictionary = _r.rings[i]
+		var mid := Vector2(ring["x"], ring["z"])
+		var yaw := float(ring["yaw"])
+		var forward := Vector2(sin(yaw), cos(yaw))
+		if i == 1:
+			mid += forward.orthogonal() * (float(ring["w"]) * 0.5 + 10.0)
+		racer["prev"] = mid - forward * 2.0
+		boat.place(mid + forward * 2.0, yaw)
+		_r._check_rings(0)
+	_ok(racer["next"] == 2 and racer["misses"] == 1, "B-21 setup: first ring passed, second missed")
+	boat.vel = Vector2(1.0, 0.0)
+	main._boat_frame()
+	main._unstuck()
+	main._boat_frame()
+	var last_ring: Dictionary = _r.rings[0]
+	var next_ring: Dictionary = _r.rings[2]
+	var checkpoint := Vector2(last_ring["x"], last_ring["z"])
+	var heading := (Vector2(next_ring["x"], next_ring["z"]) - checkpoint).normalized()
+	_ok(boat.pos.is_equal_approx(checkpoint) and boat.forward().is_equal_approx(heading) and is_zero_approx(boat.speed())
+			and racer["next"] == 2 and racer["misses"] == 1,
+			"B-21 roadside assistance returns the stopped boat to its last passed ring facing the next (got %s, wanted %s)" % [boat.pos, checkpoint])
+	_ok(_h.toasts.back() == "Łódź wróciła do ostatniego zaliczonego kółka"
+			and _h.toasts_en.back() == "Boat returned to the last ring you passed",
+			"B-21 roadside assistance reports the boat's return to the last passed ring in both languages")
+	main.car.free()
+	main.free()
 
 
 # 8. The ✕ and the clock on the way.
@@ -1388,3 +1586,65 @@ func _p_breaks() -> void:
 	await physics_frame
 	_ok(_r.solid_at(beside, 1.5).length() > 0.01, "a thing standing in the water pushes a hull")
 	pile.queue_free()
+
+
+## A wide finish crossing is retryable for every racer, and the race ranks crossings within a tick.
+func _p_finish_arch() -> void:
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	var last: int = _r.rings.size() - 1
+	var arch: Dictionary = _r.rings[last]
+	var yaw := float(arch["yaw"])
+	var forward := Vector2(sin(yaw), cos(yaw))
+	var centre := Vector2(arch["x"], arch["z"])
+	var beside := centre + forward.orthogonal() * (float(arch["w"]) * 0.5 + 10.0)
+	var rival: Boat = _r.boats[1]
+	var racer: Dictionary = _r.racers[1]
+	racer["next"] = last
+	racer["prev"] = beside - forward
+	rival.place(beside + forward, yaw)
+	rival.vel = forward * 16.0
+	_r._check_rings(1)
+	_ok(int(racer["next"]) == last and not bool(racer["finished"]) and int(racer["misses"]) == 0,
+			"B-18 a rival that misses the finish loses its chance to retry the arch")
+	for step in roundi(12.0 / STEP):
+		if bool(racer["finished"]):
+			break
+		_r._race_tick(STEP)
+	_ok(bool(racer["finished"]), "B-18 the rival finishes on the retry")
+
+	_rig()
+	_r.board()
+	_fr(BoatRace.COUNT + 0.8)
+	# Both boats cover at least 0.2 m on this tick. The rival reaches the line first.
+	for k in [0, 1]:
+		var b: Boat = _r.boats[k]
+		var offset := forward.orthogonal() * (-3.0 if k == 0 else 3.0)
+		b.place(centre + offset - forward * (0.20 if k == 0 else 0.04), yaw)
+		b.others = []
+		b.vel = forward * 21.0
+		_r.racers[k]["next"] = last
+	_r._race_tick(STEP)
+	_ok(_r.last_result().get("place", 0) == 2 and _r._finish_order.slice(0, 2) == [1, 0],
+			"B-19 a rival crossing earlier in the same tick ranks behind the player (order %s)" % [_r._finish_order])
+
+
+## Only road driving contributes the obstacle fed to trams and street traffic.
+func _p_boat_road_flags() -> void:
+	_rig()
+	var game := Main.new()
+	game.car = Main.Car.new()
+	_pw.add_child(game.car)
+	game.boat_race = _r
+	game.traffic = Main.Traffic.new()
+	game.trams = Main.Trams.new()
+	game.rivals = Main.Rivals.new()
+	game._feed_life(Vector3.ZERO)
+	_ok(game.traffic.player_on_road and game.trams.player_on_road, "driving to the pontoon still affects road traffic")
+	_r.board()
+	game._feed_life(Vector3.ZERO)
+	_ok(not game.traffic.player_on_road and not game.trams.player_on_road,
+			"B-20 a boat under a bridge is still a road obstacle for traffic and trams")
+	for node: Node in [game.traffic, game.trams, game.rivals, game]:
+		node.free()

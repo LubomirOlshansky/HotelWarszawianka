@@ -28,6 +28,7 @@ aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
+beach                local     slow
 blockeaves           quick
 boatrace             quick
 boot                 quick
@@ -35,10 +36,13 @@ boot-run             smoke
 buses                quick
 callcards            quick
 calls-soak           local     slow
+camera               quick
 campus               quick
+carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
+chainfronts          quick
 chairrace            quick
 chairs-door          smokelong slow
 chairs-invite        runs      slow
@@ -46,12 +50,14 @@ chairs-night         runs      slow
 chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
+citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
 coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
@@ -62,8 +68,10 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+decisions            quick
 decks                quick
 decks-run            local     slow
+decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
 dekalog              quick
@@ -93,15 +101,19 @@ finite               smokelong
 first10              quick
 first10-run          local     slow
 firstlife            runs
+fixedfps             quick
 fixes                quick
 footroad             quick
+fountainshow         quick
 freecam              quick
+fronts               quick
 gamepad              quick
 gametime             quick
 garage               quick
 ghostgate            quick
 governor             quick
 grades               quick
+graftgraph           quick
 graftproof           quick
 ground               ground    slow
 grounded             quick
@@ -112,6 +124,7 @@ handling             quick
 heights              quick
 heightthreads        smoke
 heli                 local     slow
+helihandling         quick
 heliswitch           quick
 heliview             quick
 hints                quick
@@ -137,6 +150,7 @@ language             smoke
 life                 quick
 life-soak            local     slow
 limbridge            smoke
+loadmemory           quick
 lod2                 roads     slow
 lots                 smoke
 loud                 quick
@@ -177,6 +191,7 @@ parkmesh             quick
 parodies             quick
 pause                quick
 pause-run            smoke
+phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick
@@ -193,8 +208,10 @@ postpasses           quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+qualitykeep          quick
 questbook            quick
 questlines           smoke
+quietquit            quick
 race                 local     slow
 racebench            quick
 racecuts             quick
@@ -207,6 +224,7 @@ racesignals          quick
 radio                quick
 railcovers           quick
 railcut              smoke
+railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
 ram                  runs
@@ -220,6 +238,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+roadarrow            quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -227,14 +246,17 @@ roadtruth            quick
 roadworks            quick
 roadworks-prebuilt   smoke     slow
 roofdress            quick
+safedelete           quick
 save                 quick
 sectororder          local     slow
 sectorweight         smoke
 settings             quick
 sfx                  quick
 shaderbudget         quick
+shaderids            quick
 shisha               quick
 shisha-run           local     slow
+showers              quick
 sites                quick
 smooth               quick
 softthings           smoke
@@ -254,6 +276,7 @@ storygoals           quick
 storypins            quick
 streaming            local     slow
 streamquit           smoke
+streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
@@ -262,6 +285,7 @@ stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
 syrenki              quick
+tailstreaks          quick
 tajny                quick
 tajny-run            local     slow
 tamka                quick
@@ -295,7 +319,9 @@ walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wellness             quick
+wetstreaks           quick
 workerbuild          smoke
+yardfinder           quick
 zaglebie             quick
 zamekramps           quick
 zebras               quick

@@ -41,6 +41,7 @@ const Car := preload("res://scripts/car.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const RealWallet := preload("res://scripts/wallet.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
@@ -50,7 +51,7 @@ class FakeMap extends Node3D:
 		return 0.0
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
-	func deck_height(_g: int, _x: float, _z: float) -> float:
+	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
 		return 0.0
 	func tunnel_height(_t: int, _x: float, _z: float) -> float:
 		return 0.0
@@ -248,6 +249,7 @@ class PlayCar extends CharacterBody3D:
 
 	var top_mult := 1.0
 	var accel_mult := 1.0
+	var high_mult := 0.75  # car.gd (car balance): the drag sets 1 and puts it back
 	var nitro_owned := false
 	var nitro_on := false
 	var nitro_charge := 0.4
@@ -261,6 +263,18 @@ class PlayCar extends CharacterBody3D:
 	var throttle := 0.0
 	var steer := 0.0
 	var target_dir := Vector3.FORWARD
+
+
+## Keep the pending pot in the meet fixture so the check can reload it with the real wallet.
+class MeetWallet extends Fakes.Wallet:
+	func set_pending_meet_pot(amount: int) -> void:
+		if amount > 0:
+			keep[RealWallet.MEET_POT_KEY] = amount
+		else:
+			clear_pending_meet_pot()
+
+	func clear_pending_meet_pot() -> bool:
+		return keep.erase(RealWallet.MEET_POT_KEY)
 
 
 var problems: Array[String] = []
@@ -285,6 +299,7 @@ var _nights := 0
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 
@@ -468,6 +483,7 @@ func _real_run(react: float, delay: float, handling := 0) -> Array:
 	var car := Car.new()
 	car.set_handling(handling)
 	world.add_child(car)
+	car.high_mult = 1.0  # as street_meet.gd's drag: its own gearing, no top-end share (car balance)
 	var on := {"start": Vector2.ZERO, "dir": Vector2(0, -1), "right": Vector2(1, 0)}
 	var top0 := float(car.top_mult)
 	var acc0 := float(car.accel_mult)
@@ -701,7 +717,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_bubbles = Fakes.Bubbles.new()
 	var talk := Fakes.Dialogue.new()
 	talk.bubbles = _bubbles
-	_wallet = Fakes.Wallet.new()
+	_wallet = MeetWallet.new()
 	_calls = Fakes.Calls.new()
 	_traffic = PlayTraffic.new()
 	_police = PlayPolice.new()
@@ -862,7 +878,7 @@ func _clean(what: String) -> void:
 
 ## The car's own tune and nitro given back.
 func _tune(what: String) -> void:
-	_ok(is_equal_approx(_car.top_mult, 1.0) and is_equal_approx(_car.accel_mult, 1.0) and not _car.nitro_owned and not _car.nitro_on \
+	_ok(is_equal_approx(_car.top_mult, 1.0) and is_equal_approx(_car.accel_mult, 1.0) and is_equal_approx(_car.high_mult, 0.75) and not _car.nitro_owned and not _car.nitro_on \
 			and is_equal_approx(_car.nitro_charge, 0.4) and not _police.gentle, what + ": the car's tune, nitro and the police back")
 
 
@@ -1195,6 +1211,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 
 	# Night 2: in person, held calls (main.gd's own hold, through the director); the loss, REWANŻ, the
 	# false start, off the strip.
+	var finished: Array[String] = []
+	m.invites["meet"] = ["Nocny spot", "Night meet"]
+	m.story_finished = func(id: String) -> void: finished.append(id)
 	_director.hold_calls("bench", Activity.RescueCalls.HOLD)
 	_park_at(Vector3(400.0, 0.0, 400.0))
 	var shown: int = _hud.shown
@@ -1209,11 +1228,25 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_park_at(m.strip_at(0.0))
 	_ok(_until(_in.bind(Meet.Stage.LINE), 3.0) and _hud.pill == "", "stopping on the line stages the run")
 	var tadek_wins := int(_wallet.keep.get("wnrc_wins", 0))
+	m.pot = 100
 	money = _wallet.money
 	respect = _wallet.respect
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 45.0, 1.0), "gas and no shifts reach the end")
 	_ok(not m.drag_won and _hud.card == "TADEK WYGRAŁ" and _hud.buttons == 2, "after Tadek: TADEK WYGRAŁ, two buttons")
 	_ok(_wallet.money == money + int(Meet.DRAG_LOSE[0]) and _wallet.respect == respect + int(Meet.DRAG_LOSE[1]) and int(_wallet.keep.get("wnrc_wins", 0)) == tadek_wins, "DRAG_LOSE paid, no new win")
+	var bank := RealWallet.new()
+	bank.path = "user://check_street_meet_pot.cfg"
+	bank.set_pending_meet_pot(int(_wallet.keep.get(RealWallet.MEET_POT_KEY, 0)))
+	bank.zl = _wallet.money
+	bank.save()
+	bank.free()
+	for launch in 2:
+		bank = RealWallet.new()
+		bank.path = "user://check_street_meet_pot.cfg"
+		bank.load_save()
+		_ok(bank.zl == money + 50, "closing on a lost drag's card banks the 50 zł halved pot once (launch %d)" % (launch + 1))
+		bank.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check_street_meet_pot.cfg"))
 	_tune("the loss")
 	placed0 = _placed
 	_hud.press(0)
@@ -1228,6 +1261,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "FALSTART" and m._tree.visible and m._tree.red and _hud.buttons == 2, "a false start: FALSTART, the tree still up")
 	_ok(_wallet.money == money and _wallet.respect == respect, "a false start pays nothing (no respect to farm with REWANŻ)")
 	_tune("the false start")
+	_hud.press(0)
+	await _real(2.1)
+	_ok(m.stage == Meet.Stage.LINE and not m._tree.green and m._tree.visible,
+			"E21 the false-start timer hid the rematch lights before green")
+	_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
+	_frames(0.1)
 	await _real(2.1)
 	_ok(not m._tree.visible, "the tree goes 2 s later")
 	_hud.press(0)
@@ -1237,12 +1276,17 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_driven(0.1, 1.0)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "POZA PASEM" and _hud.buttons == 2, "off the strip: POZA PASEM")
 	_tune("off the strip")
+	var half_pot: int = m.pot
 	_hud.press(1)
 	_clean("KONIEC")
+	_ok(m.ended_result == Activity.Result.SILVER and finished == ["meet"] and _wallet.money == money + half_pot and m.pot == 0,
+			"KONIEC after an off-strip rematch keeps the earlier silver and pays the real loss's halved pot (got %d of %d)" % [_wallet.money - money, half_pot])
 	_ok(_calls._held(), "the rescue calls held before the night stay held")
 
 	# Night 3: the spin, the nitro, the card nobody presses.
 	_director.release_calls("bench")
+	_car.nitro_owned = true
+	_car.nitro_charge = 0.4
 	_jump("stage")
 	_ok(_in(Meet.Stage.LINE), "(the jump to the stage) on the line")
 	_ok(_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 1.0) and m._spin_t > 0.0 and Meet.launch_grade(m._revs) == "spin", "gas held from the start: wheelspin")
@@ -1268,6 +1312,10 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_car.global_position += Vector3(right.x, 0.0, right.y) * 12.0
 	_driven(0.1, 1.0)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "POZA PASEM", "off the strip again")
+	_ok(_car.nitro_owned and is_equal_approx(_car.nitro_charge, 0.4),
+			"E22: the drag leaves owned nitro at the event's charge")
+	_car.nitro_owned = false
+	_car.nitro_charge = 0.4
 	_tune("the nitro run")
 	placed0 = _placed
 	_hud.abort_pressed.emit()
@@ -1321,6 +1369,29 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	var again := dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	_ok(m.idle() and m._rng.state == dice.state and m.call_in == again, "the dice: after a night whose call came by the clock, the next call is drawn twice (%.0f s)" % m.call_in)
+	finished.clear()
+	for how: String in ["false", "off"]:
+		for expired: bool in [false, true]:
+			_jump("stage")
+			m.pot = 100
+			money = _wallet.money
+			var jobs := _wallet.kinds.count("meet_drag")
+			if how == "false":
+				_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
+				_frames(0.1)
+			else:
+				_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 0.0)
+				_car.global_position += Vector3(right.x, 0.0, right.y) * 12.0
+				_driven(0.1, 1.0)
+			_ok(m.stage == Meet.Stage.RESULT, "%s: the result card is up" % how)
+			if expired:
+				_frames(Meet.RESULT_LIFE + 0.1)
+			else:
+				_hud.press(1)
+			_ok(m.idle() and m.ended_result == Activity.Result.NONE and finished.is_empty(),
+					"%s after %s leaves Darek's chapter open" % ["expiry" if expired else "KONIEC", how])
+			_ok(_wallet.money == money and _wallet.kinds.count("meet_drag") == jobs and m.pot == 100,
+					"%s after %s pays nothing and leaves the pot untouched" % ["expiry" if expired else "KONIEC", how])
 	_ok(_hud.broadcast == 0, "no press went unowned in the whole play")
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])

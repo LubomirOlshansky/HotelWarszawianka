@@ -79,6 +79,12 @@ static var DECLINE_MAX: float = Pacer.num("calls", "decline_max")
 
 var context := FREE
 var clock := 0.0
+## Seconds the player has really driven this session (hud.gd feeds it while the car moves), and the
+## quiet that follows from it: build 20 plan v3 ("early texts unreadable while dodging"): the host,
+## the city's chatter and flavour toasts keep quiet for NEW_PLAYER_S s of driving, so the first
+## steering is not read over. A quest's own lines and first10's guidance are not covered.
+var driven := 0.0
+const NEW_PLAYER_S := 30.0
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
 var shown := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
 var deferred := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
@@ -106,6 +112,11 @@ static func context_of(quest: bool, chase: bool, focus: bool) -> int:
 	if chase:
 		return CHASE
 	return QUEST if quest else FREE
+
+
+## True until the player has driven NEW_PLAYER_S s this session.
+func new_player_quiet() -> bool:
+	return driven < NEW_PLAYER_S
 
 
 ## Moves the clock and sets the context (hud.gd, each frame).

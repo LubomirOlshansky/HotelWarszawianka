@@ -1,0 +1,15 @@
+# Public but not for search engines: the link is shared by hand.
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+# Packs are named by their content (model_tracker.py), so a pack URL never changes what it holds.
+/glb/*
+  Cache-Control: public, max-age=31536000, immutable
+# The list and the page are checked on every visit (a stale list pointed into new packs).
+/data.json
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache

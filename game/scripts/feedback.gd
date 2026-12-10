@@ -10,6 +10,8 @@ extends Control
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 signal closed
 
@@ -38,11 +40,15 @@ var _card: PanelContainer
 var _lead: Label
 var _note: Label
 var _last_send_ms := -1000000
-var _built := false
+var _built_lang := ""
+var _sent_text := ""
 
 
 ## The JSON body Formspree gets. `email` stays out when it is empty (Formspree then has no reply-to).
-static func payload(message: String, email: String, where_: String, lang: String, build: String, device: String) -> Dictionary:
+## `look` (fix 3a, 2026-12-10): the quality level drawn, the frame rate and the GPU slug
+## (`look()`), added as their own keys and at the end of `device`; {} adds nothing.
+static func payload(message: String, email: String, where_: String, lang: String, build: String, device: String,
+		look := {}) -> Dictionary:
 	var d := {
 		"message": message.strip_edges().left(MESSAGE_MAX),
 		"_subject": "Around Warsaw: in-game feedback",
@@ -52,6 +58,15 @@ static func payload(message: String, email: String, where_: String, lang: String
 		"where": where_,
 		"language": lang,
 	}
+	var said: PackedStringArray = []
+	for k: String in ["quality", "fps", "gpu"]:
+		if look.has(k):
+			d[k] = look[k]
+			said.append("%s %s" % [k, str(look[k])])
+	# The site's Worker (site/forms.js) keeps only the fields it knows (build, device, where, ...):
+	# the look rides in `device` too, so it reaches the author before the Worker learns the new keys.
+	if not said.is_empty():
+		d["device"] = "%s · %s" % [device, " · ".join(said)]
 	var mail := email.strip_edges().left(EMAIL_MAX)
 	if mail != "":
 		d["email"] = mail
@@ -110,9 +125,12 @@ func _px(points: float) -> int:
 	return UiKit.px(points, pt)
 
 
-## Builds the card (once) and shows it over the settings panel.
+## Astra bug hunt 2026-12-07 C18: a reused card opens with the current language's labels.
 func open() -> void:
-	if not _built:
+	if _built_lang != Lang.code:
+		for child: Node in get_children():
+			remove_child(child)
+			child.queue_free()
 		_build()
 	_text.text = ""
 	_status.text = ""
@@ -136,11 +154,15 @@ func _hide_keyboard() -> void:
 		_text.release_focus()
 	if _email != null:
 		_email.release_focus()
-	DisplayServer.virtual_keyboard_hide()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
 
 
 ## The keyboard's height in viewport units (0 on desktop and when it is down).
 func _keyboard_height() -> float:
+	# Desktop and headless have no on-screen keyboard (and warn when asked about one).
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return 0.0
 	var kb := float(DisplayServer.virtual_keyboard_get_height())
 	if kb <= 0.0:
 		return 0.0
@@ -149,7 +171,7 @@ func _keyboard_height() -> float:
 
 
 func _process(_delta: float) -> void:
-	if visible and _built:
+	if visible and _built_lang != "":
 		_layout()
 
 
@@ -182,7 +204,7 @@ func _layout() -> void:
 
 
 func _build() -> void:
-	_built = true
+	_built_lang = Lang.code
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
@@ -285,7 +307,7 @@ func send() -> void:
 	if reason != "":
 		_status.text = reason_words(reason)
 		return
-	var body := JSON.stringify(payload(_text.text, _email.text, where, Lang.code, _build_name(), _device()))
+	var body := JSON.stringify(payload(_text.text, _email.text, where, Lang.code, _build_name(), _device(), look()))
 	var err := _http.request(FORM_URL, PackedStringArray(["Content-Type: application/json", "Accept: application/json"]),
 			HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -293,6 +315,7 @@ func send() -> void:
 		_status.text = reason_words("fail")
 		return
 	_last_send_ms = Time.get_ticks_msec()
+	_sent_text = _text.text
 	_hide_keyboard()
 	_send.disabled = true
 	_status.text = reason_words("sending")
@@ -302,15 +325,27 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, _body: Packed
 	_send.disabled = false
 	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
 		_status.text = reason_words("ok")
-		_text.text = ""
+		# Astra bug hunt 2026-12-07 C19: keep any draft edited after the POST began.
+		if _text.text == _sent_text:
+			_text.clear()
 	else:
 		push_warning("feedback.gd: post failed (result %d, http %d)" % [result, code])
 		_last_send_ms = -1000000  # a failed post may be tried again at once
 		_status.text = reason_words("fail")
 
 
+## The whole build name, "0.1 (20, 839dfd2)" (play_stats.gd build_name, the export's stamp); it
+## was project.godot's version alone ("0.1") before fix 3a.
 static func _build_name() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return PlayStats.build_name()
+
+
+## The level drawn (Tiers.level, set by main.gd _set_quality), the frames per second now and the GPU.
+static func look() -> Dictionary:
+	var lv := Tiers.level
+	return {"quality": Tiers.NAMES[lv] if lv >= 0 and lv < Tiers.NAMES.size() else str(lv),
+			"fps": roundi(Engine.get_frames_per_second()),
+			"gpu": PlayStats.gpu_slug(RenderingServer.get_video_adapter_name())}
 
 
 static func _device() -> String:

@@ -116,6 +116,10 @@ func _check_quiet_driving() -> void:
 		problems.append("G16: an ambient bubble was dropped at 30 km/h")
 	hud.set_speed(40)
 	hud.ambient_toast("a", "a")
+	if hud._toast.text == "a":
+		problems.append("build 20 v3: a flavour toast showed in the new player's first driving seconds")
+	hud.messages.driven = hud.messages.NEW_PLAYER_S  # past the new-player quiet (messages.gd)
+	hud.ambient_toast("a", "a")
 	hud._toast_left = 0.0
 	hud.ambient_toast("b", "b")
 	if hud._toast.text != "a":
@@ -344,6 +348,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
+	_check_strip(hud, tag)
 	# The longest call the map gives (the longest hospital name), Polish over English as in missions.gd.
 	var call_pl := "Ranny rowerzysta: Aleksandra Krywulta. Wystarczy auto albo helikopter.\nSzpital: Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego · czas 3:40"
 	var call_en := "A cyclist is hurt: the car or the helicopter will do. Get them to the hospital in 3:40."
@@ -623,7 +628,7 @@ func _check_screen(screen: Vector2i) -> int:
 	notes_wallet.intro["qdone_tajny"] = 1
 	notes_wallet.napkin["kino"] = 20261030
 	hud.settings_panel.notebook_napkin = nap
-	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium ostry", "master": 1.0, "music": 0.5,
+	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
 	var panel: Control = hud.settings_panel
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
@@ -1150,15 +1155,22 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"]]
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		await process_frame
 		got.clear()
 		var why: Array = ["Nie teraz", "Not now"] if c[2] == "refused" else []
 		fm.can_teleport = func() -> Array: return why
-		var want: Vector2 = fm.to_map(mid)
-		touch.call(0, mid, true)
+		var at := mid
+		if c[2] == "car":
+			fm.show_span(200.0)
+			var button: Button = fm._car_btn
+			at = button.get_global_rect().get_center()
+			if not button.visible or not fm.on_map(fm.to_map(at)):
+				problems.append("%s hold C07: MY CAR is not over a teleportable spot" % where)
+		var want: Vector2 = fm.to_map(at)
+		touch.call(0, at, true)
 		if c[2] == "drag":
 			var d := InputEventScreenDrag.new()
 			d.index = 0
@@ -1177,7 +1189,7 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 				for k in rs:
 					if k != "note" and (rs[k] as Rect2).intersects(rs["note"]):
 						problems.append("%s hold: the note and %s overlap" % [where, k])
-		touch.call(0, mid, false)
+		touch.call(0, at, false)
 		touch.call(1, mid, false)
 		var want_n := 1 if c[2] == "held" else 0
 		if got.size() != want_n:
@@ -1610,6 +1622,80 @@ func _check_finger_hint(hud: CanvasLayer, bubbles: Control, tag: String) -> void
 	hud.clear_all()
 
 
+## The slider loop (tester 2026-12-05): a thumb that lands on an end of the hinted steering strip
+## steers that way at once (before, the strip centred under the thumb and steered zero); one that
+## lands off the hint still starts at zero; the knob shows at rest and grows when pressed.
+func _check_strip(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	for lefty in [false, true]:
+		hud.clear_all()
+		hud.set_left_handed(lefty)
+		hud.set_scheme(1)
+		hud.set_arrows_layout(false)
+		var side := "left-handed" if lefty else "right-handed"
+		var o: Vector2 = hud.call("_strip_hint_centre")
+		for dir in [-1.0, 1.0]:
+			hud.release_all()
+			var at := o + Vector2(dir * 44.0 * pt, 0.0)
+			var ev := InputEventScreenTouch.new()
+			ev.index = 0
+			ev.pressed = true
+			ev.position = at
+			hud.call("_input", ev)
+			var sx: float = (hud.get("stick") as Vector2).x
+			if signf(sx) != dir or absf(sx) < 0.9:
+				problems.append("%s strip (%s): a thumb on the hint's %s arrow steers %.2f, not full that way" % [tag, side, "left" if dir < 0 else "right", sx])
+			ev.pressed = false
+			hud.call("_input", ev)
+		# Off the hint (higher up the screen), the strip still centres under the thumb.
+		var off := o + Vector2(0.0, -80.0 * pt)
+		var ev2 := InputEventScreenTouch.new()
+		ev2.index = 0
+		ev2.pressed = true
+		ev2.position = off
+		hud.call("_input", ev2)
+		if hud.call("_on_strip_hint", off) or absf((hud.get("stick") as Vector2).x) > 0.001:
+			problems.append("%s strip (%s): a thumb off the hint does not start at zero" % [tag, side])
+		ev2.pressed = false
+		hud.call("_input", ev2)
+	# The controls plan PR 2: a right thumb that just misses GAZ (on open road beside it) keeps the
+	# steering thumb steering; two fingers that really spread still make a pinch.
+	hud.set_left_handed(false)
+	hud.release_all()
+	var o: Vector2 = hud.call("_strip_hint_centre")
+	var start := o + Vector2(0.0, -80.0 * pt)
+	_press(hud, 0, start, true)
+	var miss: Vector2 = hud.call("_gas_centre") + Vector2(0.0, -(float(hud.GAS_REACH) + 12.0) * pt)
+	_press(hud, 1, miss, true)
+	_slide(hud, 0, start + Vector2(30.0 * pt, 0.0))
+	if int(hud.get("_stick_index")) != 0 or (hud.get("stick") as Vector2).x < 0.5:
+		problems.append("%s strip: a thumb that just missed GAZ took the steering away (stick %s)" % [tag, hud.get("stick")])
+	_press(hud, 1, miss, false)
+	_press(hud, 0, start, false)
+	var a := Vector2((hud.get("_screen") as Vector2).x * 0.3, o.y - 120.0 * pt)
+	_press(hud, 0, a, true)
+	_press(hud, 1, a + Vector2(40.0 * pt, -30.0 * pt), true)
+	_slide(hud, 1, a + Vector2(90.0 * pt, -60.0 * pt))
+	if int(hud.get("_stick_index")) != -1:
+		problems.append("%s strip: two fingers spreading on open screen did not make a pinch" % tag)
+	hud.release_all()
+	var r0: float = hud.strip_knob_r(0.0)
+	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
+	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
+		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+
+
+func _press(hud: CanvasLayer, i: int, at: Vector2, down: bool) -> void:
+	hud.call("_input", _touch(i, at, down))
+
+
+func _slide(hud: CanvasLayer, i: int, at: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = i
+	ev.position = at
+	hud.call("_input", ev)
+
+
 ## F 2026-11-13: the arrows layout (a Settings choice; the slider is the default since 2026-11-14). In both hands' layouts: the two arrows, GAZ
 ## and HAMULEC are touch targets of 44 pt or more, inside the safe area, apart from each other and
 ## in the HUD's no-go rects, the left arrow left of the right one; a finger down on an arrow steers
@@ -2001,8 +2087,13 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")
 	fm.call("_process", 0.016)
-	if fm.hints.coach != "" or fm.hints.seen.size() != 3 or not fm.hints.dirty:
+	if fm.hints.coach != "map_hold":
+		problems.append("%s: C24: a short tap completes the hold-to-teleport coach" % where)
+	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
+	fm.call("_process", fm.HOLD_S)
+	if fm.visible or fm.hints.coach != "" or fm.hints.seen.size() != 3 or not fm.hints.dirty:
 		problems.append("%s: a hold did not end the coach marks (%s, seen %s)" % [where, fm.hints.coach, fm.hints.seen])
+	fm.open(fm.car, fm.car_yaw)
 	fm.call("_process", 0.016)
 	if fm.rects().has("coach"):
 		problems.append("%s: a coach mark shows again once all three were seen" % where)

@@ -114,6 +114,37 @@ func _init() -> void:
 	_expect(shown == 1.0, "ghost_gate: open behind a block (%.2f)" % shown)
 	var none := Roofs.new()
 	_expect(fc.ghost_gate(none, basis, car, false, true, dt) == 1.0, "--ghost-debug keeps it open")
+
+	# F 2026-12-07 ("the windows when the car is behind a building"). A deck the roof grid doesn't
+	# hold (Trasa Łazienkowska over the street under it): the window opens on main.gd's `_deck_hid`.
+	var fd := FollowCamera.new()
+	for i in 60:
+		shown = fd.ghost_gate(none, basis, car, false, false, dt, true)
+	_expect(shown == 1.0, "ghost_gate: open under a deck the roof grid doesn't hold (%.2f)" % shown)
+	_expect(main.contains("dt, _deck_hid, peek)"), "main.gd gives the gate the deck and the forward peek")
+	# The forward peek: the car in plain sight drives north (away from the camera) towards a block
+	# that hides the street 12 m ahead (from 4 m to 10 m north of the car, 12 m tall): the window
+	# opens; without the peek it stays shut.
+	var fp := FollowCamera.new()
+	roofs.blocks = [[Rect2(-20.0, -8.0, 50.0, 6.0), 12.0]]
+	_expect(not FollowCamera.covered(roofs, points, back), "the block ahead doesn't hide the car itself")
+	var peek := car + FollowCamera.peek_target(Vector3(0.0, 0.0, -30.0), false)
+	for i in 60:
+		shown = fp.ghost_gate(roofs, basis, car, false, false, dt, false, peek)
+	_expect(shown == 1.0, "ghost_gate: open when the street ahead is hidden (%.2f)" % shown)
+	var fq := FollowCamera.new()
+	for i in 60:
+		shown = fq.ghost_gate(roofs, basis, car, false, false, dt, false, car)
+	_expect(shown == 0.0, "ghost_gate: shut there with no peek (a standing car) (%.2f)" % shown)
+	_expect(FollowCamera.peek_target(Vector3(0.0, 0.0, -1.0), false) == Vector3.ZERO, "no peek when crawling")
+	_expect(FollowCamera.peek_target(Vector3(30.0, 0.0, 0.0), true) == Vector3.ZERO, "no peek for the helicopter")
+	var far := FollowCamera.peek_target(Vector3(60.0, -3.0, 0.0), false)
+	_expect(is_equal_approx(far.length(), FollowCamera.PEEK_MAX) and far.x > 0.0 and far.y == 0.0, "the peek runs along the travel, on the ground, PEEK_MAX at speed")
+	# The window itself stretches to the peek (ghost.gdshaderinc), and main.gd hands every ghosted
+	# material the peek.
+	var inc := FileAccess.get_file_as_string("res://shaders/ghost.gdshaderinc")
+	_expect(inc.contains("mix(car_view.xy, peek_view.xy, ghost_along(view_xy))") and inc.contains("mix(occluder.xy, peek_view.zw, ghost_along(view_xy))"), "ghost.gdshaderinc sweeps the window and its near-side test to the peek")
+	_expect(main.contains("m.set_shader_parameter(\"peek_view\", peek_view)"), "main.gd sets the peek on the ghosted materials")
 	none.free()
 	roofs.free()
 

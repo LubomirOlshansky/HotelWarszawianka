@@ -315,8 +315,11 @@ function layout() {
   const ios = document.getElementById("ios"), android = document.getElementById("android");
   if (MODE === "card") {
     parts.mark = mark(W / 2, H * 0.135, W * 0.8, W * 0.165);
-    parts.tag = line("STAY TUNED", W / 2, H * 0.668, W * 0.085, "#7ff6ff");
-    parts.tag.textContent = "STAY TUNED";
+    // ?tag=JOIN%20EARLY%20ACCESS swaps the call line (render.mjs --tag=); long lines shrink to fit
+    const tagText = P.get("tag") || "STAY TUNED";
+    const tagFs = W * Math.min(0.085, 1.0 / tagText.length);
+    parts.tag = line(tagText, W / 2, H * 0.668, tagFs, "#7ff6ff");
+    parts.tag.textContent = tagText;
     parts.sub = line("Drive, fly and discover the real Warsaw", W / 2, H * 0.348, W * 0.037, "#7ff6ff", 600);
     parts.sub.setAttribute("letter-spacing", 0); parts.sub.textContent = "Drive, fly and discover the real Warsaw";
     const bw = 380, bh = 124, gap = 34, y = H * 0.69;
@@ -345,7 +348,7 @@ function frame(t) {
   parts.sub.setAttribute("opacity", k(0.25, 0.45));
   const kt = k(0.45, 0.7);
   parts.tag.setAttribute("opacity", kt);
-  parts.tag.setAttribute("letter-spacing", (W * 0.085) * (0.06 + 0.3 * (1 - kt)));
+  parts.tag.setAttribute("letter-spacing", parseFloat(parts.tag.getAttribute("font-size")) * (0.06 + 0.3 * (1 - kt)));
   for (const id of ["ios", "android"]) {
     const b = document.getElementById(id), kb = k(id === "ios" ? 0.7 : 0.8, id === "ios" ? 0.95 : 1.05);
     b.style.opacity = kb; b.style.transform = `translateY(${(1 - kb) * 40}px)`;

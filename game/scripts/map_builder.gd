@@ -184,6 +184,11 @@ var _grounds_size := Vector2i.ZERO
 const GROUNDS_PX := 2.0
 var _water_file := ""
 var _water_size := Vector2i.ZERO
+## 2026-12-05: the natural banks' runs (beaches, green banks: no wall, the car drives in) and their
+## boxes grown by 8 m, kept for the prebuilt game too (index.json's `shore` is the builder's alone):
+## natural_bank, beach_spot.
+@export_storage var _natural_runs: Array[PackedVector2Array] = []
+@export_storage var _natural_boxes: Array[Rect2] = []
 ## Loop 10a: the surface map's shore distance (its R channel: a quarter metre per step inside
 ## water, 0 on dry land), one byte per texel, kept on the CPU for the car's water test
 ## (`shore_distance`); stored zstd-packed so the prebuilt city carries it too (the export
@@ -230,6 +235,8 @@ var _drape_bias := -1.0
 var _layer := 0.0
 var _axis := Vector2.ZERO
 var _axis_origin := Vector2.ZERO
+## The street.y of a strip's centre line, taken off its UV2 (the ballast's, `_strip`).
+var _across0 := 0.0
 var _uv2 := Vector2.ZERO
 ## Bridge decks (tools/bake_roads.py): pieces with a height every few metres, one per
 ## bridge road, footway, tram track or railway, in groups (one structure each). Each
@@ -376,6 +383,9 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var cars := soft_cars_data()
 	if not cars.is_empty():
 		set_meta(&"soft_cars", cars)
+	# ADR-0036: the whole city's street-lamp heads for the wet streaks.
+	if not _wet_lamps.is_empty():
+		set_meta(&"wet_lamps", _wet_lamps)
 	return data
 
 
@@ -455,8 +465,19 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_freeze_heights()
 	_ground_normals()
 	_global_shore = _find_shore_lines()
+	_natural_runs.clear()
+	_natural_boxes.clear()
+	for line in _global_shore:
+		if int(line[2]) != 0:
+			_natural_runs.append(line[0])
+			_natural_boxes.append(_poly_box(line[0]).grow(8.0))
 	_index_raised()
 	_make_shared()
+	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
+	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
+	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
+	# streamer's worker builds a sector (check_worker_build: the worker's build of s_-3_0 hung without it).
+	GpuQuirks.lite()
 	_build_edge_walls()
 	var edge: Node3D = MapEdge.build(self)
 	if edge != null:
@@ -730,17 +751,90 @@ func _freeze_heights() -> void:
 	if not _plat_ready:
 		_index_platforms()
 	# Last: the seams read the levels through `_drive_level`, every store above frozen first.
+	var t0 := Time.get_ticks_msec()
 	if _seam_cells.is_empty():
-		var t0 := Time.get_ticks_msec()
 		_make_seams()
 		print("map: %d seams between level pieces in %d ms (TD-31)" % [_seams.size() / 12, Time.get_ticks_msec() - t0])
+	# After the seams (a version-2 index has its seams and no lids: they are added to them here).
+	if _lid_from < 0:
+		_make_lids()
+		print("map: %d lid quads over tunnel mouths (TD-31 PR 4)" % [_seams.size() / 12 - _lid_from])
 	heights_version = HEIGHTS_VERSION
+
+
+## TD-31 PR 4: a portal lid (`_portal_lid`, the square's surface over a tunnel's inner apron, where the
+## height field holds the open mouth at the road's height) is a level too: a car on Plac Zamkowy over
+## the W-Z's east mouth fell 11 m through the drawn lid to the tunnel's floor (check_walk's portal
+## probe). Kept with the seams (height only, never drawn here, never a collider): `_drive_level` takes
+## it within the car's step (a car down in the tunnel, 11 m under it, never does), `ground_height` as
+## the ground. After the seams, so the seams never read it.
+func _make_lids() -> void:
+	_lid_from = _seams.size() / 12
+	for lid: Array in _portal_lid_list():
+		var rows := _portal_lid_rows(lid[0], lid[1], lid[2], lid[3], lid[4], lid[5], lid[7], true)
+		for i in rows.size() - 1:
+			for j in rows[i].size() - 1:
+				var q: Array[Vector3] = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]
+				_add_seam([Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z), Vector2(q[3].x, q[3].z)],
+						[q[0].y, q[1].y, q[2].y, q[3].y])
+
+
+## The first lid quad in `_seams` (every quad from it on is a lid's).
+@export_storage var _lid_from := -1
+
+
+## TD-31 PR 4: the highest portal lid at (x, z), or -INF: the ground of the square over a tunnel's
+## mouth, where the height field holds the open mouth at the road's height.
+func lid_height(x: float, z: float) -> float:
+	if _lid_from < 0 or _seam_cells.is_empty():
+		return -INF
+	var best := -INF
+	var p := Vector2(x, z)
+	for id: int in _seam_cells.get(Vector2i(floori(x / SEAM_CELL), floori(z / SEAM_CELL)), PackedInt32Array()):
+		if id < _lid_from:
+			continue
+		var o := id * 12
+		var c0 := Vector2(_seams[o], _seams[o + 1])
+		var c2 := Vector2(_seams[o + 6], _seams[o + 7])
+		var h := _tri_height(p, c0, Vector2(_seams[o + 3], _seams[o + 4]), c2, _seams[o + 2], _seams[o + 5], _seams[o + 8])
+		if is_nan(h):
+			h = _tri_height(p, c0, c2, Vector2(_seams[o + 9], _seams[o + 10]), _seams[o + 2], _seams[o + 8], _seams[o + 11])
+		if not is_nan(h) and h > best:
+			best = h
+	return best
+
+
+## TD-31 PR 4: the boxes of the portal lids, one a lid (pedestrians.gd tests its footways against them).
+func lid_boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _lid_from < 0:
+		return out
+	for id in range(_lid_from, _seams.size() / 12):
+		var o := id * 12
+		var box := Rect2(Vector2(_seams[o], _seams[o + 1]), Vector2.ZERO)
+		for k in [3, 6, 9]:
+			box = box.expand(Vector2(_seams[o + k], _seams[o + k + 1]))
+		var merged := false
+		for j in out.size():
+			if out[j].grow(1.0).intersects(box):
+				out[j] = out[j].merge(box)
+				merged = true
+				break
+		if not merged:
+			out.append(box)
+	return out
+
+
+## TD-31 PR 4: the street level at (x, z) for someone on the ground (a walker on an untagged footway):
+## the terrain, or a portal lid over it (the W-Z's mouths under Plac Zamkowy and Mariensztat).
+func street_height(x: float, z: float) -> float:
+	return maxf(terrain_height(x, z), lid_height(x, z))
 
 
 ## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
 ## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
 ## still drives; the bake and check_map_data's stamps keep the shipped one current.
-const HEIGHTS_VERSION := 2
+const HEIGHTS_VERSION := 3
 @export_storage var heights_version := 0
 
 
@@ -987,10 +1081,14 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		var cars := soft_cars_data()
 		if not cars.is_empty():
 			root.set_meta(&"soft_cars", cars)
+		# ADR-0036: and its street-lamp heads, for the wet streaks (wet_streaks.gd).
+		if not _wet_lamps.is_empty():
+			root.set_meta(&"wet_lamps", _wet_lamps)
 	if merge and not _cancelled():
 		_merge_roofs()
 	_merge = true
 	_solids.clear()
+	_wet_lamps = PackedFloat32Array()
 	_powisle_segs.clear()
 	_nowy_segs.clear()
 	data = whole
@@ -1256,6 +1354,13 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 			_roof_z0 = o.end.y - ceilf((o.end.y - bounds.position.y) / ROOF_CELL - 1e-4) * ROOF_CELL
 		if o.position.x <= bounds.position.x + 0.05 and o.end.x < bounds.end.x:
 			_roof_x0 = o.end.x - ceilf((o.end.x - bounds.position.x) / ROOF_CELL - 1e-4) * ROOF_CELL
+	# North-east corner (2026-12-03): once the corner is grafted and `outside` is empty, the map keeps
+	# the anchor the outline gave it (centrum.json "roof_anchor", written by tools/graft_corner.py), so
+	# every roof cell of the old map stays where it was.
+	var anchor: Array = data.get("roof_anchor", [])
+	if anchor.size() == 2:
+		_roof_x0 = float(anchor[0])
+		_roof_z0 = float(anchor[1])
 	_roof_nx = ceili((bounds.end.x - _roof_x0) / ROOF_CELL)
 	_roof_nz = ceili((bounds.end.y - _roof_z0) / ROOF_CELL)
 	_roof.resize(_roof_nx * _roof_nz)
@@ -1575,7 +1680,7 @@ func _fill_height(x: float, z: float) -> float:
 	# (Żelazna by the cross-city tunnel's west mouth, F 2026-11-16).
 	if _over_tunnel(x, z):
 		return h
-	var land := _landing_blend(x, z)
+	var land := _landing_blend(x, z, _deep_floor(x, z, h))
 	if land <= 0.0:
 		return h
 	var g := _grid_height(x, z)
@@ -1586,9 +1691,10 @@ func _fill_height(x: float, z: float) -> float:
 		# Blending out of a landing's ring: no step at its edge (check_drape).
 		c.x = lerpf(h, c.x, land)
 	if c.y < 1.5:
-		# Within half a metre of the grid the floor is left to it (the areas laid on the grid's
-		# own triangles poked under a shallow cut's edge: check_drape).
-		return h if g - c.x < 0.5 else minf(h, c.x)
+		# On the floor the tracks' smooth floor wins even within half a metre of the grid (railway
+		# step 1, 2026-12-06: the grid's 0.5 m ripples every 10 m under Ochota's tracks were ridden
+		# as a wobble). It used to be left to the grid there for check_drape's areas; see ADR-0020.
+		return minf(h, c.x)
 	if h > g + 0.05:
 		return h
 	# By a bridge over the cut the bank never digs under the grid: its abutment stands on the
@@ -1694,7 +1800,10 @@ func _index_cut_decks() -> void:
 		var hs: PackedFloat32Array = d["h"]
 		for k: int in [0, pts.size() - 1]:
 			if hs.size() == pts.size() and absf(hs[k] - _grid_height(pts[k].x, pts[k].y)) < 2.0:
-				_cut_landings.append(Vector3(pts[k].x, pts[k].y, maxf(float(d["l"]), float(d["r"])) + 4.0))
+				# A footbridge's landing (negative radius) never holds the tracks' floor up
+				# (`_fill_height`); a street's may: the street there covers the line.
+				var foot := 1.0 if str(d.get("k", "")) != "path" else -1.0
+				_cut_landings.append(Vector3(pts[k].x, pts[k].y, foot * (maxf(float(d["l"]), float(d["r"])) + 4.0)))
 		for i in pts.size() - 1:
 			var a := pts[i]
 			var b := pts[i + 1]
@@ -1707,6 +1816,17 @@ func _index_cut_decks() -> void:
 					_cut_deck_cells[Vector2i(cx, cz)] = list
 
 
+## Whether (x, z) is on the cutting's floor (rail_cut.gd kind 1) more than LANDING_OVER_FLOOR
+## under `h`: the tracks' own bed, which no apron or landing raises.
+func _deep_floor(x: float, z: float, h: float) -> bool:
+	var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
+	return c.y >= 0.5 and c.y < 1.5 and h - c.x > LANDING_OVER_FLOOR
+
+
+## The cutting's floor this far under the ground is the tracks' own bed (`_deep_floor`).
+const LANDING_OVER_FLOOR := 2.5
+
+
 ## Where a deck over the cut box lands on the ground (an end within 2 m of the grid): the ground
 ## round it keeps its height, cut or not (the car rolls off the deck there).
 @export_storage var _cut_landings := PackedVector3Array()
@@ -1716,12 +1836,14 @@ func _index_cut_decks() -> void:
 const LANDING_BLEND := 6.0
 
 
-func _landing_blend(x: float, z: float) -> float:
+func _landing_blend(x: float, z: float, deep := false) -> float:
 	var t := 1.0
 	for e in _cut_landings:
-		var r := e.z + LANDING_BLEND
+		if deep and e.z < 0.0:
+			continue  # a footbridge's landing, on the tracks' floor (railway step 1, Ochota)
+		var r := absf(e.z) + LANDING_BLEND
 		if absf(x - e.x) < r and absf(z - e.y) < r:
-			t = minf(t, clampf((Vector2(x - e.x, z - e.y).length() - e.z) / LANDING_BLEND, 0.0, 1.0))
+			t = minf(t, clampf((Vector2(x - e.x, z - e.y).length() - absf(e.z)) / LANDING_BLEND, 0.0, 1.0))
 	return t
 
 
@@ -2209,6 +2331,37 @@ func nearest_dry(x: float, z: float) -> Vector2:
 	return best
 
 
+## 2026-12-05: where the tow puts a car back on the natural bank it drove in from when no lane is
+## near (a wide beach: Poniatówka's lane is 230 m off through the trees): BEACH_BACK m inland of
+## `dry` (where it last stood on dry land), away from `wet` (where it sank), facing inland;
+## [position, yaw], or [] when `dry` is not by a natural bank or that is not dry ground inside the
+## map (then the caller takes the nearest junction).
+const BEACH_BACK := 8.0
+func beach_spot(dry: Vector3, wet: Vector3) -> Array:
+	var d := Vector2(dry.x - wet.x, dry.z - wet.z)
+	if dry == Vector3.INF or d.length() < 0.1 or not natural_bank(Vector2(dry.x, dry.z), BEACH_BACK):
+		return []
+	d = d.normalized()
+	for back in [BEACH_BACK, BEACH_BACK * 0.5, 0.0]:
+		var p: Vector2 = Vector2(dry.x, dry.z) + d * back
+		if in_map(p, -6.0) and shore_distance(p.x, p.y) == 0.0 and not in_water(p.x, p.y, dry.y):
+			return [Vector3(p.x, drive_height(p.x, p.y, dry.y), p.y), atan2(-d.x, -d.y)]
+	return []
+
+
+## 2026-12-05: whether (x, z) is within `reach` m of a natural bank's run (a beach or a green
+## bank: no stone, no wall; the car drives in there on purpose). check_water.gd's part 1 and 4.
+func natural_bank(p: Vector2, reach := 8.0) -> bool:
+	for k in _natural_runs.size():
+		if not _natural_boxes[k].grow(maxf(reach - 8.0, 0.0)).has_point(p):
+			continue
+		var poly := _natural_runs[k]
+		for i in poly.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, poly[i], poly[i + 1]).distance_to(p) <= reach:
+				return true
+	return false
+
+
 ## Heights of the deck pieces whose corridor holds the point (usually none). With `feet`, also
 ## whether each one is on a ramp's foot there (G6: `_index_deck_feet`), in the same order.
 func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
@@ -2332,7 +2485,11 @@ func _deck_centre(g: int, p: Vector2) -> Vector2:
 	return out
 
 
-func deck_height(g: int, x: float, z: float) -> float:
+## The height of deck group g's piece nearest (x, z) (the terrain for g < 0). TD-31 PR 4: `lanes`
+## reads only the group's road and tram pieces, as a lane does (lane_graph `surface`): a group can
+## hold a footway at another level, and Andersa's viaduct lanes read the path under it, 6.5 m down
+## (check_walk LEVEL). Every piece if the group has no road or tram piece near.
+func deck_height(g: int, x: float, z: float, lanes := false) -> float:
 	if g < 0:
 		return terrain_height(x, z)
 	if _deck_cells.is_empty():
@@ -2347,6 +2504,8 @@ func deck_height(g: int, x: float, z: float) -> float:
 			for dx in range(-1, 2):
 				for code: int in _deck_cells.get(Vector3i(cell.x + dx, cell.y + dz, g), PackedInt32Array()):
 					var d: Dictionary = _decks[code >> 12]
+					if lanes and not _lane_piece(d):
+						continue
 					var k := code & 4095
 					var pts: PackedVector2Array = d["pts"]
 					var a := pts[k]
@@ -2360,13 +2519,21 @@ func deck_height(g: int, x: float, z: float) -> float:
 		if best < INF:
 			return h
 		for d in _decks:
-			if int(d["g"]) == g:
+			if int(d["g"]) == g and (not lanes or _lane_piece(d)):
 				var hit := _deck_hit(d, p)
 				if hit.y < best:
 					best = hit.y
 					h = hit.x
+		if lanes and best == INF:
+			return deck_height(g, x, z)
 		return h
 	return h
+
+
+## A deck piece traffic drives on: a road's or a tram's (not a footway's or a railway's).
+static func _lane_piece(d: Dictionary) -> bool:
+	var k := str(d.get("k", "road"))
+	return k == "road" or k == "tram"
 
 
 ## GAMEPLAY_PLAN 3.5 (deck_hides): the camera ray's heights over the car tested for a deck (from
@@ -2983,6 +3150,13 @@ const GRID_HOLD := [
 	[Vector2(-1176.1, 10.4), 13.6], [Vector2(-1166.1, 10.4), 13.6], [Vector2(-1156.1, 10.4), 13.65],
 	[Vector2(-1186.1, 20.4), 13.8], [Vector2(-1176.1, 20.4), 14.0], [Vector2(-1166.1, 20.4), 14.0],
 	[Vector2(-1156.1, 20.4), 13.9], [Vector2(-1146.1, 20.4), 13.8], [Vector2(-1146.1, 30.4), 14.5],
+	# Wybrzeże Gdańskie where main's map used to end (z -2045.6; the north-east area, PR #1319,
+	# F 2026-12-05 "fix the step first"): the 10 m grid's river-bank nodes 5 m east of the
+	# carriageway's edge (-17.7 and -16.7 m) pulled the drawn ground under the road's east half
+	# up to 0.87 m below its profile (wybrzeze_gdanskie_m646_m2038 at -14.74, check_walk HOLE
+	# -33 -102). Held at the road's level; the bank starts at the next nodes east, as it does
+	# north and south of here.
+	[Vector2(-636.1, -2039.6), -14.75], [Vector2(-636.1, -2049.6), -14.75],
 ]
 
 
@@ -3414,6 +3588,7 @@ const PORTAL_MOUTH := 4.8
 
 func _build_portals(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
+	var lids := _portal_lid_list()
 	for f: Dictionary in data.get("tunnels", {}).get("frames", []):
 		var c := Vector2(float(f["c"][0]), float(f["c"][1]))
 		if Landmarks.mk_covers(c, 1.0):
@@ -3442,8 +3617,107 @@ func _build_portals(st) -> void:
 		var b := head - d * 0.5 + side * (w * 0.5 + 1.2)
 		_solid(&"portal", [Vector3(a.x, y + PORTAL_MOUTH, a.y), Vector3(b.x, y + PORTAL_MOUTH, b.y), Vector3(b.x, top + 1.6, b.y),
 				Vector3(a.x, y + PORTAL_MOUTH, a.y), Vector3(b.x, top + 1.6, b.y), Vector3(a.x, top + 1.6, a.y)])
+		for lid: Array in lids:
+			if (lid[6] as Vector2).distance_to(c) < 0.01:
+				_portal_wings(st, lid, c, d, side, w, y, top, basis)
+				_lid_walls(st, lid)
 	_wislostrada_portal(st)
 	_uv2 = Vector2.ZERO
+
+
+## TD-31 PR 4: a lid (a level now) runs on past the headwall's ends over the cut's banks (the apron's
+## taper, 1.8 m a side at the W-Z): a wing wall each side, from the mouth's top up past the lid, solid, so
+## a car on the square stops at it instead of dropping 5-11 m into the cut beside the headwall.
+func _portal_wings(st, lid: Array, c: Vector2, d: Vector2, side: Vector2, w: float, y: float, top: float, basis: Basis) -> void:
+	var o: Vector2 = lid[0]
+	var u: Vector2 = lid[1]
+	var n := Vector2(-u.y, u.x)
+	var inner := float(lid[2])
+	var lat0 := (c - o).dot(n)
+	for sgn: float in [-1.0, 1.0]:
+		var reach := float(lid[3]) if (side * sgn).dot(n) > 0.0 else float(lid[4])
+		var from := w * 0.5 + 1.2
+		var to := reach + absf(lat0) + 0.3
+		if to <= from + 0.05:
+			continue
+		var high := top
+		var k := 0.0
+		while k <= 1.0:
+			var lat := lat0 + (side * sgn).dot(n) * lerpf(from, to, k)
+			high = maxf(high, _lid_point(o, u, n, inner, lat, float(lid[3]), float(lid[4]), float(lid[5]), float(lid[7])).y)
+			k += 0.25
+		high += 1.0
+		# Like the headwall, from the mouth's top up: the lanes run on under it beside the mouth.
+		var low := y + PORTAL_MOUTH
+		var mid := c + d * 0.5 + side * sgn * (from + to) * 0.5
+		_box_oriented(st, Vector3(mid.x, (low + high) * 0.5, mid.y), basis, Vector3(to - from, high - low, 1.0), PORTAL_CONCRETE)
+		var a := c + side * sgn * from
+		var b := c + side * sgn * to
+		_solid(&"portal", [Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, high + 0.6, b.y),
+				Vector3(a.x, low, a.y), Vector3(b.x, high + 0.6, b.y), Vector3(a.x, high + 0.6, a.y)])
+
+
+## TD-31 PR 4: a parapet on every metre of a lid's back and sides that stands over LID_LEDGE above the
+## ground past it (the cut road beside the Trasa Łazienkowska's mouths, the dip behind a short tunnel's
+## lid), up to PARAPET_UP over the lid, drawn in the headwall's concrete and solid: a car on the lid meets
+## a wall there, not a drop.
+const LID_LEDGE := 1.0
+const PARAPET_UP := 0.9
+const PARAPET_CLEAR := 3.0  ## m: a lid edge higher than this over the ground has a road's clearance under it
+
+
+func _lid_walls(st, lid: Array) -> void:
+	var o: Vector2 = lid[0]
+	var u: Vector2 = lid[1]
+	var n := Vector2(-u.y, u.x)
+	var inner := float(lid[2])
+	var left := float(lid[3])
+	var right := float(lid[4])
+	var top := float(lid[5])
+	var mouth := float(lid[7])
+	var edges: Array = []  # [start, end, outward] in (along, lat)
+	edges.append([Vector2(-LID_PAST, -right), Vector2(-LID_PAST, left), -u])
+	edges.append([Vector2(-LID_PAST, left), Vector2(inner, left), n])
+	edges.append([Vector2(-LID_PAST, -right), Vector2(inner, -right), -n])
+	for e: Array in edges:
+		var e0: Vector2 = e[0]
+		var e1: Vector2 = e[1]
+		var out: Vector2 = e[2]
+		var steps := maxi(1, ceili(e0.distance_to(e1) / LID_STEP))
+		var prev := Vector3.ZERO
+		var prev_lo := 0.0
+		var prev_ledge := false
+		for k in steps + 1:
+			var al_lat := e0.lerp(e1, float(k) / steps)
+			var q := _lid_point(o, u, n, al_lat.x, al_lat.y, left, right, top, mouth)
+			var past := Vector2(q.x, q.z) + out * 0.3
+			var ground := terrain_height(past.x, past.y)
+			var surface := q.y + LID_UNDER
+			var ledge := surface - ground > LID_LEDGE
+			# Down to the ground where it stands low; over a road in the cut (the lid there is at least
+			# the mouth's height up) only a fascia, so the traffic under it passes; never down into the
+			# tunnel's or the cut's clearance.
+			var lo := ground - 0.2 if surface - ground <= PARAPET_CLEAR else surface - 0.6
+			lo = maxf(lo, mouth - 0.6)
+			if k > 0 and (ledge or prev_ledge):
+				# One run along the edge, its top and foot following the lid (no steps between metres).
+				var a := Vector2(prev.x, prev.z) - out * 0.15
+				var b := Vector2(q.x, q.z) - out * 0.15
+				var ha := prev.y + LID_UNDER + PARAPET_UP
+				var hb := surface + PARAPET_UP
+				var t := out * 0.15
+				var nrm := Vector3(out.x, 0.0, out.y)
+				_quad(st, Vector3(a.x + t.x, prev_lo, a.y + t.y), Vector3(b.x + t.x, lo, b.y + t.y), Vector3(b.x + t.x, hb, b.y + t.y),
+						Vector3(a.x + t.x, ha, a.y + t.y), nrm, PORTAL_CONCRETE)
+				_quad(st, Vector3(b.x - t.x, lo, b.y - t.y), Vector3(a.x - t.x, prev_lo, a.y - t.y), Vector3(a.x - t.x, ha, a.y - t.y),
+						Vector3(b.x - t.x, hb, b.y - t.y), -nrm, PORTAL_CONCRETE)
+				_quad(st, Vector3(a.x - t.x, ha, a.y - t.y), Vector3(a.x + t.x, ha, a.y + t.y), Vector3(b.x + t.x, hb, b.y + t.y),
+						Vector3(b.x - t.x, hb, b.y - t.y), Vector3.UP, PORTAL_CONCRETE.lightened(0.08))
+				_solid(&"portal", [Vector3(a.x, prev_lo, a.y), Vector3(b.x, lo, b.y), Vector3(b.x, hb + 0.6, b.y),
+						Vector3(a.x, prev_lo, a.y), Vector3(b.x, hb + 0.6, b.y), Vector3(a.x, ha + 0.6, a.y)])
+			prev = q
+			prev_lo = lo
+			prev_ledge = ledge
 
 
 ## The Wisłostrada tunnel's north mouth by the University Library (F, 2026-11-20, the street photos):
@@ -3539,17 +3813,28 @@ func _wislostrada_portal(st) -> void:
 const LID_UNDER := 0.06
 const LID_STEP := 1.0
 const LID_PAST := 5.0  ## m, the lid reaches this far inside past the apron's start (its slope, the grid's dip)
+const LID_BLEND := 3.0  ## m, the lid's back and sides come down to the ground past them over this
 
 
 func _build_portal_lids(st) -> void:
-	if _t_h.is_empty() or _aprons.is_empty():
-		return
 	var keep_layer := _layer
+	for lid: Array in _portal_lid_list():
+		var c: Vector2 = lid[6]
+		if _in_sector and not _near.grow(30.0).has_point(c):
+			continue
+		_portal_lid(st, lid[0], lid[1], lid[2], lid[3], lid[4], lid[5], lid[7])
+	_layer = keep_layer
+
+
+## Every portal lid: [o, u, inner, left, right, top, frame centre, the mouth's top] (the W-Z's under Plac Zamkowy and
+## any other mouth with an inner apron; not the Wisłostrada's north mouth or Wiadukt Markiewicza's).
+func _portal_lid_list() -> Array:
+	var out := []
+	if _t_h.is_empty() or _aprons.is_empty():
+		return out
 	for f: Dictionary in data.get("tunnels", {}).get("frames", []):
 		var c := Vector2(float(f["c"][0]), float(f["c"][1]))
 		if Landmarks.mk_covers(c, 1.0) or c.distance_to(PORTAL_WISLA_AT) < 12.0:
-			continue
-		if _in_sector and not _near.grow(30.0).has_point(c):
 			continue
 		for a: PackedFloat32Array in _aprons:
 			var o := Vector2(a[0], a[1])
@@ -3557,16 +3842,15 @@ func _build_portal_lids(st) -> void:
 			var inner := a[8]
 			if inner < 1.0 or (o + u * inner).distance_to(c) > 1.0:
 				continue
-			_portal_lid(st, o, u, inner, a[6] + APRON_TAPER, a[7] + APRON_TAPER, float(f["top"]))
-	_layer = keep_layer
+			out.append([o, u, inner, a[6] + APRON_TAPER, a[7] + APRON_TAPER, float(f["top"]), c, float(f["y"]) + PORTAL_MOUTH])
+	return out
 
 
 ## One lid over apron start `o`, outward `u`: from LID_PAST inside the start to under the headwall
 ## (0.5 m inside the mouth), `left` / `right` across (the apron's left is +n, as terrain_height's).
 ## Never under `top`, the ground over the mouth (the frame's): the 10 m grid itself dips over the
 ## mouth (its cells reach the open cut in front), so the square's own surface there sags too.
-func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float) -> void:
-	var n := Vector2(-u.y, u.x)
+func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float, mouth: float) -> void:
 	var mid := o + u * inner * 0.5
 	var col: Color = COL["pavement"]  # bare ground round it is the pavement grey (ground.gdshader PAVEMENT)
 	_layer = L_GROUND
@@ -3578,28 +3862,61 @@ func _portal_lid(st, o: Vector2, u: Vector2, inner: float, left: float, right: f
 			_layer = L_PLAZA if k == "plaza" else (L_WATER if k == "water" else L_GREEN)
 			if k == "plaza":
 				break
-	var along0 := -LID_PAST
-	var along1 := inner - 0.5
-	var steps_a := maxi(1, ceili((along1 - along0) / LID_STEP))
-	var steps_l := maxi(1, ceili((left + right) / LID_STEP))
-	var pts: Array[PackedVector3Array] = []
-	for i in steps_a + 1:
-		var row := PackedVector3Array()
-		var al := lerpf(along0, along1, float(i) / steps_a)
-		for j in steps_l + 1:
-			var lat := lerpf(-right, left, float(j) / steps_l)
-			var p := o + u * al + n * lat
-			var h := maxf(minf(_grid_height(p.x, p.y), _fill_height(p.x, p.y)), top) - LID_UNDER
-			row.append(Vector3(p.x, h, p.y))
-		pts.append(row)
-	for i in steps_a:
-		for j in steps_l:
+	var pts := _portal_lid_rows(o, u, inner, left, right, top, mouth)
+	for i in pts.size() - 1:
+		for j in pts[i].size() - 1:
 			var p00 := pts[i][j]
 			var p01 := pts[i][j + 1]
 			var p10 := pts[i + 1][j]
 			var p11 := pts[i + 1][j + 1]
 			_lid_tri(st, p00, p10, p11, col)
 			_lid_tri(st, p00, p11, p01, col)
+
+
+## The lid's points, LID_STEP apart (rows along `u`, from LID_PAST inside the apron's start to under
+## the headwall, or `to_mouth` on to its solid front face at the mouth): what it draws and, TD-31 PR 4,
+## the level a car on the square drives at (`_make_lids`, up to the headwall's collider).
+func _portal_lid_rows(o: Vector2, u: Vector2, inner: float, left: float, right: float, top: float,
+		mouth: float, to_mouth := false) -> Array[PackedVector3Array]:
+	var n := Vector2(-u.y, u.x)
+	var along0 := -LID_PAST
+	var along1 := inner - 0.5
+	var steps_a := maxi(1, ceili((along1 - along0) / LID_STEP))
+	var steps_l := maxi(1, ceili((left + right) / LID_STEP))
+	var pts: Array[PackedVector3Array] = []
+	for i in steps_a + 2:
+		if i == steps_a + 1 and not to_mouth:
+			break
+		# The drawn lid's rows, and for the level one more at the headwall's solid face (the same
+		# triangles under it, so the car rides on what is drawn).
+		var al := lerpf(along0, along1, float(i) / steps_a) if i <= steps_a else inner
+		var row := PackedVector3Array()
+		for j in steps_l + 1:
+			row.append(_lid_point(o, u, n, al, lerpf(-right, left, float(j) / steps_l), left, right, top, mouth))
+		pts.append(row)
+	return pts
+
+
+## One lid point. TD-31 PR 4: the back and the sides come down to the ground past them over LID_BLEND
+## (the grid dips round a mouth: the flat lid stood 2-7 m over it there, a ledge to drive and walk off
+## once it became a level), but never under the mouth's top: the apron's road and its lanes run under the
+## lid's whole width, and their traffic must never reach it. Where that leaves an edge standing over the
+## cut, `_lid_walls` puts a parapet on it.
+func _lid_point(o: Vector2, u: Vector2, n: Vector2, al: float, lat: float, left: float, right: float,
+		top: float, mouth: float) -> Vector3:
+	var p := o + u * al + n * lat
+	var h := maxf(minf(_grid_height(p.x, p.y), _fill_height(p.x, p.y)), top)
+	var b := o + u * (-LID_PAST - 0.3) + n * lat
+	h = lerpf(maxf(terrain_height(b.x, b.y), mouth), h, smoothstep(0.0, LID_BLEND, al + LID_PAST))
+	var to_left := left - lat
+	var to_right := lat + right
+	var edge := o + u * al + n * ((left + 0.3) if to_left < to_right else -(right + 0.3))
+	h = lerpf(maxf(terrain_height(edge.x, edge.y), mouth), h, smoothstep(0.0, LID_BLEND, minf(to_left, to_right)))
+	# Never under the drawn ground at the point itself: the blend aims at the ground past the edge,
+	# and where the ground rises towards the edge (the Kopernik tunnel's mouths on Wybrzeże
+	# Kościuszkowskie) the lid sank up to 0.19 m under the grass it meets (check_drape).
+	h = maxf(h, _drawn_height(p.x, p.y))
+	return Vector3(p.x, h - LID_UNDER, p.y)
 
 
 ## A lid triangle in the flat layers' vertex format (_emit_draped's: no bias, the layer id, the
@@ -4339,11 +4656,43 @@ const WIRE_COL := Color("#2a2c2f")
 
 
 func _build_catenary(st) -> void:
-	var rails: Array = Trains.service_rails(data.get("rails", []))
-	if rails.is_empty():
+	var plan := catenary_plan()
+	if plan.is_empty():
 		return
 	_uv2 = Vector2(0.5, -1.0)
+	for w: Array in plan["wires"]:
+		var p0: Vector2 = w[0]
+		var p1: Vector2 = w[1]
+		if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+			continue  # the sector holding the piece's middle draws it
+		var y0 := float(w[2]) + CATENARY_H
+		var y1 := float(w[3]) + CATENARY_H
+		var wn: Vector2 = w[4] * 0.05
+		_quad(st, Vector3(p0.x - wn.x, y0, p0.y - wn.y), Vector3(p1.x - wn.x, y1, p1.y - wn.y),
+				Vector3(p1.x + wn.x, y1, p1.y + wn.y), Vector3(p0.x + wn.x, y0, p0.y + wn.y), Vector3.UP, WIRE_COL)
+	for row: Array in plan["gantries"]:
+		_gantry(st, row)
+	for m: Array in plan["masts"]:
+		var p: Vector2 = m[0]
+		if not _in_sector or _sector_rect.has_point(p):
+			_mast(st, p, m[1], m[2], m[3])
+	_uv2 = Vector2.ZERO
+
+
+## Where the catenary goes (railway rework step 0, 2026-12-06: one answer for the builder and
+## check_rail_network): {"wires": [[p0, p1, y0, y1, normal]] (rails' heights, pieces of up to 10 m),
+## "gantries": [row] (a row is [[p, normal, dir, rails' y]] across side-by-side tracks: a portal
+## with a leg MAST_OUT beyond each outer track), "masts": [[p, out, dir, y]] (a lone track's mast,
+## its foot at p + out * MAST_OUT)}. Empty without rails.
+func catenary_plan() -> Dictionary:
+	var rails: Array = Trains.service_rails(data.get("rails", []))
+	if rails.is_empty():
+		return {}
+	var wires: Array = []
+	var gantries: Array = []
+	var masts: Array = []
 	var crossings := {}
+	var plats := _mast_platforms()
 	# Every track's segments in 8 m cells, to find a neighbouring track beside a mast.
 	var grid := {}
 	for r in rails:
@@ -4371,12 +4720,8 @@ func _build_catenary(st) -> void:
 				var p0 := a.lerp(b, float(k) / pieces)
 				var p1 := a.lerp(b, float(k + 1) / pieces)
 				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
-					continue  # the sector holding the piece's middle draws it
-				var y0 := deck_height(dk, p0.x, p0.y) + CATENARY_H
-				var y1 := deck_height(dk, p1.x, p1.y) + CATENARY_H
-				var w := n * 0.05
-				_quad(st, Vector3(p0.x - w.x, y0, p0.y - w.y), Vector3(p1.x - w.x, y1, p1.y - w.y),
-						Vector3(p1.x + w.x, y1, p1.y + w.y), Vector3(p0.x + w.x, y0, p0.y + w.y), Vector3.UP, WIRE_COL)
+					continue  # only the sector that draws it asks its heights
+				wires.append([p0, p1, deck_height(dk, p0.x, p0.y), deck_height(dk, p1.x, p1.y), n])
 			# Masts where the segment crosses a grid line across it.
 			var axis := 0 if absf(d.x) >= absf(d.y) else 1
 			var u0 := a[axis]
@@ -4400,20 +4745,130 @@ func _build_catenary(st) -> void:
 		list.sort_custom(func(l: Array, r: Array) -> bool: return (l[0] as Vector2)[along] < (r[0] as Vector2)[along])
 		var row: Array = []
 		for k in list.size() + 1:
-			if k < list.size() and (row.is_empty() or (list[k][0] as Vector2).distance_to(row[row.size() - 1][0]) < GANTRY_GAP):
+			if k < list.size() and (row.is_empty() or _same_row(row[row.size() - 1][0], list[k][0], plats)):
 				row.append(list[k])
 				continue
 			if row.size() >= 2:
-				_gantry(st, row)
+				if _place_gantry(row, plats):
+					gantries.append(row)
 			elif row.size() == 1:
 				var p: Vector2 = row[0][0]
 				var n: Vector2 = row[0][1]
-				if not _in_sector or _sector_rect.has_point(p):
-					var free := [not _track_near(grid, p + n * 4.5, 2.5), not _track_near(grid, p - n * 4.5, 2.5)]
-					if free[0] or free[1]:
-						_mast(st, p, n * (1.0 if free[0] else -1.0), row[0][2], row[0][3])
+				var y: float = row[0][3]
+				for side: float in [1.0, -1.0]:
+					if _track_near(grid, p + n * side * 4.5, 2.5):
+						continue
+					var reach := _mast_reach(p, n * side, y, plats)
+					if reach > 0.0:
+						masts.append([p, n * side * (reach / MAST_OUT), row[0][2], y])
+						break
 			row = [] if k >= list.size() else [list[k]]
-	_uv2 = Vector2.ZERO
+	return {"wires": wires, "gantries": gantries, "masts": masts}
+
+
+## Railway step 1 (Ochota, 2026-12-06): no mast stands on a platform or under a deck. Two tracks
+## either side of an island platform share one portal over it (real stations do), a leg that
+## would stand on a side platform steps out past its back edge (up to MAST_REACH_MAX), and a mast
+## or portal whose foot is under a deck over the line (a street slab, the hall) is not built: the
+## wire hangs from the deck there. check_rail_network MAST counts what is left.
+const PLATFORM_SPAN := 16.0
+const GANTRY_SLIDE := 20.0
+const MAST_REACH_MAX := 9.0
+
+
+## Platform outlines (OSM areas) for the mast rules; the yard's island platforms come from `_yard`.
+func _mast_platforms() -> Array[PackedVector2Array]:
+	var whole: Dictionary = index_data if _in_sector and index_data.has("platforms") else data
+	var out: Array[PackedVector2Array] = []
+	for pl in whole.get("platforms", []):
+		var q := PackedVector2Array()
+		var f: Array = pl["p"]
+		for i in range(0, f.size() - 1, 2):
+			q.append(Vector2(f[i], f[i + 1]))
+		if q.size() >= 3:
+			out.append(q)
+	return out
+
+
+func _on_platform(p: Vector2, plats: Array[PackedVector2Array]) -> bool:
+	if _yard != null and not is_nan(_yard.base_at(p)):
+		return true
+	for pl in plats:
+		if Geometry2D.is_point_in_polygon(p, pl):
+			return true
+	return false
+
+
+## A deck over the line low enough to hold the wire (its top within the mast's height).
+func _under_deck(p: Vector2, y: float) -> bool:
+	for top: float in _decks_at(p.x, p.y):
+		if top > y + 1.0 and top < y + CATENARY_H + 3.0:
+			return true
+	return false
+
+
+## Two crossings of one grid line share a portal: side by side, or either side of a platform.
+func _same_row(a: Vector2, b: Vector2, plats: Array[PackedVector2Array]) -> bool:
+	var gap := a.distance_to(b)
+	return gap < GANTRY_GAP or (gap < PLATFORM_SPAN and _on_platform((a + b) * 0.5, plats))
+
+
+## A mast's reach from its track (MAST_OUT, or past a platform's back edge), or 0 where none fits.
+func _mast_reach(p: Vector2, out: Vector2, y: float, plats: Array[PackedVector2Array]) -> float:
+	var reach := MAST_OUT
+	while _on_platform(p + out * reach, plats):
+		reach += 0.5
+		if reach > MAST_REACH_MAX:
+			return 0.0
+	if reach > MAST_OUT:
+		reach += 0.6
+	return 0.0 if _under_deck(p + out * reach, y) else reach
+
+
+## Sets a portal's legs' reach (`gantry_feet`) off the platforms; false where a leg is under a deck.
+func _place_gantry(row: Array, plats: Array[PackedVector2Array]) -> bool:
+	# Square to the tracks: the row's crossings lie on a world grid line, which runs skew across
+	# tracks that are not parallel to an axis (Ochota's ran 18 degrees off, the portals spanned
+	# 40 m on a slant). Each one slides along its own track onto the line through the row's
+	# middle crossing, square to its track (up to GANTRY_SLIDE).
+	var mid: Array = row[row.size() / 2]
+	var p0: Vector2 = mid[0]
+	var d0: Vector2 = mid[2]
+	for i in row.size():
+		var r: Array = (row[i] as Array).duplicate()
+		var dr: Vector2 = r[2]
+		var c := dr.dot(d0)
+		if absf(c) > 0.5:
+			var t := -((r[0] as Vector2) - p0).dot(d0) / c
+			if absf(t) <= GANTRY_SLIDE:
+				r[0] = (r[0] as Vector2) + dr * t
+		row[i] = r
+	row.sort_custom(func(l: Array, r: Array) -> bool: return ((l[0] as Vector2) - p0).dot(mid[1]) < ((r[0] as Vector2) - p0).dot(mid[1]))
+	var first: Vector2 = row[0][0]
+	var last: Vector2 = row[row.size() - 1][0]
+	var across := (last - first).normalized()
+	var y := -INF
+	for r: Array in row:
+		y = maxf(y, float(r[3]))
+	if first.distance_to(last) < 1.0:
+		return false
+	var r0 := _mast_reach(first, -across, y, plats)
+	var r1 := _mast_reach(last, across, y, plats)
+	if r0 <= 0.0 or r1 <= 0.0:
+		return false
+	(row[0] as Array).append(r0)
+	(row[row.size() - 1] as Array).append(r1)
+	return true
+
+
+## A gantry row's two legs (x, z): MAST_OUT beyond its outer tracks (`_gantry`).
+static func gantry_feet(row: Array) -> Array[Vector2]:
+	var first: Vector2 = row[0][0]
+	var last: Vector2 = row[row.size() - 1][0]
+	var across := (last - first).normalized()
+	var r0: float = row[0][4] if (row[0] as Array).size() > 4 else MAST_OUT
+	var r1: float = row[row.size() - 1][4] if (row[row.size() - 1] as Array).size() > 4 else MAST_OUT
+	return [first - across * r0, last + across * r1]
 
 
 ## Tracks this close where they cross a grid line share a portal.
@@ -4701,8 +5156,9 @@ func _gantry(st, row: Array) -> void:
 	var y := -INF
 	for r: Array in row:
 		y = maxf(y, float(r[3]))
-	var a := first - across * MAST_OUT
-	var b := last + across * MAST_OUT
+	var legs := gantry_feet(row)
+	var a := legs[0]
+	var b := legs[1]
 	var span := a.distance_to(b)
 	var d: Vector2 = row[0][2]
 	var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
@@ -4750,13 +5206,15 @@ func _track_near(grid: Dictionary, p: Vector2, reach: float) -> bool:
 ## track at the wire's height and a stay above it.
 func _mast(st, p: Vector2, out: Vector2, d: Vector2, y: float) -> void:
 	var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
+	# `out` is MAST_OUT long's multiple: longer where the foot steps past a platform (_mast_reach).
+	var reach := out.length() * MAST_OUT
 	var foot := p + out * MAST_OUT
 	_box_oriented(st, Vector3(foot.x, y + MAST_H * 0.5 - 0.3, foot.y), basis, Vector3(0.32, MAST_H + 0.6, 0.32), MAST_COL)
 	var arm := basis.rotated(Vector3.UP, 0.0)
 	var mid := p + out * MAST_OUT * 0.5
 	var sideways := Basis(Vector3.UP, atan2(-out.x, -out.y))
-	_box_oriented(st, Vector3(mid.x, y + CATENARY_H + 0.35, mid.y), sideways, Vector3(0.12, 0.12, MAST_OUT + 0.4), MAST_COL.darkened(0.15))
-	_box_oriented(st, Vector3(mid.x, y + CATENARY_H + 1.2, mid.y), sideways, Vector3(0.08, 0.08, MAST_OUT + 0.2), MAST_COL.darkened(0.15))
+	_box_oriented(st, Vector3(mid.x, y + CATENARY_H + 0.35, mid.y), sideways, Vector3(0.12, 0.12, reach + 0.4), MAST_COL.darkened(0.15))
+	_box_oriented(st, Vector3(mid.x, y + CATENARY_H + 1.2, mid.y), sideways, Vector3(0.08, 0.08, reach + 0.2), MAST_COL.darkened(0.15))
 	_box_oriented(st, Vector3(p.x, y + CATENARY_H + 0.2, p.y), arm, Vector3(0.06, 0.4, 0.06), WIRE_COL)
 
 
@@ -6875,7 +7333,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(_drape_bias, _layer))
 		var local := Vector2(v.x, v.z) - _axis_origin
-		st.set_uv2(Vector2(local.dot(axis), axis.cross(local)))
+		st.set_uv2(Vector2(local.dot(axis), axis.cross(local) - _across0))
 		st.add_vertex(v)
 	return noted
 
@@ -7078,6 +7536,10 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 			continue
 		var dir := d.normalized()
 		_axis = dir
+		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
+		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
+		# pixel read as dashes).
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST else 0.0
 		if extend:
 			a -= dir * hw
 			b += dir * hw
@@ -7104,6 +7566,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 					Vector3(q.x - side.x, y, q.y - side.y), Vector3(p.x - side.x, y, p.y - side.y), Vector3.UP, col)
 		_on_grid = false
 	_axis = Vector2.ZERO
+	_across0 = 0.0
 
 
 # --- layers -------------------------------------------------------------------
@@ -9771,8 +10234,8 @@ var _shore_fountains := 0
 ## Loop 3b-2: the runs of the water's edge (see above), and the natural ones drawn: a wet band
 ## and a damper one inland from the waterline (sand or earth, by what the bank is), and a
 ## 1-px foam line on the water (not where a sandbar meets the bank). Built runs get the stone
-## later (_build_shore_stone). The collider is the same on both (_build_shore): on a natural
-## bank the car stops at the foam, on the wet sand.
+## later (_build_shore_stone). Only the built runs get a collider (_build_shore): a natural bank
+## has none, so the car drives off the wet sand into the water, sinks and is towed out.
 func _build_banks(st) -> void:
 	_shore_lines.clear()
 	if _in_sector:
@@ -9849,9 +10312,15 @@ func _build_shore_stone(st) -> void:
 			_shore_lines.size() - _shore_baked - _shore_fountains, _shore_fountains, length / 1000.0, natural / 1000.0])
 
 
-## The colliders along the runs _build_shore_stone found.
+## The colliders along the runs _build_shore_stone found: the built ones (the stone, the gaps by
+## the decks, the fountains) only. A natural bank (a beach, a green one) gets none since 2026-12-05
+## (F: "I want the car to be able to drown and then appear again"): it stood at the foam with
+## nothing drawn, an invisible wall on the sand; the water itself stops the car now (car.gd
+## `splashed`, main.gd's tow; verify step `beach`).
 func _build_shore() -> void:
 	for line in _shore_lines:
+		if int(line[2]) != 0:
+			continue
 		var poly: PackedVector2Array = line[0]
 		for i in poly.size() - 1:
 			var a := poly[i]
@@ -9864,10 +10333,8 @@ func _build_shore() -> void:
 				var g1 := terrain_height(p1.x, p1.y)
 				var h0 := _shore_wall_top(p0, g0)
 				var h1 := _shore_wall_top(p1, g1)
-				# Step 4: a natural bank draws only its wet bands and foam: the water is the drawing.
 				_solid(&"struct_wall", [Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, g1 - 1.0, p1.y), Vector3(p1.x, h1, p1.y),
-						Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, h1, p1.y), Vector3(p0.x, h0, p0.y)],
-						R2_WATER if int(line[2]) != 0 else {})
+						Vector3(p0.x, g0 - 1.0, p0.y), Vector3(p1.x, h1, p1.y), Vector3(p0.x, h0, p0.y)])
 
 
 ## Which side of a run the water is on: +1 left (the side Vector2(-d.y, d.x) points to), -1
@@ -12268,6 +12735,9 @@ func _make_shared() -> void:
 	_shared["lantern"] = _mark_head(lantern.commit())
 	_shared["candelabra"] = _mdm_candelabra_mesh()
 	_shared["kp_lamp"] = _mark_glow(_kp_lamp_mesh(), [LAMP_HEAD], [KP_GLASS, KP_GOLD])
+	_shared["bent_arm"] = _bent_arm_lamp_mesh()
+	_shared["single_pendant"] = _pendant_lamp_mesh(false)
+	_shared["double_pendant"] = _pendant_lamp_mesh(true)
 	var fixture := ShaderMaterial.new()
 	fixture.shader = load("res://shaders/fixture.gdshader")
 	_shared["fixture"] = fixture
@@ -12801,8 +13271,8 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 		var up := Vector3(0.0, 0.9, 0.0)
 		var faces := PackedVector3Array()
 		for i in 8:
-			var a := t * _mdm_fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
-			var b := t * _mdm_fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
+			var a := t * _fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
+			var b := t * _fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
 			faces.append_array([a, b, b + up, a, b + up, a + up])
 		_solid(&"landmark", faces)
 	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], spots, empty, colours):
@@ -12815,16 +13285,16 @@ func _mdm_candelabra_mesh() -> ArrayMesh:
 	var stone := Color("#a59b88")
 	var iron := Color("#34483f")
 	var o := Vector3.ZERO
-	_mdm_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
-	_mdm_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
-	_mdm_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
-	_mdm_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
-	_mdm_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
-	_mdm_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
-	_mdm_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
-	_mdm_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
+	_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
+	_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
+	_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
+	_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
+	_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
+	_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
+	_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
+	_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
+	_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
 	for arm in CANDELABRA_ARMS:
 		var head := _mdm_lantern_centre(arm)
 		var radial := Vector3(head.x, 0.0, head.z).normalized()
@@ -12838,31 +13308,104 @@ func _mdm_candelabra_mesh() -> ArrayMesh:
 			var up := side.cross(b - a).normalized() * 0.065
 			_quad(st, a - up, b - up, b + up, a + up, side, iron)
 			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_mdm_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
-		_mdm_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
-		_mdm_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+		_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
+		_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
 	return _mark_head(st.commit())
 
 
 func _mdm_lantern_centre(arm: int) -> Vector3:
-	return _mdm_fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
+	return _fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
 
 
-func _mdm_fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
+func _fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
 	var angle := (float(i) + 0.5) * TAU / sides
 	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
 
 
-func _mdm_fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
-		r0: float, r1: float, sides: int, col: Color, cap := false) -> void:
+func _fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
+		r0: float, r1: float, sides: int, col: Color, cap := false, stretch := 1.0) -> void:
+	var oval := Vector3(stretch, 1.0, 1.0)
 	for i in sides:
-		var a := at + _mdm_fixture_rim(i, sides, r0, y0)
-		var b := at + _mdm_fixture_rim(i + 1, sides, r0, y0)
-		var c := at + _mdm_fixture_rim(i + 1, sides, r1, y1)
-		var d := at + _mdm_fixture_rim(i, sides, r1, y1)
+		var a := at + _fixture_rim(i, sides, r0, y0) * oval
+		var b := at + _fixture_rim(i + 1, sides, r0, y0) * oval
+		var c := at + _fixture_rim(i + 1, sides, r1, y1) * oval
+		var d := at + _fixture_rim(i, sides, r1, y1) * oval
 		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), col)
 		if cap and i > 0 and i < sides - 1:
-			_tri(st, at + _mdm_fixture_rim(0, sides, r1, y1), c, d, Vector3.UP, col)
+			_tri(st, at + _fixture_rim(0, sides, r1, y1) * oval, c, d, Vector3.UP, col)
+
+
+const BENT_ARM_HEAD := Vector3(1.2, 6.78, 0.0)
+const PENDANT_HEAD := Vector3(1.2, 5.40, 0.0)
+const STYLED_LAMP_HEADS := {
+	"bent_arm": [BENT_ARM_HEAD],
+	"single_pendant": [PENDANT_HEAD],
+	"double_pendant": [PENDANT_HEAD, Vector3(-PENDANT_HEAD.x, PENDANT_HEAD.y, 0.0)],
+}
+
+
+## A slender street pole with a curved arm and an oval head.
+func _bent_arm_lamp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#30363a")
+	_fixture_course(st, Vector3.ZERO, 0.0, 0.28, 0.10, 0.076, 6, iron)
+	_fixture_course(st, Vector3.ZERO, 0.28, 6.0, 0.076, 0.045, 6, iron)
+	var arm: Array[Vector3] = [Vector3(0, 5.98, 0), Vector3(0.07, 6.34, 0),
+		Vector3(0.25, 6.60, 0), Vector3(0.53, 6.76, 0), Vector3(0.84, 6.82, 0), BENT_ARM_HEAD]
+	for i in arm.size() - 1:
+		_strand(st, arm[i], arm[i + 1], 0.081, iron)
+	_fixture_course(st, BENT_ARM_HEAD, -0.06, -0.03, 0.13, 0.16, 8, LAMP_HEAD, false, 2.0)
+	_fixture_course(st, BENT_ARM_HEAD, -0.03, 0.10, 0.16, 0.12, 8, iron, true, 2.0)
+	return _mark_head(st.commit())
+
+
+## Black cast-iron post with one or two pendants on open scroll brackets.
+func _pendant_lamp_mesh(paired: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("#242a29")
+	_fixture_course(st, Vector3.ZERO, 0.0, 0.20, 0.23, 0.22, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 0.20, 0.83, 0.22, 0.12, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 0.83, 4.97, 0.10, 0.064, 6, iron)
+	_fixture_course(st, Vector3.ZERO, 4.97, 5.16, 0.106, 0.11, 8, iron)
+	_fixture_course(st, Vector3.ZERO, 5.16, 6.05, 0.074, 0.045, 6, iron, true)
+	for side: float in ([1.0, -1.0] if paired else [1.0]):
+		var mirror := Vector3(side, 1, 1)
+		var head := PENDANT_HEAD * mirror
+		var arch: Array[Vector3] = [Vector3(0, 5.64, 0), Vector3(0.26, 5.93, 0), Vector3(0.65, 6.04, 0),
+			Vector3(1.04, 5.92, 0), Vector3(1.20, 5.71, 0), Vector3(1.20, 5.60, 0)]
+		var scroll: Array[Vector3] = [Vector3(0, 5.26, 0), Vector3(0.35, 5.31, 0), Vector3(0.61, 5.47, 0),
+			Vector3(0.65, 5.67, 0), Vector3(0.53, 5.77, 0), Vector3(0.39, 5.71, 0), Vector3(0.41, 5.60, 0)]
+		for i in arch.size() - 1:
+			_strand(st, arch[i] * mirror, arch[i + 1] * mirror, 0.062, iron)
+		for i in scroll.size() - 1:
+			_strand(st, scroll[i] * mirror, scroll[i + 1] * mirror, 0.041, iron)
+		_fixture_course(st, head, -0.22, -0.16, 0.09, 0.127, 6, iron)
+		_fixture_course(st, head, -0.16, 0.15, 0.127, 0.184, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.15, 0.26, 0.20, 0.08, 6, iron, true)
+	return _mark_head(st.commit())
+
+
+func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows: Array[Color]) -> void:
+	for kind: String in STYLED_LAMP_HEADS:
+		var spots: Array[Transform3D] = []
+		var lamp_glows: Array[Color] = []
+		for at: Vector2 in fixtures:
+			var fixture: Array = fixtures[at]
+			if fixture[1] != kind:
+				continue
+			var t := Transform3D(Basis(Vector3.UP, float(fixture[0])), Vector3(at.x, street_height(at.x, at.y), at.y))
+			spots.append(t)
+			var first: Vector3 = t * (STYLED_LAMP_HEADS[kind][0] as Vector3)
+			var glow := WARM_GLOW if _warm_at(first.x, first.z) else LED_GLOW
+			lamp_glows.append(glow)
+			for head: Vector3 in STYLED_LAMP_HEADS[kind]:
+				heads.append(Transform3D(Basis(), t * head))
+				glows.append(glow)
+		for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], lamp_glows):
+			mmi.add_to_group(SMALL_CASTERS, true)
 
 
 func _build_street_furniture() -> void:
@@ -12876,17 +13419,24 @@ func _build_street_furniture() -> void:
 	var kp: Array[Transform3D] = []
 	var kp_glows: Array[Color] = []
 	var kp_segs := _street_segments(KP_STREET)
+	var fixtures := {}
+	var styles: Array = data.get("lamp_fixtures", [])
+	for i in range(0, styles.size() - 3, 4):
+		fixtures[Vector2(styles[i], styles[i + 1])] = [styles[i + 2], styles[i + 3]]
 	var list: Array = data.get("lamps", [])
 	for i in range(0, list.size() - 1, 2):
 		var x := float(list[i])
 		var z := float(list[i + 1])
+		if fixtures.has(Vector2(x, z)):
+			continue
 		if FirstScene.on_pasaz(Vector2(x, z)):
 			continue  # first_scene.gd's Y mast stands here
 		if Landmarks.mk_covers(Vector2(x, z), 1.0):
 			continue  # Wiadukt Markiewicza is lit by its own obelisk lamps (landmarks/karowa.gd)
 		if Landmarks.jarmark_lift(Vector2(x, z)) > 0.0:
 			continue  # Jarmark Warszawski's car park: the market is lit by its strings and counters
-		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, terrain_height(x, z), z))
+		# TD-31 PR 4: on the lid over a tunnel's mouth, not 11 m down in it (a lamp on Plac Zamkowy).
+		var t := Transform3D(Basis(Vector3.UP, fposmod(x * 0.37 + z * 0.11, TAU)), Vector3(x, street_height(x, z), z))
 		var kp_dir := _kp_facing(Vector2(x, z), kp_segs)
 		if kp_dir != Vector2.ZERO:
 			# Krakowskie Przedmieście: the crozier over the carriageway.
@@ -12954,7 +13504,9 @@ func _build_street_furniture() -> void:
 		heads.append(Transform3D(Basis(), t * KP_HEAD))
 	glows.append_array(lantern_glows)
 	glows.append_array(kp_glows)
+	_place_styled_lamps(fixtures, heads, glows)
 	_place_mdm_candelabras(heads, glows)
+	_wet_lamps = _wet_lamp_records(heads, glows)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
 	for t in _av_heads:
@@ -12976,11 +13528,16 @@ func _build_street_furniture() -> void:
 	# the shape is models.gd's parked_mesh(), a small saloon like the traffic's).
 	spots = []
 	var paints: Array[Color] = []
+	var authored := {}
+	var bays: Array = data.get("parked_authored", [])
+	for i in range(0, bays.size() - 1, 2):
+		authored[Vector2(bays[i], bays[i + 1])] = true
 	list = data.get("parked", [])
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
-		if _parked_blocked(x, z) or not HouseTypes.keeps_parked(Vector2(x, z)):
+		var at := Vector2(x, z)
+		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
 		paints.append(Color(CAR_PAINT[int(list[i + 3]) % CAR_PAINT.size()]))
@@ -14144,6 +14701,24 @@ func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## ADR-0036: this build's street-lamp heads for the wet streaks (wet_streaks.gd), 7 floats each:
+## head x, y, z, the ground's height under the head, the lamp's colour r, g, b. Only the heads of
+## the tiles this build owns (the rule `_tree_multimesh` keeps), so a lamp is in one sector's list.
+## Saved on the root as the "wet_lamps" meta (the whole city's map with --monolithic).
+var _wet_lamps := PackedFloat32Array()
+
+
+func _wet_lamp_records(heads: Array[Transform3D], glows: Array[Color]) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in heads.size():
+		var o := heads[i].origin
+		if _in_sector and Vector2i(floori(o.x / INSTANCE_TILE), floori(o.z / INSTANCE_TILE)) != _sector and note_reach == 0:
+			continue
+		var c: Color = glows[i] if i < glows.size() else LED_GLOW
+		out.append_array([o.x, o.y, o.z, ground_height(o.x, o.z), c.r, c.g, c.b])
+	return out
+
+
 ## Night plan C1 (docs/changes/2026-11-29-aviation-lamps.md): every building of AVIATION_H metres
 ## or more carries steady red aviation lamps at night, as Warsaw's towers do. Their halos go in
 ## the street lamps' halo MultiMesh (`_build_lamp_halos`), so they cost no draw call.
@@ -14291,11 +14866,15 @@ func _build_landmark_signs(marks) -> void:
 		var word: String = sign[0]
 		var t := Neon.place(word, sign[1], sign[2])
 		var k: float = sign[3]
-		t.basis = Basis(t.basis.x * k, t.basis.y * k, t.basis.z)
-		t.origin = sign[1] + Vector3.UP * (t.basis.y.length() * 0.5) + (sign[2] as Vector3).normalized() * 0.4
+		var style := float(sign[5]) if sign.size() > 5 else 2.0
+		var panel := style == Neon.LANTERN_PANEL
+		var width := Neon.ROW_H * Neon.PIXEL if panel else t.basis.x.length()
+		var depth := 0.0 if panel else 0.4
+		t.basis = Basis(t.basis.x.normalized() * width * k, t.basis.y * k, t.basis.z)
+		t.origin = sign[1] + Vector3.UP * (t.basis.y.length() * 0.5) + t.basis.z * depth
 		spots.append(t)
 		colours.append(sign[4])
-		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, 2.0, 0.0))
+		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, style, 0.0))
 	var holder := Node3D.new()
 	holder.name = "LandmarkSigns"
 	_out.add_child(holder)
@@ -14895,7 +15474,6 @@ func _on_road(a: Vector2, b: Vector2, roads: Array) -> bool:
 ## Step 4: the hints `_solid` sites share (one Dictionary each, nothing made per call).
 const R2_SAME := {"same": true}
 const R2_TAPER := {"none": "taper"}
-const R2_WATER := {"none": "water"}
 const R2_DECK_GAP := {"none": "deck_gap"}
 
 
@@ -14909,8 +15487,7 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ##         the very triangles), so its plan is the drawing's;
 ##   none  invisible on purpose, and why: "pocket" (_bridge_pockets; `kind` slit, notch, bay or
 ##         fairing), "taper" (a collider-only lead-in behind a drawn wall), "join" (the V across
-##         a gap between two drawn rails' ends), "water" (a natural bank's edge: the water is
-##         the drawing), "deck_gap" (a deck piece's joined side, drawn as a 0.22 m kerb, over the
+##         a gap between two drawn rails' ends), "deck_gap" (a deck piece's joined side, drawn as a 0.22 m kerb, over the
 ##         drop to the next piece).
 ## A site with no hint is held against the drawn meshes alone (the check's plan test).
 func _solid(cls: StringName, faces: PackedVector3Array, drawn := {}) -> void:

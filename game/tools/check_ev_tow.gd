@@ -34,6 +34,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 90
@@ -696,10 +697,15 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hover(m + Vector3(2.0, 8.0, 0.0))
 	_frames(1.5)
 	_ok(t.idle() and not t.strand.is_empty(), "something else on: it does not hook on")
+	# Astra #32: Bartek's questline wired as main.gd does; a stranger's tow never writes its run mark.
+	var marks := {}
+	t.invites["tesla"] = ["Stanęło TESŁO", "The dead TESŁO"]
+	t.story_mark = func(id: String, on: bool) -> void: QuestBook.mark_run(marks, id, on)
 	_free = true
 	_frames(1.3)
 	_ok(_is(carry) and bool(t.job.get("stranger", false)) and t.strand.is_empty() and not t._strand_car.visible and t._car.visible,
 			"nothing else on: the stranger's car hooks on, with no call")
+	_ok(marks.is_empty() and t.run_story == "", "a stranger's tow wrote Bartek's run mark (%s): a close mid-tow would call back a chapter never started" % [marks])
 	_ok(_calls._held() and t.calls == 6 and _took_off == 1 and t.busy() and _director.current() == t,
 			"it is a tow like Bartek's (busy, the rescue calls held), but no call of his and no take-off")
 	_ok(t.target == EvTow.pick_charger(t.chargers, Vector2(m.x, m.z), 0.0, true), "to the nearest charger")

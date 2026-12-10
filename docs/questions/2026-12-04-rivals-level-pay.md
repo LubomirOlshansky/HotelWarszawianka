@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-04 · gameplay · Rivals level and pay** — built default: the new Race rivals setting (Luzik / Normalnie / Ostro) changes only how the rivals drive; stakes, pay and respect are the same on every level. Its numbers are defaults too: Luzik 12 % slower on top of the rematch's ease (20 % at most) with no catch-up, Ostro half the mistakes and 10 % more pull and braking (up to Mike's). F: should Ostro pay more (for example +25 % of the stake), or Luzik less?
