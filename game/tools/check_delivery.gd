@@ -11,7 +11,11 @@ extends SceneTree
 ##      each one line on the status card (40 characters at most);
 ##   4. NASTĘPNE (point_next_stand): from a delivery's door it picks the stand nearest by road,
 ##      points at it (has_target, stop_spot) and draws its route; the hud's route is cleared only
-##      by its owner.
+##      by its owner; it never points at a closed stand;
+##   5. the stands file (data/kebab_stands.json, F 2026-12-10: orders only where the city is well
+##      built): every `closed` line still matches a map stand (no stale line), every `new` stand is
+##      placed and open, a closed stand's ring is hidden, at least MIN_OPEN stands stay open and the
+##      guided first order's stand is one of them.
 ## Prints "check_delivery: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_delivery.gd [-- --verbose]
 
@@ -19,6 +23,9 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Fakes := preload("res://tools/fakes.gd")
+
+## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
+const MIN_OPEN := 20
 
 var problems: Array[String] = []
 var verbose := false
@@ -49,10 +56,22 @@ func _run() -> void:
 	var jobs: Jobs = Jobs.new()
 	jobs.graph = graph
 	jobs.map = map
-	for p: Dictionary in data.get("pois", []):
+	var rules := Jobs.stand_rules(data.get("origin", [52.234, 21.024]))
+	var closed: PackedVector2Array = rules["closed"]
+	var map_stands := PackedVector2Array()
+	var pois: Array = data.get("pois", []).duplicate()
+	pois.append_array(rules["new"])
+	var placed_map := 0
+	for p: Dictionary in pois:
+		if p.has("id") and placed_map == 0:
+			placed_map = (jobs.get("_stands") as Array).size()
 		match str(p["k"]):
 			"kebab":
-				jobs.call("_add_stand", p, null, world)
+				var q: Dictionary = p.duplicate()
+				q["open"] = not Jobs.is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
+				if not p.has("id"):
+					map_stands.append(Vector2(float(p["x"]), float(p["z"])))
+				jobs.call("_add_stand", q, null, world)
 			"address":
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
@@ -63,6 +82,7 @@ func _run() -> void:
 	summary["route"] = _check_routes(jobs, graph, stands)
 	summary["heat"] = _check_heat(jobs)
 	summary["next"] = _check_next(jobs, graph, stands)
+	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	jobs.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
@@ -179,9 +199,12 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	if i < 0:
 		return "-"
 	# The nearest by road, checked against every stand.
+	_expect(jobs.stand_open(i), "NASTĘPNE pointed at closed stand %d" % i)
 	var dist := graph.distances_from(graph.e_b[int(hit[0])], false)
 	var best := INF
 	for s: Dictionary in stands:
+		if not bool(s["open"]):
+			continue
 		best = minf(best, graph.trip(dist, int(hit[0]), float(hit[2]), int(s["edge"]), float(s["s"])))
 	var mine: float = graph.trip(dist, int(hit[0]), float(hit[2]), int(stands[i]["edge"]), float(stands[i]["s"]))
 	_expect(mine <= best + 0.5, "NASTĘPNE picked stand %d at %.0f m, the nearest is %.0f m" % [i, mine, best])
@@ -196,3 +219,27 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	jobs.call("_route_off", true)
 	_expect(hud.route.size() == 2 and hud.route_owner == "rides", "the jobs route's end wiped the ride's route")
 	return "stand %d at %.0f m by road" % [i, mine]
+
+
+## 5. The stands file against the map.
+func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2Array, placed_map: int) -> String:
+	var closed: PackedVector2Array = rules["closed"]
+	var stale := 0
+	for c in closed:
+		var near := false
+		for m in map_stands:
+			near = near or m.distance_to(c) <= Jobs.CLOSED_R
+		if not near:
+			stale += 1
+			_expect(false, "a closed line at %.0f, %.0f matches no map stand (stale line)" % [c.x, c.y])
+	var stands: Array = jobs.get("_stands")
+	var added: Array = rules["new"]
+	_expect(stands.size() == placed_map + added.size(), "%d stands placed, want %d map + %d new" % [stands.size(), placed_map, added.size()])
+	for i in stands.size():
+		var st: Dictionary = stands[i]
+		_expect((st["marker"] as Node3D).visible == bool(st["open"]), "stand %d: ring shown %s, open %s" % [i, (st["marker"] as Node3D).visible, st["open"]])
+	for i in range(stands.size() - added.size(), stands.size()):
+		_expect(jobs.stand_open(i), "new stand %d is closed" % i)
+	_expect(jobs.open_count() >= MIN_OPEN, "only %d stands open (want %d)" % [jobs.open_count(), MIN_OPEN])
+	_expect(jobs.first_stand() >= 0, "the guided first order's stand (by %s) is closed" % [Jobs.FIRST_STAND])
+	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
