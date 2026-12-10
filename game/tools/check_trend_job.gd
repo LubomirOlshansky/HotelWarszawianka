@@ -1548,6 +1548,30 @@ func _g_deska() -> void:
 		_press(0)
 	tj.arcade_done(2, 0, {})
 	_ok(_idle() and hud.card == "", "arcade_done while idle does nothing")
+	# Astra hunt A14: the OS closes the app at one game each; the match comes back at 1:1, same seed.
+	court.clear()
+	road = _deska_go()
+	_by(gr, 3.0)
+	_frame()
+	var seed0: int = court[0]["seed"]
+	(court[0]["on_game"] as Callable).call([1, 0])
+	(court[0]["on_game"] as Callable).call([1, 1])
+	_ok(wallet.keep.get(Trend.PADEL_GAMES_KEY) == [1, 1, seed0], "each open game is kept for a cold resume: %s" % [wallet.keep.get(Trend.PADEL_GAMES_KEY)])
+	court.clear()
+	tj.order["seed"] = seed0 + 7  # the new session's DESKA call draws its own seed
+	tj._start_match()
+	_ok(court.size() == 1 and court[0].get("games", []) == [1, 1] and int(court[0]["seed"]) == seed0, "back on the court at 1:1 with the same match: %s" % [court])
+	tj.arcade_done(2, 1, {})
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY), "the match's end forgets the games")
+	_press(0)
+	court.clear()
+	road = _deska_go()
+	_by(gr, 3.0)
+	_frame()
+	(court[0]["on_game"] as Callable).call([0, 1])
+	tj.arcade_done(0, 1, {"quit": true})
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY) and court.size() == 1 and not court[0].has("games"), "the ✕ abandons the match: nothing kept")
+	_frame()
 	tj.enter_padel = Callable()
 	# Every line of the rallies: play matches until each is a point won and a point lost.
 	var k := 0

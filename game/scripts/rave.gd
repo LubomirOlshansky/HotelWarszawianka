@@ -999,6 +999,7 @@ func ring(k := "") -> bool:
 		kind = "rave"
 		next_kind = "smola"
 		password = PASSWORDS[_rng.randi() % PASSWORDS.size()]
+		heard = false  # a new password nobody has aired yet (hunt A20)
 		quest_spot = night_spot
 	waiting = false
 	return super.ring()
@@ -1127,11 +1128,28 @@ func _show_door() -> void:
 	_hood.visible = true
 
 
+## Build 20 hunt A20: a walk-up or a retake makes a fresh password that never went on air, and the
+## door then asks it (gold needs all three). On boarding, with the radio now on MORDOR FM, LEKTI's
+## invite airs once with that password, so the door only asks what the player could have heard.
+func _air_password() -> void:
+	if radio == null or dialogue == null or password == "" or _mordor < 0 or int(radio.station) != _mordor:
+		return
+	var l: Array = dialogue.line("rave_lekti")
+	if l.is_empty():
+		return
+	radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password))
+	_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
+	heard = true
+	_log("LEKTI on air at boarding: password %s" % password)
+
+
 ## Mati in: the radio to MORDOR FM, the meeting point between here and the rave.
 func _board() -> void:
 	if radio != null and _mordor >= 0 and int(radio.station) != _mordor:
 		_station_before = int(radio.station)
 		radio.tune(_mordor)
+	if kind == "rave" and not heard:
+		_air_password()
 	if kind == "smola":
 		_show_door()
 		_talk_t = 2.0
@@ -1225,9 +1243,7 @@ func _enter(verdict: String) -> void:
 	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
 	var p := pay_for(verdict == "in")
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}
-	if wallet != null:
-		wallet.pay(p[0], p[1], "rave")
-	bank_result()  # paid: the chapter's result now, not when the card closes (S1-1)
+	pay_and_bank(p[0], p[1], "rave")  # paid: the chapter's result now, one write (S1-1, A03)
 	_say("door_ok" if verdict == "in" else "door_out")
 	var place: String = "Smoła" if kind == "smola" else "rave"
 	var pl := ""

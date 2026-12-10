@@ -164,6 +164,9 @@ var handoff_to: Callable
 var handoff_sync := false
 ## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
 var quiet_ring := false
+## (activity): an answered call had nothing to offer (no spot to meet found from here), so the run
+## never began; story_quests.gd `add` sets it so a chapter's owed call stays owed (Astra hunt A19).
+var offer_empty: Callable
 const RESUME_AT := Vector2(25, 40)
 ## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
@@ -635,10 +638,18 @@ func answer_now() -> bool:
 	var c := _offer_card()
 	if c.is_empty():
 		_end(call_cool)
+		_offer_was_empty()
 		return false
 	phase = Phase.OFFER
 	start()
 	return true
+
+
+## An answered call found nothing to offer: tell `offer_empty` (after `_end`, so the activity is idle).
+func _offer_was_empty() -> void:
+	_log("the call had nothing to offer from here")
+	if offer_empty.is_valid():
+		offer_empty.call(self)
 
 
 ## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
@@ -714,6 +725,7 @@ func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
 		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
+		_offer_was_empty()
 		return
 	phase = Phase.OFFER
 	_t = 0.0
@@ -895,6 +907,20 @@ func drop(by_player: bool) -> void:
 ## an app closed on the card resumed the chapter on the next launch and paid it a second time, and a
 ## won boat race or drag came back silver (Astra bug hunt 2026-12-07, S1-1, S2-1). `finish` writes
 ## the same marks again, which changes nothing.
+## The run's payout and its chapter result in ONE save (Astra hunt A03): `wallet.pay` (when `pay_it`),
+## then `bank_result` (when `bank`), the wallet's saves held between them.
+func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := true) -> void:
+	var hold := wallet != null and wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
+	if wallet != null and pay_it:
+		wallet.pay(zl, respect, kind)
+	if bank:
+		bank_result()
+	if hold:
+		wallet.release_save()
+
+
 func bank_result() -> void:
 	if run_story == "" or result == Result.NONE:
 		return
