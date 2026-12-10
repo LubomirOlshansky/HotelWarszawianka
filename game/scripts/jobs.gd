@@ -33,6 +33,7 @@ var spent_usec := 0
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const Models := preload("res://scripts/models.gd")
+const FirstSteps := preload("res://scripts/first_steps.gd")
 const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
@@ -83,6 +84,11 @@ const FIRST_ROAD := 300.0
 ## for FIRST_STUCK s after GO. By progress, not by the clock: every PROGRESS_STEP m closer starts the
 ## wait again, so a slow player driving to the door keeps it.
 const FIRST_STUCK := 45.0
+## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
+## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
+## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
+const FIRST_PULL_IN := 11.0
+const FIRST_PULL_IN_SPEED := 12.0
 const PROGRESS_STEP := 5.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
@@ -718,13 +724,14 @@ func _look_for_work() -> void:
 			_route_off(true)
 		return
 	var p := car.global_position
-	var slow: bool = car.vel.length() < PULL_IN_SPEED
+	var speed: float = car.vel.length()
+	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
 		var d := _flat(p, s["ring"])
 		if s["cool"]:
 			s["cool"] = d < 25.0
-		elif d < PULL_IN and slow:
+		elif pulls_in(d, speed, i == pinned):
 			_begin_kebab(i, _orders)
 			return
 	for st in _stations:
@@ -735,6 +742,26 @@ func _look_for_work() -> void:
 			_station = st
 			_begin_sloik(_orders)
 			return
+
+
+## A car `d` m from a stand's ring at `speed` m/s pulls in there (an order starts): within PULL_IN under
+## PULL_IN_SPEED, or for the guided first order (`first`) within FIRST_PULL_IN under FIRST_PULL_IN_SPEED.
+static func pulls_in(d: float, speed: float, first: bool) -> bool:
+	if first:
+		return d < FIRST_PULL_IN and speed < FIRST_PULL_IN_SPEED
+	return d < PULL_IN and speed < PULL_IN_SPEED
+
+
+## What an open order's card does this look (`_order_tick`): "go" (the drive starts), "drop" (the
+## guided first order goes back quietly, `drop_quiet`) or "" (it waits). Driving `far` off the stand
+## takes an ordinary order (PT-13), but the guided first one is let go: B20-6 (F 2026-12-08: "if the
+## player ignores the kebab, drives away, cancel it and go to Kebabulo's call"); before, it was
+## taken, so a player who never pressed GO was sent to a door (bug hunt 10 Dec A09). Staying parked
+## through the countdown (`expired`) still takes it: the button counts down to that. Pure: the check.
+static func order_step(first: bool, far: bool, expired: bool) -> String:
+	if far:
+		return "drop" if first else "go"
+	return "go" if expired else ""
 
 
 ## G12 part 2: the job places the ZADANIA list may name now ([{group, at (map x, z), name [pl, en],
@@ -1088,8 +1115,14 @@ func _order_tick() -> void:
 	var craft := bool(_order.get("craft", false))
 	var limit := 4.0 if autopilot else (14.0 if craft else 9.0)
 	_count_down(ceili(limit - _t), craft)
-	if _flat(car.global_position, at) > PULL_IN + 7.0 or _t > limit:
-		_go()
+	var first: bool = job == Job.KEBAB and bool(_order.get("first", false))
+	var reach := (FIRST_PULL_IN if first else PULL_IN) + 7.0
+	match order_step(first, _flat(car.global_position, at) > reach, _t > limit):
+		"go":
+			_go()
+		"drop":
+			close_card()
+			drop_quiet("drove_off")
 
 
 ## PT-13 (2026-11-02): the order goes by itself after a few seconds, so the button that will
@@ -1226,7 +1259,7 @@ func drop_quiet(reason: String) -> void:
 	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
 	first_dropped.emit(reason)
-	finish()
+	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
@@ -1305,13 +1338,35 @@ func _kebab_result() -> void:
 	var times_pl := "%s, ciepło %d%%%s" % [_clock_text(_clock), roundi(_heat * 100.0),
 			" · nowy rekord!" if record and best > 0.0 else (" · rekord %s" % _clock_text(best) if best > 0.0 else "")]
 	hud.cue("win")
-	show_card(["DOWIEZIONE · " + ("WCIĄŻ GORĄCY" if _heat >= 0.7 else ("CIEPŁY" if hot else "ZIMNY")),
-			"Delivered · " + ("still hot" if _heat >= 0.7 else ("warm" if hot else "cold"))],
+	var first := bool(_order.get("first", false))
+	var head := result_title(first, _heat)
+	show_card(head,
 			["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
-			"%s%s · %s%s" % [quote_en, times, money, race_en]],
-			PackedStringArray(["OK", "NASTĘPNE"]), 0.0, false, KEBAB_COLOUR if hot else Color("#7fb8de"))
+			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else
+			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)],
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)]],
+			result_buttons(first), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
+
+
+## The delivered kebab card's title [pl, en]: the heat, or on the guided first order the win itself.
+static func result_title(first: bool, heat: float) -> Array:
+	if first:
+		return FirstSteps.words("first_delivered")
+	var hot := heat >= 0.4
+	return ["DOWIEZIONE · " + ("WCIĄŻ GORĄCY" if heat >= 0.7 else ("CIEPŁY" if hot else "ZIMNY")),
+			"Delivered · " + ("still hot" if heat >= 0.7 else ("warm" if hot else "cold"))]
+
+
+## The delivered kebab card's buttons: OK and NASTĘPNE (the nearest stand), or on the guided first
+## order OK alone. B20-5 (F 2026-12-08): after the first delivery congratulations and the money, then
+## stop; no "take the next kebab": Kebabulo's call comes next (tajny_klient.gd AFTER_WIN).
+static func result_buttons(first: bool) -> PackedStringArray:
+	if first:
+		var ok := FirstSteps.words("first_delivered_ok")
+		return PackedStringArray(["%s|%s" % [ok[0], ok[1]]])
+	return PackedStringArray(["OK", "NASTĘPNE"])
 
 
 ## Szlak Szpili: one delivery from each of the Zagłębie's five shops pays TRAIL_ZL once.
@@ -1507,10 +1562,11 @@ func _card_pressed(index: int) -> void:
 					_station["cool"] = true
 				bubbles.hush(_stands[_order["stand"]]["node"] if job == Job.KEBAB else _station["person"])
 				courier.cancel()
-				finish()
+				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand.
-			var next := index == 1 and job == Job.KEBAB and _delivered
+			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand (not on the
+			# first delivery's card, which has none: `result_buttons`).
+			var next := index == 1 and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
 			finish()
 			if next:
 				point_next_stand()
@@ -1531,7 +1587,7 @@ func primary() -> bool:
 
 
 func secondary() -> bool:
-	if stage == Stage.ORDER or (stage == Stage.RESULT and _delivered and job == Job.KEBAB):
+	if stage == Stage.ORDER or (stage == Stage.RESULT and _delivered and job == Job.KEBAB and not bool(_order.get("first", false))):
 		_key(1)
 		return true
 	return false
@@ -1643,6 +1699,13 @@ func start_first(i: int) -> bool:
 ## Kebab orders made since the start (the guide's "order" beat).
 func orders_started() -> int:
 	return _orders
+
+
+## The guided first order (`pinned`'s, `_order["first"]`) is on now: its card up, its drive or its
+## result. First10's first win reads this, not `orders_started`: any offer counts there, and a declined
+## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
+func first_on() -> bool:
+	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
 
 
 ## The ring of stand `i` (Vector3.INF if none): the guide's pointer.

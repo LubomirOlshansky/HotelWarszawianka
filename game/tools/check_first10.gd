@@ -36,12 +36,18 @@ extends SceneTree
 ##   line for a player who sits still after START! (`first_start_step`: wait, the GO nudge,
 ##   release at FIRST_HOLD), and the stall nudge mid-race (`first_stall_due`) skips red-light
 ##   stops, the last stretch and comes at most FIRST_STALLS times;
+## - the first win (Tajny klient's fresh save): its beats and outcome on synthetic facts, then the
+##   real jobs.gd state with the real First10 on a clock (fix 2, 2026-12-10): an offer elsewhere
+##   declined still brings the lure and a "skipped" result (the call comes), an unrelated paid job
+##   is the win, the guided order on its way holds the lure, and the first paid job after a skip
+##   opens HELI and the phone;
 ## - PT-30: the Powiśle arrow's spot comes from the real districts data (it read "at" off an index);
 ## - the words (the director's, Halina's, the choice card's, the First steps', the end card's) in
 ##   Polish and English, each line at most 70 characters (a card's body at most 110), the repo's
 ##   name as README has it.
 ##   godot --headless --path game --script res://tools/check_first10.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Rivals := preload("res://scripts/rivals.gd")
@@ -52,6 +58,7 @@ const Districts := preload("res://scripts/districts.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -83,6 +90,8 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
+	_first_win_v2()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
@@ -1102,6 +1111,279 @@ func _first_win() -> void:
 	gone["delivered_t"] = 70.0
 	_expect(First10.first_win_result(gone, {"stand": 2.0}) == "skipped", "a guided order let go is no win, but the call comes")
 	_expect(First10.first_win_result(paid, {"stand": 2.0, "lure": 90.0}) == "paid", "a paid delivery wins over a lure the same tick")
+	# Fix 2 (2026-12-10): `ordered` is the guided order alone; a lure never comes after a delivery ended.
+	var offered := f.duplicate()
+	offered["offered"] = true
+	_expect(Array(First10.first_win_decide(First10.LURE_LATEST, offered, {"stand": 2.0, "finger": 4.0})) == ["lure"],
+			"an offer made elsewhere (and declined) does not hold the lure")
+	var after := f.duplicate()
+	after["delivered_t"] = 70.0
+	after["paid"] = true
+	_expect(First10.first_win_decide(First10.LURE_LATEST, after, {"stand": 2.0, "finger": 4.0}).is_empty(),
+			"no lure once a paid job ended (the win, not the lure's toast)")
 	_summary.append("first win")
 	w.free()
 	w2.free()
+	_first_win_runs()
+
+
+## Fix 2 (2026-12-10): the first win against the real Jobs (jobs.gd: its order state and getters, no
+## city) and the real First10 (`setup`, `facts`, `tick`) on a synthetic clock; only the HUD is a toy.
+## Before the fix, an offer at another stand that the player declined kept "ordered" true (jobs.gd
+## `orders_started` > 0): no lure, no result, and Kebabulo's call (tajny_klient.gd `wait_first`)
+## waited for the whole session. Also: an unrelated paid job is the win, and after a skipped win
+## the first paid job opens HELI and the phone.
+func _first_win_runs() -> void:
+	# 1. An offer at another stand, NOT NOW, drive on: the lure comes, the result is "skipped".
+	var r := _win_rig()
+	var g: First10 = r["g"]
+	var jobs: Jobs = r["jobs"]
+	var hud: ToyHud = r["hud"]
+	var w: Wallet = r["w"]
+	_expect(g.first_win and g.first_win_waits(), "a fresh save runs the first win")
+	_expect(jobs.pinned == 0, "the first stand's order is the guided one: pinned %d" % jobs.pinned)
+	_win_clock(g, 20.0)
+	_offer(jobs, 1, false)
+	_win_clock(g, 26.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "nothing while the other stand's card is up")
+	jobs.stage = Jobs.Stage.NONE  # NOT NOW (jobs.gd `_card_pressed`, then `_ended`)
+	jobs.job = Jobs.Job.NONE
+	_expect(jobs.orders_started() == 1 and not jobs.first_on(), "the old rule's trap is set: an order made, not the guided one")
+	_win_clock(g, First10.LURE_LATEST + 2.0)
+	_expect(g.fired.has("lure"), "the lure comes after a declined offer elsewhere")
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
+	# 1b. The first paid job of any kind after the skip opens them.
+	w.pay(60, 0, "sloik")
+	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
+	_win_free(r)
+	# 2. An offer elsewhere accepted and paid: the first win is "paid", with no lure.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	_win_clock(g, 20.0)
+	_offer(jobs, 1, false)
+	jobs.stage = Jobs.Stage.DELIVER  # GO!
+	_win_clock(g, First10.LURE_LATEST + 10.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "no lure while the other stand's kebab is on its way")
+	w.pay(80, 10, "kebab")
+	jobs.stage = Jobs.Stage.RESULT
+	_win_clock(g, First10.LURE_LATEST + 12.0)
+	jobs.stage = Jobs.Stage.NONE
+	jobs.job = Jobs.Job.NONE
+	_win_clock(g, First10.LURE_LATEST + 14.0)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(not g.fired.has("lure"), "no lure's toast over the win")
+	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
+	_win_free(r)
+	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	_win_clock(g, 20.0)
+	_offer(jobs, 0, true)
+	jobs.stage = Jobs.Stage.DELIVER
+	_expect(jobs.first_on(), "jobs.gd `first_on`: the guided order on its way")
+	_win_clock(g, First10.LURE_LATEST + 10.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "the guided order on its way holds the lure")
+	_win_free(r)
+	_summary.append("first win runs")
+
+
+## Build 20 plan v3 T1, the first win v2 and the "not now" path. Each part fails on the code before it:
+## - B20-4: the run starts ~40 m before the first stand (it was ~340 m back), the stand ahead of it.
+## - B20-6, A09: driving past the stand ends the first win at once ("passed": the lure, Kebabulo's call),
+##   and driving off the guided order's open card lets it go instead of taking it.
+## - B20-5: the first delivery's card is the win and the money with one button (no NASTĘPNE).
+## - B20-7, A07: after Kebabulo's first NOT NOW, Halina's race alone (START RACE or ✕) within seconds,
+##   while the call gate (300 s after a turned-down call) is still shut.
+## - B20-8: the rivals' RACE prompts wait while Kebabulo's call is due and not answered.
+func _first_win_v2() -> void:
+	# The start: the stand ~40 m straight ahead.
+	var stand := Jobs.FIRST_STAND
+	var heading := Vector2(sin(deg_to_rad(First10.START_HEADING)), -cos(deg_to_rad(First10.START_HEADING)))
+	var to := stand - First10.START
+	_expect(to.length() < 70.0 and to.normalized().dot(heading) > 0.75,
+			"the run starts close before the first stand, facing it: %.0f m, dot %.2f" % [to.length(), to.normalized().dot(heading)])
+	# Driving past it.
+	var f := {"free": true, "input": true, "ordered": false, "delivered_t": -1.0, "paid": false, "passed": true}
+	_expect(Array(First10.first_win_decide(20.0, f, {"stand": 2.0})) == ["lure"], "driven past the stand: the lure at once, not at %.0f s" % First10.LURE_LATEST)
+	var r := _win_rig()
+	var g: First10 = r["g"]
+	var w: Wallet = r["w"]
+	var car := CharacterBody3D.new()
+	root.add_child(car)
+	g.car = car
+	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
+	car.position = ring + Vector3(0, 0, 60.0)
+	_win_clock(g, 10.0)
+	_expect(not g.fired.has("lure"), "far before the stand: nothing (the arrow only)")
+	car.position = ring + Vector3(0, 0, 10.0)
+	_win_clock(g, 12.0)
+	car.position = ring - Vector3(0, 0, First10.PASS_FAR + 5.0)
+	_win_clock(g, 14.0)
+	_expect(g.fired.has("lure") and str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+			"past the stand with no order: the first win ends skipped at 14 s, so Kebabulo calls (%s)" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	car.free()
+	_win_free(r)
+	# The guided order's open card: driving off lets it go, an ordinary one goes; parked through the
+	# countdown takes it.
+	_expect(Jobs.order_step(true, true, false) == "drop" and Jobs.order_step(false, true, false) == "go",
+			"driving off the guided order lets it go (A09); an ordinary order is taken (PT-13)")
+	_expect(Jobs.order_step(true, false, true) == "go" and Jobs.order_step(true, false, false) == "",
+			"parked through the countdown takes it; before that it waits")
+	_expect(Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, true) and not Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, false),
+			"the first stand's pull-in is wider and faster than an ordinary one's")
+	# The first delivery's card.
+	_expect(Array(Jobs.result_buttons(true)).size() == 1 and Array(Jobs.result_buttons(false)).size() == 2,
+			"the first delivery's card has one button, no NASTĘPNE: %s" % [Jobs.result_buttons(true)])
+	_expect(str(Jobs.result_title(true, 0.9)[1]).begins_with("First kebab"), "its title is the win")
+	# Kebabulo's first NOT NOW: Halina's race alone, at once, with the call gate shut.
+	r = _win_rig()
+	g = r["g"]
+	var hud: ToyHud = r["hud"]
+	w = r["w"]
+	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
+	var toy_riv := ToyRivals.new()
+	g.rivals = toy_riv
+	_win_clock(g, 30.0)
+	g.later_choice()
+	_win_clock(g, 30.0 + 1.0)
+	_expect(toy_riv.guide_hold, "in the seconds before Halina's offer no rival's own prompt takes her slot (review)")
+	_win_clock(g, 30.0 + First10.LATER_DELAY + 1.0)
+	_expect(g._choice_up and hud.card != "", "Halina's offer is up %.0f s after the NOT NOW, call gate shut (A07)" % (First10.LATER_DELAY + 1.0))
+	_expect(toy_riv.guide_hold, "and while it is up")
+	_expect(hud.buttons == 1 and hud.card_close() == 1, "one offer: START RACE and the ✕ (B20-7), %d buttons" % hud.buttons)
+	hud.press_card_close()
+	_expect(not g._choice_up and int(w.intro.get("choice_pick", 0)) == First10.CHOICE_PICKS.size(), "its ✕ is JUST DRIVE, saved once")
+	_win_clock(g, 40.0)
+	_expect(not toy_riv.guide_hold, "answered: the rivals' prompts come again")
+	toy_riv.free()
+	_expect(First10.choice_index(2, false) == 2 and First10.choice_close(false) == First10.CHOICE_CLOSE, "the guide's card keeps its four answers")
+	_win_free(r)
+	# The rivals' prompts wait for Kebabulo's answer.
+	r = _win_rig()
+	g = r["g"]
+	w = r["w"]
+	var riv := Rivals.new()
+	g.rivals = riv
+	var tk := ToyTajny.new()
+	g.link_tajny(tk, func() -> Node: return null)
+	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	_win_clock(g, 20.0)
+	_expect(riv.guide_hold, "after the first win, while Kebabulo is not answered: no rival's RACE prompt (B20-8)")
+	tk.held = false
+	_win_clock(g, 21.0)
+	_expect(not riv.guide_hold, "answered: the prompts come again")
+	riv.free()
+	tk.free()
+	_win_free(r)
+	_summary.append("first win v2")
+
+
+## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
+class ToyRivals extends Node:
+	var guide_hold := false
+	var first_result := ""
+	var state := 0
+	func busy() -> bool:
+		return false
+	func raced() -> bool:
+		return false
+	func first_waiting() -> bool:
+		return false
+	func first_stopped() -> bool:
+		return false
+	func call_first(_name := "", _prompt := true) -> bool:
+		return false
+	func first_route_m() -> float:
+		return -1.0
+	func first_decline() -> void:
+		pass
+	func call_out(_i: int) -> Vector2:
+		return Vector2.INF
+	func index_of(_name: String) -> int:
+		return 0
+
+
+## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).
+class ToyTajny extends Node:
+	var held := true
+	var open_quests: Callable
+	var play_next: Callable
+	var wait_first: Callable
+	var on_later: Callable
+	func holds_opening() -> bool:
+		return held
+
+
+## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
+## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
+func _win_rig() -> Dictionary:
+	var w := _fresh()
+	var jobs: Jobs = Jobs.new()
+	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
+	var far := at + Vector3(600.0, 0.0, 0.0)
+	jobs._stands.append({"at": at, "ring": at})
+	jobs._stands.append({"at": far, "ring": far})
+	var hud := ToyHud.new()
+	hud.set_vehicle_shown(false)
+	var g := First10.new()
+	g.wallet = w
+	g.hud = hud
+	g.jobs = jobs
+	g.job_on = func() -> bool: return jobs.stage != Jobs.Stage.NONE
+	g.setup(false, false, true)
+	g.begin()
+	hud.input_ms = 1  # the player touched: no finger
+	return {"w": w, "jobs": jobs, "hud": hud, "g": g}
+
+
+func _win_free(r: Dictionary) -> void:
+	for k: String in ["g", "jobs", "hud", "w"]:
+		(r[k] as Object).free()
+
+
+## An order offered at stand `i` (jobs.gd `_begin_kebab`'s state, without the card): the count goes
+## up at the offer, before GO or NOT NOW.
+func _offer(jobs: Jobs, i: int, first: bool) -> void:
+	jobs._orders += 1
+	jobs.job = Jobs.Job.KEBAB
+	jobs.stage = Jobs.Stage.ORDER
+	jobs._order = {"stand": i, "first": first}
+	if i == jobs.pinned:
+		jobs.pinned = -1
+
+
+## Runs First10's clock to second `until`, a look every TICK s (as `_process`).
+func _win_clock(g: First10, until: float) -> void:
+	while g.t < until:
+		g.t += First10.TICK
+		g.tick()
+
+
+## The HUD calls the first win makes, on the shared stand-in (fakes.gd `Hud`: toasts, cards, calls);
+## `shown` is HELI and the phone (hud.gd `set_vehicle_shown`), plus the ghost finger and `offer_ok`.
+class ToyHud extends Fakes.Hud:
+	var input_ms := 0
+	var pt := 1.0
+	## The real hud parents the art and frees it with the card; the toy has no card, so it frees it.
+	func set_card_art(art: Control, _left := false, _below := false) -> void:
+		if art != null:
+			art.free()
+	func set_card_lead(_i: int) -> void:
+		pass
+	var vehicle_shown := true
+	var finger := false
+	func ghost_finger(on: bool) -> void:
+		finger = on
+	func finger_shown() -> bool:
+		return finger
+	func set_vehicle_shown(on: bool) -> void:
+		vehicle_shown = on
+	func offer_ok() -> bool:
+		return true

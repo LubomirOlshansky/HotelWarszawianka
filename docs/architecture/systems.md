@@ -119,6 +119,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | Script | Owns |
 | --- | --- |
 | `car.gd` | The player's car physics, signals `bumped`, `impact`, `scraped`, `stuck`, `nitro_started`. Its answer to a hit is `collide_rules.gd`'s table (`collide`, the preset; `_wall_answer` for the v2 presets). A soft thing changes its speed only through `apply_soft_cost(share, nudge)` (`soft_things.gd`: a fence smash, a pushed parked car; TD-24). |
+| `feel_tune.gd` | **The DEV driving-feel tuning** (the driving feel rethink PR 1, F 2026-12-10): the DEV page's „Strojenie jazdy" rows (0-100 km/h, steering, nitro) as presets of `car.gd` `tune` (`set_tune`; step 0 = today's car exactly, nothing saved). `main.gd` `_on_setting` routes the three keys to `pick`; `_settings_state` merges `state`. `check_car_balance` holds every preset to its targets. |
 | `drive_controls.gd` | Touch and key controls to throttle and steering (shared with `check_steering.gd`). |
 | `lane_assist.gd`, `stop_assist.gd` | Lane assist; how forgiving every stop zone is. |
 | `heli.gd` | The helicopter. |
@@ -268,8 +269,10 @@ See [graphics.md](graphics.md).
 | `night_look.gd` (night audit PR 2) | **The night's numbers** (`NightLook`, constants and static helpers, no node): the night clock's five phases and their names, `hours()` (a share over the Evening, the `night_hours` global), the street lamps' colours. `time_of_day.gd` and `map_builder.gd` alias them; `night.gdshaderinc` writes the lamps' as text held equal by `check_night_sync` ([night.md](night.md)). |
 | `grades.gd` | The colour looks (Settings → Kolory: Natural, the default, Neon, Classic): overrides on `time_of_day.gd`'s looks and the post pass's grade values. |
 | `weather.gd` | Rain and wetness; the Weather setting's three modes and the random short showers of Changeable (their envelope, gaps, the hold while an activity is on). |
+| `wet_streaks.gd` | The street lamps' streaks on wet streets at night (ADR-0036): one MultiMesh of cards for the lamps near the view, fed by each sector's `wet_lamps` meta (map_builder.gd), updated by main.gd with the camera, wetness and lights_on; hidden when dry or by day. View only. |
 | `tiers.gd` | Quality levels and what Auto picks per device. |
 | `mac_mode.gd` | The iPhone app on a Mac: detection, `--mac`, the keys that hide the touch pads (tiers.gd and screen_points.gd read it). |
 | `governor.gd` | Steps extras down when frames run late, back up when calm. Acts only for Auto (perf thread 2026-11-19). |
-| `quality_keep.gd` | A level picked by hand is kept: the one "heavy here" note, Experimental saved with its crash guard, the `--gfx=` overrides line. |
+| `quality_keep.gd` | A level picked by hand is kept: the one "heavy here" note, Experimental saved with its crash guard, the `--gfx=` overrides line. Auto's level between sessions (`auto_drop`, the 180 s verdict, the resume step) and in the session (build 21, ADR-0035: the live step down on a steady low rate, back up after two calm minutes, heat-aware). |
+| `thermal.gd` | The phone's heat (`Thermal.status()`, every 10 s at most): Android's ADPF thermal headroom and status through the Java bridge, UNKNOWN elsewhere (iOS needs a plugin). Read by quality_keep.gd's live steps and play_stats.gd's `fps_sample.heat`; a check or test sets `Thermal.forced`. |
 | `gpu_quirks.gd` | Per-GPU workarounds (Adreno 6xx lite building shader; W4: `panels()`, false there, so a runtime city draws the panel fences typed). |

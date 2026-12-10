@@ -22,6 +22,10 @@ const MLASK_CHANCE := 0.25
 ## CITY_MEMORY he named. main.gd's: the game clock (-> {hour, weekday}; unset: he only jokes), the
 ## city life node (Fat Thursday) and the 11 listopada node, each may be null. `city_now`, when set
 ## (checks), gives the facts instead.
+## The message director's context now (hud.gd context_now; unset: always free). The host holds a
+## due line while it is a chase or a scripted moment, and says it when that ends, instead of the
+## ticker dropping it unheard (build 20 plan v3).
+var host_context: Callable
 var city_clock: Callable
 var city_life: Node
 var event_day: Node
@@ -229,6 +233,8 @@ func _frame(dt: float) -> void:
 	if _host_t >= _host_next:
 		if host_hold:
 			return  # loop 2d-1
+		if host_context.is_valid() and int(host_context.call()) >= 2:
+			return  # a race, a chase, a scripted moment: stays due
 		_speak(group)
 
 
@@ -251,6 +257,7 @@ func _speak(group: String) -> void:
 	host_first = -1.0
 	_host_next = _rng.randf_range(_gap().x, _gap().y)
 	var l: Array = []
+	var city := false
 	if group == "radio_polnoc" and _ident:
 		l = ident()
 	_ident = false
@@ -258,10 +265,11 @@ func _speak(group: String) -> void:
 		l = line(group, "mlask", true)
 	if l.is_empty() and group == "radio_host" and (city_now.is_valid() or city_clock.is_valid()) and _rng.randf() < CITY_CHANCE:
 		l = city_line(city_facts(), _rng.randf())
+		city = not l.is_empty()
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
-		radio.announce(l[0], l[1])
+		radio.announce(l[0], l[1], city)
 
 
 ## Wawa-life step 1: what is on in the city now (city_now.gd), from the game clock and the two nodes.

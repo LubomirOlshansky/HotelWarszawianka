@@ -116,6 +116,10 @@ func _check_quiet_driving() -> void:
 		problems.append("G16: an ambient bubble was dropped at 30 km/h")
 	hud.set_speed(40)
 	hud.ambient_toast("a", "a")
+	if hud._toast.text == "a":
+		problems.append("build 20 v3: a flavour toast showed in the new player's first driving seconds")
+	hud.messages.driven = hud.messages.NEW_PLAYER_S  # past the new-player quiet (messages.gd)
+	hud.ambient_toast("a", "a")
 	hud._toast_left = 0.0
 	hud.ambient_toast("b", "b")
 	if hud._toast.text != "a":

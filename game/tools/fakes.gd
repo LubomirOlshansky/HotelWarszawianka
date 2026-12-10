@@ -520,6 +520,12 @@ class Bubbles extends Control:
 	func clear() -> void:
 		cleared += 1
 
+	## bubbles.gd's `forget`: the speakers whose lines were dropped.
+	var forgotten: Array[String] = []
+
+	func forget(speaker: String) -> void:
+		forgotten.append(speaker)
+
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
@@ -664,6 +670,10 @@ class Wallet extends Node:
 		else:
 			keep[key] = value
 		saves += 1
+
+	## wallet.gd's `keep_unset`: the key dropped, no save of its own.
+	func keep_unset(key: String) -> void:
+		keep.erase(key)
 
 	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
 	func add_respect(gain: int) -> void:
@@ -892,7 +902,7 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "") -> void:
+	func announce(text: String, subtitle := "", _city := false) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
 

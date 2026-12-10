@@ -50,7 +50,7 @@ def check(shader, builder, proxies):
         bad.append("G2 the bare-ground branch does not set base from PAVEMENT")
     if 'MapBuilder.COL["ground"]' in proxies or 'MapBuilder.COL["pavement"]' not in proxies:
         bad.append('G3 sector_proxies.gd must colour the far ground with MapBuilder.COL["pavement"]')
-    rain = re.search(r"// Rain: wet asphalt.*?\n(.*?)\n(.*?\n){1,8}?.*?float pm", shader, re.S)
+    rain = re.search(r"// Rain: wet asphalt.*?\n(.*?)\n(.*?\n){1,8}?.*?city_standing_water\(surf, wetness\)[^\n]*", shader, re.S)
     if not rain or rain.group(0).count("id < 0") < 2:
         bad.append("G4 the rain darkening and the puddles must both include `id < 0`")
     edges = re.search(r"func _build_edges\(.*?\n(?=func |## )", builder, re.S)

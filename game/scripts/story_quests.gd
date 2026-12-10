@@ -57,6 +57,8 @@ const REARM_R := 80.0
 ## After the card ran out unanswered, a drive out of the greeting circle is enough: the player who
 ## missed the card and stopped in the ring later still gets the friend (F, 2026-11-08).
 const LAPSED_R := GREET_R
+## The friend's card is withdrawn once the car is this far past the greeting ring (m).
+const LEAVE_M := 15.0
 ## The start beacon stands within this many metres of the nearest start.
 const BEACON_R := 320.0
 ## The minimap pins a questline's badge to its rim up to this far (the garage's reach).
@@ -75,6 +77,9 @@ const COLOUR := Lines.STORY_COLOUR
 const OWED_CALL := 6.0
 const OWED_RETRY := 5.0
 const OWED_MAX := 300.0
+## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
+## instead of OWED_CALL, so "later" is not six seconds.
+const OWED_LATER := 60.0
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
@@ -106,6 +111,13 @@ var _greet_t := 0.0
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
+## Per def id: its `busy` at the last look (Astra fix 1a, 2026-12-10). A run that starts or ends flips
+## it, and the flip re-arms that questline's greeting (`_greeted` REARM_R) wherever it happened: a
+## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
+## run's dock) left the car parked inside GREET_R at 0 km/h, and a tick later the friend walked up with
+## the pre-chapter invitation, so one tap replayed the chapter. A replay stays the player's choice
+## (MISSIONS RULE): drive REARM_R away and back, or the WĄTKI list.
+var _was_busy := {}
 var _tick := 0.0
 var _beacon: Node3D
 var _beacon_at := -1
@@ -137,6 +149,13 @@ func add(def: Dictionary) -> int:
 			"hello": ["", ""], "who": ["", ""], "colour": COLOUR}
 	d.merge(def, true)
 	defs.append(d)
+	# Its activity's result card can hand off to the next chapter (activity.gd `hand_off`): GRAJ / PÓŹNIEJ.
+	var call: Callable = d.get("call", Callable())
+	var act: Object = call.get_object() if call.is_valid() else null
+	if act != null and "handoff_to" in act:
+		act.set("handoff_to", play)
+	if act != null and "offer_empty" in act:
+		act.set("offer_empty", _offer_empty)
 	return defs.size() - 1
 
 
@@ -282,14 +301,26 @@ func _process(dt: float) -> void:
 	if greeting >= 0:
 		_greet_t += dt
 		if _greet_t > CARD_LIFE:
-			_log("%s: the friend walked off" % defs[greeting]["id"])
-			_greeted[str(defs[greeting]["id"])] = LAPSED_R
-			hud.hide_card()
-			greeting = -1
+			_withdraw("the friend walked off")
+		elif hud.has_method("card_is") and not hud.card_is(self):
+			_withdraw("the card was taken down or covered")
 	if _tick < TICK:
 		return
 	_tick = 0.0
 	step()
+
+
+## The friend's card goes (it ran out, the car left the ring, another card took its place: Astra hunt
+## A17, B20-31: the stale greeting blocked every other friend and its yes started the questline where
+## the car was by then). The friend greets again after a drive out of the ring and back (LAPSED_R).
+func _withdraw(why: String) -> void:
+	if greeting < 0:
+		return
+	_log("%s: %s" % [defs[greeting]["id"], why])
+	_greeted[str(defs[greeting]["id"])] = LAPSED_R
+	if not hud.has_method("card_is") or hud.card_is(self):
+		hud.hide_card()
+	greeting = -1
 
 
 ## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
@@ -315,6 +346,28 @@ func _queue_owed(id: String) -> bool:
 	wallet.set_owed_chapter(StoryArc.number(id))
 	_log("%s: chapter %d's friend phones first" % [id, StoryArc.number(id)])
 	return true
+
+
+## Astra hunt A19: the owed friend's call was answered but had nothing to offer from here (Bartek's
+## tow found no road spot), so no chapter began. The debt was paid on the ring; it comes back, and
+## the friend phones again after OWED_LATER s of free play (somewhere else by then). Only when `act`
+## is the next chapter's own activity; a refusal by the player still releases the debt.
+func _offer_empty(act: Object) -> void:
+	if wallet == null or not ("intro" in wallet):
+		return
+	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
+	var i := find(nxt)
+	if i < 0:
+		return
+	var call: Callable = defs[i].get("call", Callable())
+	if not call.is_valid() or call.get_object() != act:
+		return
+	if owed != nxt and not _queue_owed(nxt):
+		return
+	_owed_in = maxf(_owed_in, OWED_LATER)
+	_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
+	wallet.save()
+	_log("%s: the call had nothing to offer, owed again in %.0f s" % [nxt, _owed_in])
 
 
 ## Release the call priority after the friend rings, starts in person, or runs out of free time.
@@ -369,6 +422,8 @@ func step() -> void:
 	var p: Vector3 = v[0]
 	var at := Vector2(p.x, p.z)
 	var flying := bool(v[2])
+	if greeting >= 0 and at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M:
+		_withdraw("the car left the ring")
 	for id: String in _greeted.keys():
 		var k := find(id)
 		if k < 0 or at.distance_to(defs[k]["at"]) > float(_greeted[id]):
@@ -376,8 +431,18 @@ func step() -> void:
 	var any_busy := focus
 	for d: Dictionary in defs:
 		var b: Callable = d.get("busy", Callable())
-		if b.is_valid() and bool(b.call()):
+		var on := b.is_valid() and bool(b.call())
+		if on:
 			any_busy = true
+		var id := str(d["id"])
+		if on != bool(_was_busy.get(id, false)):
+			_was_busy[id] = on
+			# A run the player dropped (or that failed) re-arms on a fresh entry into the ring (B20-31:
+			# "sometimes the mission cannot be picked up again" meant 80 m away and back); a finished
+			# one keeps REARM_R, so a replay stays a choice and never a tap at the finish line.
+			var r := REARM_R if on or _ended_done(d) else LAPSED_R
+			_greeted[id] = r
+			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
 	owed_tick(TICK, any_busy, flying)
 	var near := -1 if any_busy or flying else nearest(defs, at, BEACON_R)
 	if near != _beacon_at:
@@ -410,6 +475,16 @@ func step() -> void:
 	_greet(near)
 
 
+## The questline's activity ended its last run done (not dropped, failed or timed out); true when
+## it can't tell (no activity behind the def).
+static func _ended_done(d: Dictionary) -> bool:
+	var b: Callable = d.get("busy", Callable())
+	var act: Object = b.get_object() if b.is_valid() else null
+	if act == null or not ("end_how" in act):
+		return true
+	return str(act.end_how) == "done"
+
+
 ## --stories-log: the friend waits near their start because of `why` (printed when the reason changes).
 func _note_wait(id: String, why: String, at: Vector2, start: Vector2) -> void:
 	if not log_on or not greet_ready(at, start, 0.0, false) or why == _last_why:
@@ -439,12 +514,14 @@ func _greet(i: int) -> void:
 			en = "%s\n%s" % [en, later[1]]
 		hud.show_side_card(title_pl, pl, PackedStringArray(["WCHODZĘ!|I'M IN!", "NIE TERAZ|NOT NOW"]),
 				d["colour"], title_en, en, false, str(who[1]))
+		_own()
 		_log("%s: %s walks up (%s)" % [d["id"], who[1], "open" if open else "closed, the clock jumps on yes"])
 	else:
 		var closed: Array = d["closed"]
 		var pl := "%s (%s)" % [closed[0], when_text(d, true)]
 		var en := "%s (%s)" % [closed[1], when_text(d, false)]
 		hud.show_side_card(title_pl, pl, closed_buttons(d, skip_to.is_valid()), d["colour"], title_en, en, false, str(who[1]))
+		_own()
 		_log("%s: %s walks up (closed now)" % [d["id"], who[1]])
 	if auto_yes:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
@@ -488,8 +565,20 @@ static func closed_buttons(def: Dictionary, can_skip: bool) -> PackedStringArray
 	return PackedStringArray(["CZEKAM DO %s|WAIT TILL %s" % [at, at], "NIE TERAZ|NOT NOW"])
 
 
+## The greeting's card is ours: its buttons come to `card_pressed` only, never another card's (Astra
+## hunt, B20-31: a card that replaced the greeting started the questline with its own button).
+func _own() -> void:
+	if hud.has_method("own_card"):
+		hud.own_card(self)
+
+
+## The HUD's call for the card we own (hud.gd `_press_card`).
+func card_pressed(index: int) -> void:
+	_on_card(index)
+
+
 func _on_card(index: int) -> void:
-	if greeting < 0:
+	if greeting < 0 or (hud.has_method("card_is") and not hud.card_is(self)):
 		return
 	var d := defs[greeting]
 	var c := _now()
@@ -526,6 +615,52 @@ func start(id: String) -> bool:
 	if ok and id == owed:
 		_clear_owed()
 	return ok
+
+
+## The player chose the chapter (the handoff's GRAJ, CO DALEJ's GRAJ 2/6): it starts at once, no
+## ring and no offer card to answer again (Astra hunt A13), at the chapter's story hour (story_arc.json
+## `hour`: the clock jumps there, as the card says). `now` false is the handoff's PÓŹNIEJ (`later`).
+## Falls back to the ordinary call when the activity has no quiet answer; false when nothing started
+## (then the owed call stays owed, Astra hunt A19).
+func play(id: String, now := true) -> bool:
+	if not now:
+		later(id)
+		return true
+	var i := find(id)
+	if i < 0 or not shown(defs[i]):
+		return false
+	var why := str(start_block.call())
+	if why != "":
+		_log("%s: not played now (%s)" % [id, why])
+		return false
+	var call: Callable = defs[i].get("call", Callable())
+	if not call.is_valid():
+		return false
+	var h := StoryArc.hour(id)
+	if h >= 0.0 and skip_to.is_valid() and StoryArc.number(id) > 1:
+		skip_to.call(h)
+	var act: Object = call.get_object()
+	var quiet := act != null and "quiet_ring" in act and act.has_method("answer_now")
+	if quiet:
+		act.quiet_ring = true
+	var ok := bool(call.call())
+	if quiet:
+		act.quiet_ring = false
+		ok = ok and bool(act.answer_now())
+	_log("%s: played now (%s)" % [id, "ok" if ok else "refused"])
+	if ok and id == owed:
+		_clear_owed()
+	return ok
+
+
+## The handoff's PÓŹNIEJ: the chapter's friend still phones first, OWED_LATER free seconds from now.
+func later(id: String) -> void:
+	if owed == "" and wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == id:
+		_queue_owed(id)
+	if owed == id:
+		_owed_in = maxf(_owed_in, OWED_LATER)
+		_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
+	_log("%s: later, its friend phones in %.0f s of free play" % [id, _owed_in])
 
 
 ## The story star's facts (main_line.gd `story`): the next chapter (story_arc.gd, from the save's

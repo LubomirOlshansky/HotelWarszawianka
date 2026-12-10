@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-10 · gameplay · Menu simplicity: hide the always-on empty quest tabs? (default kept)** — Build 20 plan v3 (T4) lists "the quest book hides empty tabs". quest_book.gd ALWAYS keeps QUESTLINES, SIDE JOBS and RIVALS visible even when empty so new players learn where things live (a design choice from 2026-11-17). Default built: unchanged. Alternative: drop ALWAYS so only tabs with content show; the first hour would then show only FIRST STEPS and STORY. F's call.

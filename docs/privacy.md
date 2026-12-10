@@ -13,8 +13,9 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   takes your email and the phone you play on (iPhone or Android). In the game, Settings →
   Dźwięk (Sound) → "OPINIA · Feedback" opens a card where you write a message, and optionally
   an email if you want an answer. A message sent from the game also carries the game's version,
-  your phone's model and system version, the language, and where in the city you were (a
-  district, a position and the vehicle), and nothing else: no name, no save, no ID. These go to
+  your phone's model and system version, its graphics chip, the quality level and frame rate the
+  game was running at, the language, and where in the city you were (a district, a position and
+  the vehicle), and nothing else: no name, no save, no ID. These go to
   our own server on Cloudflare
   and to the author's inbox. To stop abuse we keep a one-way hash of your IP address (never the
   address itself), your country, city, region, timezone and browser language. We use your email only to send the beta invite or to answer
@@ -23,7 +24,7 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
 - **Anonymous play statistics (beta).** To see how many people play, whether they come back,
   how long they play and where the game is confusing or slow, the game sends short anonymous
   events: a session started or ended (with minutes played and kilometres driven), a job or race
-  started or finished, a district or secret found, a setting changed, the frame rate, how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
+  started or finished, a district or secret found, a setting changed, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.
@@ -61,7 +62,8 @@ można wyłączyć w Ustawieniach.
 - **Zapis do bety i opinie (tylko jeśli je wyślesz).** Na stronie formularz bety prosi o e-mail
   i rodzaj telefonu (iPhone albo Android). W grze Ustawienia → Dźwięk → „OPINIA · Feedback”
   otwiera kartę, w której piszesz wiadomość i, jeśli chcesz odpowiedzi, podajesz e-mail.
-  Wiadomość z gry zawiera też wersję gry, model i system telefonu, język oraz miejsce w mieście
+  Wiadomość z gry zawiera też wersję gry, model i system telefonu, jego układ graficzny, poziom
+  jakości i liczbę klatek, z jaką działała gra, język oraz miejsce w mieście
   (dzielnica, pozycja i pojazd), i nic więcej: bez imienia, zapisu gry i identyfikatorów. Trafia
   to na nasz serwer w Cloudflare i do skrzynki autora. Żeby ograniczyć nadużycia, przechowujemy
   jednokierunkowy skrót adresu IP (nigdy sam adres), kraj, miasto, region, strefę czasową i język przeglądarki. E-mail służy tylko do wysłania

@@ -45,6 +45,7 @@ func _run() -> void:
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
+	_check_route_heading()
 	_check_spots(g, digest)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
@@ -118,6 +119,19 @@ static func _escape(s: String) -> String:
 	for c in s:
 		out += "\\" + c if c in ".+*?^$()[]{}|\\" else c
 	return out
+
+
+## Build 20 plan v3: scenes aim along the road route, not the car's heading; no route, the heading.
+func _check_route_heading() -> void:
+	var at := Vector2(100.0, 100.0)
+	var fb := Vector2.UP
+	var a := CrashScenes.route_heading(at, Vector3(300.0, 0.0, 100.0), fb)
+	if a.distance_to(Vector2.RIGHT) > 0.01:
+		problems.append("route_heading ignores the route: %s" % str(a))
+	if CrashScenes.route_heading(at, Vector3.INF, fb) != fb:
+		problems.append("route_heading without a route is not the heading")
+	if CrashScenes.route_heading(at, Vector3(105.0, 0.0, 100.0), fb) != fb:
+		problems.append("route_heading with the guide point on the car is not the heading")
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:

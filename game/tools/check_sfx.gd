@@ -7,13 +7,22 @@ extends SceneTree
 ## import format and length. The one-shot door (sound engine step 2): every SHOTS and UI file
 ## exists, every rule names a SHOTS sound, a voice is picked by the rules (a low sound never cuts
 ## a more important one, a sound keeps to its voice limit), and no script but sfx.gd makes its own
-## player for a file under res://audio/ui or res://audio/sfx.
+## player for a file under res://audio/ui or res://audio/sfx. Fix 4 (2026-12-10): a scene's hold
+## (kebab_stand_ui.gd `hold_world`, the padel court) fades the world's buses and the radio out and
+## brings them back, overlapping holds (two counters, the title's, a double let-go) end loud, and
+## the scene's own sounds sit on buses the hold leaves alone.
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
+const PadelMatch := preload("res://scripts/padel_match.gd")
+## The padel court of `_scene_hold`, freed at the very end.
+var _court: Node
+## The buses a scene hold turns down (the world's): engine, tyres, rotor and horns; beds and traffic; clips.
+const WORLD_BUSES := ["SFX", "Ambience", "Voice"]
 const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_wet", "tyre_squeal", "rotor",
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
@@ -22,6 +31,7 @@ const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_w
 
 
 func _initialize() -> void:
+	await process_frame  # the padel court (fix 4) needs the root's viewport in the tree
 	var ok := true
 	var dir := DirAccess.open("res://audio/sfx")
 	var names: Array[String] = []
@@ -60,11 +70,126 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door():
+	for line in _door() + _scene_hold():
 		ok = false
 		print("  PROBLEM: " + line)
+	if _court != null:
+		_court.free()
+	await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
+
+
+## Fix 4: each world bus's level (dB) as the mixer sets it, less its own and the player's.
+func _held_db(bus: String) -> float:
+	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) - float(Sfx.BUSES[bus]) - float(Sfx.user_db[bus])
+
+
+## Fix 4: is the world quiet (`quiet`) or as it was: the world buses and the radio at -60 or 0 dB.
+func _world(quiet: bool, what: String, out: Array[String]) -> void:
+	var want := -60.0 if quiet else 0.0
+	for bus: String in WORLD_BUSES:
+		if absf(_held_db(bus) - want) > 0.05:
+			out.append("%s: %s bus at %+.1f dB (want %+.1f)" % [what, bus, _held_db(bus), want])
+	if absf(Sfx.mix_db("radio") - want) > 0.05:
+		out.append("%s: the radio at %+.1f dB (want %+.1f)" % [what, Sfx.mix_db("radio"), want])
+	if Sfx.scene_held() != quiet:
+		out.append("%s: scene_held %s (want %s)" % [what, Sfx.scene_held(), quiet])
+
+
+## Fix 4 (F: at Kemal's tasting the city, the engine and the radio played on): the stand's hold, the
+## padel court's, overlapping and doubled let-gos, and the title's hold beside a scene's.
+func _scene_hold() -> Array[String]:
+	var out: Array[String] = []
+	Sfx.setup_buses()
+	Sfx.set_levels(1.0, 1.0, 1.0)
+	# The engine, tyres and rotor, the beds and the traffic ride the buses the hold turns down.
+	for n in ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "rotor", "city_day", "city_night", "rain"]:
+		if not str(Sfx.LOOPS[n][0]) in WORLD_BUSES:
+			out.append("loop %s is on %s, which a scene hold leaves loud" % [n, Sfx.LOOPS[n][0]])
+	# A stand's hold: a fade (half way after half its time), then quiet; the let-go brings all back.
+	var down := float(Sfx.DUCKS["scene_sfx"][2])
+	var up := float(Sfx.DUCKS["scene_sfx"][3])
+	KebabStandUi.hold_world(true, null, null, Callable())
+	Sfx.mix_step(down * 0.5)
+	Sfx.apply_buses()
+	if absf(_held_db("SFX") + 30.0) > 0.5:
+		out.append("stand hold: SFX at %+.1f dB half way into the fade (want -30: a fade, not a cut)" % _held_db("SFX"))
+	Sfx.mix_step(down)
+	Sfx.apply_buses()
+	_world(true, "stand hold", out)
+	KebabStandUi.hold_world(false, null, null, Callable())
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(false, "stand let go", out)
+	# Two counters at once: the first to go leaves the world quiet, the second brings it back; a
+	# second let-go of the same one (tajny_klient.gd lets go twice on a drop) changes nothing.
+	var a := KebabStandUi.new()
+	var b := KebabStandUi.new()
+	a.hold(null, null, Callable())
+	b.hold(null, null, Callable())
+	a.release()
+	a.release()
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(true, "two counters, one let go", out)
+	b.release()
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(false, "two counters, both let go", out)
+	a.free()
+	b.free()
+	# The static hold doubled and let go twice, then held under the title's hold, which ends first.
+	KebabStandUi.hold_world(true, null, null, Callable())
+	KebabStandUi.hold_world(true, null, null, Callable())
+	KebabStandUi.hold_world(false, null, null, Callable())
+	KebabStandUi.hold_world(false, null, null, Callable())
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(false, "a doubled hold let go twice", out)
+	Sfx.world_hold(true)
+	KebabStandUi.hold_world(true, null, null, Callable())
+	Sfx.world_hold(false)
+	Sfx.mix_step(down)
+	Sfx.apply_buses()
+	_world(true, "the title let go under a stand", out)
+	KebabStandUi.hold_world(false, null, null, Callable())
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(false, "the stand let go after the title", out)
+	for bus: String in WORLD_BUSES:
+		if AudioServer.is_bus_mute(AudioServer.get_bus_index(bus)):
+			out.append("title then stand: %s still muted" % bus)
+	# The padel court (main.gd _enter_padel): the engine, the rotor (its heli is stopped mid-spin),
+	# the beds and the horns fade out, the court's own hits and crowd (the Scene bus) and its music
+	# (Music, not the radio) stay; leaving brings the world back.
+	var court := PadelMatch.new()
+	root.add_child(court)
+	# The court's music and crowd don't start in the check (enter plays them only with `_music`): a
+	# playback stopped just before the quit can outlive the audio server ("leaked at exit", see
+	# quiet_quit.gd). Their buses are still read below.
+	court.call("_build")
+	court.set("_music", null)
+	court.enter({"howto": true})
+	Sfx.mix_step(down)
+	Sfx.apply_buses()
+	_world(true, "padel inside", out)
+	for p in court.find_children("", "AudioStreamPlayer", false, false):
+		var bus := str((p as AudioStreamPlayer).bus)
+		if bus in WORLD_BUSES:
+			out.append("padel: a player of the court's on %s, which the hold turns down" % bus)
+	if absf(_held_db("Scene")) > 0.05 or absf(Sfx.mix_db("Music")) > 0.05:
+		out.append("padel: the court's own buses turned down (Scene %+.1f, Music %+.1f)" % [_held_db("Scene"), Sfx.mix_db("Music")])
+	# Mid-match the first ✕ only warns (PR #1457, build 20 T2); the second one leaves the court.
+	court.leave()
+	court.leave()
+	Sfx.mix_step(up)
+	Sfx.apply_buses()
+	_world(false, "padel left", out)
+	_court = court  # freed at the end, after the audio thread let go of its playbacks
+	Sfx.mix_reset()
+	Sfx.apply_buses()
+	return out
 
 
 ## Decodes the last second, the seam and the first second after it.

@@ -53,8 +53,14 @@ const NARROW_W := 384
 const NARROW_ZOOM := 0.88
 const NARROW_GY := 184.0
 const FAR := 0.17
-## After the match: the result stays this long (s) before it hands back.
+## After the match: the result stays this long (s, real time from the deciding point) before it
+## hands back. Real time, not the capped game clock (Astra hunt A26: at 8 fps the 0.05 s step cap
+## stretched the hold to ten seconds and the result looked frozen).
 const END_HOLD := 4.0
+## The ✕ during play gives the match up only on a second tap within this many seconds (build 20
+## plan T2): the first tap says what a second one does. After the deciding point one tap ends it,
+## with the result.
+const QUIT_CONFIRM_S := 3.0
 const INTRO_S := 2.0
 const RATE := 22050
 const MUSIC_RATE := 16000
@@ -62,6 +68,10 @@ const BPM := 120.0
 
 const US := Color("#ff7a2a")
 const US_DARK := Color("#d4501c")
+## Your own shirt (B20-35, F 2026-12-10: you and the friend wore the same orange; the only cue was a
+## faint gold ring): a bright lemon, with the gold TY / YOU ring under you all match.
+const YOU := Color("#ffe14a")
+const YOU_DARK := Color("#d9a91c")
 const THEM := Color("#27c4dc")
 const THEM_DARK := Color("#1784a8")
 const BALL := Color("#e4f23a")
@@ -80,10 +90,13 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 		"perfect", "early", "late", "yours", "rally", "racket", "strings", "smash", "whiff", "ooh",
 		"you", "hit", "lob", "games", "coach", "basia", "vs", "howto_title", "howto", "howto_go",
 		"howto_coach", "warm", "skip", "warm_clean", "warm_good", "warm_early", "warm_late", "warm_miss",
-		"warm_done", "prezes_warm"]
+		"warm_done", "prezes_warm", "quit_confirm"]
 
 ## The match's end: games won by your pair and by the rivals, the sim's stats.
 signal done(games_us: int, games_them: int, stats: Dictionary)
+## enter's `on_game` ([ours, theirs]): told after each game that leaves the match open, so the owner
+## can keep the games for a cold resume (Astra hunt A14, trend_job.gd `_padel_game`).
+var _on_game: Callable
 
 var hud: CanvasLayer
 var radio: Node
@@ -104,7 +117,9 @@ var _canvas: Node2D
 var _tex: TextureRect
 var _pad: Control
 var _t := 0.0
+## The deciding point's real time (ms, Time.get_ticks_msec), -1 before it; the ✕'s first tap (ms).
 var _end_t := -1.0
+var _quit_arm := -100000.0
 var _cam_x := 0.0
 ## The court's scale and ground line for this screen's shape (_resize).
 var _zoom := 1.0
@@ -184,9 +199,14 @@ func enter(info: Dictionary) -> void:
 		_build()
 	sim = PadelSim.new()
 	sim.auto_human = auto_play
-	_howto = not auto_play and (not _taught or bool(info.get("howto", false)))
+	_on_game = info.get("on_game", Callable())
+	var back: Array = info.get("games", [])  # Astra hunt A14: the games a closed app left
+	var resumed := back.size() == 2 and int(back[0]) + int(back[1]) > 0
+	_howto = not auto_play and not resumed and (not _taught or bool(info.get("howto", false)))
 	_howto_shown = _howto
 	sim.setup(int(info.get("seed", 1)), partner, rivals, _howto)
+	if resumed:
+		sim.resume_at(back)
 	_palette = palette(hour)
 	_night = bool(_palette["night"])
 	_make_crowd()
@@ -197,14 +217,22 @@ func enter(info: Dictionary) -> void:
 	_rackets = 1
 	_warm_end_t = -100.0
 	_end_t = -1.0
+	_quit_arm = -100000.0
+	# Astra hunt A25: the view is reused, its cue stamps were the last match's clock.
+	_yours_t = -10.0
+	_tell = 0.0
+	_callout_t = 0.0
+	_sub_t = 0.0
 	_cam_x = 0.0
 	_touches.clear()
 	_stick_on = false
 	_pad_stick = Vector2.ZERO
 	inside = true
 	_layer.visible = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_resize()
 	Sfx.duck("padel")
+	Sfx.scene_hold("padel", true)  # fix 4: the engine, rotor, beds and horns fade out under the court
 	if _music != null:
 		_music.play()
 		_amb.play()
@@ -244,17 +272,43 @@ func _skip_warmup() -> void:
 ## ✕ or the end: hand back. Leaving before the end is not a loss (GDD §7, "✕ is never a loss";
 ## Astra critique #7: it was scored as a lost match, paid, and finished Kuba's chapter): the
 ## stats say `quit`, and trend_job.gd `arcade_done` pays nothing and leaves the chapter open.
+## Once a point has decided the match (`PadelSim.decided`) the ✕ hands back that result at once
+## (Astra hunt A02: it was a quit until GAME_PAUSE later). Before, the first tap only arms the
+## ✕ (QUIT_CONFIRM_S), so a thumb that slips on it does not end the match.
 func leave() -> void:
 	if not inside:
 		return
-	_finish(int(sim.games[0]), int(sim.games[1]), not sim.over())
+	if sim.decided() >= 0:
+		_settle()
+		return
+	var now := float(Time.get_ticks_msec())
+	if not auto_play and now - _quit_arm > QUIT_CONFIRM_S * 1000.0:
+		_quit_arm = now
+		_say_sub(_line("quit_confirm"), QUIT_CONFIRM_S)
+		_log("quit armed: a second ✕ within %.0f s gives the match up" % QUIT_CONFIRM_S)
+		return
+	_finish(int(sim.games[0]), int(sim.games[1]), true)
+
+
+## True while the ✕ waits for its second tap.
+func quit_armed() -> bool:
+	return float(Time.get_ticks_msec()) - _quit_arm <= QUIT_CONFIRM_S * 1000.0
+
+
+## The decided match hands back its final score (the game the deciding point won counted).
+func _settle() -> void:
+	var g := sim.final_games()
+	_finish(int(g[0]), int(g[1]))
 
 
 func _finish(g0: int, g1: int, quit := false) -> void:
 	inside = false
 	_layer.visible = false
+	# Astra hunt A21: the court's SubViewport rendered on (UPDATE_ALWAYS) under the city all session.
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
 	Sfx.release("padel")
+	Sfx.scene_hold("padel", false)
 	if _music != null:
 		_music.stop()
 		_amb.stop()
@@ -416,11 +470,12 @@ func _process(dt: float) -> void:
 	if log_on and int(_t / 10.0) != int((_t - dt) / 10.0):
 		_log("bench: %d draw calls, %d objects, %.0f fps" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), Engine.get_frames_per_second()])
-	if sim.over():
+	if sim.decided() >= 0:
+		var now := float(Time.get_ticks_msec())
 		if _end_t < 0.0:
-			_end_t = _t
-		elif _t - _end_t > END_HOLD:
-			_finish(int(sim.games[0]), int(sim.games[1]))
+			_end_t = now
+		elif now - _end_t > (PadelSim.GAME_PAUSE + END_HOLD) * 1000.0 and sim.over():
+			_settle()
 			return
 	_hit_glow = 1.0 if sim.can_hit(sim.players[0]) else maxf(_hit_glow - dt * 4.0, 0.0)
 	_hit_press = maxf(_hit_press - dt * 5.0, 0.0)
@@ -604,6 +659,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				_say_sub(_line("hint", int(_t / 6.0)), 3.0)
 		"game":
 			var team := int(d["team"])
+			var gs: Array = d["games"]
+			if _on_game.is_valid() and maxi(int(gs[0]), int(gs[1])) < 2:
+				_on_game.call(gs.duplicate())
 			_say(_line("game_us") if team == 0 else _line("game_them"), US if team == 0 else THEM, PadelSim.GAME_PAUSE)
 			if team == 0:
 				# Prezes changes racket after every game he loses, then blames the strings.
@@ -1057,9 +1115,14 @@ func _draw_player(pl: PadelSim.Player) -> void:
 	var x := roundf(body.x)
 	var y := roundf(body.y)
 	var us := pl.team == 0
-	var shirt := US if us else THEM
-	var shirt_d := US_DARK if us else THEM_DARK
+	var shirt := (YOU if pl.human else US) if us else THEM
+	var shirt_d := (YOU_DARK if pl.human else US_DARK) if us else THEM_DARK
 	var face := 1.0 if us else -1.0
+	# You: the gold ring on the ground under you, always (B20-35), drawn under the shadow and body.
+	if pl.human:
+		_canvas.draw_set_transform(foot.round(), 0.0, Vector2(1.0, 0.45))
+		_canvas.draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 18, Color(GOLD, 0.85), 1.5)
+		_canvas.draw_set_transform(Vector2.ZERO)
 	# The shadow.
 	_rect(foot.x - 4, foot.y - 1, 9, 2, Color(0, 0, 0, 0.4))
 	var skins := [Color("#f1c8a4"), Color("#e2b08a"), Color("#d9a984"), Color("#c48d68")]
@@ -1122,9 +1185,10 @@ func _draw_player(pl: PadelSim.Player) -> void:
 		var a := 1.0 - since / 0.15
 		var c := Color(shirt.lightened(0.5), 0.6 * a)
 		_canvas.draw_arc(sh.round(), 8.0, -1.8 if face > 0 else PI + 1.8, 0.9 if face > 0 else PI - 0.9, 8, c, 2.0)
-	# You: a small arrow and the word over your head; the ring under you when the ball's in reach.
+	# You: TY / YOU and a small arrow over your head; the green ring under you when the ball's in reach.
 	if pl.human:
-		var tag := Color(GOLD, 0.6 + 0.4 * sin(_t * 6.0))
+		var tag := Color(GOLD, 0.7 + 0.3 * sin(_t * 6.0))
+		_text(_you_name(), x, y - 31, tag, 1, true, true)
 		_rect(x - 1, y - 24, 3, 1, tag)
 		_rect(x, y - 23, 1, 1, tag)
 		if _hit_glow > 0.0:
@@ -1373,7 +1437,10 @@ func _draw_pad() -> void:
 		_pad.draw_arc(sc, 30 * pt, 0, TAU, 32, Color(GOLD, 0.8), 2.0 * pt)
 		_label(font, _line("skip"), sc, 13 * pt)
 	var qc := _quit_c()
-	_pad.draw_circle(qc, 20 * pt, Color(0, 0, 0, 0.45))
+	var armed := quit_armed()
+	_pad.draw_circle(qc, 20 * pt, Color(0.8, 0.1, 0.1, 0.8) if armed else Color(0, 0, 0, 0.45))
+	if armed:
+		_pad.draw_arc(qc, 24 * pt, 0, TAU, 28, Color(1, 1, 1, 0.9), 2.0 * pt)
 	_label(font, "X", qc, 18 * pt)
 
 
@@ -1512,7 +1579,7 @@ func _press(shot: int) -> void:
 func _build_audio() -> void:
 	for i in 6:
 		var p := AudioStreamPlayer.new()
-		p.bus = &"SFX"
+		p.bus = &"Scene"  # fix 4: SFX and Ambience fade out under the court (sfx.gd scene_hold)
 		add_child(p)
 		_sfx.append(p)
 	_sounds = make_sounds()
@@ -1522,7 +1589,7 @@ func _build_audio() -> void:
 	_music.volume_db = -10.0
 	add_child(_music)
 	_amb = AudioStreamPlayer.new()
-	_amb.bus = &"Ambience"
+	_amb.bus = &"Scene"
 	var murmur := "res://audio/sfx/crowd_murmur.wav"
 	if ResourceLoader.exists(murmur):
 		_amb.stream = load(murmur)

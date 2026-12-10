@@ -1321,7 +1321,7 @@ func _deska_go() -> float:
 
 ## The cards' match, point by point: `plan[i]` is "best", "wrong", "first" (the key) or "none" (left
 ## 25 s). Checks every card and the pay; returns the points won.
-func _match(plan: Array, road: float, flew := false) -> int:
+func _match(plan: Array, road: float, flew := false, late := false) -> int:
 	var who := str(tj.order["customer"])
 	var rl: Array = Trend.match_rallies(int(tj.order["seed"]))
 	_ok(tj.order["rallies"] == rl and rl.size() == 3 and rl[0] != rl[1] and rl[1] != rl[2] and rl[0] != rl[2], "the rallies are match_rallies(seed): three different ones")
@@ -1374,7 +1374,8 @@ func _match(plan: Array, road: float, flew := false) -> int:
 				_rally_lost[int(rl[i])] = true
 			said = str(rally[3][0]) if shot >= 0 else "Piłka przeleciała obok. Rywale nawet nie czekali."
 			said_en = str(rally[3][1]) if shot >= 0 else "The ball went by. The other pair didn't wait."
-	var zl := 45 + roundi(8.0 * 2.0 * road / 1000.0) + 15 + 6 * won
+	var tip := 0 if late else 15
+	var zl := 45 + roundi(8.0 * 2.0 * road / 1000.0) + tip + 6 * won
 	var resp := 14 + 2 * won + (5 if flew else 0)
 	var sc: Array = SCORES[won]
 	_ok(hud.card == "PADEL · %s · +%d zł" % [sc[0], zl] and hud.card_en == "Padel · %s · +%d zł" % [sc[1], zl], "the result's title: the score line of %d points and %d zł" % [won, zl])
@@ -1384,9 +1385,9 @@ func _match(plan: Array, road: float, flew := false) -> int:
 	for h: String in INJURED:
 		var line_pl := str(END_LINES[won][0]).replace("<h>", h)
 		var line_en := str(END_LINES[won][1]).replace("<h>", h)
-		if hud.body == "%s\n„%s” · %s\n+%d zł (napiwek 15 zł, punkty %d zł), +%d szacunku" % [said, line_pl, who, zl, 6 * won, resp]:
+		if hud.body == "%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [said, line_pl, who, zl, tip, 6 * won, resp]:
 			body_ok = true
-		if hud.body_en == "%s\n\"%s\"\n+%d zł (tip 15 zł, points %d zł), +%d respect" % [said_en, line_en, zl, 6 * won, resp]:
+		if hud.body_en == "%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [said_en, line_en, zl, tip, 6 * won, resp]:
 			en_ok = true
 	_ok(body_ok and en_ok, "the result's body: the last point's words, the end line, the pay")
 	_ok(wallet.money == m0 + zl and wallet.respect == r0 + resp and tj.done == d0 + 1, "paid %d zł and %d respect, one more job done" % [zl, resp])
@@ -1491,12 +1492,16 @@ func _g_deska() -> void:
 	_ok(_sub() == "match", "the second match")
 	_match(["first", "first", "first"], road)
 	_ok(_stays_stage(Trend.Stage.RESULT, 9.9) and _until_idle(0.2), "the match's card closes by itself after 10 s")
-	# By air: 29 m is not there, 27 m is; three best shots; the receptionist's remark.
+	# By air: 29 m is not there, 27 m is, but only low over the gate (a landing approach, not a
+	# fly-over: Astra hunt A16); three best shots; the receptionist's remark.
 	road = _deska_go()
 	flying = true
-	heli = Vector3(gr.x + 29.0, 50.0, gr.z)
+	_ok(tj.flies_to_target() and director.targeted(true) == tj and tj.target_colour() == TEAL, "the DESKA call keeps its teal target in the air (Astra hunt A15)")
+	heli = Vector3(gr.x + 29.0, gr.y + 10.0, gr.z)
 	_ok(_stays_stage(Trend.Stage.DELIVER, 0.5), "in the air 29 m from the gate: not there")
-	heli = Vector3(gr.x + 27.0, 50.0, gr.z)
+	heli = Vector3(gr.x + 27.0, gr.y + 50.0, gr.z)
+	_ok(_stays_stage(Trend.Stage.DELIVER, 0.5), "50 m over the gate: a fly-over, not there (Astra hunt A16)")
+	heli = Vector3(gr.x + 27.0, gr.y + 10.0, gr.z)
 	_frame()
 	flying = false
 	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "match", "in the air 27 m from the gate: the match")
@@ -1510,10 +1515,11 @@ func _g_deska() -> void:
 	_secs(0.5)
 	_by(gr, 3.0)
 	_frame()
-	var half := roundi((45 + roundi(8.0 * 2.0 * road / 1000.0)) * 0.5)
-	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "offer" and hud.side and hud.card == "CZWARTY · +%d zł" % half and hud.card_en == "Fourth player · +%d zł" % half, "late at the court: no match, the card beside the road, half the base")
-	_ok(hud.body == "„Zagraliśmy w trzech, ale piłka i tak wróciła. Dzięki, że dojechałeś.” · %s\n+%d zł (napiwek 0 zł), +0 szacunku" % [who, half] \
-			and hud.body_en == "\"We played three-a-side, the ball came back anyway. Thanks for coming.\"\n+%d zł (tip 0 zł), +0 respect" % half, "late at the court: the line")
+	# Build 20 plan T2: late, the friends still wait and the match is played; only the tip is gone.
+	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "match", "late at the court: the match is still played")
+	var late_m0 := wallet.money
+	_match(["best", "best", "best"], road, false, true)
+	_ok(wallet.money - late_m0 == 45 + roundi(8.0 * 2.0 * road / 1000.0) + 6 * 3, "late: the base and the points, no tip (+%d zł)" % (wallet.money - late_m0))
 	_press(0)
 	# On the court.
 	tj.enter_padel = func(d: Dictionary) -> void: court.append(d)
@@ -1542,6 +1548,30 @@ func _g_deska() -> void:
 		_press(0)
 	tj.arcade_done(2, 0, {})
 	_ok(_idle() and hud.card == "", "arcade_done while idle does nothing")
+	# Astra hunt A14: the OS closes the app at one game each; the match comes back at 1:1, same seed.
+	court.clear()
+	road = _deska_go()
+	_by(gr, 3.0)
+	_frame()
+	var seed0: int = court[0]["seed"]
+	(court[0]["on_game"] as Callable).call([1, 0])
+	(court[0]["on_game"] as Callable).call([1, 1])
+	_ok(wallet.keep.get(Trend.PADEL_GAMES_KEY) == [1, 1, seed0], "each open game is kept for a cold resume: %s" % [wallet.keep.get(Trend.PADEL_GAMES_KEY)])
+	court.clear()
+	tj.order["seed"] = seed0 + 7  # the new session's DESKA call draws its own seed
+	tj._start_match()
+	_ok(court.size() == 1 and court[0].get("games", []) == [1, 1] and int(court[0]["seed"]) == seed0, "back on the court at 1:1 with the same match: %s" % [court])
+	tj.arcade_done(2, 1, {})
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY), "the match's end forgets the games")
+	_press(0)
+	court.clear()
+	road = _deska_go()
+	_by(gr, 3.0)
+	_frame()
+	(court[0]["on_game"] as Callable).call([0, 1])
+	tj.arcade_done(0, 1, {"quit": true})
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY) and court.size() == 1 and not court[0].has("games"), "the ✕ abandons the match: nothing kept")
+	_frame()
 	tj.enter_padel = Callable()
 	# Every line of the rallies: play matches until each is a point won and a point lost.
 	var k := 0
@@ -3393,12 +3423,55 @@ func _q_padel_story() -> void:
 	_ok(_toast(str(Trend.PADEL_LEFT[0]), str(Trend.PADEL_LEFT[1])), "left the court: the PADEL_LEFT toast through _fail, like PADEL_CLOSED")
 	_ok(finished.is_empty() and tj.ended_result == Activity.Result.NONE, "left the court: the chapter stays open (finished %s)" % [finished])
 	_ok(_idle(), "left the court: the run is over")
+	# Astra fix 1b (2026-12-10): the court left is a quit, not a finished run (activity_end `how`,
+	# play_stats.gd's chapter_done and the napkin line read it).
+	_ok(tj.end_how == "quit" and tj.end_how != "done", "left the court: the run ends as 'quit', not 'done' (end_how '%s')" % tj.end_how)
+	# play_stats.gd `_on_run_ended` sends chapter_done only for how "done" with a result.
+	_ok(tj.ended_story == "padel" and not (tj.end_how == "done" and tj.ended_result != Activity.Result.NONE),
+			"left the court: the chapter is not done (ended %s, how %s, result %d)" % [tj.ended_story, tj.end_how, tj.ended_result])
+	# Build 20 plan T2 (Astra hunt A23): the court left, Kuba rings again in 60-90 s, not DESKI_COOL.
+	_ok(tj._deski_at - tj._played >= Trend.DESKI_AGAIN.x - 0.01 and tj._deski_at - tj._played <= Trend.DESKI_AGAIN.y + 0.01,
+			"left the court: Kuba rings again in %.0f s (60-90)" % (tj._deski_at - tj._played))
 	_deska_go()
 	tj._clock = Trend.DESKI_LIMIT + 1.0
 	_by(_terrain(GATE), 3.0)
 	_frame()
-	_ok(_in_stage(Trend.Stage.RESULT) and _sub() != "arcade", "late to Kuba's chapter: a result card with no match")
+	# Build 20 plan T2: late to Kuba's chapter, the match is still played (it was a card and no match).
+	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "arcade", "late to Kuba's chapter: the match is still played")
+	tj.arcade_done(1, 2, {})
+	_ok(finished == ["padel"] and tj.ended_result != Activity.Result.NONE or (_in_stage(Trend.Stage.RESULT) and tj.result == Activity.Result.SILVER),
+			"late, lost 1:2: the chapter counts (silver; finished %s)" % [finished])
 	_press(0)
-	_ok(_idle() and finished.is_empty() and tj.ended_result == Activity.Result.NONE,
-			"OK after arriving late to DESKA leaves Kuba's chapter open (finished %s)" % [finished])
+	_q_handoff()
 	_mark("Q")
+
+
+## Build 20 plan T2 (F's B20-37): the padel result says what comes next and one GRAJ starts it;
+## PÓŹNIEJ (or the card left) has the next friend phone later. Never a chapter by itself.
+func _q_handoff() -> void:
+	var sw := Fakes.Wallet.new()
+	world.add_child(sw)
+	sw.intro["tajny"] = 3
+	tj.wallet = sw
+	tj.story_finished = func(id: String) -> void: sw.intro["qdone_" + id] = 1
+	var asked: Array = []
+	tj.handoff_to = func(id: String, now: bool) -> void: asked.append([id, now])
+	tj.handoff_sync = true
+	for case: Array in [[0, true], [1, false], [-1, false]]:
+		sw.intro.erase("qdone_padel")
+		asked.clear()
+		_deska_go()
+		_by(_terrain(GATE), 3.0)
+		_frame()
+		tj.arcade_done(2, 0, {})
+		_ok(tj.handoff_id() == "tesla" and hud.body.contains("Dalej 3/6: Bartek · śmigłowcem, 19:30") and hud.body_en.contains("Next 3/6: Bartek · by helicopter, 19:30"),
+				"the padel result names the next chapter: Bartek, by helicopter, 19:30")
+		_ok(hud.button_words == PackedStringArray(["GRAJ 3/6|PLAY 3/6", "PÓŹNIEJ|LATER"]), "GRAJ 3/6 and PÓŹNIEJ (%s)" % [hud.button_words])
+		if int(case[0]) >= 0:
+			_press(int(case[0]))
+		else:
+			_ok(_stays_stage(Trend.Stage.RESULT, Trend.HANDOFF_LIFE - 0.2), "the handoff waits %.0f s" % Trend.HANDOFF_LIFE)
+			_secs(0.4)
+		_ok(_idle() and tj.end_how == "done" and asked == [["tesla", bool(case[1])]],
+				"%s: the run is done and the next chapter is asked %s (%s)" % ["GRAJ" if case[0] == 0 else "PÓŹNIEJ" if case[0] == 1 else "left", "now" if case[1] else "for later", asked])
+	tj.handoff_sync = false

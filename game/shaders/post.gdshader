@@ -8,7 +8,7 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 //
 // v0.9: reflections and rain. Where the pixel is a level surface (its normal, from the
 // neighbours' depths, points up) that the surface map (tools/bake_water.py) calls water
-// or (when wet) road or paving, it marches the mirrored view ray up the screen through
+// or (when wet) standing water on road or paving (ADR-0036), it marches the mirrored view ray up the screen through
 // the depth buffer (an orthographic camera: a straight line) and mixes in what it hits:
 // the bridges' dark undersides by day, every lamp, neon sign, signal and car light at
 // night, smeared a little along the ray (rough water, wet asphalt). Steps per pixel
@@ -145,7 +145,7 @@ void fragment() {
 		vec3 n = (INV_VIEW_MATRIX * vec4(n_view, 0.0)).xyz;
 		vec3 world = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 		vec4 surf = city_surface_at(world.xz);  // loop 3d-2b: per sector
-		// Water mirrors always; roads and paving once they're wet (puddles most).
+		// Water mirrors always; standing water on roads and paving once wet.
 		float water = smoothstep(0.66, 0.8, surf.b);
 		float road = smoothstep(0.3, 0.45, surf.b) * (1.0 - water);
 		float paving = smoothstep(0.12, 0.22, surf.b) * (1.0 - smoothstep(0.3, 0.45, surf.b));
@@ -159,16 +159,12 @@ void fragment() {
 			road = 0.0;
 			paving = 0.0;
 		}
-		float puddle = 0.0;
-		if (wetness > 0.0 && road + paving > 0.0) {
-			// The same puddles as ground.gdshader.
-			float pm = value_noise(world.xz * 0.16 + 11.3) * 0.7 + value_noise(world.xz * 0.53 + 2.1) * 0.3;
-			puddle = smoothstep(0.58, 0.69, pm) * smoothstep(0.35, 0.9, wetness);
-		}
+		// The standing water ground.gdshader draws (ADR-0036: the bake's gutters and dips, the
+		// same surface sample); damp road around it mirrors nothing (it read as a pale sheet).
+		float puddle = city_standing_water(surf, wetness);
 		// By day the water's mirror is half as strong as in loop 1 (the look loop: the deck's
 		// shade on the water, tinted to it, halved); at night as before.
-		float strength = water * mix(0.19, 0.85, lights_on)
-				+ wetness * (road * 0.1 + paving * 0.08) + puddle * (road + paving) * 0.55;
+		float strength = water * mix(0.19, 0.85, lights_on) + puddle * (road + paving) * 0.5;
 		if (abs(n.y) > 0.92 && strength > 0.01) {
 			// The mirrored view ray: into the screen and up. In view space it climbs the
 			// screen in a straight line; march it against the depth buffer.

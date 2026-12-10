@@ -430,8 +430,53 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 
 
 func save() -> void:
+	if _held > 0:
+		_held_dirty = true
+		return
+	_writes += 1
 	if persistent and not newer and not blocked:
 		_write_config(_save_config())
+
+
+## Astra hunt A03 (build 20): a settlement (the pay, the chapter's medal, its run mark, the next
+## friend's priority) is one write, so a crash between them can't leave a paid wallet with an open
+## chapter. Saves asked while held wait for the last `release_save`, which writes once if any did.
+var _held := 0
+var _held_dirty := false
+var _writes := 0
+
+
+## How many times the record was written (or would have been, with --nosave): the checks count
+## write boundaries with it.
+func write_count() -> int:
+	return _writes
+
+
+func hold_save() -> void:
+	_held += 1
+	if _held == 1:
+		# GDScript has no finally: a script error between hold and release would keep every later
+		# save silent until a restart. The hold never outlives the frame it was taken in.
+		_drop_stuck_hold.call_deferred()
+
+
+## End of the frame that took the hold: still held means a release was skipped (an error in the
+## settlement): drop the hold and write what waited.
+func _drop_stuck_hold() -> void:
+	if _held <= 0:
+		return
+	print("wallet: a save hold was never released; dropped, the record is written now")
+	_held = 0
+	if _held_dirty:
+		_held_dirty = false
+		save()
+
+
+func release_save() -> void:
+	_held = maxi(_held - 1, 0)
+	if _held == 0 and _held_dirty:
+		_held_dirty = false
+		save()
 
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
@@ -786,6 +831,12 @@ func keep_set(key: String, value: Variant) -> void:
 	else:
 		keep[key] = value
 	save()
+
+
+## Drops `key` from [keep] without a save of its own: the caller's next write takes it (a settlement
+## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
+func keep_unset(key: String) -> void:
+	keep.erase(key)
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

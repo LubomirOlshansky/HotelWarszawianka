@@ -11,6 +11,7 @@ extends SceneTree
 const Feedback := preload("res://scripts/feedback.gd")
 const Lang := preload("res://scripts/lang.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
 
 var problems: Array[String] = []
 
@@ -21,6 +22,18 @@ func _initialize() -> void:
 	for k in ["message", "_subject", "source", "build", "device", "where", "language"]:
 		if not p.has(k):
 			problems.append("payload lacks %s" % k)
+	# Fix 3a (2026-12-10): the level drawn, the fps and the GPU go along when given; the build is the stamp's whole name.
+	var lp := Feedback.payload("hello", "", "", "", "0.1 (20, abc1234)", "", {"quality": "Low", "fps": 30, "gpu": "adreno_610", "x": 1})
+	if lp.get("quality") != "Low" or int(lp.get("fps", 0)) != 30 or lp.get("gpu") != "adreno_610" or lp.has("x") \
+			or not str(lp.get("device")).ends_with("quality Low · fps 30 · gpu adreno_610"):
+		problems.append("the payload's quality, fps and gpu: %s" % lp)
+	if p.has("quality") or p.has("fps") or p.has("gpu"):
+		problems.append("a payload with no look carries quality/fps/gpu")
+	var look := Feedback.look()
+	if not (look.has("quality") and look.has("fps") and look.has("gpu")):
+		problems.append("Feedback.look() lacks quality, fps or gpu: %s" % look)
+	if Feedback._build_name() != PlayStats.build_name():
+		problems.append("the card's build is not play_stats.gd build_name: %s" % Feedback._build_name())
 	if p.get("message") != "It crashes at Rondo":
 		problems.append("the message is not trimmed")
 	if p.has("email"):

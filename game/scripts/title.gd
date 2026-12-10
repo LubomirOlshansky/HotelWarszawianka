@@ -83,10 +83,39 @@ var _t := 0.0
 ## miasto… 42 %"). main.gd sets `progress` (0..1) as the load goes (threaded loads, the build's
 ## steps, the start's sectors); the bar eases towards it and never goes back; set_ready fills it
 ## and fades it out.
+##
+## Build 20 T5 (F 2026-12-08, B20-2: "it doesn't show real progress, it jumps and stalls"): the bar's
+## shares were fixed guesses (scripts 4 %, files 12 %, the build to 60 %, the start's sectors the
+## last 40 %), so a phone whose sectors came in at once sat at 60-65 % for the long first frame and
+## snapped to 100 %, and one whose scripts took 5 s sat at 0-3 %. Now the load is a row of PHASES
+## (`phase`, from boot.gd and main.gd), each one's share of the bar is its share of the time the
+## last launch took (`user://load_bar.cfg`, BAR_DEFAULT_MS before the first), and inside a phase
+## the bar moves with the clock towards the phase's end at the speed the last launch went
+## (`_timed`), slowing near the end instead of stopping. A report (`within`) can only push it
+## further. set_ready keeps this launch's times, half and half with the kept ones, in the settings
+## (settings.gd `load_bar`: per device, like the quality).
 var progress := 0.0
-## The share the next report will reach: the bar creeps towards it between two reports.
-var cap := 0.0
 var _shown := 0.0
+## The load's phases in order: the scripts (boot.gd), the big map files, the build's eight steps
+## (main.gd `_load_mark`), the start's sectors and the first frame of the city.
+const PHASES: PackedStringArray = ["scripts", "files", "build1", "build2", "build3", "build4", "build5",
+		"build6", "build7", "build8", "sectors"]
+## The first launch's guess (ms), from the iPhone 11's fresh install (perf thread 2026-12-07) with the
+## build split as its eight steps went there.
+const BAR_DEFAULT_MS := {"scripts": 3200, "files": 5000, "build1": 1700, "build2": 2700, "build3": 4500,
+		"build4": 2200, "build5": 200, "build6": 3000, "build7": 2300, "build8": 200, "sectors": 3000}
+## The settings the times are kept in (settings.gd, untyped: `load_bar`, `save`); null keeps nothing
+## (a check). A --nosave run's settings don't write.
+var plan_settings: Object = null
+## The phase now, its share of the bar (from, to), the time it is expected to take and its start.
+var phase_name := ""
+var _plan: Dictionary = {}
+var _ph_from := 0.0
+var _ph_to := 0.0
+var _ph_ms := 1.0
+var _ph_t0 := 0
+## This launch's phase times (ms).
+var took: Dictionary = {}
 ## F 2026-11-23: a plain loader, no Syrenka and nothing moving but the fill: a thin pale track
 ## with a cyan fill.
 var _bar_plate: Panel
@@ -399,10 +428,114 @@ func refresh() -> void:
 	_layout()
 
 
+## The next phase of the load starts (PHASES; boot.gd and main.gd): the one before ends and its time
+## is noted, and the bar's span becomes this phase's share of the expected time.
+func phase(name: String) -> void:
+	var now := Time.get_ticks_msec()
+	if phase_name != "":
+		took[phase_name] = now - _ph_t0
+	if _plan.is_empty():
+		_plan = load_plan(plan_settings.get("load_bar") if plan_settings != null else {})
+	var span: Array = bar_shares(_plan).get(name, [])
+	if span.is_empty():
+		push_warning("title: no load phase %s" % name)
+		return
+	phase_name = name
+	_ph_from = span[0]
+	_ph_to = span[1]
+	_ph_ms = maxf(float(_plan.get(name, 1)), 1.0)
+	_ph_t0 = now
+	progress = maxf(progress, _ph_from)
+
+
+## A report inside the phase: `f` (0..1) of it is done (the threaded files, the sectors in).
+func within(f: float) -> void:
+	if phase_name != "":
+		progress = maxf(progress, lerpf(_ph_from, _ph_to, clampf(f, 0.0, 1.0)))
+
+
+## Where the clock puts the bar: along the phase at the last launch's speed up to 85 % of it, then
+## slowing (an ease that nears the phase's end and never reaches it), so a slow phase never stops it.
+func _timed() -> float:
+	if phase_name == "":
+		return 0.0
+	return timed_at(_ph_from, _ph_to, _ph_ms, float(Time.get_ticks_msec() - _ph_t0))
+
+
+## The bar at `elapsed` ms into a phase spanning [from, to] that is expected to take `ms`: the ease,
+## and past 85 % of the expected time at least BAR_CRAWL of the bar a second more (a phase that runs
+## long keeps the bar visibly alive), never past the phase's end.
+static func timed_at(from: float, to: float, ms: float, elapsed: float) -> float:
+	var at := lerpf(from, to, bar_ease(elapsed / ms))
+	var over := elapsed - 0.85 * ms
+	if over > 0.0:
+		at = maxf(at, lerpf(from, to, 0.85) + BAR_CRAWL * over / 1000.0)
+	return minf(at, to - 0.002) if to - from > 0.004 else minf(at, to)
+
+
+## The least the bar moves a second while a phase runs long (a share of the whole bar).
+const BAR_CRAWL := 0.004
+
+
+## x = the phase's time over its expected time; the share of the phase the bar shows.
+static func bar_ease(x: float) -> float:
+	if x <= 0.85:
+		return maxf(x, 0.0)
+	return 0.85 + 0.14 * (1.0 - exp(-(x - 0.85) / 0.6))
+
+
+## Each phase's span of the bar [from, to]: its share of the plan's whole time, in PHASES' order.
+static func bar_shares(plan: Dictionary) -> Dictionary:
+	var total := 0.0
+	for k: String in PHASES:
+		total += maxf(float(plan.get(k, 1)), 1.0)
+	var out := {}
+	var at := 0.0
+	for k: String in PHASES:
+		var ms := maxf(float(plan.get(k, 1)), 1.0)
+		out[k] = [at / total, (at + ms) / total]
+		at += ms
+	return out
+
+
+## The phase times kept from the last launches (ms; settings.gd `load_bar`), BAR_DEFAULT_MS for any not kept.
+static func load_plan(saved: Variant) -> Dictionary:
+	var plan := BAR_DEFAULT_MS.duplicate()
+	if saved is Dictionary:
+		for k: String in PHASES:
+			var v := int((saved as Dictionary).get(k, -1))
+			if v > 0:
+				plan[k] = clampi(v, 50, 120000)
+	return plan
+
+
+## This launch's times, kept half and half with the kept ones (one slow launch doesn't swing the
+## next bar), and printed for the phone's log.
+func _keep_plan() -> void:
+	if took.is_empty():
+		return
+	print("loading bar: phases %s ms" % [took])
+	if plan_settings == null:
+		return
+	var saved: Dictionary = plan_settings.get("load_bar")
+	var kept := {}
+	for k: String in PHASES:
+		if took.has(k):
+			kept[k] = maxi(roundi(0.5 * float(saved[k]) + 0.5 * float(took[k])) if saved.has(k) else int(took[k]), 1)
+		elif saved.has(k):
+			kept[k] = int(saved[k])
+	plan_settings.set("load_bar", kept)
+	plan_settings.call("save")
+
+
 ## The city is built: the prompt changes and a tap or a key starts the game.
 func set_ready() -> void:
 	ready_to_drive = true
 	_t = 0.0
+	if phase_name != "":
+		took[phase_name] = Time.get_ticks_msec() - _ph_t0
+		phase_name = ""
+	_keep_plan()
 	progress = 1.0
 	_shown = 1.0
 	_set_bar()
@@ -420,17 +553,10 @@ func _process(dt: float) -> void:
 		if _tip_t >= TIP_EVERY:
 			next_tip()
 	if not ready_to_drive:
-		# The bar eases towards the load's share (quick to catch up, never back); between two
-		# reports it creeps a little so a long step doesn't look stuck, never past the next 5 %.
-		var target := clampf(progress, _shown, 1.0)
+		# The bar eases towards the load's share (quick to catch up, never back): the reports'
+		# and the clock's (`_timed`), whichever is further.
+		var target := clampf(maxf(progress, _timed()), _shown, 0.995)
 		var next := minf(_shown + (target - _shown) * minf(dt * 8.0, 1.0), 1.0)
-		if next - _shown < 0.0005 and _shown < minf(progress + 0.05, 0.99):
-			next = _shown + dt * 0.01
-		# Between two reports the bar keeps moving towards the next report's share (`cap`, set by
-		# main.gd; F, 2026-11-08: it stood at 56 % for 10 s while frames were flowing), slowing as it
-		# nears it, never reaching it.
-		if cap > _shown and next - _shown < dt * 0.03:
-			next = minf(_shown + maxf(cap * 0.97 - _shown, 0.0) * (1.0 - exp(-dt / 5.0)) + dt * 0.003, 0.99)
 		if next != _shown:
 			var pct := roundi(_shown * 100.0)
 			_shown = next

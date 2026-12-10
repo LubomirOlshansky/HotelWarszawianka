@@ -90,10 +90,12 @@ const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
 const WON_KEY := "tajny_won"
 enum Cp {BOUGHT, TASTED, RACED}
-## The save's count of "not now"s to Kebabulo's call; after NO_FREE of them the other callers stop
-## waiting for him (he still rings again, `RETRY`).
+## The save's count of "not now"s to Kebabulo's call (a NOT NOW pressed; a call left to ring out is not
+## one); after NO_FREE of them the other callers stop waiting for him (he still rings again, `RETRY`).
+## Build 20 plan v3 T1 (F's call 2, 10 Dec): one "not now" is an answer. Two players in three who said
+## no quit within 5 min (A3) while every other friend still waited for a second no.
 const NO_KEY := "tajny_no"
-const NO_FREE := 2
+const NO_FREE := 1
 ## The longest the other callers wait for Kebabulo in one session (s of play).
 const HOLD_MAX := 600.0
 
@@ -153,7 +155,10 @@ const RESPECT := 30
 
 static var CALL_AT: Vector2 = Pacer.span("tajny", "call_at")
 static var RETRY: float = Pacer.num("tajny", "retry")
-## Seconds of driving after the first win (first10.gd `first_win_waits`) before he rings.
+## A call left to ring out is no answer: he tries again sooner (the player was busy steering).
+static var RETRY_MISSED: float = Pacer.num("tajny", "retry_missed")
+## Seconds after the first win ends (first10.gd `first_win_waits`: paid, or the kebab let go) before he
+## rings, moving or parked (F's call 1, 10 Dec: "~10 s after the first payout, even if you stop").
 static var AFTER_WIN: float = Pacer.num("tajny", "after_win")
 static var RING_LIFE: float = Pacer.num("tajny", "ring_life")
 static var WARM: float = Pacer.num("tajny", "warm")
@@ -183,7 +188,16 @@ var wait_first: Callable
 ## His first "not now" on this save (first10.gd `later_choice`, F 2026-12-07): the "what next?"
 ## card (Halina's race, a ŁUBER passenger, the helicopter, or just driving) instead of silence.
 var on_later: Callable
+## The first win's call may ring now. Unset: the player's own start gate (the director's
+## `start_blocker`: no run, card, chase, camera moment, air or water). Not the offer pacing
+## (`free_now`): the 45 s quiet after the delivery's run (pacing.json calls.quiet) made his "10 s
+## later" call a minute late (bug hunt 10 Dec A06). A check sets its own.
+var first_call_ok: Callable
 var _win_waited := false
+## When the first win's call rings (s of `_played`; INF: not armed).
+var _win_ring_at := INF
+## Kebabulo's minimap dot is up (`_porsza_dot`).
+var _dot_on := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
 var on := false
 var active := false
@@ -471,18 +485,14 @@ func _idle_tick(dt: float) -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
+	if not resume_due and win_call_tick():
+		return
 	if not free_now.call():
 		_free_t = 0.0
 		return
 	if resume_due:
 		_opening_resume()
 		return
-	if wait_first.is_valid() and bool(wait_first.call()):
-		_win_waited = true
-		return
-	if _win_waited:
-		_win_waited = false
-		_due = minf(_due, _drove + AFTER_WIN)
 	if float(v[1]) > MOVING_KMH or log_on:
 		_drove += 0.5
 	if _drove < _due:
@@ -491,6 +501,35 @@ func _idle_tick(dt: float) -> void:
 		_due = INF
 		ring()
 		_beat("call", "resume" if saved > Saved.NONE else "")
+
+
+## The first win's call (first10.gd `first_win_waits`), twice a second from `_idle_tick`: while the
+## first win runs nothing rings; when it ends (paid or let go) the call is armed AFTER_WIN s of play
+## later and rings at the first moment `first_call_ok` allows, moving or parked. True while the first
+## win holds the call clock (the caller returns: no other clock counts meanwhile).
+func win_call_tick() -> bool:
+	if wait_first.is_valid() and bool(wait_first.call()):
+		_win_waited = true
+		return true
+	if _win_waited:
+		_win_waited = false
+		_win_ring_at = _played + AFTER_WIN
+		_log("first win over: the call at %.1f s" % _win_ring_at)
+	if _win_ring_at == INF:
+		return false
+	if phase != Phase.IDLE:
+		_win_ring_at = INF  # he rang or a run started another way (QUESTS)
+		return false
+	if _played < _win_ring_at:
+		return true
+	var ok := bool(first_call_ok.call()) if first_call_ok.is_valid() else str(start_blocker.call()) == ""
+	if not ok:
+		return true
+	_win_ring_at = INF
+	if ring():
+		_due = INF
+		_beat("call", "after_win")
+	return true
 
 
 ## QUESTS' chapter 1 row (Astra critique #2/#12): Kebabulo rings now while the opening is ahead
@@ -505,7 +544,17 @@ func call_now() -> bool:
 	if not ring():
 		return false
 	_due = INF
+	_win_waited = false  # the first win's call is this one (bug hunt review: it stayed armed and rang over the answer)
+	_win_ring_at = INF
 	_beat("call", "list")
+	return true
+
+
+## His call's own clock (`_idle_tick`) does not wait the friends' call gap (messages.gd `call_ok`: 300 s
+## after a turned-down call, pacing.json calls.decline_gap): his "I'll ring later" (RETRY) and "in a
+## minute" (RETRY_MISSED) are his own promise, and the gap made both ~5 min (review of the first win v2).
+## The offer pacing (the settle, the spacing, the quiet after a run) still holds him: `free_now`.
+func _call_gate() -> bool:
 	return true
 
 
@@ -534,7 +583,18 @@ func _offer_card() -> Dictionary:
 			"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_in"), _b("btn_not_now")])}
 
 
+## The call or the offer went without a yes. A NOT NOW is an answer (`declines`, NO_KEY: the other
+## friends may call now, NO_FREE), he rings again RETRY s later with a soft line, and the first one
+## brings Pani Halina's race (first10.gd `later_choice`, B20-7). A call left to ring out is not an
+## answer (bug hunt 10 Dec A08: a missed ring used up the first "no", so the player's own first NOT
+## NOW brought no racer): nothing saved, and he tries again RETRY_MISSED s later.
 func _refused(timed_out: bool) -> void:
+	_beat("declined", "timeout" if timed_out else "button")
+	if timed_out:
+		_due = _drove + RETRY_MISSED
+		var m := w("retry_missed")
+		hud.toast(m[0], m[1])
+		return
 	declines += 1
 	if wallet != null:
 		wallet.intro[NO_KEY] = int(wallet.intro.get(NO_KEY, 0)) + 1
@@ -542,8 +602,7 @@ func _refused(timed_out: bool) -> void:
 	_due = _drove + RETRY
 	var l := w("retry")
 	hud.toast(l[0], l[1])
-	_beat("declined", "timeout" if timed_out else "button")
-	if declines == 1 and not timed_out and on_later.is_valid():
+	if declines == 1 and on_later.is_valid():
 		on_later.call()
 
 
@@ -1173,6 +1232,7 @@ func _player_left() -> float:
 func _race_tick(dt: float, at: Vector3) -> void:
 	if _race == null:
 		return
+	_porsza_dot()
 	if _count > 0.0:
 		_count_tick(dt)
 		return
@@ -1253,7 +1313,21 @@ func _pick(t: String) -> String:
 	return Lang.pick(l[0], l[1])
 
 
+## Kebabulo on the minimap through the race back (bug hunt 10 Dec C06, B20-28): the quest racers' dot
+## (hud.gd `set_quest_dots`), pinned to the rim when he is out of its reach, so the side he took shows
+## when he leaves the screen. Cleared at the race's end (`_race_end`: finish, ✕, replay).
+func _porsza_dot() -> void:
+	if hud == null or not hud.has_method("set_quest_dots") or _porsza == null:
+		return
+	var p := _porsza.global_position
+	hud.set_quest_dots(PackedVector2Array([Vector2(p.x, p.z)]), PackedColorArray([COLOUR]))
+	_dot_on = true
+
+
 func _race_end() -> void:
+	if _dot_on and hud != null and hud.has_method("set_quest_dots"):
+		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+	_dot_on = false
 	if bubbles != null and _porsza != null:
 		bubbles.untag(_porsza)
 	if _race != null:

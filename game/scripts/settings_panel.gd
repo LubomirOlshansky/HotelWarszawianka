@@ -37,6 +37,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/u
 const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
+const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
@@ -79,6 +80,7 @@ const DEV_TAPS := 7
 const DEV_TAP_GAP := 1.5
 const Credits := preload("res://scripts/credits.gd")
 const Feedback := preload("res://scripts/feedback.gd")  # the feedback card (F 2026-11-21)
+const PlayStats := preload("res://scripts/play_stats.gd")  # the build name under the title (fix 3a)
 const NotebookPage := preload("res://scripts/notebook_page.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
@@ -155,6 +157,8 @@ var _dev_tap_ms := -100000
 var touch := 132.0
 var _card: PanelContainer
 var _groups := {}
+## Fix 3b: each segment row's lit option (key -> index), as `_select` last set it; a tap on it is no change.
+var _lit := {}
 var _bars := {}
 var _values := {}
 ## G16: stepped sliders (traffic): key -> bar; the chosen step is in `_values`.
@@ -240,6 +244,9 @@ func _build() -> void:
 	_subtitle = _text(Lang.pick("gra wstrzymana", "game paused"), T_SUB, SUB)
 	# The version under the title; seven taps on it open the DEV page.
 	_subtitle.name = "version"
+	# The build number made the line longer (fix 3a): it is cut, never widens the head row.
+	_subtitle.clip_text = true
+	_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
 	_subtitle.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
@@ -627,9 +634,10 @@ func _credits_page(body: Control) -> void:
 	_pages.append(scroll)
 
 
-## The game's version as the card shows it ("v0.1"): project.godot's application/config/version.
+## The game's version as the card shows it ("v0.1 (20)"): project.godot's version and the export's
+## build number (play_stats.gd build_name without the commit; "(dev)" in a run with no stamp; fix 3a).
 static func version() -> String:
-	return "v%s" % str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return "v%s" % PlayStats.build_name(PlayStats.BUILD_STAMP, false).trim_suffix(" (dev)")
 
 
 ## A tap on the version: the seventh in a row (each within DEV_TAP_GAP s) opens the DEV page, and
@@ -668,7 +676,7 @@ func _dev_page(body: Control) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true  # the pad's focus brings the rows below into view
 	body.add_child(scroll)
-	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2])
+	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2, 2, 2])
 	_pages[_pages.size() - 1] = scroll
 	_heading(dev[0], "Kamera za autem", "Camera follows the car")
 	_segments(dev[0], "camera", CAMERA)
@@ -741,6 +749,14 @@ func _dev_page(body: Control) -> Control:
 		windows.append(["×%s" % str(s), "×%s" % str(s)])
 	_heading(dev[13], "Okno przez budynki (test)", "See-through window (test)")
 	_steps(dev[13], "ghost", windows, 200.0)
+	# The driving feel rethink PR 1 (F 2026-12-10): „Strojenie jazdy", the new speed curve, steering and
+	# nitro to feel on the phone (feel_tune.gd; session only, step 0 is today's car).
+	_heading(dev[14], "Strojenie: 0-100 km/h", "Tuning: 0-100 km/h")
+	_steps(dev[14], "feel_speed", FeelTune.options("feel_speed"), 200.0)
+	_heading(dev[15], "Strojenie: kierownica", "Tuning: steering")
+	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
+	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
+	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
@@ -1200,8 +1216,12 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
+			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
+			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
+			var again: bool = _lit.get(key, -1) == i
 			_select(key, i)
-			changed.emit(key, i))
+			if not again:
+				changed.emit(key, i))
 		row.add_child(b)
 		buttons.append(b)
 	_groups[key] = buttons
@@ -1264,6 +1284,7 @@ func _draw_steps(bar: Control, key: String, options: Array) -> void:
 
 
 func _select(key: String, index: int) -> void:
+	_lit[key] = index
 	var buttons: Array = _groups[key]
 	for k in buttons.size():
 		(buttons[k] as Button).set_pressed_no_signal(k == index)

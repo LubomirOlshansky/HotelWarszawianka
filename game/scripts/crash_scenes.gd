@@ -245,6 +245,8 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _clock := 0.0
 var _heading := Vector2.ZERO
+## Where a scene is placed: towards the road route's next stretch when there is one, else `_heading`.
+var _aim := Vector2.ZERO
 var _last_at := Vector2.INF
 var spent_usec := 0
 
@@ -316,6 +318,22 @@ func _exit_tree() -> void:
 		_log("end (%d placed, %d cleared%s)" % [placed, cleared, ", 1 out" if not scene.is_empty() else ""])
 
 
+## Build 20 plan v3 (B20 "city events on the way"): scenes were placed on the car's heading, which
+## on a long leg is not where the route goes, so the player rarely met one. The aim is the direction
+## to the road route's guide point (target_route.gd, group "route_guide"; INF = no route, the air),
+## else the heading.
+static func route_heading(at: Vector2, guide: Vector3, fallback: Vector2) -> Vector2:
+	if guide == Vector3.INF or is_nan(guide.x) or is_nan(guide.z):
+		return fallback
+	var d := Vector2(guide.x, guide.z) - at
+	return d.normalized() if d.length() > 20.0 else fallback
+
+
+func _guide() -> Vector3:
+	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	return t.call("guide_point") if t != null and t.has_method("guide_point") else Vector3.INF
+
+
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
@@ -324,12 +342,13 @@ func step(dt: float) -> void:
 	if _last_at != Vector2.INF and at.distance_to(_last_at) > 0.5:
 		_heading = (at - _last_at).normalized()
 	_last_at = at
+	_aim = route_heading(at, _guide(), _heading)
 	if scene.is_empty():
 		wait -= dt
 		if wait <= 0.0:
 			if hushed.is_valid() and bool(hushed.call()):
 				wait = 5.0  # a race, a chase or the guide: later
-			elif not place(at, _heading, false):
+			elif not place(at, _aim, false):
 				wait = 3.0  # nowhere fitting now: soon again
 		return
 	scene["age"] = float(scene["age"]) + dt

@@ -32,6 +32,7 @@ const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const H := 216
 const MIN_W := 384
@@ -137,8 +138,11 @@ func _leave() -> void:
 ## The world held while a 2D counter is up (this stand, Kemal's window) and let go after, for every
 ## owner (Tajny's run, the MLASK; one copy, no private ones): the city's 3D off (`city_drawn`), the
 ## car stopped and still, the HUD away, and back as it was. Returns the HUD's visibility to keep for
-## the let-go (pass it back as `hud_was`).
-static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, hud_was := true) -> bool:
+## the let-go (pass it back as `hud_was`). Fix 4 (2026-12-10, F: the city, the engine and the radio
+## played under Kemal's tasting): the world's sound fades out too (sfx.gd `scene_hold`, under
+## `reason`) and back on the let-go; the scene's own cues (hud.cue, Sfx.ui) are on Master and keep on.
+static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, hud_was := true, reason := "stand") -> bool:
+	Sfx.scene_hold(reason, held)
 	if held:
 		hud_was = hud == null or hud.get("visible") != false
 	if hud != null:
@@ -181,15 +185,20 @@ var _held_by: Array = []
 func hold(car: Node, hud: Node, city_drawn: Callable) -> void:
 	if not _held_by.is_empty():
 		return
-	var was := hold_world(true, car, hud, city_drawn)
+	var was := hold_world(true, car, hud, city_drawn, true, _reason())
 	_held_by = [car, hud, city_drawn, was]
 
 
 func release() -> void:
 	if _held_by.is_empty():
 		return
-	hold_world(false, _held_by[0], _held_by[1], _held_by[2], _held_by[3])
+	hold_world(false, _held_by[0], _held_by[1], _held_by[2], _held_by[3], _reason())
 	_held_by = []
+
+
+## This stand's own reason for the sound's scene hold (fix 4), so two counters never let go for each other.
+func _reason() -> String:
+	return "stand_%d" % get_instance_id()
 
 
 ## Taken down at once by its owner (the run dropped): no `finished`; the world let go.

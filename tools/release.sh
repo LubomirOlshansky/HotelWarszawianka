@@ -307,6 +307,13 @@ print "commit $sha  ios build ${ios_build:--}  android code ${android_code:--}"
 if (( do_ios )); then
 	step "iOS build $ios_build"
 	mkdir -p ../build/ios
+	# Fix 3a (2026-12-10): the play stats' and the feedback card's build name (play_stats.gd
+	# BUILD_STAMP). export_ios.sh and export_android.sh write it, but this folder is a git archive
+	# (the stamp is gitignored) and the iOS build exports here directly: without it a store build said
+	# "(dev)", or the Android number of a --keep folder. Same format as export_ios.sh; the Android
+	# export below writes its own.
+	print -r -- "{\"build\": \"$ios_build\", \"commit\": \"$sha\"}" > data/build_stamp.json
+	grep -q "\"build\": \"$ios_build\"" data/build_stamp.json || { echo "data/build_stamp.json lacks iOS build $ios_build" >&2; exit 1 }
 	# Godot exports the Xcode project only (export_project_only): its closing "export failed"
 	# about the .ipa is expected, so the project itself is checked instead.
 	godot --headless --path . --export-release "iOS" ../build/ios/NocnaWarszawa.ipa > $dir/ios-export.log 2>&1 || true
