@@ -858,7 +858,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		r["finish"] = int(f[0]["node"])
 	else:
 		var not_here := func(a: Dictionary) -> bool: return a["d"] != "praga" and a["name"] != r["pin_name"]
-		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here)
+		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here, 0.0, true)
 		if to.is_empty() or not to["reached"]:
 			return {}
 		r["dest"] = String(to["name"])

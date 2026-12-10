@@ -46,6 +46,10 @@ var ready := false
 ## Builds the grids from `sites` ([{box: Rect2, ...}], map_builder.gd `landmark_info`) over the lane
 ## graph's extent, and the edges' well-built metres of `graph`.
 func build(sites: Array, graph) -> void:
+	# Review fix (Codex, 2026-12-10): no graph or an empty one leaves the score off (first fit).
+	ready = false
+	if graph == null or graph.node_pos.is_empty() or graph.e_len.is_empty():
+		return
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	for p: Vector2 in graph.node_pos:

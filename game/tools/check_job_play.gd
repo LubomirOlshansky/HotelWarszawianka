@@ -4609,6 +4609,11 @@ func _s_p_stands_file() -> void:
 	_at(Vector2(ring.x, ring.z), 2.0)
 	_f(60)
 	_ok(_stage() == 0, "P: a slow pull-in at a closed stand starts no order")
+	# Review fix (Codex, 2026-12-10): the flag's start (--kebab=N) and the guided first order skip
+	# a closed stand too; the order start itself refuses one.
+	q.call("_begin_kebab", closed[0], 0)
+	_ok(_stage() == 0, "P: an order start at a closed stand starts nothing")
+	_ok(not q.start_first(closed[0]), "P: the guided first order never starts at a closed stand")
 	_at(FAR)
 	_f()
 	var bad := 0
@@ -4616,7 +4621,7 @@ func _s_p_stands_file() -> void:
 		var at: Vector3 = _stand(i)["ring"]
 		r.car.global_position = at
 		var k: int = q.point_next_stand()
-		if k >= 0 and not q.stand_open(k):
+		if k < 0 or not q.stand_open(k):
 			bad += 1
 	_ok(bad == 0, "P: NASTĘPNE from each closed stand points at an open one (%d bad)" % bad)
 	var oring: Vector3 = _stand(opened[0])["ring"]

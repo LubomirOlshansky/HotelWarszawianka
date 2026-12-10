@@ -353,18 +353,44 @@ func setup(world: Node3D) -> void:
 # --- the stands file (F 2026-12-10, docs/design/discover-jobs.md) ------------------------------
 
 ## The stands file read: "closed" (map points, metres) and "new" (kebab pois at real address doors,
-## `open`). A missing or broken file closes nothing and adds nothing.
+## `open`). `path` "" (the checks' rigs) closes nothing and adds nothing. A missing or broken file
+## or row is warned about and skipped (review fix, Codex 2026-12-10): the stands then stay as the map
+## has them, the game's state before the file, never none.
 static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 	var closed := PackedVector2Array()
 	var added: Array[Dictionary] = []
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" and FileAccess.file_exists(path) else null
-	if data is Dictionary:
-		for c: Dictionary in data.get("closed", []):
-			closed.append(Notebook.project(origin, float(c["ll"][0]), float(c["ll"][1])))
-		for n: Dictionary in data.get("new", []):
-			var at := Notebook.project(origin, float(n["ll"][0]), float(n["ll"][1]))
-			added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
+	if path == "":
+		return {"closed": closed, "new": added}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not data is Dictionary:
+		push_warning("jobs: the stands file %s is missing or not JSON; every map stand stays open" % path)
+		return {"closed": closed, "new": added}
+	var rows_c: Variant = data.get("closed", [])
+	var rows_n: Variant = data.get("new", [])
+	for c: Variant in (rows_c if rows_c is Array else []):
+		var ll := _row_ll(c)
+		if ll.is_empty():
+			push_warning("jobs: a closed row without \"ll\": [lat, lon] in %s skipped" % path)
+			continue
+		closed.append(Notebook.project(origin, ll[0], ll[1]))
+	for n: Variant in (rows_n if rows_n is Array else []):
+		var ll := _row_ll(n)
+		if ll.is_empty() or not (n as Dictionary).has("id"):
+			push_warning("jobs: a new stand without \"ll\" or \"id\" in %s skipped" % path)
+			continue
+		var at := Notebook.project(origin, ll[0], ll[1])
+		added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
 	return {"closed": closed, "new": added}
+
+
+## A stands-file row's [lat, lon], or [] when the row isn't a dictionary with two numbers there.
+static func _row_ll(row: Variant) -> PackedFloat64Array:
+	if not row is Dictionary or not row.get("ll") is Array or (row["ll"] as Array).size() != 2:
+		return PackedFloat64Array()
+	var ll: Array = row["ll"]
+	if not (ll[0] is float or ll[0] is int) or not (ll[1] is float or ll[1] is int):
+		return PackedFloat64Array()
+	return PackedFloat64Array([float(ll[0]), float(ll[1])])
 
 
 ## True when a map stand at `at` is one of the stands file's closed ones.
@@ -1051,8 +1077,10 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 ## picked with `rng`; with its door's ring, the trip length and the way there.
 ## Loop 3h slice 4: `aim` > 0 looks at every fitting address (up to 400, unshuffled) and returns
 ## the one whose trip is nearest `aim` m (the guided first order).
+## `reached_only`: only doors the lane graph reaches (a ŁUBER drop-off). `discover` false keeps the
+## first fit (słoiki: their stations' own districts, not the discover rule).
 func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable,
-		aim := 0.0) -> Dictionary:
+		aim := 0.0, reached_only := false, discover := true) -> Dictionary:
 	# Beta values (2026-11-04): without the off-map links. The player can't drive them (the edge
 	# roadworks close every road out), yet ~1 order in 30 counted one: a "1,053 m" trip that was
 	# really much longer by the roads on the map, with a clock (and a heat) to match the short one.
@@ -1073,7 +1101,7 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 	var best: Dictionary = {}
 	# Discover jobs PR 2: up to JobPlaces.POOL fitting doors, then one of the best TOP by how well
 	# built the way there is and the door's street (job_places.gd); without the sites, the first fits.
-	var scored := aim <= 0.0 and places.ready
+	var scored := discover and aim <= 0.0 and places.ready
 	var pool: Array = []
 	for a in list.slice(0, 400 if aim > 0.0 else 80):
 		var hit := graph.snap(a["door"], 30.0)
@@ -1081,6 +1109,8 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 			continue
 		var road := graph.trip(dist, e, s, hit[0], hit[2])
 		var reached := road < INF
+		if reached_only and not reached:
+			continue
 		var last: int = graph.e_b[hit[0]]
 		if not reached:
 			# The little streets over the river join the network outside the map: drive
@@ -1125,6 +1155,9 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 
 
 func _begin_kebab(i: int, n: int) -> void:
+	# The one door every order start goes through: a closed stand (the stands file) gives none.
+	if not stand_open(i):
+		return
 	var o := _make_kebab_order(i, n, i == pinned)
 	if i == pinned:
 		pinned = -1
@@ -1491,13 +1524,14 @@ func _begin_sloik(n: int) -> void:
 	var from := Vector2(_station["ring"].x, _station["ring"].z)
 	var box: Array = _station["box"]
 	var dest: String = _station["dest"]
-	var pick := _pick_address(_station["edge"], _station["s"], from, _station["lo"], _station["hi"], rng, func(a: Dictionary) -> bool:
+	var fits := func(a: Dictionary) -> bool:
 		if a["office"]:
 			return false
 		if box.is_empty():
 			return a["d"] == dest
 		var at: Vector2 = a["at"]
-		return at.x >= box[0] and at.y >= box[1] and at.x <= box[2] and at.y <= box[3])
+		return at.x >= box[0] and at.y >= box[1] and at.x <= box[2] and at.y <= box[3]
+	var pick := _pick_address(_station["edge"], _station["s"], from, _station["lo"], _station["hi"], rng, fits, 0.0, false, false)
 	if pick.is_empty():
 		hud.toast("Nikt nie potrzebuje podwózki", "Nobody needs a lift right now")
 		_station["cool"] = true
@@ -1778,7 +1812,7 @@ func pin_first(i: int) -> void:
 
 ## --first10: the car at stand `i` and its guided first order at once. False if none came.
 func start_first(i: int) -> bool:
-	if i < 0 or i >= _stands.size() or not idle():
+	if not stand_open(i) or not idle():
 		return false
 	pin_first(i)
 	_put_car(_stands[i])
@@ -1806,7 +1840,15 @@ func stand_ring(i: int) -> Vector3:
 func start_kebab(n: int) -> bool:
 	if _stands.is_empty():
 		return false
+	# Review fix (Codex, 2026-12-10): a closed stand never starts an order, not even by flag; the
+	# next open stand on does (open stands keep their N).
 	var i := posmod(n, _stands.size())
+	for k in _stands.size():
+		if stand_open(posmod(i + k, _stands.size())):
+			i = posmod(i + k, _stands.size())
+			break
+	if not stand_open(i):
+		return false
 	_put_car(_stands[i])
 	_begin_kebab(i, n)
 	return stage == Stage.ORDER

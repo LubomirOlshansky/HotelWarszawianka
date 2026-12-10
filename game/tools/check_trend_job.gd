@@ -201,7 +201,7 @@ class PlayJobs extends Node:
 		rec["door"] = door
 		answers.append(rec)
 		return out
-	func _pick_address(_e: int, _s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable, _aim := 0.0) -> Dictionary:
+	func _pick_address(_e: int, _s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable, _aim := 0.0, _reached_only := false, _discover := true) -> Dictionary:
 		picks.append([lo, hi, rng.seed])
 		if no_address:
 			return {}
