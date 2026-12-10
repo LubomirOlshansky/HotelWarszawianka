@@ -12,7 +12,7 @@ check is open (QUESTIONS): the real murals' motifs, which end the entrance is at
 ## 1. Identity
 
 A long white box on the upper promenade with bold calligraphic line murals covering 60-70 % of each wall (F's photos; Phase D, 2026-11-19: lines 0.22-0.35 m, a red-teal starfish with a teal wire globe, red and blue net cones, springs, a red circle, a black flower); MUZEUM in solid 2.6 m letters, 0.25 m deep, on a steel frame standing 0.9 m over the roof (clear of the parapet, readable against the sky from the game camera), white by day, lit cool white-blue at night, both faces; at the
-south-east river-side corner PALOMKA, a raised light-timber terrace at the end face with white metal chairs and small tables, LED bars on wires between dark poles and two or three low sails, a small timber bar; a row of dark container kiosks (GOFRY, LODY, PIWO, ZAPIEKANKI, KAWA among the
+north-west river-side corner (the tunnel end; 3D Tiles 2026-12-10) PALOMKA, a raised light-timber terrace at the end face with white metal chairs and small tables, LED bars on wires between dark poles and two or three low sails, a small timber bar; a row of dark container kiosks (GOFRY, LODY, PIWO, ZAPIEKANKI, KAWA among the
 mapped LEMONIADA ones) in front along the boulevard, each with a lit hatch. Parody names only
 (PALOMKA for Paloma); The roof sign says only MUZEUM (F's correction); the card keeps the name.
 
@@ -20,12 +20,21 @@ mapped LEMONIADA ones) in front along the boulevard, each with a lit hatch. Paro
 
 - The pavilion: the outline's smallest oriented box (about 56.6 x 19.8 m), its v axis to the river
   (`BULWAR_RIVER`), 8.0 m tall (F's photo: ~8 m; the bake's 14 m is a default), flat roof.
-- Palomka's terrace: 18 x 9 m, 0.18 m deck, past the south-east end (-u) and out from the river
+- Palomka's terrace: 18 x 9 m, 0.18 m deck, past the north-west end (-u; `pawilon_frame` turns u so -u points north-west) and out from the river
   face by 0.4 to 9.4 m; eight masts 3.3 to 4.6 m, six triangular sails.
 - The kiosks: five 8 x 2.6 m containers, 2.6 m tall, on the line of the mapped group 2 (from
   236, -1033 along 0.78, 0.62, step 9 m), in groups 3 to 7 of `bulwary_bary`.
 
 ## 3. Facade
+
+**Re-laid from the Cesium 3D Tiles orbits and face views, 2026-12-10 (F's reel thread).** Palomka, its
+sails, the café glazing and MUZEUM stand at the NORTH-WEST end (by the Wisłostrada tunnel's mouth); the
+south-east end is a plain white wall with the teal wire globe high on its river side, a pink scribble,
+a glazed door and a small window each side. The river face reads, south-east to north-west: a teal net
+leaf, a blue crescent, the big red-teal swirl just south-east of the middle, a red curl, a blue shell,
+a red star, the black flower; three small dark windows (one near the south-east end, two towards
+Palomka). Where the lines below disagree, this paragraph wins.
+
 
 - Long sides: white plaster `#eeece4`, a pale plinth band 0.9 m up (0.25 m tall, 8 cm proud); murals
   at 1.5 to 7.3 m: river side u 8 to 25, street side u -27 to -12 and 14 to 27, each of five sine
