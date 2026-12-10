@@ -195,6 +195,22 @@ func _check_hud() -> void:
 			"C17: the shopper's progress badge deferred a notebook find")
 	hud.clear_all()
 
+	var fresh := Messages.new()
+	_expect(fresh.new_player_quiet(), "a fresh session is not in the new-player quiet")
+	fresh.driven = Messages.NEW_PLAYER_S
+	_expect(not fresh.new_player_quiet(), "the new-player quiet never ends")
+	# Build 20 plan v3: the first hour is all quests; the host's "what is on" line (INFO) shows in a
+	# quest, his jokes (RADIO) do not.
+	hud.hide_status()
+	hud.clear_all()
+	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
+	_tick(hud, b, 0.2)
+	hud.ticker("87,3 KEBAB FM:  Dowcip.", Color("#ff5fc8"), "")
+	_expect(not hud._wants.get(hud._ticker, false), "a host joke showed in a quest")
+	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	_expect(hud._wants.get(hud._ticker, false), "the host's what's-on line was dropped in a quest")
+	hud.clear_all()
+
 	# F's night race (IMG_7733): the race's status with its position, the police chase's pill and
 	# koguty, the COTAM pin, the partner's line, the radio's news, the GPS joke and an easter egg.
 	hud.show_status("PARKING POD NARODOWYM · WYŚCIG", "", "2523 m", "Bądź pierwszy", 0.0, Color("#38f6ff"), "2/9", {},
@@ -206,6 +222,8 @@ func _check_hud() -> void:
 	_expect(hud.messages.context == Messages.CHASE, "the night race with the police isn't a chase (%s)" % Messages.CONTEXT_NAMES[hud.messages.context])
 	hud.ticker("87,3 KEBAB FM:  Aleje Jerozolimskie: stłuczka.", Color("#ff5fc8"), "Aleje Jerozolimskie: a fender bender.")
 	_expect(not hud._wants.get(hud._ticker, false), "the radio's news showed in the chase")
+	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	_expect(not hud._wants.get(hud._ticker, false), "the host's what's-on line showed in the chase (dialogue.gd holds it)")
 	hud.show_note("COTAM · WNRC", "📍 Parking pod Narodowym. Kto pierwszy, ten lepszy.", Color("#38f6ff"), Messages.QUEST_LINE)
 	_expect(hud._wants.get(hud._note, false), "the COTAM pin (the quest's own message) waited in the chase")
 	hud.show_note("SEKRET 2/5 · EASTER EGG", "Gołębie na placu Defilad", Color("#ff4fd8"))
