@@ -205,7 +205,7 @@ const RACE_LOOK := 30.0
 ## Racer mode: a pass over the centre line minds the oncoming lanes whose line lies within this
 ## many metres of the line it drives itself (a car's width and a margin): the lane it is driven
 ## in. On a street with two lanes each way the far oncoming lane is a lane's width clear of the
-## pass; counted too, it kept Pani Halina 15 s behind a row of cars on Książęca while the lane
+## pass; counted too, it kept Janusz z Paszatem 15 s behind a row of cars on Książęca while the lane
 ## she would have used was empty (race bench, step 4a: with honest corners she came to that
 ## street in another gap of the town's cars).
 const RACE_PASS_BESIDE := 2.5
@@ -241,7 +241,7 @@ const RACE_STUCK_END := 0.7
 const RACE_STUCK_LIGHTS := 7.4
 ## Out of the band of town cars round the view (MARGIN, and AWAY_ROOM m beyond it) a racer had
 ## empty streets: in Busy traffic a rival that left the player at the line came home up to 38 %
-## sooner than alone among the town's cars (the race bench: Halina in 107 s against 131 s,
+## sooner than alone among the town's cars (the race bench: Janusz in 107 s against 131 s,
 ## Zbyszek in 83 s against 135 s). Out there it owes each street's expected delay instead
 ## (`away_debt`, s) and pays by covering less ground a second: `away_pace` of its speed,
 ## 1 / (1 + debt / AWAY_TAU), moved AWAY_EASE a second at most so its speed over the ground has
@@ -3442,7 +3442,7 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 						d.shoulder_t = SHOULDER_MOST
 		else:
 			d.back_wait = 0.0
-		# A knot of cars in a junction box (headless runs: Halina stood 20 s at the start behind
+		# A knot of cars in a junction box (headless runs: Janusz stood 20 s at the start behind
 		# a town car that stood too): a racer slips through after RACE_KNOT_LAST s, seen or not.
 		# A crazy driver (town traffic, no race to win) never slips through a queue.
 		if d.still > d.race_knot and d.crazy == 0:

@@ -191,7 +191,7 @@ func busy_tag() -> String:
 ## line's card counts as its run does (TD-3, F 2026-11-15: a call's card on screen holds the other
 ## offers; before, only a rescue that sent the player somewhere counted here, and its cards held the
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
-## Pani Halina rolling up for the first race).
+## Janusz z Paszatem rolling up for the first race).
 func may_start(a: Activity) -> bool:
 	if _blocking_activity(a) != null:
 		return false

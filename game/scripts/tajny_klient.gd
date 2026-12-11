@@ -201,7 +201,7 @@ var _next_id := ""
 ## rings AFTER_WIN s of driving after it.
 var wait_first: Callable
 ## His first "not now" on this save (first10.gd `later_choice`, F 2026-12-07): the "what next?"
-## card (Halina's race, a ŁUBER passenger, the helicopter, or just driving) instead of silence.
+## card (Janusz's race, a ŁUBER passenger, the helicopter, or just driving) instead of silence.
 var on_later: Callable
 ## The first win's call may ring now. Unset: the player's own start gate (the director's
 ## `start_blocker`: no run, card, chase, camera moment, air or water). Not the offer pacing
@@ -606,7 +606,7 @@ func _offer_card() -> Dictionary:
 
 ## The call or the offer went without a yes. A NOT NOW is an answer (`declines`, NO_KEY: the other
 ## friends may call now, NO_FREE), he rings again RETRY s later with a soft line, and the first one
-## brings Pani Halina's race (first10.gd `later_choice`, B20-7). A call left to ring out is not an
+## brings Janusz z Paszatem's race (first10.gd `later_choice`, B20-7). A call left to ring out is not an
 ## answer (bug hunt 10 Dec A08: a missed ring used up the first "no", so the player's own first NOT
 ## NOW brought no racer): nothing saved, and he tries again RETRY_MISSED s later.
 func _refused(timed_out: bool) -> void:

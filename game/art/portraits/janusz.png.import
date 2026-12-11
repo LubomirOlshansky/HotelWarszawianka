@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxxvxmy7maig1"
-path="res://.godot/imported/pani_halina.png-a4111c94d05bd5634e53c67e7a6773a6.ctex"
+uid="uid://3qw3rreu0a58"
+path="res://.godot/imported/janusz.png-0c2202bfd5caf2eb77993480f03782fa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/portraits/pani_halina.png"
-dest_files=["res://.godot/imported/pani_halina.png-a4111c94d05bd5634e53c67e7a6773a6.ctex"]
+source_file="res://art/portraits/janusz.png"
+dest_files=["res://.godot/imported/janusz.png-0c2202bfd5caf2eb77993480f03782fa.ctex"]
 
 [params]
 

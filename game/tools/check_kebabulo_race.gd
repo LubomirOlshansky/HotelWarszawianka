@@ -9,7 +9,7 @@ extends SceneTree
 ##      comes west on the north one; the finish circle (`race_finish`) reaches the north
 ##      carriageway, so the race's `ends` hold a westbound road and a car level with the shop
 ##      there is home (RaceSession.home_at), the player's car as much as his;
-##   2. his profile is a racer's, not Halina's gentle day: KEBABULO_RACER knows every shortcut, his
+##   2. his profile is a racer's, not Janusz's gentle day: KEBABULO_RACER knows every shortcut, his
 ##      share of the class top is at least RACER_SHARE, and his nerve in a queue (`knot`,
 ##      `cross_wait`) is far under the town's RACE_KNOT_LAST and RACE_CROSS_WAIT;
 ##   3. the race on clear roads: home in under CLEAR_MOST s, never through Żelazna (the U-turn

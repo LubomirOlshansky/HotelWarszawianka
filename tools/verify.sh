@@ -147,7 +147,7 @@
 # first, one order over another, the autopilot to every end, the dice draw for draw (CI too).
 # Street races on the kit (2026-11-14): `rivals` runs game/tools/check_rivals.gd: rivals.gd played headless on the real lane graph
 # (the real traffic, the real director, the shared stand-ins): a ladder race won, lost and given up, the result card the race's
-# own, what holds a challenge back, Halina's roll-up, a locked rival, Trzy mosty at night (CI too; skipped without the map).
+# own, what holds a challenge back, Janusz's roll-up, a locked rival, Trzy mosty at night (CI too; skipped without the map).
 # Łuber on the kit (2026-11-13): `rideplay` runs game/tools/check_ride_play.gd (with --fixed-fps 60 for the
 # autopilot's frames): the real Rides on the stand-ins of tools/fakes.gd, played headless: the settings, the
 # button and what holds a request back, the request card, the way to the passenger, the ride and its stars,
@@ -365,7 +365,7 @@
 # over every proven link in the prebuilt city (check_lane_drive.gd --links --prebuilt): a wall, a
 # fence or a post since put in a link's way fails it (about a minute). The racer AI rebuild (2026-11-09,
 # docs/design/race-ai.md): `racebench` runs game/tools/check_race_bench.gd: the race bench's quick
-# matrix (the prototype race Powiśle to Plac Trzech Krzyży with Pani Halina on the committed
+# matrix (the prototype race Powiśle to Plac Trzech Krzyży with Janusz z Paszatem on the committed
 # centrum.json's lane graph: clear roads, Busy traffic, a blocked street and a crash against the test
 # players, three forced routes, one race twice; the real traffic.gd and rivals.gd's own race code, no
 # city, under a minute) and its pass marks against game/data/race_bench.json: a mark recorded as a
@@ -375,7 +375,7 @@
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
-# than Halina's, the town's traffic in it by what the racer knows, a shut street once and the way round
+# than Janusz's, the town's traffic in it by what the racer knows, a shut street once and the way round
 # it, the search in slices the same as at once), Słoik's wrong turns (4 to 15 s, never the way back),
 # hairpins at the U-turn's speed, one finish line for both cars (the roads through a finish's circle,
 # the plan, the metres and the minimap's line ending where such a road enters it, the player's car home
@@ -406,7 +406,7 @@
 # yes, seen no), the card and its button, the save's [intro]; neither needs a map (CI too).
 # `first10-run` (not in --quick, ~12 min) is the headless replay: --first10 --autopilot plays the
 # first 10 minutes on the real city (the stand, the guided order, RACE on the choice card,
-# Halina's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
+# Janusz's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).

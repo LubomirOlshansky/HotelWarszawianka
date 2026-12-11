@@ -6,7 +6,7 @@ extends SceneTree
 ##   that moves junctions: re-run tools/race_cuts.py); every cut is MIN_LEN-MAX_LEN m between two
 ##   different junctions;
 ## - knowledge (race_cuts.gd `knows`): none at 0, all at 1, about half at 0.5, the same every call;
-##   the ladder's personalities: Słoik knows none, Zbyszek all, the share rises Halina -> Zbyszek;
+##   the ladder's personalities: Słoik knows none, Zbyszek all, the share rises Janusz -> Zbyszek;
 ## - the routing with every cut never makes a node further from a finish and makes some nearer;
 ## - races from ROUTES start edges to the race finishes' nodes, driven decision by decision with
 ##   traffic.gd's own `best_cut` (the junction ahead, RaceCuts.GAIN): a racer knowing
@@ -86,7 +86,7 @@ func _knowledge() -> void:
 		shares[Ladder.RUNGS[i]["id"]] = float(Ladder.racer(i)["cuts"])
 	_expect(shares["sloik"] == 0.0, "Słoik knows shortcuts (he follows his satnav)")
 	_expect(shares["zbyszek"] == 1.0, "Zbyszek doesn't know every shortcut")
-	_expect(shares["halina"] < shares["seba"] and shares["seba"] < shares["zbyszek"], "the shortcut share doesn't rise Halina -> Seba -> Zbyszek")
+	_expect(shares["halina"] < shares["seba"] and shares["seba"] < shares["zbyszek"], "the shortcut share doesn't rise Janusz -> Seba -> Zbyszek")
 	_summary["knowledge"] = "share 0.5 knows %d/1000" % half
 
 
