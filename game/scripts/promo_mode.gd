@@ -970,11 +970,14 @@ func _log(line: String) -> void:
 
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
-## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd), which runs itself.
+## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd) and the Pawilon Tańca
+## reel's riders, cars and boat (--reel=pawilon, promo_reel_pawilon.gd), which run themselves.
 static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "pawilon":
+		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
 	return make_heli(flags.promo_heli, map, world)
 
 

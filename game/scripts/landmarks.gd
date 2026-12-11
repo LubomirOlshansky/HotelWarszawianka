@@ -2110,6 +2110,8 @@ func _init(builder, map_data: Dictionary) -> void:
 		if s.has("block") or s.has("quiet"):
 			continue  # street blocks and gardens come last and are no landmarks: no card, no map icon
 		var card: Array = INFO.get(s["key"], [s["key"], "", ""])
+		if s.has("gone"):
+			card = [s["key"], "", ""]  # a barge OSM still maps that is gone (river.gd BARGE_GONE): its id kept, no card
 		info.append({"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]})
 

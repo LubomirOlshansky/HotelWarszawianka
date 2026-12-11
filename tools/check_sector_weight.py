@@ -118,6 +118,12 @@ unchanged (no new draw calls). Bella Wiślana's pavilion and deck, the viewing-p
 the five wk_back blocks join the sector's existing landmark meshes, each inside its
 check_mesh_quality budget.
 
+2026-12-11, Pawilon Tańca reel scene (the PR after #1503): s_0_-3 recorded in bytes only,
+1173224 -> 1576475 (+34 %, a fresh cloud bake of the branch on main), nodes 59 -> 57 and pieces
+40 -> 39 (no new draw calls). The refit wk_blocks_a/b fronts and roof plant, BUW's river shafts,
+rotunda ivy and roof-garden planting, and the ice-cream café join the sector's existing landmark
+meshes, each inside its check_mesh_quality budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

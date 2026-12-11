@@ -31,7 +31,6 @@ bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
-buw.md
 cedet.md
 centralna.md
 centrum_praha.md
