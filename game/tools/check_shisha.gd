@@ -1,30 +1,35 @@
 extends SceneTree
-## Dym u Senatorka (scripts/shisha.gd, scripts/lounge.gd, F's ask 2026-11-08): the shisha night's
-## rules headless, from the committed map data (map/centrum.json) and data/shisha.json:
+## Bitok po 200 (scripts/shisha.gd, scripts/lounge.gd; F 2026-11-08, redone 2026-12-11 with Stas in
+## place of Ivan and Bogdan): the hidden shisha night's rules headless, from the committed map data
+## (map/centrum.json) and data/shisha.json:
 ##   1. the lines: every scene the quest and the lounge play is there, each line [speaker, pl, en]
 ##      with both languages under 90 characters and no real brand (brand_denylist.json); every
-##      tappable person in the lounge has 2+ lines; six jars with sweet/cool 0..5, ids unique;
+##      tappable person in the lounge has 2+ lines; six jars with sweet/cool 0..5, ids unique, the
+##      rugpull legend among them;
 ##   2. the votes: each card has three answers, a timed-out card takes a real answer, the scenes
-##      after a vote exist; the pay is full for smoking, half and no respect for leaving;
-##   3. the mini-game: hearts 0..3, the tomato soup a legend (Ivan 0, Bogdan 3), strong pleases
-##      Bogdan and light pleases Ivan, a perfect mix (6 hearts) reachable only strong, the coal's
-##      band narrower when stronger and a tap in its middle good, early and late not; the draw's
-##      band; the total 0..9 and its verdict scene;
-##   4. the meshes: the lounge (room and terrace) one surface, its light pose no NaN;
-##   5. the real lane graph: Ivan's block, the courts and the lounge's door found on ground roads
-##      near their places, the door on Emilii Plater, the courts between the two (shorter than
-##      going via WTS DESKA), the hours wrapping past midnight; the entrance's door ring in front of
-##      the revolving door on the kerb's side (F 2026-11-11);
+##      after a vote exist; the door quiz (a table goes on to the password, two misses get in out of
+##      pity, every password gets in, each with its scene); the pay is full for smoking, half and no
+##      respect for leaving; the BTC ticker (a crash a rugpull, a hard brake a liquidation, two
+##      seconds over 60 km/h a pump, cruising none; its text "BTC 47 312 $ +0,4%");
+##   3. the mini-game: hearts 0..3, the rugpull a legend (Edik 0, Stas 3), strong pleases Stas and
+##      light pleases Edik, a perfect mix (6 hearts) reachable only strong, the coal's band narrower
+##      when stronger and a tap in its middle good, early and late not; the draw's band; the total
+##      0..9 and its verdict scene;
+##   4. the meshes: the lounge (room and terrace) one surface, its light pose no NaN; the arrival
+##      (the door quiz answered by nobody, the lift, the table);
+##   5. the real lane graph: Stas's spot at the Browary meet with a ground kerb near it, the
+##      lounge's door on Emilii Plater, the hours wrapping past midnight; the entrance's door ring in
+##      front of the revolving door on the kerb's side (F 2026-11-11);
 ##   6. the play (the night on the activity kit, with the shared stand-ins of tools/fakes.gd and
-##      three kerbs on a line): Ivan's own call clock (the lounge's hours, past midnight, held
-##      while something else is on); a call missed, declined, the offer declined and missed, each
-##      with its words; the pickups (the dashed amber ring beside the kerb, stopped inside it for
-##      a moment, not rolling through and not a metre outside); the lines over the car in order;
-##      the entrance's two rings (teal at the kerb, gold at the door) and both ways in; inside (no
-##      target, no ✕, the lounge opened once with the night's votes); the way home, the pay, the
-##      stacked result card and its life; a night that left early; a meeting in person; the ✕
-##      only on the way there; the rescue calls held and given back as they were; the director;
-##      the autopilot.
+##      two kerbs on a line): the hidden spot (stopped by Stas he leans in, not rolling, not flying,
+##      not while something else is on, not out of hours; after a no he waits until the car has
+##      gone and a minute passed); Stas's own call clock (the reel's ring only, held while something
+##      else is on); a call missed, declined, the offer declined and missed, each with its words;
+##      the pickup (the dashed amber ring beside the kerb, stopped inside it for a moment); the lines
+##      over the car; the ticker on the status line and its reactions; the entrance's two rings and
+##      both ways in; inside (no target, no ✕, the lounge opened once with the night's votes); the
+##      way back, the pay, the stacked result card and its life; a night that left early; the ✕
+##      only on the way there; the rescue calls held and given back as they were; the autopilot.
 ## Prints "check_shisha: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_shisha.gd [-- --verbose]
 
@@ -38,14 +43,15 @@ const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const LoudCars := preload("res://scripts/loud_cars.gd")
 const DT := 1.0 / 60.0
 const BUBBLE := 90
-const SCENES := ["board_ivan", "leg1", "court", "board_bogdan", "flavour", "flavour_ivan", "flavour_bogdan",
-		"flavour_master", "strength", "strength_low", "strength_mid", "strength_high", "name", "door", "lift",
-		"order", "jars", "two_hoses", "soup", "coal", "coal_good", "coal_early", "coal_late", "draw_good",
-		"draw_bad", "result_high", "result_mid", "result_low", "smoke", "terrace", "ring", "leave", "after",
-		"drop_bogdan", "drop_ivan", "abort"]
-const TAPPED := ["Kelner", "Barman", "Goście", "Oliwka", "Mistrz", "Ivan", "Bogdan", "Bramkarz", "Recepcja"]
+const SCENES := ["board", "leg", "arrive", "pump", "liquidation", "rugpull", "after", "leave", "drop", "abort",
+		"door", "door_table", "door_question", "door_smoke", "door_pity", "door_bitok", "door_seed", "door_chart",
+		"lift", "order", "flavour_stas", "flavour_tima", "flavour_master", "strength_low", "strength_mid",
+		"strength_high", "name", "jars", "two_hoses", "soup", "coal", "coal_good", "coal_early", "coal_late",
+		"draw_good", "draw_bad", "result_high", "result_mid", "result_low", "smoke", "terrace", "finale", "ring"]
+const TAPPED := ["Artur", "Recepcja", "Kelner", "Barman", "Goście", "Oliwka", "Edik", "Stas", "Tima", "Vika"]
 
 
 var problems: Array[String] = []
@@ -127,8 +133,8 @@ func _check_lines(data: Dictionary, digest: PackedStringArray) -> void:
 			if float(j[k]) < 0.0 or float(j[k]) > 5.0:
 				problems.append("jar %s: %s %s outside 0..5" % [j["id"], k, j[k]])
 		_line_ok("jar", [j["pl"], j["en"]], banned)
-	if jars.size() != 6 or ids.size() != 6 or not ids.has("zupa"):
-		problems.append("jars: %d (%d ids), want six and the tomato soup" % [jars.size(), ids.size()])
+	if jars.size() != 6 or ids.size() != 6 or not ids.has(Lounge.LEGEND):
+		problems.append("jars: %d (%d ids), want six and the %s legend" % [jars.size(), ids.size(), Lounge.LEGEND])
 	digest.append("%d lines, %d jars" % [n, jars.size()])
 
 
@@ -180,7 +186,44 @@ func _check_votes(digest: PackedStringArray) -> void:
 		problems.append("pay: smoke %s, leave %s" % [full, half])
 	if not Shisha.open_at(23.0) or not Shisha.open_at(1.0) or Shisha.open_at(12.0):
 		problems.append("hours: 23 %s, 1 %s, 12 %s" % [Shisha.open_at(23.0), Shisha.open_at(1.0), Shisha.open_at(12.0)])
-	digest.append("votes, pay %s/%s" % [full, half])
+	# The door quiz (lounge.gd): a table goes on to the password; a miss asks again until the
+	# DOOR_MISSES-th, which gets in out of pity; every password gets in. Each answer has its scene.
+	for k in 2:
+		var c := Lounge.door_card(k)
+		if (c[4] as PackedStringArray).size() != 3:
+			problems.append("door %d: %d answers (3)" % [k, (c[4] as PackedStringArray).size()])
+		for i in 3:
+			for misses in Lounge.DOOR_MISSES:
+				var r := Lounge.door_answer(k, i, misses)
+				if not scenes.has(String(r[0])):
+					problems.append("door %d answer %d: no scene %s" % [k, i, r[0]])
+	if Lounge.door_answer(0, 0, 0) != ["door_table", 1] or int(Lounge.door_answer(0, 1, 0)[1]) != 0 \
+			or Lounge.door_answer(0, 2, Lounge.DOOR_MISSES - 1) != ["door_pity", 2]:
+		problems.append("door: table %s, a miss %s, the last miss %s" % [Lounge.door_answer(0, 0, 0), Lounge.door_answer(0, 1, 0),
+				Lounge.door_answer(0, 2, Lounge.DOOR_MISSES - 1)])
+	for i in 3:
+		if int(Lounge.door_answer(1, i, 0)[1]) != 2:
+			problems.append("door: password %d does not get in" % i)
+	# The ticker (shisha.gd): the driving moves Bitcoin.
+	var crash := Shisha.tick_btc(47000.0, 10.0, 10.0 + Shisha.CRASH_KMH, 0.25, 0.0, 0.5)
+	var brake := Shisha.tick_btc(47000.0, 40.0 - Shisha.BRAKE_KMH, 40.0, 0.25, 0.0, 0.5)
+	var soft := Shisha.tick_btc(47000.0, 15.0 - Shisha.BRAKE_KMH, 15.0, 0.25, 0.0, 0.5)
+	var cruise := Shisha.tick_btc(47000.0, 40.0, 40.0, 0.25, 0.0, 0.5)
+	var pump := Shisha.tick_btc(47000.0, Shisha.PUMP_KMH + 5.0, Shisha.PUMP_KMH + 5.0, 0.25, Shisha.PUMP_S - 0.1, 0.5)
+	var early := Shisha.tick_btc(47000.0, Shisha.PUMP_KMH + 5.0, Shisha.PUMP_KMH + 5.0, 0.25, 0.0, 0.5)
+	if crash[1] != "rugpull" or float(crash[0]) >= 47000.0 or brake[1] != "liquidation" or float(brake[0]) >= 47000.0:
+		problems.append("ticker: crash %s, hard brake %s" % [crash, brake])
+	if soft[1] != "" or cruise[1] != "" or float(cruise[0]) <= 46900.0 or float(cruise[0]) >= 47100.0:
+		problems.append("ticker: a slow brake %s or cruising %s says something or jumps" % [soft, cruise])
+	if pump[1] != "pump" or float(pump[0]) <= 47000.0 or early[1] != "" or float(early[2]) <= 0.0:
+		problems.append("ticker: pump %s, before %s s %s" % [pump, Shisha.PUMP_S, early])
+	for sc: String in ["rugpull", "liquidation", "pump"]:
+		if not scenes.has(sc):
+			problems.append("ticker: no scene %s" % sc)
+	var tk := Shisha.ticker(47312.0, 47124.0)
+	if tk != "BTC 47 312 $ +0,4%" or Shisha.ticker(46000.0, 47000.0) != "BTC 46 000 $ -2,1%":
+		problems.append("ticker text: %s, %s" % [tk, Shisha.ticker(46000.0, 47000.0)])
+	digest.append("votes, door, ticker, pay %s/%s" % [full, half])
 
 
 func _check_game(jars: Array, digest: PackedStringArray) -> void:
@@ -195,11 +238,11 @@ func _check_game(jars: Array, digest: PackedStringArray) -> void:
 				var h := Lounge.friends_hearts(a, b, s)
 				if h.x < 0 or h.x > 3 or h.y < 0 or h.y > 3:
 					problems.append("hearts %s+%s at %d: %s" % [a["id"], b["id"], s, h])
-	if Lounge.friends_hearts(by["zupa"], by["arbuz"], 3) != Vector2i(0, 3):
-		problems.append("the soup is not a legend")
-	var mid := Lounge.friends_hearts(by["jablko"], by["mgla"], 3)
-	var strong := Lounge.friends_hearts(by["jablko"], by["mgla"], 5)
-	var light := Lounge.friends_hearts(by["jablko"], by["mgla"], 1)
+	if Lounge.friends_hearts(by[Lounge.LEGEND], by["altsezon"], 3) != Vector2i(0, 3):
+		problems.append("the rugpull is not a legend")
+	var mid := Lounge.friends_hearts(by["stablecoin"], by["portfel"], 3)
+	var strong := Lounge.friends_hearts(by["stablecoin"], by["portfel"], 5)
+	var light := Lounge.friends_hearts(by["stablecoin"], by["portfel"], 1)
 	if strong.y <= mid.y or light.x < mid.x or light.y >= mid.y:
 		problems.append("strength: mid %s strong %s light %s" % [mid, strong, light])
 	var best5: Array = Lounge.best_jars(jars, 5)
@@ -223,7 +266,7 @@ func _check_game(jars: Array, digest: PackedStringArray) -> void:
 		problems.append("total")
 	if Lounge.result_scene(9) != "result_high" or Lounge.result_scene(5) != "result_mid" or Lounge.result_scene(1) != "result_low":
 		problems.append("verdicts")
-	for f: String in ["ivan", "bogdan", "master"]:
+	for f: String in ["stas", "tima", "master"]:
 		if not by.has(Lounge.first_jar(f)):
 			problems.append("first jar for %s" % f)
 	digest.append("perfect %s strong" % "+".join(best5))
@@ -268,8 +311,8 @@ func _check_meshes(digest: PackedStringArray) -> void:
 	digest.append("lounge %d tris, lobby and lift" % tris)
 
 
-## The arrival played on a clock (F 2026-11-11): from the kerb into the lobby, the doorman's lines
-## while the three walk up, our lift's doors open and shut, the ride with the floor number up to
+## The arrival played on a clock (F 2026-11-11, the door quiz 2026-12-11): from the kerb into the
+## lobby, Artur's two questions (nobody answers: Stas does), our lift's doors open and shut, the ride with the floor number up to
 ## 38, the cabin's doors open, then the room, the waiter and the first choice at the table.
 func _check_arrival(digest: PackedStringArray) -> void:
 	var world := Node3D.new()
@@ -285,11 +328,14 @@ func _check_arrival(digest: PackedStringArray) -> void:
 	var floor_max := 0
 	var lobby_floor_min := 99
 	var t := 0.0
-	while t < 120.0 and l.step_now != Lounge.Step.CHOOSE:
+	var asked := {}
+	while t < 160.0 and l.step_now != Lounge.Step.CHOOSE:
 		l._process(0.1)
 		t += 0.1
 		if seen.back() != l.step_now:
 			seen.append(l.step_now)
+		if l.door_q >= 0:
+			asked[l.door_q] = true
 		door_max = maxf(door_max, l._door)
 		cab_max = maxf(cab_max, l._cab_door)
 		if l.step_now == Lounge.Step.LIFT:
@@ -299,6 +345,8 @@ func _check_arrival(digest: PackedStringArray) -> void:
 	var want := [Lounge.Step.LOBBY, Lounge.Step.LIFT, Lounge.Step.ORDER, Lounge.Step.CHOOSE]
 	if seen != want:
 		problems.append("arrival steps %s (want LOBBY, LIFT, ORDER, CHOOSE)" % [seen.map(func(s: int) -> String: return Lounge.Step.keys()[s])])
+	if not (asked.has(0) and asked.has(1)) or l.door_misses != 0:
+		problems.append("arrival: the door asked %s with %d misses (both questions, none missed when nobody answers)" % [asked.keys(), l.door_misses])
 	if door_max < 1.0 or cab_max < 1.0:
 		problems.append("arrival: the lift doors opened %.2f (lobby) and %.2f (cabin), not fully" % [door_max, cab_max])
 	if floor_max != Lounge.FLOOR or lobby_floor_min != 0:
@@ -311,22 +359,26 @@ func _check_arrival(digest: PackedStringArray) -> void:
 
 
 func _check_map(g: LaneGraph, org: Array, digest: PackedStringArray) -> void:
-	var f := Shisha.find_kerbs(g, org)
-	var want := {"home": Shisha.IVAN_LL, "court": Shisha.COURT_LL, "door": Shisha.LOUNGE_LL}
+	var s2 := LoudCars.at(Shisha.SPOT_ST.x, Shisha.SPOT_ST.y)
+	var f := Shisha.find_kerbs(g, org, s2)
+	var want := {"home": s2, "door": Notebook.project(org, float(Shisha.LOUNGE_LL[0]), float(Shisha.LOUNGE_LL[1]))}
 	for k: String in want:
 		var kerb: Dictionary = f[k]
 		if kerb.is_empty():
 			problems.append("%s: no kerb" % k)
 			continue
-		var ll: Array = want[k]
-		var q := Notebook.project(org, float(ll[0]), float(ll[1]))
+		var q: Vector2 = want[k]
 		var at: Vector3 = kerb["at"]
 		var d := Vector2(at.x, at.z).distance_to(q)
 		if d > 90.0:
 			problems.append("%s: kerb %.0f m from its place" % [k, d])
 		if verbose:
 			print("%s: %.0f,%.0f on %s (%.0f m)" % [k, at.x, at.z, kerb["street"], d])
-	if f["door"].is_empty() or f["home"].is_empty() or f["court"].is_empty():
+	# The spot is the Browary meet's, a short walk from Stas's kerb, and far from the lounge.
+	var browary := Notebook.project(org, 52.2335, 20.9895)
+	if s2.distance_to(browary) > 250.0:
+		problems.append("Stas's spot %s is %.0f m from Browary Warszawskie" % [s2, s2.distance_to(browary)])
+	if f["door"].is_empty() or f["home"].is_empty():
 		return
 	if not "Plater" in String(f["door"]["street"]):
 		problems.append("door on %s, not Emilii Plater" % f["door"]["street"])
@@ -343,15 +395,11 @@ func _check_map(g: LaneGraph, org: Array, digest: PackedStringArray) -> void:
 		problems.append("entry %s: not in front of the revolving door %s toward the kerb" % [e2, revolving])
 	if e2.distance_to(k2) > 45.0:
 		problems.append("entry %.0f m from the door kerb (45 max)" % e2.distance_to(k2))
-	digest.append("entry %.0f m from the kerb" % e2.distance_to(k2))
 	var h: Vector3 = f["home"]["at"]
-	var c: Vector3 = f["court"]["at"]
-	var dd: Vector3 = f["door"]["at"]
-	var direct := Vector2(h.x, h.z).distance_to(Vector2(dd.x, dd.z))
-	var via := Vector2(h.x, h.z).distance_to(Vector2(c.x, c.z)) + Vector2(c.x, c.z).distance_to(Vector2(dd.x, dd.z))
-	if via > direct * 1.35:
-		problems.append("the courts are off the way: %.0f m via, %.0f m direct" % [via, direct])
-	digest.append("home→court→door %.0f m (direct %.0f)" % [via, direct])
+	var trip := Vector2(h.x, h.z).distance_to(k2)
+	if trip < 600.0 or trip > 2500.0:
+		problems.append("Browary to the lounge %.0f m (a drive of 0.6 to 2.5 km)" % trip)
+	digest.append("spot %.0f m from its kerb, entry %.0f m from the door kerb, trip %.0f m" % [s2.distance_to(Vector2(h.x, h.z)), e2.distance_to(k2), trip])
 
 
 # --- the play ---------------------------------------------------------------------------------
@@ -426,165 +474,184 @@ func _line(scene: String, i := 0) -> String:
 	return String(_night.scenes[scene][i][1])
 
 
+func _spot_wait(seconds: float) -> void:
+	_pos = _night.spot + Vector3(4.0, 0.0, 0.0)
+	_kmh = 0.0
+	_step(seconds)
+
+
 func _play(digest: PackedStringArray) -> void:
 	_make()
 	var c := _night
 	var b: Node3D = c._beacon
 
-	# Without the three places: no call, no meeting, the clock stands.
-	_ok(not c.ring() and not c.meet() and c.idle() and _hud.card == "", "without the three places Ivan neither rings nor is met")
+	# Without the places: no call, no meeting, no spot, the clock stands.
+	_ok(not c.ring() and not c.meet() and not c.lean_in() and c.idle() and _hud.card == "", "without the places Stas neither rings, nor is met, nor leans in")
 	var first: float = c.call_in
-	_ok(first >= Shisha.FIRST_CALL.x and first <= Shisha.FIRST_CALL.y, "the first call is 4 to 7 minutes of free play away (%.0f s)" % first)
+	_ok(first >= Shisha.FIRST_CALL.x and first <= Shisha.FIRST_CALL.y, "the first call is in pacing's span (%.0f s)" % first)
 	_step(2.0)
 	_ok(c.call_in == first, "without the places the call's clock stands")
-	c.home = _kerb(300.0, "Sokołowska")
-	c.court = _kerb(700.0, "Żelazna")
+	c.home = _kerb(300.0, "Haberbuscha i Schielego")
 	c.door = _kerb(1100.0, "Emilii Plater")
 	c.entry = Vector3(1100.0, 0.0, 30.0)
+	c.spot = Vector3(310.0, 1.5, 12.0)
+	_pos = Vector3(-500.0, 1.5, 0.0)
 
-	# Ivan's own clock: seconds of free play in the lounge's hours.
+	# The reel's call clock (the game never lets it count: main.gd sets auto off).
 	_step(2.0)
 	_ok(c.call_in < first - 1.5 and c.call_in > first - 2.5, "the call's clock counts in the evening (%.2f of %.2f)" % [c.call_in, first])
 	var left: float = c.call_in
-	# By day it counts too (game_time.gd `by_day`, F 2026-11-19: a yes jumps the clock); the hours
-	# rule alone below.
 	_hour = 10.0
-	GameTime.BY_DAY = 1.0
-	_step(2.0)
-	_ok(c.call_in < left - 1.5, "by day with time.by_day the call's clock does not count")
-	left = c.call_in
 	GameTime.BY_DAY = 0.0
 	_step(2.0)
 	_ok(c.call_in == left, "not by day")
 	_hour = 1.0
 	_step(2.0)
 	_ok(c.call_in < left - 1.5, "past midnight, before the lounge shuts, it counts")
-	_hour = 2.5
-	left = c.call_in
-	_step(2.0)
-	_ok(c.call_in == left, "not after the lounge shuts")
 	_hour = 21.0
+	left = c.call_in
 	_world_free = false
 	_step(2.0)
 	_ok(c.call_in == left, "not while something else is on")
 	_world_free = true
 	c.auto = false
 	_step(2.0)
-	_ok(c.call_in == left, "not when the timer is off (a test run)")
+	_ok(c.call_in == left, "not when the timer is off (the game itself)")
+
+	# The hidden spot (F 2026-12-11): Stas waits at the Browary meet; stop by him and he leans in.
+	_hour = 12.0
+	_spot_wait(2.0)
+	_ok(c.idle() and not c.stas_waits(), "by day he is not at the meet")
+	_hour = 21.0
+	_pos = c.spot + Vector3(4.0, 0.0, 0.0)
+	_kmh = 30.0
+	_step(2.0)
+	_ok(c.idle() and c.stas_waits(), "in the evening he stands there; driving past at 30 is not a stop")
+	_kmh = 0.0
+	_pos = c.spot + Vector3(Shisha.SPOT_R + 2.0, 0.0, 0.0)
+	_step(2.0)
+	_ok(c.idle(), "stopped %d m from him is too far" % int(Shisha.SPOT_R + 2.0))
+	_world_free = false
+	_spot_wait(2.0)
+	_ok(c.idle(), "not while something else is on")
+	_world_free = true
+	_night.vehicle = func() -> Array: return [_pos, _kmh, true]
+	_spot_wait(2.0)
+	_ok(c.idle(), "not from the helicopter")
+	_night.vehicle = func() -> Array: return [_pos, _kmh, false]
+	_spot_wait(Shisha.HOLD + 0.6)
+	_ok(c.phase == Activity.Phase.OFFER and _hud.card == "👋 STAS" and _hud.buttons == 2 and "Bitok po 200" in _hud.body and _hud.card_is(c),
+			"stopped beside him: he leans to the window, his offer, no call (%s)" % _hud.card)
+	_ok(not c.stas_waits(), "and he is no longer standing there")
+	_hud.toasts.clear()
+	_hud.press(1)
+	_ok(c.idle() and _toast("Ty nie w holdzie"), "NIE DZIŚ: idle, with his words")
+	_spot_wait(Shisha.SPOT_COOL + 5.0)
+	_ok(c.idle(), "after a no, he does not lean in again while the car stays")
+	_pos = c.spot + Vector3(Shisha.SPOT_AWAY + 5.0, 0.0, 0.0)
+	_step(1.0)
+	_spot_wait(Shisha.HOLD + 0.6)
+	_ok(c.phase == Activity.Phase.OFFER and _hud.card == "👋 STAS", "gone and back after a minute: he leans in again")
+	_hud.toasts.clear()
+	_bubbles.said.clear()
+	_hud.press(0)
+	_ok(_at(Shisha.Stage.TO_LOUNGE) and _calls._held(), "BIORĘ: Stas is in at once, the rescue calls held")
+	_ok(not _toast("Jedź po Stasa"), "no 'go and pick up Stas'")
+	_step(0.3)
+	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("board"), "his first line as he gets in (%s)" % [_bubbles.said])
+	_ok(not c.meet() and not c.ring() and not c.lean_in(), "no second meeting, call or spot during the night")
+	_hud.abort_pressed.emit()
+	_ok(c.idle() and _toast("piechotą"), "the ✕ on the way there: Stas walks back")
+	_ok(not _calls._held() and c.nights == 0, "the calls back, no night counted")
+	_step(Shisha.SCENE_GAP + 0.5)
+	_ok(_line("abort") in _bubbles.said, "and his goodbye is said (%s)" % [_bubbles.said])
+	c.spot_on = false
+
+	# The reel's call: missed, declined, the offer declined and missed.
 	c.auto = true
 	GameTime.BY_DAY = 1.0  # pacing.json's (check_game_time)
 	c.call_in = 0.5
+	_pos = Vector3(-500.0, 1.5, 0.0)
 	_step(1.0)
-	_ok(c.phase == Activity.Phase.RING and "IVAN" in _hud.card and _hud.card_is(c), "it rings when the clock is out: Ivan's call, the night's own card (%s)" % _hud.card)
+	_ok(c.phase == Activity.Phase.RING and "STAS" in _hud.card and _hud.card_is(c), "it rings when the clock is out: Stas's call (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy(), "a ringing phone is not busy")
-	_ok(not c.ring() and not c.meet(), "no second call and no meeting while it rings")
-
-	# Nobody answers; declined; the offer declined; the offer missed.
 	_step(Shisha.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie: Ivan"), "a call nobody answers goes, with the missed call's words")
-	_ok(c.call_in >= Shisha.NEXT_CALL.x - 1.0 and c.call_in <= Shisha.NEXT_CALL.y, "and the next call 25 to 40 minutes of free play away (%.0f s)" % c.call_in)
+	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie: Stas"), "a call nobody answers goes, with the missed call's words")
+	_ok(c.call_in >= Shisha.NEXT_CALL.x - 1.0 and c.call_in <= Shisha.NEXT_CALL.y, "and the next call drawn (%.0f s)" % c.call_in)
 	c.ring()
 	_hud.press(1)
 	_ok(c.idle() and _toast("Odrzucono"), "a call declined: idle, with its words")
-	var next_call: float = c.call_in
 	c.ring()
 	_hud.press(0)
-	_ok(c.call_in == next_call, "the next call is not drawn while this one is on")
-	_ok(c.phase == Activity.Phase.OFFER and _hud.card == "📞 IVAN" and _hud.buttons == 2 and _hud.card_is(c) and "Szisza dziś?" in _hud.body,
-			"answered: Ivan's offer, two buttons, the night's own card (%s)" % _hud.card)
-	_ok(c.busy() and _director.busy() and _director.busy_tag() == "shisha" and _director.current() == c, "from the offer card on the night is busy (the kit's one meaning)")
-	_ok(not _calls._held(), "but the rescue calls are not held yet")
+	_ok(c.phase == Activity.Phase.OFFER and _hud.card == "📞 STAS" and _hud.buttons == 2 and "kalik" in _hud.body,
+			"answered: Stas's offer by phone (%s)" % _hud.card)
+	_ok(c.busy() and _director.busy() and _director.busy_tag() == "shisha" and _director.current() == c, "from the offer card on the night is busy")
 	_hud.toasts.clear()
 	_hud.press(1)
-	_ok(c.idle() and _toast("następnym razem ty stawiasz") and not _toast("Odrzucono"), "the offer declined: idle, with Ivan's words")
-	_ok(c.call_in != next_call, "and the next call drawn anew")
+	_ok(c.idle() and _toast("w strachu") and not _toast("Odrzucono"), "the offer declined: idle, with Stas's words")
 	c.ring()
 	_hud.press(0)
 	_hud.toasts.clear()
 	_step(Shisha.RING_LIFE + 0.5)
 	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie"), "an offer nobody answers goes too")
+	c.auto = false
 
-	# JADĘ!: Ivan at his kerb.
-	_pos = Vector3.ZERO
+	# JADĘ!: Stas at his kerb by the meet.
 	c.ring()
 	_hud.press(0)
 	_hud.toasts.clear()
 	_hud.press(0)
-	_ok(_at(Shisha.Stage.TO_IVAN), "JADĘ!: on the way to Ivan")
-	_ok(_calls._held(), "the rescue calls are held")
-	_ok(_toast("Jedź po Ivana"), "the toast sends the player")
-	_ok(c.has_target() and c.target_position() == Vector3(300.0, 1.5, 0.0) and c.target_colour() == Shisha.PICK_COLOUR, "the target is Ivan's kerb, in the pickup's amber")
-	_ok(_director.targeted() == c and c.stop_spot() == Vector3.INF, "the director points at the night; no stop assist at the kerb (as before the kit)")
+	_ok(_at(Shisha.Stage.TO_STAS) and _calls._held() and _toast("Jedź po Stasa"), "BIORĘ by phone: on the way to Stas, the calls held, the toast")
+	_ok(c.has_target() and c.target_position() == Vector3(300.0, 1.5, 0.0) and c.target_colour() == Shisha.PICK_COLOUR, "the target is Stas's kerb, in amber")
 	_ok(b.visible and b.position == Vector3(300.0, 1.5, 3.0) and b.pattern == Beacon.Pattern.DASHED and is_equal_approx(b._ring_radius, Shisha.PICK_R)
-			and b._person.visible and b._colour == Shisha.PICK_COLOUR, "the dashed amber ring on the pavement beside the kerb, Ivan in it")
-	_ok(c._mark == null or not c._mark.visible, "no door ring yet")
+			and b._person.visible and b._colour == Shisha.PICK_COLOUR, "the dashed amber ring beside the kerb, Stas in it")
 	_far(40.0)
 	_step(1.0)
-	_ok(_hud.status_title == "IVAN · 19. Dzielnica" and _hud.tint == Shisha.PICK_COLOUR and "Zatrzymaj się przy Ivanie" in _hud.status, "the status on the way names Ivan, in amber (%s)" % _hud.status_title)
-
-	# Boarding: only when stopped in the ring.
+	_ok(_hud.status_title == "STAS · Browary Warszawskie" and _hud.tint == Shisha.PICK_COLOUR and "Zatrzymaj się przy Stasie" in _hud.status, "the status names Stas, in amber (%s)" % _hud.status_title)
 	_park()
 	_kmh = 12.0
 	_step(1.6)
-	_ok(_at(Shisha.Stage.TO_IVAN), "rolling through the ring is not stopping")
+	_ok(_at(Shisha.Stage.TO_STAS), "rolling through the ring is not stopping")
 	_kmh = 0.0
 	_pos = c.target_position() + Vector3(Shisha.PICK_R + 1.0, 0.0, 0.0)
 	_step(1.6)
-	_ok(_at(Shisha.Stage.TO_IVAN), "stopped a metre outside the ring is not at Ivan's")
+	_ok(_at(Shisha.Stage.TO_STAS), "stopped a metre outside the ring is not at Stas's")
 	_park()
-	_step(0.5)
-	_pos += Vector3(40.0, 0.0, 0.0)
-	_step(0.5)
-	_park()
-	_step(0.5)
-	_ok(_at(Shisha.Stage.TO_IVAN), "half a second twice is not the stop: the hold starts again")
 	_bubbles.said.clear()
 	_step(1.1)
-	_ok(_at(Shisha.Stage.TO_BOGDAN), "stopped in the ring: Ivan is in")
-	_ok(c.target_position() == Vector3(700.0, 1.5, 0.0) and b.position == Vector3(700.0, 1.5, 3.0) and b._person.visible, "the target is the courts' kerb, Bogdan in its ring")
-	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("board_ivan"), "Ivan's first line as he gets in (%s)" % [_bubbles.said])
-	_far(40.0)
-	var lines: int = c.scenes["board_ivan"].size() + 3
-	_step(Shisha.SCENE_GAP * lines + 1.0)
-	_ok(_bubbles.said.size() == lines and _bubbles.said[1] == _line("board_ivan", 1), "then his other line and three of the leg's, one every %.1f s (%d said)" % [Shisha.SCENE_GAP, _bubbles.said.size()])
-	var leg: Array = c.scenes["leg1"].map(func(r: Array) -> String: return String(r[1]))
-	_ok(_bubbles.said.slice(2).all(func(l: String) -> bool: return l in leg), "the three are the leg's lines")
-	_step(10.0)
-	_ok(_bubbles.said.size() == lines, "and no more")
-	_ok(_hud.status_title == "BOGDAN · korty na Żelaznej" and "Zatrzymaj się przy kortach" in _hud.status, "the status names the courts (%s)" % _hud.status)
+	_ok(_at(Shisha.Stage.TO_LOUNGE), "stopped in the ring: Stas is in")
 
-	# The ✕ on the way there: Ivan takes the night bus.
-	var money := _wallet.money
-	_hud.toasts.clear()
-	_bubbles.said.clear()
-	_hud.abort_pressed.emit()
-	_ok(c.idle() and _hud.status == "" and not b.visible and not c.has_target() and not _director.busy(), "the ✕ on the way there ends the night: idle, nothing up")
-	_ok(_toast("nocny autobus") and _wallet.money == money and not _calls._held() and c.nights == 0, "with the night-bus words, nothing paid, the calls back, no night counted")
-	_step(1.0)
-	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("abort"), "and his goodbye is still said (%s)" % [_bubbles.said])
-
-	# Met in person, with the rescue calls already off (main.gd's own hold, through the director): Ivan is in at once.
-	_director.hold_calls("bench", Activity.RescueCalls.HOLD)
-	_hud.toasts.clear()
-	_ok(c.meet() and _at(Shisha.Stage.TO_BOGDAN), "met at his block: Ivan is in at once, on to the courts")
-	_ok(not _toast("Jedź po Ivana") and _hud.shown > 0 and _hud.card == "", "no call, no offer and no 'go and get Ivan'")
-	_ok(not c.meet() and not c.ring(), "no second meeting and no call during the night")
-	_park()
-	_step(1.6)
-	_ok(_at(Shisha.Stage.TO_LOUNGE), "stopped at the courts: Bogdan is in")
-
-	# The entrance: the teal ring at the kerb, the gold one at the revolving door.
-	_ok(c.target_position() == Vector3(1100.0, 1.5, 0.0) and c.target_colour() == Shisha.COLOUR, "the target is the lounge's kerb, in the lounge's teal")
+	# The entrance and the ticker.
+	_ok(c.target_position() == Vector3(1100.0, 1.5, 0.0) and c.target_colour() == Shisha.COLOUR, "the target is the lounge's kerb, in teal")
 	_ok(b.visible and b.position == Vector3(1100.0, 1.5, 3.0) and b.pattern == Beacon.Pattern.SOLID and not b._person.visible
-			and b._colour == Shisha.COLOUR and is_equal_approx(b._ring_radius, Shisha.PICK_R), "a solid teal ring at the kerb, nobody in it")
+			and b._colour == Shisha.COLOUR, "a solid teal ring at the kerb, nobody in it")
 	var m: Node3D = c._mark
 	_ok(m != null and m.visible and m.position == c.entry and is_equal_approx(m._ring_radius, Shisha.ENTRY_R * 0.5) and m._colour == Shisha.GOLD,
 			"the gold ring at the revolving door")
-	_bubbles.said.clear()
+	_ok(c.btc_open >= Shisha.BTC_START.x and c.btc_open <= Shisha.BTC_START.y and absf(c.btc - c.btc_open) < 200.0, "the night opens near 47k (%.0f, now %.0f)" % [c.btc_open, c.btc])
 	_far(40.0)
-	_step(Shisha.SCENE_GAP)
-	_ok(_hud.status_title == "SENATOREK · Emilii Plater 53" and _hud.tint == Shisha.COLOUR and "Stań w kręgu" in _hud.status, "the status names the lounge, in teal")
-	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("court"), "Ivan's lines for the first leg are dropped at the courts: the next one said is the courts' (%s)" % [_bubbles.said])
+	var lines: int = c.scenes["board"].size() + 4 + c.scenes["arrive"].size()
+	_step(Shisha.SCENE_GAP * lines + 1.0)
+	var leg: Array = c.scenes["leg"].map(func(r: Array) -> String: return String(r[1]))
+	_ok(_bubbles.said.size() == lines and _bubbles.said[0] == _line("board") and _bubbles.said.slice(c.scenes["board"].size(), c.scenes["board"].size() + 4).all(func(l: String) -> bool: return l in leg),
+			"his first line, four of the leg's and the arrival's, one every %.1f s (%d said)" % [Shisha.SCENE_GAP, _bubbles.said.size()])
+	_ok(_hud.status_title == "SENATOREK · Emilii Plater 53" and _hud.count.begins_with("BTC ") and "$" in _hud.count and _hud.tint == Shisha.COLOUR,
+			"the status names the lounge with the ticker (%s)" % _hud.count)
+	var before: float = c.btc
+	_bubbles.said.clear()
+	_kmh = 50.0
+	_step(0.5)
+	_kmh = 50.0 - Shisha.CRASH_KMH - 5.0
+	_step(0.8)
+	_ok(c.btc < before - 1000.0 and _bubbles.said.size() == 1 and String(_bubbles.said[0]) in c.scenes["rugpull"].map(func(r: Array) -> String: return String(r[1])),
+			"a crash: a rugpull on the ticker and Stas's line for it (%.0f -> %.0f, %s)" % [before, c.btc, _bubbles.said])
+	_kmh = 50.0
+	_step(0.5)
+	_kmh = 50.0 - Shisha.CRASH_KMH - 5.0
+	_bubbles.said.clear()
+	_step(0.5)
+	_ok(_bubbles.said.is_empty(), "the next reaction waits %.0f s" % Shisha.REACT_GAP)
+	_kmh = 40.0
 
 	# In: stopped within the kerb's reach.
 	_entered.clear()
@@ -595,7 +662,7 @@ func _play(digest: PackedStringArray) -> void:
 	_ok(_at(Shisha.Stage.TO_LOUNGE), "stopped a metre past the lounge's reach: not there yet")
 	_pos = c.target_position() + Vector3(Shisha.DOOR_R - 1.0, 0.0, 0.0)
 	_step(1.6)
-	_ok(c.inside() and _entered.size() == 1 and is_same(_entered[0], c.votes), "stopped within %d m of the kerb: the three go in, the lounge opens once with the night's votes" % Shisha.DOOR_R)
+	_ok(c.inside() and _entered.size() == 1 and is_same(_entered[0], c.votes), "stopped within %d m of the kerb: the two go in, the lounge opens once with the night's votes" % Shisha.DOOR_R)
 	_ok(not c.has_target() and not b.visible and not m.visible and _hud.status == "", "inside: no target, no ring, no status line")
 	_ok(c.busy() and _director.current() == c and _calls._held(), "busy inside, the calls still held")
 	_hud.abort_pressed.emit()
@@ -604,94 +671,74 @@ func _play(digest: PackedStringArray) -> void:
 	_step(8.0)
 	_ok(_bubbles.said.is_empty() and c.inside(), "the car's lines stop at the door")
 
-	# Out: Bogdan home first, then Ivan, the pay, the card.
+	# Out: back to Browary, the pay, the card.
+	before = c.btc
 	c.lounge_done("smoke", 7)
-	_ok(_at(Shisha.Stage.DROP_BOGDAN) and c.outcome == "smoke" and c.score == 7, "out of the lounge: Bogdan home first")
-	_ok(c.target_position() == Vector3(700.0, 1.5, 0.0) and b.visible and b.pattern == Beacon.Pattern.DASHED and b._colour == Shisha.PICK_COLOUR
-			and not m.visible, "the amber dashed ring at the courts again, the gold one gone")
+	_ok(_at(Shisha.Stage.DROP_STAS) and c.outcome == "smoke" and c.score == 7 and c.btc > before, "out of the lounge: back to Browary, the pump moved the price")
+	_ok(c.target_position() == Vector3(300.0, 1.5, 0.0) and b.visible and b.pattern == Beacon.Pattern.DASHED and b._colour == Shisha.PICK_COLOUR
+			and not m.visible, "the amber dashed ring at Stas's kerb again, the gold one gone")
 	c.lounge_done("leave", 0)
 	_ok(c.outcome == "smoke" and c.score == 7, "a second word from the lounge changes nothing")
 	_hud.abort_pressed.emit()
-	_ok(_at(Shisha.Stage.DROP_BOGDAN), "the ✕ does nothing on the way home")
+	_ok(_at(Shisha.Stage.DROP_STAS), "the ✕ does nothing on the way back")
 	_far(40.0)
 	_step(1.0)
-	_ok(_hud.status_title == "BOGDAN · do domu" and "Podrzuć Bogdana pod korty" in _hud.status and _hud.tint == Shisha.PICK_COLOUR, "the status takes Bogdan home, in amber (%s)" % _hud.status)
+	_ok(_hud.status_title == "STAS · na Browary" and _hud.count.begins_with("BTC ") and _hud.tint == Shisha.PICK_COLOUR, "the status takes Stas back, ticker on (%s)" % _hud.count)
 	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("after"), "with the evening's first line (%s)" % [_bubbles.said])
 	_park()
-	_bubbles.said.clear()
+	var money := _wallet.money
 	_step(1.6)
-	_ok(_at(Shisha.Stage.DROP_IVAN) and c.target_position() == Vector3(300.0, 1.5, 0.0), "stopped at the courts: Bogdan is out, Ivan's kerb next")
-	_far(40.0)
-	_step(Shisha.SCENE_GAP * 5.0)
-	_ok(_line("drop_bogdan") in _bubbles.said and _hud.status_title == "IVAN · do domu" and "Podrzuć Ivana na 19. Dzielnicę" in _hud.status, "Bogdan's goodbye is said, the status takes Ivan home (%s)" % _hud.status)
-	_park()
-	money = _wallet.money
-	_step(1.6)
-	_ok(_at(Shisha.Stage.RESULT), "stopped at Ivan's: the night's result")
+	_ok(_at(Shisha.Stage.RESULT), "stopped at his kerb: the night's result")
 	var want := Shisha.pay_for("smoke", 7)
 	_ok(_wallet.money - money == int(want[0]) and _wallet.respect == int(want[1]) and _wallet.kinds == ["shisha"], "paid for the ride, the respect by the mix (%d zł, %d)" % [_wallet.money - money, _wallet.respect])
-	_ok(_hud.card == "DYM U SENATORKA" and _hud.card_is(c) and _hud.stacked and _hud.buttons == 1
-			and ("Za kurs: %d zł" % int(want[0])) in _hud.body and "„Forhend”" in _hud.body, "the result card is the night's own, stacked, with the pay and the pipe's name")
+	_ok(_hud.card == "BITOK PO 200" and _hud.card_is(c) and _hud.stacked and _hud.buttons == 1
+			and ("za kurs: %d zł" % int(want[0])) in _hud.body and "satosz" in _hud.body, "the result card is the night's own, stacked, with the pay and the satoshi joke (%s: %s)" % [_hud.card, _hud.body])
 	_ok(not c.has_target() and not b.visible and _hud.status == "", "no target, no ring, no status line under it")
-	_ok(c.busy() and _calls._held(), "still busy until the card closes")
 	_ok(c.nights == 1 and c.last_pay == {"zl": want[0], "respect": want[1], "outcome": "smoke", "score": 7}, "one night done, its pay kept (%s)" % [c.last_pay])
 	_hud.abort_pressed.emit()
 	_ok(_at(Shisha.Stage.RESULT) and _hud.card != "", "the ✕ does nothing on the result card")
 	_hud.press(0)
-	_ok(c.idle() and _hud.card == "" and not _director.busy(), "OK closes it: idle")
-	_ok(_calls._held(), "the calls were off before the night and are still held after it")
-	_director.release_calls("bench")
-	_ok(c.call_in >= Shisha.NEXT_CALL.x and c.call_in <= Shisha.NEXT_CALL.y and b.pattern == Beacon.Pattern.DASHED and b._colour == Shisha.PICK_COLOUR,
-			"the next call drawn, the ring a friend's again")
+	_ok(c.idle() and _hud.card == "" and not _director.busy() and not _calls._held(), "OK closes it: idle, the calls back")
 	_step(Shisha.SCENE_GAP + 1.0)
-	_ok(_line("drop_ivan") in _bubbles.said, "Ivan's thanks are said after the card")
+	_ok(_line("drop") in _bubbles.said, "Stas's goodbye is said after the card (%s)" % [_bubbles.said])
 
 	# No lounge to open (a run without one): the default votes, straight out. In by the gold ring.
 	c.enter_lounge = Callable()
 	c.meet()
-	_park()
-	_step(1.6)
-	_ok(_at(Shisha.Stage.TO_LOUNGE), "the second night: at the courts")
+	_ok(_at(Shisha.Stage.TO_LOUNGE), "met at his kerb: in at once")
 	_pos = c.entry + Vector3(Shisha.ENTRY_R + 1.0, 0.0, 0.0)
 	_kmh = 0.0
 	_step(1.6)
 	_ok(_at(Shisha.Stage.TO_LOUNGE), "stopped a metre outside the gold ring, far from the kerb: not in")
 	_pos = c.entry + Vector3(Shisha.ENTRY_R - 1.0, 0.0, 0.0)
 	_step(1.6)
-	_ok(_at(Shisha.Stage.DROP_BOGDAN) and c.outcome == "smoke" and c.score == 5 and c.votes.size() >= 3,
+	_ok(_at(Shisha.Stage.DROP_STAS) and c.outcome == "smoke" and c.score == 5 and c.votes.size() >= 3,
 			"stopped in the gold ring at the door: in; with no lounge to open, the default votes and out (%s)" % [c.votes.keys()])
 	_park()
 	_step(1.6)
-	_park()
-	_step(1.6)
-	_ok(_at(Shisha.Stage.RESULT) and ("„%s”" % String(c.votes["name"][0])) in _hud.body, "home again: the card names the pipe they voted for")
+	_ok(_at(Shisha.Stage.RESULT) and ("„%s”" % String(c.votes["name"][0])) in _hud.body, "back: the card names the pipe they voted for")
 	_step(Shisha.RESULT_LIFE - 1.0)
-	_ok(_hud.card == "DYM U SENATORKA", "the card stays for its life")
+	_ok(_hud.card == "BITOK PO 200", "the card stays for its life (%s)" % _hud.card)
 	_step(1.5)
-	_ok(c.idle() and _hud.card == "" and c.nights == 2 and not _calls._held(), "then closes by itself: idle, two nights, the calls back on")
+	_ok(c.idle() and _hud.card == "" and c.nights == 2, "then closes by itself: idle, two nights")
 
-	# A night they left early: half the pay, no respect, Ivan's sigh.
+	# A night they left early: half the pay, no respect, Stas's line.
 	c.enter_lounge = func(v: Dictionary) -> void: _entered.append(v)
 	c.meet()
-	_ok(c.votes.is_empty(), "a new night starts with no votes (the last night's are not kept)")
+	_ok(c.votes.is_empty(), "a new night starts with no votes")
 	_park()
 	_step(1.6)
-	_park()
-	_step(1.6)
-	_ok(c.inside() and is_same(_entered.back(), c.votes) and c.votes.is_empty(), "the third night: inside, the lounge given this night's empty votes")
-	_step(Shisha.SCENE_GAP)
+	_ok(c.inside(), "the third night: inside")
 	c.lounge_done("leave", 4)
 	_bubbles.said.clear()
-	_step(1.0)
-	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("leave"), "left early: Ivan's line for it")
-	_park()
-	_step(1.6)
+	_step(Shisha.SCENE_GAP + 0.5)
+	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("leave"), "left early: Stas's line for it (%s)" % [_bubbles.said])
 	_park()
 	money = _wallet.money
 	var respect := _wallet.respect
 	_step(1.6)
 	_ok(_at(Shisha.Stage.RESULT) and _wallet.money - money == Shisha.PAY / 2 and _wallet.respect == respect, "half the pay and no respect for a night they left")
-	_ok("Ogórek został w słoiku" in _hud.body and not "szacunku" in _hud.body, "the card has Ivan's sigh, no respect on it")
+	_ok("przed pampem" in _hud.body and not "szacunku" in _hud.body, "the card has Stas's sigh, no respect on it")
 	_hud.press(0)
 
 	# The autopilot: it answers, takes the offer and lets the result go; the car stands on each target.
@@ -709,4 +756,3 @@ func _play(digest: PackedStringArray) -> void:
 	_ok(c.nights == nights + 1 and c.idle() and _hud.card == "", "the autopilot plays a night by itself")
 	c.autopilot = false
 	digest.append("the play: %d nights, %d checks" % [c.nights, _plays])
-

@@ -1113,7 +1113,7 @@ func parse_with(args: PackedStringArray) -> void:
 			decks_bot = arg.trim_prefix("--decks-bot=")
 		elif arg == "--decks-log":
 			decks_log = true
-		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-hold"]:
+		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-spot"]:
 			shisha_flag = arg.trim_prefix("--shisha-")
 		elif arg.begins_with("--shisha="):
 			shisha_flag = arg.trim_prefix("--shisha=")

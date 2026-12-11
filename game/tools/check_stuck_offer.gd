@@ -192,8 +192,8 @@ func _pill_ranks() -> void:
 ## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
 ## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
-## two-argument call is "call"; a constant name is looked up in that file). Also Ivan's secret "+ hold"
-## call must wait for a free line (shisha.gd `ring`).
+## two-argument call is "call"; a constant name is looked up in that file). Also Stas's call (the shisha
+## night's reel ring) must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
@@ -222,7 +222,7 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var at := sh_src.find("\nfunc ring(")
 	var body := sh_src.substr(at, sh_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
 	if not (body.contains("hud.call_showing()") and body.contains("hud.pill_shown(\"call\")")):
-		out.append("Ivan's secret + hold rings over another call (shisha.gd ring)")
+		out.append("Stas's shisha call rings over another call (shisha.gd ring)")
 	return out
 
 

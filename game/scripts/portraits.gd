@@ -11,8 +11,8 @@ extends RefCounted
 
 const DIR := "res://art/portraits/"
 ## A name whose face file has a longer key (the only Kuba who calls is the padel one).
-const ALIAS := {"kuba": "kuba_padel", "bogdan": "bogdan_tenis", "sierzant": "sierzant_bogdan", "straznik": "henio",
-		"mistrz": "pan_dymek", "taksiarz": "taksiarz_zbyszek", "sloik": "sloik", "mordor": "mordor_mike", "trener": "trener_dominik", "dj": "club_dj",
+const ALIAS := {"kuba": "kuba_padel", "sierzant": "sierzant_bogdan", "straznik": "henio",
+		"taksiarz": "taksiarz_zbyszek", "sloik": "sloik", "mordor": "mordor_mike", "trener": "trener_dominik", "dj": "club_dj",
 		"bartek": "bartek_padel", "posterunkowy": "kacper", "zbyszek": "pan_zbyszek",
 		"kebabulo": "mrozulo", "barman": "barman_kuba"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
 ## First words that are not a name on their own: the file key is this word and the next ("Janusz z Paszatem" ->
@@ -34,7 +34,7 @@ const FULL := {"dj espresso": "dj_espresso", "kuba the barman": "barman_kuba"}
 static var _cache := {}
 
 
-## The face for `who` ("Ivan", "Darek „Bawarka”", "+33 · Claire"), or null when there is no art.
+## The face for `who` ("Stas", "Darek „Bawarka”", "+33 · Claire"), or null when there is no art.
 static func face(who: String) -> Texture2D:
 	var k := key(who)
 	k = String(ALIAS.get(k, k))
