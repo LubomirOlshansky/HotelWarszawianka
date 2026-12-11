@@ -1,6 +1,10 @@
 """Build the website's pages: the landing in English and Polish, the privacy and support pages.
 
-Usage: python3 -I tools/site_build.py
+Usage: python3 -I tools/site_build.py [--check]
+
+--check writes nothing: it fails when the committed privacy or support page differs from what
+docs/privacy.md and docs/support.md build (every pull request runs it, so an edit of those files
+ships its page in the same change; the site workflow on main fails otherwise).
 
 Writes site/public/index.html (English, the default) and site/public/pl/index.html from the
 template site/src/index.html and the copy in site/src/strings.json ({{key}} placeholders;
@@ -600,6 +604,14 @@ def main() -> int:
         SITE / "public" / "beta" / "index.html": beta_page(strings, "en"),
         SITE / "public" / "pl" / "beta" / "index.html": beta_page(strings, "pl"),
     }
+    if "--check" in sys.argv[1:]:
+        stale = [p for p in (SITE / "public" / "privacy" / "index.html", SITE / "public" / "support" / "index.html")
+                 if not p.exists() or p.read_text(encoding="utf-8") != pages[p]]
+        for p in stale:
+            print(f"site_build: {p.relative_to(ROOT)} is stale: run python3 -I tools/site_build.py and commit it")
+        if not stale:
+            print("site_build: OK")
+        return 1 if stale else 0
     for path, text in pages.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")

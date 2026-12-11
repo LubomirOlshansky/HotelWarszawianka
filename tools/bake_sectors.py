@@ -497,6 +497,7 @@ SITE_AREAS = [
     (1025.0, -2032.0, 1135.0, -1962.0),     # Bazar Różyckiego's stalls (landmarks.gd BAZAR_BOX, unnamed retail outlines)
     (1305.0, -2455.0, 1506.0, -2280.0),     # Koneser's historic works (praga.gd, north-east graft)
     (-2365.0, -5.0, -2295.0, 100.0),        # Unique Tower's two unnamed outlines (wola.gd UNIQUE_NORTH_AT, UNIQUE_SOUTH_AT)
+    (-1164.0, -1111.0, -1137.0, -1081.0),   # Bielańska 1 bar pavilion (niecala.gd _find_resort, unnamed retail outline 3364)
 ]
 
 
@@ -677,6 +678,21 @@ def reach(bounds, map_dir):
     return [x0, z0, x1, z1]
 
 
+# rail_cut.gd BOXES (x, z, w, h), grown by its SCAN: where the cutting's banks can meet a mapped wall.
+CUT_BOXES = [(-3140.0, 740.0, 1250.0, 460.0), (-1790.0, 685.0, 190.0, 85.0)]
+CUT_SCAN = 28.0
+
+
+def _near_cut(flat):
+    """Whether any point of a flat x, z list lies within CUT_SCAN of a cut box."""
+    for i in range(0, len(flat) - 1, 2):
+        x, z = flat[i], flat[i + 1]
+        for bx, bz, bw, bh in CUT_BOXES:
+            if bx - CUT_SCAN <= x <= bx + bw + CUT_SCAN and bz - CUT_SCAN <= z <= bz + bh + CUT_SCAN:
+                return True
+    return False
+
+
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
@@ -839,6 +855,12 @@ def main(map_dir):
     # The broad flights (landmarks/praga.gd lights the stadium's stairs; the prebuilt city's landmarks
     # get no sector data, so they ride in the index).
     index["steps_wide"] = [st for st in data.get("steps", []) if float(st.get("w", 0.0)) >= 7.0 and len(st["p"]) >= 4]
+    # The mapped retaining walls, city-wide: the railway cutting's banks end at them (rail_cut.gd
+    # `setup`, map_builder.gd `_cut_walls`; build 20 M2). The index builds the cut, the lines are per sector.
+    # Only those near the cut's boxes (rail_cut.gd BOXES grown by its SCAN, 28 m): the rest never meet a bank.
+    index["cut_walls"] = [{"k": ln["k"], "ty": ln.get("ty", ""), "p": ln["p"]} for ln in data.get("lines", [])
+                          if (ln.get("k") == "wall" or (ln.get("k") == "fence" and str(ln.get("ty", "")).startswith("parapet")))
+                          and _near_cut(ln["p"])]
     # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
     index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,

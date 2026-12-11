@@ -248,6 +248,8 @@ var _vehicle_button: Button
 ## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
 ## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
 var _phone_button: Button
+## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
+var phone_badge := 0
 var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
@@ -2176,6 +2178,16 @@ func hide_card() -> void:
 	_set_card_x(-1)
 
 
+## A key's press of the showing card's button `index` (M / K, the pad's A / X): the same path as a
+## tap, so a call answered by key counts as answered (messages.gd `call_closed`), not as a hidden
+## card's no (Codex review 2026-12-10). False with no card up.
+func press_card(index: int) -> bool:
+	if not card_showing():
+		return false
+	_press_card(index)
+	return true
+
+
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
 ## `index` (to the card's owner, as a tap on that button would). Call it right after `show_card`
 ## or `show_side_card` (and `own_card`); the next card shown, or `hide_card`, takes it away. The
@@ -3369,6 +3381,23 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
+		MapIcons.POI_WRENCH:
+			# A spanner on a disc in `colour` (Mirek's garage): a white handle from the lower left to
+			# the upper right, a round head there with its jaw cut out in the disc's colour.
+			var h := half * 1.25
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			var d := Vector2(0.7071, -0.7071)  # along the handle, up to the right
+			var n := Vector2(0.7071, 0.7071) * h * 0.12  # its half width
+			var p0 := at - d * h * 0.66
+			var p1 := at + d * h * 0.3
+			_tri_quad(p0 - n, p1 - n, p1 + n, p0 + n, [white, white, white, white])
+			_tri_fan(p0, h * 0.14, 0.0, TAU, white)
+			var head := at + d * h * 0.38
+			_tri_fan(head, h * 0.34, 0.0, TAU, white)
+			var jaw := head + d * h * 0.22
+			var m := Vector2(0.7071, 0.7071) * h * 0.1
+			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -5014,6 +5043,22 @@ func _draw_phone() -> void:
 	_phone_button.draw_rect(body, ink, false, maxf(1.5, 1.6 * pt))
 	_phone_button.draw_rect(Rect2(body.position + Vector2(2.2, 3.0) * pt, Vector2(7.6, 11.0) * pt), Color(ink, 0.35))
 	_phone_button.draw_circle(c + Vector2(0, 8.0) * pt, 1.3 * pt, ink)
+	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
+		var bc := c + Vector2(13.0, -13.0) * pt
+		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var font := ThemeDB.fallback_font
+		var fs := _px(T_LABEL)
+		var txt := str(mini(phone_badge, 9))
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).
+func set_phone_badge(n: int) -> void:
+	if n == phone_badge:
+		return
+	phone_badge = n
+	_phone_button.queue_redraw()
 
 
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the

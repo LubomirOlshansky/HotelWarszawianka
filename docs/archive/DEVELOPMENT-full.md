@@ -5500,6 +5500,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Deck tram crossings (2026-12-10, PR #1472)**. `road_smooth.tram_crossings` took tram tracks on
+a bridge deck (`dk`) for a bed on the ground, so 13 roads and footways under the Poniatowski and
+Gdański viaducts got a paved crossing, 12 rounded median noses and their 12 kerbs (F's "flat half
+disc" on Kruczkowskiego). It now reads ground tracks only, `drop_deck_crossings` repairs a baked
+map on every road_smooth pass, and `road_smooth --check` fails on any crossing left by deck tracks.
+New counts, on purpose, in `tools/check_map_data.py`: tram_xings 116 (129), tram_noses 34 (46),
+kerbs 9500 (9512). The straight kerbs and edge lines those footprints cut stay missing until the
+next full OSM bake.
+
 **Frascati street furniture (2026-12-08)**. The hand-kept `point_fixes` in
 `game/data/road_objects.json` place nine masts in place of three mapped ones and add 19
 kerbside bays in place of two cars inside the offices. `tools/object_fixes.py` applies the

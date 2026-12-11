@@ -11,6 +11,7 @@ extends SceneTree
 const Story := preload("res://scripts/story_quests.gd")
 const Main := preload("res://scripts/main.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Activity := preload("res://scripts/activity.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
@@ -173,7 +174,7 @@ func _initialize() -> void:
 	jumped[0] = -1.0
 	car[0] = Vector3(12, 0, 0)
 	s.step()
-	_expect("jump: closed, still WCHODZĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0].begins_with("WCHODZĘ"))
+	_expect("jump: closed, still BIORĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0] == Activity.OFFER_BUTTONS[0])
 	_expect("jump: the hello says the hour and the skip", Story._later_words(s.defs[0])[1] == "At 7:00? Say yes and the clock skips ahead.")
 	hud.card_pressed.emit(0)
 	_expect("jump: WCHODZĘ jumps the clock and starts it", met[0] == 3 and absf(jumped[0] - 7.05) < 0.001)
@@ -338,7 +339,7 @@ func _owed() -> void:
 	s.wallet = w
 	var rang: Array[String] = []
 	var ok := [true]
-	for id: String in ["padel", "tesla", "meet", "smola", "boat", "kino"]:
+	for id: String in ["padel", "tesla", "chairs", "meet", "smola", "boat", "kino"]:
 		s.add({"id": id, "pl": id, "en": id, "who": ["X", "X"], "hello": ["", ""], "closed": ["", ""], "at": Vector2.INF,
 				"call": func() -> bool:
 					if ok[0]:
@@ -369,7 +370,7 @@ func _owed() -> void:
 	w.intro.erase("qdone_tesla")
 	s.owed_tick(0.25, false, false)
 	# Every later chapter the same way, at any hour; a refused call retries.
-	for pair: Array in [["tesla", "padel"], ["padel", "smola"], ["smola", "meet"], ["meet", "boat"]]:
+	for pair: Array in [["tesla", "padel"], ["padel", "chairs"], ["chairs", "smola"], ["smola", "meet"], ["meet", "boat"]]:
 		rang.clear()
 		w.intro["qdone_" + str(pair[0])] = 1
 		ok[0] = false
@@ -382,10 +383,10 @@ func _owed() -> void:
 	rang.clear()
 	w.intro["qdone_boat"] = 1
 	s.owed_tick(0.25, false, false)
-	_expect("owed: all six done, nobody owed", not s.owes())
+	_expect("owed: all seven done, nobody owed", not s.owes())
 	w.intro.erase("qdone_boat")
 	w.intro.erase("qdone_smola")
-	s._seen = 3
+	s._seen = 4
 	s.owed_tick(0.25, false, false)
 	_expect("owed: smola next is owed", s.owed == "smola")
 	w.intro["qdone_smola"] = 1
