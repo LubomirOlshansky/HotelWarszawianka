@@ -43,14 +43,17 @@ static func before(a: Kind, b: Kind) -> bool:
 
 ## The inbox after `entry` ({"tag", "who", "about": [pl, en], "at"}) came in at `now`: one entry per
 ## activity (a newer miss replaces the older), stale ones gone, at most INBOX_MAX, newest last.
-static func inbox_add(box: Array, entry: Dictionary, now: float) -> Array:
+## A restored call already has an age.
+static func inbox_add(box: Array, entry: Dictionary, now: float, age := 0.0) -> Array:
 	var out: Array = []
 	for e: Dictionary in inbox_live(box, now):
 		if str(e.get("tag", "")) != str(entry.get("tag", "")):
 			out.append(e)
 	var e2 := entry.duplicate()
-	e2["at"] = now
+	e2["at"] = now - age
 	out.append(e2)
+	if age > 0.0:
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	while out.size() > INBOX_MAX:
 		out.remove_at(0)
 	return out

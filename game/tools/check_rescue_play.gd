@@ -60,6 +60,10 @@ extends SceneTree
 const Missions := preload("res://scripts/missions.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const FullMap := preload("res://scripts/full_map.gd")
+const Main := preload("res://scripts/main.gd")
+const Tour := preload("res://scripts/tour.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Access := preload("res://scripts/access.gd")
@@ -74,6 +78,12 @@ const VIOLET := Color("#b48cff")
 ## Who needs rescuing: the grown-ups' and the children's first names, as the game words them.
 const NAMES: Array[String] = ["Ania", "Kuba", "Ola", "Tomek", "Zosia", "Bartek", "Magda", "Piotrek", "Ewa", "Marek"]
 const KIDS: Array[String] = ["Staś", "Zuzia", "Antek", "Hania"]
+
+## The quest list uses the game's wiring without loading the city.
+class QuestGame extends Main:
+	func _ready() -> void:
+		pass
+
 
 ## The rig's map: flat ground at 0 inside a 4 km square, with roofs over boxes.
 class RescueMap extends Fakes.FlatMap:
@@ -110,10 +120,14 @@ class RescueMessages extends RefCounted:
 ## entry with the two beacons as they stand then (`snap`).
 class RescueHud extends Fakes.Hud:
 	var record: Array[String] = []
+	var full_map: FullMap
 	## The world the two beacons stand in (child 0 the pickup's, child 1 the drop-off's).
 	var world: Node3D
 	## The message director the rescue line tells when a call rings (`hud.get("messages")`).
 	var messages := RescueMessages.new()
+
+	func cards_up() -> bool:
+		return super() or (full_map != null and full_map.is_open())
 
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		super.show_card(title, text, btn, a, bottom, te, be, s)
@@ -370,6 +384,7 @@ func _run() -> void:
 		for line in trace:
 			print("  trace: " + line)
 	await _kit()
+	await _map_requests_and_rescue_keys()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)
@@ -378,6 +393,57 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The full map can request a rescue. After answering Dispatch, the offer holds the slot
+## against a QUESTS call. M cannot take a rescue card that another screen has replaced.
+func _map_requests_and_rescue_keys() -> void:
+	await _fresh()
+	var game := QuestGame.new()
+	game.hud = hud
+	game.missions = m
+	game.map = map
+	game.tod = preload("res://scripts/time_of_day.gd").new()
+	game.add_child(game.tod)
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.add_child(game.wallet)
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game._ctx.world = world
+	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
+	game._build_stories(world)
+	game._add(m, func() -> bool: return true)
+	var full := FullMap.new()
+	full.bounds = Rect2(-1000, -1000, 2000, 2000)
+	full.data = {"areas": [], "roads": []}
+	game.add_child(full)
+	hud.full_map = full
+	full.quest_picked.connect(game._on_quest_picked)
+	for id: String in ["call", "peacock"]:
+		m.quiet_start(60.0)
+		full.open(Vector2.ZERO, 0.0)
+		var entries: Array = game._quest_entries().filter(func(e: Dictionary) -> bool: return e["id"] == id)
+		_expect(not entries.is_empty(), "QUESTS lists %s while the full map is open" % id)
+		if not entries.is_empty():
+			full._on_acted("start", entries[0])
+			_expect(not full.is_open() and m.state == Missions.State.OFFER and m.call_needs_heli(),
+					"QUESTS closes the full map and opens the %s offer" % id)
+			if id == "peacock":
+				_expect(bool(m._mission.get("peacock", false)), "the peacock row requests Pan Paw")
+	m.quiet_start(60.0)
+	m.ring()
+	hud.press(0)
+	full.open(Vector2.ZERO, 0.0)
+	full._on_acted("start", {"id": "story_kino", "action": "story", "story": "kino"})
+	_expect(game.kino_tour.idle() and hud.card_is(m), "QUESTS cannot ring Wiktor over Dispatch's answered offer")
+	# Force a replacement to exercise the input guard independently of the QUESTS gate.
+	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
+	_expect(not game.activities.primary() and m.state == Missions.State.OFFER and not m.has_target(),
+			"M cannot take a hidden rescue offer")
+	_expect(not game.activities.secondary() and m.state == Missions.State.OFFER,
+			"K cannot decline a hidden rescue offer")
+	game.free()
 
 
 # --- P. the line on the kit (M1) ----------------------------------------------------------------------

@@ -21,7 +21,7 @@ const MAX_WIDTH := 11.0
 ## Each: {"i": path index, "p": PackedVector2Array samples, "l": PackedFloat32Array half widths
 ## to the left (+normal), "r": to the right}.
 var platforms: Array[Dictionary] = []
-## Footway key (its ends rounded, `key`) -> HEIGHT, for pedestrians.gd.
+## Footway key (its ends rounded) -> HEIGHT. Open footways also need an island footprint test.
 var lifts := {}
 ## Platform outlines OSM maps as closed footways: PackedVector2Array polygons (counter-clockwise).
 var rings: Array[PackedVector2Array] = []
@@ -30,6 +30,7 @@ var _cells := {}
 ## sample] pairs near it, for base_at.
 var bases: Array[PackedFloat32Array] = []
 var _pcells := {}
+var _footprints: Array[PackedVector2Array] = []
 
 
 static func key(line: PackedVector2Array) -> Vector4i:
@@ -52,6 +53,7 @@ func restore(s: Dictionary) -> void:
 	_cells = s.get("cells", {})
 	bases.assign(s.get("bases", []))
 	_pcells = s.get("pcells", {})
+	_make_footprints()
 
 
 ## `osm`: the platforms OSM maps as platforms ({"p": flat}); a footway on one is left to it.
@@ -60,6 +62,7 @@ func setup(paths: Array, rails: Array, osm: Array = []) -> void:
 	rings.clear()
 	lifts.clear()
 	_cells.clear()
+	_footprints.clear()
 	for r: Dictionary in rails:
 		if r.has("dk") and int(r["dk"]) >= 0:
 			continue
@@ -170,6 +173,7 @@ func setup(paths: Array, rails: Array, osm: Array = []) -> void:
 		if not inside:
 			keep.append(a)
 	platforms.assign(keep)
+	_make_footprints()
 
 
 ## Whether most of `pts` lie on island `b` (within its half width and a metre of its centre).
@@ -231,6 +235,34 @@ func base_at(p: Vector2) -> float:
 static func _normal(pts: PackedVector2Array, k: int) -> Vector2:
 	var d := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
 	return Vector2(-d.y, d.x)
+
+
+## The retained slabs' outlines, using the same edges as map_builder's platform tops.
+func _make_footprints() -> void:
+	_footprints.clear()
+	for pl: Dictionary in platforms:
+		var pts: PackedVector2Array = pl["p"]
+		var l: PackedFloat32Array = pl["l"]
+		var r: PackedFloat32Array = pl["r"]
+		var ring := PackedVector2Array()
+		ring.resize(pts.size() * 2)
+		for k in pts.size():
+			var n := _normal(pts, k)
+			ring[k] = pts[k] + n * l[k]
+			ring[ring.size() - 1 - k] = pts[k] - n * r[k]
+		_footprints.append(ring)
+
+
+## Lift a walker only within a retained slab, including its exact ends.
+func island_lift(p: Vector2) -> float:
+	var list: PackedInt32Array = _pcells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), PackedInt32Array())
+	var last := -1
+	for j in range(0, list.size(), 2):
+		var i := list[j]
+		if i != last and Geometry2D.is_point_in_polygon(p, _footprints[i]):
+			return HEIGHT
+		last = i
+	return 0.0
 
 
 ## Whether most of `pts` already lie on a platform: an OSM platform polygon, or an island an

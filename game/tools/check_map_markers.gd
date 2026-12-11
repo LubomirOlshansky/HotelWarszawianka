@@ -26,6 +26,10 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const Hud := preload("res://scripts/hud.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const MainLine := preload("res://scripts/main_line.gd")
+const Main := preload("res://scripts/main.gd")
+const Activity := preload("res://scripts/activity.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 const L := MapMarkers.Layer
 const MINI := MapMarkers.View.MINIMAP
@@ -319,9 +323,45 @@ func _hud() -> void:
 	hud.set_quest_focus(false)
 	if fm != null:
 		fm.call("close")
+	_passive_pin_during_flight(hud, vp)
 	vp.queue_free()
 	await process_frame
 	_hud_done = true
+
+
+## A ground chapter keeps focus in the helicopter even though its destination is filtered out.
+func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
+	var game := Main.new()
+	game.hud = hud
+	game.map = Fakes.FlatMap.new()
+	game.heli = Node3D.new()
+	game.cam = Camera3D.new()
+	game.view = SubViewportContainer.new()
+	for node: Node in [game.map, game.heli, game.cam]:
+		world.add_child(node)
+	game.flying = true
+	var pin := Vector2(250.0, 100.0)
+	game.quest_pin = Lines.entry("tape", "place", Lines.Line.HELI, "", "", pin, Color.ORANGE)
+	game._show_target()
+	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin")
+	var chapter := Activity.new()
+	world.add_child(chapter)
+	chapter.set_process(false)
+	game.activities.add(chapter)
+	chapter.phase = Activity.Phase.RUN
+	chapter._target = Vector3(40, 0, 90)
+	hud.set_quest_focus(true)
+	game._show_target()
+	_expect(not hud.markers.has(MapMarkers.ACTIVE_TARGET) and not bool(hud.get("_target_visible")),
+			"an airborne chapter with a ground target clears the passive arrow and active pin")
+	_expect(not game.quest_pin.is_empty(), "the hidden tracked pin is kept")
+	chapter.phase = Activity.Phase.IDLE
+	chapter._target = Vector3.INF
+	hud.set_quest_focus(false)
+	game._show_target()
+	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
+	game.view.free()
+	game.free()
 
 
 ## The overlay's triangle count for one paint of the minimap now (read in the overlay's own draw,

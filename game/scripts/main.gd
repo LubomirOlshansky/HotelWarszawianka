@@ -485,7 +485,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new()
+var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -2964,8 +2964,7 @@ func _build_garage(world: Node3D) -> void:
 						Color("#7ad36a"), 2.2, true))
 	garage.busy = func() -> bool:
 		return flying or title != null or _phone_bench or hud.settings_open() or hud.full_map_open() \
-				or hud.call_showing() or (fotka != null and fotka.is_open()) or missions.has_target() \
-				or (jobs != null and activities.job_on()) or (rivals != null and rivals.busy()) \
+				or hud.call_showing() or (fotka != null and fotka.is_open()) or activities.busy() \
 				or (police != null and not police.calm())
 	world.add_child(garage)
 	if flags.paint_flag != "":
@@ -3122,7 +3121,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
-	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
+	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3579,7 +3578,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "ride/job/trend job busy"
 	if activities.busy():
 		return activities.busy_tag() + " busy"
-	if not player and tracking.order_on(quest_pin):  # F's playtest 2026-12-10: no race offer on the way to an order
+	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
 	if flying or car.in_water:
 		return "in the air or in water"
@@ -4872,8 +4871,7 @@ func _quest_entries() -> Array:
 	if trend_job != null and (jobs == null or not activities.job_on()) and (rides == null or not rides.busy()):
 		places.append_array(trend_job.offer_places())
 	for p: Dictionary in places:
-		out.append(Lines.entry("%s_%.0f_%.0f" % [p["group"], p["at"].x, p["at"].y], str(p["group"]), Lines.Line.CAR,
-				str(p["name"][0]), str(p["name"][1]), p["at"], p["colour"]))
+		out.append(Lines.place_entry(p))
 	if jobs != null and activities.job_on():
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -5029,7 +5027,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
 			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
 			var sid := str(e.get("story", ""))
-			var started := (_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
+			var started := (_teleport_refusal(true).is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
 			# Astra bug hunt 2026-12-07 C04: a refused CALL leaves the tracked place in the save.
 			if started:
 				quest_pin = {}
@@ -5060,7 +5058,7 @@ func _call_rival_out(rung: int) -> void:
 
 ## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
 ## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
-func _teleport_refusal() -> Array:
+func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
@@ -5069,7 +5067,8 @@ func _teleport_refusal() -> Array:
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return [] if activities == null else activities.player_block(_quest_running(), missions)
+	var slot_taken := quest_call and activities != null and activities.slot_blocker(null, true) != null
+	return [] if activities == null else activities.player_block(slot_taken or _quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5891,7 +5890,7 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
-	wet_streaks.update(cam, cam_focus, weather.wet, tod.lights_on)
+	wet_streaks.update(cam, cam_focus, weather.shader_wetness, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
@@ -6300,6 +6299,9 @@ func _main_line_tick(dt: float) -> void:
 ## The arrow and minimap dot for the mission target.
 func _show_target() -> void:
 	_free_now = false
+	if bool(quest_pin.get("order", false)) and (not tracking.order_on(quest_pin) \
+			or (jobs != null and jobs.order_stand() == quest_pin["at"])):
+		quest_pin = {}
 	# The activity kit (tech-debt TD-2): whichever activity sends the player somewhere now (in the
 	# air one that is flown; the rescue line is, and comes last).
 	var act := activities.targeted(flying)
@@ -6314,6 +6316,11 @@ func _show_target() -> void:
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()))
 		_new_target(act.target_source(), ap)
+		return
+	if activities.focus(_quest_running(), missions):
+		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+		_put_target(Vector2.INF, Color.WHITE, false)
+		_last_target_source = ""
 		return
 	# The pointer to the next kebab stand (the delivered card's NASTĘPNE): no activity is on then.
 	# (A delivery's door is the kit's target, above.)
@@ -6338,8 +6345,6 @@ func _show_target() -> void:
 			if moved != Vector2.INF:
 				quest_pin["at"] = moved
 				qp = moved
-		# F's playtest 2026-12-10: a car place picked in the helicopter (the phone's GŁODNO order) is
-		# shown in the air too and is reached only on the ground (`pin_shows`, `pin_reached`).
 		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
@@ -6371,12 +6376,12 @@ func _show_target() -> void:
 		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
 		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12)
 		_put_target(Vector2.INF, Color.WHITE, false)
-		_free_now = not _quest_running()
+		_free_now = true
 		return
 	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_put_target(Vector2.INF, Color.WHITE, false)
 	_last_target_source = ""
-	_free_now = not _quest_running()  # quest focus: no main-line toast over a countdown or a door
+	_free_now = true
 
 
 ## Camera loop: a new rescue or delivery target (not a race's: they come one after another) gets a

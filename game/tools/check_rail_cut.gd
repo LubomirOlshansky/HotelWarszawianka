@@ -53,6 +53,8 @@ const WALL_LEVEL := 1.0
 ## Where step 10 fails (Ochota's wall and parapet along Aleje Jerozolimskie, F's build 20 shot);
 ## elsewhere it counts (a bank over a short garden wall, two walls one behind the other).
 const WALL_BOX := Rect2(-2310.0, 885.0, 150.0, 60.0)
+## At 2 m spacing, require a stretch of wall at Ochota to reach the level test.
+const MIN_OCHOTA_WALL_SAMPLES := 20
 const MOUTH_R := 12.0    ## m: the tunnel mouth's own portal and its flared walls (the tracks fan out there)
 ## [x, z, what]: the street's own height beside the slot.
 const STREET := [
@@ -246,6 +248,7 @@ func _initialize() -> void:
 	# as a white jagged slope. Behind a mapped wall over the cutting the ground is level: within
 	# WALL_LEVEL of the ground WALL_BACK m further back (the street side, the higher one).
 	var walls_seen := 0
+	var ochota_walls_seen := 0
 	var walls_sloped := 0
 	var walls_failed := 0
 	for poly: PackedVector2Array in map._cut_walls():
@@ -283,6 +286,8 @@ func _initialize() -> void:
 				var back_h: float = map.terrain_height(q.x + hi.x * (near + WALL_BACK), q.y + hi.y * (near + WALL_BACK))
 				var gated := WALL_BOX.has_point(q)
 				walls_seen += 1
+				if gated:
+					ochota_walls_seen += 1
 				if back_h - near_h > WALL_LEVEL:
 					walls_sloped += 1
 					if gated:
@@ -290,8 +295,8 @@ func _initialize() -> void:
 					if gated and walls_failed <= 6:
 						fails.append("behind the mapped wall at (%.1f, %.1f) the ground lies %.1f m under the ground %.1f m further back: the bank runs on past the wall (rail_cut.gd `_wall_across`)" % [
 								q.x, q.y, back_h - near_h, WALL_BACK])
-	if walls_seen < 20:
-		fails.append("only %d mapped wall samples over the cutting's banks (Ochota's wall and parapet: map_builder.gd `_cut_walls`)" % walls_seen)
+	if ochota_walls_seen < MIN_OCHOTA_WALL_SAMPLES:
+		fails.append("only %d mapped wall samples at Ochota (need at least %d)" % [ochota_walls_seen, MIN_OCHOTA_WALL_SAMPLES])
 
 	# 6. Per-region bounds.
 	if cut.boxes.size() != RailCut.BOXES.size():
@@ -300,8 +305,8 @@ func _initialize() -> void:
 		if cut.has(q) or cut.touches(Rect2(q, Vector2.ONE)):
 			fails.append("(%.0f, %.0f), between the WKD slot and the west cutting, counts as near the cut" % [q.x, q.y])
 
-	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop; %d mapped wall samples, %d sloped (%d at Ochota)" % [
-			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops, walls_seen, walls_sloped, walls_failed])
+	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop; %d mapped wall samples, %d sloped (at Ochota %d samples, %d sloped)" % [
+			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops, walls_seen, walls_sloped, ochota_walls_seen, walls_failed])
 	if fails.is_empty():
 		print("check_rail_cut: OK")
 		quit(0)

@@ -2741,7 +2741,7 @@ func _wkd_och_kiosks(top: float, sv: float) -> void:
 		_prism(_rect(u, cv + sv * (hv + 0.6), hu / WKD_OCH_KIOSKS - 0.35, 0.6), top + 2.3, top + 2.42,
 				WKD_OCH_AWNING, WKD_OCH_AWNING, M_STONE, M_STONE)
 	_mode = keep
-	_collide(body)
+	_collide_span(body, top, top + WKD_OCH_SHOP_H)
 
 
 ## +1 or -1: the side (local v) where the street lies, the higher ground beside the slab.

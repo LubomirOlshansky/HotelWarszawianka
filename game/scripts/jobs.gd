@@ -727,6 +727,14 @@ func pointing() -> bool:
 	return not round_busy() and _pointing()
 
 
+## The pickup stand whose kebab card has opened, including while its delivery is under way.
+func order_stand() -> Vector2:
+	if job != Job.KEBAB or stage == Stage.NONE:
+		return Vector2.INF
+	var ring: Vector3 = _stands[_order["stand"]]["ring"]
+	return Vector2(ring.x, ring.z)
+
+
 func _pointing() -> bool:
 	return idle() and next_stand >= 0 and next_stand < _stands.size()
 
@@ -809,8 +817,7 @@ func _look_for_work() -> void:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
 			# other activity has drawn its own since: hud.gd's owner rule).
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)
-			next_stand = -1
-			_route_off(true)
+			clear_next_stand()
 		return
 	var p := car.global_position
 	var speed: float = car.vel.length()
@@ -1010,6 +1017,13 @@ func _route_off(hud_too: bool) -> void:
 	if _route_on and hud_too:
 		hud.clear_minimap_route("jobs")
 	_route_on = false
+
+
+## Gives up NASTĘPNE's route when another destination takes over.
+func clear_next_stand() -> void:
+	if next_stand >= 0:
+		next_stand = -1
+		_route_off(true)
 
 
 ## The delivered card's NASTĘPNE: the stand nearest the car by road (one search from the car's
