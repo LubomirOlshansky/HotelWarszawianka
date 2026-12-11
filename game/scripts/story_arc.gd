@@ -1,10 +1,11 @@
 extends RefCounted
 ## The story, "Doba w Warszawie · 24 hours in Warsaw" (F 2026-11-26: "make the story from those 5
 ## quests ... separate from the garage and the bar, the side jobs to grind, the racing with rivals;
-## First steps just bonuses"). The design: docs/design/story-structure.md. Six chapters, one game
+## First steps just bonuses"). The design: docs/design/story-structure.md. Seven chapters, one game
 ## day, one vehicle each, in data/story_arc.json's order: Tajny klient (Kebabulo, noon), Stanęło
 ## TESŁO (Bartek, 14:00; before padel since F 2026-12-10: "Kebabulo, then the heli landing close to
-## padel, then padel"), Padel na Desce (Kuba, 16:00), Smoła (Mati, 22:00; F 2026-11-27: "a strong
+## padel, then padel"), Padel na Desce (Kuba, 16:00), Wyścig krzeseł (Aga z IT, 18:00; F
+## 2026-12-10: "put the chairs mini game to the story"), Smoła (Mati, 22:00; F 2026-11-27: "a strong
 ## quest"; before the night meet since F 2026-12-10), Nocny spot (Darek, 23:30), Wiślana Szprotka
 ## (Szymek, dawn).
 ##

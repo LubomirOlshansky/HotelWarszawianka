@@ -19,10 +19,10 @@ under 0.6 close; a named stand (U Zdzicha) and the Zagłębie pavilions stay ope
 
 | # | What | State |
 | --- | --- | --- |
-| 1 | `game/data/kebab_stands.json`: 23 map stands closed (kiosk kept, no ring, no map mark, no orders), 3 new stands (Senatorska, Plac Trzech Krzyży, Wilcza); a döner icon for the stands on both maps, shown on the full map at every zoom | this PR |
-| 2 | A built-street score per road piece, worked out at load; bands: kebab 600-1,800 m (across the river only from stands near a bridge, max 2,200 m), ŁUBER pickup 150-500 m, ride 800-2,200 m | next |
-| 3 | `seen` in the save: a bit per 100 m square (54 x 46), set by the districts timer for the car and the low heli | |
-| 4 | The pick: 0.4 built share + 0.3 new squares + 0.2 the door's detail + 0.1 an unfound notebook place, random among the best 5; the "near a ? place" line; ŁUBER pickup and long fare | |
+| 1 | `game/data/kebab_stands.json`: 23 map stands closed (kiosk kept, no ring, no map mark, no orders), 3 new stands (Senatorska, Plac Trzech Krzyży, Wilcza); a döner icon for the stands on both maps, shown on the full map at every zoom | #1489 |
+| 2 | `job_places.gd`: a built-street score per road piece, worked out at load from `landmark_info`; `_pick_address` (kebab and ŁUBER) takes one of the best 5 of 12 fitting doors by the way's well-built share and the door's detail; kebab 600-1,800 m, across the river max 2,200 m (so only from stands near a bridge) | PR 2 |
+| 3 | `seen` in the save: a bit per 100 m square over a fixed 64 x 48 frame (job_places.gd SEEN_*, 384 bytes), set by the districts timer for the car and the heli below 60 m; old saves start with the squares of their notebook places | PR 3 |
+| 4 | The pick (job_places.gd `score`): 0.35 built share + 0.45 x novelty x the share of the way's squares not visited + 0.1 the door's detail + 0.1 a notebook place not found yet within 150 m of the door; the novelty fades as the well-built squares get seen; one of the best 5 of 12. The order card says when a "?" is near the door. ŁUBER uses the same pick; its bands stay (no ride was over 2.5 km, and check_ride_play's hand-made rides are tied to them), no long fare | this PR |
 | 5 | CO TERAZ? ranks its suggestion by the same score ("nowe miejsce") | after the one-offer PR 5 |
 
 ## Measured before the build (simulation on the lane graph, 40 players x 15 orders)

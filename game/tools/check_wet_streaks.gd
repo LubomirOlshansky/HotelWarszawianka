@@ -105,6 +105,15 @@ func _run() -> void:
 		_fail("wet_streaks.gdshader: the land mask (no streak on water or a deck) is gone")
 	if not sh.contains("f.xz * info.a / max(-f.y, 0.08)"):
 		_fail("wet_streaks.gdshader: the mirror formula differs from the culling box's")
+	# The dashes ride on the streak (its varying), never on world positions: the card slides with the
+	# camera, so a ground-fixed pattern pops in and out from frame to frame (2026-12-10 flicker).
+	var frag := sh.substr(sh.find("void fragment()"))
+	var dash_line := ""
+	for line in frag.split("\n"):
+		if line.contains("float dash"):
+			dash_line = line
+	if dash_line == "" or not dash_line.contains("streak.") or dash_line.contains("wpos"):
+		_fail("wet_streaks.gdshader: the dash noise must read the streak's own coordinates, not wpos")
 
 	ws.free()
 	cam.free()

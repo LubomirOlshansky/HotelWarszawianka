@@ -41,6 +41,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -512,7 +513,7 @@ func _greet(i: int) -> void:
 			var later: Array = _later_words(d)
 			pl = "%s\n%s" % [pl, later[0]]
 			en = "%s\n%s" % [en, later[1]]
-		hud.show_side_card(title_pl, pl, PackedStringArray(["WCHODZĘ!|I'M IN!", "NIE TERAZ|NOT NOW"]),
+		hud.show_side_card(title_pl, pl, PackedStringArray(Activity.OFFER_BUTTONS),
 				d["colour"], title_en, en, false, str(who[1]))
 		_own()
 		_log("%s: %s walks up (%s)" % [d["id"], who[1], "open" if open else "closed, the clock jumps on yes"])
@@ -622,6 +623,13 @@ func start(id: String) -> bool:
 ## `hour`: the clock jumps there, as the card says). `now` false is the handoff's PÓŹNIEJ (`later`).
 ## Falls back to the ordinary call when the activity has no quiet answer; false when nothing started
 ## (then the owed call stays owed, Astra hunt A19).
+## Chapter `id` can be started from the phone at all: it has a questline here, shown now, with a
+## call to ring (CO TERAZ?'s suggestion, phone.gd; a scripted opening such as Tajny klient has none).
+func playable(id: String) -> bool:
+	var i := find(id)
+	return i >= 0 and shown(defs[i]) and (defs[i].get("call", Callable()) as Callable).is_valid()
+
+
 func play(id: String, now := true) -> bool:
 	if not now:
 		later(id)

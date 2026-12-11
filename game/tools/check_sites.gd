@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"nordic_park": 3000,
 		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
@@ -50,6 +51,7 @@ const BUDGET := {
 		"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
@@ -310,6 +312,14 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The OSM vertex mean is in the open L. Both that mean and the LoD2 run's
+	# bounds centre must be replaced, while the white Al. 3 Maja tenement stays.
+	for at: Vector2 in [Vector2(490.93, -53.70), Vector2(482.10, -47.46)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nordic_park":
+			problems.append("nordic_park: the OSM shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(533.0, -57.0), Vector2(529.32, -65.40)]:
+		if marks.replaces(at):
+			problems.append("nordic_park: the neighbouring tenement at %s would be dropped" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -1954,6 +1964,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 210: the neighbouring %s site lost its outline" % entry[0])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b914"):
 		problems.append("prokuratura_praga: the replaced photo front is still registered")
+	# Bielańska 1 bar pavilion (resort): replaces OSM building 3364, keeps the 4-storey flats behind it.
+	if not marks.replaces(Vector2(-1151.0, -1094.0)) or _host_at(marks, Vector2(-1151.0, -1094.0), {}).get("key") != "resort":
+		problems.append("resort: OSM box 3364 at (-1151, -1094) is not replaced by resort")
+	if marks.replaces(Vector2(-1170.2, -1099.4)):
+		problems.append("resort: neighbouring apartment block at (-1170, -1099) would be dropped")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b3364"):
+		problems.append("resort: superseded photo front pf_b3364 is still registered")
 
 	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
 	# including the arcade piers and the low cover at the court's north edge.
@@ -2424,7 +2441,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
-		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
+		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
@@ -2435,7 +2452,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", "jp2_wschod":
 			marks.build(rec, Rect2(), key)
-		"motel_one", "wk_blocks_a", "wk_blocks_b", "holiday_inn", "wise_point", "life_building", \
+		"nordic_park", "motel_one", "wk_blocks_a", "wk_blocks_b", "holiday_inn", "wise_point", "life_building", \
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":

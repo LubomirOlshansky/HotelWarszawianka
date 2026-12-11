@@ -129,13 +129,13 @@ func _arc(f: Dictionary) -> void:
 	_expect(keys.slice(0, 3) == ["steps", "story", "stories"], "STORY sits between First steps and QUESTLINES: %s" % [keys])
 	var t: Dictionary = tabs[1]
 	var items: Array = t["items"]
-	_expect(t["badge"] == "3/6" and items.size() == 6, "STORY: 3/6 and six chapters (%s, %d)" % [t["badge"], items.size()])
-	if items.size() == 6:
+	_expect(t["badge"] == "3/7" and items.size() == 7, "STORY: 3/7 and seven chapters (%s, %d)" % [t["badge"], items.size()])
+	if items.size() == 7:
 		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
-		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[5]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[5]["sub"]])
+		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[6]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[6]["sub"]])
 		_expect(bool(items[2]["new"]) and str(items[2]["sub"][1]).ends_with("next") and not bool(items[3]["new"]), "the first not done is next: %s" % [items[2]["sub"]])
-		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
-		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
+		_expect(not (items[6]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
+		_expect(str(items[6]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[6]["about"]])
 		_expect((items[0]["buttons"] as Array).is_empty(), "the opening done: no button")
 		_expect(not str(items[0]["about"][1]).contains(str(QuestBook.words("arc_again")[1])), "no 'call whenever you like' without a button: %s" % [items[0]["about"]])
 		var nap: Array = QuestBook.StoryArc.napkin("tesla")

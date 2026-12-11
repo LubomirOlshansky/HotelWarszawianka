@@ -274,8 +274,9 @@ func _check_hud() -> void:
 	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
 	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue never rang once calls were allowed")
 	_expect(hud.messages.calls == before + 1 and not hud.call_ok(), "a rescue call didn't count as a call")
+	_expect(hud.call_showing(), "the rescue call rings in the call card (one offer slot), not on the button")
 	rescue.free()
-	hud.hide_pill()
+	hud.hide_card()
 	# The phone view of a call (show_call, PR #650) counts as a call too.
 	_tick(hud, b, hud.messages.gap_now() + 1.0)
 	_expect(hud.call_ok(), "no call allowed a gap after the rescue")

@@ -741,7 +741,7 @@ func _offer_card() -> Dictionary:
 	if not hail.is_empty():
 		text[0] = "%s · %s" % [hail[0], text[0].get_slice(" · ", 1)]
 		text[2] = "%s · %s" % [hail[1], text[2]]
-	return {"title": [text[0], text[2]], "body": [text[1], text[3]], "buttons": ["ACCEPT", "SKIP"]}
+	return {"title": [text[0], text[2]], "body": [text[1], text[3]]}
 
 
 ## SKIP, or nobody took the request in its 10 s (the kit's `card_life`): the next one comes by
@@ -858,7 +858,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		r["finish"] = int(f[0]["node"])
 	else:
 		var not_here := func(a: Dictionary) -> bool: return a["d"] != "praga" and a["name"] != r["pin_name"]
-		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here)
+		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here, 0.0, true)
 		if to.is_empty() or not to["reached"]:
 			return {}
 		r["dest"] = String(to["name"])
