@@ -3425,6 +3425,8 @@
     ]
   ],
   "garage": [
+    ["Mirek z Grzybowskiej. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Grzybowska. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
+    ["Grzybowska, warsztat z neonem. Stań przed bramą.", "Grzybowska, the garage with the neon. Stop at the door.", {"only": "go"}],
     [
       "Tu tylko twoje fury, zmiana gratis. Części: u Mirka na Grzybowskiej.",
       "Only your own rides here, switching is free. Parts: Mirek's, Grzybowska.",
@@ -8238,6 +8240,9 @@
     ["ZOBACZ ZADANIA", "SEE QUESTS", {"only": "b_show_quests"}],
     ["JADĘ DALEJ", "DRIVE ON", {"only": "b_show_drive"}],
     ["Przytrzymaj {a}, by się przenieść pod krzyżyk · lewa gałka przesuwa · {rt} / {lt} przybliża · {y}: ZADANIA", "Hold {a} to jump to the cross · left stick pans · {rt} / {lt} zoom · {y}: QUESTS", {"only": "pad_map"}]
+  ],
+  "kebab_discover": [
+    ["Obok adresu jest coś do odkrycia: szukaj „?”.", "Something to find near the door: look for the \"?\"."]
   ],
   "kebab_stand": [
     ["Pierwszy klient! Proszę wybaczyć kolejkę.", "First customer! Sorry about the queue.", {"only": "kemal_hello"}],

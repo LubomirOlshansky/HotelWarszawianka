@@ -32,6 +32,7 @@ signal painted(id: String)
 signal upgraded(id: String)
 
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
@@ -173,7 +174,7 @@ func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
 	if hud != null:
-		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, 0, "garage")
+		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH, "garage")
 	apply_saved()
 	apply_car()
 	_refresh(true)
@@ -373,6 +374,10 @@ func is_open() -> bool:
 	return _open
 
 
+## Mirek's one call says where (mirek_call.gd, joined beside the garage): no first-earnings toast then.
+var call_tells := false
+
+
 ## The rule says the player has earned something (the first time: a toast saying where). The
 ## diamond on the maps does not wait for it (F 2026-11-24: always on the map; put in `setup`).
 func _refresh(quiet := false) -> void:
@@ -380,7 +385,7 @@ func _refresh(quiet := false) -> void:
 	if on == _shown:
 		return
 	_shown = on
-	if on and not quiet and not force and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
+	if on and not quiet and not force and not call_tells and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
 		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",

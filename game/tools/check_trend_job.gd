@@ -31,6 +31,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trend_job.gd
 
 const Trend := preload("res://scripts/trend_job.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -1426,6 +1427,15 @@ func _g_deska() -> void:
 	tj._deski_at = tj._played
 	hud.calls_ok = false
 	_ok(_quiet(1.1), "no call when the message director says no")
+	_ok(tj.call_waits(), "the held DESKA call says it waits (the one offer slot: a lower kind gives way to it)")
+	_ok(tj.offer_kind() == OfferSlot.Kind.STORY and tj.invite_id() == "padel", "the waiting DESKA call is the padel chapter's (STORY), before it rings")
+	# The fares give way to a waiting friend's call, asked for the fares' own kind even while DESKA is due.
+	other._waited = other._session
+	_ok(tj.fares_outranked(), "a waiting friend's call holds the roadside fares, DESKA due or not")
+	other._waited = -INF
+	_ok(not tj.fares_outranked(), "nothing waits: the fares may come")
+	var src := FileAccess.get_file_as_string("res://scripts/rivals.gd")
+	_ok(src.contains("bool(request_up.call()) or bool(outranked.call(-1)):"), "rivals.gd's challenge asks `outranked` (a waiting call goes first)")
 	hud.calls_ok = true
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings when the message director agrees")
 	_press(1)
