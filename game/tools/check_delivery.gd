@@ -347,6 +347,27 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 				plain.append(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])) \
 						if bool(raw["reached"]) else 0.0)
 	_expect(out_of_band == 0, "%d kebab orders outside %d-%d m" % [out_of_band, Jobs.ORDER_MIN, Jobs.ORDER_MAX])
+	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
+	# pick stored, so a score that went all-zero can't pass on the medians.
+	var known := -1
+	for i in stands.size():
+		if jobs.stand_open(i):
+			known = i
+			break
+	if known >= 0:
+		var ks: Dictionary = stands[known]
+		var krng := RandomNumberGenerator.new()
+		krng.seed = 3
+		var kp: Dictionary = jobs.call("_pick_address", ks["edge"], ks["s"], Vector2(ks["ring"].x, ks["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, krng,
+				func(a: Dictionary) -> bool: return true, 0.0, true)
+		_expect(not kp.is_empty(), "the known trip from stand %d found no door" % known)
+		if not kp.is_empty():
+			var kd := graph.distances_from(graph.e_b[int(ks["edge"])], false)
+			var direct: float = jobs.places.e_built[int(ks["edge"])] / maxf(graph.e_len[int(ks["edge"])], 0.01) \
+					if int(kp["edge"]) == int(ks["edge"]) and float(kp["s"]) >= float(ks["s"]) \
+					else jobs.places.trip_share(graph, kd, int(ks["edge"]), float(ks["s"]), graph.e_a[int(kp["edge"])], int(kp["edge"]), float(kp["s"]))
+			_expect(direct > 0.0 and is_equal_approx(direct, float(kp["built"])),
+					"the known trip from stand %d: share %.2f, the pick stored %.2f (want the same, above 0)" % [known, direct, float(kp["built"])])
 	var med := _median(shares)
 	var med_plain := _median(plain)
 	_expect(med >= MIN_BUILT, "kebab orders: the way passes modelled sites for a median %d %% (want %d %%)" % [roundi(med * 100.0), roundi(MIN_BUILT * 100.0)])
