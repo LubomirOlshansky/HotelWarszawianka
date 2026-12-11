@@ -24,7 +24,7 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
 - **Anonymous play statistics (beta).** To see how many people play, whether they come back,
   how long they play and where the game is confusing or slow, the game sends short anonymous
   events: a session started or ended (with minutes played and kilometres driven), a job or race
-  started or finished, a district or secret found, a setting changed, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
+  started or finished, how long the drive between two jobs took, a district or secret found, a setting changed, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.
@@ -72,7 +72,7 @@ można wyłączyć w Ustawieniach.
 - **Anonimowe statystyki gry (beta).** Żeby wiedzieć, ile osób gra, czy wracają, jak długo grają
   i gdzie gra jest niejasna albo wolna, gra wysyła krótkie anonimowe zdarzenia: początek i koniec
   sesji (z minutami gry i przejechanymi kilometrami), początek i koniec zlecenia lub wyścigu,
-  odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
+  czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
   identyfikator utworzony na telefonie, niepowiązany z Tobą ani z identyfikatorami urządzenia.
   Adres IP jest odrzucany po dotarciu, wysyłamy model telefonu i wersję systemu (np. „iPhone 16 Pro”, „iOS 27”), jego układ graficzny i ilość pamięci, także po to, by odróżnić Maca z aplikacją iPhone od telefonu, żeby wiedzieć, na jakich telefonach gra ma działać, ale nie listę języków. Zdarzenia
   trafiają do PostHog (EU Cloud, serwery we Frankfurcie), służą tylko do ulepszania gry, nigdy nie

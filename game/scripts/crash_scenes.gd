@@ -334,6 +334,31 @@ func _guide() -> Vector3:
 	return t.call("guide_point") if t != null and t.has_method("guide_point") else Vector3.INF
 
 
+## Fun drives (F 2026-12-10, lane B): on a long leg (a road route of LONG_LEG m or more still to go)
+## the first scene of that leg is the hazards van ("delivery"), placed on the route ahead by `_aim`,
+## so a long drive meets one. One per leg (a leg is one goal), never while hushed (a race, a chase,
+## the opening) because step() asks `hushed` first.
+const LONG_LEG := 800.0
+var _van_goal := Vector2.INF
+var _van_leg := Vector2.INF
+
+
+## A van is due: a goal, LONG_LEG m or more still to go, and no van yet for that goal (`used_goal`).
+static func long_leg(left: float, goal: Vector2, used_goal: Vector2) -> bool:
+	if goal == Vector2.INF or left < LONG_LEG:
+		return false
+	return used_goal == Vector2.INF or goal.distance_to(used_goal) > 1.0
+
+
+func _van_due() -> bool:
+	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	if t == null or not t.has_method("leg"):
+		return false
+	var leg: Dictionary = t.call("leg")
+	_van_leg = leg["goal"]
+	return long_leg(float(leg["left"]), _van_leg, _van_goal)
+
+
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
@@ -348,8 +373,12 @@ func step(dt: float) -> void:
 		if wait <= 0.0:
 			if hushed.is_valid() and bool(hushed.call()):
 				wait = 5.0  # a race, a chase or the guide: later
-			elif not place(at, _aim, false):
-				wait = 3.0  # nowhere fitting now: soon again
+			else:
+				var van := _van_due()
+				if not place(at, _aim, false, Vector2.INF, "delivery" if van else ""):
+					wait = 3.0  # nowhere fitting now: soon again
+				elif van:
+					_van_goal = _van_leg  # this leg has had its van
 		return
 	scene["age"] = float(scene["age"]) + dt
 	var dist := at.distance_to(scene["mid"])

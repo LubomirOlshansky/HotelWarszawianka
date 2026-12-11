@@ -155,6 +155,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
+# Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
+# floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
+SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
@@ -201,6 +204,8 @@ SITE_AREAS = [
     (1794, -1453, 1798, -1449),    # Jana Zamoyskiego, factory street range.
     (1480.0, -135.0, 1484.0, -131.0),  # M36, riverside retail bar
     (2036.0, -1516.0, 2040.0, -1512.0),  # M37, Grochowska school
+    (200.0, -868.0, 207.0, -863.0),  # Wybrzeże blocks A (Skwer Cubryny front)
+    (152.0, -829.0, 159.0, -823.0),  # Wybrzeże blocks B (rear courtyard block)
     (-2140.0, 315.0, -2136.0, 320.0),  # M38, Pańska 73
     (-2212.0, 350.0, -2208.0, 354.0),  # M39, main office
     (-2254.0, 351.0, -2250.0, 355.0),  # M39, low west connector
@@ -828,7 +833,7 @@ def main(map_dir):
         cx = sum(p[0::2]) / (len(p) // 2)
         cz = sum(p[1::2]) / (len(p) // 2)
         # The river's barges and houseboats (landmarks.gd _find_barges reads them by kind).
-        if bld.get("kind") in SITE_KINDS or any(a[0] <= cx <= a[2] and a[1] <= cz <= a[3] for a in named + SITE_AREAS):
+        if bld.get("kind") in SITE_KINDS or bld.get("name") in SITE_BUILDING_NAMES or any(a[0] <= cx <= a[2] and a[1] <= cz <= a[3] for a in named + SITE_AREAS):
             site_parts.append(bld)
     index["site_parts"] = site_parts
     # The broad flights (landmarks/praga.gd lights the stadium's stairs; the prebuilt city's landmarks

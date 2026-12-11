@@ -11,6 +11,8 @@ extends SceneTree
 ## Prints `check_wet_streaks: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_wet_streaks.gd
 
+const Tiers := preload("res://scripts/tiers.gd")
+
 var _fails: PackedStringArray = []
 
 
@@ -84,6 +86,19 @@ func _run() -> void:
 				if not box.has_point(Vector3(m.x, o.y, m.y)):
 					_fail("pitch %d yaw %d: mirror point %s outside the culling box" % [pitch, yaw, m])
 					break
+
+	# Max (Mac and video shots, F 2026-12-10) keeps more streaks than any phone level, and the
+	# node's buffer follows a cap above the 256 it starts with.
+	var max_cap := int(Tiers.value(Tiers.EXPERIMENTAL, "streaks", 256))
+	if max_cap <= int(Tiers.value(Tiers.ULTRA, "streaks", 256)):
+		_fail("Max's streak cap %d is not above the phone levels'" % max_cap)
+	ws.set_cap(max_cap)
+	_look(cam, 30.0, 0.0)
+	cam.size = 220.0
+	ws.update(cam, Vector3.ZERO, 1.0, 1.0)
+	if ws.shown <= 256 or ws.shown > max_cap:
+		_fail("at the widest zoom with Max's cap %d, %d cards shown" % [max_cap, ws.shown])
+	cam.size = 45.0
 
 	var sh := FileAccess.get_file_as_string("res://shaders/wet_streaks.gdshader")
 	if not sh.contains("step(surf.a, 0.0) * step(surf.r, 0.0)"):

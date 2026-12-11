@@ -116,12 +116,22 @@ static func pick_depots(zone_list: Array, spacing: float, keep := Callable()) ->
 	return out
 
 
+## F 2026-12-10: the round-up is PARKED (out of the game: no depots, offers, map squares, QUESTS row
+## or pointer) until it is fixed; the code stays and `--roundup` (dev) still runs it. Likely cause
+## of the panel's "68 m" against the arrow's "1066 m" (unconfirmed, needs the phone): the panel
+## measures this job's nearest Leżak, but the arrow is the FIRST activity of the director with a
+## target (activities.gd `targeted`), which was another one's, so two jobs' targets were shown at
+## once. check_side_jobs.gd guards `parked`.
+static func parked(dev_flag: bool) -> bool:
+	return not dev_flag
+
+
 ## Wires the round-up from the game (activity.gd `install`; main.gd's `_build_storefronts` until
 ## TD-4 b10). None without the side jobs (its rings are their markers, its test is theirs).
 ## --autopilot drives its runs, --roundup offers it at the depot nearest the car and logs it, as
 ## --parody-log does.
 func install(ctx: GameCtx) -> bool:
-	if ctx.jobs == null:
+	if ctx.jobs == null or parked(ctx.flags.roundup_flag):
 		return false
 	super(ctx)
 	name = "RoundupJob"

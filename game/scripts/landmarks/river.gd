@@ -60,7 +60,6 @@ const POWISLE_HALF_V := 5.15
 const POWISLE_FRONT_U := 3.7
 const WODNY_REACH := 60.0
 const WODNY_AT := Vector2(632.0, -680.0)
-const KASKADA_AT := Vector2(755.0, -521.0)
 const BOAT_TIMBER := Color("#8e6b47")
 const BOAT_TIMBER_HI := Color("#a98259")
 const BOAT_GLASS := Color("#9dc0cc")
@@ -75,9 +74,8 @@ func _find_bulwary() -> void:
 	var wodny := _landmark_near("Dworzec Wodny", WODNY_AT, WODNY_REACH)
 	if wodny.size() >= 3:
 		_add_site("dworzec_wodny", [wodny])
-	var kaskada := _landmark_near("Kaskada", KASKADA_AT, WODNY_REACH)
-	if kaskada.size() >= 3:
-		_add_site("kaskada", [kaskada])
+	# The old `kaskada` vessel site is gone (2026-12-10, build 20 hunt C17): it drew a second hull
+	# in the same outline as the concert barge `barka_kaskada` (spec barki.md), which is the one kept.
 
 
 ## The monument: the basin on the upper level (sandstone rim, water lit cool at night), the three
@@ -313,39 +311,6 @@ func _build_dworzec_wodny(site: Dictionary) -> void:
 	_lbox(0.0, -hv + 0.15, hu, 0.05, g + 0.5, g + 1.2, Color("#c9ccc9"), M_STONE, none)
 	for k in 9:
 		_lbox(lerpf(-hu, hu, k / 8.0), -hv + 0.15, 0.06, 0.06, g + 0.5, g + 1.25, BOAT_TIMBER_HI, M_STONE, none)
-	_collide(poly)
-
-
-## Kaskada: a vessel moored along the boulevard. The mapped outline (about 46 x 10 m, round at
-## both ends) is the hull: a dark skirt under a white top strake, a timber deck, a glazed
-## lounge amidships inside a rail, a flat roof with a sun deck and its awning on posts.
-func _build_kaskada(site: Dictionary) -> void:
-	var poly: PackedVector2Array = site["zone"][0]
-	_g = _ground_under(poly)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var half := _long_frame(poly)
-	_mode = M_STONE
-	_prism(poly, g - 1.6, g + 0.55, Color("#2c3d4f"), none, M_STONE)
-	_prism(poly, g + 0.55, g + 1.5, Color("#e5e6e2"), BOAT_TIMBER, M_STONE, M_STONE)
-	var deck := Geometry2D.offset_polygon(poly, -0.9, Geometry2D.JOIN_MITER)
-	if deck.is_empty():
-		_collide(poly)
-		return
-	var lounge: PackedVector2Array = deck[0]
-	var inner := Geometry2D.offset_polygon(lounge, -2.2, Geometry2D.JOIN_MITER)
-	if not inner.is_empty():
-		lounge = inner[0]
-	_prism(lounge, g + 1.5, g + 4.4, BOAT_GLASS, none, M_PAVILION)
-	_prism(Geometry2D.offset_polygon(lounge, 0.5, Geometry2D.JOIN_MITER)[0], g + 4.4, g + 4.7, Color("#e5e6e2"), Color("#6a716f"), M_STONE, M_STONE)
-	# The sun deck's posts and awning over the stern half, its rail along the roof's edge.
-	var hv := minf(half.y - 2.6, 3.0)
-	for s in [-1.0, 1.0]:
-		for k in 3:
-			_lbox(-6.0 - k * 4.0, s * (hv - 0.4), 0.07, 0.07, g + 4.7, g + 6.9, BOAT_TIMBER_HI, M_STONE, none)
-	_lbox(-10.0, 0.0, 6.4, hv, g + 6.9, g + 7.05, Color("#f0ede4"), M_STONE, Color("#c8282a"))
-	# The bow's mast and the deck's rail posts.
-	_lbox(9.0, 0.0, 0.1, 0.1, g + 4.7, g + 9.0, Color("#c9ccc9"), M_STONE, none)
 	_collide(poly)
 
 
@@ -987,8 +952,17 @@ func _pwt_kiosk() -> void:
 
 ## OSM name (or "" for the unnamed one) -> site key; the unnamed white barge is told apart by
 ## where it lies (the northernmost "boat" by the Old Town, at river km 512).
-const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada"}
+const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada",
+		"River Cafe": "barka_rzeczna"}
 const BARGE_WHITE_AT := Vector2(-465.0, -1848.0)
+## The floating sauna in the houseboat harbour (OSM a 3.6 m pavilion, mapped as a building on the
+## water): it gets a houseboat's hull and cabin (build 20 hunt C21).
+const SAUNA_NAME := "Sauna Wisła"
+## A mapped boat wider than this is two hulls moored side by side (River Cafe: two white
+## riverboats, 35 and 55 m, in one outline): `_barge_split` cuts it in two.
+const BARGE_ONE_W := 13.0
+## The bar barges built from their OSM outline, in build order.
+const BARGE_KEYS: Array[String] = ["barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna"]
 ## Per barge: hull, antifouling band, deck timber, the deckhouse's frame, its glass, the roof,
 ## the umbrellas, the neon word and tube, where the deckhouse sits along the hull (u0, u1 as
 ## fractions of the length from the -u end), and whether its roof is a terrace with umbrellas.
@@ -1017,6 +991,12 @@ const BARGE_STYLE := {
 			"frame": Color("#e6e6e2"), "glass": Color("#3d4f58"), "roof": Color("#2a2b2e"),
 			"brella": Color("#26272a"), "word": "KASKADKA", "tube": Color(1.0, 1.0, 1.0),
 			"house": Vector2(0.08, 0.72), "terrace": false, "stalls": 0},
+	# River Cafe below Most Śląsko-Dąbrowski (Mapillary 2007 and 2020, build 20 M5): two white
+	# riverboats moored side by side, a glazed lower deck and an open upper deck under a canopy.
+	"barka_rzeczna": {"hull": Color("#f0f1ee"), "band": Color("#2b3a4f"), "deck": Color("#a5805b"),
+			"frame": Color("#f6f6f2"), "glass": Color("#7f9aa6"), "roof": Color("#e4e2dc"),
+			"brella": Color("#f2f0ea"), "word": "RZECZNA", "tube": Color(0.4, 0.8, 1.0),
+			"house": Vector2(0.10, 0.88), "terrace": true, "stalls": 0, "canopy": true},
 }
 const BARGE_DRAFT := 0.5       # the hull's bottom under the water (into the river bed's drape)
 const BARGE_BAND := 0.3        # the antifouling band's top over the water
@@ -1039,6 +1019,8 @@ func _find_barges() -> void:
 	var named := {}
 	for bld in data.get("buildings", []):
 		var kind := str(bld.get("kind", ""))
+		if str(bld.get("name", "")) == SAUNA_NAME:
+			kind = "houseboat"
 		if kind != "boat" and kind != "houseboat":
 			continue
 		var q := _pts(bld["p"])
@@ -1055,13 +1037,19 @@ func _find_barges() -> void:
 			white = q
 	if white_d < 30.0:
 		named["barka_biala"] = white
-	for key: String in ["barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada"]:
+	for key: String in BARGE_KEYS:
 		if not named.has(key):
 			continue
 		var q: PackedVector2Array = named[key]
 		_add_site(key, [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["frame"] = _barge_frame(q)
+			var hulls := _barge_split(q)
+			sites[-1]["frame"] = _barge_frame(hulls[0])
+			if hulls.size() > 1:
+				var frames: Array = []
+				for h: PackedVector2Array in hulls:
+					frames.append(_barge_frame(h))
+				sites[-1]["frames"] = frames
 	if not homes.is_empty():
 		var zone: Array = []
 		var frames: Array = []
@@ -1071,6 +1059,37 @@ func _find_barges() -> void:
 		_add_site("houseboats", zone)
 		if not sites.is_empty() and sites[-1]["key"] == "houseboats":
 			sites[-1]["frames"] = frames
+
+
+## The outline cut into its hulls: itself when its box is one hull wide, else the two runs of its
+## ring (cut at two corners) whose boxes cover the least, when both are one hull wide. Static and
+## pure, so check_sites runs it on the map's boats.
+static func _barge_split(q: PackedVector2Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = [q]
+	var whole: Array = _barge_frame(q)
+	if whole.is_empty() or float(whole[4]) * 2.0 <= BARGE_ONE_W:
+		return out
+	var n := q.size()
+	var best := INF
+	for i in n:
+		for j in range(i + 3, i + n - 2):
+			var a := PackedVector2Array()
+			var b := PackedVector2Array()
+			for k in range(i, j):
+				a.append(q[k % n])
+			for k in range(j, i + n):
+				b.append(q[k % n])
+			var fa: Array = _barge_frame(a)
+			var fb: Array = _barge_frame(b)
+			if fa.is_empty() or fb.is_empty():
+				continue
+			if float(fa[4]) * 2.0 > BARGE_ONE_W or float(fb[4]) * 2.0 > BARGE_ONE_W:
+				continue
+			var cover := float(fa[3]) * float(fa[4]) + float(fb[3]) * float(fb[4])
+			if cover < best:
+				best = cover
+				out = [a, b]
+	return out
 
 
 ## Set the local frame from a barge's box and return the water's level under it (the lowest
@@ -1201,8 +1220,15 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 		_beam(ps + Vector3.UP * 1.0, qs + Vector3.UP * 1.0, 0.05, Color("#c9ccd0"))
 
 
+## A bar barge: every hull of the site (two for River Cafe), the neon name on the first.
 func _build_barge(site: Dictionary) -> void:
-	var f: Array = site["frame"]
+	var first := true
+	for f: Array in site.get("frames", [site["frame"]]):
+		_barge_one(site, f, first)
+		first = false
+
+
+func _barge_one(site: Dictionary, f: Array, named: bool) -> void:
 	var sty: Dictionary = BARGE_STYLE[site["key"]]
 	var g := _barge_set(f)
 	var hu: float = f[3]
@@ -1336,6 +1362,8 @@ func _build_barge(site: Dictionary) -> void:
 	# The name in neon standing on the roof's edge, on the face the game's camera sees most
 	# (BEHIND_FACE, as the other landmarks' signs): on the river's north-south run that is the
 	# deckhouse's southern end, read by whoever drives up the boulevard.
+	if not named:
+		return
 	var word: String = sty["word"]
 	var best := -INF
 	var at := Vector2.ZERO
@@ -3105,9 +3133,10 @@ func _bbc_globe(wall: Array, g: float, cc: float, cy: float, rc: float, ry: floa
 
 
 ## The three painted faces of the pavilion, bold calligraphic lines (F's photos; Phase D scaled them up to
-## cover 60-70 % of each wall, lines 0.22-0.35 m): the river long face has the starfish, the wire globe, a
-## red cone and the black flower; the street long face blue springs, a red circle, a net cone and a flower;
-## the end face (Palomka's) springs, a red circle and a blue and red net cone. Windows are painted round.
+## cover 60-70 % of each wall, lines 0.22-0.35 m; re-laid from the 3D Tiles face views 2026-12-10): the
+## river long face has a teal leaf, the big swirl, a blue shell, a red star and the black flower; the street
+## long face blue springs, a red circle, a net cone and a flower; Palomka's end a spring and a red ring; the
+## south-east end the wire globe over its door. Windows are painted round.
 func _bbc_murals(g: float, hu: float, hv: float) -> void:
 	_bbc_ys = TN_H / 8.0
 	_bbc_murals_drawn(g, hu, hv)
@@ -3118,16 +3147,23 @@ func _bbc_murals_drawn(g: float, hu: float, hv: float) -> void:
 	var blue := Color("#2c4f9c")
 	var red := Color("#cf3340")
 	var black := Color("#1e1f22")
+	var teal := Color("#2a9aa3")
+	# River face, from the south-east (+u) to Palomka (-u), as the 3D Tiles face view shows it (2026-12-10):
+	# a teal net leaf, a blue crescent, the big red-teal swirl a little south-east of the middle, a red
+	# curl, the blue shell, a red star and the black flower near Palomka's end.
 	var river: Array = [false, hv, 1.0]
-	_bbc_starfish(river, g, 3.0, 4.6, 1.75)
-	_bbc_lvl += 2  # the globe sits right of the starfish arms: levels apart from the arms that reach it
-	_bbc_globe(river, g, 15.5, 4.8, 3.3, 3.0)
-	_bbc_cone(river, g, 24.0, 1.8, 7.4, 2.0, 0.26, red, Color("#d98080"))
-	_bbc_flower(river, g, -21.0, 4.6, 2.3, black)
-	_bbc_coil(river, g, -27.0, 7.0, -12.0, 4.4, 0.7, 6.0, 0.3, blue)
-	_bbc_coil(river, g, -26.0, 3.4, -13.0, 2.6, 0.45, 5.0, 0.24, blue)
-	for k in 5:
-		_bbc_poly(river, g, [Vector2(-9.0 + 2.6 * float(k), 7.2 - 0.9 * float(k % 2)), Vector2(-8.2 + 2.6 * float(k), 6.5 - 0.9 * float(k % 2))], 0.26, red)
+	_bbc_cone(river, g, 25.5, 1.8, 7.4, 2.0, 0.26, teal, Color("#7cc4c9"))
+	_bbc_poly(river, g, _bbc_ell(13.5, 3.6, 3.6, 2.4, 0.3, 2.6, 10), 0.3, blue)
+	_bbc_starfish(river, g, 6.5, 4.6, 1.75)
+	_bbc_lvl += 2  # the curl and the shell sit left of the swirl's arms: levels apart from the arms that reach them
+	_bbc_poly(river, g, _bbc_ell(-0.5, 5.6, 1.4, 0.9, -0.4, 3.6, 9), 0.26, red)
+	_bbc_poly(river, g, _bbc_ell(-5.8, 4.8, 3.9, 1.9, 0.0, TAU, 20, -0.25), 0.32, blue)
+	_bbc_poly(river, g, _bbc_ell(-5.8, 4.8, 2.6, 1.1, 3.4, 6.0, 8, -0.25), 0.22, blue)
+	for k in 4:
+		var ang := PI * float(k) / 4.0
+		var d := Vector2(cos(ang) * 1.6, sin(ang) * 1.3)
+		_bbc_poly(river, g, [Vector2(-16.0, 5.6) - d, Vector2(-16.0, 5.6) + d], 0.24 if k % 2 == 0 else 0.2, red)
+	_bbc_flower(river, g, -24.0, 4.6, 2.3, black)
 	var street: Array = [false, -hv, -1.0]
 	_bbc_coil(street, g, -27.0, 7.0, -10.0, 4.8, 0.75, 7.0, 0.3, blue)
 	_bbc_coil(street, g, -25.0, 4.0, -9.0, 3.0, 0.55, 6.0, 0.26, blue)
@@ -3135,17 +3171,15 @@ func _bbc_murals_drawn(g: float, hu: float, hv: float) -> void:
 	_bbc_poly(street, g, _bbc_ell(6.0, 4.6, 2.2, 1.9, 0.0, TAU, 18), 0.24, red)
 	_bbc_cone(street, g, 17.0, 1.7, 7.4, 2.6, 0.26, blue, red)
 	_bbc_flower(street, g, 25.0, 4.6, 2.0, black)
+	# Palomka's end (north-west, -u): light lines over the café, a blue spring and a red ring.
 	var end: Array = [true, -hu, -1.0]
 	_bbc_coil(end, g, -9.0, 7.0, 3.0, 4.8, 0.7, 6.0, 0.3, blue)
-	_bbc_coil(end, g, -9.0, 5.0, -1.0, 3.8, 0.5, 5.0, 0.26, blue)
-	_bbc_poly(end, g, _bbc_ell(-4.5, 6.0, 2.3, 1.6, 0.0, TAU, 16), 0.3, red)
-	_bbc_cone(end, g, 6.0, 3.4, 7.4, 3.0, 0.26, blue, red)
-	# The north-west end (away from the bridge) is a plain wall with its own murals (the photo's end above the
-	# café is the south-east one, Palomka's).
+	_bbc_poly(end, g, _bbc_ell(4.5, 6.4, 1.6, 1.2, 0.0, TAU, 14), 0.3, red)
+	# The south-east end (+u): the teal wire globe high on the river side, a pink scribble on the
+	# street side, a door and two windows below (`_bbc_end_door`).
 	var end2: Array = [true, hu, 1.0]
-	_bbc_coil(end2, g, -9.0, 6.6, 3.0, 4.4, 0.7, 6.0, 0.3, blue)
-	_bbc_poly(end2, g, _bbc_ell(4.5, 4.6, 2.6, 2.2, 0.0, TAU, 18), 0.3, red)
-	_bbc_cone(end2, g, -3.0, 1.8, 7.0, 2.8, 0.26, blue, red)
+	_bbc_globe(end2, g, 2.5, 5.4, 2.7, 2.3)
+	_bbc_poly(end2, g, _bbc_ell(-3.2, 3.8, 1.5, 1.0, 0.0, TAU, 14), 0.22, Color("#d77aa6"))
 
 
 ## A table with two benches (cushioned) and, when `brella` is set, a parasol through it.
@@ -3220,19 +3254,17 @@ func _find_pawilon_tanca() -> void:
 	var q := _landmark("Pawilon Tańca")
 	if q.size() < 3:
 		return
-	var f := _barge_frame(q)
+	# -u is the north-west (tunnel) end, where Palomka stands (shared.gd `pawilon_frame`).
+	var f := pawilon_frame(q)
 	if f.is_empty():
 		return
 	var o: Vector2 = f[0]
 	var a: Vector2 = f[1]
 	var b: Vector2 = f[2]
-	if b.dot(BULWAR_RIVER) < 0.0:
-		a = -a
-		b = -b
 	var hu: float = f[3]
 	var hv: float = f[4]
 	var zone: Array = [_largest(Geometry2D.offset_polygon(q, 0.8, Geometry2D.JOIN_MITER))]
-	# Palomka's terrace: the end face at the south-east (-u) and the river face's first 12 m.
+	# Palomka's terrace: the end face at the north-west (-u) and the river face's first 12 m.
 	zone.append(PackedVector2Array([o + a * (-hu - 8.2) + b * (-hv + 0.8), o + a * (-hu - 0.2) + b * (-hv + 0.8),
 			o + a * (-hu - 0.2) + b * (hv + 6.2), o + a * (-hu - 8.2) + b * (hv + 6.2)]))
 	zone.append(PackedVector2Array([o + a * (-hu - 0.2) + b * (hv + 0.2), o + a * (-hu + 12.2) + b * (hv + 0.2),
@@ -3261,17 +3293,19 @@ func _build_pawilon_tanca(site: Dictionary) -> void:
 		_prism(_rect(sk, -1.5, 2.2, 1.0), top, top + 0.7, PAL_GLASS_STEEL, PAL_GLASS_STEEL, M_PAVILION, M_PAVILION)
 	# The murals, thin lines on the three faces F's photos show.
 	_bbc_murals(g, hu, hv)
-	# Ground floor, river face: four small dark square windows and a glazed door in a dark frame.
+	# River face: three small dark square windows, one near the south-east end and two towards
+	# Palomka (3D Tiles face view 2026-12-10, looking south-west; +u is south-east here).
 	_mode = M_STONE
-	var wn := Vector3(_b.x, 0.0, _b.y)
-	for wu: float in [-9.0, -4.0, 14.0, 19.0]:
-		_bbc_dark_quad(wu - 0.45, wu + 0.45, g + 1.6, g + 2.5, hv + 0.03, 1.0, PAL_IRON)
-	_bbc_door(6.0, hv, 1.0, g)
+	for wu: float in [22.5, -16.5, -21.2]:
+		_bbc_dark_quad(wu - 0.45, wu + 0.45, g + 2.0, g + 2.9, hv + 0.03, 1.0, PAL_IRON)
 	# Street face: the dark door and two small windows.
 	for wu: float in [-6.0, 6.0]:
 		_bbc_dark_quad(wu - 0.45, wu + 0.45, g + 1.6, g + 2.5, -hv - 0.03, -1.0, PAL_IRON)
 	_lbox(0.0, -hv - 0.1, 1.1, 0.06, g, g + 2.8, PAL_DARK_DOOR)
-	# End face (Palomka's): the cafe's two big windows, warm lit at night, with a door between.
+	# The south-east end (+u): a plain white wall with a glazed door and a small window each side, under
+	# the wire globe (3D Tiles face view looking north-west, 2026-12-10).
+	_bbc_end_door(hu, g)
+	# End face (Palomka's, north-west): the cafe's two big windows, warm lit at night, with a door between.
 	for wv: Vector2 in [Vector2(-7.0, -1.4), Vector2(1.4, 7.0)]:
 		_mode = M_PAVILION
 		var e0 := _w(-hu - 0.04, wv.x)
@@ -3285,7 +3319,7 @@ func _build_pawilon_tanca(site: Dictionary) -> void:
 	_lbox(-hu - 0.06, 0.0, 0.04, 0.9, g, g + 2.6, PAL_DARK_DOOR)
 	_lbox(-hu - 0.5, 0.0, 0.5, 1.5, g + 3.1, g + 3.3, TN_BODY)
 	# MUZEUM (Phase D, F's photo f_3: the letters stand over the SHORT end face above Palomka's terrace, the
-	# bridge beyond): 2.6 m solid letters, 0.25 m deep, centred on that end face (-u), on a steel frame
+	# bridge beyond: the north-west end, looking south-east): 2.6 m solid letters, 0.25 m deep, centred on that end face (-u), on a steel frame
 	# standing 0.9 m over the roof, reading from outside the end, lit cool white at night (M_LAMP).
 	var py := 2.6 / 7.0
 	var half := PixelFont.width("MUZEUM") * py * 0.5
@@ -3306,9 +3340,30 @@ func _build_pawilon_tanca(site: Dictionary) -> void:
 		var q1 := _w(ue, pv0 + span * float(k + 1))
 		_beam(Vector3(q0.x, top + 0.43, q0.y), Vector3(q1.x, fy - 0.12, q1.y), 0.03, BARGE_POST, false)
 		_beam(Vector3(q1.x, top + 0.43, q1.y), Vector3(q0.x, fy - 0.12, q0.y), 0.03, BARGE_POST, false)
-	_bbc_letters3d("MUZEUM", 0.0, ue, fy + 8.0 * py, py, 0.25, 1.0, Color(0.9, 0.96, 1.0), true)
+	# side -1: the frame is mirrored (pawilon_frame), so the run is laid the other way to read right.
+	_bbc_letters3d("MUZEUM", 0.0, ue, fy + 8.0 * py, py, 0.25, -1.0, Color(0.9, 0.96, 1.0), true)
 	_mode = M_STONE
 	_bbc_palomka(g, hu, hv)
+
+
+## The south-east end's ground floor (local u = hu, facing +u): a glazed door in a dark frame and a small
+## dark window 2.6 m each side of it.
+func _bbc_end_door(hu: float, g: float) -> void:
+	var n := Vector3(_a.x, 0.0, _a.y)
+	_mode = M_STONE
+	# Depths: the plinth band's face is 8 cm proud, so the frame stands to 11 cm, the glass at 14 cm and
+	# its bar 17-21 cm, each at least 3 cm from the next (check_mesh_quality's coplanar window is 2 cm).
+	_lbox(hu + 0.055, 0.0, 0.055, 0.75, g, g + 2.6, PAL_IRON)
+	for wv: float in [-2.6, 2.6]:
+		var p0 := _w(hu + 0.04, wv - 0.55)
+		var p1 := _w(hu + 0.04, wv + 0.55)
+		_quad(Vector3(p0.x, g + 1.5, p0.y), Vector3(p1.x, g + 1.5, p1.y), Vector3(p1.x, g + 2.6, p1.y), Vector3(p0.x, g + 2.6, p0.y), n, PAL_IRON)
+	_mode = M_PAVILION
+	var d0 := _w(hu + 0.14, -0.6)
+	var d1 := _w(hu + 0.14, 0.6)
+	_quad(Vector3(d0.x, g + 0.1, d0.y), Vector3(d1.x, g + 0.1, d1.y), Vector3(d1.x, g + 2.45, d1.y), Vector3(d0.x, g + 2.45, d0.y), n, PAL_GLASS_NAVY)
+	_mode = M_STONE
+	_lbox(hu + 0.19, 0.0, 0.02, 0.03, g + 0.1, g + 2.45, PAL_IRON)
 
 
 ## Two short drop wires from a wire at height `yw` to a bar hung 0.27 m below, at two local spots.

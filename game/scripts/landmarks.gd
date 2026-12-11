@@ -302,6 +302,12 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"wk_blocks_a": ["Bloki przy Wybrzeżu Kościuszkowskim",
+			"Trzy białe bloki z balkonami naprzeciw Skweru Cubryny.",
+			"Three white balconied blocks facing Skwer Cubryny."],
+	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
+			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
+			"A seven-storey courtyard block behind the riverside blocks."],
 	"holiday_inn": ["Holiday Inn Warsaw City Centre",
 			"Smukły hotel na trójkątnej działce przy Twardej.",
 			"A slender hotel on a triangular plot on Twarda."],
@@ -1444,9 +1450,6 @@ const INFO := {
 	"moderna": ["Modernka Powiśle",
 			"Od frontu odnowiona przedwojenna kamienica, z tyłu nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
 			"A restored pre-war tenement at the front, new glass and penthouses behind. The Vistula is three hundred steps away."],
-	"kaskada": ["Kaskada",
-			"Statek przycumowany do bulwarów. Zimą stoi, latem się kołysze.",
-			"A vessel moored to the boulevards. Still in winter, rocking in summer."],
 	"zygmunt": ["Kolumna Zygmunta",
 			"Najstarszy świecki pomnik Warszawy, z 1644 roku.",
 			"Warsaw's oldest secular monument, of 1644."],
@@ -1825,6 +1828,9 @@ const INFO := {
 	"barka_marina": ["Marinka Warszawka",
 			"Barka w stylu marynarskim między Kopernikiem a kładką. Granat, biel, cień.",
 			"A nautical barge between the Copernicus Centre and the footbridge: navy and white."],
+	"barka_rzeczna": ["Rzeczna Kawka",
+			"Dwa białe stateczki przycumowane burta w burtę pod mostem: kawa na dole, lampki na górnym pokładzie.",
+			"Two white riverboats moored side by side below the bridge: coffee below, fairy lights on the upper deck."],
 	"port_majami": ["Majami Wawa",
 			"Drewniane budki, płócienne żagle i pomost pod wierzbami.",
 			"Timber cabins, canvas sails and a landing under the willows."],
@@ -2642,6 +2648,8 @@ func _find_sites() -> void:
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
 	_run(&"_find_ostrogski", [])
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
+	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
+	_run(&"_find_wk_blocks", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_run(&"_find_teresy", [])
@@ -3974,7 +3982,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wschodnia_podm", [s])
 			"ncs":
 				_run(&"_build_ncs", [s])
-			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada":
+			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":
 				_run(&"_build_marina", [s])
@@ -4028,6 +4036,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"wk_blocks_a":
+				_run(&"_build_wk_blocks_a", [s])
+			"wk_blocks_b":
+				_run(&"_build_wk_blocks_b", [s])
 
 
 			"teresy":
@@ -4148,8 +4160,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka_powisle", [s])
 			"dworzec_wodny":
 				_run(&"_build_dworzec_wodny", [s])
-			"kaskada":
-				_run(&"_build_kaskada", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
 			"vitkac":
