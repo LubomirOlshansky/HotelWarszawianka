@@ -47,6 +47,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_route_heading()
 	_check_van_leg()
+	_check_hazard_lines()
 	_check_spots(g, digest)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
@@ -148,6 +149,20 @@ func _check_van_leg() -> void:
 		problems.append("the same leg got a second van")
 	if not CrashScenes.long_leg(1500.0, Vector2(900.0, 100.0), g):
 		problems.append("a new goal got no van")
+
+
+## The van driver's tags all have lines (dialogue.json `hazard_driver`).
+func _check_hazard_lines() -> void:
+	var f := FileAccess.open("res://data/dialogue.json", FileAccess.READ)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	var have := {}
+	for l: Array in d.get(CrashScenes.HAZARD_LINES, []):
+		have[String((l[2] as Dictionary).get("only", ""))] = true
+	for night in [false, true]:
+		for turn in 6:
+			var tag := CrashScenes.hazard_tag(turn, night)
+			if not have.has(tag):
+				problems.append("hazard_driver has no line for tag %s" % tag)
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:

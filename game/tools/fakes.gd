@@ -1005,6 +1005,14 @@ class Walkers extends Node3D:
 		leaps += 1
 		return leap_answer
 
+	## pedestrians.gd's dive for the player's car: where the divers were (`dive_answer`, none by default).
+	var dive_asks := 0
+	var dive_answer: Array[Vector3] = []
+
+	func dive(_car: Vector3, _vel: Vector2, _half_w := 0.9) -> Array[Vector3]:
+		dive_asks += 1
+		return dive_answer
+
 	## pedestrians.gd's guest slots (city life's walkers and runners): taken, not drawn.
 	var guest_takes := 0
 

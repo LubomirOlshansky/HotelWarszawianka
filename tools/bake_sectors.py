@@ -204,6 +204,8 @@ SITE_AREAS = [
     (1794, -1453, 1798, -1449),    # Jana Zamoyskiego, factory street range.
     (1480.0, -135.0, 1484.0, -131.0),  # M36, riverside retail bar
     (2036.0, -1516.0, 2040.0, -1512.0),  # M37, Grochowska school
+    (200.0, -868.0, 207.0, -863.0),  # Wybrzeże blocks A (Skwer Cubryny front)
+    (152.0, -829.0, 159.0, -823.0),  # Wybrzeże blocks B (rear courtyard block)
     (-2140.0, 315.0, -2136.0, 320.0),  # M38, Pańska 73
     (-2212.0, 350.0, -2208.0, 354.0),  # M39, main office
     (-2254.0, 351.0, -2250.0, 355.0),  # M39, low west connector
