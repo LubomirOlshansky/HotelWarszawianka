@@ -8560,6 +8560,8 @@
   ],
   "padel_match": [
     ["PADEL NA DESCE", "PADEL AT DESKA", {"only": "title"}],
+    ["PADEL POD PLANDEKĄ", "PADEL UNDER CANVAS", {"only": "title_hall"}],
+    ["Pani Ola z recepcji: „Kort numer siedem, rakiety na ladzie, prysznic po meczu”", "Pani Ola at the desk: \"Court seven, rackets on the counter, shower after the match\"", {"only": "hall_hello"}],
     ["UDERZ, GDY KÓŁKO SIĘ ZAMKNIE. WYSOKA PIŁKA: SMECZ.", "HIT WHEN THE RING CLOSES. A HIGH BALL: SMASH.", {"only": "hint"}],
     ["LEWY KCIUK BIEGA I CELUJE. PUŚĆ, A POBIEGNIESZ DO PIŁKI SAM.", "THE LEFT THUMB RUNS YOU AND AIMS. LET GO AND YOU RUN TO THE BALL BY YOURSELF.", {"only": "hint"}],
     ["LOB NAD PARĄ PRZY SIATCE. SZYBA JEST CZĘŚCIĄ GRY.", "LOB OVER A PAIR AT THE NET. THE GLASS IS PART OF THE GAME.", {"only": "hint"}],

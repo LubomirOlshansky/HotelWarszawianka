@@ -118,6 +118,11 @@ const DESKI_FLY_KMH := 40.0
 const DESKI_AGAIN := Vector2(60.0, 90.0)
 ## No call within this many metres of the gate.
 const DESKI_NEAR := 250.0
+## PALETY PADEL, the covered courts on the Błonia by the stadium (landmarks/praga.gd `padel_blonia`,
+## F 2026-12-11): a walk-in ring by the clubhouse, no call. Met there, a friend short of a fourth
+## takes the player straight onto a court: the same arcade match, on its indoor look.
+const PALETY_GATE := Vector2(1656.0, -883.0)
+const PALETY_HOURS := Vector2(7.0, 24.0)
 const DESKI_CALLERS := ["Kuba", "Zuzia", "Bartek", "Iga", "Olek", "Magda"]
 const DESKI_INJURED := ["Marta", "Ola", "Michał od Excela", "Prezes z Mokotowa"]
 ## The DESKA call's opening (as Szymek's boat race and Mati's rave): the phone rings first, with
@@ -849,11 +854,11 @@ func offer_deski_call(force := false) -> bool:
 
 
 ## The DESKA call's order (the phone's or the gate's): who asks, who is hurt, the gate's ring.
-func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int) -> void:
+func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int, gate := DESKI_GATE, venue := "deski") -> void:
 	_deski_at = maxf(_deski_at, _played + DESKI_COOL)
-	order = {"kind": "czwarty", "call": true, "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(DESKI_GATE.x, gy, DESKI_GATE.y),
-			"door_ring": Vector3(DESKI_GATE.x, gy, DESKI_GATE.y), "road": dist * 1.3,
-			"name": "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
+	order = {"kind": "czwarty", "call": true, "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(gate.x, gy, gate.y),
+			"door_ring": Vector3(gate.x, gy, gate.y), "road": dist * 1.3, "venue": venue,
+			"name": "PALETY PADEL" if venue == "palety" else "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
 	colour = CZ_COLOUR
 	var bio: Array = DESKI_BIOS.get(who, ["Znajomy z padla.", "A friend from padel."])
 	_caller = {"who": who, "about": bio, "face": _deski_face(who)}
@@ -1854,7 +1859,7 @@ func _start_match() -> void:
 		_hide_own_card()
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
-				"on_game": _padel_game}
+				"on_game": _padel_game, "indoor": _at_palety()}
 		var kept: Variant = wallet.keep.get(PADEL_GAMES_KEY) if wallet != null else null
 		if kept is Array and (kept as Array).size() == 3:
 			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
@@ -2057,7 +2062,7 @@ func _ended() -> void:
 	_forget_games(true)
 	stage = Stage.NONE
 	_met = false
-	if _is_cz() and bool(order.get("call", false)) and _padel_story():
+	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story():
 		# The story's DESKA call ended and padel is still not done (turned down, rung out, the court
 		# left): Kuba rings again soon, not DESKI_COOL later (Astra hunt A23).
 		_deski_at = _played + randf_range(DESKI_AGAIN.x, DESKI_AGAIN.y)
@@ -2170,7 +2175,57 @@ func padel_meet() -> bool:
 
 ## True while the DESKA call runs (quest focus): the drive or the match.
 func padel_busy() -> bool:
-	return busy() and _is_cz() and bool(order.get("call", false))
+	return busy() and _is_cz() and bool(order.get("call", false)) and not _at_palety()
+
+
+# --- PALETY PADEL on the Błonia: the walk-in court (F 2026-12-11) ------------------------------
+
+const PALETY_NAME := ["Padel pod plandeką", "Padel under canvas"]
+const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz? Do dwóch gemów”",
+		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in? First to two games\""]
+const PALETY_CLOSED := ["„Hala zamknięta, lampy zgaszone. Gramy od siódmej rano do północy”",
+		"\"The hall is shut, the lamps are off. We play from seven in the morning till midnight\""]
+
+
+## The order is PALETY's (the covered court on the Błonia), not DESKA's.
+func _at_palety() -> bool:
+	return str(order.get("venue", "")) == "palety"
+
+
+## Met in person at PALETY's ring: straight onto the covered court, the same match as at DESKA.
+## No call, never the story's padel chapter call. False unless idle.
+## PALETY PADEL's story for the stories owner (main.gd _build_stories adds it): a ring by the
+## clubhouse on the Błonia (F 2026-12-11), walk in and play the same match on the covered court; no call.
+func palety_story() -> Dictionary:
+	return {"id": "palety", "pl": PALETY_NAME[0], "en": PALETY_NAME[1], "who": ["Magda", "Magda"],
+			"blurb": ["Padel pod plandeką na Błoniach.", "Covered padel on the Błonia."],
+			"hello": PALETY_HELLO, "closed": PALETY_CLOSED, "at": PALETY_GATE, "colour": PADEL_COLOUR,
+			"hours": PALETY_HOURS, "days": [], "call": palety_ring, "meet": palety_meet,
+			"busy": palety_busy, "idle": padel_idle}
+
+
+func palety_meet() -> bool:
+	if not idle():
+		return false
+	var gy: float = map.terrain_height(PALETY_GATE.x, PALETY_GATE.y)
+	var dist := Vector2(player_pos.x, player_pos.z).distance_to(PALETY_GATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = done * 7001 + 97 + roundi(_played)
+	_deski_order(str(DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]), str(DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]),
+			gy, dist, rng.randi(), PALETY_GATE, "palety")
+	_met = true
+	start()
+	return true
+
+
+## PALETY's questline has no phone call: the list's start says "come by the hall".
+func palety_ring() -> bool:
+	return false
+
+
+## True while a PALETY match runs.
+func palety_busy() -> bool:
+	return busy() and _is_cz() and _at_palety()
 
 
 ## Idle: no job and no call (the padel questline may start now).

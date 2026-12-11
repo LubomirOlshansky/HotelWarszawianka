@@ -317,6 +317,7 @@ var kino_log := false
 var shisha_flag := ""
 var padel_flag := -1.0
 var padel_log := false
+var padel_hall := false
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -1122,6 +1123,8 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_flag = 12.0
 		elif arg.begins_with("--padel-match="):
 			padel_flag = float(arg.trim_prefix("--padel-match="))
+		elif arg == "--padel-hall":
+			padel_hall = true
 		elif arg == "--padel-log":
 			padel_log = true
 		elif arg == "--meet-call":
