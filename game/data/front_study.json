@@ -1,5 +1,5 @@
 {
- "_about": "Fronts study (living-city phase 2, F 2026-12-11): five spots on Marszałkowska, one front per row: style (front_kit.gd STYLES), the wall from a to b (map x, z), its outward normal n, and what the spot allows (fit: room = m of pavement beyond the 2 m walking strip, arcade, corner -1/1 at the a/b end, terrace depth, flush). Each row says which study variant shows it (v0: the first try, slabs on the wall; v1: fronts that follow the host's ground floor). Built only with --front-study=VARIANT (front_study.gd). Spots from tools/front_slots.py.",
+ "_about": "Fronts study (living-city phase 2, F 2026-12-11): five spots on Marszałkowska, one front per row: style (front_kit.gd STYLES), the wall from a to b (map x, z), its outward normal n, and what the spot allows (fit: room = m of pavement beyond the 2 m walking strip, arcade, corner -1/1 at the a/b end, terrace depth, flush). Each row says which study variant shows it (v0: the first try, slabs on the wall; v1: fronts that follow the host's ground floor; v2: v1 placed on the DRAWN wall, \"drawn\" from tools/front_walls.gd: kind, walk and upper = m proud of the outline at 1.7 and 5.2 m up). Built only with --front-study=VARIANT (front_study.gd). Spots from tools/front_slots.py.",
  "fronts": [
   {
    "spot": "A_plain_row",
@@ -21,7 +21,12 @@
    },
    "v": [
     "v0"
-   ]
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.02,
+    "upper": -0.08
+   }
   },
   {
    "spot": "A_plain_row",
@@ -43,7 +48,12 @@
    },
    "v": [
     "v0"
-   ]
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.01,
+    "upper": -0.07
+   }
   },
   {
    "spot": "A_plain_row",
@@ -65,7 +75,12 @@
    },
    "v": [
     "v0"
-   ]
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.02,
+    "upper": -0.08
+   }
   },
   {
    "spot": "A_plain_row",
@@ -87,7 +102,12 @@
    },
    "v": [
     "v0"
-   ]
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.01,
+    "upper": -0.07
+   }
   },
   {
    "spot": "B_corner_wilcza",
@@ -110,8 +130,14 @@
    },
    "v": [
     "v0",
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": 0.0
+   }
   },
   {
    "spot": "B_corner_wilcza",
@@ -134,8 +160,14 @@
    },
    "v": [
     "v0",
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": 0.0
+   }
   },
   {
    "spot": "C_terrace",
@@ -158,8 +190,14 @@
    },
    "v": [
     "v0",
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.06,
+    "upper": -0.06
+   }
   },
   {
    "spot": "D_mdm_dressed",
@@ -183,7 +221,40 @@
    },
    "v": [
     "v1"
-   ]
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": 2.95,
+    "upper": 2.95
+   }
+  },
+  {
+   "spot": "D_mdm_dressed",
+   "style": "piekarnia",
+   "a": [
+    -481.96,
+    1251.01
+   ],
+   "b": [
+    -479.15,
+    1257.96
+   ],
+   "n": [
+    -0.937,
+    0.35
+   ],
+   "fit": {
+    "room": 1.6,
+    "dress": true
+   },
+   "v": [
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.64,
+    "upper": 0.64
+   }
   },
   {
    "spot": "E_no_room",
@@ -206,8 +277,14 @@
    },
    "v": [
     "v0",
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.29,
+    "upper": 0.17
+   }
   },
   {
    "spot": "A2_arcade_dressed",
@@ -229,8 +306,14 @@
     "piers": true
    },
    "v": [
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.02,
+    "upper": -0.08
+   }
   },
   {
    "spot": "A2_arcade_dressed",
@@ -252,8 +335,14 @@
     "piers": true
    },
    "v": [
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.01,
+    "upper": -0.07
+   }
   },
   {
    "spot": "A2_arcade_dressed",
@@ -275,8 +364,14 @@
     "piers": true
    },
    "v": [
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.02,
+    "upper": -0.08
+   }
   },
   {
    "spot": "A2_arcade_dressed",
@@ -298,8 +393,14 @@
     "piers": true
    },
    "v": [
-    "v1"
-   ]
+    "v1",
+    "v2"
+   ],
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.01,
+    "upper": -0.07
+   }
   }
  ]
 }

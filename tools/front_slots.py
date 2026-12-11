@@ -10,14 +10,25 @@
     --from/--to   the stretch's ends (map x, z; default Rondo Dmowskiego to Plac Zbawiciela)
     --out         where slots.json and slots.md go (default build/fronts/, gitignored)
 
-    python3 -I tools/front_slots.py --check=game/data/front_study.json [--variant=v1]
+    python3 -I tools/front_slots.py --study-slots=game/data/front_study.json --out=DIR
+    godot --headless --path game --script res://tools/front_walls.gd -- --slots=DIR/slots.json
+    python3 -I tools/front_slots.py --drawn=DIR/walls.json --study=game/data/front_study.json
+
+    --study-slots writes the study's fronts as spots for front_walls.gd, which shoots level rays at
+                  the built city and finds where the DRAWN ground floor stands (the map outline is
+                  1-3 m off it at MDM and Nowowiejska); --drawn writes that back into each front as
+                  "drawn": {kind, walk, upper} (m proud of the outline at 1.7 m and 5.2 m up).
+
+    python3 -I tools/front_slots.py --check=game/data/front_study.json [--variant=v1] [--walls=WALLS]
 
     --check       the integration checks on placed fronts (each row: a, b, n, fit; front_kit.gd's
                   sizes): Q1 the front lies on a building wall (both ends within 0.6 m of one
                   outline, its normal out of that building), Q2 no landmark behind it, Q3 what
                   stands out (awning 1.3 m, blade 0.9 m, display 0.8 m, terrace) leaves the 2 m
                   walking strip before the carriageway, Q4 nothing out front sits on a bike path,
-                  a tree, lamp, bench, bike rack, stop or crossing, Q5 no two fronts overlap.
+                  a tree, lamp, bench, bike rack, stop or crossing, Q5 no two fronts overlap,
+                  Q6 (v2, fronts placed on the drawn wall) the front has a drawn wall and, with
+                  --walls (a fresh front_walls.gd run), it still stands within 0.15 m of it.
 
 F, 2026-12-11: before any generic front is placed, understand how fronts sit in the buildings in
 different situations (a corner, a plain wall, an arcade, room for a terrace). Every building wall on
@@ -60,22 +71,65 @@ def seg_dist(px, pz, a, b):
 OUT_OF = {"awning": 1.3, "blade": 0.9, "display": 0.8}
 
 
-def check(path, variant):
+DRAWN_TOL = 0.15
+
+
+def study_slots(path, out_dir):
+    """The study's fronts as front_walls.gd spots (one per row, in file order)."""
+    spots = []
+    for i, f in enumerate(json.load(open(path))["fronts"]):
+        a, b = f["a"], f["b"]
+        spots.append({"b": i, "at": [round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 2)], "n": f["n"],
+                      "len": round(math.dist(a, b), 2), "depth": 6.0, "host": f["spot"], "situation": f["spot"]})
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "slots.json").write_text(json.dumps({"street": "study", "spots": spots}, indent=1))
+    print("front_slots: %d study fronts -> %s" % (len(spots), out_dir / "slots.json"))
+
+
+def merge_drawn(walls_path, path):
+    """Writes each front's drawn wall (front_walls.gd's walls.json, rows in file order) into the study."""
+    rows = json.load(open(walls_path))["spots"]
+    text = open(path).read()
+    data = json.loads(text)
+    if len(rows) != len(data["fronts"]):
+        sys.exit("front_slots: %s has %d rows, the study %d fronts" % (walls_path, len(rows), len(data["fronts"])))
+    for f, r in zip(data["fronts"], rows):
+        f["drawn"] = {"kind": r["kind"], "walk": r["walk"], "upper": r["upper"]}
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    print("front_slots: drawn walls written into %s (%s)" % (path, ", ".join(
+        "%s %s %+.2f" % (f["spot"], f["drawn"]["kind"], f["drawn"]["walk"] or 0.0) for f in data["fronts"])))
+
+
+def check(path, variant, walls_path=None):
     """The integration checks (see the usage): prints one line per front and returns the failures."""
     data = json.load(open(MAP))
     lod2 = json.load(open(MAP.parent / "lod2.json")) if (MAP.parent / "lod2.json").exists() else None
     solids = P.Solids(data, lod2)
     marks = [pairs(l["p"]) for l in data.get("landmarks", []) if len(l.get("p", [])) >= 6]
-    fronts = [f for f in json.load(open(path))["fronts"] if variant in f.get("v", [variant])]
+    every = json.load(open(path))["fronts"]
+    fresh = json.load(open(walls_path))["spots"] if walls_path else None
+    fronts = [(i, f) for i, f in enumerate(every) if variant in f.get("v", [variant])]
+    snap = variant == "v2"
     bad = 0
     spans = []
-    for f in fronts:
+    for i, f in fronts:
         a, b, n = tuple(f["a"]), tuple(f["b"]), tuple(f["n"])
         fit = f.get("fit", {})
         probs = []
+        # Q6: on the drawn wall (v2 places each front at its drawn wall, not the outline).
+        drawn = f.get("drawn") or {}
+        if snap:
+            if drawn.get("walk") is None or drawn.get("kind") == "none":
+                probs.append("Q6 no drawn wall measured (run front_walls.gd, then --drawn)")
+            elif fresh is not None:
+                now = fresh[i]["walk"]
+                if now is None or abs(float(now) - float(drawn["walk"])) > DRAWN_TOL:
+                    probs.append("Q6 the drawn wall moved: %s m now, %+.2f m stored" % (now, drawn["walk"]))
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         # Q1: on one building's wall (the arcade and dressed rows sit inside or on their host).
         inset = float(fit.get("inset", 2.9 if fit.get("arcade") else 0.0))
+        # where the front's back actually stands for Q3/Q4 (v2: the drawn wall; inset is inward)
+        back = -float(drawn.get("walk") or 0.0) if snap else inset
         on_wall = False
         for bl in data["buildings"]:
             ring = pairs(bl["p"])
@@ -111,16 +165,16 @@ def check(path, variant):
         for k in range(11):
             t = k / 10
             for dv in (0.3, out * 0.5, out):
-                x = a[0] + (b[0] - a[0]) * t + n[0] * (dv - inset)
-                z = a[1] + (b[1] - a[1]) * t + n[1] * (dv - inset)
+                x = a[0] + (b[0] - a[0]) * t + n[0] * (dv - back)
+                z = a[1] + (b[1] - a[1]) * t + n[1] * (dv - back)
                 if solids.cycle.near(x, z, 0.0):
                     hits["bike path"] += 1
                 hit = solids.segs.near(x, z, 0.0, skip=("building", "kerb ramp", "kerb", "carriageway"))
                 if hit and dv > 0.5:
                     hits[hit[0]] += 1
             # the walking strip: WALK m past the deepest element must not reach the carriageway.
-            x = a[0] + (b[0] - a[0]) * t + n[0] * (out + WALK - inset)
-            z = a[1] + (b[1] - a[1]) * t + n[1] * (out + WALK - inset)
+            x = a[0] + (b[0] - a[0]) * t + n[0] * (out + WALK - back)
+            z = a[1] + (b[1] - a[1]) * t + n[1] * (out + WALK - back)
             if solids.polys.inside(x, z) == "carriageway" or solids.segs.near(x, z, 0.0, skip=("building",)) == ("carriageway", 0) or \
                     (solids.segs.near(x, z, 0.0, skip=("building",)) or ("",))[0] == "carriageway":
                 hits["walking strip"] += 1
@@ -146,7 +200,11 @@ def check(path, variant):
 def main(argv):
     opts = dict(a.split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     if "--check" in opts:
-        sys.exit(1 if check(opts["--check"], opts.get("--variant", "v1")) else 0)
+        sys.exit(1 if check(opts["--check"], opts.get("--variant", "v1"), opts.get("--walls")) else 0)
+    if "--study-slots" in opts:
+        return study_slots(opts["--study-slots"], Path(opts.get("--out", str(ROOT / "build" / "fronts" / "study"))))
+    if "--drawn" in opts:
+        return merge_drawn(opts["--drawn"], opts.get("--study", str(ROOT / "game" / "data" / "front_study.json")))
     street = opts.get("--street", "Marszałkowska")
     p0 = tuple(float(v) for v in opts.get("--from", "-851.6,494.6").split(","))
     p1 = tuple(float(v) for v in opts.get("--to", "-414.0,1565.0").split(","))
