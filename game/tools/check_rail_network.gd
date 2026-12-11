@@ -40,6 +40,7 @@ extends SceneTree
 ## docs/design/rail-network.md is the plan these numbers drive.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Trains := preload("res://scripts/trains.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
@@ -61,6 +62,7 @@ const MIN_TRACKS := 200
 const MIN_KM := 35.0
 const MIN_FEET := 300
 const MIN_CAR_SAMPLES := 20000
+const GLOWNA_END := Vector2(-2835.0, 1066.1)
 
 var _path := "runtime"
 var _csv := ""
@@ -78,6 +80,8 @@ var beams: Array[Vector2] = []
 ## Station halls on a deck over the cutting standing on the rails (build 20 M2, F 2026-12-10:
 ## Warszawa Ochota's floor came out at the cutting's floor, 6 m under the street).
 var halls: Array[String] = []
+var platform_problems: Array[String] = []
+var kink_samples := 0
 
 
 func _initialize() -> void:
@@ -199,15 +203,19 @@ func _station_halls(map: MapBuilder) -> void:
 		for i in range(0, f.size() - 1, 2):
 			q.append(Vector2(f[i], f[i + 1]))
 		var fr := Railway.och_hall_frame(q, ground)
-		var lv := Railway.och_deck_levels(fr, ground)
 		var o: Vector2 = fr[0]
 		var out: Vector2 = o + (fr[1] as Vector2) * (float(fr[3]) + Railway.OCH_PROBE)
 		var street: float = ground.call(out.x, out.y)
-		print("  HALL    %s: deck %.1f m, street %.1f m, cutting floor %.1f m" % [Railway.OCH_OSM, lv.x, street, lv.y])
-		if street - lv.y < 3.0:
-			halls.append("HALL: %s's +u side (%.0f,%.0f) is no street over the cutting (%.1f m vs floor %.1f m)" % [Railway.OCH_OSM, out.x, out.y, street, lv.y])
-		if absf(lv.x - street) > 0.8:
-			halls.append("HALL: %s's deck at %.1f m, the street beside it at %.1f m (the hall stands in the cutting)" % [Railway.OCH_OSM, lv.x, street])
+		var floor_y: float = Railway.och_deck_levels(fr, ground).y
+		var sector := _sector(map, _sector_key(o))
+		var top := _top_faces(sector, Railway.OCH_CONCRETE.lightened(0.05))
+		sector.free()
+		var deck := _top_at(top, o)
+		print("  HALL    %s: built deck %.1f m, street %.1f m, cutting floor %.1f m" % [Railway.OCH_OSM, deck, street, floor_y])
+		if street - floor_y < 3.0:
+			halls.append("HALL: %s's +u side (%.0f,%.0f) is no street over the cutting (%.1f m vs floor %.1f m)" % [Railway.OCH_OSM, out.x, out.y, street, floor_y])
+		if is_nan(deck) or absf(deck - street) > 0.8:
+			halls.append("HALL: %s's built deck at %.1f m, the street beside it at %.1f m" % [Railway.OCH_OSM, deck, street])
 		return
 	halls.append("HALL: no %s landmark outline in the map" % Railway.OCH_OSM)
 
@@ -314,10 +322,28 @@ func _layers(map: MapBuilder) -> void:
 				rows.append(["BURIED_" + key, q.x, q.z, over, -1])
 
 
-## KINK: each island platform's two edges, as drawn (map_builder _build_yard_platforms: the centre
-## plus or minus the half width along the neighbours' normal), sample by sample against the chord
-## two samples each side.
+## KINK: locate each planned edge sample in the built slab, then measure its deviation from
+## the chord two samples each side. Measure the walker at the end of the Główna footway too.
 func _kinks(map: MapBuilder) -> void:
+	var keys := {_sector_key(GLOWNA_END): true}
+	for pl: Dictionary in map._yard.platforms:
+		var pts: PackedVector2Array = pl["p"]
+		for k in pts.size() - 1:
+			keys[_sector_key((pts[k] + pts[k + 1]) * 0.5)] = true
+	var vertices := {}
+	var glow_top := PackedVector3Array()
+	for key: Vector2i in keys:
+		var sector := _sector(map, key)
+		var top := _top_faces(sector, MapBuilder.PLATFORM_TILES)
+		sector.free()
+		for v: Vector3 in top:
+			var p := Vector2(v.x, v.z)
+			var cell := Vector2i(p.floor())
+			var points: PackedVector2Array = vertices.get(cell, PackedVector2Array())
+			points.append(p)
+			vertices[cell] = points
+		if key == _sector_key(GLOWNA_END):
+			glow_top = top
 	for pl: Dictionary in map._yard.platforms:
 		var pts: PackedVector2Array = pl["p"]
 		var n := pts.size()
@@ -326,11 +352,110 @@ func _kinks(map: MapBuilder) -> void:
 			var e := PackedVector2Array()
 			for k in n:
 				var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
-				e.append(pts[k] + Vector2(-d.y, d.x) * side * hw[k])
+				var p := pts[k] + Vector2(-d.y, d.x) * side * hw[k]
+				e.append(_edge_vertex(vertices, p))
+			if Vector2.INF in e:
+				platform_problems.append("KINK: built platform edge missing near %s" % pts[0])
+				continue
 			for k in range(2, n - 2):
+				kink_samples += 1
 				var off := Geometry2D.get_closest_point_to_segment(e[k], e[k - 2], e[k + 2]).distance_to(e[k])
 				if off > KINK_TOL:
 					_note("KINK", e[k], off, -1)
+	_platform_walkers(map, glow_top)
+
+
+## Match a planned station along the edge with its nearby built vertex.
+func _edge_vertex(vertices: Dictionary, p: Vector2) -> Vector2:
+	var cell := Vector2i(p.floor())
+	var best := Vector2.INF
+	var distance := 0.8
+	for x in range(cell.x - 1, cell.x + 2):
+		for z in range(cell.y - 1, cell.y + 2):
+			for v: Vector2 in vertices.get(Vector2i(x, z), PackedVector2Array()):
+				var gap := p.distance_to(v)
+				if gap < distance:
+					distance = gap
+					best = v
+	return best
+
+
+## Sample the last metres of the trimmed Główna footway using the ordinary pedestrian setup.
+func _platform_walkers(map: MapBuilder, faces: PackedVector3Array) -> void:
+	for path: Dictionary in map.data.get("paths", []):
+		var flat: Array = path["p"]
+		if path["k"] != "foot" or flat.size() < 4 or not Vector2(flat[-2], flat[-1]).is_equal_approx(GLOWNA_END):
+			continue
+		var people := Pedestrians.new()
+		people.setup(map, null, null, {"paths": [path]})
+		var length: float = people._len[0]
+		var on := 0
+		var off := 0
+		var worst_gap := 0.0
+		for i in 17:
+			var s := length - 0.5 * i
+			var p: Vector2 = people._at(0, s)
+			var top := _top_at(faces, p)
+			if is_nan(top):
+				off += 1
+				top = map.deck_height(-1, p.x, p.y)
+			else:
+				on += 1
+			worst_gap = maxf(worst_gap, absf(people._height(0, s, p) - top))
+		people.free()
+		if on < 2 or off < 2:
+			platform_problems.append("WALK: Główna platform end has %d samples on the slab and %d off" % [on, off])
+		if worst_gap > 0.25:
+			platform_problems.append("WALK: Główna walker height differs from the built surface by %.2f m at the trimmed end" % worst_gap)
+		return
+	platform_problems.append("WALK: missing Główna footway ending at %s" % GLOWNA_END)
+
+
+func _sector_key(p: Vector2) -> Vector2i:
+	return Vector2i((p / MapBuilder.SECTOR).floor())
+
+
+## Open the sector through the city path under test.
+func _sector(map: MapBuilder, key: Vector2i) -> Node3D:
+	if _path == "prebuilt":
+		var scene := load(MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn") as PackedScene
+		return scene.instantiate() as Node3D if scene != null else Node3D.new()
+	return map.build_sector(key, false, false)
+
+
+## Upward faces in the deck or slab's vertex colour (mesh colours are stored in eight bits).
+func _top_faces(sector: Node3D, colour: Color) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for node: Node in sector.get_children():
+		var instance := node as MeshInstance3D
+		if instance == null or instance.mesh == null:
+			continue
+		for surface in instance.mesh.get_surface_count():
+			var arrays := instance.mesh.surface_get_arrays(surface)
+			if arrays[Mesh.ARRAY_NORMAL] == null or arrays[Mesh.ARRAY_COLOR] == null:
+				continue
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			for k in range(0, verts.size() if indices.is_empty() else indices.size(), 3):
+				var i := k if indices.is_empty() else indices[k]
+				var col := colours[i]
+				if normals[i].y < 0.9 or absf(col.r - colour.r) > 0.005 or absf(col.g - colour.g) > 0.005 or absf(col.b - colour.b) > 0.005:
+					continue
+				for j in range(k, k + 3):
+					faces.append(instance.transform * verts[j if indices.is_empty() else indices[j]])
+	return faces
+
+
+## Height of a built top at a plan point, or NAN where there is no face.
+func _top_at(faces: PackedVector3Array, p: Vector2) -> float:
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(Vector3(p.x, 100.0, p.y),
+				Vector3(p.x, -100.0, p.y), faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			return (hit as Vector3).y
+	return NAN
 
 
 ## PHASE: at every point where one track runs on (a polyline's inner vertex, or an end shared by
@@ -502,6 +627,7 @@ func _process(_delta: float) -> bool:
 	for key in ["gravel", "ballast", "rails"]:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
+	print("  KINK    %d built edge samples checked" % kink_samples)
 	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "KINK", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
@@ -524,6 +650,9 @@ func _gate() -> int:
 	for hit: Vector2 in beams:
 		problems.append("MAST: a gantry's beam runs through a roof at %.0f,%.0f (map_builder beam_hit)" % [hit.x, hit.y])
 	problems.append_array(halls)
+	problems.append_array(platform_problems)
+	if kink_samples == 0:
+		problems.append("KINK: no built island platform edge samples checked")
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
 	if int(counts.get("KINK", 0)) > 0:

@@ -15,8 +15,10 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 #include "res://shaders/city_maps.gdshaderinc"
 
 global uniform float wetness;
-global uniform float rain;
+global uniform float wet_streak_phase;
 global uniform float lights_on;
+// The draw gate in wet_streaks.gd supplies the start of the fade.
+uniform float wet_onset;
 // The view-space nudge towards the camera that clears the ground layers' own depth bias
 // (ground.gdshader pulls each layer forward by up to a metre).
 uniform float lift = 0.9;
@@ -65,8 +67,8 @@ void fragment() {
 	// streak itself (metres along it, a seed per lamp), never on the asphalt: the mirror point moves
 	// with every turn and sway of the camera, and a streak sliding over a pattern fixed on the ground
 	// made its dashes pop in and out from frame to frame (F's phone video, 2026-12-10).
-	float dash = smoothstep(0.2, 0.8, value_noise(vec2(streak.x * 1.6 + streak.y, TIME * 0.3 * rain)));
+	float dash = smoothstep(0.2, 0.8, value_noise(vec2(streak.x * 1.6 + streak.y, wet_streak_phase)));
 	float a = core * along * (0.45 + 0.75 * dash) * land * (0.4 + 0.6 * pool)
-			* smoothstep(0.2, 0.7, wetness) * lights_on;
+			* smoothstep(wet_onset, 0.7, wetness) * lights_on;
 	ALBEDO = info.rgb * a * gain;
 }
