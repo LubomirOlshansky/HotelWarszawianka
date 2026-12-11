@@ -708,13 +708,20 @@ const KRT_OUT := 1.3                         # the tower and the pavilions stand
 const KRT_DECK_REACH := 1.2                  # the site's zone past the outline in under the deck
 const KRT_STONE := Color("#e3dccb")          # the piers' render, a shade cooler than the shafts (photo 19, Mapillary 2025)
 ## The south-east tower's street passage: the footway under the deck (OSM path along the
-## piers) runs through the tower's base in a round-arched passage (F 2026-12-11 on the reel
-## proof, "the road goes into nothing", 3D Tiles: the arch at the tower's foot). Tower frame
-## v range of the opening (+v away from the deck) and its clear height over the street.
+## piers) comes up from the south by the wing's east end, turns east and runs through the
+## tower's base in a round-arched passage (F 2026-12-11 on the reel proof, "the road goes into
+## nothing", 3D Tiles: the arch at the tower's foot). In the tower's frame (+u east along the
+## deck, +v away from it): the passage's band across (v), its clear height over the street, and
+## how far west of the tower's own end the opening in the wing's outer face reaches.
 const KRT_PASS_V := Vector2(0.95, 2.95)
 const KRT_PASS_TALL := 3.6
-## Set while one tower is built ([v0, v1, top y]); top <= 0 when the pier is solid.
-var _krt_pass := Vector3.ZERO
+const KRT_PASS_WEST := 1.4
+## The hole the box helpers cut while one tower group is built, in the current frame's u v
+## (Rect2(u0, v0, du, dv)), and the lintel's underside; no hole unless _krt_on (heights by the
+## river are below 0, so the height itself is no sentinel).
+var _krt_on := false
+var _krt_hole := Rect2()
+var _krt_top := 0.0
 
 
 func _find_kruczk_towers() -> void:
@@ -725,8 +732,11 @@ func _find_kruczk_towers() -> void:
 		_b = Vector2(-_a.y, _a.x) * float(part[1])
 		# Reaches KRT_DECK_REACH m further in under the deck (F 2026-12-11, an orange strip by
 		# the south-west tower: the LoD2 gate's run under the slab, centre 0.3 m past the old zone).
-		zone.append(_rect(0.0, (KRT_OUT - KRT_DECK_REACH) * 0.5, KRT_HALF.x + 0.6,
-				KRT_HALF.y + (KRT_OUT + KRT_DECK_REACH) * 0.5 + 0.6))
+		# Only there: by the east tower the wider zone would drop the neighbouring LoD2 run at
+		# (497.6, 19.3) (check_sites row 209).
+		var reach := KRT_DECK_REACH if float(part[2]) > 0.0 else 0.0
+		zone.append(_rect(0.0, (KRT_OUT - reach) * 0.5, KRT_HALF.x + 0.6,
+				KRT_HALF.y + (KRT_OUT + reach) * 0.5 + 0.6))
 	_add_site("kruczk_towers", zone)
 
 
@@ -750,14 +760,22 @@ func _build_kruczk_towers(_site: Dictionary) -> void:
 		var wing := KRT_HALF.x - KRT_TOWER
 		var c0 := _o
 		_o = c0 + _a * tu + _b * (hv - KRT_TOWER)   # outer face flush with the pier line: the street below runs past it (check_drive)
-		if side > 0.0:
-			_krt_pass = Vector3(KRT_PASS_V.x, KRT_PASS_V.y, _g + KRT_PASS_TALL)
+		var tower_o := _o
+		var west := -KRT_TOWER - 0.32 - KRT_PASS_WEST   # the passage's west end, tower frame
+		if side > 0.0 and end > 0.0:
+			_krt_on = true
+			_krt_top = _g + KRT_PASS_TALL
+			_krt_hole = Rect2(west, KRT_PASS_V.x, KRT_TOWER + 2.0 - west, KRT_PASS_V.y - KRT_PASS_V.x)
 		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
 		_pwt_tower(KRT_TOWER, _g, d, false)
-		_krt_pass = Vector3.ZERO
 		_o = c0 - _a * (end * KRT_TOWER)
+		if side > 0.0 and end > 0.0:
+			# The same hole in the wing's frame: its east end, open to the south.
+			var off := Vector2((_o - tower_o).dot(_a), (_o - tower_o).dot(_b))
+			_krt_hole = Rect2(Vector2(west, KRT_PASS_V.x) - off, Vector2(KRT_TOWER + 2.0 - west, 6.0))
 		_pwt_arcade(wing, hv, _g, d)
 		_krt_pier(wing, hv, _g, d)
+		_krt_on = false
 
 
 ## The stone pier under a pavilion or tower, from the street to the walk (frame set by the
@@ -781,59 +799,97 @@ func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
 		var n := 1 if half < 3.0 else 3
 		for k in n:
 			var at := face + along * ((k - (n - 1) * 0.5) * (2.0 * half / n))
-			if _krt_pass.z > 0.0 and nu != 0.0:
-				# The passage's own arch on this end; no blind portal or window over it.
-				var pv := (_krt_pass.x + _krt_pass.y) * 0.5
-				if absf((at - face).dot(_b) - pv) < (_krt_pass.y - _krt_pass.x) * 0.5 + 0.6:
-					continue
+			if _krt_opens(at, nu, nv, hu + 0.32, hv + 0.32):
+				continue  # the passage's own arch is on this face; no blind portal or window over it
 			if k == (n - 1) / 2:
 				_arch_panel(at, along, out, portal, g, g + minf(tall * 0.5, 4.2), PT_DARK, 0.04, M_STONE)
 			else:
 				_arch_panel(at, along, out, 0.55, g + 1.6, g + 3.2, PT_GLASS, 0.04, M_PAVILION)
 			if tall > 7.0:
 				_arch_panel(at, along, out, 0.35, g + tall * 0.62, g + tall * 0.62 + 1.1, PT_DARK, 0.04, M_STONE)
-	if _krt_pass.z > 0.0:
-		_krt_pass_arches(hu + 0.32)
+	if _krt_on:
+		_krt_pass_arches(hu + 0.32, hv + 0.32)
 	_krt_collide(hu + 0.3, hv + 0.3, g - 1.0, d)
 
 
-## A box of the pier centred on the frame, split around the tower's passage when one is set:
-## the inner and outer piers full height and the lintel over the opening.
+## The current hole clipped to the box -hu..hu, -hv..hv (an empty Rect2 when none or outside).
+func _krt_cut(hu: float, hv: float) -> Rect2:
+	if not _krt_on:
+		return Rect2()
+	return _krt_hole.intersection(Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv))
+
+
+## The box -hu..hu, -hv..hv as up to five pieces round the hole: whole-v slabs west and east of
+## it, the strips either side of it across, and the lintel over it from _krt_top.
+func _krt_pieces(hu: float, hv: float, y0: float, y1: float) -> Array:
+	var h := _krt_cut(hu, hv)
+	if h.size.x <= 0.01 or h.size.y <= 0.01:
+		return [[Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv), y0, y1]]
+	var out: Array = []
+	for r: Rect2 in [Rect2(-hu, -hv, h.position.x + hu, 2.0 * hv),
+			Rect2(h.end.x, -hv, hu - h.end.x, 2.0 * hv),
+			Rect2(h.position.x, -hv, h.size.x, h.position.y + hv),
+			Rect2(h.position.x, h.end.y, h.size.x, hv - h.end.y)]:
+		if r.size.x > 0.01 and r.size.y > 0.01:
+			out.append([r, y0, y1])
+	if y1 > _krt_top:
+		out.append([h, maxf(y0, _krt_top), y1])
+	return out
+
+
+## A box of the pier or tower base centred on the frame, open through the hole when one is set.
 func _krt_box(hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
-	if _krt_pass.z <= 0.0:
-		_lbox(0.0, 0.0, hu, hv, y0, y1, col, M_STONE)
-		return
-	var v0 := _krt_pass.x
-	var v1 := minf(_krt_pass.y, hv - 0.3)
-	_lbox(0.0, (v0 - hv) * 0.5, hu, (v0 + hv) * 0.5, y0, y1, col, M_STONE)
-	_lbox(0.0, (v1 + hv) * 0.5, hu, (hv - v1) * 0.5, y0, y1, col, M_STONE)
-	if y1 > _krt_pass.z:
-		_lbox(0.0, (v0 + v1) * 0.5, hu, (v1 - v0) * 0.5, maxf(y0, _krt_pass.z), y1, col, M_STONE)
+	for piece: Array in _krt_pieces(hu, hv, y0, y1):
+		var r: Rect2 = piece[0]
+		var c := r.get_center()
+		_lbox(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5, piece[1], piece[2], col, M_STONE)
 
 
-## The pier's collider, open through the passage under its lintel.
+## The pier's collider, open through the hole under its lintel.
 func _krt_collide(hu: float, hv: float, y0: float, y1: float) -> void:
-	if _krt_pass.z <= 0.0:
-		_collide_span(_rect(0.0, 0.0, hu, hv), y0, y1)
+	for piece: Array in _krt_pieces(hu, hv, y0, y1):
+		var r: Rect2 = piece[0]
+		var c := r.get_center()
+		_collide_span(_rect(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5), piece[1], piece[2])
+
+
+## True when a face point (face nu, nv of the box hu, hv) lies in the hole's opening on that face.
+func _krt_opens(at: Vector2, nu: float, nv: float, hu: float, hv: float) -> bool:
+	var h := _krt_cut(hu, hv)
+	if h.size.x <= 0.01:
+		return false
+	var u := (at - _o).dot(_a)
+	var v := (at - _o).dot(_b)
+	if nu != 0.0:
+		var edge := h.end.x if nu > 0.0 else h.position.x
+		return absf(edge - nu * hu) < 0.05 and v > h.position.y - 0.6 and v < h.end.y + 0.6
+	var edge_v := h.end.y if nv > 0.0 else h.position.y
+	return absf(edge_v - nv * hv) < 0.05 and u > h.position.x - 0.6 and u < h.end.x + 0.6
+
+
+## The hole's round arch head (dark under the vault) and a stone archivolt on every outer face
+## it opens on.
+func _krt_pass_arches(hu: float, hv: float) -> void:
+	var h := _krt_cut(hu, hv)
+	if h.size.x <= 0.01:
 		return
-	var v0 := _krt_pass.x
-	var v1 := minf(_krt_pass.y, hv - 0.3)
-	_collide_span(_rect(0.0, (v0 - hv) * 0.5, hu, (v0 + hv) * 0.5), y0, y1)
-	_collide_span(_rect(0.0, (v1 + hv) * 0.5, hu, (hv - v1) * 0.5), y0, y1)
-	_collide_span(_rect(0.0, (v0 + v1) * 0.5, hu, (v1 - v0) * 0.5), _krt_pass.z, y1)
-
-
-## The passage's round arch head on both ends (dark under the vault) and a stone archivolt.
-func _krt_pass_arches(hu: float) -> void:
-	var half := (_krt_pass.y - _krt_pass.x) * 0.5
-	var pv := _krt_pass.x + half
-	for nu: float in [-1.0, 1.0]:
-		var out := _a * nu
+	for f in 4:
+		var nu: float = [1.0, -1.0, 0.0, 0.0][f]
+		var nv: float = [0.0, 0.0, 1.0, -1.0][f]
+		var face_u := nu * hu
+		var face_v := nv * hv
+		if nu != 0.0 and absf((h.end.x if nu > 0.0 else h.position.x) - face_u) > 0.05:
+			continue
+		if nv != 0.0 and absf((h.end.y if nv > 0.0 else h.position.y) - face_v) > 0.05:
+			continue
+		var out := _a * nu + _b * nv
 		var along := Vector2(-out.y, out.x)
-		var face := _w(nu * hu, pv)
+		var mid := h.get_center()
+		var half := (h.size.y if nu != 0.0 else h.size.x) * 0.5
+		var face := _w(face_u if nu != 0.0 else mid.x, face_v if nv != 0.0 else mid.y)
 		# _arch_panel's top is its spring + the half width: the vault rises over the flat lintel.
-		_arch_panel(face, along, out, half + 0.25, _krt_pass.z - 0.4, _krt_pass.z, KRT_STONE.darkened(0.25), 0.05, M_STONE)
-		_arch_panel(face + out * 0.02, along, out, half, _krt_pass.z - 0.4, _krt_pass.z - 0.05, PT_DARK, 0.06, M_STONE)
+		_arch_panel(face, along, out, half + 0.25, _krt_top - 0.4, _krt_top, KRT_STONE.darkened(0.25), 0.05, M_STONE)
+		_arch_panel(face + out * 0.02, along, out, half, _krt_top - 0.4, _krt_top - 0.05, PT_DARK, 0.06, M_STONE)
 
 
 ## The walk's height by a tower or pavilion: the highest ground or deck a few metres from it
@@ -884,10 +940,7 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 	var top := d + PWT_RISE
 	var cor := top - 3.6      # the cornice's underside
-	if _krt_pass.z > 0.0:
-		_krt_box(r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE)
-	else:
-		_lbox(0.0, 0.0, r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE, M_STONE)
+	_krt_box(r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE)
 	_lbox(0.0, 0.0, r, r, d + 0.5, cor, PT_CREAM, M_STONE)
 	for cu: float in [-1.0, 1.0]:
 		for cv: float in [-1.0, 1.0]:
@@ -932,7 +985,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 		signs.append(["WIEŻYCZKA", Vector3(at.x, d + 4.2, at.y), Vector3(-_b.x, 0.0, -_b.y), 0.22, PWT_NEON])
 	# The walk side's collider stops at the shaft (the base's plinth is 0.25 m proud): a bus in the
 	# Aleje's kerb lane brushes the plinth's line by the north tower (check_drive).
-	if _krt_pass.z > 0.0:
+	if _krt_on:
 		_krt_collide(r + 0.3, r + 0.3, g - 1.0, d + 6.0)
 	else:
 		_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
@@ -943,7 +996,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 ## arches behind, an impost band, a cornice and the crenellation on top.
 func _pwt_arcade(hu: float, hv: float, g: float, d: float) -> void:
 	var h := d + PWT_ARCADE_H
-	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE, M_STONE)
+	_krt_box(hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE)
 	_lbox(0.0, 0.0, hu, hv, d + 0.4, h, PT_CREAM, M_STONE, PT_ROOF)
 	_lbox(0.0, 0.0, hu + 0.18, hv + 0.18, h - 0.55, h - 0.15, PT_SHADE, M_STONE)
 	_attic(_rect(0.0, 0.0, hu + 0.1, hv + 0.1), h, 1.2, PT_CREAM)
