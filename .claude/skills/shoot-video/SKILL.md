@@ -85,7 +85,11 @@ Shots F accepted (copy these, don't rediscover them):
   7 s, `--grade=d`. `--at` keeps the car off the river (it spawns under the camera otherwise).
 - **Teaser 4, the palm at Rondo de Gaulle'a**: `--cam=-178.5,260.8 --yaw=237.2 --pitch=-27.6 --size=117.3
   --date=20261120 --clock=15:20 --season=summer --promo-at --scoot-gang`. A Promo Mode VIEW is the whole
-  phone height: a 1080x1920 clip needs VIEW x 0.818 as `--size`.
+  phone height: a 1080x1920 clip needs the guide frame's height, 0.818 x VIEW (since 2026-12-11 COPY's
+  `--size` is that already).
+- **From a screenshot** (F 2026-12-11): frame the shot in Promo Mode (VERTICAL, 9:16 guide, panel closed), take
+  a phone screenshot, `python3 -I tools/promo_shot.py SHOT.png` prints the flags, `--lines` and the render
+  size (1080x1920) that give exactly the guide's picture; the code in the band below the frame carries it.
 
 ## Platform specs (checked 2026-11-19)
 
