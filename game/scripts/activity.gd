@@ -73,7 +73,9 @@ const AUTO_CARD := 2.5
 ## A call that waits (`call_waits`) says so again at least this often (s): a mark older than this is gone
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
-const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The one answer to every offer (the one offer model, F 2026-12-10): the same two words on every
+## offer card, the same keys (M / K, the pad's A / X). An activity does not give its own.
+const OFFER_BUTTONS := ["BIORĘ|TAKE", "NIE TERAZ|NOT NOW"]
 ## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
 ## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
 ## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words

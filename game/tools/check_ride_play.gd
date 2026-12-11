@@ -1099,7 +1099,7 @@ func _c_request() -> void:
 	_ok(not q.has_target() and director.current() == null and director.may_start(other), "the request: no target, the director sees nothing on")
 	_ok(hud.side and hud.card_is(q) and not hud.stacked and hud.face == "", "the request: beside the road, its own card, not stacked, no face")
 	_ok(hud.card == "ŁUBER · NOWY KURS" and hud.card_en == "ŁUBER · New ride" and hud.accent == TEAL, "the request's title and colour: %s" % hud.card)
-	_ok(hud.button_words == PackedStringArray(["ACCEPT", "SKIP"]), "the request's buttons: %s" % [hud.button_words])
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "the request's buttons, the one answer (BIORĘ / NIE TERAZ): %s" % [hud.button_words])
 	_ok(r["note"] == ["Komentarz", "A comment"], "the note is the request line: %s" % [r["note"]])
 	_ok(hud.body == _offer_body(r, true), "the request's body: %s / %s" % [hud.body, _offer_body(r, true)])
 	_ok(hud.body_en == _offer_body(r, false), "the request's English body: %s" % hud.body_en)

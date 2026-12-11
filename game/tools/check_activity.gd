@@ -1601,6 +1601,17 @@ func _offer_slot() -> void:
 	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
 			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
 	hud.press(1)
+	# One answer to every offer (the one offer model, F 2026-12-10): no activity of the kit gives its own
+	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
+	for f: String in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+			continue
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		if not src.begins_with('extends "res://scripts/activity.gd"'):
+			continue
+		for line: String in src.split("\n"):
+			_expect(not line.contains("\"buttons\":") or line.contains("OFFER_BUTTONS"),
+					"one answer: %s gives its own offer buttons (%s)" % [f, line.strip_edges().left(80)])
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

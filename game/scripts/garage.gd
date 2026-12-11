@@ -179,6 +179,8 @@ func setup(_world: Node3D) -> void:
 	apply_saved()
 	apply_car()
 	_refresh(true)
+	if dialogue != null and "garage_ad" in dialogue:
+		dialogue.garage_ad = func() -> bool: return not best_buy().is_empty()  # the host's ad for Mirek's
 	print("garage: %s at %.0f, %.0f (%s); paint %s, %d owned%s" % [NAME[0], at.x, at.z, STREET,
 			current(), owned().size() + 1, ", told" if _shown else ", not told yet"])
 

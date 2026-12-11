@@ -741,7 +741,7 @@ func _offer_card() -> Dictionary:
 	if not hail.is_empty():
 		text[0] = "%s · %s" % [hail[0], text[0].get_slice(" · ", 1)]
 		text[2] = "%s · %s" % [hail[1], text[2]]
-	return {"title": [text[0], text[2]], "body": [text[1], text[3]], "buttons": ["ACCEPT", "SKIP"]}
+	return {"title": [text[0], text[2]], "body": [text[1], text[3]]}
 
 
 ## SKIP, or nobody took the request in its 10 s (the kit's `card_life`): the next one comes by

@@ -16,6 +16,11 @@ extends Node
 ## who drove Kebabulo (radio_host lines `mlask`). main.gd's: () -> bool, chapter 1 done. Unset: never.
 var story_heard: Callable
 const MLASK_CHANCE := 0.25
+## One offer slot PR 6 (F 2026-12-10, "how to tell players about Mirek's garage"): the host
+## sometimes reads Mirek's ad (radio_host lines `garage`) while an upgrade is affordable there.
+## garage.gd's setup sets it: () -> bool. Unset: never.
+var garage_ad: Callable
+const GARAGE_AD_CHANCE := 0.2
 ## Wawa-life step 1 (docs/design/wawa-life.md section 5): what is on in the city now. In a KEBAB FM
 ## or MORDOR FM slot the host names one fact of city_now.gd `facts`, with CITY_CHANCE, from
 ## data/dialogue.json `radio_city` (the line made for its tag, `{what}` filled), not one of the last
@@ -263,6 +268,8 @@ func _speak(group: String) -> void:
 	_ident = false
 	if l.is_empty() and group == "radio_host" and story_heard.is_valid() and _rng.randf() < MLASK_CHANCE and bool(story_heard.call()):
 		l = line(group, "mlask", true)
+	if l.is_empty() and group == "radio_host" and garage_ad.is_valid() and _rng.randf() < GARAGE_AD_CHANCE and bool(garage_ad.call()):
+		l = line(group, "garage", true)
 	if l.is_empty() and group == "radio_host" and (city_now.is_valid() or city_clock.is_valid()) and _rng.randf() < CITY_CHANCE:
 		l = city_line(city_facts(), _rng.randf())
 		city = not l.is_empty()
