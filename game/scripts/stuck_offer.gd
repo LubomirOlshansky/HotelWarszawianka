@@ -60,4 +60,4 @@ func pressed(ringing: bool) -> void:
 func _give_back(ringing: bool) -> void:
 	hud.hide_pill()
 	if ringing:
-		hud.show_pill("WEZWANIE", "rescue call")
+		hud.show_pill("ODBIERZ · POMOC", "answer · someone needs help")
