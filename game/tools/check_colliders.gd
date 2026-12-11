@@ -29,21 +29,27 @@ extends SceneTree
 ## the overhangs (O) are counted only.
 ##
 ## Prints the counts per class and kind and `check_colliders: OK (...)` (exit 0), or the findings
-## and exit 1. Default: the SECTORS (check_solids.gd's six and four more), about 1.5 min; --all
+## and exit 1. Default: the SECTORS (check_solids.gd's six and six more), about 1.5 min; --all
 ## every sector and the `same` sites too (~11 min in the cloud).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --sectors=i,j;i,j
-##       --verbose --review=DIR]
+##       --verbose --review=DIR --prebuilt]
+## --prebuilt runs the local landmark sweeps on the saved sectors too.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
 ## verdict) and findings.tsv (every finding, allowed or not) there.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Railway := preload("res://scripts/landmarks/railway.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
 ## Centralna's cutting and the tram stops on Aleje (-3,0), Praga by Most Śląsko-Dąbrowski (0,-2).
+## The extra sectors cover the local sweeps at WKD Ochota and Resort.
+const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
+const RESORT_SECTOR := Vector2i(-3, -3)
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
-		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2)]
+		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
+		WKD_OCHOTA_SECTOR, RESORT_SECTOR]
 ## A drawing under this is no drawing for a hard class (m; PT-47's planter kerbs drew 0.2 m).
 const R2_LOW := 0.3
 ## R2: no collider more than this outside its drawing in plan (m).
@@ -95,6 +101,7 @@ const ALLOW := [
 var problems: Array[String] = []
 var verbose := false
 var test_all := false
+var test_prebuilt := false
 var review := ""
 var keys: Array[Vector2i] = []
 var runtime: Node3D
@@ -136,6 +143,8 @@ func _initialize() -> void:
 			verbose = true
 		elif a == "--all":
 			test_all = true
+		elif a == "--prebuilt":
+			test_prebuilt = true
 		elif a.begins_with("--sectors="):
 			only = a.trim_prefix("--sectors=")
 		elif a.begins_with("--review="):
@@ -178,6 +187,7 @@ func _physics_process(_delta: float) -> bool:
 		var t := Time.get_ticks_msec()
 		runtime.solid_notes.clear()
 		_built = runtime.build_sector(keys[_i])
+		_check_landmark_sweeps(keys[_i])
 		_drawing = _draw_body(_built)
 		_wall_body(_drawing, runtime.solid_notes)
 		root.add_child(_drawing)
@@ -214,6 +224,65 @@ func _physics_process(_delta: float) -> bool:
 	_built.free()
 	runtime.solid_notes.clear()
 	_phase = 0
+	return false
+
+
+## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
+func _check_landmark_sweeps(key: Vector2i) -> void:
+	if key != WKD_OCHOTA_SECTOR and key != RESORT_SECTOR:
+		return
+	_landmark_sweeps(_built, key, "runtime")
+	if not test_prebuilt:
+		return
+	var path := MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn"
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
+		return
+	var saved := scene.instantiate() as Node3D
+	_landmark_sweeps(saved, key, "prebuilt")
+	saved.free()
+
+
+## The track and shop share a footprint at different heights. The pergola has open bays.
+func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
+	if key == WKD_OCHOTA_SECTOR:
+		var axis := Railway.WKD_OCH_A
+		var across := Vector2(-axis.y, axis.x)
+		var origin := Railway.WKD_OCH_O
+		var mid := origin + axis * 23.9 + across * 4.0
+		var low: float = runtime.terrain_height(mid.x, mid.y) + 1.0
+		# The shop wall spans roughly 13.2 to 16.0 m above the map datum here.
+		var high := 14.5
+		if _landmark_hit(sector, mid, axis, low):
+			problems.append("%s WKD Ochota: landmark blocks the track under the kiosks" % source)
+		if not _landmark_hit(sector, mid, axis, high):
+			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
+	else:
+		var post := Vector2(-1144.04, -1082.64)
+		var along := Vector2(12.4, -6.2).normalized()
+		var across := Vector2(-along.y, along.x)
+		var bay := post - along * 1.6
+		var y: float = runtime.terrain_height(post.x, post.y) + 1.0
+		if not _landmark_hit(sector, post, across, y):
+			problems.append("%s Resort: no collision at the pergola post" % source)
+		if _landmark_hit(sector, bay, across, y):
+			problems.append("%s Resort: landmark blocks the open pergola bay" % source)
+
+
+## A two-metre horizontal sweep through `p`, against the sector's double-sided landmark triangles.
+func _landmark_hit(sector: Node3D, p: Vector2, d: Vector2, y: float) -> bool:
+	var body := sector.get_node_or_null("Solid_landmark")
+	if body == null:
+		return false
+	var a := Vector3(p.x - d.x, y, p.y - d.y)
+	var b := Vector3(p.x + d.x, y, p.y + d.y)
+	for child: CollisionShape3D in body.get_children():
+		var shape := child.shape as ConcavePolygonShape3D
+		var faces := _local(child, sector) * shape.get_faces()
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+				return true
 	return false
 
 

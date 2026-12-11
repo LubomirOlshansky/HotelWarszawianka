@@ -574,11 +574,9 @@ func smashed(speed: float) -> void:
 
 # --- offers --------------------------------------------------------------------------------------
 
-## Nothing else on: no rescue, race, kebab or słoiki, not flying, no call's card up. A call
-## ringing (WEZWANIE waiting on the context button) doesn't stop a request card: taking the
-## ride puts the call off, as any job does.
+## The director's offer slot and the ride's own conditions must both allow a request.
 func _free() -> bool:
-	if flying or away or car.in_water or bool(rescue_busy.call()):
+	if flying or away or car.in_water or not bool(free_now.call()):
 		return false
 	if mission_on.is_valid() and bool(mission_on.call()):
 		return false
@@ -663,7 +661,7 @@ func peek() -> Dictionary:
 ## the phone closed (closing clears `peeked`); empty means the one still in `peeked`.
 func take_peeked(offer: Dictionary = {}) -> bool:
 	var r := offer if not offer.is_empty() else peeked
-	if r.is_empty() or not idle():
+	if r.is_empty() or not can_request():
 		return false
 	_ride = r
 	peeked = {}
