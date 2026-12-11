@@ -25,6 +25,8 @@ uniform float gain = 4.5;
 
 varying vec3 wpos;
 varying vec4 info;
+// The streak's own coordinates: metres along it from the mirror point, and a seed per lamp.
+varying vec2 streak;
 
 void vertex() {
 	info = INSTANCE_CUSTOM;
@@ -39,6 +41,7 @@ void vertex() {
 	float along = mix(-0.8, (3.0 + 1.5 * info.a) * stretch + 0.8, UV.y);
 	float w = 0.55 + 0.06 * info.a;
 	vec2 p = mirror - dir * along + side * (UV.x - 0.5) * w * 2.0;
+	streak = vec2(along, fract(dot(base.xz, vec2(0.1731, 0.3113))) * 61.0);
 	vec3 world = vec3(p.x, base.y, p.y);
 	wpos = world;
 	vec4 view = VIEW_MATRIX * vec4(world, 1.0);
@@ -58,9 +61,12 @@ void fragment() {
 	float head = 1.0 - smoothstep(0.0, 0.3, UV.y);
 	float tail = pow(1.0 - UV.y, 1.5) * smoothstep(0.0, 0.06, UV.y);
 	float along = max(tail, head * 0.7);
-	// Drops and grain break the streak into dashes fixed on the asphalt, a slow shimmer in rain.
-	float dash = smoothstep(0.3, 0.7, value_noise(vec2(dot(wpos.xz, vec2(1.3, 0.7)), wpos.x * 0.37 + wpos.z * 1.9 + TIME * 0.4 * rain)));
-	float a = core * along * (0.25 + 0.95 * dash) * land * (0.4 + 0.6 * pool)
+	// Drops and grain break the streak into dashes, a slow shimmer in rain. The dashes ride on the
+	// streak itself (metres along it, a seed per lamp), never on the asphalt: the mirror point moves
+	// with every turn and sway of the camera, and a streak sliding over a pattern fixed on the ground
+	// made its dashes pop in and out from frame to frame (F's phone video, 2026-12-10).
+	float dash = smoothstep(0.2, 0.8, value_noise(vec2(streak.x * 1.6 + streak.y, TIME * 0.3 * rain)));
+	float a = core * along * (0.45 + 0.75 * dash) * land * (0.4 + 0.6 * pool)
 			* smoothstep(0.2, 0.7, wetness) * lights_on;
 	ALBEDO = info.rgb * a * gain;
 }
