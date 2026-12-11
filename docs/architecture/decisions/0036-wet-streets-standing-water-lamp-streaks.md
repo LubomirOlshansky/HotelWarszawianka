@@ -49,3 +49,4 @@ The phone check 20zzwetstreaks1 or a bench shows a cost or a wrong read, or sign
 - 2026-12-10: written.
 - 2026-12-11: fewer puddles (city_standing_water threshold mix(0.9, 0.62, smoothstep(0.4, 1.0, wet)), was mix(0.8, 0.36, smoothstep(0.25, 0.9, wet))) and the streaks weigh standing water 0.8 + 0.2 pool (was 0.4 + 0.6): the reflections lie on the whole wet asphalt (F, with reference photos); PR "Rain look v2".
 - 2026-12-11: rain mist in post.gdshader (fog uniform, weather.gd), off at Low by Tiers "mist"; phone bench owed (21zzrainmist).
+- 2026-12-11: the mist is off by default (F: reels first); DEV Mgła · Mist or --fog= turns it on.

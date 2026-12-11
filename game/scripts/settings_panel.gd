@@ -86,7 +86,6 @@ const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
 ## on, it follows the car (Point; Classic's default), off it stays put (Fixed camera; Classic
 ## with the camera fixed).
-const CAMERA := [["Wł.", "On"], ["Wył.", "Off"]]
 ## Classic's touch steering (settings.gd `pads`): fixed arrows or the strip (the default since
 ## F 2026-11-14); the pedals are the same in both.
 const PADS := [["Strzałki", "Arrows"], ["Suwak", "Slider"]]
@@ -116,6 +115,9 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+const CAMERA := [ON_OFF[1], ON_OFF[0]]
+## DEV Mgła · Mist (weather.gd MIST_LEVELS, F 2026-12-11: for reels first): off, light, medium, thick.
+const MIST := [ON_OFF[0], ["Lekka", "Light"], QUALITY[2], ["Gęsta", "Thick"]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
@@ -751,7 +753,7 @@ func _dev_page(body: Control) -> Control:
 	var angles: Array = []
 	for a: float in FollowCamera.TEST_PITCHES:
 		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
-	angles.append(["Z góry", "Top"])
+	angles.append(CAMERA_VIEW[1])
 	_heading(dev[12], "Kąt kamery (test)", "Camera angle (test)")
 	_steps(dev[12], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
 	var windows: Array = []
@@ -767,6 +769,8 @@ func _dev_page(body: Control) -> Control:
 	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
 	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	_heading(dev[17], "Mgła", "Mist")
+	_steps(dev[17], "mist", MIST, 200.0)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05

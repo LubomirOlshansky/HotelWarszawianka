@@ -441,8 +441,9 @@ var weather_forced := false
 var start_drizzle := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
-## --fog=X: the rain mist's strength (weather.gd `fog`, 0 off, 1 default, up to 2).
-var fog := 1.0
+## --fog=X: the mist's strength (weather.gd `fog`: 0 off, the game's default; 0.5 light, 1 medium,
+## 1.6 thick, up to 2). -1 = not given.
+var fog := -1.0
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.

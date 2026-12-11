@@ -75,8 +75,12 @@ var amount := 0.0
 var wet := 0.0
 ## Quality: how many streaks (1 = all).
 var density := 1.0
-## The rain mist's strength (--fog=, 0 off; proof of concept, F 2026-12-10).
-var fog := 1.0
+## The mist's strength: 0 off (the game's default: F 2026-12-11 "not sure about the game yet, for
+## reels"), set by DEV Mgła · Mist (MIST_LEVELS, session only) or --fog=. Thickest in the rain, a
+## little thinner on a dry night (Warsaw's autumn fog).
+var fog := 0.0
+## DEV Mgła · Mist steps: off, light, medium, thick.
+const MIST_LEVELS := [0.0, 0.5, 1.0, 1.6]
 ## The quality tier allows the mist (Tiers "mist": off at Low, whose weak GPUs pay most per pixel).
 var mist := true
 var tod: Node
@@ -127,7 +131,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	var f: Variant = flags.get("fog")
-	if f is float:
+	if f is float and f >= 0.0:
 		fog = clampf(f, 0.0, 2.0)
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
@@ -364,10 +368,25 @@ func _apply(force := false) -> void:
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
 		post.set_shader_parameter("rain", pow(amount, 0.8) * density)
-		# mist with the rain, a drizzle already misty (a shower's long tail looks its foggiest)
-		post.set_shader_parameter("fog", (fog if mist else 0.0) * smoothstep(0.03, 0.3, amount))
+		# the mist is thickest in the rain (a drizzle already full), 70 % on a dry day or night
+		post.set_shader_parameter("fog", (fog if mist else 0.0) * lerpf(0.7, 1.0, smoothstep(0.03, 0.3, amount)))
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
+
+
+## DEV Mgła · Mist: a step of MIST_LEVELS (0 off).
+func set_mist(step: int) -> void:
+	fog = MIST_LEVELS[clampi(step, 0, MIST_LEVELS.size() - 1)]
+	_apply(true)
+
+
+## The DEV row's step for the current strength (the nearest level; --fog= may sit between).
+func mist_step() -> int:
+	var best := 0
+	for k in MIST_LEVELS.size():
+		if absf(float(MIST_LEVELS[k]) - fog) < absf(float(MIST_LEVELS[best]) - fog):
+			best = k
+	return best
 
 
 ## Re-applies the current state (after the quality changed the streaks' density).

@@ -29,7 +29,7 @@ class FakeFlags:
 	var start_weather := 0
 	var wet_hold := Vector2.INF
 	var start_drizzle := false
-	var fog := 1.0
+	var fog := -1.0
 
 
 class FakeSettings:
@@ -212,6 +212,14 @@ func _rain_drift() -> void:
 func _modes() -> void:
 	var s := FakeSettings.new()
 	var w := _make(null, s)
+	# The mist: off in the game unless DEV Mgła or --fog sets it (F 2026-12-11: for reels first).
+	var bare := Weather.new()
+	if bare.fog != 0.0:
+		problems.append("the mist is on by default (%.2f)" % bare.fog)
+	bare.set_mist(3)
+	if bare.fog != Weather.MIST_LEVELS[3] or bare.mist_step() != 3:
+		problems.append("DEV Mgła's thick step gave %.2f (step %d)" % [bare.fog, bare.mist_step()])
+	bare.free()
 	w.set_mode(Weather.M_CLEAR)
 	for i in 36000:
 		w._frame(DT)
