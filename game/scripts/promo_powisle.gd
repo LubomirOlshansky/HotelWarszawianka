@@ -431,11 +431,16 @@ func _pose_pigeons(t: float) -> void:
 			_pigeons_ground.set_instance_transform(i, Transform3D(heading * Basis(Vector3.RIGHT, -peck), home))
 			_pigeons_air.set_instance_transform(i, hidden)
 		else:
-			var at := home - heading.z * elapsed * (3.1 + i * 0.4)
-			at.y += elapsed * (2.9 + i * 0.3)
+			var speed := 3.1 + i * 0.4
+			var climb := 2.9 + i * 0.3
+			var at := home - heading.z * elapsed * speed
+			at.y += elapsed * climb
 			var flap := 0.5 + 0.5 * absf(sin(elapsed * 15.0 + i))
+			# Nose along the flight path (F 2026-12-11: a level body climbing at 45° read as
+			# flying sideways): look down the velocity, which pitches the bird up its climb.
+			var flight := Basis.looking_at(-heading.z * speed + Vector3.UP * climb)
 			_pigeons_ground.set_instance_transform(i, hidden)
-			_pigeons_air.set_instance_transform(i, Transform3D(heading.scaled_local(Vector3(flap, 1.0, 1.0)), at))
+			_pigeons_air.set_instance_transform(i, Transform3D(flight.scaled_local(Vector3(flap, 1.0, 1.0)), at))
 
 
 ## Put the entire cast at a single time, including the train's constant-rate braking.
