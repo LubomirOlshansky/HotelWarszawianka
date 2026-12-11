@@ -3,7 +3,7 @@ extends RefCounted
 ## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
 ## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
 ## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). ŁUBER is the one
+## place from the side jobs (jobs.gd `offer_places`; TAKE pins it, the map arrow). ŁUBER is the one
 ## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
 ## ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
@@ -12,6 +12,7 @@ extends RefCounted
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Feedback := preload("res://scripts/feedback.gd")
@@ -203,26 +204,16 @@ func _searched(key: String) -> void:
 			if not r.is_empty():
 				offer = {"who": r["who"], "title": r["title"], "body": r["body"]}
 		"glodno":
-			if not busy():
-				var car: Variant = m.get("car")
-				var from := Vector2(car.global_position.x, car.global_position.z) if car != null else Vector2.ZERO
-				var entries: Array = m.call("_quest_entries")
-				var far := [Lines.far_text(from, _nearest_food(entries, from), true), Lines.far_text(from, _nearest_food(entries, from), false)]
-				_food = Rules.food_offer(entries, from, far)
+			var jobs := m.get("jobs") as Jobs
+			if jobs != null and not busy():
+				var pos: Vector3 = m.call("_vehicle_position")
+				var entries := jobs.offer_places().map(Lines.place_entry)
+				_food = Rules.food_offer(entries, Vector2(pos.x, pos.z))
 				offer = _food
 	if offer.is_empty():
 		hub.show_none(key, title, colour)
 	else:
 		hub.show_offer(key, title, offer, colour)
-
-
-func _nearest_food(entries: Array, from: Vector2) -> Vector2:
-	var best := Vector2.INF
-	for e: Dictionary in entries:
-		if Rules.FOOD_GROUPS.has(str(e.get("group", ""))) and e["at"] != Vector2.INF:
-			if best == Vector2.INF or from.distance_to(e["at"]) < from.distance_to(best):
-				best = e["at"]
-	return best if best != Vector2.INF else from
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
@@ -242,9 +233,12 @@ func _taken(key: String) -> void:
 		"glodno":
 			if not food.is_empty() and not busy():
 				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
-				# way (main.gd `_order_on`), as a run does.
+				# way (map_track.gd `order_on`), as a run does.
 				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
 				order["order"] = true
+				var jobs := m.get("jobs") as Jobs
+				if jobs != null:
+					jobs.clear_next_stand()
 				m.set("quest_pin", order)
 			else:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
@@ -279,7 +273,11 @@ func _call_back(tag: String) -> void:
 		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 
 
-## SKIP: the next one is looked for.
+## SKIP: dismiss the food offer or look for the next passenger.
 func _skipped(key: String) -> void:
 	print("phone: skipped %s" % key)
-	_app(key)
+	if key == "glodno":
+		_food = {}
+		_home()
+	else:
+		_app(key)

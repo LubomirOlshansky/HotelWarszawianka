@@ -12,6 +12,7 @@ const Story := preload("res://scripts/story_quests.gd")
 const Main := preload("res://scripts/main.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Activity := preload("res://scripts/activity.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
@@ -238,6 +239,7 @@ func _initialize() -> void:
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_restored_chairs(world, hud)
 	_play_now()
 	await _stale_greeting(world, hud)
 	if _problems == 0:
@@ -423,7 +425,8 @@ func _owed() -> void:
 	loaded = Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
-	_expect("the call clears its saved priority when it rings", not loaded.intro.has(Wallet.OWED_CHAPTER_KEY))
+	_expect("the call clears its saved priority when it rings",
+			not loaded.intro.has(Wallet.OWED_CHAPTER_ID_KEY))
 	main.free()
 	bank.free()
 	loaded.free()
@@ -432,6 +435,40 @@ func _owed() -> void:
 	hud.free()
 	world.free()
 	w.free()
+
+
+## Load a six-chapter handoff and ring Aga through the same chair activity used by the game.
+func _restored_chairs(world: Node3D, hud: CanvasLayer) -> void:
+	const PATH := "user://check_story_quests_chairs.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	for id: String in ["tajny", "tesla", "padel", "smola"]:
+		cfg.set_value("intro", "qdone_" + id, 1)
+	cfg.set_value("intro", Wallet.OWED_CHAPTER_KEY, 5)
+	cfg.save(PATH)
+	var w := Wallet.new()
+	w.path = PATH
+	w.load_save()
+	var chairs := ChairRace.new()
+	chairs.wallet = w
+	chairs.hud = hud
+	world.add_child(chairs)
+	var s := Story.new()
+	s.wallet = w
+	s.add_own([chairs])
+	s.owed_tick(0.0, false, false)
+	_expect("the restored six-chapter handoff owes Aga's call", s.owed == "chairs")
+	chairs._idle_tick(Story.OWED_CALL)
+	_expect("the chairs' own idle tick leaves the owed ring to the story director", chairs.idle())
+	s.owed_tick(Story.OWED_CALL + 0.1, false, false)
+	_expect("Aga rings on the restored handoff", chairs.phase == Activity.Phase.RING and hud.card_is(chairs) and not s.owes())
+	if hud.card_is(chairs):
+		hud.hide_card()
+	s.free()
+	chairs.free()
+	w.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 ## Build 20 plan T2 (Astra hunt A13, A19, F's B20-37): the handoff's GRAJ (and CO DALEJ's) starts the
@@ -486,7 +523,8 @@ func _play_now() -> void:
 			s.owed == "" and act.phase == FakeAct.Phase.RING)
 	act.card_pressed(0)
 	_expect("owed call: answered with nothing to offer, Bartek owed again %.0f s off (%s, %d)" % [s._owed_in, s.owed, act.phase],
-			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE and w.intro.has(Wallet.OWED_CHAPTER_KEY))
+			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE
+			and w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla")
 	act.offer = true
 	s._owed_in = 0.0
 	s.owed_tick(0.1, false, false)

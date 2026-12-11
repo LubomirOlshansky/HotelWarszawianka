@@ -36,6 +36,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Rides := preload("res://scripts/rides.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
+const Zaglebie := preload("res://scripts/zaglebie.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
@@ -92,10 +93,14 @@ func _run() -> void:
 	var jobs: Jobs = Jobs.new()
 	jobs.graph = graph
 	jobs.map = map
-	var rules := Jobs.stand_rules(data.get("origin", [52.234, 21.024]))
+	jobs.dialogue = Fakes.Dialogue.new()
+	world.add_child(jobs.dialogue)
+	var origin: Array = data.get("origin", [52.234, 21.024])
+	var rules := Jobs.stand_rules(origin)
 	var closed: PackedVector2Array = rules["closed"]
 	var map_stands := PackedVector2Array()
 	var pois: Array = data.get("pois", []).duplicate()
+	pois.append_array(Zaglebie.extra_pois(origin))
 	pois.append_array(rules["new"])
 	var placed_map := 0
 	for p: Dictionary in pois:
@@ -104,15 +109,21 @@ func _run() -> void:
 		match str(p["k"]):
 			"kebab":
 				var q: Dictionary = p.duplicate()
-				q["open"] = not Jobs.is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
-				if not p.has("id"):
-					map_stands.append(Vector2(float(p["x"]), float(p["z"])))
+				var at := Vector2(float(p["x"]), float(p["z"]))
+				q["open"] = not Jobs.is_closed(at, closed)
+				if not p.has("id") and not p.has("zag"):
+					map_stands.append(at)
+					if Zaglebie.replaces(origin, at):
+						continue
 				jobs.call("_add_stand", q, null, world)
 			"address":
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
 	var stands: Array = jobs.get("_stands")
+	for s: Dictionary in stands:
+		var ring: Vector3 = s["ring"]
+		s["across"] = jobs._district_near(Vector2(ring.x, ring.z)) == "praga"
 	_expect(stands.size() >= 40, "%d kebab stands placed (want 42)" % stands.size())
 	var summary := {}
 	summary["route"] = _check_routes(jobs, graph, stands)
@@ -335,38 +346,33 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 	var plain: Array[float] = []
 	var times: Array[float] = []
 	var raw_times: Array[float] = []
-	var out_of_band := 0
 	for i in stands.size():
 		if not jobs.stand_open(i):
 			continue
 		var s: Dictionary = stands[i]
 		var from := Vector2(s["ring"].x, s["ring"].z)
 		for n in ORDERS_PER_STAND:
-			var rng := RandomNumberGenerator.new()
-			rng.seed = n * 7907 + i * 131 + 3
 			var t1 := Time.get_ticks_usec()
-			var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
-					func(_a: Dictionary) -> bool: return true)
+			var pick := jobs._make_kebab_order(i, n)
 			times.append(float(Time.get_ticks_usec() - t1) / 1000.0)
+			_expect(not pick.is_empty(), "open kebab stand %d at %s found no order for seed %d" % [i, from, n])
 			if pick.is_empty():
 				continue
 			var road: float = pick["road"]
-			if road < Jobs.ORDER_MIN or road > Jobs.ORDER_MAX:
-				out_of_band += 1
+			var hi := Jobs.ACROSS_MAX if bool(pick["across"]) else Jobs.ORDER_MAX
+			_expect(road >= Jobs.ORDER_MIN and road <= hi,
+					"kebab stand %d at %s, order %d: %.0f m outside %d-%d m" % [i, from, n, road, Jobs.ORDER_MIN, hi])
 			shares.append(float(pick["built"]))
 			# The same order with no scoring: the first door that fits, as before PR 2.
 			jobs.places.ready = false
-			rng.seed = n * 7907 + i * 131 + 3
 			var t2 := Time.get_ticks_usec()
-			var raw: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
-					func(_a: Dictionary) -> bool: return true)
+			var raw := jobs._make_kebab_order(i, n)
 			raw_times.append(float(Time.get_ticks_usec() - t2) / 1000.0)
 			jobs.places.ready = true
 			if not raw.is_empty():
 				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
 				plain.append(maxf(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])), 0.0) \
 						if bool(raw["reached"]) else 0.0)
-	_expect(out_of_band == 0, "%d kebab orders outside %d-%d m" % [out_of_band, Jobs.ORDER_MIN, Jobs.ORDER_MAX])
 	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
 	# pick stored, so a score that went all-zero can't pass on the medians.
 	var known := -1
@@ -376,10 +382,7 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			break
 	if known >= 0:
 		var ks: Dictionary = stands[known]
-		var krng := RandomNumberGenerator.new()
-		krng.seed = 3
-		var kp: Dictionary = jobs.call("_pick_address", ks["edge"], ks["s"], Vector2(ks["ring"].x, ks["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, krng,
-				func(a: Dictionary) -> bool: return true, 0.0, true)
+		var kp := jobs._make_kebab_order(known, 0)
 		_expect(not kp.is_empty(), "the known trip from stand %d found no door" % known)
 		if not kp.is_empty():
 			var kd := graph.distances_from(graph.e_b[int(ks["edge"])], false)

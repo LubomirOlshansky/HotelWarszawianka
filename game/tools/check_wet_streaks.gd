@@ -2,16 +2,17 @@ extends SceneTree
 ## ADR-0036: the street lamps' streaks on the wet streets at night (scripts/wet_streaks.gd, one
 ## MultiMesh fed by every loaded sector's "wet_lamps" meta). This check keeps its bookkeeping and its
 ## bounds right, with no map and no renderer (CI quick):
-##   1. a sector added twice counts once, and a sector leaving the tree drops its lamps;
-##   2. the cards never pass the tier's cap and are the lamps nearest the view;
-##   3. the node is hidden (no draw call) when the street is dry or it is day;
+##   1. a sector added twice counts once, appears when it finishes loading and drops its lamps on exit;
+##   2. the cap goes to lamps nearest the view's ground footprint, including from a helicopter;
+##   3. the node is hidden on dry or slightly damp streets and in daylight;
 ##   4. the culling box holds every shown card's mirror point (where the shader moves it) at the
 ##      camera's pitch of 10, 30 and 90 degrees, for any yaw;
-##   5. the shader keeps the land mask (no streak on water or a deck) and the mirror formula.
+##   5. the shader keeps the land mask and mirror formula; rain changes the dash speed smoothly.
 ## Prints `check_wet_streaks: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_wet_streaks.gd
 
 const Tiers := preload("res://scripts/tiers.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 var _fails: PackedStringArray = []
 
@@ -27,6 +28,7 @@ func _run() -> void:
 	root.add_child(ws)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.size = 45.0
 	root.add_child(cam)
 
@@ -42,6 +44,9 @@ func _run() -> void:
 	ws.add_sector(b)
 	ws.set_cap(64)
 	_look(cam, 30.0, 0.0)
+	ws.update(cam, Vector3.ZERO, 0.1, 1.0)
+	if ws.visible or not ws.feet.is_empty():
+		_fail("slightly damp street: streaks were shown or rebuilt before the shader fades in")
 	ws.update(cam, Vector3.ZERO, 1.0, 1.0)
 	if not ws.visible:
 		_fail("hidden on a wet night")
@@ -105,6 +110,8 @@ func _run() -> void:
 		_fail("wet_streaks.gdshader: the land mask (no streak on water or a deck) is gone")
 	if not sh.contains("f.xz * info.a / max(-f.y, 0.08)"):
 		_fail("wet_streaks.gdshader: the mirror formula differs from the culling box's")
+	if not sh.contains("smoothstep(wet_onset, 0.7, wetness)"):
+		_fail("wet_streaks.gdshader: the wetness fade must use the draw gate's onset")
 	# The dashes ride on the streak (its varying), never on world positions: the card slides with the
 	# camera, so a ground-fixed pattern pops in and out from frame to frame (2026-12-10 flicker).
 	var frag := sh.substr(sh.find("void fragment()"))
@@ -114,11 +121,16 @@ func _run() -> void:
 			dash_line = line
 	if dash_line == "" or not dash_line.contains("streak.") or dash_line.contains("wpos"):
 		_fail("wet_streaks.gdshader: the dash noise must read the streak's own coordinates, not wpos")
+	if not dash_line.contains("wet_streak_phase") or dash_line.contains("TIME"):
+		_fail("wet_streaks.gdshader: dash noise must use an accumulated phase to stay continuous")
 
 	ws.free()
-	cam.free()
 	a.free()
 	b.free()
+	_check_sector_loading(cam)
+	_check_elevated_camera(cam)
+	_check_rain_phase()
+	cam.free()
 	if _fails.is_empty():
 		print("check_wet_streaks: OK")
 		quit(0)
@@ -126,6 +138,77 @@ func _run() -> void:
 		for f in _fails:
 			print("check_wet_streaks: FAIL ", f)
 		quit(1)
+
+
+## The streamer registers a hidden sector, then announces it again after showing it.
+func _check_sector_loading(cam: Camera3D) -> void:
+	var ws := WetStreaks.new()
+	var sector := Node3D.new()
+	sector.set_meta(&"wet_lamps", PackedFloat32Array([0.0, 9.0, 0.0, 0.0, 1.0, 0.85, 0.6]))
+	sector.hide()
+	root.add_child(sector)
+	root.add_child(ws)
+	ws.add_sector(sector)
+	ws.update(cam, Vector3.ZERO, 1.0, 1.0)
+	if not ws.feet.is_empty():
+		_fail("a sector's lamps were selected while it was still hidden")
+	sector.show()
+	ws.add_sector(sector)
+	ws.update(cam, Vector3.ZERO, 1.0, 1.0)
+	if ws.feet.size() != 1:
+		_fail("the sector finished loading but its streaks are missing with the same camera")
+	ws.free()
+	sector.free()
+
+
+## At 220 m the helicopter aims 10% of its height down, putting the ground centre 343 m ahead.
+func _check_elevated_camera(cam: Camera3D) -> void:
+	var ws := WetStreaks.new()
+	var sector := Node3D.new()
+	sector.set_meta(&"wet_lamps", PackedFloat32Array([
+		0.0, 9.0, 0.0, 0.0, 1.0, 0.85, 0.6,
+		0.0, 9.0, -343.0, 0.0, 1.0, 0.85, 0.6,
+		0.0, 9.0, -520.0, 0.0, 1.0, 0.85, 0.6,
+	]))
+	root.add_child(sector)
+	root.add_child(ws)
+	ws.add_sector(sector)
+	ws.set_cap(1)
+	_look(cam, 30.0, 0.0)
+	cam.size = 220.0
+	var focus := Vector3(0.0, 198.0, 0.0)
+	cam.position = focus + cam.basis.z * 352.0
+	ws.update(cam, focus, 1.0, 1.0)
+	if ws.feet.size() != 1 or ws.feet[0].z != -343.0:
+		_fail("elevated camera: the cap missed the lamp at the centre of the ground view")
+	elif not ws.custom_aabb.has_point(Vector3(ws.feet[0].x, ws.feet[0].y, ws.feet[0].z)):
+		_fail("elevated camera: culling box misses the selected lamp at street level")
+	focus.y = 300.0
+	cam.position = focus + cam.basis.z * 352.0
+	ws.update(cam, focus, 1.0, 1.0)
+	if ws.feet.size() != 1 or ws.feet[0].z != -520.0:
+		_fail("elevated camera: climbing without changing zoom left the ground selection stale")
+	ws.free()
+	sector.free()
+
+
+## After a long rain, publishing another rain amount changes the rate on the next frame.
+func _check_rain_phase() -> void:
+	var weather := Weather.new()
+	weather.set_state(Weather.RAIN, true)
+	weather._process(1200.0)
+	var phase := weather._streak_phase
+	if not is_equal_approx(phase, 0.3 * 1200.0):
+		_fail("steady rain did not advance the dash phase at its usual rate")
+	weather._wet_held = true
+	weather.amount = 0.99
+	weather.refresh()
+	if not is_equal_approx(weather._streak_phase, phase):
+		_fail("the dash phase jumped as rain changed without any elapsed time")
+	weather._process(1.0)
+	if not is_equal_approx(weather._streak_phase - phase, 0.3 * 0.99):
+		_fail("the dash phase did not advance at the new rain rate")
+	weather.free()
 
 
 ## Lamp records 10 m apart in x from x0 to x1 and z -100..100: head 9 m up, ground 0, warm white.

@@ -20,6 +20,7 @@ extends RefCounted
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Garage := preload("res://scripts/garage.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "phone_hub"
 
@@ -29,7 +30,7 @@ const GROUP := "phone_hub"
 ## (feedback.gd), "soon" does nothing yet (no app is "soon" now; the kind stays for the next one).
 const APPS := [["luber", Color("#5fd4ff"), "offer"], ["glodno", Color("#ff4fd8"), "offer"],
 		["quests", Color("#ff7a2a"), "screen"], ["cotam", Color("#2fd36b"), "form"]]
-## The food-delivery app's places: the side-job groups (main.gd `_quest_entries`) it offers.
+## The food-delivery app's places: the side-job groups (jobs.gd `offer_places`) it offers.
 const FOOD_GROUPS := ["kebab"]
 ## The missed calls the home lists (the newest), above the apps: one row, its title counts the rest.
 const MISSED_ROWS := 1
@@ -140,10 +141,9 @@ static func _sub(key: String, facts: Dictionary, enabled: bool) -> Array:
 	return words("app_%s_sub" % key)
 
 
-## The food app's offer from the side-job places (main.gd `_quest_entries` entries: id, group, pl, en,
-## at, colour), the nearest to `from` of FOOD_GROUPS; {} when none. {"entry", "who": "", "title", "body"
-## ([pl, en]), "colour"}; `far_text` is quest_lines.gd's distance ([pl, en]).
-static func food_offer(entries: Array, from: Vector2, far_text: Array) -> Dictionary:
+## The food app's offer from the side-job places (quest_lines.gd `place_entry`), with the distance
+## measured from `from` to the chosen stand. {} when no stand is eligible.
+static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for e: Dictionary in entries:
@@ -160,7 +160,10 @@ static func food_offer(entries: Array, from: Vector2, far_text: Array) -> Dictio
 		return {}
 	var name_pl := str(best["pl"])
 	var name_en := str(best["en"])
+	var at: Vector2 = best["at"]
+	var far_pl := Lines.far_text(from, at, true)
+	var far_en := Lines.far_text(from, at, false)
 	var t := words("offer_glodno")
 	var sub := words("offer_glodno_sub")
 	return {"entry": best, "who": "", "colour": best["colour"], "title": t,
-			"body": [name_pl + " · " + str(far_text[0]) + "\n" + str(sub[0]), name_en + " · " + str(far_text[1]) + "\n" + str(sub[1])]}
+			"body": [name_pl + " · " + far_pl + "\n" + str(sub[0]), name_en + " · " + far_en + "\n" + str(sub[1])]}
