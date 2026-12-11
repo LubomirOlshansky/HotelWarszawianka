@@ -282,7 +282,7 @@ func load_save() -> void:
 		napkin[key] = int(cfg.get_value("napkin", key, 1))
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
-	_seen = Marshalls.base64_to_raw(str(cfg.get_value("seen", "bits", ""))) if cfg.has_section("seen") else PackedByteArray()
+	_seen = _seen_bits(cfg.get_value("seen", "bits", "")) if cfg.has_section("seen") else PackedByteArray()
 	if _seen.size() > SEEN_MAX / 8:
 		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
@@ -902,6 +902,18 @@ func mark_seen(cell: int) -> bool:
 		return false
 	_seen[byte] = _seen[byte] | bit
 	return true
+
+
+## The saved [seen] bits decoded; anything not a base64 string (a hand-edited or broken file) is
+## an empty map, never an error (audit #1502).
+static func _seen_bits(v: Variant) -> PackedByteArray:
+	var t := str(v) if v is String else ""
+	if t.is_empty() or t.length() % 4 != 0:
+		return PackedByteArray()
+	for ch in t:
+		if not (ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="):
+			return PackedByteArray()
+	return Marshalls.base64_to_raw(t)
 
 
 func seen(cell: int) -> bool:

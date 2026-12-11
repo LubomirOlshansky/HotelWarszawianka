@@ -206,6 +206,24 @@ func _round_trip() -> void:
 	_expect(b.napkin == w.napkin, "round trip of [napkin] (story-structure): %s" % b.napkin)
 	_expect(b.seen_count() == 3 and b.seen(0) and b.seen(130) and b.seen(JobPlaces.SEEN_BITS - 1) and not b.seen(131),
 			"round trip of [seen] (discover jobs PR 3): %d squares" % b.seen_count())
+	# Audit #1502: [seen] is written before the seal's end, and a garbage value loads as an empty map.
+	var sealed_text := FileAccess.get_file_as_string(SCRATCH)
+	_expect(sealed_text.find("[seen]") >= 0 and sealed_text.find("[seen]") < sealed_text.find("[end]")
+			and sealed_text.ends_with("[end]\n\nok=true\n"), "[seen] is not written before the sealed [end]")
+	var bits_line := sealed_text.substr(sealed_text.find("bits="), sealed_text.find("\n", sealed_text.find("bits=")) - sealed_text.find("bits="))
+	_expect(bits_line.begins_with("bits=\"") and bits_line.length() > 8, "the saved [seen] line: %s" % bits_line)
+	for junk: String in ["bits=\"!!not base64%%\"", "bits=\"abc\"", "bits=42"]:
+		var f := FileAccess.open(SCRATCH, FileAccess.WRITE)
+		f.store_string(sealed_text.replace(bits_line, junk))
+		f.close()
+		var g := Wallet.new()
+		g.path = SCRATCH
+		g.load_save()
+		_expect(g.seen_count() == 0 and g.zl == b.zl, "a garbage [seen] value (%s) didn't load as an empty map: %d squares, %d zł" % [junk, g.seen_count(), g.zl])
+		g.free()
+	var f2 := FileAccess.open(SCRATCH, FileAccess.WRITE)
+	f2.store_string(sealed_text)
+	f2.close()
 	_expect(b.smashed("fence") == 2 and b.smashed("hedge") == 1 and b.smashed("wall") == 0,
 			"round trip of the smash counters (step 7): fence %d, hedge %d" % [b.smashed("fence"), b.smashed("hedge")])
 	_expect(b.pushed_cars() == 3, "round trip of the pushed cars' counter (step 8a): %d" % b.pushed_cars())
