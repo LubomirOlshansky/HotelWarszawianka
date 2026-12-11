@@ -1,0 +1,2 @@
+part: 5
+| 21zzrainmist | Night, Weather: Showers with --showers=now, then Mżawka; drive Marszałkowska and stop at a light, on the iPhone 11 and the A56 | the shower pours first then drizzles; the rain streaks keep falling straight when the car stops (no racing sideways); with DEV Mgła · Gęsta (Thick) the lamps glow in the mist, and with it Off there is none (the players' default); fewer puddles, drop rings on the wet road; fps in rain with DEV Mgła Thick vs Off vs main within 2 (bench alternating; the mist is a DEV/reel look, off for players) | ADR-0036 |

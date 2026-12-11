@@ -182,7 +182,7 @@ var auto_pour := false
 ## key "arrow".
 var arrow := 0
 ## The weather (weather.gd modes, F 2026-12-05): 0 Zmienna · Showers (random short showers, the
-## default), 1 Sucho · Dry, 2 Deszcz · Rain. Settings → GRA, key "weather".
+## default), 1 Sucho · Dry, 2 Deszcz · Rain, 3 Mżawka · Drizzle (steady light rain). Settings → GRA, key "weather".
 var weather := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
@@ -295,7 +295,7 @@ func load_file() -> void:
 	left_handed = bool(cfg.get_value("access", "left_handed", left_handed))
 	auto_pour = bool(cfg.get_value("access", "auto_pour", auto_pour))
 	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
-	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 2)
+	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 3)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""

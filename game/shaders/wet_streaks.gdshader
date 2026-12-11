@@ -8,6 +8,8 @@ shader_type spatial;
 // (the surface map), strongest over standing water; never on water, decks or grass.
 // Drawn after the post-process quad (render_priority 1, as the car beams: the post pass repaints
 // the screen from the opaque image), depth-tested, so walls and cars in front hide it.
+// The whole wet asphalt carries it, standing water only a little brighter (F 2026-12-10: the
+// reflections belong on the wet road, not in the puddles).
 // Instance custom: rgb the lamp's colour, a the head's height over the ground under it.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
@@ -68,7 +70,7 @@ void fragment() {
 	// with every turn and sway of the camera, and a streak sliding over a pattern fixed on the ground
 	// made its dashes pop in and out from frame to frame (F's phone video, 2026-12-10).
 	float dash = smoothstep(0.2, 0.8, value_noise(vec2(streak.x * 1.6 + streak.y, wet_streak_phase)));
-	float a = core * along * (0.45 + 0.75 * dash) * land * (0.4 + 0.6 * pool)
+	float a = core * along * (0.45 + 0.75 * dash) * land * (0.8 + 0.2 * pool)
 			* smoothstep(wet_onset, 0.7, wetness) * lights_on;
 	ALBEDO = info.rgb * a * gain;
 }

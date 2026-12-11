@@ -2211,7 +2211,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	_apply_experimental()
 	_keep.applied()
 	tod.refresh()
-	weather.density = float(Tiers.value(quality, "rain"))
+	weather.density = float(Tiers.value(quality, "rain")); weather.mist = bool(Tiers.value(quality, "mist", true))  # mist off at Low
 	weather.refresh()
 	governor.restart(_clock_s())
 	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
@@ -5142,7 +5142,7 @@ func _settings_state() -> Dictionary:
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
-			"where": _feedback_where()}.merged(FeelTune.state(car))
+			"mist": weather.mist_step(), "where": _feedback_where()}.merged(FeelTune.state(car))
 
 
 ## Where the player is, for the feedback card (feedback.gd): "Śródmieście · car at -120, 340 · 14:05".
@@ -5207,7 +5207,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
 			tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
-			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
+			weather.set_mode(int(value))  # Changeable, Clear, Rain, Drizzle (kept in settings.weather)
 		"time":
 			tod.set_mode(int(value))
 		"traffic":
@@ -5226,6 +5226,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
+		"mist": weather.set_mist(int(value))  # DEV Mgła · Mist (weather.gd MIST_LEVELS), session only
 		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
@@ -5896,11 +5897,10 @@ func _process(dt: float) -> void:
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
 		sfx.yaw = cam_yaw
+	# The rain streaks drift with the view a little (parallax), in image pixels (weather.gd `drift`).
+	var shift := weather.drift(cam_focus, cam.global_transform.basis, float(maxi(sv.size.y, 1)) / cam.size)
 	if weather.amount > 0.0:
-		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := float(maxi(sv.size.y, 1)) / cam.size
-		var b := cam.global_transform.basis
-		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
+		post_mat.set_shader_parameter("rain_shift", shift)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute

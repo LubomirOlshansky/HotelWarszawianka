@@ -86,7 +86,6 @@ const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
 ## on, it follows the car (Point; Classic's default), off it stays put (Fixed camera; Classic
 ## with the camera fixed).
-const CAMERA := [["Wł.", "On"], ["Wył.", "Off"]]
 ## Classic's touch steering (settings.gd `pads`): fixed arrows or the strip (the default since
 ## F 2026-11-14); the pedals are the same in both.
 const PADS := [["Strzałki", "Arrows"], ["Suwak", "Slider"]]
@@ -99,7 +98,7 @@ const CONTROLS_SAY := [
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
 ## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
 ## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
-const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
+const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"], ["Mżawka", "Drizzle"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -116,9 +115,14 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+const CAMERA := [ON_OFF[1], ON_OFF[0]]
+## DEV Mgła · Mist (weather.gd MIST_LEVELS, F 2026-12-11: for reels first): off, light, medium, thick.
+const MIST := [ON_OFF[0], ["Lekka", "Light"], QUALITY[2], ["Gęsta", "Thick"]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
+## The restore-defaults button's words (set at build and again after a restore).
+const DEFAULTS_WORDS := ["PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS"]
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"]]
@@ -331,6 +335,14 @@ func _build() -> void:
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
 	_segments(drive[1], "weather", WEATHER)
+	# Four choices since Mżawka · Drizzle (2026-12-10): as wide as their words, so the row keeps the
+	# column's width and the panel is not shrunk.
+	var font := ThemeDB.fallback_font
+	for i in WEATHER.size():
+		var b: Button = _groups["weather"][i]
+		var w := font.get_string_size(Lang.pick(WEATHER[i][0], WEATHER[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x
+		b.custom_minimum_size.x = maxf(touch, w + 6.0 * pt)
+	(_groups["weather"][0] as Button).get_parent().add_theme_constant_override("separation", _px(3))
 	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
 	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
 	var pair := HBoxContainer.new()
@@ -418,7 +430,7 @@ func _build() -> void:
 	_segments(general[0], "stats", ON_OFF)
 	# Step 5 (F 2026-11-23): one way back to the defaults, two taps like NOWA GRA (main.gd "defaults";
 	# the language, the stats and DEV stay as they are).
-	_defaults_button = _word_button("PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS")
+	_defaults_button = _word_button(DEFAULTS_WORDS[0], DEFAULTS_WORDS[1])
 	_defaults_button.name = "defaults"
 	_defaults_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_defaults_button.pressed.connect(_on_defaults_pressed)
@@ -741,7 +753,7 @@ func _dev_page(body: Control) -> Control:
 	var angles: Array = []
 	for a: float in FollowCamera.TEST_PITCHES:
 		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
-	angles.append(["Z góry", "Top"])
+	angles.append(CAMERA_VIEW[1])
 	_heading(dev[12], "Kąt kamery (test)", "Camera angle (test)")
 	_steps(dev[12], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
 	var windows: Array = []
@@ -757,6 +769,8 @@ func _dev_page(body: Control) -> Control:
 	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
 	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	_heading(dev[17], "Mgła", "Mist")
+	_steps(dev[17], "mist", MIST, 200.0)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
@@ -1130,7 +1144,7 @@ func _on_defaults_pressed() -> void:
 
 func _disarm_defaults() -> void:
 	_defaults_armed = false
-	_set_word_button(_defaults_button, "PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS")
+	_set_word_button(_defaults_button, DEFAULTS_WORDS[0], DEFAULTS_WORDS[1])
 
 
 func _disarm_new_game() -> void:

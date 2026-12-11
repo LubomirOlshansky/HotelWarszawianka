@@ -319,8 +319,15 @@ func _promo() -> void:
 			"COPY's --cam does not read back as the focus: %s" % flags)
 	_expect("--pitch=-32.0" in flags and "--yaw=12.0" in flags and "--size=60.0" in flags and "--game-clock" in flags \
 			and "--clock=" in flags and "--date=2026" in flags, "COPY's flags are not the frame: %s" % flags)
-	p._drop_shot()
-	_expect(g.settings.promo_shots.is_empty(), "DELETE kept the shot")
+	# The panel holds only what a reel needs (F 2026-12-11): no CLEAN, no held camera buttons.
+	for gone in ["clean", "lock", "yaw_l", "tilt_u", "zoom_in", "lift_u", "glide_f", "spin_l", "drop", "car_here"]:
+		_expect(not p._buttons.has(gone), "the promo panel still has %s" % gone)
+	for kept in ["free", "grid", "copy", "freeze", "rain0", "rain5", "mist3", "rotate", "off"]:
+		_expect(p._buttons.has(kept), "the promo panel lost %s" % kept)
+	(p._buttons["freeze"] as Button).pressed.emit()
+	_expect(g.tod.speed == 0.0, "FREEZE did not stop the clock")
+	(p._buttons["freeze"] as Button).pressed.emit()
+	_expect(is_equal_approx(g.tod.speed, Pacer.num("time", "speed")), "FREEZE again did not give the game's clock back")
 
 	# The flag's switches.
 	p.use_flag("free,grid,9:16,ghost")

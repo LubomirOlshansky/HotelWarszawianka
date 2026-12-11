@@ -693,6 +693,30 @@ func _check_screen(screen: Vector2i) -> int:
 			print("  %s: %d buttons, panel %s" % [where, buttons.size(), _pts(card, pt)])
 		count += 1
 	panel.close()
+	# The GRA page (four weather choices on one row since 2026-12-10) never sets the panel's width, in
+	# either language: another page is at least as wide, so the row costs no shrink anywhere.
+	var lang_was := Lang.code
+	var state := {"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
+			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 3, "time": 0}
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		hud.settings_panel.rebuild(state)
+		hud.open_settings(state)
+		await process_frame
+		var pages: Array[Control] = hud.settings_panel._pages
+		var w0: Control = hud.settings_panel._groups["weather"][0]
+		var game_w := 0.0
+		var widest := 0.0
+		for page: Control in pages:
+			if page.is_ancestor_of(w0):
+				game_w = page.get_combined_minimum_size().x
+			else:
+				widest = maxf(widest, page.get_combined_minimum_size().x)
+		if game_w > widest + 0.5:
+			problems.append("%s settings (%s): the GRA page sets the panel's width (%.0f pt over the widest other %.0f pt)" % [tag, lang, game_w / pt, widest / pt])
+		hud.settings_panel.close()
+	Lang.set_code(lang_was)
+	hud.settings_panel.rebuild(state)
 	hud.set_left_handed(false)
 	Access.text_scale = 1.0
 	hud.apply_text_scale()
