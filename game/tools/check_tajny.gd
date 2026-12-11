@@ -149,19 +149,19 @@ func _grades() -> void:
 	_expect(Tajny.roast_of(0.2, 0, false, 9.1) == "fine", "a good run gets the fine roast")
 	_expect(Tajny.grade_text(9.4) == "9,4 / 10", "9.4 reads \"9,4 / 10\", got \"%s\"" % Tajny.grade_text(9.4))
 	_expect(Tajny.grade_text(11.0) == "11 / 10", "11 reads \"11 / 10\"")
-	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Kuba's).
+	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Bartek's since 2026-12-10).
 	var body := ["R %d/%d %s %s", "C %d/%d %s %s"]
 	var nb := Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})
-	_expect(nb[0] == "R 2/6 Padel na Desce Kuba" and nb[1] == "C 2/6 Padel at the Deck Kuba", "CO DALEJ names chapter 2 and Kuba, got %s" % [nb])
-	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_padel": 1}, {})
-	_expect(nb[0].begins_with("R 3/6 Stanęło TESŁO Bartek"), "padel done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
+	_expect(nb[0] == "R 2/7 Stanęło TESŁO Bartek" and nb[1] == "C 2/7 The dead TESŁO Bartek", "CO DALEJ names chapter 2 and Bartek (F 2026-12-10: the heli before padel), got %s" % [nb])
+	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_tesla": 1}, {})
+	_expect(nb[0].begins_with("R 3/7 Padel na Desce Kuba"), "TESŁO done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
 	var all := {"tajny": 3}
-	for id in ["padel", "tesla", "meet", "smola", "boat"]:
+	for id in ["padel", "tesla", "chairs", "meet", "smola", "boat"]:
 		all["qdone_" + id] = 1
 	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
 	# First 10 minutes row 6: CO DALEJ's first button plays chapter 2 in one tap; QUESTS with none next.
 	var nbt := Tajny.next_button(StoryArc.next_id({"tajny": 3}, {}), ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q")
-	_expect(nbt == "GRAJ 2/6|PLAY 2/6", "CO DALEJ's button plays chapter 2, got %s" % nbt)
+	_expect(nbt == "GRAJ 2/7|PLAY 2/7", "CO DALEJ's button plays chapter 2, got %s" % nbt)
 	_expect(Tajny.next_button("", ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q") == "Q|Q", "no chapter next: the QUESTS button")
 
 
@@ -609,7 +609,7 @@ func _owed() -> void:
 ## synthetic clock; the director's gates are stubs. Each part fails on the code before the fix:
 ## - A06: after the first win his call came only once `free_now` (the offer pacing: 45 s quiet after the
 ##   delivery's run) let his driving clock count: now AFTER_WIN s after the win, parked, past the quiet.
-## - A08: a call left to ring out counted as the first NOT NOW: Halina's offer never came for the
+## - A08: a call left to ring out counted as the first NOT NOW: Janusz's offer never came for the
 ##   player's own first no, and the save's count said "answered".
 ## - F's call 2: one NOT NOW is an answer, and he rings again RETRY (~3 min) later, not after a minute.
 func _first_call() -> void:
@@ -658,7 +658,7 @@ func _first_call() -> void:
 	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
 	t._refused(false)
 	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
-	_expect(later[0] == 1, "the player's first NOT NOW brings Halina's race, even after a missed ring (A08): %d" % later[0])
+	_expect(later[0] == 1, "the player's first NOT NOW brings Janusz's race, even after a missed ring (A08): %d" % later[0])
 	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
 	t._refused(false)
 	_expect(later[0] == 1, "the racer's offer comes once")

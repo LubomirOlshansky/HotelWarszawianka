@@ -9,9 +9,17 @@ extends RefCounted
 ## is a text change.
 ##
 ## Facts: {"can_ride": bool (rides.gd can_request), "busy": bool (something is on: a job, a call),
-## "jobs_done": int}.
-## Model: {"apps": [app]}, an app {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
+## "jobs_done": int, "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
+## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
+## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
+## Model: {"title": [pl, en], "next": {} or {"kind": "story"|"garage", "id", "title", "sub", "colour"},
+## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
+## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
+## CO TERAZ? (the one offer model, F 2026-12-10): one suggested next thing on top (the story's next
+## chapter, else an upgrade Mirek can sell now), then the calls missed, then the apps.
 
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Garage := preload("res://scripts/garage.gd")
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "phone_hub"
 
@@ -23,6 +31,11 @@ const APPS := [["luber", Color("#5fd4ff"), "offer"], ["glodno", Color("#ff4fd8")
 		["quests", Color("#ff7a2a"), "screen"], ["cotam", Color("#2fd36b"), "form"]]
 ## The food-delivery app's places: the side-job groups (main.gd `_quest_entries`) it offers.
 const FOOD_GROUPS := ["kebab"]
+## The missed calls the home lists (the newest), above the apps: one row, its title counts the rest.
+const MISSED_ROWS := 1
+## The suggestion's colours: the story's gold (the UI kit's), Mirek's blue (garage.gd's).
+const STORY_COLOUR := UiKit.GOLD
+const GARAGE_COLOUR := Garage.GARAGE_COLOUR
 ## Seconds the "looking for…" screen is up before an offer (or nothing) shows.
 const SEARCH_S := 1.4
 
@@ -43,7 +56,8 @@ static func words(key: String) -> Array:
 ## Every key the model and the view ask for (check_phone_hub.gd checks them against the file).
 static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
-			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub"]
+			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
+			"next_story", "next_story_sub", "next_garage", "next_garage_sub", "missed", "missed_sub"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -71,7 +85,46 @@ static func model(facts: Dictionary) -> Dictionary:
 			enabled = not busy
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
-	return {"apps": apps}
+	return {"title": words("title"), "next": {} if busy else next_of(facts), "missed": [] if busy else missed_of(facts),
+			"apps": apps}
+
+
+## The one suggestion: the story's next chapter first, else an upgrade at Mirek's the wallet can pay
+## for ({} none).
+static func next_of(facts: Dictionary) -> Dictionary:
+	var st: Dictionary = facts.get("story", {})
+	if not st.is_empty():
+		var t: Array = st["title"]
+		var f: Array = st["friend"]
+		var w := words("next_story")
+		var sw := words("next_story_sub")
+		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR,
+				"title": [str(w[0]) % t[0], str(w[1]) % t[1]],
+				"sub": [str(sw[0]) % [f[0], int(st["n"]), int(st["of"])], str(sw[1]) % [f[1], int(st["n"]), int(st["of"])]]}
+	var g: Array = facts.get("garage_buy", [])
+	if not g.is_empty():
+		var w := words("next_garage")
+		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR,
+				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
+	return {}
+
+
+## The missed calls' rows, the newest first (a caller's name "pl|en" splits into both languages).
+static func missed_of(facts: Dictionary) -> Array:
+	var out: Array = []
+	var box: Array = facts.get("missed", [])
+	for i in range(box.size() - 1, -1, -1):
+		if out.size() >= MISSED_ROWS:
+			break
+		var who := str(box[i].get("who", ""))
+		var parts := who.split("|")
+		var pl := parts[0]
+		var en := parts[1] if parts.size() > 1 else parts[0]
+		var w := words("missed")
+		var more := " (+%d)" % (box.size() - 1) if box.size() > 1 else ""
+		out.append({"tag": str(box[i].get("tag", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
+				"sub": words("missed_sub")})
+	return out
 
 
 static func _sub(key: String, facts: Dictionary, enabled: bool) -> Array:

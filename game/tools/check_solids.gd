@@ -257,7 +257,10 @@ const TOTAL := 43589
 ## gate towers' and pavilions' stone piers): `--record` 43358.
 ## 2026-12-10 (build 20 M5, #1462: -16): River Cafe on two hulls and the old kaskada site taken out;
 ## then-main 43358 - 16 = 43342 in panels, `--record` on the merged head.
-const TOTAL_TYPED := 43342
+## 2026-12-10 (#1472, -18: Nordic Park's landmark site in place of building 5418's typed panels,
+## and the deck tram crossings' nose kerbs dropped under the Poniatowski and Gdański viaducts):
+## 43342 - 18 = 43324, `--record` on the head merged with main.
+const TOTAL_TYPED := 43324
 
 var problems: Array[String] = []
 var verbose := false

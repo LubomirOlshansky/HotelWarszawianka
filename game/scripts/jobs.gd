@@ -3,7 +3,7 @@ extends "res://scripts/activity.gd"
 ##
 ## Kebab: stands at real places (the mapped kebab places and a few busy corners,
 ## `kebab` pois) glow on the minimap and wear a ring on the road. Pull into one and
-## the vendor hands over an order for a real address 400-1500 m away by road
+## the vendor hands over an order for a real address 600-1,800 m away by road
 ## (sometimes across the river, "basically the centre"). There is no hard clock: a
 ## heat meter (the steam over the kebab) fades as you drive, the tip goes with the
 ## heat, nights pay more. The customer waits at the door and says how it arrived.
@@ -39,6 +39,8 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const Notebook := preload("res://scripts/notebook.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 
 const KEBAB_COLOUR := Color("#ff8a3d")
 const SLOIK_COLOUR := Color("#4fd8c4")
@@ -53,12 +55,14 @@ const ARRIVE_SPEED := StopAssist.STOP_SPEED
 ## back to the customer still standing in the ring six times, and every beat of the guide waited.
 const RESULT_LIFE := 12.0
 const RESULT_OFF := 25.0
-const ORDER_MIN := 400.0
-const ORDER_MAX := 1500.0
-## Across the river it is "basically the centre": the customer's word, not the map's.
-## (Rondo Dmowskiego to the Saska Kępa streets is 3-3.9 km by road, round by Rondo
-## Waszyngtona just off the map.)
-const ACROSS_MAX := 3600.0
+## Discover jobs PR 2 (F 2026-12-10: "not 4 km through who knows what"): 600-1,800 m by road, about
+## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
+const ORDER_MIN := 600.0
+const ORDER_MAX := 1800.0
+## Across the river it is "basically the centre": the customer's word, not the map's. At most
+## 2.2 km now, so only the stands near a bridge find a door over the river (was 3.6 km: Rondo
+## Dmowskiego to the Saska Kępa streets round by Rondo Waszyngtona).
+const ACROSS_MAX := 2200.0
 const JARS := 6
 ## Słoiki pay (the designer pass, 2026-11-01, docs/design/pay-tables.md): a fare plus a sum per
 ## jar that arrives whole (was 50 + 35 a jar: about twice a kebab's złoty a minute).
@@ -78,6 +82,18 @@ const BUMP_FREE := 3.0
 const FIRST_STAND := Vector2(-1060.0, -230.0)
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
+## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
+## file says which map stands close (kiosk kept, no ring, no map mark, no orders) and which stands are
+## new; a map stand within CLOSED_R m of a `closed` point is closed.
+const STANDS_PATH := "res://data/kebab_stands.json"
+const CLOSED_R := 30.0
+## The stands file this game reads (checks set "" for the map's stands all open).
+var stands_path := STANDS_PATH
+## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
+## map's sites; `_pick_address` prefers the doors reached through the modelled city.
+var places: JobPlaces = JobPlaces.new()
+## PR 4: the game's context (install), for the notebook's places not found yet.
+var _ctx_ref: GameCtx
 ## First hour, step 1 (the spec "First hour for the beta", 2026-11-15): the guided first order is a
 ## lure, not a duty. It goes back to the stand quietly (one toast, no red card, the stand keeps the
 ## short order: `drop_quiet`) on the ✕, on NOT NOW, or once the car has come no closer to the door
@@ -232,6 +248,7 @@ signal first_dropped(reason: String)
 ## after: it picks its addresses from these. `start_heat` keeps its default unless --heat= sets it.
 func install(ctx: GameCtx) -> bool:
 	super(ctx)
+	_ctx_ref = ctx
 	autopilot = ctx.flags.autopilot
 	craft_plain = ctx.flags.craft_plain
 	if ctx.flags.start_heat >= 0.0:
@@ -280,10 +297,15 @@ func setup(world: Node3D) -> void:
 	# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): five shops in the pavilion row on Al. Jana
 	# Pawła II by Nowolipie (the site zaglebie_row).
 	pois.append_array(Zaglebie.extra_pois(origin))
+	var rules := stand_rules(origin, stands_path)
+	pois.append_array(rules["new"])
+	var closed: PackedVector2Array = rules["closed"]
 	for p in pois:
 		match String(p["k"]):
 			"kebab":
-				_add_stand(p, stand_mesh, world)
+				var q: Dictionary = p.duplicate()
+				q["open"] = not is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
+				_add_stand(q, stand_mesh, world)
 			"station":
 				_add_station(p, world)
 			"address":
@@ -294,6 +316,11 @@ func setup(world: Node3D) -> void:
 		_add_station(GDANSKI, world)
 	_world = world
 	_stand_mesh = stand_mesh
+	var tp := Time.get_ticks_usec()
+	if map != null and "landmark_info" in map:
+		places.build(map.landmark_info, graph)
+	print("jobs: well-built roads from %d sites in %d ms" % [map.landmark_info.size() if map != null and "landmark_info" in map else 0,
+			(Time.get_ticks_usec() - tp) / 1000])
 	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
 	_name_zaglebie()
@@ -320,10 +347,70 @@ func setup(world: Node3D) -> void:
 	var where := PackedStringArray()
 	for st in _stands:
 		where.append("%d,%d" % [roundi(st["at"].x), roundi(st["at"].z)])
-	print("jobs: %d kebab stands (%s), %d addresses, stations %s in %d ms" % [_stands.size(), " ".join(where), _addresses.size(),
+	print("jobs: %d kebab stands, %d open (%s), %d addresses, stations %s in %d ms" % [_stands.size(), open_count(), " ".join(where), _addresses.size(),
 			" ".join(_stations.map(func(st: Dictionary) -> String: return "%s %d,%d" % [st["name"], roundi(st["ring"].x), roundi(st["ring"].z)])) \
 			if not _stations.is_empty() else "none", Time.get_ticks_msec() - t0])
 	map_data = {}
+
+
+# --- the stands file (F 2026-12-10, docs/design/discover-jobs.md) ------------------------------
+
+## The stands file read: "closed" (map points, metres) and "new" (kebab pois at real address doors,
+## `open`). `path` "" (the checks' rigs) closes nothing and adds nothing. A missing or broken file
+## or row is warned about and skipped (review fix, Codex 2026-12-10): the stands then stay as the map
+## has them, the game's state before the file, never none.
+static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
+	var closed := PackedVector2Array()
+	var added: Array[Dictionary] = []
+	if path == "":
+		return {"closed": closed, "new": added}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not data is Dictionary:
+		push_warning("jobs: the stands file %s is missing or not JSON; every map stand stays open" % path)
+		return {"closed": closed, "new": added}
+	var rows_c: Variant = data.get("closed", [])
+	var rows_n: Variant = data.get("new", [])
+	for c: Variant in (rows_c if rows_c is Array else []):
+		var ll := _row_ll(c)
+		if ll.is_empty():
+			push_warning("jobs: a closed row without \"ll\": [lat, lon] in %s skipped" % path)
+			continue
+		closed.append(Notebook.project(origin, ll[0], ll[1]))
+	for n: Variant in (rows_n if rows_n is Array else []):
+		var ll := _row_ll(n)
+		if ll.is_empty() or not (n as Dictionary).has("id"):
+			push_warning("jobs: a new stand without \"ll\" or \"id\" in %s skipped" % path)
+			continue
+		var at := Notebook.project(origin, ll[0], ll[1])
+		added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
+	return {"closed": closed, "new": added}
+
+
+## A stands-file row's [lat, lon], or [] when the row isn't a dictionary with two numbers there.
+static func _row_ll(row: Variant) -> PackedFloat64Array:
+	if not row is Dictionary or not row.get("ll") is Array or (row["ll"] as Array).size() != 2:
+		return PackedFloat64Array()
+	var ll: Array = row["ll"]
+	if not (ll[0] is float or ll[0] is int) or not (ll[1] is float or ll[1] is int):
+		return PackedFloat64Array()
+	return PackedFloat64Array([float(ll[0]), float(ll[1])])
+
+
+## True when a map stand at `at` is one of the stands file's closed ones.
+static func is_closed(at: Vector2, closed: PackedVector2Array) -> bool:
+	for c in closed:
+		if at.distance_to(c) <= CLOSED_R:
+			return true
+	return false
+
+
+## Stand i gives orders (false: a closed stand, its kiosk only).
+func stand_open(i: int) -> bool:
+	return i >= 0 and i < _stands.size() and bool(_stands[i].get("open", true))
+
+
+func open_count() -> int:
+	return _stands.filter(func(st: Dictionary) -> bool: return bool(st.get("open", true))).size()
 
 
 # --- loop MW-2: the stands' drawing, names and tags (storefronts.gd) ---------------------------
@@ -505,7 +592,9 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var marker := _marker(KEBAB_COLOUR, PULL_IN - 1.0)
 	world.add_child(marker)
 	marker.global_position = ring3
-	_stands.append({"ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
+	var open := bool(p.get("open", true))
+	marker.visible = open
+	_stands.append({"open": open, "ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
 			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
 			"zag": String(p.get("zag", "")), "pav": pav})
 
@@ -604,7 +693,7 @@ func heat() -> float:
 
 
 ## PT-15 (2026-11-03): a Łuber request card is up (rides.gd OFFER, not "busy"): a rival's
-## prompt and Halina's first-race call wait for it, so two offers never share the screen.
+## prompt and Janusz's first-race call wait for it, so two offers never share the screen.
 func ride_offered() -> bool:
 	return rides != null and rides.offering()
 
@@ -728,6 +817,8 @@ func _look_for_work() -> void:
 	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
+		if not bool(s["open"]):
+			continue
 		var d := _flat(p, s["ring"])
 		if s["cool"]:
 			s["cool"] = d < 25.0
@@ -742,6 +833,19 @@ func _look_for_work() -> void:
 			_station = st
 			_begin_sloik(_orders)
 			return
+
+
+## PR 4: the notebook's places not found yet (their map points), for the pick's bonus and the
+## order card's hint; none without the notebook.
+func _unfound_places() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if _ctx_ref == null or _ctx_ref.notes == null or wallet == null:
+		return out
+	for p: Dictionary in _ctx_ref.notes.places:
+		var at: Variant = p.get("at", Vector2.INF)
+		if at is Vector2 and at != Vector2.INF and not wallet.notes.has(String(p["id"])):
+			out.append(at)
+	return out
 
 
 ## A car `d` m from a stand's ring at `speed` m/s pulls in there (an order starts): within PULL_IN under
@@ -773,6 +877,8 @@ func offer_places() -> Array:
 			or (trend != null and trend.busy()) or round_busy() or (rivals != null and rivals.busy()):
 		return out
 	for s in _stands:
+		if not bool(s["open"]):
+			continue
 		var who: String = "Kebab 24h" if s["name"] == "" else String(s["name"]).capitalize()
 		out.append({"group": "kebab", "at": Vector2(s["ring"].x, s["ring"].z), "colour": KEBAB_COLOUR,
 				"name": ["Kebab · %s" % who, "Kebab · %s" % who]})
@@ -792,7 +898,7 @@ func _show_places(on: bool, again := false) -> void:
 		return
 	_places_shown = on
 	for s in _stands:
-		(s["marker"] as Node3D).visible = on
+		(s["marker"] as Node3D).visible = on and bool(s["open"])
 	for st in _stations:
 		(st["marker"] as Node3D).visible = on
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
@@ -800,6 +906,8 @@ func _show_places(on: bool, again := false) -> void:
 	var marks: Array[Dictionary] = []
 	if on:
 		for s in _stands:
+			if not bool(s["open"]):
+				continue
 			marks.append({"layer": MapMarkers.Layer.JOB, "at": Vector2(s["ring"].x, s["ring"].z), "colour": KEBAB_COLOUR, "shape": MapIcons.POI_KEBAB, "group": "kebab"})
 		for st in _stations:
 			marks.append({"layer": MapMarkers.Layer.JOB, "at": Vector2(st["ring"].x, st["ring"].z), "colour": SLOIK_COLOUR, "shape": MapIcons.POI_STATION, "group": "sloik"})
@@ -919,6 +1027,8 @@ func point_next_stand() -> int:
 		dist = graph.distances_from(graph.e_b[int(hit[0])], false)
 	for i in _stands.size():
 		var s := _stands[i]
+		if not bool(s["open"]):
+			continue
 		var d := INF
 		if not dist.is_empty():
 			d = graph.trip(dist, int(hit[0]), float(hit[2]), int(s["edge"]), float(s["s"]))
@@ -983,8 +1093,10 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 ## picked with `rng`; with its door's ring, the trip length and the way there.
 ## Loop 3h slice 4: `aim` > 0 looks at every fitting address (up to 400, unshuffled) and returns
 ## the one whose trip is nearest `aim` m (the guided first order).
+## `reached_only`: only doors the lane graph reaches (a ŁUBER drop-off). `discover` false keeps the
+## first fit (słoiki: their stations' own districts, not the discover rule).
 func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable,
-		aim := 0.0) -> Dictionary:
+		aim := 0.0, reached_only := false, discover := true) -> Dictionary:
 	# Beta values (2026-11-04): without the off-map links. The player can't drive them (the edge
 	# roadworks close every road out), yet ~1 order in 30 counted one: a "1,053 m" trip that was
 	# really much longer by the roads on the map, with a clock (and a heat) to match the short one.
@@ -1003,12 +1115,22 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 			list[k] = list[j]
 			list[j] = t
 	var best: Dictionary = {}
+	# Discover jobs PR 2: up to JobPlaces.POOL fitting doors, then one of the best TOP by how well
+	# built the way there is and the door's street (job_places.gd); without the sites, the first fits.
+	var scored := discover and aim <= 0.0 and places.ready
+	var pool: Array = []
+	# PR 4: what the player has seen (the save's visited map) and the notebook's places not found yet.
+	var seen_fn: Callable = wallet.seen if wallet != null and wallet.has_method("seen") else Callable()
+	var novelty_w := places.novelty(seen_fn) if scored else 0.0
+	var unfound := _unfound_places() if scored else PackedVector2Array()
 	for a in list.slice(0, 400 if aim > 0.0 else 80):
 		var hit := graph.snap(a["door"], 30.0)
 		if hit.is_empty():
 			continue
 		var road := graph.trip(dist, e, s, hit[0], hit[2])
 		var reached := road < INF
+		if reached_only and not reached:
+			continue
 		var last: int = graph.e_b[hit[0]]
 		if not reached:
 			# The little streets over the river join the network outside the map: drive
@@ -1029,14 +1151,50 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		out["s"] = hit[2]
 		out["reached"] = reached
 		out["finish"] = last
+		if scored:
+			var share := 0.0
+			var cells := {}
+			if reached and hit[0] == e and float(hit[2]) >= s:
+				share = places.edge_share(graph, e, s, float(hit[2]), cells)
+			elif reached:
+				share = places.trip_share(graph, dist, e, s, graph.e_a[hit[0]], hit[0], hit[2], cells)
+			else:
+				share = places.trip_share(graph, dist, e, s, last, -1, 0.0, cells, door)
+			if share < 0.0:
+				# The way could not be walked back: it counts as unbuilt, with no new squares.
+				share = 0.0
+				cells.clear()
+			var fresh := 0
+			for c: int in cells:
+				if not seen_fn.is_valid() or not seen_fn.call(c):
+					fresh += 1
+			var new_share := float(fresh) / float(maxi(cells.size(), 1))
+			var near_place := false
+			for q in unfound:
+				if q.distance_to(door) <= JobPlaces.PLACE_NEAR:
+					near_place = true
+					break
+			out["built"] = share
+			out["new"] = new_share
+			out["near_place"] = near_place
+			pool.append([JobPlaces.score(share, places.detail(door), new_share, novelty_w, near_place), out])
+			if pool.size() >= JobPlaces.POOL:
+				break
+			continue
 		if aim <= 0.0:
 			return out
 		if best.is_empty() or absf(road - aim) < absf(float(best["road"]) - aim):
 			best = out
+	if scored and not pool.is_empty():
+		pool.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+		return pool[rng.randi() % mini(JobPlaces.TOP, pool.size())][1]
 	return best
 
 
 func _begin_kebab(i: int, n: int) -> void:
+	# The one door every order start goes through: a closed stand (the stands file) gives none.
+	if not stand_open(i):
+		return
 	var o := _make_kebab_order(i, n, i == pinned)
 	if i == pinned:
 		pinned = -1
@@ -1063,6 +1221,12 @@ func _begin_kebab(i: int, n: int) -> void:
 	var extra := " Across the river (\"basically the centre\")." if o["across"] else ""
 	var night := " Night pays ×%.1f." % NIGHT_BONUS if _night() else ""
 	var extra_pl := " Za rzeką: „w sumie to centrum”." if o["across"] else ""
+	# Discover jobs PR 4: a notebook place not found yet is near the door: the card says so.
+	if bool(o.get("near_place", false)):
+		var hint: Array = dialogue.line("kebab_discover")
+		if hint.size() >= 2:
+			extra_pl += " " + String(hint[0])
+			extra += " " + String(hint[1])
 	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if _night() else ""
 	var zag: Dictionary = Zaglebie.shop(String(_stands[i]["zag"]))
 	_craft_t = 0.0
@@ -1081,7 +1245,7 @@ func _begin_kebab(i: int, n: int) -> void:
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
 				if not zag.is_empty() and float(zag["pay"]) > 1.0 else ""],
 				"It cools on the way: the hotter, the bigger the tip.%s%s" % [extra, night]],
-				PackedStringArray(["GO!", "NOT NOW"]))
+				PackedStringArray(OFFER_BUTTONS))
 	print("kebab order %d: stand %d -> %s (%s), %d m by road%s" % [n, i, o["name"], o["customer"], roundi(o["road"]),
 			", across the river" if o["across"] else ""])
 	# The autopilot answers the craft kebab's card: it waits for the hand-carved one (--craft=plain: no).
@@ -1134,7 +1298,7 @@ func _count_down(left: int, craft: bool) -> void:
 	if craft:
 		hud.set_card_button(1, "ZWYKŁY · %d" % left, "PLAIN · %d" % left)
 	else:
-		hud.set_card_button(0, "JEDZIEMY! · %d" % left, "GO! · %d" % left)
+		hud.set_card_button(0, "BIORĘ · %d" % left, "TAKE · %d" % left)
 
 
 func _go() -> void:
@@ -1201,7 +1365,7 @@ func _deliver_tick(dt: float) -> void:
 		if not race.is_empty() and not flying and d > ARRIVE:
 			hint = race
 		status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat})
+				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())  # a race: the host waits
 	else:
 		_chat_t -= dt
 		if _chat_t <= 0.0 and not bubbles.is_talking(car):
@@ -1403,13 +1567,14 @@ func _begin_sloik(n: int) -> void:
 	var from := Vector2(_station["ring"].x, _station["ring"].z)
 	var box: Array = _station["box"]
 	var dest: String = _station["dest"]
-	var pick := _pick_address(_station["edge"], _station["s"], from, _station["lo"], _station["hi"], rng, func(a: Dictionary) -> bool:
+	var fits := func(a: Dictionary) -> bool:
 		if a["office"]:
 			return false
 		if box.is_empty():
 			return a["d"] == dest
 		var at: Vector2 = a["at"]
-		return at.x >= box[0] and at.y >= box[1] and at.x <= box[2] and at.y <= box[3])
+		return at.x >= box[0] and at.y >= box[1] and at.x <= box[2] and at.y <= box[3]
+	var pick := _pick_address(_station["edge"], _station["s"], from, _station["lo"], _station["hi"], rng, fits, 0.0, false, false)
 	if pick.is_empty():
 		hud.toast("Nikt nie potrzebuje podwózki", "Nobody needs a lift right now")
 		_station["cool"] = true
@@ -1431,7 +1596,7 @@ func _begin_sloik(n: int) -> void:
 			["%s wraca od mamy z %d słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [
 			_order["customer"], JARS, _order["name"], _station["dest_pl"], roundi(_order["road"])],
 			"Back from home with %d of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % [JARS, _station["dest_en"]]],
-			PackedStringArray(["GO!", "NOT NOW"]), 0.0, false, SLOIK_COLOUR)
+			PackedStringArray(OFFER_BUTTONS), 0.0, false, SLOIK_COLOUR)
 	print("słoiki run %d: %s to %s, %d m by road" % [n, _order["customer"], _order["name"], roundi(_order["road"])])
 
 
@@ -1654,6 +1819,8 @@ func first_stand() -> int:
 	var best := -1
 	var best_d := 120.0
 	for i in _stands.size():
+		if not stand_open(i):
+			continue
 		var d := Vector2(_stands[i]["at"].x, _stands[i]["at"].z).distance_to(FIRST_STAND)
 		if d < best_d:
 			best_d = d
@@ -1688,7 +1855,7 @@ func pin_first(i: int) -> void:
 
 ## --first10: the car at stand `i` and its guided first order at once. False if none came.
 func start_first(i: int) -> bool:
-	if i < 0 or i >= _stands.size() or not idle():
+	if not stand_open(i) or not idle():
 		return false
 	pin_first(i)
 	_put_car(_stands[i])
@@ -1716,7 +1883,15 @@ func stand_ring(i: int) -> Vector3:
 func start_kebab(n: int) -> bool:
 	if _stands.is_empty():
 		return false
+	# Review fix (Codex, 2026-12-10): a closed stand never starts an order, not even by flag; the
+	# next open stand on does (open stands keep their N).
 	var i := posmod(n, _stands.size())
+	for k in _stands.size():
+		if stand_open(posmod(i + k, _stands.size())):
+			i = posmod(i + k, _stands.size())
+			break
+	if not stand_open(i):
+		return false
 	_put_car(_stands[i])
 	_begin_kebab(i, n)
 	return stage == Stage.ORDER

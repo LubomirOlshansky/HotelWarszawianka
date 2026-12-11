@@ -944,6 +944,17 @@ func _drop(d) -> void:
 		traffic.drop_parked(d)
 
 
+## The van driver's lines (dialogue.json `hazard_driver`, tags stopped, van, night): the first is the
+## excuse for stopping, then the van's own; at night every other one is the night line.
+const HAZARD_LINES := "hazard_driver"
+
+
+static func hazard_tag(turn: int, night: bool) -> String:
+	if night and turn % 2 == 1:
+		return "night"
+	return "stopped" if turn == 0 else "van" if turn % 2 == 1 else "stopped"
+
+
 ## The next person in TURNS says a line of theirs (dialogue.json `crash_scene`).
 func _talk() -> void:
 	scene["talk"] = _rng.randf_range(TALK_GAP.x, TALK_GAP.y)
@@ -963,6 +974,9 @@ func _talk() -> void:
 	var tag: String = people_of(kind)[i][0]
 	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES}.get(kind,
 			TOW_LINES if tag == "operator" else LINES)
+	if kind == "delivery" and i == 0:
+		group = HAZARD_LINES  # the courier on his hazards (lane D's `hazard_driver`)
+		tag = hazard_tag(turn, is_night(float(hour.call()) if hour.is_valid() else 12.0))
 	var l: Array = dialogue.say_ambient(_anchor(i), "", group, tag, 3.4, _bubble(kind), 1.9, true)
 	if not l.is_empty():
 		_log("%s: %s" % [tag, l[0]])

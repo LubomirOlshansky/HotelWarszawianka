@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 21 November 2026
+Last updated: 10 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -72,7 +72,7 @@ można wyłączyć w Ustawieniach.
 - **Anonimowe statystyki gry (beta).** Żeby wiedzieć, ile osób gra, czy wracają, jak długo grają
   i gdzie gra jest niejasna albo wolna, gra wysyła krótkie anonimowe zdarzenia: początek i koniec
   sesji (z minutami gry i przejechanymi kilometrami), początek i koniec zlecenia lub wyścigu,
-  odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek, czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
+  czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
   identyfikator utworzony na telefonie, niepowiązany z Tobą ani z identyfikatorami urządzenia.
   Adres IP jest odrzucany po dotarciu, wysyłamy model telefonu i wersję systemu (np. „iPhone 16 Pro”, „iOS 27”), jego układ graficzny i ilość pamięci, także po to, by odróżnić Maca z aplikacją iPhone od telefonu, żeby wiedzieć, na jakich telefonach gra ma działać, ale nie listę języków. Zdarzenia
   trafiają do PostHog (EU Cloud, serwery we Frankfurcie), służą tylko do ulepszania gry, nigdy nie

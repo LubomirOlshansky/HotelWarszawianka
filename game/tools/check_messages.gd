@@ -274,8 +274,9 @@ func _check_hud() -> void:
 	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
 	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue never rang once calls were allowed")
 	_expect(hud.messages.calls == before + 1 and not hud.call_ok(), "a rescue call didn't count as a call")
+	_expect(hud.call_showing(), "the rescue call rings in the call card (one offer slot), not on the button")
 	rescue.free()
-	hud.hide_pill()
+	hud.hide_card()
 	# The phone view of a call (show_call, PR #650) counts as a call too.
 	_tick(hud, b, hud.messages.gap_now() + 1.0)
 	_expect(hud.call_ok(), "no call allowed a gap after the rescue")
@@ -340,14 +341,14 @@ func _check_hud() -> void:
 
 	# The challenge as a call to action.
 	hud.clear_all()
-	hud.show_challenge("WYŚCIG · PANI HALINA", Color("#ff6fa8"), "RACE · PANI HALINA", "Mruga do ciebie! Dotknij albo L",
+	hud.show_challenge("WYŚCIG · JANUSZ", Color("#ff6fa8"), "RACE · JANUSZ", "Mruga do ciebie! Dotknij albo L",
 			"Flashing you! Tap or L to race")
 	hud._layout()
 	_tick(hud, b, 0.1)
 	var ch: Button = hud._challenge
 	_expect(ch.visible, "the challenge isn't on screen")
 	_expect(ch.size.y >= hud.CTA_H * pt - 0.5, "the challenge is %.0f pt tall, not a call to action" % (ch.size.y / pt))
-	_expect(String((ch.get_child(0).get_child(0) as Label).text).contains("HALINA"), "the challenge doesn't name the racer")
+	_expect(String((ch.get_child(0).get_child(0) as Label).text).contains("JANUSZ"), "the challenge doesn't name the racer")
 	_expect(ch.scale.x > 1.05, "the challenge didn't pop in")
 	_tick(hud, b, 1.0)
 	_expect(ch.scale.x < 1.05, "the challenge kept growing")

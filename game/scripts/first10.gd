@@ -23,8 +23,8 @@ extends Node
 ## | stand | 0:10 | the edge arrow to the kebab stand by Świętokrzyska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
 ## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
 ## | beta | ~1:15 | BETA_AFTER s after the first delivery (or the kebab let go), BETA_LATEST at the latest, when free and no card is up (F 2026-11-17: "the game is in beta, in the first minutes introduce that there are the different activities"): one card, "That was just a kebab": six tiles (kebabs, rides, races, rescues, friends' quests, the collection; quest_book.gd SHOWCASE) and SEE QUESTS (the map's QUESTS screen, `open_quests`) or DRIVE ON; once, never again (BETA_LIFE s unanswered: DRIVE ON). The choice card then waits BETA_GAP s of free driving |
-## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Pani Halina rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
-## | race | intro | Pani Halina rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
+## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
+## | race | intro | Janusz z Paszatem rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
 ## | trap | intro | the police's scripted first contact (police.gd), armed by the race; without one the director arms it |
 ## | rescue | intro | the first call (held by missions.gd `held` until then) rings RESCUE_RING s later |
 ## | heli | intro | the helicopter's toast; at once when a rescue is done or a call needs the helicopter |
@@ -43,13 +43,14 @@ extends Node
 ## in a later session (`restored`), the opening flyover and the Palace start come on the first
 ## launch only (`first_launch`, OPENED_KEY), and a guide once started (GUIDE_KEY) carries on in
 ## later sessions until `done`, even with złoty in the wallet (a First steps tick pays 50 zł, which
-## used to switch the guide off for good, so Halina, Mirek and the first call never came).
+## used to switch the guide off for good, so Janusz, Mirek and the first call never came).
 ##
 ## **First steps** (first_steps.gd, any save): the seven steps tick here from the facts, each with
 ## its reward; the third opens the friends' calls early (`friends_wait`: until FRIENDS_STEPS steps or
 ## FRIENDS_AFTER s of just driving, saved as FRIENDS_KEY for later sessions, then at most one new
 ## friend every NEW_FRIEND_GAP s while the guide runs; main.gd `_free_block`), all seven bring the "First steps done" card. With steps left, WHAT_NEXT s of free
-## driving bring the gold arrow to the nearest one that has a place, for WHAT_NEXT_SHOW s.
+## driving bring the gold arrow to the nearest one that has a place, for WHAT_NEXT_SHOW s, at most
+## WHAT_NEXT_MAX times a step and never again once driven up to (`what_next_ids`).
 ##
 ## **The end card** (any save): once `Ladder.final_won()` (the "Trzy mosty" win, `trzy_mosty` in
 ## [ladder]) and END_JOBS jobs done (wallet.gd `jobs_done`), shown once when nothing else is on:
@@ -59,7 +60,7 @@ extends Node
 ## --first10 scripts the beats' triggers for a headless replay with --autopilot (the car taken to
 ## the stand, RACE on the choice card, the call answered, the tape played, the cards
 ## closed), prints a `first10:` line per beat and `first10: OK` when each came by its window's end
-## (WINDOWS), and quits. --end-card shows the end card at once, --first-race has Halina roll up a
+## (WINDOWS), and quits. --end-card shows the end card at once, --first-race has Janusz roll up a
 ## second in (screenshots).
 
 const Ladder := preload("res://scripts/ladder.gd")
@@ -114,7 +115,7 @@ const LURE_LATEST := 90.0
 ## ends "skipped" and his call comes, tajny_klient.gd AFTER_WIN), not at LURE_LATEST.
 const PASS_NEAR := 30.0
 const PASS_FAR := 70.0
-## After Kebabulo's first NOT NOW (`later_choice`), Pani Halina's race offer starts rolling up this
+## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
 ## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
 ## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
 ## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
@@ -150,7 +151,7 @@ const BETA_COLOUR := Color("#ffd23f")
 static var CHOICE_AFTER: float = Pacer.num("first_steps", "choice_after")
 static var CHOICE_LATEST: float = Pacer.num("first_steps", "choice_latest")
 const CHOICE_LIFE := 30.0
-## The choice card waits for Pani Halina to stop behind the car (rivals.gd `call_first` with no
+## The choice card waits for Janusz z Paszatem to stop behind the car (rivals.gd `call_first` with no
 ## prompt) at most this long, then shows anyway.
 const CHOICE_HALINA_WAIT := 12.0
 ## Seconds of free driving, and since the last intro, before the next intro.
@@ -170,7 +171,14 @@ const FRIENDS_YIELD := 20.0
 ## "What next?": the gold arrow to the nearest step left after this much free driving, for so long.
 const WHAT_NEXT := 90.0
 const WHAT_NEXT_SHOW := 25.0
-## An intro that cannot be made now (Halina has no lane near, no ride request fits) is tried again
+## Help, not command (F 2026-12-10, "always randomly an arrow to Mirek's garage"): a step gets the
+## "what next?" arrow at most WHAT_NEXT_MAX times in the save (wallet.intro WHAT_NEXT_KEY + id),
+## and none again once the player has driven up to its place (seen it, chose not to go in). Before,
+## it came back every WHAT_NEXT s of free driving for good, and the garage, which ticks only when its
+## card opens at Mirek's, was most often the one step left with a place.
+const WHAT_NEXT_MAX := 2
+const WHAT_NEXT_KEY := "wn_"
+## An intro that cannot be made now (Janusz has no lane near, no ride request fits) is tried again
 ## after this many seconds, and given up after FIRE_TRIES tries (so the guide never stalls on it).
 const FIRE_RETRY := 2.0
 const FIRE_TRIES := 15
@@ -185,7 +193,7 @@ const REPLAY_DEADLINE := 770.0
 const HINT_S := 150.0
 const GARAGE_HINT_S := 90.0
 const HINT_COLOUR := Color("#ffd23f")
-## The choice card (step 3, F's playtest 2026-11-16: a hook, not three equal buttons): Pani Halina
+## The choice card (step 3, F's playtest 2026-11-16: a hook, not three equal buttons): Janusz z Paszatem
 ## flashes behind the car, her face on the left (`Portraits.badge`, her colour), the title, one taunt
 ## line with the route and the reward, and below three buttons one under the other: START RACE gold
 ## and taller (hud.gd `set_card_lead`), RIDES and FLY plain. The words are dialogue.json's
@@ -197,8 +205,8 @@ const CHOICE_CLOSE := 3
 const CHOICE_PICKS := [["race"], ["ride"], ["heli", "tape"], []]
 const CHOICE_COLOUR := Color("#ffd23f")
 ## Her badge on the card: the name Portraits looks the face up by, her colour (rivals.gd) and its size (pt).
-const CHOICE_WHO := "Pani Halina"
-const CHOICE_FACE := Color("#86d3b0")
+const CHOICE_WHO := "Janusz z Paszatem"
+const CHOICE_FACE := Color("#9ad84a")
 const CHOICE_FACE_PT := 72.0
 ## The end card: the jobs it needs, its words ([Polish, English]), its button ("POLISH|ENGLISH",
 ## hud.gd) and the repo's name (README's; as text, no link).
@@ -260,7 +268,7 @@ var opening := false
 ## The first-win path is on (Tajny klient's save, F 2026-12-07): the finger, the stand's arrow and
 ## its pinned short order, the lure; nothing else of the guide. `first_win_waits` holds the call.
 var first_win := false
-## The "what next?" card is owed (`later_choice`): Halina's choice card once, when calls may ring.
+## The "what next?" card is owed (`later_choice`): Janusz's choice card once, when calls may ring.
 var _later_due := false
 var _later_at := 0.0
 ## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
@@ -270,7 +278,7 @@ var _race_only := false
 var _tajny: Node
 ## The car came within PASS_NEAR m of the first stand (the first win's "passed").
 var _stand_near := false
-## --first-race: Halina rolls up this many seconds into the run, whatever the guide (screenshots,
+## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
 ## --end-card: the second the end card shows (the start's own cards and toasts are done by then).
@@ -305,7 +313,7 @@ var _free_for := 0.0
 ## The choice card is up (since `_choice_t`); the intros its pick asks for first (`want`).
 var _choice_up := false
 var _choice_t := 0.0
-## The choice beat asked Halina to roll up and the card waits for her to stop (since `_choice_wait_t`);
+## The choice beat asked Janusz to roll up and the card waits for her to stop (since `_choice_wait_t`);
 ## `_choice_halina`: she is behind the car for the card (START RACE starts her race at once).
 var _choice_pending := false
 var _choice_wait_t := 0.0
@@ -341,6 +349,8 @@ var _intro_next := false
 ## "What next?": free seconds counted, and the arrow is the one it showed.
 var _next_free := 0.0
 var _what_next := false
+## The step the "what next?" arrow is up for ("" for none).
+var _what_next_id := ""
 
 
 # --- the rules (static: check_first10.gd tests them without the map) ---------------------------
@@ -490,7 +500,7 @@ static func last_intro(done: Dictionary, ways := {}) -> float:
 	return last
 
 
-## An intro's own condition: Halina is not rolling up already; the tape after the helicopter; the
+## An intro's own condition: Janusz is not rolling up already; the tape after the helicopter; the
 ## garage after the first earnings.
 static func _intro_ready(id: String, f: Dictionary, done: Dictionary) -> bool:
 	match id:
@@ -640,7 +650,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				jobs.pin_first(_stand)
 	# First steps: what an existing save already shows ticks quietly, with no reward.
 	if wallet != null:
-		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder):
+		var bought: bool = not wallet.cars.is_empty() or not wallet.tune.is_empty() or bool(wallet.nitro)
+		for id in FirstSteps.from_wallet(wallet.jobs, wallet.ladder, bought):
 			_tick_step(id, true)
 		if wallet.has_signal("job_paid"):
 			wallet.job_paid.connect(_on_job_paid)
@@ -773,7 +784,7 @@ func _first_win_end(result: String) -> void:
 
 
 ## Kebabulo heard "not now" for the first time (tajny_klient.gd `on_later`, F 2026-12-07): the
-## "what next?" card instead, once per save: Pani Halina rolls up with RACE, RIDES, FLY or ✕
+## "what next?" card instead, once per save: Janusz z Paszatem rolls up with RACE, RIDES, FLY or ✕
 ## (`_pick`). Without the guide each pick is made at once (`_pick`), not queued as an intro.
 func later_choice() -> void:
 	if guide or fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
@@ -865,7 +876,7 @@ func tick() -> void:
 			_later_due = false
 		else:
 			_fire("choice")  # waits while calls may not ring (hud.gd `call_ok`): tried again next tick
-	# Halina's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
+	# Janusz's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
 	# its LATER_DELAY s took her slot: call_first and call_out refuse a PROMPT, so START RACE did nothing).
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
 			or (not guide and (_later_due or _choice_pending or _choice_up)))
@@ -882,6 +893,9 @@ func tick() -> void:
 	if _beta_up and t - _beta_t > BETA_LIFE:
 		_beta_pressed(1, "unanswered")
 	if hint_shown() and (t > hint_until or _hint_met(f)):
+		if _what_next and _hint_met(f) and wallet != null:
+			# Reached the place it pointed at: that step's "what next?" arrow is spent.
+			_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
 		hint_at = Vector3.INF
 		_what_next = false
 	_what_next_tick(f)
@@ -901,7 +915,7 @@ func tick() -> void:
 
 ## Kebabulo's call is due and not answered yet (tajny_klient.gd `holds_opening`: the opening's own
 ## hold of every other caller, at most HOLD_MAX s a session): the roadside offers wait for him too.
-## B20-8 (F 2026-12-08): right after the first delivery Pani Halina's RACE prompt came up by itself,
+## B20-8 (F 2026-12-08): right after the first delivery Janusz z Paszatem's RACE prompt came up by itself,
 ## before his call; the first win's hold had let go of the offers at the payout.
 func opening_unanswered() -> bool:
 	return _tajny != null and is_instance_valid(_tajny) and bool(_tajny.holds_opening())
@@ -934,7 +948,7 @@ var side_busy: Callable = func() -> bool: return false
 ## What the director knows now (see `decide`).
 func facts() -> Dictionary:
 	var air: bool = flying.is_valid() and bool(flying.call())
-	# PT-15: a ride request's card up counts (Halina won't roll up over it).
+	# PT-15: a ride request's card up counts (Janusz won't roll up over it).
 	# Everything that makes the moment not free, a job of the player's aside.
 	var other: bool = (jobs != null and jobs.ride_offered()) or (rivals != null and (rivals.busy() or rivals.first_waiting())) \
 			or (missions != null and missions.busy()) \
@@ -1117,7 +1131,7 @@ func _fire(id: String) -> void:
 			if hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
 				return
 			_race_only = not guide
-			# Halina rolls up first (no prompt: she stops behind the car, held, and says her line); the
+			# Janusz rolls up first (no prompt: she stops behind the car, held, and says her line); the
 			# card shows when she has stopped, after CHOICE_HALINA_WAIT s, or at once when she cannot.
 			if rivals != null and rivals.call_first(CHOICE_WHO, false):
 				_choice_pending = true
@@ -1127,7 +1141,7 @@ func _fire(id: String) -> void:
 				_choice_halina = false
 				_show_choice()
 		"race":
-			# Halina's flash is an offer: it waits like one (hud.gd `offer_ok`, F 2026-11-19).
+			# Janusz's flash is an offer: it waits like one (hud.gd `offer_ok`, F 2026-11-19).
 			if hud != null and not hud.offer_ok():
 				return
 			ok = rivals != null and rivals.call_first()
@@ -1321,7 +1335,7 @@ static func choice_words(km: float, race_only := false) -> Dictionary:
 
 
 ## The choice card's ✕ (its index after the buttons): CHOICE_CLOSE, or 1 on the racer's offer alone
-## (B20-7: after Kebabulo's "not now" one offer, Pani Halina's race, not a menu of four).
+## (B20-7: after Kebabulo's "not now" one offer, Janusz z Paszatem's race, not a menu of four).
 static func choice_close(race_only: bool) -> int:
 	return 1 if race_only else CHOICE_CLOSE
 
@@ -1351,7 +1365,7 @@ func _pick(index: int, why := "pressed") -> void:
 			raced = bool(rivals.first_start())
 		elif rivals.first_waiting():
 			rivals.first_decline()
-	# START RACE with no Halina behind the car (no lane to roll up on, or her roll-up given up before
+	# START RACE with no Janusz behind the car (no lane to roll up on, or her roll-up given up before
 	# the press): the arrow to her ring at once, so the button does something; the race intro still
 	# comes when she can roll up.
 	if index == 0 and not raced:
@@ -1373,7 +1387,7 @@ func _pick(index: int, why := "pressed") -> void:
 		wallet.save()
 
 
-## The arrow to Pani Halina's ring and its toast (START RACE with no Halina behind the car, or her
+## The arrow to Janusz z Paszatem's ring and its toast (START RACE with no Janusz behind the car, or her
 ## roll-up given up): the race is still there to start. Bug hunt 10 Dec A12: the arrow pointed at where
 ## she was driving at the press, with no ring there; now she is called out (rivals.gd `call_out`: held on
 ## a lane 120-280 m away, the race beacon's ring on her, the car in it starts the race) and the arrow
@@ -1385,13 +1399,13 @@ func _race_ring() -> void:
 		if q != Vector2.INF:
 			at = Vector3(q.x, map.ground_height(q.x, q.y) if map != null else 0.0, q.y)
 	if at == Vector3.INF:
-		print("first10: Halina could not be called out: no arrow")
+		print("first10: Janusz could not be called out: no arrow")
 		return
-	_hint(at, "HALINA", HINT_S)
+	_hint(at, "JANUSZ", HINT_S)
 	if hud != null:
 		var w: Array = FirstSteps.words("race_ring")
 		hud.toast(w[0], w[1])
-	print("first10: the arrow to Halina's ring")
+	print("first10: the arrow to Janusz's ring")
 
 
 ## Kuba's padel call held (`on`) or let go for the guide (trend_job.gd `hold_padel`).
@@ -1429,7 +1443,7 @@ func _show_all_card() -> void:
 
 
 ## "What next?": WHAT_NEXT s of free driving with steps left and no other arrow up, the gold arrow
-## to the nearest step left that has a place (a kebab stand, Pani Halina, Mirek's garage), for
+## to the nearest step left that has a place (a kebab stand, Janusz z Paszatem, Mirek's garage), for
 ## WHAT_NEXT_SHOW s. Not while the guide still has intros to make (they come sooner).
 func _what_next_tick(f: Dictionary) -> void:
 	_next_free = _next_free + TICK if f["free"] and not hint_shown() else 0.0
@@ -1442,21 +1456,36 @@ func _what_next_tick(f: Dictionary) -> void:
 	if left.is_empty():
 		return
 	var best := Vector3.INF
-	var word := ""
+	var best_id := ""
 	var here := car.global_position
-	for id in left:
+	for id in what_next_ids(left, wallet.intro):
 		var at := _step_at(id)
 		if at != Vector3.INF and (best == Vector3.INF or here.distance_to(at) < here.distance_to(best)):
 			best = at
-			word = {"kebab": "KEBAB", "race": "HALINA", "garage": "MIREK"}[id]
+			best_id = id
 	if best == Vector3.INF:
 		return
+	var word: String = {"kebab": "KEBAB", "race": "JANUSZ", "garage": "MIREK"}[best_id]
 	_hint(best, word, WHAT_NEXT_SHOW)
 	_what_next = true
+	_what_next_id = best_id
+	_keep(WHAT_NEXT_KEY + best_id, int(wallet.intro.get(WHAT_NEXT_KEY + best_id, 0)) + 1)
 	if hud != null:
 		var next_words: Array = FirstSteps.words("what_next")
 		hud.toast(next_words[0] % left.size(), next_words[1] % left.size())
-	print("first10: what next: %s, %d steps left" % [word, left.size()])
+	print("first10: what next: %s, %d steps left, shown %d/%d" % [word, left.size(),
+			int(wallet.intro[WHAT_NEXT_KEY + best_id]), WHAT_NEXT_MAX])
+
+
+## The steps of `left` the "what next?" arrow may still point at: it has a place (kebab, race,
+## garage) and was shown fewer than WHAT_NEXT_MAX times in the save (`intro`, wallet.gd). Pure:
+## check_first10.gd tests it.
+static func what_next_ids(left: Array[String], intro: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id in left:
+		if id in ["kebab", "race", "garage"] and int(intro.get(WHAT_NEXT_KEY + id, 0)) < WHAT_NEXT_MAX:
+			out.append(id)
+	return out
 
 
 ## Where step `id` can be done, for "what next?" (INF: nowhere to point at).
@@ -1469,7 +1498,7 @@ func _step_at(id: String) -> Vector3:
 					return jobs.stand_ring(i)
 		"race":
 			if rivals != null:
-				var p: Vector2 = rivals.rival_at("Pani Halina")
+				var p: Vector2 = rivals.rival_at("Janusz z Paszatem")
 				if p != Vector2.INF:
 					return Vector3(p.x, map.ground_height(p.x, p.y) if map != null else 0.0, p.y)
 		"garage":
@@ -1505,7 +1534,7 @@ func _hint_met(f: Dictionary) -> bool:
 			return f["tape"]
 		"POWIŚLE":
 			return f["powisle"]
-		"HALINA":
+		"JANUSZ":
 			return f["raced"]
 		"MIREK":
 			return garage != null and car != null and Vector2(car.global_position.x - garage.at.x, car.global_position.z - garage.at.z).length() < 30.0
@@ -1589,7 +1618,7 @@ func _on_card(_index: int) -> void:
 
 # --- the --first10 replay ----------------------------------------------------------------------
 
-## The replay's player: closes each result card after a moment, starts Halina's race from the choice card, answers
+## The replay's player: closes each result card after a moment, starts Janusz's race from the choice card, answers
 ## the first call (later ones ring on), plays the boulevard tape, then judges the run and quits.
 func _script(f: Dictionary) -> void:
 	# A car that left the numbers (NaN) fails the replay at once with what was going on, not
@@ -1623,7 +1652,7 @@ func _script(f: Dictionary) -> void:
 		# The race's result card is its own too: its OK, as the press above did when rivals.gd
 		# listened to every card.
 		if rivals != null and int(rivals.state) == 5 and rivals.has_method("card_pressed"):
-			# OK: not the NEXT rival's call-out, nor the lose card's REMATCH (the replay raced Halina
+			# OK: not the NEXT rival's call-out, nor the lose card's REMATCH (the replay raced Janusz
 			# again and every later intro slid two minutes, nightly of 2026-11-30).
 			var offered: bool = rivals.next_offered() or (rivals.has_method("rematch_offered") and rivals.rematch_offered())
 			rivals.card_pressed(1 if offered else 0)

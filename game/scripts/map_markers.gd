@@ -48,14 +48,15 @@ const ACTIVE_TARGET := "target:active"
 ## on the minimap; flying hides the questline badges on the minimap (the job places hide themselves
 ## in the air, jobs.gd); the full map shows the questline badges always (F 2026-11-17: the minimal
 ## map's dots with their names; full_map.gd draws them faint in focus); the "?"
-## marks are off the full map always (F 2026-11-08); the active target, the main line (its star
-## dims in focus, the drawing's business) and the police show everywhere; the rivals' layer is
+## marks are off the full map always (F 2026-11-08); the active target and the police show
+## everywhere; the main line's star too, but off the minimap in quest focus (the one offer model,
+## F 2026-12-10: during a job the minimap shows only the job; the full map keeps it, dimmed); the rivals' layer is
 ## kept for the one map list and drawn nowhere yet. UNKNOWN (2026-11-16, map_track.gd): the "?" of a
 ## First step not done whose place is not shown otherwise, group "unknown": on the full map only,
 ## in free driving and in the air (a tap tells a line and offers TRACK), never on the minimap.
 const RULES := {
 	Layer.TARGET: [true, true, true, true, true, true],
-	Layer.MAIN: [true, true, true, true, true, true],
+	Layer.MAIN: [true, false, true, true, true, true],
 	Layer.STORY: [true, false, false, true, true, true],
 	Layer.JOB: [true, false, true, true, false, true],
 	Layer.PLACE: [true, false, true, false, false, false],
@@ -125,6 +126,13 @@ func set_target(xz: Vector2, colour: Color) -> void:
 		remove(ACTIVE_TARGET)
 	else:
 		put(ACTIVE_TARGET, Layer.TARGET, xz, colour, 0, "target")
+
+
+## Where main.gd `_put_target` puts the active target's pin: none (INF) while the main line's
+## star stands for it, except in quest focus, where the minimap hides the star (RULES MAIN) and the
+## pin must show the destination (the first guided delivery, Codex review of the one offer PR 4).
+static func target_pin(xz: Vector2, star_stands: bool, focus: bool) -> Vector2:
+	return Vector2.INF if star_stands and not (focus and not shows(Layer.MAIN, View.MINIMAP, Context.QUEST)) else xz
 
 
 ## Where the active target is (INF: none).

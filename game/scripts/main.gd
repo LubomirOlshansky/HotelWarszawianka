@@ -189,6 +189,8 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+## Mirek's one call after the first earnings, to the garage's forecourt (mirek_call.gd, an activity of the kit).
+const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
 const Hints := preload("res://scripts/hints.gd")
@@ -392,7 +394,7 @@ var syrenki: Syrenki
 var cassettes: Cassettes
 ## Loop 3h slice 4 (first10.gd): the guide on a fresh save in a normal launch; --first10 runs it in
 ## a test run too and scripts its triggers (with --autopilot: the headless replay); --end-card
-## shows the end card at once (screenshots); --first-race has Halina roll up for the first race a
+## shows the end card at once (screenshots); --first-race has Janusz roll up for the first race a
 ## second in.
 var first10: First10
 ## First hour step 6: the hints in play (hints.gd), ticked five times a second by `_hints_frame`.
@@ -1694,14 +1696,14 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
@@ -2925,7 +2927,7 @@ func _build_first10() -> void:
 	first10.garage = garage
 	first10.cassettes = cassettes
 	first10.flying = func() -> bool: return flying
-	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Halina's card over a chapter)
+	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Janusz's card over a chapter)
 	first10.open_quests = func() -> void:  # the beta card's SEE QUESTS (2026-11-17)
 		(func() -> void:
 			quests_flag = true
@@ -2948,10 +2950,8 @@ func _build_first10() -> void:
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
-	garage.wallet = wallet
-	garage.hud = hud
-	garage.dialogue = dialogue
-	garage.car = car
+	garage.wallet = wallet; garage.hud = hud
+	garage.dialogue = dialogue; garage.car = car
 	garage.map = map
 	garage.graph = graph
 	garage.log_on = flags.garage_log
@@ -2974,6 +2974,7 @@ func _build_garage(world: Node3D) -> void:
 	if flags.garage_parts:
 		garage.start_tab = "parts"
 	garage.setup(world)
+	_join(MirekCall.new(garage), world)  # Mirek phones once after the first earnings (the one offer slot)
 	if flags.upgrades_flag != "":
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
@@ -3578,6 +3579,8 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "ride/job/trend job busy"
 	if activities.busy():
 		return activities.busy_tag() + " busy"
+	if not player and tracking.order_on(quest_pin):  # F's playtest 2026-12-10: no race offer on the way to an order
+		return "a taken order is on its way"
 	if flying or car.in_water:
 		return "in the air or in water"
 	return ""
@@ -4136,7 +4139,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.tape = tape
 		tape.probe = func() -> Array:
 			return [_vehicle_position(), (heli.speed() if flying else car.vel.length()) * 3.6, flying,
-					title != null or _phone_bench or (fotka != null and fotka.is_open())]
+					title != null or _phone_bench or (fotka != null and fotka.is_open()) or bool(hud.quest_on.call())]  # no KASETA during a job
 		hud.context_pressed.connect(tape.on_context)
 	fotka = Fotka.new()
 	fotka.name = "Fotka"
@@ -4809,7 +4812,7 @@ func _restore_track() -> void:
 
 ## The place or request that does First step `id` ({} for none), from the list's entries by group:
 ## the nearest of a group with places, a request as it is; the race calls out the easiest rival
-## still to beat (Pani Halina first).
+## still to beat (Janusz z Paszatem first).
 func _step_entry(id: String, by_group: Dictionary, here: Vector2) -> Dictionary:
 	var group := {"kebab": "kebab", "ride": "ride", "rescue": "call", "garage": "garage"}.get(id, "") as String
 	if group != "":
@@ -4875,7 +4878,7 @@ func _quest_entries() -> Array:
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var nxt: int = rivals.ladder.next_rung()
-		# Pani Halina (rung 0) comes to the player in the guided first race, so she is listed only
+		# Janusz z Paszatem (rung 0) comes to the player in the guided first race, so she is listed only
 		# once that race is behind them.
 		if nxt < Ladder.FINAL and rivals.ladder.is_open(nxt) and (nxt > 0 or str(rivals.first_result) != ""):
 			var who := str(Ladder.RUNGS[nxt]["rival"])
@@ -4894,9 +4897,8 @@ func _quest_entries() -> Array:
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
 	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
-	if garage != null and garage.at != Vector3.INF:
-		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
-				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
+	if garage != null and not garage.quest_entry().is_empty():
+		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
 		out.append(Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie · ratunek z helikoptera",
 				"Rescue call · by helicopter", Vector2.INF, Lines.HELI_COLOUR, "call"))
@@ -5061,13 +5063,13 @@ func _call_rival_out(rung: int) -> void:
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
-	if (jobs != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
+	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
 		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return activities.player_block(_quest_running(), missions)
+	return [] if activities == null else activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5397,13 +5399,13 @@ func _stuck_offer_frame() -> void:
 	var want: bool = not flying and not flags.autopilot and _bench_ghost == null and title == null \
 			and not car.in_water and car.stalled >= Car.STALL_TIME \
 			and not (fotka != null and fotka.is_open())
-	_stuck_offer.frame(want, car, missions.ringing(), frame)
+	_stuck_offer.frame(want, car, frame)
 
 
 ## The context button's press (hud.context_pressed): the stuck offer's tow is the game's own.
 func _on_context_pressed(owner: String) -> void:
 	if owner == "unstuck":
-		_stuck_offer.pressed(missions.ringing())
+		_stuck_offer.pressed()
 		_unstuck()
 
 
@@ -6246,7 +6248,7 @@ func _put_target(xz: Vector2, colour: Color, main: bool) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and _main_live()
-	hud.markers.set_target(Vector2.INF if main else xz, colour)
+	hud.markers.set_target(hud.markers.target_pin(xz, main, hud.quest_focus), colour)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6256,6 +6258,7 @@ func _main_line_tick(dt: float) -> void:
 	if _main_t > 0.0 or hud == null:
 		return
 	_main_t = MainLine.STEP_EVERY
+	if activities != null: activities.inbox()  # an expired missed call leaves the inbox and the phone's badge (Codex review of PR 5)
 	var f := {"guide": _guide_on(), "target": _main_target, "target_main": _main_target != Vector2.INF}
 	if first10 != null and first10.hint_shown():
 		f["guide_at"] = Vector2(first10.hint_at.x, first10.hint_at.z)
@@ -6335,10 +6338,12 @@ func _show_target() -> void:
 			if moved != Vector2.INF:
 				quest_pin["at"] = moved
 				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z))):
+		# F's playtest 2026-12-10: a car place picked in the helicopter (the phone's GŁODNO order) is
+		# shown in the air too and is reached only on the ground (`pin_shows`, `pin_reached`).
+		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
-		elif Lines.shows(int(quest_pin["line"]), flying):
+		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
 			if cassette:

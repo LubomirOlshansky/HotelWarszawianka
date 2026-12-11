@@ -32,10 +32,12 @@ signal painted(id: String)
 signal upgraded(id: String)
 
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
 const Upgrades := preload("res://scripts/upgrades.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 ## The workshop's forecourt (map metres): the middle of the apron in front of the open door, in
 ## mirek.gd's frame (WM_O, WM_A) at u -6, v 14 (checked by check_garage.gd), ~14 m off Grzybowska's
@@ -173,10 +175,12 @@ func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
 	if hud != null:
-		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, 0, "garage")
+		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH, "garage")
 	apply_saved()
 	apply_car()
 	_refresh(true)
+	if dialogue != null and "garage_ad" in dialogue:
+		dialogue.garage_ad = can_buy  # the host's ad for Mirek's (a method: safe once the garage is freed)
 	print("garage: %s at %.0f, %.0f (%s); paint %s, %d owned%s" % [NAME[0], at.x, at.z, STREET,
 			current(), owned().size() + 1, ", told" if _shown else ", not told yet"])
 
@@ -290,6 +294,34 @@ func shop_state() -> Dictionary:
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
 
 
+## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
+func can_buy() -> bool:
+	return not best_buy().is_empty()
+
+
+## The garage's row in QUESTS and the pin CO TERAZ?'s garage suggestion puts (main.gd `_quest_entries`,
+## phone.gd `_next`): {} before setup.
+func quest_entry() -> Dictionary:
+	if at == Vector3.INF:
+		return {}
+	return Lines.entry("garage", "garage", Lines.Line.CAR, NAME[0], NAME[1], Vector2(at.x, at.z), GARAGE_COLOUR)
+
+
+## The first thing in the shop's order (Upgrades.ORDER) the wallet pays for now, else the first paint
+## (PAINTS): its name [pl, en]; [] when nothing is affordable or the garage is not shown yet (CO TERAZ?'s
+## garage suggestion, phone.gd).
+func best_buy() -> Array:
+	if not _shown or wallet == null:
+		return []
+	for id: String in Upgrades.ORDER:
+		if item_rule_now(id) == "buy":
+			return Upgrades.find(id).get("name", ["", ""])
+	for p: Dictionary in PAINTS:
+		if rule_now(str(p["id"])) == "buy":
+			return p["name"]
+	return []
+
+
 ## What a tap on shop item `id` would do now (upgrades.gd `rule`).
 func item_rule_now(id: String) -> String:
 	return Upgrades.rule(id, int(wallet.zl) if wallet != null else 0, shop_state())
@@ -373,6 +405,10 @@ func is_open() -> bool:
 	return _open
 
 
+## Mirek's one call says where (mirek_call.gd, joined beside the garage): no first-earnings toast then.
+var call_tells := false
+
+
 ## The rule says the player has earned something (the first time: a toast saying where). The
 ## diamond on the maps does not wait for it (F 2026-11-24: always on the map; put in `setup`).
 func _refresh(quiet := false) -> void:
@@ -380,7 +416,7 @@ func _refresh(quiet := false) -> void:
 	if on == _shown:
 		return
 	_shown = on
-	if on and not quiet and not force and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
+	if on and not quiet and not force and not call_tells and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
 		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",

@@ -1,4 +1,4 @@
-# ADR-0037: Real brands stay bake-side; the game knows chains only by parody id from one catalogue
+# ADR-0038: Real brands stay bake-side; the game knows chains only by parody id from one catalogue
 
 - Status: proposed (lands with #1494)
 - Date: 2026-12-10

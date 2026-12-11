@@ -14,7 +14,7 @@ extends RefCounted
 ## always show so the player learns where things live):
 ##   steps       FIRST STEPS, until all seven are done (first_steps.gd): each step,
 ##               done ones ticked at the bottom, with the place or request that does it;
-##   story       HISTORIA · STORY (plan v3, story PR 4): "Doba w Warszawie", the six chapters in
+##   story       HISTORIA · STORY (plan v3, story PR 4): "Doba w Warszawie", the seven chapters in
 ##               order (story_arc.gd `rows`), each with its friend, its hour, ✓ gold or ✓ silver
 ##               once done, the next one marked; its buttons are the questline's own (SHOW ON
 ##               MAP, PHONE), so a chapter starts here as it does from QUESTLINES. Only when

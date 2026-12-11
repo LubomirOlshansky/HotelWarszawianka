@@ -67,6 +67,15 @@ extends "res://scripts/activity.gd"
 ## Flags (PR 3b): `:night` (after hours at any hour), `:skins` (the lobby opens on YOUR CHAIR),
 ## --chairs=invite (the office's pong game counted at the join, the invite after 2 s).
 ##
+## The story's chapter (F 2026-12-10: the chair race joins the story after padel, THE TAPCZAN stays a
+## side quest; story_arc.json "chairs"): the activity describes its own questline (`story_def`, joined by
+## story_quests.gd `add_own`). Aga from IT phones (`_call_card`, `_offer_card`), the run drives to the
+## staff door first (`_drive`: the kit's target, the HUD's ✕ drops it), then the visit as by the pill.
+## Meeting her at the door (`meet`) or the pill is the visit straight away. The chapter is done when a
+## race of the visit is finished (SILVER; a win or after hours' gold medal: GOLD, `_bank_chapter`), and
+## Zenek's goodbye hands off to the next chapter (`_bye_done`: the city back, then GRAJ / PÓŹNIEJ). A DEV
+## or flag race (`_plain`) is never the chapter. Words: dialogue.json `chair_story`.
+##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
 ## the invite's countdown (a few compares a frame until it is sent).
 
@@ -97,6 +106,11 @@ const RUNGS := ["staz", "etat", "zarzad"]
 ## The way in from Łucka (centrum.json's roads: the 4.5 m service spur and drive), for the probe's rays.
 const DRIVE_IN: Array[Vector2] = [Vector2(-2684.6, 253.0), Vector2(-2685.4, 247.8), Vector2(-2689.0, 239.0),
 		Vector2(-2693.0, 235.2), Vector2(-2700.0, 236.4), RING]
+## The story chapter's id (story_arc.json) and how long its handoff card waits (s).
+const STORY_ID := "chairs"
+const HANDOFF_LIFE := 30.0
+## The story run's drive ends this close to the ring (m), slowed below STOP_KMH.
+const ARRIVE_R := 16.0
 ## A visit played by the decent script (--chairs=door:bot, lobby:bot): its presses' delays (s).
 const AUTO_PRESS := 1.0
 ## PR 3b: the invite's wait in s of free driving (pacing.json `chairs`), the quest row's id and its NEW mark.
@@ -145,6 +159,11 @@ var _await_pill := 0.0
 ## PR 3b: this visit's race is after hours; the invite's countdown (-1 none yet; it runs while free).
 var _after := false
 var _invite_t := -1.0
+## The story run's first stage: driving to the staff door (the call taken); a DEV or flag race (never
+## the chapter); the chapter that follows on the handoff card ("" none).
+var _drive := false
+var _plain := false
+var _handoff := ""
 
 
 func install(ctx: GameCtx) -> bool:
@@ -157,6 +176,7 @@ func install(ctx: GameCtx) -> bool:
 	colour = UiKit.GOLD
 	dark = UiKit.CARD_SOLID
 	rescue_calls = RescueCalls.HOLD
+	default_result = Result.NONE  # the chapter is done only by a finished race (`_bank_chapter`)
 	log_on = bool(ctx.flags.chairs_log) if "chairs_log" in ctx.flags else false
 	autopilot = ctx.flags.autopilot
 	vehicle = ctx.vehicle
@@ -245,9 +265,7 @@ func setup(world: Node3D) -> void:
 	lobby.skin_picked.connect(func(id: String) -> void:
 		if wallet != null and id in skins_open(wallet):
 			wallet.call("keep_set", "chair_skin", id))
-	lobby.bye_done.connect(func() -> void:
-		if phase == Phase.RUN:
-			finish())
+	lobby.bye_done.connect(_bye_done)
 	hud.context_pressed.connect(func(who: String) -> void:
 		if who == PILL and phase == Phase.IDLE:
 			hud.hide_pill()
@@ -295,6 +313,7 @@ func _ask_in() -> void:
 	else:
 		var blocker: String = start_blocker.call()
 		if blocker == "":
+			_plain = true
 			start()
 			return
 		_pending_start = START_WAIT
@@ -320,6 +339,7 @@ func _show_request_toast() -> void:
 ## Let the director start the race on the first free tick, then forget an old request.
 func _idle_tick(dt: float) -> void:
 	if _flag_start_pending and not _airborne() and start_blocker.call() == "":
+		_plain = true
 		start()
 		return
 	if _visit_pending and not _airborne() and start_blocker.call() == "":
@@ -335,6 +355,7 @@ func _idle_tick(dt: float) -> void:
 			_log("queued start expired")
 		elif not _airborne() and start_blocker.call() == "":
 			_log("queued start ready")
+			_plain = true
 			start()
 			return
 	if _request_toast != "":
@@ -345,6 +366,41 @@ func _begin() -> void:
 	_flag_start_pending = false
 	_pending_start = 0.0
 	_request_toast = ""
+	if not _visit and not _plain:
+		_drive_to_door()
+		return
+	_go_in()
+
+
+## The story's call taken: the drive to the staff door, with the kit's target and the ✕.
+func _drive_to_door() -> void:
+	_drive = true
+	if wallet != null and not invited(wallet):
+		wallet.call("keep_set", "chair_invited", 1)
+		_put_mark()
+	set_target(RING)
+	status(Lang.pick(str(_sw("name")[0]), str(_sw("name")[1])), "", "", _sw("drive"), 0.0)
+	_log("story: driving to the staff door")
+
+
+## The story run at the door: slowed within ARRIVE_R of the ring, on the ground, the visit begins.
+func _run_tick(_dt: float) -> void:
+	if not _drive or not vehicle.is_valid():
+		return
+	var v: Array = vehicle.call()
+	var p: Vector3 = v[0]
+	if bool(v[2]) or float(v[1]) > STOP_KMH or Vector2(p.x, p.z).distance_to(RING) > ARRIVE_R:
+		return
+	_drive = false
+	hide_status()
+	clear_target()
+	_visit = true
+	_log("story: at the staff door")
+	_go_in()
+
+
+## Into the floor: the HUD and the car away, the city off, then the lobby (a visit) or the race.
+func _go_in() -> void:
 	if hud.pill_shown(PILL):
 		hud.hide_pill()
 	if _mark != null:
@@ -457,23 +513,31 @@ func _on_closed() -> void:
 
 
 func _ended() -> void:
+	_back_to_city()
+	_visit = false
+	_drive = false
+	_plain = false
+	_handoff = ""
+	_auto_t = -1.0
+	_log("out: the city drawn again")
+
+
+## The floor left: the race and the lobby down, the city, the HUD and the car back (twice is harmless).
+func _back_to_city() -> void:
 	if race_view.inside:
 		race_view.leave()
 	if lobby != null:
 		lobby.hide_all()
-	_visit = false
-	_auto_t = -1.0
 	if _city_drawn.is_valid():
 		_city_drawn.call(true)
 	hud.visible = _hud_was
 	if _car_body != null:
 		_car_body.process_mode = Node.PROCESS_MODE_INHERIT
-	_log("out: the city drawn again")
 
 
-## The match has its own ✕ (the HUD's is hidden with the HUD).
+## The match has its own ✕ (the HUD's is hidden with the HUD); the story's drive to the door has the HUD's.
 func _can_abort() -> bool:
-	return false
+	return _drive
 
 
 func stop_spot() -> Vector3:
@@ -816,10 +880,7 @@ func _visit_finished(r: Dictionary) -> void:
 	var zl := int(pay["base"]) + int(pay["bonus"]) + int(pay["league"])
 	var respect := int(pay["respect"])
 	var before := _zl()
-	if zl > 0 or respect > 0:
-		wallet.call("pay", zl, respect, "chair_gp")
-	elif wallet.has_method("save"):
-		wallet.call("save")
+	_bank_chapter(done, Result.GOLD if won else Result.SILVER, zl, respect)
 	var rows: Array = []
 	if _slot >= 0 and done:
 		rows.append(["slip_base", int(pay["base"])])
@@ -1069,7 +1130,8 @@ func _after_finished(r: Dictionary) -> void:
 		respect += int(mp[1])
 	if got > had:
 		wallet.call("keep_set", "chair_medal_" + _picked, got)
-		wallet.call("pay", zl, respect, "chair_gp")
+	_bank_chapter(lap < INF, Result.GOLD if got >= MEDALS else Result.SILVER, zl, respect)
+	if got > had:
 		var rw := Sim.ui("slip_respect")
 		lines.append(Lang.pick(str(rw[0]), str(rw[1])) % respect)
 	else:
@@ -1121,3 +1183,79 @@ static func facts_of(w: Node) -> Dictionary:
 			"ah": ah, "medals": medals_of(w),
 			"skins": [skins_open(w).size(), ((Sim.table().get("skins", {}) as Dictionary).get("order", []) as Array).size()],
 			"new": intro is Dictionary and (intro as Dictionary).has(QuestBook.NEW_KEY + ROW_ID)}
+
+
+# --- the story chapter (F 2026-12-10) ------------------------------------------------------------
+
+## The chapter's words, dialogue.json `chair_story` by tag ([pl, en]; ["", ""] without the talk).
+func _sw(t: String) -> Array:
+	var l: Array = dialogue.call("line", "chair_story", t, true) if dialogue != null and dialogue.has_method("line") else []
+	return [str(l[0]), str(l[1])] if l.size() >= 2 else ["", ""]
+
+
+## The questline (story_quests.gd `add_own`): Aga from IT, met at the staff door, any hour.
+func story_def() -> Dictionary:
+	var nm := _sw("name")
+	return {"id": STORY_ID, "pl": str(nm[0]), "en": str(nm[1]), "who": _sw("who"),
+			"hello": _sw("hello"), "closed": ["", ""], "blurb": _sw("blurb"),
+			"at": RING, "colour": colour, "hours": Vector2(-1.0, -1.0), "days": [],
+			"call": ring, "meet": meet, "busy": busy, "idle": idle}
+
+
+func _call_card() -> Dictionary:
+	var who := _sw("who")
+	return {"who": Lang.pick(str(who[0]), str(who[1])), "about": _sw("call")}
+
+
+func _offer_card() -> Dictionary:
+	return {"title": _sw("name"), "body": _sw("offer")}
+
+
+## Met at the door (the story's walk-up): the visit at once, as the pill.
+func meet() -> bool:
+	if phase != Phase.IDLE:
+		return false
+	enter()
+	return phase == Phase.RUN
+
+
+## A DEV or flag race is never the chapter.
+func _invite() -> Array:
+	return [] if _plain else super()
+
+
+## A race of the story's visit is over: the chapter's result (`best`, never lowered) banked with its pay
+## in one save when `finished`; otherwise only the pay (or the keep's counts) saved.
+func _bank_chapter(finished: bool, best: Result, zl: int, respect: int) -> void:
+	var chapter := finished and run_story != ""
+	if chapter and result != Result.GOLD:
+		result = best
+	var paid := zl > 0 or respect > 0
+	pay_and_bank(zl, respect, "chair_gp", paid, chapter)
+	if not paid and wallet != null and wallet.has_method("save"):
+		wallet.call("save")
+
+
+## Zenek's goodbye is over: the run ends, or (a chapter just done, a next one owed) the city comes back
+## with the handoff card: GRAJ starts the next chapter, PÓŹNIEJ (or the card left) lets its friend phone.
+func _bye_done() -> void:
+	if phase != Phase.RUN:
+		return
+	_handoff = handoff_id() if result != Result.NONE else ""
+	if _handoff == "":
+		finish()
+		return
+	_back_to_city()
+	var line := handoff_line(_handoff)
+	show_card(_sw("name"), [str(line[0]), str(line[1])], handoff_buttons(_handoff), HANDOFF_LIFE)
+	_log("story: handoff to %s" % _handoff)
+
+
+func _card_pressed(index: int) -> void:
+	if _handoff != "":
+		hand_off(_handoff, index == 0)
+
+
+func _card_expired() -> void:
+	if _handoff != "":
+		hand_off(_handoff, false)

@@ -119,8 +119,13 @@ MAP = os.path.join(ROOT, "game", "map")
 # Commerce layer (living-city phase 2, 2026-12-10, tools/bake_street_pois.py --commerce from
 # Geofabrik's extract, appended after every older poi): pois 7527 (+2474: shop 392, food 1434,
 # money 453, fuel 12, locker 183; 229 of the 282 convenience shops gain a chain id). Before: 5053.
+# Deck tram crossings (2026-12-10, PR #1472, road_smooth.drop_deck_crossings): the paved crossings,
+# median noses and nose kerbs that road_smooth had laid on roads and footways under the Poniatowski
+# and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
+# kerbs 9500 are recorded. Before: 129 / 46 / 9512.
 EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572}
+            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572,
+            "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km

@@ -6,10 +6,9 @@ extends RefCounted
 ## goes when the car leaves the spot, takes to the air or is towed. The pinned car's own turn-out
 ## and tow (car.gd) still come first: this is for what they miss.
 ##
-## PT-60 (2026-11-23): a rescue call waits on the button until it is pressed (no time limit) and
-## ranks above the tow (hud.gd PILL_RANK), so a stalled car with a call ringing never got the
-## offer. A stalled car comes first here: the tow takes the button from a ringing call, and the
-## call's WEZWANIE is put back when the offer goes or is pressed. The ranks stay as they are.
+## PT-60 (2026-11-23): a rescue call waited on the button and a stalled car never got the offer. Since
+## the one offer slot (F 2026-12-10, PR 2) the rescue call rings in the call card like every call and
+## the button holds actions only, so the tow never has to give a call's button back.
 ##
 ## Out of main.gd (architecture plan, task D): main.gd decides whether the offer is wanted (it
 ## knows the helicopter, the title, Fotka and the bench) and calls `frame` once a frame and
@@ -28,14 +27,14 @@ func _init(h: CanvasLayer) -> void:
 	hud = h
 
 
-## Once a frame: `want` is main.gd's test (stalled long enough, on the ground, nothing parked it);
-## `ringing` is the rescue line's call waiting on the button (missions.gd `ringing`).
-func frame(want: bool, car: Car, ringing: bool, frame_no: int) -> void:
+## Once a frame: `want` is main.gd's test (stalled long enough, on the ground, nothing parked it). A
+## ringing rescue call is in the call card now, not on the button, so it changes nothing here
+## (one offer slot, F 2026-12-10).
+func frame(want: bool, car: Car, frame_no: int) -> void:
 	if car.stalled < Car.STALL_TIME:
 		_noted = false
 	var up: bool = hud.pill_shown("unstuck")
-	var over_call: bool = want and not up and ringing and hud.pill_shown("call")
-	if want and not up and (hud.pill_free_for("unstuck") or over_call):
+	if want and not up and hud.pill_free_for("unstuck"):
 		hud.show_pill("POMOC DROGOWA", "tow truck", "unstuck")
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Utknąłeś? {a}: pomoc drogowa."), Gamepad.fmt("Stuck? {a}: tow truck."))
@@ -43,7 +42,7 @@ func frame(want: bool, car: Car, ringing: bool, frame_no: int) -> void:
 			hud.toast("Utknąłeś? Stuknij POMOC DROGOWA.", "Stuck? Tap TOW TRUCK.")
 		print("stuck offer: %.0f s trying at %.1f, %.1f, frame %d" % [car.stalled, car.global_position.x, car.global_position.z, frame_no])
 	elif not want and up:
-		_give_back(ringing)
+		hud.hide_pill()
 	elif want and not up and not _noted and car.stalled >= Car.STALL_TIME + 5.0:
 		# The offer is due and the button is held by something else: say so in the log.
 		_noted = true
@@ -52,12 +51,5 @@ func frame(want: bool, car: Car, ringing: bool, frame_no: int) -> void:
 
 
 ## The button's tap on POMOC DROGOWA (main.gd tows after it).
-func pressed(ringing: bool) -> void:
-	_give_back(ringing)
-
-
-## The offer goes; a call still ringing gets its button back.
-func _give_back(ringing: bool) -> void:
+func pressed() -> void:
 	hud.hide_pill()
-	if ringing:
-		hud.show_pill("WEZWANIE", "rescue call")

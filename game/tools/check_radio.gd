@@ -483,6 +483,38 @@ func _check_mlask(problems: Array[String]) -> void:
 	var after := t.said.filter(func(x: String) -> bool: return mlask.has(x)).size()
 	if after < 5 or after > 30:
 		problems.append("after chapter 1, %d of 60 host lines are mlask ones (want about a quarter)" % after)
+	# One offer slot PR 6: Mirek's ad (`garage` lines) only while garage_ad says an upgrade is affordable.
+	d.story_heard = Callable()
+	var ads := {}
+	for l: Array in d.lines.get("radio_host", []):
+		if d.notes(l).get("only", "") == "garage":
+			ads[str(l[0])] = true
+	if ads.size() < 2:
+		problems.append("radio_host has %d garage ad lines (want 2+)" % ads.size())
+	var can_buy := [false]
+	d.garage_ad = func() -> bool: return can_buy[0]
+	t.stations = {"nocna_fm": 0, "mordor_fm": 3}
+	t.station = 3
+	can_buy[0] = true
+	t.said.clear()
+	for k in 60:
+		d._speak("radio_host")
+	if t.said.any(func(x: String) -> bool: return ads.has(x)):
+		problems.append("Mirek's ad on air on another station than KEBAB FM")
+	t.station = 0
+	can_buy[0] = false
+	t.said.clear()
+	for k in 60:
+		d._speak("radio_host")
+	if t.said.any(func(x: String) -> bool: return ads.has(x)):
+		problems.append("Mirek's ad on air with nothing affordable at the garage")
+	t.said.clear()
+	can_buy[0] = true
+	for k in 60:
+		d._speak("radio_host")
+	var ad_n := t.said.filter(func(x: String) -> bool: return ads.has(x)).size()
+	if ad_n < 4 or ad_n > 25:
+		problems.append("with an upgrade affordable, %d of 60 host lines are Mirek's ad (want about a fifth)" % ad_n)
 	d.free()
 	t.free()
 

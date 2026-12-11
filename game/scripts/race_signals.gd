@@ -6,7 +6,7 @@ extends RefCounted
 ## mistake. They are read from what the traffic driver does (traffic.gd's Driver: `accel_now`,
 ## `held_up`, `wrong_t`, its way on, its sideways move), so a light never lies about the car, and
 ## how early, how often and whether at all is the rival's own (ladder.gd `indicate`, `flash`):
-## Halina indicates three seconds ahead, Mike late, Seba never; Seba flashes at once, Halina and
+## Janusz indicates three seconds ahead, Mike late, Seba never; Seba flashes at once, Janusz and
 ## Słoik never. Nothing here changes how the car drives.
 ##
 ## `tick` is pure (a State, the driver, the lane graph: check_race_signals.gd plays it without a
