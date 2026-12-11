@@ -46,6 +46,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const DT := 1.0 / 60.0
 const BUBBLE := 90
+## The people of the night with a portrait (game/art/portraits/<name>.png).
+const FACES := ["Stas", "Artur", "Edik", "Vika", "Tima"]
 const SCENES := ["board", "leg", "arrive", "pump", "liquidation", "rugpull", "after", "leave", "drop", "abort",
 		"door", "door_table", "door_question", "door_smoke", "door_pity", "door_bitok", "door_seed", "door_chart",
 		"lift", "order", "flavour_stas", "flavour_tima", "flavour_master", "strength_low", "strength_mid",
@@ -136,6 +138,13 @@ func _check_lines(data: Dictionary, digest: PackedStringArray) -> void:
 	if jars.size() != 6 or ids.size() != 6 or not ids.has(Lounge.LEGEND):
 		problems.append("jars: %d (%d ids), want six and the %s legend" % [jars.size(), ids.size(), Lounge.LEGEND])
 	digest.append("%d lines, %d jars" % [n, jars.size()])
+	# PR 3 (2026-12-11): the night's people speak with their own Codex portrait, never the
+	# initial-on-a-disc fallback or another caller's face file.
+	for who: String in FACES:
+		if not Portraits.has_face(who):
+			problems.append("faces: %s speaks in the night but has no portrait" % who)
+		elif Portraits.key(who) != who.to_lower():
+			problems.append("faces: %s resolves to '%s.png'" % [who, Portraits.key(who)])
 
 
 func _line_ok(group: String, l: Array, banned: Array) -> void:
