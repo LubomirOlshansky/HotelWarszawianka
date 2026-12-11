@@ -1,0 +1,3 @@
+## Backlog
+- fixed: the Kruczkowskiego viaduct houses took two rejected Claude passes and one accepted Gemini run; the cause was the process (inline remodel inside a reel task, reuse of the gate-tower parts by analogy, two Street View frames, nearest kit window, checked only at reel distance, code-only review), so the model-from-photos skill now requires one dedicated builder run per model, no reuse by analogy, a minimum reference pack, close-up side-by-side iteration and a written builder brief (template in reference.md §6e)
+- found: no like-for-like test yet of Claude against Gemini on the same brief and pack (the one case is confounded: Gemini's brief already held F's two rounds of corrections)
