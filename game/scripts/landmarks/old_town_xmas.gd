@@ -25,7 +25,7 @@ const XM_RIM_H := 0.5
 const XM_ICE_IN := 5.1
 const XM_RINK_R := 15.0
 const XM_BOARD_H := 1.1
-const XM_ICE := Color("#e4ebf0")
+const XM_ICE := Color("#b9cad6")
 const XM_BOARD := Color("#f2f3f4")
 const XM_PANEL := Color("#2d63b0")
 ## The canopy: the mast stands in the pond beside the Syrenka, the strings run from its crown to

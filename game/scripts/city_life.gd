@@ -319,7 +319,7 @@ const SKATERS := [
 ## anticlockwise as rinks go, the hours, how near the view must be. Each skater: [ring radius (m),
 ## m/s, phase, weave (m), winter coat]. On while the decorations are (always until seasons S0).
 const RINK_C := Vector2(-806.5, -1745.5)
-const RINK_HOURS := [[10.0, 22.0]]
+const RINK_HOURS := [[10.0, 24.0]]
 const RINK_R := 220.0
 ## The ice's top over the square's highest paving (old_town_xmas.gd _xm_ground + the ice's 0.08).
 const RINK_ICE := 0.14

@@ -1184,7 +1184,7 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	} else if (mode == M_ICE) {
 		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
 		// mirrored in it, the skates' scratches as long pale streaks that wander round, a darker
-		// wet sheen between; the snow never settles on it (fragment), the lamps glint at night.
+		// wet sheen between (the promo snow skips it: a swept rink), coloured pools at night.
 		if (wall) {
 			return col;
 		}
@@ -1194,14 +1194,18 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		float scratch = smoothstep(0.62, 0.9, value_noise(vec2(q.x * 0.35, q.y * 9.0)));
 		float wet = value_noise(wp.xz * 0.6 + 4.2);
 		vec3 sky = srgb_to_linear(sky_colour);
-		vec3 ice = mix(col * vec3(0.86, 0.92, 1.0), sky * 1.2, 0.38 + 0.2 * wet);
-		ice = mix(ice, vec3(0.95, 0.97, 1.0), scratch * 0.55);
+		vec3 ice = mix(col * vec3(0.72, 0.84, 1.0), sky, 0.22 + 0.16 * wet) * 0.8;
+		ice = mix(ice, vec3(0.9, 0.94, 1.0), scratch * 0.5);
 		// at night the rink's floodlights throw slow coloured pools on it (F 12 Dec photo:
 		// violet, blue, green, pink)
-		float hue = value_noise(wp.xz * 0.09 + 3.0);
-		vec3 tint = 0.5 + 0.5 * cos(6.2832 * (hue * 1.6 + vec3(0.0, 0.33, 0.67)));
-		float pool = smoothstep(0.45, 0.75, value_noise(wp.xz * 0.15 + vec2(TIME * 0.03, 0.0)));
-		glow = ice * 0.18 * lights_on + tint * pool * 0.9 * lights_on;
+		// round spots, one in about half of the 4.5 m cells, each its own colour, drifting slowly
+		vec2 sp = wp.xz + vec2(TIME * 0.25, TIME * 0.1);
+		vec2 cell = floor(sp / 4.5);
+		float pick = hash12(cell + 11.3);
+		vec2 centre = (cell + 0.25 + 0.5 * vec2(hash12(cell + 2.1), hash12(cell + 5.7))) * 4.5;
+		float pool = step(0.5, pick) * (1.0 - smoothstep(0.9, 1.6, length(sp - centre)));
+		vec3 tint = 0.5 + 0.5 * cos(6.2832 * (pick * 2.0 + vec3(0.0, 0.33, 0.67)));
+		glow = ice * 0.18 * lights_on + tint * pool * 0.45 * lights_on * lights_on;
 		return ice;
 	} else if (mode == M_GLASS) {
 		return wall ? glass_wall(col, uv.x, uv.y, top, 1.5, 4.0, 0.34, glow) : col;
