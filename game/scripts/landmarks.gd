@@ -2112,8 +2112,11 @@ func _init(builder, map_data: Dictionary) -> void:
 		var card: Array = INFO.get(s["key"], [s["key"], "", ""])
 		if s.has("gone"):
 			card = [s["key"], "", ""]  # a barge OSM still maps that is gone (river.gd BARGE_GONE): its id kept, no card
-		info.append({"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
-				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]})
+		var entry := {"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
+				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
+		if s.has("gone"):
+			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
+		info.append(entry)
 
 
 ## True when a LoD2 building or an OpenStreetMap outline centred at p is replaced.
