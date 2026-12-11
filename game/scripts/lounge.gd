@@ -100,6 +100,20 @@ const GOLD := Color("#e2bf7a")
 const TAP_R := 1.4
 ## The room's own warm light at night (`warm`).
 const INNER_GLOW := 0.5
+## Bitok po 200 (F 2026-12-11): floor fans by the tables, [room-local foot, yaw the wind blows
+## toward (0 = +Z)]; within FAN_R m in front of one, a puff is pushed FAN_PUSH m/s² along it
+## (`fan_push`), so the smoke bends away from the tables.
+const FANS := [[Vector3(-6.4, 0, -2.6), 0.9], [Vector3(-3.6, 0, -2.6), -0.9], [Vector3(-0.8, 0, -2.6), 0.9],
+		[Vector3(2.0, 0, -2.6), -0.9], [Vector3(4.0, 0, -2.6), 0.9], [Vector3(6.8, 0, -2.6), -0.9],
+		[Vector3(-3.0, 0, 1.6), 1.9], [Vector3(3.4, 0, 2.8), -2.2]]
+const FAN_R := 2.2
+const FAN_PUSH := 0.9
+const FAN_H := 1.25
+## The farthest a pushed puff can be from a fan's foot (FAN_R along, the cone's widest across).
+const FAN_REACH2 := FAN_R * FAN_R + (0.6 + 0.35 * FAN_R) * (0.6 + 0.35 * FAN_R)
+## Tima's table (the arbitrage team's booth) and Vika's ring light on the balcony.
+const TIMA_TABLE := Vector3(-5.0, 0, -3.9)
+const RING_LIGHT := TERRACE + Vector3(3.0, 0, -1.4)
 
 ## The mini-game: the friends' pins on the sweet/cool chart.
 const EDIK_PIN := Vector2(3.5, 1.5)
@@ -319,6 +333,30 @@ static func best_jars(jars: Array, s: int) -> Array:
 	return best
 
 
+## The fans' feet and wind directions in the plane, worked out once from FANS (`fan_push`).
+static var _fan_at: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(f[0].x, f[0].z)))
+static var _fan_dir: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(sin(float(f[1])), cos(float(f[1])))))
+
+
+## A floor fan's push on a puff at `p` (room-local), m/s² (zero outside every fan's cone). Out of
+## the fans' height band at once; per fan a squared-distance reject before the cone test.
+static func fan_push(p: Vector3) -> Vector3:
+	if absf(p.y - FAN_H) > 0.9:
+		return Vector3.ZERO
+	var q := Vector2(p.x, p.z)
+	var out := Vector2.ZERO
+	for i in _fan_at.size():
+		var d := q - _fan_at[i]
+		if d.length_squared() > FAN_REACH2:
+			continue
+		var dir := _fan_dir[i]
+		var along := d.dot(dir)
+		if along <= 0.0 or along > FAN_R or (d - dir * along).length() > 0.6 + along * 0.35:
+			continue
+		out += dir * FAN_PUSH * (1.0 - along / FAN_R)
+	return Vector3(out.x, 0.0, out.y)
+
+
 ## The jar the car's flavour vote puts in the bowl first.
 static func first_jar(flavour: String) -> String:
 	return {"stas": "likwidacja", "tima": "chomik"}.get(flavour, "stablecoin")
@@ -411,6 +449,15 @@ static func room_mesh() -> ArrayMesh:
 	for p: Vector3 in [Vector3(-hx + 0.9, 0, -hz + 0.9), Vector3(-2.2, 0, -hz + 0.8), Vector3(3.0, 0, -hz + 0.8),
 			Vector3(hx - 0.9, 0, -0.6), Vector3(-3.6, 0, 3.6), Vector3(-hx + 0.9, 0, 0.0)]:
 		_olive(st, p, rng)
+	# Bitok po 200 (F 2026-12-11): the floor fans, Tima's laptop table, the BITOK PO 200 lightbox.
+	for f: Array in FANS:
+		_fan(st, f[0], float(f[1]))
+	_laptop(st, TIMA_TABLE + Vector3(-0.35, 0.61, 0.25), 0.3)
+	_laptop(st, TIMA_TABLE + Vector3(0.4, 0.61, 0.2), -0.4)
+	Models.box(st, Vector3(-hx + 0.3, 3.15, 3.0), Vector3(0.12, 0.62, 2.6), Color("#101012"), Models.FIXED)
+	Models.box(st, Vector3(-hx + 0.37, 3.15, 3.0), Vector3(0.02, 0.5, 2.46), Color("#f2b33a"), Models.LIT_SIGN)
+	var lsp := 2.2 / float(PixelFont.width("BITOK PO 200"))
+	PixelFont.add_quads(st, "BITOK PO 200", Vector3(-hx + 0.385, 3.15 + lsp * float(PixelFont.ROWS) * 0.5, 3.0 + 1.1), Vector3(0, 0, -1), Vector3(0, -1, 0), lsp, Color("#1a1208"), Models.FIXED)
 	# The terrace door at the window wall's right end, lit warm, its sign.
 	Models.box(st, Vector3(hx - 1.3, 1.25, -hz + 0.06), Vector3(1.4, 2.5, 0.06), Color("#ffd89a"), Models.LIT_SIGN)
 	Models.box(st, Vector3(hx - 1.3, 2.62, -hz + 0.09), Vector3(1.0, 0.14, 0.03), TEAL, Models.LIT_SIGN)
@@ -418,6 +465,48 @@ static func room_mesh() -> ArrayMesh:
 	_lobby(st, rng)
 	_cabin(st)
 	return warm(st.commit(), INNER_GLOW)
+
+
+## A floor fan: a round black base, a chrome pole, the head (a grey grille, a dark hub) turned to
+## blow toward `yaw` (0 = +Z).
+static func _fan(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	var head := at + Vector3(0, FAN_H, 0)
+	Club._leaf(st, at + Vector3(0, 0.02, 0), b, Vector3(0.4, 0.04, 0.4), Color("#141416"))
+	Club._leaf(st, at + Vector3(0, FAN_H * 0.5, 0), b, Vector3(0.04, FAN_H, 0.04), Color("#c9ccd1"))
+	# The grille's ring (eight bars round), the blades' disc behind it, the hub and the motor.
+	for k in 8:
+		var a := TAU * k / 8.0
+		Club._leaf(st, head + b * Vector3(cos(a) * 0.27, sin(a) * 0.27, 0.0), b * Basis(Vector3.FORWARD, a + PI * 0.5),
+				Vector3(0.22, 0.04, 0.06), Color("#d4d7dc"))
+	Club._leaf(st, head - b * Vector3(0, 0, 0.02), b, Vector3(0.42, 0.42, 0.02), Color("#5c6066"))
+	Club._leaf(st, head + b * Vector3(0, 0, 0.04), b, Vector3(0.12, 0.12, 0.04), Color("#1d1d20"))
+	Club._leaf(st, head - b * Vector3(0, 0, 0.12), b, Vector3(0.18, 0.18, 0.14), Color("#2a2a2e"))
+
+
+## An open laptop on a table: the base, the lid with its cold screen glow (the arbitrage
+## team's spreadsheet), turned by `yaw`.
+static func _laptop(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	Club._leaf(st, at + Vector3(0, 0.01, 0), b, Vector3(0.42, 0.02, 0.3), Color("#b9bcc2"))
+	var lid := b * Basis(Vector3.RIGHT, -0.25)
+	Club._leaf(st, at + b * Vector3(0, 0.15, -0.16), lid, Vector3(0.42, 0.28, 0.015), Color("#b9bcc2"))
+	Club._leaf(st, at + b * Vector3(0, 0.15, -0.145), lid, Vector3(0.36, 0.23, 0.01), Color("#9fe0ff"), Models.LIT_SIGN)
+
+
+## Vika's ring light on its tripod (the balcony): three legs, a pole, the white ring as twelve
+## lit segments, a phone in the middle.
+static func _ring_light(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	for k in 3:
+		var a := TAU * k / 3.0
+		Club._leaf(st, at + Vector3(cos(a) * 0.22, 0.42, sin(a) * 0.22), Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.3), Vector3(0.03, 0.86, 0.03), Color("#141416"))
+	Club._leaf(st, at + Vector3(0, 1.2, 0), b, Vector3(0.03, 0.8, 0.03), Color("#141416"))
+	var c := at + Vector3(0, 1.72, 0)
+	for k in 12:
+		var a := TAU * k / 12.0
+		Models.box(st, c + b * Vector3(cos(a) * 0.24, sin(a) * 0.24, 0), Vector3(0.11, 0.11, 0.03), Color("#fff6ea"), Models.LIT_SIGN)
+	Club._leaf(st, c, b, Vector3(0.08, 0.15, 0.01), Color("#141416"))
 
 
 ## The room's warm light at night: every plain part (FIXED) turned into a "hero" part lit from
@@ -642,6 +731,8 @@ static func _terrace(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 			Club._leaf(st, c + Vector3(cos(a), 0, sin(a)) * 0.28 + Vector3(0, 0.7, 0), b, Vector3(0.66, 0.5, 0.08), Color("#8a5a32"))
 	for p: Vector3 in [o + Vector3(-hx + 0.9, 0, -hz + 0.9), o + Vector3(hx - 0.9, 0, -hz + 0.9), o + Vector3(hx - 0.9, 0, 1.0)]:
 		_olive(st, p, rng)
+	# Vika's ring light, turned to her seat (the UGC balcony).
+	_ring_light(st, RING_LIGHT, atan2(4.2 - 3.0, -2.4 + 1.4))
 	# The garlands: posts at the front corners, bulbs swinging low to the curtain wall.
 	for pole: Vector3 in [o + Vector3(-hx + 0.4, 0, hz - 0.4), o + Vector3(hx - 0.4, 0, hz - 0.4)]:
 		Models.box(st, pole + Vector3(0, 1.7, 0), Vector3(0.08, 3.4, 0.08), Color("#2a2a30"), Models.FIXED)
@@ -1821,6 +1912,8 @@ func _smoke_tick(dt: float) -> void:
 		_pp[i] += _pv[i] * dt
 		_pv[i] *= 1.0 - 0.6 * dt
 		_pv[i].y += 0.05 * dt
+		if area == "sala":
+			_pv[i] += fan_push(_pp[i]) * dt
 		var s := lerpf(_psize[i].x, _psize[i].y, sqrt(t))
 		var a := _palpha[i] * minf(1.0, t * 6.0) * (1.0 - t)
 		if t >= 1.0:
