@@ -11,6 +11,7 @@ extends SceneTree
 const Story := preload("res://scripts/story_quests.gd")
 const Main := preload("res://scripts/main.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Activity := preload("res://scripts/activity.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
@@ -173,7 +174,7 @@ func _initialize() -> void:
 	jumped[0] = -1.0
 	car[0] = Vector3(12, 0, 0)
 	s.step()
-	_expect("jump: closed, still WCHODZĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0].begins_with("WCHODZĘ"))
+	_expect("jump: closed, still BIORĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0] == Activity.OFFER_BUTTONS[0])
 	_expect("jump: the hello says the hour and the skip", Story._later_words(s.defs[0])[1] == "At 7:00? Say yes and the clock skips ahead.")
 	hud.card_pressed.emit(0)
 	_expect("jump: WCHODZĘ jumps the clock and starts it", met[0] == 3 and absf(jumped[0] - 7.05) < 0.001)

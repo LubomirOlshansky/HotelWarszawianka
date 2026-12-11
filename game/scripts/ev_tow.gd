@@ -90,8 +90,6 @@ const TIP_RESPECT := 10
 const QUICK := 150.0
 const BONUS := 60
 const RESULT_LIFE := 10.0
-## The offer card's buttons (the story's call and the ordinary one).
-const TOW_BUTTONS := ["LECĘ!|ON MY WAY", "NIE TERAZ|NOT NOW"]
 ## The story result's handoff card waits this long for GRAJ / PÓŹNIEJ (then PÓŹNIEJ), as padel's does.
 const HANDOFF_LIFE := 30.0
 ## The stranded cars: the first after FIRST_STRAND s, the next GAP_STRAND s after one clears.
@@ -689,9 +687,9 @@ func _offer_card() -> Dictionary:
 	# without that line the ordinary call below, which names the street and the place too).
 	var said: Array = dialogue.line("ev_tow", "story_offer", true) if story and dialogue != null else []
 	if said.size() >= 2:
-		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER, "buttons": TOW_BUTTONS,
+		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 				"body": [str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)]}
-	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER, "buttons": TOW_BUTTONS,
+	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 			"body": ["„Siema! Słuchaj, mam sprawę… Moje %s stanęło na %s. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy %s? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”" % [NAME, street, place],
 			"\"Hey! Listen, I need a favour… My %s died on %s. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by %s? Coffee's on me. Two. Charging takes ages anyway.\"" % [NAME, street_en, place]]}
 

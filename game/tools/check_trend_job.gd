@@ -935,7 +935,7 @@ func _c_request() -> void:
 			and director.may_start(other) and not tj.idle() and not tj.has_target(), "a request: OFFER, no stage, not busy, nobody on, the director lets another start, not idle, no target")
 	_ok(hud.side and hud.card_is(tj) and hud.card == "NA CZASIE · DUBAJSKA" and hud.card_en == "On trend · DUBAJSKA", "the card beside the road, its own, titled")
 	_ok(hud.body == "Biuro z Ronda Daszyńskiego chce trend, zanim minie. Dowóz w 6 min." and hud.body_en == "Rondo Daszyńskiego wants it before it's over. 6 min to deliver.", "the request's words")
-	_ok(hud.button_words == PackedStringArray(["ACCEPT", "SKIP"]) and hud.accent == PINK and hud.face == "", "the buttons, the pink, no face")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.accent == PINK and hud.face == "", "the one answer's buttons (BIORĘ / NIE TERAZ), the pink, no face")
 	var o: Dictionary = tj.order
 	_ok(int(o["slot"]) == 0 and str(o["word"]) == "DUBAJSKA" and int(o["day"]) == 2, "the order: slot 0, DUBAJSKA, day 2")
 	_ok(not a.is_empty() and _near(o["ring"], _kerb_ring(a)), "the order's ring is the kerb's point 2 m off its centre at the graph's height")
@@ -1476,7 +1476,7 @@ func _g_deska() -> void:
 	_ok(hud.card == "%s: „BRAKUJE CZWARTEGO!”" % who.to_upper() and hud.card_en == "%s: \"We need a fourth!\"" % who, "the friend's card title")
 	_ok(_one_of("„Halo? Gramy na Desce w padla, a <c> ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”", INJURED, hud.body) \
 			and _one_of("\"Hello? We're playing padel at DESKA, but <c> has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"", INJURED, hud.body_en), "the friend's words name the injured and 8 minutes")
-	_ok(hud.button_words == PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TODAY"]) and hud.face == face, "the buttons, the same face")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == face, "the buttons, the same face")
 	_press(1)
 	_ok(_idle(), "NIE DZIŚ: idle")
 	var c0 := calls.closed
@@ -1970,7 +1970,7 @@ func _i_dzemini() -> void:
 	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 KEBABULO DZWONI" and hud.card_en == "Kebabulo is calling" and tj.phase == Activity.Phase.OFFER, "Kebabulo's call is a request card")
 	_ok(hud.body == "„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”" \
 			and hud.body_en == "\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\"", "the call's words")
-	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Kebabulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == "Kebabulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
 	_press(1)
 	# Not when quiet (unforced), nor with no kerb by the shop (forced).
 	tj.quiet = true
@@ -2222,7 +2222,7 @@ func _j_kawa() -> void:
 	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Zuzia's call at noon, 300 m from the dock")
 	var txt: Array = CoffeeRun.call_text()
 	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 ZUZIA DZWONI" and hud.card == txt[0] and hud.card_en == "Zuzia is calling" and hud.body == txt[1] and hud.body_en == txt[2], "the call card: Zuzia's text")
-	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Zuzia" and hud.accent == BROWN and is_equal_approx(tj._kawa_at, tj._played + 1500.0), "the buttons, her face, brown, the next call 1500 s away")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == "Zuzia" and hud.accent == BROWN and is_equal_approx(tj._kawa_at, tj._played + 1500.0), "the buttons, her face, brown, the next call 1500 s away")
 	var c0 := calls.closed
 	_press(0)
 	_ok(_in_stage(Trend.Stage.DELIVER) and _sub() == "dock" and _near(tj.target_position(), _terrain(DOCK)) and tj.target_colour() == BROWN, "JADĘ: the dock leg, the dock at the terrain height, the brown target")

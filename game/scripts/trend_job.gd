@@ -737,8 +737,7 @@ func offer(i: int) -> bool:
 	colour = COLOUR
 	_asked = {"title": ["NA CZASIE · %s" % order["word"], "On trend · %s" % st["word"]],
 			"body": ["Biuro z Ronda Daszyńskiego chce trend, zanim minie. Dowóz w 6 min.",
-			"Rondo Daszyńskiego wants it before it's over. 6 min to deliver."],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Rondo Daszyńskiego wants it before it's over. 6 min to deliver."]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -773,8 +772,7 @@ func offer_drop() -> bool:
 	colour = DROP_COLOUR
 	_asked = {"title": ["LIMITKA · PISTACJA", "Limited drop · PISTACJA"],
 			"body": ["Dropu jest tylko do 18:30. Znajomy chce pudełko, zanim się roztopi. Dowóz w 5 min.",
-			"A friend wants a box before it melts. The drop ends at 18:30. 5 min to deliver."],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"A friend wants a box before it melts. The drop ends at 18:30. 5 min to deliver."]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -810,8 +808,7 @@ func offer_czwarty() -> bool:
 	colour = CZ_COLOUR
 	_asked = {"title": ["CZWARTY · " + venue.to_upper(), "Fourth player · " + venue],
 			"body": ["Grają we trzech. Zabierz %s spod %s i dowieź na kort w 7 min." % [order["customer"], order["from"]],
-			"Three players are waiting. Fetch %s from %s and bring them to the court in 7 min." % [order["customer"], order["from"]]],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Three players are waiting. Fetch %s from %s and bring them to the court in 7 min." % [order["customer"], order["from"]]]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -903,7 +900,7 @@ func _deski_offer() -> Dictionary:
 	return {"title": ["%s: „BRAKUJE CZWARTEGO!”" % who.to_upper(), "%s: \"We need a fourth!\"" % who],
 			"body": ["„Halo? Gramy na Desce w padla, a %s ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”" % hurt,
 			"\"Hello? We're playing padel at DESKA, but %s has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"" % hurt],
-			"buttons": PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TODAY"]), "face": _deski_face(who)}
+			"face": _deski_face(who)}
 
 
 # --- "Mlask": Kebabulo's review (G5) ----------------------------------------------------------
@@ -1197,8 +1194,7 @@ func offer_mlask(force_here := false) -> bool:
 	colour = ML_COLOUR
 	_asked = {"title": ["MLASK · KEBABULO", "Smack · Kebabulo"],
 			"body": ["Siema, tu Kebabulo! %s, nowe miejsce. Weź mi coś, tylko ma być ciepłe." % order["word"],
-			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]]}
 	if kebab:
 		var menu: Dictionary = KebabStand.stand_of(ML_STAND)
 		var wish := Vector2i(_rng.randi() % maxi(1, (menu.get("dishes", []) as Array).size()),
@@ -1461,7 +1457,7 @@ func offer_dzemini(force := false) -> bool:
 	_asked = {"title": ["📞 KEBABULO DZWONI", "Kebabulo is calling"],
 			"body": ["„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”",
 			"\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\""],
-			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": "Kebabulo"}
+			"face": "Kebabulo"}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -2099,7 +2095,7 @@ func offer_kawa_call(force := false) -> bool:
 	colour = CoffeeRun.COLOUR
 	var txt := CoffeeRun.call_text()
 	_asked = {"title": [str(txt[0]), "%s is calling" % CoffeeRun.CALLER], "body": [str(txt[1]), str(txt[2])],
-			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": CoffeeRun.CALLER}
+			"face": CoffeeRun.CALLER}
 	_offer()
 	hud.ticker_out()
 	if log_on:

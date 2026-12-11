@@ -11,8 +11,8 @@ extends SceneTree
 ##      hold through the director; Spacer's `calls_off`, the guide's
 ##      `held`), the HUD's call gate, `ring_in`, `call_in`;
 ##   C. the ring: the WEZWANIE pill, the toast (with a pad too), waiting with no time limit;
-##   D. the call card: its words, the distance and the compass, the hospital, the time; ACCEPT,
-##      SKIP (the next call at once), LATER (the countdown at 90 s); refused while held;
+##   D. the call card: its words, the distance and the compass, the hospital, the time; the one
+##      answer BIORĘ / NIE TERAZ (the countdown at 90 s); refused while held;
 ##   E. under way by car: the pickup's beacon, the status line and every hint, holding still in
 ##      the ring, the person's line, the drop-off, the pay, the score and the card;
 ##   F. by helicopter: a roof only it reaches, the too-high and off-the-ring hints, the stop spot;
@@ -645,7 +645,7 @@ func _offer_facts() -> void:
 	_expect(hud.pill == "" and hud.pills_hidden > 0, "D the pill goes with the card")
 	_expect(hud.card.begins_with("WEZWANIE 1 · RATUNEK NA ULICY"), "D call 1 is a street rescue: %s" % hud.card)
 	_expect(hud.card_en == "Call 1 · street rescue", "D its English title: %s" % hud.card_en)
-	_expect(hud.button_words == PackedStringArray(["ACCEPT", "SKIP", "LATER"]), "D ACCEPT / SKIP / LATER: %s" % str(hud.button_words))
+	_expect(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "D the one answer BIORĘ / NIE TERAZ: %s" % str(hud.button_words))
 	_expect(hud.accent == AMBER, "D the card in the pickup's amber")
 	_expect(hud.body.contains("Ranny rowerzysta:") and hud.body.contains("Szpital: Szpital Testowy"),
 			"D the body: the cyclist and the nearest adults' hospital: %s" % hud.body)
@@ -654,13 +654,15 @@ func _offer_facts() -> void:
 	_expect(not m.has_target() and not _pickup().visible, "D no target, no beacon on the card")
 	var first := hud.body
 	hud.press(1)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "" and is_equal_approx(m.call_in(), 90.0),
+			"D NIE TERAZ: closed, the next call in 90 s: %d %.1f" % [int(m.state), m.call_in()])
+	m.offer(2)
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 2 and hud.card.begins_with("WEZWANIE 2 · RATUNEK NA DACHU"),
-			"D SKIP: call 2 at once, a roof: %s" % hud.card)
+			"D call 2, a roof: %s" % hud.card)
 	_expect(hud.body.contains("Paw uciekł z Łazienek") and hud.body.contains("Zamek Ujazdowski"),
 			"D call 2 is the peacock (a roof call within its reach while it waits): %s" % hud.body)
-	hud.press(2)
-	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "" and is_equal_approx(m.call_in(), 90.0),
-			"D LATER: closed, the next call in 90 s: %d %.1f" % [int(m.state), m.call_in()])
+	hud.press(1)
+	_expect(int(m.state) == Missions.State.CLOSED, "D NIE TERAZ again")
 	_hold(true)
 	m.offer(3)
 	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "D no offer while held")
@@ -926,29 +928,32 @@ func _keys() -> void:
 	_key_m()
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 1, "J M while counting down: the next call's card")
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "J K on a card: SKIP")
+	_expect(int(m.state) == Missions.State.CLOSED, "J K on a card: NIE TERAZ (the one answer)")
 	_key_m()
-	_expect(int(m.state) == Missions.State.PICKUP, "J M on a card: ACCEPT")
+	var n: int = m.number
+	_expect(int(m.state) == Missions.State.OFFER, "J M with no card up: the next call's card")
+	_key_m()
+	_expect(int(m.state) == Missions.State.PICKUP, "J M on a card: BIORĘ")
 	m.secondary()
 	_key_m()
 	_expect(int(m.state) == Missions.State.PICKUP, "J the keys do nothing under way")
 	hud.abort_pressed.emit()
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 3, "J K on a failure's card: NEXT CALL")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 1, "J K on a failure's card: NEXT CALL")
 	_hold(true)
 	_key_m()
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 3, "J the keys do nothing while held")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 1, "J the keys do nothing while held")
 	_hold(false)
-	hud.press(2)
+	hud.press(1)
 	_ticks(90.5)
-	_expect(int(m.state) == Missions.State.RINGING, "J 90 s after LATER the next call rings")
+	_expect(int(m.state) == Missions.State.RINGING, "J 90 s after NIE TERAZ the next call rings")
 	var keyed := hud.key_presses
 	_key_m()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 4, "J M while ringing: the call's card")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 2, "J M while ringing: the call's card")
 	_expect(hud.key_presses == keyed + 1, "J M on the ringing call goes the way a tap does (hud.press_card: counted as answered)")
 	hud.pad_mode = true
-	hud.press(2)
+	hud.press(1)
 	m.ring_in(0.05)
 	_ticks(0.2)
 	_expect(int(m.state) == Missions.State.RINGING and hud.card.begins_with("📞 DYSPOZYTOR 112"), "J with a pad the call rings in the call card (A answers it): %s" % hud.card)

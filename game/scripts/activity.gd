@@ -73,7 +73,9 @@ const AUTO_CARD := 2.5
 ## A call that waits (`call_waits`) says so again at least this often (s): a mark older than this is gone
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
-const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The one answer to every offer (the one offer model, F 2026-12-10): the same two words on every
+## offer card, the same keys (M / K, the pad's A / X). An activity does not give its own.
+const OFFER_BUTTONS := ["BIORĘ|TAKE", "NIE TERAZ|NOT NOW"]
 ## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
 ## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
 ## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words
@@ -1130,12 +1132,19 @@ func grounded() -> Array:
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
 func primary() -> bool:
-	return false
+	return _press_own(0)
 
 
 ## The K key (the pad's X): the second button of a card of its own, as `primary`.
 func secondary() -> bool:
-	return false
+	return _press_own(1)
+
+
+## The one answer (ADR-0037): M / K on this activity's own call or offer card press its BIORĘ / NIE TERAZ
+## (ODBIERZ / the no on a call) as a tap would, for every activity of the kit (Codex review of PR 6).
+## A card of the run stays the subclass's to key.
+func _press_own(index: int) -> bool:
+	return (phase == Phase.RING or phase == Phase.OFFER) and hud != null and hud.card_is(self) and hud.press_card(index)
 
 
 ## The activity drives the autopilot's car itself this frame (main.gd `_autopilot`, a test run):

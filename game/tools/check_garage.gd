@@ -27,6 +27,7 @@ const EggBook := preload("res://scripts/egg_book.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
 		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
@@ -235,10 +236,18 @@ func _check_call() -> void:
 	_expect("best buy: nothing with 0 zł", g.best_buy().is_empty(), true)
 	w.zl = 5000
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
-	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand.
+	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
+	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
 	_expect("quest entry: none before setup", g.quest_entry().is_empty(), true)
+	var d := Dialogue.new()
+	g.dialogue = d
 	g.setup(world)
 	_expect("quest entry: Mirek's row and pin once set up (CO TERAZ?, QUESTS)", str(g.quest_entry().get("id", "")) == "garage" and g.quest_entry()["at"] == Garage.SPOT, true)
+	_expect("radio ad: setup wires dialogue.garage_ad", d.garage_ad.is_valid(), true)
+	_expect("radio ad: on with an upgrade affordable", d.garage_ad.is_valid() and bool(d.garage_ad.call()), true)
+	w.zl = 0
+	_expect("radio ad: off when broke", d.garage_ad.is_valid() and bool(d.garage_ad.call()), false)
+	d.free()
 	m.free()
 	g.free()
 	w.free()

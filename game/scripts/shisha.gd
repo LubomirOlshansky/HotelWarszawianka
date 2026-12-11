@@ -462,8 +462,7 @@ func _call_card() -> Dictionary:
 func _offer_card() -> Dictionary:
 	return {"title": ["📞 IVAN", FRIEND], "face": FRIEND,
 			"body": ["„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
-					"\"Hey! Shisha tonight? Pick me up at 19. Dzielnica, we'll grab Bogdan from the court too. Calm, this time.\""],
-			"buttons": ["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]}
+					"\"Hey! Shisha tonight? Pick me up at 19. Dzielnica, we'll grab Bogdan from the court too. Calm, this time.\""]}
 
 
 func _refused(timed_out: bool) -> void:

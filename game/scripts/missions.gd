@@ -194,7 +194,7 @@ func offer(n: int) -> void:
 	var where := _where(_mission["pos"])
 	hud.show_card("WEZWANIE %d · %s" % [n, TITLES_PL[_mission["kind"]]],
 			"%s\nOd ciebie: %s · Szpital: %s · czas %s" % [_mission["text_pl"], where[0], _mission["hospital"]["name"], _clock(limit)],
-			PackedStringArray(["ACCEPT", "SKIP", "LATER"]), PICKUP_COLOUR, false,
+			PackedStringArray(OFFER_BUTTONS), PICKUP_COLOUR, false,
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
@@ -437,8 +437,8 @@ func takes_abort() -> bool:
 	return has_target()
 
 
-## Card buttons: an offer is ACCEPT / SKIP / LATER, a success NEXT CALL / FREE ROAM,
-## a failure TRY AGAIN / NEXT CALL / FREE ROAM.
+## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
+## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
 	if state == State.RINGING:
 		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
@@ -455,8 +455,6 @@ func _on_card(index: int) -> void:
 	if state == State.OFFER:
 		if index == 0:
 			accept()
-		elif index == 1:
-			offer(number + 1)
 		else:
 			close()
 	elif state == State.RESULT:

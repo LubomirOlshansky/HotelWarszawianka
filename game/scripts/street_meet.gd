@@ -1530,8 +1530,7 @@ func _call_card() -> Dictionary:
 func _offer_card() -> Dictionary:
 	return {"title": ["📞 DAREK", FRIEND], "face": "Darek",
 			"body": ["„Siema! Dziś spot %s na Placu Defilad. Lena kręci bączki, Tadek przywiózł Skajlajnera. Wpadasz? Tylko cicho, bo psy też czytają internet.”" % CLUB,
-					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB],
-			"buttons": ["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]}
+					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
 
 
 func _refused(timed_out: bool) -> void:

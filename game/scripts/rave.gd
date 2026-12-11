@@ -1073,7 +1073,7 @@ func _offer_card() -> Dictionary:
 		pl = "„Siema! Lekti robi dziś sekretny rave. Ja wiem, jak tam trafić. Zgarniesz mnie spod bloku na %s? Hasło? Trzeba było słuchać MORDOR FM…”" % street
 		en = "\"Hey! Lekti's throwing a secret rave tonight. I know how to get there. Pick me up from my block on %s? The password? You should've listened to MORDOR FM…\"" % street_en
 	_log("offer: Mati on %s at %d,%d" % [street_en, roundi(pickup["at"].x), roundi(pickup["at"].z)])
-	return {"title": ["📞 MATI", FRIEND], "face": FRIEND, "body": [pl, en], "buttons": ["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]}
+	return {"title": ["📞 MATI", FRIEND], "face": FRIEND, "body": [pl, en]}
 
 
 func _refused(timed_out: bool) -> void:

@@ -1006,7 +1006,7 @@ func _p_offer() -> void:
 	_ok(_hud.body == "Bagażnik mieści 5. 8 zł za sztukę, +40 zł za komplet w 6 min.", "offer body")
 	_ok(_hud.body_en == "The boot holds 5. 8 zł each, +40 zł for all of them within 6 min.", "offer body, English")
 	_ok(_hud.buttons == 2 and _hud.accent == RoundupJob.COLOUR and _hud.low and _hud.card_is(_ru), "two buttons, colour, low, its own")
-	_ok(_hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "the offer's buttons in order: %s" % [_hud.button_words])
+	_ok(_hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "the offer's buttons in order: %s" % [_hud.button_words])
 	_ok(not _pj.shown.back(), "the rings hide at the offer")
 	_ok(_calls._held() and _calls.closed == 1, "rescue calls paused and closed once")
 	_ok(_hud.pills_hidden == pills + 1 and _hud.challenges_hidden == challenges + 1, "pill and challenge taken down once")
