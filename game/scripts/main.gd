@@ -4139,7 +4139,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.tape = tape
 		tape.probe = func() -> Array:
 			return [_vehicle_position(), (heli.speed() if flying else car.vel.length()) * 3.6, flying,
-					title != null or _phone_bench or (fotka != null and fotka.is_open())]
+					title != null or _phone_bench or (fotka != null and fotka.is_open()) or bool(hud.quest_on.call())]  # no KASETA during a job
 		hud.context_pressed.connect(tape.on_context)
 	fotka = Fotka.new()
 	fotka.name = "Fotka"
@@ -6249,7 +6249,7 @@ func _put_target(xz: Vector2, colour: Color, main: bool) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and _main_live()
-	hud.markers.set_target(Vector2.INF if main else xz, colour)
+	hud.markers.set_target(hud.markers.target_pin(xz, main, hud.quest_focus), colour)
 	_main_target = xz if main else Vector2.INF
 
 
