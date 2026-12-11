@@ -27,6 +27,7 @@ const M_GLASS := 12.0     # curtain wall with mullions (Varso)
 const M_SKIN := 13.0      # a tower's own skin; fraction = style / 16 (S_*, building.gdshader skin())
 const M_GOTHIC := 14.0    # brick Gothic: buttresses and pointed lancets (the Cathedral, the Barbican)
 const M_PANE := 15.0      # one real pane of a modelled block: fraction = its number; lit by chance at night
+const M_ICE := 16.0       # a rink's ice: mirrors the sky, skate scratches, never takes snow (Old Town Christmas)
 
 ## The skins (building.gdshader S_*): Złota 44's white banded cladding, Warsaw Spire's diamonds,
 ## silver floor bands, vertical fins, a white grid, balcony slabs, dark glass, gold glass,

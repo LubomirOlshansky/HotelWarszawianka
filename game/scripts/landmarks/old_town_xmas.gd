@@ -25,7 +25,7 @@ const XM_RIM_H := 0.5
 const XM_ICE_IN := 5.1
 const XM_RINK_R := 15.0
 const XM_BOARD_H := 1.1
-const XM_ICE := Color("#e4ebf0")
+const XM_ICE := Color("#b9cad6")
 const XM_BOARD := Color("#f2f3f4")
 const XM_PANEL := Color("#2d63b0")
 ## The canopy: the mast stands in the pond beside the Syrenka, the strings run from its crown to
@@ -90,8 +90,9 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 	var o := RYNEK_FOUNTAIN
 	var g := _xm_top
 	_no_roof = true
-	_mode = M_STONE
+	_mode = M_ICE
 	_cap_holes(_circle(o, XM_RINK_R, 40), [_circle(o, XM_ICE_IN, 20)], g + 0.08, XM_ICE)
+	_mode = M_STONE
 	var n := 40
 	for k in n:
 		if k == 0 or k == n - 1:
@@ -111,6 +112,21 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 			var m0 := o + c.dir(a0 + 0.012) * (XM_RINK_R + 0.14)
 			var m1 := o + c.dir(a1 - 0.012) * (XM_RINK_R + 0.14)
 			_wall(m0, m1, g + 0.25, g + 0.95, out, XM_PANEL)
+	# The boards' top: a dark fir garland swag on the outside of every board and warm bulbs all
+	# along the top rail (F 12 Dec night photo: the rink ringed in light).
+	for k in n:
+		if k == 0 or k == n - 1:
+			continue
+		var a0 := TAU * float(k) / n
+		var a1 := TAU * float(k + 1) / n
+		var s0 := o + c.dir(a0 + 0.01) * (XM_RINK_R + 0.2)
+		var s1 := o + c.dir(a1 - 0.01) * (XM_RINK_R + 0.2)
+		var sm := o + c.dir((a0 + a1) * 0.5) * (XM_RINK_R + 0.24)
+		_beam(Vector3(s0.x, g + 1.0, s0.y), Vector3(sm.x, g + 0.72, sm.y), 0.09, Color("#1f3a26"), false)
+		_beam(Vector3(sm.x, g + 0.72, sm.y), Vector3(s1.x, g + 1.0, s1.y), 0.09, Color("#1f3a26"), false)
+		for q in 3:
+			var b: Vector2 = o + c.dir(a0 + (a1 - a0) * (float(q) + 0.5) / 3.0) * (XM_RINK_R + 0.06)
+			c.bulb(Vector3(b.x, g + XM_BOARD_H + 0.07, b.y), 0.07, Color("#ffd9a0"))
 	# The fountain's railing inside the rink and the blue lights round the pond.
 	c.bulb_ring(0, 0, XM_RIM_OUT - 0.2, XM_RIM_H + 0.12 - (g - map.terrain_height(o.x, o.y)), 28, 0.09, [Color("#3a6dff"), Color("#7fb0ff")])
 	for k in 20:
@@ -195,6 +211,14 @@ func _xm_entrances(c: XmKit.Ctx) -> void:
 		for sd: float in [-1.0, 1.0]:
 			var a := gap + sd * 0.11
 			_xm_light_tree(c.w(cos(a) * (XM_STALL_R + 3.5), sin(a) * (XM_STALL_R + 3.5)), g, grp * 2 + int(sd > 0.0))
+		# and one more on the rink side of every gap, between the boards and the stalls
+		_xm_light_tree(c.w(cos(gap) * (XM_STALL_R - 3.4), sin(gap) * (XM_STALL_R - 3.4)), g, 40 + grp)
+	# light trees along the house fronts at the corners and round the big tree (the photo: "as many
+	# of the light trees as there are", F 12 Dec)
+	for q: Vector2 in [Vector2(-36.5, -9.0), Vector2(-36.5, 9.0), Vector2(36.5, -9.0), Vector2(36.5, 9.0),
+			Vector2(-14.0, -27.0), Vector2(14.0, -27.0), Vector2(-14.0, 27.0), Vector2(14.0, 27.0),
+			Vector2(-24.0, -26.0), Vector2(-35.0, -14.5)]:
+		_xm_light_tree(c.w(q.x, q.y), g, int(q.x * 3.0 + q.y))
 
 
 ## A white LED tree, 4.6 m: a lit trunk forking into branches, bulbs along them.
@@ -268,8 +292,11 @@ const XZ_LETTERS := Vector2(-696.0, -1472.0)
 const XZ_LETTERS_YAW := -0.785       # local -v (the face) towards the south-west
 const XZ_PIX := 0.34
 ## The maze of turquoise LED walls with the golden fish at its mouth and a gold ball in the middle.
-const XZ_MAZE := Vector2(-712.0, -1490.0)
-const XZ_MAZE_HALF := 4.8
+const XZ_MAZE := Vector2(-716.0, -1487.0)
+const XZ_MAZE_HALF := 8.6
+const XZ_PANEL_W := 1.3
+const XZ_PANEL_H := 2.4
+const XZ_GOLD_PANEL := Color("#f2df8c")
 ## The other legends along the square's west side: the Golden Duck with her crown, the Wars i Sawa
 ## photo frame (the tree behind it from the west), the lit book "Legendy o Bazyliszku", the gold
 ## sleigh drawn by swans by the castle.
@@ -287,7 +314,7 @@ func _find_zamkowy_swieta() -> void:
 	var zones: Array = []
 	for c: Vector2 in [XZ_LETTERS, XZ_DUCK, XZ_FRAME, XZ_BOOK, XZ_SLEIGH]:
 		zones.append(_circle(c, 3.0, 10))
-	zones.append(_circle(XZ_MAZE, XZ_MAZE_HALF + 1.0, 12))
+	zones.append(_circle(XZ_MAZE, XZ_MAZE_HALF + 1.0, 20))
 	_add_site("zamkowy_swieta", zones)
 
 
@@ -349,28 +376,79 @@ func _xz_letters() -> void:
 ## The maze: 2.4 m walls of turquoise LED panels on a square grid, a gold ball in the middle, the
 ## golden fish on a dark plinth at its mouth (the south side).
 func _xz_maze() -> void:
+	# F 12 Dec photo from above (people for scale, ~1.7 m): about 80 separate LED mesh panels,
+	# each ~1.3 m wide and ~2.4 m tall, a bright frame round a glowing teal (a few warm gold)
+	# face, stood in folded rows that make a round, star-like maze ~18 m across; a gold lattice egg
+	# on a white plinth in the middle. Here: three folded rings (r 3, 5.8, 8.6) with gaps and short
+	# folded spokes between them, every panel its own box with a lit frame.
 	var c: XmKit.Ctx = XmKit.Ctx.new(self, XZ_MAZE, 0.0)
 	c.noroof(true)
-	var h := XZ_MAZE_HALF
-	# [u0, v0, u1, v1]: the outer walls with the mouth on +v, and the inner ones.
-	var walls := [[-h, -h, h, -h], [-h, -h, -h, h], [h, -h, h, h], [-h, h, -1.4, h], [1.4, h, h, h],
-			[-h + 2.4, -h + 2.4, h - 2.4, -h + 2.4], [-h + 2.4, -h + 2.4, -h + 2.4, h - 2.4], [h - 2.4, 0.0, h - 2.4, h - 2.4],
-			[-1.2, h - 2.4, h - 2.4, h - 2.4]]
-	for wl: Array in walls:
-		var a := Vector2(wl[0], wl[1])
-		var b := Vector2(wl[2], wl[3])
-		var mid := (a + b) * 0.5
-		var len := a.distance_to(b) * 0.5
-		var ang := atan2(b.y - a.y, b.x - a.x)
-		c.pbox(mid.x, mid.y, ang, len + 0.06, 0.07, 0.0, 2.4, XZ_TEAL, XZ_TEAL_DARK, M_LAMP)
-		var n := maxi(2, int(len * 2.0 / 0.6))
-		for k in n + 1:
-			var p := a.lerp(b, float(k) / n)
-			c.lbulb(p.x, p.y, 2.45, 0.07, Color("#e8fffb"))
-	c.sphere(0.0, 0.0, 1.2, 0.9, 12, 7, XM_GOLD, M_LAMP)
+	var rings := [[3.0, [0.4, 3.5]], [5.8, [1.6, 3.9, 5.6]], [XZ_MAZE_HALF, [PI * 0.5, 0.2, 2.6, 4.2]]]
+	var n_panel := 0
+	for ri in rings.size():
+		var r: float = rings[ri][0]
+		var gaps: Array = rings[ri][1]
+		var n := int(round(TAU * r / XZ_PANEL_W))
+		for k in n:
+			var a := TAU * (float(k) + 0.5) / n
+			var skip := false
+			for gp: float in gaps:
+				if absf(wrapf(a - gp, -PI, PI)) < XZ_PANEL_W * 0.75 / r:
+					skip = true
+			if skip:
+				continue
+			# folded: every other panel stands 0.3 m further out and turned 14 degrees
+			var fold := 1.0 if k % 2 == 0 else -1.0
+			var rr := r + 0.15 * fold
+			_xz_panel(c, Vector2(cos(a), sin(a)) * rr, a + PI * 0.5 + 0.24 * fold, n_panel)
+			n_panel += 1
+	# the spokes: folded pairs between the rings, at alternating angles so the ways wind
+	for k in 8:
+		var a := TAU * float(k) / 8.0 + 0.2
+		var r0 := 3.6 if k % 2 == 0 else 6.4
+		for q in 2:
+			var rr := r0 + XZ_PANEL_W * (float(q) + 0.5) * 0.95
+			var fold := 1.0 if q == 0 else -1.0
+			_xz_panel(c, Vector2(cos(a), sin(a)) * rr + Vector2(-sin(a), cos(a)) * 0.2 * fold, a + 0.3 * fold, n_panel)
+			n_panel += 1
+	# the gold lattice egg on its white plinth
+	c.prism(0.0, 0.0, 0.55, 12, 0.0, 0.55, Color("#eceae4"), Color("#f4f2ec"))
+	var egg_y := 0.55 + 0.95
+	var lat := 5
+	var mer := 8
+	var pts: Array = []
+	for i in lat + 1:
+		var t := -1.0 + 2.0 * float(i) / lat
+		var row: Array = []
+		for m in mer:
+			var b := TAU * float(m) / mer + 0.39 * float(i % 2)
+			var rad := 0.72 * sqrt(maxf(0.0, 1.0 - t * t)) * (1.0 - 0.12 * t)
+			row.append(Vector3(cos(b) * rad, sin(b) * rad, egg_y + t * 0.95))
+		pts.append(row)
+	for i in lat:
+		for m in mer:
+			var p0: Vector3 = pts[i][m]
+			c.lbeam(p0, pts[i + 1][m], 0.07, XM_GOLD, M_LAMP)
+			c.lbeam(p0, pts[i + 1][(m + 1) % mer], 0.07, Color("#ffd98a"), M_LAMP)
+	c.sphere(0.0, 0.0, egg_y, 0.42, 10, 6, Color("#ffe6a8"), M_LAMP)
 	c.done()
-	_collide(c.ring(0.0, 0.0, h * 1.41, 4, PI * 0.25))
-	_xz_fish(XZ_MAZE + Vector2(0.0, h + 2.4))
+	_collide(c.ring(0.0, 0.0, XZ_MAZE_HALF + 0.4, 16, 0.0))
+	_xz_fish(XZ_MAZE + Vector2(0.0, XZ_MAZE_HALF + 2.6))
+
+
+## One maze panel: a thin glowing face (teal, every fifth warm gold) in a bright frame, `pos` its
+## foot's middle in the maze's frame, `ang` the way it runs.
+func _xz_panel(c: XmKit.Ctx, pos: Vector2, ang: float, k: int) -> void:
+	var hw := XZ_PANEL_W * 0.5
+	var face := XZ_GOLD_PANEL if k % 5 == 2 else XZ_TEAL
+	c.pbox(pos.x, pos.y, ang, hw - 0.04, 0.03, 0.05, XZ_PANEL_H - 0.04, face, face, M_LAMP)
+	var e := Vector2(cos(ang), sin(ang)) * hw
+	var a := pos - e
+	var b := pos + e
+	var rim := Color("#eafffb") if face == XZ_TEAL else Color("#fff1c8")
+	c.lbeam(Vector3(a.x, a.y, 0.0), Vector3(a.x, a.y, XZ_PANEL_H), 0.06, rim, M_LAMP)
+	c.lbeam(Vector3(b.x, b.y, 0.0), Vector3(b.x, b.y, XZ_PANEL_H), 0.06, rim, M_LAMP)
+	c.lbeam(Vector3(a.x, a.y, XZ_PANEL_H), Vector3(b.x, b.y, XZ_PANEL_H), 0.06, rim, M_LAMP)
 
 
 ## The golden fish (the Złota Rybka legend): an arched gold body of lit segments leaping from a dark

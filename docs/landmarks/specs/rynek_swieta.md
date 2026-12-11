@@ -17,7 +17,7 @@ tree and Basilisk stay old_town.gd's.
    ways in.
 3. **The tree in the north corner** with gold and red gifts and a lit angel.
 4. On Plac Zamkowy: **the WARSZAWA letters** (a star, W, ARS, ZAWA in solid colours), **the
-   turquoise maze** with a gold ball and **the golden fish** at its mouth, **the Golden Duck** in a
+   turquoise maze** (about 80 separate LED panels, ~1.3 x 2.4 m, folded rings and spokes ~18 m across, sized against the people in F's 12 Dec photo from above) with a gold lattice egg and **the golden fish** at its mouth, **the Golden Duck** in a
    crown, **the Wars i Sawa frame**, **the book of legends**, **the gold sleigh with swans**.
 
 ## 2. Massing
@@ -42,7 +42,7 @@ The decorations have no facades; the sides are the views round them.
 | Rynek from the south-east | Świętojańska's mouth | 135 | refs/rynek-2026/aerial_DgVonpVI4CC_00.jpg | yes | rink, canopy, stall ring, tree in the corner |
 | Rynek from the north-west | Nowomiejska's mouth | 315 | refs/rynek-2026/aerial_DgpzaIXiHCb_00.jpg | yes | rink boards, mast with the star, stalls |
 | Letters from the south-west | the square's south end | 225 | refs/rynek-2026/city_Dgit9xBjW26_17.jpg | yes | the letters in rows, the castle tower behind |
-| Maze and fish | the square's middle | 180 | refs/rynek-2026/city_Dgit9xBjW26_16.jpg | yes | turquoise walls, the golden fish |
+| Maze and fish | the square's middle | 180 | refs/rynek-2026/city_Dgit9xBjW26_16.jpg, f-zamkowy-maze-2026.jpg | yes | separate glowing teal and gold panels with lit frames, gold lattice egg, the golden fish |
 
 ## 4. Roof
 
@@ -93,9 +93,11 @@ L3 exception: a whole square's decorations, not one building: `rynek_swieta` ~38
 | arches | kit light arches x4 | 4 x 4 m | on the axes inside the 7 m lines | M_LAMP | the ways in |
 | tree | kit fir + bulb rings + star + gifts + angel | 12 m | north corner | M_STONE, M_LAMP | the Rynek's tree |
 | letters | pixel boxes in rows | 8.4 m wide, 8.5 m tall | Zamkowy terrace | M_LAMP | WARSZAWA |
-| maze | 9 wall panels + gold ball | 9.6 m square, 2.4 m | Zamkowy middle | M_LAMP | the maze |
+| maze | ~80 framed panels in folded rings (r 3, 5.8, 8.6) + spokes, gold lattice egg on a plinth | 18 m round, 2.4 m | Zamkowy, towards Krakowskie | M_LAMP | the maze |
 | fish | stacked spheres on a plinth | 4 m | the maze's mouth | M_LAMP | the golden fish |
 | duck | spheres, frustums, crown, wing fan | 4.5 m | by the letters | M_LAMP | the Golden Duck |
 | frame | bulb rim, waves, tail, words | 5 x 3.6 m | west of the tree | M_LAMP | Wars i Sawa |
 | book | two lit pages on a stand | 3.6 m | west side | M_LAMP | the legends |
 | sleigh | gold box sleigh, two swans | 5 m | by the castle | M_LAMP | the sleigh |
+
+Rink ice (12 Dec): material M_ICE (building.gdshader): the sky mirrored, skate scratches, roughness 0.12, coloured light pools at night (F's 2026 night photo); skaters from city_life.gd RINK_SKATERS (riders' MultiMesh, +0 draw calls). Krakowskie Przedmieście's street trees carry warm fairy lights (foliage.gdshader KP_LINE corridor, 22 m), +0 draw calls.
