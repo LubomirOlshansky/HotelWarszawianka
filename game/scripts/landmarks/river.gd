@@ -705,7 +705,16 @@ const KRT_AXIS := Vector2(0.9493, -0.3144)   # along the deck, east (the outline
 const KRT_HALF := Vector2(6.85, 1.45)        # the outlines' half length and half depth
 const KRT_TOWER := 3.1                       # a tower's half width
 const KRT_OUT := 1.3                         # the tower and the pavilions stand this far out past the outline
+const KRT_DECK_REACH := 1.2                  # the site's zone past the outline in under the deck
 const KRT_STONE := Color("#e3dccb")          # the piers' render, a shade cooler than the shafts (photo 19, Mapillary 2025)
+## The south-east tower's street passage: the footway under the deck (OSM path along the
+## piers) runs through the tower's base in a round-arched passage (F 2026-12-11 on the reel
+## proof, "the road goes into nothing", 3D Tiles: the arch at the tower's foot). Tower frame
+## v range of the opening (+v away from the deck) and its clear height over the street.
+const KRT_PASS_V := Vector2(0.95, 2.95)
+const KRT_PASS_TALL := 3.6
+## Set while one tower is built ([v0, v1, top y]); top <= 0 when the pier is solid.
+var _krt_pass := Vector3.ZERO
 
 
 func _find_kruczk_towers() -> void:
@@ -714,7 +723,10 @@ func _find_kruczk_towers() -> void:
 	for part: Array in KRT_PARTS:
 		_o = part[0]
 		_b = Vector2(-_a.y, _a.x) * float(part[1])
-		zone.append(_rect(0.0, KRT_OUT * 0.5, KRT_HALF.x + 0.6, KRT_HALF.y + KRT_OUT * 0.5 + 0.6))
+		# Reaches KRT_DECK_REACH m further in under the deck (F 2026-12-11, an orange strip by
+		# the south-west tower: the LoD2 gate's run under the slab, centre 0.3 m past the old zone).
+		zone.append(_rect(0.0, (KRT_OUT - KRT_DECK_REACH) * 0.5, KRT_HALF.x + 0.6,
+				KRT_HALF.y + (KRT_OUT + KRT_DECK_REACH) * 0.5 + 0.6))
 	_add_site("kruczk_towers", zone)
 
 
@@ -738,8 +750,11 @@ func _build_kruczk_towers(_site: Dictionary) -> void:
 		var wing := KRT_HALF.x - KRT_TOWER
 		var c0 := _o
 		_o = c0 + _a * tu + _b * (hv - KRT_TOWER)   # outer face flush with the pier line: the street below runs past it (check_drive)
+		if side > 0.0:
+			_krt_pass = Vector3(KRT_PASS_V.x, KRT_PASS_V.y, _g + KRT_PASS_TALL)
 		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
 		_pwt_tower(KRT_TOWER, _g, d, false)
+		_krt_pass = Vector3.ZERO
 		_o = c0 - _a * (end * KRT_TOWER)
 		_pwt_arcade(wing, hv, _g, d)
 		_krt_pier(wing, hv, _g, d)
@@ -752,9 +767,9 @@ func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
 	var tall := d - g
 	if tall < 4.0:
 		return
-	_lbox(0.0, 0.0, hu + 0.32, hv + 0.32, g - 0.5, d + 0.3, KRT_STONE.darkened(0.1), M_STONE)
+	_krt_box(hu + 0.32, hv + 0.32, g - 0.5, d + 0.3, KRT_STONE.darkened(0.1))
 	for y: float in [g + 1.0, g + tall * 0.55]:
-		_lbox(0.0, 0.0, hu + 0.4, hv + 0.4, y, y + 0.3, KRT_STONE.darkened(0.2), M_STONE)
+		_krt_box(hu + 0.4, hv + 0.4, y, y + 0.3, KRT_STONE.darkened(0.2))
 	var portal := minf(1.5, hu * 0.3)
 	for f in 3:
 		var nu: float = [0.0, 1.0, -1.0][f]
@@ -766,13 +781,59 @@ func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
 		var n := 1 if half < 3.0 else 3
 		for k in n:
 			var at := face + along * ((k - (n - 1) * 0.5) * (2.0 * half / n))
+			if _krt_pass.z > 0.0 and nu != 0.0:
+				# The passage's own arch on this end; no blind portal or window over it.
+				var pv := (_krt_pass.x + _krt_pass.y) * 0.5
+				if absf((at - face).dot(_b) - pv) < (_krt_pass.y - _krt_pass.x) * 0.5 + 0.6:
+					continue
 			if k == (n - 1) / 2:
 				_arch_panel(at, along, out, portal, g, g + minf(tall * 0.5, 4.2), PT_DARK, 0.04, M_STONE)
 			else:
 				_arch_panel(at, along, out, 0.55, g + 1.6, g + 3.2, PT_GLASS, 0.04, M_PAVILION)
 			if tall > 7.0:
 				_arch_panel(at, along, out, 0.35, g + tall * 0.62, g + tall * 0.62 + 1.1, PT_DARK, 0.04, M_STONE)
-	_collide_span(_rect(0.0, 0.0, hu + 0.3, hv + 0.3), g - 1.0, d)
+	if _krt_pass.z > 0.0:
+		_krt_pass_arches(hu + 0.32)
+	_krt_collide(hu + 0.3, hv + 0.3, g - 1.0, d)
+
+
+## A box of the pier centred on the frame, split around the tower's passage when one is set:
+## the inner and outer piers full height and the lintel over the opening.
+func _krt_box(hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
+	if _krt_pass.z <= 0.0:
+		_lbox(0.0, 0.0, hu, hv, y0, y1, col, M_STONE)
+		return
+	var v0 := _krt_pass.x
+	var v1 := minf(_krt_pass.y, hv - 0.3)
+	_lbox(0.0, (v0 - hv) * 0.5, hu, (v0 + hv) * 0.5, y0, y1, col, M_STONE)
+	_lbox(0.0, (v1 + hv) * 0.5, hu, (hv - v1) * 0.5, y0, y1, col, M_STONE)
+	if y1 > _krt_pass.z:
+		_lbox(0.0, (v0 + v1) * 0.5, hu, (v1 - v0) * 0.5, maxf(y0, _krt_pass.z), y1, col, M_STONE)
+
+
+## The pier's collider, open through the passage under its lintel.
+func _krt_collide(hu: float, hv: float, y0: float, y1: float) -> void:
+	if _krt_pass.z <= 0.0:
+		_collide_span(_rect(0.0, 0.0, hu, hv), y0, y1)
+		return
+	var v0 := _krt_pass.x
+	var v1 := minf(_krt_pass.y, hv - 0.3)
+	_collide_span(_rect(0.0, (v0 - hv) * 0.5, hu, (v0 + hv) * 0.5), y0, y1)
+	_collide_span(_rect(0.0, (v1 + hv) * 0.5, hu, (hv - v1) * 0.5), y0, y1)
+	_collide_span(_rect(0.0, (v0 + v1) * 0.5, hu, (v1 - v0) * 0.5), _krt_pass.z, y1)
+
+
+## The passage's round arch head on both ends (dark under the vault) and a stone archivolt.
+func _krt_pass_arches(hu: float) -> void:
+	var half := (_krt_pass.y - _krt_pass.x) * 0.5
+	var pv := _krt_pass.x + half
+	for nu: float in [-1.0, 1.0]:
+		var out := _a * nu
+		var along := Vector2(-out.y, out.x)
+		var face := _w(nu * hu, pv)
+		# _arch_panel's top is its spring + the half width: the vault rises over the flat lintel.
+		_arch_panel(face, along, out, half + 0.25, _krt_pass.z - 0.4, _krt_pass.z, KRT_STONE.darkened(0.25), 0.05, M_STONE)
+		_arch_panel(face + out * 0.02, along, out, half, _krt_pass.z - 0.4, _krt_pass.z - 0.05, PT_DARK, 0.06, M_STONE)
 
 
 ## The walk's height by a tower or pavilion: the highest ground or deck a few metres from it
@@ -823,7 +884,10 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 	var top := d + PWT_RISE
 	var cor := top - 3.6      # the cornice's underside
-	_lbox(0.0, 0.0, r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE, M_STONE)
+	if _krt_pass.z > 0.0:
+		_krt_box(r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE)
+	else:
+		_lbox(0.0, 0.0, r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE, M_STONE)
 	_lbox(0.0, 0.0, r, r, d + 0.5, cor, PT_CREAM, M_STONE)
 	for cu: float in [-1.0, 1.0]:
 		for cv: float in [-1.0, 1.0]:
@@ -868,7 +932,10 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 		signs.append(["WIEŻYCZKA", Vector3(at.x, d + 4.2, at.y), Vector3(-_b.x, 0.0, -_b.y), 0.22, PWT_NEON])
 	# The walk side's collider stops at the shaft (the base's plinth is 0.25 m proud): a bus in the
 	# Aleje's kerb lane brushes the plinth's line by the north tower (check_drive).
-	_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
+	if _krt_pass.z > 0.0:
+		_krt_collide(r + 0.3, r + 0.3, g - 1.0, d + 6.0)
+	else:
+		_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
 
 
 ## The south arcade pavilion (+u along the walk, +v away from it): a stone base down to the

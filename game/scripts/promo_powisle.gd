@@ -18,9 +18,10 @@ const CAR_SPEED := 10.0  ## 36 km/h
 const TAXI_DELAY := 3.1
 const BUS_SPEED := 9.5
 const BUS_CENTRE_TIME := 4.8
-## The cab enters from the left and brakes to a stop just inside the right edge.
+## The SKM rolls through left to right without stopping (F 2026-12-11: the platform ends at the
+## frame's left edge, so a stop here would be on open track). TRAIN_LEAD m before the left edge.
 const TRAIN_SPEED := 10.5
-const TRAIN_BRAKE := 1.34
+const TRAIN_LEAD := 14.0
 const TRAIN_HEAD_START := Vector2(365.8, -16.42)
 
 ## The lower street through the big arch. The screen asks for the reverse of this
@@ -92,6 +93,7 @@ func setup(reel: PackedStringArray, map: Node3D, graph: LaneGraph, data: Diction
 	_build_rail(map, data.get("rails", []))
 	_build_paths(map, data.get("paths", []))
 	var terrace := Terrace.new(data)
+	_check_posts(terrace)
 	_build_terrace(map, terrace)
 	_build_cast()
 	_build_terrace_cast()
@@ -155,7 +157,12 @@ func _build_rail(map: Node3D, rails: Array) -> void:
 			_append_way(_rail, map, points, int(piece.get("dk", -1)), 0.15)
 			break
 	if _rail.point_count >= 2:
+		# Run the line on 60 m straight past its last piece so the head can leave the frame.
+		var last := _rail.get_point_position(_rail.point_count - 1)
+		var run := (last - _rail.get_point_position(_rail.point_count - 2)).normalized()
+		_rail.add_point(last + run * 60.0)
 		_train_start = _rail.get_closest_offset(_surface_at(map, TRAIN_HEAD_START, -1, 0.15))
+		print("powisle reel: rail %.0f m, head from %.0f m" % [_rail.get_baked_length(), _train_start - TRAIN_LEAD])
 
 
 ## The dogs use the lower footway. The other walkers and cyclists each have their own level.
@@ -443,14 +450,25 @@ func _pose_pigeons(t: float) -> void:
 			_pigeons_air.set_instance_transform(i, Transform3D(flight.scaled_local(Vector3(flap, 1.0, 1.0)), at))
 
 
-## Put the entire cast at a single time, including the train's constant-rate braking.
+## Guard (F 2026-12-11, a festoon post stood in the cycle lane): the terrace's posts and lamp
+## keep the same margin from cycle and crossing strips as the seated guests.
+func _check_posts(terrace: Terrace) -> void:
+	var rail_site := preload("res://scripts/landmarks/railway.gd")
+	var feet: Array[Vector2] = [Terrace.LAMP]
+	for deg: float in rail_site.POW_POSTS:
+		feet.append(rail_site.POW_LOW_C + Vector2.from_angle(deg_to_rad(deg)) * rail_site.POW_POST_R)
+	for foot: Vector2 in feet:
+		if not terrace.clear(foot, 0.1):
+			push_error("powisle reel: post at %s stands on a cycle or crossing strip" % foot)
+
+
+## Put the entire cast at a single time.
 func _pose(t: float) -> void:
 	_road_pose(_roadster, _road, t * CAR_SPEED, 1.15)
 	_road_pose(_taxi, _road, (t - TAXI_DELAY) * CAR_SPEED, 1.4)
 	_road_pose(_bus, _deck, t * BUS_SPEED, 3.0)
 	_road_pose(_kadilak, _deck_west, t * CAR_SPEED, 1.55)
-	var braking := minf(t, TRAIN_SPEED / TRAIN_BRAKE)
-	var head := _train_start + (TRAIN_SPEED - 0.5 * TRAIN_BRAKE * braking) * braking
+	var head := _train_start - TRAIN_LEAD + TRAIN_SPEED * t
 	_pose_consist(_train, _rail, head, Trains.CAR, Trains.GAP)
 	if _cycle.point_count > 1:
 		_riders.set_instance_transform(0, _upright_pose(_cycle, CYCLE_START + t * 4.25))

@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, powisle_ground
     return [
         ("road_fixes", lambda d: road_fixes.apply(d)),
         ("lane_tapers", lambda d: lane_tapers.apply(d)),
@@ -45,6 +45,7 @@ def passes(map_dir):
         ("object_types", lambda d: object_types.apply(d, map_dir)),
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
+        ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # W8 of the walls look (TD-25): the gates and gaps, last (they read the lines' final sc and hz)
         ("barrier_gates", lambda d: barrier_gates.apply(d, map_dir)),
     ]

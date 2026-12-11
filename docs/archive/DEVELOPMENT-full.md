@@ -5500,6 +5500,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
+(a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
+the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
+asphalt (Street View 2018) with three white bikes, and pulls the railway land's ballast north of
+the cross-city line back to 1.6 m past the outer track (grass up to it, as in 3D Tiles).
+`bake_structures.Under` now keeps piers off ground cycle paths, `--clear-cycle-piers` moved the
+19 baked ones standing on one, and `check_roads` C4 fails on any. New counts, on purpose, in
+`tools/check_map_data.py`: surfaces 1618 (1617), symbols 3827 (3824). Version 2 of the pass also lays the slip-road zebra by the saucer square across the slip's straight (it sat on the bend); counts unchanged.
+
 **Deck tram crossings (2026-12-10, PR #1472)**. `road_smooth.tram_crossings` took tram tracks on
 a bridge deck (`dk`) for a bed on the ground, so 13 roads and footways under the Poniatowski and
 Gdański viaducts got a paved crossing, 12 rounded median noses and their 12 kerbs (F's "flat half

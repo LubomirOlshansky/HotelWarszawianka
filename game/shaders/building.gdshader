@@ -1431,9 +1431,9 @@ void fragment() {
 		}
 		EMISSION = glow * lights_on;
 	}
-	if (powisle_festoons && mode == M_LAMP && abs(fract(style_x) - 0.125) < 0.01) {
-		EMISSION += col * 2.4 * (1.0 - lights_on);
-	}
+	// Branch-free (check_shader_budget): 1 only for the reel's festoon bulbs (M_LAMP, param 0.125).
+	float festoon = float(all(bvec3(powisle_festoons, mode == M_LAMP, abs(fract(style_x) - 0.125) < 0.01)));
+	EMISSION += col * 2.4 * (1.0 - lights_on) * festoon;
 
 	if (!IN_SHADOW_PASS) {
 		if (ghost_debug == 1) {

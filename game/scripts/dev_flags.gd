@@ -1481,7 +1481,7 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 		if m.start_at == Vector3.INF:
 			m.start_at = Vector3(421.8, 0.0, 2.6)
 	if not _flag_size:
-		m.base_size = 107.8
+		m.base_size = 88.2  # F's 9:16 guide: VIEW 107.8 is the whole 2868 px screen, the guide 2347 px (x 0.8183)
 		_flag_size = true
 	if not _flag_pitch:
 		m.camera_pitch = -32.2
