@@ -2627,7 +2627,8 @@ func _zbp_corner_house(body: PackedVector2Array, back: PackedVector2Array, top: 
 		var a := back[i]
 		var b := back[i + 1]
 		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
-		var bays: int = ZBP_HOUSE_BAYS[i]
+		# one window per arcade bay; a back line with more edges than the table falls back to ~3 m bays
+		var bays: int = ZBP_HOUSE_BAYS[i] if i < ZBP_HOUSE_BAYS.size() else maxi(1, roundi(w / 3.0))
 		var cols: Array = []
 		for k in bays:
 			cols.append(w * (k + 0.5) / bays)
