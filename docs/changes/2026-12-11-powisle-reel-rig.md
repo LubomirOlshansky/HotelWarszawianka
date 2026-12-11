@@ -1,5 +1,6 @@
 - Powiśle station's ground looks like the real place: grey slabs under the viaduct at Kruczkowskiego, the grey cycle path with white bikes past the round pavilion, and grass up to the tracks.
 - No more viaduct piers standing in the cycle lanes, across the whole city.
+- The young trees round the saucer and the viaduct's gate towers are grown to full size.
 - The pavilion's festoon posts stand beside the cycle path, not on it.
 - The footway under the Poniatowski viaduct now walks through the south-east gate tower's arched passage, and the little zebra by the saucer lies square across its slip road.
 

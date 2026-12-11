@@ -60,8 +60,6 @@ uniform int flood_mode = 0;
 uniform vec3 flood_a : source_color = vec3(1.0, 0.7, 0.3);
 uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
-// The Powiśle reel turns on the club's festoons without changing the city clock.
-uniform bool powisle_festoons = false;
 varying vec3 world_pos;
 varying vec2 style;
 // UV2.x unblended (2026-12-08, the castle's street-level shot): it is the same on a triangle's three
@@ -1431,9 +1429,6 @@ void fragment() {
 		}
 		EMISSION = glow * lights_on;
 	}
-	// Branch-free (check_shader_budget): 1 only for the reel's festoon bulbs (M_LAMP, param 0.125).
-	float festoon = float(all(bvec3(powisle_festoons, mode == M_LAMP, abs(fract(style_x) - 0.125) < 0.01)));
-	EMISSION += col * 2.4 * (1.0 - lights_on) * festoon;
 
 	if (!IN_SHADOW_PASS) {
 		if (ghost_debug == 1) {

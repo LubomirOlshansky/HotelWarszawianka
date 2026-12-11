@@ -20,7 +20,10 @@ tool for a baked map), every item tagged `pw` so a second run first takes out it
 - BIKES: white bike pictograms (`symbols` kind `bike`) along them, facing the way they run;
 - ZEBRA: the crossing over the Al. 3 Maja slip road by the saucer sat on the slip's bend, so its
   stripes ran crooked to the kerbs and past them (F 2026-12-11, "the zebra stands crooked"): it
-  is laid square across the straight just up the slip, as long as the slip is wide.
+  is laid square across the straight just up the slip, as long as the slip is wide;
+- TREES: the young scanned trees (4-7 m) round the saucer and the gate towers read as toys next to
+  the 13-30 m planes (F 2026-12-11, "these micro trees: make them full-size or don't"): every tree
+  under TREE_MIN in TREE_BOX is grown to TREE_TO, its two crown sizes scaled with it.
 Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
 """
 import json
@@ -31,7 +34,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "powisle_ground"
-VERSION = 2
+VERSION = 3
 TAG = "pw"
 SLAB = "#c4c3be"      # Street View's concrete slabs under the viaduct (lighter than the asphalt)
 ASPHALT = "#73767b"   # the cycle path's grey asphalt (Street View 2018, Kruczkowskiego by the saucer)
@@ -52,6 +55,9 @@ BANK_PAST = 1.6
 BANK_N = (-0.49, -0.87)   # across the line, to the north (the tracks run (0.87, -0.49) here)
 ZEBRA_OLD = (423.3, 8.4)            # the OSM crossing's midpoint, on the bend
 ZEBRA = ((424.36, 5.23), (426.94, 7.29))   # square across the straight (432.8,-2.7)-(424.9,7.2), 3.3 m
+TREE_BOX = (380.0, 510.0, -70.0, 95.0)   # x0, x1, z0, z1: the reel's frame and round it
+TREE_MIN = 9.0
+TREE_TO = 13.0
 BIKES = [((418.0, -4.0), (0.0, -1.0)), ((418.3, -18.0), (0.0, -1.0)), ((424.4, 30.0), (-0.21, -0.98))]
 
 
@@ -104,6 +110,20 @@ def _square_zebra(out):
     hits[0]["p"] = [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
 
 
+def _grow_trees(out):
+    t = out.get("trees3d", [])
+    x0, x1, z0, z1 = TREE_BOX
+    grown = 0
+    for i in range(0, len(t) - 5, 6):
+        if x0 < t[i] < x1 and z0 < t[i + 1] < z1 and t[i + 2] < TREE_MIN:
+            k = TREE_TO / t[i + 2]
+            t[i + 2] = TREE_TO
+            t[i + 3] = round(t[i + 3] * k, 2)
+            t[i + 4] = round(t[i + 4] * k, 2)
+            grown += 1
+    return grown
+
+
 def apply(out):
     """Puts this pass's ground in (its old items out first); returns a one-line summary."""
     surfaces = out.setdefault("surfaces", [])
@@ -116,6 +136,7 @@ def apply(out):
         symbols.append({"k": "bike", "x": x, "z": z, "d": [dx, dz], "on": "pw-path", TAG: 1})
     trimmed = _trim_ballast(out)
     _square_zebra(out)
+    grown = _grow_trees(out)
     toned = 0
     for p in out.get("paths", []):
         if p.get("k") == "cycle" and any(math.dist(_first(p), g) < MATCH for g in GREY_PATHS):
@@ -124,7 +145,7 @@ def apply(out):
     if toned != len(GREY_PATHS):
         raise ValueError(f"powisle_ground: {toned} of {len(GREY_PATHS)} cycle paths found")
     out[STAMP] = VERSION
-    return f"1 paved area, {toned} cycle paths toned grey, {len(BIKES)} bikes, {trimmed} ballast points pulled to the track"
+    return f"1 paved area, {toned} cycle paths toned grey, {len(BIKES)} bikes, {trimmed} ballast points pulled to the track, {grown} young trees grown"
 
 
 def check(out):
@@ -139,6 +160,10 @@ def check(out):
     if not any(p.get("k") == "zebra" and p.get("p") == [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
                for p in out.get("paths", [])):
         return "the slip-road zebra is not square across the slip"
+    t = out.get("trees3d", [])
+    x0, x1, z0, z1 = TREE_BOX
+    if any(x0 < t[i] < x1 and z0 < t[i + 1] < z1 and t[i + 2] < TREE_MIN for i in range(0, len(t) - 5, 6)):
+        return "a young tree in the reel's frame is still a toy"
     return None
 
 

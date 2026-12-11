@@ -1429,19 +1429,18 @@ func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, _nrm: Vector3, 
 ## from the rim out to posts over the deck chairs (F's night photo).
 func _pow_bulbs(edge_y: float) -> void:
 	var c := POW_LOW_C
-	var reel_lamp := M_LAMP + 0.125  # building.gdshader: this festoon can also be on by day.
 	var hooks := 30
 	for k in hooks:
 		var a := c + Vector2.from_angle(TAU * k / hooks) * (POW_LOW_R + 0.05)
 		var b := c + Vector2.from_angle(TAU * (k + 1) / hooks) * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(a.x, edge_y - 0.02, a.y), Vector3(b.x, edge_y - 0.02, b.y), 0.22, 3, reel_lamp)
+		_pow_festoon(Vector3(a.x, edge_y - 0.02, a.y), Vector3(b.x, edge_y - 0.02, b.y), 0.22, 3)
 	for deg: float in POW_POSTS:
 		var d := Vector2.from_angle(deg_to_rad(deg))
 		var foot := c + d * POW_POST_R
 		var y: float = map.terrain_height(foot.x, foot.y)
 		_beam(Vector3(foot.x, y - 0.3, foot.y), Vector3(foot.x, y + 3.4, foot.y), 0.1, POW_DARK)
 		var from := c + d * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6, reel_lamp)
+		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6)
 
 
 ## The terrace: deck chairs (orange slings with a white band, dark frames) and café tables (red

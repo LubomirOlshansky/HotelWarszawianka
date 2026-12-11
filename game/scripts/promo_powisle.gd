@@ -98,8 +98,6 @@ func setup(reel: PackedStringArray, map: Node3D, graph: LaneGraph, data: Diction
 	_build_cast()
 	_build_terrace_cast()
 	_build_terrace_props(map, terrace)
-	var material: ShaderMaterial = map.building_material
-	material.set_shader_parameter("powisle_festoons", true)
 	_pose(0.0)
 
 
