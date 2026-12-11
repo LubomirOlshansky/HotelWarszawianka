@@ -154,11 +154,33 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 	return out.slice(0, maxi(most, STORY_ROWS) if most == MAX_ROWS else most)
 
 
-## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never).
-static func pin_reached(pin: Dictionary, at: Vector2) -> bool:
+## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never). A car place
+## (a kebab stand, a garage) is reached only on the ground: flown over in the helicopter it stays
+## pinned (F's playtest 2026-12-10: the order picked in the air was gone after the landing).
+static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 	if pin.is_empty() or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+		return false
 	return at.distance_to(pin["at"]) <= PIN_REACH
+
+
+## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place
+## the player picked shows in both vehicles, whatever its line (`shows` is for what is on offer, not
+## for what was taken). F's playtest 2026-12-10: a GŁODNO order taken in the helicopter lit no arrow
+## and no route, because the pin was a car quest and car quests hid in the air.
+static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
+	return not pin.is_empty() and pin.get("at", Vector2.INF) != Vector2.INF
+
+
+## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
+## most this many seconds (main.gd `_order_on`); past it the pin stays, as a plain tracked place.
+const ORDER_HOLD := 300.0
+
+
+## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.
+static func order_holds(pin: Dictionary, age: float) -> bool:
+	return bool(pin.get("order", false)) and pin.get("at", Vector2.INF) != Vector2.INF and age >= 0.0 and age < ORDER_HOLD
 
 
 ## G12b: the pad's pick after a D-pad step `dir` (+1 down, -1 up) from row `sel` (-1: none yet) on

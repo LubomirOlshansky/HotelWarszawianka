@@ -207,7 +207,11 @@ func _taken(key: String) -> void:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 		"glodno":
 			if not food.is_empty() and not busy():
-				m.set("quest_pin", food["entry"])
+				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
+				# way (main.gd `_order_on`), as a run does.
+				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
+				order["order"] = true
+				m.set("quest_pin", order)
 			else:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 

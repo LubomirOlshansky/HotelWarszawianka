@@ -1694,7 +1694,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -3578,6 +3578,8 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "ride/job/trend job busy"
 	if activities.busy():
 		return activities.busy_tag() + " busy"
+	if not player and tracking.order_on(quest_pin):  # F's playtest 2026-12-10: no race offer on the way to an order
+		return "a taken order is on its way"
 	if flying or car.in_water:
 		return "in the air or in water"
 	return ""
@@ -6335,10 +6337,12 @@ func _show_target() -> void:
 			if moved != Vector2.INF:
 				quest_pin["at"] = moved
 				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z))):
+		# F's playtest 2026-12-10: a car place picked in the helicopter (the phone's GŁODNO order) is
+		# shown in the air too and is reached only on the ground (`pin_shows`, `pin_reached`).
+		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
-		elif Lines.shows(int(quest_pin["line"]), flying):
+		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
 			if cassette:
