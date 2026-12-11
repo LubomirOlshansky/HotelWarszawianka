@@ -293,7 +293,7 @@ const BLVD_SIG_SHIFT := 31
 ## The scooters' and rollerbladers' own MultiMesh: instances (the riders in boulevard_life.gd are 6,
 ## on the footbridge 7, the skaters at Pomnik Kościuszkowców SKATERS.size(): the footbridge's
 ## Praga end is 100 m from their plaza, so both can be up at once: 11).
-const SCOOT_CAP := 12
+const SCOOT_CAP := 24
 ## A scooter (0), a rollerblader (1), a cyclist (2, the footbridge's) or a skateboarder (3, Pomnik
 ## Kościuszkowców) as a family mesh shape (the family's four are all taken now).
 enum { SCOOTER, BLADER, CYCLIST, SKATER }
@@ -312,6 +312,25 @@ const SKATERS := [
 	["loop", 24.0, 0.0, 13.0, 7.0, 3.6, 0.5, "#2b2b30"],
 	["loop", 30.0, 2.0, 8.0, 5.0, -3.4, 0.2, "#d24b3c"],
 	["ledge", 2.0, -7.5, 20.0, 0.0, 3.8, 0.0, "#7fa8d8"],
+]
+## The skaters on the Old Town's Christmas rink (old_town_xmas.gd rynek_swieta, F 2026-12-12: "people
+## skating round it"): the ring of ice round the Syrenka (radii XM_ICE_IN 5.1 to XM_RINK_R 15 m
+## round the fountain), the rollerbladers' shape (feet in skates, leaning forward, arms out), all
+## anticlockwise as rinks go, the hours, how near the view must be. Each skater: [ring radius (m),
+## m/s, phase, weave (m), winter coat]. On while the decorations are (always until seasons S0).
+const RINK_C := Vector2(-806.5, -1745.5)
+const RINK_HOURS := [[10.0, 22.0]]
+const RINK_R := 220.0
+## The ice's top over the square's highest paving (old_town_xmas.gd _xm_ground + the ice's 0.08).
+const RINK_ICE := 0.14
+const RINK_QUAD := [Vector2(-854.2, -1756.1), Vector2(-811.2, -1796.6), Vector2(-758.2, -1735.9), Vector2(-799.7, -1695.4)]
+const RINK_SKATERS := [
+	[12.8, 3.6, 0.00, 0.6, "#c8202a"], [12.6, 3.5, 0.03, 0.5, "#1f2a44"],
+	[11.5, 3.0, 0.21, 0.8, "#f4f1ea"], [13.4, 4.2, 0.33, 0.4, "#2f6b4f"],
+	[10.2, 2.6, 0.45, 1.0, "#d9a531"], [12.0, 3.2, 0.58, 0.7, "#e07aa0"],
+	[11.9, 3.2, 0.61, 0.7, "#3a5f9e"], [9.0, 2.2, 0.72, 0.9, "#7a3b2e"],
+	[13.0, 3.9, 0.84, 0.5, "#5a5a62"], [8.2, 1.8, 0.92, 0.6, "#8fc3e0"],
+	[10.8, 2.8, 0.12, 1.1, "#b5462f"], [7.4, 1.6, 0.40, 0.5, "#f0d44a"],
 ]
 const ARM_SHIRT := Color("#c96b2c")
 ## Pale yellow, mint, white (never the jobs' orange).
@@ -569,6 +588,10 @@ var _blvd_spots: Dictionary = Crowds.BULWARY.merged(Crowds.PORT_PRASKI)
 var _on_blvd := false
 ## The view near the skaters' plaza at their hours (the scooters' MultiMesh then carries them).
 var _skate_on := false
+## The view near the Old Town's Christmas rink at its hours (its skaters ride the same MultiMesh).
+var _rink_on := false
+## The rink's ice height (map y), found once.
+var _rink_y := NAN
 ## Schodki Phase B: the scooters' MultiMesh, the guest slot the steps' people start at (-1: none)
 ## and the police dog's slot in the dog buffer, the bubble's gap clock and the patrol's lines said.
 var _scoot_mm: MultiMesh
@@ -1612,6 +1635,28 @@ static func skater_figures(t: float, hour: float) -> Array:
 	return out
 
 
+## The skaters on the Christmas rink at clock `t` and `hour`, as the riders' instances [position
+## (map x, z), yaw, shape, shirt, lift over the ground at that point (`ground`: the paving's height
+## there -> lift = ice - paving)]: each circles the Syrenka anticlockwise, weaving in and out a
+## little. None out of RINK_HOURS.
+static func rink_figures(t: float, hour: float, ice_y: float, ground: Callable) -> Array:
+	var out: Array = []
+	if not in_hours(RINK_HOURS, hour):
+		return out
+	for k: Array in RINK_SKATERS:
+		var r0 := float(k[0])
+		var speed := float(k[1])
+		var a := float(k[2]) * TAU + t * speed / r0
+		var weave := float(k[3]) * sin(t * 0.7 + float(k[2]) * 11.0)
+		var r := clampf(r0 + weave, 6.0, 14.2)
+		var q := RINK_C + Vector2(cos(a), sin(a)) * r
+		# anticlockwise on the map (x, z): the way round is the tangent (-sin, cos) turned by the weave
+		var dir := Vector2(-sin(a), cos(a))
+		var yaw := atan2(-dir.x, -dir.y)
+		out.append([q, yaw, BLADER, Color(str(k[4])), ice_y - float(ground.call(q))])
+	return out
+
+
 ## A sign: a dark board with lines of the pixel font (lit at night: actor.gdshader's LIT_SIGN)
 ## and two posts, facing +z (the reader). `px` the pixel's size (m).
 func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -> MeshInstance3D:
@@ -2067,6 +2112,8 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
+	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
 		_banner.visible = hyrax and eye.distance_to(_hyrax["at"]) < FASCIA_R
@@ -3091,7 +3138,7 @@ func _write_moved(car2: Vector2) -> void:
 		_gdirty = true
 	if _shown & BLVD_BIT:
 		_blvd_step()
-	elif _skate_on or _scoot_mmi.visible:
+	elif _skate_on or _rink_on or _scoot_mmi.visible:
 		_write_scooters()
 	if _gdirty and walkers != null:
 		walkers.take_guests(_gbuf)
@@ -3454,6 +3501,13 @@ func _write_scooters() -> void:
 	var list: Array = _riders_now(t + blvd_t0) if _shown & BLVD_BIT else []
 	if _skate_on:
 		list.append_array(skater_figures(t + blvd_t0, _hour))
+	if _rink_on:
+		if is_nan(_rink_y):
+			_rink_y = -INF
+			for c: Vector2 in RINK_QUAD:
+				_rink_y = maxf(_rink_y, _ground(c))
+			_rink_y += RINK_ICE
+		list.append_array(rink_figures(t + blvd_t0, _hour, _rink_y, _ground))
 	var n := mini(list.size(), SCOOT_CAP)
 	var box := AABB()
 	for i in n:
