@@ -456,7 +456,10 @@ var wet := 0.0
 var snow := 0.0
 ## The yaw rate (rad/s) the snow's tail swing adds now (decays at SWING_CATCH s; SWING_HELD on the brake).
 var swing := 0.0
-var _gas_was := 0.0
+## The raw gas over the last SWING_LIFT_T s (its highest), for a lift-off read off the thumb, not off
+## Point steering's own lift before a big turn; the brake as the player pressed it last step.
+var _gas_peak := 0.0
+var _gas_peak_t := 0.0
 var _brake_was := false
 var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
@@ -795,7 +798,7 @@ func _step(dt: float) -> void:
 	if lane_pull != 0.0:
 		var most := max_turn(absf(speed), maxf(gas, throttle))
 		yaw = clampf(yaw + lane_pull, -most, most)
-	yaw += _swing_step(yaw, speed, gas, brake_now, dt)
+	yaw += _swing_step(yaw, speed, clampf(throttle, 0.0, 1.0), braking, dt)
 	if weighty:
 		# GROUNDED: the body's inertia: the yaw follows what the wheels ask for with a short lag.
 		yaw_rate = lerpf(yaw_rate, yaw, 1.0 - exp(-dt / (YAW_LAG + YAW_LAG_V * absf(speed))))
@@ -1431,6 +1434,9 @@ func reset_motion() -> void:
 	forward_speed = 0.0
 	steer_now = 0.0
 	yaw_rate = 0.0
+	swing = 0.0
+	_gas_peak = 0.0
+	_brake_was = false
 	nose_load = 0.0
 	_brake_build = 0.0
 	_pitch_v = 0.0
@@ -1555,46 +1561,61 @@ func top_speed() -> float:
 
 ## Snow (see `snow`): the share of the sideways grip lost on full snow (rain loses 0.22), of the
 ## brakes' bite (the stop about a third longer), and of the pull below SPIN_V m/s (the wheels spin).
-const SNOW_GRIP := 0.55
+## Rain and snow together take the stronger loss, not both (Codex review: 35 % grip and a 1.78x stop
+## in GROUNDED otherwise).
+const SNOW_GRIP := 0.35
 const SNOW_BRAKE := 0.25
 const SNOW_SPIN := 0.35
 const SPIN_V := 8.3
-## The tail swing on snow: a lift-off or a stab of the brake while turning (|steer| > SWING_STEER)
-## above SWING_V m/s kicks the yaw rate by up to SWING_KICK rad/s (full by SWING_V + SWING_RAMP m/s),
-## which dies away at SWING_CATCH s (the slide caught), or SWING_HELD s while the brake stays on.
-const SWING_KICK := 0.9
+## The tail swing on snow: a lift-off (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO
+## within SWING_LIFT_T s) or a stab of the player's brake while turning (|steer| > SWING_STEER) above
+## SWING_V m/s kicks the yaw rate by up to SWING_KICK rad/s (SWING_BRAKE for the brake; full by
+## SWING_V + SWING_RAMP m/s): about 6 degrees of extra yaw at 50 km/h on a lift. It dies away at
+## SWING_CATCH s (the slide caught), or SWING_HELD s while the brake stays on (a spin is the player's).
+const SWING_KICK := 0.6
+const SWING_BRAKE := 0.9
+const SWING_LIFT_FROM := 0.55
+const SWING_LIFT_TO := 0.08
+const SWING_LIFT_T := 0.15
 const SWING_STEER := 0.3
 const SWING_V := 8.0
 const SWING_RAMP := 12.0
 const SWING_CATCH := 0.35
-const SWING_HELD := 1.0
+const SWING_HELD := 0.75
 
 
-## The road's sideways grip share now: rain and snow (1 on a dry road).
+## The road's sideways grip share now: the stronger of the rain's and the snow's loss (1 dry).
 func road_grip() -> float:
-	return (1.0 - 0.22 * wet) * (1.0 - SNOW_GRIP * snow)
+	return 1.0 - maxf(0.22 * wet, SNOW_GRIP * snow)
 
 
-## The brakes' share on this road (1 dry): rain `wet_share` of them, snow SNOW_BRAKE.
+## The brakes' share on this road (1 dry): the stronger of the rain's `wet_share` and SNOW_BRAKE.
 func road_brake(wet_share: float) -> float:
-	return (1.0 - wet_share * wet) * (1.0 - SNOW_BRAKE * snow)
+	return 1.0 - maxf(wet_share * wet, SNOW_BRAKE * snow)
 
 
-## The snow's tail swing this step (`yaw` the steering's own yaw rate, `speed` m/s forward): a new
-## lift-off or brake stab in a turn kicks it, then it is caught. Never in the drag or on the bike.
-func _swing_step(yaw: float, speed: float, gas: float, brake_now: bool, dt: float) -> float:
-	var lift := _gas_was >= 0.5 and gas < 0.1
-	var stab := brake_now and not _brake_was
-	_gas_was = gas
-	_brake_was = brake_now
+## The snow's tail swing this step (`yaw` the steering's own yaw rate, `speed` m/s forward, `gas`
+## the thumb's throttle, `pressed` the player's brake, not Point's own): a new lift-off or brake stab
+## in a turn kicks it, then it is caught. Never in the drag or on the bike.
+func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
+	_gas_peak_t += dt
+	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
+		if gas >= _gas_peak or gas >= SWING_LIFT_TO:
+			_gas_peak = gas
+			_gas_peak_t = 0.0
+	var lift := _gas_peak >= SWING_LIFT_FROM and gas <= SWING_LIFT_TO
+	var stab := pressed and not _brake_was
+	_brake_was = pressed
+	if lift:
+		_gas_peak = gas
 	if snow <= 0.0 or model == "bike" or drag_fade >= 0.0:
 		swing = 0.0
 		return 0.0
 	if (lift or stab) and absf(steer_now) > SWING_STEER and speed > SWING_V and yaw != 0.0:
-		var k := SWING_KICK * snow * clampf((speed - SWING_V) / SWING_RAMP, 0.0, 1.0)
+		var k := (SWING_BRAKE if stab else SWING_KICK) * snow * clampf((speed - SWING_V) / SWING_RAMP, 0.0, 1.0)
 		if absf(k) > absf(swing):
 			swing = signf(yaw) * k
-	swing *= exp(-dt / (SWING_HELD if brake_now and speed > SWING_V else SWING_CATCH))
+	swing *= exp(-dt / (SWING_HELD if pressed and speed > SWING_V else SWING_CATCH))
 	if absf(swing) < 0.01:
 		swing = 0.0
 	return swing

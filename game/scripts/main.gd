@@ -5880,10 +5880,14 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
-	car.snow = weather.snow
-	traffic.snow = weather.snow
+	# Snow on the road (weather.gd `snow`), but none in a race or any timed run but a job (the Codex
+	# review: the rivals plan for dry grip and the records share keys); jobs keep it.
+	var road_snow := 0.0 if activities.busy() and not activities.job_on() else weather.snow
+	car.snow = road_snow
+	if traffic != null:
+		traffic.snow = road_snow
 	if crash_scenes != null:
-		crash_scenes.snow = weather.snow
+		crash_scenes.snow = road_snow
 	wet_streaks.update(cam, cam_focus, weather.shader_wetness, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying

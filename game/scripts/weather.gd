@@ -110,7 +110,8 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
-	snow = maxf(float(flags.get("snow_road")), 0.0)
+	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
+	snow = clampf(float(road_snow), 0.0, 1.0) if road_snow != null else 0.0
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:

@@ -239,6 +239,9 @@ func _snow() -> void:
 	_expect(is_equal_approx(dry_g, 1.0) and is_equal_approx(dry_b, 1.0), "snow: a dry road keeps all its grip and brakes")
 	_expect(c.road_grip() < wet_g and c.road_brake(0.15) < wet_b, "snow: less grip and brake than rain (%.2f / %.2f vs %.2f / %.2f)"
 			% [c.road_grip(), c.road_brake(0.15), wet_g, wet_b])
+	c.wet = 1.0
+	_expect(is_equal_approx(c.road_grip(), 1.0 - Car.SNOW_GRIP), "snow: rain on snow takes the stronger loss, not both")
+	c.wet = 0.0
 	var stop := 1.0 / c.road_brake(0.15)
 	_expect(stop >= 1.2 and stop <= 1.45, "snow: the stop is %.2f x dry's (about a third longer)" % stop)
 	# The wheels spin from a stop; from SPIN_V the pull is dry's.
@@ -254,7 +257,7 @@ func _snow() -> void:
 	c.steer_now = 0.6
 	c._swing_step(1.0, v, 1.0, false, dt)
 	var kick := c._swing_step(1.0, v, 0.0, false, dt)
-	_expect(kick > 0.3 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.3-%.1f)" % [kick, Car.SWING_KICK])
+	_expect(kick > 0.2 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.2-%.1f)" % [kick, Car.SWING_KICK])
 	var t := 0.0
 	while t < SWING_CAUGHT:
 		c._swing_step(1.0, v, 0.0, false, dt)
@@ -268,7 +271,7 @@ func _snow() -> void:
 	while t < SWING_CAUGHT:
 		c._swing_step(1.0, v, 0.0, true, dt)
 		t += dt
-	_expect(stab > 0.3 and absf(c.swing) > 0.25 * stab, "snow: held on the brake the swing is %.2f of %.2f rad/s after %.1f s" % [c.swing, stab, SWING_CAUGHT])
+	_expect(stab > kick and absf(c.swing) > 0.25 * stab, "snow: held on the brake the swing is %.2f of %.2f rad/s after %.1f s" % [c.swing, stab, SWING_CAUGHT])
 	# Steady gas through a corner: no swing; nor in the drag, on the bike, under SWING_V or on a dry road.
 	c.swing = 0.0
 	for i in 120:
