@@ -258,6 +258,7 @@ SITE_AREAS = [
     (581.0, -2127.0, 641.0, -2069.0),  # Jagiellońska west frontage, Solidarności to no. 23
     (656.0, -2119.0, 706.0, -2059.0),  # Jagiellońska 30–36 and court wings
     (551.0, -2288.0, 557.0, -2282.0),  # Jagiellońska 40: the rectory
+    (1638.0, -962.0, 1706.0, -878.0),  # padel_blonia: padel membrane hall on the Błonia north of Stadion Narodowy
     (405.0, -2482.0, 511.0, -2318.0),  # Jagiellońska 42–46, including 44A and 44B
     (918.0, -2213.0, 964.0, -2175.0),  # Białostocka 4, 6 and 8
     (1006.0, -2244.0, 1049.0, -2209.0),  # Białostocka 10/18: school, sports hall and link

@@ -204,7 +204,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Hotel Saski (Plac Bankowy 1): parody of the ground-floor Italian restaurant.
 		"OTTO PIZZIERI",
 		# Bielańska 1 modernist bar pavilion: parody sign on its corner roof pylon.
-		"RESORTO"]
+		"RESORTO",
+		# Padel hall on the Błonia north of Stadion Narodowy: parody sign on two lines.
+		"PALETY", "PADEL"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.

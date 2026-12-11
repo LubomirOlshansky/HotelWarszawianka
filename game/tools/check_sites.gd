@@ -201,7 +201,7 @@ const BUDGET := {
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,
 		"breslauer": 1400,
-		"ncs": 800, "wschodnia_podm": 780,
+		"ncs": 800, "padel_blonia": 1550, "wschodnia_podm": 780,
 		"torwar2": 1150,
 		"ibis_styles": 1900,
 		"ibis_budget": 2200,
@@ -2683,6 +2683,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_breslauer", [s])
 		"ncs":
 			marks._run(&"_build_ncs", [s])
+		"padel_blonia":
+			marks._run(&"_build_padel_blonia", [s])
 		"wschodnia_podm":
 			marks._run(&"_build_wschodnia_podm", [s])
 		"torwar2":

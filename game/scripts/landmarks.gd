@@ -1822,6 +1822,9 @@ const INFO := {
 	"ncs": ["Narodowe Centrum Sportu",
 			"Dawny pawilon Stadionu Dziesięciolecia, dziś biura operatora.",
 			"The former Stadion Dziesięciolecia pavilion, now stadium offices."],
+	"padel_blonia": ["PALETY PADEL",
+			"Biała hala z niebieskimi kortami na Błoniach pod Stadionem.",
+			"A white padel hall with blue courts on the Błonia by the stadium."],
 	"wschodnia_podm": ["Warszawa Wschodnia (podmiejski)",
 			"Hala od ulicy Lubelskiej pod fałdowanym żelbetowym dachem.",
 			"The Lubelska suburban hall under its folded concrete roof."],
@@ -2905,6 +2908,7 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_frascati", [])
+	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3999,6 +4003,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wschodnia_podm", [s])
 			"ncs":
 				_run(&"_build_ncs", [s])
+			"padel_blonia":
+				_run(&"_build_padel_blonia", [s])
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":

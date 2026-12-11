@@ -465,6 +465,7 @@ const BUDGET := {
 	"radzyminska_east_north": 2825,
 	"radzyminska_west_north": 2950,
 	"ncs": 800,
+	"padel_blonia": 1550,  # 2026-12-11 L2 spec budget: gabled membrane hall, 18 bays (58 m), legs, roof seams, doors, east fence, north sign
 	"wschodnia_podm": 780,
 	"atrium2": 2800,
 	"mlt_west": 2400,
