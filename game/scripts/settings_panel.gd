@@ -331,6 +331,14 @@ func _build() -> void:
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
 	_segments(drive[1], "weather", WEATHER)
+	# Four choices since Mżawka · Drizzle (2026-12-10): as wide as their words, so the row keeps the
+	# column's width and the panel is not shrunk.
+	var font := ThemeDB.fallback_font
+	for i in WEATHER.size():
+		var b: Button = _groups["weather"][i]
+		var w := font.get_string_size(Lang.pick(WEATHER[i][0], WEATHER[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x
+		b.custom_minimum_size.x = maxf(touch, w + 6.0 * pt)
+	(_groups["weather"][0] as Button).get_parent().add_theme_constant_override("separation", _px(3))
 	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
 	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
 	var pair := HBoxContainer.new()
