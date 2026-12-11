@@ -1505,7 +1505,11 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	for arg: String in args:
 		if arg.begins_with("--time="):
 			return
-	start_time = TimeOfDay.LIVE
+	# F's frame is lit by the game clock (pacing.json time.golden stretches the low sun: +5.7° at
+	# 13:25 on 4 Dec, the golden grade), not the real sun (+11.2°, the plain Day look; take 3).
+	# main.gd holds that clock still for the take (F 2026-12-11: the shadows must not move).
+	start_time = TimeOfDay.DAY
+	game_clock = true
 
 
 func parse_stream() -> void:

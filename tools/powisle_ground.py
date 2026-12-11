@@ -20,7 +20,15 @@ tool for a baked map), every item tagged `pw` so a second run first takes out it
 - BIKES: white bike pictograms (`symbols` kind `bike`) along them, facing the way they run;
 - ZEBRA: the crossing over the Al. 3 Maja slip road by the saucer sat on the slip's bend, so its
   stripes ran crooked to the kerbs and past them (F 2026-12-11, "the zebra stands crooked"): it
-  is laid square across the straight just up the slip, as long as the slip is wide;
+  is laid square across the straight just up the slip, as long as the slip is wide; v6 (F
+  2026-12-11, the reel's view: "turn the stripes ~30 degrees, along the dark lines, more from top
+  left to bottom right") its stripes run 30 degrees clockwise of that on F's screen (camera yaw
+  46.3, tilt 32.2), the crossing 3.3 m so its skewed bars stay on the slip;
+- HOUSE_CORNERS: the footway that ran through the south-west viaduct house's old passage (the
+  house is solid since 2026-12-11) loses its corner there and runs straight past the house;
+- FLAT_PATHS: the walk between the two crossings at the east tower's foot is plain grey asphalt
+  (F 2026-12-11 from Street View, "grey, without the white that shows a pedestrian walk"):
+  `tone` ASPHALT and `flat` 1, which map_builder draws on the road layer (no paver joints);
 - TREES: the young scanned trees (4-7 m) round the saucer and the gate towers read as toys next to
   the 13-30 m planes (F 2026-12-11, "these micro trees: make them full-size or don't"): every tree
   under TREE_MIN in TREE_BOX is grown to TREE_TO, its two crown sizes scaled with it, as far as
@@ -38,7 +46,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "powisle_ground"
-VERSION = 5
+VERSION = 6
 TAG = "pw"
 SLAB = "#c4c3be"      # Street View's concrete slabs under the viaduct (lighter than the asphalt)
 ASPHALT = "#73767b"   # the cycle path's grey asphalt (Street View 2018, Kruczkowskiego by the saucer)
@@ -58,7 +66,9 @@ BANK_Z = (-80.0, 20.0)
 BANK_PAST = 1.6
 BANK_N = (-0.49, -0.87)   # across the line, to the north (the tracks run (0.87, -0.49) here)
 ZEBRA_OLD = (423.3, 8.4)            # the OSM crossing's midpoint, on the bend
-ZEBRA = ((424.36, 5.23), (426.94, 7.29))   # square across the straight (432.8,-2.7)-(424.9,7.2), 3.3 m
+ZEBRA = ((425.53, 4.61), (425.77, 7.91))   # v6: stripes ~E-W, 3.3 m (skewed 30 deg: ~2.9 m across the 2.75 m slip)
+HOUSE_CORNERS = [(462.4, 35.4)]   # foot-path vertices inside the south-west viaduct house (its old passage)
+FLAT_PATHS = [(455.0, 55.3)]   # foot paths by a first point: Kruczkowskiego by the east tower
 TREE_BOX = (380.0, 510.0, -70.0, 95.0)   # x0, x1, z0, z1: the reel's frame and round it
 TREE_MIN = 9.0
 TREE_TO = 13.0
@@ -230,6 +240,21 @@ def apply(out):
             toned += 1
     if toned != len(GREY_PATHS):
         raise ValueError(f"powisle_ground: {toned} of {len(GREY_PATHS)} cycle paths found")
+    for p in out.get("paths", []):
+        if p.get("k") == "foot":
+            pts = p["p"]
+            keep = [v for i in range(0, len(pts) - 1, 2) for v in (pts[i], pts[i + 1])
+                    if not any(math.dist((pts[i], pts[i + 1]), c) < MATCH for c in HOUSE_CORNERS)]
+            if len(keep) >= 4:
+                p["p"] = keep
+    flat = 0
+    for p in out.get("paths", []):
+        if p.get("k") == "foot" and any(math.dist(_first(p), g) < MATCH for g in FLAT_PATHS):
+            p["tone"] = ASPHALT
+            p["flat"] = 1
+            flat += 1
+    if flat != len(FLAT_PATHS):
+        raise ValueError(f"powisle_ground: {flat} of {len(FLAT_PATHS)} walks found")
     out[STAMP] = VERSION
     return f"1 paved area, {toned} cycle paths toned grey, {len(BIKES)} bikes, {trimmed} ballast points pulled to the track, {grown} young trees grown"
 
@@ -243,6 +268,12 @@ def check(out):
             and any(math.dist(_first(p), g) < MATCH for g in GREY_PATHS)]
     if len(grey) != len(GREY_PATHS):
         return "a cycle path lost its grey tone"
+    if sum(1 for p in out.get("paths", []) if p.get("k") == "foot" and p.get("flat") == 1
+           and any(math.dist(_first(p), g) < MATCH for g in FLAT_PATHS)) != len(FLAT_PATHS):
+        return "the grey walk by the east tower lost its tone"
+    if any(p.get("k") == "foot" and any(math.dist((p["p"][i], p["p"][i + 1]), c) < MATCH
+           for i in range(0, len(p["p"]) - 1, 2) for c in HOUSE_CORNERS) for p in out.get("paths", [])):
+        return "a footway still runs through the south-west viaduct house"
     if not any(p.get("k") == "zebra" and p.get("p") == [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
                for p in out.get("paths", [])):
         return "the slip-road zebra is not square across the slip"

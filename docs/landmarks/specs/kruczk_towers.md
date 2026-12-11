@@ -1,63 +1,64 @@
 # Most Poniatowskiego's gate over Kruczkowskiego (site `kruczk_towers`)
 
-Written 2026-12-10 for F's Powiśle reel (and build-20 map row M3: "the viaduct's stone towers are
-plain beige houses"). Built in `landmarks/river.gd` (`_build_kruczk_towers`), reusing the Powiśle
-gate towers' parts (`_pwt_tower`, `_pwt_arcade`) and adding the stone piers under the deck
-(`_krt_pier`). The concrete arch over the street is map_builder's viaduct arcade (`_build_powisle`).
+Written 2026-12-10 for F's Powiśle reel (and build-20 map row M3), rebuilt 2026-12-11 from F's
+Street View and 3D view: four white houses, one at each corner of the arch, the same from both
+sides, a storey over the deck and their lower storeys down to the street (F: "no big towers",
+"remodel these 4, below and above"). Built in `landmarks/river.gd` (`_build_kruczk_towers`,
+`_krt_house`, `_krt_storeys`, `_krt_terrace`, `_krt_bollards`); windows are the kit's
+`kit_tenement_window` with an arched head. The concrete arch over the street is map_builder's
+viaduct arcade (`_build_powisle`).
 
 ## 1. Identity
 
-The third gate of the Poniatowski viaduct (1904-1914, Stefan Szyller's neo-Renaissance hand, the
-same family as the river towers and the pair over the cross-city line by Warszawa Powiśle), where
-the deck crosses Leona Kruczkowskiego / Al. 3 Maja on its big concrete arch, 60 m east of the
-Klubokawiarnia's saucer. Two tall crenellated stone towers on the south edge, one either side of
-the arch, each with an arcaded wing along the deck; two crenellated arcade pavilions on the north
-edge. Under the deck each stands on a stone pier with round-arched portals.
+Part of the Poniatowski viaduct (1904-1914, Stefan Szyller's neo-Renaissance hand), where the
+deck crosses Leona Kruczkowskiego / Al. 3 Maja on its big concrete arch, 60 m east of the
+Klubokawiarnia's saucer. Four rendered houses, two either side of the arch: a granite plinth,
+white walls with arched windows, a band at the deck, one storey over the deck under a cornice and
+a parapet of posts with ball finials and scrolls, a curved gable at the ends. The south-west house
+has a café in its arched street door with a terrace, umbrellas and a lawn (Street View looking
+north-east, the arch on its right); the south-east house has the same arched door without a
+terrace. The north houses open on the deck in a three-arch loggia.
 
 ## 2. Massing
 
 3D check: refs/poniatowski_kruczk/3dtiles/poniatowski_kruczk_top.png 2026-12-10 (and its 8
-orbits at pitch -35; Cesium ion, Google Photorealistic 3D Tiles, reference only).
+orbits at pitch -35; Cesium ion, Google Photorealistic 3D Tiles, reference only); F's 3D aerial
+and Street View 2026-12-11.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| part at 453, 8 (north-west) | h 10.9 m (OSM tag only), 14 x 3 m | a crenellated arcade pavilion on the deck, ~14 x 4 m, its crest ~6.5 m over the walk | fixed: arcade pavilion on a stone pier, 1.3 m wider outwards |
-| part at 462, 34 (south-west) | h 10.9 m (LoD2), 14 x 3 m | a tall tower at the arch's end (~6 x 6 m, crown ~17 m over the walk) with a lower arcaded wing to the west | fixed: tower 6.2 m square at the east end, wing 7.5 m, both from the street |
-| part at 489, -4 (north-east) | h 10.9 m (OSM tag only), 13 x 3 m | a crenellated arcade pavilion on the deck | fixed: as the north-west one |
-| part at 498, 22 (south-east) | h 10.9 m (LoD2), 13 x 3 m | a tall tower at the arch's end with its wing to the east | fixed: tower at the west end, wing to the east |
+| part at 453, 8 (north-west) | h 10.9 m (OSM tag only), 14 x 3 m | a white house from the street to ~5 m over the deck walk, a loggia on the deck, ball parapet | fixed: house street to deck + 5.2 m, loggia on the deck face |
+| part at 462, 34 (south-west) | h 10.9 m (LoD2), 14 x 3 m | the same house, no tower; the café in an arched door, terrace, lawn, bollards | fixed: a square block at the arch's end and a wing, one height, café terrace |
+| part at 489, -4 (north-east) | h 10.9 m (OSM tag only), 13 x 3 m | as the north-west one | fixed: as the north-west one |
+| part at 498, 22 (south-east) | h 10.9 m (LoD2), 13 x 3 m | the same house; an arched door, no terrace | fixed: as the south-west one, no terrace |
 
 ## 3. Facade, base to top
 
-- Piers under the deck (street to walk, ~9-10 m): render in large blocks, two rusticated bands,
-  a round-arched portal in the middle of each outer face and end, small arched windows either side
-  on the long faces, a row of small arched windows high up (photos 17, 19).
-- Towers over the deck: the Powiśle gate tower's recipe (`_pwt_tower`): corner piers, two string
-  courses, an arched lattice portal on the walk, a small window, a corbelled cornice, the belfry
-  with three slit arches a face, the merlon crown and four corner pinnacles; two iron lanterns.
-- Pavilions and wings: five (pavilion) or three (wing) round arches with dark lattice on the walk
-  side, glazed blind arches outside, an impost band, the scrolled merlon parapet.
+- Plinth: grey rusticated granite to 1.5 m over the street.
+- Lower storeys (street to deck): a group of four tall narrow arched windows and singles, a row
+  of small square windows under the band at the deck.
+- Over the deck: three arched windows between pilasters and a single (long faces), the loggia of
+  three arches on columns (north houses' deck faces), cornice, parapet with ball posts every ~3 m
+  and low scrolls, a curved gable with a ball over each end.
+- Café (south-west): a wide segmental arch of warm glass with mullions, two white umbrellas over
+  tables, a low dark fence, bushes; black ball-top bollards along the walk between the crossings.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| street (under the arch) | the piers' ends | 90 | refs/poniatowski_kruczk/street/map_304134971209438.jpg | yes | the concrete arch between the two piers, each pier's end with round-arched windows, a plaque, a portal |
-| south (Al. 3 Maja) | the towers' and wings' outer faces | 180 | refs/poniatowski/19.jpg | yes | tall stone shaft rising from the street past the deck, arched windows in rows, crenellated crown, big arched portal at the foot |
-| north (the club's side) | the pavilions' outer faces and piers | 0 | refs/powisle_club/street/map_1623525347842490.jpg | yes | the tower at the arch's end, plain stone pier, the arches running on to the west |
-| deck walk | the towers' and pavilions' deck faces | 315 | refs/poniatowski_kruczk/street/map_1489651086010589.jpg, refs/poniatowski_kruczk/street/map_1253832810025125.jpg | no | tall round-arched windows, an ornate cornice, the pavilions' arched openings under a parapet with balls |
-
-Known difference (first pass, 2026-12-10): the street photos give the north pavilions a scrolled
-parapet with balls over large arched openings; the build uses the Powiśle arcade's merlons. To
-refine once F has picked the reel's view (it shows only if the view comes close).
+| street (under the arch) | the houses' ends | 90 | refs/krt_sv/a_52.jpg | yes | the concrete arch between the houses, arched windows, the plaque |
+| south (Al. 3 Maja) | the south houses' outer faces | 180 | refs/krt_sv/d_35.jpg | yes | white render on granite, the arched café window, umbrellas, lawn, bollards, three arched windows over the deck, ball parapet |
+| north (the club's side) | the north houses' outer faces | 0 | refs/krt_sv/b_290.jpg | yes | the same house from the club's side |
+| deck walk | the houses' deck faces | 315 | refs/poniatowski_kruczk/street/map_1489651086010589.jpg | no | the loggia arches, the parapet with balls, the curved gable |
 
 ## 4. Roof
 
-Flat roofs hidden behind the merlon parapets (`_attic`), roof colour #8f8a80; the towers' belfry
-stage set in under the crown, pinnacles at the corners.
+Flat roofs (#8f8a80) inside the ball parapets.
 
 ## 5. Colour and material
 
-Shafts and pavilions cream #e8dfc8 (shade #cfc4a8), the piers a shade cooler #e3dccb (the 2020s
-renovation, photo 19 and Mapillary 2025), openings #3a3640, glazed arches #4a5560 (M_PAVILION).
-All M_STONE / M_PAVILION / M_LAMP in the one building surface: no new draw call.
+White render #eeebe3, trim #e2ddcf, granite #8d8b87, windows #4f5560, loggia shade #2c2a2e,
+café glass #d8b45f (M_PAVILION). All M_STONE / M_PAVILION in the one building surface: no new
+draw call.
 
 ## 6. Ground
 
@@ -67,26 +68,27 @@ from the street to the walk (`_collide_span`), and round the arcades and towers 
 ## 7. Night and hours
 
 Night check: refs/powisle_club/f_photos/night_aerial.png 2026-12-10 (F's night photo: the gate
-stands dark behind the trees, its lanterns lit)
+stands dark behind the trees, the café lit)
 Family: floodlit stone
 Profile: public_dark
 
 | element | where | colour | hours | kit |
 | --- | --- | --- | --- | --- |
-| lobby | the iron lanterns either side of each tower's walk portal | warm #ffd27a | dusk to dawn | `_pwt_tower` lantern prisms (M_LAMP) |
+| lobby | the café's arched window (south-west house) | warm #d8b45f | dusk to late | `_krt_storeys` café glass (M_PAVILION) |
 
-By day and in rain: the low south-west sun lights the south towers' cream faces and leaves the
+By day and in rain: the low south-west sun lights the south houses' white faces and leaves the
 north pavilions' street faces in shade; the wet street under the arch mirrors the portals.
 
 ## 8. Detail level and budget
 
-L2, budget 2400 triangles (`check_mesh_quality.gd`; built 2010).
+L2, budget 6600 triangles (exception: four whole houses street to roof in one site, a hero of the Powiśle reel; `check_mesh_quality.gd`; built 6050).
 
 ## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| pier | stone box + bands + arched panels | the outline + 1.3 m out, street to walk | each of the four outlines | M_STONE #e3dccb | portals under the deck |
-| tower | `_pwt_tower` | 6.2 m square, crown 16.6 m over the walk | south outlines, at the arch's end | M_STONE cream | belfry, merlons, pinnacles |
-| wing | `_pwt_arcade` | 7.5 x 5.5 m, 5.2 m + merlons | south outlines, away from the arch | M_STONE / M_PAVILION | three arches |
-| pavilion | `_pwt_arcade` | 13.7 x 5.5 m, 5.2 m + merlons | north outlines | M_STONE / M_PAVILION | five arches |
+| house | `_krt_house` | the outline + 1.3 m out, street to deck + 5.2 m | each of the four outlines (south: block + wing) | M_STONE #eeebe3 | plinth, deck band, cornice, ball parapet, gables |
+| windows | `kit_tenement_window` Head.ARCH | 0.24-0.34 m half wide | every face (`_krt_storeys`) | M_STONE / M_PAVILION | arched heads |
+| loggia | three arches on columns | 4.4 m wide | north houses' deck faces | M_STONE #2c2a2e | columns, capitals |
+| café | `_krt_terrace` | 6 x 4.3 m | south-west house's street door | M_STONE / M_PAVILION | 2 umbrellas, fence, bushes |
+| bollards | `_krt_bollards` | every 1.7 m | the walk between the lower crossings | M_STONE | black, pale tops |

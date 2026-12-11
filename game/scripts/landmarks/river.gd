@@ -707,21 +707,13 @@ const KRT_TOWER := 3.1                       # a tower's half width
 const KRT_OUT := 1.3                         # the tower and the pavilions stand this far out past the outline
 const KRT_DECK_REACH := 1.2                  # the site's zone past the outline in under the deck
 const KRT_STONE := Color("#e3dccb")          # the piers' render, a shade cooler than the shafts (photo 19, Mapillary 2025)
-## The south-east tower's street passage: the footway under the deck (OSM path along the
-## piers) comes up from the south by the wing's east end, turns east and runs through the
-## tower's base in a round-arched passage (F 2026-12-11 on the reel proof, "the road goes into
-## nothing", 3D Tiles: the arch at the tower's foot). In the tower's frame (+u east along the
-## deck, +v away from it): the passage's band across (v), its clear height over the street, and
-## how far west of the tower's own end the opening in the wing's outer face reaches.
-const KRT_PASS_V := Vector2(0.95, 2.95)
-const KRT_PASS_TALL := 3.6
-const KRT_PASS_WEST := 1.4
-## The hole the box helpers cut while one tower group is built, in the current frame's u v
-## (Rect2(u0, v0, du, dv)), and the lintel's underside; no hole unless _krt_on (heights by the
-## river are below 0, so the height itself is no sentinel).
-var _krt_on := false
-var _krt_hole := Rect2()
-var _krt_top := 0.0
+const KRT_BAR_GLASS := Color("#d8b45f")
+const KRT_RISE := 5.2                        # the houses' roof over the deck walk (one storey; photos)
+const KRT_WHITE := Color("#eeebe3")          # the render (Street View 2026-08: near white)
+const KRT_TRIM := Color("#e2ddcf")           # cornices, bands, surrounds, posts
+const KRT_GRANITE := Color("#8d8b87")        # the plinth's grey granite
+const KRT_WIN := Color("#4f5560")            # leaded glass
+const KRT_SHADOW := Color("#2c2a2e")         # the loggia's shade behind its arches   # the bar behind the arch's glazing (Street View: warm)
 
 
 func _find_kruczk_towers() -> void:
@@ -751,145 +743,232 @@ func _build_kruczk_towers(_site: Dictionary) -> void:
 		var hv := KRT_HALF.y + KRT_OUT * 0.5
 		var d := _pwt_walk(c, side, KRT_HALF.y)
 		_g = _ground_under(_rect(0.0, 0.0, KRT_HALF.x, hv))
+		var top := d + KRT_RISE
 		if end == 0.0:
-			_pwt_arcade(KRT_HALF.x, hv, _g, d)
-			_krt_pier(KRT_HALF.x, hv, _g, d)
+			_krt_house(KRT_HALF.x, hv, _g, d, top, true, 0)
 			continue
-		# The tower at the arch's end of the outline, its wing (a shorter arcade) behind it.
+		# The south pair: a deeper block at the arch's end of the outline (the old OSM tower), the
+		# rest of the outline the same house, one height (F 2026-12-11: no tall towers here).
 		var tu := end * (KRT_HALF.x - KRT_TOWER)
 		var wing := KRT_HALF.x - KRT_TOWER
 		var c0 := _o
 		_o = c0 + _a * tu + _b * (hv - KRT_TOWER)   # outer face flush with the pier line: the street below runs past it (check_drive)
-		var tower_o := _o
-		var west := -KRT_TOWER - 0.32 - KRT_PASS_WEST   # the passage's west end, tower frame
-		if side > 0.0 and end > 0.0:
-			_krt_on = true
-			_krt_top = _g + KRT_PASS_TALL
-			_krt_hole = Rect2(west, KRT_PASS_V.x, KRT_TOWER + 2.0 - west, KRT_PASS_V.y - KRT_PASS_V.x)
-		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
-		_pwt_tower(KRT_TOWER, _g, d, false)
+		# The café with its terrace is the south-west house's (Street View looking north-east: the
+		# arch on its right); the south-east one has the same arched door, no terrace (F's pin).
+		_krt_house(KRT_TOWER, KRT_TOWER, _g, d, top, false, 2 if end > 0.0 else 1, 1 if end > 0.0 else 0)
 		_o = c0 - _a * (end * KRT_TOWER)
-		if side > 0.0 and end > 0.0:
-			# The same hole in the wing's frame: its east end, open to the south.
-			var off := Vector2((_o - tower_o).dot(_a), (_o - tower_o).dot(_b))
-			_krt_hole = Rect2(Vector2(west, KRT_PASS_V.x) - off, Vector2(KRT_TOWER + 2.0 - west, 6.0))
-		_pwt_arcade(wing, hv, _g, d)
-		_krt_pier(wing, hv, _g, d)
-		_krt_on = false
+		_krt_house(wing, hv, _g, d, top, false, 0, 0 if end > 0.0 else 1)
+	_krt_bollards()
 
 
-## The stone pier under a pavilion or tower, from the street to the walk (frame set by the
-## caller, +v away from the deck): round-arched portals on the outer face and on the ends over the
-## street, a row of small arched windows over them, rusticated bands (photos 17, 19).
-func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
-	var tall := d - g
-	if tall < 4.0:
-		return
-	_krt_box(hu + 0.32, hv + 0.32, g - 0.5, d + 0.3, KRT_STONE.darkened(0.1))
-	for y: float in [g + 1.0, g + tall * 0.55]:
-		_krt_box(hu + 0.4, hv + 0.4, y, y + 0.3, KRT_STONE.darkened(0.2))
-	var portal := minf(1.5, hu * 0.3)
-	for f in 3:
-		var nu: float = [0.0, 1.0, -1.0][f]
-		var nv: float = [1.0, 0.0, 0.0][f]
-		var out := _a * nu + _b * nv
-		var along := Vector2(-out.y, out.x)
-		var half := hu if nu == 0.0 else hv
-		var face := _w(nu * (hu + 0.32), nv * (hv + 0.32))
-		var n := 1 if half < 3.0 else 3
-		for k in n:
-			var at := face + along * ((k - (n - 1) * 0.5) * (2.0 * half / n))
-			if _krt_opens(at, nu, nv, hu + 0.32, hv + 0.32):
-				continue  # the passage's own arch is on this face; no blind portal or window over it
-			if k == (n - 1) / 2:
-				_arch_panel(at, along, out, portal, g, g + minf(tall * 0.5, 4.2), PT_DARK, 0.04, M_STONE)
-			else:
-				_arch_panel(at, along, out, 0.55, g + 1.6, g + 3.2, PT_GLASS, 0.04, M_PAVILION)
-			if tall > 7.0:
-				_arch_panel(at, along, out, 0.35, g + tall * 0.62, g + tall * 0.62 + 1.1, PT_DARK, 0.04, M_STONE)
-	if _krt_on:
-		_krt_pass_arches(hu + 0.32, hv + 0.32)
-	_krt_collide(hu + 0.3, hv + 0.3, g - 1.0, d)
-
-
-## The current hole clipped to the box -hu..hu, -hv..hv (an empty Rect2 when none or outside).
-func _krt_cut(hu: float, hv: float) -> Rect2:
-	if not _krt_on:
-		return Rect2()
-	return _krt_hole.intersection(Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv))
-
-
-## The box -hu..hu, -hv..hv as up to five pieces round the hole: whole-v slabs west and east of
-## it, the strips either side of it across, and the lintel over it from _krt_top.
-func _krt_pieces(hu: float, hv: float, y0: float, y1: float) -> Array:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01 or h.size.y <= 0.01:
-		return [[Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv), y0, y1]]
-	var out: Array = []
-	for r: Rect2 in [Rect2(-hu, -hv, h.position.x + hu, 2.0 * hv),
-			Rect2(h.end.x, -hv, hu - h.end.x, 2.0 * hv),
-			Rect2(h.position.x, -hv, h.size.x, h.position.y + hv),
-			Rect2(h.position.x, h.end.y, h.size.x, hv - h.end.y)]:
-		if r.size.x > 0.01 and r.size.y > 0.01:
-			out.append([r, y0, y1])
-	if y1 > _krt_top:
-		out.append([h, maxf(y0, _krt_top), y1])
-	return out
-
-
-## A box of the pier or tower base centred on the frame, open through the hole when one is set.
-func _krt_box(hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
-	for piece: Array in _krt_pieces(hu, hv, y0, y1):
-		var r: Rect2 = piece[0]
-		var c := r.get_center()
-		_lbox(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5, piece[1], piece[2], col, M_STONE)
-
-
-## The pier's collider, open through the hole under its lintel.
-func _krt_collide(hu: float, hv: float, y0: float, y1: float) -> void:
-	for piece: Array in _krt_pieces(hu, hv, y0, y1):
-		var r: Rect2 = piece[0]
-		var c := r.get_center()
-		_collide_span(_rect(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5), piece[1], piece[2])
-
-
-## True when a face point (face nu, nv of the box hu, hv) lies in the hole's opening on that face.
-func _krt_opens(at: Vector2, nu: float, nv: float, hu: float, hv: float) -> bool:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01:
-		return false
-	var u := (at - _o).dot(_a)
-	var v := (at - _o).dot(_b)
-	if nu != 0.0:
-		var edge := h.end.x if nu > 0.0 else h.position.x
-		return absf(edge - nu * hu) < 0.05 and v > h.position.y - 0.6 and v < h.end.y + 0.6
-	var edge_v := h.end.y if nv > 0.0 else h.position.y
-	return absf(edge_v - nv * hv) < 0.05 and u > h.position.x - 0.6 and u < h.end.x + 0.6
-
-
-## The hole's round arch head (dark under the vault) and a stone archivolt on every outer face
-## it opens on.
-func _krt_pass_arches(hu: float, hv: float) -> void:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01:
-		return
+## One of the four Kruczkowskiego houses (photos F 2026-12-11, Street View 2026-08, refs/krt_sv):
+## white render on a grey granite plinth from the street to one storey over the deck; under the
+## deck a row of small square windows below a heavy band, round-arched windows (a group of four
+## and singles) lower down; over the deck three arched windows between pilasters on the long
+## faces (on the deck side of the north pair an open three-arch loggia on columns), a cornice, a
+## parapet of posts with ball finials and scrolls, and a curved gable with a ball on each end.
+## bar: 1 a glazed arched café front in the outer face, 2 with its terrace in front.
+## inner: the face (0 +u, 1 -u) that meets the other half of a south house, -1 none: no parapet
+## posts, gable or windows there (the audit: windows buried in the join).
+func _krt_house(hu: float, hv: float, g: float, d: float, top: float, loggia: bool, bar: int,
+		inner := -1) -> void:
+	_lbox(0.0, 0.0, hu + 0.12, hv + 0.12, g - 0.5, g + 1.5, KRT_GRANITE, M_STONE)
+	_lbox(0.0, 0.0, hu, hv, g + 1.45, top - 0.4, KRT_WHITE, M_STONE)   # the cornice box carries the roof (no coplanar caps)
+	if d - g > 3.0:
+		_lbox(0.0, 0.0, hu + 0.16, hv + 0.16, d - 0.5, d - 0.1, KRT_TRIM, M_STONE)
+	_lbox(0.0, 0.0, hu + 0.3, hv + 0.3, top - 0.4, top, KRT_TRIM, M_STONE, PT_ROOF)
+	# The parapet: a low wall, posts with ball finials, scrolls between them.
 	for f in 4:
+		if f == inner:
+			continue
 		var nu: float = [1.0, -1.0, 0.0, 0.0][f]
 		var nv: float = [0.0, 0.0, 1.0, -1.0][f]
-		var face_u := nu * hu
-		var face_v := nv * hv
-		if nu != 0.0 and absf((h.end.x if nu > 0.0 else h.position.x) - face_u) > 0.05:
-			continue
-		if nv != 0.0 and absf((h.end.y if nv > 0.0 else h.position.y) - face_v) > 0.05:
-			continue
+		var half := hv if nu != 0.0 else hu
+		var along := Vector2(-(_a * nu + _b * nv).y, (_a * nu + _b * nv).x)
 		var out := _a * nu + _b * nv
-		var along := Vector2(-out.y, out.x)
-		var mid := h.get_center()
-		var half := (h.size.y if nu != 0.0 else h.size.x) * 0.5
-		var face := _w(face_u if nu != 0.0 else mid.x, face_v if nv != 0.0 else mid.y)
-		# _arch_panel's top is its spring + the half width: the vault rises over the flat lintel.
-		_arch_panel(face, along, out, half + 0.25, _krt_top - 0.4, _krt_top, KRT_STONE.darkened(0.25), 0.05, M_STONE)
-		_arch_panel(face + out * 0.02, along, out, half, _krt_top - 0.4, _krt_top - 0.05, PT_DARK, 0.06, M_STONE)
+		var edge := _w(nu * (hu + 0.15), nv * (hv + 0.15))
+		if nu != 0.0:
+			_lbox(nu * (hu + 0.15), 0.0, 0.1, hv + 0.25, top, top + 0.45, KRT_WHITE, M_STONE)
+		else:
+			# into the end walls and 2 cm lower, so no cap or face lies on another at the corners
+			_lbox(0.0, nv * (hv + 0.15), hu + 0.1, 0.1, top, top + 0.43, KRT_WHITE, M_STONE)
+		var run := half + 0.15   # post to post between the parapet's corners
+		var n := maxi(1, roundi(2.0 * run / 3.0))
+		for k in n:  # the far corner's post is the next face's first
+			var t := -run + 2.0 * run * k / n
+			var p := edge + along * t
+			_prism(_krt_square(p, 0.2), top, top + 0.7, KRT_TRIM, KRT_TRIM, M_STONE, M_STONE)
+			_krt_ball(p, top + 0.7, 0.27)
+			if k < n:
+				# A low scroll between the posts (a half disc on the wall's top).
+				var q := edge + along * (t + run / n)
+				_arch_panel(q - out * 0.1, along, out, 0.32, top + 0.45, top + 0.47, KRT_TRIM, 0.01, M_STONE)
+				_arch_panel(q - out * 0.1, -along, -out, 0.32, top + 0.45, top + 0.47, KRT_TRIM, 0.01, M_STONE)
+		if nu != 0.0:
+			# The curved gable over the end, a ball on its crown.
+			var face := _w(nu * (hu + 0.16), 0.0)
+			_arch_panel(face, along, out, 1.0, top + 0.4, top + 0.55, KRT_WHITE, 0.02, M_STONE)
+			_arch_panel(face, -along, -out, 1.0, top + 0.4, top + 0.55, KRT_WHITE, 0.02, M_STONE)
+			_krt_ball(face, top + 1.55, 0.3)
+		_krt_storeys(f, hu, hv, g, d, top, loggia and nv < 0.0, bar if nv > 0.0 else 0)
+	_collide_span(_rect(0.0, 0.15, hu + 0.3, hv + 0.15), g - 1.0, top + 1.0)
+
+
+## A ball finial (a hexagonal bead on a collar: cheap from the driving zoom) standing at y on a world point.
+func _krt_ball(p: Vector2, y: float, r: float) -> void:
+	_prism(_circle(p, r * 0.75, 6), y, y + r * 0.3, KRT_WHITE, KRT_WHITE, M_STONE, M_STONE)
+	_prism(_circle(p, r, 6), y + r * 0.3, y + r * 1.5, KRT_WHITE, KRT_WHITE, M_STONE, M_STONE)
+
+
+## A square of half width r round a world point (the frame's axes).
+func _krt_square(p: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([p + (-_a - _b) * r, p + (_a - _b) * r, p + (_a + _b) * r, p + (-_a + _b) * r])
+
+
+## One face's openings (face f: +u, -u, +v, -v) of _krt_house.
+func _krt_storeys(f: int, hu: float, hv: float, g: float, d: float, top: float, loggia: bool, bar: int) -> void:
+	var nu: float = [1.0, -1.0, 0.0, 0.0][f]
+	var nv: float = [0.0, 0.0, 1.0, -1.0][f]
+	var out := _a * nu + _b * nv
+	var along := Vector2(-out.y, out.x)
+	var half := hv if nu != 0.0 else hu
+	var face := _w(nu * hu, nv * hv)
+	var long := half > 2.4
+	# Over the deck: three arched windows between pilasters (or the loggia), singles on the ends.
+	var up0 := maxf(d, g + 1.6) + 0.7
+	var up1 := top - 1.3
+	if loggia:
+		for k: float in [-1.0, 0.0, 1.0]:
+			_arch_panel(face + along * (k * 1.45), along, out, 0.75, maxf(d, g + 1.6) + 0.15, up1 - 0.35, KRT_TRIM, 0.04, M_STONE)
+			_arch_panel(face + along * (k * 1.45), along, out, 0.6, maxf(d, g + 1.6) + 0.15, up1 - 0.35, KRT_SHADOW, 0.07, M_STONE)
+		for k: float in [-0.5, 0.5]:
+			# The columns between the arches, on round bases, with capitals.
+			var p := face + along * (k * 1.45) + out * 0.22
+			_prism(_circle(p, 0.2, 8), maxf(d, g + 1.6), maxf(d, g + 1.6) + 0.35, KRT_TRIM, KRT_TRIM, M_STONE, M_STONE)
+			_prism(_circle(p, 0.14, 8), maxf(d, g + 1.6) + 0.35, up1 - 0.55, KRT_WHITE, KRT_WHITE, M_STONE, M_STONE)
+			_prism(_krt_square(p, 0.22), up1 - 0.55, up1 - 0.35, KRT_TRIM, KRT_TRIM, M_STONE, M_STONE)
+		for k: float in [-1.0, 1.0]:
+			_krt_win(face + along * (k * (half - 0.9)), along, out, 0.32, up0, up1 - 0.32)
+	elif long:
+		for k: float in [-1.0, 0.0, 1.0]:
+			_krt_win(face + along * (k * 1.25), along, out, 0.34, up0, up1 - 0.34)
+		for k: float in [-1.5, -0.5, 0.5, 1.5]:
+			var p := face + along * (k * 1.25) + out * 0.08
+			_prism(_krt_square(p, 0.1), up0 - 0.2, up1 + 0.1, KRT_TRIM, KRT_TRIM, M_STONE, M_STONE)
+		if half > 3.4:
+			_krt_win(face + along * (half - 0.8), along, out, 0.3, up0, up1 - 0.3)
+	else:
+		_krt_win(face, along, out, 0.34, up0, up1 - 0.34)
+	if d - g < 5.0:
+		return
+	# Under the deck's band: a row of small square windows.
+	var n := maxi(1, floori(2.0 * half / 1.05))
+	for k in n:
+		var t := -half + (k + 0.5) * 2.0 * half / n
+		_arch_panel(face + along * t, along, out, 0.2, d - 1.55, d - 0.95 - 0.2, KRT_WIN, 0.03, M_STONE)
+	# Lower down: a group of four tall narrow arched windows and singles (Street View), or the café.
+	var w0 := g + 3.4
+	var w1 := minf(d - 2.6, g + 6.0)
+	if bar > 0:
+		var at := face + along * (half * 0.15) + out * 0.13   # in front of the granite plinth
+		_arch_panel(at, along, out, 1.85, g + 1.5, g + 2.45, KRT_WHITE.darkened(0.07), 0.03, M_STONE)
+		_arch_panel(at + out * 0.02, along, out, 1.6, g + 0.05, g + 2.55, PT_DARK, 0.05, M_STONE)
+		_arch_panel(at + out * 0.04, along, out, 1.45, g + 0.3, g + 2.6, KRT_BAR_GLASS, 0.07, M_PAVILION)
+		for k: float in [-0.5, 0.5]:
+			_prism(_krt_square(at + along * (k * 1.45) + out * 0.1, 0.05), g + 0.3, g + 3.9, PT_DARK, PT_DARK, M_STONE, M_STONE)
+		if bar == 2:
+			_krt_terrace(face, along, out)
+		w0 = g + 4.6
+	if long:
+		# The kit's surround is 2 * (hw + 0.23) = 0.94 m wide: 1.0 m apart keeps them apart.
+		var mid := maxf(-half * 0.4, -half + 2.0)
+		for k in 4:
+			_krt_win(face + along * (mid + (k - 1.5) * 1.0), along, out, 0.24, w0, w1 - 0.24)
+		if half > 4.5:
+			_krt_win(face + along * (-half + 0.8), along, out, 0.24, w0 + 0.3, w1 - 0.24)
+		_krt_win(face + along * (half - 0.9), along, out, 0.3, w0, w1 - 0.3)
+	else:
+		_krt_win(face, along, out, 0.3, w0, w1 - 0.3)
+
+
+## A round-arched window: a white surround, the leaded glass dark, a sill.
+func _krt_win(at: Vector2, along: Vector2, out: Vector2, hw: float, y0: float, spring: float) -> void:
+	# The kit's arched tenement window (Head.ARCH) on a one-window front at `at`, `out` on its left.
+	var keep := [_o, _a, _b, _face, _mode]
+	kit_front(at + along, at - along)
+	kit_tenement_window(1.0, y0, spring - y0, hw, KRT_TRIM, KRT_TRIM, Head.ARCH, KRT_WIN, Bars.TEE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_face = keep[3]
+	_mode = keep[4]
+
+
+## The café in front of the east door (F's Street View, 2026-08): a paved square with two white
+## umbrellas over tables, a low dark fence round it with bushes along it, on the lawn.
+func _krt_terrace(face: Vector2, along: Vector2, out: Vector2) -> void:
+	var keep := [_o, _a, _b, _mode]
+	var y := _g
+	var white := Color("#f3f0e8")
+	_o = Vector2.ZERO
+	_a = Vector2(1.0, 0.0)
+	_b = Vector2(0.0, 1.0)
+	var c := face + out * 2.6
+	_prism(PackedVector2Array([c - along * 3.0 - out * 2.4, c + along * 3.0 - out * 2.4,
+			c + along * 3.0 + out * 1.9, c - along * 3.0 + out * 1.9]), y - 0.3, y + 0.04,
+			Color("#b7b2a6"), Color("#b7b2a6"), M_STONE, M_STONE)
+	for k: float in [-1.0, 1.0]:
+		var p := c + along * (k * 1.5)
+		_umbrella(p, atan2(along.x, along.y), y + 0.04, white)
+		_o = Vector2.ZERO
+		_a = Vector2(1.0, 0.0)
+		_b = Vector2(0.0, 1.0)
+	var fence := Color("#3b2f27")
+	for run: Array in [[c + out * 1.9 - along * 3.0, c + out * 1.9 + along * 3.0],
+			[c + out * 1.9 - along * 3.0, c - out * 1.6 - along * 3.0],
+			[c + out * 1.9 + along * 3.0, c - out * 1.6 + along * 3.0]]:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		_beam(Vector3(a.x, y + 0.75, a.y), Vector3(b.x, y + 0.75, b.y), 0.06, fence, false)
+		_beam(Vector3(a.x, y + 0.35, a.y), Vector3(b.x, y + 0.35, b.y), 0.06, fence, false)
+		var n := maxi(2, ceili(a.distance_to(b) / 1.2))
+		for i in n + 1:
+			var q := a.lerp(b, float(i) / n)
+			_beam(Vector3(q.x, y, q.y), Vector3(q.x, y + 0.85, q.y), 0.05, fence, false)
+	var green := Color("#3f6b33")
+	for k in 7:
+		var t := float(k) / 6.0
+		var p := c + out * 2.5 + along * lerpf(-3.4, 3.4, t)
+		var r := 0.55 + 0.25 * float(k % 3)
+		_prism(_circle(p, r, 6), y, y + 0.7 + 0.3 * float((k + 1) % 2), green.lightened(0.06 * float(k % 2)),
+				green.lightened(0.15), M_STONE, M_STONE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_mode = keep[3]
+
+
+## The black ball-top bollards along the pavement by the east tower's foot (Street View 2026-08),
+## kerb to kerb beside Al. 3 Maja's lower carriageway.
+const KRT_BOLLARDS := [Vector2(472.2, 28.6), Vector2(478.5, 47.7)]
+
+
+func _krt_bollards() -> void:
+	var keep := [_o, _a, _b]
+	_o = Vector2.ZERO
+	_a = Vector2(1.0, 0.0)
+	_b = Vector2(0.0, 1.0)
+	var a: Vector2 = KRT_BOLLARDS[0]
+	var b: Vector2 = KRT_BOLLARDS[1]
+	var n := ceili(a.distance_to(b) / 1.7)
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var y: float = map.terrain_height(p.x, p.y)
+		_prism(_circle(p, 0.1, 6), y, y + 0.95, Color("#1d1d20"), Color("#1d1d20"), M_STONE, M_STONE)
+		_prism(_circle(p, 0.08, 6), y + 0.95, y + 1.08, Color("#e9e2c8"), Color("#f4efdc"), M_STONE, M_STONE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
 
 
 ## The walk's height by a tower or pavilion: the highest ground or deck a few metres from it
@@ -940,7 +1019,7 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 	var top := d + PWT_RISE
 	var cor := top - 3.6      # the cornice's underside
-	_krt_box(r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE)
+	_lbox(0.0, 0.0, r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE, M_STONE)
 	_lbox(0.0, 0.0, r, r, d + 0.5, cor, PT_CREAM, M_STONE)
 	for cu: float in [-1.0, 1.0]:
 		for cv: float in [-1.0, 1.0]:
@@ -985,10 +1064,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 		signs.append(["WIEŻYCZKA", Vector3(at.x, d + 4.2, at.y), Vector3(-_b.x, 0.0, -_b.y), 0.22, PWT_NEON])
 	# The walk side's collider stops at the shaft (the base's plinth is 0.25 m proud): a bus in the
 	# Aleje's kerb lane brushes the plinth's line by the north tower (check_drive).
-	if _krt_on:
-		_krt_collide(r + 0.3, r + 0.3, g - 1.0, d + 6.0)
-	else:
-		_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
+	_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
 
 
 ## The south arcade pavilion (+u along the walk, +v away from it): a stone base down to the
@@ -996,7 +1072,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 ## arches behind, an impost band, a cornice and the crenellation on top.
 func _pwt_arcade(hu: float, hv: float, g: float, d: float) -> void:
 	var h := d + PWT_ARCADE_H
-	_krt_box(hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE)
+	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE, M_STONE)
 	_lbox(0.0, 0.0, hu, hv, d + 0.4, h, PT_CREAM, M_STONE, PT_ROOF)
 	_lbox(0.0, 0.0, hu + 0.18, hv + 0.18, h - 0.55, h - 0.15, PT_SHADE, M_STONE)
 	_attic(_rect(0.0, 0.0, hu + 0.1, hv + 0.1), h, 1.2, PT_CREAM)
@@ -1011,7 +1087,7 @@ func _pwt_arcade(hu: float, hv: float, g: float, d: float) -> void:
 		for side: float in [-1.0, 1.0]:
 			_lbox(u, side * (hv + 0.14), 0.28, 0.14, d + 0.4, h - 0.55, PT_SHADE, M_STONE)
 	_lbox(0.0, 0.0, hu + 0.08, hv + 0.08, d + 2.85, d + 3.05, PT_SHADE, M_STONE)
-	_krt_collide(hu + 0.4, hv + 0.4, g - 1.0, d + 6.0)  # open through the passage like the mesh
+	_collide_span(_rect(0.0, 0.0, hu + 0.4, hv + 0.4), g - 1.0, d + 6.0)
 
 
 ## The wing down the escarpment along the station's cutting (+u south, away from the deck): a

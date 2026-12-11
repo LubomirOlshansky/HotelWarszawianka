@@ -131,6 +131,8 @@ func _reel_builds_at_runtime() -> void:
 	f.parse_with(PackedStringArray(["--prebuilt", "--reel=powisle,8", "--nohud"]))
 	if f.prebuilt:
 		_fails.append("--reel=powisle --prebuilt keeps the prebuilt city (its saved terrace has no reel seats)")
+	if not f.game_clock or f.start_time != preload("res://scripts/time_of_day.gd").DAY or f.live_clock != "13:25" or f.live_date != 20261204:
+		_fails.append("--reel=powisle is not on the game clock at F's 13:25, 4 Dec (his frame's golden light)")
 	preload("res://scripts/landmarks.gd").powisle_reel_terrace = false
 	game.free()
 

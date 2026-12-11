@@ -1,0 +1,10 @@
+- The four little houses on the viaduct over Al. 3 Maja now look like the real ones: white render on a granite plinth, arched windows, a parapet of ball finials with curved gables, and an open three-arch loggia on the deck side.
+- The south-west house (by the arch) has its café again: a glazed arch with two white umbrellas, a fenced terrace and bushes on the lawn, and black ball-top bollards along the pavement.
+- The walk between the two crossings under the viaduct is plain grey asphalt, and the zebra by the saucer turns with the slip road.
+
+## Backlog
+- fixed: Codex review of PR #1520: the wing's collider ran across the new passage (the passage is gone: Street View shows doors, not a tunnel); the prebuilt reel kept the everyday terrace (the reel now builds the city at runtime); grown crowns ignored the `carriage` polygons and the drawn crown scale, and a v3 map could be stamped v4 (scanned sizes now kept in `powisle_trees`).
+- fixed: the reel lit F's frame with the real sun (+11.2°, the Day look) while his frame is the game clock's golden light (+5.7° at 13:25 on 4 Dec); the reel is on the game clock now, held still for the take.
+- fixed: the Kruczkowskiego houses reused the Poniatowski bridge towers' kit (battlements, a 16.6 m crown); rebuilt from Street View 2026-08 and F's photos.
+- fixed: a second Codex review of this change: the café on the right house in the labels, windows buried where a house's two halves meet, parapet corner posts, café glass behind the plinth, window surrounds overlapping, a footway through the house where the passage was (rerouted past it), the skewed zebra reaching past the slip's kerbs (3.3 m now), waiting dogs facing backwards, the riders switch reset when the reel leaves, the clock held after the take ends. Kept: the loggia arches are shaded panels, not cut openings (fine at the reel's zoom).
+- found: the open findings of that review outside this place (padel saves, Łuber offer slot, quality Auto verdict, release SHA, SKiM lamps, wet mask on the new paving, sleeper phase at start-to-start joins) are logged for their owners.

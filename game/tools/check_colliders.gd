@@ -48,13 +48,12 @@ const Solidity := preload("res://scripts/solidity.gd")
 const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
 const RESORT_SECTOR := Vector2i(-3, -3)
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
-## passage through the south-east tower's base and its wing (F 2026-12-11) must stay open in
-## the collider as well as the mesh, the tower's stone beside it solid.
+## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
+## through it), so the collider is whole where the footway meets the base.
 const KRT_SECTOR := Vector2i(0, 0)
-const KRT_PASS := Vector2(465.91, 33.92)      # in the tower's base, mid passage
-const KRT_WING_GATE := Vector2(462.12, 35.18) # where the footway enters the wing from the south
-const KRT_STONE := Vector2(464.83, 30.64)     # the tower's base on the deck side of the passage
-const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the passage
+const KRT_DOOR := Vector2(465.91, 33.92)      # in the south-west house's block, behind the café door
+const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
+const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the deck
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
 		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
 		WKD_OCHOTA_SECTOR, RESORT_SECTOR]
@@ -267,14 +266,12 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		if not _landmark_hit(sector, mid, axis, high):
 			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
 	elif key == KRT_SECTOR:
-		var across := Vector2(-KRT_ALONG.y, KRT_ALONG.x)
-		var y: float = runtime.terrain_height(KRT_PASS.x, KRT_PASS.y) + 1.0
-		if _landmark_hit(sector, KRT_PASS, KRT_ALONG * 2.0, y):
-			problems.append("%s Kruczkowskiego: the SE tower's street passage is blocked" % source)
-		if _landmark_hit(sector, KRT_WING_GATE, across * 0.9, y):
-			problems.append("%s Kruczkowskiego: the wing's gate onto the passage is blocked" % source)
-		if not _landmark_hit(sector, KRT_STONE, KRT_ALONG * 2.0, y):
-			problems.append("%s Kruczkowskiego: no collision in the tower's base by the passage" % source)
+		var y: float = runtime.terrain_height(KRT_DOOR.x, KRT_DOOR.y) + 1.0
+		# 4 m either way: the block is 6.2 m wide, so the sweep reaches its walls from inside
+		# (the face test sees walls, not volumes).
+		for p: Vector2 in [KRT_DOOR, KRT_STONE]:
+			if not _landmark_hit(sector, p, KRT_ALONG * 4.0, y):
+				problems.append("%s Kruczkowskiego: no collision round the south-west house at %s" % [source, p])
 	else:
 		var post := Vector2(-1144.04, -1082.64)
 		var along := Vector2(12.4, -6.2).normalized()
