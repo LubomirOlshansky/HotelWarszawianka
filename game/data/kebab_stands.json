@@ -1,0 +1,33 @@
+{
+	"_about": "Which kebab stands give orders (F 2026-12-10, docs/design/discover-jobs.md): orders only where the city is well built. `closed`: a map kebab stand within CLOSED_R m of one of these [lat, lon] keeps its kiosk on the street (and its name, tag and couriers) but has no ring, no map mark and gives no orders; picked by how much of the road within 1.2 km passes modelled sites and how many sites and notebook places stand near it (the method: docs/design/discover-jobs.md). `new`: stands added where the city is well built and no stand was near, at a real address door ([lat, lon], `w` the kiosk's width, m). Reopen a stand by deleting its line once its area is modelled.",
+	"closed": [
+		{"ll": [52.234409, 21.033308], "street": "Aleja 3 Maja"},
+		{"ll": [52.220433, 21.011994], "street": "Lwowska"},
+		{"ll": [52.235177, 21.053284], "street": "Francuska"},
+		{"ll": [52.235919, 21.031863], "street": "Solec"},
+		{"ll": [52.220231, 20.984164], "street": "Grójecka"},
+		{"ll": [52.237895, 21.051291], "street": "Rondo Jerzego Waszyngtona"},
+		{"ll": [52.258413, 20.994771], "street": "Zygmunta Słomińskiego"},
+		{"ll": [52.236507, 21.052441], "street": "Francuska"},
+		{"ll": [52.225339, 20.989314], "street": "Aleje Jerozolimskie"},
+		{"ll": [52.249377, 21.044061], "street": "Antoniego Mackiewicza"},
+		{"ll": [52.241705, 20.991958], "street": "Aleja „Solidarności”"},
+		{"ll": [52.227316, 20.991261], "street": "Miedziana"},
+		{"ll": [52.250911, 21.035764], "street": "Jagiellońska"},
+		{"ll": [52.235173, 20.98025], "street": "Towarowa"},
+		{"ll": [52.238931, 20.987555], "street": "Żelazna"},
+		{"ll": [52.239278, 20.98281], "street": "Skwer Kardynała Stefana Wyszyńskiego"},
+		{"ll": [52.227407, 21.037428], "street": "Czerniakowska"},
+		{"ll": [52.235038, 20.993412], "street": "Grzybowska"},
+		{"ll": [52.23695, 21.0468], "street": "Aleja Księcia Józefa Poniatowskiego"},
+		{"ll": [52.253935, 21.036119], "street": "Targowa"},
+		{"ll": [52.252719, 21.03086], "street": "Aleja „Solidarności”"},
+		{"ll": [52.256054, 21.038697], "street": "Aleja „Solidarności”"},
+		{"ll": [52.257695, 21.035463], "street": "Inżynierska"}
+	],
+	"new": [
+		{"id": "senatorska", "street": "Senatorska 12", "ll": [52.24509, 21.011037], "w": 5.5},
+		{"id": "plac_trzech_krzyzy", "street": "Plac Trzech Krzyży 3", "ll": [52.227615, 21.022475], "w": 5.5},
+		{"id": "wilcza", "street": "Wilcza 70", "ll": [52.223561, 21.008168], "w": 5.5}
+	]
+}

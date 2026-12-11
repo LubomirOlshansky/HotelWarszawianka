@@ -35,6 +35,10 @@ func _init() -> void:
 	# 1. The post pass: nothing on a deck's footprint mirrors.
 	if not post.contains("if (surf.a > 0.0) {\n\t\t\twater = 0.0;\n\t\t\troad = 0.0;\n\t\t\tpaving = 0.0;"):
 		_fail("post.gdshader mirrors on bridge decks again (the river under them, the lit stays on them)")
+	# The mirror's march refines a hit inside its step (2026-12-10: whole 3 m steps drew a saw-toothed
+	# river mirror that jumped a step at a time as the view turned).
+	if not post.contains("for (int b = 0; b < 3; b++)") or not post.contains("t = hi;"):
+		_fail("post.gdshader's reflection no longer refines its hits (the saw-toothed, jumping river mirror)")
 	# 2. The ground's puddles and lamp light.
 	var maps := FileAccess.get_file_as_string("res://shaders/city_maps.gdshaderinc")
 	if not ground.contains("puddle = city_standing_water(surf, wetness)") or not post.contains("float puddle = city_standing_water(surf, wetness);"):
@@ -61,10 +65,10 @@ func _init() -> void:
 		_fail("lamp_columns lost its column mask (the lit water turns into one wide patch again)")
 	# 4. Wet lamp pools (ADR-0029).
 	var night := FileAccess.get_file_as_string("res://shaders/night.gdshaderinc")
-	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft)") or not night.contains("mix(level, smooth_level, soft)"):
+	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet)") or not night.contains("mix(level, smooth_level, soft)"):
 		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
-	if not ground.contains("lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness))"):
-		_fail("ground.gdshader no longer softens the lamp pools on wet roads (ADR-0029)")
+	if not (ground.contains("lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness)") and ground.contains("pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)")):
+		_fail("ground.gdshader's lamp pools are banded again on some nights (ADR-0029, F 2026-12-10: smooth always)")
 	if not ground.contains("pool.a *= 1.0 - 0.6 * wetness;"):
 		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0036)")
 	_finish()

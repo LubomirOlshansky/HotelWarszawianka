@@ -1201,7 +1201,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _col_y), DOWN],
 				[beside, DOWN], [top, DOWN], [bottom, UP], [beside_low, UP]]
 	if c == _ticker:
-		return [[Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
+		# F 2026-12-10: the caption jumped between the bottom left, the middle and the top as other
+		# panels took its room. One fixed slot, the right-hand column under the top row (it flows
+		# down under what stands there, never sideways); the old spots stay as fallbacks.
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
 	return []
 
 
@@ -1750,6 +1753,21 @@ func ticker(text: String, colour: Color, subtitle := "") -> void:
 	_ticker_line(text, colour, subtitle, Messages.RADIO)
 
 
+## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
+## a friend). F's screenshot at 89 km/h (10 Dec): the radio ticker, the race prompt and the police
+## panel all covered the road at once. While this is true (or the car is fast) the host waits
+## (dialogue.host_context, main.gd) and a radio caption that still comes is dropped.
+func text_busy() -> bool:
+	var panel: bool = speech != null and speech.has_method("panel_busy") and bool(speech.call("panel_busy"))
+	return bool(_wants.get(_challenge, false)) or panel
+
+
+## The host's due line waits: a text block is up, or the car is fast (Chatter.MUTE_KMH), as with the
+## city's own chatter.
+func host_wait() -> bool:
+	return text_busy() or _kmh > Chatter.MUTE_KMH
+
+
 ## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
 ## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
 func ticker_city(text: String, colour: Color) -> void:
@@ -1762,6 +1780,8 @@ func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) 
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
+	if not own and text_busy():
+		return
 	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
@@ -3280,9 +3300,21 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 	var white := Color(1, 1, 1, colour.a)
 	match shape:
 		MapIcons.POI_KEBAB:
-			_tri_fan(at, half + o, 0.0, TAU, Color(OUTLINE, colour.a))
-			_tri_fan(at, half, 0.0, TAU, colour)
-			_tri(at + Vector2(0, -half * 0.62), at + Vector2(half * 0.46, half * 0.56), at + Vector2(-half * 0.46, half * 0.56), white, white, white)
+			# F 2026-12-10: a döner on its spit, so the stand reads as a kebab: the white meat cone
+			# (wide on top), two slice lines across it in the disc's colour, the spit above and below.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-h * 0.07, -h * 0.82), Vector2(h * 0.14, h * 1.62)), white)
+			var c0 := at + Vector2(-h * 0.5, -h * 0.5)
+			var c1 := at + Vector2(h * 0.5, -h * 0.5)
+			var c2 := at + Vector2(h * 0.2, h * 0.5)
+			var c3 := at + Vector2(-h * 0.2, h * 0.5)
+			_tri(c0, c1, c2, white, white, white)
+			_tri(c0, c2, c3, white, white, white)
+			if half >= 2.5 * pt:
+				_tri_rect(Rect2(at + Vector2(-h * 0.42, -h * 0.2), Vector2(h * 0.84, h * 0.09)), colour)
+				_tri_rect(Rect2(at + Vector2(-h * 0.32, h * 0.12), Vector2(h * 0.64, h * 0.09)), colour)
 		MapIcons.POI_STATION:
 			var out := Color(OUTLINE, colour.a)
 			var e := half * 1.3 + o * 1.4

@@ -14,6 +14,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_lines.gd
 
 const Lines := preload("res://scripts/quest_lines.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Rides := preload("res://scripts/rides.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
@@ -56,6 +57,39 @@ func _initialize() -> void:
 		quit(1)
 
 
+## F's playtest 2026-12-10: a car place the player picked (the phone's GŁODNO order, taken in the
+## helicopter) shows its arrow and target in the air too, is not "reached" by flying over it (the pin
+## was gone after the landing: no route, no arrow), and a taken order holds the other offers (a race
+## offer came up on the way) for ORDER_HOLD s at most. main.gd must use these rules where it draws
+## the pin (`_show_target`), gates the offers (`_free_block`) and sets the maps' focus (`quest_on`).
+func _taken_pin(e: Array) -> void:
+	var stand: Dictionary = e[1]
+	var over := Vector2(0, -300)
+	_expect("a picked car place shows while flying", Lines.pin_shows(stand, true) and Lines.pin_shows(stand, false))
+	_expect("a request or no pin shows no target", not Lines.pin_shows(e[3], false) and not Lines.pin_shows({}, true))
+	_expect("a car place is not reached by flying over it", not Lines.pin_reached(stand, over, true))
+	_expect("a car place is reached on the ground", Lines.pin_reached(stand, over, false))
+	var call := Lines.entry("roof", "rescue", Lines.Line.HELI, "Dach", "Roof", Vector2(10, 0), Color.WHITE)
+	_expect("a heli place is reached from the air", Lines.pin_reached(call, Vector2(10, 0), true))
+	var order := stand.duplicate()
+	order["order"] = true
+	_expect("a taken order holds the offers", Lines.order_holds(order, 0.0) and Lines.order_holds(order, Lines.ORDER_HOLD - 1.0))
+	_expect("an order lets go after ORDER_HOLD", not Lines.order_holds(order, Lines.ORDER_HOLD + 1.0))
+	_expect("a plain tracked place holds nothing", not Lines.order_holds(stand, 0.0) and not Lines.order_holds({}, 0.0))
+	var track := MapTrack.new()
+	track.pin(order)
+	_expect("the track holds a taken order", track.order_on(order))
+	track.pin(stand)
+	_expect("a plain pin after the order ends its hold", not track.order_on(stand))
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var block := src.substr(src.find("func _free_block("), 2400)
+	_expect("main.gd draws the quest pin by Lines.pin_shows, not by its line", src.contains("Lines.pin_shows(quest_pin, flying)") \
+			and not src.contains("Lines.shows(int(quest_pin[\"line\"]), flying)"))
+	_expect("main.gd tests the pin's reach with `flying`", src.contains("Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)"))
+	_expect("main.gd `_free_block` holds the offers while an order is on", block.contains("tracking.order_on(quest_pin)"))
+	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"))
+
+
 ## G12 part 2: the lists' rules (quest_lines.gd `rows`, `far_text`, `pin_reached`).
 func _lists() -> void:
 	var c := Color.WHITE
@@ -85,6 +119,7 @@ func _lists() -> void:
 	_expect("the pin is not reached farther", not Lines.pin_reached(e[4], Vector2(-50 + Lines.PIN_REACH + 5.0, 0)))
 	_expect("a request is never 'reached'", not Lines.pin_reached(e[3], Vector2.ZERO))
 	_expect("no pin is never reached", not Lines.pin_reached({}, Vector2.ZERO))
+	_taken_pin(e)
 	# G12c: the quest under way leads its tab, with its distance; a moving group is named.
 	var now := Lines.entry("now", "now", Lines.Line.CAR, "Teraz · zlecenie", "Now · job", Vector2(0, -500), c, Lines.NOW)
 	var with_now := Lines.rows(e + [now], Lines.Line.CAR, Vector2.ZERO)

@@ -1,0 +1,42 @@
+# Discover jobs: send jobs to new, best-built places
+
+F, 2026-12-10: kebab stands only where the city is well built, no 4 km slogs, and a memory of
+where the player has driven, so the next kebab order or ŁUBER ride goes somewhere new and good to
+look at. Plan doc: https://claude.ai/artifact/19hWkLc8j6DUn47t26hkhn (F chose "build all 5 PRs").
+
+This is the "where" rule inside the one-offer model (one slot, one job, CO TERAZ?): it lives in
+`jobs.gd` (`_pick_address`, which both the kebab orders and ŁUBER call) and adds no offer path.
+
+## How "well built" was measured
+
+Every one of the 1,490 sites the game builds (`game/tools/export_sites.gd --list`), models and
+towers weighted 1, street-block skins less, plus the 79 notebook places, on a 100 m grid; a road
+counts as well built where it runs within 35 m of a model or tower. A stand's score is half the
+share of well-built road within 1.2 km by road, half the detail of its own square. Stands scoring
+under 0.6 close; a named stand (U Zdzicha) and the Zagłębie pavilions stay open.
+
+## The five PRs
+
+| # | What | State |
+| --- | --- | --- |
+| 1 | `game/data/kebab_stands.json`: 23 map stands closed (kiosk kept, no ring, no map mark, no orders), 3 new stands (Senatorska, Plac Trzech Krzyży, Wilcza); a döner icon for the stands on both maps, shown on the full map at every zoom | this PR |
+| 2 | A built-street score per road piece, worked out at load; bands: kebab 600-1,800 m (across the river only from stands near a bridge, max 2,200 m), ŁUBER pickup 150-500 m, ride 800-2,200 m | next |
+| 3 | `seen` in the save: a bit per 100 m square (54 x 46), set by the districts timer for the car and the low heli | |
+| 4 | The pick: 0.4 built share + 0.3 new squares + 0.2 the door's detail + 0.1 an unfound notebook place, random among the best 5; the "near a ? place" line; ŁUBER pickup and long fare | |
+| 5 | CO TERAZ? ranks its suggestion by the same score ("nowe miejsce") | after the one-offer PR 5 |
+
+## Measured before the build (simulation on the lane graph, 40 players x 15 orders)
+
+| | today | new rule |
+| --- | --- | --- |
+| kebab median trip | 1.0 km | 1.25 km |
+| kebab orders over 2.5 km | 16 % | 0 % |
+| drive past modelled buildings (kebab) | 31 % | 84 % |
+| drive on streets not driven before | 58 % | 77 % |
+| notebook places passed in 15 orders | 5 | 24 |
+| drive past modelled buildings (ŁUBER) | 54 % | 83 % |
+
+## Reopening a stand
+
+Delete its line from `closed` once its area is modelled. `check_delivery.gd` fails on a `closed`
+line that matches no map stand, so a re-bake that moves a stand shows up.

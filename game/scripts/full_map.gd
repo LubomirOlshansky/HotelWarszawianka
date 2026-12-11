@@ -1265,10 +1265,14 @@ func _paint() -> void:
 	var jobs := markers.shown(MapMarkers.Layer.JOB, MapMarkers.View.FULL_MAP, ctx)
 	var job_at: PackedVector2Array = jobs["at"]
 	var job_group: PackedStringArray = jobs["group"]
-	for i in (job_at.size() if close_in else 0):
+	# F 2026-12-10: the kebab stands (only the open ones, jobs.gd) show at every zoom, smaller when
+	# zoomed out; the other street jobs only zoomed in.
+	for i in job_at.size():
+		if not close_in and job_group[i] != "kebab":
+			continue
 		var at := to_screen(job_at[i])
 		if view.has_point(at):
-			hud.poi_mark(at, 5.2 * pt, (jobs["colour"] as PackedColorArray)[i], (jobs["shape"] as PackedInt32Array)[i])
+			hud.poi_mark(at, (5.2 if close_in else 3.6) * pt, (jobs["colour"] as PackedColorArray)[i], (jobs["shape"] as PackedInt32Array)[i])
 	for q in found:
 		var at := to_screen(q)
 		if view.has_point(at):
