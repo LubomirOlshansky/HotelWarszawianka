@@ -1215,6 +1215,8 @@ func parse_with(args: PackedStringArray) -> void:
 				promo_at = Vector2(float(pa[0]), float(pa[1]))
 			if pa.size() >= 3:
 				promo_t = float(pa[2])
+		elif arg.begins_with("--overcast="):
+			TimeOfDay.overcast = clampf(float(arg.trim_prefix("--overcast=")), 0.0, 1.0)
 		elif arg.begins_with("--season="):
 			season = arg.trim_prefix("--season=")
 			# x the summer-to-autumn turn, y the fall of leaves (project.godot holds mid-November).
@@ -1222,6 +1224,7 @@ func parse_with(args: PackedStringArray) -> void:
 			var look := Vector4(0, 0, 0, 0) if season == "summer" else Vector4(1, 0.5, 0, 0)
 			if season == "winter":
 				look = Vector4(1, 1, 0, 0.6)
+				TimeOfDay.winter = true
 			RenderingServer.global_shader_parameter_set("tree_season", look)
 		elif arg.begins_with("--people="):
 			people = int(arg.trim_prefix("--people="))

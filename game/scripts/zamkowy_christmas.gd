@@ -1,4 +1,5 @@
 extends Node3D
+const _TOD := preload("res://scripts/time_of_day.gd")  # boar-reel snow test: _TOD.winter
 ## Christmas evening on Plac Zamkowy (F, 2026-12-05, after the 2026 tree-lighting reels): the crowd
 ## that packs the square in front of the tree, a row of Santas by the stage, phones held up while the
 ## lights climb to the star and a cheer when it lights, and Santa's sleigh pulled by our flying boars
@@ -412,6 +413,8 @@ func _fly(dt: float) -> void:
 ## Called by plac_zamkowy_life.gd each frame it is awake. `lit`: after dusk; `show_t`: seconds since
 ## the switch-on show began (COUNT_T of countdown, then the tree's ramp), -1 when it is not running.
 func tick(dt: float, lit: bool, show_t: float) -> void:
+	# Boar-reel snow test (promo only, F 11 Dec): no tree-lighting crowd in the snow reel.
+	lit = lit and not _TOD.winter
 	if visible != lit:
 		visible = lit
 	if not lit:
