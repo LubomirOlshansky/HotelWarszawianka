@@ -337,7 +337,18 @@ func _check_meshes(digest: PackedStringArray) -> void:
 			on_arm += 1
 	if bm.get_surface_count() != 1 or on_arm < 8:
 		problems.append("Stas's badge mesh: %d surfaces, %d vertices on the left sleeve" % [bm.get_surface_count(), on_arm])
-	digest.append("lounge %d tris, lobby and lift, %d fans" % [tris, Lounge.FANS.size()])
+	# The fans' cost a frame at peak smoke: every one of the 180 puffs in the room, timed.
+	var pts := PackedVector3Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in Lounge.PUFFS:
+		pts.append(Vector3(rng.randf_range(-8, 8), rng.randf_range(0.5, 3.5), rng.randf_range(-5, 5)))
+	var t0 := Time.get_ticks_usec()
+	for rep in 20:
+		for q in pts:
+			Lounge.fan_push(q)
+	var us := float(Time.get_ticks_usec() - t0) / 20.0
+	digest.append("lounge %d tris, lobby and lift, %d fans (%.0f µs for %d puffs)" % [tris, Lounge.FANS.size(), us, Lounge.PUFFS])
 
 
 ## The arrival played on a clock (F 2026-11-11, the door quiz 2026-12-11): from the kerb into the

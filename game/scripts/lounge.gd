@@ -109,6 +109,8 @@ const FANS := [[Vector3(-6.4, 0, -2.6), 0.9], [Vector3(-3.6, 0, -2.6), -0.9], [V
 const FAN_R := 2.2
 const FAN_PUSH := 0.9
 const FAN_H := 1.25
+## The farthest a pushed puff can be from a fan's foot (FAN_R along, the cone's widest across).
+const FAN_REACH2 := FAN_R * FAN_R + (0.6 + 0.35 * FAN_R) * (0.6 + 0.35 * FAN_R)
 ## Tima's table (the arbitrage team's booth) and Vika's ring light on the balcony.
 const TIMA_TABLE := Vector3(-5.0, 0, -3.9)
 const RING_LIGHT := TERRACE + Vector3(3.0, 0, -1.4)
@@ -331,18 +333,28 @@ static func best_jars(jars: Array, s: int) -> Array:
 	return best
 
 
-## A floor fan's push on a puff at `p` (room-local), m/s² (zero outside every fan's cone).
+## The fans' feet and wind directions in the plane, worked out once from FANS (`fan_push`).
+static var _fan_at: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(f[0].x, f[0].z)))
+static var _fan_dir: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(sin(float(f[1])), cos(float(f[1])))))
+
+
+## A floor fan's push on a puff at `p` (room-local), m/s² (zero outside every fan's cone). Out of
+## the fans' height band at once; per fan a squared-distance reject before the cone test.
 static func fan_push(p: Vector3) -> Vector3:
-	var out := Vector3.ZERO
-	for f: Array in FANS:
-		var at: Vector3 = f[0]
-		var dir := Vector3(sin(float(f[1])), 0.0, cos(float(f[1])))
-		var d := Vector3(p.x - at.x, 0.0, p.z - at.z)
+	if absf(p.y - FAN_H) > 0.9:
+		return Vector3.ZERO
+	var q := Vector2(p.x, p.z)
+	var out := Vector2.ZERO
+	for i in _fan_at.size():
+		var d := q - _fan_at[i]
+		if d.length_squared() > FAN_REACH2:
+			continue
+		var dir := _fan_dir[i]
 		var along := d.dot(dir)
-		if along <= 0.0 or along > FAN_R or absf(p.y - FAN_H) > 0.9 or (d - dir * along).length() > 0.6 + along * 0.35:
+		if along <= 0.0 or along > FAN_R or (d - dir * along).length() > 0.6 + along * 0.35:
 			continue
 		out += dir * FAN_PUSH * (1.0 - along / FAN_R)
-	return out
+	return Vector3(out.x, 0.0, out.y)
 
 
 ## The jar the car's flavour vote puts in the bowl first.
