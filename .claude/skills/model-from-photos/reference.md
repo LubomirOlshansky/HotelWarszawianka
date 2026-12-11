@@ -437,6 +437,54 @@ Every brief to a builder carries this beside SHAPE FIRST and NIGHT:
 > write the conflict at the top of your report and follow the photo. A side with no photo is not
 > invented: say so and stop on it.
 
+## 6e. The builder brief (template)
+
+Taken from the brief that got the Kruczkowskiego viaduct houses accepted on the first try
+(2026-12-11, after two inline passes were rejected). Fill every heading; the builder may never have
+seen the place. Google images stay in `refs/` (the brief names folders, never attaches them).
+
+```markdown
+# Brief: <build or rebuild> <name> (site `KEY`) from photos
+
+Read CLAUDE.md, .claude/skills/model-from-photos/SKILL.md (Gates) and docs/design/facade-kit.md
+first. Do NOT run git; the lane session commits.
+
+## What and why
+Where it stands, what it is (age, architect, style), why now (reel, row, F's ask). F's rejection
+words, quoted verbatim, one line per rejected pass. The camera(s) it must read at (reel frame,
+driving zoom).
+
+## Code today
+File, functions and constants to replace; what to keep (finder, outlines, zone, names other code
+calls). Spec path to update (shape table, sides table, night, parts) and the check_spec command.
+
+## References (local, gitignored)
+- 3D view: refs/KEY/3dtiles/ (an --area orbit round the whole group + top; heading in the name).
+  SHAPE FIRST from these: <one line per building: rises from where to where, what stands on what>.
+- Street View: refs/KEY/sv/ (file name says which building and face).
+- F's photos and others: refs/KEY/photos/ (one line per file: what it shows, from where).
+
+## What the photos show (check it yourself against them)
+Per building or pair, base to crown: plinth; window groups (count, shape, glazing pattern, reveals,
+sills, heads); plaques, doors, shop windows; bands and cornices; the stage over (count of openings,
+pilasters, columns); parapet (posts, balls, scrolls), gables, lamps; colours. Differences between
+the buildings of the group. Then: "Compare every face with the 3D views: heights, setbacks, where
+it meets its neighbours."
+
+## Rules
+Kit only (check_facade_kit.py); a missing window, lattice or parapet style is added to the kit, not
+approximated. One surface, no new materials or draw calls. Budget (BUDGET entry). Colliders.
+SHAPE FIRST, NIGHT AND HOURS and SOURCES, NOT MEMORY paragraphs (sections 6a, 6d) pasted here.
+
+## Verify (iterate)
+turntable.sh KEY and closeups.sh KEY; put each building's tiles beside its photos and iterate until
+every face matches; mesh check --site=KEY; check_facade_kit, check_spec, check_architecture.
+
+## Report
+Per building and face: what was built and the photo it was matched against. Triangle count, check
+output lines. Side-by-side sheets in build/KEY/sheet_*.png (model next to photo, per building).
+```
+
 ## 7. Evals (detail)
 
 To learn whether this skill beats a plain brief: build the **Palace**, the **Rotunda** and the
