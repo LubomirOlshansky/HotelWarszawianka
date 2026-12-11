@@ -39,6 +39,12 @@ extends SceneTree
 ##   the rescue calls (`hold_calls`: HOLD stands, RESTART puts off at both ends, by name) and a RESTART
 ##   run's start and end put the calls off; a run's end, and not a call turned down, starts the quiet
 ##   time (`finished`);
+## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
+##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
+##   in the slot holds every other activity, its own test for the world or not; the rescue line's ring on
+##   its button does not (yet); a call that rang out goes to the phone's inbox, one per activity, for
+##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
+##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
 ##   card's press to every listener, as before the kit;
 ## - every data/*_tour.json: all the keys tour.gd reads, both languages, known shot kinds, only the
@@ -52,6 +58,7 @@ const Activities := preload("res://scripts/activities.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -233,6 +240,7 @@ func _go() -> void:
 	_focus_wiring()
 	_napkin_lines()
 	_pacer_rules()
+	_offer_slot()
 	_real_hud()
 	_tour_data()
 	if _fails.is_empty():
@@ -1467,6 +1475,100 @@ func _pacer_rules() -> void:
 	b.drop(true)
 	_expect(calls.closed == closed + 4 and ends[0] == 2, "a HOLD run puts nothing off; dropped, it is a finish too")
 	calls.free()
+
+
+## The one offer slot (F 2026-12-10, "reduce all these mechanics to one").
+func _offer_slot() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var clock := [1000.0]
+	d.now = func() -> float: return clock[0]
+	var a := _probe(hud, "friend")
+	var b := _probe(hud, "job")
+	b.is_job = true
+	var c := TwoLines.new()
+	c.tag = "story"
+	c.hud = hud
+	c.map = _map
+	c.vehicle = func() -> Array: return [_pos, _kmh, _fly, 0.0]
+	c.clock = func() -> float: return _hour
+	root.add_child(c)
+	c.setup(_world)
+	c.set_process(false)
+	c.invites = {"padel": ["Padel", "Padel"]}
+	var r := Fakes.Calls.new()
+	r.hud = hud
+	root.add_child(r)
+	var free_world := [true]
+	d.add(a)
+	d.add(b, func() -> bool: return free_world[0])  # its own test for the world, as the EV tow's
+	d.add(c)
+	d.add(r)
+	# Kinds.
+	_expect(a.offer_kind() == OfferSlot.Kind.FRIEND, "slot: a friend's call is FRIEND")
+	_expect(b.offer_kind() == OfferSlot.Kind.REQUEST, "slot: a side job's is REQUEST")
+	_expect(r.offer_kind() == OfferSlot.Kind.RESCUE, "slot: the rescue line's is RESCUE")
+	_expect(c.offer_kind() == OfferSlot.Kind.FRIEND, "slot: a call that does not say its chapter yet is FRIEND")
+	c.kind = "padel"
+	_expect(c.offer_kind() == OfferSlot.Kind.STORY, "slot: a call that invites to a chapter is STORY")
+	# The order when several are due: story, friend, rescue, request; the lower kind waits.
+	a._waited = a._session
+	b._waited = b._session
+	_expect(d.my_turn(a) and not d.my_turn(b), "slot: a friend's call before a side job's request")
+	d._last = a
+	_expect(d.my_turn(a) and not d.my_turn(b), "slot: ...even when the friend's phone rang last")
+	c._waited = c._session
+	d._last = c
+	_expect(d.my_turn(c) and not d.my_turn(a), "slot: a story chapter's call before a friend's, even when it rang last")
+	a._waited = -INF
+	b._waited = -INF
+	c._waited = -INF
+	c.kind = ""
+	d._last = null
+	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
+	_expect(d.may_start(b), "slot: nothing up, the job may start")
+	a.ring()
+	_expect(not d.may_start(b) and not d.may_start(c), "slot: a call rings: nobody else starts or phones")
+	_expect(d.may_start(a), "slot: the call that rings is not held by itself")
+	hud.press(1)
+	_expect(a.idle() and d.may_start(b), "slot: the call turned down, the slot is free")
+	r.put(Activity.Phase.RING)
+	_expect(d.may_start(b), "slot: the rescue line's ring on its button holds nobody yet (PR 2 moves it into the slot)")
+	r.put(Activity.Phase.IDLE)
+	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
+	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")
+	a.ring()
+	_run(a, a.card_life + 1.0)
+	_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call that rang out is in it")
+	_expect(str(d.inbox()[0]["who"]) == "Próba", "inbox: with the caller's name")
+	clock[0] += OfferSlot.INBOX_LIFE - 1.0
+	_expect(d.inbox().size() == 1, "inbox: still there just before INBOX_LIFE")
+	_expect(d.take_from_inbox("friend") and a.phase == Activity.Phase.RING and d.inbox().is_empty(),
+			"inbox: taken from the inbox, the call rings at once and leaves it")
+	_run(a, a.card_life + 1.0)
+	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	b.ring()
+	_run(b, b.card_life + 1.0)
+	_expect(d.inbox().size() == 1, "inbox: the job's call that rang out")
+	b.start()
+	_expect(d.inbox().is_empty(), "inbox: the job started, its entry goes")
+	b.finish()
+	var box: Array = []
+	for i in OfferSlot.INBOX_MAX + 2:
+		box = OfferSlot.inbox_add(box, {"tag": "t%d" % i}, 0.0)
+	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
+	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
+			"inbox: at most INBOX_MAX, one per activity, the newest last")
+	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
+	a.set_target(Vector2(-500.0, 900.0))
+	b.start()
+	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
+	b.finish()
+	a.clear_target()
+	for n: Node in [a, b, c, r]:
+		n.free()
 
 
 ## Steps two activities in turn, `seconds` long.
