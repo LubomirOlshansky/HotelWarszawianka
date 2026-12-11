@@ -296,10 +296,14 @@ void fragment() {
 		col = mix(col, vec3(0.62, 0.64, 0.7), 0.06 * snowfall * daylight);
 		vec2 f = FRAGCOORD.xy;
 		float far = snow_layer(f + rain_shift * 0.3, 8.0, 14.0, 2.5, 0.45 * snowfall, 1.0, 2.0);
-		float mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.4 * snowfall, 2.0, 8.0);
-		float near = snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.3 * snowfall, 3.0, 14.0);
+		float mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, 3.0, 8.0);
+		float near = snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, 5.0, 14.0);
 		float fl = clamp(far * 0.5 + mid * 0.75 + near, 0.0, 1.0);
 		float bl = dot(col, vec3(0.299, 0.587, 0.114));
+		// a faint blue-grey rim so a flake still reads over white snow (art review, boar reel)
+		float rim = max(snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, 7.0, 14.0),
+				snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, 4.5, 8.0));
+		col = mix(col, col * vec3(0.8, 0.84, 0.92), step(0.01, rim) * (1.0 - step(0.01, near + mid)) * smoothstep(0.55, 0.85, bl));
 		vec3 flake = mix(vec3(0.5, 0.53, 0.62), vec3(0.95, 0.97, 1.0), daylight) + col * 0.5 + vec3(bl * 0.35);
 		col = mix(col, flake, fl * 0.9);
 	}
