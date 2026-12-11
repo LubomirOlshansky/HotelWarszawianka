@@ -232,7 +232,7 @@ func _xm_tree(c: XmKit.Ctx) -> void:
 		var f := float(k) / tiers
 		var y := 1.6 + f * (XM_TREE_H - 2.4)
 		var r := XM_TREE_H * 0.34 * (1.0 - f * 0.85) + 0.15
-		t.bulb_ring(0, 0, r, y, 10 + int(10.0 * (1.0 - f)), 0.11, [XM_WARM, XM_GOLD, Color("#d6252c"), XM_LED], M_LAMP, f * 2.0)
+		t.bulb_ring(0, 0, r, y, 10 + int(10.0 * (1.0 - f)), 0.17, [XM_WARM, XM_GOLD, Color("#d6252c"), XM_LED], M_LAMP, f * 2.0)
 	t.done()
 	_xm_star(t, 0.0, 0.0, XM_TREE_H + 0.9, 0.85, XM_GOLD)
 	for k in 6:
