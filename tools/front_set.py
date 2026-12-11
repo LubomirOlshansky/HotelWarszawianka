@@ -35,7 +35,8 @@ The look's keys are `_mf_site`'s (game/scripts/landmarks/common.gd): wall, frame
 ("#rrggbb"), rail (GLASS, SOLID, SCREEN), bars (NONE, MULLION, CROSS, TEE, THIRDS, GRID), floor,
 ground, unit, unit_w, bands, fronts [[dx, dz], "full" | "windows" | "stacks"], and optionally
 skin_over, skin_under, panel, cuts, rest, win [half width, height, sill], balc [bays of unit],
-balc_from, balc_to, balc_d, roof_shape ("flat" | "mansard"), roof_rise, roof_in. Standard library only.
+balc_from, balc_to, balc_d, roof_shape ("flat" | "mansard"), roof_rise, roof_in, gate [half width,
+height to the springing] (an arched gateway in the middle of the street face). Standard library only.
 """
 import json
 import math
@@ -183,7 +184,7 @@ def cmd_brief(args: dict) -> int:
 
 LOOK_KEYS = {"wall", "frame", "accent", "roof", "rail", "bars", "floor", "ground", "unit", "unit_w", "bands",
              "fronts", "skin_over", "skin_under", "panel", "cuts", "rest", "win", "balc", "balc_from", "balc_to",
-             "balc_d", "roof_shape", "roof_rise", "roof_in"}
+             "balc_d", "roof_shape", "roof_rise", "roof_in", "gate"}
 
 
 def cmd_read(args: dict) -> int:
