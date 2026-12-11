@@ -7699,9 +7699,19 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
 		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
+		# A rail bed piece where the grid bends under it (RAIL_GRID_BENT) takes the grid cells' exact
+		# drape: as one straight piece it sagged under the grid's two triangles a cell where the
+		# ground falls 1-3 m within one, and the ground covered the sleepers (Powiśle behind the
+		# club, F's reel pins 10-11 Dec). Only those pieces: the clipping adds triangles.
+		var may_bend := _exact_strip and not _on_grid and _drape_bias >= 0.0 and _dk < 0 and _tn < 0 and not _t_h.is_empty()
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
+			if may_bend and _grid_bent(p, q, hw):
+				_on_grid = true
+				_fill_grid_cells(st, PackedVector2Array([p + side, q + side, q - side, p - side]), y, col)
+				_on_grid = false
+				continue
 			_quad(st, Vector3(p.x + side.x, y, p.y + side.y), Vector3(q.x + side.x, y, q.y + side.y),
 					Vector3(q.x - side.x, y, q.y - side.y), Vector3(p.x - side.x, y, p.y - side.y), Vector3.UP, col)
 		_on_grid = false
@@ -7711,6 +7721,32 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 
 
 # --- layers -------------------------------------------------------------------
+
+## A rail bed piece over the grid sags under it when the grid bends between its ends by more than this.
+const RAIL_GRID_BENT := 0.12
+
+
+## Whether the grid under strip a-b (half width hw) bends away from the straight line between its ends'
+## heights by more than RAIL_GRID_BENT m: sampled every 2.5 m along both edges and the middle.
+func _grid_bent(a: Vector2, b: Vector2, hw: float) -> bool:
+	if _t_h.is_empty():
+		return false
+	var d := b - a
+	var l := d.length()
+	if l < 0.01:
+		return false
+	var side := Vector2(-d.y, d.x) / l * hw
+	for off: Vector2 in [Vector2.ZERO, side, -side]:
+		var ha := _grid_height(a.x + off.x, a.y + off.y)
+		var hb := _grid_height(b.x + off.x, b.y + off.y)
+		var n := maxi(2, ceili(l / 2.5))
+		for k in range(1, n):
+			var t := float(k) / n
+			var p := a.lerp(b, t) + off
+			if absf(_grid_height(p.x, p.y) - lerpf(ha, hb, t)) > RAIL_GRID_BENT:
+				return true
+	return false
+
 
 ## The map ends like a diorama: earth walls drop from the terrain edge.
 func _build_edges(st) -> void:
