@@ -1,8 +1,9 @@
-- The four little houses on the viaduct over Al. 3 Maja now look like the real ones: white render on a granite plinth, arched windows, a parapet of ball finials with curved gables, and an open three-arch loggia on the deck side.
+- The four little houses on the viaduct over Al. 3 Maja now look like the real ones (rebuilt by Gemini from 3D Tiles, Street View and F's photos): white render on a granite plinth, tall arched windows with diamond leaded glass in a group of four, bronze plaques, three arched windows over the deck, a parapet of ball finials, and the open three-arch loggia pavilions on the deck.
 - The south-west house (by the arch) has its café again: a glazed arch with two white umbrellas, a fenced terrace and bushes on the lawn, and black ball-top bollards along the pavement.
-- The walk between the two crossings under the viaduct is plain grey asphalt, and the zebra by the saucer turns with the slip road.
+- The walk between the two crossings under the viaduct is plain grey asphalt, the two crossings by the houses lie square across their roads, and the trees in the Powiśle reel are summer green.
 
 ## Backlog
+- fixed: F's take-4 pins: the houses' windows did not match the photos (now the kit's arched head with a diamond lattice, `Bars.DIAMOND` and `Head.ARCH_HOOD` added to the facade kit), the crossing by the south-west house sat 43° off its road, the reel's trees were autumn yellow.
 - fixed: Codex review of PR #1520: the wing's collider ran across the new passage (the passage is gone: Street View shows doors, not a tunnel); the prebuilt reel kept the everyday terrace (the reel now builds the city at runtime); grown crowns ignored the `carriage` polygons and the drawn crown scale, and a v3 map could be stamped v4 (scanned sizes now kept in `powisle_trees`).
 - fixed: the reel lit F's frame with the real sun (+11.2°, the Day look) while his frame is the game clock's golden light (+5.7° at 13:25 on 4 Dec); the reel is on the game clock now, held still for the take.
 - fixed: the Kruczkowskiego houses reused the Poniatowski bridge towers' kit (battlements, a 16.6 m crown); rebuilt from Street View 2026-08 and F's photos.

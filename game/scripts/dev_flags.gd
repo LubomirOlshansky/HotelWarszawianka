@@ -1519,6 +1519,10 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	# promo_powisle.gd _hold_clock holds it still for the take (F 2026-12-11: the shadows must not move).
 	start_time = TimeOfDay.DAY
 	game_clock = true
+	# Summer-green trees in the reel (F 2026-12-11 on take 4: "the trees for the reel green"); only
+	# the leaves: the clock, sun and date stay F's.
+	season = "summer"
+	RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
 
 
 func parse_stream() -> void:

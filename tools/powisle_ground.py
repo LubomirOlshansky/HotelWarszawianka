@@ -20,10 +20,11 @@ tool for a baked map), every item tagged `pw` so a second run first takes out it
 - BIKES: white bike pictograms (`symbols` kind `bike`) along them, facing the way they run;
 - ZEBRA: the crossing over the Al. 3 Maja slip road by the saucer sat on the slip's bend, so its
   stripes ran crooked to the kerbs and past them (F 2026-12-11, "the zebra stands crooked"): it
-  is laid square across the straight just up the slip, as long as the slip is wide; v6 (F
-  2026-12-11, the reel's view: "turn the stripes ~30 degrees, along the dark lines, more from top
-  left to bottom right") its stripes run 30 degrees clockwise of that on F's screen (camera yaw
-  46.3, tilt 32.2), the crossing 3.3 m so its skewed bars stay on the slip;
+  is laid square across the straight just up the slip, as long as the slip is wide (v6 skewed it
+  30 degrees on F's reading of "along the dark lines"; F's take-4 pin, "why isn't it turned the way
+  the road goes": v7 is square again, its stripes along the road); ZEBRA2: the OSM crossing over
+  the service road west of the south-west viaduct house sat 43 degrees off square (F's pin on
+  take 4, the same words): laid square across that road;
 - HOUSE_CORNERS: the footway that ran through the south-west viaduct house's old passage (the
   house is solid since 2026-12-11) loses its corner there and runs straight past the house;
 - FLAT_PATHS: the walk between the two crossings at the east tower's foot is plain grey asphalt
@@ -46,7 +47,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "powisle_ground"
-VERSION = 6
+VERSION = 7
 TAG = "pw"
 SLAB = "#c4c3be"      # Street View's concrete slabs under the viaduct (lighter than the asphalt)
 ASPHALT = "#73767b"   # the cycle path's grey asphalt (Street View 2018, Kruczkowskiego by the saucer)
@@ -66,7 +67,9 @@ BANK_Z = (-80.0, 20.0)
 BANK_PAST = 1.6
 BANK_N = (-0.49, -0.87)   # across the line, to the north (the tracks run (0.87, -0.49) here)
 ZEBRA_OLD = (423.3, 8.4)            # the OSM crossing's midpoint, on the bend
-ZEBRA = ((425.53, 4.61), (425.77, 7.91))   # v6: stripes ~E-W, 3.3 m (skewed 30 deg: ~2.9 m across the 2.75 m slip)
+ZEBRA = ((424.36, 5.23), (426.94, 7.29))   # v7: square across the straight (432.8,-2.7)-(424.9,7.2), 3.3 m: stripes along the road
+ZEBRA2_OLD = (438.2, 49.07)          # the crossing over the service road by the south-west house
+ZEBRA2 = ((437.29, 50.50), (439.11, 47.64))   # v7: square across that road (it runs 32.5 deg), 3.4 m
 HOUSE_CORNERS = [(462.4, 35.4)]   # foot-path vertices inside the south-west viaduct house (its old passage)
 FLAT_PATHS = [(455.0, 55.3)]   # foot paths by a first point: Kruczkowskiego by the east tower
 TREE_BOX = (380.0, 510.0, -70.0, 95.0)   # x0, x1, z0, z1: the reel's frame and round it
@@ -118,12 +121,13 @@ def _mid(p):
 
 
 def _square_zebra(out):
-    new_mid = ((ZEBRA[0][0] + ZEBRA[1][0]) * 0.5, (ZEBRA[0][1] + ZEBRA[1][1]) * 0.5)
-    hits = [p for p in out.get("paths", []) if p.get("k") == "zebra" and len(p.get("p", [])) == 4
-            and min(math.dist(_mid(p), ZEBRA_OLD), math.dist(_mid(p), new_mid)) < 1.0]
-    if len(hits) != 1:
-        raise ValueError(f"powisle_ground: {len(hits)} slip-road zebras found, 1 expected")
-    hits[0]["p"] = [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
+    for old, line in ((ZEBRA_OLD, ZEBRA), (ZEBRA2_OLD, ZEBRA2)):
+        new_mid = ((line[0][0] + line[1][0]) * 0.5, (line[0][1] + line[1][1]) * 0.5)
+        hits = [p for p in out.get("paths", []) if p.get("k") == "zebra" and len(p.get("p", [])) == 4
+                and min(math.dist(_mid(p), old), math.dist(_mid(p), new_mid)) < 1.0]
+        if len(hits) != 1:
+            raise ValueError(f"powisle_ground: {len(hits)} zebras found at {old}, 1 expected")
+        hits[0]["p"] = [line[0][0], line[0][1], line[1][0], line[1][1]]
 
 
 def _seg_dist(px, pz, a, b, c, e):
@@ -274,8 +278,8 @@ def check(out):
     if any(p.get("k") == "foot" and any(math.dist((p["p"][i], p["p"][i + 1]), c) < MATCH
            for i in range(0, len(p["p"]) - 1, 2) for c in HOUSE_CORNERS) for p in out.get("paths", [])):
         return "a footway still runs through the south-west viaduct house"
-    if not any(p.get("k") == "zebra" and p.get("p") == [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
-               for p in out.get("paths", [])):
+    if not all(any(p.get("k") == "zebra" and p.get("p") == [z[0][0], z[0][1], z[1][0], z[1][1]]
+               for p in out.get("paths", [])) for z in (ZEBRA, ZEBRA2)):
         return "the slip-road zebra is not square across the slip"
     t = out.get("trees3d", [])
     at = {(round(t[i], 2), round(t[i + 1], 2)): i for i in range(0, len(t) - 5, 6)}
