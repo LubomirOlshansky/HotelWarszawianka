@@ -633,7 +633,7 @@ const BUDGET := {
 	"arkady": 2600,
 	"kino_muranow": 11000,  # 2026-11-27 v2 whole complex: both 4-storey blocks, arch block, arcaded podium, square
 	"zbawiciela": 3400,
-	"zbawiciela_plac": 10000,  # Arcades, Plan C and the roundabout's retained street shells.
+	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
 	"mw_cen": 2100,  # 2026-11-26 (metro wells): the other stations' open wells, sunk; measured 1622 / 5530 / 2916 / 3048 / 1470 / 2353 / 824 in the order below
