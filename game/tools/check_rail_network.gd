@@ -22,6 +22,9 @@ extends SceneTree
 ##           ballast's sleepers (ground.gdshader, every 0.65 m along street.x) out of step by more
 ##           than PHASE_TOL m between the two sides: the track visibly jumps (Powiśle reel
 ##           2026-12-10). More than PHASE_LOOPS fail, not only a cell worse than its baseline;
+##   KINK    an island platform's edge (rail_yard.gd) off the straight line through the edge two
+##           samples each side by more than KINK_TOL m: the island follows the footway's jogs, not
+##           its tracks (build 20 M2 item 4, Główna's west end). Any one fails;
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
 ##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
 ##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
@@ -107,6 +110,7 @@ func _initialize() -> void:
 		seen[key] = true
 		total += _walk(map, pts, int(r.get("dk", -1)), ri)
 	_masts(map)
+	_kinks(map)
 	_station_halls(map)
 	_layers(map)
 	_map = map
@@ -261,6 +265,9 @@ func _masts(map: MapBuilder) -> void:
 const PITCH_SIN := 0.5
 const LAYER_NAMES := {8: "rails", 9: "ballast", 15: "gravel"}
 ## The sleepers' step (ground.gdshader) and how far out of it two sides of a join may be.
+## A footway jog kinked an edge 2-3 m; a real island tapering where its tracks close in bends
+## its edge up to 0.5 m over 12 m (Główna's west islands).
+const KINK_TOL := 0.6
 const SLEEPER_STEP := 0.65
 const PHASE_TOL := 0.05
 const MIN_PHASE_JOINS := 500
@@ -305,6 +312,25 @@ func _layers(map: MapBuilder) -> void:
 				var cell := Vector2i(floori(q.x / 50.0), floori(q.z / 50.0))
 				hid_cells[cell] = float(hid_cells.get(cell, 0.0)) + area * 0.25
 				rows.append(["BURIED_" + key, q.x, q.z, over, -1])
+
+
+## KINK: each island platform's two edges, as drawn (map_builder _build_yard_platforms: the centre
+## plus or minus the half width along the neighbours' normal), sample by sample against the chord
+## two samples each side.
+func _kinks(map: MapBuilder) -> void:
+	for pl: Dictionary in map._yard.platforms:
+		var pts: PackedVector2Array = pl["p"]
+		var n := pts.size()
+		for side: float in [1.0, -1.0]:
+			var hw: PackedFloat32Array = pl["l"] if side > 0.0 else pl["r"]
+			var e := PackedVector2Array()
+			for k in n:
+				var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
+				e.append(pts[k] + Vector2(-d.y, d.x) * side * hw[k])
+			for k in range(2, n - 2):
+				var off := Geometry2D.get_closest_point_to_segment(e[k], e[k - 2], e[k + 2]).distance_to(e[k])
+				if off > KINK_TOL:
+					_note("KINK", e[k], off, -1)
 
 
 ## PHASE: at every point where one track runs on (a polyline's inner vertex, or an end shared by
@@ -476,7 +502,7 @@ func _process(_delta: float) -> bool:
 	for key in ["gravel", "ballast", "rails"]:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
-	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "MAST"]:
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "KINK", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
 	if _csv != "":
@@ -500,6 +526,8 @@ func _gate() -> int:
 	problems.append_array(halls)
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
+	if int(counts.get("KINK", 0)) > 0:
+		problems.append("KINK: %d island platform edge samples off their line (worst %s)" % [int(counts["KINK"]), str(worst.get("KINK"))])
 	if int(counts.get("PHASE", 0)) > PHASE_LOOPS:
 		problems.append("PHASE: %d joins with the sleepers out of step (worst %s)" % [int(counts["PHASE"]), str(worst.get("PHASE"))])
 	if int(counts.get("PHASE_SEEN", 0)) < MIN_PHASE_JOINS:
