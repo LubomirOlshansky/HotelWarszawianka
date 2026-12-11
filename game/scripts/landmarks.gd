@@ -302,6 +302,12 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"wk_blocks_a": ["Bloki przy Wybrzeżu Kościuszkowskim",
+			"Trzy białe bloki z balkonami naprzeciw Skweru Cubryny.",
+			"Three white balconied blocks facing Skwer Cubryny."],
+	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
+			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
+			"A seven-storey courtyard block behind the riverside blocks."],
 	"holiday_inn": ["Holiday Inn Warsaw City Centre",
 			"Smukły hotel na trójkątnej działce przy Twardej.",
 			"A slender hotel on a triangular plot on Twarda."],
@@ -2645,6 +2651,8 @@ func _find_sites() -> void:
 	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
 	_run(&"_find_ostrogski", [])
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
+	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
+	_run(&"_find_wk_blocks", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_run(&"_find_teresy", [])
@@ -4033,6 +4041,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"wk_blocks_a":
+				_run(&"_build_wk_blocks_a", [s])
+			"wk_blocks_b":
+				_run(&"_build_wk_blocks_b", [s])
 
 
 			"teresy":

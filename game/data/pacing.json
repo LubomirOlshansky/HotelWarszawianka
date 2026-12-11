@@ -27,6 +27,11 @@
 		"first_call": 600,
 		"call_cool": 1800
 	},
+	"offers": {
+		"_note": "The one offer slot (offer_slot.gd, F 2026-12-10): a call nobody answered (it rang out) stays in the phone's inbox inbox_life real seconds, where the player can still take it; the inbox keeps at most inbox_max offers, one per activity.",
+		"inbox_life": 300,
+		"inbox_max": 5
+	},
 	"boat": {
 		"_note": "Szymek's boat race: between these hours, the first call after first_call s, then every call_cool s.",
 		"hours": [7, 22],

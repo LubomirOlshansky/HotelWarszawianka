@@ -308,6 +308,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_s_p_stands_file()
 	await _s_k_auto()
 	await _s_n_auto()
 
@@ -384,6 +385,8 @@ func _rig(full := true, kept := {}, opts := {}) -> Rig:
 	q.car = s.car
 	q.tod = s.tod if full else null
 	q.map_data = opts.get("data", _data)
+	# The stands file (F 2026-12-10): the sections run on the map's stands all open; P reads the real file.
+	q.stands_path = str(opts.get("stands", ""))
 	if opts.has("boat"):
 		q.boat_spot = opts["boat"]
 	q.setup(s.world)
@@ -4559,3 +4562,66 @@ func _s_o_ends() -> void:
 	_o_park(300.0, 2.0)
 	_ok(_stage() == 3 and r.hud.card == "KURS PRZERWANY", "O: the słoiki run no closer for 120 s ends with its card (%s)" % r.hud.card)
 	_notes.append("first order quiet by ✕, NOT NOW and 45 s; cold kebab ends at %.0f s, słoiki at %.0f s" % [end_at, Jobs.SLOIK_STUCK])
+
+
+## P. The stands file (data/kebab_stands.json, F 2026-12-10, docs/design/discover-jobs.md): a closed
+## stand keeps its kiosk but has no ring and no square, is not offered, a slow pull-in in its ring
+## starts nothing, and NASTĘPNE never points at it; an open one still works; the new stands are there.
+func _s_p_stands_file() -> void:
+	_rig(true, {}, {"stands": Jobs.STANDS_PATH})
+	var q: Node = r.q
+	var closed: Array = []
+	var opened: Array = []
+	for i in q._stands.size():
+		(opened if q.stand_open(i) else closed).append(i)
+	var rules: Dictionary = Jobs.stand_rules(_data.get("origin", [52.234, 21.024]))
+	_ok(closed.size() >= 1 and closed.size() <= (rules["closed"] as PackedVector2Array).size(), "P: %d stands closed by %d lines" % [closed.size(), (rules["closed"] as PackedVector2Array).size()])
+	_ok(q.open_count() == opened.size() and opened.size() >= 20, "P: %d stands open" % opened.size())
+	var zag_open := true
+	for i in q._stands.size():
+		if str(_stand(i)["zag"]) != "":
+			zag_open = zag_open and q.stand_open(i)
+	_ok(zag_open, "P: the Zagłębie's pavilions stay open")
+	var news := 0
+	for n: Dictionary in rules["new"]:
+		for i in opened:
+			if Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Vector2(float(n["x"]), float(n["z"]))) < 45.0:
+				news += 1
+				break
+	_ok(news == (rules["new"] as Array).size(), "P: the new stands are placed and open (%d of %d)" % [news, (rules["new"] as Array).size()])
+	_at(FAR)
+	_f()
+	var hidden := true
+	for i in closed:
+		hidden = hidden and not (_stand(i)["marker"] as Node3D).visible
+	var shown := true
+	for i in opened:
+		shown = shown and (_stand(i)["marker"] as Node3D).visible
+	_ok(hidden and shown, "P: rings: the open stands' shown, the closed stands' hidden")
+	var kebab_rows := 0
+	for o: Dictionary in q.offer_places():
+		if o["group"] == "kebab":
+			kebab_rows += 1
+	_ok(kebab_rows == opened.size(), "P: offer_places has a row per open stand only (%d / %d)" % [kebab_rows, opened.size()])
+	if closed.is_empty():
+		return
+	var ring: Vector3 = _stand(closed[0])["ring"]
+	_at(Vector2(ring.x, ring.z), 2.0)
+	_f(60)
+	_ok(_stage() == 0, "P: a slow pull-in at a closed stand starts no order")
+	_at(FAR)
+	_f()
+	var bad := 0
+	for i in closed:
+		var at: Vector3 = _stand(i)["ring"]
+		r.car.global_position = at
+		var k: int = q.point_next_stand()
+		if k >= 0 and not q.stand_open(k):
+			bad += 1
+	_ok(bad == 0, "P: NASTĘPNE from each closed stand points at an open one (%d bad)" % bad)
+	var oring: Vector3 = _stand(opened[0])["ring"]
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z), 2.0)
+	_f(60)
+	_ok(_stage() == 1, "P: a slow pull-in at an open stand starts an order")

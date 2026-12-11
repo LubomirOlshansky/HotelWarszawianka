@@ -382,7 +382,6 @@ pasta.md
 patelnia.md
 pauza_ochota.md
 pavilions.md
-pawilon_tanca.md
 pawilony.md
 pereca.md
 petyskus.md

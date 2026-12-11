@@ -39,6 +39,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const Notebook := preload("res://scripts/notebook.gd")
 
 const KEBAB_COLOUR := Color("#ff8a3d")
 const SLOIK_COLOUR := Color("#4fd8c4")
@@ -78,6 +79,13 @@ const BUMP_FREE := 3.0
 const FIRST_STAND := Vector2(-1060.0, -230.0)
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
+## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
+## file says which map stands close (kiosk kept, no ring, no map mark, no orders) and which stands are
+## new; a map stand within CLOSED_R m of a `closed` point is closed.
+const STANDS_PATH := "res://data/kebab_stands.json"
+const CLOSED_R := 30.0
+## The stands file this game reads (checks set "" for the map's stands all open).
+var stands_path := STANDS_PATH
 ## First hour, step 1 (the spec "First hour for the beta", 2026-11-15): the guided first order is a
 ## lure, not a duty. It goes back to the stand quietly (one toast, no red card, the stand keeps the
 ## short order: `drop_quiet`) on the ✕, on NOT NOW, or once the car has come no closer to the door
@@ -280,10 +288,15 @@ func setup(world: Node3D) -> void:
 	# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): five shops in the pavilion row on Al. Jana
 	# Pawła II by Nowolipie (the site zaglebie_row).
 	pois.append_array(Zaglebie.extra_pois(origin))
+	var rules := stand_rules(origin, stands_path)
+	pois.append_array(rules["new"])
+	var closed: PackedVector2Array = rules["closed"]
 	for p in pois:
 		match String(p["k"]):
 			"kebab":
-				_add_stand(p, stand_mesh, world)
+				var q: Dictionary = p.duplicate()
+				q["open"] = not is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
+				_add_stand(q, stand_mesh, world)
 			"station":
 				_add_station(p, world)
 			"address":
@@ -320,10 +333,44 @@ func setup(world: Node3D) -> void:
 	var where := PackedStringArray()
 	for st in _stands:
 		where.append("%d,%d" % [roundi(st["at"].x), roundi(st["at"].z)])
-	print("jobs: %d kebab stands (%s), %d addresses, stations %s in %d ms" % [_stands.size(), " ".join(where), _addresses.size(),
+	print("jobs: %d kebab stands, %d open (%s), %d addresses, stations %s in %d ms" % [_stands.size(), open_count(), " ".join(where), _addresses.size(),
 			" ".join(_stations.map(func(st: Dictionary) -> String: return "%s %d,%d" % [st["name"], roundi(st["ring"].x), roundi(st["ring"].z)])) \
 			if not _stations.is_empty() else "none", Time.get_ticks_msec() - t0])
 	map_data = {}
+
+
+# --- the stands file (F 2026-12-10, docs/design/discover-jobs.md) ------------------------------
+
+## The stands file read: "closed" (map points, metres) and "new" (kebab pois at real address doors,
+## `open`). A missing or broken file closes nothing and adds nothing.
+static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
+	var closed := PackedVector2Array()
+	var added: Array[Dictionary] = []
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" and FileAccess.file_exists(path) else null
+	if data is Dictionary:
+		for c: Dictionary in data.get("closed", []):
+			closed.append(Notebook.project(origin, float(c["ll"][0]), float(c["ll"][1])))
+		for n: Dictionary in data.get("new", []):
+			var at := Notebook.project(origin, float(n["ll"][0]), float(n["ll"][1]))
+			added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
+	return {"closed": closed, "new": added}
+
+
+## True when a map stand at `at` is one of the stands file's closed ones.
+static func is_closed(at: Vector2, closed: PackedVector2Array) -> bool:
+	for c in closed:
+		if at.distance_to(c) <= CLOSED_R:
+			return true
+	return false
+
+
+## Stand i gives orders (false: a closed stand, its kiosk only).
+func stand_open(i: int) -> bool:
+	return i >= 0 and i < _stands.size() and bool(_stands[i].get("open", true))
+
+
+func open_count() -> int:
+	return _stands.filter(func(st: Dictionary) -> bool: return bool(st.get("open", true))).size()
 
 
 # --- loop MW-2: the stands' drawing, names and tags (storefronts.gd) ---------------------------
@@ -505,7 +552,9 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var marker := _marker(KEBAB_COLOUR, PULL_IN - 1.0)
 	world.add_child(marker)
 	marker.global_position = ring3
-	_stands.append({"ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
+	var open := bool(p.get("open", true))
+	marker.visible = open
+	_stands.append({"open": open, "ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
 			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
 			"zag": String(p.get("zag", "")), "pav": pav})
 
@@ -728,6 +777,8 @@ func _look_for_work() -> void:
 	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
+		if not bool(s["open"]):
+			continue
 		var d := _flat(p, s["ring"])
 		if s["cool"]:
 			s["cool"] = d < 25.0
@@ -773,6 +824,8 @@ func offer_places() -> Array:
 			or (trend != null and trend.busy()) or round_busy() or (rivals != null and rivals.busy()):
 		return out
 	for s in _stands:
+		if not bool(s["open"]):
+			continue
 		var who: String = "Kebab 24h" if s["name"] == "" else String(s["name"]).capitalize()
 		out.append({"group": "kebab", "at": Vector2(s["ring"].x, s["ring"].z), "colour": KEBAB_COLOUR,
 				"name": ["Kebab · %s" % who, "Kebab · %s" % who]})
@@ -792,7 +845,7 @@ func _show_places(on: bool, again := false) -> void:
 		return
 	_places_shown = on
 	for s in _stands:
-		(s["marker"] as Node3D).visible = on
+		(s["marker"] as Node3D).visible = on and bool(s["open"])
 	for st in _stations:
 		(st["marker"] as Node3D).visible = on
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
@@ -800,6 +853,8 @@ func _show_places(on: bool, again := false) -> void:
 	var marks: Array[Dictionary] = []
 	if on:
 		for s in _stands:
+			if not bool(s["open"]):
+				continue
 			marks.append({"layer": MapMarkers.Layer.JOB, "at": Vector2(s["ring"].x, s["ring"].z), "colour": KEBAB_COLOUR, "shape": MapIcons.POI_KEBAB, "group": "kebab"})
 		for st in _stations:
 			marks.append({"layer": MapMarkers.Layer.JOB, "at": Vector2(st["ring"].x, st["ring"].z), "colour": SLOIK_COLOUR, "shape": MapIcons.POI_STATION, "group": "sloik"})
@@ -919,6 +974,8 @@ func point_next_stand() -> int:
 		dist = graph.distances_from(graph.e_b[int(hit[0])], false)
 	for i in _stands.size():
 		var s := _stands[i]
+		if not bool(s["open"]):
+			continue
 		var d := INF
 		if not dist.is_empty():
 			d = graph.trip(dist, int(hit[0]), float(hit[2]), int(s["edge"]), float(s["s"]))
@@ -1654,6 +1711,8 @@ func first_stand() -> int:
 	var best := -1
 	var best_d := 120.0
 	for i in _stands.size():
+		if not stand_open(i):
+			continue
 		var d := Vector2(_stands[i]["at"].x, _stands[i]["at"].z).distance_to(FIRST_STAND)
 		if d < best_d:
 			best_d = d

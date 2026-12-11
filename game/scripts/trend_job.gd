@@ -788,7 +788,7 @@ func offer_deski_call(force := false) -> bool:
 	rng.seed = done * 7001 + 53 + roundi(_played)
 	var who: String = DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]
 	if _padel_story():
-		who = "Kuba"  # the story's chapter 2 is always Kuba's call (fix-plan v2 F4); repeats are anyone's
+		who = "Kuba"  # the story's padel chapter (3 since 2026-12-10) is always Kuba's call (fix-plan v2 F4); repeats are anyone's
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
@@ -1955,7 +1955,7 @@ func _end_match() -> void:
 	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
 			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
-	# says what comes next with one GRAJ that starts it (Bartek's TESŁO by helicopter at 19:30).
+	# says what comes next with one GRAJ that starts it (since 2026-12-10 Mati's Smoła at 22:00).
 	var nid := handoff_id()
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])

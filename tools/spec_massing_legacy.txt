@@ -132,7 +132,6 @@ pallotyni.md
 pallotyni_dom.md
 pasta.md
 patelnia.md
-pawilon_tanca.md
 pawilony.md
 piano_house.md
 piotr_pawel.md

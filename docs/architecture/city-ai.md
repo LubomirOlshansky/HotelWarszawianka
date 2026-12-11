@@ -209,8 +209,11 @@ traffic Driver because the campus paths are not in the lane graph.
   bit and slots when the view is near the bridge instead (the two lie 620 m apart). The sitters on
   the seating bays and the railing's standers are crowds.gd kind `kladka` (two sites, the steps'
   evening curve). Lines: `kladka` (`say_ambient`). Not Beehave, not Dialogue Manager.
-- **The leap** (`leap`, F's scooter chaos): walkers ahead of a Kukuryźnik hop to the far side of their
-  footway; the shout is city_life.gd's, through the chatter budget.
+- **The dive and the bump** (fun drives lane C, 2026-12-10): `dive` makes walkers in the player's
+  car's way dive clear (a pitched pose in the same MultiMesh, down, up, back onto the footway);
+  city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
+  drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
+  clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 

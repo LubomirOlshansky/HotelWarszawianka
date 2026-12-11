@@ -6,7 +6,8 @@ extends SceneTree
 ## glow shader shortened and wet-gated only `player_beams`. This check keeps one path:
 ##   1. a traffic mesh (`twin`) has two streaks, one each side of the car, with UV.y 0..1 along them,
 ##      and no red vertex on the car's centre line (the old blob);
-##   2. glow.gdshader treats `soft_fan` meshes' tails like the player's (shortened, wet only);
+##   2. glow.gdshader treats `soft_fan` meshes' tails like the player's (shortened, wet only), and
+##      every car's headlight fan is smooth on every night, dry too (F, 2026-12-10);
 ##   3. traffic.gd builds its beams with `twin` and sets `soft_fan`.
 ## No map, no renderer (CI quick).
 ## Prints `check_tail_streaks: OK`, else what failed, and exits 0 / 1.
@@ -23,6 +24,10 @@ func _init() -> void:
 	var glow := FileAccess.get_file_as_string("res://shaders/glow.gdshader")
 	if not glow.contains("float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);"):
 		_fail("glow.gdshader: traffic (soft_fan) tails are not shortened and wet-gated like the player's")
+	if not glow.contains("smooth_beam = max(player, float(soft_fan));"):
+		_fail("glow.gdshader: the cars' headlight fans are banded again on some nights (F: smooth always)")
+	if not glow.contains("COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);"):
+		_fail("glow.gdshader: the red tail streaks are no longer wet-only")
 	var traffic := FileAccess.get_file_as_string("res://scripts/traffic.gd")
 	if not (traffic.contains("0.42, null, true)") and traffic.contains("set_instance_shader_parameter(&\"soft_fan\", true)")):
 		_fail("traffic.gd: beams not built with twin=true and soft_fan")

@@ -429,7 +429,7 @@ func _chapters() -> void:
 	a.run_story = "padel"
 	s._on_run_started(a)
 	var st := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_start")
-	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 2 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
+	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 3 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
 	wallet.intro["qdone_padel"] = 1  # what finish() writes before the director hears the end
 	a.ended_story = "padel"
 	a.ended_result = Activity.Result.GOLD
