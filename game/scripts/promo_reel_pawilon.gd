@@ -394,12 +394,25 @@ func _place_strollers(t: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_hold_clock()
 	if _main != null and not bool(_main.get("_started")):
 		return
 	_t += dt
 	if not _garden_held:
 		_hold_garden_open()
 	_place(_t)
+
+
+## The take's light stands still (F 2026-12-11, v5: "the time changes, the shadows drift"): the game
+## clock runs 30x, so a 14 s take moved the sun 7 game minutes. Held at --clock every frame (the
+## story tick and Promo mode may set the speed back); only this rig, only with --reel=pawilon.
+func _hold_clock() -> void:
+	if _main == null:
+		return
+	var tod: Variant = _main.get("tod")
+	if tod is Object and tod != null:
+		(tod as Object).set("speed", 0.0)
+		(tod as Object).set("hold_speed", 0.0)
 
 
 ## Triangle wave: where a ping-pong rider is after travelling `d` m on a stretch of `span_m` m, and

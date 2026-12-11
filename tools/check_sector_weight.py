@@ -118,11 +118,14 @@ unchanged (no new draw calls). Bella Wiślana's pavilion and deck, the viewing-p
 the five wk_back blocks join the sector's existing landmark meshes, each inside its
 check_mesh_quality budget.
 
-2026-12-11, Pawilon Tańca reel scene (the PR after #1503): s_0_-3 recorded in bytes only,
-1173224 -> 1576475 (+34 %, a fresh cloud bake of the branch on main), nodes 59 -> 57 and pieces
-40 -> 39 (no new draw calls). The refit wk_blocks_a/b fronts and roof plant, BUW's river shafts,
-rotunda ivy and roof-garden planting, and the ice-cream café join the sector's existing landmark
-meshes, each inside its check_mesh_quality budget.
+2026-12-11, Pawilon Tańca reel scene (#1526): s_0_-3 recorded in bytes only, 1173224 ->
+1576475 (+34 %, a fresh cloud bake of the branch on main; main's own cloud bake was 1231209),
+nodes 59 -> 57 and pieces 40 -> 39 (no new draw calls). Measured against main's bake, mesh by mesh:
+the ground mesh carries it (36.6k -> 104k vertices, +370 KB), all along the Bella Wiślana quay
+(x 60..240, z -1200..-1040): the six lower-quay SUNKEN rings (bella_quay_low_0..5, sub 5) draw
+their whole boxes in 2 m sub-cells, and a 2 m walk on a diagonal fills a ~30 x 30 m box. The
+Patton quay steps add ~7k (the steps' own ground). The building meshes got lighter (the two
+barges gone). Kept on purpose: the lower quay walk is F's ask; shorter pieces would cut it.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
