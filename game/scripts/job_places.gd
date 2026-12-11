@@ -12,9 +12,12 @@ extends RefCounted
 ## - **A trip's share** (`trip_share`): the well-built metres of the shortest way (the same
 ##   distances `_pick_address` already has, walked back from the door's edge over `node_in`) over
 ##   its length.
-## - **The pick** (`score`): SHARE_W the trip's share plus DOOR_W the door's detail; jobs.gd takes up
-##   to POOL fitting doors and picks among the best TOP at random, so the same stand never sends to
-##   the same few doors.
+## - **The pick** (`score`, PR 4): SHARE_W the trip's share, NEW_W the share of the trip's squares the
+##   player has not visited yet (the save's visited map, wallet.gd `seen`; the weight fades as the
+##   player has seen more of the well-built squares, `novelty`), DOOR_W the door's detail and PLACE_W
+##   when the door is within PLACE_NEAR m of a notebook place not found yet. jobs.gd takes up to POOL
+##   fitting doors and picks among the best TOP at random, so the same stand never sends to the same
+##   few doors.
 ##
 ## Pure data and arithmetic, no nodes: check_delivery.gd builds it from the sites the way the game
 ## does and runs the orders. Cost: the build once at load (a few ms); a pick walks POOL short paths.
@@ -26,8 +29,22 @@ const MAX_BOX := 250000.0
 const DETAIL_CELL := 100.0
 const POOL := 12
 const TOP := 5
-const SHARE_W := 0.67
-const DOOR_W := 0.33
+const SHARE_W := 0.35
+const NEW_W := 0.45
+const DOOR_W := 0.1
+const PLACE_W := 0.1
+const PLACE_NEAR := 150.0
+## A visited-map square counts as well built (for `novelty`) from this detail up.
+const GOOD_DETAIL := 0.3
+## Discover jobs PR 3: the visited map (wallet.gd `mark_seen`, the save's [seen]): a SEEN_CELL m square
+## per bit over a fixed frame that holds the whole map (bounds -3136..2182 x -2775..1736 in 2026-12),
+## so a re-bake never moves a square. A bigger map later needs a new frame and a fresh map.
+const SEEN_X0 := -3200.0
+const SEEN_Z0 := -2800.0
+const SEEN_CELL := 100.0
+const SEEN_NX := 64
+const SEEN_NZ := 48
+const SEEN_BITS := SEEN_NX * SEEN_NZ  # wallet.gd SEEN_MAX keeps the same number
 
 var _x0 := 0.0
 var _z0 := 0.0
@@ -38,8 +55,11 @@ var _dnx := 0
 var _dnz := 0
 var _detail := PackedFloat32Array()
 var _detail_top := 1.0
-## Per lane-graph edge: its well-built metres.
+## Per lane-graph edge: its well-built metres, and the visited map's squares it passes (PR 4).
 var e_built := PackedFloat32Array()
+var e_cells: Array[PackedInt32Array] = []
+## The visited map's squares that are well built (detail >= GOOD_DETAIL).
+var good_cells := PackedInt32Array()
 var ready := false
 
 
@@ -107,15 +127,26 @@ func build(sites: Array, graph) -> void:
 	# Each edge's well-built metres.
 	var n: int = graph.e_len.size()
 	e_built.resize(n)
+	e_cells.resize(n)
 	for e in n:
 		var length: float = graph.e_len[e]
 		var steps := maxi(1, ceili(length / CELL))
 		var hit := 0
+		var cells := PackedInt32Array()
 		for k in steps:
 			var p: Vector2 = graph.point_at(e, length * (k + 0.5) / steps)
 			if near(p):
 				hit += 1
+			var c := seen_cell(p)
+			if c >= 0 and (cells.is_empty() or cells[cells.size() - 1] != c) and not cells.has(c):
+				cells.append(c)
 		e_built[e] = length * float(hit) / float(steps)
+		e_cells[e] = cells
+	good_cells.clear()
+	for c in SEEN_BITS:
+		var centre := Vector2(SEEN_X0 + (c % SEEN_NX + 0.5) * SEEN_CELL, SEEN_Z0 + (c / SEEN_NX + 0.5) * SEEN_CELL)
+		if detail(centre) >= GOOD_DETAIL:
+			good_cells.append(c)
 	ready = used > 0
 
 
@@ -143,15 +174,33 @@ func detail(p: Vector2) -> float:
 ## The well-built share (0-1) of the shortest way from lane point (e1, s1) to node `last` then
 ## `tail` m on along edge `e2` (or nothing more when e2 < 0), given `dist` = graph.distances_from(
 ## graph.e_b[e1], false). The way is walked back from `last` over the edges whose distances add up.
-func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, e2 := -1, tail := 0.0) -> float:
+## `to` (not INF): the way ends with a straight leg from `last` to it (a door the lanes don't reach).
+## With `cells`, the visited map's squares the way passes are put in it as keys (PR 4).
+## -1 when the walk back can't reach the start (no score: the caller counts it as unbuilt).
+## Review fix (Codex, 2026-12-10): the first and last edges count only the metres driven on them.
+func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, e2 := -1, tail := 0.0, cells := {},
+		to := Vector2.INF) -> float:
 	if not ready:
 		return 0.0
-	var start_len: float = graph.e_len[e1] - s1
-	var total := start_len
-	var built: float = e_built[e1] * (start_len / maxf(graph.e_len[e1], 0.01))
+	var total: float = maxf(graph.e_len[e1] - s1, 0.0)
+	var built := _part(graph, e1, s1, graph.e_len[e1], cells)
 	if e2 >= 0:
 		total += tail
-		built += e_built[e2] * (tail / maxf(graph.e_len[e2], 0.01))
+		built += _part(graph, e2, 0.0, tail, cells)
+	if to != Vector2.INF:
+		var from: Vector2 = graph.node_pos[last]
+		var leg := from.distance_to(to)
+		var steps := maxi(1, ceili(leg / CELL))
+		var hit := 0
+		for k in steps:
+			var p := from.lerp(to, (k + 0.5) / steps)
+			if near(p):
+				hit += 1
+			var c := seen_cell(p)
+			if c >= 0:
+				cells[c] = true
+		total += leg
+		built += leg * float(hit) / float(steps)
 	var n := last
 	var source: int = graph.e_b[e1]
 	var guard := 0
@@ -164,13 +213,64 @@ func trip_share(graph, dist: PackedFloat32Array, e1: int, s1: float, last: int, 
 				found = f
 				break
 		if found < 0:
-			break
+			return -1.0
 		total += graph.e_len[found]
 		built += e_built[found]
+		for c in e_cells[found]:
+			cells[c] = true
 		n = graph.e_a[found]
+	if n != source:
+		return -1.0
 	return built / total if total > 0.0 else 0.0
 
 
-## A door's score: the trip's share and the door's detail.
-static func score(share: float, door_detail: float) -> float:
-	return SHARE_W * share + DOOR_W * door_detail
+## The well-built share (0-1) of a way along one edge `e` from `s0` to `s1` m (the door on the
+## start's own lane), its squares put in `cells`.
+func edge_share(graph, e: int, s0: float, s1: float, cells := {}) -> float:
+	if not ready or s1 <= s0:
+		return 0.0
+	return _part(graph, e, s0, s1, cells) / (s1 - s0)
+
+
+## Edge `e`'s well-built metres from `s0` to `s1` m, sampled every CELL m; its squares into `cells`.
+func _part(graph, e: int, s0: float, s1: float, cells: Dictionary) -> float:
+	var length := s1 - s0
+	if length <= 0.0:
+		return 0.0
+	var steps := maxi(1, ceili(length / CELL))
+	var hit := 0
+	for k in steps:
+		var p: Vector2 = graph.point_at(e, s0 + length * (k + 0.5) / steps)
+		if near(p):
+			hit += 1
+		var c := seen_cell(p)
+		if c >= 0:
+			cells[c] = true
+	return length * float(hit) / float(steps)
+
+
+## A door's score: the trip's well-built share, the share of its squares not visited (weighted by
+## `novelty_w`, 0-1), the door's detail and whether a notebook place not found yet is near the door.
+static func score(share: float, door_detail: float, new_share := 0.0, novelty_w := 0.0, near_place := false) -> float:
+	return SHARE_W * share + NEW_W * novelty_w * new_share + DOOR_W * door_detail + (PLACE_W if near_place else 0.0)
+
+
+## How much the new squares still count (1: none of the well-built squares seen; 0: all), by
+## `seen` (Callable(cell) -> bool, wallet.gd `seen`).
+func novelty(seen: Callable) -> float:
+	if good_cells.is_empty() or not seen.is_valid():
+		return 0.0
+	var n := 0
+	for c in good_cells:
+		if seen.call(c):
+			n += 1
+	return 1.0 - float(n) / float(good_cells.size())
+
+
+## The visited map's square holding `p` (-1 outside the frame).
+static func seen_cell(p: Vector2) -> int:
+	var i := floori((p.x - SEEN_X0) / SEEN_CELL)
+	var j := floori((p.y - SEEN_Z0) / SEEN_CELL)
+	if i < 0 or j < 0 or i >= SEEN_NX or j >= SEEN_NZ:
+		return -1
+	return j * SEEN_NX + i

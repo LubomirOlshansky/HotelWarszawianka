@@ -136,7 +136,7 @@ func _check_quiet_driving() -> void:
 	if not hud.host_wait():
 		problems.append("text: the host does not wait at 90 km/h")
 	hud.set_speed(0)
-	hud.show_challenge("RACE · PANI HALINA", Color.GOLD)
+	hud.show_challenge("RACE · JANUSZ", Color.GOLD)
 	if not hud.host_wait() or not hud.text_busy():
 		problems.append("text: the host does not wait while the race prompt is up")
 	hud.ticker("87,3 KEBAB FM:  Test.", Color.WHITE, "")
@@ -445,9 +445,11 @@ func _check_screen(screen: Vector2i) -> int:
 							hud.Messages.QUEST_LINE)
 					_say(bubbles, "Ania", at.call(0.2, 0.86), "Szybciej, proszę!", "Faster, please!")
 				"kebab offer":
-					hud.show_card("ZAMÓWIENIE · KEBAB · 840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
-							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 840 m",
-							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Night pays ×1.5.")
+					# Discover jobs 4 (audit #1504): the longest the card gets: across the river, the notebook's
+					# "?" near the door and night, all on, Polish and English.
+					hud.show_card("ZAMÓWIENIE · KEBAB · 1840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Obok adresu jest coś do odkrycia: szukaj „?”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
+							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 1840 m",
+							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". Night pays ×1.5.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					hud.toast("Jedziemy! Kasia czeka", "Go! Kasia is waiting")
 					# PT-13: the GO counts down to the order's own start (jobs.gd _count_down).
@@ -554,16 +556,16 @@ func _check_screen(screen: Vector2i) -> int:
 							Color("#4fd8c4"), "From work. Club hoodie before her first match.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"choice card":
-					# F's playtest 2026-11-16: Halina's face, the title, the taunt and the reward (the longest the
+					# F's playtest 2026-11-16: Janusz's face, the title, the taunt and the reward (the longest the
 					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
 					# gold and taller, and the ✕ for "just drive".
-					hud.show_card("PANI HALINA MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
+					hud.show_card("JANUSZ MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
 							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Łuber · od 15 zł|Give a lift · from 15 zł",
 							"Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof"]), Color("#ffd23f"), false,
-							"Pani Halina is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
+							"Janusz is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
 					hud.own_card(_closer)
 					var face := Portraits.badge(72.0 * pt)
-					Portraits.set_badge(face, "Pani Halina", Color("#86d3b0"))
+					Portraits.set_badge(face, "Janusz z Paszatem", Color("#9ad84a"))
 					hud.set_card_art(face, true)
 					hud.set_card_lead(0)
 					hud.set_card_close(3)

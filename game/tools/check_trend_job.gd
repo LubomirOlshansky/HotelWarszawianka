@@ -31,6 +31,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trend_job.gd
 
 const Trend := preload("res://scripts/trend_job.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -934,7 +935,7 @@ func _c_request() -> void:
 			and director.may_start(other) and not tj.idle() and not tj.has_target(), "a request: OFFER, no stage, not busy, nobody on, the director lets another start, not idle, no target")
 	_ok(hud.side and hud.card_is(tj) and hud.card == "NA CZASIE · DUBAJSKA" and hud.card_en == "On trend · DUBAJSKA", "the card beside the road, its own, titled")
 	_ok(hud.body == "Biuro z Ronda Daszyńskiego chce trend, zanim minie. Dowóz w 6 min." and hud.body_en == "Rondo Daszyńskiego wants it before it's over. 6 min to deliver.", "the request's words")
-	_ok(hud.button_words == PackedStringArray(["ACCEPT", "SKIP"]) and hud.accent == PINK and hud.face == "", "the buttons, the pink, no face")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.accent == PINK and hud.face == "", "the one answer's buttons (BIORĘ / NIE TERAZ), the pink, no face")
 	var o: Dictionary = tj.order
 	_ok(int(o["slot"]) == 0 and str(o["word"]) == "DUBAJSKA" and int(o["day"]) == 2, "the order: slot 0, DUBAJSKA, day 2")
 	_ok(not a.is_empty() and _near(o["ring"], _kerb_ring(a)), "the order's ring is the kerb's point 2 m off its centre at the graph's height")
@@ -1426,6 +1427,15 @@ func _g_deska() -> void:
 	tj._deski_at = tj._played
 	hud.calls_ok = false
 	_ok(_quiet(1.1), "no call when the message director says no")
+	_ok(tj.call_waits(), "the held DESKA call says it waits (the one offer slot: a lower kind gives way to it)")
+	_ok(tj.offer_kind() == OfferSlot.Kind.STORY and tj.invite_id() == "padel", "the waiting DESKA call is the padel chapter's (STORY), before it rings")
+	# The fares give way to a waiting friend's call, asked for the fares' own kind even while DESKA is due.
+	other._waited = other._session
+	_ok(tj.fares_outranked(), "a waiting friend's call holds the roadside fares, DESKA due or not")
+	other._waited = -INF
+	_ok(not tj.fares_outranked(), "nothing waits: the fares may come")
+	var src := FileAccess.get_file_as_string("res://scripts/rivals.gd")
+	_ok(src.contains("bool(request_up.call()) or bool(outranked.call(-1))"), "rivals.gd's challenge asks `outranked` (a waiting call goes first)")
 	hud.calls_ok = true
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings when the message director agrees")
 	_press(1)
@@ -1466,7 +1476,7 @@ func _g_deska() -> void:
 	_ok(hud.card == "%s: „BRAKUJE CZWARTEGO!”" % who.to_upper() and hud.card_en == "%s: \"We need a fourth!\"" % who, "the friend's card title")
 	_ok(_one_of("„Halo? Gramy na Desce w padla, a <c> ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”", INJURED, hud.body) \
 			and _one_of("\"Hello? We're playing padel at DESKA, but <c> has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"", INJURED, hud.body_en), "the friend's words name the injured and 8 minutes")
-	_ok(hud.button_words == PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TODAY"]) and hud.face == face, "the buttons, the same face")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == face, "the buttons, the same face")
 	_press(1)
 	_ok(_idle(), "NIE DZIŚ: idle")
 	var c0 := calls.closed
@@ -1960,7 +1970,7 @@ func _i_dzemini() -> void:
 	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 KEBABULO DZWONI" and hud.card_en == "Kebabulo is calling" and tj.phase == Activity.Phase.OFFER, "Kebabulo's call is a request card")
 	_ok(hud.body == "„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”" \
 			and hud.body_en == "\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\"", "the call's words")
-	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Kebabulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == "Kebabulo" and hud.accent == ORANGE and is_equal_approx(tj._dz_at, tj._played + 900.0), "the buttons, his face, orange, the next call 900 s away")
 	_press(1)
 	# Not when quiet (unforced), nor with no kerb by the shop (forced).
 	tj.quiet = true
@@ -2212,7 +2222,7 @@ func _j_kawa() -> void:
 	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "Zuzia's call at noon, 300 m from the dock")
 	var txt: Array = CoffeeRun.call_text()
 	_ok(hud.side and hud.card_is(tj) and hud.card == "📞 ZUZIA DZWONI" and hud.card == txt[0] and hud.card_en == "Zuzia is calling" and hud.body == txt[1] and hud.body_en == txt[2], "the call card: Zuzia's text")
-	_ok(hud.button_words == PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]) and hud.face == "Zuzia" and hud.accent == BROWN and is_equal_approx(tj._kawa_at, tj._played + 1500.0), "the buttons, her face, brown, the next call 1500 s away")
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == "Zuzia" and hud.accent == BROWN and is_equal_approx(tj._kawa_at, tj._played + 1500.0), "the buttons, her face, brown, the next call 1500 s away")
 	var c0 := calls.closed
 	_press(0)
 	_ok(_in_stage(Trend.Stage.DELIVER) and _sub() == "dock" and _near(tj.target_position(), _terrain(DOCK)) and tj.target_colour() == BROWN, "JADĘ: the dock leg, the dock at the terrain height, the brown target")
@@ -3455,7 +3465,7 @@ func _q_handoff() -> void:
 	var sw := Fakes.Wallet.new()
 	world.add_child(sw)
 	sw.intro["tajny"] = 3
-	sw.intro["qdone_tesla"] = 1  # TESŁO is chapter 2 (2026-12-10): padel's next is Mati's Smoła
+	sw.intro["qdone_tesla"] = 1  # TESŁO is chapter 2 (2026-12-10): padel's next is Aga's chair race (4/7)
 	tj.wallet = sw
 	tj.story_finished = func(id: String) -> void: sw.intro["qdone_" + id] = 1
 	var asked: Array = []
@@ -3468,14 +3478,14 @@ func _q_handoff() -> void:
 		_by(_terrain(GATE), 3.0)
 		_frame()
 		tj.arcade_done(2, 0, {})
-		_ok(tj.handoff_id() == "smola" and hud.body.contains("Dalej 4/6: Mati · klub, 22:00") and hud.body_en.contains("Next 4/6: Mati · a club, 22:00"),
-				"the padel result names the next chapter: Mati, a club, 22:00")
-		_ok(hud.button_words == PackedStringArray(["GRAJ 4/6|PLAY 4/6", "PÓŹNIEJ|LATER"]), "GRAJ 4/6 and PÓŹNIEJ (%s)" % [hud.button_words])
+		_ok(tj.handoff_id() == "chairs" and hud.body.contains("Dalej 4/7: Aga z IT · na krześle, 18:00") and hud.body_en.contains("Next 4/7: Aga from IT · on a chair, 18:00"),
+				"the padel result names the next chapter: Aga from IT, on a chair, 18:00")
+		_ok(hud.button_words == PackedStringArray(["GRAJ 4/7|PLAY 4/7", "PÓŹNIEJ|LATER"]), "GRAJ 4/7 and PÓŹNIEJ (%s)" % [hud.button_words])
 		if int(case[0]) >= 0:
 			_press(int(case[0]))
 		else:
 			_ok(_stays_stage(Trend.Stage.RESULT, Trend.HANDOFF_LIFE - 0.2), "the handoff waits %.0f s" % Trend.HANDOFF_LIFE)
 			_secs(0.4)
-		_ok(_idle() and tj.end_how == "done" and asked == [["smola", bool(case[1])]],
+		_ok(_idle() and tj.end_how == "done" and asked == [["chairs", bool(case[1])]],
 				"%s: the run is done and the next chapter is asked %s (%s)" % ["GRAJ" if case[0] == 0 else "PÓŹNIEJ" if case[0] == 1 else "left", "now" if case[1] else "for later", asked])
 	tj.handoff_sync = false

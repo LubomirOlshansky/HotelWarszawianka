@@ -16,7 +16,7 @@ extends "res://scripts/activity.gd"
 ## director (activities.gd) says whether another activity is on (`free_now`) or a job's request card
 ## is up (`request_up`).
 ##
-## Loop 3h slice 3: the rival ladder (ladder.gd: the order Halina 60 -> Mike 300 zł, each rung opened
+## Loop 3h slice 3: the rival ladder (ladder.gd: the order Janusz 60 -> Mike 300 zł, each rung opened
 ## by the one before and by respect) and the final race "Trzy mosty" (trzy_mosty.gd: the route).
 ## A locked rival still shows the prompt behind it, labelled with what is missing, and flashing
 ## gets a refusal bubble. Each rung's rival races at its own pace. Once the final is open, at
@@ -104,7 +104,7 @@ const FINAL_LINES := {
 }
 
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 1:30): the guided first race. After the first delivery Pani
-## Halina (the ladder's first rung) rolls up behind the player and flashes (`call_first`); flash
+## Janusz (the ladder's first rung) rolls up behind the player and flashes (`call_first`); flash
 ## back and she races to the Palm (FIRST_FINISH, ~800 m from the Rotunda's side of the centre).
 ## The racer AI rebuild, step 2 (docs/design/race-ai.md 6, 2026-11-10; F three times, last on
 ## 2026-11-09: "she was still going very slow, and like the mob"): she used to pace off the
@@ -135,10 +135,10 @@ const HUMAN_QUIET := 6.0
 const HUMAN_LINES := {
 	"cut": [["Skrótem, kierowniku!", "Shortcut, boss!"], ["Kto zna miasto, ten nie jeździ ulicami!", "Know the city, skip the streets!"]],
 	"cut_zbyszek": [["Ten skrót znam od osiemdziesiątego siódmego!", "Known this shortcut since '87!"], ["Przez plac, szefie, jak za dawnych lat!", "Across the square, chief, like the old days!"]],
-	"cut_halina": [["Babcia zna drogę na bazar na skróty!", "Granny knows the shortcut to the bazaar!"], ["Przepraszam, gołąbki! Babcia się spieszy!", "Sorry, pigeons! Granny's in a hurry!"]],
+	"cut_halina": [["Skrót przez podwórko to nie oszustwo, to wiedza!", "A shortcut through the yard isn't cheating, it's knowledge!"], ["Panie, ja tu jeżdżę od trzydziestu lat!", "Mate, I've been driving here for thirty years!"]],
 	"wrong": [["Nawigacja mówi: zawróć. Mama mówi: jedź prosto!", "Satnav says turn back. Mum says go straight!"], ["To nie ta ulica? Wszystkie tu takie same!", "Wrong street? They all look the same here!"]],
 	"mistake": [["Ups, za szybko!", "Whoops, too fast!"], ["Ten zakręt wczoraj był łagodniejszy!", "That corner was gentler yesterday!"]],
-	"mistake_halina": [["Jezus Maria, ten zakręt!", "Good Lord, that corner!"], ["Za moich czasów zakręty były prostsze!", "In my day the corners were straighter!"]],
+	"mistake_halina": [["Ten zakręt to wina urzędu miasta!", "That corner is the city hall's fault!"], ["Paszat ma zawieszenie z Niemiec, zakręty to nie jego fach!", "The Paszat's suspension is German, corners aren't its job!"]],
 	"block": [["Nie tędy, mordo!", "Not this way, buddy!"], ["Zajęte, mordo, szukaj innej drogi!", "Taken, buddy, find another way!"]],
 	"phone": [["Halo? Nie teraz, jestem na wyścigu… znaczy na callu!", "Hello? Not now, I'm in a race... I mean a call!"]],
 }
@@ -207,16 +207,16 @@ const RIVALS := [
 			["Wyślę ci podsumowanie mailem. Szef w kopii.", "I'll email you a summary. My boss in CC."]],
 		"lose": [["Na Domaniewskiej nauczyłem się stać w korku, nie jeździć.", "Domaniewska taught me to sit in traffic, not to drive."],
 			["Okej, wrzucam to na retro. Lesson learned.", "Okay, that goes in the retro. Lesson learned."]]},
-	{"name": "Pani Halina", "colour": Color("#86d3b0"), "style": 2, "size": Vector3(1.6, 1.9, 3.4), "stake": 60,
-		"about": "a pensioner who drives far too fast, late for the bazaar",
-		"refuse": ["Dziecko, najpierw obiad, potem wyścigi.", "Kiddo, dinner first, then racing."],
-		"approach": ["Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!", "Kiddo, don't tailgate me, Granny's in a hurry!"],
-		"challenge": [["Spieszę się {pl}. Dogonisz babcię?", "I'm in a hurry {en}. Can you catch Granny?"],
-			["Promocja na ogórki się kończy! Jedziemy {pl}!", "The pickle sale is ending! We're going {en}!"]],
-		"win": [["W moich czasach to się jeździło, a nie wlokło!", "In my day we drove, we didn't crawl!"],
-			["Zjedz coś, dziecko, bo blade jesteś i wolne.", "Eat something, kiddo, you're pale and slow."]],
-		"lose": [["Ech, to przez te nowe progi zwalniające.", "Oh, it's those new speed bumps."],
-			["Dobre dziecko. Masz tu pierogi na drogę.", "Good kid. Here, have some pierogi for the road."]]},
+	{"name": "Janusz z Paszatem", "colour": Color("#9ad84a"), "style": 2, "size": Vector3(1.6, 1.9, 3.4), "stake": 60,
+		"about": "a mullet-and-moustache Janusz in a Paszat TDI imported from Germany, 400,000 km and 'it's running great'",
+		"refuse": ["Nie teraz, sąsiad, silnik się rozgrzewa.", "Not now, neighbour, the engine's warming up."],
+		"approach": ["Panie, mrugnij pan, to się ścigamy do bazaru!", "Mate, flash me and we race to the bazaar!"],
+		"challenge": [["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy {pl}!", "My Paszat doesn't smoke, it warms up. We go {en}!"],
+			["Z Niemiec, od jednego pana, nieklepany. Jedziemy {pl}!", "From Germany, one careful owner, never dented. We go {en}!"]],
+		"win": [["Diesel to jest silnik na wieki, panie!", "A diesel is an engine for the ages, mate!"],
+			["Mówiłem, że jedzie jak nowy. Te 400 tysięcy to literówka.", "Told you it drives like new. The 400,000 is a typo."]],
+		"lose": [["Normalnie, pierwszy raz mi tak szarpnęło. Turbo musi być.", "That's the first time it's jerked like that. Must be the turbo."],
+			["Szacun. Masz tu choinkę zapachową na drogę.", "Respect. Here, have an air freshener for the road."]]},
 	{"name": "Słoik z Radomia", "colour": Color("#ffb05a"), "style": 3, "size": Vector3(2.0, 3.0, 5.2), "stake": 90,
 		"about": "a newcomer from Radom with his mum's jars in the van",
 		"refuse": ["Mama mówi, żebym się nie ścigał z byle kim. Sorry.", "Mum says not to race just anyone. Sorry."],
@@ -288,7 +288,7 @@ var chase_on: Callable = func() -> bool: return false
 ## shows behind one; flashing the lights still starts the race).
 var quiet := false
 ## First10's hold (first10.gd `_hold_offers`): no RACE prompt comes by itself while the first win runs
-## or Kebabulo's first call is not answered (B20-8, F 2026-12-08: Pani Halina's prompt popped up right
+## or Kebabulo's first call is not answered (B20-8, F 2026-12-08: Janusz z Paszatem's prompt popped up right
 ## after the first delivery, before his call). Her guided roll-ups (`call_first`) and a call-out are
 ## asked for, so they do not wait.
 var guide_hold := false
@@ -781,8 +781,7 @@ func final_target() -> Vector3:
 func flash() -> void:
 	if state != State.PROMPT:
 		return
-	# The chip can stay up a moment after the player got busy (a friend walking up, a rescue):
-	# no race on top of another activity.
+	# The slot can be taken before the next prompt tick.
 	if not bool(free_now.call()):
 		return
 	car.flash_lights()
@@ -882,7 +881,7 @@ func _distances(node: int) -> PackedFloat32Array:
 	return _dist_to[node]
 
 
-## This race's rung (Ladder.FINAL in the final), whether its rival drives Halina's gentle day
+## This race's rung (Ladder.FINAL in the final), whether its rival drives Janusz's gentle day
 ## (ladder.gd FIRST_RACER: the guided first race, and every race against her until the player has
 ## beaten her once), and how much slower an easier rematch makes it (Ladder.ease_of: the races
 ## the player has lost to this rival in a row, with the player's EASIER on top: Ladder.race_ease), and
@@ -897,7 +896,7 @@ func _tuning() -> Array:
 
 ## A new race session (race_session.gd) on the junctions `legs`, the last the finish with its
 ## circle of RaceSession.FINISH_RADIUS m round `_finish_at()`, and rival `rival` its one racer:
-## this race's rung (`_tuning`: Halina's gentle day drives ladder.gd FIRST_RACER, an easier rematch
+## this race's rung (`_tuning`: Janusz's gentle day drives ladder.gd FIRST_RACER, an easier rematch
 ## is eased), the race class's top speed (R1: ladder.gd class_top; one class up against a faster car),
 ## the shortcuts its rung knows.
 func _new_session(legs: PackedInt32Array) -> void:
@@ -998,7 +997,7 @@ static func time_gap(gap_m: float, trailing_speed: float) -> float:
 	return absf(gap_m) / maxf(trailing_speed, GAP_FLOOR)
 
 
-## The status line's gap [pl, en]: "Pani Halina 2,4 s za tobą", or level under LEVEL_M m.
+## The status line's gap [pl, en]: "Janusz z Paszatem 2,4 s za tobą", or level under LEVEL_M m.
 static func gap_words(who: String, gap_m: float, seconds: float, first: bool) -> Array:
 	if absf(gap_m) < LEVEL_M:
 		return ["%s: łeb w łeb!" % who, "%s: neck and neck!" % who]
@@ -1090,7 +1089,7 @@ func _idle_tick(dt: float) -> void:
 	if graph == null:
 		return
 	if _caller >= 0 and (state == State.CRUISE or state == State.PROMPT):
-		_first_call_tick(dt)  # loop 3h slice 4: Halina rolling up for the first race
+		_first_call_tick(dt)  # loop 3h slice 4: Janusz rolling up for the first race
 		return
 	match state:
 		State.CRUISE:
@@ -1103,11 +1102,11 @@ func _idle_tick(dt: float) -> void:
 		State.PROMPT:
 			if not _can_challenge(rival):
 				_lost_sight += dt
-				if _lost_sight > 1.2:
-					state = State.CRUISE
-					hud.hide_challenge()
 			else:
 				_lost_sight = 0.0
+			if _prompt_blocked() or _lost_sight > 1.2:
+				state = State.CRUISE
+				hud.hide_challenge()
 			_out_tick(dt)
 			if state == State.PROMPT:
 				_look_for_start(dt)
@@ -1151,12 +1150,15 @@ func _run_tick(dt: float) -> void:
 					_plan_tick()
 
 
+## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
+func _prompt_blocked() -> bool:
+	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+			or (hud != null and hud.cards_up())
+
+
 func _look_for_challenge() -> void:
-	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()):
+	if flying or guide_hold or _prompt_blocked():
 		return
-	if hud != null and hud.cards_up():
-		return  # no prompt over a result or win card (2026-11-08)
 	if _rest_t > 0.0:
 		return  # The Six: a moment after a race's card
 	for i in _drivers.size():
@@ -1182,7 +1184,7 @@ func _look_for_challenge() -> void:
 ## The Six: within RACE_REACH m in any direction, at the car's height. The old ladder: close
 ## behind the rival (within 15 m, roughly in its lane), both moving.
 func _can_challenge(i: int) -> bool:
-	if flying or not bool(free_now.call()):
+	if flying:
 		return false
 	var d = _drivers[i]
 	var rel := Vector2(d.pos.x - car.global_position.x, d.pos.z - car.global_position.z)
@@ -1231,7 +1233,7 @@ func _go() -> void:
 	_nudge_banner_t = 0.0
 	# F 2026-11-16 (build 11): she no longer waits at the line; she drives off at START! (the
 	# nudge below still tells an idle player to go, `_first_hold` is only that window).
-	# Its rung, Pani Halina's gentle day and an easier rematch (`_tuning`).
+	# Its rung, Janusz z Paszatem's gentle day and an easier rematch (`_tuning`).
 	var tuning := _tuning()
 	var rung: int = tuning[0]
 	var gentle: bool = tuning[1]
@@ -1377,7 +1379,7 @@ func _show_status() -> void:
 	var goal_en: String = _finish["en"]
 	var hint := ["Jedź %s! Różowa strzałka pokaże drogę." % goal_pl, "Drive %s! The pink arrow shows the way." % goal_en]
 	if state == State.RACE:
-		# Beta values (R5): the gap in seconds ("Pani Halina 2,4 s za tobą"); it was metres.
+		# Beta values (R5): the gap in seconds ("Janusz z Paszatem 2,4 s za tobą"); it was metres.
 		var g := gap_words(r["name"], gap, _gap_seconds(first), first)
 		# gap_words can end in "!" ("łeb w łeb!"): no second full stop after it.
 		hint = ["Jedź %s! %s" % [goal_pl, _end_stop(g[0])], "Drive %s! %s" % [goal_en, _end_stop(g[1])]]
@@ -1489,7 +1491,7 @@ func _finish_race(won: bool, why: String) -> void:
 						buttons = PackedStringArray(["NIGHT", "OK"])
 						_card_offer = "night"
 				elif rung == 0:
-					# Halina's win: the next rival one tap away (the ladder's data: name, stake).
+					# Janusz's win: the next rival one tap away (the ladder's data: name, stake).
 					var nx := ladder.next_rung()
 					_next_rival = index_of(str(Ladder.RUNGS[nx]["rival"])) if nx < Ladder.RUNGS.size() else -1
 					if _next_rival >= 0:
@@ -1805,13 +1807,13 @@ func _cruise(d) -> void:
 	d.race_rng = null
 
 
-## Loop 3h slice 4: Halina (rival `name`) rolls up behind the player for the guided first race:
+## Loop 3h slice 4: Janusz (rival `name`) rolls up behind the player for the guided first race:
 ## put about FIRST_BACK m back on the player's road (out of sight if it can be), she drives up and
 ## stops behind, flashes and the prompt asks for a flash back. False if a race or a prompt is on,
 ## the rival is unknown or no lane is near the car. `prompt` false (the choice card, first hour
 ## step 3): she stops behind the car held and says her line, with no prompt and no flash back; the
 ## card's START RACE is `first_start`, anything else `first_decline`; `first_stopped` says she is there.
-func call_first(name := "Pani Halina", prompt := true) -> bool:
+func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
 	if state != State.CRUISE or _caller >= 0 or flying:
 		return false
 	var i := -1
@@ -1921,7 +1923,7 @@ static func lane_behind(graph: LaneGraph, e: int, lane: int, s: float, back: flo
 	return [best, mini(lane, graph.e_lanes[best] - 1), maxf(graph.e_s1[best] - left, graph.e_s0[best] + 2.0)]
 
 
-## Every frame while Halina rolls up and waits (a distance and a timer, no scan): she stops behind
+## Every frame while Janusz rolls up and waits (a distance and a timer, no scan): she stops behind
 ## the car, flashes, the prompt waits for the flash back (or she gives up: a job or a rescue
 ## started, the player drove off, the wait ran out).
 func _first_call_tick(dt: float) -> void:
@@ -1993,7 +1995,7 @@ func _first_give_up(say: bool, cool := true) -> void:
 	hud.hide_challenge()
 
 
-## PT-15 (2026-11-03): a prompt is up (a rival's FLASH LIGHTS, or Halina's flash back) or Halina
+## PT-15 (2026-11-03): a prompt is up (a rival's FLASH LIGHTS, or Janusz's flash back) or Janusz
 ## is rolling up for it: rides.gd offers no ride over it.
 func calling() -> bool:
 	return state == State.PROMPT or _caller >= 0
@@ -2004,10 +2006,15 @@ func first_waiting() -> bool:
 	return _caller >= 0
 
 
-## The kit's question (activity.gd `holds_road`): Pani Halina rolls up for the first race, or waits
+## The kit's question (activity.gd `holds_road`): Janusz z Paszatem rolls up for the first race, or waits
 ## behind the car for its flash back or the choice card; no other activity phones over her.
 func holds_road() -> bool:
 	return _caller >= 0
+
+
+## A rival's challenge is the slot's last kind (offer_slot.gd RIVAL): every waiting call goes first.
+func offer_kind() -> OfferSlot.Kind:
+	return OfferSlot.Kind.RIVAL
 
 
 ## The result card shows a NEXT button (the next rival's call-out) now.
@@ -2045,13 +2052,13 @@ func first_decline() -> void:
 		_first_give_up(true, false)
 
 
-## The road distance in metres from the first race's rival (the one rolling up, or Pani Halina where
+## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
 ## she is) to the finish `start_race` will give her: the Palm, or the nearer finish when the player is
 ## far from it. By the lanes (`graph.remaining`), never a straight line; -1 when the map has no graph.
 func first_route_m() -> float:
 	if graph == null or _drivers.is_empty():
 		return -1.0
-	var i := _caller if _caller >= 0 else index_of("Pani Halina")
+	var i := _caller if _caller >= 0 else index_of("Janusz z Paszatem")
 	if i < 0 or i >= _drivers.size():
 		return -1.0
 	var d = _drivers[i]
@@ -2173,7 +2180,7 @@ func _home_tick(dt: float) -> void:
 
 
 ## The Six: rival `i` called out from the full map's list waits held on a lane near the car, in the
-## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Halina
+## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Janusz
 ## rolling up, Seba waiting for the final, a rival locked on the old ladder, no lane found).
 func call_out(i: int) -> Vector2:
 	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:

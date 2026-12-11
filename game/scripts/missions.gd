@@ -194,7 +194,7 @@ func offer(n: int) -> void:
 	var where := _where(_mission["pos"])
 	hud.show_card("WEZWANIE %d · %s" % [n, TITLES_PL[_mission["kind"]]],
 			"%s\nOd ciebie: %s · Szpital: %s · czas %s" % [_mission["text_pl"], where[0], _mission["hospital"]["name"], _clock(limit)],
-			PackedStringArray(["ACCEPT", "SKIP", "LATER"]), PICKUP_COLOUR, false,
+			PackedStringArray(OFFER_BUTTONS), PICKUP_COLOUR, false,
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
@@ -389,10 +389,10 @@ func _show_ring() -> void:
 ## Keyboard: M answers the card's first button (the director asks, activities.gd `primary`). True
 ## while its card is up, held or not (the key goes no further, as before the kit).
 func primary() -> bool:
-	if state != State.OFFER and state != State.RESULT and state != State.RINGING:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_key(0)
+		hud.press_card(0)
 	return true
 
 
@@ -406,19 +406,11 @@ func call_now() -> void:
 
 ## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
 func secondary() -> bool:
-	if state != State.OFFER and state != State.RESULT and state != State.RINGING:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_key(0 if state == State.RESULT and _success else 1)
+		hud.press_card(0 if state == State.RESULT and _success else 1)
 	return true
-
-
-## A key on the line's own card goes the way a tap does (hud.gd `press_card`), so an answer by M or
-## the pad's A counts as answered, not as a hidden call's no (Codex review 2026-12-10, finding 6).
-func _key(index: int) -> void:
-	if hud.card_is(self) and hud.press_card(index):
-		return
-	_on_card(index)
 
 
 ## The line's cards are its own (`hud.own_card`): the HUD sends their buttons here.
@@ -437,8 +429,8 @@ func takes_abort() -> bool:
 	return has_target()
 
 
-## Card buttons: an offer is ACCEPT / SKIP / LATER, a success NEXT CALL / FREE ROAM,
-## a failure TRY AGAIN / NEXT CALL / FREE ROAM.
+## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
+## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
 	if state == State.RINGING:
 		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
@@ -455,8 +447,6 @@ func _on_card(index: int) -> void:
 	if state == State.OFFER:
 		if index == 0:
 			accept()
-		elif index == 1:
-			offer(number + 1)
 		else:
 			close()
 	elif state == State.RESULT:

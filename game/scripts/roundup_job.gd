@@ -336,7 +336,7 @@ func _begin() -> void:
 	show_card(["ZBIERZ %d LEŻAKÓW" % n, "Round up %d Leżaks" % n],
 			["Bagażnik mieści %d. %d zł za sztukę, +%d zł za komplet w 6 min." % [BOOT, PER, BONUS],
 			"The boot holds %d. %d zł each, +%d zł for all of them within 6 min." % [BOOT, PER, BONUS]],
-			PackedStringArray(["GO!", "NOT NOW"]), OFFER_LIFE)
+			PackedStringArray(OFFER_BUTTONS), OFFER_LIFE)
 	if dialogue != null:
 		dialogue.say(func() -> Vector3: return at, "Leżak", "lezak", "start", 4.5, PIN_COLOUR, 1.6, true)
 	print("roundup: offer at depot %d (%d,%d): %d Leżaks within %d m" % [depot, roundi(at.x), roundi(at.z), n, roundi(REACH)])

@@ -53,6 +53,9 @@
   ],
   "radio_host": [
     ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask"}],
+    ["Reklama! Warsztat u Mirka na Grzybowskiej: lakier, tuning silnika, neon nad bramą. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Grzybowska: paint, engine tuning, a neon over the gate. Mirek does not ask where your złoty came from.", {"only": "garage"}],
+    ["Masz parę złotych w kieszeni? Mirek z Grzybowskiej ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Grzybowska has an idea for them. A faster idea.", {"only": "garage"}],
+    ["Warsztat u Mirka: tuning, lakier i kawa z termosu. Szukaj klucza na mapie.", "Mirek's garage: tuning, paint and coffee from a thermos. Look for the spanner on the map.", {"only": "garage"}],
     ["Kebabulo na MLASKU poleca kierowcę. Kierowca nie poleca kebaba na tylnym siedzeniu.", "Kebabulo recommends his driver on MLASK. The driver does not recommend kebab on the back seat.", {"only": "mlask"}],
     ["Nowy gigaekran na Marszałkowskiej: 450 metrów reklamy, zero metrów pozwolenia.", "The new giant screen on Marszałkowska: 450 square metres of ads, zero square metres of permit."],
     ["Inspektorzy obejrzeli gigaekran z chodnika. Jak wszyscy. Przynajmniej za darmo.", "The inspectors watched the giant screen from the pavement. Like everyone else. At least it was free."],
@@ -3425,6 +3428,8 @@
     ]
   ],
   "garage": [
+    ["Mirek z Grzybowskiej. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Grzybowska. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
+    ["Grzybowska, warsztat z neonem. Stań przed bramą.", "Grzybowska, the garage with the neon. Stop at the door.", {"only": "go"}],
     [
       "Tu tylko twoje fury, zmiana gratis. Części: u Mirka na Grzybowskiej.",
       "Only your own rides here, switching is free. Parts: Mirek's, Grzybowska.",
@@ -7940,7 +7945,7 @@
     ["Mirek z Grzybowskiej: lakier za grosze, auto na dachu.", "Mirek's on Grzybowska: cheap paint, a car on the roof.", {"only": "unknown_garage"}],
     ["Na dachu BUW coś leży. Dolecisz?", "Something lies on the BUW roof. Can you fly?", {"only": "unknown_heli"}],
     ["Sześciu rywali. Pokonaj wszystkich i wygraj Trzy mosty.", "Six rivals. Beat them all and win Trzy mosty.", {"only": "promise"}],
-    ["PANI HALINA MRUGA", "Pani Halina is flashing you", {"only": "choice_title"}],
+    ["JANUSZ MRUGA", "Janusz is flashing you", {"only": "choice_title"}],
     ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwsza z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
     ["ŚCIGAJ SIĘ · +%d zł", "START RACE · +%d zł", {"only": "choice_race"}],
     ["Łuber · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
@@ -7953,7 +7958,7 @@
     ["PIERWSZE KROKI ZALICZONE", "First steps done", {"only": "all_title"}],
     ["Znasz już całe miasto. Lakier „Żółty jak tramwaj” czeka u Mirka, +100 respektu. Teraz szóstka rywali.", "You know the whole city now. Tram yellow paint waits at Mirek's, +100 respect. Now the six rivals.", {"only": "all_body"}],
     ["Kebab przy Świętokrzyskiej wciąż czeka. Gorący.", "The kebab stand by Świętokrzyska still waits. Hot.", {"only": "intro_kebab"}],
-    ["Pani Halina czeka w swoim kole. Podjedź, to ruszycie.", "Pani Halina waits in her ring. Drive up and you're off.", {"only": "race_ring"}],
+    ["Janusz czeka w swoim kole. Podjedź, to ruszycie.", "Janusz waits in his ring. Drive up and you're off.", {"only": "race_ring"}],
     ["PIERWSZY KEBAB DOWIEZIONY!", "First kebab delivered!", {"only": "first_delivered"}],
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
@@ -8040,7 +8045,7 @@
     ]
   ],
   "phone_hub": [
-    ["TELEFON", "PHONE", {"only": "title"}],
+    ["CO TERAZ?", "WHAT NOW?", {"only": "title"}],
     ["ŁUBER", "ŁUBER", {"only": "app_luber"}],
     ["Podwózka na życzenie", "A ride on demand", {"only": "app_luber_sub"}],
     ["GŁODNO", "GŁODNO", {"only": "app_glodno"}],
@@ -8057,10 +8062,16 @@
     ["Brak zamówień w pobliżu", "No orders nearby", {"only": "none_glodno"}],
     ["GŁODNO · ZAMÓWIENIE", "GŁODNO · NEW ORDER", {"only": "offer_glodno"}],
     ["Kebab do odebrania i dowiezienia. Gorący, póki gorący.", "A kebab to pick up and deliver. Hot while it is hot.", {"only": "offer_glodno_sub"}],
-    ["WEŹ", "TAKE", {"only": "b_take"}],
-    ["POMIŃ", "SKIP", {"only": "b_skip"}],
+    ["BIORĘ", "TAKE", {"only": "b_take"}],
+    ["NIE TERAZ", "NOT NOW", {"only": "b_skip"}],
     ["WRÓĆ", "BACK", {"only": "b_back"}],
-    ["ZAMKNIJ", "CLOSE", {"only": "b_close"}]
+    ["ZAMKNIJ", "CLOSE", {"only": "b_close"}],
+    ["Dalej: %s", "Next: %s", {"only": "next_story"}],
+    ["%s dzwoni · rozdział %d/%d", "%s calls · chapter %d/%d", {"only": "next_story_sub"}],
+    ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
+    ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
+    ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
@@ -8086,6 +8097,7 @@
     ["wyścig", "a race", {"only": "how_race"}],
     ["klub", "a club", {"only": "how_club"}],
     ["łodzią", "by boat", {"only": "how_boat"}],
+    ["na krześle", "on a chair", {"only": "how_chair"}],
     ["Wracamy do roboty: dokańczamy, gdzie się urwało.", "Back to it: we finish where it cut off.", {"only": "resumed"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
@@ -8163,7 +8175,7 @@
     ["Finał z Sebą przez trzy mosty, tylko nocą. Otwiera się po sześciu wygranych.", "The final with Seba across three bridges, at night only. It opens after six wins.", {"only": "final_about"}],
     ["Pomarańczowe budki z kebabem: podjedź, weź zamówienie i dowieź, zanim wystygnie.", "The orange kebab stands: pull in, take an order and deliver it before it goes cold.", {"only": "step_kebab_about"}],
     ["Ktoś potrzebuje podwózki. Weź kurs z aplikacji i dowieź pasażera pod adres.", "Someone needs a lift. Take a request from the app and drive the passenger there.", {"only": "step_ride_about"}],
-    ["Pani Halina i pięciu innych rywali czeka na wyścig. Zacznij od niej.", "Pani Halina and five other rivals want a race. Start with her.", {"only": "step_race_about"}],
+    ["Janusz i pięciu innych rywali czeka na wyścig. Zacznij od niej.", "Janusz and five other rivals want a race. Start with her.", {"only": "step_race_about"}],
     ["Ktoś utknął w mieście. Odbierz wezwanie i pomóż, autem albo helikopterem.", "Someone is stuck somewhere in town. Take the call and help, by car or by helicopter.", {"only": "step_rescue_about"}],
     ["Przycisk HELI zamienia auto na helikopter. Wzbij się nad miasto.", "The HELI button swaps the car for the helicopter. Take off over the city.", {"only": "step_heli_about"}],
     ["Policja prędzej czy później cię zauważy. Zatrzymaj się albo uciekaj.", "The police will notice you sooner or later. Pull over, or get away.", {"only": "step_police_about"}],
@@ -8237,6 +8249,9 @@
     ["ZOBACZ ZADANIA", "SEE QUESTS", {"only": "b_show_quests"}],
     ["JADĘ DALEJ", "DRIVE ON", {"only": "b_show_drive"}],
     ["Przytrzymaj {a}, by się przenieść pod krzyżyk · lewa gałka przesuwa · {rt} / {lt} przybliża · {y}: ZADANIA", "Hold {a} to jump to the cross · left stick pans · {rt} / {lt} zoom · {y}: QUESTS", {"only": "pad_map"}]
+  ],
+  "kebab_discover": [
+    ["Obok adresu jest coś do odkrycia: szukaj „?”.", "Something to find near the door: look for the \"?\"."]
   ],
   "kebab_stand": [
     ["Pierwszy klient! Proszę wybaczyć kolejkę.", "First customer! Sorry about the queue.", {"only": "kemal_hello"}],
@@ -8862,6 +8877,15 @@
     ["Dzięki za ponga. Rewanż u nas: 45. piętro Spire, wejście służbowe od Łuckiej. Krzesło się znajdzie.", "Thanks for the pong. Rematch on our turf: floor 45 of the Spire, the staff door off Łucka. We'll find you a chair."],
     ["Mamy wolny slot w kalendarzu: wyścig krzeseł, 45. piętro Spire. Agenda: wygrać. Wejście służbowe od Łuckiej.", "We found a free slot in the calendar: a chair race, floor 45 of the Spire. Agenda: win. Staff door, off Łucka."],
     ["Kasia z HR mówi, że krzesła są ubezpieczone. Nie wie, po co pytamy. Wejście służbowe Spire, od Łuckiej.", "Kasia from HR says the chairs are insured. She doesn't know why we asked. The Spire's staff door, off Łucka."]
+  ],
+  "chair_story": [
+    ["Wyścig krzeseł", "The chair race", {"only": "name"}],
+    ["Aga z IT", "Aga from IT", {"only": "who"}],
+    ["Dział IT, 45. piętro Spire. Po osiemnastej biuro puste, krzesła wolne.", "IT, floor 45 of the Spire. After six the office is empty and the chairs are free.", {"only": "call"}],
+    ["„Restart nie pomógł, więc ścigamy się na krzesłach. 45. piętro Spire, wejście służbowe od Łuckiej. Zenek nic nie widzi.”", "\"Turning it off and on again didn't help, so we're racing office chairs. Floor 45 of the Spire, staff door off Łucka. Zenek sees nothing.\"", {"only": "offer"}],
+    ["„Hej! Ty od padla? Mamy wolne krzesło i zero zarządu na piętrze. Wchodzisz?”", "\"Hey! You're the padel one? We've got a free chair and no board on the floor. Coming in?\"", {"only": "hello"}],
+    ["Wyścig krzeseł na 45. piętrze Spire.", "An office-chair race on floor 45 of the Spire.", {"only": "blurb"}],
+    ["Wejście służbowe Spire, od Łuckiej", "The Spire's staff door, off Łucka", {"only": "drive"}]
   ],
   "locker_cars": [
     ["Awaryjne mam włączone. To jak bilet parkingowy, tylko szybszy.", "I've got the hazards on. It's like a parking ticket, only faster.", {"only": "owner"}],

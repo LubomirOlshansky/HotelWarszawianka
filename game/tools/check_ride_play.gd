@@ -29,6 +29,7 @@ const Rides := preload("res://scripts/rides.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const Main := preload("res://scripts/main.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
@@ -389,6 +390,7 @@ func _go() -> void:
 	_world()
 	_run_part("A", "A. settings", _a_settings)
 	_run_part("B", "B. idle", _b_idle)
+	_check_food_order_hold()
 	_run_part("C", "C. the request", _c_request)
 	_run_part("D", "D. the way to the passenger", _d_pickup)
 	_run_part("E", "E. the ride", _e_ride)
@@ -636,7 +638,9 @@ func _rig(full := true, kept := {}, opts := {}) -> void:
 	q.force_story = "none"
 	if not opts.has("fresh"):
 		q._played = 200.0
-	director = Activities.new()
+	director = opts.get("director") as Activities
+	if director == null:
+		director = Activities.new()
 	director.add(q, func() -> bool: return true)
 	other = Activity.new()
 	other.hud = hud
@@ -961,6 +965,32 @@ func _a_settings() -> void:
 
 # --- B. idle ----------------------------------------------------------------------------------------------
 
+## A food order blocks both sources of ride requests, including TAKE on a previously seen fare.
+func _check_food_order_hold() -> void:
+	var game := Main.new()
+	_rig(true, {}, {"director": game.activities})
+	_at(HOME)
+	_secs(0.1)
+	_ok(not q.peek().is_empty(), "Łuber finds a passenger before the food order is taken")
+	var offer: Dictionary = q.peeked.duplicate()
+	q.peeked = {}
+	game.quest_pin = {"id": "food", "at": HOME, "order": true}
+	_ok(not q.can_request() and q.peek().is_empty(), "Łuber cannot look for a passenger during a food order")
+	q._offer_in = 0.1
+	_secs(0.5)
+	_ok(not _on_offer(), "Łuber's automatic requests wait for the food order")
+	if _on_offer():
+		hud.press(1)
+		q._offer_in = 0.1
+	game.quest_pin = {}
+	_secs(0.5)
+	_ok(_on_offer(), "Łuber offers a ride after the food order hold ends")
+	hud.press(1)
+	game.quest_pin = {"id": "food", "at": HOME, "order": true}
+	_ok(not q.take_peeked(offer) and _is_idle(), "Łuber revalidates a peeked ride on TAKE during a food order")
+	game.free()
+
+
 func _b_idle() -> void:
 	_rig(true, {}, {"fresh": true})
 	_at(HOME)
@@ -994,14 +1024,15 @@ func _b_idle() -> void:
 		_secs(2.0 / 60.0)
 		_ok(q.can_request(), "the phone's ŁUBER app did not come back after %s" % gate)
 	q.peeked = {}
-	# A rescue call ringing: the button is the call's, a request still comes.
+	# Dispatch now rings in the shared slot. Both sources of ride requests wait for it.
 	missions.put(Activity.Phase.RING)
-	_secs(2.0 / 60.0)
-	_ok(hud.pill == "" and q.can_request(), "a ringing call: the button down (it is the call's), a request still possible")
-	_ok(_offer_now(), "a request comes while a rescue call rings")
+	q._offer_in = 0.1
 	_secs(0.5)
-	_ok(_on_offer(), "the ringing call did not take the request away")
+	_ok(hud.pill == "" and not q.can_request() and not q.offer_now(), "Dispatch holds the slot while ringing")
+	_ok(_is_idle(), "a ringing call holds automatic requests")
 	missions.put(Activity.Phase.IDLE)
+	_secs(2.0 / 60.0)
+	_ok(q.can_request() and _offer_now(), "a request comes after the ring is cleared")
 	hud.press(1)
 	_ok(_is_idle(), "SKIP closed the request")
 	_secs(2.0 / 60.0)
@@ -1099,7 +1130,7 @@ func _c_request() -> void:
 	_ok(not q.has_target() and director.current() == null and director.may_start(other), "the request: no target, the director sees nothing on")
 	_ok(hud.side and hud.card_is(q) and not hud.stacked and hud.face == "", "the request: beside the road, its own card, not stacked, no face")
 	_ok(hud.card == "ŁUBER · NOWY KURS" and hud.card_en == "ŁUBER · New ride" and hud.accent == TEAL, "the request's title and colour: %s" % hud.card)
-	_ok(hud.button_words == PackedStringArray(["ACCEPT", "SKIP"]), "the request's buttons: %s" % [hud.button_words])
+	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "the request's buttons, the one answer (BIORĘ / NIE TERAZ): %s" % [hud.button_words])
 	_ok(r["note"] == ["Komentarz", "A comment"], "the note is the request line: %s" % [r["note"]])
 	_ok(hud.body == _offer_body(r, true), "the request's body: %s / %s" % [hud.body, _offer_body(r, true)])
 	_ok(hud.body_en == _offer_body(r, false), "the request's English body: %s" % hud.body_en)

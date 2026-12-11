@@ -92,6 +92,8 @@ var stands_path := STANDS_PATH
 ## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
 ## map's sites; `_pick_address` prefers the doors reached through the modelled city.
 var places: JobPlaces = JobPlaces.new()
+## PR 4: the game's context (install), for the notebook's places not found yet.
+var _ctx_ref: GameCtx
 ## First hour, step 1 (the spec "First hour for the beta", 2026-11-15): the guided first order is a
 ## lure, not a duty. It goes back to the stand quietly (one toast, no red card, the stand keeps the
 ## short order: `drop_quiet`) on the ✕, on NOT NOW, or once the car has come no closer to the door
@@ -246,6 +248,7 @@ signal first_dropped(reason: String)
 ## after: it picks its addresses from these. `start_heat` keeps its default unless --heat= sets it.
 func install(ctx: GameCtx) -> bool:
 	super(ctx)
+	_ctx_ref = ctx
 	autopilot = ctx.flags.autopilot
 	craft_plain = ctx.flags.craft_plain
 	if ctx.flags.start_heat >= 0.0:
@@ -690,7 +693,7 @@ func heat() -> float:
 
 
 ## PT-15 (2026-11-03): a Łuber request card is up (rides.gd OFFER, not "busy"): a rival's
-## prompt and Halina's first-race call wait for it, so two offers never share the screen.
+## prompt and Janusz's first-race call wait for it, so two offers never share the screen.
 func ride_offered() -> bool:
 	return rides != null and rides.offering()
 
@@ -722,6 +725,14 @@ func has_target() -> bool:
 ## pointer is no run: main.gd shows it after every activity's target, and not under the round-up.
 func pointing() -> bool:
 	return not round_busy() and _pointing()
+
+
+## The pickup stand whose kebab card has opened, including while its delivery is under way.
+func order_stand() -> Vector2:
+	if job != Job.KEBAB or stage == Stage.NONE:
+		return Vector2.INF
+	var ring: Vector3 = _stands[_order["stand"]]["ring"]
+	return Vector2(ring.x, ring.z)
 
 
 func _pointing() -> bool:
@@ -806,8 +817,7 @@ func _look_for_work() -> void:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
 			# other activity has drawn its own since: hud.gd's owner rule).
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)
-			next_stand = -1
-			_route_off(true)
+			clear_next_stand()
 		return
 	var p := car.global_position
 	var speed: float = car.vel.length()
@@ -830,6 +840,19 @@ func _look_for_work() -> void:
 			_station = st
 			_begin_sloik(_orders)
 			return
+
+
+## PR 4: the notebook's places not found yet (their map points), for the pick's bonus and the
+## order card's hint; none without the notebook.
+func _unfound_places() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if _ctx_ref == null or _ctx_ref.notes == null or wallet == null:
+		return out
+	for p: Dictionary in _ctx_ref.notes.places:
+		var at: Variant = p.get("at", Vector2.INF)
+		if at is Vector2 and at != Vector2.INF and not wallet.notes.has(String(p["id"])):
+			out.append(at)
+	return out
 
 
 ## A car `d` m from a stand's ring at `speed` m/s pulls in there (an order starts): within PULL_IN under
@@ -996,6 +1019,13 @@ func _route_off(hud_too: bool) -> void:
 	_route_on = false
 
 
+## Gives up NASTĘPNE's route when another destination takes over.
+func clear_next_stand() -> void:
+	if next_stand >= 0:
+		next_stand = -1
+		_route_off(true)
+
+
 ## The delivered card's NASTĘPNE: the stand nearest the car by road (one search from the car's
 ## lane), its arrow, ring and route until the car pulls in or something else starts.
 func point_next_stand() -> int:
@@ -1103,6 +1133,10 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 	# built the way there is and the door's street (job_places.gd); without the sites, the first fits.
 	var scored := discover and aim <= 0.0 and places.ready
 	var pool: Array = []
+	# PR 4: what the player has seen (the save's visited map) and the notebook's places not found yet.
+	var seen_fn: Callable = wallet.seen if wallet != null and wallet.has_method("seen") else Callable()
+	var novelty_w := places.novelty(seen_fn) if scored else 0.0
+	var unfound := _unfound_places() if scored else PackedVector2Array()
 	for a in list.slice(0, 400 if aim > 0.0 else 80):
 		var hit := graph.snap(a["door"], 30.0)
 		if hit.is_empty():
@@ -1133,14 +1167,31 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		out["finish"] = last
 		if scored:
 			var share := 0.0
+			var cells := {}
 			if reached and hit[0] == e and float(hit[2]) >= s:
-				share = places.e_built[e] / maxf(graph.e_len[e], 0.01)
+				share = places.edge_share(graph, e, s, float(hit[2]), cells)
 			elif reached:
-				share = places.trip_share(graph, dist, e, s, graph.e_a[hit[0]], hit[0], hit[2])
+				share = places.trip_share(graph, dist, e, s, graph.e_a[hit[0]], hit[0], hit[2], cells)
 			else:
-				share = places.trip_share(graph, dist, e, s, last)
+				share = places.trip_share(graph, dist, e, s, last, -1, 0.0, cells, door)
+			if share < 0.0:
+				# The way could not be walked back: it counts as unbuilt, with no new squares.
+				share = 0.0
+				cells.clear()
+			var fresh := 0
+			for c: int in cells:
+				if not seen_fn.is_valid() or not seen_fn.call(c):
+					fresh += 1
+			var new_share := float(fresh) / float(maxi(cells.size(), 1))
+			var near_place := false
+			for q in unfound:
+				if q.distance_to(door) <= JobPlaces.PLACE_NEAR:
+					near_place = true
+					break
 			out["built"] = share
-			pool.append([JobPlaces.score(share, places.detail(door)), out])
+			out["new"] = new_share
+			out["near_place"] = near_place
+			pool.append([JobPlaces.score(share, places.detail(door), new_share, novelty_w, near_place), out])
 			if pool.size() >= JobPlaces.POOL:
 				break
 			continue
@@ -1184,6 +1235,12 @@ func _begin_kebab(i: int, n: int) -> void:
 	var extra := " Across the river (\"basically the centre\")." if o["across"] else ""
 	var night := " Night pays ×%.1f." % NIGHT_BONUS if _night() else ""
 	var extra_pl := " Za rzeką: „w sumie to centrum”." if o["across"] else ""
+	# Discover jobs PR 4: a notebook place not found yet is near the door: the card says so.
+	if bool(o.get("near_place", false)):
+		var hint: Array = dialogue.line("kebab_discover")
+		if hint.size() >= 2:
+			extra_pl += " " + String(hint[0])
+			extra += " " + String(hint[1])
 	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if _night() else ""
 	var zag: Dictionary = Zaglebie.shop(String(_stands[i]["zag"]))
 	_craft_t = 0.0
@@ -1202,7 +1259,7 @@ func _begin_kebab(i: int, n: int) -> void:
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
 				if not zag.is_empty() and float(zag["pay"]) > 1.0 else ""],
 				"It cools on the way: the hotter, the bigger the tip.%s%s" % [extra, night]],
-				PackedStringArray(["GO!", "NOT NOW"]))
+				PackedStringArray(OFFER_BUTTONS))
 	print("kebab order %d: stand %d -> %s (%s), %d m by road%s" % [n, i, o["name"], o["customer"], roundi(o["road"]),
 			", across the river" if o["across"] else ""])
 	# The autopilot answers the craft kebab's card: it waits for the hand-carved one (--craft=plain: no).
@@ -1255,7 +1312,7 @@ func _count_down(left: int, craft: bool) -> void:
 	if craft:
 		hud.set_card_button(1, "ZWYKŁY · %d" % left, "PLAIN · %d" % left)
 	else:
-		hud.set_card_button(0, "JEDZIEMY! · %d" % left, "GO! · %d" % left)
+		hud.set_card_button(0, "BIORĘ · %d" % left, "TAKE · %d" % left)
 
 
 func _go() -> void:
@@ -1322,7 +1379,7 @@ func _deliver_tick(dt: float) -> void:
 		if not race.is_empty() and not flying and d > ARRIVE:
 			hint = race
 		status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat})
+				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())  # a race: the host waits
 	else:
 		_chat_t -= dt
 		if _chat_t <= 0.0 and not bubbles.is_talking(car):
@@ -1553,7 +1610,7 @@ func _begin_sloik(n: int) -> void:
 			["%s wraca od mamy z %d słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [
 			_order["customer"], JARS, _order["name"], _station["dest_pl"], roundi(_order["road"])],
 			"Back from home with %d of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % [JARS, _station["dest_en"]]],
-			PackedStringArray(["GO!", "NOT NOW"]), 0.0, false, SLOIK_COLOUR)
+			PackedStringArray(OFFER_BUTTONS), 0.0, false, SLOIK_COLOUR)
 	print("słoiki run %d: %s to %s, %d m by road" % [n, _order["customer"], _order["name"], roundi(_order["road"])])
 
 

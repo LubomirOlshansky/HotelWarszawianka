@@ -1545,6 +1545,10 @@ func _fill_height(x: float, z: float) -> float:
 		# step 1, 2026-12-06: the grid's 0.5 m ripples every 10 m under Ochota's tracks were ridden
 		# as a wobble). It used to be left to the grid there for check_drape's areas; see ADR-0020.
 		return minf(h, c.x)
+	# Below a set-back wall the wall holds the ground (rail_cut.gd HELD_KIND): Ochota's footway along
+	# the wall's top lifted 3 m terraces in front of its face (build 20 M2).
+	if c.y > 2.0 and c.y < 2.5:
+		return c.x
 	if h > g + 0.05:
 		return h
 	# By a bridge over the cut the bank never digs under the grid: its abutment stands on the
@@ -3200,18 +3204,26 @@ var _cut = RailCut.new()
 var _yard = RailYard.new()
 
 
-## A footway's lift over the ground (an island platform OSM maps as a footway: RailYard.HEIGHT),
-## by its ends (RailYard.key); pedestrians.gd asks.
+## A constant footway lift over the ground, for a platform ring or the library roof garden.
 func footway_lift(line: PackedVector2Array) -> float:
 	if line.size() < 2:
 		return 0.0
-	var lift := float(_yard.lifts.get(RailYard.key(line), 0.0))
-	if lift != 0.0:
-		return lift
+	if line[0].distance_to(line[-1]) < 1.0 and _yard.lifts.has(RailYard.key(line)):
+		return RailYard.HEIGHT
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
 		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
+
+
+## Open footways inferred as platforms may continue beyond the retained slab.
+func is_island_footway(line: PackedVector2Array) -> bool:
+	return line.size() >= 2 and line[0].distance_to(line[-1]) >= 1.0 and _yard.lifts.has(RailYard.key(line))
+
+
+## The lift at a walker's position on an inferred platform footway.
+func island_footway_lift(p: Vector2) -> float:
+	return _yard.island_lift(p)
 
 
 ## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
@@ -3234,6 +3246,18 @@ func _library_lookup() -> void:
 @export_storage var _rail_state := {}
 
 
+## OSM's retaining walls for the cutting (rail_cut.gd `setup`): walls, and the concrete parapets that
+## stand on one (build 20 M2: Ochota's precast wall and parapet along Aleje Jerozolimskie).
+## The index carries them as "cut_walls" (tools/bake_sectors.py): its builder has no lines.
+func _cut_walls() -> Array:
+	var out: Array = []
+	for l: Dictionary in data.get("cut_walls", data.get("lines", [])):
+		var k := str(l.get("k", ""))
+		if k == "wall" or (k == "fence" and str(l.get("ty", "")).begins_with("parapet")):
+			out.append(_pts(l["p"]))
+	return out
+
+
 func _load_cut() -> void:
 	_cut = RailCut.new()
 	_yard = RailYard.new()
@@ -3243,7 +3267,7 @@ func _load_cut() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	_yard.set_bases(_grid_height)
-	_cut.setup(Trains.trim_rails(data.get("rails", [])), _grid_height)
+	_cut.setup(Trains.trim_rails(data.get("rails", [])), _grid_height, _cut_walls())
 	var samples := 0
 	for t: Dictionary in _cut.tracks:
 		for c in (t["cut"] as PackedByteArray):
@@ -3849,10 +3873,18 @@ func _build_cut_banks(st) -> void:
 		var toe: PackedVector2Array = run["toe"]
 		var top: PackedVector2Array = run["top"]
 		var wall: PackedByteArray = run["wall"]
+		var setb: PackedFloat32Array = run["s"]
+		var outs: PackedVector2Array = run["out"]
 		for k in toe.size() - 1:
+			var hi_k := top[k]
+			var hi_k1 := top[k + 1]
 			if wall[k] == 1 or wall[k + 1] == 1:
-				continue
-			var quad := PackedVector2Array([toe[k], toe[k + 1], top[k + 1], top[k]])
+				# A set-back wall (rail_cut.gd SETBACK_MIN): grass from the toe to its foot.
+				if wall[k] == 0 or wall[k + 1] == 0 or setb[k] <= 0.0 or setb[k + 1] <= 0.0:
+					continue
+				hi_k = toe[k] + outs[k] * setb[k]
+				hi_k1 = toe[k + 1] + outs[k + 1] * setb[k + 1]
+			var quad := PackedVector2Array([toe[k], toe[k + 1], hi_k1, hi_k])
 			# A path or street down the bank keeps its own surface (check_drape: the grass lay
 			# over the Ochota footbridge's foot).
 			var mid := (toe[k] + toe[k + 1] + top[k] + top[k + 1]) * 0.25
@@ -3930,6 +3962,7 @@ func _build_cutting(st) -> void:
 		var rh: PackedFloat32Array = run["rh"]
 		var outs: PackedVector2Array = run["out"]
 		var wall: PackedByteArray = run["wall"]
+		var setb: PackedFloat32Array = run["s"]
 		var fence := PackedVector2Array()
 		var along := 0.0
 		for k in toe.size():
@@ -3951,8 +3984,10 @@ func _build_cutting(st) -> void:
 				var mid := (toe[k] + toe[k + 1]) * 0.5
 				if mine or (not _in_sector or _sector_rect.has_point(mid)):
 					if not _in_sector or _sector_rect.has_point(mid):
-						_cut_wall_piece(st, toe[k], toe[k + 1], outs[k], outs[k + 1], fh[k], fh[k + 1], rh[k], rh[k + 1],
-								free and not _cut_by_street(streets, top[k + 1]), along)
+						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
+						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
+								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
+								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1]), along)
 			along += seg
 		if fence.size() >= 2:
 			barriers.railing_along(st, fence, 1.7, 0.0, CUT_FENCE, CUT_FENCE.darkened(0.2), true, &"railing")
@@ -4024,8 +4059,7 @@ func _build_yard_platforms(st) -> void:
 		var nms := PackedVector2Array()
 		var ys := PackedFloat32Array()
 		for k in n:
-			var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
-			var nm := Vector2(-d.y, d.x)
+			var nm := RailYard._normal(pts, k)
 			nms.append(nm)
 			left.append(pts[k] + nm * hl[k])
 			right.append(pts[k] - nm * hr[k])

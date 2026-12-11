@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-antoniego.md
 archikatedra.md
 arkadia.md
 asp37.md
@@ -166,7 +165,6 @@ prosta32.md
 przystan.md
 pzu_jm.md
 q22.md
-reformaci_klasztor.md
 reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md

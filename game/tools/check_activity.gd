@@ -197,6 +197,10 @@ class TwoLines extends Probe:
 		kind = "padel"
 		return ring()
 
+	func ring_again(story: String) -> bool:
+		kind = story
+		return ring()
+
 
 class SlopeMap extends Fakes.FlatMap:
 	func ground_height(x: float, _z: float) -> float:
@@ -1266,6 +1270,15 @@ func _director() -> void:
 	a.keys = false
 	b.keys = false
 	c.keys = false
+	# The one answer (Codex review of PR 6): M and K answer any kit call or offer card of its own.
+	a.ring()
+	_expect(a.phase == Activity.Phase.RING and d.primary() and a.phase != Activity.Phase.RING, "M answers a kit activity's call (%s)" % a.phase)
+	_expect(a.phase == Activity.Phase.OFFER and hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS),
+			"the kit's offer card shows the one answer: %s" % [hud.button_words])
+	if a.phase == Activity.Phase.OFFER:
+		_expect(d.secondary() and a.idle(), "K says NIE TERAZ on a kit activity's offer")
+	if not a.idle():
+		a.finish()
 	# The ✕ (hud.abort_pressed) goes through the director to one activity (2026-11-15): with two runs
 	# up at once (a run started past the director: a meeting, a test flag), one press drops one, the
 	# first in the list that takes it; one under its own card that holds it is passed over; with one
@@ -1494,7 +1507,7 @@ func _offer_slot() -> void:
 	root.add_child(c)
 	c.setup(_world)
 	c.set_process(false)
-	c.invites = {"padel": ["Padel", "Padel"]}
+	c.invites = {"padel": ["Padel", "Padel"], "deski": ["Deski", "Deski"]}
 	var r := Fakes.Calls.new()
 	r.hud = hud
 	root.add_child(r)
@@ -1519,11 +1532,15 @@ func _offer_slot() -> void:
 	c._waited = c._session
 	d._last = c
 	_expect(d.my_turn(c) and not d.my_turn(a), "slot: a story chapter's call before a friend's, even when it rang last")
+	# A roadside offer (a rival's challenge, a trend fare) gives way to a waiting call of a kind before its own.
+	_expect(d.outranked(b) and not d.outranked(c), "slot: a waiting friend's or chapter's call outranks a request from the road, not a chapter's call")
+	_expect(b.outranked.call(-1), "slot: the director wires `outranked` into every activity")
 	a._waited = -INF
 	b._waited = -INF
 	c._waited = -INF
 	c.kind = ""
 	d._last = null
+	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
 	_expect(d.may_start(b), "slot: nothing up, the job may start")
 	a.ring()
@@ -1536,18 +1553,24 @@ func _offer_slot() -> void:
 	r.put(Activity.Phase.IDLE)
 	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
 	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")
+	var counts: Array = []
+	d.inbox_changed.connect(func(n: int) -> void: counts.append(n))
 	a.ring()
 	_run(a, a.card_life + 1.0)
 	_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call that rang out is in it")
 	_expect(str(d.inbox()[0]["who"]) == "Próba", "inbox: with the caller's name")
 	clock[0] += OfferSlot.INBOX_LIFE - 1.0
 	_expect(d.inbox().size() == 1, "inbox: still there just before INBOX_LIFE")
+	_expect(counts == [1], "inbox: CO TERAZ?'s badge hears the count when it grows: %s" % [counts])
 	_expect(d.take_from_inbox("friend") and a.phase == Activity.Phase.RING and d.inbox().is_empty(),
 			"inbox: taken from the inbox, the call rings at once and leaves it")
 	_run(a, a.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
 	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
+	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
+			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
 	b.ring()
 	_run(b, b.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: the job's call that rang out")
@@ -1575,9 +1598,36 @@ func _offer_slot() -> void:
 	c.ring()
 	_run(c, c.card_life + 1.0)
 	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["story"]) == "padel", "inbox: keeps the chapter the call rang for")
-	c.kind = ""
+	c.kind = "deski"
 	_expect(not d.take_from_inbox("story") and c.idle() and d.inbox().is_empty(),
 			"inbox: the activity now invites to another chapter: no ring, the stale entry goes")
+	# Codex review of PR 5: an activity that clears its chapter when the ring ends (rave.gd's `kind`)
+	# is called back for the chapter it rang for, not dropped.
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	c.kind = ""
+	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
+			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
+	hud.press(1)
+	# One answer to every offer (the one offer model, F 2026-12-10): no activity of the kit gives its own
+	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
+	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
+	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	var kit_n := 0
+	for f: String in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+			continue
+		var scr: Script = load("res://scripts/" + f)
+		var base := scr
+		while base != null and base.resource_path != "res://scripts/activity.gd":
+			base = base.get_base_script()
+		if base == null or scr == base:
+			continue
+		kit_n += 1
+		for line: String in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
+			_expect(not line.contains("\"buttons\":"), "one answer: %s gives its own offer buttons (%s)" % [f, line.strip_edges().left(80)])
+	_expect(kit_n >= 19, "one answer: the scan found %d activities of the kit" % kit_n)
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

@@ -24,6 +24,10 @@ const Phone := preload("res://scripts/phone.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Hud := preload("res://scripts/hud.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const Main := preload("res://scripts/main.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
+const RouteLine := preload("res://scripts/route_line.gd")
 
 var _problems := 0
 var _got: Array = []
@@ -57,13 +61,17 @@ func _initialize() -> void:
 		{"id": "a", "group": "kebab", "pl": "Daleki Kebab", "en": "Far Kebab", "at": Vector2(500, 0), "colour": Color.RED},
 		{"id": "b", "group": "kebab", "pl": "Bliski Kebab", "en": "Near Kebab", "at": Vector2(80, 0), "colour": Color.RED},
 		{"id": "c", "group": "sloik", "pl": "Słoiki", "en": "Jars", "at": Vector2(10, 0), "colour": Color.RED}]
-	var food := Rules.food_offer(entries, Vector2.ZERO, ["80 m E", "80 m E"])
+	var food := Rules.food_offer(entries, Vector2.ZERO)
 	_expect(not food.is_empty() and food["entry"]["id"] == "b", "the nearest kebab place is offered, got %s" % [food.get("entry", {}).get("id", "none")])
-	_expect(Rules.food_offer([entries[2]], Vector2.ZERO, ["", ""]).is_empty(), "no kebab place: no food offer")
+	_expect(Rules.food_offer([entries[2]], Vector2.ZERO).is_empty(), "no kebab place: no food offer")
+	_co_teraz_rules()
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
+	await _co_teraz_view()
+	await _co_teraz_facts()
 	await _take_after_close()
+	await _food_search()
 	await _modal_input(m)
 	if _problems == 0:
 		print("check_phone_hub: OK")
@@ -71,6 +79,61 @@ func _initialize() -> void:
 	else:
 		print("check_phone_hub: %d problems" % _problems)
 		quit(1)
+
+
+## CO TERAZ? (the one offer model, F 2026-12-10): the title, one suggestion (the story's next chapter
+## before an upgrade at Mirek's), the newest missed calls, none of them while something is on.
+func _co_teraz_rules() -> void:
+	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 2, "of": 6}
+	var missed := [{"tag": "rave", "who": "Mati"}, {"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}, {"tag": "mirek", "who": "Mirek"}]
+	var m := Rules.model({"can_ride": true, "busy": false, "story": story, "garage_buy": ["Nitro", "Nitro"], "missed": missed})
+	_expect(m["title"] == Rules.words("title") and str(m["title"][0]) == "CO TERAZ?", "the phone's title is CO TERAZ?: %s" % [m["title"]])
+	_expect(str(m["next"].get("kind", "")) == "story" and str(m["next"]["id"]) == "padel" and str(m["next"]["title"][1]).contains("Padel at the Deck")
+			and str(m["next"]["sub"][1]).contains("Kuba") and str(m["next"]["sub"][1]).contains("2/6"), "the story's next chapter comes first: %s" % [m["next"]])
+	var g := Rules.model({"busy": false, "garage_buy": ["Nitro", "Nitro"]})
+	_expect(str(g["next"].get("kind", "")) == "garage" and str(g["next"]["title"][1]).contains("Nitro"), "no chapter left: an upgrade Mirek can sell: %s" % [g["next"]])
+	_expect(Rules.model({"busy": false})["next"].is_empty(), "nothing to suggest: no row")
+	var rows: Array = m["missed"]
+	_expect(rows.size() == Rules.MISSED_ROWS and str(rows[0]["tag"]) == "mirek" and str(rows[0]["title"][1]).ends_with("(+2)"),
+			"the newest missed call first, at most MISSED_ROWS, the rest counted: %s" % [rows])
+	var one: Array = Rules.model({"busy": false, "missed": [{"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}]})["missed"]
+	_expect(str(one[0]["title"][0]).contains("Dyspozytor 112") and not str(one[0]["title"][0]).contains("|")
+			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
+	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
+	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
+
+
+## The home with CO TERAZ?'s rows: the suggestion and the missed calls press back their signals, and the
+## phone keeps its height (the tiles go smaller).
+func _co_teraz_view() -> void:
+	var hub := PhoneHub.new()
+	hub.pt = 3.0
+	hub.safe = Rect2(0, 0, 2532, 1170)
+	root.add_child(hub)
+	var got: Array = []
+	hub.next_pressed.connect(func(k: String, id: String) -> void: got.append("next:%s:%s" % [k, id]))
+	hub.missed_pressed.connect(func(t: String) -> void: got.append("missed:" + t))
+	var m := Rules.model({"can_ride": true, "busy": false, "garage_buy": ["Nitro", "Nitro"],
+			"missed": [{"tag": "rave", "who": "Mati"}]})
+	hub.open(m)
+	await process_frame
+	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion, one missed call
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
+	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
+	# The whole handset (body and bezel) inside the frame `_place` gives it: the big phone, and the
+	# shortest safe area we ship to (iPhone 12/13 mini landscape: 339 pt; Codex review of PR 5).
+	for h_pt: float in [390.0, 339.0]:
+		hub.close()
+		hub.safe = Rect2(0, 0, 2532, h_pt * hub.pt)
+		hub.open(m)
+		await process_frame
+		var frame: Control = hub.get("_frame")
+		var need := frame.get_combined_minimum_size().y
+		_expect(need <= frame.size.y + 1.0 and frame.size.y <= h_pt * hub.pt,
+				"CO TERAZ?'s rows fit the handset in a %.0f pt safe area (%.0f over %.0f)" % [h_pt, need / hub.pt, frame.size.y / hub.pt])
+	hub.close()
+	hub.queue_free()
 
 
 ## The card: its screens, buttons, sizes and presses.
@@ -196,7 +259,7 @@ func _take_after_close() -> void:
 	phone._food = {"entry": {"id": "b", "pl": "Bliski Kebab"}}
 	phone._taken("glodno")
 	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "b", "GŁODNO TAKE pinned nothing (the offer was wiped by the close)")
-	# F's playtest 2026-12-10: the pin is a taken order (it holds the race offers on the way, main.gd `_order_on`).
+	# A taken order holds the race offers on the way (map_track.gd `order_on`).
 	_expect(bool((main.get("quest_pin") as Dictionary).get("order", false)), "GŁODNO TAKE's pin is not marked as a taken order")
 	_expect((hud.get("toasts") as Array).is_empty(), "GŁODNO TAKE said busy: %s" % [hud.get("toasts")])
 	# Nothing on offer still says busy.
@@ -206,6 +269,100 @@ func _take_after_close() -> void:
 	hub.queue_free()
 	main.queue_free()
 	hud.free()  # never in the tree: freed here, or its canvas leaks at exit (verify fails on the warning)
+	await process_frame
+
+
+## GŁODNO looks from the vehicle in use, dismisses a declined offer and works after NASTĘPNE.
+func _food_search() -> void:
+	var main := Main.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	main.car = CharacterBody3D.new()
+	main.heli = Node3D.new()
+	rig.add_child(main.car)
+	rig.add_child(main.heli)
+	main.heli.position = Vector3(420, 40, 0)
+	var jobs := Jobs.new()
+	jobs._route = RouteLine.new(null)
+	jobs._stands.assign([
+		{"open": true, "ring": Vector3(40, 0, 0), "name": "Car"},
+		{"open": true, "ring": Vector3(500, 0, 0), "name": "Heli"},
+		{"open": false, "ring": Vector3(421, 0, 0), "name": "Closed"},
+	])
+	main.jobs = jobs
+	main._pause = PauseReasons.new(self)
+	var hud := _stub("CanvasLayer", "var phone_hub: Control\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
+	var hub := PhoneHub.new()
+	rig.add_child(hub)
+	hud.set("phone_hub", hub)
+	var phone := Phone.new(main)
+	phone.hud = hud
+	hub.app_pressed.connect(phone._app)
+	hub.searched.connect(phone._searched)
+	hub.offer_skipped.connect(phone._skipped)
+	hub.offer_taken.connect(phone._taken)
+	hub.closed.connect(phone._closed)
+	main.flying = true
+	hub.open(Rules.model(phone.facts()))
+	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
+	await hub.searched
+	var offer := phone._food
+	var heli_at := Vector2(420, 0)
+	var heli_stand := Vector2(500, 0)
+	_expect(offer.get("entry", {}).get("at") == heli_stand, "GŁODNO in flight offers the stand nearest the helicopter")
+	_expect(not offer.is_empty() and str(offer["body"][0]).contains(Lines.far_text(heli_at, heli_stand, true))
+			and str(offer["body"][1]).contains(Lines.far_text(heli_at, heli_stand, false)),
+			"GŁODNO shows the helicopter's distance in both languages: %s" % [offer.get("body", [])])
+	(hub.find_child("skip", true, false) as Button).pressed.emit()
+	_expect(hub.is_open() and hub.app() == "" and phone._food.is_empty(), "GŁODNO NIE TERAZ dismisses the offer to phone home")
+	main.flying = false
+	jobs.next_stand = 1
+	_expect(main._quest_entries()[0]["group"] == "now", "NASTĘPNE keeps its Now row in QUESTS")
+	hub.show_home(Rules.model(phone.facts()))
+	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
+	await hub.searched
+	offer = phone._food
+	_expect(offer.get("entry", {}).get("at") == Vector2(40, 0), "GŁODNO finds the nearest open stand after NASTĘPNE")
+	var take := hub.find_child("take", true, false) as Button
+	if take != null:
+		take.pressed.emit()
+	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
+	hub.close()
+	jobs.free()
+	main.free()
+	rig.free()
+	hud.free()
+
+
+## CO TERAZ?'s facts from the game (Codex review of PR 5): only a chapter a tap can start is suggested
+## (its questline is here and shown: Tajny klient has none; the first minutes' guide holds the friends),
+## and the garage row pins Mirek's even when the QUESTS list holds only the next stand.
+func _co_teraz_facts() -> void:
+	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
+	main.set("wallet", _stub("RefCounted", "var intro := {}\nvar jobs := {}"))
+	main.set("stories", _stub("RefCounted", "var ok := true\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false"))
+	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
+	main.set("garage", _stub("RefCounted", "func best_buy() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
+	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
+	root.add_child(main)
+	var hub := PhoneHub.new()
+	root.add_child(hub)
+	hud.set("phone_hub", hub)
+	var phone := Phone.new(main)
+	phone.hud = hud
+	var w: Object = main.get("wallet")
+	_expect(not phone._story_next(w).is_empty(), "CO TERAZ?: a playable next chapter is suggested")
+	main.get("stories").set("ok", false)
+	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: a chapter with no questline here (Tajny klient, --meet=0) is not suggested")
+	main.get("stories").set("ok", true)
+	main.get("first10").set("wait", true)
+	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: no chapter while the first minutes' guide holds the friends")
+	phone._next("garage", "garage")
+	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
+			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
+	hub.queue_free()
+	main.queue_free()
+	hud.free()
 	await process_frame
 
 

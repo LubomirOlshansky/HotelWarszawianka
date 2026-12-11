@@ -57,9 +57,13 @@ signal run_started(a: Activity)
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
 signal call_answered(a: Activity, choice: String)
+## The phone's inbox of missed calls grew or shrank (its count: CO TERAZ?'s badge, phone.gd).
+signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
+## A hold shared by automatic offers, including activities with their own world tests.
+var _automatic_hold: Callable
 ## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
 var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
@@ -77,7 +81,12 @@ var wallet: Node
 ## The clock the inbox counts by, in seconds (real time; a check passes its own).
 var now: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 ## The phone's inbox (offer_slot.gd): the offers that rang out unanswered, for INBOX_LIFE s.
-var _inbox: Array = []
+var _inbox: Array = []:
+	set(v):
+		var was := _inbox.size()
+		_inbox = v
+		if v.size() != was:
+			inbox_changed.emit(v.size())
 ## An activity's own test in place of `world_free` (`add`'s second argument), by the activity.
 var _own_world := {}
 ## The activity whose phone rang last (`on_ring`), or null (`my_turn`).
@@ -85,6 +94,15 @@ var _last: Activity = null
 ## main.gd's own holds of the rescue calls, by name ("bench": the phone bench's minute; "boat": a ride on
 ## the water): what each does to them, an `Activity.RescueCalls` as an activity's run has.
 var _holds := {}
+
+
+func _init(automatic_hold := Callable()) -> void:
+	_automatic_hold = automatic_hold
+
+
+## A taken food order holds offers until its tracked route is reached or expires.
+func automatic_offers_held() -> bool:
+	return _automatic_hold.is_valid() and bool(_automatic_hold.call())
 
 
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
@@ -101,6 +119,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
@@ -110,6 +129,9 @@ func add(a: Activity, world := Callable()) -> void:
 	a.story_mark = _story_mark
 	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)
+	var missed_age := a.missed_call_age()
+	if missed_age >= 0.0:
+		_answered(a, "rang_out", missed_age)
 
 
 ## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
@@ -183,9 +205,9 @@ func busy_tag() -> String:
 ## line's card counts as its run does (TD-3, F 2026-11-15: a call's card on screen holds the other
 ## offers; before, only a rescue that sent the player somewhere counted here, and its cards held the
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
-## Pani Halina rolling up for the first race).
+## Janusz z Paszatem rolling up for the first race).
 func may_start(a: Activity) -> bool:
-	if _blocking_activity(a) != null:
+	if automatic_offers_held() or slot_blocker(a) != null:
 		return false
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
@@ -194,7 +216,7 @@ func may_start(a: Activity) -> bool:
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 func start_blocker(a: Activity) -> String:
-	var blocker := _blocking_activity(a)
+	var blocker := slot_blocker(a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
@@ -205,13 +227,13 @@ func start_blocker(a: Activity) -> String:
 	return "" if world.call() else "world gate"
 
 
-## The active run or roadside offer that holds other starts.
-func _blocking_activity(a: Activity) -> Activity:
+## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
+func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
 	var on := current()
 	if on != null and on != a:
 		return on
 	for o in list:
-		if o != a and (o.holds_road() or _rings_in_slot(o)):
+		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 
@@ -262,6 +284,24 @@ func my_turn(a: Activity) -> bool:
 				and not OfferSlot.before(a.offer_kind(), o.offer_kind()):
 			return false
 	return true
+
+
+## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
+## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
+## offers came by their own moment, outside the slot's order).
+## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
+## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
+func outranked(a: Activity, kind := -1) -> bool:
+	var mine: int = int(a.offer_kind()) if kind < 0 else kind
+	for o in list:
+		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), mine):
+			return true
+	return false
+
+
+## The kit's `outranked` callable: the offer's kind first (a bound call puts `a` last).
+func _outranked_as(kind: int, a: Activity) -> bool:
+	return outranked(a, kind)
 
 
 ## `a`'s call invites to a story chapter that comes before `b`'s (both chapters; StoryArc's order).
@@ -469,11 +509,11 @@ func _put_off() -> void:
 
 ## A call was answered (`choice`: "taken", "declined", "rang_out"): one that rang out goes to the phone's
 ## inbox (offer_slot.gd), one taken leaves it.
-func _answered(a: Activity, choice: String) -> void:
+func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()))
+				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()), missed_age)
 	else:
 		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
 
@@ -488,7 +528,8 @@ func inbox() -> Array:
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
 ## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
 ## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped).
+## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
+## the stored one again (`ring_again`).
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -496,10 +537,11 @@ func take_from_inbox(tag: String) -> bool:
 		for a in list:
 			if a.tag != tag:
 				continue
-			if a.invite_id() != str(e.get("story", "")):
+			var story := str(e.get("story", ""))
+			if a.invite_id() != "" and a.invite_id() != story:
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return false
-			if start_blocker(a) == "" and a.ring():
+			if start_blocker(a) == "" and a.ring_again(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return true
 	return false

@@ -73,7 +73,9 @@ const AUTO_CARD := 2.5
 ## A call that waits (`call_waits`) says so again at least this often (s): a mark older than this is gone
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
-const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The one answer to every offer (the one offer model, F 2026-12-10): the same two words on every
+## offer card, the same keys (M / K, the pad's A / X). An activity does not give its own.
+const OFFER_BUTTONS := ["BIORĘ|TAKE", "NIE TERAZ|NOT NOW"]
 ## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
 ## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
 ## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words
@@ -118,6 +120,11 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## Another activity's call of a kind that goes first (offer_slot.gd: story, friend, rescue, request,
+## rival) is due and waits (`call_waits`): an offer that comes by itself from the road (a rival's
+## challenge, the trend job's roadside fares) gives way to it (the director sets this: `outranked`).
+## Called with the offer's kind (an OfferSlot.Kind; -1: the activity's own `offer_kind`).
+var outranked: Callable = func(_kind: int) -> bool: return false
 ## The director's ears: this activity's run starts (`start`) and ends (`_end` from the run). It tells
 ## every other activity (`other_started`, `other_ended`), and the message director that a run ended
 ## (the quiet time). `on_ring`: its phone rang (`ring`), whoever asked: the director keeps who rang last.
@@ -583,7 +590,7 @@ func holds_opening() -> bool:
 
 
 ## An offer of this one's waits on the road outside its run: no other activity starts or phones
-## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Pani Halina rolls up for the
+## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Janusz z Paszatem rolls up for the
 ## first race or stands behind the car for the choice card (nightly first10-run, 2026-11-30: the
 ## "Na czasie" call rang as the guide let the offers go, and she gave up 3 s into her roll-up, so the
 ## race came 8 minutes late). Not `busy`: everyone else reads that as a race on.
@@ -1029,6 +1036,18 @@ func _invite() -> Array:
 	return invites.values()[0] if invites.size() == 1 else []
 
 
+## The phone's inbox calls this activity back for the chapter `story` its call rang for (the
+## director's `take_from_inbox`; "" for a plain job). An activity with several questlines rings
+## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
+func ring_again(_story: String) -> bool:
+	return ring()
+
+
+## On joining the director, seconds since a saved missed call rang out, or -1 with none to restore.
+func missed_call_age() -> float:
+	return -1.0
+
+
 ## The questline's id `_invite` names, or "".
 ## The questline this activity's call or offer invites to now ("" for a plain job): for the stats.
 func invite_id() -> String:
@@ -1118,12 +1137,19 @@ func grounded() -> Array:
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
 func primary() -> bool:
-	return false
+	return _press_own(0)
 
 
 ## The K key (the pad's X): the second button of a card of its own, as `primary`.
 func secondary() -> bool:
-	return false
+	return _press_own(1)
+
+
+## The one answer (ADR-0037): M / K on this activity's own call or offer card press its BIORĘ / NIE TERAZ
+## (ODBIERZ / the no on a call) as a tap would, for every activity of the kit (Codex review of PR 6).
+## A card of the run stays the subclass's to key.
+func _press_own(index: int) -> bool:
+	return (phase == Phase.RING or phase == Phase.OFFER) and hud != null and hud.card_is(self) and hud.press_card(index)
 
 
 ## The activity drives the autopilot's car itself this frame (main.gd `_autopilot`, a test run):

@@ -5500,6 +5500,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Deck tram crossings (2026-12-10, PR #1472)**. `road_smooth.tram_crossings` took tram tracks on
+a bridge deck (`dk`) for a bed on the ground, so 13 roads and footways under the Poniatowski and
+Gdański viaducts got a paved crossing, 12 rounded median noses and their 12 kerbs (F's "flat half
+disc" on Kruczkowskiego). It now reads ground tracks only, `drop_deck_crossings` repairs a baked
+map on every road_smooth pass, and `road_smooth --check` fails on any crossing left by deck tracks.
+New counts, on purpose, in `tools/check_map_data.py`: tram_xings 116 (129), tram_noses 34 (46),
+kerbs 9500 (9512). The straight kerbs and edge lines those footprints cut stay missing until the
+next full OSM bake.
+
 **Frascati street furniture (2026-12-08)**. The hand-kept `point_fixes` in
 `game/data/road_objects.json` place nine masts in place of three mapped ones and add 19
 kerbside bays in place of two cars inside the offices. `tools/object_fixes.py` applies the
@@ -5507,6 +5516,16 @@ positions after the generic parking pass. Both city paths retain the authored ba
 exact counts go from 11,560 to 11,572 lamp values and from 21,492 to 21,560
 parked values. The lamp bake follows the authored arm directions and gives the double
 pendants one pool source per head.
+
+**Commerce layer (10 Dec 2026, living-city phase 2)**: `tools/bake_street_pois.py` appends the
+shops (supermarket, variety, chemist, bakery, pharmacy), food places (fast food, cafés, restaurants,
+ice cream, with a cuisine class), banks, ATMs and exchanges, filling stations and parcel lockers
+(a clear pose against their wall, off bike paths, facing the street, and a kerb stop; not drawn yet) after every older poi, each
+with its OSM id and, when branded, a parody chain id (`c`) from game/data/chains.json; the real
+brand aliases stay in tools/chain_aliases.json. The convenience shops gain `c` too. Overpass refuses
+this project, so the layer comes from Geofabrik's mazowieckie extract cut by
+`tools/osm_commerce_cut.py` and baked with `--commerce --in-place` (no other key read or changed).
+New count, on purpose: pois 7527 (5053).
 
 **North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
 Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with

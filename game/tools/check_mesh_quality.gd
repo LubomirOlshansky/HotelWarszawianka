@@ -121,7 +121,7 @@ const BUDGET := {
 	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
-	"church_antoniego": 1250,
+	"church_antoniego": 3400,  # 2026-12-10: L3 refit of St Anthony block (church, turret, chapel, flat-roofed gate pavilions, cloisters, links)
 	"church_augustyn": 1900,  # 2026-11-14: the whole brick basilica and its 70 m tower, checked against photos (measured 1759)
 	"church_siostry_milosierdzia_zytnia": 1200,  # 2026-11-15: the Sisters of Our Lady of Mercy's house on Żytnia from photos and LoD2 (measured 874)
 	"church_kaplica_hoza": 300,  # 2026-11-15: the yard chapel behind Hoża 55 from LoD2, provisional (measured 142)
@@ -136,7 +136,7 @@ const BUDGET := {
 	"church_uczennice_boskiego_mistrza": 1400,  # 2026-11-15: the Sister Disciples' convent from photos and LoD2 (measured 1179)
 	"church_plebania_augustyn": 500,  # 2026-11-15: St Augustine's presbytery from LoD2 (measured 311)
 	"church_plebania_katedra_polowa": 600,  # 2026-11-15: the Field Cathedral's presbytery from photos and LoD2 (measured 537)
-	"church_reformaci_klasztor": 500,  # 2026-11-15: the Reformati friary by St Anthony's from LoD2 (measured 396)
+	"church_reformaci_klasztor": 2000,  # 2026-12-10: L2 refit of Reformati friary quadrangle (4 wings, Court 49, hooded windows, portals)
 	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
@@ -324,7 +324,8 @@ const BUDGET := {
 	"mostowski": 7000,  # the palace, portico and three open courts
 	"radisson_coll": 2800,  # Row 43 facade plan, Grzybowska 24.
 	"atelier": 2950,  # Row 43 facade plan, Bagno 2/6.
-	"hotel_saski": 5000,  # the whole hotel, its courtyard and roof dormers
+	"hotel_saski": 7200,  # whole hotel, courtyard, dormers, north stepped apron, Otto Pizzieri terrace and evening lights
+	"palac_blekitny": 5600,  # 2026-12-10 L3 spec budget: five copper-roofed wings, portico, library pavilion, courtyard basin and fence
 	"muzeum_niepodleglosci": 5000,
 	"muzeum_etnograficzne": 4400,
 	"powszechny": 6000,
@@ -548,6 +549,7 @@ const BUDGET := {
 	"ochota": 1450,
 	"powisle": 8400,   # 2026-12-10 gold channel letters, spots, door: 7010 +20 %
 	"kruczk_towers": 2400,   # the viaduct's gate over Kruczkowskiego: 2 towers, 2 wings, 2 pavilions, piers (2026-12-10, 2010)
+	"nordic_park": 3000,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,

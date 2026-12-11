@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"nordic_park": 3000,
 		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
@@ -206,7 +207,7 @@ const BUDGET := {
 		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
-		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
@@ -311,6 +312,14 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The OSM vertex mean is in the open L. Both that mean and the LoD2 run's
+	# bounds centre must be replaced, while the white Al. 3 Maja tenement stays.
+	for at: Vector2 in [Vector2(490.93, -53.70), Vector2(482.10, -47.46)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nordic_park":
+			problems.append("nordic_park: the OSM shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(533.0, -57.0), Vector2(529.32, -65.40)]:
+		if marks.replaces(at):
+			problems.append("nordic_park: the neighbouring tenement at %s would be dropped" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -2443,7 +2452,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", "jp2_wschod":
 			marks.build(rec, Rect2(), key)
-		"motel_one", "wk_blocks_a", "wk_blocks_b", "wk_back_a", "wk_back_b", "wk_back_c", "wk_back_d", "wk_back_e", "holiday_inn", "wise_point", "life_building", \
+		"nordic_park", "motel_one", "wk_blocks_a", "wk_blocks_b", "wk_back_a", "wk_back_b", "wk_back_c", "wk_back_d", "wk_back_e", "holiday_inn", "wise_point", "life_building", \
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
@@ -2734,6 +2743,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_atelier", [s])
 		"hotel_saski":
 			marks._run(&"_build_hotel_saski", [s])
+		"palac_blekitny":
+			marks._run(&"_build_palac_blekitny", [s])
 		"nbp_centrala":
 			marks._run(&"_build_nbp_centrala", [s])
 		"muzeum_niepodleglosci":

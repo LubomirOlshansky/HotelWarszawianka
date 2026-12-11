@@ -17,7 +17,7 @@ extends SceneTree
 ## - the lamps: four hidden meshes, each on its own end and side of the car and near its body,
 ##   each one draw with its glow on the road at least 2 m across;
 ## - every racer profile has the four numbers inside their ranges, Seba dares most and never
-##   indicates, Halina wants the widest gap and indicates earliest, every home district exists.
+##   indicates, Janusz wants the widest gap and indicates earliest, every home district exists.
 ##   godot --headless --path game --script res://tools/check_race_signals.gd
 
 const RaceSignals := preload("res://scripts/race_signals.gd")
@@ -283,7 +283,7 @@ func _flashes() -> void:
 	_expect(st.flashes == 1, "it flashes again within FLASH_AGAIN s")
 	_run(st, d, traits, 1.5)
 	_expect(st.flashes == 2, "still held up after FLASH_AGAIN s, it does not flash again")
-	# Halina never does.
+	# Janusz never does.
 	st = RaceSignals.State.new()
 	d.held_up = 30.0
 	_run(st, d, {"indicate": 3.0, "flash": 0.0}, 5.0)
@@ -383,12 +383,12 @@ func _traits() -> void:
 	var seba := Ladder.racer(Ladder.rung_of("Seba z Pragi"))
 	for i in Ladder.RUNGS.size():
 		var p := Ladder.racer(i)
-		_expect(float(p["dare"]) <= float(halina["dare"]), "%s wants a wider gap than Pani Halina" % Ladder.RUNGS[i]["rival"])
+		_expect(float(p["dare"]) <= float(halina["dare"]), "%s wants a wider gap than Janusz z Paszatem" % Ladder.RUNGS[i]["rival"])
 		_expect(float(p["dare"]) >= float(seba["dare"]), "%s dares a narrower gap than Seba" % Ladder.RUNGS[i]["rival"])
-		_expect(float(p["indicate"]) <= float(halina["indicate"]), "%s indicates earlier than Pani Halina" % Ladder.RUNGS[i]["rival"])
+		_expect(float(p["indicate"]) <= float(halina["indicate"]), "%s indicates earlier than Janusz z Paszatem" % Ladder.RUNGS[i]["rival"])
 		_expect(float(p["indicate"]) > 0.0 or Ladder.RUNGS[i]["rival"] == "Seba z Pragi", "%s never indicates (only Seba does not)" % Ladder.RUNGS[i]["rival"])
 	_expect(float(seba["indicate"]) == 0.0, "Seba indicates")
-	_expect(float(halina["flash"]) == 0.0, "Pani Halina flashes her headlights")
+	_expect(float(halina["flash"]) == 0.0, "Janusz z Paszatem flashes her headlights")
 	_expect(float(seba["flash"]) > 0.0 and float(seba["flash"]) <= 1.0, "Seba does not flash at once")
 	_expect(Ladder.FIRST_RACER["home"] == halina["home"] and Ladder.FIRST_RACER["dare"] == halina["dare"] and Ladder.FIRST_RACER["indicate"] == halina["indicate"],
-			"Pani Halina's gentle day is another driver (home, dare, indicate)")
+			"Janusz z Paszatem's gentle day is another driver (home, dare, indicate)")

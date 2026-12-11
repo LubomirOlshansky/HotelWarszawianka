@@ -3,7 +3,7 @@ extends RefCounted
 ## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
 ## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
 ## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (main.gd `_quest_entries`; TAKE pins it, the map arrow). ŁUBER is the one
+## place from the side jobs (jobs.gd `offer_places`; TAKE pins it, the map arrow). ŁUBER is the one
 ## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
 ## ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
@@ -12,6 +12,8 @@ extends RefCounted
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Feedback := preload("res://scripts/feedback.gd")
 
@@ -39,6 +41,11 @@ func wire(h: CanvasLayer) -> void:
 	hub.offer_taken.connect(_taken)
 	hub.offer_skipped.connect(_skipped)
 	hub.close_overlay = _back_from_feedback
+	hub.next_pressed.connect(_next)
+	var acts: Variant = m.get("activities")
+	if acts != null and acts.has_signal("inbox_changed"):
+		acts.inbox_changed.connect(func(n: int) -> void: hud.set_phone_badge(n))
+	hub.missed_pressed.connect(_call_back)
 
 
 ## The facts phone_rules.gd `model` draws from.
@@ -50,7 +57,33 @@ func facts() -> Dictionary:
 			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
 	return {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
-			"busy": busy(), "jobs_done": jobs_done}
+			"busy": busy(), "jobs_done": jobs_done, "story": _story_next(wallet), "garage_buy": _garage_buy(),
+			"missed": _missed()}
+
+
+## The story's next chapter, for CO TERAZ?'s suggestion ({} when all are done or there is no story).
+func _story_next(wallet: Variant) -> Dictionary:
+	if wallet == null or m.get("stories") == null or not ("intro" in wallet):
+		return {}
+	var nid := StoryArc.next_id(wallet.intro, wallet.jobs)
+	var c := StoryArc.chapter(nid)
+	var f10: Variant = m.get("first10")
+	if c.is_empty() or not bool(m.get("stories").playable(nid)) or (f10 != null and bool(f10.friends_wait())):
+		return {}  # only a chapter a tap can start now (Codex review of PR 5: Tajny klient, --meet=0, the guide's hold)
+	return {"id": nid, "title": c.get("title", ["", ""]), "friend": c.get("friend", ["", ""]),
+			"n": StoryArc.number(nid), "of": StoryArc.ids().size()}
+
+
+## An upgrade Mirek can sell now ([] none): garage.gd `best_buy`.
+func _garage_buy() -> Array:
+	var garage: Variant = m.get("garage")
+	return garage.best_buy() if garage != null and garage.has_method("best_buy") else []
+
+
+## The calls nobody answered (the director's inbox).
+func _missed() -> Array:
+	var acts: Variant = m.get("activities")
+	return acts.inbox() if acts != null else []
 
 
 ## Something is on that a start from the phone would cut across (the map's hold refuses for the
@@ -69,7 +102,9 @@ func open() -> void:
 	print("phone: open (paused)")
 	m.call("_blip_sound")
 	(m.get("_pause") as PauseReasons).hold(PauseReasons.PHONE)
-	hud.open_phone(Rules.model(facts()))
+	var f := facts()
+	hud.set_phone_badge((f["missed"] as Array).size())  # the inbox read now: one gone stale leaves the badge
+	hud.open_phone(Rules.model(f))
 
 
 ## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
@@ -169,26 +204,16 @@ func _searched(key: String) -> void:
 			if not r.is_empty():
 				offer = {"who": r["who"], "title": r["title"], "body": r["body"]}
 		"glodno":
-			if not busy():
-				var car: Variant = m.get("car")
-				var from := Vector2(car.global_position.x, car.global_position.z) if car != null else Vector2.ZERO
-				var entries: Array = m.call("_quest_entries")
-				var far := [Lines.far_text(from, _nearest_food(entries, from), true), Lines.far_text(from, _nearest_food(entries, from), false)]
-				_food = Rules.food_offer(entries, from, far)
+			var jobs := m.get("jobs") as Jobs
+			if jobs != null and not busy():
+				var pos: Vector3 = m.call("_vehicle_position")
+				var entries := jobs.offer_places().map(Lines.place_entry)
+				_food = Rules.food_offer(entries, Vector2(pos.x, pos.z))
 				offer = _food
 	if offer.is_empty():
 		hub.show_none(key, title, colour)
 	else:
 		hub.show_offer(key, title, offer, colour)
-
-
-func _nearest_food(entries: Array, from: Vector2) -> Vector2:
-	var best := Vector2.INF
-	for e: Dictionary in entries:
-		if Rules.FOOD_GROUPS.has(str(e.get("group", ""))) and e["at"] != Vector2.INF:
-			if best == Vector2.INF or from.distance_to(e["at"]) < from.distance_to(best):
-				best = e["at"]
-	return best if best != Vector2.INF else from
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
@@ -208,15 +233,51 @@ func _taken(key: String) -> void:
 		"glodno":
 			if not food.is_empty() and not busy():
 				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
-				# way (main.gd `_order_on`), as a run does.
+				# way (map_track.gd `order_on`), as a run does.
 				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
 				order["order"] = true
+				var jobs := m.get("jobs") as Jobs
+				if jobs != null:
+					jobs.clear_next_stand()
 				m.set("quest_pin", order)
 			else:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 
 
-## SKIP: the next one is looked for.
+## CO TERAZ?'s suggestion tapped: the story's next chapter starts (its friend, at once: story_quests.gd
+## `play`, the handoff's GRAJ), or the garage is pinned on the map (the arrow leads there).
+func _next(kind: String, id: String) -> void:
+	print("phone: next %s %s" % [kind, id])
+	hud.phone_hub.close()
+	var ok := false
+	match kind:
+		"story":
+			var stories: Variant = m.get("stories")
+			ok = stories != null and not busy() and bool(stories.play(id))
+		"garage":
+			var garage: Variant = m.get("garage")
+			var e: Dictionary = garage.quest_entry() if garage != null else {}
+			if not e.is_empty():  # not from `_quest_entries`: after a delivery it lists only the next stand
+				m.set("quest_pin", e)
+				ok = true
+	if not ok:
+		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+
+
+## A missed call tapped: its activity's phone rings again now (the director's `take_from_inbox`).
+func _call_back(tag: String) -> void:
+	print("phone: call back %s" % tag)
+	hud.phone_hub.close()
+	var acts: Variant = m.get("activities")
+	if acts == null or not bool(acts.take_from_inbox(tag)):
+		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+
+
+## SKIP: dismiss the food offer or look for the next passenger.
 func _skipped(key: String) -> void:
 	print("phone: skipped %s" % key)
-	_app(key)
+	if key == "glodno":
+		_food = {}
+		_home()
+	else:
+		_app(key)

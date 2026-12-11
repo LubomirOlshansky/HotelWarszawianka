@@ -1005,6 +1005,12 @@ func ring(k := "") -> bool:
 	return super.ring()
 
 
+## A missed call called back from the phone: the questline it rang for (its `kind` was cleared when
+## the ring ended; Codex review of the one offer PR 5).
+func ring_again(story: String) -> bool:
+	return ring("smola" if story == "smola" else "")
+
+
 ## Two questlines, one Mati: the call's `kind` says which one he invites to (F 2026-11-17).
 func _invite() -> Array:
 	return invites.get(kind, [])
@@ -1067,7 +1073,7 @@ func _offer_card() -> Dictionary:
 		pl = "„Siema! Lekti robi dziś sekretny rave. Ja wiem, jak tam trafić. Zgarniesz mnie spod bloku na %s? Hasło? Trzeba było słuchać MORDOR FM…”" % street
 		en = "\"Hey! Lekti's throwing a secret rave tonight. I know how to get there. Pick me up from my block on %s? The password? You should've listened to MORDOR FM…\"" % street_en
 	_log("offer: Mati on %s at %d,%d" % [street_en, roundi(pickup["at"].x), roundi(pickup["at"].z)])
-	return {"title": ["📞 MATI", FRIEND], "face": FRIEND, "body": [pl, en], "buttons": ["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]}
+	return {"title": ["📞 MATI", FRIEND], "face": FRIEND, "body": [pl, en]}
 
 
 func _refused(timed_out: bool) -> void:

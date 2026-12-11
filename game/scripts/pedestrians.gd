@@ -44,8 +44,9 @@ var _len := PackedFloat32Array()
 var _width := PackedFloat32Array()
 ## The bridge deck a footway is on (-1: the ground).
 var _deck := PackedInt32Array()
-## Over the ground: a footway that is an island platform's (map_builder footway_lift), else 0.
+## Constant lift over the ground, or lift sampled within a retained island platform.
 var _lift := PackedFloat32Array()
+var _island := PackedByteArray()
 ## TD-31 PR 4: the map has portal lids to read (`lid_height`; a stub map may not).
 var _street := false
 ## TD-31 PR 4: a ground footway over a portal lid (the square over a tunnel's mouth): its height every
@@ -160,6 +161,7 @@ var _busy_s := PackedFloat32Array()
 func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary) -> void:
 	map = map_node
 	_street = map != null and map.has_method("lid_height")
+	var has_islands := map != null and map.has_method("is_island_footway")
 	cam = camera
 	traffic = traffic_node
 	_rng.seed = 1611
@@ -197,8 +199,9 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		_len.append(run)
 		_width.append(float(p["w"]))
 		_deck.append(dk)
-		# An island platform OSM maps as this footway (map_builder rail_yard.gd): people on its top.
-		_lift.append(float(map.call("footway_lift", line)) if dk < 0 and map != null and map.has_method("footway_lift") else 0.0)
+		var island := dk < 0 and has_islands and bool(map.call("is_island_footway", line))
+		_island.append(int(island))
+		_lift.append(float(map.call("footway_lift", line)) if dk < 0 and not island and map != null and map.has_method("footway_lift") else 0.0)
 		_deck_h.append(PackedFloat32Array())
 		_joins_start.append(PackedInt32Array())
 		_joins_end.append(PackedInt32Array())
@@ -755,12 +758,13 @@ func _process(dt: float) -> void:
 ## height from samples along the footway (bridge decks rise and fall slowly).
 func _height(i: int, s: float, q: Vector2) -> float:
 	if _deck[i] == -1:
+		var lift: float = map.island_footway_lift(q) if _island[i] != 0 else _lift[i]
 		var lid: PackedFloat32Array = _lid_h.get(i, PackedFloat32Array())
 		if lid.is_empty():
-			return map.deck_height(-1, q.x, q.y) + _lift[i]
+			return map.deck_height(-1, q.x, q.y) + lift
 		var g := clampf(s / maxf(_len[i], 0.001), 0.0, 1.0) * (lid.size() - 1)
 		var g0 := mini(floori(g), lid.size() - 2)
-		return lerpf(lid[g0], lid[g0 + 1], g - g0) + _lift[i]
+		return lerpf(lid[g0], lid[g0 + 1], g - g0) + lift
 	var h := _deck_h[i]
 	if h.is_empty() and _deck[i] == PORTAL:
 		# A way in: the ground (the sunken floor) every metre while in a sunken ring, then that

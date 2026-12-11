@@ -108,7 +108,7 @@ const CRUISE_FAST := 30.0
 
 ## Route set A (item 1's baseline, about 60 km): the census's top 25 named streets (tools/road_objects.py:
 ## the most solid metres within 3 m of a lane's edge, main 2026-11-14), the streets of the first ten
-## minutes (docs/DEMO.md 6.2: the start, the first order and stand, Halina's race to the Palm, the
+## minutes (docs/DEMO.md 6.2: the start, the first order and stand, Janusz's race to the Palm, the
 ## boulevards) not among them, the P14 streets (STREETS) and the three Trzy mosty legs. Each street
 ## from one end to the other, both ways.
 const SET_A_CENSUS := ["Aleja Armii Ludowej", "Aleje Jerozolimskie", "Aleja Jana Pawła II", "Tunel Wisłostrady",
