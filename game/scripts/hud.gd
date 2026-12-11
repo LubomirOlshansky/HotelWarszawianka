@@ -3300,9 +3300,21 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 	var white := Color(1, 1, 1, colour.a)
 	match shape:
 		MapIcons.POI_KEBAB:
-			_tri_fan(at, half + o, 0.0, TAU, Color(OUTLINE, colour.a))
-			_tri_fan(at, half, 0.0, TAU, colour)
-			_tri(at + Vector2(0, -half * 0.62), at + Vector2(half * 0.46, half * 0.56), at + Vector2(-half * 0.46, half * 0.56), white, white, white)
+			# F 2026-12-10: a döner on its spit, so the stand reads as a kebab: the white meat cone
+			# (wide on top), two slice lines across it in the disc's colour, the spit above and below.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-h * 0.07, -h * 0.82), Vector2(h * 0.14, h * 1.62)), white)
+			var c0 := at + Vector2(-h * 0.5, -h * 0.5)
+			var c1 := at + Vector2(h * 0.5, -h * 0.5)
+			var c2 := at + Vector2(h * 0.2, h * 0.5)
+			var c3 := at + Vector2(-h * 0.2, h * 0.5)
+			_tri(c0, c1, c2, white, white, white)
+			_tri(c0, c2, c3, white, white, white)
+			if half >= 2.5 * pt:
+				_tri_rect(Rect2(at + Vector2(-h * 0.42, -h * 0.2), Vector2(h * 0.84, h * 0.09)), colour)
+				_tri_rect(Rect2(at + Vector2(-h * 0.32, h * 0.12), Vector2(h * 0.64, h * 0.09)), colour)
 		MapIcons.POI_STATION:
 			var out := Color(OUTLINE, colour.a)
 			var e := half * 1.3 + o * 1.4
