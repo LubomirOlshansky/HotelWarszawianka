@@ -265,7 +265,9 @@ const TOTAL := 43589
 ## off cycle paths: 43324 → 43279, `--record` on a fresh bake of the branch merged with main.
 ## 2026-12-11 take 4: the passage gone (the four Kruczkowskiego houses solid, one collider each
 ## half): 43279 → 43191, `--record` on a fresh bake of the head merged with main (the same).
-const TOTAL_TYPED := 43191
+## 2026-12-11 take 5 (Gemini's rebuild of the four houses: deck loggias and the café arch as their own
+## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
+const TOTAL_TYPED := 43199
 
 var problems: Array[String] = []
 var verbose := false
