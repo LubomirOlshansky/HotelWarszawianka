@@ -48,6 +48,11 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   per-frame or performance code, save data, platform/export or CI and gates. The audit posts its
   verdict and the reviewed sha on the PR itself. A GO carries over later commits that only merge
   main, add docs or sort `tools/ci_steps.txt`; new code gets a re-read.
+- **Code review** (F, 2026-12-11): no Codex review per PR. A daily run at 07:00 Warsaw reviews
+  main's merges since the last reviewed sha in one batch (skill `codex-review`,
+  `tools/codex_review.py --checkpoint`), verifies each finding, fixes S1 at once and S2 that day
+  (root cause + guard, usual gate and audit rules) and logs the rest. A store build waits until
+  the review covers its sha. A thread runs the skill on its own PR (`--pr=N`) only when F asks.
 - **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
   first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
   invariant, not a hash, an order or an exact count, unless that is the thing protected.

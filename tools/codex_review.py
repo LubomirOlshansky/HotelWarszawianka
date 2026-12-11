@@ -1,23 +1,28 @@
 """Batched Codex code review of merged work: one standard brief, one run per area, findings to files.
 
 Usage:
-  python3 -I tools/codex_review.py --since=24h            # main's merges in the last 24 hours
-  python3 -I tools/codex_review.py --range=A..B           # the commits in a git range
-  python3 -I tools/codex_review.py --pr=1509 [--pr=1508]  # named pull requests (merged or open)
+  python3 -I tools/codex_review.py --checkpoint=FILE        # main since the sha in FILE (the daily run)
+  python3 -I tools/codex_review.py --range=A..B             # the first-parent commits in a git range
+  python3 -I tools/codex_review.py --since=24h              # main's commits of the last 24 hours (ad hoc)
+  python3 -I tools/codex_review.py --pr=1509 [--pr=1508]    # named pull requests (merged or open)
   options: --dry-run (write the briefs, run nothing)  --out=DIR (default build/review/<stamp>)
-           --effort=high  --model=NAME  --only=gameplay,render,map,tools
+           --effort=high  --model=NAME (default MODEL)  --only=gameplay,render,map,platform,tools
+           --jobs=N (parallel runs, default 4)  --timeout=MIN (per run, default 45)
 
-Why (F, 2026-12-11): one Codex pass over a day's merges, grouped by area, catches what per-PR
-reviews miss (two PRs that each look right and break together) and costs a handful of runs a day
-instead of one per PR. The brief lives in .claude/skills/codex-review/brief.md (the skill of the
-same name says when and how to act on the findings).
+Why (F, 2026-12-11, CLAUDE.md "Code review"): one Codex pass over a day's merges, grouped by
+area, catches what per-PR reviews miss (two PRs that each look right and break together); the
+11 Dec batch found ~12 such bugs in PRs that had each passed a per-PR review.
 
-How: lists the commits (or PR merge/head commits), sorts each into the areas whose paths it
-touches (AREAS), writes one brief per area that has commits (the standard brief + the commit list
-+ the area's questions), then runs `codex exec -s read-only` for every brief in parallel against
-the repo and writes `out-<area>.md` beside the brief. Codex logs in from env CODEX_AUTH_JSON_B64
-when ~/.codex/auth.json is missing (written there only, never in the repo). Codex reads the repo
-and writes nothing; acting on findings is the thread's job.
+How: lists the commits, sorts each into the areas whose paths it touches (AREAS; a path no area
+names is reported), writes one brief per area with commits (the standard brief, the reviewed sha,
+the commit list, every changed path of the whole span, the area's questions), splits an area
+over MAX_PER_RUN commits into parts, and runs `codex exec -s read-only` on a detached worktree at
+the reviewed sha (build/review/<stamp>/tree), at most --jobs at once. A part passes only when its
+`out-<part>.md` holds the `REVIEW-DONE:` line the brief asks for. `manifest.json` records each
+part's status; with --checkpoint the file is moved to the reviewed sha only when every part
+passed, so a missed or failed day is caught up by the next run. Codex logs in from env
+CODEX_AUTH_JSON_B64 when ~/.codex/auth.json is missing (written there only, never in the repo).
+Codex reads and writes nothing in the repo; acting on findings is the thread's job (the skill).
 """
 import base64
 import json
@@ -27,61 +32,82 @@ import subprocess
 import sys
 import time
 
-MAX_PER_RUN = 15
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRIEF = ROOT / ".claude/skills/codex-review/brief.md"
+MODEL = "gpt-6.2-sol"
+MAX_PER_RUN = 15
+DONE = "REVIEW-DONE:"
 
-# area -> (path prefixes that put a commit in it, the questions added to its brief)
+# area -> (path prefixes that put a commit in it, the questions added to its brief). A commit can
+# land in several areas; "tools" takes only commits no other area took (most PRs carry a check,
+# and every brief asks whether its checks guard what they claim).
 AREAS: dict[str, tuple[tuple[str, ...], str]] = {
     "gameplay": (
-        ("game/scripts/", "game/data/"),
+        ("game/scripts/", "game/data/", "game/dialogue/", "game/main.tscn", "game/boot.tscn"),
         "Interactions between activities, offers, calls, missions, story and the HUD; save data "
         "(old saves without a new key, versioning, write frequency, corrupted data); resume after "
         "restart; state that leaks across cancel, fail or app close; anything run every frame.",
     ),
     "render": (
-        ("game/shaders/", "game/scripts/quality", "game/scripts/weather", "game/scripts/lights"),
+        ("game/shaders/", "game/scripts/quality", "game/scripts/weather", "game/scripts/lights",
+         "game/scripts/wet_", "game/scripts/post"),
         "Shader correctness on the Mobile renderer / Metal (precision, divide by zero, NaN, unset "
         "uniforms per quality tier), per-frame cost, tier caps actually applied, both city paths.",
     ),
     "map": (
-        ("tools/bake", "tools/lim_", "game/scripts/map_builder", "game/scripts/landmarks",
-         "game/scripts/sector", "game/map/"),
+        ("tools/bake", "tools/lim_", "tools/lane_", "tools/road_", "tools/area_", "tools/osm_",
+         "game/scripts/map_builder", "game/scripts/landmarks", "game/scripts/sector",
+         "game/scripts/rail", "game/map/", "game/models/"),
         "Bake determinism, runtime build vs prebuilt sectors giving the same city, collisions "
         "missing or left behind (car falls through or sticks), worker-thread safety.",
     ),
+    "platform": (
+        ("game/project.godot", "game/export_presets.cfg", "tools/export_", ".github/", "tools/ci_",
+         "tools/verify.sh"),
+        "Export and platform settings (iOS/Android), project settings that change every device, "
+        "CI and gate rules that could skip a check or pass on failure.",
+    ),
     "tools": (
-        ("tools/", "game/tools/", ".github/"),
-        "Checks that pass trivially or no longer guard what they claim, CI steps that skip silently.",
+        ("tools/", "game/tools/"),
+        "Checks that pass trivially or no longer guard what they claim, tools that write or "
+        "delete outside their folder.",
     ),
 }
+# Paths no review needs (docs, art, sound); anything else unmatched is reported.
+QUIET = ("docs/", "CLAUDE.md", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
 
 
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
-def commits_since(spec: str) -> list[str]:
-    unit = {"h": 3600, "d": 86400}[spec[-1]]
-    since = time.time() - float(spec[:-1]) * unit
-    out = git("log", "--first-parent", "--format=%H", f"--since=@{int(since)}", "origin/main")
-    return out.split()
+def first_parent(spec: str) -> list[str]:
+    return git("log", "--first-parent", "--format=%H", spec).split()
 
 
-def commits_for_pr(n: int) -> list[str]:
+def commits_for_pr(n: int) -> tuple[list[str], str]:
+    """The PR's own commits (merged: its squash commit; open: base..head) and the sha to read."""
     raw = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{n}"], cwd=ROOT, check=True,
         capture_output=True, text=True).stdout
     pr = json.loads(raw)
-    sha = pr.get("merge_commit_sha") if pr.get("merged") else pr["head"]["sha"]
-    subprocess.run(["git", "fetch", "-q", "origin", sha], cwd=ROOT, check=False)
-    return [sha]
+    if pr.get("merged"):
+        sha = pr["merge_commit_sha"]
+        git("fetch", "-q", "origin", sha)
+        return [sha], sha
+    head = pr["head"]["sha"]
+    git("fetch", "-q", "origin", f"pull/{n}/head")
+    base = git("merge-base", "origin/main", head).strip()
+    return git("log", "--format=%H", f"{base}..{head}").split(), head
 
 
-def areas_of(sha: str) -> list[str]:
-    files = git("show", "--format=", "--name-only", sha).split()
-    hit = [a for a, (prefixes, _) in AREAS.items() if a != "tools" and any(f.startswith(prefixes) for f in files)]
-    # "tools" only for commits that touch nothing else: most PRs carry a check, and each area's
-    # brief already asks whether its checks guard what they claim.
+def changed(sha: str) -> list[str]:
+    # The first-parent diff (a real merge commit counts as all it brought in), NUL-delimited.
+    out = git("diff", "-z", "--name-only", f"{sha}^1", sha)
+    return [p for p in out.split("\0") if p]
+
+
+def areas_of(files: list[str]) -> list[str]:
+    hit = [a for a, (pre, _) in AREAS.items() if a != "tools" and any(f.startswith(pre) for f in files)]
     if not hit and any(f.startswith(AREAS["tools"][0]) for f in files):
         hit = ["tools"]
     return hit
@@ -104,66 +130,119 @@ def main(argv: list[str]) -> int:
     for a in argv:
         key, _, val = a.lstrip("-").partition("=")
         opts.setdefault(key, []).append(val)
-    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=False)
-    if "since" in opts:
-        shas = commits_since(opts["since"][0])
+    if subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT).returncode != 0:
+        sys.exit("codex_review: git fetch origin main failed: not reviewing a stale main")
+    if git("rev-parse", "--is-shallow-repository").strip() == "true":
+        git("fetch", "-q", "--deepen=300", "origin", "main")  # each commit's parent for its diff
+    target = git("rev-parse", "origin/main").strip()
+    checkpoint = pathlib.Path(opts["checkpoint"][0]) if "checkpoint" in opts else None
+    if checkpoint is not None:
+        if not checkpoint.exists():
+            sys.exit(f"codex_review: no checkpoint {checkpoint}: write the last reviewed main sha in it")
+        start = checkpoint.read_text(encoding="utf-8").strip()
+        shas = first_parent(f"{start}..{target}")
+    elif "since" in opts:
+        spec = opts["since"][0]
+        since = time.time() - float(spec[:-1]) * {"h": 3600, "d": 86400}[spec[-1]]
+        shas = git("log", "--first-parent", "--format=%H", f"--since=@{int(since)}", target).split()
     elif "range" in opts:
-        shas = git("log", "--first-parent", "--format=%H", opts["range"][0]).split()
+        shas = first_parent(opts["range"][0])
+        target = git("rev-parse", opts["range"][0].split("..")[-1] or "HEAD").strip()
     elif "pr" in opts:
-        shas = [s for n in opts["pr"] for s in commits_for_pr(int(n))]
+        shas = []
+        for n in opts["pr"]:
+            got, target = commits_for_pr(int(n))
+            shas += got
     else:
         print(__doc__)
         return 2
     if not shas:
         print("codex_review: no commits in that span")
         return 0
+    shas.reverse()  # oldest first: a part reads like the day happened
     only = set(",".join(opts.get("only", [""])).split(",")) - {""}
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = pathlib.Path(opts.get("out", [str(ROOT / "build/review" / stamp)])[0])
+    out = pathlib.Path(opts.get("out", [str(ROOT / "build/review" / time.strftime("%Y%m%d-%H%M%S"))])[0])
     out.mkdir(parents=True, exist_ok=True)
     by_area: dict[str, list[str]] = {}
+    all_paths: set[str] = set()
+    unmatched: set[str] = set()
     for sha in shas:
-        for a in areas_of(sha):
+        files = changed(sha)
+        all_paths.update(files)
+        unmatched.update(f for f in files if not f.startswith(QUIET)
+            and not any(f.startswith(pre) for pre, _ in AREAS.values()))
+        for a in areas_of(files):
             if not only or a in only:
                 by_area.setdefault(a, []).append(sha)
-    # A run with more than MAX_PER_RUN commits loses depth: split the area into parts.
     parts: dict[str, list[str]] = {}
     for area, list_ in by_area.items():
-        chunks = [list_[i:i + MAX_PER_RUN] for i in range(0, len(list_), MAX_PER_RUN)]
+        n = -(-len(list_) // MAX_PER_RUN)  # parts of even size, none over MAX_PER_RUN
+        chunks = [list_[i * len(list_) // n:(i + 1) * len(list_) // n] for i in range(n)]
         for i, chunk in enumerate(chunks):
             parts[area if len(chunks) == 1 else f"{area}{i + 1}"] = chunk
+    line = {s: git("log", "-1", "--format=%h %s", s).strip() for s in shas}
     brief = BRIEF.read_text(encoding="utf-8")
     briefs: dict[str, pathlib.Path] = {}
-    for area, list_ in parts.items():
-        lines = [git("log", "-1", "--format=%h %s", s).strip() for s in list_]
-        text = (f"{brief}\n\n## Scope: {area}\nCommits on main (squash merges; `git show <sha>`):\n"
-            + "\n".join(f"- {line}" for line in lines)
-            + f"\n\nArea questions: {AREAS[area.rstrip('0123456789')][1]}\n"
-            + "Other merges in the same span (for interactions, not to review alone):\n"
-            + "\n".join(f"- {git('log', '-1', '--format=%h %s', s).strip()}" for s in shas if s not in list_) + "\n")
-        path = out / f"brief-{area}.md"
+    for part, list_ in parts.items():
+        area = part.rstrip("0123456789")
+        text = (f"{brief}\n\n## Scope: {part}\nReview the tree at {target[:12]} (your working copy is "
+            f"checked out there).\nCommits (oldest first; `git show <sha>`):\n"
+            + "\n".join(f"- {line[s]}" for s in list_)
+            + f"\n\nArea questions: {AREAS[area][1]}\n"
+            + "Other commits in the same span (other parts review them; trace shared state into them):\n"
+            + "\n".join(f"- {line[s]}" for s in shas if s not in list_)
+            + "\n\nEvery path changed in the span:\n" + "\n".join(sorted(all_paths)) + "\n")
+        path = out / f"brief-{part}.md"
         path.write_text(text, encoding="utf-8")
-        briefs[area] = path
-    print(f"codex_review: {len(shas)} commits -> areas {', '.join(f'{a} ({len(v)})' for a, v in parts.items())}; briefs in {out}")
+        briefs[part] = path
+    print(f"codex_review: {len(shas)} commits up to {target[:12]} -> "
+        + ", ".join(f"{a} ({len(v)})" for a, v in parts.items()) + f"; briefs in {out}")
+    if unmatched:
+        print("codex_review: paths no area covers (add them to AREAS or QUIET): " + ", ".join(sorted(unmatched)))
+    manifest = {"target": target, "commits": len(shas), "parts": {p: "pending" for p in parts}}
     if "dry-run" in opts:
         return 0
     ensure_login()
+    tree = out / "tree"
+    if not tree.exists():
+        git("worktree", "add", "-q", "--detach", str(tree), target)
     effort = opts.get("effort", ["high"])[0]
-    procs = []
-    for area, path in briefs.items():
-        cmd = ["codex", "exec", "--skip-git-repo-check", "-s", "read-only", "-C", str(ROOT),
-            "-c", f'model_reasoning_effort="{effort}"', "-o", str(out / f"out-{area}.md"), "-"]
-        if "model" in opts:
-            cmd[2:2] = ["-m", opts["model"][0]]
-        log = open(out / f"log-{area}.txt", "w", encoding="utf-8")
-        procs.append((area, subprocess.Popen(cmd, cwd=ROOT, stdin=open(path, encoding="utf-8"), stdout=log, stderr=subprocess.STDOUT)))
-    bad = 0
-    for area, p in procs:
-        code = p.wait()
-        size = (out / f"out-{area}.md").stat().st_size if (out / f"out-{area}.md").exists() else 0
-        print(f"codex_review: {area} exit {code}, {size} bytes -> {out / f'out-{area}.md'}")
-        bad += code != 0 or size == 0
-    return 1 if bad else 0
+    model = opts.get("model", [MODEL])[0]
+    jobs = int(opts.get("jobs", ["4"])[0])
+    limit = float(opts.get("timeout", ["45"])[0]) * 60.0
+    queue = list(briefs.items())
+    running: list[tuple[str, subprocess.Popen, float]] = []
+    while queue or running:
+        while queue and len(running) < jobs:
+            part, path = queue.pop(0)
+            cmd = ["codex", "exec", "--skip-git-repo-check", "-s", "read-only", "-m", model, "-C", str(tree),
+                "-c", f'model_reasoning_effort="{effort}"', "-o", str(out / f"out-{part}.md"), "-"]
+            log = open(out / f"log-{part}.txt", "w", encoding="utf-8")
+            running.append((part, subprocess.Popen(cmd, stdin=open(path, encoding="utf-8"), stdout=log,
+                stderr=subprocess.STDOUT), time.time()))
+        time.sleep(5)
+        for item in list(running):
+            part, p, t0 = item
+            if p.poll() is None and time.time() - t0 < limit:
+                continue
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            running.remove(item)
+            res = out / f"out-{part}.md"
+            text = res.read_text(encoding="utf-8") if res.exists() else ""
+            ok = p.returncode == 0 and DONE in text
+            manifest["parts"][part] = "done" if ok else f"failed (exit {p.returncode})"
+            print(f"codex_review: {part} {manifest['parts'][part]} -> {res}")
+            (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    git("worktree", "remove", "--force", str(tree))
+    failed = [p for p, s in manifest["parts"].items() if s != "done"]
+    if checkpoint is not None and not failed:
+        checkpoint.write_text(target + "\n", encoding="utf-8")
+        print(f"codex_review: checkpoint {checkpoint} -> {target[:12]}")
+    elif failed:
+        print(f"codex_review: FAILED parts {', '.join(failed)}: re-run; the checkpoint stays")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
