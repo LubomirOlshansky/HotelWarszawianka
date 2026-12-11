@@ -8241,6 +8241,9 @@
     ["JADĘ DALEJ", "DRIVE ON", {"only": "b_show_drive"}],
     ["Przytrzymaj {a}, by się przenieść pod krzyżyk · lewa gałka przesuwa · {rt} / {lt} przybliża · {y}: ZADANIA", "Hold {a} to jump to the cross · left stick pans · {rt} / {lt} zoom · {y}: QUESTS", {"only": "pad_map"}]
   ],
+  "kebab_discover": [
+    ["Obok adresu jest coś do odkrycia: szukaj „?”.", "Something to find near the door: look for the \"?\"."]
+  ],
   "kebab_stand": [
     ["Pierwszy klient! Proszę wybaczyć kolejkę.", "First customer! Sorry about the queue.", {"only": "kemal_hello"}],
     ["(Kolejki nie ma.)", "(There is no queue.)", {"only": "hello_note"}],

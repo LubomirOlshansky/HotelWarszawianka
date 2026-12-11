@@ -21,7 +21,11 @@ extends SceneTree
 ##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
 ##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
 ##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
-##      than the same picks with no scoring, and a pick costs under PICK_MS (the median).
+##      than the same picks with no scoring, and a pick costs under PICK_MS (the median);
+##   7. discover jobs PR 4: a player who keeps taking orders (the visited map marked by each drive)
+##      is sent over more new squares than when the pick ignores what was seen (by MIN_FRESH_GAIN),
+##      the novelty fades to 0 once every well-built square is seen, and a notebook place near the
+##      door adds JobPlaces.PLACE_W to the score.
 ## Prints "check_delivery: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_delivery.gd [-- --verbose]
 
@@ -43,6 +47,21 @@ const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
 const PICK_MS := 25.0
+const MIN_FRESH_GAIN := 0.08
+const CHAIN := 12
+
+
+## A wallet that only knows the visited map (wallet.gd `seen`) and the notebook's finds.
+class FakeNotes extends Node:
+	var places: Array[Dictionary] = []
+
+
+class SeenWallet extends Node:
+	var cells := {}
+	var notes := {}
+	var blind := false
+	func seen(c: int) -> bool:
+		return not blind and cells.has(c)
 
 var problems: Array[String] = []
 var verbose := false
@@ -102,6 +121,7 @@ func _run() -> void:
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["built"] = _check_built(jobs, graph, data)
+	summary["fresh"] = _check_fresh(jobs, graph)
 	jobs.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
@@ -344,7 +364,7 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			jobs.places.ready = true
 			if not raw.is_empty():
 				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
-				plain.append(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])) \
+				plain.append(maxf(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])), 0.0) \
 						if bool(raw["reached"]) else 0.0)
 	_expect(out_of_band == 0, "%d kebab orders outside %d-%d m" % [out_of_band, Jobs.ORDER_MIN, Jobs.ORDER_MAX])
 	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
@@ -363,7 +383,7 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 		_expect(not kp.is_empty(), "the known trip from stand %d found no door" % known)
 		if not kp.is_empty():
 			var kd := graph.distances_from(graph.e_b[int(ks["edge"])], false)
-			var direct: float = jobs.places.e_built[int(ks["edge"])] / maxf(graph.e_len[int(ks["edge"])], 0.01) \
+			var direct: float = jobs.places.edge_share(graph, int(ks["edge"]), float(ks["s"]), float(kp["s"])) \
 					if int(kp["edge"]) == int(ks["edge"]) and float(kp["s"]) >= float(ks["s"]) \
 					else jobs.places.trip_share(graph, kd, int(ks["edge"]), float(ks["s"]), graph.e_a[int(kp["edge"])], int(kp["edge"]), float(kp["s"]))
 			_expect(direct > 0.0 and is_equal_approx(direct, float(kp["built"])),
@@ -407,3 +427,86 @@ static func _median(v: Array[float]) -> float:
 	var c := v.duplicate()
 	c.sort()
 	return c[c.size() / 2]
+
+
+## 7. New squares first: chains of orders from stand to stand, the visited map marked by each drive.
+func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
+	var means: Array[float] = []
+	var built: Array[float] = []
+	for blind in [false, true]:
+		var w := SeenWallet.new()
+		w.blind = blind
+		jobs.wallet = w
+		var fresh_sum := 0.0
+		var count := 0
+		var stands: Array = jobs.get("_stands")
+		var open: Array[int] = []
+		for i in stands.size():
+			if jobs.stand_open(i):
+				open.append(i)
+		for start in [0, open.size() / 3, 2 * open.size() / 3]:
+			w.cells.clear()
+			var i: int = open[start]
+			for n in CHAIN:
+				var s: Dictionary = stands[i]
+				var rng := RandomNumberGenerator.new()
+				rng.seed = n * 7907 + i * 131 + 3
+				var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+						func(_a: Dictionary) -> bool: return true)
+				if pick.is_empty():
+					break
+				# The squares this drive passes, against what was seen before it (the same measure both ways).
+				var cells := {}
+				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+				if bool(pick["reached"]):
+					jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
+				var fresh := 0
+				for c: int in cells:
+					fresh += 0 if w.cells.has(c) else 1
+					w.cells[c] = true
+				fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
+				if not blind:
+					built.append(float(pick["built"]))
+				count += 1
+				# The next stand: the open one nearest the door, not this one.
+				var door: Vector2 = pick["door"]
+				var best := -1
+				var best_d := INF
+				for k in open:
+					var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
+					if k != i and d < best_d:
+						best_d = d
+						best = k
+				i = best
+		means.append(fresh_sum / float(maxi(count, 1)))
+		jobs.wallet = null
+		w.free()
+	_expect(means[0] >= means[1] + MIN_FRESH_GAIN, "new squares per drive: %d %% with the visited map, %d %% without (want +%d)" % [
+			roundi(means[0] * 100.0), roundi(means[1] * 100.0), roundi(MIN_FRESH_GAIN * 100.0)])
+	_expect(_median(built) >= MIN_BUILT, "with the visited map the way still passes modelled sites for a median %d %%" % roundi(_median(built) * 100.0))
+	# The novelty: 1 with nothing seen, 0 with every well-built square seen.
+	_expect(is_equal_approx(jobs.places.novelty(func(_c: int) -> bool: return false), 1.0)
+			and is_equal_approx(jobs.places.novelty(func(_c: int) -> bool: return true), 0.0), "the novelty's ends")
+	_expect(is_equal_approx(JobPlaces.score(0.5, 0.5, 0.5, 1.0, true) - JobPlaces.score(0.5, 0.5, 0.5, 1.0, false), JobPlaces.PLACE_W),
+			"a notebook place near the door adds PLACE_W")
+	# Review fix (Codex, 2026-12-10): the bonus follows the notebook: a found place gives none.
+	var ctx: Object = load("res://scripts/game_ctx.gd").new()
+	var nb := FakeNotes.new()
+	nb.places = [{"id": "a", "at": Vector2(5.0, 5.0)}, {"id": "b", "at": Vector2(500.0, 5.0)}, {"id": "c"}]
+	var sw := SeenWallet.new()
+	sw.notes = {"b": 20261210}
+	ctx.set("notes", nb)
+	var old_ctx: Variant = jobs.get("_ctx_ref")
+	jobs.set("_ctx_ref", ctx)
+	jobs.wallet = sw
+	var unfound: PackedVector2Array = jobs.call("_unfound_places")
+	_expect(unfound.size() == 1 and unfound[0] == Vector2(5.0, 5.0), "the notebook's unfound places: %s (want only a's)" % [unfound])
+	sw.notes["a"] = 20261210
+	_expect((jobs.call("_unfound_places") as PackedVector2Array).is_empty(), "a place found takes its bonus away")
+	jobs.set("_ctx_ref", old_ctx)
+	jobs.wallet = null
+	nb.free()
+	sw.free()
+	if ctx is Node:
+		ctx.free()
+	return "new squares %d %% with the visited map, %d %% without, built %d %%" % [roundi(means[0] * 100.0), roundi(means[1] * 100.0), roundi(_median(built) * 100.0)]
