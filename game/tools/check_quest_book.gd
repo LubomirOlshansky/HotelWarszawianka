@@ -121,7 +121,7 @@ func _facts() -> Dictionary:
 ## The STORY tab (story PR 4): only with the `arc` fact, after First steps and before QUESTLINES; its
 ## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
 func _arc(f: Dictionary) -> void:
-	var intro := {"tajny": 3, "qdone_padel": 1, "qgold_padel": 1, "qdone_boat": 1}
+	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
 	g["arc"] = QuestBook.StoryArc.rows(intro, {})
 	var tabs := QuestBook.tabs(g)
@@ -129,16 +129,16 @@ func _arc(f: Dictionary) -> void:
 	_expect(keys.slice(0, 3) == ["steps", "story", "stories"], "STORY sits between First steps and QUESTLINES: %s" % [keys])
 	var t: Dictionary = tabs[1]
 	var items: Array = t["items"]
-	_expect(t["badge"] == "3/6" and items.size() == 6, "STORY: 3/6 and six chapters (%s, %d)" % [t["badge"], items.size()])
-	if items.size() == 6:
+	_expect(t["badge"] == "3/7" and items.size() == 7, "STORY: 3/7 and seven chapters (%s, %d)" % [t["badge"], items.size()])
+	if items.size() == 7:
 		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
-		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[5]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[5]["sub"]])
+		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[6]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[6]["sub"]])
 		_expect(bool(items[2]["new"]) and str(items[2]["sub"][1]).ends_with("next") and not bool(items[3]["new"]), "the first not done is next: %s" % [items[2]["sub"]])
-		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
-		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
+		_expect(not (items[6]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
+		_expect(str(items[6]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[6]["about"]])
 		_expect((items[0]["buttons"] as Array).is_empty(), "the opening done: no button")
 		_expect(not str(items[0]["about"][1]).contains(str(QuestBook.words("arc_again")[1])), "no 'call whenever you like' without a button: %s" % [items[0]["about"]])
-		var nap: Array = QuestBook.StoryArc.napkin("padel")
+		var nap: Array = QuestBook.StoryArc.napkin("tesla")
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
 	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.

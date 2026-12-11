@@ -50,9 +50,11 @@ const BUDGET := {
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
+	"wk_blocks_a": 3300, "wk_blocks_b": 4300,  # Wybrzeże blocks: measured 2766 and 3571, +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
@@ -254,7 +256,6 @@ const BUDGET := {
 	"syrenka": 480,
 	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
 	"dworzec_wodny": 310,
-	"kaskada": 260,
 	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 8000,
 	"flaga": 170,
@@ -545,11 +546,14 @@ const BUDGET := {
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
-	"powisle": 6800,
+	"powisle": 8400,   # 2026-12-10 gold channel letters, spots, door: 7010 +20 %
+	"kruczk_towers": 2400,   # the viaduct's gate over Kruczkowskiego: 2 towers, 2 wings, 2 pavilions, piers (2026-12-10, 2010)
+	"nordic_park": 3000,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
 	"barka_marina": 2240,
+	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
 	"bulwary_pawilony": 3500,

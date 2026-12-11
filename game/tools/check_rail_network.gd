@@ -18,8 +18,18 @@ extends SceneTree
 ##   HELD    a track in the cutting (rail_cut.gd) drawn more than HELD m over its floor: a street's
 ##           apron or landing holds the ground up there, so the street covers the track (build 20,
 ##           Plac Zawiszy: its beds tore through the paving); make it a covered way (Trains.COVERED);
+##   PHASE   where one track runs on (a bend, or two pieces joined end to end, no switch), the
+##           ballast's sleepers (ground.gdshader, every 0.65 m along street.x) out of step by more
+##           than PHASE_TOL m between the two sides: the track visibly jumps (Powiśle reel
+##           2026-12-10). More than PHASE_LOOPS fail, not only a cell worse than its baseline;
+##   KINK    an island platform's edge (rail_yard.gd) off the straight line through the edge two
+##           samples each side by more than KINK_TOL m: the island follows the footway's jogs, not
+##           its tracks (build 20 M2 item 4, Główna's west end). Any one fails;
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
-##           stands in a platform (mapped or an island the yard found), under a deck or a roof.
+##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
+##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
+##   HALL    Warszawa Ochota's hall deck not at the street's level beside it (build 20 M2: it stood
+##           on the cutting's floor), whatever the baseline.
 ## Prints totals per kind and the worst spots (with x,z for shots); --csv=PATH writes every
 ## finding. The gate (Astra's critique of the plan: a city-wide total lets a new break at one
 ## station hide behind a fix at another) is per 50 m cell and kind against
@@ -32,6 +42,7 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Trains := preload("res://scripts/trains.gd")
+const Railway := preload("res://scripts/landmarks/railway.gd")
 const INDEX_JSON := "res://map/index.json"
 const INDEX_SCENE := "res://map/index.res"
 
@@ -62,6 +73,11 @@ var area_total := {}
 var area_hid := {}
 var area_sunk := {}
 var hid_cells := {}
+## Gantry beams through a roof (build 20 M2): each one fails, whatever the baseline.
+var beams: Array[Vector2] = []
+## Station halls on a deck over the cutting standing on the rails (build 20 M2, F 2026-12-10:
+## Warszawa Ochota's floor came out at the cutting's floor, 6 m under the street).
+var halls: Array[String] = []
 
 
 func _initialize() -> void:
@@ -94,6 +110,8 @@ func _initialize() -> void:
 		seen[key] = true
 		total += _walk(map, pts, int(r.get("dk", -1)), ri)
 	_masts(map)
+	_kinks(map)
+	_station_halls(map)
 	_layers(map)
 	_map = map
 	_t0 = t0
@@ -168,6 +186,32 @@ func _in_tunnel(p: Vector2) -> bool:
 	return false
 
 
+## Warszawa Ochota's hall (railway.gd och_hall_frame, och_deck_levels) on the real terrain: +u
+## must point to the street (the ground OCH_PROBE m out on that side at least 3 m over the
+## cutting's floor under the hall) and the deck must be the street's level, not the floor's.
+func _station_halls(map: MapBuilder) -> void:
+	var ground := map.terrain_height
+	for l: Dictionary in map.data.get("landmarks", []):
+		if str(l.get("name", "")) != Railway.OCH_OSM:
+			continue
+		var q := PackedVector2Array()
+		var f: Array = l["p"]
+		for i in range(0, f.size() - 1, 2):
+			q.append(Vector2(f[i], f[i + 1]))
+		var fr := Railway.och_hall_frame(q, ground)
+		var lv := Railway.och_deck_levels(fr, ground)
+		var o: Vector2 = fr[0]
+		var out: Vector2 = o + (fr[1] as Vector2) * (float(fr[3]) + Railway.OCH_PROBE)
+		var street: float = ground.call(out.x, out.y)
+		print("  HALL    %s: deck %.1f m, street %.1f m, cutting floor %.1f m" % [Railway.OCH_OSM, lv.x, street, lv.y])
+		if street - lv.y < 3.0:
+			halls.append("HALL: %s's +u side (%.0f,%.0f) is no street over the cutting (%.1f m vs floor %.1f m)" % [Railway.OCH_OSM, out.x, out.y, street, lv.y])
+		if absf(lv.x - street) > 0.8:
+			halls.append("HALL: %s's deck at %.1f m, the street beside it at %.1f m (the hall stands in the cutting)" % [Railway.OCH_OSM, lv.x, street])
+		return
+	halls.append("HALL: no %s landmark outline in the map" % Railway.OCH_OSM)
+
+
 ## The builder's own mast and gantry feet (map_builder.catenary_plan): each tested against the
 ## mapped platforms, the islands the yard found (`_yard.base_at`), the decks and the roofs over it.
 func _masts(map: MapBuilder) -> void:
@@ -187,8 +231,14 @@ func _masts(map: MapBuilder) -> void:
 		var y := -INF
 		for r: Array in row:
 			y = maxf(y, float(r[3]))
-		for q: Vector2 in MapBuilder.gantry_feet(row):
+		var legs := MapBuilder.gantry_feet(row)
+		for q: Vector2 in legs:
 			feet.append([q, y])
+		# Build 20 M2: the beam between the legs runs through no roof (Ochota's hall).
+		var hit: Vector2 = map.beam_hit(legs[0], legs[1], y)
+		if hit != Vector2.INF:
+			_note("MAST", hit, 4.0, -1)
+			beams.append(hit)
 	for fy: Array in feet:
 		var foot: Vector2 = fy[0]
 		var y: float = fy[1]
@@ -214,6 +264,17 @@ func _masts(map: MapBuilder) -> void:
 ## when the drawn ground's height over it, halved, reaches its bias; sunk when it is under it at all.
 const PITCH_SIN := 0.5
 const LAYER_NAMES := {8: "rails", 9: "ballast", 15: "gravel"}
+## The sleepers' step (ground.gdshader) and how far out of it two sides of a join may be.
+## A footway jog kinked an edge 2-3 m; a real island tapering where its tracks close in bends
+## its edge up to 0.5 m over 12 m (Główna's west islands).
+const KINK_TOL := 0.6
+const SLEEPER_STEP := 0.65
+const PHASE_TOL := 0.05
+const MIN_PHASE_JOINS := 500
+## Where a ring of track closes (both pieces at a join already placed from their other ends,
+## MapBuilder.rail_phases) the last join cannot match: one today (Stadion, 2182,-2069). The bug
+## this guards made 1,214.
+const PHASE_LOOPS := 2
 
 func _layers(map: MapBuilder) -> void:
 	var st := SurfaceTool.new()
@@ -227,6 +288,7 @@ func _layers(map: MapBuilder) -> void:
 	var arr := st.commit_to_arrays()
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	_phase(map, v, uv, arr[Mesh.ARRAY_TEX_UV2])
 	for t in range(0, v.size(), 3):
 		var id := int(round(uv[t].y))
 		if not LAYER_NAMES.has(id):
@@ -250,6 +312,104 @@ func _layers(map: MapBuilder) -> void:
 				var cell := Vector2i(floori(q.x / 50.0), floori(q.z / 50.0))
 				hid_cells[cell] = float(hid_cells.get(cell, 0.0)) + area * 0.25
 				rows.append(["BURIED_" + key, q.x, q.z, over, -1])
+
+
+## KINK: each island platform's two edges, as drawn (map_builder _build_yard_platforms: the centre
+## plus or minus the half width along the neighbours' normal), sample by sample against the chord
+## two samples each side.
+func _kinks(map: MapBuilder) -> void:
+	for pl: Dictionary in map._yard.platforms:
+		var pts: PackedVector2Array = pl["p"]
+		var n := pts.size()
+		for side: float in [1.0, -1.0]:
+			var hw: PackedFloat32Array = pl["l"] if side > 0.0 else pl["r"]
+			var e := PackedVector2Array()
+			for k in n:
+				var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
+				e.append(pts[k] + Vector2(-d.y, d.x) * side * hw[k])
+			for k in range(2, n - 2):
+				var off := Geometry2D.get_closest_point_to_segment(e[k], e[k - 2], e[k + 2]).distance_to(e[k])
+				if off > KINK_TOL:
+					_note("KINK", e[k], off, -1)
+
+
+## PHASE: at every point where one track runs on (a polyline's inner vertex, or an end shared by
+## exactly two polylines), the ballast triangles over it (their street.x, interpolated there) must
+## agree on where the sleepers fall, modulo SLEEPER_STEP. A switch (three or more ends) is left out.
+func _phase(map: MapBuilder, v: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array) -> void:
+	var grid := {}
+	for t in range(0, v.size(), 3):
+		if int(round(uv[t].y)) != 9:
+			continue
+		var lo := Vector2(minf(v[t].x, minf(v[t + 1].x, v[t + 2].x)), minf(v[t].z, minf(v[t + 1].z, v[t + 2].z)))
+		var hi := Vector2(maxf(v[t].x, maxf(v[t + 1].x, v[t + 2].x)), maxf(v[t].z, maxf(v[t + 1].z, v[t + 2].z)))
+		for cx in range(floori(lo.x / 4.0), floori(hi.x / 4.0) + 1):
+			for cz in range(floori(lo.y / 4.0), floori(hi.y / 4.0) + 1):
+				var c := Vector2i(cx, cz)
+				var list: PackedInt32Array = grid.get(c, PackedInt32Array())
+				list.append(t)
+				grid[c] = list
+	var rails: Array = Trains.trim_rails(map.data.get("rails", []))
+	var degree := {}
+	for r in rails:
+		var f: Array = r["p"]
+		for k: Vector2i in [MapBuilder._rail_key(f[0], f[1]), MapBuilder._rail_key(f[f.size() - 2], f[f.size() - 1])]:
+			degree[k] = int(degree.get(k, 0)) + 1
+	# Each polyline's segments by 4 m cell: a point within a ballast's width of a third track (a
+	# switch's diverging leg, a crossing) sees that track's ballast too, and is left out.
+	var segs := {}
+	for ri in rails.size():
+		var f: Array = rails[ri]["p"]
+		for i in range(0, f.size() - 3, 2):
+			var a := Vector2(f[i], f[i + 1])
+			var b := Vector2(f[i + 2], f[i + 3])
+			for cx in range(floori((minf(a.x, b.x) - 3.0) / 4.0), floori((maxf(a.x, b.x) + 3.0) / 4.0) + 1):
+				for cz in range(floori((minf(a.y, b.y) - 3.0) / 4.0), floori((maxf(a.y, b.y) + 3.0) / 4.0) + 1):
+					var list: Array = segs.get(Vector2i(cx, cz), [])
+					list.append([ri, a, b])
+					segs[Vector2i(cx, cz)] = list
+	var seen := {}
+	for ri in rails.size():
+		var f: Array = rails[ri]["p"]
+		var n := f.size() / 2
+		for i in n:
+			var key := MapBuilder._rail_key(f[i * 2], f[i * 2 + 1])
+			if (i == 0 or i == n - 1) and int(degree.get(key, 0)) != 2:
+				continue
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var p := Vector2(f[i * 2], f[i * 2 + 1])
+			var near := {ri: true}
+			for sg: Array in segs.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+				if Geometry2D.get_closest_point_to_segment(p, sg[1], sg[2]).distance_to(p) < 3.0:
+					near[sg[0]] = true
+			var at_end := i == 0 or i == n - 1
+			if near.size() > (2 if at_end else 1):
+				continue
+			var us := PackedFloat32Array()
+			for t: int in grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), PackedInt32Array()):
+				var a := Vector2(v[t].x, v[t].z)
+				var b := Vector2(v[t + 1].x, v[t + 1].z)
+				var c := Vector2(v[t + 2].x, v[t + 2].z)
+				var den := (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+				if absf(den) < 1e-6:
+					continue
+				var w0 := ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / den
+				var w1 := ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / den
+				var w2 := 1.0 - w0 - w1
+				if w0 < -1e-4 or w1 < -1e-4 or w2 < -1e-4:
+					continue
+				us.append(w0 * uv2[t].x + w1 * uv2[t + 1].x + w2 * uv2[t + 2].x)
+			if us.size() < 2:
+				continue
+			counts["PHASE_SEEN"] = int(counts.get("PHASE_SEEN", 0)) + 1
+			var off := 0.0
+			for j in range(1, us.size()):
+				var d := fposmod(us[j] - us[0], SLEEPER_STEP)
+				off = maxf(off, minf(d, SLEEPER_STEP - d))
+			if off > PHASE_TOL:
+				_note("PHASE", p, off, ri)
 
 
 ## Real trains on the real map: 20 simulated minutes at 2 updates a second, every car end checked
@@ -342,7 +502,7 @@ func _process(_delta: float) -> bool:
 	for key in ["gravel", "ballast", "rails"]:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
-	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "MAST"]:
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "KINK", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
 	if _csv != "":
@@ -361,8 +521,17 @@ func _gate() -> int:
 	var problems: Array[String] = []
 	if _seen < MIN_TRACKS or _total / 1000.0 < MIN_KM:
 		problems.append("coverage: %d tracks, %.1f km" % [_seen, _total / 1000.0])
+	for hit: Vector2 in beams:
+		problems.append("MAST: a gantry's beam runs through a roof at %.0f,%.0f (map_builder beam_hit)" % [hit.x, hit.y])
+	problems.append_array(halls)
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
+	if int(counts.get("KINK", 0)) > 0:
+		problems.append("KINK: %d island platform edge samples off their line (worst %s)" % [int(counts["KINK"]), str(worst.get("KINK"))])
+	if int(counts.get("PHASE", 0)) > PHASE_LOOPS:
+		problems.append("PHASE: %d joins with the sleepers out of step (worst %s)" % [int(counts["PHASE"]), str(worst.get("PHASE"))])
+	if int(counts.get("PHASE_SEEN", 0)) < MIN_PHASE_JOINS:
+		problems.append("coverage: %d sleeper joins checked" % int(counts.get("PHASE_SEEN", 0)))
 	if int(counts.get("TRAIN_SAMPLES", 0)) < MIN_CAR_SAMPLES:
 		problems.append("coverage: %d car samples" % int(counts.get("TRAIN_SAMPLES", 0)))
 	if _record:

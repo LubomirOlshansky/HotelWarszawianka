@@ -149,19 +149,19 @@ func _grades() -> void:
 	_expect(Tajny.roast_of(0.2, 0, false, 9.1) == "fine", "a good run gets the fine roast")
 	_expect(Tajny.grade_text(9.4) == "9,4 / 10", "9.4 reads \"9,4 / 10\", got \"%s\"" % Tajny.grade_text(9.4))
 	_expect(Tajny.grade_text(11.0) == "11 / 10", "11 reads \"11 / 10\"")
-	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Kuba's).
+	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Bartek's since 2026-12-10).
 	var body := ["R %d/%d %s %s", "C %d/%d %s %s"]
 	var nb := Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})
-	_expect(nb[0] == "R 2/6 Padel na Desce Kuba" and nb[1] == "C 2/6 Padel at the Deck Kuba", "CO DALEJ names chapter 2 and Kuba, got %s" % [nb])
-	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_padel": 1}, {})
-	_expect(nb[0].begins_with("R 3/6 Stanęło TESŁO Bartek"), "padel done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
+	_expect(nb[0] == "R 2/7 Stanęło TESŁO Bartek" and nb[1] == "C 2/7 The dead TESŁO Bartek", "CO DALEJ names chapter 2 and Bartek (F 2026-12-10: the heli before padel), got %s" % [nb])
+	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_tesla": 1}, {})
+	_expect(nb[0].begins_with("R 3/7 Padel na Desce Kuba"), "TESŁO done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
 	var all := {"tajny": 3}
-	for id in ["padel", "tesla", "meet", "smola", "boat"]:
+	for id in ["padel", "tesla", "chairs", "meet", "smola", "boat"]:
 		all["qdone_" + id] = 1
 	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
 	# First 10 minutes row 6: CO DALEJ's first button plays chapter 2 in one tap; QUESTS with none next.
 	var nbt := Tajny.next_button(StoryArc.next_id({"tajny": 3}, {}), ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q")
-	_expect(nbt == "GRAJ 2/6|PLAY 2/6", "CO DALEJ's button plays chapter 2, got %s" % nbt)
+	_expect(nbt == "GRAJ 2/7|PLAY 2/7", "CO DALEJ's button plays chapter 2, got %s" % nbt)
 	_expect(Tajny.next_button("", ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q") == "Q|Q", "no chapter next: the QUESTS button")
 
 

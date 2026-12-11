@@ -1266,3 +1266,315 @@ func _prazmowskich_crest(centre: float, eave: float) -> void:
 	_disc(_kp_vertex(_w(centre, v + 0.092), eave + 0.92), normal, 0.38, 10, PRAZMOWSKICH_CREST)
 	kit_pediment(centre, 0.39, eave + 1.86, 0.46, PRAZMOWSKICH_CREST,
 			PRAZMOWSKICH_TRIM, 0.34)
+
+
+# --- RESORTO · Bielańska 1 (docs/landmarks/specs/resort.md) ---------------------------------
+# Measured from daylight Street View (dYsPq2zhpNcCkwwn8F0BJw_h270, 18sFrk6nri-IN1pNtdJM6w_h292),
+# Mapillary dusk photos and 3D Tiles top/orbit views. Parody sign RESORTO on the roof pylon.
+const RESORT_WALL := Color("#cfc8ba")      # pale warm weathered concrete fascia and piers
+const RESORT_AWNING := Color("#242629")    # matte charcoal-black awnings, coping and roof sign box
+const RESORT_GLASS := Color("#3a3630")     # dark warm-tinted bar glazing
+const RESORT_LOBBY := Color("#e8b874")     # warm amber interior glow (M_PAVILION)
+const RESORT_LAMP := Color("#ffcf86")      # warm gold under-awning strip lighting (M_LAMP)
+const RESORT_SIGN := Color("#fff6e4")      # bright warm-white rooftop neon letters
+const RESORT_NNE := Vector2(-1148.8, -1108.2)
+const RESORT_ESE := Vector2(-1139.6, -1089.9)
+const RESORT_SSW := Vector2(-1152.0, -1083.7)
+const RESORT_WNW := Vector2(-1161.3, -1101.9)
+
+
+func _find_resort() -> void:
+	var ring := _outline_at(Vector2(-1151.0, -1094.0))
+	if ring.is_empty():
+		ring = kit_ccw(PackedVector2Array([RESORT_NNE, RESORT_ESE, RESORT_SSW, RESORT_WNW]))
+	_add_site("resort", [ring])
+	if not sites.is_empty() and sites[-1]["key"] == "resort":
+		sites[-1]["replaces_photo_front"] = "b3364"
+
+
+func _build_resort(_site: Dictionary) -> void:
+	var core := kit_ccw(PackedVector2Array([RESORT_NNE, RESORT_ESE, RESORT_SSW, RESORT_WNW]))
+	_g = _ground_under(core)
+	_mode = M_STONE
+	# Core pavilion shell and recessed dark bitumen roof deck (y = 4.05 m inside the parapet).
+	var deck := _g + 4.05
+	_prism(core, _g - 0.6, deck, RESORT_WALL, PAL_ROOF_DARK)
+	_collide(core)
+	_resort_folded_parapet(deck)
+	_resort_roof_detail(deck)
+	_resort_sign_pylon(deck)
+	_resort_ene_front()
+	_resort_sse_front()
+	_resort_awnings()
+	_resort_rear()
+
+
+## Watertight perimeter parapet: 3 folded-plate concrete waves on ENE, 2 on SSE (peaking at the
+## ESE corner), flat parapet on WSW/NNW, plus dark zinc coping on top and overhang soffit below.
+func _resort_folded_parapet(deck: float) -> void:
+	var y_bot := _g + 3.05
+	var coping_h := 0.07
+	var coping_col := RESORT_AWNING
+	var inner_wall := RESORT_WALL.darkened(0.08)
+	var soffit_col := RESORT_WALL.darkened(0.16)
+	# Corner offsets for outer fascia (+0.16 m on ENE/SSE, +0.08 m on WSW/NNW) and inner parapet (-0.22 m).
+	var ene_dir := (RESORT_NNE - RESORT_ESE).normalized()
+	var sse_dir := (RESORT_ESE - RESORT_SSW).normalized()
+	var out_ene := Vector2(-ene_dir.y, ene_dir.x)
+	var out_sse := Vector2(-sse_dir.y, sse_dir.x)
+	var c_core := [RESORT_ESE, RESORT_NNE, RESORT_WNW, RESORT_SSW]
+	var c_out := [
+		RESORT_ESE + out_ene * 0.16 + out_sse * 0.16,
+		RESORT_NNE + out_ene * 0.16 - out_sse * 0.08,
+		RESORT_WNW - out_ene * 0.08 - out_sse * 0.08,
+		RESORT_SSW - out_ene * 0.08 + out_sse * 0.16,
+	]
+	var c_in := [
+		RESORT_ESE - out_ene * 0.22 - out_sse * 0.22,
+		RESORT_NNE - out_ene * 0.22 + out_sse * 0.22,
+		RESORT_WNW + out_ene * 0.22 + out_sse * 0.22,
+		RESORT_SSW + out_ene * 0.22 - out_sse * 0.22,
+	]
+	# Profile samples along each edge (fraction t in [0, 1], height above _g); last point of each edge
+	# is the first point of the next, so we omit t = 1.0 until the closed loop wraps.
+	var edge_profiles := [
+		# Edge 0: ENE (ESE -> NNE, 3 folded bays + bold ESE corner peak matching map_zoom.jpg)
+		[[0.0, 5.05], [0.18, 4.18], [0.38, 4.86], [0.56, 4.18], [0.74, 4.78], [0.90, 4.20]],
+		# Edge 1: NNW (NNE -> WNW, flat rear parapet)
+		[[0.0, 4.35]],
+		# Edge 2: WSW (WNW -> SSW, flat rear parapet)
+		[[0.0, 4.35]],
+		# Edge 3: SSE (SSW -> ESE, 2 folded bays rising to ESE corner peak)
+		[[0.0, 4.35], [0.20, 4.20], [0.46, 4.82], [0.72, 4.18]],
+	]
+	var loop: Array = []  # [core_pt, outer_pt, inner_pt, top_y]
+	for e in 4:
+		var n := (e + 1) % 4
+		for s: Array in edge_profiles[e]:
+			var t: float = s[0]
+			loop.append([
+				(c_core[e] as Vector2).lerp(c_core[n], t),
+				(c_out[e] as Vector2).lerp(c_out[n], t),
+				(c_in[e] as Vector2).lerp(c_in[n], t),
+				_g + float(s[1]),
+			])
+	var count := loop.size()
+	for i in count:
+		var a: Array = loop[i]
+		var b: Array = loop[(i + 1) % count]
+		var ac: Vector2 = a[0]
+		var ao: Vector2 = a[1]
+		var ai: Vector2 = a[2]
+		var ah: float = a[3]
+		var bc: Vector2 = b[0]
+		var bo: Vector2 = b[1]
+		var bi: Vector2 = b[2]
+		var bh: float = b[3]
+		var seg := (bo - ao).normalized()
+		var n_out := Vector3(-seg.y, 0.0, seg.x)
+		var n_in := -n_out
+		# Outer folded concrete fascia face (y_bot..top).
+		_quad(Vector3(ao.x, y_bot, ao.y), Vector3(bo.x, y_bot, bo.y),
+				Vector3(bo.x, bh, bo.y), Vector3(ao.x, ah, ao.y), n_out, RESORT_WALL)
+		# Underside overhang soffit (connects outer fascia back to core wall at y_bot).
+		_quad(Vector3(ac.x, y_bot, ac.y), Vector3(bc.x, y_bot, bc.y),
+				Vector3(bo.x, y_bot, bo.y), Vector3(ao.x, y_bot, ao.y), Vector3.DOWN, soffit_col)
+		# Inner parapet face rising from roof deck to top.
+		_quad(Vector3(bi.x, deck, bi.y), Vector3(ai.x, deck, ai.y),
+				Vector3(ai.x, ah, ai.y), Vector3(bi.x, bh, bi.y), n_in, inner_wall)
+		# Dark zinc coping band (outer lip, inner lip, sloped top cap).
+		var ah2 := ah + coping_h
+		var bh2 := bh + coping_h
+		_quad(Vector3(ao.x, ah, ao.y), Vector3(bo.x, bh, bo.y),
+				Vector3(bo.x, bh2, bo.y), Vector3(ao.x, ah2, ao.y), n_out, coping_col)
+		_quad(Vector3(bi.x, bh, bi.y), Vector3(ai.x, ah, ai.y),
+				Vector3(ai.x, ah2, ai.y), Vector3(bi.x, bh2, bi.y), n_in, coping_col)
+		var slope_edge := Vector3(bo.x - ao.x, bh2 - ah2, bo.y - ao.y)
+		var across := Vector3(ai.x - ao.x, 0.0, ai.y - ao.y)
+		var n_top := across.cross(slope_edge).normalized()
+		if n_top.y < 0.0:
+			n_top = -n_top
+		_quad(Vector3(ao.x, ah2, ao.y), Vector3(bo.x, bh2, bo.y),
+				Vector3(bi.x, bh2, bi.y), Vector3(ai.x, ah2, ai.y), n_top, coping_col)
+
+
+## Roof deck detail from resort_top.png: 3x2 structural seam ribs, 4 pale HVAC/vent cowls in the NW
+## half and 1 dark central roof hatch/exhaust box in the SE half.
+func _resort_roof_detail(deck: float) -> void:
+	kit_front(RESORT_ESE, RESORT_NNE)
+	var rib_col := PAL_ROOF_DARK.darkened(0.14)
+	var panel_col := Color("#5c5e5d")
+	# Six slightly lighter weathered membrane panels framed by the 3x2 dark seam ribs.
+	for ui in 3:
+		var u0 := 0.7 + float(ui) * 6.4
+		var u1 := u0 + 5.7
+		for vi in 2:
+			var v0 := -0.7 - float(vi) * 6.5
+			var v1 := v0 - 5.7
+			if ui == 0 and vi == 0:
+				# Leave room for the ESE corner roof sign pylon.
+				_kbox(3.8, u1, v1, v0, deck, deck + 0.04, panel_col)
+				_kbox(u0, 3.8, v1, -3.7, deck, deck + 0.04, panel_col)
+			else:
+				_kbox(u0, u1, v1, v0, deck, deck + 0.04, panel_col)
+	# Longitudinal centre seam rib and two transverse folded seam ribs (split to avoid overlap).
+	_kbox(0.5, 19.9, -7.15, -6.65, deck, deck + 0.14, rib_col)
+	for u_rib: float in [6.85, 13.25]:
+		_kbox(u_rib - 0.25, u_rib + 0.25, -6.60, -0.45, deck, deck + 0.14, rib_col)
+		_kbox(u_rib - 0.25, u_rib + 0.25, -13.35, -7.20, deck, deck + 0.14, rib_col)
+	# Four pale HVAC/vent cowls in the NW half (counted from resort_top.png and resort_h000.png).
+	for cowl: Array in [
+		[15.0, -3.4, 0.58, 0.36, 0.54],
+		[18.2, -4.1, 0.48, 0.40, 0.58],
+		[16.0, -8.8, 0.54, 0.38, 0.50],
+		[14.7, -11.3, 0.46, 0.34, 0.46],
+	]:
+		var u: float = cowl[0]
+		var v: float = cowl[1]
+		var hu: float = cowl[2]
+		var hv: float = cowl[3]
+		var ch: float = cowl[4]
+		_kbox(u - hu, u + hu, v - hv, v + hv, deck + 0.04, deck + 0.04 + ch, PAL_ALUMINIUM)
+		_kbox(u - hu + 0.08, u + hu - 0.08, v - hv + 0.08, v + hv - 0.08,
+				deck + 0.04 + ch, deck + 0.09 + ch, PAL_DARK_STEEL)
+	# Central SE roof hatch / exhaust box.
+	_kbox(7.8, 9.3, -6.1, -5.0, deck + 0.04, deck + 0.38, PAL_ROOF_DARK.darkened(0.18))
+	_kbox(7.72, 9.38, -6.18, -4.92, deck + 0.38, deck + 0.44, PAL_GREY_STONE)
+
+
+## Dark charcoal rooftop corner sign pylon at ESE corner carrying the lit RESORTO neon signs.
+func _resort_sign_pylon(deck: float) -> void:
+	kit_front(RESORT_ESE, RESORT_NNE)
+	# Pedestal neck and main charcoal sign box (2.7 x 2.7 m, rising cleanly above the 5.05 m corner peak).
+	_kbox(0.95, 3.15, -3.15, -0.95, deck, deck + 0.70, RESORT_AWNING.darkened(0.08))
+	_kbox(0.70, 3.40, -3.40, -0.70, deck + 0.70, deck + 2.55, RESORT_AWNING)
+	# Hollow-rimmed square parapet top on the sign box (visible in resort_h000 / resort_h270).
+	var rim_y0 := deck + 2.55
+	var rim_y1 := deck + 2.71
+	var rim_c := RESORT_AWNING.lightened(0.06)
+	_kbox(0.70, 3.40, -0.88, -0.70, rim_y0, rim_y1, rim_c)
+	_kbox(0.70, 3.40, -3.40, -3.22, rim_y0, rim_y1, rim_c)
+	_kbox(0.70, 0.88, -3.22, -0.88, rim_y0, rim_y1, rim_c)
+	_kbox(3.22, 3.40, -3.22, -0.88, rim_y0, rim_y1, rim_c)
+	# Lit white RESORTO neon letters on both street-facing sides (map_builder pushes signs +0.40 m out).
+	_usign("RESORTO", 2.05, -0.70 - 0.36, deck + 1.34, _b, 2.35, 0.72, RESORT_SIGN)
+	_usign("RESORTO", 0.70 + 0.36, -2.05, deck + 1.34, -_a, 2.35, 0.72, RESORT_SIGN)
+
+
+## Hero ENE face (Bielańska, 20.48 m): 6 warm-lit full-height bar bays over a low kerb, dark steel
+## mullions, NW solid pier with high strip window, warm M_LAMP under-awning light strip.
+func _resort_ene_front() -> void:
+	var width := kit_front(RESORT_ESE, RESORT_NNE)
+	kit_flat(0.0)  # Profile: glass_lantern
+	kit_night("glass_lantern", 4.75)
+	# Low raised stone kerb with timber bench top under the 6 glazed bays.
+	_kbox(0.65, 16.35, 0.02, 0.48, _g, _g + 0.42, PAL_WARM_GRANITE)
+	_kbox(0.62, 16.38, 0.02, 0.52, _g + 0.42, _g + 0.49, PAL_TIMBER)
+	# Six full-height warm-lit glazed bays framed by slender dark steel mullions and transom.
+	var bays := kit_rhythm(0.75, 16.25, [1, 1, 1, 1, 1, 1])
+	var half := 1.21
+	for u: float in bays:
+		kit_lobby(u - half, u + half, 2.90, RESORT_LOBBY)
+	# Dark steel mullions between bays and at ends (clear of the lobby glass quads).
+	var mullion_us := [0.70, 3.33, 5.92, 8.50, 11.08, 13.67, 16.30]
+	for u: float in mullion_us:
+		_kbox(u - 0.06, u + 0.06, 0.01, 0.16, _g + 0.49, _g + 2.92, PAL_IRON)
+	_kbox(0.64, 16.36, 0.01, 0.18, _g + 2.92, _g + 3.04, PAL_IRON)
+	# Solid NW bay (u = 16.36..20.48) with high horizontal strip window.
+	kit_casements([18.35], [_g + 1.92], 0.92, 1.28, PAL_IRON, RESORT_GLASS, Bars.THIRDS, true)
+	kit_shade(16.45, width - 0.10, _g + 3.05, 0.20, RESORT_WALL)
+	# Warm under-awning M_LAMP strip along the ENE bar glass.
+	kit_face(0.10)
+	kit_edge_line(Vector2(0.85, _g + 2.86), Vector2(16.15, _g + 2.86), RESORT_LAMP, 0.09)
+	kit_face(0.0)
+
+
+## Hero SSE face (Senatorska / terrace forecourt, 13.86 m): 3 tall terrace bar bays, corner glazed
+## entrance with two timber steps, dark steel mullions and warm M_LAMP strip lighting.
+func _resort_sse_front() -> void:
+	var width := kit_front(RESORT_SSW, RESORT_ESE)
+	kit_flat(0.0)  # Profile: glass_lantern
+	kit_night("glass_lantern", 4.75)
+	# Low dark kickplate under the left 3 terrace bays; right bay opens to the corner entrance steps.
+	_kbox(0.60, 9.88, 0.01, 0.18, _g, _g + 0.34, PAL_IRON)
+	var bays := kit_rhythm(0.70, width - 0.65, [1.0, 1.0, 1.0, 1.15])
+	for i in bays.size():
+		var u: float = bays[i]
+		var hw := 1.38 if i < 3 else 1.56
+		kit_lobby(u - hw, u + hw, 2.90, RESORT_LOBBY)
+	# Dark steel mullions and top transom framing all four glazed bays.
+	var mullion_us := [0.65, 3.68, 6.72, 9.80, width - 0.60]
+	for u: float in mullion_us:
+		_kbox(u - 0.06, u + 0.06, 0.01, 0.16, _g + 0.34 if u < 9.85 else _g, _g + 2.92, PAL_IRON)
+	_kbox(0.59, width - 0.54, 0.01, 0.18, _g + 2.92, _g + 3.04, PAL_IRON)
+	# Two-step timber corner entrance threshold (visible at ESE corner in streetview h270).
+	_kbox(10.10, 13.10, 0.02, 0.58, _g, _g + 0.30, PAL_TIMBER)
+	_kbox(10.10, 13.10, 0.58, 1.12, _g, _g + 0.15, PAL_TIMBER.darkened(0.08))
+	# Warm under-awning M_LAMP strip across the SSE bar front.
+	kit_face(0.10)
+	kit_edge_line(Vector2(0.80, _g + 2.86), Vector2(width - 0.75, _g + 2.86), RESORT_LAMP, 0.09)
+	kit_face(0.0)
+
+
+## Continuous black sloped awnings on ENE (16.1 m x 2.0 m) and SSE (corner awning 3.6 m x 2.2 m
+## plus projecting 9.8 m x 4.6 m terrace pergola), supported on slender dark steel posts.
+func _resort_awnings() -> void:
+	# ENE sidewalk awning along Bielańska (u = 0.35..16.45).
+	kit_front(RESORT_ESE, RESORT_NNE)
+	_resort_sloped_awning(0.35, 16.45, 0.05, 2.05, _g + 2.98, _g + 2.38, 0.26, 5, false)
+	# SSE terrace pergola (u = 0.15..9.95, 4.60 m deep) and corner awning (u = 9.95..13.55, 2.20 m deep).
+	var width := kit_front(RESORT_SSW, RESORT_ESE)
+	_resort_sloped_awning(0.15, 9.95, 0.05, 4.60, _g + 2.98, _g + 2.62, 0.28, 4, true)
+	_resort_sloped_awning(9.98, width - 0.25, 0.05, 2.20, _g + 2.98, _g + 2.38, 0.26, 2, false)
+
+
+## Helper: one watertight sloped black awning slab, front valance, and `posts` dark steel legs
+## anchored to `_g`. `valance_stripe` adds the subtle pale front stripe seen on the SSE pergola.
+func _resort_sloped_awning(u0: float, u1: float, v0: float, v1: float, y_back: float, y_front: float,
+		valance_h: float, posts: int, valance_stripe: bool) -> void:
+	var thick := 0.07
+	var a0 := _w(u0, v0)
+	var a1 := _w(u1, v0)
+	var b0 := _w(u0, v1)
+	var b1 := _w(u1, v1)
+	var slope := Vector3((b0 - a0).x, y_front - y_back, (b0 - a0).y)
+	var along := Vector3((a1 - a0).x, 0.0, (a1 - a0).y)
+	var n_top := along.cross(slope).normalized()
+	if n_top.y < 0.0:
+		n_top = -n_top
+	var n_out := Vector3(_b.x, 0.0, _b.y)
+	var n_left := Vector3(-_a.x, 0.0, -_a.y)
+	var n_right := Vector3(_a.x, 0.0, _a.y)
+	var soffit := RESORT_AWNING.darkened(0.18)
+	# Top and bottom sloped canopy faces.
+	_quad(Vector3(a0.x, y_back + thick, a0.y), Vector3(a1.x, y_back + thick, a1.y),
+			Vector3(b1.x, y_front + thick, b1.y), Vector3(b0.x, y_front + thick, b0.y), n_top, RESORT_AWNING)
+	_quad(Vector3(a0.x, y_back, a0.y), Vector3(b0.x, y_front, b0.y),
+			Vector3(b1.x, y_front, b1.y), Vector3(a1.x, y_back, a1.y), -n_top, soffit)
+	# Left and right sloped edge cheeks.
+	_quad(Vector3(a0.x, y_back, a0.y), Vector3(a0.x, y_back + thick, a0.y),
+			Vector3(b0.x, y_front + thick, b0.y), Vector3(b0.x, y_front, b0.y), n_left, RESORT_AWNING)
+	_quad(Vector3(a1.x, y_back, a1.y), Vector3(b1.x, y_front, b1.y),
+			Vector3(b1.x, y_front + thick, b1.y), Vector3(a1.x, y_back + thick, a1.y), n_right, RESORT_AWNING)
+	# Front drop valance box along v = v1.
+	_kbox(u0, u1, v1 - 0.06, v1 + 0.02, y_front - valance_h, y_front + thick, RESORT_AWNING)
+	if valance_stripe:
+		_kquad(u0 + 0.35, u1 - 0.35, y_front - valance_h * 0.62, y_front - valance_h * 0.36,
+				v1 + 0.045, PAL_WHITE_STONE)
+	# Slender dark steel support posts grounded at _g.
+	for i in posts:
+		var t := 0.0 if posts <= 1 else float(i) / float(posts - 1)
+		var u := lerpf(u0 + 0.12, u1 - 0.12, t)
+		_kbox(u - 0.045, u + 0.045, v1 - 0.14, v1 - 0.05, _g, y_front, PAL_IRON)
+
+
+## Non-hero rear faces (WSW service alley and NNW tree verge): plain concrete, dark base plinth,
+## rear service door and two small unlit utility panes on WSW.
+func _resort_rear() -> void:
+	var w_wsw := kit_front(RESORT_WNW, RESORT_SSW)
+	kit_ledge(0.0, w_wsw, _g, 0.42, PAL_DARK_GRANITE, 0.04)
+	kit_door(4.2, _g + 0.02, 2.25, 0.55, PAL_IRON, PAL_DARK_DOOR)
+	kit_panes([10.0, 15.5], [_g + 1.85], 1.5, 0.90, PAL_GLASS_DARK, 0.05, false)
+	var w_nnw := kit_front(RESORT_NNE, RESORT_WNW)
+	kit_ledge(0.06, w_nnw, _g, 0.42, PAL_DARK_GRANITE, 0.04)
+

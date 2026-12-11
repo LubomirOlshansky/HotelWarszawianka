@@ -689,6 +689,25 @@ func _steps() -> void:
 	var old := FirstSteps.from_wallet({"kebab": 3, "podwozka": 1, "sloik": 2}, {"halina": 20261101})
 	_expect(old == ["kebab", "ride", "race"], "an old save ticks the kebab, the ride and the race quietly: %s" % [old])
 	_expect(FirstSteps.from_wallet({}, {}).is_empty(), "a fresh save ticks nothing")
+	_expect(FirstSteps.from_wallet({}, {}, true) == ["garage"], "a save with something bought at Mirek's ticks the garage quietly")
+	# F 2026-12-10 ("always randomly an arrow to Mirek's garage"): the "what next?" arrow is help, not
+	# a nag. A step gets it at most WHAT_NEXT_MAX times in the save, and the steps with no place never.
+	var all_left: Array[String] = FirstSteps.left({})
+	var wn := First10.what_next_ids(all_left, {})
+	_expect(wn == ["kebab", "race", "garage"], "what next: only the steps with a place: %s" % [wn])
+	var wn_seen := {First10.WHAT_NEXT_KEY + "garage": First10.WHAT_NEXT_MAX}
+	_expect(not "garage" in First10.what_next_ids(all_left, wn_seen), "what next: the garage shown WHAT_NEXT_MAX times is not pointed at again")
+	_expect(First10.WHAT_NEXT_MAX >= 1 and First10.WHAT_NEXT_MAX <= 3, "what next: a few times a step, not for good (%d)" % First10.WHAT_NEXT_MAX)
+	var only_garage: Array[String] = ["heli", "police", "garage"]
+	var shown := 0
+	var save := {}
+	for i in 20:  # twenty "what next?" moments (30 min of free driving) with only the garage left
+		var ids := First10.what_next_ids(only_garage, save)
+		if ids.is_empty():
+			break
+		save[First10.WHAT_NEXT_KEY + ids[0]] = int(save.get(First10.WHAT_NEXT_KEY + ids[0], 0)) + 1
+		shown += 1
+	_expect(shown == First10.WHAT_NEXT_MAX, "what next: with only the garage left, its arrow comes %d times, not every 90 s for good (%d)" % [First10.WHAT_NEXT_MAX, shown])
 	var intro := {"fs_ride": 130, "fs_heli": 400, "done": 20261115}
 	_expect(FirstSteps.done(intro) == ["ride", "heli"] and FirstSteps.count(intro) == 2, "the save's ticks in the list's order")
 	_expect(FirstSteps.left(intro).size() == 5 and not "ride" in FirstSteps.left(intro), "the steps left")

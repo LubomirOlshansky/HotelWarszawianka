@@ -410,6 +410,12 @@ func guide_point() -> Vector3:
 	return Vector3(p.x, 0.0 if is_nan(y) else y, p.y)
 
 
+## The leg now, for crash_scenes.gd's hazards van: {"goal": Vector2 (INF none), "left": road metres left
+## to it (-1 none)}. A leg is one goal; a new goal is a new leg.
+func leg() -> Dictionary:
+	return {"goal": _goal, "left": road_m}
+
+
 ## The guide (every frame, no search): the car's spot on the slot's route, the guide point ahead,
 ## the turn hint, on route or not; then the HUD. Off the route on show (ours) while a re-plan waits
 ## for its hysteresis, the arrow already follows the last walk from the car (`_fresh`), so it never

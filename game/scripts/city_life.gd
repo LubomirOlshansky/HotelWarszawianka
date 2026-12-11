@@ -132,6 +132,23 @@ const GANG_TALK_R := 9.0
 const GANG_GAP := 60.0
 ## KEBAB FM's host on them, at most every SC_RADIO_GAP s, once one was seen near the car.
 const SC_RADIO_GAP := 420.0
+## Fun drives lane C (F 2026-12-10): the player's car driving at a Kukuryźnik or a Pędzik courier
+## (BUMP_KMH or more, him within BUMP_LINE m of its line, ahead of its back) bumps him: he wobbles
+## WOBBLE_T s, tips over softly in FALL_T s (BUMP_ROLL on his side; a Kukuryźnik lies in the wipeout
+## shape), stays down DOWN_T s, gets up in UP_T s and shouts after the car, then rides on. The
+## clearing keeps him off the car all along: nobody is ever hurt, and a bump pays nothing (the reaction
+## is the joke, Astra's tone rule). Once per rider every BUMP_AGAIN s. +0 draw calls (their MultiMeshes).
+const BUMP_KMH := 12.0
+const BUMP_LINE := 1.5
+const WOBBLE_T := 0.6
+const FALL_T := 0.35
+const DOWN_T := 1.6
+const UP_T := 0.45
+const BUMP_T := WOBBLE_T + FALL_T + DOWN_T + UP_T + 0.3
+const BUMP_ROLL := 1.35
+const BUMP_AGAIN := 8.0
+## The walkers' dives (pedestrians.gd `dive`): checked every MOVE_TICK, a line at most every DIVE_SAY_GAP s.
+const DIVE_SAY_GAP := 15.0
 ## Movers live within NEAR_R m of the view's focus; they start SPAWN_R m from it.
 const NEAR_R := 200.0
 const SPAWN_R := Vector2(25.0, 150.0)
@@ -414,6 +431,12 @@ class Mover:
 	var boost := 0.0
 	var said := false
 	var mob := false
+	## Fun drives lane C: a bump's time left (BUMP_T), when the last began, the side he tips to, his
+	## shout said.
+	var bump := 0.0
+	var bump_t := -INF
+	var roll_side := 1.0
+	var bump_said := false
 
 
 var map: Node3D
@@ -582,6 +605,14 @@ var _gang_sig := 0
 var _gang_spots := {}
 var _gang_t := -GANG_GAP
 var _shout_t := -SHOUT_GAP
+## Fun drives lane C: riders bumped, walkers who dived, and the dives' lines (the check, the log).
+var bumps := 0
+var walker_dives := 0
+var dive_lines := 0
+## Full rewrites of every instance (_write_all): the check holds a crowd of bumps to a few.
+var full_writes := 0
+var _dive_t := 0.0
+var _dive_say_t := -DIVE_SAY_GAP
 var _enc_t := 60.0
 var _sc_radio_t := -SC_RADIO_GAP * 0.5
 var _seen_sc := false
@@ -1904,6 +1935,11 @@ func _process(dt: float) -> void:
 			var mstep := _move_t
 			_move_t = 0.0
 			_move(mstep)
+	if walkers != null:
+		_dive_t += dt
+		if _dive_t >= MOVE_TICK:
+			_dive_t = 0.0
+			_walker_dive()
 	if soak:
 		_soak_frame(dt)
 	if zajac_rig:
@@ -2778,6 +2814,19 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				continue
 		var mdt := dt + m.acc
 		m.acc = 0.0
+		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
+				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh):
+			_bump(m, car2)
+		if ped and m.bump > 0.0:
+			_bump_step(m, mdt, kd, car2, ahead, has_car)
+			if not full and slot0 + idx < (KUK_CAP if scoot else PEDZIK_CAP):
+				_put_rider(_sc_buf if scoot else _ped_buf, slot0 + idx, m, scoot)
+				if scoot:
+					_sc_box = _sc_box.expand(m.p3)
+				else:
+					_ped_box = _ped_box.expand(m.p3)
+				moved = true
+			continue
 		if scoot and m.stun > 0.0:
 			# A Kukuryźnik on the ground or on the phone: still, until the time is up or the car
 			# comes close (then he is up and off).
@@ -2827,14 +2876,10 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		if not full:
 			if scoot:
 				if slot0 + idx < KUK_CAP:
-					var sp := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
-					put_scoot(_sc_buf, slot0 + idx, sp, m.yaw, m.shirt, m.shape, m.wheelie)
-					_sc_box = _sc_box.expand(sp)
+					_sc_box = _sc_box.expand(_put_rider(_sc_buf, slot0 + idx, m, true))
 			elif ped:
 				if slot0 + idx < PEDZIK_CAP:
-					var hp := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
-					put(_ped_buf, slot0 + idx, hp, m.yaw, Vector3.ONE, Color.WHITE, 0.0)
-					_ped_box = _ped_box.expand(hp)
+					_ped_box = _ped_box.expand(_put_rider(_ped_buf, slot0 + idx, m, false))
 			elif rider:
 				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.shape)
 				_bbox = _bbox.expand(m.p3)
@@ -3039,6 +3084,7 @@ func _write_moved(car2: Vector2) -> void:
 ## the guests; and where each sits, for the steps until the next change.
 func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_full = false
+	full_writes += 1
 	_dogs_moved = false
 	_bikes_moved = false
 	_shown = _shown_now
@@ -3128,8 +3174,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		for r in list:
 			if pn >= PEDZIK_CAP:
 				break
-			var hp := r.p3 + Vector3(0.0, hop_height(r.hop), 0.0) if r.hop > 0.0 else r.p3
-			put(_ped_buf, pn, hp, r.yaw, Vector3.ONE, Color.WHITE, 0.0)
+			var hp := _put_rider(_ped_buf, pn, r, false)
 			pbox = AABB(hp, Vector3.ZERO) if pn == 0 else pbox.expand(hp)
 			pn += 1
 	for w: Array in _waiting:
@@ -4258,8 +4303,7 @@ func _write_scoots() -> void:
 		for m in list:
 			if n >= KUK_CAP:
 				break
-			var sp := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
-			put_scoot(_sc_buf, n, sp, m.yaw, m.shirt, m.shape, m.wheelie)
+			var sp := _put_rider(_sc_buf, n, m, true)
 			box = AABB(sp, Vector3.ZERO) if n == 0 else box.expand(sp)
 			n += 1
 	for g: Array in _gang:
@@ -4274,6 +4318,131 @@ func _write_scoots() -> void:
 		InstanceBuffers.send(_sc_mm.get_rid(), _sc_buf)
 		_sc_mm.custom_aabb = box.grow(1.5).expand(box.end + Vector3(0, 2.4, 0))
 	_sc_mmi.visible = n > 0
+
+
+## Fun drives lane C: whether the car at `rel` from a rider (him minus it), moving `car_v` at `kmh`,
+## is driving at him: ahead of its back, within BUMP_LINE of its line, a clearing step or two ahead.
+static func bumped(rel: Vector2, car_v: Vector2, kmh: float) -> bool:
+	var speed := car_v.length()
+	if kmh < BUMP_KMH or speed < 0.1:
+		return false
+	var fwd := car_v / speed
+	var along := rel.dot(fwd)
+	return along >= -CAR_HALF.y and along <= CAR_HALF.y + CLEAR + speed * MOVE_TICK * 2.0 \
+			and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < BUMP_LINE
+
+
+## Fun drives lane C: a bumped rider's roll `e` s into his bump (a wobble left and right, the soft
+## fall onto his side, down, back up); `down` true while he lies there.
+static func bump_roll(e: float) -> float:
+	if e < 0.0:
+		return 0.0
+	if e < WOBBLE_T:
+		return sin(e / WOBBLE_T * TAU * 2.0) * 0.25 * (1.0 - 0.5 * e / WOBBLE_T)
+	var f := e - WOBBLE_T
+	if f < FALL_T:
+		return BUMP_ROLL * smoothstep(0.0, FALL_T, f)
+	f -= FALL_T
+	if f < DOWN_T:
+		return BUMP_ROLL
+	f -= DOWN_T
+	if f < UP_T:
+		return BUMP_ROLL * (1.0 - smoothstep(0.0, UP_T, f))
+	return 0.0
+
+
+static func bump_down(e: float) -> bool:
+	return e >= WOBBLE_T + FALL_T and e < WOBBLE_T + FALL_T + DOWN_T
+
+
+## Fun drives lane C: rider m bumped by the car at `car2`: he stops where he is (out of a dodge, a
+## hop, a wheelie or an overtake) and tips away from the car's side.
+func _bump(m: Mover, car2: Vector2) -> void:
+	m.bump = BUMP_T
+	m.bump_t = t
+	m.bump_said = false
+	var dir := m.udir * m.dir
+	m.roll_side = 1.0 if (m.p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else -1.0
+	m.hop = 0.0
+	m.wheelie = false
+	if m.boost > 0.0:
+		m.v = m.boost
+		m.boost = 0.0
+	bumps += 1
+	if m.kd == SCOOT_K:
+		_seen_sc = true
+	if life_log or pedzik_log:
+		print("life: the car bumps a %s at %.0f, %.0f (%.0f km/h)" % ["Kukuryznik" if m.kd == SCOOT_K else "Pedzik courier",
+				m.p2.x, m.p2.y, _car_kmh])
+
+
+## Fun drives lane C: a bumped rider's step: still but kept clear of the car, down and up; his shout
+## as he gets up, back on his way at the end.
+func _bump_step(m: Mover, mdt: float, kd: int, car2: Vector2, ahead: Vector2, has_car: bool) -> void:
+	m.bump = maxf(0.0, m.bump - mdt)
+	var e := BUMP_T - m.bump
+	if has_car and m.p2.distance_squared_to(car2) < _reach2:
+		_clear_mover(m, kd, car2, ahead)
+	if not m.bump_said and e >= WOBBLE_T + FALL_T + DOWN_T:
+		m.bump_said = true
+		_bump_say(m)
+	if m.bump <= 0.0:
+		m.shape = m.base
+		_full = true
+
+
+func _bump_say(m: Mover) -> void:
+	if m.kd == SCOOT_K:
+		_scoot_say(m, "bump", true)
+		return
+	pedzik_lines += 1
+	if dialogue != null:
+		dialogue.say_reaction(func() -> Vector3: return m.p3 + Vector3(0, 2.2, 0), "Pędzik", "pedzik", "bump", 4.0,
+				Color("#c23a7e"), 2.2, true)
+
+
+## A Kukuryźnik (`scoot`) or a Pędzik rider m into `buf` at `i`: his hop, his wheelie, and in a bump
+## his roll (a Kukuryźnik down lies in the wipeout shape). Returns where he was put.
+func _put_rider(buf: PackedFloat32Array, i: int, m: Mover, scoot: bool) -> Vector3:
+	var at := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
+	var e := BUMP_T - m.bump if m.bump > 0.0 else -1.0
+	var down := bump_down(e)
+	if scoot:
+		put_scoot(buf, i, at, m.yaw, m.shirt, SC_GLEBA if down else m.shape, m.wheelie)
+	else:
+		put(buf, i, at, m.yaw, Vector3.ONE, Color.WHITE, 0.0)
+	var roll := 0.0 if scoot and down else bump_roll(e) * m.roll_side
+	if roll != 0.0:
+		var bas := Basis(Vector3.UP, m.yaw) * Basis(Vector3.BACK, roll)
+		var b := i * 16
+		for r in 3:
+			buf[b + r * 4] = bas.x[r]
+			buf[b + r * 4 + 1] = bas.y[r]
+			buf[b + r * 4 + 2] = bas.z[r]
+	return at
+
+
+## Fun drives lane C: the walkers in the car's way dive clear (pedestrians.gd `dive`, every MOVE_TICK
+## whether or not anyone else of city life is near); the first one's line, at most every DIVE_SAY_GAP s.
+func _walker_dive() -> void:
+	if not vehicle.is_valid() or not walkers.has_method("dive"):
+		return
+	var veh: Array = vehicle.call()
+	if veh.size() < 6 or bool(veh[2]) or veh[0] == Vector3.INF or not veh[5] is Vector3:
+		return
+	var v: Vector3 = veh[5]
+	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), CAR_HALF.x)
+	if got.is_empty():
+		return
+	walker_dives += got.size()
+	if life_log:
+		print("life: %d walker(s) dive out of the car's way at %.0f km/h" % [got.size(), float(veh[1])])
+	if t - _dive_say_t < DIVE_SAY_GAP:
+		return
+	_dive_say_t = t
+	dive_lines += 1
+	if dialogue != null:
+		dialogue.say_reaction((got[0] as Vector3) + Vector3(0, 2.0, 0), "", "walker_dive", "", 3.5, Color("#f2efe8"), 2.0)
 
 
 ## One Kukuryźnik into `buf` at `i`: put's, and a wheelie pitched up WHEELIE_PITCH on the back

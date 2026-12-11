@@ -190,6 +190,23 @@ void fragment() {
 				float ray = c - r_view.z * t;
 				float scene = linear_depth(uv, INV_PROJECTION_MATRIX);
 				if (scene < ray - 0.2 && ray - scene < step_t * 0.6 + 2.0) {
+					// A hit somewhere in the last step: halve that step three times to find where
+					// the ray really meets the surface (F's heli video, 2026-12-10). Without it the
+					// mirrored bridge's edge lands on whole steps (3 m at 10 steps), a saw-toothed
+					// band that jumps a step at a time as the view turns. Only hit pixels pay it.
+					float lo = max(t - step_t, 0.0);
+					float hi = t;
+					for (int b = 0; b < 3; b++) {
+						float mid = 0.5 * (lo + hi);
+						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
+						if (linear_depth(muv, INV_PROJECTION_MATRIX) < c - r_view.z * mid - 0.2) {
+							hi = mid;
+						} else {
+							lo = mid;
+						}
+					}
+					t = hi;
+					uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
 					// A hit: smear it a little along the ray (rough water, wet asphalt).
 					vec3 hit = texture(screen_tex, uv).rgb * 0.5
 							+ texture(screen_tex, uv - duv * step_t * 0.35).rgb * 0.25

@@ -11,6 +11,8 @@ extends SceneTree
 ## Prints `check_wet_streaks: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_wet_streaks.gd
 
+const Tiers := preload("res://scripts/tiers.gd")
+
 var _fails: PackedStringArray = []
 
 
@@ -85,11 +87,33 @@ func _run() -> void:
 					_fail("pitch %d yaw %d: mirror point %s outside the culling box" % [pitch, yaw, m])
 					break
 
+	# Max (Mac and video shots, F 2026-12-10) keeps more streaks than any phone level, and the
+	# node's buffer follows a cap above the 256 it starts with.
+	var max_cap := int(Tiers.value(Tiers.EXPERIMENTAL, "streaks", 256))
+	if max_cap <= int(Tiers.value(Tiers.ULTRA, "streaks", 256)):
+		_fail("Max's streak cap %d is not above the phone levels'" % max_cap)
+	ws.set_cap(max_cap)
+	_look(cam, 30.0, 0.0)
+	cam.size = 220.0
+	ws.update(cam, Vector3.ZERO, 1.0, 1.0)
+	if ws.shown <= 256 or ws.shown > max_cap:
+		_fail("at the widest zoom with Max's cap %d, %d cards shown" % [max_cap, ws.shown])
+	cam.size = 45.0
+
 	var sh := FileAccess.get_file_as_string("res://shaders/wet_streaks.gdshader")
 	if not sh.contains("step(surf.a, 0.0) * step(surf.r, 0.0)"):
 		_fail("wet_streaks.gdshader: the land mask (no streak on water or a deck) is gone")
 	if not sh.contains("f.xz * info.a / max(-f.y, 0.08)"):
 		_fail("wet_streaks.gdshader: the mirror formula differs from the culling box's")
+	# The dashes ride on the streak (its varying), never on world positions: the card slides with the
+	# camera, so a ground-fixed pattern pops in and out from frame to frame (2026-12-10 flicker).
+	var frag := sh.substr(sh.find("void fragment()"))
+	var dash_line := ""
+	for line in frag.split("\n"):
+		if line.contains("float dash"):
+			dash_line = line
+	if dash_line == "" or not dash_line.contains("streak.") or dash_line.contains("wpos"):
+		_fail("wet_streaks.gdshader: the dash noise must read the streak's own coordinates, not wpos")
 
 	ws.free()
 	cam.free()

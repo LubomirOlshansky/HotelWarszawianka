@@ -1740,14 +1740,14 @@ var embankment: Array[PackedVector2Array] = []
 const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
 
 
-const POW_DRUM_R := 7.8        # the glass drum's radius
+const POW_DRUM_R := 6.0        # the glass drum's radius (2026-12-10: 3D Tiles top and street photos, the saucer overhangs it ~4.6 m)
 
 
 const POW_STAGE_DEG := -5.0    # the stage's direction from the saucer's middle (degrees from +x to +z): east, the open
                                # paving towards Kruczkowskiego the game's camera sees past the saucer (south of it the viaduct hides the ground)
 
 
-const POW_STAGE_R := 13.0      # its middle from the saucer's (under the canopy's edge: the camera sees the band)
+const POW_STAGE_R := 9.4       # its middle from the saucer's (under the canopy's edge: the camera sees the band)
 
 
 const POW_STAGE_HU := 1.5      # half its depth (out) and width (across)
@@ -1759,7 +1759,7 @@ const POW_STAGE_HV := 3.6
 const POW_STAGE_H := 0.6
 
 
-const POW_CROWD_R := 18.2      # the standing audience: out to here, in a fan this wide (degrees)
+const POW_CROWD_R := 14.6      # the standing audience: out to here, in a fan this wide (degrees)
 
 
 const POW_CROWD_SPAN := 46.0
@@ -1768,14 +1768,14 @@ const POW_CROWD_SPAN := 46.0
 const POW_CROWD_MAX := 48
 
 
-const POW_CHAIR_R := 19.4      # the deck chairs' first arc behind the standing audience, between these directions
+const POW_CHAIR_R := 15.8      # the deck chairs' first arc behind the standing audience, between these directions
 
 
 const POW_CHAIR_DEG := Vector2(-20.0, 14.0)
 
 
 ## The café tables: direction (degrees), distance from the saucer's middle, chairs round it.
-const POW_TABLES := [[-36.0, 18.0, 4], [-48.0, 17.2, 3], [-60.0, 18.6, 4], [-42.0, 21.4, 2], [-54.0, 21.0, 3], [-68.0, 21.6, 2]]
+const POW_TABLES := [[-36.0, 14.4, 4], [-48.0, 13.6, 3], [-60.0, 15.0, 4], [-42.0, 17.8, 2], [-54.0, 17.4, 3], [-68.0, 18.0, 2]]
 
 
 ## The round pavilion's floor: the lowest ground under its drum (the landmark and the crowds
@@ -1907,6 +1907,28 @@ static func _barge_frame(poly: PackedVector2Array) -> Array:
 
 ## Roughly towards the river on the left bank's run past Powiśle (plan).
 const BULWAR_RIVER := Vector2(0.747, -0.665)
+## Roughly north-west along the boulevard (towards the Wisłostrada tunnel's mouth by BUW).
+const PT_NORTH_WEST := Vector2(-0.665, -0.747)
+
+
+## Pawilon Tańca's frame (the outline's box, v towards the river) with -u at the NORTH-WEST end:
+## Palomka's terrace, its sails, the café glazing and the MUZEUM letters stand at the tunnel end
+## (Cesium 3D Tiles orbits and face views, 2026-12-10; F's photo looks south-east past them to Most
+## Świętokrzyski). The builders draw them at -u, so `a` is turned to the south-east, which mirrors
+## the frame (left-handed): every face sets its own normal and `_tri` winds by it, so only the
+## lettering has to read the other way (`_build_pawilon_tanca`). Used by the site, its builder and
+## the crowd's `palomka_plan`, so the guests sit where the chairs are.
+static func pawilon_frame(poly: PackedVector2Array) -> Array:
+	var f := _barge_frame(poly)
+	if f.is_empty():
+		return f
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	if b.dot(BULWAR_RIVER) < 0.0:
+		b = -b
+	if a.dot(PT_NORTH_WEST) > 0.0:
+		a = -a
+	return [f[0], a, b, f[3], f[4]]
 
 
 ## The OSM walking flights inside the band (centrum.json `steps`, the two ends of each, measured 2026-11-19),
@@ -2238,14 +2260,11 @@ static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
 			break
 	if q.size() < 3:
 		return {}
-	var bf := _barge_frame(q)
+	var bf := pawilon_frame(q)
 	if bf.is_empty():
 		return {}
 	var a: Vector2 = bf[1]
 	var b: Vector2 = bf[2]
-	if b.dot(BULWAR_RIVER) < 0.0:
-		a = -a
-		b = -b
 	var f: Array = [bf[0], a, b]
 	var hu: float = bf[3]
 	var hv: float = bf[4]

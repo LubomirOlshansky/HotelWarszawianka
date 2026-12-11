@@ -384,7 +384,6 @@ pasta.md
 patelnia.md
 pauza_ochota.md
 pavilions.md
-pawilon_tanca.md
 pawilony.md
 pereca.md
 petyskus.md
@@ -439,7 +438,6 @@ port_majami.md
 port_praski.md
 port_wtw.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md

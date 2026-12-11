@@ -32,7 +32,7 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
 ## 2 km; Ultra's 4096 halves the texels again, 0.37 → 0.18 m); glow at night; rain streaks;
-## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0036, wet_streaks.gd; 256 when not set); the traffic's share and the most pedestrians; whether
+## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0036, wet_streaks.gd; 256 when not set, Max 512 so wide Mac and video shots keep every lamp's streak, F 2026-12-10); the traffic's share and the most pedestrians; whether
 ## things over a metre that aren't buildings or trees (map_builder.gd SMALL_CASTERS: lamps,
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
@@ -50,7 +50,7 @@ const QUALITY := [
 		"reflect": 16, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 	{"name": "Max", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
-		"reflect": 16, "traffic": 1.0, "people": 60, "small_shadows": true,
+		"reflect": 16, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
 ]

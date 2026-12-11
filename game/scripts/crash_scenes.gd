@@ -334,6 +334,31 @@ func _guide() -> Vector3:
 	return t.call("guide_point") if t != null and t.has_method("guide_point") else Vector3.INF
 
 
+## Fun drives (F 2026-12-10, lane B): on a long leg (a road route of LONG_LEG m or more still to go)
+## the first scene of that leg is the hazards van ("delivery"), placed on the route ahead by `_aim`,
+## so a long drive meets one. One per leg (a leg is one goal), never while hushed (a race, a chase,
+## the opening) because step() asks `hushed` first.
+const LONG_LEG := 800.0
+var _van_goal := Vector2.INF
+var _van_leg := Vector2.INF
+
+
+## A van is due: a goal, LONG_LEG m or more still to go, and no van yet for that goal (`used_goal`).
+static func long_leg(left: float, goal: Vector2, used_goal: Vector2) -> bool:
+	if goal == Vector2.INF or left < LONG_LEG:
+		return false
+	return used_goal == Vector2.INF or goal.distance_to(used_goal) > 1.0
+
+
+func _van_due() -> bool:
+	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	if t == null or not t.has_method("leg"):
+		return false
+	var leg: Dictionary = t.call("leg")
+	_van_leg = leg["goal"]
+	return long_leg(float(leg["left"]), _van_leg, _van_goal)
+
+
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
@@ -348,8 +373,12 @@ func step(dt: float) -> void:
 		if wait <= 0.0:
 			if hushed.is_valid() and bool(hushed.call()):
 				wait = 5.0  # a race, a chase or the guide: later
-			elif not place(at, _aim, false):
-				wait = 3.0  # nowhere fitting now: soon again
+			else:
+				var van := _van_due()
+				if not place(at, _aim, false, Vector2.INF, "delivery" if van else ""):
+					wait = 3.0  # nowhere fitting now: soon again
+				elif van:
+					_van_goal = _van_leg  # this leg has had its van
 		return
 	scene["age"] = float(scene["age"]) + dt
 	var dist := at.distance_to(scene["mid"])
@@ -915,6 +944,17 @@ func _drop(d) -> void:
 		traffic.drop_parked(d)
 
 
+## The van driver's lines (dialogue.json `hazard_driver`, tags stopped, van, night): the first is the
+## excuse for stopping, then the van's own; at night every other one is the night line.
+const HAZARD_LINES := "hazard_driver"
+
+
+static func hazard_tag(turn: int, night: bool) -> String:
+	if night and turn % 2 == 1:
+		return "night"
+	return "stopped" if turn == 0 else "van" if turn % 2 == 1 else "stopped"
+
+
 ## The next person in TURNS says a line of theirs (dialogue.json `crash_scene`).
 func _talk() -> void:
 	scene["talk"] = _rng.randf_range(TALK_GAP.x, TALK_GAP.y)
@@ -934,6 +974,9 @@ func _talk() -> void:
 	var tag: String = people_of(kind)[i][0]
 	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES}.get(kind,
 			TOW_LINES if tag == "operator" else LINES)
+	if kind == "delivery" and i == 0:
+		group = HAZARD_LINES  # the courier on his hazards (lane D's `hazard_driver`)
+		tag = hazard_tag(turn, is_night(float(hour.call()) if hour.is_valid() else 12.0))
 	var l: Array = dialogue.say_ambient(_anchor(i), "", group, tag, 3.4, _bubble(kind), 1.9, true)
 	if not l.is_empty():
 		_log("%s: %s" % [tag, l[0]])

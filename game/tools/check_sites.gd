@@ -27,6 +27,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"nordic_park": 3000,
 		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
@@ -46,9 +47,11 @@ const BUDGET := {
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
+		"wk_blocks_a": 3300, "wk_blocks_b": 4300,  # Wybrzeże blocks: measured 2766 and 3571, +20 %
 		"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
@@ -289,6 +292,7 @@ func _initialize() -> void:
 		_check_site(marks, map, key)
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
+	_check_boats(marks, data)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -308,6 +312,14 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The OSM vertex mean is in the open L. Both that mean and the LoD2 run's
+	# bounds centre must be replaced, while the white Al. 3 Maja tenement stays.
+	for at: Vector2 in [Vector2(490.93, -53.70), Vector2(482.10, -47.46)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nordic_park":
+			problems.append("nordic_park: the OSM shell or LoD2 run at %s would stay" % at)
+	for at: Vector2 in [Vector2(533.0, -57.0), Vector2(529.32, -65.40)]:
+		if marks.replaces(at):
+			problems.append("nordic_park: the neighbouring tenement at %s would be dropped" % at)
 	# LoD2 tests use the bounds centres (map_builder), including the joint in the tree court.
 	for at: Vector2 in [Vector2(-712.18, -1595.10), Vector2(-701.02, -1584.54),
 			Vector2(-679.03, -1627.47), Vector2(-669.09, -1595.60), Vector2(-657.25, -1608.06),
@@ -1952,6 +1964,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 210: the neighbouring %s site lost its outline" % entry[0])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b914"):
 		problems.append("prokuratura_praga: the replaced photo front is still registered")
+	# Bielańska 1 bar pavilion (resort): replaces OSM building 3364, keeps the 4-storey flats behind it.
+	if not marks.replaces(Vector2(-1151.0, -1094.0)) or _host_at(marks, Vector2(-1151.0, -1094.0), {}).get("key") != "resort":
+		problems.append("resort: OSM box 3364 at (-1151, -1094) is not replaced by resort")
+	if marks.replaces(Vector2(-1170.2, -1099.4)):
+		problems.append("resort: neighbouring apartment block at (-1170, -1099) would be dropped")
+	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b3364"):
+		problems.append("resort: superseded photo front pf_b3364 is still registered")
 
 	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
 	# including the arcade piers and the low cover at the court's north edge.
@@ -2422,7 +2441,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
-		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska":
+		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
@@ -2433,7 +2452,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", "jp2_wschod":
 			marks.build(rec, Rect2(), key)
-		"motel_one", "holiday_inn", "wise_point", "life_building", \
+		"nordic_park", "motel_one", "wk_blocks_a", "wk_blocks_b", "holiday_inn", "wise_point", "life_building", \
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
@@ -2851,7 +2870,7 @@ func _check_card(key: String, card: Array) -> void:
 const DRESSES_BLOCK := ["blk_25844922 torwar", "blk_2250406 dom_chlopa"]
 ## Other sites inside a landmark's outline that are one scene by design (a statue on its square, a
 ## barge in its dock, a church in its precinct), as "guest host".
-const NESTED := ["barka_kaskada kaskada", "kaskada barka_kaskada", "bulwary_bary kopernik",
+const NESTED := ["bulwary_bary kopernik",
 		"church_bazylianie church_cerkiew", "eon41 flisac", "flisac eon41", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy"]
 
@@ -2875,6 +2894,45 @@ func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 			if Geometry2D.is_point_in_polygon(c, z):
 				return s
 	return {}
+
+
+## Boats on the river (build 20 M5, 2026-12-10): River Cafe, a mapped `boat`, missed the barge list
+## and stood in the Vistula as a 14 m house. Every `boat` and `houseboat` outline and the floating
+## sauna lie in a site's zone (a barge, the houseboats), so none falls back to a building; River Cafe
+## is two hulls, and Kaskada's outline holds one vessel (the old `kaskada` site drew a second).
+func _check_boats(marks, data: Dictionary) -> void:
+	# The sectored city reads its sites from the index's `site_parts` (tools/bake_sectors.py), not
+	# from centrum.json: a boat missing there stays a building in the river on the phone (the sauna,
+	# 2026-12-10). Checked when the derived index is here (setup_map).
+	var parts := {}
+	var index_text := FileAccess.get_file_as_string("res://map/index.json")
+	var index: Variant = JSON.parse_string(index_text) if index_text != "" else null
+	if index is Dictionary:
+		for part: Dictionary in (index as Dictionary).get("site_parts", []):
+			parts[str(_centre(part["p"]))] = true
+	var n := 0
+	for bld: Dictionary in data.get("buildings", []):
+		var kind := str(bld.get("kind", ""))
+		var name := str(bld.get("name", ""))
+		if kind != "boat" and kind != "houseboat" and name != "Sauna Wisła":
+			continue
+		n += 1
+		var c := _centre(bld["p"])
+		if index is Dictionary and not parts.has(str(c)):
+			problems.append("boats: %s at %s is missing from index.json site_parts (bake_sectors.py SITE_KINDS / SITE_BUILDING_NAMES)" % [name, c])
+		var host := _host_at(marks, c, {})
+		if host.is_empty() or not marks.replaces(c):
+			problems.append("boats: %s %s at %s is no barge or houseboat (a building would stand in the river)"
+					% [kind, name if name != "" else "(unnamed)", c])
+		elif not str(host["key"]).begins_with("barka_") and host["key"] != "houseboats":
+			problems.append("boats: %s at %s sits in site %s, not a barge" % [name, c, host["key"]])
+	var cafe: Array = marks.sites.filter(func(s: Dictionary) -> bool: return s["key"] == "barka_rzeczna")
+	if cafe.size() != 1 or (cafe[0] as Dictionary).get("frames", []).size() != 2:
+		problems.append("boats: River Cafe should be one site with two hulls")
+	for s: Dictionary in marks.sites:
+		if s["key"] == "kaskada":
+			problems.append("boats: the old kaskada vessel is back over barka_kaskada")
+	print("boats: %d outlines on the water, each a barge or a houseboat" % n)
 
 
 ## Two models of one building (z-fighting walls, two roofs): a street block, a house's photo fronts or
