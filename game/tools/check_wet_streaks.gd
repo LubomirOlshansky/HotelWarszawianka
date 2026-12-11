@@ -188,6 +188,14 @@ func _check_elevated_camera(cam: Camera3D) -> void:
 	ws.update(cam, focus, 1.0, 1.0)
 	if ws.feet.size() != 1 or ws.feet[0].z != -520.0:
 		_fail("elevated camera: climbing without changing zoom left the ground selection stale")
+	# A near-flat pitch: the ground point (and the culling box round it) stays within GROUND_AHEAD.
+	_look(cam, 0.1, 0.0)
+	focus = Vector3(0.0, 2.0, 0.0)
+	cam.position = focus + cam.basis.z * 352.0
+	ws.update(cam, focus, 1.0, 1.0)
+	var mid := ws.custom_aabb.get_center()
+	if Vector2(mid.x - focus.x, mid.z - focus.z).length() > WetStreaks.GROUND_AHEAD + 1.0:
+		_fail("flat pitch: the selection centre went %.0f m ahead of the focus" % Vector2(mid.x, mid.z).length())
 	ws.free()
 	sector.free()
 

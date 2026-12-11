@@ -123,6 +123,10 @@ func _move(size: float) -> float:
 	return maxf(MOVE, size * 0.1)
 
 
+## How far ahead of the focus the view's ground centre may sit (`_rebuild`).
+const GROUND_AHEAD := 600.0
+
+
 ## The `cap` lamps nearest the view's centre, inside the view's reach plus the farthest a lamp's
 ## streak lands from its foot. Sectors whose lamps all lie out of reach are skipped whole; the rest
 ## go into one packed key list (distance², sector slot, lamp), sorted natively only when there are
@@ -138,6 +142,12 @@ func _rebuild(cam: Camera3D, focus: Vector3, fwd: Vector3, size: float, margin: 
 	# The centre ray reaches street level well ahead of an elevated focus.
 	var origin := cam.get_camera_transform().origin
 	var ground := origin - fwd * (origin.y / fwd.y) if origin.y >= 0.0 and fwd.y < -0.001 else focus
+	# A near-flat pitch would put that point kilometres away and stretch the reach and the culling box
+	# with it (audit #1512): it stays within GROUND_AHEAD of the focus (the heli at 300 m needs ~520 m).
+	var ahead := Vector2(ground.x - focus.x, ground.z - focus.z)
+	if ahead.length() > GROUND_AHEAD:
+		ahead = ahead.normalized() * GROUND_AHEAD
+		ground = Vector3(focus.x + ahead.x, 0.0, focus.z + ahead.y)
 	var c := Vector2(ground.x, ground.z)
 	var recs: Array[PackedFloat32Array] = []
 	var keys := PackedInt64Array()
