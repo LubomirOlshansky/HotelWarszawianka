@@ -39,19 +39,21 @@ const FLUSH := 0.16
 const AWNING_OUT := 1.3
 const BLADE_OUT := 0.9
 
-## The generic styles (shops the map knows by type but with no chain). Polish word on the fascia;
+## The generic styles (shops the map knows by type but with no chain). No striped awnings: F
+## 2026-12-11, "that is a Spanish thing, not Warsaw"; a Warsaw shop has a lit sign box (kaseton)
+## over its glass, a blade sign, and a garden of plain parasols only at a café. Polish word on the fascia;
 ## the English gloss is for the sheet only (warsaw-tone: signs are Polish only, UPPERCASE).
 const STYLES := {
 	"piekarnia": {"word": "PIEKARNIA", "en": "bakery", "frame": "#5a3b26", "fascia": "#f2e3c4", "ink": "#7a3f1d",
-			"glass": "#f3d39a", "awning": ["#8a2f24", "#f1e4cc"], "display": "bread", "night": "closed"},
+			"glass": "#f3d39a", "awning": [], "display": "bread", "night": "closed"},
 	"kwiaty": {"word": "KWIATY", "en": "flowers", "frame": "#2f4a33", "fascia": "#2f4a33", "ink": "#f6f1e3",
-			"glass": "#e9efd8", "awning": ["#3f6a45", "#efe9d6"], "display": "flowers", "night": "closed"},
+			"glass": "#e9efd8", "awning": [], "display": "flowers", "night": "closed"},
 	"apteka": {"word": "APTEKA", "en": "pharmacy", "frame": "#e9ece8", "fascia": "#f7f8f5", "ink": "#1f7a4a",
 			"glass": "#e6f2ee", "awning": [], "display": "", "blade": "cross", "night": "open"},
 	"kawiarnia": {"word": "KAWIARNIA", "en": "café", "frame": "#22262b", "fascia": "#22262b", "ink": "#f0c76a",
-			"glass": "#f0cf96", "awning": ["#24324a", "#e9e2cf"], "display": "board", "terrace": true, "night": "open"},
+			"glass": "#f0cf96", "awning": [], "display": "board", "terrace": true, "night": "open"},
 	"sklep": {"word": "SKLEP", "en": "shop", "frame": "#3a3d42", "fascia": "#d9d4c7", "ink": "#2b2e33",
-			"glass": "#c9d3d9", "awning": ["#6b6f75", "#dcd8cc"], "display": "news", "night": "open"},
+			"glass": "#c9d3d9", "awning": [], "display": "news", "night": "open"},
 }
 
 
@@ -75,6 +77,12 @@ static func add_front(st: SurfaceTool, xf: Transform3D, style: String, w: float,
 	var dress := bool(fit.get("dress", false))
 	var piers := bool(fit.get("piers", false))
 	var built: Array[String] = []
+	# `top`: how high the host's own ground-floor glass goes (tools/front_walls.gd). The sign, the
+	# awning and the blades hang there, not at GLASS_TOP: MDM's shop glass is 5.5 m tall (F 2026-12-11,
+	# "the awning sits in the middle of the windows").
+	var sxf := xf
+	if fit.has("top"):
+		sxf = xf * Transform3D(Basis.IDENTITY, Vector3(0.0, float(fit["top"]) - GLASS_TOP, 0.0))
 	var door_u := (w * 0.5 - 0.9) * (-1.0 if corner > 0 else 1.0) if w > 3.6 else 0.0
 	if not dress and not piers:
 		_surround(st, xf, w, frame)
@@ -85,21 +93,21 @@ static func add_front(st: SurfaceTool, xf: Transform3D, style: String, w: float,
 		built.append_array(["surround", "glazing", "door"])
 	if piers:
 		for u in [-w * 0.5, w * 0.5]:
-			_blade(st, xf, u, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+			_blade(st, sxf, u, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
 		built.append("pier blades")
 		arcade = true
 		corner = 0
 	else:
-		_fascia(st, xf, w, Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+		_fascia(st, sxf, w, Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
 		built.append("fascia")
 	var awning: Array = s["awning"]
 	if not awning.is_empty() and not arcade and not flush and room >= AWNING_OUT:
-		_awning(st, xf, w, Color(awning[0]), Color(awning[1]))
+		_awning(st, sxf, w, Color(awning[0]), Color(awning[1]))
 		built.append("awning")
 	if (s.has("blade") or corner != 0) and not piers:
 		var bu := (w * 0.5 - 0.35) * (1.0 if corner >= 0 else -1.0)
 		if not flush and room >= BLADE_OUT:
-			_blade(st, xf, bu, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+			_blade(st, sxf, bu, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
 			built.append("blade")
 	var disp := str(s["display"])
 	if disp != "" and not flush and room >= 1.0:
@@ -157,13 +165,16 @@ static func _door(st: SurfaceTool, xf: Transform3D, u: float, frame: Color, glas
 	_b(st, xf, Vector3(u, 0.05, 0.28), Vector3(1.4, 0.1, 0.5), Color("#9d9a92"))
 
 
-## The fascia board over the glazing and its word, as big as fits (pixel-font letters, lit).
+## The sign box over the glazing and its word, as big as fits (pixel-font letters, lit).
 static func _fascia(st: SurfaceTool, xf: Transform3D, w: float, col: Color, ink: Color, word: String, part := LIT_SIGN) -> void:
-	_b(st, xf, Vector3(0, FASCIA_Y + FASCIA_H * 0.5, 0.09), Vector3(w, FASCIA_H, 0.14), col)
+	# a kaseton: a box 0.22 m deep with a dark rim, its face lit from inside when the shop is open
+	_b(st, xf, Vector3(0, FASCIA_Y + FASCIA_H * 0.5, 0.11), Vector3(w, FASCIA_H, 0.2), col.darkened(0.55))
+	_b(st, xf, Vector3(0, FASCIA_Y + FASCIA_H * 0.5, 0.215), Vector3(w - 0.1, FASCIA_H - 0.1, 0.02), col,
+		LIT_WINDOW if part == LIT_SIGN else FIXED)
 	var px := minf(FASCIA_H * 0.62 / 7.0, (w - 0.6) / float(PixelFont.width(word)))
 	var tw := PixelFont.width(word) * px
 	var top := FASCIA_Y + FASCIA_H * 0.5 + 3.5 * px + PixelFont.BODY * px
-	var origin := xf * Vector3(-tw * 0.5, top, 0.17)
+	var origin := xf * Vector3(-tw * 0.5, top, 0.235)
 	PixelFont.add_quads(st, word, origin, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, part)
 
 

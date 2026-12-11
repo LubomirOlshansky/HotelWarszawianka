@@ -12,11 +12,16 @@ extends SceneTree
 ## (nothing drawn within REACH behind the outline). Writes walls.json next to slots.json.
 ##   godot --headless --path game --script res://tools/front_walls.gd -- --slots=PATH [--out=PATH]
 
-const HEIGHTS := [0.9, 1.7, 2.6, 3.6, 5.2]
+var HEIGHTS := [0.9, 1.7, 2.6, 3.6, 5.2]   ## --heights=a,b,... for a vertical scan (the summary reads the 2nd and 5th)
 const STEP := 0.5
 const OUT := 5.0      ## the rays start this far in front of the outline (less where the pavement is narrower)
 const REACH := 9.0    ## and look this far behind it
 const CELL := 4.0
+## Glass in building.gdshader's codes (facade_kit.gd): M_PAVILION lit glass, M_GLASS curtain wall,
+## M_PANE a modelled block's pane. The host's ground-floor glass is what a front must line up with.
+const GLASS_CODES := [8, 12, 15]
+const BAY_STEP := 0.05   ## the bay scan along the wall at walking height
+const BAY_REACH := 1.5   ## and this far past each end, so a bay cut by the spot's end is whole
 const SECTOR := 512.0
 
 var _pos := PackedVector3Array()
@@ -34,6 +39,8 @@ func _initialize() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--slots="):
 			slots_path = a.trim_prefix("--slots=")
+		elif a.begins_with("--heights="):
+			HEIGHTS = Array(a.trim_prefix("--heights=").split(",")).map(func(v: String) -> float: return float(v))
 		elif a.begins_with("--out="):
 			out_path = a.trim_prefix("--out=")
 	var slots: Variant = JSON.parse_string(FileAccess.get_file_as_string(slots_path))
@@ -236,7 +243,81 @@ func _probe(s: Dictionary) -> Dictionary:
 		profile[str(h)] = row
 	var r := _summarise(s, us, profile)
 	r["ground"] = snappedf(gy, 0.01)
+	if r.walk != null:
+		r.merge(_ground_floor(at, n, t, length, out, gy, tris, float(r.walk)))
 	return r
+
+
+## The first drawn hit of a level ray from the street at (u along the wall, h over the ground):
+## [offset from the outline, code] or [] when nothing is within reach.
+func _hit(at: Vector2, n: Vector2, t: Vector2, out: float, gy: float, tris: PackedInt32Array, u: float, h: float) -> Array:
+	var p := at + t * u + n * out
+	var o := Vector3(p.x, gy + h, p.y)
+	var dir := Vector3(-n.x, 0.0, -n.y)
+	var best := INF
+	var code := -1
+	for ti: int in tris:
+		var hit: Variant = Geometry3D.ray_intersects_triangle(o, dir, _pos[ti * 3], _pos[ti * 3 + 1], _pos[ti * 3 + 2])
+		if hit != null:
+			var dist := o.distance_to(hit)
+			if dist < best:
+				best = dist
+				code = int(_code[ti])
+	return [out - best, code] if best <= out + REACH else []
+
+
+## The host's ground floor, read from what it draws: the glass bays at walking height (runs of
+## glass codes along the wall within 0.4 m of the drawn wall, u from the spot's middle) and how high
+## that glass goes (its top and sill, the median over the bays' middles). A front then spans whole
+## bays and hangs its sign and awning at the glass top, not at a fixed 3 m.
+func _ground_floor(at: Vector2, n: Vector2, t: Vector2, length: float, out: float, gy: float, tris: PackedInt32Array, walk: float) -> Dictionary:
+	var near := PackedInt32Array()
+	for ti: int in tris:
+		var y0 := minf(_pos[ti * 3].y, minf(_pos[ti * 3 + 1].y, _pos[ti * 3 + 2].y))
+		var y1 := maxf(_pos[ti * 3].y, maxf(_pos[ti * 3 + 1].y, _pos[ti * 3 + 2].y))
+		if y1 >= gy + 0.2 and y0 <= gy + 9.0:
+			near.append(ti)
+	var bays := []
+	var run_start := INF
+	var u := -length * 0.5 - BAY_REACH
+	var last_glass := -INF
+	while u <= length * 0.5 + BAY_REACH:
+		var h := _hit(at, n, t, out, gy, near, u, 1.7)
+		var glass := not h.is_empty() and GLASS_CODES.has(h[1]) and absf(float(h[0]) - walk) < 0.4
+		if glass:
+			if run_start == INF:
+				run_start = u
+			last_glass = u
+		elif run_start != INF:
+			bays.append([snappedf(run_start, 0.01), snappedf(last_glass, 0.01)])
+			run_start = INF
+		u += BAY_STEP
+	if run_start != INF:
+		bays.append([snappedf(run_start, 0.01), snappedf(last_glass, 0.01)])
+	bays = bays.filter(func(b: Array) -> bool: return float(b[1]) - float(b[0]) >= 0.5)
+	var tops: Array[float] = []
+	var sills: Array[float] = []
+	for b: Array in bays:
+		var mid := (float(b[0]) + float(b[1])) * 0.5
+		var top := 1.7
+		while top < 8.5:
+			var h := _hit(at, n, t, out, gy, near, mid, top + 0.1)
+			if h.is_empty() or not GLASS_CODES.has(h[1]) or absf(float(h[0]) - walk) > 0.4:
+				break
+			top += 0.1
+		tops.append(top)
+		var sill := 1.7
+		while sill > 0.1:
+			var h := _hit(at, n, t, out, gy, near, mid, sill - 0.1)
+			if h.is_empty() or not GLASS_CODES.has(h[1]) or absf(float(h[0]) - walk) > 0.4:
+				break
+			sill -= 0.1
+		sills.append(sill)
+	tops.sort()
+	sills.sort()
+	return {"bays": bays,
+		"glass_top": snappedf(tops[tops.size() / 2], 0.05) if not tops.is_empty() else null,
+		"sill": snappedf(sills[sills.size() / 2], 0.05) if not sills.is_empty() else null}
 
 
 func _summarise(s: Dictionary, us: Array, profile: Dictionary) -> Dictionary:

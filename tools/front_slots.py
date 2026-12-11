@@ -17,7 +17,9 @@
     --study-slots writes the study's fronts as spots for front_walls.gd, which shoots level rays at
                   the built city and finds where the DRAWN ground floor stands (the map outline is
                   1-3 m off it at MDM and Nowowiejska); --drawn writes that back into each front as
-                  "drawn": {kind, walk, upper} (m proud of the outline at 1.7 m and 5.2 m up).
+                  "drawn": {kind, walk, upper} (m proud of the outline at 1.7 m and 5.2 m up),
+                  glass_top and sill (how high the host's ground-floor glass goes) and bays
+                  (window groups along the wall, m from the spot's middle along the probe's t).
 
     python3 -I tools/front_slots.py --check=game/data/front_study.json [--variant=v1] [--walls=WALLS]
 
@@ -86,6 +88,17 @@ def study_slots(path, out_dir):
     print("front_slots: %d study fronts -> %s" % (len(spots), out_dir / "slots.json"))
 
 
+def merge_bays(bays, gap=0.3):
+    """Window groups: glass runs split only by a mullion (< gap m) are one bay; piers stay between."""
+    out = []
+    for a, b in sorted(bays):
+        if out and a - out[-1][1] < gap:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return out
+
+
 def merge_drawn(walls_path, path):
     """Writes each front's drawn wall (front_walls.gd's walls.json, rows in file order) into the study."""
     rows = json.load(open(walls_path))["spots"]
@@ -94,7 +107,8 @@ def merge_drawn(walls_path, path):
     if len(rows) != len(data["fronts"]):
         sys.exit("front_slots: %s has %d rows, the study %d fronts" % (walls_path, len(rows), len(data["fronts"])))
     for f, r in zip(data["fronts"], rows):
-        f["drawn"] = {"kind": r["kind"], "walk": r["walk"], "upper": r["upper"]}
+        f["drawn"] = {"kind": r["kind"], "walk": r["walk"], "upper": r["upper"],
+                      "glass_top": r.get("glass_top"), "sill": r.get("sill"), "bays": merge_bays(r.get("bays") or [])}
     Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print("front_slots: drawn walls written into %s (%s)" % (path, ", ".join(
         "%s %s %+.2f" % (f["spot"], f["drawn"]["kind"], f["drawn"]["walk"] or 0.0) for f in data["fronts"])))
@@ -109,7 +123,7 @@ def check(path, variant, walls_path=None):
     every = json.load(open(path))["fronts"]
     fresh = json.load(open(walls_path))["spots"] if walls_path else None
     fronts = [(i, f) for i, f in enumerate(every) if variant in f.get("v", [variant])]
-    snap = variant == "v2"
+    snap = variant in ("v2", "v3")
     bad = 0
     spans = []
     for i, f in fronts:
