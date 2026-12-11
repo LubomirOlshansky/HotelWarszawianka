@@ -128,6 +128,13 @@ func set_target(xz: Vector2, colour: Color) -> void:
 		put(ACTIVE_TARGET, Layer.TARGET, xz, colour, 0, "target")
 
 
+## Where main.gd `_put_target` puts the active target's pin: none (INF) while the main line's
+## star stands for it, except in quest focus, where the minimap hides the star (RULES MAIN) and the
+## pin must show the destination (the first guided delivery, Codex review of the one offer PR 4).
+static func target_pin(xz: Vector2, star_stands: bool, focus: bool) -> Vector2:
+	return Vector2.INF if star_stands and not (focus and not shows(Layer.MAIN, View.MINIMAP, Context.QUEST)) else xz
+
+
 ## Where the active target is (INF: none).
 func target() -> Vector2:
 	return where(ACTIVE_TARGET)

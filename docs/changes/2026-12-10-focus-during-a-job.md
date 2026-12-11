@@ -6,3 +6,4 @@
 
 ## Roadmap
 - added: "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 4 of 6)
+- fixed (Codex review of PR 4): the first guided delivery's destination vanished from the minimap in focus (the star stood for it and focus hid the star); MapMarkers `target_pin` keeps the pin in focus, check_map_markers guards it

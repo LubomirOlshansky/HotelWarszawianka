@@ -6249,7 +6249,7 @@ func _put_target(xz: Vector2, colour: Color, main: bool) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and _main_live()
-	hud.markers.set_target(Vector2.INF if main else xz, colour)
+	hud.markers.set_target(hud.markers.target_pin(xz, main, hud.quest_focus), colour)
 	_main_target = xz if main else Vector2.INF
 
 

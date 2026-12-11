@@ -114,6 +114,15 @@ func _registry() -> void:
 	_expect(not m.has("garage:workshop") and m.where("garage:workshop") == Vector2.INF and m.marks_of(L.SERVICE)["at"].is_empty(), "remove")
 	m.remove("garage:never")
 	_expect(m.marks_of(L.JOB)["at"].size() == 1, "removing a mark that isn't there changes nothing")
+	# The pin while the main line's star stands for the target (MapMarkers `target_pin`): none in
+	# free drive, but in quest focus the minimap hides the star, so the pin shows the destination.
+	var dest := Vector2(5, 6)
+	_expect(MapMarkers.target_pin(dest, true, false) == Vector2.INF, "target_pin: the star stands for it in free drive")
+	_expect(MapMarkers.target_pin(dest, false, false) == dest and MapMarkers.target_pin(dest, false, true) == dest, "target_pin: an ordinary target always pinned")
+	var seen := MapMarkers.target_pin(dest, true, true) != Vector2.INF or MapMarkers.shows(L.MAIN, MapMarkers.View.MINIMAP, MapMarkers.Context.QUEST)
+	_expect(seen, "focus: the minimap shows the destination (its pin, or the star)")
+	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("markers.target_pin(xz, main, hud.quest_focus)"):
+		_expect(false, "main.gd `_put_target` no longer asks MapMarkers.target_pin (the destination vanishes in focus)")
 	# The active target (main.gd `_put_target`) is put every frame: only a change is a write, and a
 	# put drops only its own layer's view.
 	var w0 := m.version
