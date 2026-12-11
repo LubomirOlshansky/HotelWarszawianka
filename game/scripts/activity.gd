@@ -106,7 +106,8 @@ var request_up: Callable = func() -> bool: return false
 ## Another activity's run holds the rescue calls now (its `rescue_calls` is HOLD or RESTART): the director
 ## sets this too; the rescue line's countdown stands still while it is true (missions.gd).
 var calls_held: Callable = func() -> bool: return false
-## Another activity's call waits on the context button now (`pill_call`: the rescue line's WEZWANIE):
+## Another activity's call rings now (`pill_call`: the rescue line's, in the call card since the one
+## offer slot):
 ## the director sets this too; the trend job's calls wait.
 var call_waiting: Callable = func() -> bool: return false
 ## The rescue line (another activity with `pill_call`) has its card or run up: the director sets this
@@ -246,10 +247,9 @@ var cards_hold := true
 ## RESTART; TD-3, F 2026-11-15).
 enum RescueCalls { GO_ON, HOLD, RESTART }
 var rescue_calls := RescueCalls.GO_ON
-## The call rings on the HUD's context button and waits there until it is pressed, not as the
-## phone's call card (`_show_ring`; with `card_life` INF it has no time limit): the rescue line's
-## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`) and the trend
-## job's calls wait (`call_waiting`).
+## The rescue line (its own call card and ticking, missions.gd). Since the one offer slot (F 2026-12-10)
+## its call rings in the call card for `card_life` like every call; while it rings nothing else of the
+## kit phones (the director's `_rings_in_slot`) and the trend job's calls wait (`call_waiting`).
 var pill_call := false
 
 var phase := Phase.IDLE
@@ -744,6 +744,20 @@ func _offer() -> void:
 			str(title[1]), str(body[1]), false, str(c.get("face", "")))
 	hud.cue("offer")
 	_own_card()
+
+
+## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
+## ring is set aside into the phone's inbox, as a call nobody answered (`rang_out`), not lost and not
+## left ringing under the other's card (Codex review 2026-12-10). The director calls it (`_rang`).
+func set_aside() -> void:
+	if phase != Phase.RING:
+		return
+	_hide_own_card()
+	_call_said("rang_out")
+	_declined()
+	_refused(true)
+	_end(call_cool * 0.5)
+	_log("call set aside (another taken)")
 
 
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.

@@ -291,7 +291,7 @@ class PlayJobs extends Node:
 						continue
 					return {"centre": centre, "side": sd, "heading": dir if sd == right else -dir, "edge": e, "s": s, "spot": p}
 		return {}
-	func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable, _aim := 0.0) -> Dictionary:
+	func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable, _aim := 0.0, _reached_only := false, _discover := true) -> Dictionary:
 		picks.append([lo, hi, rng.seed])
 		if hi == 600.0:
 			from_e = e

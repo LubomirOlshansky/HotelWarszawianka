@@ -505,6 +505,7 @@ SITE_AREAS = [
     (1025.0, -2032.0, 1135.0, -1962.0),     # Bazar Różyckiego's stalls (landmarks.gd BAZAR_BOX, unnamed retail outlines)
     (1305.0, -2455.0, 1506.0, -2280.0),     # Koneser's historic works (praga.gd, north-east graft)
     (-2365.0, -5.0, -2295.0, 100.0),        # Unique Tower's two unnamed outlines (wola.gd UNIQUE_NORTH_AT, UNIQUE_SOUTH_AT)
+    (-1164.0, -1111.0, -1137.0, -1081.0),   # Bielańska 1 bar pavilion (niecala.gd _find_resort, unnamed retail outline 3364)
 ]
 
 
