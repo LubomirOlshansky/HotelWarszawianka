@@ -1408,8 +1408,9 @@ void fragment() {
 	// Boar-reel snow test (promo only): roofs, ledges, cornices and statue tops white in world
 	// patches; a pitched roof keeps it (Old Town roofs are about 50 degrees), a wall never.
 	float s_up = smoothstep(0.3, 0.55, normalize(world_n).y);
-	float s_patch = value_noise(world_pos.xz * 0.6) * 0.6 + value_noise(world_pos.xz * 2.3 + 5.1) * 0.4;
-	float s_on = step(0.001, snow_cover) * s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.2);
+	float s_patch = value_noise(world_pos.xz * 0.22) * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
+	float s_on = step(0.001, snow_cover) * s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
+	s_on *= 1.0 - 0.7 * step(col.r * 1.3 + 0.02, col.g);  // a spruce keeps its green under a dusting
 	col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.95;

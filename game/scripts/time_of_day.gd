@@ -144,6 +144,12 @@ var _wake_len := 0.0
 var _blend_len := BLEND
 var _lit := false
 var _rain := 0.0
+## --overcast=K (boar reel snow test, promo only, F 11 Dec): a grey snow sky, 0..1. Flattens the low
+## December sun's pink: sun greyed and weak, soft shadows, cool ambient, grey sky, the warm tone off.
+static var overcast := 0.0
+## --season=winter (boar reel snow test, promo only): summer café gardens, hedges' rows and the tree crowd
+## stay away. A static, so the landmark build (a worker thread) reads it safely.
+static var winter := false
 var _live_wait := 0.0
 var _started_ms := Time.get_ticks_msec()
 ## Loop MW-5: when the current look was set (the fixed looks' clock runs on from there).
@@ -737,6 +743,17 @@ func _apply(look: Dictionary) -> void:
 	post.set_shader_parameter("g_lift", look["g_lift"])
 	post.set_shader_parameter("g_vibrance", look["g_vibrance"])
 	post.set_shader_parameter("g_shoulder", look["g_shoulder"])
+	if overcast > 0.0:
+		var k := overcast
+		sun.light_color = sun.light_color.lerp(Color("#dfe2e6"), k)
+		sun.light_energy *= 1.0 - 0.7 * k
+		sun.shadow_opacity *= 1.0 - 0.75 * k
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("#b9c0ca"), k)
+		env.ambient_light_energy *= 1.0 + 0.5 * k
+		env.background_color = env.background_color.lerp(Color("#9aa1aa"), k)
+		post.set_shader_parameter("tone_amount", float(look["tone_amount"]) * (1.0 - 0.85 * k))
+		post.set_shader_parameter("sky_top", _linear3((look["sky_top"] as Color).lerp(Color("#8f969f"), k)))
+		post.set_shader_parameter("sky_bottom", _linear3((look["sky_bottom"] as Color).lerp(Color("#b3b8be"), k)))
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:

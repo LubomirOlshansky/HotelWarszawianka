@@ -1,4 +1,5 @@
 extends "res://scripts/landmarks/shared.gd"
+const _TOD := preload("res://scripts/time_of_day.gd")  # boar-reel snow test: _TOD.winter
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the Old Town and the Royal
 ## Route's north end: the Castle and Plac Zamkowy, the Rynek, the Barbican, the hotels, Krakowskie
 ## Przedmieście, Plac Bankowy, Plac Teatralny, Plac Krasińskich. Moved as it was from the one big
@@ -183,7 +184,7 @@ func _build_rynek(site: Dictionary) -> void:
 			_cap(piece, top + 0.025, RYNEK_PATH)
 	# The café gardens: the umbrellas on their lines, a colour to each run, a low fence on the
 	# square's side of each run with a gap at the run's start (the garden's way in).
-	var u := RYNEK_UMBRELLAS
+	var u := RYNEK_UMBRELLAS if not _winter() else []
 	var run := 0
 	var last_side := -1
 	for k in range(0, u.size(), 4):
@@ -285,7 +286,7 @@ func _build_zamkowy(_site: Dictionary) -> void:
 	# The cars stop at the plaza's edge (as they do at the real steps).
 	_collide(_zamkowy_ring(0.0, r, ZAMKOWY_FROM, ZAMKOWY_TO))
 	# The cafe gardens: cream umbrellas with a red one now and then, four chairs to a table.
-	var u := ZAMKOWY_SETS
+	var u := ZAMKOWY_SETS if not _winter() else []
 	var canopy: Array[Color] = [Color("#efe8d6"), Color("#f3efe6"), Color("#efe8d6"), Color("#8c2f36"), Color("#f0eadb")]
 	for k in range(0, u.size(), 3):
 		var p := Vector2(u[k], u[k + 1])
@@ -482,7 +483,9 @@ func _zamkowy_garland(c: Vector2, y: float, r: float) -> void:
 ## red crest and big glass-leaf wings that stands by the tree this Christmas, on a round stage behind a
 ## railing): chunky beams for the body, a beak, a crest, two flat wings with a white LED edge. All
 ## M_LAMP, so it glows warm gold at night. It looks west to the square.
-const ZAMKOWY_BASILISK := Vector2(-692.5, -1503.0)
+## Moved for the snow reel (F 11 Dec: "move it left, where it stands in life"): north of the tree,
+## between it and the oak, by the castle front (the 2026 reels show the gold figure left of the tree).
+const ZAMKOWY_BASILISK := Vector2(-690.0, -1538.0)
 const ZAMKOWY_GOLD := Color(1.0, 0.72, 0.28)
 const ZAMKOWY_AMBER := Color(0.95, 0.5, 0.14)
 const ZAMKOWY_CREST := Color(0.9, 0.22, 0.08)
@@ -10802,6 +10805,8 @@ func _pzn_cafe_faces(ring: PackedVector2Array, house: Dictionary, index: int) ->
 
 
 func _pzn_terrace() -> void:
+	if _winter():
+		return
 	var ring := PackedVector2Array(PZN_FLAT[0]["ring"])
 	var width := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
 	for i in 8:
@@ -10810,3 +10815,9 @@ func _pzn_terrace() -> void:
 		var at := _w(along, depth)
 		var canvas := Color("#e8dfc9") if i % 3 != 0 else Color("#d4c8ad")
 		_barge_umbrella(along, depth, map.terrain_height(at.x, at.y), 1.47, canvas)
+
+
+## Boar-reel snow test (promo only, F 11 Dec): no summer café gardens under snow (--season=winter).
+## Built into the landmark meshes, so it shows on the runtime path (render without --prebuilt).
+func _winter() -> bool:
+	return _TOD.winter
