@@ -1011,7 +1011,7 @@ func _pwt_arcade(hu: float, hv: float, g: float, d: float) -> void:
 		for side: float in [-1.0, 1.0]:
 			_lbox(u, side * (hv + 0.14), 0.28, 0.14, d + 0.4, h - 0.55, PT_SHADE, M_STONE)
 	_lbox(0.0, 0.0, hu + 0.08, hv + 0.08, d + 2.85, d + 3.05, PT_SHADE, M_STONE)
-	_collide_span(_rect(0.0, 0.0, hu + 0.4, hv + 0.4), g - 1.0, d + 6.0)
+	_krt_collide(hu + 0.4, hv + 0.4, g - 1.0, d + 6.0)  # open through the passage like the mesh
 
 
 ## The wing down the escarpment along the station's cutting (+u south, away from the deck): a
