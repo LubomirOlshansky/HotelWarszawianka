@@ -25,6 +25,8 @@ extends SceneTree
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
 ##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
 ##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
+##   HALL    Warszawa Ochota's hall deck not at the street's level beside it (build 20 M2: it stood
+##           on the cutting's floor), whatever the baseline.
 ## Prints totals per kind and the worst spots (with x,z for shots); --csv=PATH writes every
 ## finding. The gate (Astra's critique of the plan: a city-wide total lets a new break at one
 ## station hide behind a fix at another) is per 50 m cell and kind against
@@ -37,6 +39,7 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Trains := preload("res://scripts/trains.gd")
+const Railway := preload("res://scripts/landmarks/railway.gd")
 const INDEX_JSON := "res://map/index.json"
 const INDEX_SCENE := "res://map/index.res"
 
@@ -69,6 +72,9 @@ var area_sunk := {}
 var hid_cells := {}
 ## Gantry beams through a roof (build 20 M2): each one fails, whatever the baseline.
 var beams: Array[Vector2] = []
+## Station halls on a deck over the cutting standing on the rails (build 20 M2, F 2026-12-10:
+## Warszawa Ochota's floor came out at the cutting's floor, 6 m under the street).
+var halls: Array[String] = []
 
 
 func _initialize() -> void:
@@ -101,6 +107,7 @@ func _initialize() -> void:
 		seen[key] = true
 		total += _walk(map, pts, int(r.get("dk", -1)), ri)
 	_masts(map)
+	_station_halls(map)
 	_layers(map)
 	_map = map
 	_t0 = t0
@@ -173,6 +180,32 @@ func _in_tunnel(p: Vector2) -> bool:
 		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
 			return true
 	return false
+
+
+## Warszawa Ochota's hall (railway.gd och_hall_frame, och_deck_levels) on the real terrain: +u
+## must point to the street (the ground OCH_PROBE m out on that side at least 3 m over the
+## cutting's floor under the hall) and the deck must be the street's level, not the floor's.
+func _station_halls(map: MapBuilder) -> void:
+	var ground := map.terrain_height
+	for l: Dictionary in map.data.get("landmarks", []):
+		if str(l.get("name", "")) != Railway.OCH_OSM:
+			continue
+		var q := PackedVector2Array()
+		var f: Array = l["p"]
+		for i in range(0, f.size() - 1, 2):
+			q.append(Vector2(f[i], f[i + 1]))
+		var fr := Railway.och_hall_frame(q, ground)
+		var lv := Railway.och_deck_levels(fr, ground)
+		var o: Vector2 = fr[0]
+		var out: Vector2 = o + (fr[1] as Vector2) * (float(fr[3]) + Railway.OCH_PROBE)
+		var street: float = ground.call(out.x, out.y)
+		print("  HALL    %s: deck %.1f m, street %.1f m, cutting floor %.1f m" % [Railway.OCH_OSM, lv.x, street, lv.y])
+		if street - lv.y < 3.0:
+			halls.append("HALL: %s's +u side (%.0f,%.0f) is no street over the cutting (%.1f m vs floor %.1f m)" % [Railway.OCH_OSM, out.x, out.y, street, lv.y])
+		if absf(lv.x - street) > 0.8:
+			halls.append("HALL: %s's deck at %.1f m, the street beside it at %.1f m (the hall stands in the cutting)" % [Railway.OCH_OSM, lv.x, street])
+		return
+	halls.append("HALL: no %s landmark outline in the map" % Railway.OCH_OSM)
 
 
 ## The builder's own mast and gantry feet (map_builder.catenary_plan): each tested against the
@@ -464,6 +497,7 @@ func _gate() -> int:
 		problems.append("coverage: %d tracks, %.1f km" % [_seen, _total / 1000.0])
 	for hit: Vector2 in beams:
 		problems.append("MAST: a gantry's beam runs through a roof at %.0f,%.0f (map_builder beam_hit)" % [hit.x, hit.y])
+	problems.append_array(halls)
 	if int(counts.get("MAST_ALL", 0)) < MIN_FEET:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
 	if int(counts.get("PHASE", 0)) > PHASE_LOOPS:

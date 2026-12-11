@@ -77,6 +77,8 @@ var wet := 0.0
 var density := 1.0
 ## The rain mist's strength (--fog=, 0 off; proof of concept, F 2026-12-10).
 var fog := 1.0
+## The quality tier allows the mist (Tiers "mist": off at Low, whose weak GPUs pay most per pixel).
+var mist := true
 var tod: Node
 var post: ShaderMaterial
 ## Showers: true when random showers are scheduled (Changeable, in a normal launch or --showers=on).
@@ -363,7 +365,7 @@ func _apply(force := false) -> void:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
 		post.set_shader_parameter("rain", pow(amount, 0.8) * density)
 		# mist with the rain, a drizzle already misty (a shower's long tail looks its foggiest)
-		post.set_shader_parameter("fog", fog * smoothstep(0.03, 0.3, amount))
+		post.set_shader_parameter("fog", (fog if mist else 0.0) * smoothstep(0.03, 0.3, amount))
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
 

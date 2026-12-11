@@ -83,6 +83,34 @@ var _jump := PackedFloat32Array()
 var _jump_to := PackedFloat32Array()
 const JUMP_T := 0.45
 const JUMP_H := 0.32
+## Fun drives lane C (F 2026-12-10): the player's car coming at a walker (DIVE_KMH or more, inside
+## its half width + DIVE_PAD of the car's line, DIVE_LOOK s ahead, on its level) makes him dive clear:
+## a DIVE_T s leap DIVE_H high, pitched forward DIVE_PITCH, to DIVE_CLEAR past the car's side (onto
+## the verge, up to DIVE_VERGE past the footway's edge), LIE_T s down, GETUP_T s to get up, then he
+## walks on and drifts back onto his footway. Nobody is ever hit and the dive pays nothing: the
+## reaction is the joke (Astra's tone rule). Same MultiMesh: +0 draw calls.
+const DIVE_KMH := 12.0
+const DIVE_LOOK := 1.0
+const DIVE_PAD := 0.8
+const DIVE_CLEAR := 1.1
+const DIVE_VERGE := 0.9
+const DIVE_LEVEL := 2.5
+const DIVE_T := 0.5
+const DIVE_H := 0.45
+const DIVE_PITCH := 1.3
+const LIE_T := 0.8
+const GETUP_T := 0.45
+const DIVE_ALL := DIVE_T + LIE_T + GETUP_T
+## A walker off his footway after a dive walks back onto it at this many m/s sideways.
+const DRIFT_BACK := 0.5
+## Fun drives lane C: a walker's dive (time left of DIVE_ALL), where it starts and lands (along his
+## footway and across it), and the way he faces while it lasts.
+var _dive := PackedFloat32Array()
+var _dive_s := PackedVector2Array()
+var _dive_o := PackedVector2Array()
+var _dive_yaw := PackedFloat32Array()
+## Dives so far (the check, the log).
+var dives := 0
 var _phase := PackedFloat32Array()
 var _alive := PackedByteArray()
 var _pos := PackedVector3Array()
@@ -238,6 +266,11 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_off.resize(MAX)
 	_jump.resize(MAX)
 	_jump_to.resize(MAX)
+	_dive.resize(MAX)
+	_dive.fill(0.0)
+	_dive_s.resize(MAX)
+	_dive_o.resize(MAX)
+	_dive_yaw.resize(MAX)
 	_phase.resize(MAX)
 	_alive.resize(MAX)
 	_alive.fill(0)
@@ -542,7 +575,7 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 	var n := 0
 	var side := Vector2(-dir.y, dir.x)
 	for k in MAX:
-		if _alive[k] == 0 or _jump[k] > 0.0:
+		if _alive[k] == 0 or _jump[k] > 0.0 or _dive[k] > 0.0:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
 		var d := q - at
@@ -561,6 +594,109 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 			_dir[k] = -_dir[k]
 		n += 1
 	return n
+
+
+## Fun drives lane C: the player's car at `car` (its middle) moving `vel` (m/s on the ground), `half_w`
+## m to each side of its line: every walker in its way over the next DIVE_LOOK s dives clear (see
+## DIVE_KMH). Returns where the new divers were (city_life.gd says a line for the first).
+func dive(car: Vector3, vel: Vector2, half_w := 0.9) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var speed := vel.length()
+	if speed * 3.6 < DIVE_KMH or _alive.size() < MAX:
+		return out
+	var fwd := vel / speed
+	var side := Vector2(-fwd.y, fwd.x)
+	var c := Vector2(car.x, car.z)
+	var reach := speed * DIVE_LOOK + 2.5
+	for k in MAX:
+		if _alive[k] == 0 or _dive[k] > 0.0:
+			continue
+		var p := _pos[k]
+		if absf(p.y - car.y) > DIVE_LEVEL:
+			continue  # on a bridge over the car or down in an underpass
+		var d := Vector2(p.x, p.z) - c
+		var along := d.dot(fwd)
+		var lat := d.dot(side)
+		if in_the_way(along, lat, reach, half_w):
+			_dive_from(k, side, lat, half_w)
+			out.append(p)
+	return out
+
+
+## Fun drives lane C: a walker `along` m ahead of the car's middle and `lat` m off its line is in its
+## way (`reach` m ahead at most, a little behind its middle too: its back half).
+static func in_the_way(along: float, lat: float, reach: float, half_w: float) -> bool:
+	return along >= -2.0 and along <= reach and absf(lat) <= half_w + DIVE_PAD
+
+
+## Fun drives lane C: the dive pose's forward pitch `e` s into it (up, down, back up).
+static func dive_pitch(e: float) -> float:
+	if e < 0.0 or e >= DIVE_ALL:
+		return 0.0
+	if e < DIVE_T:
+		return DIVE_PITCH * smoothstep(0.0, DIVE_T * 0.6, e)
+	if e < DIVE_T + LIE_T:
+		return DIVE_PITCH
+	return DIVE_PITCH * (1.0 - smoothstep(DIVE_T + LIE_T, DIVE_ALL, e))
+
+
+## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
+## the car's side: the side he is on, unless the other gets him clearly further (a footway's end, a
+## narrow one). The leap's way is split along and across his footway, the landing kept on it or its
+## verge.
+func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
+	var i := _path[k]
+	var s := _s[k]
+	var t := (_at(i, minf(s + 0.5, _len[i])) - _at(i, maxf(s - 0.5, 0.0))).normalized()
+	var n := Vector2(-t.y, t.x)
+	var edge := _width[i] * 0.5 + DIVE_VERGE
+	var here := _at(i, s, _off[k])
+	var best := -INF
+	var to_s := s
+	var to_o := _off[k]
+	for sgn: float in ([1.0, -1.0] if lat >= 0.0 else [-1.0, 1.0]):
+		var e := side * sgn * (half_w + DIVE_CLEAR - lat * sgn)
+		var ts := clampf(s + e.dot(t), _lo[i], _hi[i])
+		var to := clampf(_off[k] + e.dot(n), -edge, edge)
+		var clear := absf(lat + (_at(i, ts, to) - here).dot(side))
+		if clear > best + 0.25:
+			best = clear
+			to_s = ts
+			to_o = to
+	var way := _at(i, to_s, to_o) - here
+	_dive[k] = DIVE_ALL
+	_dive_s[k] = Vector2(s, to_s)
+	_dive_o[k] = Vector2(_off[k], to_o)
+	_dive_yaw[k] = atan2(-way.x, -way.y) if way.length_squared() > 0.0001 else 0.0
+	_jump[k] = 0.0
+	dives += 1
+
+
+## Fun drives lane C: walker n's dive, `dt` s on: the leap (eased out, a hop), down, up; his
+## instance pitched forward round his feet.
+func _dive_walk(n: int, dt: float) -> void:
+	var left := maxf(0.0, _dive[n] - dt)
+	_dive[n] = left
+	var e := DIVE_ALL - left
+	var u := clampf(e / DIVE_T, 0.0, 1.0)
+	var ease := 1.0 - (1.0 - u) * (1.0 - u)
+	var i := _path[n]
+	var s := lerpf(_dive_s[n].x, _dive_s[n].y, ease)
+	_s[n] = s
+	_off[n] = lerpf(_dive_o[n].x, _dive_o[n].y, ease)
+	var q := _at(i, s, _off[n])
+	var pitch := dive_pitch(e)
+	var y := _height(i, s, q) + (sin(PI * u) * DIVE_H if u < 1.0 else 0.0) + 0.1 * pitch / DIVE_PITCH
+	_pos[n] = Vector3(q.x, y, q.y)
+	var bas := Basis(Vector3.UP, _dive_yaw[n]) * Basis(Vector3.RIGHT, -pitch)
+	var b := n * 16
+	for r in 3:
+		_buf[b + r * 4] = bas.x[r]
+		_buf[b + r * 4 + 1] = bas.y[r]
+		_buf[b + r * 4 + 2] = bas.z[r]
+	_buf[b + 3] = q.x
+	_buf[b + 7] = y
+	_buf[b + 11] = q.y
 
 
 func _process(dt: float) -> void:
@@ -766,6 +902,7 @@ func _spawn_on(i: int, s: float, centre: Vector2, right: Vector2, ahead: Vector2
 	_speed[n] = _rng.randf_range(1.0, 1.6)
 	_off[n] = off
 	_jump[n] = 0.0
+	_dive[n] = 0.0
 	_phase[n] = _rng.randf() * TAU
 	_pos[n] = Vector3(q.x, y, q.y)
 	var shirt := Color(SHIRTS[_rng.randi() % SHIRTS.size()])
@@ -794,6 +931,9 @@ func _kill(n: int) -> void:
 
 
 func _walk(n: int, dt: float) -> void:
+	if _dive[n] > 0.0:
+		_dive_walk(n, dt)
+		return
 	var i := _path[n]
 	var s := _s[n] + _dir[n] * _speed[n] * dt
 	if _deck[i] == PORTAL and s > _len[i] and _rng.randf() < PORTAL_IN:
@@ -820,6 +960,9 @@ func _walk(n: int, dt: float) -> void:
 		_jump[n] = jt
 		_off[n] = move_toward(_off[n], _jump_to[n], dt * 4.0)
 		hop = sin(PI * (1.0 - jt / JUMP_T)) * JUMP_H
+	elif absf(_off[n]) > _width[i] * 0.45:
+		# Back onto the footway after a dive onto its verge.
+		_off[n] = move_toward(_off[n], signf(_off[n]) * _width[i] * 0.45, dt * DRIFT_BACK)
 	var q := _at(i, s, _off[n])
 	_phase[n] += dt * 9.0
 	var y := _height(i, s, q) + absf(sin(_phase[n])) * 0.05 + hop

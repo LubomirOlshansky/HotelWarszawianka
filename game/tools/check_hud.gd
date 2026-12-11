@@ -124,6 +124,32 @@ func _check_quiet_driving() -> void:
 	hud.ambient_toast("b", "b")
 	if hud._toast.text != "a":
 		problems.append("G16: a second ambient toast within 20 s showed while driving")
+	# F's screenshot (10 Dec): the radio caption, the race prompt and the police panel at once. While
+	# the prompt or a person's panel is up the host waits and a radio caption is dropped; a station the
+	# player picked still shows; fast, the host waits.
+	hud.messages.driven = hud.messages.NEW_PLAYER_S
+	hud.speech = b
+	hud.set_speed(0)
+	if hud.host_wait():
+		problems.append("text: the host waits with nothing up at a standstill")
+	hud.set_speed(90)
+	if not hud.host_wait():
+		problems.append("text: the host does not wait at 90 km/h")
+	hud.set_speed(0)
+	hud.show_challenge("RACE · PANI HALINA", Color.GOLD)
+	if not hud.host_wait() or not hud.text_busy():
+		problems.append("text: the host does not wait while the race prompt is up")
+	hud.ticker("87,3 KEBAB FM:  Test.", Color.WHITE, "")
+	if hud._wants.get(hud._ticker, false):
+		problems.append("text: a radio caption showed over the race prompt")
+	hud.radio_touched()
+	hud.ticker("87,3 KEBAB FM", Color.WHITE, "")
+	if not hud._wants.get(hud._ticker, false):
+		problems.append("text: the station the player picked did not show over the prompt")
+	hud.hide_challenge()
+	b.say(Vector3.ZERO, "Policja", "Stój!", "Stop!", 3.5, Color.WHITE, 2.6, Chatter.POLICE)
+	if b.panel_busy() and not hud.text_busy():
+		problems.append("text: a person's panel is up but text_busy is false")
 	hud.queue_free()
 	b.queue_free()
 
@@ -665,6 +691,30 @@ func _check_screen(screen: Vector2i) -> int:
 			print("  %s: %d buttons, panel %s" % [where, buttons.size(), _pts(card, pt)])
 		count += 1
 	panel.close()
+	# The GRA page (four weather choices on one row since 2026-12-10) never sets the panel's width, in
+	# either language: another page is at least as wide, so the row costs no shrink anywhere.
+	var lang_was := Lang.code
+	var state := {"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
+			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 3, "time": 0}
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		hud.settings_panel.rebuild(state)
+		hud.open_settings(state)
+		await process_frame
+		var pages: Array[Control] = hud.settings_panel._pages
+		var w0: Control = hud.settings_panel._groups["weather"][0]
+		var game_w := 0.0
+		var widest := 0.0
+		for page: Control in pages:
+			if page.is_ancestor_of(w0):
+				game_w = page.get_combined_minimum_size().x
+			else:
+				widest = maxf(widest, page.get_combined_minimum_size().x)
+		if game_w > widest + 0.5:
+			problems.append("%s settings (%s): the GRA page sets the panel's width (%.0f pt over the widest other %.0f pt)" % [tag, lang, game_w / pt, widest / pt])
+		hud.settings_panel.close()
+	Lang.set_code(lang_was)
+	hud.settings_panel.rebuild(state)
 	hud.set_left_handed(false)
 	Access.text_scale = 1.0
 	hud.apply_text_scale()
@@ -1429,6 +1479,11 @@ func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 	hud.panel_rects()
 	var safe: Rect2 = hud.safe_rect()
 	var box: Control = hud.get("_ticker")
+	# F 2026-12-10: one fixed slot. Alone on the screen the caption sits in the right-hand column
+	# (its right edge on the safe area's), not bottom left or in the middle.
+	if box.visible and absf(box.position.x + box.size.x - (safe.end.x - hud.EDGE * hud.pt)) > 2.0:
+		problems.append("%s: the ticker is not in the right-hand slot (right edge %.0f, want %.0f)" % [
+				tag, box.position.x + box.size.x, safe.end.x - hud.EDGE * hud.pt])
 	for k in 11:
 		hud.call("_slide_ticker", k / 10.0)
 		if box.visible and box.position.x < safe.position.x - 0.5:

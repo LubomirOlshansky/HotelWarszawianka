@@ -114,6 +114,21 @@ const PALM_REACH := [40.0, 55.0, 70.0]
 const PALM_CLEAR := 25.0
 ## The Palm's own area: stopping within this of it (on its island) arrives as well as the kerb ring.
 const PALM_AREA_R := ARRIVE_R
+## The race back's own road (fun-drives sprint lane A, F 2026-12-10: the drive to the Palm and the
+## race back were the same 1.5 km of Aleje Jerozolimskie twice). The race may go through one
+## checkpoint, HOME_VIA, a junction on Plac Trzech Krzyży: south down Nowy Świat round the church,
+## Bracka, Nowogrodzka and Marszałkowska, and only the last stretch on the Aleje. `way_home` takes it
+## when its road is at most HOME_LONGER times the direct one and repeats fewer metres of the drive
+## there (a road point within REPEAT_R m of the outbound road counts as repeated); otherwise the race
+## is the direct one, as before. Both cars drive the same course (RaceSession legs: the checkpoint,
+## then the finish), shortcuts inside each leg stay open, and the player's checkpoint counts within
+## VIA_R m of it (both sides of the church's island).
+const HOME_VIA := Vector2(-203.8, 498.1)
+const HOME_LONGER := 1.4
+const REPEAT_R := 30.0
+const VIA_R := 22.0
+## The spacing of the road points `way_home` compares (m).
+const ROAD_STEP := 10.0
 const PORSZA_SIZE := Vector3(1.85, 1.3, 4.4)
 ## The race back's start (F 2026-11-26): both cars side by side on the Palm's kerb, 3, 2, 1, START!
 ## (COUNT_S s; the Porsza held still, the player's car held on the brake until the start).
@@ -244,6 +259,12 @@ var _racer: RaceSession.Racer
 var _race_dist := PackedFloat32Array()
 ## The race's finish: the middle of its circle (`race_finish`), and the shortcuts (loaded once).
 var _race_goal := Vector3.ZERO
+## The race back's checkpoint (`way_home`): its graph node (-1: the direct race), its ground point,
+## and whether the player has driven through it.
+var _via := -1
+var _via_at := Vector3.INF
+var _via_passed := false
+var _planner: RacePlanner
 var _cuts: RaceCuts
 var _race_t := 0.0
 ## The countdown before the race back (COUNT_S down to 0, then the start); 0 while racing.
@@ -845,13 +866,16 @@ func _to_palm(resumed: bool) -> void:
 
 ## The meeting's kerb near the Palm: among the streets round the roundabout with free pavement,
 ## one of two lanes or more (the grid side by side; a one-lane kerb only when no street has two),
-## and of those the one nearest the Palm and shortest back to Kemal's by road (the race back
-## starts there: the kerb east of the roundabout faces away from Kemal's, 5.2 km round).
+## and of those the one nearest the Palm and shortest by road to the race's first leg (Kemal's, or
+## the checkpoint of `way_home`: the race back starts there; the kerb east of the roundabout faces
+## away from Kemal's, 5.2 km round).
 func _find_palm_kerb() -> Dictionary:
 	var shop := _kerb_at(SITE)
 	var dist := PackedFloat32Array()
 	if not shop.is_empty():
-		dist = graph.distances_to(graph.e_b[int(shop["edge"])])
+		_pick_way_home(shop)
+		# The race's first leg: to the checkpoint when it goes through one, so the grid faces it.
+		dist = graph.distances_to(_via if _via >= 0 else graph.e_b[int(shop["edge"])])
 	var best := {}
 	var best_key := INF
 	for reach: float in PALM_REACH:
@@ -875,7 +899,7 @@ func _find_palm_kerb() -> Dictionary:
 				best["lanes"] = graph.e_lanes[g[0]]
 	if not best.is_empty():
 		var r: Vector3 = best["ring"]
-		_log("the Palm's kerb %.0f m from the Palm, %d lanes, %.0f m back to Kemal's by road" % [
+		_log("the Palm's kerb %.0f m from the Palm, %d lanes, %.0f m by road to the race's first leg" % [
 				Vector2(r.x, r.z).distance_to(PALM), best["lanes"], best["road"]])
 	return best
 
@@ -891,6 +915,95 @@ func _grid_edge(k: Dictionary) -> Array:
 	if rev >= 0 and graph.direction(e, s).dot(h) < 0.0:
 		return [rev, graph.e_len[e] - s]
 	return [e, s]
+
+
+## The race back's road for this run (`way_home`), from the shop's kerb `shop`: `_via` and `_via_at`.
+func _pick_way_home(shop: Dictionary) -> void:
+	_via = -1
+	_via_at = Vector3.ZERO  # picked: the direct race unless the checkpoint wins below
+	var e := int(shop["edge"])
+	var r: Vector3 = shop["ring"]
+	var at := race_finish(graph, Vector2(r.x, r.z), e, float(shop["s"]))
+	var way := way_home(graph, _route_planner(), e, float(shop["s"]), at)
+	if bool(way["via"]):
+		_via = int(way["node"])
+		var p: Vector2 = graph.node_pos[_via]
+		_via_at = Vector3(p.x, graph.height(graph.node_out[_via][0], 0.0) if not graph.node_out[_via].is_empty() else r.y, p.y)
+	_log("the way home: %s (direct %.0f m, %.0f repeated; through the checkpoint %.0f m, %.0f repeated)" % [
+			"the checkpoint" if _via >= 0 else "direct", way["direct"], way["direct_rep"], way["through"], way["through_rep"]])
+
+
+func _route_planner() -> RacePlanner:
+	if _planner == null:
+		_planner = RacePlanner.new(graph)
+	return _planner
+
+
+## Lane A's choice of the race back's road (see HOME_VIA), from the map alone: the drive to the
+## Palm (from Kemal's kerb, edge `shop_e` at `shop_s`, to the Palm's junction), the direct race back
+## from that junction to the finish circle at `finish` (RacePlanner `ends`: either carriageway level
+## with the shop), and the race through HOME_VIA's junction. {via, node, direct, through,
+## direct_rep, through_rep}: the metres of each road back and of each that runs within REPEAT_R m
+## of the drive there; `via` when the checkpoint's road is at most HOME_LONGER times the direct one
+## and repeats less.
+static func way_home(g: LaneGraph, planner: RacePlanner, shop_e: int, shop_s: float, finish: Vector2) -> Dictionary:
+	var out := {"via": false, "node": -1, "direct": 0.0, "through": 0.0, "direct_rep": 0.0, "through_rep": 0.0}
+	var home: int = g.e_b[shop_e]
+	var palm := g.nearest_node(PALM)
+	var via := g.nearest_node(HOME_VIA)
+	if palm < 0 or via < 0 or via == palm or g.node_pos[via].distance_to(HOME_VIA) > VIA_R:
+		return out
+	var ends := planner.ends(home, finish, RaceSession.FINISH_RADIUS)
+	var to_home := g.distances_to(home, INF, false, planner.links(home, ends))
+	var to_palm := g.distances_to(palm, INF, false)
+	var to_via := g.distances_to(via, INF, false)
+	if to_home[palm] == INF or to_via[palm] == INF or to_home[via] == INF or to_palm[g.e_b[shop_e]] == INF:
+		return out
+	var there := road_points(g, to_palm, g.e_b[shop_e])
+	var direct := road_points(g, to_home, palm)
+	var through := road_points(g, to_via, palm)
+	through.append_array(road_points(g, to_home, via))
+	out["direct"] = to_home[palm]
+	out["through"] = to_via[palm] + to_home[via]
+	out["direct_rep"] = repeated(direct, there)
+	out["through_rep"] = repeated(through, there)
+	out["node"] = via
+	out["via"] = float(out["through"]) <= float(out["direct"]) * HOME_LONGER and float(out["through_rep"]) < float(out["direct_rep"])
+	return out
+
+
+## The shortest road from node `n` to the target of `dist` (distances_to), a point every ROAD_STEP m.
+static func road_points(g: LaneGraph, dist: PackedFloat32Array, n: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var guard := 0
+	while dist[n] > 0.5 and guard < 4000:
+		guard += 1
+		var next := -1
+		var best := INF
+		for f in g.node_out[n]:
+			var v: float = g.e_len[f] + dist[g.e_b[f]]
+			if v < best:
+				best = v
+				next = f
+		if next < 0 or best > dist[n] + 0.5:
+			break  # the rest is a link into the finish (RacePlanner `links`), metres along one road
+		var s := 0.0
+		while s < g.e_len[next]:
+			pts.append(g.point_at(next, s))
+			s += ROAD_STEP
+		n = g.e_b[next]
+	return pts
+
+
+## The metres of road `path` (points ROAD_STEP m apart) within REPEAT_R m of road `ref`.
+static func repeated(path: PackedVector2Array, ref: PackedVector2Array) -> float:
+	var m := 0.0
+	for p in path:
+		for q in ref:
+			if p.distance_squared_to(q) < REPEAT_R * REPEAT_R:
+				m += ROAD_STEP
+				break
+	return m
 
 
 ## Kebabulo's Porsza parked a car's length ahead of the ring, nose along the kerb.
@@ -1090,6 +1203,9 @@ func _start_race() -> void:
 	var node: int = graph.e_b[int(_shop_kerb["edge"])]
 	var at := race_finish(graph, Vector2(kerb.x, kerb.z), int(_shop_kerb["edge"]), float(_shop_kerb["s"]))
 	_race_goal = Vector3(at.x, kerb.y, at.y)
+	if _via < 0 and _via_at == Vector3.INF:
+		_pick_way_home(_shop_kerb)
+	_via_passed = _via < 0
 	var g := _grid_edge(_palm_kerb)
 	var e: int = g[0]
 	var lane: int = maxi(graph.e_lanes[e] - 1, 0)
@@ -1105,14 +1221,14 @@ func _start_race() -> void:
 		_cuts = RaceCuts.new()
 		_cuts.load_cuts(graph)
 	_race = RaceSession.new()
-	_race.setup(graph, traffic, RacePlanner.new(graph), _cuts)
-	_race.course(PackedInt32Array([node]), at, RaceSession.FINISH_RADIUS)
+	_race.setup(graph, traffic, _route_planner(), _cuts)
+	_race.course(PackedInt32Array([_via, node]) if _via >= 0 else PackedInt32Array([node]), at, RaceSession.FINISH_RADIUS)
 	var pc := 0
 	if "top_mult" in car and "accel_mult" in car:
 		pc = Ladder.car_class(float(car.top_mult), float(car.accel_mult))
 	_racer = add_kebabulo(_race, _porsza_d, pc, _rng.randi())
 	_race.prepare()
-	_race_dist = _race.distances(_racer, 0)
+	_race_dist = _race.distances(_racer, _race.legs.size() - 1)
 	_race_t = 0.0
 	_rank_t = 0.0
 	_count = COUNT_S
@@ -1123,7 +1239,10 @@ func _start_race() -> void:
 	if bubbles != null:
 		bubbles.clear()  # the grid: no passer-by or talking palm over the countdown
 		bubbles.tag(_porsza, w("kebabulo")[0], COLOUR, PORSZA_SIZE.y + 0.9)
-	set_target(at, false, Vector3.INF, RaceSession.FINISH_RADIUS)  # the finish's own circle, across both carriageways
+	if _via_passed:
+		set_target(at, false, Vector3.INF, RaceSession.FINISH_RADIUS)  # the finish's own circle, across both carriageways
+	else:
+		set_target(Vector2(_via_at.x, _via_at.z), false, Vector3.INF, VIA_R - 6.0)  # the checkpoint first
 	_beat("grid")
 	_log("the grid at the Palm, race to Kemal: %.0f m by road" % _player_left())
 
@@ -1225,8 +1344,20 @@ func hold_car(c: Node) -> void:
 ## The player's metres to the finish, as the race session counts Kebabulo's (the roads through the
 ## finish's circle end where they enter it).
 func _player_left() -> float:
-	var p := Vector2(car.global_position.x, car.global_position.z)
-	return RaceSession.remaining_from(graph, _race_dist, p, _race_goal, _race.ends)
+	return left_by_road(graph, _race, _racer, Vector2(car.global_position.x, car.global_position.z), _race_goal, _via_at, _via_passed)
+
+
+## The metres by road from ground point `p` to the finish at `goal` of race `race`, as Kebabulo's
+## (`racer`) are counted: through the checkpoint at `via_at` first while it is not `passed` (the
+## first leg's road, then the rest of the course after it), else straight to the finish. The race's
+## places, the HUD's metres and check_kebabulo_race.gd all count this way.
+static func left_by_road(g: LaneGraph, race: RaceSession, racer: RaceSession.Racer, p: Vector2, goal: Vector3, via_at: Vector3, passed: bool) -> float:
+	var last := race.legs.size() - 1
+	if passed or last == 0:
+		return RaceSession.remaining_from(g, race.distances(racer, last), p, goal, race.ends)
+	if racer.after.size() != race.legs.size():
+		race.prepare()
+	return RaceSession.remaining_from(g, race.distances(racer, 0), p, via_at) + racer.after[0]
 
 
 func _race_tick(dt: float, at: Vector3) -> void:
@@ -1243,14 +1374,22 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	if _rank_t <= 0.0:
 		_rank_t = 0.2
 		_race.rank(_player_left())
-	var goal := _race_goal
+	if not _via_passed and Vector2(at.x - _via_at.x, at.z - _via_at.z).length() < VIA_R and absf(at.y - _via_at.y) < 6.0:
+		_via_passed = true
+		hud.cue("checkpoint")
+		Access.buzz(40, 0.5)
+		var vl := w("via_done")
+		hud.toast(vl[0], vl[1], Messages.QUEST_LINE)
+		set_target(Vector2(_race_goal.x, _race_goal.z), false, Vector3.INF, RaceSession.FINISH_RADIUS)
+		_beat("via")
+	var goal := _race_goal if _via_passed else _via_at
 	var left := _player_left()
 	var place := _race.place_of(left)
 	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
-	var hint: Array = _race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race")
+	var hint: Array = w("st_via") if not _via_passed else (_race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race"))
 	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), "1ST" if place == 1 else "2/2", {}, true)
-	if RaceSession.home_at(graph, at, goal, _race.ends):
+	if _via_passed and RaceSession.home_at(graph, at, _race_goal, _race.ends):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
 		# He is there first: he waits by the door (the race ends when the player arrives).
@@ -1261,7 +1400,7 @@ func _race_tick(dt: float, at: Vector3) -> void:
 ## the player passing him, the last stretch, each once; the bump from `_on_impact`.
 func _race_lines(place: int, left: float) -> void:
 	if _race_t > 0.4:
-		_race_say("race_say_go")
+		_race_say("race_say_go" if _via < 0 else "race_say_via")
 	if _place_was == 2 and place == 1 and _race_t > 3.0:
 		_race_say("race_passed")
 	elif place == 2 and _race_t >= AHEAD_AT:

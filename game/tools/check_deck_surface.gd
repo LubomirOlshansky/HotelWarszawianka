@@ -65,10 +65,10 @@ func _init() -> void:
 		_fail("lamp_columns lost its column mask (the lit water turns into one wide patch again)")
 	# 4. Wet lamp pools (ADR-0029).
 	var night := FileAccess.get_file_as_string("res://shaders/night.gdshaderinc")
-	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft)") or not night.contains("mix(level, smooth_level, soft)"):
+	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet)") or not night.contains("mix(level, smooth_level, soft)"):
 		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
-	if not ground.contains("lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness))"):
-		_fail("ground.gdshader no longer softens the lamp pools on wet roads (ADR-0029)")
+	if not (ground.contains("lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness)") and ground.contains("pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)")):
+		_fail("ground.gdshader's lamp pools are banded again on some nights (ADR-0029, F 2026-12-10: smooth always)")
 	if not ground.contains("pool.a *= 1.0 - 0.6 * wetness;"):
 		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0036)")
 	_finish()

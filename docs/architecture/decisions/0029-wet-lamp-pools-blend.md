@@ -36,3 +36,5 @@ F reviews the reel or the phone check 20zzwetpools1, or the rain gets a strength
 
 ## History
 - 2026-12-08: written (F picked "softer in the rain", then look D of four cloud renders).
+- 2026-12-10: the ground's lamp pools (and the under-deck lamps') are smooth on every night, dry too (F: "smooth always"); dry pools use a fuller curve (sqrt), wet keeps the reel's. Guard: check_deck_surface.
+- 2026-12-11: drop rings land on all wet road and paving, not only in standing water (they had vanished with the noise puddles); PR "Rain look v2". Guard: check_showers (rain drift), shader budget ground 243/260.

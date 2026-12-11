@@ -29,10 +29,10 @@ F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it 
 | # | Chapter | Friend | Story hour | Vehicle |
 | --- | --- | --- | --- | --- |
 | 1 | Tajny klient | Kebabulo | 12:00 | car |
-| 2 | Padel na Desce | Kuba | 16:00 | on foot |
-| 3 | Stanęło TESŁO | Bartek | 19:30 | helicopter |
-| 4 | Nocny spot | Darek | 22:00 | race |
-| 5 | Smoła | Mati | 23:30 | the club (Za deckami inside) |
+| 2 | Stanęło TESŁO | Bartek | 14:00 | helicopter (F 2026-12-10: car on Plac Konstytucji by MDM, charger by Stadion Leguminy next to DESKA) |
+| 3 | Padel na Desce | Kuba | 16:00 | on foot |
+| 4 | Smoła | Mati | 22:00 | the club (Za deckami inside) |
+| 5 | Nocny spot | Darek | 23:30 | race |
 | 6 | Wiślana Szprotka | Szymek | 06:30 | boat |
 
 - **Gates are calls, never doors.** Every chapter can be played at any time from QUESTS or its

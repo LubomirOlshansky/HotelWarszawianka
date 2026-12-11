@@ -510,7 +510,7 @@ func _one_at_a_time() -> void:
 	_expect(m.call_in() > Missions.NEXT_CALL * 0.5 - 1.0 and m.call_in() <= Missions.NEXT_CALL * 0.5, "Q 5 the next call in half the wait, the kit's rule for a call nobody answered: %.1f" % m.call_in())
 	m.ring_in(0.05)
 	_ticks(life * 3.0)
-	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "WEZWANIE", "Q 5 the pill still waits with no time limit: %d" % int(m.state))
+	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "ODBIERZ · POMOC", "Q 5 the pill still waits with no time limit: %d" % int(m.state))
 	other.free()
 	counter.free()
 
@@ -593,15 +593,15 @@ func _ring_facts() -> void:
 	var toasts := hud.toasts.size()
 	_ticks(0.5)
 	_expect(int(m.state) == Missions.State.RINGING, "C the call rings once the countdown passes zero and the gate is open: %d" % int(m.state))
-	_expect(hud.pill_word == "WEZWANIE" and hud.pill_en == "rescue call" and hud.pill == "call",
-			"C the pill: WEZWANIE / rescue call, as the call's: %s %s %s" % [hud.pill_word, hud.pill_en, hud.pill])
+	_expect(hud.pill_word == "ODBIERZ · POMOC" and hud.pill_en == "answer · someone needs help" and hud.pill == "call",
+			"C the pill: ODBIERZ · POMOC / answer · someone needs help, as the call's: %s %s %s" % [hud.pill_word, hud.pill_en, hud.pill])
 	_expect(hud.toasts.size() == toasts + 1 and hud.toasts[-1] == "Wezwanie ratunkowe!"
 			and hud.toasts_en[-1] == "A rescue call came in: tap the button at the top.", "C the toast, without a pad: %s" % str(hud.toasts.slice(toasts)))
 	_expect(hud.messages.calls == 1, "C the HUD's message director was told of the one call: %d" % hud.messages.calls)
 	_expect(not m.ring_in(10.0), "C ring_in refused while ringing")
 	_expect(m.can_request(), "C a request may be made while ringing")
 	_ticks(120.0)
-	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "WEZWANIE", "C the pill waits with no time limit (2 min)")
+	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "ODBIERZ · POMOC", "C the pill waits with no time limit (2 min)")
 	_expect(hud.card == "", "C no card while ringing")
 
 
