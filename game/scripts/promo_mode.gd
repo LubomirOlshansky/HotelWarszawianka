@@ -971,12 +971,12 @@ func _log(line: String) -> void:
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
 ## the self-running Saski and Powiśle casts selected by --reel.
-static func make_video_rigs(flags: DevFlags, map: Node3D, world: Node3D, m: Node,
-		graph: LaneGraph, data: Dictionary) -> Node3D:
+static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
+		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
-	elif flags.is_powisle_reel() and graph != null:
+	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
 		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
 		rig.name = "PromoPowisle"
 		rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

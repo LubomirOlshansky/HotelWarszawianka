@@ -125,7 +125,11 @@ def _grow_trees(out):
 
 
 def apply(out):
-    """Puts this pass's ground in (its old items out first); returns a one-line summary."""
+    """Puts this pass's ground in (its old items out first); returns a one-line summary. A map
+    without the place (a test fixture, a scratch bake of another corner) is left as it is."""
+    if not any(p.get("k") == "cycle" and math.dist(_first(p), GREY_PATHS[0]) < MATCH
+               for p in out.get("paths", [])):
+        return "powisle_ground: the place is not in this map, nothing done"
     surfaces = out.setdefault("surfaces", [])
     symbols = out.setdefault("symbols", [])
     at = next((i for i, s in enumerate(surfaces) if s.get(TAG)), len(surfaces))
