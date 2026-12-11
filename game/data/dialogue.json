@@ -8042,7 +8042,7 @@
     ]
   ],
   "phone_hub": [
-    ["TELEFON", "PHONE", {"only": "title"}],
+    ["CO TERAZ?", "WHAT NOW?", {"only": "title"}],
     ["ŁUBER", "ŁUBER", {"only": "app_luber"}],
     ["Podwózka na życzenie", "A ride on demand", {"only": "app_luber_sub"}],
     ["GŁODNO", "GŁODNO", {"only": "app_glodno"}],
@@ -8062,7 +8062,13 @@
     ["WEŹ", "TAKE", {"only": "b_take"}],
     ["POMIŃ", "SKIP", {"only": "b_skip"}],
     ["WRÓĆ", "BACK", {"only": "b_back"}],
-    ["ZAMKNIJ", "CLOSE", {"only": "b_close"}]
+    ["ZAMKNIJ", "CLOSE", {"only": "b_close"}],
+    ["Dalej: %s", "Next: %s", {"only": "next_story"}],
+    ["%s dzwoni · rozdział %d/%d", "%s calls · chapter %d/%d", {"only": "next_story_sub"}],
+    ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
+    ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
+    ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],

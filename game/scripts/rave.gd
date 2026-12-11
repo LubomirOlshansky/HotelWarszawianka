@@ -1005,6 +1005,12 @@ func ring(k := "") -> bool:
 	return super.ring()
 
 
+## A missed call called back from the phone: the questline it rang for (its `kind` was cleared when
+## the ring ended; Codex review of the one offer PR 5).
+func ring_again(story: String) -> bool:
+	return ring("smola" if story == "smola" else "")
+
+
 ## Two questlines, one Mati: the call's `kind` says which one he invites to (F 2026-11-17).
 func _invite() -> Array:
 	return invites.get(kind, [])

@@ -57,6 +57,8 @@ signal run_started(a: Activity)
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
 signal call_answered(a: Activity, choice: String)
+## The phone's inbox of missed calls grew or shrank (its count: CO TERAZ?'s badge, phone.gd).
+signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
@@ -77,7 +79,12 @@ var wallet: Node
 ## The clock the inbox counts by, in seconds (real time; a check passes its own).
 var now: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 ## The phone's inbox (offer_slot.gd): the offers that rang out unanswered, for INBOX_LIFE s.
-var _inbox: Array = []
+var _inbox: Array = []:
+	set(v):
+		var was := _inbox.size()
+		_inbox = v
+		if v.size() != was:
+			inbox_changed.emit(v.size())
 ## An activity's own test in place of `world_free` (`add`'s second argument), by the activity.
 var _own_world := {}
 ## The activity whose phone rang last (`on_ring`), or null (`my_turn`).
@@ -507,7 +514,8 @@ func inbox() -> Array:
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
 ## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
 ## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped).
+## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
+## the stored one again (`ring_again`).
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -515,10 +523,11 @@ func take_from_inbox(tag: String) -> bool:
 		for a in list:
 			if a.tag != tag:
 				continue
-			if a.invite_id() != str(e.get("story", "")):
+			var story := str(e.get("story", ""))
+			if a.invite_id() != "" and a.invite_id() != story:
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return false
-			if start_blocker(a) == "" and a.ring():
+			if start_blocker(a) == "" and a.ring_again(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return true
 	return false
