@@ -614,7 +614,7 @@ func _ring_facts() -> void:
 	_expect(hud.pill == "" and hud.card.begins_with("📞 DYSPOZYTOR 112") and hud.side
 			and hud.button_words == PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]),
 			"C the call rings in the call card, ODBIERZ / ODRZUĆ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
-	_expect(hud.body == Missions.CALL_ABOUT[0] and hud.body_en == Missions.CALL_ABOUT[1], "C the dispatcher's words: %s" % hud.body)
+	_expect(hud.body == "Wezwanie ratunkowe. Ktoś czeka na pomoc." and hud.body_en == "A rescue call. Someone is waiting for help.", "C the dispatcher's words: %s" % hud.body)
 	_expect(hud.toasts.size() == toasts, "C no toast pointing at a button: %s" % str(hud.toasts.slice(toasts)))
 	_expect(hud.messages.calls == 1, "C the HUD's message director was told of the one call: %d" % hud.messages.calls)
 	_expect(not m.ring_in(10.0), "C ring_in refused while ringing")

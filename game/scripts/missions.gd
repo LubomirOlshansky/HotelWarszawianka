@@ -43,7 +43,6 @@ const DROPOFF_SAFE := Color("#4aa3ff")
 const FAIL_COLOUR := Color("#e2574c")
 ## The ring in the call card (one offer slot, PR 2): who calls and what about, before the call's own card.
 const CALLER := "Dyspozytor 112|Dispatch 112"
-const CALL_ABOUT := ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help."]
 
 ## Mission n is of kind ORDER[(n - 1) % 4] (rescue_places.gd `Kind`), so --mission=2 is always a roof.
 const ORDER := [Places.Kind.STREET, Places.Kind.ROOF, Places.Kind.RIVER, Places.Kind.PARK]
@@ -368,7 +367,7 @@ func _ring() -> void:
 
 ## The dispatcher's call (the kit's call card words; the phone's inbox keeps them for a call nobody answered).
 func _call_card() -> Dictionary:
-	return {"who": CALLER, "about": CALL_ABOUT}
+	return {"who": CALLER, "about": QuestBook.words("rescue_call")}  # dialogue.json quest_book
 
 
 ## The kit's ring, as the rescue line's: the dispatcher's call card (its buttons come here: `own_card`),
