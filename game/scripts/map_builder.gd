@@ -2982,6 +2982,43 @@ const SUNKEN := [
 		"a": Vector2(432.3, -625.8), "b": Vector2(436.6, -620.7),
 		"ring": [Vector2(433.8, -627.2), Vector2(440.2, -619.3), Vector2(437.3, -617.0), Vector2(430.7, -624.7)],
 		"walk": [Vector2(432.3, -625.8), Vector2(436.6, -620.7), Vector2(439.6, -616.9)]},
+	# Punkt widokowy, the stepped viewing plaza south-east of the Pawilon Tańca (2026-12-11, spec
+	# docs/landmarks/specs/punkt_widokowy.md; Google 3D Tiles refs/pawilon_scene, Mapillary and Panoramax
+	# refs/punkt_widokowy): the upper striped terrace at the park's level (the 10 m grid's -13.8..-14.4)
+	# falls to the lower plaza on the boulevard (the grid's own -16.8) by a long seat flight (`pw_steps`),
+	# a raised landing (`pw_box`, -15.4) reached by seat rows from the terrace (`pw_steps_k`, its walking
+	# stair OSM's 260.9,-987.8), by its north-west stair from the plaza (`pw_box_nw`) and by a short flight
+	# from the park's ledge (`pw_steps_e`), and a second seat flight south-east (`pw_steps_se`; OSM's
+	# stone wall stands on its top). OSM maps only stubs. The grid blurred the 2.8 m drop over 20 m;
+	# GRID_HOLD holds the nodes by the flights' tops at the terrace's level, these rings cut the rest
+	# down. Site `punkt_widokowy` (landmarks/river.gd) draws the rows, the landing, the paving bands, the
+	# masts and the bollards; the seat flights seat crowds.gd's sitters (STEPS_KEYS).
+	{"key": "pw_steps", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -16.8, "rows": 6,
+		"a": Vector2(248.8, -1004.9), "b": Vector2(251.2, -1007.6),
+		"ring": [Vector2(239.5, -1013.3), Vector2(258.1, -996.5), Vector2(260.9, -999.6), Vector2(242.4, -1016.4)]},
+	# Its top starts 0.25 m along from the long flight's end, so the two copings don't overlap.
+	{"key": "pw_steps_k", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -15.4, "rows": 3,
+		"a": Vector2(261.9, -988.0), "b": Vector2(264.2, -989.1),
+		"ring": [Vector2(258.17, -996.62), Vector2(258.17, -996.28), Vector2(265.6, -979.5), Vector2(267.5, -981.6), Vector2(261.2, -996.9),
+			Vector2(261.4, -997.2), Vector2(260.2, -998.9)]},
+	{"key": "pw_steps_e", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -15.4, "rows": 3,
+		"a": Vector2(272.7, -982.1), "b": Vector2(270.4, -984.2),
+		"ring": [Vector2(276.1, -985.9), Vector2(268.2, -977.2), Vector2(265.6, -979.5), Vector2(267.5, -981.6),
+			Vector2(273.5, -988.2)]},
+	{"key": "pw_steps_se", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -16.8, "rows": 6,
+		"a": Vector2(286.3, -970.4), "b": Vector2(289.0, -973.3),
+		"ring": [Vector2(273.7, -981.8), Vector2(299.7, -958.3), Vector2(302.8, -961.7), Vector2(276.8, -985.2)]},
+	{"key": "pw_box", "site": "punkt_widokowy", "style": "floor", "sub": 10, "hb": -15.4,
+		"a": Vector2(266.9, -992.1), "b": Vector2(266.9, -992.1),
+		"ring": [Vector2(263.8, -999.9), Vector2(273.5, -988.2), Vector2(267.5, -981.6), Vector2(261.2, -996.9)]},
+	# `ha`: its top is the landing's floor, not the grid's height at `a`.
+	{"key": "pw_box_nw", "site": "punkt_widokowy", "style": "stair", "sub": 10, "hb": -16.8, "ha": -15.4,
+		"a": Vector2(262.6, -998.6), "b": Vector2(261.2, -999.9),
+		"ring": [Vector2(262.5, -1001.4), Vector2(263.8, -999.9), Vector2(261.4, -997.2), Vector2(260.2, -998.9)]},
+	{"key": "pw_plaza", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -16.8,
+		"a": Vector2(270.0, -1000.0), "b": Vector2(270.0, -1000.0),
+		"ring": [Vector2(242.4, -1016.4), Vector2(260.9, -999.6), Vector2(262.5, -1001.4), Vector2(263.8, -999.9),
+			Vector2(273.5, -988.2), Vector2(302.8, -961.7), Vector2(316.4, -976.8), Vector2(256.1, -1031.5)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -3008,6 +3045,14 @@ const GRID_HOLD := [
 	# -33 -102). Held at the road's level; the bank starts at the next nodes east, as it does
 	# north and south of here.
 	[Vector2(-636.1, -2039.6), -14.75], [Vector2(-636.1, -2049.6), -14.75],
+	# Punkt widokowy (2026-12-11, SUNKEN `pw_*`): the plaza's nodes next to the flights' tops, which
+	# pulled the upper terrace's edge down into a 2.8 m slope; each held at the mean of the terrace's
+	# nodes beside it. Every point their cells reach below the tops lies in a `pw_*` ring (the rings cut
+	# it back down); outside them the terrace rises at most 0.26 m (the north-west flight's end).
+	[Vector2(243.9, -1009.6), -13.79], [Vector2(253.9, -1009.6), -13.98], [Vector2(263.9, -1009.6), -14.28],
+	[Vector2(263.9, -999.6), -13.97], [Vector2(263.9, -989.6), -13.97], [Vector2(273.9, -989.6), -14.19],
+	[Vector2(283.9, -989.6), -14.32], [Vector2(283.9, -979.6), -14.25], [Vector2(293.9, -979.6), -14.4],
+	[Vector2(293.9, -969.6), -14.35],
 ]
 
 
@@ -3083,6 +3128,9 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 	for q in grown:
 		box = box.expand(q)
 	ha -= float(e.get("top", 0.0))
+	# `ha`: a stair whose top is another ring's floor (Punkt widokowy's landing), not the grid's.
+	if e.has("ha"):
+		ha = float(e["ha"])
 	var hb := float(e["hb"])
 	if is_nan(hb):
 		hb = ha - float(e["drop"])

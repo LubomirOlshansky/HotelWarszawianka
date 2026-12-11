@@ -112,6 +112,12 @@ the local bake reads lighter.
 recorded in bytes only, 2729293 -> 3088602 (+13 %, a fresh cloud bake of the branch on main),
 nodes and pieces unchanged (no new draw calls). Each house is inside its check_fronts.gd budget.
 
+2026-12-11, Pawilon Tańca reel surroundings (PR #1503): s_0_-2 recorded in bytes only,
+3293185 -> 3710936 (+13 %, CI's prebuilt bake of the PR merged with main), nodes and pieces
+unchanged (no new draw calls). Bella Wiślana's pavilion and deck, the viewing-point steps and
+the five wk_back blocks join the sector's existing landmark meshes, each inside its
+check_mesh_quality budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

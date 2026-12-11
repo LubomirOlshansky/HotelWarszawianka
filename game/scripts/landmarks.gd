@@ -308,6 +308,21 @@ const INFO := {
 	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
 			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
 			"A seven-storey courtyard block behind the riverside blocks."],
+	"wk_back_a": ["Nowy blok przy Elektrowni Powiśle",
+			"Długi jasny blok obok dawnej elektrowni.",
+			"A long pale block beside the old power station."],
+	"wk_back_b": ["Zachodnie skrzydło zabudowy przy Lipowej",
+			"Piaskowe skrzydło osiedla za blokami przy Wybrzeżu.",
+			"The sand-coloured west wing of the estate behind the riverside blocks."],
+	"wk_back_c": ["Biała kamienica przy Lipowej",
+			"Pięciopiętrowy jasny dom przy Lipowej.",
+			"A five-storey pale house on Lipowa."],
+	"wk_back_d": ["Szary blok przy Lipowej",
+			"Sześciopiętrowy szary dom przy Lipowej.",
+			"A six-storey grey house on Lipowa."],
+	"wk_back_e": ["Kamienice z czerwonymi dachami przy Dobrej",
+			"Dwie kremowe kamienice pod czerwonymi dachami.",
+			"Two cream houses under red roofs."],
 	"holiday_inn": ["Holiday Inn Warsaw City Centre",
 			"Smukły hotel na trójkątnej działce przy Twardej.",
 			"A slender hotel on a triangular plot on Twarda."],
@@ -1867,6 +1882,9 @@ const INFO := {
 	"pawilon_tanca": ["Pawilon Tańca",
 			"Biały pawilon nad bulwarem z napisem MUZEUM na dachu i cienkoliniowymi muralami; przy nim Palomka z białymi krzesłami.",
 			"A white pavilion above the boulevard with MUZEUM on its roof and fine-line murals; Palomka's white chairs beside it."],
+	"bella_italia": ["Bella Wiślana",
+			"Długi, ciemny pawilon z szklanym frontem nad Wisłą i piaszczysty taras pod białymi parasolami; w piątek wieczorem nie ma wolnego stolika.",
+			"A long dark pavilion with a glass front above the Vistula and a sand terrace under white parasols; on a Friday evening there is not a free table."],
 	"zachodni_brzezek": ["Zachodni Brzeżek",
 			"Bar z wielkim tarasem przy Wioślarskiej: szary beton, białe litery, palmy w beczkach i lampiony nad Wisłą.",
 			"A bar with a big terrace on Wioślarska: grey concrete, white letters, palms in barrels and bulbs above the Vistula."],
@@ -2509,9 +2527,12 @@ func _find_sites() -> void:
 	_run(&"_find_bulwary_pool", [])
 	# Schodki nad Wisłą (2026-11-19, spec docs/landmarks/specs/schodki_wisla.md): the seating steps' band.
 	_run(&"_find_schodki_wisla", [])
+	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
+	_run(&"_find_punkt_widokowy", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
 	_run(&"_find_pawilon_tanca", [])
 	_run(&"_find_zachodni_brzezek", [])
+	_run(&"_find_bella_italia", [])
 	_run(&"_find_bbc_barges", [])
 	_run(&"_find_plyta_desantu", [])
 	_run(&"_find_srodmiescie", [])
@@ -2664,6 +2685,7 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_run(&"_find_teresy", [])
@@ -4039,10 +4061,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"schodki_wisla":
 				_id = 0  # ground-level steps: no card, not on the picking grid
 				_run(&"_build_schodki_wisla", [s])
+			"punkt_widokowy":
+				_id = 0  # a ground-level plaza: no card, not on the picking grid
+				_run(&"_build_punkt_widokowy", [s])
 			"pawilon_tanca":
 				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":
 				_run(&"_build_zachodni_brzezek", [s])
+			"bella_italia":
+				_run(&"_build_bella_italia", [s])
 			"plyta_desantu":
 				_run(&"_build_plyta_desantu", [s])
 			"barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas":
@@ -4063,6 +4090,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wk_blocks_a", [s])
 			"wk_blocks_b":
 				_run(&"_build_wk_blocks_b", [s])
+			"wk_back_a", "wk_back_b", "wk_back_c", "wk_back_d", "wk_back_e":
+				_run(&"_build_wk_back", [s])
 
 
 			"teresy":

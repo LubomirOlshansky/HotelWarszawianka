@@ -813,3 +813,108 @@ func _build_wk_blocks_b(site: Dictionary) -> void:
 			kit_casements(cols, rows, 1.9, 0.6, frame, PAL_GLASS_DARK, Bars.NONE, false)
 		else:
 			kit_panes(cols, rows, 1.2, 1.8, PAL_GLASS_DARK, 0.04)
+
+
+# --- The blocks behind the Wybrzeże blocks (docs/landmarks/specs/wk_back.md) -----------------------
+# Plain mapped outlines in the Pawilon Tańca reel's background: the new slab beside the power
+# station, the sand-coloured west wing of the courtyard block, and four Lipowa houses. L2, found by
+# their first point like wk_blocks_*; `WKB` holds each one's dress.
+
+const WKB := {
+	"wk_back_a": {"at": [Vector2(186.5, -715.8)], "h": 20.8, "wall": "#cbc8c0", "slab": "#e2e0da",
+			"frame": "#3a4047", "floors": 6, "pitch": 3.3, "style": "ribbon", "roof": ["flat"]},
+	"wk_back_b": {"at": [Vector2(88.6, -866.6)], "h": 24.1, "wall": "#dbc78f", "slab": "#efe6d0",
+			"frame": "#4a3d33", "floors": 8, "pitch": 2.95, "style": "casement", "roof": ["flat"]},
+	"wk_back_c": {"at": [Vector2(13.5, -847.5)], "h": 17.5, "wall": "#e6e3da", "slab": "#f2f0ea",
+			"frame": "#4a4f55", "floors": 5, "pitch": 3.2, "style": "casement", "roof": ["flat"]},
+	"wk_back_d": {"at": [Vector2(65.1, -822.7)], "h": 20.8, "wall": "#e2dccb", "slab": "#f0ebde",
+			"frame": "#4b4540", "floors": 6, "pitch": 3.2, "style": "casement", "roof": ["hip"]},
+	"wk_back_e": {"at": [Vector2(77.1, -772.5), Vector2(91.3, -769.0)], "h": 20.8, "wall": "#dcd8cc",
+			"slab": "#ece8dc", "frame": "#4b4540", "floors": 6, "pitch": 3.2, "style": "casement",
+			"roof": ["flat", "hip"]},
+}
+const WKB_ROOF := Color("#6d7176")
+const WKB_TILES := Color("#a34b3e")
+## What the reel's camera sees: the direction from the scene to it (north-north-east).
+const WKB_CAMERA := Vector2(0.249, -0.969)
+
+
+func _find_wk_back() -> void:
+	var rings := {}
+	for building: Dictionary in data.get("buildings", []):
+		var points: Array = building["p"]
+		if points.size() < 6 or not str(building.get("name", "")).is_empty():
+			continue
+		rings[Vector2(points[0], points[1])] = _pts(points)
+	for key: String in WKB:
+		var parts: Array[PackedVector2Array] = []
+		for first: Vector2 in WKB[key]["at"]:
+			if rings.has(first):
+				parts.append(rings[first])
+		if parts.size() != (WKB[key]["at"] as Array).size():
+			continue
+		_add_site(key, parts.duplicate())
+		sites[-1]["parts"] = parts
+
+
+func _build_wk_back(site: Dictionary) -> void:
+	var spec: Dictionary = WKB[str(site["key"])]
+	_mode = M_STONE
+	var wall := Color(str(spec["wall"]))
+	var slab := Color(str(spec["slab"]))
+	var part := 0
+	for ring: PackedVector2Array in site["parts"]:
+		_g = _ground_under(ring)
+		var poly := kit_ccw(_simplify(ring, 0.8))
+		var top := _g + float(spec["h"])
+		_prism(poly, _g - 1.2, top, wall, WKB_ROOF)
+		part += 1
+		if spec["roof"][part - 1] == "hip":
+			_wkb_hip(poly, top)
+		else:
+			_parapet(poly, top, 0.4, slab)
+		_collide(ring)
+		_wkb_faces(poly, spec, wall, slab)
+
+
+## Two stepped courses of tiles over the eaves: a hipped roof for a ring a pyramid cannot cover.
+func _wkb_hip(poly: PackedVector2Array, eave: float) -> void:
+	var low := Geometry2D.offset_polygon(poly, -1.4)
+	if low.size() != 1:
+		return
+	_prism(kit_ccw(low[0]), eave - 0.1, eave + 1.5, WKB_TILES, WKB_TILES.darkened(0.1))
+	var high := Geometry2D.offset_polygon(low[0], -1.8)
+	if high.size() == 1:
+		_prism(kit_ccw(high[0]), eave + 1.5, eave + 2.9, WKB_TILES.lightened(0.04), WKB_TILES.darkened(0.12))
+
+
+func _wkb_faces(poly: PackedVector2Array, spec: Dictionary, wall: Color, slab: Color) -> void:
+	var frame := Color(str(spec["frame"]))
+	var rows: Array = []
+	for k in int(spec["floors"]):
+		rows.append(_g + 1.0 + float(spec["pitch"]) * k)
+	for i: int in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		if width < 4.0:
+			continue
+		# Profile: flats_warm (housing default; no night photo, family default)
+		kit_night("flats_warm")
+		kit_flat(6.0)
+		var seen := out.dot(WKB_CAMERA) > -0.35
+		if spec["style"] == "ribbon":
+			if seen:
+				for y: float in rows:
+					kit_ribbon(0.9, width - 0.9, y + 0.2, 1.9, 3.2, frame)
+			else:
+				kit_panes(kit_rhythm(0.8, width - 0.8, _ones(maxi(1, roundi((width - 1.6) / 3.6)))), rows, 1.2, 1.8, PAL_GLASS_DARK, 0.04)
+			continue
+		var n := maxi(1, roundi((width - 1.6) / 3.3))
+		var cols := kit_rhythm(0.8, width - 0.8, _ones(n))
+		if seen:
+			kit_casements(cols, rows, 1.75, 0.55, frame, PAL_GLASS_DARK, Bars.NONE, false)
+			kit_ledge(0.0, width, _g + 3.3, 0.25, slab, 0.12)
+		else:
+			kit_panes(cols, rows, 1.1, 1.7, PAL_GLASS_DARK, 0.04)

@@ -90,7 +90,8 @@ const POLICE_GAP := 45.0
 const FOOT_REACH := 40.0
 ## The steps' crowd at its peak (F, 2026-11-19: the whole 195 m band, was 80 on a shore-distance fan).
 const STEPS_MAX := 180
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w"]
+## Punkt widokowy's seat flights (2026-12-11, F: people sitting on the stairs) share the band's sitters.
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -117,9 +118,9 @@ const KLADKA_SPLIT := 250.0
 const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
 ## (landmarks river.gd `bulwar_bar_plans`: the seats the Phase C builders lay). The most each site
-## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 218.
+## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 258.
 ## `barge` ones are busier on a Friday and Saturday night. The sums go to check_crowds.gd.
-const BAR_MAX := {"palomka": 28, "zachodni_brzezek": 36, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
+const BAR_MAX := {"palomka": 28, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
 		"barka_kalmar": 26, "barka_barkas": 22, "plyta_0": 12, "plyta_1": 8, "plyta_2": 8}
 const BAR_BARGES := ["barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas"]
 ## The staff's shirts (a black apron and a white shirt) and what they carry nothing of.

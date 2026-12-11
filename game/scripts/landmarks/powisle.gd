@@ -1641,6 +1641,49 @@ func _buw_glass_pavilion(top: float) -> void:
 	_prism(_grow(q, 0.22), wall_top, wall_top + 0.3, BUW_WALL, BUW_SHRUB, M_STONE, M_STONE)
 
 
+## F (2026-12-10, the Pawilon reel): the roof's north-west lawns, toward the Dobra and Wybrzeże
+## corner, were bare green. Low shrub clumps and a few small trees on the mapped beds there (the 3D
+## Tiles top view shows shrubs along the glass and a handful of small trees on the lawn), placed
+## on a hashed grid inside each bed, kept off its edge; each is a few triangles in the site's mesh.
+const BUW_CLUMP := [Color("#3f5e36"), Color("#4d7a3a"), Color("#365c2e"), Color("#5b8a42")]
+const BUW_TRUNK := Color("#5b4636")
+
+
+func _buw_nw_planting(site: Dictionary, top: float) -> void:
+	var clumps := 0
+	var trees := 0
+	for bed: Array in site.get("beds", []):
+		var poly: PackedVector2Array = bed[0]
+		var c := _centre(poly)
+		# the north-west end of the roof, but not the formal garden's squares (they plant themselves)
+		if c.x > 40.0 or c.y < -990.0 or (c.y < -962.0 and c.x > 8.0) or absf(_area(poly)) < 10.0:
+			continue
+		for inner: PackedVector2Array in Geometry2D.offset_polygon(poly, -0.9):
+			var lo := Vector2(INF, INF)
+			var hi := Vector2(-INF, -INF)
+			for q: Vector2 in inner:
+				lo = lo.min(q)
+				hi = hi.max(q)
+			var x := lo.x + 1.0
+			while x < hi.x:
+				var z := lo.y + 1.0
+				while z < hi.y:
+					var roll := _buw_hash(roundf(x * 3.0), roundf(z * 3.0))
+					var at := Vector2(x + (roll - 0.5) * 1.6, z + (_buw_hash(z, x) - 0.5) * 1.6)
+					if roll < 0.8 and clumps < 50 and Geometry2D.is_point_in_polygon(at, inner):
+						clumps += 1
+						var col: Color = BUW_CLUMP[int(roll * 40.0) % BUW_CLUMP.size()]
+						if roll < 0.2 and trees < 8:
+							trees += 1
+							_prism(_circle(at, 0.2, 4), top + 0.1, top + 1.9, BUW_TRUNK, BUW_TRUNK, M_STONE, M_STONE)
+							_frustum(_circle(at, 2.0, 7), top + 1.6, _circle(at, 1.4, 7), top + 3.4, col)
+							_frustum(_circle(at, 1.4, 7), top + 3.4, _circle(at, 0.4, 7), top + 4.6, col.lightened(0.06), col)
+						else:
+							var r := 1.0 + roll * 0.9
+							_frustum(_circle(at, r, 5), top + 0.1, _circle(at, r * 0.55, 5), top + 0.9 + roll * 0.6, col, col.lightened(0.05))
+					z += 3.0
+				x += 3.0
+
 ## The 15 m roof deck holds the mapped planting beds, the raised volume at the inner court,
 ## two hall vaults and the curved Dobra arm, the red mound and the open oculus.
 func _buw_roof(site: Dictionary, g: float) -> void:
@@ -1651,6 +1694,7 @@ func _buw_roof(site: Dictionary, g: float) -> void:
 	for bed: Array in site.get("beds", []):
 		_cap(bed[0], top + 0.12, bed[1])
 	_buw_parterre(top)
+	_buw_nw_planting(site, top)
 	_buw_glass_pavilion(top)
 	_no_roof = true
 	_buw_barrel([[Vector2(29.3, -951.7), Vector2(40.0, -930.7)],
