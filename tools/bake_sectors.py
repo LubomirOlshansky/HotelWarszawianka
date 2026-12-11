@@ -98,6 +98,8 @@ SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars
 # _find_towers, _palace_frame). tools/bake_city.gd checks the sites found from `site_parts`
 # against the whole map's, so a landmark added there without a line here fails the bake.
 SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
+              # Bella Wiślana (landmarks/river.gd _find_bella_italia, 2026-12-10): the OSM ring `Bella Italia`
+              "Bella Italia",
               # Varso Place (Krajobraz K3, 2026-11-02): the roof terraces on Varso 1 and 2 (landmarks.gd
               # _build_varso_place reads their parts' heights; the buildings stay the map's)
               "Varso I", "Varso II",
@@ -206,6 +208,12 @@ SITE_AREAS = [
     (2036.0, -1516.0, 2040.0, -1512.0),  # M37, Grochowska school
     (200.0, -868.0, 207.0, -863.0),  # Wybrzeże blocks A (Skwer Cubryny front)
     (152.0, -829.0, 159.0, -823.0),  # Wybrzeże blocks B (rear courtyard block)
+    (190.7, -742.9, 196.7, -736.9),  # wk_back A new slab beside the power station (ring 6905)
+    (102.8, -828.6, 108.8, -822.6),  # wk_back B sand west wing (ring 2302)
+    (33.2, -844.8, 39.2, -838.8),  # wk_back C Lipowa white house (ring 2282)
+    (44.6, -815.0, 50.6, -809.0),  # wk_back D Lipowa grey house (ring 2280)
+    (76.0, -782.4, 82.0, -776.4),  # wk_back E red-roofed house 1 (ring 2289)
+    (87.2, -756.6, 93.2, -750.6),  # wk_back E red-roofed house 2 (ring 2298)
     (-2140.0, 315.0, -2136.0, 320.0),  # M38, Pańska 73
     (-2212.0, 350.0, -2208.0, 354.0),  # M39, main office
     (-2254.0, 351.0, -2250.0, 355.0),  # M39, low west connector

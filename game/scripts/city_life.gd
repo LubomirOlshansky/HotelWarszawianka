@@ -240,6 +240,8 @@ const RIDER_BASE := 4
 const BLVD_RIDERS_MAX := 16
 const BLVD_FAST := 0.45
 const BLVD_V := Vector2(8.5, 11.5)
+## A foot path this wide (m) is a shared promenade: build_index puts it in the riders' set too.
+const BLVD_SHARED_W := 4.5
 const RIDE_HOURS := [6.0, 22.0]
 const RUSH := [[7.0, 9.5], [16.0, 19.0]]
 ## The bike family's shapes: a commuter, a Rowerilo bike, a cargo bike (each ridden), a parked
@@ -1115,50 +1117,53 @@ static func build_index(paths: Array, trees: PackedFloat32Array, start: Vector2,
 		var pts := PackedVector2Array()
 		for i in n:
 			pts.append(Vector2(float(flat[i * 2]), float(flat[i * 2 + 1])))
-		var pset := ""
+		var psets: Array[String] = []
 		if k == "foot" and dk < 0:
-			pset = "foot"
+			psets.append("foot")
+			# The Vistula boulevards' wide promenade (OSM foot, BLVD_SHARED_W m and more) is shared with bikes:
+			# the riders use it too, both ways (F, 2026-12-10: cyclists on the lower boulevard by the Pawilon Tańca).
+			if float(p.get("w", 2.0)) >= BLVD_SHARED_W:
+				psets.append("cyc")
 		elif k == "cycle":
-			pset = "cyc"
+			psets.append("cyc")
 		# The boulevard is footway, crossings and cycle path in turn: Kolka runs on all of them.
 		if has_box and k in ["foot", "zebra", "cycle", "cyclecross"] and (box.has_point(pts[0]) or box.has_point(pts[n - 1])):
 			kolka_paths.append([pts, dk])
 		if has_walk and dk < 0 and k in ["foot", "zebra"] and (walk_box.has_point(pts[0]) or walk_box.has_point(pts[n - 1])):
 			walk_paths.append([pts, dk])
-		if pset == "":
-			continue
-		var list: Array = out[pset]
-		var idx := list.size()
-		list.append(pts)
-		# Packed arrays are values: append to the locals, stored in `out` at the end.
-		if pset == "cyc":
-			cyc_dk.append(dk)
-			cyc_w.append(float(p.get("w", 2.0)))
-		else:
-			foot_dk.append(dk)
-		var grid: Dictionary = out[pset + "_grid"]
-		for j in n - 1:
-			var a := pts[j]
-			var b := pts[j + 1]
-			var steps := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
-			for s in steps + 1:
-				var q := a.lerp(b, float(s) / steps)
-				var c := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
-				if not grid.has(c):
-					grid[c] = PackedInt32Array()
-				var cell: PackedInt32Array = grid[c]
-				if cell.is_empty() or cell[cell.size() - 1] != idx:
-					cell.append(idx)
-					grid[c] = cell
-		var ends: Dictionary = out[pset + "_ends"]
-		for e in 2:
-			var q := pts[0] if e == 0 else pts[n - 1]
-			var key := Vector2i(roundi(q.x), roundi(q.y))
-			if not ends.has(key):
-				ends[key] = PackedInt32Array()
-			var at_end: PackedInt32Array = ends[key]
-			at_end.append(idx * 2 + e)
-			ends[key] = at_end
+		for pset: String in psets:
+			var list: Array = out[pset]
+			var idx := list.size()
+			list.append(pts)
+			# Packed arrays are values: append to the locals, stored in `out` at the end.
+			if pset == "cyc":
+				cyc_dk.append(dk)
+				cyc_w.append(float(p.get("w", 2.0)))
+			else:
+				foot_dk.append(dk)
+			var grid: Dictionary = out[pset + "_grid"]
+			for j in n - 1:
+				var a := pts[j]
+				var b := pts[j + 1]
+				var steps := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
+				for s in steps + 1:
+					var q := a.lerp(b, float(s) / steps)
+					var c := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
+					if not grid.has(c):
+						grid[c] = PackedInt32Array()
+					var cell: PackedInt32Array = grid[c]
+					if cell.is_empty() or cell[cell.size() - 1] != idx:
+						cell.append(idx)
+						grid[c] = cell
+			var ends: Dictionary = out[pset + "_ends"]
+			for e in 2:
+				var q := pts[0] if e == 0 else pts[n - 1]
+				var key := Vector2i(roundi(q.x), roundi(q.y))
+				if not ends.has(key):
+					ends[key] = PackedInt32Array()
+				var at_end: PackedInt32Array = ends[key]
+				at_end.append(idx * 2 + e)
+				ends[key] = at_end
 	out["foot_dk"] = foot_dk
 	out["cyc_dk"] = cyc_dk
 	out["cyc_w"] = cyc_w
