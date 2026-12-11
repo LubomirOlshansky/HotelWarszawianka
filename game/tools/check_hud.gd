@@ -214,7 +214,7 @@ func _check_faces() -> void:
 	b.pt = 2.0
 	b.project = func(p: Vector3) -> Vector2: return Vector2(p.x, p.y)
 	root.add_child(b)
-	var cases := [["Ivan", Chatter.QUEST, true, true], ["Bogdan", Chatter.QUEST, true, true],
+	var cases := [["Darek", Chatter.QUEST, true, true], ["Claire", Chatter.QUEST, true, true], ["Stas", Chatter.QUEST, true, true],
 			["Strażnik Henio", Chatter.POLICE, true, true], ["Nawigacja", Chatter.QUEST, false, false],
 			["Kolka", Chatter.AMBIENT, false, false], ["", Chatter.QUEST, false, false]]
 	for c in cases:
@@ -571,8 +571,8 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.set_card_close(3)
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
-							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Ivan",
-							"\"Hey! Shisha tonight? Pick me up at 19. Dzielnica, we'll grab Bogdan from the court too. Calm, this time.\"", false, "Ivan")
+							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
+							"\"Bro, there's a tiemka. Bitcoin at 200 by summer. Hookah at Senatorek, my treat.\"", false, "Stas")
 			await process_frame
 			await process_frame
 			bubbles.layout()
