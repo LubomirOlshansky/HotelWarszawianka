@@ -651,10 +651,13 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	_expect(not CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 30.0), Vector2.RIGHT, 9.0), "a path 25 m off counted as beside")
 	# F, 2026-12-10: the boulevards' wide promenade (foot, >= BLVD_SHARED_W) is in both sets, so riders use it;
 	# a narrow footway stays walkers' only.
-	var shared := CityLife.build_index([{"k": "foot", "dk": -1, "w": 5.0, "p": [0.0, 0.0, 80.0, 0.0]},
-			{"k": "foot", "dk": -1, "w": 2.2, "p": [0.0, 40.0, 80.0, 40.0]}], [], Vector2.INF, Vector2.INF)
-	_expect((shared["cyc"] as Array).size() == 1, "the wide boulevard promenade is not in the riders' set (or a narrow footway is)")
-	_expect((shared["foot"] as Array).size() == 2, "the shared promenade dropped out of the walkers' set")
+	# Only on the boulevards (a spot of Crowds.BULWARY): a wide footway elsewhere stays walkers' only (audit, #1503).
+	var spot: Vector2 = Crowds.BULWARY["chill_bulwary_1"][0]
+	var shared := CityLife.build_index([{"k": "foot", "dk": -1, "w": 5.0, "p": [spot.x - 40.0, spot.y, spot.x + 40.0, spot.y]},
+			{"k": "foot", "dk": -1, "w": 2.2, "p": [spot.x - 40.0, spot.y + 20.0, spot.x + 40.0, spot.y + 20.0]},
+			{"k": "foot", "dk": -1, "w": 5.0, "p": [0.0, 0.0, 80.0, 0.0]}], [], Vector2.INF, Vector2.INF)
+	_expect((shared["cyc"] as Array).size() == 1, "the riders' set is not exactly the wide boulevard promenade (a narrow or off-boulevard footway in it?)")
+	_expect((shared["foot"] as Array).size() == 3, "the shared promenade dropped out of the walkers' set")
 	if not kolka.is_empty():
 		_check_kolka_clock(life)
 	_summary["city"] = "%d walkers at Plac Zbawiciela 07:30, Kolka %.0f m, dock %d bikes, %.0f µs per game second" % [

@@ -240,7 +240,8 @@ const RIDER_BASE := 4
 const BLVD_RIDERS_MAX := 16
 const BLVD_FAST := 0.45
 const BLVD_V := Vector2(8.5, 11.5)
-## A foot path this wide (m) is a shared promenade: build_index puts it in the riders' set too.
+## A foot path this wide (m) on the Vistula boulevards (on_boulevard) is a shared promenade: build_index
+## puts it in the riders' set too.
 const BLVD_SHARED_W := 4.5
 const RIDE_HOURS := [6.0, 22.0]
 const RUSH := [[7.0, 9.5], [16.0, 19.0]]
@@ -1087,6 +1088,17 @@ static func armchair_ends(pieces: PackedVector2Array, place: Vector2) -> Array:
 	return [a, b]
 
 
+## True if any point of `pts` lies within Crowds.BULWARY_R plus its own radius of a boulevard spot
+## (Crowds.BULWARY, Crowds.PORT_PRASKI): the promenade build_index shares with the riders.
+static func on_boulevard(pts: PackedVector2Array) -> bool:
+	var spots: Dictionary = Crowds.BULWARY.merged(Crowds.PORT_PRASKI)
+	for q in pts:
+		for id: String in spots:
+			if q.distance_to(spots[id][0]) < Crowds.BULWARY_R + float(spots[id][2]):
+				return true
+	return false
+
+
 ## The index (pure: a worker thread runs it; check_city_life.gd too): footways (`foot`, on the
 ## ground) and cycle paths (`cycle`, any deck) with their 64 m grids and ends, the trees' 32 m grid,
 ## Kolka's route from `start` to `end` (A* over the footways in their box; [] without); loop jobs-2:
@@ -1120,9 +1132,10 @@ static func build_index(paths: Array, trees: PackedFloat32Array, start: Vector2,
 		var psets: Array[String] = []
 		if k == "foot" and dk < 0:
 			psets.append("foot")
-			# The Vistula boulevards' wide promenade (OSM foot, BLVD_SHARED_W m and more) is shared with bikes:
-			# the riders use it too, both ways (F, 2026-12-10: cyclists on the lower boulevard by the Pawilon Tańca).
-			if float(p.get("w", 2.0)) >= BLVD_SHARED_W:
+			# The Vistula boulevards' wide promenade (OSM foot, BLVD_SHARED_W m and more, near a boulevard spot of
+			# Crowds.BULWARY or PORT_PRASKI) is shared with bikes: the riders use it too, both ways (F, 2026-12-10:
+			# cyclists on the lower boulevard by the Pawilon Tańca). Wide footways elsewhere stay walkers' only.
+			if float(p.get("w", 2.0)) >= BLVD_SHARED_W and on_boulevard(pts):
 				psets.append("cyc")
 		elif k == "cycle":
 			psets.append("cyc")

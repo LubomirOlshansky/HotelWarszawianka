@@ -14,7 +14,7 @@
 - found: OSM's `wall_stone` on the south-east flight stands on top of the new steps; kept as the planter wall the photos show, check it in a close-up
 - found: the plaza's sitters share the steps' 180-seat pool (STEPS_MAX) with Schodki nad Wisłą; at Kopernik there may be fewer people when both are near
 - found: the LED dots and sail lamps only glow (M_LAMP); no light falls on the paving at night
-- fixed: riders kept to OSM cycle paths, so the boulevard promenade by the Pawilon had none (F's reel); a foot path 4.5 m and wider is now in the riders' set too (check_city_life guards it)
+- fixed: riders kept to OSM cycle paths, so the boulevard promenade by the Pawilon had none (F's reel); a foot path 4.5 m and wider near a boulevard spot (Crowds.BULWARY, PORT_PRASKI: 2 paths, 895 m of the 144 wide footways, 14.3 km, citywide) is now in the riders' set too; wide footways elsewhere stay walkers' only (check_city_life guards both)
 
 ## Roadmap
 - ticked: "Pawilon Tańca reel: Palomka, the sand deck restaurant and the background buildings"
