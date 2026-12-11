@@ -1602,7 +1602,6 @@ func _build_world() -> void:
 	heli.set_map(map)  # map north: the L-shaped outline, not the bounding box
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
-	promo_heli = PromoMode.make_video_rigs(flags, map, world, self)  # --promo-heli, --reel= (videos); the heli or null
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1720,6 +1719,7 @@ func _build_world() -> void:
 	await _load_mark(0.26)
 	if data.has("graph"):
 		graph = LaneGraph.new(data["graph"], map)
+	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
 	if flags.contacts_to != "":
 		if harness != null: harness._start_contact_log(data)
 	_start_soft_things()
@@ -2016,7 +2016,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	car.bumped.connect(traffic.on_player_bump)
 	trams = Trams.new()
 	world.add_child(trams)
-	await trams.setup(graph, map, data)
+	await PromoMode.setup_trams(flags, trams, graph, map, data)
 	await LoadYield.tick("trams.setup")
 	trams.traffic = traffic
 	traffic.trams = trams
@@ -2652,9 +2652,9 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 ## and the city's sounds (the crowds' murmur and the guitar). None with --crowd=0 or without the
 ## notebook's places.
 func _build_crowds(data: Dictionary, world: Node3D) -> void:
-	if flags.crowd_flag == 0 or notes == null or not notes.ready_ok:
+	if (flags.crowd_flag == 0 and not flags.is_powisle_reel()) or notes == null or not notes.ready_ok:
 		return
-	crowds = Crowds.new()
+	crowds = Crowds.new(flags.is_powisle_reel())
 	crowds.name = "Crowds"
 	crowds.map = map
 	crowds.dialogue = dialogue
@@ -4216,7 +4216,7 @@ func _build_cassettes(world: Node3D) -> void:
 ## Loop 3h slice 2: the 20 Syrenki (syrenki.gd) on the notebook's places and the lane graph; the
 ## find is checked at 5 Hz through the notebook's probe.
 func _build_syrenki(world: Node3D) -> void:
-	syrenki = Syrenki.new()
+	syrenki = Syrenki.new("s05_kasa" if flags.is_powisle_reel() else "")
 	syrenki.name = "Syrenki"
 	syrenki.wallet = wallet
 	syrenki.hud = hud

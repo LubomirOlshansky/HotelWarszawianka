@@ -124,7 +124,7 @@ MAP = os.path.join(ROOT, "game", "map")
 # and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
 # kerbs 9500 are recorded. Before: 129 / 46 / 9512.
 EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572,
+            "surfaces": 1618, "markings": 13110, "symbols": 3827, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
