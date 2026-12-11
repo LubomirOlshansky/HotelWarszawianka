@@ -8071,6 +8071,7 @@
     ["wyścig", "a race", {"only": "how_race"}],
     ["klub", "a club", {"only": "how_club"}],
     ["łodzią", "by boat", {"only": "how_boat"}],
+    ["na krześle", "on a chair", {"only": "how_chair"}],
     ["Wracamy do roboty: dokańczamy, gdzie się urwało.", "Back to it: we finish where it cut off.", {"only": "resumed"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
@@ -8846,6 +8847,15 @@
     ["Dzięki za ponga. Rewanż u nas: 45. piętro Spire, wejście służbowe od Łuckiej. Krzesło się znajdzie.", "Thanks for the pong. Rematch on our turf: floor 45 of the Spire, the staff door off Łucka. We'll find you a chair."],
     ["Mamy wolny slot w kalendarzu: wyścig krzeseł, 45. piętro Spire. Agenda: wygrać. Wejście służbowe od Łuckiej.", "We found a free slot in the calendar: a chair race, floor 45 of the Spire. Agenda: win. Staff door, off Łucka."],
     ["Kasia z HR mówi, że krzesła są ubezpieczone. Nie wie, po co pytamy. Wejście służbowe Spire, od Łuckiej.", "Kasia from HR says the chairs are insured. She doesn't know why we asked. The Spire's staff door, off Łucka."]
+  ],
+  "chair_story": [
+    ["Wyścig krzeseł", "The chair race", {"only": "name"}],
+    ["Aga z IT", "Aga from IT", {"only": "who"}],
+    ["Dział IT, 45. piętro Spire. Po osiemnastej biuro puste, krzesła wolne.", "IT, floor 45 of the Spire. After six the office is empty and the chairs are free.", {"only": "call"}],
+    ["„Restart nie pomógł, więc ścigamy się na krzesłach. 45. piętro Spire, wejście służbowe od Łuckiej. Zenek nic nie widzi.”", "\"Turning it off and on again didn't help, so we're racing office chairs. Floor 45 of the Spire, staff door off Łucka. Zenek sees nothing.\"", {"only": "offer"}],
+    ["„Hej! Ty od padla? Mamy wolne krzesło i zero zarządu na piętrze. Wchodzisz?”", "\"Hey! You're the padel one? We've got a free chair and no board on the floor. Coming in?\"", {"only": "hello"}],
+    ["Wyścig krzeseł na 45. piętrze Spire.", "An office-chair race on floor 45 of the Spire.", {"only": "blurb"}],
+    ["Wejście służbowe Spire, od Łuckiej", "The Spire's staff door, off Łucka", {"only": "drive"}]
   ],
   "locker_cars": [
     ["Awaryjne mam włączone. To jak bilet parkingowy, tylko szybszy.", "I've got the hazards on. It's like a parking ticket, only faster.", {"only": "owner"}],

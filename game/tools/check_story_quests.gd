@@ -338,7 +338,7 @@ func _owed() -> void:
 	s.wallet = w
 	var rang: Array[String] = []
 	var ok := [true]
-	for id: String in ["padel", "tesla", "meet", "smola", "boat", "kino"]:
+	for id: String in ["padel", "tesla", "chairs", "meet", "smola", "boat", "kino"]:
 		s.add({"id": id, "pl": id, "en": id, "who": ["X", "X"], "hello": ["", ""], "closed": ["", ""], "at": Vector2.INF,
 				"call": func() -> bool:
 					if ok[0]:
@@ -369,7 +369,7 @@ func _owed() -> void:
 	w.intro.erase("qdone_tesla")
 	s.owed_tick(0.25, false, false)
 	# Every later chapter the same way, at any hour; a refused call retries.
-	for pair: Array in [["tesla", "padel"], ["padel", "smola"], ["smola", "meet"], ["meet", "boat"]]:
+	for pair: Array in [["tesla", "padel"], ["padel", "chairs"], ["chairs", "smola"], ["smola", "meet"], ["meet", "boat"]]:
 		rang.clear()
 		w.intro["qdone_" + str(pair[0])] = 1
 		ok[0] = false
@@ -382,10 +382,10 @@ func _owed() -> void:
 	rang.clear()
 	w.intro["qdone_boat"] = 1
 	s.owed_tick(0.25, false, false)
-	_expect("owed: all six done, nobody owed", not s.owes())
+	_expect("owed: all seven done, nobody owed", not s.owes())
 	w.intro.erase("qdone_boat")
 	w.intro.erase("qdone_smola")
-	s._seen = 3
+	s._seen = 4
 	s.owed_tick(0.25, false, false)
 	_expect("owed: smola next is owed", s.owed == "smola")
 	w.intro["qdone_smola"] = 1

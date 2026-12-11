@@ -1955,7 +1955,7 @@ func _end_match() -> void:
 	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
 			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
-	# says what comes next with one GRAJ that starts it (since 2026-12-10 Mati's Smoła at 22:00).
+	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
 	var nid := handoff_id()
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])

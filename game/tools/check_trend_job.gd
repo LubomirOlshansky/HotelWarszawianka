@@ -3453,7 +3453,7 @@ func _q_handoff() -> void:
 	var sw := Fakes.Wallet.new()
 	world.add_child(sw)
 	sw.intro["tajny"] = 3
-	sw.intro["qdone_tesla"] = 1  # TESŁO is chapter 2 (2026-12-10): padel's next is Mati's Smoła
+	sw.intro["qdone_tesla"] = 1  # TESŁO is chapter 2 (2026-12-10): padel's next is Aga's chair race (4/7)
 	tj.wallet = sw
 	tj.story_finished = func(id: String) -> void: sw.intro["qdone_" + id] = 1
 	var asked: Array = []
@@ -3466,14 +3466,14 @@ func _q_handoff() -> void:
 		_by(_terrain(GATE), 3.0)
 		_frame()
 		tj.arcade_done(2, 0, {})
-		_ok(tj.handoff_id() == "smola" and hud.body.contains("Dalej 4/6: Mati · klub, 22:00") and hud.body_en.contains("Next 4/6: Mati · a club, 22:00"),
-				"the padel result names the next chapter: Mati, a club, 22:00")
-		_ok(hud.button_words == PackedStringArray(["GRAJ 4/6|PLAY 4/6", "PÓŹNIEJ|LATER"]), "GRAJ 4/6 and PÓŹNIEJ (%s)" % [hud.button_words])
+		_ok(tj.handoff_id() == "chairs" and hud.body.contains("Dalej 4/7: Aga z IT · na krześle, 18:00") and hud.body_en.contains("Next 4/7: Aga from IT · on a chair, 18:00"),
+				"the padel result names the next chapter: Aga from IT, on a chair, 18:00")
+		_ok(hud.button_words == PackedStringArray(["GRAJ 4/7|PLAY 4/7", "PÓŹNIEJ|LATER"]), "GRAJ 4/7 and PÓŹNIEJ (%s)" % [hud.button_words])
 		if int(case[0]) >= 0:
 			_press(int(case[0]))
 		else:
 			_ok(_stays_stage(Trend.Stage.RESULT, Trend.HANDOFF_LIFE - 0.2), "the handoff waits %.0f s" % Trend.HANDOFF_LIFE)
 			_secs(0.4)
-		_ok(_idle() and tj.end_how == "done" and asked == [["smola", bool(case[1])]],
+		_ok(_idle() and tj.end_how == "done" and asked == [["chairs", bool(case[1])]],
 				"%s: the run is done and the next chapter is asked %s (%s)" % ["GRAJ" if case[0] == 0 else "PÓŹNIEJ" if case[0] == 1 else "left", "now" if case[1] else "for later", asked])
 	tj.handoff_sync = false

@@ -49,6 +49,9 @@ extends SceneTree
 ##       the lift, four races (three paid slots, the fourth at 0 zł with the spent budget on its slip, REMATCH
 ##       free), the records under the rev's keys (another rev's never read), a new day's ✕ that uses its slot and
 ##       pays nothing, Zenek's goodbye and everything back, a broke visit on the firm, LEAVE before a race;
+##   KS  the story's chapter (F 2026-12-10, chapter 4 of 7): the questline def, Aga's call and offer, the
+##       drive to the staff door with the HUD and the ✕, the visit at the ring, a finished race banking the
+##       chapter (gold for a win), the goodbye's handoff to Smoła with the city back, a DEV race never the chapter;
 ##   AH  after hours (PR 3b, chair-race.md 13.12, critique-2 item 17): chair_ghost.gd's pose stream round trip
 ##       (1/256 m, a 256th of a turn), its cap (over 450 samples nothing is kept), every script's best lap's
 ##       ghost under GHOST_BYTES and its base64 under GHOST_TEXT; the ghost replays the lap it recorded within
@@ -2267,6 +2270,117 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	ctx.dialogue.queue_free()
 	_after_visit(world, hud, car)
 	_invite(world, hud)
+	_story(world, hud, car)
+
+
+## KS, the story's chapter (F 2026-12-10: the chair race after padel, chapter 4 of 7): its questline def,
+## Aga from IT's call and offer, the drive to the staff door (the HUD up, the kit's target, the ✕ takes
+## it), the visit at the ring as the chapter's run, a finished race banking the chapter (gold for a win)
+## with its pay, Zenek's goodbye bringing the city back with the handoff to Smoła (GRAJ 5/7), GRAJ
+## asking for Smoła now; a DEV race is never the chapter.
+func _story(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	wallet.intro["tajny"] = 3
+	wallet.intro["qdone_tesla"] = 1
+	wallet.intro["qdone_padel"] = 1
+	var drawn := [true]
+	var at := [Vector3(ChairRace.RING.x + 500.0, 0.0, ChairRace.RING.y)]
+	var kmh := [40.0]
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [at[0], kmh[0], false]
+	ctx.hour = func() -> float: return 18.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("KS: install refused")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	var finished: Array = []
+	var gold: Array = []
+	var asked: Array = []
+	v.invites[ChairRace.STORY_ID] = ["Wyścig krzeseł", "The chair race"]
+	v.story_finished = func(id: String) -> void:
+		finished.append(id)
+		wallet.intro["qdone_" + id] = 1
+	v.story_gold = func(id: String) -> void: gold.append(id)
+	v.handoff_to = func(id: String, now: bool) -> void: asked.append([id, now])
+	v.handoff_sync = true
+	v.start_blocker = func() -> String: return ""
+	var d := v.story_def()
+	if d.get("id") != ChairRace.STORY_ID or d.get("at") != ChairRace.RING or str((d.get("who", ["", ""]) as Array)[0]) == "" \
+			or str((d.get("hello", ["", ""]) as Array)[0]) == "" or str((d.get("blurb", ["", ""]) as Array)[0]) == "":
+		_fail("KS: the questline def %s" % [d])
+	if QuestBook.StoryArc.number(ChairRace.STORY_ID) != 4:
+		_fail("KS: the chair race is chapter %d of the story, want 4" % QuestBook.StoryArc.number(ChairRace.STORY_ID))
+	# The call, the offer, the drive.
+	if not v.ring() or v.phase != v.Phase.RING:
+		_fail("KS: Aga's call did not ring")
+	v.card_pressed(0)
+	if v.phase != v.Phase.OFFER:
+		_fail("KS: the call answered gave no offer (phase %d)" % v.phase)
+	v.card_pressed(0)
+	if v.phase != v.Phase.RUN or not v._drive or v.run_story != ChairRace.STORY_ID or not hud.visible or not drawn[0] \
+			or not v.has_target() or not v.takes_abort():
+		_fail("KS: the offer taken: phase %d, drive %s, story '%s', HUD %s, target %s, ✕ %s" % [v.phase, v._drive, v.run_story,
+				hud.visible, v.has_target(), v.takes_abort()])
+	if not ChairRace.invited(wallet):
+		_fail("KS: the story's call did not mark the save invited (the door's mark)")
+	v._run_tick(0.1)
+	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
+	v._run_tick(0.1)
+	if not v._drive:
+		_fail("KS: the visit began at the door at %.0f km/h" % kmh[0])
+	kmh[0] = 0.0
+	v._run_tick(0.1)
+	var lobby: Node = v.get("lobby")
+	if v._drive or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or v.has_target():
+		_fail("KS: stopped at the door, no lobby (drive %s, screen %d, HUD %s)" % [v._drive, lobby.screen, hud.visible])
+	# A race to its card: the chapter banked with the pay, gold for a win.
+	lobby.tap(lobby.race_at())
+	lobby._process(1.3)
+	_to_card(v)
+	var m: Match = v.race_view
+	var place := int(m._result.get("place", 0))
+	if finished != [ChairRace.STORY_ID] or (place == 1) != (gold == [ChairRace.STORY_ID]):
+		_fail("KS: a finished race at P%d: finished %s, gold %s" % [place, finished, gold])
+	# The goodbye: the city back and the handoff to Smoła.
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	var card: Array = v._card_args
+	if v.phase != v.Phase.RUN or v._handoff != "smola" or not hud.visible or not drawn[0] or car.process_mode != Node.PROCESS_MODE_INHERIT \
+			or card.size() < 3 or (card[2] as PackedStringArray) != ChairRace.handoff_buttons("smola") or not str(card[1][0]).contains("5/7"):
+		_fail("KS: after the goodbye: phase %d, handoff '%s', HUD %s, the city %s, card %s" % [v.phase, v._handoff, hud.visible, drawn[0], card])
+	v.card_pressed(0)
+	if v.phase != v.Phase.IDLE or asked != [["smola", true]] or v.ended_story != ChairRace.STORY_ID:
+		_fail("KS: GRAJ: phase %d, asked %s, ended '%s'" % [v.phase, asked, v.ended_story])
+	# A DEV race is never the chapter.
+	wallet.intro.erase("qdone_chairs")
+	finished.clear()
+	v._ask_in()
+	if v.phase != v.Phase.RUN or v.run_story != "" or v._drive:
+		_fail("KS: a DEV race: phase %d, story '%s', drive %s" % [v.phase, v.run_story, v._drive])
+	_to_card(v)
+	v.race_view.leave()
+	if not finished.is_empty() or v.phase != v.Phase.IDLE:
+		_fail("KS: a DEV race finished the chapter (%s) or did not end (phase %d)" % [finished, v.phase])
+	print("chair_race: KS story: Aga's call, the drive, the door, P%d banked (%s), the goodbye's handoff to Smoła 5/7, DEV race apart" % [
+			place, "gold" if not gold.is_empty() else "silver"])
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
 
 
 # ---- AH, SK and K's after hours and invite (PR 3b, chair-race.md 13.12) ----
