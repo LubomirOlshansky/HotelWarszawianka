@@ -3379,6 +3379,23 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
+		MapIcons.POI_WRENCH:
+			# A spanner on a disc in `colour` (Mirek's garage): a white handle from the lower left to
+			# the upper right, a round head there with its jaw cut out in the disc's colour.
+			var h := half * 1.25
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			var d := Vector2(0.7071, -0.7071)  # along the handle, up to the right
+			var n := Vector2(0.7071, 0.7071) * h * 0.12  # its half width
+			var p0 := at - d * h * 0.66
+			var p1 := at + d * h * 0.3
+			_tri_quad(p0 - n, p1 - n, p1 + n, p0 + n, [white, white, white, white])
+			_tri_fan(p0, h * 0.14, 0.0, TAU, white)
+			var head := at + d * h * 0.38
+			_tri_fan(head, h * 0.34, 0.0, TAU, white)
+			var jaw := head + d * h * 0.22
+			var m := Vector2(0.7071, 0.7071) * h * 0.1
+			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)

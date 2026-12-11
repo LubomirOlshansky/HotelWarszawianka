@@ -27,6 +27,11 @@
 		"first_call": 600,
 		"call_cool": 1800
 	},
+	"mirek": {
+		"_note": "Mirek's one call (mirek_call.gd): once the player has earned something, after first_call s of the session at the soonest; call_cool s after a call that found nothing to offer (it rings once per save).",
+		"first_call": 30,
+		"call_cool": 600
+	},
 	"offers": {
 		"_note": "The one offer slot (offer_slot.gd, F 2026-12-10): a call nobody answered (it rang out) stays in the phone's inbox inbox_life real seconds, where the player can still take it; the inbox keeps at most inbox_max offers, one per activity.",
 		"inbox_life": 300,
