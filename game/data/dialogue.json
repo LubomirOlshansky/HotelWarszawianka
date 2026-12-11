@@ -5753,6 +5753,20 @@
   ],
   "ev_tow": [
     [
+      "„Siema! Moje {car} stanęło na Placu Konstytucji, pod samym MDM-em. Zero procent. Ludzie robią zdjęcia, jakby to był pomnik. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Stadionie Leguminy? Potem idziemy na padla, Kuba na Desce szuka czwartego.”",
+      "\"Hey! My {car} died on Plac Konstytucji, right under MDM. Zero percent. People are taking photos like it's a monument. Can you hook it on a rope under the helicopter and fly it to the charger by Stadion Leguminy? Then we're off to padel, Kuba at the Deck needs a fourth.\"",
+      {
+        "only": "story_offer"
+      }
+    ],
+    [
+      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Ładuje się, mamy godzinę. Kuba na Desce, tuż obok, szuka czwartego do padla. Ja kibicuję!”",
+      "{who} pays {zl} zł{bonus} and +{respect} respect. \"It's charging and we've got an hour. Kuba at the Deck, right next door, needs a fourth for padel. I'll cheer!\"",
+      {
+        "only": "story_done"
+      }
+    ],
+    [
       "Za nisko, wznieś się!",
       "Too low, climb!",
       {

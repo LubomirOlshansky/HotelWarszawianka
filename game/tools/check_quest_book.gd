@@ -121,7 +121,7 @@ func _facts() -> Dictionary:
 ## The STORY tab (story PR 4): only with the `arc` fact, after First steps and before QUESTLINES; its
 ## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
 func _arc(f: Dictionary) -> void:
-	var intro := {"tajny": 3, "qdone_padel": 1, "qgold_padel": 1, "qdone_boat": 1}
+	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
 	g["arc"] = QuestBook.StoryArc.rows(intro, {})
 	var tabs := QuestBook.tabs(g)
@@ -138,7 +138,7 @@ func _arc(f: Dictionary) -> void:
 		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
 		_expect((items[0]["buttons"] as Array).is_empty(), "the opening done: no button")
 		_expect(not str(items[0]["about"][1]).contains(str(QuestBook.words("arc_again")[1])), "no 'call whenever you like' without a button: %s" % [items[0]["about"]])
-		var nap: Array = QuestBook.StoryArc.napkin("padel")
+		var nap: Array = QuestBook.StoryArc.napkin("tesla")
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
 	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.

@@ -3,10 +3,10 @@
 	"title": ["DOBA W WARSZAWIE", "24 HOURS IN WARSAW"],
 	"chapters": [
 		{"id": "tajny", "title": ["Tajny klient", "The secret customer"], "friend": ["Kebabulo", "Kebabulo"], "hour": 12.0, "vehicle": "car", "old_job": "", "napkin": ["Zjedz kebsa, zanim ktoś ci powie gdzie.", "Eat a kebab before someone tells you where."]},
+		{"id": "tesla", "title": ["Stanęło TESŁO", "The dead TESŁO"], "friend": ["Bartek", "Bartek"], "hour": 14.0, "vehicle": "heli", "old_job": "", "napkin": ["Uratuj TESŁO z nieba. Zostało 3 %. Zawsze zostaje 3 %.", "Save the TESŁO from the sky. 3 % left. There's always 3 % left."]},
 		{"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "hour": 16.0, "vehicle": "foot", "old_job": "", "napkin": ["Zagraj w padla na Desce. Wynik nieważny, selfie ważne.", "Play padel at the Deck. The score doesn't matter, the selfie does."]},
-		{"id": "tesla", "title": ["Stanęło TESŁO", "The dead TESŁO"], "friend": ["Bartek", "Bartek"], "hour": 19.5, "vehicle": "heli", "old_job": "", "napkin": ["Uratuj TESŁO z nieba. Zostało 3 %. Zawsze zostaje 3 %.", "Save the TESŁO from the sky. 3 % left. There's always 3 % left."]},
-		{"id": "meet", "title": ["Nocny spot", "The night meet"], "friend": ["Darek „Bawarka”", "Darek \"Bawarka\""], "hour": 22.0, "vehicle": "race", "old_job": "meet_drag", "napkin": ["Nocny spot. Opony pachną, mama nie wie.", "The night meet. The tyres smell, mum doesn't know."]},
-		{"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "hour": 23.5, "vehicle": "club", "old_job": "", "napkin": ["Wejdź do Smoły. Wyjdź, jak już jest jasno.", "Get into Smoła. Leave once it's light."]},
+		{"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "hour": 22.0, "vehicle": "club", "old_job": "", "napkin": ["Wejdź do Smoły. Wyjdź, jak już jest jasno.", "Get into Smoła. Leave once it's light."]},
+		{"id": "meet", "title": ["Nocny spot", "The night meet"], "friend": ["Darek „Bawarka”", "Darek \"Bawarka\""], "hour": 23.5, "vehicle": "race", "old_job": "meet_drag", "napkin": ["Nocny spot. Opony pachną, mama nie wie.", "The night meet. The tyres smell, mum doesn't know."]},
 		{"id": "boat", "title": ["Wiślana Szprotka", "The Vistula Sprat"], "friend": ["Szymek", "Szymek"], "hour": 6.5, "vehicle": "boat", "old_job": "boat_race", "napkin": ["Wyścig po Wiśle o świcie. Ryby kibicowały.", "A race on the Vistula at dawn. The fish were cheering."]}
 	]
 }
