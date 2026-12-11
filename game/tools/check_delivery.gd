@@ -100,11 +100,16 @@ func _run() -> void:
 	var closed: PackedVector2Array = rules["closed"]
 	var map_stands := PackedVector2Array()
 	var pois: Array = data.get("pois", []).duplicate()
-	pois.append_array(Zaglebie.extra_pois(origin))
+	var zag: Array = Zaglebie.extra_pois(origin)
+	# The stands before the first of the rules' new ones: the map's and Zagłębie's (counted by
+	# position, not by an `id`: the commerce bake's pois carry ids of their own, #1494).
+	var before_new := pois.size() + zag.size()
+	pois.append_array(zag)
 	pois.append_array(rules["new"])
 	var placed_map := 0
-	for p: Dictionary in pois:
-		if p.has("id") and placed_map == 0:
+	for k in pois.size():
+		var p: Dictionary = pois[k]
+		if k == before_new:
 			placed_map = (jobs.get("_stands") as Array).size()
 		match str(p["k"]):
 			"kebab":
@@ -121,6 +126,8 @@ func _run() -> void:
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
 	var stands: Array = jobs.get("_stands")
+	if before_new == pois.size():
+		placed_map = stands.size()  # the rules add no new stand
 	for s: Dictionary in stands:
 		var ring: Vector3 = s["ring"]
 		s["across"] = jobs._district_near(Vector2(ring.x, ring.z)) == "praga"
