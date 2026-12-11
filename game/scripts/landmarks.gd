@@ -535,6 +535,9 @@ const INFO := {
 	"zus_senatorska": ["Zakład Ubezpieczeń Społecznych",
 			"Czerwone dachy i dwa dziedzińce przy Senatorskiej 6/8.",
 			"Red roofs and two courtyards at Senatorska 6/8."],
+	"resort": ["RESORTO · Bielańska 1",
+			"Modernistyczny pawilon z falującym dachem i ogródkiem na Bielańskiej.",
+			"A modernist bar pavilion with a pleated concrete roof on Bielańska."],
 	"helvetia": ["Helvetia",
 			"Dawny drapacz chmur przy Kopernika, odbudowany bez wieży.",
 			"The former Kopernika skyscraper, rebuilt without its tower."],
@@ -2351,6 +2354,7 @@ func _find_sites() -> void:
 	_run(&"_find_plac_teatralny", [])
 	_run(&"_find_biskupow_krakowskich", [])
 	_run(&"_find_zus_senatorska", [])
+	_run(&"_find_resort", [])
 	_run(&"_find_archiwum_agad", [])
 	_run(&"_find_gmach_chemii", [])
 	_run(&"_find_pw_campus", [])
@@ -3079,6 +3083,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biskupow_krakowskich", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
+			"resort":
+				_run(&"_build_resort", [s])
 			"archiwum_agad":
 				_run(&"_build_archiwum_agad", [s])
 			"arkadia":
