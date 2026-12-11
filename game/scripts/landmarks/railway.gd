@@ -280,13 +280,18 @@ func _tier_ends(tier: PackedVector2Array, v: float) -> Vector2:
 const OCH_OSM := "Warszawa Ochota"
 const OCH_HIGH := 10.6         # the shell's two high corners over the deck (they shoot up)
 const OCH_SAG := 1.1           # the saddle's middle sags this far under the straight rulings' surface
-const OCH_LOW := 3.0           # its two low corners
+const OCH_LOW := 0.8           # its two low corners, down by the pavement on white wedges (Street View 2021)
 const OCH_OVER := 1.4          # the shell's overhang past the hall
 const OCH_SHELL := 0.16        # the shell's edge thickness
 const OCH_GRID := 14           # rulings each way (the stripes underneath)
 const OCH_DECK := 1.1          # the deck slab's depth
 const OCH_STREET := 15.0       # the deck reaches this far (u) past the hall's street side
+const OCH_SIDE := 4.0          # the paving past each side of the hall (v)
+const OCH_SIDE_IN := 6.0       # and how far in from the street side (u) it reaches
+const OCH_TICKETS := Color("#c8323a")
 const OCH_WHITE := Color("#e9e7e1")
+const OCH_TAN := Color("#c9b08c")     # the shell's top: sand mosaic
+const OCH_STRIPE := Color("#4a4b4e")  # its dark grey stripes
 const OCH_BLACK := Color("#2b2c2e")
 const OCH_CONCRETE := Color("#b9b4aa")
 const OCH_GLASS := Color("#6a7c86")
@@ -308,17 +313,75 @@ func _find_ochota() -> void:
 	if q.size() < 3:
 		return
 	# The zone reaches over the stairs (along the tracks) and the deck to the street.
-	var f := _och_frame(_simplify(q, 0.4))
+	var f := och_hall_frame(_simplify(q, 0.4), map.terrain_height)
 	_o = f[0]
 	_a = f[1]
 	_b = f[2]
 	var hu: float = f[3]
 	var hv: float = f[4]
 	var zone := PackedVector2Array([_w(-hu - 3.0, -hv - 14.0), _w(hu + OCH_STREET, -hv - 14.0),
-			_w(hu + OCH_STREET, hv + 3.0), _w(-hu - 3.0, hv + 3.0)])
+			_w(hu + OCH_STREET, hv + 14.0), _w(-hu - 3.0, hv + 14.0)])
 	_add_site("ochota", [zone])
 	if not sites.is_empty() and sites[-1]["key"] == "ochota":
 		sites[-1]["frame"] = f
+
+
+## The hall's own frame: [centre, u axis (across the tracks, +u to the street), v axis (along
+## the tracks), half u, half v]. The hall is square (17.25 m a side), so the outline's longest edge
+## (_och_frame) says nothing about the tracks: it gave u along them, the "higher ground" test then
+## compared two ends of the cutting, and the deck's level came out as the cutting's floor, so the
+## hall stood on the rails (build 20 map row M2, F 2026-12-10: "in real life it stays on the level
+## of the road and under it the tunnel"). Here +u is whichever of the box's four sides has the
+## highest ground OCH_PROBE m out: Al. Jerozolimskie's pavement. Static, so check_rail_network
+## asks the same question of the real terrain.
+const OCH_PROBE := 25.0
+static func och_hall_frame(poly: PackedVector2Array, ground: Callable) -> Array:
+	var best := 0.0
+	var a := Vector2.RIGHT
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > best:
+			best = e.length()
+			a = e.normalized()
+	var b := Vector2(-a.y, a.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in poly:
+		var l := Vector2(p.dot(a), p.dot(b))
+		lo = Vector2(minf(lo.x, l.x), minf(lo.y, l.y))
+		hi = Vector2(maxf(hi.x, l.x), maxf(hi.y, l.y))
+	var c := a * (lo.x + hi.x) * 0.5 + b * (lo.y + hi.y) * 0.5
+	var half := Vector2((hi.x - lo.x) * 0.5, (hi.y - lo.y) * 0.5)
+	var top := -INF
+	var u := a
+	var hu := half.x
+	var hv := half.y
+	for k in 4:
+		var d: Vector2 = [a, b, -a, -b][k]
+		var reach: float = half.x if k % 2 == 0 else half.y
+		var q := c + d * (reach + OCH_PROBE)
+		var y: float = ground.call(q.x, q.y)
+		if y > top:
+			top = y
+			u = d
+			hu = reach
+			hv = half.y if k % 2 == 0 else half.x
+	return [c, u, Vector2(-u.y, u.x), hu, hv]
+
+
+## The deck's level: the street on the rims of the cutting, the highest ground across the hall
+## (along u, both ways, 5 m apart). Also the lowest: the cutting's floor under it.
+static func och_deck_levels(f: Array, ground: Callable) -> Vector2:
+	var o: Vector2 = f[0]
+	var u: Vector2 = f[1]
+	var g := -INF
+	var low := INF
+	for k in range(-10, 11):
+		var p := o + u * (k * 5.0)
+		var y: float = ground.call(p.x, p.y)
+		g = maxf(g, y)
+		low = minf(low, y)
+	return Vector2(g, low)
 
 
 ## The hall's frame from its outline: [centre, u axis (across the tracks), v axis, half u,
@@ -366,29 +429,29 @@ func _build_ochota(site: Dictionary) -> void:
 	var hu: float = f[3]
 	var hv: float = f[4]
 	# The deck's level: the street on both rims of the cutting (the highest ground across).
-	var g := -INF
-	var low := INF
-	for k in range(-10, 11):
-		var p := _w(k * 5.0, 0.0)
-		g = maxf(g, map.terrain_height(p.x, p.y))
-		low = minf(low, map.terrain_height(p.x, p.y))
+	var levels := och_deck_levels(f, map.terrain_height)
+	var g := levels.x
+	var low := levels.y
 	_g = g
 	var none := Color(0, 0, 0, 0)
 	var h := maxf(hu, hv) + OCH_OVER
-	# The high diagonal: the one with the corner farthest from the game's camera, so the saddle
-	# rises away from it and its whole striped top reads from the game's view.
-	var far := INF
-	_och_v = 1.0
-	for c: Vector2 in [Vector2(-h, -h), Vector2(h, h), Vector2(-h, h), Vector2(h, -h)]:
-		var d := (_w(c.x, c.y) - _o).dot(BEHIND_FACE)
-		if d < far:
-			far = d
-			_och_v = 1.0 if c.x * c.y > 0.0 else -1.0
+	# The high diagonal (F's Street View, 2021, from the pavement by Plac Zawiszy): the street-side
+	# corner towards Plac Zawiszy (west) is low, down on a white wedge by the pavement, and so is
+	# the opposite one; the two others shoot up. v points west where _b does.
+	var west := 1.0 if _b.x < 0.0 else -1.0
+	_och_v = -west
 	# The deck: a slab from the street over the cutting, its edge beam, two piers in the cutting.
 	_mode = M_STONE
 	var deck := _rect((hu + OCH_STREET - h - 0.6) * 0.5, 0.0, (hu + OCH_STREET + h + 0.6) * 0.5, hv + 0.8)
 	_prism(deck, g - OCH_DECK, g, OCH_CONCRETE.darkened(0.08), OCH_CONCRETE.lightened(0.05), M_STONE, M_STONE)
 	_soffit(deck, g - OCH_DECK, OCH_CONCRETE.darkened(0.3))
+	# The pavement round the hall's two sides by the street (F, build 20: a hole between the
+	# footbridge's end and the road; Street View: paving up to the railings on both sides).
+	for sv: float in [-1.0, 1.0]:
+		var side := _rect((hu - OCH_SIDE_IN + hu + OCH_STREET) * 0.5, sv * (hv + 0.8 + OCH_SIDE * 0.5),
+				(OCH_SIDE_IN + OCH_STREET) * 0.5, OCH_SIDE * 0.5)
+		_prism(side, g - OCH_DECK, g, OCH_CONCRETE.darkened(0.08), OCH_CONCRETE.lightened(0.05), M_STONE, M_STONE)
+		_soffit(side, g - OCH_DECK, OCH_CONCRETE.darkened(0.3))
 	for pu in [-hu + 1.5, hu - 1.5]:
 		_prism(_rect(pu, 0.0, 0.5, hv - 1.0), low - 1.0, g - OCH_DECK, OCH_CONCRETE.darkened(0.15), none, M_STONE)
 	# The hall: glass walls up to the shell, a black-and-white mosaic band by the floor.
@@ -440,27 +503,43 @@ func _build_ochota(site: Dictionary) -> void:
 	_och_supports(g, h)
 	_och_stairs(g, hu, hv, low)
 	_och_platform(g, hu, hv, low)
-	# The kiosk by the entrance on the street side.
-	_prism(_rect(hu + 4.0, hv - 2.5, 1.3, 1.0), g, g + 2.5, Color("#d7d2c4"), OCH_FRAME, M_PAVILION, M_STONE)
-	# The blue WARSZAWA OCHOTA letters on their steel frame by the entrance, over the street.
-	var fs := 1.0 if _a.dot(BEHIND_FACE) >= 0.0 else -1.0
-	var out := _a * fs
-	var along := Vector2(-out.y, out.x)  # leftwards as read (Neon.place: right = (out.z, -out.x))
-	var base := _w(hu + 7.5, -hv + 1.0)
-	var top_y := g + 4.2
-	var k := 0.42
-	var half := (Neon.length_of("WARSZAWA") + Neon.length_of("OCHOTA")) * k * 0.5 + 0.6
-	for sgn in [-1.0, 1.0]:
-		var p := base + along * half * float(sgn)
-		_prism(_square(p, 0.09), g - 0.2, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
-	var b0 := base - along * half
-	var b1 := base + along * half
-	_beam(Vector3(b0.x, top_y, b0.y), Vector3(b1.x, top_y, b1.y), 0.16, OCH_FRAME)
+	# The ticket machine against the hall's street wall (Street View: a slim red box, no kiosk).
+	_prism(_rect(hu + 0.35, -west * (hv - 3.0), 0.3, 0.45), g, g + 1.9, OCH_TICKETS, OCH_FRAME, M_STONE, M_STONE)
+	_och_board(g, hu, hv, west)
+	_collide_span(hall, low - 1.0, g + 4.0)
+
+
+## The station's name board (F's Street View, 2021-09, build 20 M2): blue WARSZAWA OCHOTA letters
+## in a grey frame on two posts, on the paving past the hall's east side, its street end by the
+## pavement, the railing over the open cutting behind it; a blue hexagon over its street end (the
+## operator's mark, left blank: no real brand). It faces west, back past the hall towards Plac
+## Zawiszy. (It stood on a frame over the rails, then on the hall's glass, then squeezed against
+## the footbridge's end on the west side: F, build 20.)
+const OCH_BOARD_U := Vector2(-4.6, 0.6)   # its ends about the hall's street side (u - hu)
+const OCH_BOARD_V := 2.6                  # past the hall's east side, over the paving's railing line
+const OCH_BOARD_Y := Vector2(2.0, 2.9)    # the frame's foot and top over the deck
+const OCH_BOARD_GREY := Color("#8e9296")
+const OCH_HEX := Color("#2a4f9e")
+func _och_board(g: float, hu: float, hv: float, west: float) -> void:
+	var v := -west * (hv + OCH_BOARD_V)
+	var u0 := hu + OCH_BOARD_U.x
+	var u1 := hu + OCH_BOARD_U.y
+	_mode = M_STONE
+	for u: float in [u0 + 0.3, u1 - 0.3]:
+		_prism(_rect(u, v, 0.07, 0.07), g, g + OCH_BOARD_Y.y + 0.1, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	_prism(_rect((u0 + u1) * 0.5, v, (u1 - u0) * 0.5, 0.06), g + OCH_BOARD_Y.x, g + OCH_BOARD_Y.y,
+			OCH_BOARD_GREY, OCH_BOARD_GREY, M_STONE, M_STONE)
+	var hx := u1 - 1.4
+	_prism(_rect(hx, v, 0.7, 0.05), g + OCH_BOARD_Y.y + 0.05, g + OCH_BOARD_Y.y + 0.75, OCH_HEX, OCH_HEX, M_STONE, M_STONE)
+	var out := _b * west
+	var along := Vector2(-out.y, out.x)  # leftwards as read from the west (WARSZAWA left of OCHOTA)
+	var text := "WARSZAWA OCHOTA"
+	var k := minf(0.42, (u1 - u0 - 0.6) / maxf(Neon.length_of(text), 0.1))
+	var mid := _w((u0 + u1) * 0.5, v) + out * 0.08
 	for word: Array in [["WARSZAWA", 1.0], ["OCHOTA", -1.0]]:
 		var w: String = word[0]
-		var at := base + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.25))
-		signs.append([w, Vector3(at.x, top_y + 0.08, at.y), Vector3(out.x, 0.0, out.y), k, OCH_NEON])
-	_collide_span(hall, low - 1.0, g + 4.0)
+		var at := mid + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.2))
+		signs.append([w, Vector3(at.x, g + OCH_BOARD_Y.x + 0.15, at.y), Vector3(out.x, 0.0, out.y), k, OCH_NEON])
 
 
 ## The shell: a ruled grid of OCH_GRID x OCH_GRID quads, white on top, the mosaic's black and
@@ -487,10 +566,11 @@ func _och_roof(g: float, h: float) -> void:
 			var nt := (top[1] - top[0]).cross(top[3] - top[0]).normalized()
 			if nt.y < 0.0:
 				nt = -nt
-			# The stripes show on top too, faintly: the game's camera never sees the underside.
-			_quad(top[0], top[1], top[2], top[3], nt, OCH_WHITE if i % 2 == 0 else OCH_WHITE.darkened(0.16))
+			# The top: the sand-coloured mosaic with dark grey stripes along the rulings (F's Street
+			# View, 2021: the stripes are on top, the underside is plain concrete).
+			_quad(top[0], top[1], top[2], top[3], nt, OCH_TAN if i % 2 == 0 else OCH_STRIPE)
 			var dn := Vector3(0.0, -OCH_SHELL, 0.0)
-			var stripe := OCH_BLACK if i % 2 == 0 else OCH_WHITE.darkened(0.06)
+			var stripe := OCH_CONCRETE.lightened(0.08)
 			var keep := _no_roof
 			_no_roof = true
 			_quad(top[0] + dn, top[1] + dn, top[2] + dn, top[3] + dn, -nt, stripe)
@@ -515,68 +595,126 @@ func _och_roof(g: float, h: float) -> void:
 					Vector3(o.x, 0.0, o.y), OCH_WHITE.darkened(0.05))
 
 
-## The two low corners on hinged concrete supports (raked struts down to the deck), and one high
-## corner on its sliding bearing: a slim column. The other high corner is free.
+## The two low corners on white plastered wedges by the pavement (Street View 2021: the shell
+## comes down to about knee height there), and one high corner on its sliding bearing: a slim
+## column. The other high corner is free.
+const OCH_WEDGE := Color("#e2e0da")
 func _och_supports(g: float, h: float) -> void:
 	for c: Vector2 in [Vector2(h, -h * _och_v), Vector2(-h, h * _och_v)]:
-		var top := _w(c.x, c.y)
-		var foot := _w(c.x * 0.86, c.y * 0.86)
-		var y := g + _och_shell(c.x, c.y, h) - OCH_SHELL
-		_beam(Vector3(foot.x, g, foot.y), Vector3(top.x, y, top.y), 0.55, OCH_CONCRETE)
-		_prism(_rect(c.x * 0.86, c.y * 0.86, 0.6, 0.6), g, g + 0.35, OCH_CONCRETE.darkened(0.1), OCH_CONCRETE, M_STONE, M_STONE)
+		var tip := c * 0.97
+		var a := c * 0.97 - Vector2(signf(c.x), 0.0) * 3.0
+		var b := c * 0.97 - Vector2(0.0, signf(c.y)) * 3.0
+		var ring := PackedVector2Array([_w(tip.x, tip.y), _w(a.x, a.y), _w(b.x, b.y)])
+		if Geometry2D.is_polygon_clockwise(ring):
+			ring.reverse()
+		var y := g + _och_shell(tip.x, tip.y, h) - OCH_SHELL
+		_prism(ring, g, y, OCH_WEDGE, OCH_WEDGE, M_STONE, M_STONE)
 	var hc := _w(h - 0.5, (h - 0.5) * _och_v)
 	_beam(Vector3(hc.x, g, hc.y), Vector3(hc.x, g + _och_shell(h - 0.5, (h - 0.5) * _och_v, h) - OCH_SHELL - 0.3, hc.y), 0.32, OCH_FRAME)
 
 
-## The stairs from the hall down to the island platform in the cutting, along the tracks (-v)
-## from the hall's cutting side: a flight of steps between two concrete parapets.
-func _och_stairs(g: float, hu: float, hv: float, low: float) -> void:
-	var cu := -hu + 3.2
+## The island platform under the hall (OSM's, h 0.9): [centre line's u, its top, the side (+1 or
+## -1 along v) where most of it lies, its half width], or [] where none passes under the hall. The
+## centre line and width come from cutting the outline across at OCH_PLAT_AT m past the hall's
+## edge (its corners lie far apart, 100 m and more along the tracks).
+const OCH_PLAT_AT := 6.0
+func _och_plat(hu: float, hv: float) -> Array:
+	for a in data.get("platforms", []):
+		if float(a["h"]) < 0.7:
+			continue
+		var q := _pts(a["p"])
+		if q.size() < 3:
+			continue
+		var crosses := false
+		for v: float in [-hv, 0.0, hv]:
+			for u: float in [-hu * 0.5, 0.0, hu * 0.5]:
+				crosses = crosses or Geometry2D.is_point_in_polygon(_w(u, v), q)
+		if not crosses:
+			continue
+		var lo := INF
+		var hi := -INF
+		var ground := INF
+		for p in q:
+			var l := _local(p)
+			lo = minf(lo, l.y)
+			hi = maxf(hi, l.y)
+			ground = minf(ground, map.terrain_height(p.x, p.y))
+		var side := 1.0 if hi > -lo else -1.0
+		var v := side * (hv + OCH_PLAT_AT)
+		var umin := INF
+		var umax := -INF
+		for k in q.size():
+			var p0 := _local(q[k])
+			var p1 := _local(q[(k + 1) % q.size()])
+			if (p0.y - v) * (p1.y - v) > 0.0 or is_equal_approx(p0.y, p1.y):
+				continue
+			var u := lerpf(p0.x, p1.x, (v - p0.y) / (p1.y - p0.y))
+			umin = minf(umin, u)
+			umax = maxf(umax, u)
+		if umax <= umin:
+			continue
+		return [(umin + umax) * 0.5, ground + float(a["h"]) + 0.1, side, clampf((umax - umin) * 0.5 - 0.4, 2.0, 4.0)]
+	return []
+
+
+## The stairs from the hall's floor down to the island platform under it (Street View 2016-2026:
+## the flight leaves the hall's track-side edge along the platform, under the platform's canopy):
+## a flight of steps along the tracks, on the platform's centre line, between two concrete
+## parapets. The deck is the street's level now, so the flight takes the whole drop (~5 m).
+func _och_stairs(g: float, hu: float, hv: float, _low: float) -> void:
+	var pl := _och_plat(hu, hv)
+	if pl.is_empty():
+		return
+	var cu: float = pl[0]
+	var floor_y: float = pl[1]
+	var s: float = pl[2]
 	var half := 1.6
-	var floor_y := low + 0.9   # the platform's top (bake_osm: railway platforms 0.9 m)
 	var drop := g - floor_y
 	if drop < 1.0:
 		return
 	var steps := clampi(roundi(drop / 0.17), 6, 40)
 	var run := 0.3
-	var none := Color(0, 0, 0, 0)
 	for k in steps:
-		var v0 := -hv - k * run
+		var v0 := s * (hv + k * run + run * 0.5)
 		var y := g - (k + 1) * drop / steps
-		_prism(_rect(cu, v0 - run * 0.5, half, run * 0.5), y - 0.2, y + drop / steps, OCH_CONCRETE.lightened(0.04), OCH_CONCRETE.lightened(0.1), M_STONE, M_STONE)
+		_prism(_rect(cu, v0, half, run * 0.5), y - 0.2, y + drop / steps, OCH_CONCRETE.lightened(0.04), OCH_CONCRETE.lightened(0.1), M_STONE, M_STONE)
 	var len := steps * run
 	for side in [-1.0, 1.0]:
 		var su: float = cu + side * (half + 0.12)
-		var p0 := _w(su, -hv)
-		var p1 := _w(su, -hv - len)
+		var p0 := _w(su, s * hv)
+		var p1 := _w(su, s * (hv + len))
 		_beam(Vector3(p0.x, g + 0.5, p0.y), Vector3(p1.x, floor_y + 0.5, p1.y), 0.24, OCH_CONCRETE.darkened(0.12))
 
 
-## The platform west of the hall (Street View photos; the Mac render of PR 1417 measured the first
-## placement 5 m off): the OSM platform (h 0.9, ~5-8 m wide) runs along +u in the site frame, its
-## centre line at v -5.6, beside the hall. A long flat canopy on steel columns stands over it from the
-## hall's west end along -u. The platform already has its dark-blue name board from the map, so none is
-## added here. The platform's top is the terrain there + 0.9 m (no cutting in the terrain, so no drop is
-## assumed). One stone material, no new draw call.
-const OCH_PLAT_V := -5.6
-func _och_platform(g: float, hu: float, hv: float, low: float) -> void:
-	var u_end := -hu - 2.0
-	var u_far := u_end - OCH_CANOPY_LEN
-	var mid := _w((u_end + u_far) * 0.5, OCH_PLAT_V)
-	var floor_y: float = map.terrain_height(mid.x, mid.y) + 0.9
-	var half_w := 2.7
-	var top_y: float = floor_y + OCH_CANOPY_H
+## The platform canopy (Street View photos; Mapillary 2024-09 from x -2221: a long flat roof on
+## steel beams and round columns): from the hall's track-side edge along the island platform under
+## it (_och_plat), over the stairs and on, OCH_CANOPY_LEN long, its columns on the platform's centre
+## line past the stairs' foot. The platform already has its dark-blue name board from the map, so
+## none is added here. One stone material, no new draw call.
+func _och_platform(g: float, hu: float, hv: float, _low: float) -> void:
+	var pl := _och_plat(hu, hv)
+	if pl.is_empty():
+		return
+	var cu: float = pl[0]
+	var floor_y: float = pl[1]
+	var s: float = pl[2]
+	var half_w: float = pl[3]
+	var top_y := floor_y + OCH_CANOPY_H
+	if top_y > g - OCH_DECK - 0.1:
+		top_y = g - OCH_DECK - 0.1  # under the deck's slab where the two meet
+	var v0 := hv + 0.3
+	var cv := s * (v0 + OCH_CANOPY_LEN * 0.5)
 	var half_l := OCH_CANOPY_LEN * 0.5
-	var cu := (u_end + u_far) * 0.5
-	_prism(_rect(cu, OCH_PLAT_V, half_l, half_w), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
+	_prism(_rect(cu, cv, half_w, half_l), top_y, top_y + 0.28, OCH_CANOPY, OCH_CANOPY.lightened(0.08), M_STONE, M_STONE)
 	for side in [-1.0, 1.0]:
-		_prism(_rect(cu, OCH_PLAT_V + side * (half_w - 0.1), half_l, 0.1), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+		_prism(_rect(cu + side * (half_w - 0.1), cv, 0.1, half_l), top_y - 0.35, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	var stairs_end := hv + clampi(roundi((g - floor_y) / 0.17), 6, 40) * 0.3 + 1.0
 	var n := roundi(OCH_CANOPY_LEN / 7.0)
 	for k in n + 1:
-		var u := u_end - k * (OCH_CANOPY_LEN / n)
-		var c := _w(u, OCH_PLAT_V)
-		var fy: float = map.terrain_height(c.x, c.y) + 0.9
-		_prism(_rect(u, OCH_PLAT_V, 0.15, 0.15), fy, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+		var v := v0 + k * (OCH_CANOPY_LEN / n)
+		if v < stairs_end:
+			continue
+		_prism(_rect(cu, s * v, 0.15, 0.15), floor_y, top_y, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
 
 
 # --- Warszawa Powiśle (S2 of docs/design/railway.md, 2026-11-01) -------------------------------
@@ -603,7 +741,7 @@ const POW_FASCIA := Color("#6e3a2c")   # the edge band's red-brown (F's still)
 var _pow_twist := 1.0          # +1 or -1: which pair of the roof's corners stands up (_pow_upper)
 const POW_INSET := 1.6         # the glass hall's set-back under the roof's edges
 const POW_GRID := 10
-const POW_LOW_R := 14.6        # the saucer's radius (the Mac photo check: it overhangs the drum about twice)
+const POW_LOW_R := 10.6        # the saucer's radius: its OSM roof outline, confirmed on the 3D Tiles top view (2026-12-10; was 14.6)
 const POW_DRUM_H := 3.4
 const POW_RIM := 4.5           # the saucer's rim over the floor
 const POW_DISH := 0.8          # how far its middle dips under the rim
@@ -636,16 +774,21 @@ const POW_RIBS := 16           # the top's radial seams (F's archive photo), the
 const POW_RIB_W := 0.22
 const POW_RIB := Color("#c9c6bd")
 const POW_DRAIN_R := 0.75      # the round drain in the dish's middle
-const POW_LETTER_W := 1.05     # one letter box: width, depth, height, the gap between two
-const POW_LETTER_D := 0.32
-const POW_LETTER_H := 1.75
-const POW_LETTER_GAP := 0.18
+# F's reel ask (2026-12-10, his dusk photo and the 3D Tiles orbit): free-standing gold channel
+# letters on posts over the rim, no box behind them, about 1.9 m tall.
+const POW_LETTER_W := 1.1      # one letter: width, the strokes' depth, height, the gap between two
+const POW_LETTER_D := 0.24
+const POW_LETTER_H := 1.9
+const POW_LETTER_GAP := 0.14
 const POW_SPACE_W := 1.0       # between WARSZAWA and POWIŚLE
 const POW_RAIL_H := 0.35       # the steel rail the boxes stand on, over the rim's top
-const POW_BOX := Color("#22302f")          # the boxes: dark teal-black (the photos)
-const POW_TUBE := Color(1.0, 0.84, 0.3)    # the tubes by day; lit at night (M_LAMP)
+const POW_TUBE := Color("#f0bf3c")         # the letters' gold faces (M_LAMP: lit at night)
+const POW_TOP := Color("#8b8a86")          # the saucer's top: weathered grey membrane (3D Tiles)
+const POW_UNDER := Color("#ecebe6")        # its underside: white (the street photos)
+const POW_DOWNLIGHT := Color(1.0, 0.86, 0.62)   # the spots set in the underside
+const POW_POSTER := [Color("#d8442f"), Color("#2f6fb3"), Color("#efc541")]
 const POW_POSTS := [-22.0, 0.0, 22.0]    # the festoons' posts over the deck chairs (degrees)
-const POW_POST_R := 22.4
+const POW_POST_R := 18.6
 const POW_SLING := Color("#e8682a")        # the deck chairs' orange canvas, a white band across it
 const POW_SLING_BAND := Color("#f1ece2")
 const POW_TABLE_TOP := Color("#d9d2c4")
@@ -918,9 +1061,9 @@ func _pow_lower() -> void:
 			if nt.y < 0.0:
 				nt = -nt
 			if r0 == 0.0:
-				_tri(q[0], q[1], q[2], nt, POW_WHITE.darkened(0.04), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+				_tri(q[0], q[1], q[2], nt, POW_TOP.darkened(0.06 * (1.0 - r0)), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 			else:
-				_quad(q[0], q[1], q[2], q[3], nt, POW_WHITE.darkened(0.04))
+				_quad(q[0], q[1], q[2], q[3], nt, POW_TOP.darkened(0.06 * (1.0 - r0)))
 	# The top's ribs (F's archive photo, 2026-11-06): radial seams from the round drain in the
 	# middle out to the rim, raised a little over the dish, following its rings; the drain dark.
 	var dish := func(t: float) -> float:
@@ -985,7 +1128,9 @@ func _pow_lower() -> void:
 			var mid := (d0 + d1).normalized()
 			var nrm := Vector3(mid.x * (yb - ya), -(rb - ra), mid.y * (yb - ya)).normalized()
 			_quad(Vector3(a.x, yb, a.y), Vector3(b.x, yb, b.y), Vector3(b2.x, ya, b2.y), Vector3(a2.x, ya, a2.y), nrm,
-					POW_GREY.lightened(0.25 + 0.1 * j))
+					POW_UNDER.darkened(0.14 - 0.05 * j))
+	_pow_downlights(g, top_y)
+	_pow_front(c, g)
 	# The letters on the rim, the bulbs round its edge and out over the terrace, the terrace, the stage.
 	_pow_letters(top_y)
 	_pow_bulbs(top_y - POW_EDGE)
@@ -995,6 +1140,39 @@ func _pow_lower() -> void:
 	_no_roof = keep
 	_collide(drum)
 	_collide(plan["stage"])
+
+
+## The spots set in the saucer's white underside (F's dusk photo: a ring of small lights over the
+## terrace), two rings facing down, lit at night (M_LAMP), pale discs by day.
+func _pow_downlights(g: float, top_y: float) -> void:
+	var c := POW_LOW_C
+	var rise := top_y - POW_EDGE - g - POW_DRUM_H
+	_mode = M_LAMP
+	for ring: Array in [[0.25, 12], [0.62, 24]]:
+		var t: float = ring[0]
+		var n: int = ring[1]
+		var r := lerpf(POW_DRUM_R, POW_LOW_R, t)
+		var y := g + POW_DRUM_H + rise * (1.0 - (1.0 - t) * (1.0 - t)) - 0.06
+		for k in n:
+			var p := c + Vector2.from_angle(TAU * (k + 0.5) / n) * r
+			var h := 0.13
+			_quad(Vector3(p.x - h, y, p.y + h), Vector3(p.x + h, y, p.y + h), Vector3(p.x + h, y, p.y - h),
+					Vector3(p.x - h, y, p.y - h), Vector3.DOWN, POW_DOWNLIGHT)
+	_mode = M_STONE
+
+
+## The glazed ground floor's front (the street photos): the double door towards Kruczkowskiego in
+## a dark frame, and posters on the glass round the drum.
+func _pow_front(c: Vector2, g: float) -> void:
+	var door := Vector2.from_angle(deg_to_rad(10.0))
+	_pow_box(c + door * (POW_DRUM_R + 0.04), door, 0.06, 1.0, g, g + 2.5, POW_DARK, POW_DARK)
+	_pow_box(c + door * (POW_DRUM_R + 0.08), door, 0.04, 0.85, g + 0.05, g + 2.35, POW_GLASS.darkened(0.35), POW_DARK)
+	var k := 0
+	for deg: float in [38.0, -28.0, 75.0, 140.0, -120.0]:
+		var d := Vector2.from_angle(deg_to_rad(deg))
+		var col: Color = POW_POSTER[k % POW_POSTER.size()]
+		_pow_box(c + d * (POW_DRUM_R + 0.03), d, 0.02, 0.45, g + 0.6, g + 1.9, col, col)
+		k += 1
 
 
 func _pow_ring(c: Vector2, r: float) -> PackedVector2Array:
@@ -1031,18 +1209,17 @@ func _pow_letters(top_y: float) -> void:
 		var d := Vector2.from_angle(phi)
 		var p := c + d * r
 		var y0 := top_y + POW_RAIL_H
-		_pow_box(p, d, POW_LETTER_D * 0.5, POW_LETTER_W * 0.5, y0, y0 + POW_LETTER_H, POW_BOX, POW_BOX.lightened(0.08))
-		# Its two legs down to the rim.
+		# Its two legs down to the rim (the letters stand free: no box behind them).
 		var e := Vector2(-d.y, d.x)
 		for side: float in [-1.0, 1.0]:
 			var f := p + e * (side * POW_LETTER_W * 0.32)
-			_beam(Vector3(f.x, top_y - 0.05, f.y), Vector3(f.x, y0 + 0.02, f.y), 0.07, POW_DARK, false)
+			_beam(Vector3(f.x, top_y - 0.05, f.y), Vector3(f.x, y0 + POW_LETTER_H - 0.25, f.y), 0.05, POW_DARK, false)
 		rail.append(Vector3(p.x, top_y + POW_RAIL_H * 0.5, p.y))
 		# The strokes: the glyph's horizontal and vertical runs as tubes, odd pixels as dots.
 		var px := (POW_LETTER_H - 0.4) / 9.0
 		var right := Vector2(d.y, -d.x)  # the reader's right, facing the box
 		var gw := _pow_glyph_w(ch)
-		var face := p + d * (POW_LETTER_D * 0.5 + 0.1)
+		var face := p + d * (POW_LETTER_D * 0.5)
 		var bottom := y0 + 0.2 + px * 0.5   # the body's lowest row's centre (row BODY + 6)
 		var lit := {}
 		for q: Vector2i in _pow_glyph(ch):
@@ -1051,7 +1228,7 @@ func _pow_letters(top_y: float) -> void:
 			var w := face + right * ((x - (gw - 1) * 0.5) * px)
 			return Vector3(w.x, bottom + (PixelFont.BODY + 6 - row) * px, w.y)
 		var nrm := Vector3(d.x, 0.0, d.y)
-		var t := px * 0.32
+		var t := px * 0.45
 		var used := {}
 		_mode = M_LAMP
 		for q: Vector2i in lit:
@@ -1060,7 +1237,7 @@ func _pow_letters(top_y: float) -> void:
 				var e2 := q
 				while lit.has(e2 + Vector2i(1, 0)):
 					e2 += Vector2i(1, 0)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e2.x), float(e2.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e2.x), float(e2.y)), right, t, nrm, d)
 				for x in range(q.x, e2.x + 1):
 					used[Vector2i(x, q.y)] = true
 			# Vertical runs from their top.
@@ -1068,12 +1245,12 @@ func _pow_letters(top_y: float) -> void:
 				var e3 := q
 				while lit.has(e3 + Vector2i(0, 1)):
 					e3 += Vector2i(0, 1)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e3.x), float(e3.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e3.x), float(e3.y)), right, t, nrm, d)
 				for y in range(q.y, e3.y + 1):
 					used[Vector2i(q.x, y)] = true
 		for q: Vector2i in lit:
 			if not used.has(q):
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(q.x), float(q.y)), right, t, nrm)
+				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(q.x), float(q.y)), right, t, nrm, d)
 		_mode = M_STONE
 		# The night's glow over the box: the neon glyph of the same font, its body on the strokes.
 		var k := px / Neon.PIXEL
@@ -1084,19 +1261,17 @@ func _pow_letters(top_y: float) -> void:
 		_beam(rail[i], rail[i + 1], 0.12, POW_DARK, false)
 
 
-## One tube between two stroke ends (a dot when they meet): a flat strip on the letter's face,
-## `t` its half width.
-func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, nrm: Vector3) -> void:
-	var r3 := Vector3(right.x, 0.0, right.y)
-	var up := Vector3.UP
+## One stroke of a channel letter between two stroke ends (a square when they meet): a gold bar
+## `t` its half width, POW_LETTER_D deep behind the face (lit at night: the caller's M_LAMP).
+func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, _nrm: Vector3, d: Vector2) -> void:
+	var lo := minf(a.y, b.y) - t
+	var hi := maxf(a.y, b.y) + t
+	var pa := Vector2(a.x, a.z)
+	var pb := Vector2(b.x, b.z)
+	var m := (pa + pb) * 0.5 - d * (POW_LETTER_D * 0.5)
 	if absf(a.y - b.y) > 1e-4:
-		var lo := a if a.y < b.y else b
-		var hi := b if a.y < b.y else a
-		_quad(lo - up * t - r3 * t, lo - up * t + r3 * t, hi + up * t + r3 * t, hi + up * t - r3 * t, nrm, POW_TUBE)
-	else:
-		var l := a if (a - b).dot(r3) < 0.0 else b
-		var r := b if (a - b).dot(r3) < 0.0 else a
-		_quad(l - r3 * t - up * t, r + r3 * t - up * t, r + r3 * t + up * t, l - r3 * t + up * t, nrm, POW_TUBE)
+		m += d * 0.03   # an upright stands 3 cm proud of the bars it crosses: no shared face plane
+	_pow_box(m, d, POW_LETTER_D * 0.5, absf((pb - pa).dot(right)) * 0.5 + t, lo, hi, POW_TUBE, POW_TUBE.darkened(0.2), M_LAMP)
 
 
 ## Warm bulbs on a wire round the rim's lower edge (sagging between hooks), and three festoons
@@ -2317,13 +2492,28 @@ func _build_wkd_ochota(_site: Dictionary) -> void:
 		ground = _ground_under(_rect(0.0, 0.0, 20.0, 2.0))
 	_g = ground
 	var pt := ground + 1.0
-	var under := pt + WKD_OCH_CLEAR
-	var top := under + WKD_OCH_SLAB
+	# The slab's top is the street's pavement (build 20, F 2026-12-10, "and this pasaż handlowy
+	# nearby"; the 2026-12-06 Ochota findings: dashcam 2026-02 and Street View 2021): the row of
+	# kiosks OSM maps as the 5 m "retail" box stands on it at Al. Jerozolimskie's level, over the
+	# platform. It hung 0.8 m under the street, bare. The street: the higher rim beside the slab.
+	var street_y := -INF
+	for v: float in [-(WKD_OCH_HV + 6.0), WKD_OCH_HV + 6.0]:
+		for u: float in [-12.0, 0.0, 12.0]:
+			var q := _w(u, v)
+			street_y = maxf(street_y, map.terrain_height(q.x, q.y))
+	var top := maxf(street_y, pt + WKD_OCH_CLEAR + WKD_OCH_SLAB)
+	var under := top - WKD_OCH_SLAB
 	var none := Color(0, 0, 0, 0)
-	# The slab: rough grey edges, brown on top, darker underneath.
-	var slab := _rect(0.0, 0.0, WKD_OCH_HU, WKD_OCH_HV)
+	# The slab: rough grey edges, brown on top, darker underneath. It reaches from the platform's
+	# far edge over the south track to the pavement (F 2026-12-10: the kiosks stand by the road,
+	# up on the street's level, not across an open track from it).
+	var sv := _wkd_och_street_side()
+	var v0 := -sv * WKD_OCH_HV
+	var v1 := sv * WKD_OCH_REACH
+	var slab := _rect(0.0, (v0 + v1) * 0.5, WKD_OCH_HU, absf(v1 - v0) * 0.5)
 	_prism(slab, under, top, WKD_OCH_GREY, WKD_OCH_TOP, M_STONE, M_STONE)
 	_soffit(slab, under, WKD_OCH_GREY.darkened(0.3))
+	_wkd_och_kiosks(top, sv)
 	# The V legs along the platform's middle every 8 m: two raked legs meeting at the floor
 	# (their feet down in the platform, so they stand on its ground).
 	var u := -20.0
@@ -2363,6 +2553,50 @@ func _build_wkd_ochota(_site: Dictionary) -> void:
 	_lbox(u1 - 0.6, 1.9, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
 	var face := _b if _b.dot(BEHIND_FACE) > 0.0 else -_b
 	_wkd_logo(_w(u1 - 0.6, 1.9) + face * 0.12, pt + rise + 2.1, face, 0.45)
+
+
+## The kiosk row on the slab (the 2026-12-06 photo notes: dark flat roofs, glass shopfronts, white
+## awnings; F's 3D view 2026-12-10: one long brown roof): glazed fronts under a light fascia and
+## a brown roof, cut into WKD_OCH_KIOSKS shops by thin dark piers, a white awning over each front
+## on the street side. One stone material and the pavilion glass, no new draw call.
+const WKD_OCH_KIOSKS := 9
+## The slab's street-side edge (local v, from the platform's middle): the pavement's edge over
+## the south track (OSM: the track at 4.0, the footways from 6.1, the kerb at 14.6).
+const WKD_OCH_REACH := 7.6
+## The kiosks' middle and half width across: over the south track, their back to the platform.
+const WKD_OCH_KIOSK_V := 3.9
+const WKD_OCH_KIOSK_HV := 3.3
+const WKD_OCH_SHOP_H := 2.8
+const WKD_OCH_FASCIA := Color("#d9d4c8")
+const WKD_OCH_ROOF := Color("#6b4b3c")
+const WKD_OCH_AWNING := Color("#eeeeea")
+func _wkd_och_kiosks(top: float, sv: float) -> void:
+	var hu := WKD_OCH_HU - 0.6
+	var hv := WKD_OCH_KIOSK_HV
+	var cv := sv * WKD_OCH_KIOSK_V
+	var body := _rect(0.0, cv, hu, hv)
+	var keep := _mode
+	_mode = M_PAVILION
+	_prism(body, top, top + WKD_OCH_SHOP_H, OCH_GLASS, Color(0, 0, 0, 0), M_PAVILION, M_STONE)
+	_mode = M_STONE
+	_prism(_rect(0.0, cv, hu + 0.15, hv + 0.15), top + WKD_OCH_SHOP_H, top + WKD_OCH_SHOP_H + 0.7,
+			WKD_OCH_FASCIA, WKD_OCH_ROOF, M_STONE, M_STONE)
+	for k in WKD_OCH_KIOSKS + 1:
+		var u := -hu + 2.0 * hu * float(k) / WKD_OCH_KIOSKS
+		_prism(_rect(u, cv, 0.12, hv + 0.05), top, top + WKD_OCH_SHOP_H, OCH_FRAME, OCH_FRAME, M_STONE, M_STONE)
+	for k in WKD_OCH_KIOSKS:
+		var u := -hu + 2.0 * hu * (float(k) + 0.5) / WKD_OCH_KIOSKS
+		_prism(_rect(u, cv + sv * (hv + 0.6), hu / WKD_OCH_KIOSKS - 0.35, 0.6), top + 2.3, top + 2.42,
+				WKD_OCH_AWNING, WKD_OCH_AWNING, M_STONE, M_STONE)
+	_mode = keep
+	_collide_span(body, top, top + WKD_OCH_SHOP_H)
+
+
+## +1 or -1: the side (local v) where the street lies, the higher ground beside the slab.
+func _wkd_och_street_side() -> float:
+	var a := _w(0.0, -(WKD_OCH_HV + 8.0))
+	var b := _w(0.0, WKD_OCH_HV + 8.0)
+	return -1.0 if map.terrain_height(a.x, a.y) > map.terrain_height(b.x, b.y) else 1.0
 
 
 # --- Warszawa Wschodnia suburban hall (docs/landmarks/specs/wschodnia_podm.md) -----------------

@@ -52,6 +52,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `guide_beat` | beat, how, t_play_s | the first-hour funnel (first10.gd beats) |
 | `still_playing` | minute (2, 5, 10: minutes of play this launch), t_play_s | who is still playing 2, 5 and 10 minutes after the title, without waiting for the next launch's `session_end` (from build 21) |
 | `activity_start` / `activity_end` | activity, job, how (done/quit/timeout/ended; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
+| `leg_end` | from (the activity tag the leg began after, `start` for a session's first), to (the activity that began), how (`started`; `left`: the app went away on the way, only legs of 10 s or more), seconds, km (by car), fly_s (seconds in the heli), t_play_s (from 2026-12-10) | how long the drives between places take, and how many are flown |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
 | `chase_end` | how, t_play_s | police chases |
 | `call` | id, activity, choice, t_play_s | each answer to a ringing call: taken, declined, rang_out (`id` the questline it invites to) |

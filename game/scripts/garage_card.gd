@@ -69,7 +69,7 @@ var safe := Rect2()
 var picked := ""
 ## The tab shown (TABS id) and the shop item picked on the other tabs (upgrades.gd id).
 var tab := "paint"
-var picked_item := "tt"
+var picked_item := "hatch"
 
 var _built := false
 ## G1: the car in the night box, the class badge and the stat bars; the panel's inner width (pt).
@@ -614,7 +614,7 @@ func _refresh_parts() -> void:
 				price.text = Lang.pick("na aucie", "on the car")
 				ink = UiKit.GO
 			"switch":
-				price.text = Lang.pick("masz · gratis", "yours · free")
+				price.text = Lang.pick("gratis", "free")  # 2026-12-10: "masz · gratis" overflowed a 58 pt tile on a tablet
 				ink = UiKit.GO
 			"owned":
 				price.text = Lang.pick("masz", "yours")
@@ -638,7 +638,7 @@ func _refresh_parts() -> void:
 		if Upgrades.kind(id) == "part":
 			var lv := Upgrades.level(st["tune"], id)
 			pips.text = PIP_ON.repeat(lv) + PIP_OFF.repeat(Upgrades.MAX_LEVEL - lv)
-		b.visible = garage.mode != "mine" or mine_shows(Upgrades.kind(id), r)
+		b.visible = r != Upgrades.RETIRED and (garage.mode != "mine" or mine_shows(Upgrades.kind(id), r))
 		_tile_style(b, id == picked_item, r in ["on", "owned", "max"])
 	var rule: String = garage.item_rule_now(picked_item)
 	var row2: Dictionary = Upgrades.find(picked_item)
@@ -668,6 +668,9 @@ func _refresh_parts() -> void:
 			else:
 				# The Bawarka before the night meet's drag: gold gives it, a loss opens it here.
 				_set_action("WYGRAJ DRAG · NOCNY SPOT", "Race the drag at the night meet", false)
+		Upgrades.RETIRED:
+			# Off sale (the seven-car line-up, F 2026-12-10); its tile is hidden, this is the guard.
+			_set_action("WYCOFANY Z OFERTY", "No longer for sale", false)
 		_:
 			var miss: int = Upgrades.price(picked_item, st["tune"]) - int(w.zl)
 			_set_action("BRAKUJE %s" % w.money(miss).to_upper(), "%s short" % _money_en(miss), false)

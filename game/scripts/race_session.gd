@@ -67,7 +67,7 @@ const PUSH_MISTAKES := 1.5
 ## and traffic still hold it, though it brakes and corners harder too while boosted (its brakes
 ## times the boost, traffic.gd; its grip `race_corner` times the boost up to GRIP_EFFORT_MOST):
 ## against the race bench's pro (the best a real player does) the straights alone left every rung
-## 1 to 6 s behind, with the brakes and grip 1 to 2.5 s (Halina's first race 4 s). An easier rematch
+## 1 to 6 s behind, with the brakes and grip 1 to 2.5 s (Janusz's first race 4 s). An easier rematch
 ## takes CATCH_EASE times its ease off the boost.
 const CATCH_FROM := 0.5
 const CATCH_FULL := 2.5
@@ -103,7 +103,7 @@ class Racer:
 	## Its name, for the log and its shortcut dice (hash(name), as RaceCuts.links wants it).
 	var name := ""
 	## The racer stats it was added with (ladder.gd's keys), before easing; and the profile its
-	## shortcuts come from (rivals.gd's rung's own, also on Halina's gentle day; the bench's the
+	## shortcuts come from (rivals.gd's rung's own, also on Janusz's gentle day; the bench's the
 	## rival's rung's, also in the final).
 	var profile := {}
 	var cuts_of := {}
@@ -570,7 +570,7 @@ static func own_pace(top: float, share: float) -> float:
 
 
 ## The racer stats of a race on rung `rung` (ladder.gd; Ladder.FINAL: the final's): in the guided
-## first race (`first`) Halina's gentle ones, eased by `ease` (Ladder.ease_of: an easier rematch).
+## first race (`first`) Janusz's gentle ones, eased by `ease` (Ladder.ease_of: an easier rematch).
 static func race_stats(rung: int, first := false, ease := 0.0) -> Dictionary:
 	return race_stats_of(Ladder.FIRST_RACER if first else Ladder.racer(rung), ease)
 
@@ -585,7 +585,7 @@ static func race_stats_of(profile: Dictionary, ease := 0.0) -> Dictionary:
 ## `cuts` the shortcuts it knows (race_cuts.gd `links`), `dice` the seed of its own dice for this
 ## race (its wrong turns and mistakes: traffic.gd `race_rng`). Returns the stats.
 static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dictionary, dice := 0) -> Dictionary:
-	# Loop 3h slice 3: each rung's own pace (Halina 1.25 ... Mike 1.5; the final 1.45), was 1.45 flat.
+	# Loop 3h slice 3: each rung's own pace (Janusz 1.25 ... Mike 1.5; the final 1.45), was 1.45 flat.
 	d.speed_factor = pace.x
 	d.accel_factor = pace.y
 	# Racer mode: the player's own car, and the skill that says how much of it this rival uses.

@@ -434,7 +434,7 @@ func _chapters() -> void:
 	a.run_story = "padel"
 	s._on_run_started(a)
 	var st := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_start")
-	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 2 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
+	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 3 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
 	wallet.intro["qdone_padel"] = 1  # what finish() writes before the director hears the end
 	a.ended_story = "padel"
 	a.ended_result = Activity.Result.GOLD
@@ -444,6 +444,25 @@ func _chapters() -> void:
 	a.ended_result = Activity.Result.NONE
 	s._on_run_ended(a, "done", 10.0)
 	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_done").size() == 1, "a run with no result logged chapter_done")
+	# leg_end: the drive between two activities (a short hop under 3 s is not a leg).
+	s._leg_reset("trend job")
+	s._leg_s = 95.0
+	s._leg_m = 1800.0
+	s._leg_fly = 20.0
+	var b := Activity.new()
+	b.tag = "next job"
+	s._on_run_started(b)
+	var lg := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+	_expect(lg.size() == 1 and lg[0]["props"]["from"] == "trend_job" and lg[0]["props"]["to"] == "next_job"
+			and int(lg[0]["props"]["seconds"]) == 95 and absf(float(lg[0]["props"]["km"]) - 1.8) < 0.01
+			and int(lg[0]["props"]["fly_s"]) == 20, "leg_end: %s" % [lg])
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a second start with no leg between logged leg_end")
+	s._on_run_ended(b, "done", 5.0)
+	s._leg_s = 1.0
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a 1 s hop logged leg_end")
+	b.free()
 	a.free()
 	wallet.free()
 	s.pause()

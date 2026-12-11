@@ -45,6 +45,9 @@ func _run() -> void:
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
+	_check_route_heading()
+	_check_van_leg()
+	_check_hazard_lines()
 	_check_spots(g, digest)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
@@ -118,6 +121,48 @@ static func _escape(s: String) -> String:
 	for c in s:
 		out += "\\" + c if c in ".+*?^$()[]{}|\\" else c
 	return out
+
+
+## Build 20 plan v3: scenes aim along the road route, not the car's heading; no route, the heading.
+func _check_route_heading() -> void:
+	var at := Vector2(100.0, 100.0)
+	var fb := Vector2.UP
+	var a := CrashScenes.route_heading(at, Vector3(300.0, 0.0, 100.0), fb)
+	if a.distance_to(Vector2.RIGHT) > 0.01:
+		problems.append("route_heading ignores the route: %s" % str(a))
+	if CrashScenes.route_heading(at, Vector3.INF, fb) != fb:
+		problems.append("route_heading without a route is not the heading")
+	if CrashScenes.route_heading(at, Vector3(105.0, 0.0, 100.0), fb) != fb:
+		problems.append("route_heading with the guide point on the car is not the heading")
+
+
+## Fun drives lane B: the van comes on a long leg, once per goal.
+func _check_van_leg() -> void:
+	var g := Vector2(500.0, 500.0)
+	if not CrashScenes.long_leg(1500.0, g, Vector2.INF):
+		problems.append("a 1.5 km leg got no van")
+	if CrashScenes.long_leg(400.0, g, Vector2.INF):
+		problems.append("a 400 m leg got a van")
+	if CrashScenes.long_leg(1500.0, Vector2.INF, Vector2.INF):
+		problems.append("no goal got a van")
+	if CrashScenes.long_leg(1500.0, g, g):
+		problems.append("the same leg got a second van")
+	if not CrashScenes.long_leg(1500.0, Vector2(900.0, 100.0), g):
+		problems.append("a new goal got no van")
+
+
+## The van driver's tags all have lines (dialogue.json `hazard_driver`).
+func _check_hazard_lines() -> void:
+	var f := FileAccess.open("res://data/dialogue.json", FileAccess.READ)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	var have := {}
+	for l: Array in d.get(CrashScenes.HAZARD_LINES, []):
+		have[String((l[2] as Dictionary).get("only", ""))] = true
+	for night in [false, true]:
+		for turn in 6:
+			var tag := CrashScenes.hazard_tag(turn, night)
+			if not have.has(tag):
+				problems.append("hazard_driver has no line for tag %s" % tag)
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:

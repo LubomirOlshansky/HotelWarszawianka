@@ -26,6 +26,10 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const Hud := preload("res://scripts/hud.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const MainLine := preload("res://scripts/main_line.gd")
+const Main := preload("res://scripts/main.gd")
+const Activity := preload("res://scripts/activity.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 const L := MapMarkers.Layer
 const MINI := MapMarkers.View.MINIMAP
@@ -68,7 +72,7 @@ func _run() -> void:
 func _rules() -> void:
 	var want := {
 		L.TARGET: [true, true, true, true, true, true],
-		L.MAIN: [true, true, true, true, true, true],
+		L.MAIN: [true, false, true, true, true, true],  # off the minimap during a job (one offer model)
 		L.STORY: [true, false, false, true, true, true],
 		L.JOB: [true, false, true, true, false, true],
 		L.PLACE: [true, false, true, false, false, false],
@@ -114,6 +118,15 @@ func _registry() -> void:
 	_expect(not m.has("garage:workshop") and m.where("garage:workshop") == Vector2.INF and m.marks_of(L.SERVICE)["at"].is_empty(), "remove")
 	m.remove("garage:never")
 	_expect(m.marks_of(L.JOB)["at"].size() == 1, "removing a mark that isn't there changes nothing")
+	# The pin while the main line's star stands for the target (MapMarkers `target_pin`): none in
+	# free drive, but in quest focus the minimap hides the star, so the pin shows the destination.
+	var dest := Vector2(5, 6)
+	_expect(MapMarkers.target_pin(dest, true, false) == Vector2.INF, "target_pin: the star stands for it in free drive")
+	_expect(MapMarkers.target_pin(dest, false, false) == dest and MapMarkers.target_pin(dest, false, true) == dest, "target_pin: an ordinary target always pinned")
+	var seen := MapMarkers.target_pin(dest, true, true) != Vector2.INF or MapMarkers.shows(L.MAIN, MapMarkers.View.MINIMAP, MapMarkers.Context.QUEST)
+	_expect(seen, "focus: the minimap shows the destination (its pin, or the star)")
+	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("markers.target_pin(xz, main, hud.quest_focus)"):
+		_expect(false, "main.gd `_put_target` no longer asks MapMarkers.target_pin (the destination vanishes in focus)")
 	# The active target (main.gd `_put_target`) is put every frame: only a change is a write, and a
 	# put drops only its own layer's view.
 	var w0 := m.version
@@ -229,13 +242,14 @@ func _hud() -> void:
 	_expect(st_free > base and st_air == air_base and st_focus == focus_base2,
 			"minimap: the questline badge in free drive (%d over %d), not in the air (%d, %d), not in focus (%d, %d)" % [st_free, base, st_air, air_base, st_focus, focus_base2])
 	markers.clear("stories")
-	# The main line's star: shown in free drive and in focus (dimmed).
+	# The main line's star: shown in free drive, off the minimap in focus (the one offer model, F 2026-12-10:
+	# during a job the minimap shows only the job).
 	markers.put_all("main", MainLine.map_marks(Vector2(-60, 10)))
 	var star_free := await _tris(hud)
 	hud.quest_focus = true
 	var star_focus := await _tris(hud)
 	hud.quest_focus = false
-	_expect(star_free > base and star_focus > focus_base2, "minimap: the main star in free drive (%d) and in focus (%d over %d)" % [star_free, star_focus, focus_base2])
+	_expect(star_free > base and star_focus == focus_base2, "minimap: the main star in free drive (%d), not in focus (%d, %d)" % [star_free, star_focus, focus_base2])
 	markers.clear("main")
 	# The active target: drawn in free drive, in focus and in the air; gone with its mark.
 	markers.put(MapMarkers.ACTIVE_TARGET, L.TARGET, Vector2(50, -20), Color.ORANGE, 0, "target")
@@ -309,9 +323,45 @@ func _hud() -> void:
 	hud.set_quest_focus(false)
 	if fm != null:
 		fm.call("close")
+	_passive_pin_during_flight(hud, vp)
 	vp.queue_free()
 	await process_frame
 	_hud_done = true
+
+
+## A ground chapter keeps focus in the helicopter even though its destination is filtered out.
+func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
+	var game := Main.new()
+	game.hud = hud
+	game.map = Fakes.FlatMap.new()
+	game.heli = Node3D.new()
+	game.cam = Camera3D.new()
+	game.view = SubViewportContainer.new()
+	for node: Node in [game.map, game.heli, game.cam]:
+		world.add_child(node)
+	game.flying = true
+	var pin := Vector2(250.0, 100.0)
+	game.quest_pin = Lines.entry("tape", "place", Lines.Line.HELI, "", "", pin, Color.ORANGE)
+	game._show_target()
+	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin")
+	var chapter := Activity.new()
+	world.add_child(chapter)
+	chapter.set_process(false)
+	game.activities.add(chapter)
+	chapter.phase = Activity.Phase.RUN
+	chapter._target = Vector3(40, 0, 90)
+	hud.set_quest_focus(true)
+	game._show_target()
+	_expect(not hud.markers.has(MapMarkers.ACTIVE_TARGET) and not bool(hud.get("_target_visible")),
+			"an airborne chapter with a ground target clears the passive arrow and active pin")
+	_expect(not game.quest_pin.is_empty(), "the hidden tracked pin is kept")
+	chapter.phase = Activity.Phase.IDLE
+	chapter._target = Vector3.INF
+	hud.set_quest_focus(false)
+	game._show_target()
+	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
+	game.view.free()
+	game.free()
 
 
 ## The overlay's triangle count for one paint of the minimap now (read in the overlay's own draw,

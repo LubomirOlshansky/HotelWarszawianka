@@ -39,6 +39,11 @@ extends SceneTree
 ##   the rescue calls (`hold_calls`: HOLD stands, RESTART puts off at both ends, by name) and a RESTART
 ##   run's start and end put the calls off; a run's end, and not a call turned down, starts the quiet
 ##   time (`finished`);
+## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
+##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
+##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per activity, for
+##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
+##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
 ##   card's press to every listener, as before the kit;
 ## - every data/*_tour.json: all the keys tour.gd reads, both languages, known shot kinds, only the
@@ -52,6 +57,7 @@ const Activities := preload("res://scripts/activities.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -191,6 +197,10 @@ class TwoLines extends Probe:
 		kind = "padel"
 		return ring()
 
+	func ring_again(story: String) -> bool:
+		kind = story
+		return ring()
+
 
 class SlopeMap extends Fakes.FlatMap:
 	func ground_height(x: float, _z: float) -> float:
@@ -233,6 +243,7 @@ func _go() -> void:
 	_focus_wiring()
 	_napkin_lines()
 	_pacer_rules()
+	_offer_slot()
 	_real_hud()
 	_tour_data()
 	if _fails.is_empty():
@@ -286,7 +297,7 @@ func _run(a: Node, seconds: float) -> void:
 func _focus_wiring() -> void:
 	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)"),
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	var at := src.find("func _story_tick()")
 	var body := src.substr(at, 600) if at >= 0 else ""
@@ -1259,6 +1270,15 @@ func _director() -> void:
 	a.keys = false
 	b.keys = false
 	c.keys = false
+	# The one answer (Codex review of PR 6): M and K answer any kit call or offer card of its own.
+	a.ring()
+	_expect(a.phase == Activity.Phase.RING and d.primary() and a.phase != Activity.Phase.RING, "M answers a kit activity's call (%s)" % a.phase)
+	_expect(a.phase == Activity.Phase.OFFER and hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS),
+			"the kit's offer card shows the one answer: %s" % [hud.button_words])
+	if a.phase == Activity.Phase.OFFER:
+		_expect(d.secondary() and a.idle(), "K says NIE TERAZ on a kit activity's offer")
+	if not a.idle():
+		a.finish()
 	# The ✕ (hud.abort_pressed) goes through the director to one activity (2026-11-15): with two runs
 	# up at once (a run started past the director: a meeting, a test flag), one press drops one, the
 	# first in the list that takes it; one under its own card that holds it is passed over; with one
@@ -1318,8 +1338,8 @@ func _napkin_lines() -> void:
 	var line: Array = StoryArc.napkin("padel")
 	_expect(hud.notes.size() == before + 1 and save.intro.has(StoryArc.NAPKIN_KEY + "padel") and save.saves > 0,
 			"padel's first finish: one napkin note, marked and saved (%s)" % [hud.notes.slice(before)])
-	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("2. " + str(line[0])),
-			"the note is in Kuba's hand, line 2 of the napkin: '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
+	_expect(hud.notes.size() > before and hud.notes[-1].begins_with("Kuba") and hud.notes[-1].ends_with("3. " + str(line[0])),
+			"the note is in Kuba's hand, line 3 of the napkin (padel is chapter 3 since 2026-12-10): '%s'" % [hud.notes[-1] if hud.notes.size() > before else ""])
 	a.start()
 	a.result = Activity.Result.GOLD
 	a.finish()
@@ -1434,7 +1454,7 @@ func _pacer_rules() -> void:
 	root.add_child(calls)
 	d.add(calls)
 	calls.put(Activity.Phase.RING)
-	_expect(d.may_start(a), "the rescue call ringing on the button: the director holds nobody (main.gd's `call_on_pill` does)")
+	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call ringing in the call card holds every other activity (one offer slot)")
 	calls.put(Activity.Phase.OFFER)
 	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call's card is up: no other activity may start")
 	calls.put(Activity.Phase.RUN)
@@ -1467,6 +1487,155 @@ func _pacer_rules() -> void:
 	b.drop(true)
 	_expect(calls.closed == closed + 4 and ends[0] == 2, "a HOLD run puts nothing off; dropped, it is a finish too")
 	calls.free()
+
+
+## The one offer slot (F 2026-12-10, "reduce all these mechanics to one").
+func _offer_slot() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var clock := [1000.0]
+	d.now = func() -> float: return clock[0]
+	var a := _probe(hud, "friend")
+	var b := _probe(hud, "job")
+	b.is_job = true
+	var c := TwoLines.new()
+	c.tag = "story"
+	c.hud = hud
+	c.map = _map
+	c.vehicle = func() -> Array: return [_pos, _kmh, _fly, 0.0]
+	c.clock = func() -> float: return _hour
+	root.add_child(c)
+	c.setup(_world)
+	c.set_process(false)
+	c.invites = {"padel": ["Padel", "Padel"], "deski": ["Deski", "Deski"]}
+	var r := Fakes.Calls.new()
+	r.hud = hud
+	root.add_child(r)
+	var free_world := [true]
+	d.add(a)
+	d.add(b, func() -> bool: return free_world[0])  # its own test for the world, as the EV tow's
+	d.add(c)
+	d.add(r)
+	# Kinds.
+	_expect(a.offer_kind() == OfferSlot.Kind.FRIEND, "slot: a friend's call is FRIEND")
+	_expect(b.offer_kind() == OfferSlot.Kind.REQUEST, "slot: a side job's is REQUEST")
+	_expect(r.offer_kind() == OfferSlot.Kind.RESCUE, "slot: the rescue line's is RESCUE")
+	_expect(c.offer_kind() == OfferSlot.Kind.FRIEND, "slot: a call that does not say its chapter yet is FRIEND")
+	c.kind = "padel"
+	_expect(c.offer_kind() == OfferSlot.Kind.STORY, "slot: a call that invites to a chapter is STORY")
+	# The order when several are due: story, friend, rescue, request; the lower kind waits.
+	a._waited = a._session
+	b._waited = b._session
+	_expect(d.my_turn(a) and not d.my_turn(b), "slot: a friend's call before a side job's request")
+	d._last = a
+	_expect(d.my_turn(a) and not d.my_turn(b), "slot: ...even when the friend's phone rang last")
+	c._waited = c._session
+	d._last = c
+	_expect(d.my_turn(c) and not d.my_turn(a), "slot: a story chapter's call before a friend's, even when it rang last")
+	# A roadside offer (a rival's challenge, a trend fare) gives way to a waiting call of a kind before its own.
+	_expect(d.outranked(b) and not d.outranked(c), "slot: a waiting friend's or chapter's call outranks a request from the road, not a chapter's call")
+	_expect(b.outranked.call(-1), "slot: the director wires `outranked` into every activity")
+	a._waited = -INF
+	b._waited = -INF
+	c._waited = -INF
+	c.kind = ""
+	d._last = null
+	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
+	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
+	_expect(d.may_start(b), "slot: nothing up, the job may start")
+	a.ring()
+	_expect(not d.may_start(b) and not d.may_start(c), "slot: a call rings: nobody else starts or phones")
+	_expect(d.may_start(a), "slot: the call that rings is not held by itself")
+	hud.press(1)
+	_expect(a.idle() and d.may_start(b), "slot: the call turned down, the slot is free")
+	r.put(Activity.Phase.RING)
+	_expect(not d.may_start(b) and not d.may_start(a), "slot: the rescue line's call rings in the slot too: it holds the others")
+	r.put(Activity.Phase.IDLE)
+	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
+	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")
+	var counts: Array = []
+	d.inbox_changed.connect(func(n: int) -> void: counts.append(n))
+	a.ring()
+	_run(a, a.card_life + 1.0)
+	_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call that rang out is in it")
+	_expect(str(d.inbox()[0]["who"]) == "Próba", "inbox: with the caller's name")
+	clock[0] += OfferSlot.INBOX_LIFE - 1.0
+	_expect(d.inbox().size() == 1, "inbox: still there just before INBOX_LIFE")
+	_expect(counts == [1], "inbox: CO TERAZ?'s badge hears the count when it grows: %s" % [counts])
+	_expect(d.take_from_inbox("friend") and a.phase == Activity.Phase.RING and d.inbox().is_empty(),
+			"inbox: taken from the inbox, the call rings at once and leaves it")
+	_run(a, a.card_life + 1.0)
+	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
+	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
+			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
+	b.ring()
+	_run(b, b.card_life + 1.0)
+	_expect(d.inbox().size() == 1, "inbox: the job's call that rang out")
+	b.start()
+	_expect(d.inbox().is_empty(), "inbox: the job started, its entry goes")
+	b.finish()
+	var box: Array = []
+	for i in OfferSlot.INBOX_MAX + 2:
+		box = OfferSlot.inbox_add(box, {"tag": "t%d" % i}, 0.0)
+	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
+	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
+			"inbox: at most INBOX_MAX, one per activity, the newest last")
+	# Codex review 2026-12-10: a call the player rings over another (QUESTS' CALL) sets the ringing one
+	# aside into the inbox; a ringing call holds every other's turn, the rescue line's too (it flies, so
+	# it does not ask `free_now`); an inbox entry rings again only for the chapter it rang for.
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	a.ring()
+	_expect(not d.my_turn(r) and not d.my_turn(b), "slot: a ringing call holds the others' turn, the rescue line's too")
+	c.ring()
+	_expect(a.idle() and c.phase == Activity.Phase.RING, "slot: a call rung over a ringing one sets that one aside")
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call set aside is in it")
+	hud.press(1)
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["story"]) == "padel", "inbox: keeps the chapter the call rang for")
+	c.kind = "deski"
+	_expect(not d.take_from_inbox("story") and c.idle() and d.inbox().is_empty(),
+			"inbox: the activity now invites to another chapter: no ring, the stale entry goes")
+	# Codex review of PR 5: an activity that clears its chapter when the ring ends (rave.gd's `kind`)
+	# is called back for the chapter it rang for, not dropped.
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	c.kind = ""
+	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
+			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
+	hud.press(1)
+	# One answer to every offer (the one offer model, F 2026-12-10): no activity of the kit gives its own
+	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
+	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
+	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	var kit_n := 0
+	for f: String in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+			continue
+		var scr: Script = load("res://scripts/" + f)
+		var base := scr
+		while base != null and base.resource_path != "res://scripts/activity.gd":
+			base = base.get_base_script()
+		if base == null or scr == base:
+			continue
+		kit_n += 1
+		for line: String in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
+			_expect(not line.contains("\"buttons\":"), "one answer: %s gives its own offer buttons (%s)" % [f, line.strip_edges().left(80)])
+	_expect(kit_n >= 19, "one answer: the scan found %d activities of the kit" % kit_n)
+	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
+	a.set_target(Vector2(-500.0, 900.0))
+	b.start()
+	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
+	b.finish()
+	a.clear_target()
+	for n: Node in [a, b, c, r]:
+		n.free()
 
 
 ## Steps two activities in turn, `seconds` long.

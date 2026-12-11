@@ -28,6 +28,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	_track()
+	_food_order()
 	_unknown()
 	if _problems == 0:
 		print("check_map_track: OK")
@@ -48,7 +49,7 @@ func _track() -> void:
 	_expect(t.pending == "" and t.tracked == "" and not t.dirty, "a save with no track tracks nothing")
 	_expect(t.pin(_place("kebab_573_-284")) and t.tracked == "kebab_573_-284" and t.dirty, "a place pinned is tracked")
 	t.save_to(intro)
-	_expect(intro.get("track_kebab_573_-284", 0) == 1 and intro.has("fs_kebab") and intro.has("hint_map") and not t.dirty,
+	_expect(intro.has("track_kebab_573_-284") and intro.has("fs_kebab") and intro.has("hint_map") and not t.dirty,
 			"saved as one track_ key, the rest of [intro] untouched (%s)" % [intro])
 	_expect(not t.pin(_place("kebab_573_-284")), "the same pin again changes nothing")
 	_expect(t.pin(_place("garage", "garage")), "another pin replaces it")
@@ -83,6 +84,27 @@ func _track() -> void:
 	x.load_from({"track_waiting": 1})
 	x.pin(_place("kebab_9_9"))
 	_expect(x.pending == "" and x.resolve([[_place("waiting")]]).is_empty(), "a pin put meanwhile cancels the wait")
+
+
+## A food-order hold belongs to this session, even if the same stand is an available map place.
+func _food_order() -> void:
+	var stand := _place("kebab_573_-284")
+	var order := stand.duplicate()
+	order["order"] = true
+	var track := MapTrack.new()
+	var intro := {}
+	track.pin(stand)
+	track.save_to(intro)
+	var reopened := MapTrack.new()
+	reopened.load_from(intro)
+	_expect(reopened.resolve([[stand]]) == stand, "a manually tracked stand can still be restored")
+	if track.pin(order):
+		track.save_to(intro)
+	_expect(track.order_on(order), "a session-only food order still holds offers")
+	reopened.load_from(intro)
+	_expect(reopened.resolve([[stand]]).is_empty(), "a taken food order leaves no arrow on restart")
+	reopened.load_from({"track_kebab_573_-284": 1})
+	_expect(reopened.resolve([[stand]]).is_empty(), "an old stand track may be a food order with a lost hold")
 
 
 func _unknown() -> void:

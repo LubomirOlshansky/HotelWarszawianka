@@ -1416,6 +1416,7 @@ XING_MAX = 30.0   # m: a longer run on a bed runs along it, not across
 XING_PAD = 0.4    # m the crossing's paving reaches past the bed's edge
 XING_MIN = 3.0    # m: a shorter run only grazes the bed's edge
 XING_COS = 0.82   # a run within ~35 degrees of the tracks runs along them
+XING_NEAR = 8.0   # m: a crossing's middle lies this close to a ground track (tram_crossings' reach)
 ZEBRA_LINK = 16.0  # m: the farthest a zebra's end is joined to the next across a tram bed
 WALK_W = 4.0      # m: a footway's crossing of a tram bed (as wide as a zebra)
 
@@ -1456,6 +1457,8 @@ def tram_crossings(out, on_bed):
     it go. Returns (crossings, line points dropped)."""
     tsegs = {}
     for t in out.get("trams", []):
+        if int(t.get("dk", -1)) >= 0:
+            continue   # tracks on a bridge deck: the ground road under it crosses nothing
         tp = pts_of(t["p"])
         for a, b in zip(tp, tp[1:]):
             key = (int(math.floor((a[0] + b[0]) / 100)), int(math.floor((a[1] + b[1]) / 100)))
@@ -2480,6 +2483,79 @@ SCRAP_LEN = 4.0       # m: a line this short by an opening is a scrap
 NOSE_ARC = 10         # points on a median nose's half circle
 
 
+def _tram_near(out, deck):
+    """A test: whether a point lies within XING_NEAR m of a tram track on a bridge deck (`dk` >= 0,
+    deck True) or on the ground (deck False)."""
+    grid = defaultdict(list)
+    for t in out.get("trams", []):
+        if (int(t.get("dk", -1)) >= 0) != deck:
+            continue
+        tp = pts_of(t["p"])
+        for a, b in zip(tp, tp[1:]):
+            for cx in range(int(math.floor(min(a[0], b[0]) / 50)), int(math.floor(max(a[0], b[0]) / 50)) + 1):
+                for cz in range(int(math.floor(min(a[1], b[1]) / 50)), int(math.floor(max(a[1], b[1]) / 50)) + 1):
+                    grid[(cx, cz)].append((a, b))
+
+    def near(x, z):
+        for (ax, az), (bx, bz) in grid.get((int(math.floor(x / 50)), int(math.floor(z / 50))), ()):
+            dx, dz = bx - ax, bz - az
+            l2 = dx * dx + dz * dz or 1e-9
+            t = min(max(((x - ax) * dx + (z - az) * dz) / l2, 0.0), 1.0)
+            if math.hypot(x - ax - dx * t, z - az - dz * t) < XING_NEAR:
+                return True
+        return False
+    return near
+
+
+def _deck_only(out):
+    """A test: whether a crossing's middle lies by tracks on a deck and by none on the ground."""
+    ground, deck = _tram_near(out, False), _tram_near(out, True)
+    return lambda x: deck(*_xing_mid(x)) and not ground(*_xing_mid(x))
+
+
+def _xing_mid(x):
+    p = pts_of(x["p"])
+    return ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
+
+
+def drop_deck_crossings(out):
+    """F's pin on the Powiśle reel rig (2026-12-10, "what is that"): a flat beige half disc on
+    Kruczkowskiego under Most Poniatowskiego's arcade. tram_crossings took the tracks on the
+    bridge's deck (`dk`) for a tram bed on the ground, so the street under the viaduct got a
+    paved crossing (`tram_xings`) and shape_openings two rounded median noses (`tram_noses`) with
+    their kerbs, 13 crossings map-wide under the Poniatowski and Gdański viaducts. tram_crossings
+    now reads only ground tracks; this drops what an older bake left on an already baked map: each
+    crossing by deck tracks with no ground track within XING_NEAR m, the noses inside its footprint and those
+    noses' kerbs. (The straight kerbs and edge lines the footprint cut stay lost until the next
+    full bake.) Idempotent; returns the crossings dropped."""
+    on_deck = _deck_only(out)
+    bad = [x for x in out.get("tram_xings", []) if on_deck(x)]
+    if not bad:
+        return 0
+    feet = [pts_of(x["foot"]) for x in bad if "foot" in x]
+    ids = {id(x) for x in bad}
+    out["tram_xings"] = [x for x in out["tram_xings"] if id(x) not in ids]
+    gone_rings = set()
+    keep = []
+    for n in out.get("tram_noses", []):
+        p = pts_of(n["p"])
+        c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
+        if any(_poly_hit(f, *c) for f in feet):
+            gone_rings.add(tuple(n["p"][:4]))
+        else:
+            keep.append(n)
+    out["tram_noses"] = keep
+    out["kerbs"] = [k for k in out.get("kerbs", []) if tuple(k["p"][:4]) not in gone_rings
+                    and tuple(k["p"][-2:] + k["p"][-4:-2]) not in gone_rings]   # (an arc may run either way)
+    return len(bad)
+
+
+def deck_crossings(out):
+    """The count of paved tram crossings with no ground track by them (--check: must be 0)."""
+    on_deck = _deck_only(out)
+    return sum(1 for x in out.get("tram_xings", []) if on_deck(x))
+
+
 def shape_openings(out, on_bed):
     """F (round 4): where a road crosses a tram median (a U-turn, a side street), the opening has
     one footprint: the paved crossing (`tram_xings`) runs on past the road's edges by half the bed's
@@ -2735,7 +2811,7 @@ def seat_edges(out, dry=False):
 def apply(out):
     """Smooths the finished map data in place; returns a one-line summary."""
     if int(out.get("road_smooth", 0)) >= VERSION:
-        return "already smoothed"
+        return f"already smoothed; {drop_deck_crossings(out)} crossings of tracks on a bridge deck dropped"
     if out.get("road_smooth"):
         raise SystemExit("road_smooth: the map was smoothed by an older version; take the unsmoothed "
                          "map (the other side's centrum.json, or a re-bake) and run this again")
@@ -2774,6 +2850,7 @@ def apply(out):
     zebra_m = extend_zebras(out, *_street_tests(out))
     xings, xing_cut = tram_crossings(out, on_bed)
     noses = shape_openings(out, on_bed)
+    drop_deck_crossings(out)
     stairs = metro_steps(out)
     pockets = fill_pockets(out)
     painted = paint_islands(out, _asphalt_sampler(out)[0])
@@ -2799,11 +2876,13 @@ def main():
         d = json.load(fh)
     if "--check" in sys.argv:
         m = measure(d)
-        ok = bool(d.get("road_smooth")) and m["steps"] <= CHECK_STEPS and m["jogs"] <= CHECK_JOGS and m["zlines"] <= CHECK_ZLINES and m["edgex"] <= CHECK_EDGEX
+        deck = deck_crossings(d)
+        ok = deck == 0 and bool(d.get("road_smooth")) and m["steps"] <= CHECK_STEPS and m["jogs"] <= CHECK_JOGS and m["zlines"] <= CHECK_ZLINES and m["edgex"] <= CHECK_EDGEX
         why = "" if d.get("road_smooth") else " (the map was never smoothed: run tools/road_smooth.py)"
         print(f"road_smooth: {'OK' if ok else 'FAIL'}: edge steps {m['steps']} (max {CHECK_STEPS}), "
               f"line jogs {m['jogs']} (max {CHECK_JOGS}), lines under zebras {m['zlines']} (max {CHECK_ZLINES}), "
-              f"edge lines across kerbs {m['edgex']} (max {CHECK_EDGEX}){why}")
+              f"edge lines across kerbs {m['edgex']} (max {CHECK_EDGEX}), "
+              f"paved crossings of tracks on a bridge deck {deck} (max 0){why}")
         return 0 if ok else 1
     if "--report" in sys.argv or "--dry" in sys.argv:
         m = measure(d)

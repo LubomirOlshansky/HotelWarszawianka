@@ -574,11 +574,9 @@ func smashed(speed: float) -> void:
 
 # --- offers --------------------------------------------------------------------------------------
 
-## Nothing else on: no rescue, race, kebab or słoiki, not flying, no call's card up. A call
-## ringing (WEZWANIE waiting on the context button) doesn't stop a request card: taking the
-## ride puts the call off, as any job does.
+## The director's offer slot and the ride's own conditions must both allow a request.
 func _free() -> bool:
-	if flying or away or car.in_water or bool(rescue_busy.call()):
+	if flying or away or car.in_water or not bool(free_now.call()):
 		return false
 	if mission_on.is_valid() and bool(mission_on.call()):
 		return false
@@ -586,7 +584,7 @@ func _free() -> bool:
 		return false  # no request over a result or win card (2026-11-08)
 	if jobs != null and jobs.side_busy():
 		return false  # loop MW-4: the "Na czasie" job too
-	# PT-15 (2026-11-03): nor while a rival's prompt is up or Pani Halina rolls up to flash for the
+	# PT-15 (2026-11-03): nor while a rival's prompt is up or Janusz z Paszatem rolls up to flash for the
 	# first race (rivals.gd `calling`): a "ŁUBER · New ride" card came up over her flash-back offer.
 	return rivals == null or not (rivals.busy() or rivals.calling())
 
@@ -665,7 +663,7 @@ func peek() -> Dictionary:
 ## the phone closed (closing clears `peeked`); empty means the one still in `peeked`.
 func take_peeked(offer: Dictionary = {}) -> bool:
 	var r := offer if not offer.is_empty() else peeked
-	if r.is_empty() or not idle():
+	if r.is_empty() or not can_request():
 		return false
 	_ride = r
 	peeked = {}
@@ -743,7 +741,7 @@ func _offer_card() -> Dictionary:
 	if not hail.is_empty():
 		text[0] = "%s · %s" % [hail[0], text[0].get_slice(" · ", 1)]
 		text[2] = "%s · %s" % [hail[1], text[2]]
-	return {"title": [text[0], text[2]], "body": [text[1], text[3]], "buttons": ["ACCEPT", "SKIP"]}
+	return {"title": [text[0], text[2]], "body": [text[1], text[3]]}
 
 
 ## SKIP, or nobody took the request in its 10 s (the kit's `card_life`): the next one comes by
@@ -860,7 +858,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		r["finish"] = int(f[0]["node"])
 	else:
 		var not_here := func(a: Dictionary) -> bool: return a["d"] != "praga" and a["name"] != r["pin_name"]
-		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here)
+		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here, 0.0, true)
 		if to.is_empty() or not to["reached"]:
 			return {}
 		r["dest"] = String(to["name"])
