@@ -840,6 +840,10 @@ def main(map_dir):
     # The broad flights (landmarks/praga.gd lights the stadium's stairs; the prebuilt city's landmarks
     # get no sector data, so they ride in the index).
     index["steps_wide"] = [st for st in data.get("steps", []) if float(st.get("w", 0.0)) >= 7.0 and len(st["p"]) >= 4]
+    # The mapped retaining walls, city-wide: the railway cutting's banks end at them (rail_cut.gd
+    # `setup`, map_builder.gd `_cut_walls`; build 20 M2). The index builds the cut, the lines are per sector.
+    index["cut_walls"] = [{"k": ln["k"], "ty": ln.get("ty", ""), "p": ln["p"]} for ln in data.get("lines", [])
+                          if ln.get("k") == "wall" or (ln.get("k") == "fence" and str(ln.get("ty", "")).startswith("parapet"))]
     # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
     index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,
