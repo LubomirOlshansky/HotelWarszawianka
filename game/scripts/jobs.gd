@@ -1223,8 +1223,10 @@ func _begin_kebab(i: int, n: int) -> void:
 	var extra_pl := " Za rzeką: „w sumie to centrum”." if o["across"] else ""
 	# Discover jobs PR 4: a notebook place not found yet is near the door: the card says so.
 	if bool(o.get("near_place", false)):
-		extra_pl += " Obok adresu jest coś do odkrycia: szukaj „?”."
-		extra += " Something to find near the door: look for the \"?\"."
+		var hint: Array = dialogue.line("kebab_discover")
+		if hint.size() >= 2:
+			extra_pl += " " + String(hint[0])
+			extra += " " + String(hint[1])
 	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if _night() else ""
 	var zag: Dictionary = Zaglebie.shop(String(_stands[i]["zag"]))
 	_craft_t = 0.0

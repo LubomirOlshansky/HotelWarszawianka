@@ -383,7 +383,7 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 		_expect(not kp.is_empty(), "the known trip from stand %d found no door" % known)
 		if not kp.is_empty():
 			var kd := graph.distances_from(graph.e_b[int(ks["edge"])], false)
-			var direct: float = jobs.places.e_built[int(ks["edge"])] / maxf(graph.e_len[int(ks["edge"])], 0.01) \
+			var direct: float = jobs.places.edge_share(graph, int(ks["edge"]), float(ks["s"]), float(kp["s"])) \
 					if int(kp["edge"]) == int(ks["edge"]) and float(kp["s"]) >= float(ks["s"]) \
 					else jobs.places.trip_share(graph, kd, int(ks["edge"]), float(ks["s"]), graph.e_a[int(kp["edge"])], int(kp["edge"]), float(kp["s"]))
 			_expect(direct > 0.0 and is_equal_approx(direct, float(kp["built"])),
