@@ -3708,8 +3708,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"wizytki":
 				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
-				_mark_zone(s)  # the nave stays LoD2's, in its skin; the front is ours
-				_run(&"_build_karmelici", [s])
+				_run(&"_build_karmelici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"branickich":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
 				_run(&"_build_branickich", [s])

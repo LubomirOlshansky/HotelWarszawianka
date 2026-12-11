@@ -90,7 +90,6 @@ kaplica_hoza.md
 kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
-karmelici.md
 karol.md
 karowa18a.md
 kaskada.md
