@@ -1384,6 +1384,11 @@ func _pwt_kiosk() -> void:
 const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada",
 		"River Cafe": "barka_rzeczna"}
 const BARGE_WHITE_AT := Vector2(-465.0, -1848.0)
+## Barges OSM still maps that are gone (site key): the outline keeps its site, so no building stands in the
+## river, but nothing is built and it has no card. `barka_marina` (OSM "Marina Warszawa", 40 x 11 m off the
+## Patton quay steps): not in F's 2026 aerial nor in the 3D Tiles (refs/bella, refs/pawilon_scene; F
+## 2026-12-11). Take its key out to bring the barge back.
+const BARGE_GONE := ["barka_marina"]
 ## The floating sauna in the houseboat harbour (OSM a 3.6 m pavilion, mapped as a building on the
 ## water): it gets a houseboat's hull and cabin (build 20 hunt C21).
 const SAUNA_NAME := "Sauna Wisła"
@@ -1472,6 +1477,8 @@ func _find_barges() -> void:
 		var q: PackedVector2Array = named[key]
 		_add_site(key, [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))])
 		if not sites.is_empty() and sites[-1]["key"] == key:
+			if key in BARGE_GONE:
+				sites[-1]["gone"] = true
 			var hulls := _barge_split(q)
 			sites[-1]["frame"] = _barge_frame(hulls[0])
 			if hulls.size() > 1:
@@ -1651,6 +1658,8 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 
 ## A bar barge: every hull of the site (two for River Cafe), the neon name on the first.
 func _build_barge(site: Dictionary) -> void:
+	if site.get("gone", false):
+		return  # BARGE_GONE: the outline is held, nothing built
 	var first := true
 	for f: Array in site.get("frames", [site["frame"]]):
 		_barge_one(site, f, first)
@@ -3224,7 +3233,9 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 		var c := _centre(q)
 		var g := minf(_ground_under(q), map.terrain_height(c.x, c.y))
 		_schodki_slab(q, minf(hb - 0.3, g - 0.05), hb, SCHODKI_QUAY.darkened(0.12), SCHODKI_QUAY)
-	_schodki_top(ring, f, ha)
+	# A band whose top is another band's walkway (the Patton quay steps' lower rows) has no coping or lamps.
+	if bool(sk.get("coping", true)):
+		_schodki_top(ring, f, ha)
 	var count := 0
 	for k in n:
 		var s0 := -1.5 if k == 0 else tread * k
@@ -3951,6 +3962,8 @@ func _bbc_shore(at: Vector2) -> Array:
 
 func _find_bbc_barges() -> void:
 	for key: String in BBC_BARGES:
+		if key in BBC_GONE:
+			continue
 		var sty: Dictionary = BBC_BARGES[key]
 		var shore := _bbc_shore(sty["at"])
 		if shore.is_empty():
@@ -4275,9 +4288,11 @@ func _find_bella_italia() -> void:
 	var hu: float = f[3]
 	var hv: float = f[4]
 	var zone: Array = [_largest(Geometry2D.offset_polygon(q, 0.6, Geometry2D.JOIN_MITER))]
-	# The sand deck and the street face's stair and bins.
-	zone.append(PackedVector2Array([o + a * (BELLA_DECK_U.x - 0.5) + b * (hv + 0.3), o + a * (BELLA_DECK_U.y + 0.5) + b * (hv + 0.3),
-			o + a * (BELLA_DECK_U.y + 0.5) + b * (BELLA_DECK_V.y + 0.5), o + a * (BELLA_DECK_U.x - 0.5) + b * (BELLA_DECK_V.y + 0.5)]))
+	# The quay (SUNKEN `bella_quay_top`: the sand deck and the planter strip, its wall to the lower quay).
+	var top := _bella_quay_ring()
+	if top.size() >= 3:
+		zone.append(_largest(Geometry2D.offset_polygon(top, 0.6, Geometry2D.JOIN_MITER)))
+	# The street face's stair and bins.
 	zone.append(PackedVector2Array([o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 2.2), o + a * (hu + 0.3) + b * (-hv - 2.2),
 			o + a * (hu + 0.3) + b * (-hv - 0.2), o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 0.2)]))
 	_add_site("bella_italia", zone)
@@ -4403,24 +4418,20 @@ func _build_bella_italia(site: Dictionary) -> void:
 	# The terrace on the paving before the glass: café sets on their own ground.
 	for st: Vector2 in bella_terrace(hu):
 		_bbc_cafe_set(st.x, st.y, _bella_ground(st.x, st.y))
-	# The sand deck: a slab from under the lowest ground to just over the highest, a timber kerb round it.
-	var lo := INF
-	var hi := -INF
-	for c: Vector2 in [Vector2(BELLA_DECK_U.x, BELLA_DECK_V.x), Vector2(BELLA_DECK_U.y, BELLA_DECK_V.x),
-			Vector2(BELLA_DECK_U.y, BELLA_DECK_V.y), Vector2(BELLA_DECK_U.x, BELLA_DECK_V.y)]:
-		var h := _bella_ground(c.x, c.y)
-		lo = minf(lo, h)
-		hi = maxf(hi, h)
-	var sand := hi + BELLA_SAND_UP
+	# The quay (F, 2026-12-11: the deck hung down into the water): one flat top at the promenade's level, its
+	# concrete wall straight down to the lower quay, the planter strip north-west of the deck.
+	_bella_quay()
+	# The sand deck: OSM's sand area on the quay's floor (map_builder draws it); a low timber edging round it
+	# on the promenade's side and its ends (the railing and the coping close the river side).
+	var md := bella_deck_mid()
+	var sand := _bella_ground(md.x, md.y) + BELLA_SAND_UP
 	var du0 := BELLA_DECK_U.x
 	var du1 := BELLA_DECK_U.y
 	var dv0 := BELLA_DECK_V.x
 	var dv1 := BELLA_DECK_V.y
-	_lbox((du0 + du1) * 0.5, (dv0 + dv1) * 0.5, (du1 - du0) * 0.5, (dv1 - dv0) * 0.5, lo - 0.3, sand, BBC_TIMBER_DARK, M_STONE, BBC_SAND)
-	_lbox((du0 + du1) * 0.5, dv1 - 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
-	_lbox((du0 + du1) * 0.5, dv0 + 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
+	_lbox((du0 + du1) * 0.5, dv0 + 0.08, (du1 - du0) * 0.5, 0.08, sand - 0.05, sand + 0.1, BBC_TIMBER_DARK)
 	for ue: float in [du0 + 0.08, du1 - 0.08]:
-		_lbox(ue, (dv0 + dv1) * 0.5, 0.1, (dv1 - dv0) * 0.5 - 0.22, sand, sand + 0.14, BBC_TIMBER_DARK)
+		_lbox(ue, (dv0 + dv1) * 0.5 - 0.3, 0.08, (dv1 - dv0) * 0.5 - 0.46, sand - 0.05, sand + 0.1, BBC_TIMBER_DARK)
 	# Eight white parasols over round tables with four dark chairs each, lounge sofas inboard facing the river.
 	for t: Vector2 in BELLA_BRELLAS:
 		_barge_umbrella(t.x, t.y, sand, 1.9, BELLA_BRELLA)
@@ -4428,6 +4439,107 @@ func _build_bella_italia(site: Dictionary) -> void:
 			_bella_chair(t.x + c.x, t.y + c.y, sand, c.z)
 	for s: Vector2 in BELLA_SOFAS:
 		_bella_sofa(s.x, s.y, sand, 1.0)
+
+
+## The quay's top, wall and coping (3D Tiles 2026-12-10, F's aerial 2026-12-11: light concrete paving, a pale
+## coping on a grey wall), the planter strip's beds and its shade sails.
+const BELLA_QUAY_PAVE := Color("#b4b0a7")
+const BELLA_QUAY_WALL := Color("#a19d94")
+const BELLA_COPING := Color("#d2cfc7")
+const BELLA_COPING_W := 0.4      ## the coping's width inboard of the wall line
+const BELLA_COPING_UP := 0.06    ## its top over the paving
+## The planter strip north-west of the deck (F's aerial 2026-12-11; OSM maps its sand patches, `sand`
+## 263-266, and the playground, `surfaces` 613): concrete beds with clipped hedges in a row along the
+## promenade and in the gaps between the sand patches, (u, v) of the pavilion's frame; 5 x 2.4 m each.
+const BELLA_BEDS := [Vector2(34.0, 13.9), Vector2(41.0, 13.9), Vector2(48.0, 13.9), Vector2(55.0, 13.9),
+		Vector2(62.0, 13.9), Vector2(69.0, 13.9), Vector2(76.0, 13.9), Vector2(83.0, 13.9), Vector2(90.0, 13.9),
+		Vector2(97.0, 13.9), Vector2(35.0, 21.2), Vector2(41.5, 21.2), Vector2(59.0, 21.2), Vector2(65.5, 21.2)]
+const BELLA_BED_HALF := Vector2(2.5, 1.2)
+const BELLA_BED := Color("#8f8b83")
+const BELLA_HEDGE := Color("#4f6b35")
+## Two white shade sails over the strip: three corners (u, v) with each post's height.
+const BELLA_SAILS := [[Vector3(41.0, 16.2, 3.3), Vector3(47.0, 19.5, 2.7), Vector3(46.0, 15.8, 3.0)],
+		[Vector3(60.5, 16.3, 3.2), Vector3(67.5, 19.6, 2.6), Vector3(66.0, 15.9, 3.1)]]
+
+
+## The quay's top ring (SUNKEN `bella_quay_top`, as the map built it), or empty.
+func _bella_quay_ring() -> PackedVector2Array:
+	for sk: Dictionary in map._sunk:
+		if str(sk["key"]) == "bella_quay_top":
+			return sk["ring"]
+	return PackedVector2Array()
+
+
+## The quay's top as a slab (frame set by `_build_bella_italia`): its paving just under the floor's level
+## (the ground layers lie on it), the wall along the river down under the lower quay's floor with a pale
+## coping, the ends and the promenade's edge down to the ground beyond; then the planter strip. Off the
+## roof and tap grids: it is ground, not the restaurant.
+func _bella_quay() -> void:
+	var ring := _bella_quay_ring()
+	if ring.size() < 3:
+		return
+	var md := bella_deck_mid()
+	var top := _bella_ground(md.x, md.y) - 0.02
+	var keep_roof := _no_roof
+	var keep_id := _id
+	_no_roof = true
+	_id = 0
+	_mode = M_STONE
+	_cap(ring, top, BELLA_QUAY_PAVE)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) < 0.05:
+			continue
+		var o := _out(ring, a, b)
+		var la := _bella_local(a)
+		var lb := _bella_local(b)
+		var y0 := minf(_bella_beyond(a, o), _bella_beyond(b, o)) - 0.15
+		var river := la.y > 20.0 and lb.y > 20.0
+		if river:
+			# The wall to the lower quay, and the coping on its top, BELLA_COPING_W inboard.
+			var cy := top + BELLA_COPING_UP
+			_wall(a, b, y0, cy, o, BELLA_QUAY_WALL)
+			var ai := a - o * BELLA_COPING_W
+			var bi := b - o * BELLA_COPING_W
+			_quad(Vector3(a.x, cy, a.y), Vector3(b.x, cy, b.y), Vector3(bi.x, cy, bi.y), Vector3(ai.x, cy, ai.y), Vector3.UP, BELLA_COPING)
+			_quad(Vector3(ai.x, top, ai.y), Vector3(bi.x, top, bi.y), Vector3(bi.x, cy, bi.y), Vector3(ai.x, cy, ai.y),
+					Vector3(-o.x, 0.0, -o.y), BELLA_COPING.darkened(0.08))
+		else:
+			_wall(a, b, y0, top, o, BELLA_QUAY_WALL)
+	_bella_planters(top + 0.02)
+	_no_roof = keep_roof
+	_id = keep_id
+
+
+## A world point in the pavilion's frame (u, v).
+func _bella_local(p: Vector2) -> Vector2:
+	return Vector2((p - _o).dot(_a), (p - _o).dot(_b))
+
+
+## The ground just beyond a quay edge at p (outwards o): the lower quay's floor, the promenade, the steps.
+func _bella_beyond(p: Vector2, o: Vector2) -> float:
+	var q := p + o * 0.6
+	return minf(map.terrain_height(q.x, q.y), map.sunk_floor(q.x, q.y))
+
+
+## The planter strip on the quay's floor `y`: the hedge beds and the shade sails.
+func _bella_planters(y: float) -> void:
+	_mode = M_STONE
+	for c: Vector2 in BELLA_BEDS:
+		_lbox(c.x, c.y, BELLA_BED_HALF.x, BELLA_BED_HALF.y, y - 0.05, y + 0.45, BELLA_BED, M_STONE, BELLA_BED.lightened(0.1))
+		_lbox(c.x, c.y, BELLA_BED_HALF.x - 0.2, BELLA_BED_HALF.y - 0.2, y + 0.45, y + 1.05, BELLA_HEDGE, M_STONE, BELLA_HEDGE.lightened(0.08))
+	for sail: Array in BELLA_SAILS:
+		var tops: Array[Vector3] = []
+		for c: Vector3 in sail:
+			_lbox(c.x, c.y, 0.06, 0.06, y - 0.05, y + c.z, PW_POLE)
+			var p := _w(c.x, c.y)
+			tops.append(Vector3(p.x, y + c.z - 0.1, p.y))
+		var n := (tops[1] - tops[0]).cross(tops[2] - tops[0]).normalized()
+		if n.y < 0.0:
+			n = -n
+		_tri(tops[0], tops[1], tops[2], n, PW_SAIL, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_tri(tops[0], tops[2], tops[1], -n, PW_SAIL.darkened(0.12), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 
 
 const PLYTA_HUT := Color("#5a4333")
@@ -4528,8 +4640,10 @@ const PW_U := Vector2(0.741, 0.671)
 const PW_V := Vector2(0.671, -0.741)
 ## The plaza's north-west end along u (the seat flight's end): the kiosk row stops before it.
 const PW_NW_END := -31.5
-## The site's box corners (tiny squares, as `_find_schodki_wisla`: nothing mapped is replaced).
-const PW_BOX := [Vector2(223.0, -1034.0), Vector2(319.0, -956.0)]
+## The site's box corners (tiny squares, as `_find_schodki_wisla`: nothing mapped is replaced). The first
+## two are the Patton quay steps' north-west corners (on the promenade and the quay, clear of the Bella deck's
+## zone), so every sector the band reaches builds the site.
+const PW_BOX := [Vector2(206.8, -1071.6), Vector2(216.0, -1082.8), Vector2(223.0, -1034.0), Vector2(319.0, -956.0)]
 ## The upper terrace's paving, in the frame (u, v): from the flights' tops back to the planter garden,
 ## the pavilion's south-east end and the lawn.
 const PW_UPPER := [Vector2(-31.5, -10.6), Vector2(-6.5, -10.6), Vector2(10.5, -18.1), Vector2(14.0, -18.1),
@@ -4601,6 +4715,13 @@ func _build_punkt_widokowy(_site: Dictionary) -> void:
 	for key: String in own:
 		if str((own[key] as Dictionary).get("style", "")) == "seats":
 			_schodki_band(own[key], cuts)
+	var quay_rings: Array[PackedVector2Array] = []
+	for key: String in PW_QUAY_KEYS:
+		if own.has(key):
+			quay_rings.append((own[key] as Dictionary)["ring"])
+	for key: String in PW_QUAY_KEYS:
+		if own.has(key):
+			_pw_cheeks(own[key], quay_rings)
 	if own.has("pw_box"):
 		_pw_landing(own["pw_box"])
 	if own.has("pw_box_nw"):
@@ -4739,6 +4860,84 @@ func _pw_stair(sk: Dictionary) -> void:
 		var top := lerpf(ha, hb, float(k) / n)
 		for piece in _schodki_meet(_schodki_strip(f, s0, s1), ring):
 			_schodki_slab(piece, hb - 0.1, top, SCHODKI_RISER, SCHODKI_SEAT)
+
+
+## The Patton quay steps' bands (SUNKEN `pw_quay_steps`, its walkway, `pw_quay_low` and the quay; 2026-12-11).
+const PW_QUAY_KEYS := ["pw_quay_steps", "pw_quay_low"]
+## Their end walls' cap, out from the ring: past the drawn ground's cut margin (one sub-cell's diagonal, 1.42 m).
+const PW_CHEEK_OUT := 1.5
+
+
+## A quay band's end walls: along each ring edge that runs down the band (its ends: the plaza's north-west
+## corner, the ground before the Bella deck), a concrete cheek from under the floor up to the ground beyond it
+## (the plaza's paving, the grid's slope) or a kerb over the rows' tops, capped PW_CHEEK_OUT m outwards: the
+## drawn ground takes the band's floor over that margin (`_drawn_corner`), which left a pit by the plaza's
+## paving and the deck. The inner face stands 0.05 m inside the ring, clear of the paving's own edge face.
+## `bands`: every quay band's ring; where one's wall runs on into the next's, no end face stands between them.
+func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
+	var ring: PackedVector2Array = sk["ring"]
+	var d := ((sk["b"] as Vector2) - (sk["a"] as Vector2)).normalized()
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if absf((b - a).normalized().dot(d)) < 0.7:
+			continue
+		var o := _out(ring, a, b)
+		var along := (b - a).normalized()
+		var n := maxi(1, ceili(a.distance_to(b)))
+		for k in n:
+			var p0 := a.lerp(b, float(k) / n) - o * 0.05
+			var p1 := a.lerp(b, float(k + 1) / n) - o * 0.05
+			var q0 := p0 + o * (PW_CHEEK_OUT + 0.05)
+			var q1 := p1 + o * (PW_CHEEK_OUT + 0.05)
+			var t0 := _pw_cheek_top(sk, p0, o)
+			var t1 := _pw_cheek_top(sk, p1, o)
+			var y0 := minf(map.terrain_height(p0.x - o.x * 0.3, p0.y - o.y * 0.3), map.terrain_height(p1.x - o.x * 0.3, p1.y - o.y * 0.3)) - 0.15
+			var g0: float = map.terrain_height(q0.x, q0.y) - 0.1
+			var g1: float = map.terrain_height(q1.x, q1.y) - 0.1
+			_quad(Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(p1.x, t1, p1.y),
+					Vector3(-o.x, 0.0, -o.y), PW_CONCRETE.darkened(0.06))
+			_quad(Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
+					Vector3.UP, SCHODKI_COPING)
+			_quad(Vector3(q0.x, minf(g0, t0 - 0.05), q0.y), Vector3(q1.x, minf(g1, t1 - 0.05), q1.y), Vector3(q1.x, t1, q1.y),
+					Vector3(q0.x, t0, q0.y), Vector3(o.x, 0.0, o.y), PW_CONCRETE.darkened(0.06))
+			# The wall's two ends: the promenade's (top) and the quay's (the river sees it).
+			if k == 0 and not _pw_in_other(a - along * 0.2, ring, bands):
+				_quad(Vector3(q0.x, y0, q0.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y),
+						Vector3(-along.x, 0.0, -along.y), PW_CONCRETE.darkened(0.1))
+			if k == n - 1 and not _pw_in_other(b + along * 0.2, ring, bands):
+				_quad(Vector3(p1.x, y0, p1.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
+						Vector3(along.x, 0.0, along.y), PW_CONCRETE.darkened(0.1))
+
+
+## Whether plan point p lies in one of `bands` other than `own` (grown 0.1 m: a shared edge counts).
+static func _pw_in_other(p: Vector2, own: PackedVector2Array, bands: Array[PackedVector2Array]) -> bool:
+	for r: PackedVector2Array in bands:
+		if r == own:
+			continue
+		var g := Geometry2D.offset_polygon(r, 0.1, Geometry2D.JOIN_MITER)
+		if not g.is_empty() and Geometry2D.is_point_in_polygon(p, g[0]):
+			return true
+	return false
+
+
+## The cheek's top at plan point p of a quay band's end edge (outwards o): the ground 0.4 m beyond it (over a
+## sunken floor's paving there: the plaza's) or 0.12 m over the band's row top at p, whichever is higher.
+func _pw_cheek_top(sk: Dictionary, p: Vector2, o: Vector2) -> float:
+	var q := p + o * 0.45
+	var g: float = map.terrain_height(q.x, q.y)
+	if map.sunk_floor(q.x, q.y) < INF:
+		g += PW_PAVE_LIFT
+	var a: Vector2 = sk["a"]
+	var ab: Vector2 = (sk["b"] as Vector2) - a
+	var reach := ab.length()
+	var s := (p - a).dot(ab / reach)
+	var n := int(sk["rows"])
+	var row := float(sk["hb"])
+	if s < reach:
+		row = lerpf(float(sk["ha"]), float(sk["hb"]), float(clampi(floori(s / (reach / n)), 0, n - 1)) / n)
+	return maxf(g, row) + 0.12
 
 
 ## The planter garden: a checker of 2.4 m cells, each a concrete block (some seat-high, some knee-high),

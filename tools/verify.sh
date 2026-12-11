@@ -1826,6 +1826,9 @@ for s in $want; do
 		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
 		# street and the car park round it at their height, the slot's OSM fences off its floor.
 		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
+		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
+		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
+		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
