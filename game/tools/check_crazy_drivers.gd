@@ -335,6 +335,17 @@ func _check_traffic(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> voi
 		traffic.call("_process", 1.0 / 60.0)
 	if _crazy_ok(traffic, "crazy_target 0") != 0:
 		problems.append("crazy_target 0: crazy drivers still spawn")
+	# Snow (traffic.gd SNOW_*, F 2026-12-11): only the town's own cars slow and slide; never a crazy
+	# driver, a bus, police or a racer.
+	var town_ok := 0
+	for d in traffic.drivers():
+		var mine: bool = traffic._town_car(d, traffic.racing_mode(d))
+		if mine and (d.crazy > 0 or d.kind == Traffic.Kind.BUS or d.kind == Traffic.Kind.POLICE or traffic.racing_mode(d)):
+			problems.append("snow: a %s counts as a town car (crazy %d)" % [Traffic.Kind.keys()[d.kind], d.crazy])
+		elif mine:
+			town_ok += 1
+	if town_ok == 0:
+		problems.append("snow: no town car on the road counts as one")
 	digest.append("traffic: %d crazy at most, %d in 60 s, kinds %s, %.1f vs town %.1f m/s, tick %d cuts %d lines" % [most, ever.size(), kinds.keys(), cv, tv, cd.cuts, cd.lines])
 	if cd.route != null:
 		digest.append("fares: %d reached, %d dropped, %d on their line" % [cd.route.reached, cd.route.dropped, lined.size()])
