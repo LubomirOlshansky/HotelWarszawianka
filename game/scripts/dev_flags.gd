@@ -1470,21 +1470,21 @@ func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 
 
-## Match the saucer's width in F's portrait crop and keep the upper track in view.
-## The clock and framing are defaults so the crew can still reframe or relight the take.
+## F's chosen frame (PROMO readout, 2026-12-10): X 421.8 Y -14.1 Z 2.6, yaw 46.3, tilt 32.2,
+## view 107.8 m, Fri 13:25 4 Dec 2026. Defaults only, so the crew can still reframe or relight.
 func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	show_title = false
 	if not free_cam:
 		free_cam = true
 		no_ghost = true
-		m._free_cam_at = Vector3(420.5, -7.8, 3.8)
+		m._free_cam_at = Vector3(421.8, -14.1, 2.6)
 		if m.start_at == Vector3.INF:
-			m.start_at = Vector3(420.5, 0.0, 3.8)
+			m.start_at = Vector3(421.8, 0.0, 2.6)
 	if not _flag_size:
-		m.base_size = 68.8
+		m.base_size = 107.8
 		_flag_size = true
 	if not _flag_pitch:
-		m.camera_pitch = -27.4
+		m.camera_pitch = -32.2
 		_flag_pitch = true
 	if not _flag_yaw:
 		m.cam_yaw = 46.3
