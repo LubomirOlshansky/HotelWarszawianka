@@ -31,6 +31,7 @@ comes back with an open question sends that question to Opus; the task is not re
 
 **Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
 Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
+Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
 **Fable** only for one final critique of a plan that is more than a day of work or cannot be
 undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents;
 delegate file dumps, logs and shot sets and keep the summary. Say which model each delegation used.

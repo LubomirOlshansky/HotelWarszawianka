@@ -1740,6 +1740,8 @@ var embankment: Array[PackedVector2Array] = []
 
 const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
 
+## Selects the filmed terrace layout before the runtime landmark meshes are built.
+static var powisle_reel_terrace := false
 
 const POW_DRUM_R := 6.0        # the glass drum's radius (2026-12-10: 3D Tiles top and street photos, the saucer overhangs it ~4.6 m)
 

@@ -257,7 +257,7 @@ const BUDGET := {
 	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
 	"dworzec_wodny": 310,
 	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
-	"europejski": 8000,
+	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
 	"flaga": 170,
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
 	"gpy": 2000,  # RD-3 (2026-11-06): black patches, the wings' decks, trees and tables
@@ -548,7 +548,7 @@ const BUDGET := {
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
-	"powisle": 8400,   # 2026-12-10 gold channel letters, spots, door: 7010 +20 %
+	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
 	"kruczk_towers": 2400,   # the viaduct's gate over Kruczkowskiego: 2 towers, 2 wings, 2 pavilions, piers (2026-12-10, 2010)
 	"nordic_park": 3000,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)

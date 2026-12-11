@@ -966,19 +966,30 @@ func _log(line: String) -> void:
 		print(line)
 
 
-
-
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
-## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd) and the Pawilon Tańca
-## reel's riders, cars and boat (--reel=pawilon, promo_reel_pawilon.gd), which run themselves.
-static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
+## the self-running Saski, Powiśle and Pawilon Tańca casts selected by --reel (promo_reel.gd,
+## promo_powisle.gd, promo_reel_pawilon.gd).
+static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
+		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
+	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
+		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+		rig.name = "PromoPowisle"
+		rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		world.add_child(rig)
+		rig.setup(reel, map, graph, data, m)
 	return make_heli(flags.promo_heli, map, world)
+
+
+## The Powiśle take keeps the tram tracks and runs its own deck traffic.
+static func setup_trams(flags: DevFlags, trams: Trams, graph: LaneGraph, map: Node3D, data: Dictionary) -> void:
+	if not flags.is_powisle_reel():
+		await trams.setup(graph, map, data)
 
 
 ## --promo-heli=X0,Z0,X1,Z1,UP[,SHARE[,SCALE]] (teaser 5, F 2026-11-21): a second helicopter that

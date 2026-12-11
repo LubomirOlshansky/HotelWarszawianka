@@ -120,7 +120,10 @@ var heli_stick := Vector2.ZERO
 ## (0.6), drawn SCALE times its size (1), its beacon, strobe and searchlight on at night. Empty: none.
 var promo_heli := PackedFloat32Array()
 ## The Pałac Saski reel (F 2026-12-03, docs/saski-reel/README.md), --reel=saski[,START]: the keyed
-## car and camera of promo_reel.gd, START s (6) after the city is up. Empty: none.
+## car and camera of promo_reel.gd, START s (6) after the city is up.
+## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
+## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## Empty: none.
 var reel := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
@@ -440,6 +443,9 @@ var start_weather := 0
 var weather_forced := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
+## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
+## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
+var snow_road := -1.0
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.
@@ -961,6 +967,12 @@ func parse_with(args: PackedStringArray) -> void:
 				wet_hold = Vector2(clampf(float(pair[0]), 0.0, 1.0), clampf(float(pair[1]), 0.0, 1.0))
 			else:
 				push_error("--wet-hold expects two numbers: AMOUNT,WET")
+		elif arg.begins_with("--snow-road="):
+			var amount := arg.trim_prefix("--snow-road=")
+			if amount.is_valid_float():
+				snow_road = clampf(float(amount), 0.0, 1.0)
+			else:
+				push_error("--snow-road expects a number 0..1")
 		elif arg.begins_with("--showers="):
 			showers_flag = arg.trim_prefix("--showers=")
 		elif arg == "--showers-log":
@@ -1403,6 +1415,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
+	if is_powisle_reel():
+		_powisle_shot(m, args)
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
@@ -1450,7 +1465,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run := DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
-			or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0
+			or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
 	_crash_auto = not test_run
@@ -1460,6 +1475,40 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
+
+## Whether the Powiśle reel's actors and terrace are requested.
+func is_powisle_reel() -> bool:
+	return not reel.is_empty() and reel[0] == "powisle"
+
+
+## F's chosen frame (PROMO readout, 2026-12-10): X 421.8 Y -14.1 Z 2.6, yaw 46.3, tilt 32.2,
+## view 107.8 m, Fri 13:25 4 Dec 2026. Defaults only, so the crew can still reframe or relight.
+func _powisle_shot(m: Node, args: PackedStringArray) -> void:
+	show_title = false
+	if not free_cam:
+		free_cam = true
+		no_ghost = true
+		m._free_cam_at = Vector3(421.8, -14.1, 2.6)
+		if m.start_at == Vector3.INF:
+			m.start_at = Vector3(421.8, 0.0, 2.6)
+	if not _flag_size:
+		m.base_size = 88.2  # F's 9:16 guide: VIEW 107.8 is the whole 2868 px screen, the guide 2347 px (x 0.8183)
+		_flag_size = true
+	if not _flag_pitch:
+		m.camera_pitch = -32.2
+		_flag_pitch = true
+	if not _flag_yaw:
+		m.cam_yaw = 46.3
+		_flag_yaw = true
+	if live_clock == "":
+		live_clock = "13:25"
+	if live_date == 0:
+		live_date = 20261204
+	for arg: String in args:
+		if arg.begins_with("--time="):
+			return
+	start_time = TimeOfDay.LIVE
 
 
 func parse_stream() -> void:

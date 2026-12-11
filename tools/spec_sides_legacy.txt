@@ -129,7 +129,6 @@ dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
