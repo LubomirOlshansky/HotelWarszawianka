@@ -73,6 +73,8 @@ var state := CLEAR
 var mode := M_CLEAR
 var amount := 0.0
 var wet := 0.0
+## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
+var shader_wetness := 0.0
 ## Quality: how many streaks (1 = all).
 var density := 1.0
 ## The mist's strength: 0 off (the game's default: F 2026-12-11 "not sure about the game yet, for
@@ -103,6 +105,8 @@ var _plen := 0.0
 var _from := 0.0
 var _held := false
 var _applied := Vector2(-1.0, -1.0)
+## Lamp dash noise advances with rain, so changing rain never shifts the current pattern.
+var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
@@ -133,6 +137,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	var f: Variant = flags.get("fog")
 	if f is float and f >= 0.0:
 		fog = clampf(f, 0.0, 2.0)
+	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:
@@ -220,6 +225,10 @@ func toggle() -> void:
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(minf(dt, 0.25))
+	var rain := _applied.x
+	if rain > 0.0:
+		_streak_phase += 0.3 * rain * dt
+		RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -363,7 +372,8 @@ func _apply(force := false) -> void:
 			and absf(now.x - _applied.x) < STEP and absf(now.y - _applied.y) < STEP:
 		return
 	_applied = now
-	RenderingServer.global_shader_parameter_set("wetness", wet)
+	shader_wetness = wet
+	RenderingServer.global_shader_parameter_set("wetness", shader_wetness)
 	RenderingServer.global_shader_parameter_set("rain", amount)
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further)

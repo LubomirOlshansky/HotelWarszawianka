@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -207,7 +208,7 @@ const BUDGET := {
 		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
-		"nik": 5000, "hotel_saski": 5000, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 8000, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
@@ -846,6 +847,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("wschodnia_podm: the replaced hall's street block is still a site")
 	_check_suburban_hall(marks, data)
 	_check_railway_plaza(marks)
+	_check_zbp_corner_house(marks, data)
 	# The rink replaces its LoD2 run. The arena and its annexes belong to the older site.
 	if not marks.replaces(Vector2(1133.2, 1292.2)):
 		problems.append("torwar2: the rink's LoD2 run would stay")
@@ -2376,6 +2378,31 @@ func _check_railway_plaza(marks) -> void:
 					problems.append("%s: zone overlaps metro well %s" % [site["key"], well["key"]])
 
 
+## Plac Zbawiciela's northwest corner house (#1514): its body is one simple ring, it stays out of
+## Kamienica Domańskich's outline and keeps that shell standing, and its arcade back line has one
+## edge per `ZBP_HOUSE_BAYS` entry (the window table is read by edge).
+func _check_zbp_corner_house(marks, data: Dictionary) -> void:
+	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Srodmiescie.ZBP_ARCADES[0]])
+	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Srodmiescie.ZBP_DEPTHS[0])])
+	if back.size() - 1 != Srodmiescie.ZBP_HOUSE_BAYS.size():
+		problems.append("zbawiciela_plac: the corner house's back line has %d edges, ZBP_HOUSE_BAYS %d" % [
+				back.size() - 1, Srodmiescie.ZBP_HOUSE_BAYS.size()])
+	var body: PackedVector2Array = marks._run(&"_zbp_body", [0, front, back])
+	if Geometry2D.triangulate_polygon(body).is_empty():
+		problems.append("zbawiciela_plac: the corner house's body is not a simple ring")
+	for bld: Dictionary in data["buildings"]:
+		if str(bld.get("name", "")) != "Kamienica Domańskich":
+			continue
+		var ring := PackedVector2Array()
+		var p: Array = bld["p"]
+		for k in range(0, p.size() - 1, 2):
+			ring.append(Vector2(float(p[k]), float(p[k + 1])))
+		if not Geometry2D.intersect_polygons(body, ring).is_empty():
+			problems.append("zbawiciela_plac: the corner house's body overlaps Kamienica Domańskich")
+		if marks.replaces(Vector2(-457.0, 1527.0)):
+			problems.append("zbawiciela_plac: Kamienica Domańskich's shell would be dropped")
+
+
 func _check_suburban_hall(marks, data: Dictionary) -> void:
 	var suburban: Dictionary = {}
 	var main: Dictionary = {}
@@ -2743,6 +2770,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_atelier", [s])
 		"hotel_saski":
 			marks._run(&"_build_hotel_saski", [s])
+		"palac_blekitny":
+			marks._run(&"_build_palac_blekitny", [s])
 		"nbp_centrala":
 			marks._run(&"_build_nbp_centrala", [s])
 		"muzeum_niepodleglosci":

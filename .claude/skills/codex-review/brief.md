@@ -19,4 +19,8 @@ and drop what you could not confirm. At most 12 findings, ranked. Then 1-3 short
 you checked and found fine.
 
 Use `git show <sha> --stat`, then the diffs and the surrounding current code. Look ACROSS the
-listed commits: how the pieces meet at runtime, not each diff alone.
+listed commits and into the other commits of the span: how the pieces meet at runtime (shared
+state, save keys, signals, the offer slot), not each diff alone. If you hit the 12-finding cap,
+say so: the thread runs a follow-up.
+
+End your answer with one last line `REVIEW-DONE: <n> findings` (also when n is 0).

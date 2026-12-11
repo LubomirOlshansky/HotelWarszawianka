@@ -1309,6 +1309,9 @@ const INFO := {
 	"hotel_saski": ["Hotel Saski",
 			"Dawny hotel przy placu Bankowym, z dziedzińcem ukrytym za bramą.",
 			"The old hotel on Plac Bankowy hides a courtyard behind its gate."],
+	"palac_blekitny": ["Pałac Błękitny",
+			"Klasycystyczny pałac przy Senatorskiej o błękitnych dachach z miedzi.",
+			"Classicist palace on Senatorska with blue-green copper roofs."],
 	"muzeum_niepodleglosci": ["Muzeum Niepodległości",
 			"Barokowy pałac Przebendowskich pośrodku alei Solidarności.",
 			"A Baroque palace on its own island in Aleja Solidarności."],
@@ -3600,6 +3603,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_atelier", [s])
 			"hotel_saski":
 				_run(&"_build_hotel_saski", [s])
+			"palac_blekitny":
+				_run(&"_build_palac_blekitny", [s])
 			"muzeum_niepodleglosci":
 				_run(&"_build_muzeum_niepodleglosci", [s])
 			"dom_chlopa":

@@ -5517,6 +5517,16 @@ exact counts go from 11,560 to 11,572 lamp values and from 21,492 to 21,560
 parked values. The lamp bake follows the authored arm directions and gives the double
 pendants one pool source per head.
 
+**Commerce layer (10 Dec 2026, living-city phase 2)**: `tools/bake_street_pois.py` appends the
+shops (supermarket, variety, chemist, bakery, pharmacy), food places (fast food, cafés, restaurants,
+ice cream, with a cuisine class), banks, ATMs and exchanges, filling stations and parcel lockers
+(a clear pose against their wall, off bike paths, facing the street, and a kerb stop; not drawn yet) after every older poi, each
+with its OSM id and, when branded, a parody chain id (`c`) from game/data/chains.json; the real
+brand aliases stay in tools/chain_aliases.json. The convenience shops gain `c` too. Overpass refuses
+this project, so the layer comes from Geofabrik's mazowieckie extract cut by
+`tools/osm_commerce_cut.py` and baked with `--commerce --in-place` (no other key read or changed).
+New count, on purpose: pois 7527 (5053).
+
 **North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
 Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with
 `tools/graft_corner.py`, and then put on main's map: main's later passes (object_types, varso_lot,

@@ -50,6 +50,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0035](decisions/0035-auto-live-steps-heat.md) | Auto's level steps down in the session only on a steady low rate, back up after calm minutes, and reads the phone's heat | performance | 2026-12-10 | proposed (lands with #1456) |
 | [ADR-0036](decisions/0036-wet-streets-standing-water-lamp-streaks.md) | Wet streets: standing water lives in the surface map, and street lamps' streaks are cards at their mirror points | graphics | 2026-12-10 | proposed (lands with #1460) |
 | [ADR-0037](decisions/0037-one-offer-slot.md) | One offer slot: every call, offer and challenge waits its turn in one place and says BIORĘ / NIE TERAZ | gameplay | 2026-12-11 | accepted |
+| [ADR-0038](decisions/0038-parody-chain-catalogue.md) | Real brands stay bake-side; the game knows chains only by parody id from one catalogue | pipeline | 2026-12-10 | proposed (lands with #1494) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
