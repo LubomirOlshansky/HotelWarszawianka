@@ -2861,8 +2861,8 @@ func _drive(d: Driver, dt: float) -> void:
 	if racer and d.on_cut and not d.in_conn and not d.hop_go and d.next_edge >= 0 and RaceCuts.is_link(d.conn):
 		hop_stop = _hop_look(d)
 	var v0 := graph.e_speed[e] * d.speed_factor
-	var town := _town_car(d, racer)
-	if town and snow > 0.0:
+	var town := snow > 0.0 and _town_car(d, racer)
+	if town:
 		v0 *= 1.0 - SNOW_SLOW * snow
 	if racer and d.race_top > 0.0:
 		v0 = boosted(d, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share * d.race_effort)

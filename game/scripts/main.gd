@@ -5214,8 +5214,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
-		"snow_road":  # DEV „Śnieg na drodze" (F 2026-12-11), session only: the snowy road's driving
-			weather.snow = 1.0 if int(value) == 1 else 0.0
+		"snow_road": weather.snow = 1.0 if int(value) == 1 else 0.0  # DEV „Śnieg na drodze" (F 2026-12-11), session only
 		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
@@ -5880,14 +5879,7 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
-	# Snow on the road (weather.gd `snow`), but none in a race or any timed run but a job (the Codex
-	# review: the rivals plan for dry grip and the records share keys); jobs keep it.
-	var road_snow := 0.0 if activities.busy() and not activities.job_on() else weather.snow
-	car.snow = road_snow
-	if traffic != null:
-		traffic.snow = road_snow
-	if crash_scenes != null:
-		crash_scenes.snow = road_snow
+	weather.feed_snow([car, traffic, crash_scenes], activities.busy() and not activities.job_on())
 	wet_streaks.update(cam, cam_focus, weather.shader_wetness, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying

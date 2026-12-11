@@ -100,6 +100,16 @@ var _away_at := -1
 var _wet_held := false
 
 
+## The road's snow to those that drive on it (main.gd every frame: the car, traffic.gd, crash_scenes.gd;
+## a null one, e.g. no traffic, is skipped): none while `timed` (a race or any timed run but a job:
+## the rivals plan for dry grip and the records share keys, the Codex review 2026-12-11).
+func feed_snow(to: Array, timed: bool) -> void:
+	var road := 0.0 if timed else snow
+	for n: Object in to:
+		if n != null:
+			n.set("snow", road)
+
+
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
 
