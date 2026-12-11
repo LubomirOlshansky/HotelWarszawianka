@@ -36,6 +36,7 @@ const Rave := preload("res://scripts/rave.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const Models := preload("res://scripts/models.gd")
+const Club := preload("res://scripts/club.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 const DATA := "res://data/shisha.json"
@@ -47,6 +48,7 @@ const BUBBLE := Color("#7fe0cf")
 const GOLD := Color("#e2bf7a")
 const PHONE_GLOW := Color("#3dff7a")
 const PUFFER := Color("#16161a")
+const PATCH := Color("#c9d23a")   ## the parody compass badge «KAMIEŃ WYSPA» (F 2026-12-11)
 
 ## Stas's spot at the Browary meet (loud_cars.gd's frame: 0.6 m along Haberbuscha i Schielego from
 ## Grzybowska, 14.5 m west of it), beside the white coupe of the meet's back row, on the gate
@@ -280,20 +282,33 @@ func _build_figure(world: Node3D) -> void:
 	_figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_figure.position = spot
 	world.add_child(_figure)
+	# His phone's green glow at chest height and the «KAMIEŃ WYSPA» compass patch on his left
+	# sleeve (F 2026-12-11, the parody badge): one unshaded mesh in his frame, vertex colours.
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = PHONE_GLOW
-	var box := BoxMesh.new()
-	box.size = Vector3(0.09, 0.16, 0.02)
-	box.material = glow
+	glow.vertex_color_use_as_albedo = true
 	_phone = MeshInstance3D.new()
 	_phone.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_phone.mesh = box
+	_phone.mesh = badge_mesh()
+	_phone.material_override = glow
 	_phone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_phone.position = spot + Vector3(sin(face), 0.0, cos(face)) * 0.32 + Vector3(0.0, 1.18, 0.0)
-	_phone.rotation = Vector3(-0.6, face, 0.0)
+	_phone.position = spot
+	_phone.rotation = Vector3(0.0, face, 0.0)
 	world.add_child(_phone)
 	_show_figure(false)
+
+
+## The phone (green, in his hand at chest height, tilted to his face) and the parody compass
+## patch on the puffer's left sleeve (yellow-green, a black compass and two buttons over it), in
+## his own frame (+Z his front, +X his left).
+static func badge_mesh() -> ArrayMesh:
+	var st := Models._begin()
+	Club._leaf(st, Vector3(0.0, 1.18, 0.32), Basis(Vector3.RIGHT, -0.6), Vector3(0.09, 0.16, 0.02), PHONE_GLOW)
+	Club._leaf(st, Vector3(0.356, 1.27, 0.0), Basis.IDENTITY, Vector3(0.012, 0.11, 0.11), PATCH)
+	Club._leaf(st, Vector3(0.363, 1.27, 0.0), Basis.IDENTITY, Vector3(0.006, 0.05, 0.05), Color("#111111"))
+	for z: float in [-0.035, 0.035]:
+		Club._leaf(st, Vector3(0.358, 1.345, z), Basis.IDENTITY, Vector3(0.012, 0.025, 0.025), Color("#1a1a1a"))
+	return st.commit()
 
 
 func _show_figure(on: bool) -> void:
