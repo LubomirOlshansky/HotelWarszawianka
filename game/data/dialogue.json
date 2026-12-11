@@ -8212,6 +8212,7 @@
     ["Ciekawe miejsca z notesu. Podjedź, a się odhaczą.", "Interesting places from your notebook. Drive by and they get ticked off.", {"only": "col_places_about"}],
     ["Zaprasza: %s", "Invites you: %s", {"only": "invite"}],
     ["Dziś wieczorem, o %s? Powiedz tak, a zegar przeskoczy.", "Tonight at %s? Say yes and the clock skips ahead.", {"only": "call_night"}],
+    ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help.", {"only": "rescue_call"}],
     ["O %s? Powiedz tak, a zegar przeskoczy.", "At %s? Say yes and the clock skips ahead.", {"only": "hello_later"}],
     ["PORA DNIA", "TIME OF DAY", {"only": "clock_title"}],
     ["Teraz otwarte: %s. Nocne zadania bierz też w dzień: zegar sam przeskoczy.", "Open now: %s. Take night quests by day too: the clock jumps.", {"only": "clock_open"}],

@@ -41,8 +41,7 @@ extends SceneTree
 ##   time (`finished`);
 ## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
 ##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
-##   in the slot holds every other activity, its own test for the world or not; the rescue line's ring on
-##   its button does not (yet); a call that rang out goes to the phone's inbox, one per activity, for
+##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per activity, for
 ##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
 ##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
@@ -1442,7 +1441,7 @@ func _pacer_rules() -> void:
 	root.add_child(calls)
 	d.add(calls)
 	calls.put(Activity.Phase.RING)
-	_expect(d.may_start(a), "the rescue call ringing on the button: the director holds nobody (main.gd's `call_on_pill` does)")
+	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call ringing in the call card holds every other activity (one offer slot)")
 	calls.put(Activity.Phase.OFFER)
 	_expect(not d.may_start(a) and not d.may_start(b), "the rescue call's card is up: no other activity may start")
 	calls.put(Activity.Phase.RUN)
@@ -1533,7 +1532,7 @@ func _offer_slot() -> void:
 	hud.press(1)
 	_expect(a.idle() and d.may_start(b), "slot: the call turned down, the slot is free")
 	r.put(Activity.Phase.RING)
-	_expect(d.may_start(b), "slot: the rescue line's ring on its button holds nobody yet (PR 2 moves it into the slot)")
+	_expect(not d.may_start(b) and not d.may_start(a), "slot: the rescue line's call rings in the slot too: it holds the others")
 	r.put(Activity.Phase.IDLE)
 	# The inbox: a call that rang out stays there INBOX_LIFE s; one turned down does not.
 	_expect(d.inbox().is_empty(), "inbox: empty at first (the turned-down call is not in it)")
@@ -1561,6 +1560,24 @@ func _offer_slot() -> void:
 	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
 	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
 			"inbox: at most INBOX_MAX, one per activity, the newest last")
+	# Codex review 2026-12-10: a call the player rings over another (QUESTS' CALL) sets the ringing one
+	# aside into the inbox; a ringing call holds every other's turn, the rescue line's too (it flies, so
+	# it does not ask `free_now`); an inbox entry rings again only for the chapter it rang for.
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	a.ring()
+	_expect(not d.my_turn(r) and not d.my_turn(b), "slot: a ringing call holds the others' turn, the rescue line's too")
+	c.ring()
+	_expect(a.idle() and c.phase == Activity.Phase.RING, "slot: a call rung over a ringing one sets that one aside")
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call set aside is in it")
+	hud.press(1)
+	clock[0] += OfferSlot.INBOX_LIFE + 1.0
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["story"]) == "padel", "inbox: keeps the chapter the call rang for")
+	c.kind = ""
+	_expect(not d.take_from_inbox("story") and c.idle() and d.inbox().is_empty(),
+			"inbox: the activity now invites to another chapter: no ring, the stale entry goes")
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

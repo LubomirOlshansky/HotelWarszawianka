@@ -836,11 +836,13 @@ func _b_look() -> void:
 		_ok(_until_phase(Activity.Phase.OFFER, 0.6), "no card within 0.6 s once lifted: %s" % gate)
 		_press(1)
 		_ok(_idle(), "SKIP closed it after: %s" % gate)
-	# A rescue call ringing does not hold a request back.
+	# One offer slot (F 2026-12-10): a rescue call ringing (in the call card) holds a request back,
+	# which comes once the call has gone.
 	_rested()
 	calls.put(Activity.Phase.RING)
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "a ringing rescue call does not hold a request back")
+	_ok(_quiet(1.1), "a request came while a rescue call rang (one offer slot)")
 	calls.put(Activity.Phase.IDLE)
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "no request once the rescue call had gone")
 	_press(1)
 	# The director's word counts, with a function and with another activity on.
 	_rested()

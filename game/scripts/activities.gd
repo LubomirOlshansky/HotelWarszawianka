@@ -23,8 +23,8 @@ extends RefCounted
 ##     job's), each joined activity's `request_up`;
 ##   - `holds_calls(a)`: another activity's run holds the rescue calls (its `rescue_calls`), or one of
 ##     main.gd's own holds does (`hold_calls`, `release_calls`: the phone bench, a boat ride, with the
-##     same values), each joined activity's `calls_held`; `call_on_pill(a)`: another activity's call
-##     waits on the context button (the rescue line's WEZWANIE), each joined activity's
+##     same values), each joined activity's `calls_held`; `call_on_pill(a)`: the rescue line's call
+##     rings (in the call card since the one offer slot), each joined activity's
 ##     `call_waiting`; `rescue_busy(a)`: the rescue line's card or run is up (the ride app, the
 ##     deliveries and the trend job ask it, as they asked missions.gd by name before);
 ##   - `my_turn(a)`: TD-3's variety (F 2026-11-15): the activity whose phone rang last (`on_ring`) does
@@ -218,9 +218,9 @@ func _blocking_activity(a: Activity) -> Activity:
 
 ## `o`'s call rings in the one offer slot (offer_slot.gd, F 2026-12-10): nobody else starts or phones
 ## while it does, whatever their own test for the world says (the EV tow's skips the card test).
-## The rescue line's ring on the context button is left to `call_fresh` until it rings in the slot too.
+## The rescue line's call rings there too (PR 2: no longer on the context button).
 func _rings_in_slot(o: Activity) -> bool:
-	return o.phase == Activity.Phase.RING and not o.pill_call
+	return o.phase == Activity.Phase.RING
 
 
 ## `a` may ring now by its own clock (TD-3's variety, F 2026-11-15): never while another activity holds
@@ -239,6 +239,10 @@ func _rings_in_slot(o: Activity) -> bool:
 func my_turn(a: Activity) -> bool:
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
+			return false
+		# One offer slot: another's ringing call or roadside offer holds this one, also for a caller
+		# that does not ask `free_now` (the rescue line flies; Codex review 2026-12-10).
+		if o != a and (_rings_in_slot(o) or o.holds_road()):
 			return false
 	var mine_cut := a.cut_short()
 	if not mine_cut and story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
@@ -422,6 +426,9 @@ func rescue_busy(a: Activity = null) -> bool:
 ## `a`'s phone rang (a call that came by itself or one the player asked for): it rang last.
 func _rang(a: Activity) -> void:
 	_last = a
+	for o in list:  # one offer slot: a call still ringing goes to the inbox (QUESTS' CALL rang another)
+		if o != a and o.phase == Activity.Phase.RING:
+			o.set_aside()
 	if not a.pill_call:
 		print("friend call: %s rings" % a.tag)  # the hands-off soak counts them (tools/verify.sh `calls-soak`)
 	if rang.is_valid():
@@ -466,7 +473,7 @@ func _answered(a: Activity, choice: String) -> void:
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind())}, float(now.call()))
+				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()))
 	else:
 		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
 
@@ -478,13 +485,21 @@ func inbox() -> Array:
 
 
 ## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
-## turn), and the entry goes. False when it is gone, or the activity can't ring now.
+## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
+## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
+## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
+## that entry is dropped).
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
 			continue
 		for a in list:
-			if a.tag == tag and _blocking_activity(a) == null and a.ring():
+			if a.tag != tag:
+				continue
+			if a.invite_id() != str(e.get("story", "")):
+				_inbox = OfferSlot.inbox_drop(_inbox, tag)
+				return false
+			if start_blocker(a) == "" and a.ring():
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return true
 	return false

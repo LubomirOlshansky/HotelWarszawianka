@@ -5399,13 +5399,13 @@ func _stuck_offer_frame() -> void:
 	var want: bool = not flying and not flags.autopilot and _bench_ghost == null and title == null \
 			and not car.in_water and car.stalled >= Car.STALL_TIME \
 			and not (fotka != null and fotka.is_open())
-	_stuck_offer.frame(want, car, missions.ringing(), frame)
+	_stuck_offer.frame(want, car, frame)
 
 
 ## The context button's press (hud.context_pressed): the stuck offer's tow is the game's own.
 func _on_context_pressed(owner: String) -> void:
 	if owner == "unstuck":
-		_stuck_offer.pressed(missions.ringing())
+		_stuck_offer.pressed()
 		_unstuck()
 
 
