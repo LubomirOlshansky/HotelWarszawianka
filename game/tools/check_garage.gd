@@ -235,6 +235,10 @@ func _check_call() -> void:
 	_expect("best buy: nothing with 0 zł", g.best_buy().is_empty(), true)
 	w.zl = 5000
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
+	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand.
+	_expect("quest entry: none before setup", g.quest_entry().is_empty(), true)
+	g.setup(world)
+	_expect("quest entry: Mirek's row and pin once set up (CO TERAZ?, QUESTS)", str(g.quest_entry().get("id", "")) == "garage" and g.quest_entry()["at"] == Garage.SPOT, true)
 	m.free()
 	g.free()
 	w.free()

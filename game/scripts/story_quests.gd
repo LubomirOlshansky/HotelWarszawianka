@@ -622,6 +622,13 @@ func start(id: String) -> bool:
 ## `hour`: the clock jumps there, as the card says). `now` false is the handoff's PÓŹNIEJ (`later`).
 ## Falls back to the ordinary call when the activity has no quiet answer; false when nothing started
 ## (then the owed call stays owed, Astra hunt A19).
+## Chapter `id` can be started from the phone at all: it has a questline here, shown now, with a
+## call to ring (CO TERAZ?'s suggestion, phone.gd; a scripted opening such as Tajny klient has none).
+func playable(id: String) -> bool:
+	var i := find(id)
+	return i >= 0 and shown(defs[i]) and (defs[i].get("call", Callable()) as Callable).is_valid()
+
+
 func play(id: String, now := true) -> bool:
 	if not now:
 		later(id)

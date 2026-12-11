@@ -37,6 +37,7 @@ const Lang := preload("res://scripts/lang.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
 const Upgrades := preload("res://scripts/upgrades.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 ## The workshop's forecourt (map metres): the middle of the apron in front of the open door, in
 ## mirek.gd's frame (WM_O, WM_A) at u -6, v 14 (checked by check_garage.gd), ~14 m off Grzybowska's
@@ -289,6 +290,14 @@ func shop_state() -> Dictionary:
 		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
 			open.append(str(c["id"]))
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
+
+
+## The garage's row in QUESTS and the pin CO TERAZ?'s garage suggestion puts (main.gd `_quest_entries`,
+## phone.gd `_next`): {} before setup.
+func quest_entry() -> Dictionary:
+	if at == Vector3.INF:
+		return {}
+	return Lines.entry("garage", "garage", Lines.Line.CAR, NAME[0], NAME[1], Vector2(at.x, at.z), GARAGE_COLOUR)
 
 
 ## The first thing in the shop's order (Upgrades.ORDER) the wallet pays for now, else the first paint

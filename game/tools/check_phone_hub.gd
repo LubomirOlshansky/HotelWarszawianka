@@ -65,6 +65,7 @@ func _initialize() -> void:
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
 	await _co_teraz_view()
+	await _co_teraz_facts()
 	await _take_after_close()
 	await _modal_input(m)
 	if _problems == 0:
@@ -115,9 +116,17 @@ func _co_teraz_view() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
-	var body: Control = hub.get("_body")
-	_expect(body.get_combined_minimum_size().y <= (PhoneHub.PHONE_H + 1.0) * hub.pt,
-			"CO TERAZ?'s rows fit the phone (%.0f over %.0f)" % [body.get_combined_minimum_size().y, PhoneHub.PHONE_H * hub.pt])
+	# The whole handset (body and bezel) inside the frame `_place` gives it: the big phone, and the
+	# shortest safe area we ship to (iPhone 12/13 mini landscape: 339 pt; Codex review of PR 5).
+	for h_pt: float in [390.0, 339.0]:
+		hub.close()
+		hub.safe = Rect2(0, 0, 2532, h_pt * hub.pt)
+		hub.open(m)
+		await process_frame
+		var frame: Control = hub.get("_frame")
+		var need := frame.get_combined_minimum_size().y
+		_expect(need <= frame.size.y + 1.0 and frame.size.y <= h_pt * hub.pt,
+				"CO TERAZ?'s rows fit the handset in a %.0f pt safe area (%.0f over %.0f)" % [h_pt, need / hub.pt, frame.size.y / hub.pt])
 	hub.close()
 	hub.queue_free()
 
@@ -255,6 +264,38 @@ func _take_after_close() -> void:
 	hub.queue_free()
 	main.queue_free()
 	hud.free()  # never in the tree: freed here, or its canvas leaks at exit (verify fails on the warning)
+	await process_frame
+
+
+## CO TERAZ?'s facts from the game (Codex review of PR 5): only a chapter a tap can start is suggested
+## (its questline is here and shown: Tajny klient has none; the first minutes' guide holds the friends),
+## and the garage row pins Mirek's even when the QUESTS list holds only the next stand.
+func _co_teraz_facts() -> void:
+	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
+	main.set("wallet", _stub("RefCounted", "var intro := {}\nvar jobs := {}"))
+	main.set("stories", _stub("RefCounted", "var ok := true\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false"))
+	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
+	main.set("garage", _stub("RefCounted", "func best_buy() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
+	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
+	root.add_child(main)
+	var hub := PhoneHub.new()
+	root.add_child(hub)
+	hud.set("phone_hub", hub)
+	var phone := Phone.new(main)
+	phone.hud = hud
+	var w: Object = main.get("wallet")
+	_expect(not phone._story_next(w).is_empty(), "CO TERAZ?: a playable next chapter is suggested")
+	main.get("stories").set("ok", false)
+	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: a chapter with no questline here (Tajny klient, --meet=0) is not suggested")
+	main.get("stories").set("ok", true)
+	main.get("first10").set("wait", true)
+	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: no chapter while the first minutes' guide holds the friends")
+	phone._next("garage", "garage")
+	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
+			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
+	hub.queue_free()
+	main.queue_free()
+	hud.free()
 	await process_frame
 
 

@@ -7,3 +7,4 @@
 
 ## Roadmap
 - added: "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 5 of 6)
+- fixed (Codex review of PR 5): CO TERAZ? suggested chapters a tap can't start (Tajny klient, --meet=0, padel during the guide's hold): story_quests `playable` + first10 `friends_wait`; Mati's missed Smoła call was dropped on call-back (kit `ring_again`, rave rings the stored questline); the badge stayed after a missed call expired (main's 4 Hz tick reads the inbox); the garage row failed after a delivery (garage.gd `quest_entry`); the handset overflowed a 339 pt safe area (iPhone mini: tiles refit, never under 44 pt); null activities in `_teleport_refusal`

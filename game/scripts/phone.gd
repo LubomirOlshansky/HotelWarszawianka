@@ -66,8 +66,9 @@ func _story_next(wallet: Variant) -> Dictionary:
 		return {}
 	var nid := StoryArc.next_id(wallet.intro, wallet.jobs)
 	var c := StoryArc.chapter(nid)
-	if c.is_empty():
-		return {}
+	var f10: Variant = m.get("first10")
+	if c.is_empty() or not bool(m.get("stories").playable(nid)) or (f10 != null and bool(f10.friends_wait())):
+		return {}  # only a chapter a tap can start now (Codex review of PR 5: Tajny klient, --meet=0, the guide's hold)
 	return {"id": nid, "title": c.get("title", ["", ""]), "friend": c.get("friend", ["", ""]),
 			"n": StoryArc.number(nid), "of": StoryArc.ids().size()}
 
@@ -260,10 +261,11 @@ func _next(kind: String, id: String) -> void:
 			var stories: Variant = m.get("stories")
 			ok = stories != null and not busy() and bool(stories.play(id))
 		"garage":
-			for e: Dictionary in m.call("_quest_entries"):
-				if str(e.get("id", "")) == "garage":
-					m.set("quest_pin", e)
-					ok = true
+			var garage: Variant = m.get("garage")
+			var e: Dictionary = garage.quest_entry() if garage != null else {}
+			if not e.is_empty():  # not from `_quest_entries`: after a delivery it lists only the next stand
+				m.set("quest_pin", e)
+				ok = true
 	if not ok:
 		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 

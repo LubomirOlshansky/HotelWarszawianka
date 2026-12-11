@@ -197,6 +197,10 @@ class TwoLines extends Probe:
 		kind = "padel"
 		return ring()
 
+	func ring_again(story: String) -> bool:
+		kind = story
+		return ring()
+
 
 class SlopeMap extends Fakes.FlatMap:
 	func ground_height(x: float, _z: float) -> float:
@@ -1494,7 +1498,7 @@ func _offer_slot() -> void:
 	root.add_child(c)
 	c.setup(_world)
 	c.set_process(false)
-	c.invites = {"padel": ["Padel", "Padel"]}
+	c.invites = {"padel": ["Padel", "Padel"], "deski": ["Deski", "Deski"]}
 	var r := Fakes.Calls.new()
 	r.hud = hud
 	root.add_child(r)
@@ -1555,6 +1559,9 @@ func _offer_slot() -> void:
 	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
 	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
+	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
+			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
 	b.ring()
 	_run(b, b.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: the job's call that rang out")
@@ -1582,9 +1589,18 @@ func _offer_slot() -> void:
 	c.ring()
 	_run(c, c.card_life + 1.0)
 	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["story"]) == "padel", "inbox: keeps the chapter the call rang for")
-	c.kind = ""
+	c.kind = "deski"
 	_expect(not d.take_from_inbox("story") and c.idle() and d.inbox().is_empty(),
 			"inbox: the activity now invites to another chapter: no ring, the stale entry goes")
+	# Codex review of PR 5: an activity that clears its chapter when the ring ends (rave.gd's `kind`)
+	# is called back for the chapter it rang for, not dropped.
+	c.kind = "padel"
+	c.ring()
+	_run(c, c.card_life + 1.0)
+	c.kind = ""
+	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
+			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
+	hud.press(1)
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

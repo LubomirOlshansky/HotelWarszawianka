@@ -170,6 +170,23 @@ func show_home(model: Dictionary) -> void:
 		tiles.add_child(_tile(a))
 	_body.add_child(tiles)
 	_home_bar()
+	_fit_tiles(tiles, model.get("apps", []))
+
+
+## The handset taller than its frame (CO TERAZ?'s rows on a short safe area, the iPhone mini's 339 pt):
+## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
+func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
+	var over := _frame.get_combined_minimum_size().y - _frame_size().y
+	var lines := ceili(apps.size() / 2.0)
+	if over <= 0.0 or lines == 0:
+		return
+	_tile_h = maxf(44.0, _tile_h - over / pt / lines)
+	for c in tiles.get_children():
+		tiles.remove_child(c)
+		c.queue_free()
+	for a: Dictionary in apps:
+		tiles.add_child(_tile(a))
+	_place()
 
 
 ## The searching screen of app `key`: "looking for…" with moving dots, then `searched(key)`.
@@ -279,8 +296,14 @@ func _place() -> void:
 	if _frame == null:
 		return
 	var area := safe if safe.size.x > 0.0 else Rect2(Vector2.ZERO, get_viewport_rect().size)
-	_frame.size = Vector2(minf(PHONE_W * pt, area.size.x - 24.0 * pt), minf(PHONE_H * pt, area.size.y - 16.0 * pt))
+	_frame.size = _frame_size()
 	_frame.position = Vector2(area.end.x - _frame.size.x - EDGE_GAP * pt, area.position.y + (area.size.y - _frame.size.y) * 0.5)
+
+
+## The handset's size in the safe area: PHONE_W x PHONE_H, less where the screen is smaller.
+func _frame_size() -> Vector2:
+	var area := safe if safe.size.x > 0.0 else Rect2(Vector2.ZERO, get_viewport_rect().size)
+	return Vector2(minf(PHONE_W * pt, area.size.x - 24.0 * pt), minf(PHONE_H * pt, area.size.y - 16.0 * pt))
 
 
 func _clear() -> void:

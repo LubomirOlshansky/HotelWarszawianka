@@ -1034,6 +1034,13 @@ func _invite() -> Array:
 	return invites.values()[0] if invites.size() == 1 else []
 
 
+## The phone's inbox calls this activity back for the chapter `story` its call rang for (the
+## director's `take_from_inbox`; "" for a plain job). An activity with several questlines rings
+## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
+func ring_again(_story: String) -> bool:
+	return ring()
+
+
 ## The questline's id `_invite` names, or "".
 ## The questline this activity's call or offer invites to now ("" for a plain job): for the stats.
 func invite_id() -> String:

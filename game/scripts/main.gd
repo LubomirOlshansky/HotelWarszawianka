@@ -4897,9 +4897,8 @@ func _quest_entries() -> Array:
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
 	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
-	if garage != null and garage.at != Vector3.INF:
-		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
-				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
+	if garage != null and not garage.quest_entry().is_empty():
+		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
 		out.append(Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie · ratunek z helikoptera",
 				"Rescue call · by helicopter", Vector2.INF, Lines.HELI_COLOUR, "call"))
@@ -5064,13 +5063,13 @@ func _call_rival_out(rung: int) -> void:
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
-	if (jobs != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
+	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
 		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return activities.player_block(_quest_running(), missions)
+	return [] if activities == null else activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -6259,6 +6258,7 @@ func _main_line_tick(dt: float) -> void:
 	if _main_t > 0.0 or hud == null:
 		return
 	_main_t = MainLine.STEP_EVERY
+	if activities != null: activities.inbox()  # an expired missed call leaves the inbox and the phone's badge (Codex review of PR 5)
 	var f := {"guide": _guide_on(), "target": _main_target, "target_main": _main_target != Vector2.INF}
 	if first10 != null and first10.hint_shown():
 		f["guide_at"] = Vector2(first10.hint_at.x, first10.hint_at.z)

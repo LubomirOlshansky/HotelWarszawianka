@@ -514,7 +514,8 @@ func inbox() -> Array:
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
 ## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
 ## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped).
+## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
+## the stored one again (`ring_again`).
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -522,10 +523,11 @@ func take_from_inbox(tag: String) -> bool:
 		for a in list:
 			if a.tag != tag:
 				continue
-			if a.invite_id() != str(e.get("story", "")):
+			var story := str(e.get("story", ""))
+			if a.invite_id() != "" and a.invite_id() != story:
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return false
-			if start_blocker(a) == "" and a.ring():
+			if start_blocker(a) == "" and a.ring_again(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return true
 	return false
