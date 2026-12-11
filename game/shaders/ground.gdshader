@@ -784,7 +784,7 @@ void fragment() {
 		float s_walk = float(any(bvec4(id == 2, id == 4, id == 10, id == 20))) + float(id == 5);
 		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
-		float keep = s_soft + s_walk * 0.62 + s_road * mix(0.12, 1.0, s_bank) + float(id == 14) * 0.95 + float(id == 8) * 0.55;
+		float keep = s_soft * 1.5 + s_walk * 0.85 + s_road * mix(0.12, 1.0, s_bank) + float(id == 14) * 0.95 + float(id == 8) * 0.55;
 		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
