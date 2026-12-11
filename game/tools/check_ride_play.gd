@@ -996,11 +996,18 @@ func _b_idle() -> void:
 	_at(HOME)
 	_secs(1.0)
 	_ok(hud.pill == "", "no button in the first two minutes")
-	_ok(not q.can_request(), "no request can be asked for in the first two minutes")
-	_ok(q.peek().is_empty(), "the phone found a passenger in the first two minutes")
+	# First 10 minutes plan row 5 (2026-12-10): a ride asked for in the phone comes at once; only the
+	# requests that come by themselves wait FIRST_OFFER s.
+	_ok(q.can_request(), "a ride asked for in the phone waited for the first two minutes")
+	_ok(not q.peek().is_empty(), "the phone found no passenger in the first seconds")
+	q.peeked = {}
+	q._offer_in = 0.2
+	_secs(0.5)
+	_ok(_is_idle(), "a request came by itself in the first two minutes")
+	q._offer_in = 60.0
 	q._played = 119.9
 	_secs(2.0 / 60.0)
-	_ok(not q.can_request(), "a request could be asked for before 120 s")
+	_ok(q.can_request(), "the phone's ŁUBER app is not on before 120 s")
 	_secs(8.0 / 60.0)
 	_ok(q.can_request(), "the phone's ŁUBER app is not on after 120 s")
 	# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app. The old idle ŁUBER button

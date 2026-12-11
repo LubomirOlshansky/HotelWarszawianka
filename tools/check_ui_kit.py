@@ -40,7 +40,7 @@ BASELINE = {
     "title.gd": 17,
     "club.gd": 110,
     "police/police_balloon.gd": 25,
-    "first10.gd": 6,
+    "first10.gd": 4,
     "gamepad.gd": 1,
 }
 

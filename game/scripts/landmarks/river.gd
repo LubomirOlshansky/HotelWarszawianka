@@ -2501,6 +2501,10 @@ func _find_bulwar_dress() -> void:
 		var dir := TN_KIOSK_DIR.normalized()
 		for k in TN_KIOSK_WORDS.size():
 			var kc := TN_KIOSK_FROM + TN_KIOSK_DIR * (TN_KIOSK_STEP * float(k + 1) + 0.8)
+			# The row stops before Punkt widokowy (2026-12-11): the 3D Tiles show no kiosk on the
+			# plaza, whose seat flight and paving bands begin at u PW_NW_END of its frame.
+			if (kc - PW_O).dot(PW_U) + TN_KIOSK_HU > PW_NW_END:
+				continue
 			var kb := Vector2(-dir.y, dir.x)
 			zone.append(PackedVector2Array([kc - dir * (TN_KIOSK_HU + 0.8) - kb * (TN_KIOSK_HV + 0.8), kc + dir * (TN_KIOSK_HU + 0.8) - kb * (TN_KIOSK_HV + 0.8),
 					kc + dir * (TN_KIOSK_HU + 0.8) + kb * (TN_KIOSK_HV + 0.8), kc - dir * (TN_KIOSK_HU + 0.8) + kb * (TN_KIOSK_HV + 0.8)]))
@@ -3568,7 +3572,20 @@ func _bbc_palomka(g: float, hu: float, hv: float) -> void:
 				_beam(p0, p2, 0.02, BARGE_POST, false)
 				_lbox((pu[0] + pu[1]) * 0.5, pv[iv], 1.2, 0.04, y + pole_h - 0.35, y + pole_h - 0.27, led, M_LAMP)
 				_bbc_drops((pu[0] + pu[1]) * 0.5 - 1.1, pv[iv], (pu[0] + pu[1]) * 0.5 + 1.1, pv[iv], y + pole_h)
-	# Two or three low sails on the river deck's masts.
+	# Cream sails over the end deck (F's photos, 2026-12-10): tilted triangles from an anchor high on the
+	# end wall to the inner poles, and a twisted one between each pair of poles, above the LED bars.
+	var sail := Color("#e8dcb2")
+	for iv in 3:
+		var vm := (float(pv[iv]) + float(pv[iv + 1])) * 0.5
+		var wa := _w(-hu - 0.3, vm)
+		var anchor := Vector3(wa.x, y + 5.2, wa.y)
+		var i0: Vector3 = tops[Vector2i(1, iv)] - Vector3.UP * 0.1
+		var i1: Vector3 = tops[Vector2i(1, iv + 1)] - Vector3.UP * 0.1
+		_bbc_tri(anchor, i0, i1, sail)
+		var o0: Vector3 = tops[Vector2i(0, iv)] - Vector3.UP * 0.1
+		var o1: Vector3 = tops[Vector2i(0, iv + 1)] + Vector3.UP * 0.5
+		_bbc_tri(i0 + Vector3.UP * 0.5, o1, o0, sail.darkened(0.04))
+	# Low sails on the river deck's masts, the same cream.
 	var pts := {"a": Vector3(-hu + 2.0, hv + 1.0, 3.0), "b": Vector3(-hu + 6.2, hv + 1.0, 2.4), "c": Vector3(-hu + 10.4, hv + 1.0, 3.0),
 			"d": Vector3(-hu + 4.0, hv + 5.2, 2.6), "e": Vector3(-hu + 8.4, hv + 5.2, 2.6)}
 	var world := {}
@@ -3578,11 +3595,30 @@ func _bbc_palomka(g: float, hu: float, hv: float) -> void:
 		world[k] = Vector3(w.x, y + m.z, w.y)
 		_prism(_rect(m.x, m.y, 0.05, 0.05), y, y + m.z, BARGE_POST, BARGE_POST, M_STONE, M_STONE)
 	for s: String in ["abd", "bce", "bde"]:
-		_bbc_tri(world[s[0]], world[s[1]], world[s[2]], BBC_SAIL)
-	# The bar: a small timber counter with a slatted back at the end deck's river corner, a chalk board.
-	_barge_bar(-hu - 5.5, hv + 4.8, 1.8, 0.45, y, Color("#a37a52"))
-	_lbox(-hu - 5.5, hv + 5.4, 1.8, 0.06, y, y + 2.2, Color("#7a583a"))
+		_bbc_tri(world[s[0]], world[s[1]], world[s[2]], sail)
+	# The bar against the end wall: a golden slatted screen (slats 12 to 20 cm out, clear of the plinth
+	# band's 8 cm), a dark counter with a warm lit strip, and a planted bed along the wall's other half.
+	var gold := Color("#c9a14a")
+	for k in 12:
+		_lbox(-hu - 0.16, 1.9 + 0.26 * float(k), 0.04, 0.05, y, y + 2.3, gold)
+	_lbox(-hu - 0.16, 3.3, 0.04, 1.5, y + 2.3, y + 2.42, gold.darkened(0.2))
+	_lbox(-hu - 1.05, 3.3, 0.3, 1.4, y, y + 1.05, Color("#3b2f26"), M_STONE, Color("#a37a52"))
+	_lbox(-hu - 1.37, 3.3, 0.02, 1.3, y + 0.8, y + 0.92, Color(1.0, 0.82, 0.45), M_LAMP)
+	_lbox(-hu - 0.55, -7.2, 0.4, 1.9, y, y + 0.35, Color("#6b5a48"), M_STONE, Color("#4d5a2e"))
+	for c: Vector3 in [Vector3(-8.6, 0.55, 1.0), Vector3(-7.4, 0.42, 0.8), Vector3(-6.1, 0.5, 1.1), Vector3(-5.7, 0.36, 0.7)]:
+		var ring := PackedVector2Array()
+		var top := PackedVector2Array()
+		for j in 5:
+			var ang := TAU * float(j) / 5.0
+			ring.append(_w(-hu - 0.55 + cos(ang) * c.y, c.x + sin(ang) * c.y))
+			top.append(_w(-hu - 0.55 + cos(ang) * c.y * 0.45, c.x + sin(ang) * c.y * 0.45))
+		_frustum(ring, y + 0.35, top, y + 0.35 + c.z, Color("#5f7a34"), Color("#7a9440"))
 	_lbox(-hu - 0.9, -3.6, 0.45, 0.06, y, y + 1.0, Color("#26282a"), M_STONE, Color("#26282a"))
+	# Leżaki scattered on the lawn past the end deck, off the paths (F, 2026-12-10), feet to the river, each
+	# on its own ground sample. palomka_plan seats a guest on most of them.
+	for c: Vector2 in palomka_lezaki(data, [_o, _a, _b], hu):
+		var gp := _w(c.x, c.y)
+		_bulwar_lezak(c.x, c.y, map.terrain_height(gp.x, gp.y), BULWAR_CANVAS[absi(int(c.x * 3.0 + c.y)) % BULWAR_CANVAS.size()], 1.0)
 	# PALOMKA on a short post at the terrace's south-east edge, facing the camera.
 	var post := _barge_post(-hu - 7.9, hv + 2.0, y, 3.0)
 	var nrm := Vector3(-_a.x, 0.0, -_a.y)
@@ -3900,6 +3936,191 @@ func _build_zachodni_brzezek(site: Dictionary) -> void:
 		posts.append(_barge_post(fu, dv1 - 0.3, y, 3.1))
 	_barge_festoon(posts[0], posts[1], 0.4, 6)
 	_barge_festoon(posts[1], posts[2], 0.4, 6)
+# --- Bella Wiślana (OSM `Bella Italia`): the restaurant pavilion and its sand umbrella deck ------------
+# Spec docs/landmarks/specs/bella_italia.md. 3D Tiles top and orbits 2026-12-10, Mapillary 2021-06-17 and
+# 2025 dusk (refs/bella_italia/).
+
+const BELLA_WALL := Color("#3a2f29")     ## dark timber behind the battens, the fascia (3D Tiles river face)
+const BELLA_BATTEN := Color("#a9693a")   ## warm vertical battens on the street face (Mapillary 2021-06-17)
+const BELLA_PLINTH := Color("#3d4147")   ## the grey plinth under them
+const BELLA_ROOF := Color("#2c3034")     ## the dark membrane roof (top view)
+const BELLA_SLAT := Color("#ece8dc")     ## the pergola's white slats
+const BELLA_POST := Color("#4a3a30")
+const BELLA_BRELLA := Color("#f1eee4")   ## the round white parasols
+const BELLA_SEAT := Color("#3a3029")     ## dark chairs and sofas on the sand
+const BELLA_SIGN := Color(1.0, 0.93, 0.78)
+const BELLA_H := 4.3                     ## OSM `height`, one storey with a deep fascia
+const BELLA_WORD := "BELLA WIŚLANA"
+
+
+func _find_bella_italia() -> void:
+	var q := _landmark(BELLA_NAME)
+	if q.size() < 3:
+		return
+	var f := bella_frame(q)
+	if f.is_empty():
+		return
+	var o: Vector2 = f[0]
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	var hu: float = f[3]
+	var hv: float = f[4]
+	var zone: Array = [_largest(Geometry2D.offset_polygon(q, 0.6, Geometry2D.JOIN_MITER))]
+	# The sand deck and the street face's stair and bins.
+	zone.append(PackedVector2Array([o + a * (BELLA_DECK_U.x - 0.5) + b * (hv + 0.3), o + a * (BELLA_DECK_U.y + 0.5) + b * (hv + 0.3),
+			o + a * (BELLA_DECK_U.y + 0.5) + b * (BELLA_DECK_V.y + 0.5), o + a * (BELLA_DECK_U.x - 0.5) + b * (BELLA_DECK_V.y + 0.5)]))
+	zone.append(PackedVector2Array([o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 2.2), o + a * (hu + 0.3) + b * (-hv - 2.2),
+			o + a * (hu + 0.3) + b * (-hv - 0.2), o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 0.2)]))
+	_add_site("bella_italia", zone)
+	if not sites.is_empty() and sites[-1]["key"] == "bella_italia":
+		sites[-1]["frame"] = f
+
+
+func _bella_chair(u: float, v: float, y: float, away: float) -> void:
+	_lbox(u, v, 0.19, 0.19, y, y + 0.46, BELLA_SEAT)
+	_lbox(u, v + away * 0.17, 0.19, 0.025, y + 0.46, y + 0.86, BELLA_SEAT)
+
+
+## A lounge sofa on the sand: a low dark base with a pale cushion top, a back behind it (face +1 = river).
+func _bella_sofa(u: float, v: float, y: float, face: float) -> void:
+	_lbox(u, v, 1.0, 0.42, y, y + BAR_SOFA_H, BELLA_SEAT, M_STONE, Color("#cfc7b4"))
+	_lbox(u, v - face * 0.36, 1.0, 0.06, y + BAR_SOFA_H, y + 0.9, BELLA_SEAT)
+
+
+func _bella_ground(u: float, v: float) -> float:
+	var p := _w(u, v)
+	return map.terrain_height(p.x, p.y)
+
+
+func _build_bella_italia(site: Dictionary) -> void:
+	var f: Array = site["frame"]
+	var g := _bulwar_set(f)
+	var o := _o
+	var ax := _a
+	var bx := _b
+	_walls.clear()
+	_caps.clear()
+	var hu: float = f[3]
+	var hv: float = f[4]
+	var top := g + BELLA_H
+	var us := -hu + BELLA_PERGOLA_D   # the body's south-east end
+	var bc := (us + hu) * 0.5
+	var bh := (hu - us) * 0.5
+	var body := _rect(bc, 0.0, bh, hv)
+	_mode = M_STONE
+	# The body: one dark box, a dark membrane roof behind a low parapet and a thin rail (3D Tiles h135).
+	_prism(body, g - 0.4, top, BELLA_WALL, BELLA_ROOF, M_STONE, M_STONE)
+	_collide(body)
+	_barge_rail(us, hu, -hv, hv, top, 0.3, 0.1, BELLA_ROOF.lightened(0.08))
+	for r: Array in [[-3.0, 0.8, 1.1, 0.9, 0.9], [7.5, -1.2, 0.9, 0.7, 1.2], [14.5, 1.0, 1.4, 0.9, 0.8]]:
+		_lbox(float(r[0]), float(r[1]), float(r[2]), float(r[3]), top, top + float(r[4]), PAL_ROOF_GREY)
+	for sk: float in [-9.0, 10.0]:
+		_prism(_rect(sk, 0.0, 2.6, 1.2), top, top + 0.3, PAL_GLASS_STEEL, PAL_GLASS_STEEL, M_PAVILION, M_PAVILION)
+	# River face (v = +hv): the glazed restaurant front between timber posts, a plinth under it and a
+	# deep fascia with the name. Kit frame u runs from the south-east end to the north-west.
+	kit_night("retail_podium")  # Profile: retail_podium
+	var wa := _w(us, hv)
+	var wb := _w(hu, hv)
+	var width := kit_front_out(wa, wb, bx)
+	_g = g
+	kit_ledge(0.06, width - 0.06, g, 0.9, BELLA_PLINTH, 0.1)
+	kit_shop_band(0.4, width - 0.4, g + 0.9, g + 3.3, 2.5, PAL_GLASS_DARK)
+	kit_lesenes(0.3, width - 0.3, g + 0.9, g + 3.3, maxi(1, roundi((width - 0.8) / 2.5)) + 1, BELLA_POST, 0.2)
+	kit_door(8.0, g + 0.1, 2.3, 0.9, BELLA_POST, PAL_GLASS_DARK)
+	kit_door(width - 9.0, g + 0.1, 2.3, 0.9, BELLA_POST, PAL_GLASS_DARK)
+	_kquad(0.0, width, g + 3.3, top, 0.03, BELLA_WALL.lightened(0.1))
+	kit_face(0.03)  # the letters stand on the fascia, 4 cm proud of it
+	kit_letters(BELLA_WORD, width * 0.5, g + 3.45, 0.62, BELLA_SIGN, M_LAMP)
+	kit_face(0.0)
+	# Street face (v = -hv): the warm battens on dark, over the plinth; a clerestory strip under the roof.
+	width = kit_front_out(wa - bx * (2.0 * hv), wb - bx * (2.0 * hv), -bx)
+	_g = g
+	kit_ledge(0.06, width - 0.06, g, 0.9, BELLA_PLINTH, 0.1)
+	var bn := floori((width - 0.6) / 0.56)
+	for k in bn:
+		var c := 0.5 + 0.56 * float(k)
+		_kquad(c, c + 0.28, g + 0.9, g + 3.55, 0.04, BELLA_BATTEN)
+	_kquad(0.0, width, g + 3.55, top, 0.04, PAL_GLASS_STEEL, M_PAVILION)
+	# The stair and door at the north-west end (Mapillary 2021: steps up to a door by the bins).
+	_o = o
+	_a = ax
+	_b = bx
+	for k in 4:
+		_lbox(hu - 3.6, -hv - 0.45 - 0.3 * float(k), 0.8, 0.3, g, g + 0.18 * float(4 - k), BBC_BASE)
+	_lbox(hu - 3.6, -hv - 0.04, 0.9, 0.04, g + 0.75, g + 2.65, PAL_DARK_DOOR)
+	for k in 5:
+		var bk := Color("#2f6fb0") if k < 2 else Color("#3f7a4a")
+		_lbox(hu - 8.0 - 1.3 * float(k), -hv - 0.65, 0.4, 0.35, g, g + 1.05, bk)
+	# The south-east end of the body (facing the pergola): a glazed band in the dark wall.
+	width = kit_front_out(_w(us, -hv), _w(us, hv), -ax)
+	_g = g
+	kit_shop_band(0.6, width - 0.6, g + 0.4, g + 2.8, 2.0, PAL_GLASS_DARK)
+	# The north-west end: battens across the end wall.
+	_o = o
+	_a = ax
+	_b = bx
+	width = kit_front_out(_w(hu, -hv), _w(hu, hv), ax)
+	_g = g
+	for k in floori((width - 0.4) / 0.56):
+		var c2 := 0.3 + 0.56 * float(k)
+		_kquad(c2, c2 + 0.28, g + 0.9, top - 0.5, 0.04, BELLA_BATTEN)
+	_o = o
+	_a = ax
+	_b = bx
+	_mode = M_STONE
+	# The pergola at the south-east end: six dark posts, two beams, white slats across (3D Tiles top view).
+	var py0 := g + 2.95
+	for pu: float in [-hu + 0.2, -hu + 4.0, us - 0.2]:
+		for sv: float in [-1.0, 1.0]:
+			_prism(_rect(pu, sv * (hv - 0.2), 0.08, 0.08), g - 0.05, py0, BELLA_POST, BELLA_POST, M_STONE, M_STONE)
+	for sv: float in [-1.0, 1.0]:
+		_lbox(-hu + BELLA_PERGOLA_D * 0.5, sv * (hv - 0.2), BELLA_PERGOLA_D * 0.5, 0.1, py0, py0 + 0.16, BELLA_POST)
+	var ns := 9
+	for k in ns:
+		_lbox(-hu + 0.45 + (BELLA_PERGOLA_D - 0.9) * float(k) / float(ns - 1), 0.0, 0.1, hv + 0.05, py0 + 0.16, py0 + 0.27, BELLA_SLAT)
+	# The pergola is glazed on its three open sides (Mapillary 2025-12-17: timber posts, dark plinth, lit glass).
+	var pa := [[_w(-hu, hv), _w(us, hv), bx], [_w(us, -hv), _w(-hu, -hv), -bx], [_w(-hu, -hv), _w(-hu, hv), -ax]]
+	for fc: Array in pa:
+		var w2 := kit_front_out(fc[0], fc[1], fc[2])
+		_g = g
+		kit_shop_band(0.3, w2 - 0.3, g + 0.9, py0 - 0.1, 2.0, PAL_GLASS_DARK)
+		kit_ledge(0.06, w2 - 0.06, g, 0.9, BELLA_PLINTH, 0.1)
+	_o = o
+	_a = ax
+	_b = bx
+	for st: Vector2 in bella_pergola(hu):
+		var ty := _bella_ground(st.x, st.y)
+		_bbc_cafe_set(st.x, st.y, ty)
+	# The terrace on the paving before the glass: café sets on their own ground.
+	for st: Vector2 in bella_terrace(hu):
+		_bbc_cafe_set(st.x, st.y, _bella_ground(st.x, st.y))
+	# The sand deck: a slab from under the lowest ground to just over the highest, a timber kerb round it.
+	var lo := INF
+	var hi := -INF
+	for c: Vector2 in [Vector2(BELLA_DECK_U.x, BELLA_DECK_V.x), Vector2(BELLA_DECK_U.y, BELLA_DECK_V.x),
+			Vector2(BELLA_DECK_U.y, BELLA_DECK_V.y), Vector2(BELLA_DECK_U.x, BELLA_DECK_V.y)]:
+		var h := _bella_ground(c.x, c.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	var sand := hi + BELLA_SAND_UP
+	var du0 := BELLA_DECK_U.x
+	var du1 := BELLA_DECK_U.y
+	var dv0 := BELLA_DECK_V.x
+	var dv1 := BELLA_DECK_V.y
+	_lbox((du0 + du1) * 0.5, (dv0 + dv1) * 0.5, (du1 - du0) * 0.5, (dv1 - dv0) * 0.5, lo - 0.3, sand, BBC_TIMBER_DARK, M_STONE, BBC_SAND)
+	_lbox((du0 + du1) * 0.5, dv1 - 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
+	_lbox((du0 + du1) * 0.5, dv0 + 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
+	for ue: float in [du0 + 0.08, du1 - 0.08]:
+		_lbox(ue, (dv0 + dv1) * 0.5, 0.1, (dv1 - dv0) * 0.5 - 0.22, sand, sand + 0.14, BBC_TIMBER_DARK)
+	# Eight white parasols over round tables with four dark chairs each, lounge sofas inboard facing the river.
+	for t: Vector2 in BELLA_BRELLAS:
+		_barge_umbrella(t.x, t.y, sand, 1.9, BELLA_BRELLA)
+		for c: Vector3 in BELLA_CHAIRS:
+			_bella_chair(t.x + c.x, t.y + c.y, sand, c.z)
+	for s: Vector2 in BELLA_SOFAS:
+		_bella_sofa(s.x, s.y, sand, 1.0)
+
+
 const PLYTA_HUT := Color("#5a4333")
 const PLYTA_ROOFS := [Color("#d9483b"), Color("#2f6fb0"), Color("#e9b23c")]
 
@@ -3980,3 +4201,315 @@ func _build_plyta_desantu(site: Dictionary) -> void:
 			_lbox(0.0, 5.0, 1.7, 7.0, wv - 0.4, dy, BBC_TIMBER_DARK, M_STONE, PAL_TIMBER)
 			_lbox(0.0, 11.4, 0.15, 0.15, dy, dy + 0.5, BARGE_POST)
 			_bbc_set(0.0, 7.5, dy, PAL_TIMBER, Color("#2f6fb0"), Color("#f4f2ea"))
+
+
+# --- Punkt widokowy: the stepped viewing plaza south-east of the Pawilon Tańca (2026-12-11) -------
+
+## Spec docs/landmarks/specs/punkt_widokowy.md (Google 3D Tiles refs/pawilon_scene, Mapillary and
+## Panoramax refs/punkt_widokowy). The ground is map_builder.gd's SUNKEN `pw_*` rings and GRID_HOLD. The
+## seat flights (`pw_steps`, `pw_steps_k`, `pw_steps_e`, `pw_steps_se`) are the steps' band builder's
+## (`_schodki_band`: Schodki nad Wisłą's rows, nosings, boards, walking stairs, coping and lamps); this
+## site adds the raised landing's block and railing, its north-west stair, the granite paving bands over
+## the upper terrace, the landing and the lower plaza, three ship-mast sculptures, the sail lamps, the
+## rust lamp poles, granite boulders, the concrete planter garden by the pavilion and LED dots in the
+## paving. All in the city's stone and lamp modes: no draw call of its own.
+## The plaza's frame: u along the river (south-east), v towards the water (north-east), from PW_O.
+const PW_O := Vector2(270.0, -1000.0)
+const PW_U := Vector2(0.741, 0.671)
+const PW_V := Vector2(0.671, -0.741)
+## The plaza's north-west end along u (the seat flight's end): the kiosk row stops before it.
+const PW_NW_END := -31.5
+## The site's box corners (tiny squares, as `_find_schodki_wisla`: nothing mapped is replaced).
+const PW_BOX := [Vector2(223.0, -1034.0), Vector2(319.0, -956.0)]
+## The upper terrace's paving, in the frame (u, v): from the flights' tops back to the planter garden,
+## the pavilion's south-east end and the lawn.
+const PW_UPPER := [Vector2(-31.5, -10.6), Vector2(-6.5, -10.6), Vector2(10.5, -18.1), Vector2(14.0, -18.1),
+	Vector2(14.0, -35.5), Vector2(-28.6, -35.5), Vector2(-28.4, -25.2), Vector2(-31.5, -24.5)]
+## The paving bands (3D Tiles): across the whole plaza at one slant, dark grey, light and mid granite.
+## The band direction in the frame, the period (m) and each band's [start, end, colour index].
+const PW_BAND_DIR := Vector2(0.419, 0.908)
+const PW_BAND_PERIOD := 8.4
+const PW_BANDS := [[0.0, 2.2, 0], [2.2, 4.6, 1], [4.6, 5.6, 2], [5.6, 8.4, 1]]
+const PW_PAVE := [Color("#8e9196"), Color("#cfcdc6"), Color("#b0afa9")]
+const PW_CONCRETE := Color("#bab7af")
+const PW_RAIL := Color("#3b4046")
+const PW_MAST := Color("#6e4a30")
+const PW_RUST := Color("#8a4b26")
+const PW_POLE := Color("#4a4e53")
+const PW_SAIL := Color("#f4f2ea")
+const PW_STONE := Color("#7f7c77")
+const PW_GREEN := [Color("#5d7d3f"), Color("#6b8a46"), Color("#56743a")]
+const PW_LED := Color("#ffd890")
+## The paving's lift over the floor: over the ground layers' depth bias (areas, OSM paving and the
+## footways, map_builder.gd `_drape_bias` up to 0.1 over Y_PATH), under the roads' (the boulevard's
+## living street keeps its own surface across the plaza).
+const PW_PAVE_LIFT := 0.16
+## The ship-mast sculptures by the river edge (3D Tiles): [u, v, height].
+const PW_MASTS := [[19.0, 12.5, 12.0], [26.0, 13.5, 11.0], [33.0, 11.5, 12.5]]
+## The sail lamps (a slim pole, a white sail lit from below at night; Mapillary 2025-2026): [u, v].
+const PW_SAILS := [[-22.0, 8.0], [-4.0, 10.0], [12.0, 8.5], [40.0, 8.0]]
+## Rust lamp poles behind the flights' tops (Panoramax 2024): [u, v].
+const PW_POLES := [[-27.0, -12.5], [-17.0, -13.0], [-9.0, -13.0], [18.0, -12.2], [27.0, -12.2], [36.0, -12.2], [45.0, -12.2]]
+## Granite boulders in clusters on the lower plaza (3D Tiles): [u, v, count].
+const PW_STONES := [[21.5, 14.6, 5], [32.0, 13.6, 4], [42.5, 11.5, 4], [32.0, 3.2, 5], [-15.0, 13.8, 4], [-4.5, 1.2, 3]]
+## The concrete planter garden by the pavilion's south-east end (OSM's small `park` squares, 3D Tiles):
+## its first cell's corner in the frame, the cell, the columns and rows.
+const PW_GARDEN_AT := Vector2(-21.0, -37.0)
+const PW_GARDEN_CELL := 2.4
+const PW_GARDEN_N := Vector2i(11, 4)
+
+
+static func _pw(u: float, v: float) -> Vector2:
+	return PW_O + PW_U * u + PW_V * v
+
+
+static func _pw_poly(pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q: Vector2 in pts:
+		out.append(_pw(q.x, q.y))
+	return out
+
+
+func _find_punkt_widokowy() -> void:
+	if map._sunk.is_empty():
+		return
+	var zone: Array = []
+	for a: Vector2 in PW_BOX:
+		zone.append(PackedVector2Array([a, a + Vector2(0.2, 0), a + Vector2(0.2, 0.2), a + Vector2(0, 0.2)]))
+	_add_site("punkt_widokowy", zone)
+
+
+func _build_punkt_widokowy(_site: Dictionary) -> void:
+	var own: Dictionary = {}
+	for sk: Dictionary in map._sunk:
+		if str(sk.get("site", "")) == "punkt_widokowy":
+			own[str(sk["key"])] = sk
+	if not own.has("pw_plaza"):
+		return
+	_no_roof = true
+	_mode = M_STONE
+	var cuts := schodki_cuts()
+	for key: String in own:
+		if str((own[key] as Dictionary).get("style", "")) == "seats":
+			_schodki_band(own[key], cuts)
+	if own.has("pw_box"):
+		_pw_landing(own["pw_box"])
+	if own.has("pw_box_nw"):
+		_pw_stair(own["pw_box_nw"])
+	var plaza: Dictionary = own["pw_plaza"]
+	_pw_paving(plaza["ring"], PW_PAVE_LIFT, false)
+	_pw_paving(_pw_poly(PW_UPPER), PW_PAVE_LIFT, true)
+	_pw_garden()
+	_pw_dress(float(plaza["hb"]))
+	_mode = M_STONE
+	_no_roof = false
+
+
+## The paving bands over `poly` (world), each piece `lift` m over the ground, in 4 m chunks along the
+## band so each follows the ground (the plaza's floor, or the upper terrace's held grid); a granite
+## edge face round it down to the ground (the step to a flight's foot strip, the river's coping);
+## `tops`: none on an edge a flight's top meets (its coping stands there).
+func _pw_paving(poly: PackedVector2Array, lift: float, tops: bool) -> void:
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		var mid := (a + b) * 0.5 + o * 0.4
+		if tops and map.sunk_floor(mid.x, mid.y) < INF:
+			continue
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p0 := a.lerp(b, float(k) / n)
+			var p1 := a.lerp(b, float(k + 1) / n)
+			var g0: float = map.terrain_height(p0.x, p0.y)
+			var g1: float = map.terrain_height(p1.x, p1.y)
+			_quad(Vector3(p0.x, g0 - 0.05, p0.y), Vector3(p1.x, g1 - 0.05, p1.y), Vector3(p1.x, g1 + lift, p1.y),
+					Vector3(p0.x, g0 + lift, p0.y), Vector3(o.x, 0.0, o.y).normalized(), PW_PAVE[2].darkened(0.1))
+	var dir := (PW_U * PW_BAND_DIR.x + PW_V * PW_BAND_DIR.y).normalized()
+	var across := Vector2(-dir.y, dir.x)
+	var s_lo := INF
+	var s_hi := -INF
+	var t_lo := INF
+	var t_hi := -INF
+	for q in poly:
+		s_lo = minf(s_lo, (q - PW_O).dot(across))
+		s_hi = maxf(s_hi, (q - PW_O).dot(across))
+		t_lo = minf(t_lo, (q - PW_O).dot(dir))
+		t_hi = maxf(t_hi, (q - PW_O).dot(dir))
+	var start := floorf(s_lo / PW_BAND_PERIOD) * PW_BAND_PERIOD
+	var p := start
+	while p < s_hi:
+		for bd: Array in PW_BANDS:
+			var s0 := maxf(p + float(bd[0]), s_lo)
+			var s1 := minf(p + float(bd[1]), s_hi)
+			if s1 - s0 < 0.05:
+				continue
+			var t := t_lo
+			while t < t_hi:
+				var t1 := minf(t + 4.0, t_hi)
+				var cell := PackedVector2Array([PW_O + across * s0 + dir * t, PW_O + across * s0 + dir * t1,
+						PW_O + across * s1 + dir * t1, PW_O + across * s1 + dir * t])
+				for piece in _schodki_meet(cell, poly):
+					_pw_cap_follow(piece, lift, PW_PAVE[int(bd[2])])
+				t = t1
+		p += PW_BAND_PERIOD
+
+
+## A flat piece whose every corner stands `lift` over the ground there.
+func _pw_cap_follow(poly: PackedVector2Array, lift: float, col: Color) -> void:
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for i in range(0, idx.size(), 3):
+		var a := poly[idx[i]]
+		var b := poly[idx[i + 1]]
+		var c := poly[idx[i + 2]]
+		if absf((b - a).cross(c - a)) < 0.001:
+			continue
+		_tri(Vector3(a.x, map.terrain_height(a.x, a.y) + lift, a.y), Vector3(b.x, map.terrain_height(b.x, b.y) + lift, b.y),
+				Vector3(c.x, map.terrain_height(c.x, c.y) + lift, c.y), Vector3.UP, col,
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## The raised landing (SUNKEN `pw_box`): a concrete block from the plaza up to its floor, its top in the
+## paving bands, a dark steel railing along its drop to the plaza and the car's collision there.
+func _pw_landing(sk: Dictionary) -> void:
+	var ring: PackedVector2Array = sk["ring"]
+	var top := float(sk["hb"]) + PW_PAVE_LIFT
+	_mode = M_STONE
+	_schodki_slab(ring, top - 1.8, top, PW_CONCRETE.darkened(0.08), Color(0, 0, 0, 0))
+	var dir := (PW_U * PW_BAND_DIR.x + PW_V * PW_BAND_DIR.y).normalized()
+	var across := Vector2(-dir.y, dir.x)
+	var s_lo := INF
+	var s_hi := -INF
+	for q in ring:
+		s_lo = minf(s_lo, (q - PW_O).dot(across))
+		s_hi = maxf(s_hi, (q - PW_O).dot(across))
+	var p := floorf(s_lo / PW_BAND_PERIOD) * PW_BAND_PERIOD
+	while p < s_hi:
+		for bd: Array in PW_BANDS:
+			var s0 := p + float(bd[0])
+			var s1 := p + float(bd[1])
+			var strip := PackedVector2Array([PW_O + across * s0 - dir * 400.0, PW_O + across * s0 + dir * 400.0,
+					PW_O + across * s1 + dir * 400.0, PW_O + across * s1 - dir * 400.0])
+			for piece in _schodki_meet(strip, ring):
+				_cap_piece(piece, top, PW_PAVE[int(bd[2])])
+		p += PW_BAND_PERIOD
+	# The drop to the plaza: the ring's edge whose outside is the plaza's floor, well under the landing.
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var mid := (a + b) * 0.5
+		var out := _out(ring, a, b)
+		var past: float = map.sunk_floor(mid.x + out.x * 0.8, mid.y + out.y * 0.8)
+		if past >= top - 0.95:
+			continue
+		var length := a.distance_to(b)
+		var posts := maxi(2, ceili(length / 1.8) + 1)
+		var w0 := a - out * 0.15
+		var w1 := b - out * 0.15
+		for k in posts:
+			var q := w0.lerp(w1, float(k) / (posts - 1))
+			_beam(Vector3(q.x, top, q.y), Vector3(q.x, top + 1.05, q.y), 0.05, PW_RAIL, false)
+		_beam(Vector3(w0.x, top + 1.05, w0.y), Vector3(w1.x, top + 1.05, w1.y), 0.06, PW_RAIL, false)
+		_beam(Vector3(w0.x, top + 0.5, w0.y), Vector3(w1.x, top + 0.5, w1.y), 0.03, PW_RAIL, false)
+		map._solid(&"landmark", [Vector3(a.x, past - 0.5, a.y), Vector3(b.x, past - 0.5, b.y), Vector3(b.x, top + 1.6, b.y),
+				Vector3(a.x, past - 0.5, a.y), Vector3(b.x, top + 1.6, b.y), Vector3(a.x, top + 1.6, a.y)], _r2)
+
+
+## The landing's north-west stair (SUNKEN `pw_box_nw`): plain stone treads from the plaza up to it.
+func _pw_stair(sk: Dictionary) -> void:
+	var ring: PackedVector2Array = sk["ring"]
+	var f := _schodki_frame(ring, sk["a"], sk["b"])
+	var ha := float(sk["ha"])
+	var hb := float(sk["hb"])
+	var n := maxi(4, roundi((ha - hb) / 0.17))
+	var tread := float(f["reach"]) / n
+	_mode = M_STONE
+	for k in n:
+		var s0 := -1.0 if k == 0 else tread * k
+		var s1 := tread * (k + 1)
+		var top := lerpf(ha, hb, float(k) / n)
+		for piece in _schodki_meet(_schodki_strip(f, s0, s1), ring):
+			_schodki_slab(piece, hb - 0.1, top, SCHODKI_RISER, SCHODKI_SEAT)
+
+
+## The planter garden: a checker of 2.4 m cells, each a concrete block (some seat-high, some knee-high),
+## a low planted box or open paving, seeded.
+func _pw_garden() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026_12_11
+	_mode = M_STONE
+	for j in PW_GARDEN_N.y:
+		for i in PW_GARDEN_N.x:
+			var u0 := PW_GARDEN_AT.x + i * PW_GARDEN_CELL + 0.15
+			var v0 := PW_GARDEN_AT.y + j * PW_GARDEN_CELL + 0.15
+			var u1 := u0 + PW_GARDEN_CELL - 0.3
+			var v1 := v0 + PW_GARDEN_CELL - 0.3
+			var cell := PackedVector2Array([_pw(u0, v0), _pw(u1, v0), _pw(u1, v1), _pw(u0, v1)])
+			var g := _ground_under(cell)
+			var r := rng.randf()
+			if (i + j) % 2 == 0:
+				var h := 0.9 if r < 0.25 else 0.45
+				_prism(cell, g - 0.1, g + h, PW_CONCRETE, PW_CONCRETE.lightened(0.06))
+			elif r < 0.75:
+				_prism(cell, g - 0.1, g + 0.3, PW_CONCRETE.darkened(0.05), PW_GREEN[rng.randi() % PW_GREEN.size()])
+
+
+## The plaza's dressing: the ship masts, the sail lamps, the rust poles, the boulders and the LED dots.
+func _pw_dress(floor_y: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1611
+	for m: Array in PW_MASTS:
+		var c := _pw(float(m[0]), float(m[1]))
+		var h := float(m[2])
+		var y: float = map.terrain_height(c.x, c.y)
+		_mode = M_STONE
+		_prism(_square(c, 0.5), y - 0.1, y + 0.3, PW_STONE, PW_STONE.lightened(0.1))
+		var lean := c + PW_V * 0.5
+		var top := Vector3(lean.x, y + h, lean.y)
+		_beam(Vector3(c.x, y + 0.3, c.y), top, 0.3, PW_MAST)
+		for yard: Array in [[0.62, 2.8], [0.85, 1.7]]:
+			var yc := Vector3(c.x, y, c.y).lerp(top, float(yard[0]))
+			var half := Vector3(PW_U.x, 0.0, PW_U.y) * float(yard[1])
+			_beam(yc - half, yc + half, 0.16, PW_MAST)
+		# The rigging: thin cables from the top to the ground, to both sides and inland.
+		for gnd: Vector2 in [c + PW_U * 4.0, c - PW_U * 4.0, c - PW_V * 3.5 + PW_U * 1.5]:
+			_beam(top, Vector3(gnd.x, y + 0.05, gnd.y), 0.035, PW_RAIL, false)
+	for sl: Array in PW_SAILS:
+		var c := _pw(float(sl[0]), float(sl[1]))
+		var y: float = map.terrain_height(c.x, c.y)
+		_mode = M_STONE
+		_beam(Vector3(c.x, y - 0.1, c.y), Vector3(c.x, y + 9.0, c.y), 0.16, PW_POLE)
+		var tip := c + PW_V * 1.5
+		_mode = M_LAMP
+		_bbc_tri(Vector3(c.x, y + 8.8, c.y), Vector3(c.x, y + 5.6, c.y), Vector3(tip.x, y + 6.4, tip.y), PW_SAIL)
+	for pl: Array in PW_POLES:
+		var c := _pw(float(pl[0]), float(pl[1]))
+		var y: float = map.terrain_height(c.x, c.y)
+		_mode = M_STONE
+		_beam(Vector3(c.x, y - 0.1, c.y), Vector3(c.x, y + 7.0, c.y), 0.2, PW_RUST)
+		_beam(Vector3(c.x, y + 4.6, c.y), Vector3(c.x, y + 4.9, c.y), 0.3, PW_POLE)
+		var head := c + PW_V * 0.45
+		_mode = M_LAMP
+		_prism(_square(head, 0.14), y + 6.4, y + 6.75, Color("#ffd27a"), PW_POLE, M_LAMP, M_STONE)
+	_mode = M_STONE
+	for st: Array in PW_STONES:
+		var c := _pw(float(st[0]), float(st[1]))
+		for k in int(st[2]):
+			var q := c + PW_U * rng.randf_range(-2.0, 2.0) + PW_V * rng.randf_range(-0.8, 0.8)
+			var r := rng.randf_range(0.35, 0.55)
+			var y: float = map.terrain_height(q.x, q.y)
+			var col: Color = PW_STONE.lightened(rng.randf_range(-0.08, 0.1))
+			_prism(_circle(q, r, 7), y - 0.1, y + rng.randf_range(0.35, 0.55), col, col.lightened(0.08))
+	# LED dots in the lower plaza's paving (lit at night: F's dusk photos show dozens).
+	_mode = M_LAMP
+	for k in 36:
+		var u := rng.randf_range(-28.0, 46.0)
+		var v := rng.randf_range(-4.0, 12.0)
+		var q := _pw(u, v)
+		if map.sunk_floor(q.x, q.y) > floor_y + 0.05:
+			continue
+		var y: float = map.terrain_height(q.x, q.y) + PW_PAVE_LIFT + 0.04
+		var dot := PackedVector2Array([q - PW_U * 0.3 - PW_V * 0.07, q + PW_U * 0.3 - PW_V * 0.07, q + PW_U * 0.3 + PW_V * 0.07,
+				q - PW_U * 0.3 + PW_V * 0.07])
+		_cap_piece(dot, y, PW_LED)
+	_mode = M_STONE

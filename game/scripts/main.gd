@@ -156,8 +156,8 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Phone := preload("res://scripts/phone.gd")
 const Tour := preload("res://scripts/tour.gd")
 
-## "Dym u Senatorka", Ivan's shisha night (shisha.gd, F's ask 2026-11-08), and the lounge upstairs
-## at Emilii Plater 53 (lounge.gd).
+## "Bitok po 200", Stas's hidden shisha night (shisha.gd, F 2026-11-08, redone 2026-12-11), and the
+## lounge upstairs at Emilii Plater 53 (lounge.gd).
 const Shisha := preload("res://scripts/shisha.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
@@ -509,14 +509,15 @@ var _boat_mask := Vector2i.ZERO
 ## The cinema tour (tour.gd with data/kino_tour.json): --kino-tour=call (Wiktor phones now), =go (the tour starts with
 ## the car at the pickup), =auto (that, the cards answered by themselves), =0 (none); --kino-log.
 var kino_tour: Tour
-## The shisha night (shisha.gd): --shisha-call (Ivan rings now), --shisha-meet (Ivan gets in now),
-## --shisha-door (both in, 25 m from the lounge's entrance), --shisha-arrive (stopped at it, the
-## lounge playing itself from the door), --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
+## The shisha night "Bitok po 200" (shisha.gd): --shisha-call (Stas rings now), --shisha-meet (Stas
+## gets in now), --shisha-spot (parked at his hidden spot at Browary), --shisha-door (25 m from the
+## lounge's entrance), --shisha-arrive (stopped at it, the lounge playing itself from the door),
+## --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
 ## --shisha-log.
 var shisha: Shisha
 var lounge: Lounge
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
-## itself, then the game quits), --padel-log.
+## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log.
 var padel: PadelMatch
 var _padel_heli_mode := Node.PROCESS_MODE_INHERIT
 ## The city SubViewport's update mode before set_city_drawn(false) turned it off.
@@ -1865,7 +1866,7 @@ func _build_world() -> void:
 	dekalog_tour = _join(Tour.new("dekalog"), world) as Tour
 	kino_tour = _join(Tour.new("kino"), world) as Tour
 	await LoadYield.tick("tours")
-	# Ivan's call, the two pickups and the entrance (shisha.gd wires itself); none with --no-traffic
+	# Stas's spot at Browary, his call, the pickup and the entrance (shisha.gd wires itself); none with --no-traffic
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
 	# join, and so are the --shisha-lounge / --shisha-terrace test starts: the room is main.gd's. The
 	# lounge plays itself in a test run that arrives at it by itself.
@@ -1877,7 +1878,7 @@ func _build_world() -> void:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
 				shisha.meet()
 				shisha.skip_inside()
-				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Forhend", "Forehand"]}, true)
+				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Hodl", "Hodl"]}, true)
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (ev_tow.gd wires itself), under main.gd; none with
@@ -3178,6 +3179,7 @@ func _build_stories(world: Node3D) -> void:
 				"hello": TrendJob.PADEL_HELLO, "closed": TrendJob.PADEL_CLOSED,
 				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]), "days": [],
 				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
 	if meet != null and meet.meets.size() > 0:
 		# The start is Darek on the kerb of Parkingowa by Rondo Dmowskiego (StreetMeet.START, F
@@ -3200,8 +3202,8 @@ func _build_stories(world: Node3D) -> void:
 						"\"The cinemas are asleep. So are the distributors. Come by after two in the afternoon, we'll start with Amondo\""],
 				"at": kino_tour.pickup_at(), "colour": kino_tour.colour, "hours": kino_tour.hours,
 				"call": kino_tour.ring, "meet": kino_tour.meet, "busy": kino_tour.busy, "idle": kino_tour.idle})
-	# The shisha night is a hidden quest (F 2026-11-08): no story, no pin, no phone call. Press and
-	# hold "+" for Shisha.SECRET_HOLD_S seconds anywhere (`_shisha_secret`, F 2026-11-10) and he rings.
+	# The shisha night is a hidden quest (F 2026-11-08, 2026-12-11): no story, no pin, no phone call.
+	# Stop by Stas at Browary Warszawskie and he leans in (shisha.gd `_spot_tick`).
 	if shisha != null:
 		shisha.auto = false
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
@@ -3256,19 +3258,6 @@ func _story_mark(id: String, gold: bool) -> void:
 		wallet.save()
 
 
-## The shisha night's hidden start (F 2026-11-08, 2026-11-10: anywhere in the city, only this, no
-## pin or marker): "+" (the zoom-in button, or + / = on a keyboard) held `Shisha.SECRET_HOLD_S`
-## seconds (read a few times a second, `_story_tick`) on the ground, with no other quest, not inside
-## a club or the lounge, the quest idle, and Ivan rings.
-func _shisha_secret(busy: bool) -> void:
-	if busy or shisha == null or shisha.home.is_empty() or flying or car == null or not shisha.idle():
-		return
-	if (club != null and club.inside) or (lounge != null and lounge.inside) or hud.zoom_in_held_s() < Shisha.SECRET_HOLD_S:
-		return
-	if shisha.ring():
-		print("shisha: + held: Ivan rings")
-
-
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
 func _quest_running() -> bool:
 	if (rivals != null and rivals.busy()) or (jobs != null and activities.job_on()) or (missions != null and missions.has_target()):
@@ -3294,7 +3283,6 @@ func _story_tick() -> void:
 	stories.focus = focus
 	if tod != null:  # real time inside a questline (game_time.gd `held_for`), never under Promo mode's speeds
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
-	_shisha_secret(focus)
 	_meet_night()
 	_rave_night()
 	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
@@ -3855,7 +3843,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.enter_padel = _enter_padel
 		if flags.padel_flag >= 0.0:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
-				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3}, true))
+				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3, "indoor": flags.padel_hall}, true))
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
@@ -6886,8 +6874,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not _started or title != null:
 		return
 	var key := event as InputEventKey
-	if key and not key.echo and key.physical_keycode in [KEY_EQUAL, KEY_KP_ADD]:
-		hud.zoom_in_key(key.pressed)  # "+" held on a keyboard counts like the on-screen "+" (the shisha secret)
 	if key and key.pressed and not key.echo:
 		match key.physical_keycode:
 			KEY_Q:

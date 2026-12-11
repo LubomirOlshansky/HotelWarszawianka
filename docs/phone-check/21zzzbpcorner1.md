@@ -1,0 +1,2 @@
+part: 4
+| 21zzzbpcorner1 | Drive round Plac Zbawiciela at night, then stop at the Nowowiejska corner and look at the colonnade house and the red-roofed curve's back by the church | the corner house reads as one block over the arcade (hooded windows, cornice, attic), yard windows on the curve's back light like the flats around, no flicker where the house meets Domańskich, the frame holds on the roundabout | #1514 |

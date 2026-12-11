@@ -22,9 +22,11 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const TrendJob := preload("res://scripts/trend_job.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"nordic_park": 3000,
@@ -47,7 +49,7 @@ const BUDGET := {
 		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-		"wk_blocks_a": 3300, "wk_blocks_b": 4300,  # Wybrzeże blocks: measured 2766 and 3571, +20 %
+		"wk_blocks_a": 3300, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: measured 2766 and 3571, +20 %
 		"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
@@ -201,7 +203,7 @@ const BUDGET := {
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,
 		"breslauer": 1400,
-		"ncs": 800, "wschodnia_podm": 780,
+		"ncs": 800, "padel_blonia": 1550, "wschodnia_podm": 780,
 		"torwar2": 1150,
 		"ibis_styles": 1900,
 		"ibis_budget": 2200,
@@ -846,6 +848,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("wschodnia_podm: the replaced hall's street block is still a site")
 	_check_suburban_hall(marks, data)
 	_check_railway_plaza(marks)
+	_check_zbp_corner_house(marks, data)
 	# The rink replaces its LoD2 run. The arena and its annexes belong to the older site.
 	if not marks.replaces(Vector2(1133.2, 1292.2)):
 		problems.append("torwar2: the rink's LoD2 run would stay")
@@ -2376,6 +2379,31 @@ func _check_railway_plaza(marks) -> void:
 					problems.append("%s: zone overlaps metro well %s" % [site["key"], well["key"]])
 
 
+## Plac Zbawiciela's northwest corner house (#1514): its body is one simple ring, it stays out of
+## Kamienica Domańskich's outline and keeps that shell standing, and its arcade back line has one
+## edge per `ZBP_HOUSE_BAYS` entry (the window table is read by edge).
+func _check_zbp_corner_house(marks, data: Dictionary) -> void:
+	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Srodmiescie.ZBP_ARCADES[0]])
+	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Srodmiescie.ZBP_DEPTHS[0])])
+	if back.size() - 1 != Srodmiescie.ZBP_HOUSE_BAYS.size():
+		problems.append("zbawiciela_plac: the corner house's back line has %d edges, ZBP_HOUSE_BAYS %d" % [
+				back.size() - 1, Srodmiescie.ZBP_HOUSE_BAYS.size()])
+	var body: PackedVector2Array = marks._run(&"_zbp_body", [0, front, back])
+	if Geometry2D.triangulate_polygon(body).is_empty():
+		problems.append("zbawiciela_plac: the corner house's body is not a simple ring")
+	for bld: Dictionary in data["buildings"]:
+		if str(bld.get("name", "")) != "Kamienica Domańskich":
+			continue
+		var ring := PackedVector2Array()
+		var p: Array = bld["p"]
+		for k in range(0, p.size() - 1, 2):
+			ring.append(Vector2(float(p[k]), float(p[k + 1])))
+		if not Geometry2D.intersect_polygons(body, ring).is_empty():
+			problems.append("zbawiciela_plac: the corner house's body overlaps Kamienica Domańskich")
+		if marks.replaces(Vector2(-457.0, 1527.0)):
+			problems.append("zbawiciela_plac: Kamienica Domańskich's shell would be dropped")
+
+
 func _check_suburban_hall(marks, data: Dictionary) -> void:
 	var suburban: Dictionary = {}
 	var main: Dictionary = {}
@@ -2452,7 +2480,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"opera_kameralna", "central_point", "igrek", "kam_brenkina", "kam_trachtenberga", "jp2_wschod":
 			marks.build(rec, Rect2(), key)
-		"nordic_park", "motel_one", "wk_blocks_a", "wk_blocks_b", "holiday_inn", "wise_point", "life_building", \
+		"nordic_park", "motel_one", "wk_blocks_a", "wk_blocks_b", "wk_back_a", "wk_back_b", "wk_back_c", "wk_back_d", "wk_back_e", "holiday_inn", "wise_point", "life_building", \
 		"lilpopow_warecka", "rezydencja_warecka", "arkada":
 			marks.build(rec, Rect2(), key)
 		"port_majami":
@@ -2683,6 +2711,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_breslauer", [s])
 		"ncs":
 			marks._run(&"_build_ncs", [s])
+		"padel_blonia":
+			marks._run(&"_build_padel_blonia", [s])
 		"wschodnia_podm":
 			marks._run(&"_build_wschodnia_podm", [s])
 		"torwar2":
@@ -2779,6 +2809,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		_check_kemal_shop(rec)
 	if key == "kamienica_osnosa":
 		_check_osnosa_lane(map._wall_faces, walls0)
+	if key == "padel_blonia":
+		_check_palety_ring(s, rec, map._wall_faces, walls0)
 	if key == "m25":
 		# The office roof is bent around the old tower. A tap on the tower must never get the office card.
 		var x := floori((1288.0 - map._roof_x0) / map.ROOF_CELL)
@@ -2820,6 +2852,28 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no info card" % key)
 	else:
 		_check_card(key, card)
+
+
+## PALETY PADEL's walk-in ring (TrendJob.PALETY_GATE, a fixed point apart from the site): it must stand
+## by the hall within the site's reach, in the open (under no triangle of the site: not inside the
+## clubhouse, kiosk or hall) and at least 2 m clear of every car wall, or the player cannot walk onto it.
+func _check_palety_ring(s: Dictionary, rec: Variant, faces: PackedVector3Array, first: int) -> void:
+	var g: Vector2 = TrendJob.PALETY_GATE
+	if not (s["box"] as Rect2).grow(Landmarks.SITE_REACH).has_point(g):
+		problems.append("padel_blonia: the walk-in ring %s is outside the site's reach" % g)
+	for t in rec.pos.size() / 3:
+		var a: Vector3 = rec.pos[t * 3]
+		var b: Vector3 = rec.pos[t * 3 + 1]
+		var c: Vector3 = rec.pos[t * 3 + 2]
+		if Geometry2D.point_is_inside_triangle(g, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+			problems.append("padel_blonia: the walk-in ring %s is under the site's geometry (%.1f m up)" % [g, (a.y + b.y + c.y) / 3.0])
+			break
+	var near := INF
+	for i in range(first, faces.size() - 1):
+		var p := Geometry2D.get_closest_point_to_segment(g, Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z))
+		near = minf(near, p.distance_to(g))
+	if near < 2.0:
+		problems.append("padel_blonia: the walk-in ring %s is %.1f m from a car wall (needs 2 m)" % [g, near])
 
 
 ## The front of the lane 0 test car at the Twarda dead end, in plan (check_drive, edge 2878).

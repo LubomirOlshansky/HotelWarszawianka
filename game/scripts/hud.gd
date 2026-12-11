@@ -253,7 +253,6 @@ var phone_badge := 0
 var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
-var _zoom_in_down_ms := -1
 var _radio_button: Button
 ## Beta radio (2026-11-02): DALEJ · NEXT under RADIO while the station has more than one song
 ## (the hold on RADIO and Shift+R stay); set_radio_skip shows it.
@@ -411,19 +410,6 @@ var _taps := {}
 ## The status panel's picture row: a kebab's steam or the słoiki run's jars.
 var _status_icons: Control
 var _icons := {}
-## How long the "+" zoom chip has been held down (s; 0 when not): the shisha night's hidden start.
-## The + / = key down or up (main.gd): held like the on-screen "+".
-func zoom_in_key(down: bool) -> void:
-	if down and _zoom_in_down_ms < 0:
-		_zoom_in_down_ms = Time.get_ticks_msec()
-	elif not down:
-		_zoom_in_down_ms = -1
-
-
-func zoom_in_held_s() -> float:
-	return 0.0 if _zoom_in_down_ms < 0 else float(Time.get_ticks_msec() - _zoom_in_down_ms) / 1000.0
-
-
 ## The map marker registry (map_markers.gd, TD-13): the street jobs' places and the round-up's
 ## pins (JOB), the notebook's "?" marks (PLACE), the garage (SERVICE) and the final's start (MAIN,
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
@@ -756,8 +742,6 @@ func _ready() -> void:
 	_zoom_in_button = _chip(self, "+", "", Color(0, 0, 0, 0))
 	_zoom_in_button.name = "zoom_in"
 	_zoom_in_button.pressed.connect(func(): zoom_pressed.emit(-1))
-	_zoom_in_button.button_down.connect(func(): _zoom_in_down_ms = Time.get_ticks_msec())
-	_zoom_in_button.button_up.connect(func(): _zoom_in_down_ms = -1)
 	for zb: Button in [_zoom_out_button, _zoom_in_button]:
 		_set_chip(zb, zb.get_child(0).get_child(0).text, "", 44.0)
 
@@ -2465,7 +2449,7 @@ func _set_call_width(w := 0.0) -> void:
 
 
 ## An incoming call in the phone view, in the right-hand column beside the car like the side
-## card: `who` the caller's name ("Ivan", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
+## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
 ## `about` what they are to you. The
 ## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
 ## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
@@ -3522,7 +3506,7 @@ func set_quest_focus(focus: bool) -> void:
 ## A card in the right-hand column under the top row, as wide as the room right of the car's
 ## spot allows (at most CARD_W points): the car stays in view (Łuber's request and result).
 ## The same card, recipe and point sizes; the next show_card() puts it back in the middle.
-## F 2026-11-10: `face` names who is talking (a quest offer: "Ivan"), and their portrait, or
+## F 2026-11-10: `face` names who is talking (a quest offer: "Stas"), and their portrait, or
 ## their initial on a disc, stands before the title (Portraits).
 func show_side_card(title: String, body: String, buttons: PackedStringArray, accent: Color, title_en := "",
 		body_en := "", stacked := false, face := "") -> void:
