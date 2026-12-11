@@ -105,12 +105,12 @@ L2 for now (it was L3; L3 needs a real night photo, none found, so the level dro
 | hall | glass trapezoids | 17.25 m square | the OSM outline | M_PAVILION | glass up to the shell |
 | mullions | thin quads | 0.12 m, every 1.7 m | the hall's walls | steel | the glazing grid |
 | shell | ruled grid | ~20 m square, 3.0-10.6 m, sag 1.1 m | over the hall | white / striped | the saddle |
-| letters | frame + neon | WARSZAWA OCHOTA, 4.2 m | by the entrance | dark steel / blue neon | the station's name |
-| struts | raked beams | 0.55 m | the two low corners | concrete | hinged supports |
+| board | grey frame on two posts + neon, blank blue hexagon | WARSZAWA OCHOTA, 5.2 m | past the hall's east side, street end by the pavement, facing west | grey / blue | the station's name (Street View) |
+| wedges | white plastered triangles | 3 m along each edge | the two low corners, down by the pavement (0.8 m) | white | the shell's feet |
 | column | slim beam | 0.32 m | under one high corner | steel | the sliding bearing |
-| canopy | slab on columns | 44 x 5.4 m, 3.4 m up | the platform west of the hall, along u | dark grey | the platform's roof |
-| stairs | step prisms | 3.2 m wide | from the hall down to the platform | concrete | the way down to the trains |
-| kiosk | box | 2.6 x 2 x 2.5 m | by the street-side entrance | cream | the old newsagent's |
+| canopy | slab on columns | along the platform from the hall edge, under the deck | the island platform under the hall | dark grey | the platform's roof |
+| stairs | step prisms | 4-8 m wide (platform width) | from the hall's edge down along the platform's centre line | concrete | the way down to the trains |
+| ticket machine | slim box | 0.6 x 0.9 x 1.9 m | against the hall's street wall, east end | red | Bilety (Street View) |
 
 ## 2026-12-10: the letters and the portal over the hall (build 20 map row M2)
 
@@ -120,3 +120,16 @@ letters now stand 0.12 m proud of the hall's glass wall that faces the Aleje and
 (BEHIND_FACE), 2.2 m over the deck and 4 m off the middle so the footbridge does not hide them.
 The portal is no longer built where its beam runs through the hall (map_builder `beam_hit`;
 check_rail_network MAST why 4): the wire hangs from the hall there.
+
+## 2026-12-10 (later): at street level, as in Street View (build 20 map row M2, F)
+
+F: the hall stands at road level with the tracks under it, not on the rails. Cause: the hall is
+square, so the frame's u axis ran along the tracks and the deck took the cutting floor (8.1 m);
+now +u points at the highest ground (the Aleje, 14.2 m) and the deck sits at 14.4 m
+(check_rail_network HALL). From F's Street View shots (2021): the roof's top is sand with dark grey
+stripes along the rulings (the underside plain concrete), the low corners come down to the
+pavement on white plastered wedges, the high diagonal runs from the street side's east corner;
+the name board stands on two posts past the hall's east side with the railing over the cutting
+behind it, a red ticket machine by the wall, paving on both sides of the hall out to the street
+(no hole at the footbridge's end). The letters on the glass and the cream kiosk are gone. The WKD
+kiosk row (`wkd_ochota`) is on the pavement at street level, awnings to the road.
