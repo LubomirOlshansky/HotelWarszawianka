@@ -1277,7 +1277,7 @@ func _order_vs_map(o: Dictionary, st: Dictionary) -> void:
 	_near(Vector2(ring.x, ring.z).distance_to(ring2), 0.0, 0.01, "C: the door's ring 2 m from the door")
 	_near(ring.y, _graph.surface(int(o["edge"]), ring2), 0.01, "C: the door's ring at its lane's height")
 	var road: float = o["road"]
-	_ok(road >= 400.0 and road <= (3600.0 if bool(o["across"]) else 1500.0), "C: the trip %.0f m is in 400 to 1500 (3600 across)" % road)
+	_ok(road >= Jobs.ORDER_MIN and road <= (Jobs.ACROSS_MAX if bool(o["across"]) else Jobs.ORDER_MAX), "C: the trip %.0f m is in %d to %d (%d across)" % [road, Jobs.ORDER_MIN, Jobs.ORDER_MAX, Jobs.ACROSS_MAX])
 	if bool(o["reached"]):
 		var dist := _graph.distances_from(_graph.e_b[int(st["edge"])], false)
 		_near(road, _graph.trip(dist, int(st["edge"]), float(st["s"]), int(o["edge"]), float(o["s"])), 0.01, "C: the trip is the lane graph's")
@@ -2810,11 +2810,11 @@ func _s_n_orders() -> void:
 				roads_fine = roads_fine and absf(trip_f - road) < 0.01
 				shorter_with_links += 1 if trip_t < trip_f - 0.5 else 0
 			min_road = minf(min_road, road)
-			under_500 += 1 if road < 500.0 else 0
+			under_500 += 1 if road < Jobs.ORDER_MIN + 100.0 else 0
 			names[str(o["customer"])] = true
 			if bool(o["across"]):
 				max_across = maxf(max_across, road)
-				over_3000 += 1 if road > 3000.0 else 0
+				over_3000 += 1 if road > Jobs.ACROSS_MAX * 0.8 else 0
 			if r.dialogue.line_asks.size() != asks0 + 1:
 				lines_fine = false
 				continue
@@ -2828,8 +2828,8 @@ func _s_n_orders() -> void:
 	_ok(made > 100, "N: orders made straight (%d)" % made)
 	_ok(roads_fine, "N: every reached order's road is the roads on the map, not the links off it (%d of the %d are shorter with the links)" % [shorter_with_links, made])
 	_notes.append("%d of %d orders are shorter by the links off the map" % [shorter_with_links, made])
-	_ok(min_road >= 400.0 and under_500 > 0, "N: no order under 400 m by road, some under 500 (min %.0f, %d under 500)" % [min_road, under_500])
-	_ok(max_across <= 3600.0 and over_3000 > 0, "N: no across order over 3600 m, some over 3000 (max %.0f, %d)" % [max_across, over_3000])
+	_ok(min_road >= Jobs.ORDER_MIN and under_500 > 0, "N: no order under %d m by road, some within 100 m of it (min %.0f, %d)" % [Jobs.ORDER_MIN, min_road, under_500])
+	_ok(max_across <= Jobs.ACROSS_MAX and over_3000 > 0, "N: no across order over %d m, some over 80 %% of it (max %.0f, %d)" % [Jobs.ACROSS_MAX, max_across, over_3000])
 	_ok(lines_fine, "N: each order asks its own line: office, Praga or its district, the river line preferred exactly when across")
 	_ok(names.size() >= 3 and across_rule, "N: the customers differ (%d names)" % names.size())
 	# a stand of Praga's: its order to a Praga door is not across
@@ -4162,7 +4162,7 @@ func _s_n_book() -> void:
 	var bads: Array = []
 	for a: Dictionary in q._addresses:
 		var air: float = (a["door"] as Vector2).distance_to(from)
-		if air < 220.0 or air > 1500.0:
+		if air < Jobs.ORDER_MIN * 0.55 or air > Jobs.ORDER_MAX:
 			continue
 		var hit := _graph.snap(a["door"], 30.0)
 		var road := INF
@@ -4172,7 +4172,7 @@ func _s_n_book() -> void:
 				var last := _graph.nearest_node(a["door"])
 				if last >= 0 and dist[last] < INF:
 					road = (float(_graph.e_len[int(st["edge"])]) - float(st["s"])) + dist[last] + Vector2(_graph.node_pos[last]).distance_to(a["door"]) * 1.3
-		if road >= 400.0 and road <= 1500.0:
+		if road >= Jobs.ORDER_MIN and road <= Jobs.ORDER_MAX:
 			goods.append(a)
 		else:
 			bads.append(a)
@@ -4609,6 +4609,11 @@ func _s_p_stands_file() -> void:
 	_at(Vector2(ring.x, ring.z), 2.0)
 	_f(60)
 	_ok(_stage() == 0, "P: a slow pull-in at a closed stand starts no order")
+	# Review fix (Codex, 2026-12-10): the flag's start (--kebab=N) and the guided first order skip
+	# a closed stand too; the order start itself refuses one.
+	q.call("_begin_kebab", closed[0], 0)
+	_ok(_stage() == 0, "P: an order start at a closed stand starts nothing")
+	_ok(not q.start_first(closed[0]), "P: the guided first order never starts at a closed stand")
 	_at(FAR)
 	_f()
 	var bad := 0
@@ -4616,7 +4621,7 @@ func _s_p_stands_file() -> void:
 		var at: Vector3 = _stand(i)["ring"]
 		r.car.global_position = at
 		var k: int = q.point_next_stand()
-		if k >= 0 and not q.stand_open(k):
+		if k < 0 or not q.stand_open(k):
 			bad += 1
 	_ok(bad == 0, "P: NASTĘPNE from each closed stand points at an open one (%d bad)" % bad)
 	var oring: Vector3 = _stand(opened[0])["ring"]
