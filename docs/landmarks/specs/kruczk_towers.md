@@ -81,7 +81,7 @@ north pavilions' street faces in shade; the wet street under the arch mirrors th
 
 ## 8. Detail level and budget
 
-L2, budget 6600 triangles (exception: four whole houses street to roof in one site, a hero of the Powiśle reel; `check_mesh_quality.gd`; built 6050).
+L2, budget 6600 triangles (exception: four whole houses street to roof in one site, a hero of the Powiśle reel; `check_mesh_quality.gd`; built 6072).
 
 ## 9. Parts table
 

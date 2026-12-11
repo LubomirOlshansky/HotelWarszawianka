@@ -46,6 +46,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const DT := 1.0 / 60.0
 const BUBBLE := 90
+## The people of the night with a portrait (game/art/portraits/<name>.png).
+const FACES := ["Stas", "Artur", "Edik", "Vika", "Tima"]
 const SCENES := ["board", "leg", "arrive", "pump", "liquidation", "rugpull", "after", "leave", "drop", "abort",
 		"door", "door_table", "door_question", "door_smoke", "door_pity", "door_bitok", "door_seed", "door_chart",
 		"lift", "order", "flavour_stas", "flavour_tima", "flavour_master", "strength_low", "strength_mid",
@@ -136,6 +138,13 @@ func _check_lines(data: Dictionary, digest: PackedStringArray) -> void:
 	if jars.size() != 6 or ids.size() != 6 or not ids.has(Lounge.LEGEND):
 		problems.append("jars: %d (%d ids), want six and the %s legend" % [jars.size(), ids.size(), Lounge.LEGEND])
 	digest.append("%d lines, %d jars" % [n, jars.size()])
+	# PR 3 (2026-12-11): the night's people speak with their own Codex portrait, never the
+	# initial-on-a-disc fallback or another caller's face file.
+	for who: String in FACES:
+		if not Portraits.has_face(who):
+			problems.append("faces: %s speaks in the night but has no portrait" % who)
+		elif Portraits.key(who) != who.to_lower():
+			problems.append("faces: %s resolves to '%s.png'" % [who, Portraits.key(who)])
 
 
 func _line_ok(group: String, l: Array, banned: Array) -> void:
@@ -272,6 +281,10 @@ func _check_game(jars: Array, digest: PackedStringArray) -> void:
 	digest.append("perfect %s strong" % "+".join(best5))
 
 
+func hx_room() -> float:
+	return Lounge.ROOM.x * 0.5
+
+
 func _check_meshes(digest: PackedStringArray) -> void:
 	var mesh := Lounge.room_mesh()
 	if mesh.get_surface_count() != 1:
@@ -308,7 +321,43 @@ func _check_meshes(digest: PackedStringArray) -> void:
 	# Big enough to tap on the phone (F 2026-11-11): the answers a thumb high, full width; the jars.
 	if Lounge.CHOICE_BTN.y < 52.0 or Lounge.CHOICE_BTN.x < 260.0 or Lounge.JAR_BTN.y < 48.0:
 		problems.append("buttons: answers %s, jars %s (52 pt high and 260 wide; jars 48 high)" % [Lounge.CHOICE_BTN, Lounge.JAR_BTN])
-	digest.append("lounge %d tris, lobby and lift" % tris)
+	# Bitok po 200's props (F 2026-12-11): every fan stands on the room's floor, clear of the
+	# banquettes and armchair rings, and pushes a puff in front of it at head height along its
+	# yaw, nothing behind it or up under the ceiling.
+	for f: Array in Lounge.FANS:
+		var at: Vector3 = f[0]
+		var dir := Vector3(sin(float(f[1])), 0.0, cos(float(f[1])))
+		if absf(at.x) > hx_room() - 0.4 or absf(at.z) > Lounge.ROOM.y * 0.5 - 0.4:
+			problems.append("fan %s off the room's floor" % at)
+		for b: Vector3 in [Lounge.OURS, Vector3(-5.0, 0, -3.9), Vector3(0.6, 0, -3.9), Vector3(5.4, 0, -3.9),
+				Vector3(4.6, 0, 1.4), Vector3(5.6, 0, 4.4), Vector3(1.6, 0, 4.4)]:
+			if Vector2(at.x, at.z).distance_to(Vector2(b.x, b.z)) < 1.8:
+				problems.append("fan %s within 1.8 m of the table at %s" % [at, b])
+		var front := Lounge.fan_push(at + dir * 1.0 + Vector3(0, Lounge.FAN_H, 0))
+		if front.dot(dir) <= 0.0 or Lounge.fan_push(at - dir * 1.0 + Vector3(0, Lounge.FAN_H, 0)).dot(dir) > 0.0 \
+				or Lounge.fan_push(at + dir * 1.0 + Vector3(0, Lounge.WALL_H, 0)) != Vector3.ZERO:
+			problems.append("fan %s: push in front %s, behind or under the ceiling not zero" % [at, front])
+	# Stas's phone and compass patch: one surface; the patch on his left sleeve (+X), at the arm.
+	var bm := Shisha.badge_mesh()
+	var bv := bm.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var on_arm := 0
+	for v in bv:
+		if v.x > 0.34 and v.x < 0.38 and v.y > 1.2 and v.y < 1.37:
+			on_arm += 1
+	if bm.get_surface_count() != 1 or on_arm < 8:
+		problems.append("Stas's badge mesh: %d surfaces, %d vertices on the left sleeve" % [bm.get_surface_count(), on_arm])
+	# The fans' cost a frame at peak smoke: every one of the 180 puffs in the room, timed.
+	var pts := PackedVector3Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in Lounge.PUFFS:
+		pts.append(Vector3(rng.randf_range(-8, 8), rng.randf_range(0.5, 3.5), rng.randf_range(-5, 5)))
+	var t0 := Time.get_ticks_usec()
+	for rep in 20:
+		for q in pts:
+			Lounge.fan_push(q)
+	var us := float(Time.get_ticks_usec() - t0) / 20.0
+	digest.append("lounge %d tris, lobby and lift, %d fans (%.0f µs for %d puffs)" % [tris, Lounge.FANS.size(), us, Lounge.PUFFS])
 
 
 ## The arrival played on a clock (F 2026-11-11, the door quiz 2026-12-11): from the kerb into the

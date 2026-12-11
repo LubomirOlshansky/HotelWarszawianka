@@ -58,6 +58,21 @@
         "Stas",
         "Ta fura na Browarach? Wynajęta. Ale zdjęcia są moje.",
         "That car at Browary? Rented. But the photos are mine."
+      ],
+      [
+        "Stas",
+        "Patch prawdziwy, brat. Z Wólki, ale prawdziwy.",
+        "The patch is real, bro. From Wólka, but real."
+      ],
+      [
+        "Stas",
+        "Kurtka KAMIEŃ WYSPA. To inwestycja, nie wydatek.",
+        "A KAMIEŃ WYSPA jacket. An investment, not an expense."
+      ],
+      [
+        "Stas",
+        "Kompas na rękawie. Żeby zawsze wiedzieć, gdzie księżyc.",
+        "A compass on the sleeve. So I always know where the moon is."
       ]
     ],
     "arrive": [
@@ -224,6 +239,11 @@
         "Artur",
         "...Wchodźcie, chłopaki. Winda po lewej.",
         "...Come in, lads. The lift's on the left."
+      ],
+      [
+        "Artur",
+        "Dobra, wchodźcie. Za patch. Kompas się zgadza.",
+        "Fine, go in. For the patch. The compass checks out."
       ]
     ],
     "door_bitok": [
@@ -636,6 +656,10 @@
       [
         "Prawilne pytania. Prawilne odpowiedzi. Prawilny wieczór.",
         "Right questions. Right answers. Right evening."
+      ],
+      [
+        "KAMIEŃ WYSPA na rękawie to jeszcze nie stolik.",
+        "KAMIEŃ WYSPA on the sleeve is not a table yet."
       ]
     ],
     "Recepcja": [
@@ -722,6 +746,10 @@
       [
         "Nie jestem na minusie. Jestem na holdzie.",
         "I'm not down. I'm holding."
+      ],
+      [
+        "Nie dotykaj patcha. On ma swoją energię.",
+        "Don't touch the patch. It has its own energy."
       ]
     ],
     "Tima": [
@@ -746,6 +774,10 @@
       [
         "Jestem otwarta na współpracę z markami. Nie z wami.",
         "I'm open to brand collabs. Not with you."
+      ],
+      [
+        "Patch oryginał? Ring light łapie go jak podróbkę.",
+        "Is the patch real? The ring light catches it like a fake."
       ]
     ]
   },
