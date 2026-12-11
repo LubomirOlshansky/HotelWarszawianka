@@ -10,6 +10,10 @@ const MAX_MARKS := 1600
 ## Metres between two marks of one wheel: the city's, and along the path (the quad's length).
 const STEP := 0.45
 const STEP_ALONG := 0.70
+## Snow (car.gd `snow`, F 2026-12-11): on a road this snowy the wheels leave a trail wherever the car
+## rolls faster than TRAIL_V m/s, not only in a slide, laid along the path (the same ring: ~560 m).
+const SNOW_TRAIL := 0.3
+const TRAIL_V := 2.0
 
 var car: CharacterBody3D
 var ground_height: Callable
@@ -42,12 +46,15 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var sliding: bool = car.slip > 3.0 or (car.brakes_on and car.forward_speed > 8.0)
-	if not sliding:
+	var trail := float(car.get("snow") if "snow" in car else 0.0) > SNOW_TRAIL \
+			and Vector2(car.vel.x, car.vel.z).length() > TRAIL_V and not bool(car.get("in_water"))
+	if not sliding and not trail:
 		_last = [Vector3.INF, Vector3.INF]
 		return
 	var heading := Basis(Vector3.UP, car.rotation.y)
 	var gap := STEP
-	if along_velocity and Vector2(car.vel.x, car.vel.z).length() > 0.5:
+	var along := along_velocity or trail
+	if along and Vector2(car.vel.x, car.vel.z).length() > 0.5:
 		heading = Basis(Vector3.UP, atan2(-car.vel.x, -car.vel.z))
 		gap = STEP_ALONG
 	for w in 2:
@@ -56,7 +63,7 @@ func _process(_dt: float) -> void:
 			continue
 		# Along the path the marks are laid exactly a quad apart from the last one, so they abut
 		# whatever the frame's distance (the city's keep the wheel's own point).
-		if along_velocity and _last[w] != Vector3.INF and p.distance_to(_last[w]) < gap * 2.0:
+		if along and _last[w] != Vector3.INF and p.distance_to(_last[w]) < gap * 2.0:
 			p = _last[w] + (p - _last[w]).normalized() * gap
 		p.y = ground_height.call(p.x, p.z) + 0.02
 		multimesh.set_instance_transform(_next, Transform3D(heading, p))

@@ -407,6 +407,14 @@ func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 	if said < 3:
 		problems.append("timer: %d lines said with the car by the scene (want 3+)" % said)
 	digest.append("timer: first at %.0f s, lived %.0f s, next %.0f s later, %d lines said" % [first_at, life, gap, said])
+	# Snow (F 2026-12-11: "cars should crash more often"): the next scene comes sooner, never later.
+	cs.snow = 1.0
+	for i in 50:
+		var w := cs.next_gap()
+		if w > CrashScenes.GAP.y * (1.0 - CrashScenes.SNOW_SOONER) + 0.01 or w < CrashScenes.GAP.x * (1.0 - CrashScenes.SNOW_SOONER) - 0.01:
+			problems.append("timer: on snow the next scene waits %.0f s (want %.0f-%.0f)" % [w, CrashScenes.GAP.x * 0.5, CrashScenes.GAP.y * 0.5])
+			break
+	cs.snow = 0.0
 	cs.clear()
 	cs.queue_free()
 	traffic.queue_free()

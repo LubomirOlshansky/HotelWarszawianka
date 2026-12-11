@@ -65,6 +65,10 @@ var state := CLEAR
 var mode := M_CLEAR
 var amount := 0.0
 var wet := 0.0
+## 0..1, how snowy the roads are (F 2026-12-11, the driving rethink): main.gd hands it to the car
+## (grip, the tail swing), skids.gd's trail, traffic.gd and crash_scenes.gd. Set by --snow-road=X or
+## the DEV row "Śnieg na drodze" (session only) until the snow look sets it with its cover.
+var snow := 0.0
 ## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
 var shader_wetness := 0.0
 ## Quality: how many streaks (1 = all).
@@ -106,6 +110,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	snow = maxf(float(flags.get("snow_road")), 0.0)
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:

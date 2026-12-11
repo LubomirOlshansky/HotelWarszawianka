@@ -17,7 +17,11 @@ extends SceneTree
 ##  - the DEV „Strojenie jazdy" presets (feel_tune.gd, the driving feel rethink PR 1): step 0 is
 ##    today's car exactly; each speed step hits its 0-50 and 0-100 within TUNE_TOL; the new steering
 ##    turns the hatch on the default slider in TURN_50 m at 50 km/h and TURN_100 m at 100; the new
-##    nitro gains NITRO_GAIN km/h over no nitro in its burn from 60 km/h.
+##    nitro gains NITRO_GAIN km/h over no nitro in its burn from 60 km/h;
+##  - snow (car.gd `snow`, F 2026-12-11 "As planned"): less grip and brake than rain, the wheels spin
+##    only from a stop (the pull is dry's from SPIN_V), a lift-off in a turn swings the tail and it is
+##    caught within SWING_CAUGHT s, held longer on the brake, never on steady gas, in the drag or on
+##    the bike, and a dry road (snow 0) is today's car.
 ## The table it prints is the PR's numbers (0-50, 60-100, distance to 90 %, top).
 ##   godot --headless --path game --script res://tools/check_car_balance.gd
 
@@ -43,6 +47,10 @@ const CLASSES := {"hatch": [0, 2], "bolonez": [0, 2], "paszat": [1, 3], "mjata":
 		"gr86": [2, 3], "tt": [3, 4], "porsza": [3, 4], "bawarka": [3, 4], "mruczelago": [3, 4]}
 
 var _problems := 0
+
+
+## Snow: a lift-off's swing is below 10 % of its kick within this long (F: "caught in about a second").
+const SWING_CAUGHT := 1.0
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -124,8 +132,9 @@ func _init() -> void:
 		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
 	_tune_presets()
+	_snow()
 	if _problems == 0:
-		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro; DEV tuning presets)" % Upgrades.CARS.size())
+		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro; DEV tuning presets; snow)" % Upgrades.CARS.size())
 	quit(0 if _problems == 0 else 1)
 
 
@@ -215,3 +224,62 @@ class FakeKit:
 
 	func busy() -> bool:
 		return on
+
+
+## The snow's driving (car.gd `snow`, SNOW_*, SWING_*) on the stock hatch.
+func _snow() -> void:
+	var c := _car("hatch", 0)
+	var dry_g := c.road_grip()
+	var dry_b := c.road_brake(0.15)
+	c.wet = 1.0
+	var wet_g := c.road_grip()
+	var wet_b := c.road_brake(0.15)
+	c.wet = 0.0
+	c.snow = 1.0
+	_expect(is_equal_approx(dry_g, 1.0) and is_equal_approx(dry_b, 1.0), "snow: a dry road keeps all its grip and brakes")
+	_expect(c.road_grip() < wet_g and c.road_brake(0.15) < wet_b, "snow: less grip and brake than rain (%.2f / %.2f vs %.2f / %.2f)"
+			% [c.road_grip(), c.road_brake(0.15), wet_g, wet_b])
+	var stop := 1.0 / c.road_brake(0.15)
+	_expect(stop >= 1.2 and stop <= 1.45, "snow: the stop is %.2f x dry's (about a third longer)" % stop)
+	# The wheels spin from a stop; from SPIN_V the pull is dry's.
+	var dry := _car("hatch", 0)
+	var top := c.top_speed()
+	_expect(c._pull(0.5, top, 1.0, 0.1) < dry._pull(0.5, top, 1.0, 0.1), "snow: no wheelspin from a stop")
+	_expect(is_equal_approx(c._pull(Car.SPIN_V + 0.5, top, 1.0, 0.1), dry._pull(Car.SPIN_V + 0.5, top, 1.0, 0.1)),
+			"snow: the pull over SPIN_V is not dry's")
+	dry.free()
+	# A lift-off in a turn at 50 km/h swings the tail, caught within SWING_CAUGHT s.
+	var dt := 1.0 / 60.0
+	var v := 50.0 / 3.6
+	c.steer_now = 0.6
+	c._swing_step(1.0, v, 1.0, false, dt)
+	var kick := c._swing_step(1.0, v, 0.0, false, dt)
+	_expect(kick > 0.3 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.3-%.1f)" % [kick, Car.SWING_KICK])
+	var t := 0.0
+	while t < SWING_CAUGHT:
+		c._swing_step(1.0, v, 0.0, false, dt)
+		t += dt
+	_expect(absf(c.swing) < 0.1 * kick, "snow: the swing is %.2f rad/s after %.1f s off the gas (caught under 10 %%)" % [c.swing, SWING_CAUGHT])
+	# On the brake it stays out longer (a spin is the player's).
+	c.swing = 0.0
+	c._swing_step(1.0, v, 0.0, false, dt)
+	var stab := c._swing_step(1.0, v, 0.0, true, dt)
+	t = 0.0
+	while t < SWING_CAUGHT:
+		c._swing_step(1.0, v, 0.0, true, dt)
+		t += dt
+	_expect(stab > 0.3 and absf(c.swing) > 0.25 * stab, "snow: held on the brake the swing is %.2f of %.2f rad/s after %.1f s" % [c.swing, stab, SWING_CAUGHT])
+	# Steady gas through a corner: no swing; nor in the drag, on the bike, under SWING_V or on a dry road.
+	c.swing = 0.0
+	for i in 120:
+		c._swing_step(1.0, v, 1.0, false, dt)
+	_expect(c.swing == 0.0, "snow: steady gas through a corner swings the tail")
+	for k in 4:
+		c.swing = 0.0
+		c._swing_step(1.0, v, 1.0, false, dt)
+		c.drag_fade = 0.6 if k == 0 else -1.0
+		c.model = "bike" if k == 1 else "hatch"
+		c.snow = 0.0 if k == 3 else 1.0
+		var low := Car.SWING_V - 1.0 if k == 2 else v
+		_expect(c._swing_step(1.0, low, 0.0, true, dt) == 0.0, "snow: a swing %s" % ["in the drag", "on the bike", "under SWING_V", "on a dry road"][k])
+	c.free()
