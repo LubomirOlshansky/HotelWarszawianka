@@ -52,7 +52,6 @@ dzielnica19.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 filharmonia.md
 flisac.md
