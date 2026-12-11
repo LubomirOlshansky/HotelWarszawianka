@@ -407,6 +407,9 @@ var ride_answer := -1
 var ride_stars := -1.0
 var ignore_app := false
 var parody_log := false
+## --front-study[=v0|v1]: build the generic shop-front study on Marszałkowska, that variant (v1 by
+## default; front_study.gd, places.gd).
+var front_study := ""
 ## --gps-in=S: the first GPS moment of the app-taxis in traffic from S seconds in (screenshots).
 var gps_in := -1.0
 var no_parodies := false
@@ -905,6 +908,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ignore_app = true
 		elif arg == "--parody-log":
 			parody_log = true
+		elif arg == "--front-study" or arg.begins_with("--front-study="):
+			front_study = arg.trim_prefix("--front-study").trim_prefix("=") if "=" in arg else "v1"
 		elif arg.begins_with("--gps-in="):
 			gps_in = maxf(0.0, float(arg.trim_prefix("--gps-in=")))
 		# --- end loop 2d-1 ---

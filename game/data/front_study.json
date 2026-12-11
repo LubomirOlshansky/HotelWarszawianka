@@ -1,0 +1,305 @@
+{
+ "_about": "Fronts study (living-city phase 2, F 2026-12-11): five spots on Marszałkowska, one front per row: style (front_kit.gd STYLES), the wall from a to b (map x, z), its outward normal n, and what the spot allows (fit: room = m of pavement beyond the 2 m walking strip, arcade, corner -1/1 at the a/b end, terrace depth, flush). Each row says which study variant shows it (v0: the first try, slabs on the wall; v1: fronts that follow the host's ground floor). Built only with --front-study=VARIANT (front_study.gd). Spots from tools/front_slots.py.",
+ "fronts": [
+  {
+   "spot": "A_plain_row",
+   "style": "piekarnia",
+   "a": [
+    -431.0,
+    1481.38
+   ],
+   "b": [
+    -428.08,
+    1489.55
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4
+   },
+   "v": [
+    "v0"
+   ]
+  },
+  {
+   "spot": "A_plain_row",
+   "style": "kwiaty",
+   "a": [
+    -427.88,
+    1490.1
+   ],
+   "b": [
+    -424.95,
+    1498.27
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4
+   },
+   "v": [
+    "v0"
+   ]
+  },
+  {
+   "spot": "A_plain_row",
+   "style": "apteka",
+   "a": [
+    -424.75,
+    1498.83
+   ],
+   "b": [
+    -421.83,
+    1507.0
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4
+   },
+   "v": [
+    "v0"
+   ]
+  },
+  {
+   "spot": "A_plain_row",
+   "style": "sklep",
+   "a": [
+    -421.62,
+    1507.55
+   ],
+   "b": [
+    -418.7,
+    1515.72
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4
+   },
+   "v": [
+    "v0"
+   ]
+  },
+  {
+   "spot": "B_corner_wilcza",
+   "style": "kwiaty",
+   "a": [
+    -594.02,
+    1036.27
+   ],
+   "b": [
+    -597.08,
+    1028.22
+   ],
+   "n": [
+    -0.935,
+    0.355
+   ],
+   "fit": {
+    "room": 10.4,
+    "corner": 1
+   },
+   "v": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "spot": "B_corner_wilcza",
+   "style": "sklep",
+   "a": [
+    -596.67,
+    1027.72
+   ],
+   "b": [
+    -588.66,
+    1025.02
+   ],
+   "n": [
+    -0.3194201752935135,
+    -0.9476131867040798
+   ],
+   "fit": {
+    "room": 3.0,
+    "corner": -1
+   },
+   "v": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "spot": "C_terrace",
+   "style": "kawiarnia",
+   "a": [
+    -590.15,
+    1045.61
+   ],
+   "b": [
+    -587.0,
+    1054.05
+   ],
+   "n": [
+    -0.937,
+    0.35
+   ],
+   "fit": {
+    "room": 11.4,
+    "terrace": 4.2
+   },
+   "v": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "spot": "D_mdm_dressed",
+   "style": "piekarnia",
+   "a": [
+    -479.8,
+    1250.2
+   ],
+   "b": [
+    -476.99,
+    1257.15
+   ],
+   "n": [
+    -0.937,
+    0.35
+   ],
+   "fit": {
+    "room": 1.6,
+    "dress": true,
+    "inset": 2.3
+   },
+   "v": [
+    "v1"
+   ]
+  },
+  {
+   "spot": "E_no_room",
+   "style": "piekarnia",
+   "a": [
+    -502.98,
+    1550.32
+   ],
+   "b": [
+    -495.18,
+    1550.66
+   ],
+   "n": [
+    -0.045,
+    0.999
+   ],
+   "fit": {
+    "room": 0.0,
+    "flush": true
+   },
+   "v": [
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "spot": "A2_arcade_dressed",
+   "style": "piekarnia",
+   "a": [
+    -431.0,
+    1481.38
+   ],
+   "b": [
+    -428.08,
+    1489.55
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4,
+    "piers": true
+   },
+   "v": [
+    "v1"
+   ]
+  },
+  {
+   "spot": "A2_arcade_dressed",
+   "style": "kwiaty",
+   "a": [
+    -427.88,
+    1490.1
+   ],
+   "b": [
+    -424.95,
+    1498.27
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4,
+    "piers": true
+   },
+   "v": [
+    "v1"
+   ]
+  },
+  {
+   "spot": "A2_arcade_dressed",
+   "style": "apteka",
+   "a": [
+    -424.75,
+    1498.83
+   ],
+   "b": [
+    -421.83,
+    1507.0
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4,
+    "piers": true
+   },
+   "v": [
+    "v1"
+   ]
+  },
+  {
+   "spot": "A2_arcade_dressed",
+   "style": "sklep",
+   "a": [
+    -421.62,
+    1507.55
+   ],
+   "b": [
+    -418.7,
+    1515.72
+   ],
+   "n": [
+    -0.941,
+    0.337
+   ],
+   "fit": {
+    "room": 2.4,
+    "piers": true
+   },
+   "v": [
+    "v1"
+   ]
+  }
+ ]
+}

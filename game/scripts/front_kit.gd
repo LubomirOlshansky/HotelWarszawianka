@@ -1,0 +1,246 @@
+extends RefCounted
+## The generic shop-front library, v0 (living-city phase 2, the fronts study; F 2026-12-11:
+## "generic fronts ... work out a few different ones and understand how they integrate into the
+## buildings, in different corners and places, whether there is room, a front or something more,
+## a terrace"). One front is a set of elements in the street-prop mesh (Models.material(), the
+## actors' shader: lit glass and signs glow at night), built on a wall frame:
+##
+##   xf: origin on the wall face at ground level in the middle of the front, basis.x along the
+##   wall, basis.y up, basis.z out of the wall towards the street.
+##
+## Elements: the surround (posts, plinth, transom), the glazing (lit at night, an interior shade
+## band behind), the door, the fascia board with its word in the pixel font, the awning (striped
+## canvas and valance), the blade sign (projecting, for corners and the pharmacy cross), the
+## display outside (flower buckets, bread board, newspaper rack) and the café terrace (tables,
+## chairs, parasols, a low planter rail). A STYLE picks colours, word and which elements it wants;
+## `night`: "open" (the glass and the word glow when the city's lights are on: the café, the
+## 24-hour pharmacy, the corner shop) or "closed" (the bakery and the florist: the glass and word
+## take the street's light like the wall, with one small night light at the back).
+## the situation (front_study.gd and later the wall-slot bake) says what the spot has room for:
+## `room` (m of pavement the front may use, beyond the walking strip), `arcade` (under a soffit:
+## no awning), `corner` (a blade sign at the corner end), `terrace` (m of seating depth).
+## Nothing here is solid: the terrace stays on the pavement, and the walking strip is left free by
+## the caller.
+
+const Props := preload("res://scripts/props.gd")
+const Models := preload("res://scripts/models.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+
+const FIXED := Models.FIXED
+const LIT_WINDOW := Models.LIT_WINDOW
+const LIT_SIGN := Models.LIT_SIGN
+
+## The ground-floor band every front uses (m): glazing to GLASS_TOP, the fascia over it.
+const GLASS_TOP := 3.0
+const FASCIA_Y := 3.08
+const FASCIA_H := 0.72
+## How far each element may stand out of the wall (m): the flush parts, the awning, the blade.
+const FLUSH := 0.16
+const AWNING_OUT := 1.3
+const BLADE_OUT := 0.9
+
+## The generic styles (shops the map knows by type but with no chain). Polish word on the fascia;
+## the English gloss is for the sheet only (warsaw-tone: signs are Polish only, UPPERCASE).
+const STYLES := {
+	"piekarnia": {"word": "PIEKARNIA", "en": "bakery", "frame": "#5a3b26", "fascia": "#f2e3c4", "ink": "#7a3f1d",
+			"glass": "#f3d39a", "awning": ["#8a2f24", "#f1e4cc"], "display": "bread", "night": "closed"},
+	"kwiaty": {"word": "KWIATY", "en": "flowers", "frame": "#2f4a33", "fascia": "#2f4a33", "ink": "#f6f1e3",
+			"glass": "#e9efd8", "awning": ["#3f6a45", "#efe9d6"], "display": "flowers", "night": "closed"},
+	"apteka": {"word": "APTEKA", "en": "pharmacy", "frame": "#e9ece8", "fascia": "#f7f8f5", "ink": "#1f7a4a",
+			"glass": "#e6f2ee", "awning": [], "display": "", "blade": "cross", "night": "open"},
+	"kawiarnia": {"word": "KAWIARNIA", "en": "café", "frame": "#22262b", "fascia": "#22262b", "ink": "#f0c76a",
+			"glass": "#f0cf96", "awning": ["#24324a", "#e9e2cf"], "display": "board", "terrace": true, "night": "open"},
+	"sklep": {"word": "SKLEP", "en": "shop", "frame": "#3a3d42", "fascia": "#d9d4c7", "ink": "#2b2e33",
+			"glass": "#c9d3d9", "awning": ["#6b6f75", "#dcd8cc"], "display": "news", "night": "open"},
+}
+
+
+## One front of `style` (a STYLES key), `w` metres wide, on the wall frame `xf`, given what the spot
+## allows (`fit`: room, arcade, corner (-1 left end, 1 right end, 0 none), terrace depth, flush).
+## Returns the elements it built, for the study sheet.
+static func add_front(st: SurfaceTool, xf: Transform3D, style: String, w: float, fit: Dictionary) -> Array[String]:
+	var s: Dictionary = STYLES[style]
+	var frame := Color(s["frame"])
+	var glass := Color(s["glass"])
+	var room := float(fit.get("room", 0.0))
+	var flush := bool(fit.get("flush", false))
+	var arcade := bool(fit.get("arcade", false))
+	var corner := int(fit.get("corner", 0))
+	# `dress`: the host already has its shop glazing (a modelled ground floor): only the sign and what
+	# hangs or stands outside. `piers`: an arcade's piers, so the signs hang as blades from them and
+	# nothing covers the arches.
+	var open := str(s.get("night", "open")) == "open"
+	var glass_part := LIT_WINDOW if open else FIXED
+	var sign_part := LIT_SIGN if open else FIXED
+	var dress := bool(fit.get("dress", false))
+	var piers := bool(fit.get("piers", false))
+	var built: Array[String] = []
+	var door_u := (w * 0.5 - 0.9) * (-1.0 if corner > 0 else 1.0) if w > 3.6 else 0.0
+	if not dress and not piers:
+		_surround(st, xf, w, frame)
+		_glazing(st, xf, -w * 0.5 + 0.22, w * 0.5 - 0.22, door_u, glass, frame, glass_part)
+		_door(st, xf, door_u, frame, glass, glass_part)
+		if not open:
+			_b(st, xf, Vector3(-door_u * 0.5, 2.3, 0.025), Vector3(0.5, 0.25, 0.02), Color("#ffe2a8"), LIT_WINDOW)
+		built.append_array(["surround", "glazing", "door"])
+	if piers:
+		for u in [-w * 0.5, w * 0.5]:
+			_blade(st, xf, u, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+		built.append("pier blades")
+		arcade = true
+		corner = 0
+	else:
+		_fascia(st, xf, w, Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+		built.append("fascia")
+	var awning: Array = s["awning"]
+	if not awning.is_empty() and not arcade and not flush and room >= AWNING_OUT:
+		_awning(st, xf, w, Color(awning[0]), Color(awning[1]))
+		built.append("awning")
+	if (s.has("blade") or corner != 0) and not piers:
+		var bu := (w * 0.5 - 0.35) * (1.0 if corner >= 0 else -1.0)
+		if not flush and room >= BLADE_OUT:
+			_blade(st, xf, bu, str(s.get("blade", "word")), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+			built.append("blade")
+	var disp := str(s["display"])
+	if disp != "" and not flush and room >= 1.0:
+		_display(st, xf, -door_u * 0.6 if door_u != 0.0 else w * 0.3, disp)
+		built.append("display:" + disp)
+	var depth := float(fit.get("terrace", 0.0))
+	if bool(s.get("terrace", false)) and depth >= 2.4 and not flush:
+		_terrace(st, xf, w, minf(depth, 4.2), frame, Color(awning[0]) if not awning.is_empty() else frame)
+		built.append("terrace %.1f m" % minf(depth, 4.2))
+	return built
+
+
+static func _b(st: SurfaceTool, xf: Transform3D, c: Vector3, size: Vector3, col: Color, part := FIXED) -> void:
+	Props._xbox(st, xf, c, size, col, part)
+
+
+## Posts at both ends, the plinth, the transom under the fascia.
+static func _surround(st: SurfaceTool, xf: Transform3D, w: float, frame: Color) -> void:
+	for u in [-w * 0.5 + 0.11, w * 0.5 - 0.11]:
+		_b(st, xf, Vector3(u, GLASS_TOP * 0.5, 0.08), Vector3(0.22, GLASS_TOP, 0.16), frame)
+	_b(st, xf, Vector3(0, 0.16, 0.08), Vector3(w, 0.32, 0.16), frame.darkened(0.25))
+	_b(st, xf, Vector3(0, GLASS_TOP + 0.03, 0.08), Vector3(w, 0.12, 0.16), frame)
+
+
+## The glazing from u0 to u1 minus the door bay: lit panes over a dark sill band, mullions every
+## ~1.6 m, an interior shade band (shelves, counter) seen through the glass.
+static func _glazing(st: SurfaceTool, xf: Transform3D, u0: float, u1: float, door_u: float, glass: Color, frame: Color,
+		part := LIT_WINDOW) -> void:
+	var spans: Array = []
+	if door_u == 0.0 and u1 - u0 < 3.6:
+		spans = [[u0, u1]]
+	else:
+		spans = [[u0, door_u - 0.62], [door_u + 0.62, u1]]
+	for sp: Array in spans:
+		var a: float = sp[0]
+		var b: float = sp[1]
+		if b - a < 0.4:
+			continue
+		_b(st, xf, Vector3((a + b) * 0.5, 1.72, 0.03), Vector3(b - a, 2.5, 0.04), glass, part)
+		_b(st, xf, Vector3((a + b) * 0.5, 1.05, 0.055), Vector3(b - a, 0.18, 0.02), glass.darkened(0.45))
+		var n := maxi(1, roundi((b - a) / 1.6))
+		for k in range(1, n):
+			var u := a + (b - a) * k / n
+			_b(st, xf, Vector3(u, 1.72, 0.07), Vector3(0.07, 2.5, 0.06), frame)
+		_b(st, xf, Vector3((a + b) * 0.5, 0.44, 0.07), Vector3(b - a, 0.08, 0.1), frame)
+
+
+## A glass door 1.1 m wide at u, a handle bar, a step.
+static func _door(st: SurfaceTool, xf: Transform3D, u: float, frame: Color, glass: Color, part := LIT_WINDOW) -> void:
+	_b(st, xf, Vector3(u, 1.3, 0.04), Vector3(1.1, 2.6, 0.05), glass.darkened(0.25), part)
+	for e in [-0.58, 0.58]:
+		_b(st, xf, Vector3(u + e, 1.3, 0.08), Vector3(0.08, 2.6, 0.08), frame)
+	_b(st, xf, Vector3(u, 2.62, 0.08), Vector3(1.24, 0.08, 0.08), frame)
+	_b(st, xf, Vector3(u + 0.35, 1.15, 0.1), Vector3(0.04, 0.6, 0.04), Color("#c8c8c4"))
+	_b(st, xf, Vector3(u, 0.05, 0.28), Vector3(1.4, 0.1, 0.5), Color("#9d9a92"))
+
+
+## The fascia board over the glazing and its word, as big as fits (pixel-font letters, lit).
+static func _fascia(st: SurfaceTool, xf: Transform3D, w: float, col: Color, ink: Color, word: String, part := LIT_SIGN) -> void:
+	_b(st, xf, Vector3(0, FASCIA_Y + FASCIA_H * 0.5, 0.09), Vector3(w, FASCIA_H, 0.14), col)
+	var px := minf(FASCIA_H * 0.62 / 7.0, (w - 0.6) / float(PixelFont.width(word)))
+	var tw := PixelFont.width(word) * px
+	var top := FASCIA_Y + FASCIA_H * 0.5 + 3.5 * px + PixelFont.BODY * px
+	var origin := xf * Vector3(-tw * 0.5, top, 0.17)
+	PixelFont.add_quads(st, word, origin, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, part)
+
+
+## A sloped striped awning over the glazing, AWNING_OUT deep, with a valance.
+static func _awning(st: SurfaceTool, xf: Transform3D, w: float, c1: Color, c2: Color) -> void:
+	var n := maxi(2, roundi(w / 0.55))
+	var sw := w / n
+	var basis := xf.basis.orthonormalized()
+	var tilt := Basis(basis.x, deg_to_rad(28.0)) * basis
+	for k in n:
+		var u := -w * 0.5 + sw * (k + 0.5)
+		var col := c1 if k % 2 == 0 else c2
+		var c := xf * Vector3(u, FASCIA_Y - 0.28, AWNING_OUT * 0.5 + 0.08)
+		Props.obox(st, c, tilt, Vector3(sw, 0.04, AWNING_OUT * 1.08), col)
+		_b(st, xf, Vector3(u, FASCIA_Y - 0.72, AWNING_OUT + 0.06), Vector3(sw, 0.26, 0.03), col)
+
+
+## A blade sign standing out of the wall at u: a board with the word or the pharmacy cross.
+static func _blade(st: SurfaceTool, xf: Transform3D, u: float, kind: String, col: Color, ink: Color, word: String,
+		part := LIT_SIGN) -> void:
+	_b(st, xf, Vector3(u, 3.55, BLADE_OUT * 0.5), Vector3(0.06, 0.06, BLADE_OUT), Color("#2d2f33"))
+	var c := Vector3(u, 3.0, BLADE_OUT * 0.55)
+	if kind == "cross":
+		_b(st, xf, c, Vector3(0.1, 0.78, 0.78), col)
+		_b(st, xf, c, Vector3(0.14, 0.62, 0.2), ink, part)
+		_b(st, xf, c, Vector3(0.14, 0.2, 0.62), ink, part)
+		return
+	_b(st, xf, c, Vector3(0.1, 0.7, 0.82), col)
+	var short := word.substr(0, 1)
+	_b(st, xf, c, Vector3(0.14, 0.42, 0.42), ink, part)
+	PixelFont.add_quads(st, short, xf * (c + Vector3(0.08, 0.2, 0.12)), xf.basis.z.normalized(), -xf.basis.y.normalized(), 0.05, col, FIXED)
+
+
+## What stands outside the window at u, against the wall.
+static func _display(st: SurfaceTool, xf: Transform3D, u: float, kind: String) -> void:
+	match kind:
+		"flowers":
+			_b(st, xf, Vector3(u, 0.25, 0.45), Vector3(1.8, 0.5, 0.5), Color("#6d5a43"))
+			_b(st, xf, Vector3(u, 0.55, 0.3), Vector3(1.8, 0.1, 0.3), Color("#6d5a43"))
+			var cols := [Color("#d6455d"), Color("#f2c84b"), Color("#f4f0ea"), Color("#b05ac8"), Color("#e8743b")]
+			for k in 5:
+				var x := u - 0.72 + k * 0.36
+				_b(st, xf, Vector3(x, 0.66, 0.5), Vector3(0.26, 0.32, 0.26), Color("#3b4046"))
+				_b(st, xf, Vector3(x, 0.92, 0.5), Vector3(0.32, 0.26, 0.32), cols[k])
+				_b(st, xf, Vector3(x, 0.95, 0.28), Vector3(0.24, 0.32, 0.22), cols[(k + 2) % 5])
+		"bread":
+			_b(st, xf, Vector3(u, 0.5, 0.55), Vector3(0.6, 1.0, 0.06), Color("#1d1f22"))
+			for k in 3:
+				_b(st, xf, Vector3(u, 0.72 - k * 0.18, 0.585), Vector3(0.4 - k * 0.06, 0.04, 0.01), Color("#f2efe6"))
+			_b(st, xf, Vector3(u + 0.9, 0.42, 0.35), Vector3(0.7, 0.84, 0.4), Color("#a77a4c"))
+		"board":
+			_b(st, xf, Vector3(u, 0.45, 0.7), Vector3(0.56, 0.9, 0.08), Color("#1d1f22"))
+			for k in 3:
+				_b(st, xf, Vector3(u, 0.66 - k * 0.16, 0.745), Vector3(0.36 - k * 0.06, 0.035, 0.01), Color("#f2efe6"))
+		"news":
+			_b(st, xf, Vector3(u, 0.6, 0.3), Vector3(0.9, 1.2, 0.36), Color("#4a4f55"))
+			for k in 3:
+				_b(st, xf, Vector3(u, 0.4 + k * 0.32, 0.49), Vector3(0.8, 0.22, 0.02), [Color("#e9e4d8"), Color("#d84a3a"), Color("#3b6fb0")][k])
+
+
+## Café seating in front of the window: pairs of chairs at small tables, a parasol over each pair,
+## a low planter rail at the outer edge. `depth` metres out of the wall (the caller has already
+## kept the walking strip free).
+static func _terrace(st: SurfaceTool, xf: Transform3D, w: float, depth: float, frame: Color, cloth: Color) -> void:
+	var tables := maxi(1, floori((w - 0.6) / 2.2))
+	var v := minf(depth * 0.5 + 0.2, depth - 0.9)
+	for k in tables:
+		var u := -w * 0.5 + 0.3 + (w - 0.6) * (k + 0.5) / tables
+		_b(st, xf, Vector3(u, 0.72, v), Vector3(0.7, 0.04, 0.7), Color("#e8e4da"))
+		_b(st, xf, Vector3(u, 0.36, v), Vector3(0.06, 0.72, 0.06), frame)
+		for side in [-1.0, 1.0]:
+			_b(st, xf, Vector3(u + side * 0.6, 0.45, v), Vector3(0.42, 0.06, 0.42), frame)
+			_b(st, xf, Vector3(u + side * 0.8, 0.7, v), Vector3(0.05, 0.5, 0.42), frame)
+		if k % 2 == 0:
+			_b(st, xf, Vector3(u, 1.25, v), Vector3(0.05, 1.1, 0.05), Color("#d8d4cb"))
+			_b(st, xf, Vector3(u, 2.3, v), Vector3(2.2, 0.12, 2.2), cloth)
+			_b(st, xf, Vector3(u, 2.42, v), Vector3(1.2, 0.12, 1.2), cloth.lightened(0.1))
+	var edge := depth - 0.25
+	_b(st, xf, Vector3(0, 0.3, edge), Vector3(w - 0.4, 0.6, 0.4), Color("#5e6a52"))
+	_b(st, xf, Vector3(0, 0.72, edge), Vector3(w - 0.5, 0.26, 0.34), Color("#4f7a3c"))
