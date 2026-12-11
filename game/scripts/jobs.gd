@@ -1245,7 +1245,7 @@ func _begin_kebab(i: int, n: int) -> void:
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
 				if not zag.is_empty() and float(zag["pay"]) > 1.0 else ""],
 				"It cools on the way: the hotter, the bigger the tip.%s%s" % [extra, night]],
-				PackedStringArray(["GO!", "NOT NOW"]))
+				PackedStringArray(OFFER_BUTTONS))
 	print("kebab order %d: stand %d -> %s (%s), %d m by road%s" % [n, i, o["name"], o["customer"], roundi(o["road"]),
 			", across the river" if o["across"] else ""])
 	# The autopilot answers the craft kebab's card: it waits for the hand-carved one (--craft=plain: no).
@@ -1298,7 +1298,7 @@ func _count_down(left: int, craft: bool) -> void:
 	if craft:
 		hud.set_card_button(1, "ZWYKŁY · %d" % left, "PLAIN · %d" % left)
 	else:
-		hud.set_card_button(0, "JEDZIEMY! · %d" % left, "GO! · %d" % left)
+		hud.set_card_button(0, "BIORĘ · %d" % left, "TAKE · %d" % left)
 
 
 func _go() -> void:
@@ -1365,7 +1365,7 @@ func _deliver_tick(dt: float) -> void:
 		if not race.is_empty() and not flying and d > ARRIVE:
 			hint = race
 		status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat})
+				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())  # a race: the host waits
 	else:
 		_chat_t -= dt
 		if _chat_t <= 0.0 and not bubbles.is_talking(car):
@@ -1596,7 +1596,7 @@ func _begin_sloik(n: int) -> void:
 			["%s wraca od mamy z %d słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [
 			_order["customer"], JARS, _order["name"], _station["dest_pl"], roundi(_order["road"])],
 			"Back from home with %d of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % [JARS, _station["dest_en"]]],
-			PackedStringArray(["GO!", "NOT NOW"]), 0.0, false, SLOIK_COLOUR)
+			PackedStringArray(OFFER_BUTTONS), 0.0, false, SLOIK_COLOUR)
 	print("słoiki run %d: %s to %s, %d m by road" % [n, _order["customer"], _order["name"], roundi(_order["road"])])
 
 

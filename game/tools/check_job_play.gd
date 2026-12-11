@@ -1166,14 +1166,14 @@ func _s_c_order() -> void:
 		return
 	r.hud.buttons_set = 0
 	o = _ordr()
-	_ok(r.hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "C: the card's buttons GO! and NOT NOW")
+	_ok(r.hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "C: the card's buttons GO! and NOT NOW")
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9" and r.hud.button_words[1] == "NOT NOW", "C: the first frame reads 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9" and r.hud.button_words[1] == Activity.OFFER_BUTTONS[1], "C: the first frame reads 9")
 	_f(29)
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "C: half a second in reads 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "C: half a second in reads 9")
 	for sec in range(1, 9):
 		_f(60)
-		_ok(r.hud.button_words[0] == "JEDZIEMY! · %d" % (9 - sec) and r.hud.button_words_en[0] == "GO! · %d" % (9 - sec), "C: %d.5 s in reads %d (%s)" % [sec, 9 - sec, r.hud.button_words[0]])
+		_ok(r.hud.button_words[0] == "BIORĘ · %d" % (9 - sec) and r.hud.button_words_en[0] == "TAKE · %d" % (9 - sec), "C: %d.5 s in reads %d (%s)" % [sec, 9 - sec, r.hud.button_words[0]])
 	_rig()
 	q = r.q
 	_find(0, _plain_day(), "a plain order")
@@ -1798,7 +1798,7 @@ func _s_g_sloik() -> void:
 		var o := _ordr()
 		var dest_pl: String = st["dest_pl"]
 		_ok(int(q.job) == 2 and r.hud.card == "SŁOIKI · NIEDZIELNY WIECZÓR" and r.hud.card_en == "The słoiki run · Sunday evening" and r.hud.low \
-				and r.hud.card_is(q) and r.hud.accent == TEAL and r.hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "G: the run's card at %s" % st["name"])
+				and r.hud.card_is(q) and r.hud.accent == TEAL and r.hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "G: the run's card at %s" % st["name"])
 		_ok(r.hud.body == "%s wraca od mamy z 6 słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [o["customer"], o["name"], dest_pl, roundi(o["road"])] \
 				and r.hud.body_en == "Back from home with 6 of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % st["dest_en"], "G: the run's body")
 		var vi := _last_said("sloik_start:" + str(st["tag"]))
@@ -1811,7 +1811,7 @@ func _s_g_sloik() -> void:
 			_ok(at.x >= -2700.0 and at.y >= -2700.0 and at.x <= -1500.0 and at.y <= -1500.0 and float(o["road"]) >= 600.0 and float(o["road"]) <= 2000.0,
 					"G: a flat in the Muranów box 600 to 2000 m (%.0f)" % o["road"])
 		_f()
-		_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "G: the count-down")
+		_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "G: the count-down")
 		_f(534)
 		_ok(_stage() == 1, "G: still the order at 8.9 s")
 		_f(12)
@@ -1947,7 +1947,7 @@ func _s_i_hub() -> void:
 	r.hud.press(0)
 	_ok(r.hud.broadcast == b0 + 1 and _stage() == 1, "I: a press of somebody else's card reaches every listener, the order stays")
 	_f(5)
-	_ok(r.hud.button_words[0].begins_with("JEDZIEMY!"), "I: the count-down relabels the other's card (as it is today)")
+	_ok(r.hud.button_words[0].begins_with("BIORĘ · "), "I: the count-down relabels the other's card (as it is today)")
 	_f(540)
 	_ok(_stage() == 2 and r.hud.card == "INNA", "I: the order goes by itself at 9 s, the other's card still up")
 	_rig()
@@ -2520,6 +2520,7 @@ func _s_h_courier() -> void:
 	_f(60)
 	var behind: bool = float(c._player_left) <= float(c._rider_left)
 	_ok(r.hud.badge == ("1ST" if behind else "2ND"), "H3: the badge (%s)" % r.hud.badge)
+	_ok(r.hud.status_chase, "H3: the race's status is a chase (the radio host and Mirek's ad wait; Codex review of PR 6)")
 	if behind:
 		_ok(r.hud.status.begins_with("Pędzik: ") and r.hud.status.ends_with(" m za tobą") and r.hud.hint_en.begins_with("The courier is ") \
 				and r.hud.hint_en.ends_with(" m behind"), "H3: the race hint, ahead (%s)" % r.hud.status)
@@ -2895,13 +2896,13 @@ func _s_n_orders() -> void:
 	q.start_kebab(2)
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "N: the first order counts from 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "N: the first order counts from 9")
 	var said0: int = r.bubbles.said.size()
 	_turn_down()
 	q.start_kebab(3)
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "N: the second order counts down from 9 in its first frame")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "N: the second order counts down from 9 in its first frame")
 	_f(160)
 	_ok(r.bubbles.said.size() == said0 + 1 and r.bubbles.colours.back() == ORANGE, "N: the second order's line is said, 2.6 s after its card, in the stand's orange")
 	_rig()
@@ -3705,12 +3706,12 @@ func _s_n_sloik() -> void:
 	_ok(q.orders_started() == started0 + 1 and r.missions.closed > closed0 and r.missions._held() and r.hud.pills_hidden > pills0 and r.hud.challenges_hidden > chal0 \
 			and not bool(q._places_shown), "N: a run's card counts the order and claims the places as a kebab's does")
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "N: the run's count-down")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "N: the run's count-down")
 	_press(1)
 	q.start_sloik(0, _lone_station(0))
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "N: the next run's count-down starts from 9 again")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "N: the next run's count-down starts from 9 again")
 	# a station that carries its own district: the card says it in both languages
 	var made := _data.duplicate()
 	var pl: Array = (_data["pois"] as Array).duplicate()
@@ -4362,7 +4363,7 @@ func _s_k_auto() -> void:
 	_find_auto_plain()
 	_ok(not q.drive_player(), "K: false on the order")
 	await _af(1)
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 4", "K: the autopilot's order counts to 4")
+	_ok(r.hud.button_words[0] == "BIORĘ · 4", "K: the autopilot's order counts to 4")
 	await _af(233 - 1)
 	_ok(_stage() == 1, "K: still the order at 3.9 s")
 	await _af(10)

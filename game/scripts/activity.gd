@@ -1132,12 +1132,19 @@ func grounded() -> Array:
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
 func primary() -> bool:
-	return false
+	return _press_own(0)
 
 
 ## The K key (the pad's X): the second button of a card of its own, as `primary`.
 func secondary() -> bool:
-	return false
+	return _press_own(1)
+
+
+## The one answer (ADR-0037): M / K on this activity's own call or offer card press its BIORĘ / NIE TERAZ
+## (ODBIERZ / the no on a call) as a tap would, for every activity of the kit (Codex review of PR 6).
+## A card of the run stays the subclass's to key.
+func _press_own(index: int) -> bool:
+	return (phase == Phase.RING or phase == Phase.OFFER) and hud != null and hud.card_is(self) and hud.press_card(index)
 
 
 ## The activity drives the autopilot's car itself this frame (main.gd `_autopilot`, a test run):

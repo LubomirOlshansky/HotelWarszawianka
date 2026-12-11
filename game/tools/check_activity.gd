@@ -1270,6 +1270,15 @@ func _director() -> void:
 	a.keys = false
 	b.keys = false
 	c.keys = false
+	# The one answer (Codex review of PR 6): M and K answer any kit call or offer card of its own.
+	a.ring()
+	_expect(a.phase == Activity.Phase.RING and d.primary() and a.phase != Activity.Phase.RING, "M answers a kit activity's call (%s)" % a.phase)
+	_expect(a.phase == Activity.Phase.OFFER and hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS),
+			"the kit's offer card shows the one answer: %s" % [hud.button_words])
+	if a.phase == Activity.Phase.OFFER:
+		_expect(d.secondary() and a.idle(), "K says NIE TERAZ on a kit activity's offer")
+	if not a.idle():
+		a.finish()
 	# The ✕ (hud.abort_pressed) goes through the director to one activity (2026-11-15): with two runs
 	# up at once (a run started past the director: a meeting, a test flag), one press drops one, the
 	# first in the list that takes it; one under its own card that holds it is passed over; with one
@@ -1603,15 +1612,22 @@ func _offer_slot() -> void:
 	hud.press(1)
 	# One answer to every offer (the one offer model, F 2026-12-10): no activity of the kit gives its own
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
+	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
+	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	var kit_n := 0
 	for f: String in DirAccess.get_files_at("res://scripts"):
 		if not f.ends_with(".gd") or f == "tajny_klient.gd":
 			continue
-		var src := FileAccess.get_file_as_string("res://scripts/" + f)
-		if not src.begins_with('extends "res://scripts/activity.gd"'):
+		var scr: Script = load("res://scripts/" + f)
+		var base := scr
+		while base != null and base.resource_path != "res://scripts/activity.gd":
+			base = base.get_base_script()
+		if base == null or scr == base:
 			continue
-		for line: String in src.split("\n"):
-			_expect(not line.contains("\"buttons\":") or line.contains("OFFER_BUTTONS"),
-					"one answer: %s gives its own offer buttons (%s)" % [f, line.strip_edges().left(80)])
+		kit_n += 1
+		for line: String in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
+			_expect(not line.contains("\"buttons\":"), "one answer: %s gives its own offer buttons (%s)" % [f, line.strip_edges().left(80)])
+	_expect(kit_n >= 19, "one answer: the scan found %d activities of the kit" % kit_n)
 	# The arrow follows the run that is on (F 2026-12-10: the job said 68 m, the arrow led 1066 m away).
 	a.set_target(Vector2(-500.0, 900.0))
 	b.start()

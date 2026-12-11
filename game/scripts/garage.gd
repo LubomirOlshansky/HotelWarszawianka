@@ -180,7 +180,7 @@ func setup(_world: Node3D) -> void:
 	apply_car()
 	_refresh(true)
 	if dialogue != null and "garage_ad" in dialogue:
-		dialogue.garage_ad = func() -> bool: return not best_buy().is_empty()  # the host's ad for Mirek's
+		dialogue.garage_ad = can_buy  # the host's ad for Mirek's (a method: safe once the garage is freed)
 	print("garage: %s at %.0f, %.0f (%s); paint %s, %d owned%s" % [NAME[0], at.x, at.z, STREET,
 			current(), owned().size() + 1, ", told" if _shown else ", not told yet"])
 
@@ -292,6 +292,11 @@ func shop_state() -> Dictionary:
 		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
 			open.append(str(c["id"]))
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
+
+
+## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
+func can_buy() -> bool:
+	return not best_buy().is_empty()
 
 
 ## The garage's row in QUESTS and the pin CO TERAZ?'s garage suggestion puts (main.gd `_quest_entries`,

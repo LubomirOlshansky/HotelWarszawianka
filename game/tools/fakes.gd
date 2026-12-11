@@ -233,9 +233,12 @@ class Hud extends CanvasLayer:
 	## The status line's small pictures as they were last given (hud.gd `show_status`'s `icons`:
 	## the kebab's heat, the jars); {} when the line has none.
 	var icons := {}
+	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
+	var status_chase := false
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", _chase := false) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
 		icons = i
+		status_chase = chase
 		status = h
 		hint_en = he
 		count = c

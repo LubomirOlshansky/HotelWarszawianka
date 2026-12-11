@@ -493,6 +493,16 @@ func _check_mlask(problems: Array[String]) -> void:
 		problems.append("radio_host has %d garage ad lines (want 2+)" % ads.size())
 	var can_buy := [false]
 	d.garage_ad = func() -> bool: return can_buy[0]
+	t.stations = {"nocna_fm": 0, "mordor_fm": 3}
+	t.station = 3
+	can_buy[0] = true
+	t.said.clear()
+	for k in 60:
+		d._speak("radio_host")
+	if t.said.any(func(x: String) -> bool: return ads.has(x)):
+		problems.append("Mirek's ad on air on another station than KEBAB FM")
+	t.station = 0
+	can_buy[0] = false
 	t.said.clear()
 	for k in 60:
 		d._speak("radio_host")

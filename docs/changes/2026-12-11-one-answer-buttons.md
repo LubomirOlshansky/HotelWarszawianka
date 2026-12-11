@@ -7,3 +7,4 @@
 
 ## Roadmap
 - ticked: "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 6 of 6)
+- fixed (Codex review of PR 6): M/K (pad A/X) answer every kit call and offer card (activity.gd `_press_own`); the rescue offer had 3 buttons (now BIORĘ / NIE TERAZ, NIE TERAZ closes it); the last old labels (in-person quest card, phone WEŹ/POMIŃ, deliveries and Leżak GO!, the count-down) say the one answer; Mirek's ad only on KEBAB FM and never during Pędzik's courier race (the status is a chase); the ad's callable is a garage method; the source rule follows the inheritance chain (drift_event.gd)

@@ -41,6 +41,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -512,7 +513,7 @@ func _greet(i: int) -> void:
 			var later: Array = _later_words(d)
 			pl = "%s\n%s" % [pl, later[0]]
 			en = "%s\n%s" % [en, later[1]]
-		hud.show_side_card(title_pl, pl, PackedStringArray(["WCHODZĘ!|I'M IN!", "NIE TERAZ|NOT NOW"]),
+		hud.show_side_card(title_pl, pl, PackedStringArray(Activity.OFFER_BUTTONS),
 				d["colour"], title_en, en, false, str(who[1]))
 		_own()
 		_log("%s: %s walks up (%s)" % [d["id"], who[1], "open" if open else "closed, the clock jumps on yes"])
