@@ -23,7 +23,8 @@ tool for a baked map), every item tagged `pw` so a second run first takes out it
   is laid square across the straight just up the slip, as long as the slip is wide;
 - TREES: the young scanned trees (4-7 m) round the saucer and the gate towers read as toys next to
   the 13-30 m planes (F 2026-12-11, "these micro trees: make them full-size or don't"): every tree
-  under TREE_MIN in TREE_BOX is grown to TREE_TO, its two crown sizes scaled with it.
+  under TREE_MIN in TREE_BOX is grown to TREE_TO, its two crown sizes scaled with it, as far as
+  its crown stays CROWN_GAP clear of any carriageway or cycle path.
 Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
 """
 import json
@@ -34,7 +35,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "powisle_ground"
-VERSION = 3
+VERSION = 4
 TAG = "pw"
 SLAB = "#c4c3be"      # Street View's concrete slabs under the viaduct (lighter than the asphalt)
 ASPHALT = "#73767b"   # the cycle path's grey asphalt (Street View 2018, Kruczkowskiego by the saucer)
@@ -58,6 +59,7 @@ ZEBRA = ((424.36, 5.23), (426.94, 7.29))   # square across the straight (432.8,-
 TREE_BOX = (380.0, 510.0, -70.0, 95.0)   # x0, x1, z0, z1: the reel's frame and round it
 TREE_MIN = 9.0
 TREE_TO = 13.0
+CROWN_GAP = 0.5
 BIKES = [((418.0, -4.0), (0.0, -1.0)), ((418.3, -18.0), (0.0, -1.0)), ((424.4, 30.0), (-0.21, -0.98))]
 
 
@@ -110,14 +112,41 @@ def _square_zebra(out):
     hits[0]["p"] = [ZEBRA[0][0], ZEBRA[0][1], ZEBRA[1][0], ZEBRA[1][1]]
 
 
+def _seg_dist(px, pz, a, b, c, e):
+    dx, dz = c - a, e - b
+    ll = dx * dx + dz * dz or 1.0
+    u = max(0.0, min(1.0, ((px - a) * dx + (pz - b) * dz) / ll))
+    return math.hypot(px - a - u * dx, pz - b - u * dz)
+
+
+def _clear_of_lanes(out, x, z):
+    """Metres from (x, z) to the nearest carriageway or cycle path edge (inf when none near)."""
+    best = math.inf
+    for key in ("roads", "paths"):
+        for r in out.get(key, []):
+            if key == "paths" and r.get("k") != "cycle":
+                continue
+            q = r.get("p", [])
+            for j in range(0, len(q) - 3, 2):
+                if abs(q[j] - x) > 40.0 and abs(q[j + 2] - x) > 40.0:
+                    continue
+                best = min(best, _seg_dist(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]) - float(r.get("w", 3.0)) * 0.5)
+    return best
+
+
 def _grow_trees(out):
+    """Grows the young trees (crown sizes with them) as far as TREE_TO, but no crown past
+    CROWN_GAP short of a carriageway or cycle path (the audit: a grown crown over a lane)."""
     t = out.get("trees3d", [])
     x0, x1, z0, z1 = TREE_BOX
     grown = 0
     for i in range(0, len(t) - 5, 6):
         if x0 < t[i] < x1 and z0 < t[i + 1] < z1 and t[i + 2] < TREE_MIN:
-            k = TREE_TO / t[i + 2]
-            t[i + 2] = TREE_TO
+            room = _clear_of_lanes(out, t[i], t[i + 1]) - CROWN_GAP
+            k = min(TREE_TO / t[i + 2], room / max(t[i + 3], 0.1))
+            if k <= 1.0:
+                continue
+            t[i + 2] = round(t[i + 2] * k, 2)
             t[i + 3] = round(t[i + 3] * k, 2)
             t[i + 4] = round(t[i + 4] * k, 2)
             grown += 1
@@ -166,8 +195,11 @@ def check(out):
         return "the slip-road zebra is not square across the slip"
     t = out.get("trees3d", [])
     x0, x1, z0, z1 = TREE_BOX
-    if any(x0 < t[i] < x1 and z0 < t[i + 1] < z1 and t[i + 2] < TREE_MIN for i in range(0, len(t) - 5, 6)):
-        return "a young tree in the reel's frame is still a toy"
+    for i in range(0, len(t) - 5, 6):
+        if x0 < t[i] < x1 and z0 < t[i + 1] < z1 and t[i + 2] < TREE_TO - 0.01:
+            room = _clear_of_lanes(out, t[i], t[i + 1]) - CROWN_GAP
+            if t[i + 2] < TREE_MIN and room > t[i + 3] * 1.01:
+                return "a young tree in the reel's frame is still a toy"
     return None
 
 
