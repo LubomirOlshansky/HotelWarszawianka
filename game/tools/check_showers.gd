@@ -250,6 +250,23 @@ func _modes() -> void:
 	w.toggle()
 	if w.showers or w.state != Weather.RAIN:
 		problems.append("key O did not force the rain")
+	# Promo Mode's RAIN: an exact amount, WET with none falling, DRY, AUTO back to the setting's
+	# showers; the setting itself is never changed.
+	w.set_mode(Weather.M_CHANGEABLE)
+	for level: float in [0.6, 0.0]:
+		w.set_promo(level)
+		for i in 300:
+			w._frame(DT)
+		if absf(w.amount - level) > 1e-4 or w.wet < 1.0 or w.showers:
+			problems.append("Promo rain %.2f: amount %.2f, wet %.2f, showers %s" % [level, w.amount, w.wet, w.showers])
+	w.set_promo(Weather.PROMO_DRY)
+	for i in 1200:
+		w._frame(DT)
+	if w.amount > 0.0 or w.state != Weather.CLEAR:
+		problems.append("Promo DRY left it raining (%.2f)" % w.amount)
+	w.set_promo(-1.0)
+	if not w.showers or w.promo != -1.0 or s.weather != Weather.M_CHANGEABLE:
+		problems.append("Promo AUTO did not give Changeable's showers back")
 	w.free()
 
 

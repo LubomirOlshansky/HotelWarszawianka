@@ -91,6 +91,10 @@ var post: ShaderMaterial
 var showers := false
 ## Something the player took is on (activities.gd busy): no shower starts, one that is on fades.
 var hold: Callable = func() -> bool: return false
+## Promo Mode's rain (promo_mode.gd RAIN, session only): -1 off (the setting's mode runs),
+## PROMO_DRY dry, otherwise wet streets and rain at exactly this amount (0: wet, none falling).
+var promo := -1.0
+const PROMO_DRY := -2.0
 ## Time runs this many times faster (--showers=fast:N, checks).
 var speed := 1.0
 var log_on := false
@@ -110,6 +114,9 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## `drift`'s state: the streaks' shift and the focus it last moved with.
+var _shift := Vector2.ZERO
+var _shift_focus := Vector3.INF
 
 
 ## The rain streaks' drift in image pixels (post.gdshader `rain_shift`), moved by how far the view's
@@ -123,6 +130,14 @@ static func rain_step(shift: Vector2, prev_focus: Vector3, focus: Vector3, basis
 	if d.length() > 200.0:
 		return shift  # a jump (a teleport, a new start): no streak flies across the screen
 	return shift + Vector2(d.dot(basis.x), -d.dot(basis.y)) * px
+
+
+## One frame of the drift for main.gd's post pass: follows the focus (also while dry, so the
+## first rainy frame does not jump).
+func drift(focus: Vector3, basis: Basis, px: float) -> Vector2:
+	_shift = rain_step(_shift, _shift_focus, focus, basis, px)
+	_shift_focus = focus
+	return _shift
 
 
 static func parse(text: String) -> int:
@@ -177,6 +192,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 func set_mode(m: int) -> void:
 	if _wet_held:
 		return
+	promo = -1.0
 	_set_mode(clampi(m, 0, 3), false)
 	if _settings != null:
 		_settings.set("weather", mode)
@@ -212,10 +228,25 @@ func set_state(s: int, instant := false) -> void:
 	changed.emit(state)
 
 
+## Promo Mode's RAIN (`promo`): the rain held at one amount with no showers; -1 gives the
+## setting's mode back (Changeable starts its showers again).
+func set_promo(level: float) -> void:
+	if _wet_held:
+		return
+	promo = level
+	if level == -1.0:
+		_set_mode(mode, false)
+		return
+	showers = false
+	phase = IDLE
+	set_state(CLEAR if level == PROMO_DRY else RAIN)
+
+
 ## Key O: Clear <-> Rain, forced (no showers) as before.
 func toggle() -> void:
 	if _wet_held:
 		return
+	promo = -1.0
 	mode = M_CLEAR if state == RAIN else M_RAIN
 	showers = false
 	phase = IDLE
@@ -267,6 +298,8 @@ func _frame(dt: float) -> void:
 func _target() -> float:
 	if state != RAIN:
 		return 0.0
+	if promo >= 0.0:
+		return promo
 	return DRIZZLE if mode == M_DRIZZLE else 1.0
 
 

@@ -296,8 +296,6 @@ var flying := false
 var _wash_on := false
 var building_mat: ShaderMaterial
 var post_mat: ShaderMaterial
-var _rain_shift := Vector2.ZERO  # the rain streaks' drift (Weather.rain_step) and the focus it last moved with
-var _rain_focus := Vector3.INF
 var map: Node3D
 
 var style_index := 0
@@ -2213,8 +2211,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	_apply_experimental()
 	_keep.applied()
 	tod.refresh()
-	weather.density = float(Tiers.value(quality, "rain"))
-	weather.mist = bool(Tiers.value(quality, "mist", true))  # the rain mist: off at Low (its per-pixel taps)
+	weather.density = float(Tiers.value(quality, "rain")); weather.mist = bool(Tiers.value(quality, "mist", true))  # mist off at Low
 	weather.refresh()
 	governor.restart(_clock_s())
 	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
@@ -5900,12 +5897,10 @@ func _process(dt: float) -> void:
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
 		sfx.yaw = cam_yaw
+	# The rain streaks drift with the view a little (parallax), in image pixels (weather.gd `drift`).
+	var shift := weather.drift(cam_focus, cam.global_transform.basis, float(maxi(sv.size.y, 1)) / cam.size)
 	if weather.amount > 0.0:
-		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := float(maxi(sv.size.y, 1)) / cam.size
-		_rain_shift = Weather.rain_step(_rain_shift, _rain_focus, cam_focus, cam.global_transform.basis, px)
-		post_mat.set_shader_parameter("rain_shift", _rain_shift)
-	_rain_focus = cam_focus
+		post_mat.set_shader_parameter("rain_shift", shift)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute

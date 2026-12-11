@@ -5,27 +5,27 @@ extends Node
 ## and nothing runs. While it is on it owns the main camera (main.gd `_update_camera` asks `frame`
 ## first), so the sectors stream round its focus and the post pass stays the game's:
 ## - CAR: the camera rides with the car (or the helicopter) at its own yaw, tilt and view height;
-##   the yaw turns with the car plus an offset (side, front and three-quarter shots) or, LOCKed,
-##   stays on its compass heading (and SPIN turns it slowly).
+##   the yaw turns with the car plus an offset (--promo=lock keeps it on its compass heading).
 ## - FREE: the camera leaves the car, which waits parked (main.gd `_read_input` asks `holds_car`),
 ##   and flies: one finger drags the ground (a flick glides on), two fingers pinch the view, twist
 ##   the yaw and slide up and down to tilt; on a Mac the left mouse drags, the right one turns and
-##   tilts, the wheel zooms. GLIDE and SPIN give the smooth, eased moves a video needs (dolly,
-##   truck, orbit). CAM TO CAR brings the camera back to the car, CAR HERE puts the car on the lane
-##   nearest the camera (main.gd `_teleport_from_map`), so a drive can start in the frame. A far
-##   jump: hold the full map where the car should go, then CAM TO CAR.
-## - The clock: -15 / +15 minutes (game_time.gd `nudge`, time_of_day.gd `shift_clock`) and its
-##   speed (pause, 1x, the game's 30x, 120x, 600x for a time-lapse; back to the game's when off).
+##   tilts, the wheel zooms. CAM TO CAR brings the camera back to the car. A far jump: hold the
+##   full map where the car should go, then CAM TO CAR.
+## - The panel (F 2026-12-11: "a ton of unneeded things"; GRID and FREE are what he uses) keeps
+##   CAM, LOOK, SHOT, TIME (FREEZE holds the clock, -1 / +1 hour), RAIN (AUTO, DRY, WET, LIGHT,
+##   RAIN, HEAVY: weather.gd `set_promo`, session only) and MIST (weather.gd `set_mist`). The held
+##   camera buttons (yaw, tilt, view, lift, glide, spin), CLEAN, LOCK, DELETE and CAR HERE went.
+## - The clock: -15 / +15 minutes (game_time.gd `nudge`, time_of_day.gd `shift_clock`) and FREEZE
+##   (back to the game's speed when off).
 ## - Reading the frame: the readout (world X / Y / Z, latitude and longitude, yaw and compass,
-##   tilt, the view's height in metres, game day, time and date, the sun's height, the weather),
-##   frame guides (16:9, 9:16, 4:5, 1:1 inside the phone's ~19.5:9 screen), a rule-of-thirds grid
-##   with the centre, and the HUD shown, GHOST (invisible, its controls still work: drive with no
-##   buttons in the picture) or hidden. CLEAN hides the promo panel too; three quick taps in the
-##   top-left corner bring it back.
+##   tilt, the view's height in metres, game day, time and date, the sun's height, the rain, wet
+##   and mist), frame guides (16:9, 9:16, 4:5, 1:1 inside the phone's ~19.5:9 screen), a
+##   rule-of-thirds grid with the centre, and the HUD shown, GHOST (invisible, its controls still
+##   work: drive with no buttons in the picture) or hidden.
 ## - Shots: SAVE keeps the frame (camera, clock) in the settings (`promo_shots`, MAX_SHOTS), NEXT
 ##   goes to the next saved one, COPY (or a tap on the readout) puts the game flags that render the
 ##   same frame on the clipboard (`--cam=X,Y,Z --yaw= --pitch= --size= --game-clock --clock=
-##   --date=`), for tools/shots.sh or a Movie Maker clip at 1080x1920 on the Mac.
+##   --date= --weather= --fog=`), for tools/shots.sh or a Movie Maker clip at 1080x1920 on the Mac.
 ## - VERTICAL / HORIZONTAL (F 2026-11-20: "for vertical reels all the interface ... can change to
 ##   horizontal or vertical"): the screen itself turns to portrait and back (`set_portrait`), the
 ##   panel moves to the bottom, the guide goes to 9:16 and the view keeps its metres per pixel (the
@@ -72,20 +72,16 @@ const DISTANCE := 500.0
 ## The map's flat projection (tools/bake_osm.py ORIGIN, M_PER_DEG_*): x east, z south.
 const ORIGIN := Vector2(52.234, 21.024)
 const M_PER_DEG_LAT := 110574.0
-## Held buttons: one step at once, then this rate a second after HOLD_DELAY.
-const HOLD_DELAY := 0.25
-const YAW_RATE := 40.0
-const PITCH_RATE := 20.0
-const ZOOM_RATE := 0.9
-const LIFT_RATE := 25.0
-## GLIDE's step (a share of the view's height a second) and SPIN's (degrees a second); the moves
-## ease in and out at EASE per second.
+## GLIDE's step (a share of the view's height a second, --promo test runs); the moves ease in and
+## out at EASE per second.
 const GLIDE_STEP := 0.025
-const SPIN_STEP := 2.0
 const EASE := 1.2
-## The corner that brings CLEAN back: three taps within TAP_GAP s.
-const CORNER := 90.0
-const TAP_GAP := 0.6
+## RAIN (F 2026-12-11: weather by hand for reels): AUTO gives the game's setting back, DRY stops
+## it, WET is wet streets with no rain falling, the rest pour at that amount (weather.gd
+## `set_promo`, session only).
+const RAIN := [["AUTO", -1.0], ["DRY", -2.0], ["WET", 0.0], ["LIGHT", 0.25], ["RAIN", 0.6], ["HEAVY", 1.0]]
+## MIST: weather.gd MIST_LEVELS' steps (the DEV Mgła row's, session only).
+const MIST := ["OFF", "LIGHT", "MEDIUM", "THICK"]
 
 ## main.gd (the camera, the car, the helicopter, the map, the clock, the HUD, the settings).
 var game: Node
@@ -101,7 +97,6 @@ var yaw_lock := false
 var hud_show := HudShow.SHOW
 var guide := 0
 var grid := false
-var clean := false
 var speed_i := GAME_SPEED
 ## GLIDE and SPIN as set: x forward and y right (shares of the view a second), z spin (deg/s).
 var move := Vector3.ZERO
@@ -109,6 +104,8 @@ var shot_i := -1
 var log_on := true
 ## The screen turned to portrait (`set_portrait`).
 var portrait := false
+## The RAIN button chosen (0 AUTO).
+var rain_i := 0
 
 var _move_now := Vector3.ZERO
 var _glide := Vector2.ZERO
@@ -122,13 +119,10 @@ var _strip: HBoxContainer
 var _panel: PanelContainer
 var _panel_open := false
 var _buttons := {}
-var _held := {}
 var _touches := {}
 var _mouse_button := 0
 var _ghost: CanvasModulate
 var _readout_t := 0.0
-var _corner_taps := 0
-var _corner_ms := 0
 var _pt := 1.0
 var _last_h := 0.0
 
@@ -159,8 +153,10 @@ func set_on(value: bool) -> void:
 		set_portrait(false)
 		if _layer != null:
 			_layer.visible = false
-		_held.clear()
 		_touches.clear()
+		if rain_i != 0 and game.weather != null:
+			game.weather.set_promo(-1.0)  # the game's own weather setting back
+		rain_i = 0
 		move = Vector3.ZERO
 		_move_now = Vector3.ZERO
 		cam_mode = Cam.CAR
@@ -171,7 +167,6 @@ func set_on(value: bool) -> void:
 		game.camera_pitch = -float(game.settings.pitch)
 		game._cut_camera()
 	set_process(on)
-	set_process_input(on)
 	_log("promo: %s" % ("on" if on else "off"))
 
 
@@ -186,7 +181,6 @@ func use_flag(text: String) -> void:
 			"grid": grid = true
 			"ghost": hud_show = HudShow.GHOST
 			"nohud": hud_show = HudShow.HIDE
-			"clean": clean = true
 			"panel": _panel_open = true
 			"vertical": set_portrait(true)
 			var g:
@@ -276,7 +270,6 @@ func _ride(dt: float) -> void:
 		var want := rad_to_deg(v.rotation.y) + yaw_offset
 		var err := wrapf(want - yaw, -180.0, 180.0)
 		yaw += err if _snap else err * (1.0 - exp(-2.5 * dt))
-	_hold_frame(dt)
 
 
 ## FREE: the eased GLIDE and SPIN, the finger's glide, the held buttons; the focus keeps to the
@@ -290,7 +283,6 @@ func _fly(dt: float) -> void:
 	yaw += _move_now.z * dt
 	if _touches.is_empty() and _mouse_button == 0:
 		_glide *= exp(-2.5 * dt)
-	_hold_frame(dt)
 	var ground: float = game.map.ground_height(focus.x, focus.z) if game.map != null else 0.0
 	var want := ground + lift
 	focus.y = want if _snap else lerpf(focus.y, want, 1.0 - exp(-6.0 * dt))
@@ -373,7 +365,6 @@ func _apply_hud_off() -> void:
 	if game.hud != null:
 		game.hud.visible = true
 	hud_show = HudShow.SHOW
-	clean = false
 
 
 # --- shots -------------------------------------------------------------------------------------
@@ -429,7 +420,9 @@ func shot_flags() -> String:
 		if d > 0:
 			parts.append("--date=%d" % d)
 	if game.weather != null and game.weather.state != 0:
-		parts.append("--weather=rain")
+		parts.append("--weather=drizzle" if game.weather.amount < 0.4 else "--weather=rain")
+	if game.weather != null and game.weather.mist and game.weather.fog > 0.0:
+		parts.append("--fog=%.2f" % game.weather.fog)
 	return " ".join(parts)
 
 
@@ -482,17 +475,6 @@ func _next_shot() -> void:
 		game.tod.set_hour(float(f[6]), true)
 	_snap = true
 	_log("promo: shot %d of %d" % [shot_i + 1, shots.size()])
-	_refresh()
-
-
-func _drop_shot() -> void:
-	var shots: PackedStringArray = game.settings.promo_shots
-	if shot_i < 0 or shot_i >= shots.size():
-		return
-	shots.remove_at(shot_i)
-	game.settings.promo_shots = shots
-	shot_i = mini(shot_i, shots.size() - 1)
-	_save_settings()
 	_refresh()
 
 
@@ -566,51 +548,16 @@ func _build() -> void:
 	for col in [a, b]:
 		col.add_theme_constant_override("separation", UiKit.px(5.0, _pt))
 		cols.add_child(col)
+	# F 2026-12-11: only what a reel shot needs. The free camera's moves are the fingers' (drag,
+	# pinch, twist, tilt); the panel holds the camera, the look, the weather, the clock and shots.
 	var r := _row(a, "CAM")
 	_button(r, "car", "CAR", func() -> void: _set_cam(Cam.CAR))
 	_button(r, "free", "FREE", func() -> void: _set_cam(Cam.FREE))
-	_button(r, "lock", "LOCK", func() -> void:
-		yaw_lock = not yaw_lock
+	_button(r, "to_car", "CAM TO CAR", func() -> void:
+		cam_mode = Cam.CAR
+		_snap = true
 		_refresh())
-	r = _row(a, "YAW")
-	_hold(r, "yaw_l", "◀", func(k: float) -> void: _turn(-k))
-	_hold(r, "yaw_r", "▶", func(k: float) -> void: _turn(k))
-	_button(r, "yaw_0", "0°", func() -> void:
-		if cam_mode == Cam.CAR and not yaw_lock:
-			yaw_offset = 0.0
-		else:
-			yaw = 0.0
-		_refresh())
-	r = _row(a, "TILT")
-	_hold(r, "tilt_d", "▼", func(k: float) -> void: pitch = clampf(pitch - k * PITCH_RATE, PITCH.x, PITCH.y))
-	_hold(r, "tilt_u", "▲", func(k: float) -> void: pitch = clampf(pitch + k * PITCH_RATE, PITCH.x, PITCH.y))
-	_button(r, "tilt_30", "30°", func() -> void: pitch = 30.0)
-	r = _row(a, "VIEW")
-	_hold(r, "zoom_in", "+", func(k: float) -> void: size = clampf(size * exp(-k * ZOOM_RATE), SIZE.x, SIZE.y))
-	_hold(r, "zoom_out", "-", func(k: float) -> void: size = clampf(size * exp(k * ZOOM_RATE), SIZE.x, SIZE.y))
-	_button(r, "view_80", "80 M", func() -> void: size = 80.0)
-	r = _row(a, "LIFT")
-	_hold(r, "lift_d", "DOWN", func(k: float) -> void: lift = clampf(lift - k * LIFT_RATE, LIFT.x, LIFT.y))
-	_hold(r, "lift_u", "UP", func(k: float) -> void: lift = clampf(lift + k * LIFT_RATE, LIFT.x, LIFT.y))
-	_button(r, "lift_0", "0 M", func() -> void: lift = 0.0)
-	r = _row(a, "GLIDE")
-	_button(r, "glide_f", "▲", func() -> void: _glide_step(Vector3(GLIDE_STEP, 0.0, 0.0)))
-	_button(r, "glide_b", "▼", func() -> void: _glide_step(Vector3(-GLIDE_STEP, 0.0, 0.0)))
-	_button(r, "glide_l", "◀", func() -> void: _glide_step(Vector3(0.0, -GLIDE_STEP, 0.0)))
-	_button(r, "glide_r", "▶", func() -> void: _glide_step(Vector3(0.0, GLIDE_STEP, 0.0)))
-	r = _row(a, "SPIN")
-	_button(r, "spin_l", "LEFT", func() -> void: _glide_step(Vector3(0.0, 0.0, SPIN_STEP)))
-	_button(r, "spin_r", "RIGHT", func() -> void: _glide_step(Vector3(0.0, 0.0, -SPIN_STEP)))
-	_button(r, "stop", "STOP", _stop_moves, UiKit.Kind.DANGER)
-
-	r = _row(b, "CLOCK")
-	_button(r, "speed", "30x", func() -> void:
-		speed_i = (speed_i + 1) % SPEEDS.size()
-		_apply_speed()
-		_refresh())
-	_button(r, "m60", "-1 H", func() -> void: _nudge(-60.0))
-	_button(r, "p60", "+1 H", func() -> void: _nudge(60.0))
-	r = _row(b, "LOOK")
+	r = _row(a, "LOOK")
 	_button(r, "hud", "HUD", func() -> void:
 		hud_show = ((hud_show + 1) % 3) as HudShow
 		_apply_hud()
@@ -621,28 +568,27 @@ func _build() -> void:
 	_button(r, "guide", "FULL", func() -> void:
 		guide = (guide + 1) % GUIDES.size()
 		_refresh())
-	r = _row(b, "")
-	_button(r, "clean", "CLEAN", func() -> void:
-		clean = true
-		if hud_show == HudShow.SHOW:
-			hud_show = HudShow.GHOST
-			_apply_hud()
-		_refresh())
-	r = _row(b, "SHOT")
+	r = _row(a, "SHOT")
 	_button(r, "save", "SAVE", _save_shot, UiKit.Kind.PRIMARY)
 	_button(r, "next", "NEXT", _next_shot)
 	_button(r, "copy", "COPY", _copy)
-	r = _row(b, "")
-	_button(r, "drop", "DELETE", _drop_shot, UiKit.Kind.DANGER)
-	r = _row(b, "PLACE")
-	_button(r, "to_car", "CAM TO CAR", func() -> void:
-		cam_mode = Cam.CAR
-		_snap = true
+	r = _row(a, "TIME")
+	_button(r, "freeze", "FREEZE", func() -> void:
+		speed_i = GAME_SPEED if speed_i == 0 else 0
+		_apply_speed()
 		_refresh())
-	r = _row(b, "")
-	_button(r, "car_here", "CAR HERE", func() -> void:
-		game._teleport_from_map(Vector2(focus.x, focus.z))
-		_log("promo: car to %.0f, %.0f" % [focus.x, focus.z]))
+	_button(r, "m60", "-1 H", func() -> void: _nudge(-60.0))
+	_button(r, "p60", "+1 H", func() -> void: _nudge(60.0))
+
+	r = _row(b, "RAIN")
+	for i in RAIN.size():
+		var level: float = RAIN[i][1]
+		_button(r, "rain%d" % i, str(RAIN[i][0]), func() -> void: _set_rain(i, level))
+		if i == 2:
+			r = _row(b, "")
+	r = _row(b, "MIST")
+	for i in MIST.size():
+		_button(r, "mist%d" % i, str(MIST[i]), func() -> void: _set_mist(i))
 	r = _row(b, "")
 	_button(r, "off", "PROMO OFF", _turn_off, UiKit.Kind.DANGER)
 	_place_panel()
@@ -704,29 +650,7 @@ func _button(parent: Control, key: String, text: String, pressed: Callable, kind
 	return b
 
 
-## A button that steps once when pressed and keeps going while held (`act` takes the share of the
-## rate: a small step at the press, rate x dt after HOLD_DELAY).
-func _hold(parent: Control, key: String, text: String, act: Callable) -> void:
-	var b := _button(parent, key, text, func() -> void: pass)
-	b.button_down.connect(func() -> void:
-		act.call(0.05)
-		_held[key] = [act, 0.0])
-	b.button_up.connect(func() -> void: _held.erase(key))
 
-
-func _hold_frame(dt: float) -> void:
-	for key: String in _held:
-		var h: Array = _held[key]
-		h[1] = float(h[1]) + dt
-		if float(h[1]) > HOLD_DELAY:
-			(h[0] as Callable).call(dt)
-
-
-func _turn(k: float) -> void:
-	if cam_mode == Cam.CAR and not yaw_lock:
-		yaw_offset = wrapf(yaw_offset + k * YAW_RATE, -180.0, 180.0)
-	else:
-		yaw += k * YAW_RATE
 
 
 func _stop_moves() -> void:
@@ -741,8 +665,17 @@ func _turn_off() -> void:
 	set_on(false)
 
 
-func _glide_step(d: Vector3) -> void:
-	move += d
+func _set_rain(i: int, level: float) -> void:
+	rain_i = i
+	if game.weather != null:
+		game.weather.set_promo(level)
+	_log("promo: rain %s" % RAIN[i][0])
+	_refresh()
+
+
+func _set_mist(step: int) -> void:
+	if game.weather != null:
+		game.weather.set_mist(step)
 	_refresh()
 
 
@@ -779,7 +712,7 @@ func _refresh() -> void:
 	lines.append("YAW %5.1f° (%s)  TILT %4.1f°  VIEW %5.1f m" % [fposmod(yaw, 360.0), _compass(yaw), pitch, size])
 	var sun := "sun %+.1f°" % float(game.tod.sun_elevation) if game.tod != null and game.tod.game_clock else "fixed look"
 	lines.append("%s  %s  %s  %s" % [_clock_text(), _date_text(), sun,
-			"rain" if game.weather != null and game.weather.state != 0 else "dry"])
+			_weather_word()])
 	var cam_word := ("VERT " if portrait else "") + ("FREE" if cam_mode == Cam.FREE else ("CAR LOCK" if yaw_lock else "CAR %+.0f°" % yaw_offset))
 	var guide_word := str(GUIDES[guide][0]) if guide == 0 else "%s %.1f m" % [GUIDES[guide][0], frame_size()]
 	lines.append("%s  clock %s  %s  %dx%d" % [cam_word, _speed_word(), guide_word, int(screen.x), int(screen.y)])
@@ -790,20 +723,22 @@ func _refresh() -> void:
 	_readout.text = "\n".join(lines)
 	if _readout_box.size.x < _readout_box.get_combined_minimum_size().x - 0.5 or _readout_box.size.y != _readout_box.get_combined_minimum_size().y:
 		_place_panel()
-	_capture.visible = cam_mode == Cam.FREE and not clean
-	_panel.visible = _panel_open and not clean
-	_strip.visible = not clean
-	_readout_box.visible = not clean
+	_capture.visible = cam_mode == Cam.FREE
+	_panel.visible = _panel_open
 	_mark("car", cam_mode == Cam.CAR)
 	_mark("free", cam_mode == Cam.FREE)
-	_mark("lock", yaw_lock)
+	_mark("freeze", speed_i == 0)
+	for i in RAIN.size():
+		_mark("rain%d" % i, i == rain_i)
+	var mist_now: int = game.weather.mist_step() if game.weather != null else 0
+	for i in MIST.size():
+		_mark("mist%d" % i, i == mist_now)
 	_mark("grid", grid)
 	_mark("panel", _panel_open)
 	_mark("hud", hud_show != HudShow.SHOW)
 	_mark("guide", guide != 0)
 	(_buttons["hud"] as Button).text = ["HUD", "GHOST", "NO HUD"][hud_show]
 	(_buttons["guide"] as Button).text = str(GUIDES[guide][0])
-	(_buttons["speed"] as Button).text = _speed_word()
 	(_buttons["rotate"] as Button).text = "HORIZONTAL" if portrait else "VERTICAL"
 	_overlay.queue_redraw()
 
@@ -818,8 +753,16 @@ func _mark(key: String, chosen: bool) -> void:
 	b.text = text
 
 
+func _weather_word() -> String:
+	var w: Node = game.weather
+	if w == null:
+		return "dry"
+	var word := "rain %.2f wet %.2f" % [w.amount, w.wet] if w.state != 0 or w.wet > 0.0 else "dry"
+	return word + (" mist %.1f" % w.fog if w.mist and w.fog > 0.0 else "")
+
+
 func _speed_word() -> String:
-	return "PAUSE" if speed_i == 0 else "%dx" % int(SPEEDS[speed_i])
+	return "FROZEN" if speed_i == 0 else "%dx" % int(SPEEDS[speed_i])
 
 
 func _date_text() -> String:
@@ -938,27 +881,6 @@ func _ground_move(px: Vector2) -> Vector2:
 func _pan(px: Vector2) -> void:
 	var m := _ground_move(px)
 	focus += _right() * m.x + _forward() * m.y
-
-
-## CLEAN: three quick taps in the top-left corner bring the panel back (the touch goes on to the
-## game as ever).
-func _input(e: InputEvent) -> void:
-	if not clean:
-		return
-	var at := Vector2.INF
-	if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
-		at = (e as InputEventScreenTouch).position
-	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and not DisplayServer.is_touchscreen_available():
-		at = (e as InputEventMouseButton).position
-	if at == Vector2.INF or at.x > CORNER * _pt or at.y > CORNER * _pt:
-		return
-	var now := Time.get_ticks_msec()
-	_corner_taps = _corner_taps + 1 if now - _corner_ms < int(TAP_GAP * 1000.0) else 1
-	_corner_ms = now
-	if _corner_taps >= 3:
-		_corner_taps = 0
-		clean = false
-		_refresh()
 
 
 func _log(line: String) -> void:
