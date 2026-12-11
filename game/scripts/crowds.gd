@@ -649,6 +649,9 @@ var paint: Callable
 var egg: Callable
 ## --crowd=: 0 none (this node isn't built), 1 normal, 2 double; the Low tier halves it.
 var amount := 1.0
+## The Powiśle take fills the stage, terrace and café tables regardless of time or weather.
+var _powisle_reel: bool
+const PowisleTerrace := preload("res://scripts/promo_powisle_terrace.gd")
 ## The weather (main.gd's Weather): in the rain every figure carries an umbrella (Models.umbrella_twin).
 var weather: Node
 ## City-life satire #1: the car meet's crowd (main.gd: off with --loud=0).
@@ -1251,6 +1254,11 @@ static func door_egg(site: String, paint_id: String) -> String:
 
 # --- setup ---------------------------------------------------------------------------------
 
+## Only the Powiśle reel asks the club's two sites to fill up for the whole take.
+func _init(powisle_reel := false) -> void:
+	_powisle_reel = powisle_reel
+
+
 ## The sites at the notebook's resolved places (notebook.gd `places`, each with `at`), the
 ## footways near them from the map data (`paths`), the dawn crowd's destinations (`pois` kebab,
 ## `platforms`). Builds no figures: they come with the first tick near each crowd.
@@ -1317,8 +1325,34 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		_add_site({"id": VIEW_DJ_ID, "kind": "view_dj", "at": view["centre"], "max": 1 + (vl["dancers"] as Array).size(),
 				"plan": view})
 	var jazz := Landmarks.powisle_jazz_plan()
+	var extra := 0
+	if _powisle_reel:
+		var terrace := PowisleTerrace.new(data)
+		var seating := terrace.seats()
+		jazz["seats"] = []  # The reel draws the seated guests in its furniture mesh.
+		jazz["chairs"] = []
+		jazz["standing"] = []
+		var chairs := terrace.deckchairs(powisle_dance_point(jazz))
+		var audience := terrace.audience(jazz, chairs, seating["tables"])
+		var standing: Array = []
+		var ground := 0
+		var barrier := 0
+		var reclining := 0
+		for guest: Array in audience:
+			if guest.size() > 4:
+				barrier += 1
+			elif bool(guest[3]):
+				ground += 1
+			else:
+				standing.append(guest)
+		jazz["reel_audience"] = standing
+		extra = standing.size()
+		for i in chairs.size():
+			reclining += int(PowisleTerrace.chair_occupied(i))
+		print("powisle terrace: %d standing, %d ground, %d barrier, %d table, %d reclining (%d chairs), %d band" %
+				[extra, ground, barrier, (seating["seats"] as Array).size(), reclining, chairs.size(), JAZZ_BAND])
 	_add_site({"id": JAZZ_ID, "kind": "jazz", "at": jazz["centre"], "max": JAZZ_BAND + (jazz["chairs"] as Array).size()
-			+ (jazz["standing"] as Array).size(), "plan": jazz})
+			+ (jazz["standing"] as Array).size() + extra, "plan": jazz})
 	_add_site({"id": JAZZ_CAFE_ID, "kind": "jazz_cafe", "at": Landmarks.POW_LOW_C, "max": (jazz["seats"] as Array).size(), "plan": jazz})
 	var l26 := Landmarks.level26_plan(data)
 	if not l26.is_empty():
@@ -2279,6 +2313,11 @@ func _place_view(s: Dictionary) -> void:
 	s["slots"] = slots
 
 
+## The reel's couple dances in the gap between the stage and the standing audience.
+static func powisle_dance_point(plan: Dictionary) -> Vector2:
+	return (plan["centre"] as Vector2) + (plan["out"] as Vector2) * 2.5
+
+
 ## The jazz evenings (landmarks.gd powisle_jazz_plan): the band first (on the stage, the pianist
 ## and the drummer sitting), then the deck chairs' sitters and the standing audience mixed in a
 ## seeded order (so a thin evening is spread out, not only the front row); the café's sitters at
@@ -2317,6 +2356,8 @@ func _place_jazz(s: Dictionary) -> void:
 		rest.append({"p": (ch[0] as Vector2) - to * 0.1, "pose": SIT, "yaw": atan2(-to.x, -to.y), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]})
 	for st: Array in plan["standing"]:
 		rest.append({"p": st[0], "pose": STAND, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()] if rng.randf() < 0.6 else DARK[rng.randi() % DARK.size()]})
+	for guest: Array in plan.get("reel_audience", []):
+		rest.append({"p": guest[0], "pose": STAND, "yaw": guest[1], "shirt": guest[2]})
 	var order := range(rest.size())
 	_shuffle(order, rng)
 	for j: int in order:
@@ -2912,11 +2953,13 @@ func tick(step: float) -> void:
 			"meet":
 				want = roundi(int(s["max"]) * k * meet_level(hour, weekday, rain))
 			"jazz":
-				want = 0
-				if jazz_on(hour):
+				if _powisle_reel:
+					want = int(s["max"])
+				elif jazz_on(hour):
 					want = mini(JAZZ_BAND + roundi((int(s["max"]) - JAZZ_BAND) * k * jazz_level(hour, weekday, month, rain)), int(s["max"]))
 			"jazz_cafe":
-				want = mini(roundi(int(s["max"]) * k * jazz_cafe_level(hour, month, rain)), int(s["max"]))
+				want = int(s["max"]) if _powisle_reel and s["id"] == JAZZ_CAFE_ID else \
+						mini(roundi(int(s["max"]) * k * jazz_cafe_level(hour, month, rain)), int(s["max"]))
 			"bar":
 				want = bar_count(int(s["max"]), int(s.get("staff_n", 0)), bar_level(hour, weekday, month, rain, bool(s["barge"])), k)
 			"view":

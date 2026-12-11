@@ -32,9 +32,9 @@ static func _sitter(st: SurfaceTool, xf: Transform3D, at: Vector3, seat: float, 
 
 
 ## One person on a park bench (seat 0.45 m), facing -Z. ~60 triangles.
-static func add_seated(st: SurfaceTool, xf: Transform3D, colour: Color) -> void:
+static func add_seated(st: SurfaceTool, xf: Transform3D, colour: Color, seat_height := 0.45) -> void:
 	# The arms are folded into the torso box; the sitter helper has 5 boxes.
-	_sitter(st, xf, Vector3.ZERO, 0.45, colour)
+	_sitter(st, xf, Vector3.ZERO, seat_height, colour)
 
 
 ## A cross-legged figure on the ground (picnic, yoga): crossed legs, torso, head and hair,
@@ -45,6 +45,11 @@ static func _lotus(st: SurfaceTool, xf: Transform3D, at: Vector3, colour: Color)
 	_xbox(st, xf, at + Vector3(0, 0.86, 0.02), Vector3(0.23, 0.23, 0.23), SKIN)
 	_xbox(st, xf, at + Vector3(0, 0.96, 0.05), Vector3(0.25, 0.09, 0.27), _hair(colour))
 	_xbox(st, xf, at + Vector3(0, 0.36, -0.12), Vector3(0.56, 0.1, 0.1), colour)
+
+
+## A cross-legged guest on paving or lawn, facing -Z.
+static func add_ground_sitter(st: SurfaceTool, xf: Transform3D, colour: Color) -> void:
+	_lotus(st, xf, Vector3.ZERO, colour)
 
 
 ## A picnic: a 1.8 x 1.4 m blanket in `colour` with a pair of white stripes, two people, a

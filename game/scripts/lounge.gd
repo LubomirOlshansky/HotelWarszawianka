@@ -33,6 +33,7 @@ extends Node3D
 ## and the floor number, a Label3D); the city is out of view. Built once, on the first visit.
 
 const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Club := preload("res://scripts/club.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
@@ -507,7 +508,7 @@ static func _hookah(st: SurfaceTool, at: Vector3, rng: RandomNumberGenerator) ->
 	Models.box(st, at + Vector3(0, 0.16, 0), Vector3(0.3, 0.32, 0.3), glass, Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.34, 0), Vector3(0.18, 0.06, 0.18), glass, Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.62, 0), Vector3(0.05, 0.5, 0.05), Color("#b8954a"), Models.FIXED)
-	Models.box(st, at + Vector3(0, 0.82, 0), Vector3(0.3, 0.02, 0.3), Color("#c9ccd1"), Models.FIXED)
+	Props.serving_tray(st, at + Vector3(0, 0.82, 0))
 	Models.box(st, at + Vector3(0, 0.9, 0), Vector3(0.14, 0.12, 0.14), Color("#7a4a32"), Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.98, 0), Vector3(0.12, 0.04, 0.12), Color("#ff6a2a"), Models.LIT_SIGN)
 	var a := rng.randf() * TAU

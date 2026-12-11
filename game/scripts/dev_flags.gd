@@ -120,7 +120,10 @@ var heli_stick := Vector2.ZERO
 ## (0.6), drawn SCALE times its size (1), its beacon, strobe and searchlight on at night. Empty: none.
 var promo_heli := PackedFloat32Array()
 ## The Pałac Saski reel (F 2026-12-03, docs/saski-reel/README.md), --reel=saski[,START]: the keyed
-## car and camera of promo_reel.gd, START s (6) after the city is up. Empty: none.
+## car and camera of promo_reel.gd, START s (6) after the city is up.
+## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
+## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## Empty: none.
 var reel := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
@@ -1400,6 +1403,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
+	if is_powisle_reel():
+		_powisle_shot(m, args)
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
@@ -1447,7 +1453,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run := DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
-			or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0
+			or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
 	_crash_auto = not test_run
@@ -1457,6 +1463,40 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
+
+## Whether the Powiśle reel's actors and terrace are requested.
+func is_powisle_reel() -> bool:
+	return not reel.is_empty() and reel[0] == "powisle"
+
+
+## Match the saucer's width in F's portrait crop and keep the upper track in view.
+## The clock and framing are defaults so the crew can still reframe or relight the take.
+func _powisle_shot(m: Node, args: PackedStringArray) -> void:
+	show_title = false
+	if not free_cam:
+		free_cam = true
+		no_ghost = true
+		m._free_cam_at = Vector3(420.5, -7.8, 3.8)
+		if m.start_at == Vector3.INF:
+			m.start_at = Vector3(420.5, 0.0, 3.8)
+	if not _flag_size:
+		m.base_size = 68.8
+		_flag_size = true
+	if not _flag_pitch:
+		m.camera_pitch = -27.4
+		_flag_pitch = true
+	if not _flag_yaw:
+		m.cam_yaw = 46.3
+		_flag_yaw = true
+	if live_clock == "":
+		live_clock = "13:25"
+	if live_date == 0:
+		live_date = 20261204
+	for arg: String in args:
+		if arg.begins_with("--time="):
+			return
+	start_time = TimeOfDay.LIVE
 
 
 func parse_stream() -> void:

@@ -665,6 +665,43 @@ const POW_PIANO := Color("#17171a")
 const POW_KEYS := Color("#f2f0ea")
 const POW_BASS := Color("#7a3e1d")
 const POW_BRASS := Color("#c9a44a")
+const PowisleTerrace := preload("res://scripts/promo_powisle_terrace.gd")
+## Two new broadleaves on the lawn, authored as native trees3d records.
+const POW_LAWN_TREES := [402.0, -31.5, 9.1, 3.2, 3.0, 0, 382.0, -9.5, 11.0, 3.6, 4.1, 0]
+## Bank plantings use the same native broadleaf records as the lawn. The shorter records
+## are low crowns at the edges, with the taller canopy uphill and behind the club.
+const POW_BANK_TREES := [
+	356.0, 10.0, 15.4, 4.8, 4.6, 0,
+	360.0, 5.0, 17.7, 5.3, 5.3, 0,
+	366.0, 1.0, 14.2, 4.6, 4.2, 0,
+	371.0, 7.0, 13.8, 4.2, 4.1, 0,
+	376.0, -1.0, 17.2, 5.2, 5.0, 0,
+	381.0, -19.0, 3.4, 2.0, 0.4, 0,
+	386.0, -20.0, 5.5, 2.5, 1.3, 0,
+	384.0, -13.5, 8.0, 3.4, 2.6, 0,
+	392.0, -26.0, 4.7, 2.3, 0.65, 0,
+	391.0, -21.0, 7.1, 3.1, 2.3, 0,
+	398.0, -30.0, 5.9, 2.6, 1.5, 0,
+	397.0, -25.0, 8.1, 3.2, 2.7, 0,
+	405.5, -35.5, 7.4, 3.0, 2.1, 0,
+	405.0, -25.0, 12.0, 3.4, 3.5, 0,
+	410.0, -37.0, 10.6, 3.6, 3.6, 0,
+	411.0, -27.5, 10.8, 3.0, 3.2, 0,
+	350.0, 10.5, 2.7, 1.6, 0.3, 0,
+	366.0, 7.0, 2.4, 1.5, 0.2, 0,
+	381.0, -2.0, 2.9, 1.7, 0.35, 0,
+	388.0, -15.0, 2.6, 1.4, 0.25, 0,
+	394.0, -19.5, 2.5, 1.5, 0.25, 0,
+	412.0, -23.5, 2.8, 1.6, 0.3, 0,
+]
+## Downslope of the south platform's back edge, starting at the shortened east tip.
+const POW_BANK_EDGE := [
+	Vector2(367.2, -7.4), Vector2(364.6, -5.3), Vector2(349.6, 5.0),
+	Vector2(335.9, 14.0), Vector2(326.0, 19.8),
+]
+const POW_BANK_SEGMENT := 1.5
+const POW_BANK_CONCRETE := Color("#929393")
+const POW_PLATFORM_TIPS := [Vector2(364.9, -22.3), Vector2(372.4, -11.9)]
 
 
 func _find_powisle() -> void:
@@ -676,6 +713,16 @@ func _find_powisle() -> void:
 		ring.append(POW_LOW_C + Vector2.from_angle(TAU * k / POW_SIDES) * (POW_LOW_R + 1.0))
 	_add_site("powisle", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER)), ring])
 	tree_free.append([POW_LOW_C, POW_LOW_R + 1.0])
+	## GUGiK's 17.6 m tree on the camera side obscured the WARSZAWA POWIŚLE rim lettering.
+	tree_free.append([Vector2(399.9, 5.8), 0.75])
+	# Open the view along the track above the bank. Keep the mature trees farther downhill.
+	tree_free.append([Vector2(387.9, -28.3), 0.55])
+	tree_set.append_array([
+		[Vector2(376.2, -7.7), 0.55, 9.5, 3.6, 0],
+		[Vector2(379.5, -14.5), 0.55, 7.8, 3.0, 1],
+		[Vector2(391.7, -17.2), 0.55, 11.5, 3.5, 0],
+		[Vector2(411.0, -32.6), 0.55, 12.2, 3.8, 1],
+	])
 	if sites.is_empty() or sites[-1]["key"] != "powisle":
 		return
 	sites[-1]["frame"] = _och_frame(_simplify(q, 0.4))
@@ -698,11 +745,109 @@ func _pow_roof(u: float, v: float, hu: float, hv: float) -> float:
 
 
 func _build_powisle(site: Dictionary) -> void:
+	_pow_plantings()
+	_pow_trim_platform_tips()
+	_pow_retaining_edge()
 	_pow_upper(site["frame"])
 	_pow_portal()
 	_pow_lower()
 	for f: Array in site.get("platforms", []):
 		_pow_canopy(f)
+
+
+## Add the lawn and bank to the runtime tree list. The map's native tree layer supplies
+## seasonal crowns and trunks and builds each planting in its own sector.
+func _pow_plantings() -> void:
+	var sector: Dictionary = map.data
+	var trees: Array = sector.get("trees3d", [])
+	var crowns: Array = sector.get("trees3d_crown", [])
+	for records: Array in [POW_LAWN_TREES, POW_BANK_TREES]:
+		for i in range(0, records.size(), 6):
+			var centre := Vector2(records[i], records[i + 1])
+			if _near.has_area() and not _near.has_point(centre):
+				continue
+			while crowns.size() < trees.size() / 6:
+				crowns.append(100)
+			trees.append_array(records.slice(i, i + 6))
+			crowns.append(100)
+	sector["trees3d"] = trees
+	sector["trees3d_crown"] = crowns
+
+
+## A concrete strip following the bank grade. Shared cross-sections keep the cap and sides
+## continuous around each bend. Bury the footing under the lower side at each cross-section.
+func _pow_retaining_edge() -> void:
+	var previous_mode := _mode
+	_mode = M_STONE
+	var sections: Array[PackedVector3Array] = []
+	const HALF_WIDTH := 0.17
+	for i in POW_BANK_EDGE.size() - 1:
+		var a: Vector2 = POW_BANK_EDGE[i]
+		var b: Vector2 = POW_BANK_EDGE[i + 1]
+		var pieces := ceili(a.distance_to(b) / POW_BANK_SEGMENT)
+		for j in pieces:
+			var p := a.lerp(b, float(j) / pieces)
+			sections.append(_pow_edge_section(p, HALF_WIDTH))
+	sections.append(_pow_edge_section(POW_BANK_EDGE[-1], HALF_WIDTH))
+	for i in sections.size() - 1:
+		var a := sections[i]
+		var b := sections[i + 1]
+		var along := (b[0] - a[0]).slide(Vector3.UP).normalized()
+		var side := along.cross(Vector3.UP)
+		_quad(a[0], b[0], b[1], a[1], side, POW_BANK_CONCRETE)
+		_quad(a[2], a[3], b[3], b[2], -side, POW_BANK_CONCRETE)
+		var top := (b[1] - a[1]).cross(a[3] - a[1]).normalized()
+		_quad(a[1], b[1], b[3], a[3], top, POW_BANK_CONCRETE.lightened(0.10))
+	var first := sections[0]
+	var last := sections[-1]
+	var outward: Vector2 = (POW_BANK_EDGE[0] - POW_BANK_EDGE[-1]).normalized()
+	var end := Vector3(outward.x, 0.0, outward.y)
+	_quad(first[0], first[1], first[3], first[2], end, POW_BANK_CONCRETE)
+	_quad(last[0], last[2], last[3], last[1], -end, POW_BANK_CONCRETE)
+	_mode = previous_mode
+
+
+## Build both faces of one cross-section from the terrain under the wall.
+func _pow_edge_section(p: Vector2, half_width: float) -> PackedVector3Array:
+	var side := Vector2(-0.55, -0.84) * half_width
+	var a := p + side
+	var b := p - side
+	var ya: float = map.terrain_height(a.x, a.y)
+	var yb: float = map.terrain_height(b.x, b.y)
+	var bottom := minf(ya, yb) - 0.42
+	var top := maxf(ya, yb) + 0.74
+	return PackedVector3Array([
+		Vector3(a.x, bottom, a.y), Vector3(a.x, top, a.y),
+		Vector3(b.x, bottom, b.y), Vector3(b.x, top, b.y),
+	])
+
+
+## Clip the two local slab tips before the sector builds platform faces and station furniture.
+func _pow_trim_platform_tips() -> void:
+	var sector: Dictionary = map.data
+	var platforms: Array = sector.get("platforms", [])
+	var east := Vector2(0.814, -0.581).normalized()
+	var across := Vector2(-east.y, east.x) * 24.0
+	for i in platforms.size():
+		var p: Dictionary = platforms[i]
+		if float(p["h"]) < 0.7:
+			continue
+		var ring := _pts(p["p"])
+		for tip: Vector2 in POW_PLATFORM_TIPS:
+			if not ring.has(tip):
+				continue
+			var end := tip - east * 6.5
+			var west := end - east * 260.0
+			var clipped := Geometry2D.intersect_polygons(ring, PackedVector2Array([west - across, end - across, end + across, west + across]))
+			if clipped.is_empty():
+				continue
+			var replacement := p.duplicate()
+			var flat: Array = []
+			for q: Vector2 in clipped[0]:
+				flat.append_array([q.x, q.y])
+			replacement["p"] = flat
+			platforms[i] = replacement
+			break
 
 
 ## The station block over the tunnel's mouth, the pier between its two mouths and the stair from
@@ -997,6 +1142,12 @@ func _pow_lower() -> void:
 	_pow_letters(top_y)
 	_pow_bulbs(top_y - POW_EDGE)
 	var plan := powisle_jazz_plan()
+	if powisle_reel_terrace:
+		var index: Dictionary = map.index_data
+		var seating := PowisleTerrace.new(index if not index.is_empty() else map.data).seats()
+		plan["tables"] = seating["tables"]
+		plan["seats"] = seating["seats"]
+		plan["chairs"] = []  # the reel places the occupied orange folding chairs.
 	_pow_terrace(plan, g)
 	_pow_stage(plan, g)
 	_no_roof = keep
@@ -1140,18 +1291,19 @@ func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, _nrm: Vector3, 
 ## from the rim out to posts over the deck chairs (F's night photo).
 func _pow_bulbs(edge_y: float) -> void:
 	var c := POW_LOW_C
+	var reel_lamp := M_LAMP + 0.125  # building.gdshader: this festoon can also be on by day.
 	var hooks := 30
 	for k in hooks:
 		var a := c + Vector2.from_angle(TAU * k / hooks) * (POW_LOW_R + 0.05)
 		var b := c + Vector2.from_angle(TAU * (k + 1) / hooks) * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(a.x, edge_y - 0.02, a.y), Vector3(b.x, edge_y - 0.02, b.y), 0.22, 3)
+		_pow_festoon(Vector3(a.x, edge_y - 0.02, a.y), Vector3(b.x, edge_y - 0.02, b.y), 0.22, 3, reel_lamp)
 	for deg: float in POW_POSTS:
 		var d := Vector2.from_angle(deg_to_rad(deg))
 		var foot := c + d * POW_POST_R
 		var y: float = map.terrain_height(foot.x, foot.y)
 		_beam(Vector3(foot.x, y - 0.3, foot.y), Vector3(foot.x, y + 3.4, foot.y), 0.1, POW_DARK)
 		var from := c + d * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6)
+		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6, reel_lamp)
 
 
 ## The terrace: deck chairs (orange slings with a white band, dark frames) and café tables (red

@@ -87,6 +87,12 @@ var _t := 0.0
 ## Cards waiting for the one on screen to end: [title, body] and the seconds to the next.
 var _queue: Array[PackedStringArray] = []
 var _wait := 0.0
+var _hidden_id: String
+
+
+## A video can omit one figurine and its marker without marking it found.
+func _init(hidden_id := "") -> void:
+	_hidden_id = hidden_id
 
 
 ## Reads syrenki.json (no map). `points`: place id -> its map point (Vector2; notebook.gd's
@@ -308,7 +314,7 @@ func _set_instance(i: int) -> void:
 		return
 	var e: Dictionary = entries[i]
 	var pos: Vector2 = e["pos"]
-	if pos == Vector2.INF or is_found(str(e["id"])):
+	if pos == Vector2.INF or e["id"] == _hidden_id or is_found(str(e["id"])):
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 		return
 	var face: Vector2 = e.get("face", Vector2(0.0, -1.0))

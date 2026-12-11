@@ -913,12 +913,25 @@ func _log(line: String) -> void:
 
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
-## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd), which runs itself.
-static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
+## the self-running Saski and Powiśle casts selected by --reel.
+static func make_video_rigs(flags: DevFlags, map: Node3D, world: Node3D, m: Node,
+		graph: LaneGraph, data: Dictionary) -> Node3D:
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif flags.is_powisle_reel() and graph != null:
+		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+		rig.name = "PromoPowisle"
+		rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		world.add_child(rig)
+		rig.setup(reel, map, graph, data, m)
 	return make_heli(flags.promo_heli, map, world)
+
+
+## The Powiśle take keeps the tram tracks and runs its own deck traffic.
+static func setup_trams(flags: DevFlags, trams: Trams, graph: LaneGraph, map: Node3D, data: Dictionary) -> void:
+	if not flags.is_powisle_reel():
+		await trams.setup(graph, map, data)
 
 
 ## --promo-heli=X0,Z0,X1,Z1,UP[,SHARE[,SCALE]] (teaser 5, F 2026-11-21): a second helicopter that

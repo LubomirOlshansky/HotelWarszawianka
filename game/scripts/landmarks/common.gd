@@ -693,19 +693,17 @@ static func _pow_glyph_w(ch: String) -> int:
 	return (Neon.FONT[ch][0] as String).length() if Neon.FONT.has(ch) else PixelFont.char_width(ch)
 
 
-func _pow_festoon(p: Vector3, q: Vector3, sag: float, n: int) -> void:
+## Sagging string and its bulbs. The club can tag its bulbs for the reel's daylight switch.
+func _pow_festoon(p: Vector3, q: Vector3, sag: float, n: int, lamp_mode := M_LAMP) -> void:
 	var prev := p
 	for k in range(1, n + 1):
 		var t := float(k) / n
 		var at := p.lerp(q, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t)
 		_beam(prev, at, 0.03, POW_DARK, false)
-		var keep := _mode
-		_mode = M_LAMP
 		var col := BARGE_BULB if k % 2 == 0 else BARGE_BULB_2
 		var sq := PackedVector2Array([Vector2(at.x - 0.1, at.z - 0.1), Vector2(at.x + 0.1, at.z - 0.1),
 				Vector2(at.x + 0.1, at.z + 0.1), Vector2(at.x - 0.1, at.z + 0.1)])
-		_prism(sq, at.y - 0.22, at.y - 0.02, col, col, M_LAMP, M_LAMP)
-		_mode = keep
+		_prism(sq, at.y - 0.22, at.y - 0.02, col, col, lamp_mode, lamp_mode)
 		prev = at
 
 
