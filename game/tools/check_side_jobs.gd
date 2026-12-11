@@ -33,6 +33,8 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const RoundupJob := preload("res://scripts/roundup_job.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
@@ -389,6 +391,15 @@ func _until(cr: Node, cond: Callable) -> void:
 # 3. ------------------------------------------------------------------------------------------
 
 func _check_roundup_rules() -> void:
+	# F 2026-12-10: parked. The game never installs it (no depots, offers, pins, QUESTS row); only --roundup does.
+	var pctx := GameCtx.new()
+	pctx.jobs = Node.new()
+	pctx.flags = DevFlags.new()
+	var pr: RoundupJob = RoundupJob.new()
+	_expect(RoundupJob.parked(false) and not RoundupJob.parked(true), "the round-up is parked unless --roundup")
+	_expect(not pr.install(pctx), "the round-up is not installed in the real game (parked)")
+	pr.free()
+	pctx.jobs.free()
 	var a := RoundupJob.pay(10, 10, 300.0)
 	var b := RoundupJob.pay(10, 10, 400.0)
 	var c := RoundupJob.pay(6, 10, 100.0)

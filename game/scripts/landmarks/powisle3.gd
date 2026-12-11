@@ -337,3 +337,176 @@ func _dziennikarza_fronts(ring: PackedVector2Array, attic: PackedVector2Array, v
 		width = kit_front_out(a, b, _out(pavilion, a, b))
 		kit_lesenes(0.55, width - 0.55, _g + 0.12, _g + 3.32, 5, Color("#aaa195"), 0.12)
 		kit_shade(0.08, width - 0.08, _g + 3.75, 0.29, pavilion_wall)
+
+
+# --- Wybrzeże Kościuszkowskie blocks (docs/landmarks/specs/wk_blocks_a.md) -----------------------
+# The three white balconied blocks and the rear courtyard block across Skwer Cubryny. Both are
+# unnamed OSM rings, found by their first point (centrum.json and the index's site_parts).
+
+const WK_RINGS := {
+	"wk_blocks_a": Vector2(233.7, -850.0),
+	"wk_blocks_b": Vector2(191.1, -789.9),
+}
+## The street front of wk_blocks_a: u runs from its south-east end to its north-west end, v out to the street.
+const WK_A_FROM := Vector2(255.3, -822.6)
+const WK_A_TO := Vector2(176.1, -925.3)
+const WK_WHITE := Color("#dcdcd6")
+const WK_SLAB := Color("#ecece8")
+const WK_DARK := Color("#33383d")
+const WK_ATTIC := Color("#464c53")
+const WK_ROOF := Color("#6c7075")
+
+
+func _find_wk_blocks() -> void:
+	var rings := {}
+	for building: Dictionary in data.get("buildings", []):
+		var points: Array = building["p"]
+		if points.size() < 6 or not str(building.get("name", "")).is_empty():
+			continue
+		var first := Vector2(points[0], points[1])
+		if WK_RINGS.values().has(first):
+			rings[first] = _pts(points)
+	for key: String in WK_RINGS:
+		if not rings.has(WK_RINGS[key]):
+			continue
+		var parts: Array[PackedVector2Array] = [rings[WK_RINGS[key]]]
+		_add_site(key, parts.duplicate())
+		sites[-1]["parts"] = parts
+
+
+func _build_wk_blocks_a(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["parts"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	kit_front(WK_A_FROM, WK_A_TO)
+	# Three 6-level blocks (plinth, four balcony floors, a dark set-back top floor) with two
+	# lower links, in front-local metres (u along the street, v out of it).
+	var blocks: Array = [
+		[[0.0, 0.0], [34.8, 0.0], [34.8, -21.8], [4.4, -21.7]],
+		[[51.6, 0.0], [82.1, 0.0], [82.1, -22.0], [51.6, -22.4]],
+		[[98.9, 0.0], [129.7, 0.0], [134.0, -23.7], [98.9, -23.2]],
+	]
+	var links: Array = [
+		[[34.4, -0.5], [52.0, -0.5], [52.0, -13.3], [34.4, -13.2]],
+		[[81.7, -1.2], [99.3, -1.2], [99.3, -16.2], [81.7, -16.0]],
+	]
+	var link_top := _g + 13.4
+	for pts: Array in links:
+		var poly := kit_ccw(_lpoly(pts))
+		_prism(poly, _g - 0.9, link_top, WK_WHITE.darkened(0.04), Color("#74786f"))
+	for pts: Array in blocks:
+		var poly := kit_ccw(_lpoly(pts))
+		_prism(poly, _g - 0.9, _g + 17.0, WK_WHITE, WK_SLAB)
+		var inner := Geometry2D.offset_polygon(poly, -1.5)
+		if not inner.is_empty():
+			_prism(kit_ccw(inner[0]), _g + 17.0, _g + 20.3, WK_ATTIC, WK_ATTIC)
+		_prism(poly, _g + 20.3, _g + 20.8, WK_SLAB, WK_ROOF)
+	_collide(ring)
+	_wk_a_fronts(blocks, links)
+
+
+func _wk_a_fronts(blocks: Array, links: Array) -> void:
+	var rail := Color("#9fb3bd")
+	var floors: Array = []
+	for k in 4:
+		floors.append(_g + 3.8 + 3.3 * k)
+	for pts: Array in blocks:
+		kit_front(WK_A_FROM, WK_A_TO)
+		var poly := kit_ccw(_lpoly(pts))
+		var u0: float = pts[0][0]
+		var u1: float = pts[1][0]
+		# The street face: dark ribbons between white slabs, glass balustrades, a dark top floor.
+		kit_front(WK_A_FROM, WK_A_TO)
+		kit_night("flats_warm")
+		kit_flat(6.0)
+		kit_ribbon(u0 + 1.0, u1 - 1.0, _g + 0.6, 2.3, 3.4, WK_DARK)
+		for y: float in floors:
+			kit_ribbon(u0 + 0.8, u1 - 0.8, y + 0.3, 2.3, 3.2, WK_DARK)
+			kit_balcony_run(u0 + 0.8, u1 - 0.8, y, Rail.GLASS, rail, WK_SLAB, 1.1, WK_WHITE)
+		kit_face(-1.5)
+		kit_ribbon(u0 + 2.0, u1 - 2.0, _g + 17.3, 2.5, 3.2, WK_DARK)
+		kit_face(0.0)
+		kit_ledge(u0, u1, _g + 16.85, 0.3, WK_SLAB, 0.25)
+		# The gables and the garden face: punched windows, then bare panes.
+		for i: int in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var out := _out(poly, a, b)
+			var toward := out.dot(Vector2(0.7919, -0.6107))
+			if toward > 0.9:
+				continue
+			var width := kit_front_out(a, b, out)
+			kit_night("flats_warm")
+			kit_flat(6.0)
+			var n := maxi(1, roundi((width - 2.4) / 4.4))
+			var cols := kit_rhythm(1.2, width - 1.2, _ones(n))
+			var rows: Array = [_g + 1.0]
+			for y: float in floors:
+				rows.append(y + 0.9)
+			if toward > -0.9:
+				kit_casements(cols, rows, 1.7, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
+				kit_face(-1.5)
+				kit_casements(cols, [_g + 17.7], 1.7, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
+				kit_face(0.0)
+			else:
+				kit_panes(cols, rows, 1.1, 1.7, PAL_GLASS_DARK, 0.04)
+	for pts: Array in links:
+		kit_front(WK_A_FROM, WK_A_TO)
+		var poly := kit_ccw(_lpoly(pts))
+		for i: int in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var width := kit_front_out(a, b, _out(poly, a, b))
+			if width < 5.0:
+				continue
+			kit_night("flats_warm")
+			kit_flat(6.0)
+			var n := maxi(1, roundi((width - 1.6) / 3.4))
+			var cols := kit_rhythm(0.8, width - 0.8, _ones(n))
+			var rows: Array = [_g + 1.0]
+			for k in 3:
+				rows.append(_g + 4.4 + 3.2 * k)
+			kit_casements(cols, rows, 1.8, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
+
+
+func _ones(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(1)
+	return out
+
+
+func _build_wk_blocks_b(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["parts"][0]
+	_g = _ground_under(ring)
+	_mode = M_STONE
+	var wall := Color("#c4beb0")
+	var poly := kit_ccw(ring)
+	var top := _g + 23.0
+	_prism(poly, _g - 1.2, top, wall, WK_ROOF)
+	_parapet(poly, top, 0.45, wall.lightened(0.12))
+	_collide(ring)
+	# Seven storeys of tall windows; the faces turned to the street and to the north-west take
+	# casements, the rest bare panes.
+	var street := Vector2(0.7919, -0.6107)
+	var north_west := Vector2(-0.6107, -0.7919)
+	var frame := Color("#3d3f43")
+	var rows: Array = []
+	for k in 7:
+		rows.append(_g + 1.1 + 3.1 * k)
+	for i: int in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		if width < 5.0:
+			continue
+		# Profile: flats_warm (housing default; no night photo, family default)
+		kit_night("flats_warm")
+		kit_flat(6.0)
+		var n := maxi(1, roundi((width - 1.6) / 3.4))
+		var cols := kit_rhythm(0.8, width - 0.8, _ones(n))
+		if width >= 12.0 and (out.dot(street) > 0.5 or out.dot(north_west) > 0.5):
+			kit_casements(cols, rows, 1.9, 0.6, frame, PAL_GLASS_DARK, Bars.NONE, false)
+		else:
+			kit_panes(cols, rows, 1.2, 1.8, PAL_GLASS_DARK, 0.04)
