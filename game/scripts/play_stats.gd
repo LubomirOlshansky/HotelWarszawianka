@@ -86,6 +86,10 @@ const EVENTS := {
 	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
+	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
+	## and 10 of play (once each per launch), so "still playing 2 min after the title" needs no
+	## session_end, which a killed app sends only at its next launch.
+	"still_playing": {"minute": TYPE_INT, "t_play_s": TYPE_INT},
 	## The funnel's bookends (stats thread 2026-11-21): the first job's start and its end (stage
 	## start / end, once per install; `how` as activity_end), so a drop between the beats and the first job shows.
 	"first_job": {"stage": TYPE_STRING, "activity": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
@@ -214,6 +218,11 @@ var _fly_t0 := -1.0
 var _landed_now := false
 var _heli: Node3D = null
 var _fps_sent := 0
+## The play minutes `still_playing` reports, and how many of them this launch has sent.
+const PLAYING_AT := [2, 5, 10]
+var _playing_sent := 0
+## The guide (first10.gd), for the `opening` super property at `begin`.
+var _first10: Object = null
 var _supers: Dictionary = {}
 var _key: Dictionary = {}
 var _checkpoint_t := 0.0
@@ -507,6 +516,7 @@ func watch(ctx: Dictionary) -> void:
 	if police != null:
 		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
+	_first10 = first10
 	if first10 != null:
 		first10.beat.connect(func(id: String, how: String, at: float) -> void:
 			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
@@ -566,6 +576,11 @@ func begin(resumed := false) -> void:
 	_zl0 = int(wallet.zl) if wallet != null else 0
 	if not resumed:
 		_play = 0.0
+		_playing_sent = 0
+		# Plan row 10: every event says which opening this launch had (first10.gd `opening_path`;
+		# a resume keeps the launch's, even once the first win is over).
+		if _first10 != null and _first10.has_method("opening_path"):
+			set_super("opening", str(_first10.call("opening_path")))
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
 	_recover()
@@ -936,6 +951,9 @@ func _second() -> void:
 	var hitches := _sec_hitch
 	_sec_worst = 0.0
 	_sec_hitch = 0
+	if _playing_sent < PLAYING_AT.size() and _play >= 60.0 * float(PLAYING_AT[_playing_sent]):
+		track("still_playing", {"minute": PLAYING_AT[_playing_sent], "t_play_s": _play})
+		_playing_sent += 1
 	if _fps_sent >= FPS_AT.size():
 		return
 	# Hunt B-07: a new level or vehicle starts a new window (the sample is taken a little later).

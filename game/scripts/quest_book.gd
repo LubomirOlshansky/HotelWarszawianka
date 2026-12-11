@@ -47,7 +47,13 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
 ## The tabs, in the order the screen shows them.
-const TABS := ["steps", "story", "stories", "jobs", "taxi", "rivals", "collection"]
+## First 10 minutes plan row 7 (F's go 2026-12-10): one directory in the order a new player meets
+## things: the story, friends, jobs (ŁUBER's account on the rides row, no tab of its own), races
+## (the Six, plus the boat, chair and drift races), the collection, and the First steps last.
+const TABS := ["story", "stories", "jobs", "rivals", "collection", "steps"]
+## The friends' questlines that are races: their rows show under RACES too (`_race_lines`), a gated
+## one (the drift questline before the first night meet) as a locked row that says how to open it.
+const RACE_LINES := ["meet", "boat", "bokiem"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
@@ -82,10 +88,6 @@ const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "r
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
-## The beta card's tiles (F 2026-11-17: "in the first minutes introduce that there are the different
-## activities"): [icon key, words key], in the order the card shows them (first10.gd `beta`).
-const SHOWCASE := [["kebab", "show_kebab"], ["ride", "show_ride"], ["rivals", "show_race"], ["rescue", "show_rescue"],
-		["boat", "show_stories"], ["collection", "show_collect"]]
 const GOLD := Color("#ffd23f")
 const RIVAL_COLOUR := Color("#ff4f6d")
 const COLLECTION_COLOUR := Color("#ffd23f")
@@ -134,7 +136,10 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 	var out: Array = []
 	for d: Dictionary in defs:
 		if not StoryQuests.shown(d):
-			continue  # a gated questline (drift_event.gd before the first night meet)
+			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
+			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
+					"colour": d.get("colour", Lines.STORY_COLOUR)})
+			continue
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
@@ -257,16 +262,22 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
 				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
+				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return str(it["id"]) != "job_chairs")
+				_taxi_into(t["items"], f.get("taxi", {}))
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				if (t["items"] as Array).is_empty():
 					t["head"] = words("busy") if not (f.get("now", {}) as Dictionary).is_empty() else words("empty")
-			"taxi":
-				if (f.get("taxi", {}) as Dictionary).is_empty():
-					continue
-				t["items"] = _taxi(f["taxi"])
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
+				var tracked := str(f.get("tracked", ""))
+				var chair: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
+						func(it: Dictionary) -> bool: return str(it["id"]) == "job_chairs")
+				for it: Dictionary in chair:
+					it["tab"] = "rivals"
+				t["items"] = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + chair + t["items"]
+				for it: Dictionary in chair:
+					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				var won := 0
 				for c: Dictionary in f.get("rivals", []):
 					won += 1 if str(c.get("state", "")) == "won" else 0
@@ -292,7 +303,7 @@ static func new_count(f: Dictionary) -> int:
 	return n
 
 
-## The tab the screen opens on: the First steps while they last, else the questlines.
+## The tab the screen opens on: the first one (the story when it is on, else the friends).
 static func first_tab(tabs_list: Array) -> String:
 	return str(tabs_list[0]["key"]) if not tabs_list.is_empty() else "stories"
 
@@ -375,6 +386,8 @@ static func _steps(steps: Array, n: int, car: Vector2, tracked: String) -> Array
 static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
 	var out: Array = []
 	for s: Dictionary in stories:
+		if bool(s.get("locked", false)):
+			continue  # shown only under RACES (`_race_lines`)
 		var id := str(s["id"])
 		var colour: Color = s.get("colour", Lines.STORY_COLOUR)
 		var name := [str(s["pl"]), str(s["en"])]
@@ -531,10 +544,50 @@ static func _chairs(it: Dictionary, c: Dictionary) -> void:
 	it["facts"].append([words("f_skins"), fmt("v_found", [int(sk[0]), int(sk[1])])])
 
 
+## The friends' races (RACE_LINES) as RACES rows: the questline's own row (ids "race_<id>", so
+## `find` still lands on the friend's row), or a locked row saying how it opens.
+static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
+	var open: Array = []
+	var locked: Array = []
+	for s: Dictionary in stories:
+		var id := str(s["id"])
+		if not id in RACE_LINES:
+			continue
+		if bool(s.get("locked", false)):
+			var it := _item("race_" + id, "rivals", [str(s["pl"]), str(s["en"])], s.get("colour", Lines.STORY_COLOUR), id)
+			it["sub"] = words("v_rival_locked")
+			it["about"] = words("unlock_" + id)
+			it["facts"] = [[words("f_unlock"), words("unlock_" + id)]]
+			locked.append(it)
+			continue
+		for it: Dictionary in _stories([s], car, tracked, jobs):
+			it["id"] = "race_" + id
+			it["tab"] = "rivals"
+			it["new"] = false  # NEW is counted once, on the friend's row
+			open.append(it)
+	return open + locked
+
+
+## ŁUBER's driver account on the rides row (plan row 7: no tab of its own); its own row when the
+## jobs list has no rides row now.
+static func _taxi_into(items: Array, a: Dictionary) -> void:
+	if a.is_empty():
+		return
+	var acc: Dictionary = _taxi(a)[0]
+	for it: Dictionary in items:
+		if str(it["id"]) == "job_ride":
+			it["facts"].append_array(acc["facts"])
+			it["about"] = [("%s\n\n%s" % [it["about"][0], acc["about"][0]]).strip_edges(),
+					("%s\n\n%s" % [it["about"][1], acc["about"][1]]).strip_edges()]
+			return
+	acc["tab"] = "jobs"
+	items.append(acc)
+
+
 ## The taxi app's driver account: one entry, the numbers of ride_rules.gd `account` (also what a later
 ## online leaderboard reads).
 static func _taxi(a: Dictionary) -> Array:
-	var it := _item("taxi_account", "taxi", words("taxi_title"), Color("#4fd8c4"), "ride")
+	var it := _item("taxi_account", "jobs", words("taxi_title"), Color("#4fd8c4"), "ride")
 	it["about"] = words("taxi_about")
 	var stars := Rules.stars_text(float(a["rating"])).split(" ")[0] + " " + Rules.num(float(a["rating"]), 2)
 	var stars_en := Rules.stars_text(float(a["rating"])).split(" ")[0] + " " + Rules.num(float(a["rating"]), 2, false)

@@ -2663,7 +2663,7 @@ func _invite(world: Node3D, hud: Node) -> void:
 		_fail("K invite: QUESTS row %s, facts %s" % [v.quest_entries(), facts])
 	var tabs := QuestBook.tabs({"entries": v.quest_entries(), "chairs": facts})
 	var at := QuestBook.find(tabs, "job_chairs")
-	if str(at[0]) != "jobs" or QuestBook.new_count({"chairs": facts}) != 1:
+	if str(at[0]) != "rivals" or QuestBook.new_count({"chairs": facts}) != 1:
 		_fail("K invite: the row in QUESTS %s, NEW %d" % [at, QuestBook.new_count({"chairs": facts})])
 	print("chair_race: K invite: the COTAM note after %.1f s of free driving, the mark and the NEW row" % wait)
 	v.free()

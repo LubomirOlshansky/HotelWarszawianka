@@ -901,8 +901,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		_quests_screen_done(fm, on_pick, on_rival, on_seen)
 		return
 	var tab_keys: Array = (fm.tabs as Array).map(func(t: Dictionary) -> String: return str(t["key"]))
-	if tab_keys != ["steps", "stories", "jobs", "rivals", "collection"] or str(scr.tab) != "steps":
-		problems.append("%s: the tabs are %s, open on %s (want steps, stories, jobs, rivals, collection; on steps)" % [where, tab_keys, scr.tab])
+	# First 10 minutes plan row 7 (2026-12-10): one directory, First steps last, opening on the friends.
+	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"] or str(scr.tab) != "stories":
+		problems.append("%s: the tabs are %s, open on %s (want stories, jobs, rivals, collection, steps; on stories)" % [where, tab_keys, scr.tab])
+	await _check_screen_layout(scr, where + " stories first", pt, safe)
+	fm.open_screen("steps")
+	await process_frame
 	await _check_screen_layout(scr, where + " steps", pt, safe)
 	# The picked row is in view once the list has settled (shots 2026-11-17: a tab with a wrapped head
 	# line opened scrolled past it).
@@ -982,7 +986,10 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	fm.open_screen("rivals")
 	await process_frame
 	await _check_screen_layout(scr, where + " rivals", pt, safe)
-	scr.select(2)
+	# RACES: the boat race's row first (the fixture's boat questline), then the Six: row 3 is rung 2.
+	if (scr.items() as Array).is_empty() or str(scr.items()[0]["id"]) != "race_boat":
+		problems.append("%s: RACES does not open with the boat race (%s)" % [where, (scr.items() as Array).map(func(x: Dictionary) -> String: return str(x["id"]))])
+	scr.select(3)
 	await process_frame
 	var race := scr.find_child("b_race", true, false) as Button
 	if race == null:
@@ -1033,9 +1040,9 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 			problems.append("%s: pad RB did not go to the next tab" % where)
 		fm.open_screen("rivals")
 		await process_frame
-		scr.select(0)
+		scr.select(1)
 		_pad_press(fm, JOY_BUTTON_DPAD_DOWN)
-		if scr.pick != 1:
+		if scr.pick != 2:
 			problems.append("%s: pad down did not pick the next row (%d)" % [where, scr.pick])
 		_pad_press(fm, JOY_BUTTON_A)
 		await process_frame
@@ -1082,12 +1089,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	fm.quit_what = []
 	f["now"] = {}
 	f["entries"] = e
-	# --quest-pick=N: item N's first button, as a tap would (step 0, the garage: pinned).
+	# --quest-pick=N: item N's first button, as a tap would (the friends' item 0, the NEW rave: pinned).
 	reopen.call()
 	fm.pick_item(0)
 	await process_frame
-	if str(fm.quest_pick.get("id", "")) != "garage":
-		problems.append("%s: pick_item(0) did not pin the garage (%s)" % [where, fm.quest_pick.get("id", "")])
+	if str(fm.quest_pick.get("id", "")) != "start_rave":
+		problems.append("%s: pick_item(0) did not pin the rave's start (%s)" % [where, fm.quest_pick.get("id", "")])
 	fm.quest_pick = {}
 	_quests_screen_done(fm, on_pick, on_rival, on_seen)
 	if not fm.visible:

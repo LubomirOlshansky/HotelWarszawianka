@@ -53,6 +53,7 @@ func _initialize() -> void:
 	_signals()
 	_crumbs()
 	_heli()
+	_opening()
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -237,6 +238,10 @@ func _log() -> void:
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
 		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
+	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
+	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
+			func(e: Dictionary) -> int: return int(e["props"]["minute"]))
+	_expect(playing == [2, 5, 10], "still_playing minutes: %s" % [playing])
 	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
 	s._fps_sent = 0  # the window runs again (it stops once every sample is sent)
 	level[0] = "Low"
@@ -577,3 +582,27 @@ func _heli() -> void:
 	s.pause()  # ends in order: no checkpoint left for the next run to read as a lost session
 	s.free()
 	heli.free()
+
+
+## Plan row 10: the launch's opening goes on every event (`opening`), read from the guide at the
+## title's tap; a resume keeps it.
+class Opening extends RefCounted:
+	var path := "first_win"
+
+	func opening_path() -> String:
+		return path
+
+
+func _opening() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {"platform": "Linux"})
+	var g := Opening.new()
+	s._first10 = g
+	s.begin()
+	_expect(s._supers.get("opening") == "first_win", "opening at a fresh launch: %s" % s._supers.get("opening"))
+	g.path = "none"
+	s.pause()
+	s.begin(true)
+	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
+	s.free()
