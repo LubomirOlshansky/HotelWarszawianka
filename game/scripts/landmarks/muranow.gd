@@ -656,11 +656,11 @@ const HOTEL_SASKI_ACCENT := Color("#b6b2a9")
 const HOTEL_SASKI_FRAME := Color("#a0a7a2")
 const HOTEL_SASKI_BASE := Color("#8e8b83")
 const HOTEL_SASKI_ROOF := Color("#a9b3bf")
-## Upper bay axes by shell edge. See the spec for the ground-floor changes.
+## Upper bay axes by shell edge. See docs/landmarks/specs/hotel_saski.md for each face's photo count.
 const HOTEL_SASKI_WEST_BAYS := [1.12, 0.89, 1.14, 0.88, 1.15, 0.88, 1.14, 0.89, 1.12, 0.99]
 const HOTEL_SASKI_NORTH_BAYS := [
-	1.1, -0.28, 1, 1, 1, 1, -0.24, 0.92, 0.92, 1.05, 0.92, 0.92,
-	-0.24, 1, 1, 1, 1, 1, -0.28, 1.12,
+	1.82, -0.20, 1, 1, 1, 1, 1, -0.20, 0.94, 0.94, 1.04, 0.94, 0.94,
+	-0.20, 1, 1, 1, 1, 1, -0.20, 1.82,
 ]
 const HOTEL_SASKI_EAST_BAYS := [
 	1, 1, 1, -0.28, 0.94, 0.94, 0.94, 1.12, 0.94, 0.94, 0.94, -0.28, 1, 1, 1,
@@ -670,15 +670,31 @@ const HOTEL_SASKI_COURT_BAYS := [
 	[1, 1, 1], [1.05, 1, 1, 1.05], [], [1, 1, 1], [1, 1],
 	[1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1],
 ]
-## Raised dormers from the top view. The gap on the north slope spans the central roof feature.
+## Raised dormers from the top view (31 total). The central north gap leaves room for the pediment.
 const HOTEL_SASKI_DORMER_BAYS := {
 	0: [-0.42, 1, 1, 1, 1, 1, -0.44],
 	2: [1], 3: [1], 4: [1],
-	5: [-0.58, 1, -0.7, 1, 1, 1, 1, -5.3, 1, 1, 1, 1, -1.55, 1, -0.42],
+	5: [-0.35, 1, -0.60, 1, 1, 1, 1, -5.60, 1, 1, 1, 1, -0.60, 1, -0.35],
 	7: [-0.32, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.3],
 }
+## Palette accents for the north Plac Bankowy apron, Otto Pizzieri summer terrace and evening lights.
+const HOTEL_SASKI_APRON := Color("#a8a59e")
+const HOTEL_SASKI_STEP := Color("#8c8982")
+const HOTEL_SASKI_CANOPY := Color("#ece7dc")
+const HOTEL_SASKI_UMBRELLA := Color("#f2f0ea")
+const HOTEL_SASKI_PLANTER := Color("#e8e6e0")
+const HOTEL_SASKI_BARRIER := Color("#8c4332")
+const HOTEL_SASKI_WOOD := Color("#9c6e44")
+const HOTEL_SASKI_CHAIR := Color("#c8ab86")
+const HOTEL_SASKI_HEDGE := Color("#46643a")
+const HOTEL_SASKI_LAMP_WARM := Color("#ffe2a8")
+const HOTEL_SASKI_LAMP_WHITE := Color("#fff2d6")
+const HOTEL_SASKI_UPLIGHT := Color("#ede8dc")
+const HOTEL_SASKI_SIGN_GOLD := Color("#cfa03c")
+const HOTEL_SASKI_DECK_H := 0.32
 
-## Replace the full hotel at the mapped corner and retain the open court in its roof.
+## Replace the full hotel at Plac Bankowy 1 with its courtyard, north stepped apron, summer terrace
+## (parody sign OTTO PIZZIERI) and evening architectural lighting.
 func _build_hotel_saski(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	var ring := PackedVector2Array(HOTEL_SASKI_RING)
@@ -687,10 +703,14 @@ func _build_hotel_saski(site: Dictionary) -> void:
 	_g = map.terrain_height(grade.x, grade.y)
 	_mode = M_STONE
 	var foot := _ground_under(outline) - 0.6
+	kit_flood(FLOOD_SOFT)
 	_hotel_saski_shell(ring, foot)
+	_flood = false
 	_hotel_saski_court(court, foot)
 	_hotel_saski_roof(ring, court)
 	_hotel_saski_dormers(ring)
+	_hotel_saski_apron(ring, foot)
+	_hotel_saski_terrace(ring)
 	_collide(outline)
 	_collide(court)
 
@@ -705,6 +725,7 @@ func _hotel_saski_shell(ring: PackedVector2Array, foot: float) -> void:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", HOTEL_SASKI_EAVE)
 		var rhythms: Array = [1]
 		match i:
 			0: rhythms = HOTEL_SASKI_WEST_BAYS
@@ -727,7 +748,9 @@ func _hotel_saski_shell(ring: PackedVector2Array, foot: float) -> void:
 		_wall(a, b, _g + 4.8, top, _b, HOTEL_SASKI_WALL)
 
 
-## Alternate arches with narrow openings around the square and dress the two upper storeys.
+## Alternate arches with narrow openings on the west/NW, dress the 17-bay Plac Bankowy north hero
+## front (with warm restaurant/shop glazing, 14 uplit pilasters, 3 balconies, pediment and parody
+## sign) and the 13-bay Marszałkowska east front.
 func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall: Color) -> void:
 	var bays := kit_rhythm(0.0, width, rhythm)
 	var door := -1
@@ -737,8 +760,8 @@ func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall
 			door = 4
 			door_slot = 4
 		5:
-			door = 7
-			door_slot = 9
+			door = 8
+			door_slot = 10
 		7:
 			door = 6
 			door_slot = 7
@@ -757,6 +780,23 @@ func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall
 			_kquad(u - 0.031, u + 0.031, _g + 0.55, _g + 3.72, 0.162, HOTEL_SASKI_FRAME)
 			_kquad(u - 0.63, u - 0.031, _g + 2.58, _g + 2.64, 0.162, HOTEL_SASKI_FRAME)
 			_kquad(u + 0.031, u + 0.63, _g + 2.58, _g + 2.64, 0.162, HOTEL_SASKI_FRAME)
+		elif edge == 5 and k >= 1 and k <= 15:
+			# North Plac Bankowy ground floor: warm lit Otto Pizzieri bays (1..5), central
+			# entrance bays (6, 7, 9, 10) and west boutique windows (11..15).
+			var is_entry := k == 7 or k == 9
+			var is_rest := k >= 1 and k <= 5
+			var glow := Color("#e8b666") if is_rest else (Color("#e5b268") if is_entry else Color("#eed096"))
+			_kquad(u - 0.82, u + 0.82, _g + 0.34, _g + 3.68, 0.035, HOTEL_SASKI_ACCENT)
+			_kquad(u - 0.68, u + 0.68, _g + 0.42, _g + 3.55, 0.072, HOTEL_SASKI_FRAME)
+			kit_lobby(u - 0.60, u + 0.60, 3.45, glow, not is_entry)
+			_kquad(u - 0.028, u + 0.028, _g + 0.42, _g + 3.55, 0.155, HOTEL_SASKI_FRAME)
+			_kquad(u - 0.60, u + 0.60, _g + 2.52, _g + 2.58, 0.155, HOTEL_SASKI_FRAME)
+		elif edge == 7 and k >= 10:
+			# East Marszałkowska north-east corner: Otto Pizzieri side windows, lit in evening.
+			_kquad(u - 0.80, u + 0.80, _g + 0.60, _g + 3.62, 0.035, HOTEL_SASKI_ACCENT)
+			_kquad(u - 0.66, u + 0.66, _g + 0.72, _g + 3.48, 0.072, HOTEL_SASKI_FRAME)
+			kit_lobby(u - 0.58, u + 0.58, 3.40, Color("#cfa054"), true)
+			_kquad(u - 0.028, u + 0.028, _g + 0.72, _g + 3.48, 0.155, HOTEL_SASKI_FRAME)
 		else:
 			kit_face(0.054 if arched else 0.0)
 			var narrow := edge == 0
@@ -766,12 +806,14 @@ func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall
 	if door >= 0:
 		var u := bays[door]
 		kit_face(0.054)
-		kit_door(u, _g - 0.12, 4.18, 0.71 if edge == 0 else 0.87,
+		var base_y := _g + HOTEL_SASKI_DECK_H if edge == 5 else _g - 0.12
+		var door_h := 3.74 if edge == 5 else 4.18
+		kit_door(u, base_y, door_h, 0.71 if edge == 0 else 0.87,
 				HOTEL_SASKI_ACCENT, PAL_DARK_DOOR, edge == 0)
-		_kquad(u - 0.51, u + 0.51, _g + 3.02, _g + 3.58, 0.18, PAL_GLASS_DARK, M_PAVILION)
+		_kquad(u - 0.51, u + 0.51, _g + 3.02, _g + 3.58, 0.18, Color("#e8b86a"), M_PAVILION)
 		kit_face(0.0)
-	kit_flat(width / 4.0 if edge == 5 or edge == 7 else width)
-	var half := 0.53 if edge == 0 else 0.64
+	kit_flat(width / 4.0 if edge == 5 or edge == 7 else width)  # Profile: office_rows
+	var half := 0.53 if edge == 0 else (0.54 if edge == 5 else 0.64)
 	kit_casements(bays, [_g + 5.96], 3.48, half, HOTEL_SASKI_FRAME, PAL_GLASS_DARK,
 			Bars.CROSS, true, HOTEL_SASKI_ACCENT)
 	kit_casements(bays, [_g + 11.55], 2.63, half - 0.05, HOTEL_SASKI_FRAME, PAL_GLASS_DARK,
@@ -780,13 +822,97 @@ func _hotel_saski_elevations(width: float, edge: int, rhythm: Array, ground_wall
 		for k in range(0, bays.size(), 2):
 			kit_pediment(bays[k], 0.76, _g + 9.77, 0.24, HOTEL_SASKI_ACCENT,
 					HOTEL_SASKI_ACCENT, 0.12)
-	elif edge == 5 or edge == 7:
-		var breaks: Array = [0, 4, 9, 14] if edge == 5 else [2, 9]
-		for k in breaks:
+	elif edge == 5:
+		# 14 Corinthian giant pilasters across the 3 risalits (4 east + 6 central + 4 west) + warm
+		# amber uplight strips matching the 2019 evening illumination (hotel_saski_night_1..4.jpg).
+		var p_col := HOTEL_SASKI_ACCENT.lightened(0.20)
+		var pilasters: Array[float] = [
+			0.42, 1.02, 3.34, 3.94,
+			bays[6] - 1.04, (bays[6] + bays[7]) * 0.5, (bays[7] + bays[8]) * 0.5,
+			(bays[8] + bays[9]) * 0.5, (bays[9] + bays[10]) * 0.5, bays[10] + 1.04,
+			width - 3.94, width - 3.34, width - 1.02, width - 0.42,
+		]
+		for pu in pilasters:
+			kit_pilaster(pu, _g + 5.13, _g + 15.31, p_col, 0.24, 0.13)
+		kit_face(0.05)
+		for pu in pilasters:
+			kit_edge_line(Vector2(pu, _g + 5.45), Vector2(pu, _g + 10.60), HOTEL_SASKI_UPLIGHT, 0.14)
+		kit_face(0.0)
+		# Three first-floor stone balustrade balconies: east risalit, central 3-bay, west risalit.
+		kit_balcony_run(bays[0] - 1.05, bays[0] + 1.05, _g + 5.91,
+				Rail.SOLID, HOTEL_SASKI_ACCENT, HOTEL_SASKI_ACCENT, 0.85)
+		kit_balcony_run(bays[7] - 0.88, bays[9] + 0.88, _g + 5.91,
+				Rail.SOLID, HOTEL_SASKI_ACCENT, HOTEL_SASKI_ACCENT, 0.92)
+		kit_balcony_run(bays[16] - 1.05, bays[16] + 1.05, _g + 5.91,
+				Rail.SOLID, HOTEL_SASKI_ACCENT, HOTEL_SASKI_ACCENT, 0.85)
+		# Four warm wall lanterns flanking the 3 central arched entrance bays.
+		var keep_f := _flood
+		_flood = false
+		for ku: float in [(bays[6] + bays[7]) * 0.5, (bays[7] + bays[8]) * 0.5,
+				(bays[8] + bays[9]) * 0.5, (bays[9] + bays[10]) * 0.5]:
+			var lp := _w(ku, 0.26)
+			_beam(Vector3(_w(ku, 0.02).x, _g + 3.55, _w(ku, 0.02).y),
+					Vector3(lp.x, _g + 3.55, lp.y), 0.04, PAL_IRON, false)
+			_pow_box(lp, _a, 0.10, 0.10, _g + 3.24, _g + 3.54,
+					HOTEL_SASKI_LAMP_WARM, HOTEL_SASKI_LAMP_WARM, M_LAMP)
+		_flood = keep_f
+		# Central pediment with circular oculus and cornice LED accents.
+		_hotel_saski_north_crown(bays)
+		# Parody sign OTTO PIZZIERI centred above the 5 east-wing restaurant bays.
+		var s_at := _w(bays[3], -0.18)
+		signs.append(["OTTO PIZZIERI", Vector3(s_at.x, _g + 4.08, s_at.y),
+				Vector3(_b.x, 0.0, _b.y), 0.26, HOTEL_SASKI_SIGN_GOLD])
+	elif edge == 7:
+		for k in [2, 9]:
 			kit_pilaster((bays[k] + bays[k + 1]) * 0.5, _g + 5.13, _g + 15.31,
 					HOTEL_SASKI_ACCENT.lightened(0.20), 0.24, 0.13)
 		kit_balcony_run(bays[door - 1] - 0.64, bays[door + 1] + 0.64, _g + 5.91,
 				Rail.SOLID, HOTEL_SASKI_ACCENT, HOTEL_SASKI_ACCENT, 0.88)
+		# Second OTTO PIZZIERI sign over the north-east Marszałkowska corner bays (Street View h276).
+		var es_at := _w(bays[11], -0.18)
+		signs.append(["OTTO PIZZIERI", Vector3(es_at.x, _g + 4.02, es_at.y),
+				Vector3(_b.x, 0.0, _b.y), 0.22, HOTEL_SASKI_SIGN_GOLD])
+
+
+## Central triangular pediment with circular oculus over the north 5-bay risalit, plus warm cornice
+## uplight bands over the three north risalits (hotel_saski_night_2.jpg, night_3.jpg).
+func _hotel_saski_north_crown(bays: Array) -> void:
+	var u_mid: float = float(bays[8])
+	var hw: float = (float(bays[10]) - float(bays[6])) * 0.5 + 1.15
+	var eave := _g + HOTEL_SASKI_EAVE
+	kit_face(-2.40)
+	kit_pediment(u_mid, hw, eave + 0.03, 2.38, HOTEL_SASKI_WALL, HOTEL_SASKI_ROOF, 2.82)
+	kit_face(0.0)
+	# Circular oculus on the pediment tympanum (front plane is at v = +0.42).
+	var keep_m := _mode
+	var keep_f := _flood
+	_flood = false
+	var n3 := Vector3(_b.x, 0.0, _b.y)
+	var oc_y := eave + 1.12
+	var oc_rim := _w(u_mid, 0.455)
+	var oc_gl := _w(u_mid, 0.485)
+	for pass_i in 2:
+		var r := 0.62 if pass_i == 0 else 0.44
+		var pt := oc_rim if pass_i == 0 else oc_gl
+		var col := HOTEL_SASKI_ACCENT if pass_i == 0 else PAL_GLASS_DARK
+		_mode = M_STONE
+		var c3 := Vector3(pt.x, oc_y, pt.y)
+		for s in 8:
+			var a0 := TAU * float(s) / 8.0
+			var a1 := TAU * float(s + 1) / 8.0
+			var p0 := c3 + Vector3(_a.x * cos(a0) * r, sin(a0) * r, _a.y * cos(a0) * r)
+			var p1 := c3 + Vector3(_a.x * cos(a1) * r, sin(a1) * r, _a.y * cos(a1) * r)
+			_tri(c3, p0, p1, n3, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+	# Warm cornice uplight LED accent under the cornice of the 3 risalits.
+	kit_face(0.14)
+	kit_edge_line(Vector2(0.25, eave - 0.50), Vector2(4.15, eave - 0.50), HOTEL_SASKI_UPLIGHT, 0.16)
+	kit_edge_line(Vector2(u_mid - hw + 0.1, eave - 0.50), Vector2(u_mid + hw - 0.1, eave - 0.50),
+			HOTEL_SASKI_UPLIGHT, 0.16)
+	kit_edge_line(Vector2(_front_w - 4.15, eave - 0.50), Vector2(_front_w - 0.25, eave - 0.50),
+			HOTEL_SASKI_UPLIGHT, 0.16)
+	kit_face(0.0)
+	_mode = keep_m
+	_flood = keep_f
 
 
 ## Face the warm brick and stone walls into the open court with aligned rows of flat panes.
@@ -795,6 +921,7 @@ func _hotel_saski_court(court: PackedVector2Array, foot: float) -> void:
 		var a := court[i]
 		var b := court[(i + 1) % court.size()]
 		var width := kit_front_out(a, b, -_out(court, a, b))
+		kit_night("office_rows", HOTEL_SASKI_TOP)
 		var brick := i > 0 and i < 5
 		var wall := PAL_RED_BRICK.lerp(PAL_WARM_GRANITE, 0.34) if brick else PAL_WARM_GRANITE.lightened(0.2)
 		var cols := kit_rhythm(0.0, width, HOTEL_SASKI_COURT_BAYS[i])
@@ -808,13 +935,22 @@ func _hotel_saski_court(court: PackedVector2Array, foot: float) -> void:
 		_wall(a, b, foot, _g + HOTEL_SASKI_TOP, _b, wall)
 
 
-## Join the street hips to a shallow deck that follows the measured roof break around the court.
+## Join the street hips to a shallow deck around the court, plus the chiller plant and stairheads
+## counted on the 2026-12-10 3D Tiles top view.
 func _hotel_saski_roof(ring: PackedVector2Array, court: PackedVector2Array) -> void:
 	var eaves := _ring_out(ring, 0.29)
 	var shoulder := PackedVector2Array(HOTEL_SASKI_SHOULDER)
 	var top := _g + HOTEL_SASKI_TOP
 	_frustum(eaves, _g + HOTEL_SASKI_EAVE, shoulder, top, HOTEL_SASKI_ROOF)
 	_cap_holes(shoulder, [court], top, HOTEL_SASKI_ROOF.lightened(0.06))
+	# Rooftop HVAC/chiller enclosure on the north deck and two stairhead bulkheads.
+	kit_front_out(ring[5], ring[6], _out(ring, ring[5], ring[6]))
+	_pow_box(_w(23.0, -10.5), _a, 4.8, 1.7, top, top + 1.35,
+			PAL_PALE_CONCRETE, PAL_ROOF_PALE)
+	_pow_box(_w(9.2, -10.2), _a, 1.7, 1.4, top, top + 1.50,
+			HOTEL_SASKI_ROOF.darkened(0.18), HOTEL_SASKI_ROOF.darkened(0.10))
+	_pow_box(_w(36.0, -9.8), _a, 1.6, 1.3, top, top + 1.45,
+			HOTEL_SASKI_ROOF.darkened(0.18), HOTEL_SASKI_ROOF.darkened(0.10))
 
 
 ## Set compact dormers into the west, curved north corner, north and east slopes.
@@ -823,6 +959,7 @@ func _hotel_saski_dormers(ring: PackedVector2Array) -> void:
 		var a := ring[i]
 		var b := ring[i + 1]
 		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", HOTEL_SASKI_TOP)
 		var front := -1.7
 		kit_face(front)
 		for u in kit_rhythm(0.0, width, HOTEL_SASKI_DORMER_BAYS[i]):
@@ -832,6 +969,678 @@ func _hotel_saski_dormers(ring: PackedVector2Array) -> void:
 			_prism(_rect(u, front - 0.99, 0.68, 0.99), _g + 16.51, top,
 					HOTEL_SASKI_ACCENT, Color.TRANSPARENT, M_STONE)
 			_hip(u, front - 1.01, 0.79, 1.12, top, 0.68, HOTEL_SASKI_ROOF)
+
+
+## Curved 4-step granite Plac Bankowy apron in front of the north facade, with the long low green
+## hedge planter on the west half and four classic multi-globe Warsaw street lamp posts.
+func _hotel_saski_apron(ring: PackedVector2Array, foot: float) -> void:
+	kit_front_out(ring[5], ring[6], _out(ring, ring[5], ring[6]))
+	var y_deck := _g + HOTEL_SASKI_DECK_H
+	# Four stepped granite tiers, each strictly inset along the outer edges so zero walls overlap.
+	var outer_uv := [
+		Vector2(-0.4, 0.12), Vector2(-0.4, 5.8), Vector2(2.2, 9.6), Vector2(6.5, 11.4),
+		Vector2(11.8, 11.4), Vector2(16.8, 9.5), Vector2(21.2, 6.2),
+		Vector2(42.5, 5.6), Vector2(46.2, 3.6), Vector2(46.2, 0.12),
+	]
+	for t in 4:
+		var inset := float(t) * 0.42
+		var poly := PackedVector2Array()
+		for k in outer_uv.size():
+			var uv: Vector2 = outer_uv[k]
+			var uu := uv.x
+			var vv := uv.y
+			if k == 0 or k == outer_uv.size() - 1:
+				uu = uv.x + (inset if k == 0 else -inset)
+			else:
+				vv = maxf(0.55, uv.y - inset)
+				if k == 1:
+					uu = uv.x + inset
+				elif k == outer_uv.size() - 2:
+					uu = uv.x - inset
+			poly.append(_w(uu, vv))
+		var y0 := foot if t == 0 else _g + float(t) * 0.08
+		var y1 := _g + float(t + 1) * 0.08
+		var top_col := HOTEL_SASKI_APRON if t == 3 else HOTEL_SASKI_APRON.darkened(0.06)
+		_prism(kit_ccw(poly), y0, y1, HOTEL_SASKI_STEP, top_col, M_STONE, M_STONE)
+	# Long low green hedge planter along the west half of the north apron (Street View h191, h221).
+	var hedge_c := _w(32.2, 6.85)
+	_pow_box(hedge_c, _a, 8.8, 0.78, foot, _g + 0.22, HOTEL_SASKI_STEP, HOTEL_SASKI_APRON)
+	_pow_box(hedge_c, _a, 8.5, 0.62, _g + 0.22, _g + 0.80,
+			HOTEL_SASKI_HEDGE.darkened(0.10), HOTEL_SASKI_HEDGE)
+	# Four classic black multi-globe Warsaw street lamp posts on the apron deck.
+	for lp_uv: Vector2 in [Vector2(2.0, 4.2), Vector2(18.2, 4.4),
+			Vector2(27.6, 4.4), Vector2(42.5, 4.0)]:
+		var p := _w(lp_uv.x, lp_uv.y)
+		_pow_box(p, _a, 0.14, 0.14, y_deck - 0.02, y_deck + 0.68, PAL_IRON, PAL_IRON)
+		_beam(Vector3(p.x, y_deck + 0.64, p.y), Vector3(p.x, y_deck + 3.88, p.y), 0.09, PAL_IRON)
+		var arm_y := y_deck + 3.45
+		for dir: Vector2 in [_a, _b]:
+			var q0 := p - dir * 0.50
+			var q1 := p + dir * 0.50
+			_beam(Vector3(q0.x, arm_y, q0.y), Vector3(q1.x, arm_y, q1.y), 0.05, PAL_IRON, false)
+			for side: float in [-1.0, 1.0]:
+				var gp := p + dir * (side * 0.46)
+				_pow_box(gp, _a, 0.12, 0.12, arm_y + 0.01, arm_y + 0.35,
+						HOTEL_SASKI_LAMP_WHITE, HOTEL_SASKI_LAMP_WHITE, M_LAMP)
+		_pow_box(p, _a, 0.14, 0.14, y_deck + 3.86, y_deck + 4.28,
+				HOTEL_SASKI_LAMP_WHITE, HOTEL_SASKI_LAMP_WHITE, M_LAMP)
+
+
+## Otto Pizzieri summer terrace on the east half of the north Plac Bankowy apron: 3 cream pitched
+## wall canopies, low timber/terracotta barrier, 3 white umbrellas, 4 white square tree planters,
+## 12 wooden tables & 24 chairs, and 5 perimeter poles with warm festoon string lights
+## (hotel_saski_aerial_terrace.jpg, hotel_saski_night_1.jpg, night_3.jpg).
+func _hotel_saski_terrace(ring: PackedVector2Array) -> void:
+	kit_front_out(ring[5], ring[6], _out(ring, ring[5], ring[6]))
+	var y := _g + HOTEL_SASKI_DECK_H
+	# 1. Three cream pitched wall canopies over the inner seating row (bays 1..5).
+	for uc: float in [6.3, 10.8, 15.3]:
+		for su: float in [-2.05, 2.05]:
+			var post := _w(uc + su, 3.25)
+			_beam(Vector3(post.x, y - 0.02, post.y), Vector3(post.x, y + 2.48, post.y), 0.06, PAL_IRON)
+		_pow_box(_w(uc, 1.85), _a, 2.12, 1.48, y + 2.34, y + 2.48,
+				HOTEL_SASKI_CANOPY.darkened(0.08), HOTEL_SASKI_CANOPY)
+		_hip(uc, 1.85, 2.16, 1.52, y + 2.48, 0.72, HOTEL_SASKI_CANOPY)
+		# Warm under-canopy lighting strip along the wall edge.
+		_pow_box(_w(uc, 0.32), _a, 1.90, 0.08, y + 2.30, y + 2.42,
+				HOTEL_SASKI_LAMP_WARM, HOTEL_SASKI_LAMP_WARM, M_LAMP)
+	# 2. Low terracotta-timber barrier planter along the front of the inner seating row.
+	for seg: Vector2 in [Vector2(4.0, 9.6), Vector2(11.9, 17.5)]:
+		var mid := _w((seg.x + seg.y) * 0.5, 3.55)
+		var hl := (seg.y - seg.x) * 0.5
+		_pow_box(mid, _a, hl, 0.24, y - 0.02, y + 0.76, HOTEL_SASKI_BARRIER, HOTEL_SASKI_BARRIER)
+		_pow_box(mid, _a, hl - 0.08, 0.16, y + 0.76, y + 0.94,
+				HOTEL_SASKI_HEDGE, HOTEL_SASKI_HEDGE.lightened(0.08))
+	# 3. Three white hexagonal freestanding umbrellas in the outer terrace row.
+	for um: Vector2 in [Vector2(5.4, 6.7), Vector2(10.6, 6.3), Vector2(15.6, 5.7)]:
+		var p := _w(um.x, um.y)
+		_pow_box(p, _a, 0.24, 0.24, y - 0.02, y + 0.08, PAL_IRON, PAL_IRON)
+		_beam(Vector3(p.x, y + 0.06, p.y), Vector3(p.x, y + 2.52, p.y), 0.07, PAL_IRON)
+		var rim := _circle(p, 1.55, 6)
+		_prism(rim, y + 2.24, y + 2.34, HOTEL_SASKI_UMBRELLA.darkened(0.08),
+				Color.TRANSPARENT, M_STONE)
+		_pyramid(rim, y + 2.34, y + 2.78, HOTEL_SASKI_UMBRELLA)
+	# 4. Four white square planters with compact leafy trees.
+	for pl: Vector2 in [Vector2(8.0, 6.8), Vector2(13.1, 6.2), Vector2(6.4, 8.8), Vector2(10.0, 8.7)]:
+		var p := _w(pl.x, pl.y)
+		_pow_box(p, _a, 0.45, 0.45, y - 0.02, y + 0.70,
+				HOTEL_SASKI_PLANTER.darkened(0.06), HOTEL_SASKI_PLANTER)
+		_beam(Vector3(p.x, y + 0.66, p.y), Vector3(p.x, y + 1.72, p.y), 0.08, PAL_OAK)
+		var cr := _circle(p, 0.62, 6)
+		_prism(cr, y + 1.48, y + 2.15, HOTEL_SASKI_HEDGE.darkened(0.06),
+				Color.TRANSPARENT, M_STONE)
+		_pyramid(cr, y + 2.15, y + 2.78, HOTEL_SASKI_HEDGE.lightened(0.08))
+	# 5. Twelve wooden tables and 24 light-wood chairs in two neat rows (inner under canopies, outer
+	# under umbrellas).
+	var tables: Array[Vector2] = [
+		Vector2(5.1, 1.95), Vector2(7.4, 1.95), Vector2(9.7, 1.95),
+		Vector2(12.0, 1.95), Vector2(14.3, 1.95), Vector2(16.5, 1.95),
+		Vector2(4.5, 5.20), Vector2(6.8, 5.30), Vector2(9.5, 5.15),
+		Vector2(11.8, 5.10), Vector2(14.5, 4.95), Vector2(16.6, 4.85),
+	]
+	for t: Vector2 in tables:
+		var p := _w(t.x, t.y)
+		_pow_box(p, _a, 0.39, 0.39, y + 0.70, y + 0.75, HOTEL_SASKI_WOOD.darkened(0.10), HOTEL_SASKI_WOOD)
+		_beam(Vector3(p.x, y - 0.02, p.y), Vector3(p.x, y + 0.71, p.y), 0.07, PAL_IRON, false)
+		for side: float in [-1.0, 1.0]:
+			var s := p + _a * (side * 0.64)
+			var to := -_a * side
+			_pow_box(s, to, 0.19, 0.19, y + 0.42, y + 0.46, HOTEL_SASKI_CHAIR, HOTEL_SASKI_CHAIR)
+			_pow_box(s - to * 0.17, to, 0.03, 0.19, y + 0.46, y + 0.84, HOTEL_SASKI_CHAIR, HOTEL_SASKI_CHAIR)
+			_beam(Vector3(s.x, y - 0.02, s.y), Vector3(s.x, y + 0.43, s.y), 0.05, HOTEL_SASKI_CHAIR.darkened(0.18), false)
+	# 6. Five black perimeter stanchion poles carrying draped warm-amber festoon string lights.
+	var poles_uv: Array[Vector2] = [
+		Vector2(2.8, 6.2), Vector2(4.8, 9.4), Vector2(9.2, 9.7),
+		Vector2(13.8, 8.3), Vector2(17.5, 6.3),
+	]
+	var tips: Array[Vector3] = []
+	for puv in poles_uv:
+		var fp := _w(puv.x, puv.y)
+		_beam(Vector3(fp.x, y - 0.02, fp.y), Vector3(fp.x, y + 2.95, fp.y), 0.06, PAL_IRON)
+		tips.append(Vector3(fp.x, y + 2.91, fp.y))
+	for k in tips.size() - 1:
+		_pow_festoon(tips[k], tips[k + 1], 0.34, 5)
+	var wall_e := _w(3.2, 0.18)
+	var wall_w := _w(17.5, 0.18)
+	_pow_festoon(Vector3(wall_e.x, y + 3.25, wall_e.y), tips[0], 0.34, 5)
+	_pow_festoon(tips[-1], Vector3(wall_w.x, y + 3.25, wall_w.y), 0.34, 5)
+
+
+# --- Pałac Błękitny (Sky Blue Palace, Senatorska 35/37; spec docs/landmarks/specs/palac_blekitny.md) ---
+
+## Palace frame: origin at SW inner courtyard corner (v23 of landmarks[128]), u NE along the main
+## corpus courtyard front (35.8 m), v NW out into the courtyard of honour toward ul. Senatorska.
+const PB_O := Vector2(-1313.80, -903.60)
+const PB_U := Vector2(0.608901, -0.793247)
+const PB_V := Vector2(-0.793247, -0.608901)
+
+const PB_MAIN_EAVE := 10.3
+const PB_MAIN_RIDGE := 14.1
+const PB_WING_EAVE := 8.8
+const PB_WING_RIDGE := 12.3
+const PB_NE_RIDGE := 11.8
+const PB_LIB_EAVE := 11.0
+const PB_LIB_RIDGE := 14.8
+
+## Three colours clearly apart (measured from daylight Street View & Mapillary, mapped to palette).
+const PB_WALL := PAL_CREAM_STONE
+const PB_GROUND := Color("#d7c4a5")  # PAL_SANDSTONE lightened slightly for rusticated ground floor
+const PB_TRIM := Color("#f2f0e8")  # PAL_WHITE_STONE lightened slightly for cornices and portico
+const PB_PLINTH := Color("#9d9686")  # PAL_WARM_GRANITE darkened for plinth base
+const PB_ROOF := Color("#88b0a1")  # PAL_PATINA_COPPER lightened 16% to match bright verdigris patina
+const PB_FRAME := PAL_OAK
+const PB_LOBBY_WARM := Color("#f0c47a")
+const PB_WATER := Color("#3a4c50")
+
+const PB_MAIN_BAYS := [-0.3, 1, 1, 1, 1, -0.25, 1.15, 1.15, 1.15, -0.25, 1, 1, 1, 1, -0.3]
+const PB_WING_LONG_BAYS := [-0.4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.4]
+const PB_WING_COURT_BAYS := [-0.35, 1, 1, 1, 1, 1, 1, 1.2, 1, 1, 1, 1, 1, 1, -0.35]
+const PB_EAST_MAIN_BAYS := [-0.35, 1, 1, 1, 1, 1, 1, 1, 1, -0.35]
+const PB_EAST_PAV_BAYS := [-0.35, 1, 1, 1, -0.35]
+const PB_CHAMFER_BAYS := [-0.3, 1, 1.2, 1, -0.3]
+const PB_WEST_NW_BAYS := [-0.35, 0.85, 1.0, 0.85, -0.35]
+const PB_LIB_SW_BAYS := [-0.45, 1, 1, 1, -0.45]
+const PB_LIB_LONG_BAYS := [-0.4, 1, 1, 1, 1, 1, -0.4]
+
+
+## Convert local palace (u, v) coordinates into world (x, z).
+func _pb_pt(u: float, v: float) -> Vector2:
+	return PB_O + PB_U * u + PB_V * v
+
+
+## Build a CCW world ring from an array of [u, v] pairs.
+func _pb_ring(coords: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for c: Array in coords:
+		out.append(_pb_pt(float(c[0]), float(c[1])))
+	return kit_ccw(out)
+
+
+## Hipped patina-copper roof over a local [u0..u1, v0..v1] rectangle with eaves overhang `ov`.
+func _pb_hip_rect(u0: float, u1: float, v0: float, v1: float, eave: float, ridge: float, ov := 0.35) -> void:
+	var lu0 := u0 - ov
+	var lu1 := u1 + ov
+	var lv0 := v0 - ov
+	var lv1 := v1 + ov
+	var hu := (lu1 - lu0) * 0.5
+	var hv := (lv1 - lv0) * 0.5
+	var inset := minf(hu, hv) - 0.12
+	var base := _pb_ring([[lu0, lv0], [lu1, lv0], [lu1, lv1], [lu0, lv1]])
+	var top := _pb_ring([
+		[lu0 + inset, lv0 + inset],
+		[lu1 - inset, lv0 + inset],
+		[lu1 - inset, lv1 - inset],
+		[lu0 + inset, lv1 - inset],
+	])
+	_mode = M_STONE
+	_frustum(base, _g + eave, top, _g + ridge, PB_ROOF, PB_ROOF.darkened(0.06))
+
+
+## Build the entire Pałac Błękitny complex: five copper-roofed wings, courtyard basin and fence.
+func _build_palac_blekitny(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var grade := _pb_pt(18.0, 24.0)
+	_g = map.terrain_height(grade.x, grade.y)
+	_mode = M_STONE
+	var foot := _ground_under(outline) - 0.6
+	_pb_main_corpus(foot)
+	_pb_main_portico(foot)
+	_pb_west_wing(foot)
+	_pb_east_wing(foot)
+	_pb_ne_return(foot)
+	_pb_library_pavilion(foot)
+	_pb_copper_roofs()
+	_pb_courtyard_basin(foot)
+	_collide(outline)
+
+
+## Main 2-storey palace corpus closing the SE side of the courtyard (u = -2.6..37.8, v = -14.8..0.0).
+func _pb_main_corpus(foot: float) -> void:
+	var ring := _pb_ring([[-2.6, 0.0], [37.8, 0.0], [37.8, -14.8], [-2.6, -14.8]])
+	var eave := _g + PB_MAIN_EAVE
+	var band := _g + 4.6
+	kit_cornice_ring(ring, eave - 0.35, PB_TRIM, 0.35, 0.42)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark (keeps absolute y so upper floor stays dark)
+		var dir_v := out.dot(PB_V)
+		var dir_u := out.dot(PB_U)
+		if dir_v > 0.8:
+			# NW courtyard front: u runs NE->SW across 40.4 m (37.8 -> -2.6); court 36.5..0.0 is u = 1.3..37.8
+			var c0 := 1.3
+			var c1 := 37.8
+			var bays := kit_rhythm(c0, c1, PB_MAIN_BAYS)
+			var port_lo := bays[4] - 1.95
+			var port_hi := bays[6] + 1.95
+			for seg: Vector2 in [Vector2(c0 + 0.15, port_lo - 0.10), Vector2(port_hi + 0.10, c1 - 0.15)]:
+				kit_ledge(seg.x, seg.y, foot, _g + 0.55 - foot, PB_PLINTH, 0.10)
+				kit_ledge(seg.x, seg.y, band, 0.22, PB_TRIM, 0.16)
+				kit_shade(seg.x, seg.y, band - 0.01, 0.18, PB_GROUND)
+				kit_bands(seg.x + 0.05, seg.y - 0.05, _g + 0.55, band - 0.15, 0.65, PB_GROUND)
+			kit_shade(c0 + 0.40, c1 - 0.40, eave - 0.77, 0.18, PB_WALL)
+			# Ground-floor windows flanking the portico (clear of rustication bands)
+			var gf_bays: Array = []
+			for k in bays.size():
+				if k < 4 or k > 6:
+					gf_bays.append(bays[k])
+			kit_face(0.055)
+			kit_casements(gf_bays, [_g + 1.10], 2.55, 0.66, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			# Upper piano nobile: all 11 tall windows + 4 pilasters framing central 3-bay breakfront
+			kit_casements(bays, [_g + 5.65], 3.15, 0.68, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_lesenes(port_lo - 0.2, port_hi + 0.2, band + 0.25, eave - 0.98, 4, PB_TRIM, 0.42)
+		elif dir_v < -0.8:
+			# SE garden front (40.4 m, 11 bays)
+			var bays := kit_rhythm(0.0, width, PB_MAIN_BAYS)
+			kit_ledge(0.04, width - 0.04, foot, _g + 0.55 - foot, PB_PLINTH, 0.10)
+			kit_ledge(0.04, width - 0.04, band, 0.20, PB_TRIM, 0.14)
+			kit_shade(0.04, width - 0.04, eave - 0.77, 0.18, PB_WALL)
+			kit_casements(bays, [_g + 1.10], 2.50, 0.65, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bays, [_g + 5.65], 3.05, 0.65, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		elif dir_u < -0.8:
+			# SW end: u runs NW->SE (v = 0 -> -14.8); exposed garden shoulder is u = 6.5..14.8
+			kit_ledge(6.54, width - 0.04, foot, _g + 0.55 - foot, PB_PLINTH, 0.10)
+			kit_ledge(6.54, width - 0.04, band, 0.20, PB_TRIM, 0.14)
+			var sw_bays := kit_rhythm(6.8, width - 0.3, [-0.3, 1, 1, -0.3])
+			kit_casements(sw_bays, [_g + 1.10], 2.50, 0.62, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(sw_bays, [_g + 5.65], 2.95, 0.62, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		_wall(a, b, foot, band, out, PB_GROUND)
+		_wall(a, b, band, eave, out, PB_WALL)
+
+
+## Projecting 4-column Tuscan courtyard portico, balcony terrace, lit entrance doors and roof pediment.
+func _pb_main_portico(foot: float) -> void:
+	var p0 := _pb_pt(0.0, 0.0)
+	var p1 := _pb_pt(35.8, 0.0)
+	var width := kit_front_out(p0, p1, PB_V)
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	var mid := width * 0.5
+	var hw := 5.6
+	var depth := 3.2
+	var deck_y := _g + 4.6
+	# Steps and podium slab standing cleanly on foot -> _g + 0.56 (clear of wall at v = 0)
+	_kbox(mid - hw - 0.55, mid + hw + 0.55, 0.04, depth + 0.55, foot, _g + 0.28, PB_PLINTH)
+	_kbox(mid - hw - 0.25, mid + hw + 0.25, 0.04, depth + 0.25, _g + 0.28, _g + 0.56, PB_TRIM.darkened(0.04))
+	# Four Tuscan columns carrying the balcony terrace entablature
+	kit_colonnade(mid - hw + 0.75, mid + hw - 0.75, 4, depth - 0.45, _g + 0.56, deck_y - 0.48,
+			PB_TRIM, 0.34, Order.TUSCAN)
+	_kbox(mid - hw + 0.08, mid + hw - 0.08, 0.04, depth - 0.06, deck_y - 0.48, deck_y - 0.19, PB_TRIM)
+	# Balcony balustrade terrace over the portico (its slab spans deck_y - 0.18 .. deck_y)
+	kit_balcony_run(mid - hw, mid + hw, deck_y, Rail.SOLID, PB_TRIM, PB_TRIM.darkened(0.05), depth)
+	# Three entrance doorways behind the portico with closing warm lobby glass
+	var door_us := kit_rhythm(mid - 4.4, mid + 4.4, [1, 1.2, 1])
+	for k in door_us.size():
+		var u := door_us[k]
+		var dhw := 0.85 if k == 1 else 0.65
+		kit_door(u, _g + 0.56, 3.25, dhw, PB_TRIM, PAL_DARK_DOOR, k == 1)
+		kit_lobby(u - dhw * 0.72, u + dhw * 0.72, 3.45, PB_LOBBY_WARM, true)
+	# Central triangular pediment crowning the 3-bay breakfront at the main eave
+	kit_pediment(mid, hw + 0.35, _g + PB_MAIN_EAVE - 0.02, 2.60, PB_TRIM, PB_ROOF, 0.85, PB_WALL.darkened(0.08))
+
+
+## West outbuilding (Marszałkowska tram side & NW Plac Bankowy corner) plus SW link to the Library.
+func _pb_west_wing(foot: float) -> void:
+	var ring := _pb_ring([
+		[-2.6, -6.5], [-19.4, -6.5], [-19.4, 3.6], [-15.0, 3.6],
+		[-15.0, 48.3], [-9.2, 48.3], [-9.2, 49.0], [0.0, 49.0],
+		[0.0, 0.0], [-2.6, 0.0],
+	])
+	var eave := _g + PB_WING_EAVE
+	var band := _g + 4.1
+	kit_cornice_ring(ring, eave - 0.32, PB_TRIM, 0.32, 0.36)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark (keeps absolute y so upper floor stays dark)
+		var dir_u := out.dot(PB_U)
+		var dir_v := out.dot(PB_V)
+		var mid := (a + b) * 0.5
+		var mid_u := (mid - PB_O).dot(PB_U)
+		var mid_v := (mid - PB_O).dot(PB_V)
+		var internal := (dir_u > 0.8 and mid_u < -1.5) or (dir_u < -0.8 and mid_u < -18.0) \
+				or (dir_v < -0.8 and mid_v > -1.0)
+		if not internal:
+			kit_ledge(0.25, width - 0.25, foot, _g + 0.55 - foot, PB_PLINTH, 0.09)
+			kit_ledge(0.25, width - 0.25, band, 0.18, PB_TRIM, 0.14)
+			kit_shade(0.25, width - 0.25, eave - 0.74, 0.16, PB_WALL)
+			kit_shade(0.25, width - 0.25, band - 0.01, 0.16, PB_GROUND)
+		if dir_u < -0.8 and width > 40.0:
+			# SW Marszałkowska tram hero front (44.7 m, 13 bays, rusticated ground floor)
+			kit_bands(0.15, width - 0.15, _g + 0.55, band - 0.15, 0.62, PB_GROUND)
+			var bays := kit_rhythm(0.0, width, PB_WING_LONG_BAYS)
+			kit_face(0.055)
+			kit_casements(bays, [_g + 1.05], 2.25, 0.58, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			kit_casements(bays, [_g + 4.95], 2.45, 0.60, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+		elif dir_u > 0.8 and width > 40.0:
+			# NE courtyard face (49.0 m, 13 bays with central arched gateway + lit theatre entrance)
+			var bays := kit_rhythm(0.0, width, PB_WING_COURT_BAYS)
+			var gf := bays.duplicate()
+			var door_u: float = gf.pop_at(6)
+			kit_gateway(door_u, _g + 0.10, 2.35, 0.95, PB_TRIM, true)
+			kit_lobby(door_u - 0.70, door_u + 0.70, 2.45, PB_LOBBY_WARM, true)
+			kit_casements(gf, [_g + 1.05], 2.20, 0.58, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bays, [_g + 4.95], 2.40, 0.58, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		elif dir_v > 0.8 and width > 8.0:
+			# NW Plac Bankowy hero front (9.2 m forward half): rusticated + upper triple window + iron balcony
+			kit_bands(0.15, width - 0.15, _g + 0.55, band - 0.15, 0.62, PB_GROUND)
+			var bays := kit_rhythm(0.0, width, PB_WEST_NW_BAYS)
+			kit_face(0.055)
+			kit_casements([bays[0], bays[2]], [_g + 1.10], 2.05, 0.58, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			kit_casements(bays, [_g + 4.92], 2.52, 0.62, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, false, PB_TRIM)
+			kit_balcony_run(bays[0] - 0.75, bays[2] + 0.75, _g + 4.70, Rail.SCREEN,
+					PAL_IRON, PB_TRIM, 0.95)
+		elif dir_v > 0.8 and width > 4.0 and mid_v > 40.0:
+			# NW recessed 5.8 m half beside Marszałkowska
+			kit_bands(0.15, width - 0.15, _g + 0.55, band - 0.15, 0.62, PB_GROUND)
+			var bay := kit_rhythm(0.0, width, [-0.4, 1, -0.4])
+			kit_face(0.055)
+			kit_casements(bay, [_g + 1.10], 2.05, 0.58, PB_FRAME, PAL_GLASS_DARK, Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			kit_casements(bay, [_g + 4.95], 2.45, 0.60, PB_FRAME, PAL_GLASS_DARK, Bars.CROSS, true, PB_TRIM)
+		elif dir_v < -0.8 and mid_v < -4.0 and width > 10.0:
+			# SE garden face of SW link (16.8 m, 4 bays)
+			var bays := kit_rhythm(0.0, width, [-0.4, 1, 1, 1, 1, -0.4])
+			kit_casements(bays, [_g + 1.05], 2.20, 0.56, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bays, [_g + 4.95], 2.35, 0.56, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		elif dir_v > 0.8 and mid_v < 10.0 and width > 3.5:
+			# NW gap face of SW link (4.4 m, 1 bay)
+			var bay := kit_rhythm(0.0, width, [-0.3, 1, -0.3])
+			kit_casements(bay, [_g + 1.05], 2.20, 0.56, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bay, [_g + 4.95], 2.35, 0.56, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		_wall(a, b, foot, band, out, PB_GROUND)
+		_wall(a, b, band, eave, out, PB_WALL)
+
+
+## East outbuilding (ul. Senatorska side, chamfered NW corner with balcony, SE cross-pavilion).
+func _pb_east_wing(foot: float) -> void:
+	var ring := _pb_ring([
+		[37.8, -7.1], [47.3, -7.1], [47.3, -0.7], [52.3, -0.7],
+		[52.6, 12.6], [50.5, 13.4], [51.4, 41.8], [45.1, 48.8],
+		[36.8, 48.7], [36.5, 0.0], [37.8, 0.0],
+	])
+	var eave := _g + PB_WING_EAVE
+	var band := _g + 4.1
+	kit_cornice_ring(ring, eave - 0.32, PB_TRIM, 0.32, 0.36)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark (keeps absolute y so upper floor stays dark)
+		var dir_u := out.dot(PB_U)
+		var dir_v := out.dot(PB_V)
+		var mid := (a + b) * 0.5
+		var mid_u := (mid - PB_O).dot(PB_U)
+		var mid_v := (mid - PB_O).dot(PB_V)
+		var internal := (dir_u < -0.8 and mid_v < 0.0) or (dir_v < -0.8 and mid_v < -5.0) \
+				or (dir_v < -0.8 and mid_u < 39.0)
+		if not internal and width > 2.5:
+			kit_ledge(0.25, width - 0.25, foot, _g + 0.55 - foot, PB_PLINTH, 0.09)
+			kit_ledge(0.25, width - 0.25, band, 0.18, PB_TRIM, 0.14)
+			kit_shade(0.25, width - 0.25, eave - 0.74, 0.16, PB_WALL)
+			kit_shade(0.25, width - 0.25, band - 0.01, 0.16, PB_GROUND)
+		if dir_u > 0.8 and width > 24.0:
+			# NE Senatorska hero main front (28.4 m, 8 bays, restaurant entrance on ground floor)
+			var bays := kit_rhythm(0.0, width, PB_EAST_MAIN_BAYS)
+			var gf := bays.duplicate()
+			var rest_u: float = gf.pop_at(2)
+			kit_door(rest_u, _g + 0.10, 2.95, 0.78, PB_TRIM, PAL_DARK_DOOR, false)
+			kit_lobby(rest_u - 0.58, rest_u + 0.58, 2.85, PB_LOBBY_WARM, true)
+			kit_casements(gf, [_g + 1.05], 2.25, 0.58, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_casements(bays, [_g + 4.95], 2.45, 0.60, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+		elif dir_u > 0.8 and width > 10.0 and width < 18.0:
+			# NE Senatorska projecting SE cross-pavilion (13.3 m, 3 bays)
+			var bays := kit_rhythm(0.0, width, PB_EAST_PAV_BAYS)
+			kit_casements(bays, [_g + 1.05], 2.25, 0.60, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_casements(bays, [_g + 4.95], 2.45, 0.62, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+		elif dir_u > 0.45 and dir_v > 0.45 and width > 7.0:
+			# Chamfered NW Senatorska corner (9.3 m, 3 bays + central iron balcony)
+			var bays := kit_rhythm(0.0, width, PB_CHAMFER_BAYS)
+			kit_casements(bays, [_g + 1.05], 2.20, 0.56, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_casements(bays, [_g + 4.92], 2.48, 0.60, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, false, PB_TRIM)
+			kit_balcony_run(bays[1] - 1.35, bays[1] + 1.35, _g + 4.70, Rail.SCREEN,
+					PAL_IRON, PB_TRIM, 0.90)
+		elif dir_v > 0.8 and width > 6.0:
+			# NW courtyard-end face of East Outbuilding (8.3 m, 2 bays)
+			var bays := kit_rhythm(0.0, width, [-0.35, 1, 1, -0.35])
+			kit_casements(bays, [_g + 1.05], 2.20, 0.58, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_casements(bays, [_g + 4.95], 2.45, 0.58, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+		elif dir_u < -0.8 and width > 40.0:
+			# SW courtyard face (48.7 m, 13 bays with central arched gateway + lit door)
+			var bays := kit_rhythm(0.0, width, PB_WING_COURT_BAYS)
+			var gf := bays.duplicate()
+			var door_u: float = gf.pop_at(6)
+			kit_gateway(door_u, _g + 0.10, 2.35, 0.95, PB_TRIM, true)
+			kit_lobby(door_u - 0.70, door_u + 0.70, 2.45, PB_LOBBY_WARM, true)
+			kit_casements(gf, [_g + 1.05], 2.20, 0.58, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bays, [_g + 4.95], 2.40, 0.58, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		_wall(a, b, foot, band, out, PB_GROUND)
+		_wall(a, b, band, eave, out, PB_WALL)
+
+
+## NE return wing extending behind the East Outbuilding and stopping short of the grey-roofed neighbour.
+func _pb_ne_return(foot: float) -> void:
+	var ring := _pb_ring([[37.8, -15.6], [60.4, -15.6], [60.4, -7.1], [37.8, -7.1]])
+	var eave := _g + PB_WING_EAVE - 0.18
+	var band := _g + 4.1
+	kit_cornice_ring(ring, eave - 0.30, PB_TRIM, 0.30, 0.30)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark (keeps absolute y so upper floor stays dark)
+		var dir_v := out.dot(PB_V)
+		if dir_v > 0.8:
+			# NW yard face: exposed part is u = 0..13.1 from NE corner (60.4 -> 47.3)
+			kit_ledge(0.04, 13.0, foot, _g + 0.55 - foot, PB_PLINTH, 0.09)
+			kit_ledge(0.04, 13.0, band, 0.18, PB_TRIM, 0.12)
+			var bays := kit_rhythm(0.4, 12.6, [-0.3, 1, 1, 1, -0.3])
+			kit_casements(bays, [_g + 1.05], 2.15, 0.55, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_casements(bays, [_g + 4.95], 2.30, 0.55, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+		elif dir_v < -0.8:
+			# SE garden face (22.6 m, 6 bays of flat panes)
+			kit_ledge(0.04, width - 0.04, foot, _g + 0.55 - foot, PB_PLINTH, 0.09)
+			var bays := kit_rhythm(0.4, width - 0.4, [-0.3, 1, 1, 1, 1, 1, 1, -0.3])
+			kit_panes(bays, [_g + 1.05], 1.15, 2.15, PAL_GLASS_DARK)
+			kit_panes(bays, [_g + 4.95], 1.15, 2.30, PAL_GLASS_DARK)
+		_wall(a, b, foot, band, out, PB_GROUND)
+		_wall(a, b, band, eave, out, PB_WALL)
+
+
+## Monumental SW Library pavilion (Biblioteka Ordynacji Zamoyskich) along the Marszałkowska tramway.
+func _pb_library_pavilion(foot: float) -> void:
+	var ring := _pb_ring([
+		[-46.1, -8.2], [-19.4, -8.2], [-19.4, 8.0], [-30.5, 8.0],
+		[-30.5, 8.8], [-35.0, 8.8], [-35.0, 8.0], [-46.1, 8.0],
+	])
+	var eave := _g + PB_LIB_EAVE
+	var band := _g + 4.0
+	kit_cornice_ring(ring, eave - 0.40, PB_TRIM, 0.40, 0.46)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark
+		var dir_u := out.dot(PB_U)
+		var dir_v := out.dot(PB_V)
+		if width > 3.5:
+			kit_ledge(0.04, width - 0.04, foot, _g + 0.60 - foot, PB_PLINTH, 0.11)
+			kit_ledge(0.04, width - 0.04, band, 0.24, PB_TRIM, 0.18)
+			kit_shade(0.04, width - 0.04, eave - 0.82, 0.20, PB_WALL)
+			kit_shade(0.04, width - 0.04, band - 0.01, 0.20, PB_GROUND)
+		if dir_u < -0.8 and width > 14.0:
+			# SW Marszałkowska hero front (16.2 m, 3 tall arched pedimented bays + corner quoins)
+			kit_bands(0.15, width - 0.15, _g + 0.60, band - 0.15, 0.56, PB_GROUND)
+			kit_pilaster(0.45, band + 0.24, eave - 0.84, PB_WALL.lightened(0.06), 0.72, 0.10)
+			kit_pilaster(width - 0.45, band + 0.24, eave - 0.84, PB_WALL.lightened(0.06), 0.72, 0.10)
+			var bays := kit_rhythm(0.8, width - 0.8, PB_LIB_SW_BAYS)
+			kit_face(0.055)
+			kit_casements(bays, [_g + 1.15], 1.85, 0.62, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			for u in bays:
+				kit_tenement_window(u, _g + 5.10, 2.75, 0.86, PB_FRAME, PB_TRIM,
+						Head.ARCH, PAL_GLASS_DARK, Bars.CROSS)
+				kit_pediment(u, 1.32, _g + 8.95, 0.68, PB_TRIM, PB_TRIM.darkened(0.10), 0.24)
+		elif dir_v > 0.8 and width > 10.0:
+			# NW Marszałkowska/court-approach hero face (two 11.1 m wings flanking the 4.5 m risalit)
+			kit_bands(0.15, width - 0.15, _g + 0.60, band - 0.15, 0.56, PB_GROUND)
+			var bays := kit_rhythm(0.6, width - 0.6, [-0.35, 1, 1, -0.35])
+			kit_face(0.055)
+			kit_casements(bays, [_g + 1.15], 1.85, 0.62, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			for u in bays:
+				kit_tenement_window(u, _g + 5.10, 2.75, 0.86, PB_FRAME, PB_TRIM,
+						Head.ARCH, PAL_GLASS_DARK, Bars.CROSS)
+				kit_pediment(u, 1.30, _g + 8.95, 0.66, PB_TRIM, PB_TRIM.darkened(0.10), 0.24)
+		elif dir_v > 0.8 and width > 4.0 and width < 5.0:
+			# NW central risalit (4.5 m, 1 monumental arched pedimented bay)
+			kit_bands(0.12, width - 0.12, _g + 0.60, band - 0.15, 0.56, PB_GROUND)
+			var u := width * 0.5
+			kit_face(0.055)
+			kit_casements([u], [_g + 1.15], 1.90, 0.66, PB_FRAME, PAL_GLASS_DARK,
+					Bars.CROSS, true, PB_TRIM)
+			kit_face(0.0)
+			kit_tenement_window(u, _g + 5.10, 2.80, 0.90, PB_FRAME, PB_TRIM,
+					Head.ARCH, PAL_GLASS_DARK, Bars.CROSS)
+			kit_pediment(u, 1.38, _g + 9.02, 0.72, PB_TRIM, PB_TRIM.darkened(0.10), 0.26)
+		elif dir_v < -0.8 and width > 20.0:
+			# SE garden front (26.7 m, 5 arched bays)
+			var bays := kit_rhythm(0.6, width - 0.6, PB_LIB_LONG_BAYS)
+			kit_casements(bays, [_g + 1.15], 1.85, 0.60, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			for u in bays:
+				kit_tenement_window(u, _g + 5.10, 2.70, 0.82, PB_FRAME, PB_TRIM,
+						Head.ARCH, PAL_GLASS_DARK, Bars.MULLION)
+		elif dir_u > 0.8 and width > 14.0:
+			# NE face: u runs SE->NW (v = -8.2 -> +8.0); NW shoulder (v = 3.6..8.0) is u = 11.8..16.2
+			var u := 14.0
+			kit_casements([u], [_g + 1.15], 1.85, 0.60, PB_FRAME, PAL_GLASS_DARK, Bars.MULLION, true)
+			kit_tenement_window(u, _g + 5.10, 2.70, 0.80, PB_FRAME, PB_TRIM,
+					Head.ARCH, PAL_GLASS_DARK, Bars.MULLION)
+		_wall(a, b, foot, band, out, PB_GROUND)
+		_wall(a, b, band, eave, out, PB_WALL)
+
+
+## Five hipped blue-green patina copper roofs and 14 chimney stacks counted from the 3D top view.
+func _pb_copper_roofs() -> void:
+	# 1. Main Corpus hipped roof (10.3 -> 14.1 m)
+	_pb_hip_rect(-2.6, 37.8, -14.8, 0.0, PB_MAIN_EAVE, PB_MAIN_RIDGE, 0.38)
+	# 2. West Outbuilding main hip (8.8 -> 12.3 m) + SW Link cross-hip (8.8 -> 12.15 m)
+	_pb_hip_rect(-15.0, 0.0, -6.5, 48.9, PB_WING_EAVE, PB_WING_RIDGE, 0.35)
+	_pb_hip_rect(-19.5, -6.5, -6.5, 3.6, PB_WING_EAVE, PB_WING_RIDGE - 0.15, 0.32)
+	# 3. East Outbuilding chamfered hip (8.8 -> 12.3 m) + SE Senatorska cross-pavilion hip (8.8 -> 12.2 m)
+	var east_eave := _pb_ring([
+		[36.2, -7.4], [50.9, -7.4], [51.75, 41.9], [45.25, 49.15], [36.45, 49.05],
+	])
+	var east_ridge := _pb_ring([
+		[43.6, 0.0], [43.9, 0.0], [43.9, 41.4], [43.75, 41.6], [43.6, 41.4],
+	])
+	_mode = M_STONE
+	_frustum(east_eave, _g + PB_WING_EAVE, east_ridge, _g + PB_WING_RIDGE, PB_ROOF, PB_ROOF.darkened(0.06))
+	_pb_hip_rect(43.0, 52.5, -0.7, 12.6, PB_WING_EAVE, PB_WING_RIDGE - 0.12, 0.32)
+	# 4. NE Return Wing hipped roof (8.62 -> 11.8 m, slightly under East Outbuilding eave)
+	_pb_hip_rect(37.8, 60.4, -15.6, -7.1, PB_WING_EAVE - 0.18, PB_NE_RIDGE, 0.30)
+	# 5. SW Library Pavilion hipped roof (11.0 -> 14.8 m)
+	_pb_hip_rect(-46.1, -19.4, -8.2, 8.0, PB_LIB_EAVE, PB_LIB_RIDGE, 0.40)
+	# 14 chimney stacks along the ridges (seated 1.2 m below ridge so every stack intersects its slope)
+	var stacks := [
+		# Main Corpus (3)
+		[5.5, -8.6, PB_MAIN_RIDGE], [18.0, -8.4, PB_MAIN_RIDGE], [30.5, -8.6, PB_MAIN_RIDGE],
+		# West Outbuilding (4)
+		[-7.5, 8.5, PB_WING_RIDGE], [-7.5, 19.5, PB_WING_RIDGE],
+		[-7.5, 30.5, PB_WING_RIDGE], [-7.5, 40.0, PB_WING_RIDGE],
+		# East Outbuilding (4 + 1 SE junction)
+		[43.8, 8.0, PB_WING_RIDGE], [43.8, 19.0, PB_WING_RIDGE],
+		[43.8, 30.0, PB_WING_RIDGE], [43.8, 39.5, PB_WING_RIDGE],
+		[47.5, 4.5, PB_WING_RIDGE - 0.12],
+		# Library Pavilion (2)
+		[-38.0, -0.1, PB_LIB_RIDGE], [-27.5, -0.1, PB_LIB_RIDGE],
+	]
+	for st_info: Array in stacks:
+		var sp := _pb_pt(float(st_info[0]), float(st_info[1]))
+		kit_front(sp, sp + PB_U)
+		kit_chimney(0.0, 0.0, _g + float(st_info[2]) - 1.2, 2.25, PAL_CREAM_STONE, 0.85)
+
+
+## Courtyard paving, octagonal stone basin and NW Senatorska low plinth wall with piers and iron rails.
+func _pb_courtyard_basin(foot: float) -> void:
+	_mode = M_STONE
+	# Paved courtyard forecourt (flush on ground, skirt to foot so never floating)
+	var court := _pb_ring([[0.0, 0.0], [36.5, 0.0], [36.8, 48.7], [0.0, 48.7]])
+	_prism(court, foot, _g + 0.12, PAL_PALE_CONCRETE.darkened(0.08), PAL_PALE_CONCRETE, M_STONE, M_STONE)
+	# Octagonal (chamfered-rectangle) stone basin in courtyard centre (u = 12.0..24.4, v = 20.5..35.5)
+	var outer_kerb := _pb_ring([
+		[14.2, 20.5], [22.2, 20.5], [24.4, 22.8], [24.4, 33.2],
+		[22.2, 35.5], [14.2, 35.5], [12.0, 33.2], [12.0, 22.8],
+	])
+	var inner_rim := _pb_ring([
+		[15.2, 22.0], [21.2, 22.0], [22.8, 23.8], [22.8, 32.2],
+		[21.2, 34.0], [15.2, 34.0], [13.6, 32.2], [13.6, 23.8],
+	])
+	var water := _pb_ring([
+		[15.6, 22.5], [20.8, 22.5], [22.2, 24.1], [22.2, 31.9],
+		[20.8, 33.5], [15.6, 33.5], [14.2, 31.9], [14.2, 24.1],
+	])
+	_prism(outer_kerb, foot, _g + 0.34, PB_TRIM.darkened(0.06), Color("#5e724d"), M_STONE, M_STONE)
+	# Stone basin rim with recessed open water interior (no overlapping coplanar caps)
+	_prism(inner_rim, foot, _g + 0.56, PB_TRIM, Color.TRANSPARENT, M_STONE)
+	_cap_holes(inner_rim, [water], _g + 0.56, PB_TRIM.lightened(0.04))
+	for i in water.size():
+		var wa := water[i]
+		var wb := water[(i + 1) % water.size()]
+		_wall(wa, wb, _g + 0.38, _g + 0.56, -_out(water, wa, wb), PB_TRIM.darkened(0.10))
+	_cap(water, _g + 0.44, PB_WATER)
+	# NW Senatorska perimeter low stone wall, six classical piers and wrought-iron fence spans
+	kit_front_out(_pb_pt(0.0, 48.6), _pb_pt(36.8, 48.6), PB_V)
+	# Four bay spans strictly between the six piers, leaving an open central carriage gate
+	var bays_u := [Vector2(0.76, 7.14), Vector2(7.86, 14.46), Vector2(22.34, 28.94), Vector2(29.66, 36.04)]
+	for span: Vector2 in bays_u:
+		_kbox(span.x, span.y, -0.22, 0.22, foot, _g + 0.72, PB_PLINTH)
+		_kbox(span.x, span.y, -0.28, 0.28, _g + 0.72, _g + 0.86, PB_TRIM)
+		# Dark iron fence top and bottom horizontal rails plus intermediate stanchions (4 cm proud)
+		_kbox(span.x, span.y, -0.03, 0.03, _g + 2.35, _g + 2.45, PAL_IRON)
+		_kbox(span.x, span.y, -0.03, 0.03, _g + 1.00, _g + 1.08, PAL_IRON)
+		for k in range(1, 4):
+			var px := lerpf(span.x, span.y, float(k) / 4.0)
+			_kbox(px - 0.05, px + 0.05, -0.07, 0.07, _g + 0.86, _g + 2.48, PAL_IRON)
+	# Six square stone piers (two at wing junctions, two intermediate, two tall gate piers)
+	for pier_u: float in [0.4, 7.5, 14.9, 21.9, 29.3, 36.4]:
+		var tall := is_equal_approx(pier_u, 14.9) or is_equal_approx(pier_u, 21.9)
+		var ph := 3.05 if tall else 2.65
+		var pw := 0.42 if tall else 0.34
+		_kbox(pier_u - pw, pier_u + pw, -pw, pw, foot, _g + ph, PB_TRIM.darkened(0.04))
+		_kbox(pier_u - pw - 0.08, pier_u + pw + 0.08, -pw - 0.08, pw + 0.08,
+				_g + ph, _g + ph + 0.18, PB_TRIM)
 
 
 # --- Pokorna 2: the residential tower by Muranów ---------------------------------------------
@@ -3632,7 +4441,7 @@ func _rpo_court(ring: PackedVector2Array) -> void:
 					RPO_WALL.lightened(0.15), Head.ARCH, RPO_GLASS, Bars.MULLION)
 	var entry: float = bays[3]
 	# The stone surround catches the wash. The wall beyond it stays in ambient light.
-	kit_flood(FLOOD_CREAM)
+	kit_flood(FLOOD_SOFT)
 	kit_gateway(entry, _g + 0.09, 2.12, 1.12, RPO_WALL)
 	_flood = false
 	kit_lobby(entry - 0.77, entry + 0.77, 2.15, RPO_LOBBY)
@@ -3735,7 +4544,7 @@ func _build_radziwillowa(site: Dictionary) -> void:
 		var a := walls[i]
 		var b := walls[(i + 1) % walls.size()]
 		if i == 6:
-			kit_flood(FLOOD_CREAM)
+			kit_flood(FLOOD_SOFT)
 		elif i == 11:
 			_flood = false
 		_wall(a, b, _g - 0.65, _g + RADZIWILLOWA_EAVE, _out(walls, a, b), RADZIWILLOWA_WALL)
@@ -3760,7 +4569,7 @@ func _build_radziwillowa(site: Dictionary) -> void:
 func _radziwillowa_forecourt(a: Vector2, b: Vector2) -> void:
 	var width := kit_front(a, b)
 	kit_night("public_dark", RADZIWILLOWA_EAVE)
-	kit_flood(FLOOD_CREAM)
+	kit_flood(FLOOD_SOFT)
 	var bays := kit_rhythm(0.0, width, [-0.35, 1, 1, 1, 1.23, 1, 1, 1, -0.35])
 	for i in [0, 1, 2, 4, 5, 6]:
 		var u: float = bays[i]
@@ -3785,7 +4594,7 @@ func _radziwillowa_returns(ring: PackedVector2Array) -> void:
 		var width := kit_front_out(a, b, _out(ring, a, b))
 		kit_night("public_dark", RADZIWILLOWA_EAVE)
 		if i >= 6 and i <= 10:
-			kit_flood(FLOOD_CREAM)
+			kit_flood(FLOOD_SOFT)
 		if width > 0.65:
 			kit_shade(0.16, width - 0.16, _g + 9.46, 0.23, RADZIWILLOWA_WALL)
 			kit_shade(0.16, width - 0.16, _g + 5.93, 0.17, RADZIWILLOWA_WALL)
@@ -5927,7 +6736,7 @@ func _build_opera_kameralna(site: Dictionary) -> void:
 		var b := theatre[(i + 1) % theatre.size()]
 		var out := _out(theatre, a, b)
 		if i in [6, 7]:
-			kit_flood(FLOOD_CREAM)
+			kit_flood(FLOOD_SOFT)
 		_wall(a, b, _g - 0.7, _g + OPERA_EAVE, out, OPERA_WALL, run)
 		_flood = false
 		run += a.distance_to(b)
@@ -5978,7 +6787,7 @@ func _opera_kameralna_hall_roof() -> void:
 		if Vector2(n.x, n.z).dot(out) < 0.0:
 			n = -n
 		if i == 3:
-			kit_flood(FLOOD_CREAM)
+			kit_flood(FLOOD_SOFT)
 		_quad(a, b, c, d, n, OPERA_WALL if i == 3 else OPERA_HALL_METAL,
 				Vector2(0.0, a.y - _g), Vector2(a.distance_to(b), b.y - _g),
 				Vector2(a.distance_to(b), c.y - _g), Vector2(0.0, d.y - _g), 13.1)
