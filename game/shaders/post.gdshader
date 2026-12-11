@@ -42,6 +42,14 @@ uniform float g_pivot = 0.18;
 uniform vec3 g_lift = vec3(0.0);
 uniform float g_vibrance = 0.0;
 uniform float g_shoulder = 0.0;
+// Night research prototypes (grades.gd NIGHT_TESTS, 2026-12-11): dark, ambient-lit pixels lose
+// their colour towards a blue-grey (the eye's rod vision at night) and are lifted (g_rod_lift);
+// lamps, windows, signs and lights keep theirs. 0 changes nothing.
+uniform float g_rod = 0.0;
+uniform float g_rod_lift = 0.0;
+// The moon's broken silver path on the river on a clear night (0 = none): a soft column at a fixed
+// place on the screen, as a real moon path follows the eye, made of shimmering glints.
+uniform float moon_path = 0.0;
 // Sky behind the slab: top and bottom of the screen (linear), how much of it
 // replaces the plain background (0 = the day's flat colour), and stars.
 uniform float sky_amount = 0.0;
@@ -227,6 +235,27 @@ void fragment() {
 		col = mix(col, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount);
 	}
 	col = mix(col, col * 0.32, edge * outline_strength);
+
+	if (g_rod > 0.0) {
+		float l0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		float kd = (1.0 - smoothstep(0.008, 0.06, l0)) * lights_on;
+		col = mix(col, vec3(l0) * vec3(0.8, 0.95, 1.25), g_rod * kd);
+		col *= 1.0 + g_rod_lift * kd;
+	}
+	if (moon_path > 0.0 && lights_on > 0.5 && rain < 0.99 && texture(depth_tex, SCREEN_UV).r > 0.0) {
+		vec3 wm = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
+		vec4 sm = city_surface_at(wm.xz);
+		float wat = smoothstep(0.66, 0.8, sm.b) * (sm.a > 0.0 ? 0.0 : 1.0);
+		if (wat > 0.0) {
+			float dx = (SCREEN_UV.x - 0.66) / 0.08;
+			float band = exp(-dx * dx * 1.4);
+			vec2 cell = vec2(floor(FRAGCOORD.x / 3.0), floor(FRAGCOORD.y));
+			float g = hash(cell + floor(TIME * 2.5 + hash(cell + 5.0) * 9.0));
+			float glint = step(1.0 - 0.6 * band, g);
+			vec3 silver = vec3(0.62, 0.7, 0.92);
+			col += silver * (glint * 0.6 + band * 0.1) * wat * moon_path * (1.0 - rain);
+		}
+	}
 
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = max(mix(vec3(luma), col, mix(1.0, saturation, saturation_share)), vec3(0.0)) * grade;

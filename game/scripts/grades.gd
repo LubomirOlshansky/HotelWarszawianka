@@ -11,12 +11,28 @@ extends RefCounted
 
 ## The looks Settings offers, in the order of its segments; the saved value is the index.
 const SETTING := ["warsaw", "neon", "classic"]
-const NAMES := ["warsaw", "neon", "classic", "natural", "cinematic", "golden", "pastel"]
+const NAMES := ["warsaw", "neon", "classic", "natural", "cinematic", "golden", "pastel", "n1", "moon", "moonriver"]
 
 ## The grade values that leave the image alone (merged into every look first).
 const NEUTRAL := {
 	"g_gain": Vector3(1, 1, 1), "g_contrast": 1.0, "g_pivot": 0.18, "g_lift": Vector3(0, 0, 0),
-	"g_vibrance": 0.0, "g_shoulder": 0.0,
+	"g_vibrance": 0.0, "g_shoulder": 0.0, "g_rod": 0.0, "g_rod_lift": 0.0, "moon_path": 0.0,
+}
+
+## Night research prototypes (F, 2026-12-11, thread "Research a playable night look"): Natural with
+## the night's dark, ambient-lit pixels turned blue-grey and lifted (g_rod, g_rod_lift: "N1
+## brighter"), a stronger, angled moon light ("moon") and the moon's path on the river on clear
+## nights ("moonriver"). Shown only through --grade= / --grade-sweep= for comparison sheets.
+const NIGHT_TESTS := {
+	"n1": {"g_rod": 0.5, "g_rod_lift": 0.9},
+	"moon": {
+		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.85, "sun_pitch": -24.0,
+		"sun_yaw": -60.0, "ambient_energy": 0.36,
+	},
+	"moonriver": {
+		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.85, "sun_pitch": -24.0,
+		"sun_yaw": -60.0, "ambient_energy": 0.36, "moon_path": 1.0,
+	},
 }
 
 ## name -> [day, dusk, night] overrides.
@@ -129,6 +145,10 @@ const LOOKS := {
 static func looks_of(name: String) -> Array:
 	if name == "warsaw":
 		return [LOOKS["natural"][0], LOOKS["golden"][1], LOOKS["natural"][2]]
+	if NIGHT_TESTS.has(name):
+		var night: Dictionary = (LOOKS["natural"][2] as Dictionary).duplicate()
+		night.merge(NIGHT_TESTS[name], true)
+		return [LOOKS["natural"][0], LOOKS["golden"][1], night]
 	return LOOKS.get(name, LOOKS["classic"])
 
 
