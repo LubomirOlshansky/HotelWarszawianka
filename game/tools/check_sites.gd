@@ -25,6 +25,7 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const TrendJob := preload("res://scripts/trend_job.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"nordic_park": 3000,
@@ -2781,6 +2782,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		_check_kemal_shop(rec)
 	if key == "kamienica_osnosa":
 		_check_osnosa_lane(map._wall_faces, walls0)
+	if key == "padel_blonia":
+		_check_palety_ring(s, rec, map._wall_faces, walls0)
 	if key == "m25":
 		# The office roof is bent around the old tower. A tap on the tower must never get the office card.
 		var x := floori((1288.0 - map._roof_x0) / map.ROOF_CELL)
@@ -2822,6 +2825,28 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: no info card" % key)
 	else:
 		_check_card(key, card)
+
+
+## PALETY PADEL's walk-in ring (TrendJob.PALETY_GATE, a fixed point apart from the site): it must stand
+## by the hall within the site's reach, in the open (under no triangle of the site: not inside the
+## clubhouse, kiosk or hall) and at least 2 m clear of every car wall, or the player cannot walk onto it.
+func _check_palety_ring(s: Dictionary, rec: Variant, faces: PackedVector3Array, first: int) -> void:
+	var g: Vector2 = TrendJob.PALETY_GATE
+	if not (s["box"] as Rect2).grow(Landmarks.SITE_REACH).has_point(g):
+		problems.append("padel_blonia: the walk-in ring %s is outside the site's reach" % g)
+	for t in rec.pos.size() / 3:
+		var a: Vector3 = rec.pos[t * 3]
+		var b: Vector3 = rec.pos[t * 3 + 1]
+		var c: Vector3 = rec.pos[t * 3 + 2]
+		if Geometry2D.point_is_inside_triangle(g, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+			problems.append("padel_blonia: the walk-in ring %s is under the site's geometry (%.1f m up)" % [g, (a.y + b.y + c.y) / 3.0])
+			break
+	var near := INF
+	for i in range(first, faces.size() - 1):
+		var p := Geometry2D.get_closest_point_to_segment(g, Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z))
+		near = minf(near, p.distance_to(g))
+	if near < 2.0:
+		problems.append("padel_blonia: the walk-in ring %s is %.1f m from a car wall (needs 2 m)" % [g, near])
 
 
 ## The front of the lane 0 test car at the Twarda dead end, in plan (check_drive, edge 2878).
