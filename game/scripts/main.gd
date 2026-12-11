@@ -294,8 +294,7 @@ var flying := false
 var _wash_on := false
 var building_mat: ShaderMaterial
 var post_mat: ShaderMaterial
-## The rain streaks' drift (Weather.rain_step) and the focus it last moved with.
-var _rain_shift := Vector2.ZERO
+var _rain_shift := Vector2.ZERO  # the rain streaks' drift (Weather.rain_step) and the focus it last moved with
 var _rain_focus := Vector3.INF
 var map: Node3D
 
@@ -5231,8 +5230,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
-		"mist":  # DEV Mgła · Mist (weather.gd MIST_LEVELS), session only
-			weather.set_mist(int(value))
+		"mist": weather.set_mist(int(value))  # DEV Mgła · Mist (weather.gd MIST_LEVELS), session only
 		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
