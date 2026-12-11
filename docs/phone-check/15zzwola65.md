@@ -1,2 +1,0 @@
-part: 4
-| 15zzwola65 | With the BENCH card open, drive Towarowa and Kotlarska past Hotel Moksi, then Grzybowska and Waliców past Hotel Ibik. Repeat by day, at dusk, at 22:00 and at 03:00. Tap both hotels and fly over their roofs. | Look for Moksi's copper grid and glass corner and Ibik's blue bands and stepped terraces. Guest windows thin out by the hour while the pink and white letters and warm entries stay lit. Check the service lane and neighbouring buildings, and record frame time with each card open. | Wola hotels, queue #65 |

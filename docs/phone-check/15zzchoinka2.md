@@ -1,2 +1,0 @@
-part: 4
-| 15zzchoinka2 | After dusk drive to Plac Zamkowy from Krakowskie Przedmieście and stop by the column; watch the tree light up, then follow Santa's sleigh round the castle; open BENCH by the tree | a packed crowd in front of the tree with Santas by the stage; phones glow while the lights climb; a cheer and hops when the star lights; the sleigh and its four winged boars read at the driving zoom; the frame holds with the crowd in view (iPhone, A56, Nothing) | zamkowy christmas 2026-12-05 |

@@ -393,7 +393,8 @@ func _e2_drive() -> void:
 	ev.ring()
 	ev.card_pressed(0)  # the call: answered
 	var hud := ev.hud as Fakes.Hud
-	_expect(ev.phase == Activity.Phase.OFFER and "WCHODZĘ" in str(hud.button_words), "E2: the offer's buttons are %s (want WCHODZĘ / NIE DZIŚ)" % hud.button_words)
+	_expect(ev.phase == Activity.Phase.OFFER and hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS),
+			"E2: the offer's buttons are %s (want the one answer, BIORĘ / NIE TERAZ)" % hud.button_words)
 	ev.card_pressed(0)  # WCHODZĘ
 	var tp := ev.target_position()
 	_expect(ev.phase == Activity.Phase.RUN and Vector2(tp.x, tp.z).distance_to(ev.gate) < 0.01, "E2: WCHODZĘ sets the gate's target (%s)" % tp)

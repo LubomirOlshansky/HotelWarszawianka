@@ -17,6 +17,12 @@ extends SceneTree
 ##   takes HEADLESS_WAIT_MS, and main.gd's two waits there (the map's big files, the start's
 ##   sectors) call it, so a headless run counts those waits in frames as a screen would (without
 ##   it `boot-run` spent its 8000 frames before the map's files were in).
+## - the loading bar (build 20 T5, B20-2: it sat at 0-3 % and at 60-65 %, then snapped): the title
+##   starts in its "scripts" phase; each phase's span is its share of the kept times; along a phase
+##   the clock moves it at the last launch's speed and slows near the end, never reaching it; with
+##   phases at their kept times no step at a phase change is over 3 % of the bar, and with every
+##   phase 0.5x to 2x its kept time the bar moves at least 0.2 % every second; the times are kept half and half; a --nosave title keeps
+##   none; main.gd follows the sectors' count from 0 (hunt B-02) and names a phase for every step.
 ## Not here: a scene that fails to load (the engine's own error lines would fail this step).
 ## Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_boot.gd
@@ -30,6 +36,8 @@ const SETTINGS := "user://check_boot_settings.cfg"
 const SESSION := "user://check_boot_session.log"
 const SESSION_PREV := "user://check_boot_session.prev.log"
 const SFX := "res://scripts/sfx.gd"
+const Title := preload("res://scripts/title.gd")
+const PLAN := "user://check_boot_load_bar_settings.cfg"
 ## Every script loaded before the first frame (22 ms together in a release build, 2026-11-12).
 ## Adding one here is a decision: it and everything it preloads delay the title. ui_kit.gd (2026-11-20,
 ## UI kit step 4): the title's buttons are kit buttons; it preloads nothing, only constants and builders.
@@ -47,6 +55,7 @@ func _initialize() -> void:
 	_which_launch()
 	_first_frame_scripts()
 	_waits()
+	_loading_bar()
 	await _player_launch()
 	await _run_with_flags()
 	await _release_build()
@@ -157,7 +166,7 @@ func _player_launch() -> void:
 	_expect(Boot.title_ms >= 0, "the title's time is kept for the log")
 	if title == null:
 		return
-	_expect(is_equal_approx(title.cap, Boot.BAR_SHARE) and title.process_mode == Node.PROCESS_MODE_ALWAYS, "the title's bar has its first share and the title runs while the tree is paused")
+	_expect(title.phase_name == "scripts" and title.process_mode == Node.PROCESS_MODE_ALWAYS, "the title's bar has its first share and the title runs while the tree is paused")
 	# A language picked while the scripts load.
 	title.choose_language(Lang.EN)
 	var read := Settings.new()
@@ -241,3 +250,87 @@ func _clean_session() -> void:
 	for f in [SESSION, SESSION_PREV]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+
+
+## The loading bar's phases (title.gd), by its own functions on a stand-in clock.
+func _loading_bar() -> void:
+	var plan := Title.load_plan("")
+	var spans := Title.bar_shares(plan)
+	var last := 0.0
+	var ordered := true
+	for k: String in Title.PHASES:
+		var span: Array = spans[k]
+		ordered = ordered and is_equal_approx(float(span[0]), last) and float(span[1]) > float(span[0])
+		last = float(span[1])
+	_expect(ordered and is_equal_approx(last, 1.0), "the phases tile the bar in order, 0 to 1")
+	var ease_ok := true
+	var prev := -1.0
+	for i in 400:
+		var e := Title.bar_ease(i * 0.01)
+		ease_ok = ease_ok and e > prev and e < 0.99
+		prev = e
+	_expect(ease_ok and is_equal_approx(Title.bar_ease(0.5), 0.5), "along a phase: the clock's speed, then slower, never its end")
+	# A launch whose phases take 0.5x to 2x the kept times: the bar shown every 0.1 s.
+	var worst_jump := 0.0
+	var worst_still := 0.0
+	for factor: float in [0.5, 1.0, 2.0]:
+		var shown := 0.0
+		var mark := 0.0
+		var since := 0.0
+		for k: String in Title.PHASES:
+			var span: Array = spans[k]
+			var ms := float(plan[k])
+			var took := ms * factor
+			var t := 0.0
+			while t < took:
+				shown = maxf(shown, Title.timed_at(float(span[0]), float(span[1]), ms, t))
+				since += 100.0
+				if since >= 1000.0:
+					if shown - mark < 0.002:
+						worst_still = maxf(worst_still, since)
+					mark = shown
+					since = 0.0
+				t += 100.0
+			if factor == 1.0:
+				worst_jump = maxf(worst_jump, float(span[1]) - shown)
+			shown = maxf(shown, float(span[1]))
+	_expect(worst_jump < 0.03, "at the kept times no phase change jumps 3 %% of the bar (worst %.1f %%)" % (worst_jump * 100.0))
+	_expect(worst_still == 0.0, "at 0.5x-2x the kept times the bar moves at least 0.2 %% every second (a still second: %.0f ms)" % worst_still)
+	# The times kept, half and half, in the settings (settings.gd load_bar), and read back from the file.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLAN))
+	var st := Settings.new()
+	st.path = PLAN
+	st.persistent = true
+	var t1 := Title.new()
+	t1.plan_settings = st
+	t1.took = {"scripts": 1000, "files": 2000}
+	t1._keep_plan()
+	var back := Settings.new()
+	back.path = PLAN
+	back.persistent = true
+	back.load_file()
+	var kept := Title.load_plan(back.load_bar)
+	_expect(int(kept["scripts"]) == 1000 and int(kept["build1"]) == int(Title.BAR_DEFAULT_MS["build1"]), "the first launch's times are kept as they were, in the settings file (%s)" % [back.load_bar])
+	t1.took = {"scripts": 3000}
+	t1._keep_plan()
+	_expect(int(st.load_bar["scripts"]) == 2000 and int(st.load_bar["files"]) == 2000, "the next launch's are kept half and half (%s)" % [st.load_bar])
+	t1.phase("files")
+	var span_files: Array = Title.bar_shares(Title.load_plan(st.load_bar))["files"]
+	_expect(t1.phase_name == "files" and is_equal_approx(t1.progress, float(span_files[0])), "a phase starts the bar at its share")
+	t1.within(0.5)
+	_expect(is_equal_approx(t1.progress, lerpf(float(span_files[0]), float(span_files[1]), 0.5)), "a report inside a phase moves it within the phase")
+	t1.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLAN))
+	var t2 := Title.new()
+	t2.took = {"scripts": 1000}
+	t2._keep_plan()
+	_expect(not FileAccess.file_exists(PLAN), "a title with no settings keeps nothing")
+	t2.free()
+	# main.gd's side: the sectors' count followed from 0, a phase named for every build step.
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("_title_pending = maxi(_title_pending, left)") and not src.contains("if streamer != null and _title_pending > 0:"),
+			"hunt B-02: the sectors' count is followed from 0")
+	_expect(src.contains('title.phase("build1")') and src.contains('title.phase("files")') and src.contains('"build%d" % (i + 2)'),
+			"main.gd names the files, the build's steps and the sectors as phases")
+	var boot_src := FileAccess.get_file_as_string("res://scripts/boot.gd")
+	_expect(boot_src.contains('title.phase("scripts")') and boot_src.contains("title.within("), "boot.gd starts the scripts phase and reports the scripts' load")

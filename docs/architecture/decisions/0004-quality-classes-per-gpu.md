@@ -15,8 +15,8 @@ launch after 180 s, which a resumed app never made. Players reached Low only by 
 ## Decision
 - On Android a classifier reads the GPU name whole (`Tiers.android_gpu_level`): Low for Adreno
   3xx-6xx, Mali-G31/G51/G52/G57, Mali-T, a small G68 and PowerVR GE8xxx; Medium for Adreno 7xx under
-  740 and 8xx under 825, the other Malis and PowerVR, Maleoon, Xclipse under 540; High for Adreno 740
-  and up, 825 and up, Xclipse 540 and up, Immortalis. A GPU it does not know starts Medium, never High, and Low
+  740 and 8xx under 825, the other Malis and PowerVR, Maleoon, Xclipse under 540 and 900 and up (920 S22, 930, 940, 960); High for Adreno 740
+  and up, 825 and up, Xclipse 540-899, Immortalis. A GPU it does not know starts Medium, never High, and Low
   on a phone with 4 GiB or less; the beta's weak phones that report no GPU name are Low by model id
   (`WEAK_MODELS`). Name matching is case-insensitive.
 - A step down is taken on resume as well as on a cold launch.
@@ -32,3 +32,4 @@ Live in-session rescue (quality plan rows 4-8, F's device test) replaces most of
 ## History
 - 2026-12-04: rows 1-3 of the quality plan merged.
 - 2026-12-06: written (backfilled); see also ADR-0003.
+- 2026-12-10: Xclipse 9xx (920 S22 family and later) starts Medium: an S22 Ultra ran 32 fps at High (build 20 analytics). A manual Low keeps the governor's traffic and people cuts and never shows the "heavy" toast (`QualityKeep.holds_governor`). Build 20 feedback step 0.

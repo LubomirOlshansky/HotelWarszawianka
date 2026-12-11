@@ -189,6 +189,8 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+## Mirek's one call after the first earnings, to the garage's forecourt (mirek_call.gd, an activity of the kit).
+const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
 const Hints := preload("res://scripts/hints.gd")
@@ -320,6 +322,8 @@ var _last_target := Vector3.INF
 ## Follow: the camera turns to stay behind the car. Fixed: it turns only with the rotate buttons.
 var follow := true
 var cam_focus := Vector3.ZERO
+## ADR-0036: the street lamps' streaks on the wet streets (wet_streaks.gd), fed by the sectors.
+var wet_streaks := WetStreaks.new()
 ## Also written by a command-line flag (dev_flags.gd).
 var shots: Array[int] = []
 ## The shots saved so far: the frames of `shots` that reached their PNG (a run that ends
@@ -390,7 +394,7 @@ var syrenki: Syrenki
 var cassettes: Cassettes
 ## Loop 3h slice 4 (first10.gd): the guide on a fresh save in a normal launch; --first10 runs it in
 ## a test run too and scripts its triggers (with --autopilot: the headless replay); --end-card
-## shows the end card at once (screenshots); --first-race has Halina roll up for the first race a
+## shows the end card at once (screenshots); --first-race has Janusz roll up for the first race a
 ## second in.
 var first10: First10
 ## First hour step 6: the hints in play (hints.gd), ticked five times a second by `_hints_frame`.
@@ -622,6 +626,7 @@ var _contacts: RefCounted
 ## makes every one hard again (exactly the colliders before step 7, on both city paths).
 const SoftThings := preload("res://scripts/soft_things.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
+const FeelTune := preload("res://scripts/feel_tune.gd")
 var soft_things: SoftThings
 ## W6 of the walls look: the broken panels shown (panel_states.gd; soft_things' events, `_on_sector_ready`).
 var panel_states := preload("res://scripts/panel_states.gd").new()
@@ -770,6 +775,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 		else:
 			title.refresh()  # a --lang= flag may have changed its words
+		title.plan_settings = settings  # the loading bar's kept times (settings.gd load_bar; --nosave writes nothing)
+		title.phase("files")  # the loading bar: the settings, the radio, the save and the big map files
 	else:
 		Boot.drop_title()  # --boot with a flag that turns the title off
 		loading = _loading_card()
@@ -833,7 +840,7 @@ func _ready() -> void:
 	if title != null:
 		_pause.hold(PauseReasons.LOAD)  # the loading bar: nothing half-built moves between the build's steps
 		Sfx.world_hold(true)  # no traffic or beds under the title; the tap lets them in (title.gd dismiss)
-		title.cap = lerpf(LOAD_FILES, LOAD_BUILT, LOAD_MARKS[0])
+		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
 	LoadYield.finish()
@@ -900,12 +907,12 @@ var _title_pending := 0
 ## The loading bar (F, 2026-11-05: "it freezes, later I see the road"): the title screen showed a
 ## still "building the city…" for the second or two the build blocked the main thread, then the
 ## city. Now the title shows a bar that moves: the big map files (the prebuilt index and the
-## proxies) load on threads first (ResourceLoader's threaded requests, LOAD_FILES of the bar),
-## the build yields a frame between its steps with the tree paused (up to LOAD_BUILT), and the
-## start's sectors fill the rest (_title_frame). Test runs (no title) build in one go, as before.
-const LOAD_FILES := 0.12
-const LOAD_BUILT := 0.6
-## The shares `_load_mark` reports, in order: the bar creeps towards the next one between two.
+## proxies) load on threads first (ResourceLoader's threaded requests), the build yields a frame
+## between its steps with the tree paused, and the start's sectors come last (_title_frame). Each
+## is a phase of title.gd's bar (build 20 T5: its share is the time it took last launch, B20-2).
+## Test runs (no title) build in one go, as before.
+## The build's eight steps, as `_build_world` names them to `_load_mark` (its old shares of the
+## bar, kept as the steps' names): mark i ends phase build<i+1>.
 const LOAD_MARKS: Array[float] = [0.1, 0.26, 0.53, 0.66, 0.67, 0.85, 0.99, 1.0]
 ## The threaded requests' paths, and what they loaded (held until the build has used them, so the
 ## streamer's own `load` takes them from the cache).
@@ -935,7 +942,7 @@ func _wait_preloads() -> void:
 			else:
 				sum += 1.0
 		if title != null:
-			title.progress = maxf(title.progress, LOAD_FILES * sum / float(_preload_paths.size()))
+			title.within(sum / float(_preload_paths.size()))
 		if not busy:
 			break
 		frames += 1
@@ -963,14 +970,14 @@ func _load_mark(share: float) -> void:
 	_load_ms[0] += Time.get_ticks_msec() - now  # the frames shown don't count in the next step
 
 
-## The loading bar: the build's share so far (LOAD_FILES..LOAD_BUILT) and a frame to show it, under
-## the title only (test runs build in one go).
+## The loading bar: a build step done, the next phase on the title's bar (after the last, the start's
+## sectors and the first frame of the city) and a frame to show it, under the title only (test runs
+## build in one go).
 func _load_step(share: float) -> void:
 	if title == null:
 		return
-	title.progress = maxf(title.progress, lerpf(LOAD_FILES, LOAD_BUILT, share))
 	var i := LOAD_MARKS.find(share)
-	title.cap = lerpf(LOAD_FILES, LOAD_BUILT, LOAD_MARKS[mini(i + 1, LOAD_MARKS.size() - 1)])
+	title.phase("sectors" if i < 0 or i + 1 >= LOAD_MARKS.size() else "build%d" % (i + 2))
 	await get_tree().process_frame
 	LoadYield.mark()
 
@@ -999,10 +1006,14 @@ func _title_frame() -> void:
 		streamer.hurry = title != null
 	if title == null or _title_wait_t < 0:
 		return
-	if streamer != null and _title_pending > 0:
-		# The loading bar's last stretch: the start's sectors still to come.
-		_title_pending = maxi(_title_pending, streamer.pending())
-		title.progress = maxf(title.progress, LOAD_BUILT + (1.0 - LOAD_BUILT) * (1.0 - float(streamer.pending()) / float(_title_pending)))
+	if streamer != null:
+		# The loading bar's last stretch: the start's sectors still to come. Hunt B-02 (build 20 T5):
+		# the count may be 0 when the opening's views are asked for and grow on the streamer's next
+		# ticks, so it is followed from 0 too (it used to be read only when it started above 0).
+		var left := streamer.pending()
+		_title_pending = maxi(_title_pending, left)
+		if _title_pending > 0:
+			title.within(1.0 - float(left) / float(_title_pending))
 	if streamer == null or streamer.idle() or Time.get_ticks_msec() - _title_wait_t > TITLE_WAIT_MS:
 		if play_stats != null and play_stats.load_ms == 0: play_stats.load_ms = Time.get_ticks_msec()  # perf thread: the launch's load time
 		print("title: the start's sectors in after %d ms%s" % [Time.get_ticks_msec() - _title_wait_t,
@@ -1114,6 +1125,8 @@ func _remember_frame(dt: float, now := false) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
+		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_remember_frame(0.0, true)
 		# Whatever waited for the next save (a smashed fence, a pushed car...): iOS may close a
@@ -1387,6 +1400,7 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
+	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps the flight's sectors wanted
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
@@ -1432,7 +1446,8 @@ func _scene_stats() -> String:
 			var m: Mesh = c.multimesh.mesh
 			var per := 0
 			for surface in m.get_surface_count():
-				per += (m.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				# Hunt B-23: an ArrayMesh's count, not its arrays fetched back from the GPU (a primitive is small).
+				per += (m as ArrayMesh).surface_get_array_len(surface) if m is ArrayMesh else (m.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			vertices += c.multimesh.instance_count * per
 	return "%d vertices, %d instances" % [vertices, instances]
 
@@ -1502,6 +1517,7 @@ func _build_world() -> void:
 	# centrum.json, as before loop 3c (the pixel diff's reference; city.scn is gone).
 	_load_ms = [Time.get_ticks_msec()]
 	_build_soft_things(world)
+	world.add_child(wet_streaks)  # ADR-0036: before the city opens, so the first sectors join it
 	if not flags.monolithic:
 		data = _open_streamed_city(world, flat_mat)
 		flat_mat = map.flat_material
@@ -1520,8 +1536,7 @@ func _build_world() -> void:
 		world.add_child(map)
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
-		soft_things.add_sector(map)  # step 7: the whole city's soft lines
-		panel_states.add_sector(map)  # W6: the whole city's Panels_i_j
+		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -1643,7 +1658,7 @@ func _build_world() -> void:
 	radio.track_changed.connect(func(_i: Dictionary, _t: Dictionary, _n: bool): hud.set_radio_skip(radio.can_skip()))
 	radio.track_unlocked.connect(func(_n: int, _t: Dictionary, _w: String): hud.set_radio_skip(radio.can_skip()))
 	_on_station_changed(radio.station, radio.stations[radio.station] if radio.station >= 0 else {})
-	radio.ticker.connect(hud.ticker)
+	radio.ticker.connect(hud.ticker); radio.city_ticker.connect(hud.ticker_city)
 	hud.set_radio_name(radio.label())
 	hud.visible = not flags.hide_hud and title == null  # the loading bar: not over the title between the build's steps
 	hud.rotate_pressed.connect(func(d: int):
@@ -1680,14 +1695,14 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
@@ -2225,6 +2240,7 @@ func _apply_experimental() -> void:
 ## river or the night lights.
 func _apply_extras() -> void:
 	post_mat.set_shader_parameter("reflect_steps", ceili(int(Tiers.value(quality, "reflect")) * float(Governor.REFLECT[governor.gpu])))
+	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
 	if int(cast) != _small_cast:
 		_small_cast = int(cast)
@@ -2262,7 +2278,7 @@ func _govern() -> void:
 		print("governor: view %s (%.0f m%s) · small things' sun shadows %s" % ["wide" if wide else "back in",
 				cam.size, ", flying" if flying else "", "off" if wide else "as the quality sets them"])
 		_apply_extras()
-	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or quality_choice != Tiers.AUTO) and flags._flag_governor != 1
+	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	_keep.frame(self, get_process_delta_time())  # perf thread: a manual level is kept, with a note (quality_keep.gd)
 	governor.frame(_stats.last_ms, _stats.last_cpu)
 	var now := _clock_s()
@@ -2890,7 +2906,7 @@ func _build_play_stats() -> void:
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
@@ -2911,7 +2927,7 @@ func _build_first10() -> void:
 	first10.garage = garage
 	first10.cassettes = cassettes
 	first10.flying = func() -> bool: return flying
-	first10.side_busy = func() -> bool: return boat_race != null and boat_race.boating()
+	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Janusz's card over a chapter)
 	first10.open_quests = func() -> void:  # the beta card's SEE QUESTS (2026-11-17)
 		(func() -> void:
 			quests_flag = true
@@ -2934,10 +2950,8 @@ func _build_first10() -> void:
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
-	garage.wallet = wallet
-	garage.hud = hud
-	garage.dialogue = dialogue
-	garage.car = car
+	garage.wallet = wallet; garage.hud = hud
+	garage.dialogue = dialogue; garage.car = car
 	garage.map = map
 	garage.graph = graph
 	garage.log_on = flags.garage_log
@@ -2960,6 +2974,7 @@ func _build_garage(world: Node3D) -> void:
 	if flags.garage_parts:
 		garage.start_tab = "parts"
 	garage.setup(world)
+	_join(MirekCall.new(garage), world)  # Mirek phones once after the first earnings (the one offer slot)
 	if flags.upgrades_flag != "":
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
@@ -3564,6 +3579,8 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "ride/job/trend job busy"
 	if activities.busy():
 		return activities.busy_tag() + " busy"
+	if not player and tracking.order_on(quest_pin):  # F's playtest 2026-12-10: no race offer on the way to an order
+		return "a taken order is on its way"
 	if flying or car.in_water:
 		return "in the air or in water"
 	return ""
@@ -4122,7 +4139,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.tape = tape
 		tape.probe = func() -> Array:
 			return [_vehicle_position(), (heli.speed() if flying else car.vel.length()) * 3.6, flying,
-					title != null or _phone_bench or (fotka != null and fotka.is_open())]
+					title != null or _phone_bench or (fotka != null and fotka.is_open()) or bool(hud.quest_on.call())]  # no KASETA during a job
 		hud.context_pressed.connect(tape.on_context)
 	fotka = Fotka.new()
 	fotka.name = "Fotka"
@@ -4795,7 +4812,7 @@ func _restore_track() -> void:
 
 ## The place or request that does First step `id` ({} for none), from the list's entries by group:
 ## the nearest of a group with places, a request as it is; the race calls out the easiest rival
-## still to beat (Pani Halina first).
+## still to beat (Janusz z Paszatem first).
 func _step_entry(id: String, by_group: Dictionary, here: Vector2) -> Dictionary:
 	var group := {"kebab": "kebab", "ride": "ride", "rescue": "call", "garage": "garage"}.get(id, "") as String
 	if group != "":
@@ -4861,7 +4878,7 @@ func _quest_entries() -> Array:
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var nxt: int = rivals.ladder.next_rung()
-		# Pani Halina (rung 0) comes to the player in the guided first race, so she is listed only
+		# Janusz z Paszatem (rung 0) comes to the player in the guided first race, so she is listed only
 		# once that race is behind them.
 		if nxt < Ladder.FINAL and rivals.ladder.is_open(nxt) and (nxt > 0 or str(rivals.first_result) != ""):
 			var who := str(Ladder.RUNGS[nxt]["rival"])
@@ -4880,9 +4897,8 @@ func _quest_entries() -> Array:
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
 	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
-	if garage != null and garage.at != Vector3.INF:
-		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
-				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
+	if garage != null and not garage.quest_entry().is_empty():
+		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
 		out.append(Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie · ratunek z helikoptera",
 				"Rescue call · by helicopter", Vector2.INF, Lines.HELI_COLOUR, "call"))
@@ -5047,13 +5063,13 @@ func _call_rival_out(rung: int) -> void:
 func _teleport_refusal() -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
-	if (jobs != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
+	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
 		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return activities.player_block(_quest_running(), missions)
+	return [] if activities == null else activities.player_block(_quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5127,7 +5143,7 @@ func _settings_state() -> Dictionary:
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
-			"where": _feedback_where()}
+			"where": _feedback_where()}.merged(FeelTune.state(car))
 
 
 ## Where the player is, for the feedback card (feedback.gd): "Śródmieście · car at -120, 340 · 14:05".
@@ -5211,6 +5227,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
+		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
+			if not FeelTune.pick(car, key, int(value), activities):
+				hud.settings_panel.sync(_settings_state())
 		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
 			var angle := FollowCamera.angle_of(key == "dev_pitch", int(value))
 			if angle < 0.0:
@@ -5380,13 +5399,13 @@ func _stuck_offer_frame() -> void:
 	var want: bool = not flying and not flags.autopilot and _bench_ghost == null and title == null \
 			and not car.in_water and car.stalled >= Car.STALL_TIME \
 			and not (fotka != null and fotka.is_open())
-	_stuck_offer.frame(want, car, missions.ringing(), frame)
+	_stuck_offer.frame(want, car, frame)
 
 
 ## The context button's press (hud.context_pressed): the stuck offer's tow is the game's own.
 func _on_context_pressed(owner: String) -> void:
 	if owner == "unstuck":
-		_stuck_offer.pressed(missions.ringing())
+		_stuck_offer.pressed()
 		_unstuck()
 
 
@@ -5872,6 +5891,7 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
+	wet_streaks.update(cam, cam_focus, weather.wet, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
@@ -6228,7 +6248,7 @@ func _put_target(xz: Vector2, colour: Color, main: bool) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and _main_live()
-	hud.markers.set_target(Vector2.INF if main else xz, colour)
+	hud.markers.set_target(hud.markers.target_pin(xz, main, hud.quest_focus), colour)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6238,6 +6258,7 @@ func _main_line_tick(dt: float) -> void:
 	if _main_t > 0.0 or hud == null:
 		return
 	_main_t = MainLine.STEP_EVERY
+	if activities != null: activities.inbox()  # an expired missed call leaves the inbox and the phone's badge (Codex review of PR 5)
 	var f := {"guide": _guide_on(), "target": _main_target, "target_main": _main_target != Vector2.INF}
 	if first10 != null and first10.hint_shown():
 		f["guide_at"] = Vector2(first10.hint_at.x, first10.hint_at.z)
@@ -6317,10 +6338,12 @@ func _show_target() -> void:
 			if moved != Vector2.INF:
 				quest_pin["at"] = moved
 				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z))):
+		# F's playtest 2026-12-10: a car place picked in the helicopter (the phone's GŁODNO order) is
+		# shown in the air too and is reached only on the ground (`pin_shows`, `pin_reached`).
+		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
-		elif Lines.shows(int(quest_pin["line"]), flying):
+		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
 			if cassette:
@@ -7281,13 +7304,21 @@ func _city_nodes() -> Array[Node]:
 	return out
 
 
+## A sector (or, --monolithic, the whole city's map) joins the per-sector lists: its soft lines
+## (step 7; with --no-soft, their colliders back), its panels (W6, the broken ones shown again) and
+## its lamp heads for the wet streaks (ADR-0036).
+func _add_sector_lists(root: Node3D) -> void:
+	wet_streaks.add_sector(root)
+	if soft_things != null:
+		soft_things.add_sector(root)
+		panel_states.add_sector(root)
+
+
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
 ## GPU level, the wide view; loop G1), fine detail by the view's width, --exp.
 func _on_sector_ready(root: Node3D) -> void:
-	if soft_things != null:
-		soft_things.add_sector(root)  # step 7: its soft lines (or, --no-soft, their colliders back)
-		panel_states.add_sector(root)  # W6: its panels, the broken ones shown again
+	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
 	if storefronts != null:
 		storefronts.on_sector_ready(root)

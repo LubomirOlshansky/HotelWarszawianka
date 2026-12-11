@@ -279,6 +279,7 @@ func _initialize() -> void:
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
+	ok = await _check_retap() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -406,6 +407,48 @@ func _restore_defaults() -> bool:
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
 	return ok
+
+
+## Fix 3b (2026-12-10): a tap on a segment row's lit option (the quality's, any row's) keeps it lit and
+## asks nothing of main.gd (a re-tap re-applied the whole quality level and saved); another option
+## asks once, and a tap on it again asks nothing more. play_stats.gd counts a repeated value once.
+func _check_retap() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	panel.open({"controls": 1, "follow": true, "traffic": 1, "quality": 0, "auto": "High", "master": 1.0, "music": 1.0,
+			"effects": 1.0, "fps": 0, "weather": 0, "time": 0})
+	await process_frame
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append([k, v]))
+	var tap := func(key: String, i: int) -> void:
+		var b: Button = panel._groups[key][i]
+		b.set_pressed_no_signal(not b.button_pressed)  # what a real tap on a toggle button does first
+		b.pressed.emit()
+	tap.call("quality", 0)
+	var good: bool = asked.is_empty() and panel._chosen("quality") == 0
+	tap.call("quality", 2)
+	tap.call("quality", 2)
+	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
+	tap.call("weather", 0)
+	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var stats: Node = load("res://scripts/play_stats.gd").new()
+	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
+	stats._on_setting("quality", 2)
+	stats._on_setting("quality", 2)
+	stats._on_setting("quality", 3)
+	var counted: int = stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "setting").size()
+	good = good and counted == 2
+	print("segment re-tap: %s (asked %s, lit quality %d, stats counted %d of 3 with one repeat)" % ["OK" if good else "WRONG",
+			asked, panel._chosen("quality"), counted])
+	stats.free()
+	vp.queue_free()
+	await process_frame
+	return good
 
 
 class CountingSettings extends Settings:

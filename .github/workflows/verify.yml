@@ -68,7 +68,7 @@ jobs:
 
       # The checks that read the docs: every tier runs them here, so a docs-only change needs
       # no Godot and is done in under a minute.
-      - name: Architecture map, landmark specs, decision records, change notes
+      - name: Architecture map, landmark specs, decision records, change notes, privacy page
         run: |
           python3 -I tools/check_architecture.py
           python3 -I tools/check_architecture.py --selftest
@@ -85,6 +85,7 @@ jobs:
             python3 -I tools/check_decisions.py
           fi
           python3 -I tools/changelog.py --check
+          python3 -I tools/site_build.py --check
           python3 -I tools/pr_lists.py --check
           python3 -I tools/pr_lists.py --selftest
 

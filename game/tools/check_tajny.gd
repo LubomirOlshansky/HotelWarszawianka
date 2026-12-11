@@ -94,6 +94,7 @@ func _initialize() -> void:
 	_grades()
 	_due()
 	_owed()
+	_first_call()
 	_resume()
 	_settlement()
 	_queue()
@@ -148,19 +149,19 @@ func _grades() -> void:
 	_expect(Tajny.roast_of(0.2, 0, false, 9.1) == "fine", "a good run gets the fine roast")
 	_expect(Tajny.grade_text(9.4) == "9,4 / 10", "9.4 reads \"9,4 / 10\", got \"%s\"" % Tajny.grade_text(9.4))
 	_expect(Tajny.grade_text(11.0) == "11 / 10", "11 reads \"11 / 10\"")
-	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Kuba's).
+	# CO DALEJ names the story's next chapter (F 2026-12-03: it listed three side quests, chapter 2 is Bartek's since 2026-12-10).
 	var body := ["R %d/%d %s %s", "C %d/%d %s %s"]
 	var nb := Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})
-	_expect(nb[0] == "R 2/6 Padel na Desce Kuba" and nb[1] == "C 2/6 Padel at the Deck Kuba", "CO DALEJ names chapter 2 and Kuba, got %s" % [nb])
-	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_padel": 1}, {})
-	_expect(nb[0].begins_with("R 3/6 Stanęło TESŁO Bartek"), "padel done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
+	_expect(nb[0] == "R 2/7 Stanęło TESŁO Bartek" and nb[1] == "C 2/7 The dead TESŁO Bartek", "CO DALEJ names chapter 2 and Bartek (F 2026-12-10: the heli before padel), got %s" % [nb])
+	nb = Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_tesla": 1}, {})
+	_expect(nb[0].begins_with("R 3/7 Padel na Desce Kuba"), "TESŁO done on an old save: CO DALEJ names chapter 3, got %s" % [nb])
 	var all := {"tajny": 3}
-	for id in ["padel", "tesla", "meet", "smola", "boat"]:
+	for id in ["padel", "tesla", "chairs", "meet", "smola", "boat"]:
 		all["qdone_" + id] = 1
 	_expect(Tajny.next_body(body, ["F", "F"], all, {})[0] == "F", "every chapter done: the free words")
 	# First 10 minutes row 6: CO DALEJ's first button plays chapter 2 in one tap; QUESTS with none next.
 	var nbt := Tajny.next_button(StoryArc.next_id({"tajny": 3}, {}), ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q")
-	_expect(nbt == "GRAJ 2/6|PLAY 2/6", "CO DALEJ's button plays chapter 2, got %s" % nbt)
+	_expect(nbt == "GRAJ 2/7|PLAY 2/7", "CO DALEJ's button plays chapter 2, got %s" % nbt)
 	_expect(Tajny.next_button("", ["GRAJ %d/%d", "PLAY %d/%d"], "Q|Q") == "Q|Q", "no chapter next: the QUESTS button")
 
 
@@ -185,10 +186,10 @@ func _due() -> void:
 	# Story PR 2: the other callers wait until Kebabulo is answered once.
 	var w3 := FakeWallet.new()
 	_expect(not Tajny.answered_once(w3), "a fresh save: not answered yet, the others wait")
+	# Build 20 plan v3 T1 (F's call 2): one "not now" is an answer; the others call (2 in 3 who said no quit in 5 min).
 	w3.intro[Tajny.NO_KEY] = 1
-	_expect(not Tajny.answered_once(w3), "one \"not now\": still waiting")
-	w3.intro[Tajny.NO_KEY] = Tajny.NO_FREE
-	_expect(Tajny.answered_once(w3), "two \"not now\"s free the others")
+	_expect(Tajny.answered_once(w3), "one \"not now\" frees the others")
+	_expect(Tajny.NO_FREE == 1, "NO_FREE is one answer: %d" % Tajny.NO_FREE)
 	w3.intro.erase(Tajny.NO_KEY)
 	w3.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
 	_expect(Tajny.answered_once(w3), "taken: answered")
@@ -602,6 +603,94 @@ func _owed() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
 	_expect(main_src.contains("(_teleport_refusal().is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
+
+
+## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a
+## synthetic clock; the director's gates are stubs. Each part fails on the code before the fix:
+## - A06: after the first win his call came only once `free_now` (the offer pacing: 45 s quiet after the
+##   delivery's run) let his driving clock count: now AFTER_WIN s after the win, parked, past the quiet.
+## - A08: a call left to ring out counted as the first NOT NOW: Janusz's offer never came for the
+##   player's own first no, and the save's count said "answered".
+## - F's call 2: one NOT NOW is an answer, and he rings again RETRY (~3 min) later, not after a minute.
+func _first_call() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var w := SaveWallet.new()
+	var t := Tajny.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.active = true
+	t.phase = Tajny.Phase.IDLE
+	var first := [true]
+	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
+	var own_free := [true]  # nothing really in the way (no card, chase, run)
+	t.wait_first = func() -> bool: return first[0]
+	t.free_now = func() -> bool: return pacing_free[0]
+	t.first_call_ok = func() -> bool: return own_free[0]
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
+	var later := [0]
+	t.on_later = func() -> void: later[0] += 1
+	_tick_tajny(t, 30.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "no call while the first win runs")
+	first[0] = false  # the first delivery paid (first10.gd writes the first win)
+	_tick_tajny(t, Tajny.AFTER_WIN - 1.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not before AFTER_WIN s")
+	own_free[0] = false  # the result card still up
+	_tick_tajny(t, 3.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "not over a card or a chase (first_call_ok)")
+	own_free[0] = true
+	_tick_tajny(t, 1.0)
+	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
+	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
+	# The ring runs out: not an answer.
+	t.phase = Tajny.Phase.IDLE
+	t._refused(true)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 0 and t.declines == 0 and later[0] == 0 and not Tajny.answered_once(w),
+			"a call left to ring out is no answer: nothing saved, no racer, the others still wait (A08)")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "he tries again RETRY_MISSED s later: %.0f" % (t._due - t._drove))
+	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
+	t._refused(false)
+	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
+	_expect(later[0] == 1, "the player's first NOT NOW brings Janusz's race, even after a missed ring (A08): %d" % later[0])
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
+	t._refused(false)
+	_expect(later[0] == 1, "the racer's offer comes once")
+	# His retry rings when due, driving, though the friends' call gap (300 s after a no) is shut.
+	t.phase = Tajny.Phase.IDLE
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	pacing_free[0] = true
+	hud.calls_ok = false
+	_tick_tajny(t, Tajny.RETRY + 2.0)
+	_expect(t.phase == Tajny.Phase.RING, "his \"I'll ring later\" rings at RETRY s of driving, not behind the 300 s call gap (review)")
+	# QUESTS rings him during the first win's wait: the armed call goes with it.
+	t.phase = Tajny.Phase.IDLE
+	t._win_ring_at = t._played + 5.0
+	_expect(t.call_now() and t._win_ring_at == INF, "a call from QUESTS takes the first win's call with it")
+	t.phase = Tajny.Phase.IDLE
+	t._due = INF
+	_tick_tajny(t, 8.0)
+	_expect(t.phase == Tajny.Phase.IDLE, "and it does not ring again over the answer")
+	var soft := t.w("retry")
+	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
+	t.free()
+	w.free()
+	hud.free()
+	dlg.free()
+
+
+## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
+func _tick_tajny(t: Tajny, seconds: float) -> void:
+	var n := roundi(seconds / 0.5)
+	for k in n:
+		t._played += 0.5
+		t._idle_tick(0.5)
 
 
 ## Astra critique #3, #4, #13: the payoff settles in one save; the checkpoints; the bribe's choice.

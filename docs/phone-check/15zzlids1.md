@@ -1,2 +1,0 @@
-part: 2
-| 15zzlids1 | Drive onto Plac Zamkowy over the W-Z tunnel's east mouth and along its edge to the headwall; then drive Andersa's viaduct by Dworzec Gdański; then look at the Trasa Łazienkowska mouths by Agrykola from the park side | the car stays on the square (no drop into the tunnel), stops at the headwall and its new wing walls; people on the square walk on it, not in the mouth; Andersa's traffic and guard rails sit on the bridge; the new concrete parapets look like part of the portals | PR 4 of TD-31 |

@@ -54,10 +54,23 @@ const SUB_WALL := 10         ## the drawn ground's sub-cells by a wall (1 m: the
 const WALLED: Array[Vector2] = [Vector2(-1953.5, 806.0), Vector2(-1695.0, 728.0)]
 const WALLED_R := 150.0
 const SUB := 5               ## the drawn ground's sub-cells a 10 m cell (2 m) over the cutting
+## Build 20 M2 (Ochota, F: a white jagged "landslide" between Aleje Jerozolimskie and the platforms):
+## the grid's blurred bank ran 8-11 m wide, under the pavement, where OSM maps the real retaining wall
+## and its parapet (`setup`'s walls) 1-8 m from the tracks. A mapped wall across a bank ends it: the
+## bank (grass) climbs from the floor to the wall's foot, the wall stands from there to the rim, and
+## the pavement stays on top. Set back under SETBACK_MIN / 2 the face stands at the floor's edge (`_setback`).
+const SETBACK_MIN := 2.0
+const SETBACK_RUN := 1.6     ## the grass below a set-back wall: 1 m up per SETBACK_RUN m out (~32 degrees)
+const SETBACK_WALL := 2.0    ## ... and the wall over it at least this high
+const WALL_ALIGN := 0.9      ## a mapped wall counts when it runs this parallel to the track (|cos|, ~25 degrees)
+const WALL_CELL := 16.0
+const HELD_KIND := 2.25
+const WALL_REACH := 1.5     ## a mapped wall this far past the bank's top (its smoothed width) still ends it
 
 ## Per track: {"p": PackedVector2Array samples, "f": floors, "cut": PackedByteArray,
 ## "b": PackedVector2Array bank widths (x left, y right: >0 a bank, 0 open, -1 another track),
-## "r": PackedVector2Array rims (left, right)}. Left is +normal (-d.y, d.x).
+## "r": PackedVector2Array rims (left, right), "w": walled sides, "s": a wall's setback from the floor's
+## edge (0: its face stands at the edge)}. Left is +normal (-d.y, d.x).
 var tracks: Array[Dictionary] = []
 ## The cut's bounds: `box` all of it, `boxes` one per region (BOXES), so a test near the WKD slot
 ## doesn't hold the ~0.3 km2 between it and the cutting west of Żelazna (their merged box made
@@ -66,6 +79,8 @@ var box := Rect2()
 var boxes: Array[Rect2] = []
 var _cells := {}
 var _grid: Callable
+## Mapped retaining walls by WALL_CELL cell, [a, b] segments (only while `setup` runs).
+var _walls := {}
 
 
 ## What `at` reads, for the prebuilt city to keep (map_builder.gd `_rail_state`): the tracks, the box
@@ -82,8 +97,9 @@ func restore(s: Dictionary) -> void:
 	_cells = s.get("cells", {})
 
 
-func setup(rails: Array, grid: Callable) -> void:
+func setup(rails: Array, grid: Callable, walls: Array = []) -> void:
 	_grid = grid
+	_index_walls(walls)
 	tracks.clear()
 	_cells.clear()
 	box = Rect2()
@@ -125,6 +141,57 @@ func setup(rails: Array, grid: Callable) -> void:
 	for t in tracks:
 		_banks(t)
 	_index(true)
+	_walls.clear()
+
+
+## The mapped retaining walls (OSM lines: map_builder.gd `_cut_walls`) near the cutting, by cell.
+func _index_walls(walls: Array) -> void:
+	_walls.clear()
+	for poly: PackedVector2Array in walls:
+		for i in poly.size() - 1:
+			var a := poly[i]
+			var b := poly[i + 1]
+			if not _near_boxes(a, SCAN) and not _near_boxes(b, SCAN):
+				continue
+			for cz in range(floori(minf(a.y, b.y) / WALL_CELL), floori(maxf(a.y, b.y) / WALL_CELL) + 1):
+				for cx in range(floori(minf(a.x, b.x) / WALL_CELL), floori(maxf(a.x, b.x) / WALL_CELL) + 1):
+					var list: Array = _walls.get(Vector2i(cx, cz), [])
+					list.append([a, b])
+					_walls[Vector2i(cx, cz)] = list
+
+
+## How far past the floor's edge (from p, out along nm) a mapped wall parallel to the track crosses,
+## within `reach`; INF where none.
+func _wall_across(p: Vector2, nm: Vector2, fw: float, reach: float) -> float:
+	if _walls.is_empty():
+		return INF
+	var a := p + nm * fw
+	var b := p + nm * (fw + reach)
+	var best := INF
+	var seen := {}
+	var o := 0.0
+	while o <= reach + WALL_CELL:
+		var q := a + nm * minf(o, reach)
+		for seg: Array in _walls.get(Vector2i(floori(q.x / WALL_CELL), floori(q.y / WALL_CELL)), []):
+			if seen.has(seg):
+				continue
+			seen[seg] = true
+			var d: Vector2 = (seg[1] - seg[0]).normalized()
+			if absf(d.dot(Vector2(nm.y, -nm.x))) < WALL_ALIGN:
+				continue
+			var hit: Variant = Geometry2D.segment_intersects_segment(a, b, seg[0], seg[1])
+			if hit != null:
+				best = minf(best, (hit as Vector2).distance_to(a))
+		o += WALL_CELL * 0.5
+	return best
+
+
+## A set-back wall's foot: the grass below it climbs SETBACK_RUN out per metre up, and leaves the
+## wall at least SETBACK_WALL high (`at`, map_builder.gd's walls).
+static func wall_foot(floor_h: float, rim: float, s: float) -> float:
+	if s <= 0.0:
+		return floor_h
+	return floor_h + clampf(s / SETBACK_RUN, 0.0, maxf(rim - floor_h - SETBACK_WALL, 0.0))
 
 
 ## Samples every STEP m along the polyline (its own vertices' corners rounded off).
@@ -288,8 +355,12 @@ func _banks(t: Dictionary) -> void:
 	# on 23 m into the street by the WKD slot: check_rail_cut step 7).
 	var ol := PackedFloat32Array()
 	var orr := PackedFloat32Array()
-	for arr in [bl, br, rl, rr, ol, orr]:
+	var sl := PackedFloat32Array()  # a mapped wall's setback a side (-1: none)
+	var sr := PackedFloat32Array()
+	for arr in [bl, br, rl, rr, ol, orr, sl, sr]:
 		arr.resize(n)
+	sl.fill(-1.0)
+	sr.fill(-1.0)
 	ol.fill(INF)
 	orr.fill(INF)
 	for k in n:
@@ -336,6 +407,12 @@ func _banks(t: Dictionary) -> void:
 				b = clampf(o - fw, BANK_MIN, BANK_MAX)
 				if other < INF:
 					b = clampf(other - 3.0 - fw, 0.5, b)
+				var dw := _wall_across(pts[k], nm * sgn, fw, b + WALL_REACH)
+				if dw < INF:
+					if side == 0:
+						sl[k] = dw
+					else:
+						sr[k] = dw
 			if side == 0:
 				bl[k] = b
 				rl[k] = rim
@@ -351,6 +428,9 @@ func _banks(t: Dictionary) -> void:
 	var r2 := PackedVector2Array()
 	var o2 := PackedVector2Array()
 	var walls := PackedVector2Array()
+	var sets := PackedVector2Array()
+	var ssl := _masked_blur(_close_gaps(sl, 3), 2)
+	var ssr := _masked_blur(_close_gaps(sr, 3), 2)
 	for k in n:
 		var b := Vector2(-1.0 if bl[k] < 0.0 else sbl[k], -1.0 if br[k] < 0.0 else sbr[k])
 		var r := Vector2(srl[k], srr[k])
@@ -366,6 +446,17 @@ func _banks(t: Dictionary) -> void:
 		if b.y > 0.25 and b.y < below and r.y - f[k] > WALL_DEEP:
 			b.y = WALL_W
 			wall.y = 1.0
+		# A mapped wall across the bank: the bank ends at it (SETBACK_MIN).
+		var sb := Vector2.ZERO
+		if ssl[k] >= 0.0 and b.x > 0.25 and r.x - f[k] > WALL_DEEP:
+			sb.x = _setback(ssl[k])
+			b.x = sb.x + WALL_W
+			wall.x = 1.0
+		if ssr[k] >= 0.0 and b.y > 0.25 and r.y - f[k] > WALL_DEEP:
+			sb.y = _setback(ssr[k])
+			b.y = sb.y + WALL_W
+			wall.y = 1.0
+		sets.append(sb)
 		b2.append(b)
 		r2.append(r)
 		o2.append(Vector2(ol[k], orr[k]))
@@ -374,7 +465,57 @@ func _banks(t: Dictionary) -> void:
 	t["r"] = r2
 	t["o"] = o2
 	t["w"] = walls
+	t["s"] = sets
 	t["cut"] = cut
+
+
+## A mapped wall's setback as built: none under SETBACK_MIN / 2, the whole from SETBACK_MIN, ramped
+## between (a step in the face where the wall nears the floor's edge staggered its coping).
+static func _setback(d: float) -> float:
+	var lo := SETBACK_MIN * 0.5
+	if d <= lo:
+		return 0.0
+	return d if d >= SETBACK_MIN else (d - lo) * SETBACK_MIN / (SETBACK_MIN - lo)
+
+
+## A mapped wall missed by up to `r` samples between two that found it (a ray through a joint of
+## its segments, a short jog across the track: Ochota's wall meets its parapet so) is there too.
+static func _close_gaps(v: PackedFloat32Array, r: int) -> PackedFloat32Array:
+	var out := v.duplicate()
+	for k in v.size():
+		if v[k] >= 0.0:
+			continue
+		var a := -1
+		var b := -1
+		for j in range(k - 1, maxi(-1, k - r - 1), -1):
+			if v[j] >= 0.0:
+				a = j
+				break
+		for j in range(k + 1, mini(v.size(), k + r + 1)):
+			if v[j] >= 0.0:
+				b = j
+				break
+		if a >= 0 and b >= 0 and b - a <= r + 1:
+			out[k] = lerpf(v[a], v[b], float(k - a) / float(b - a))
+	return out
+
+
+## Blur over the samples that have a value (>= 0), leaving the rest at -1 (a wall's setback).
+static func _masked_blur(v: PackedFloat32Array, r: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(v.size())
+	for k in v.size():
+		out[k] = -1.0
+		if v[k] < 0.0:
+			continue
+		var s := 0.0
+		var c := 0
+		for j in range(maxi(0, k - r), mini(v.size(), k + r + 1)):
+			if v[j] >= 0.0:
+				s += v[j]
+				c += 1
+		out[k] = s / c
+	return out
 
 
 ## Widths for smoothing: an inner side (-1) counts as no bank.
@@ -487,43 +628,21 @@ func _near_codes(p: Vector2, reach: float) -> PackedInt32Array:
 
 
 ## The cutting at plan point p: Vector3(height, kind, lateral distance past the floor's edge);
-## kind 0 outside, 1 the floor, 2 a bank, 3 the shoulder back to the grid (g: the grid there).
+## kind 0 outside, 1 the floor, 2 a bank, 3 the shoulder back to the grid (g: the grid there);
+## HELD_KIND (a bank, 2-2.5) the grass below a set-back wall and the strip behind its face: the wall
+## holds it, no approach raises it (map_builder.gd `_fill_height`).
 func at(x: float, z: float, g: float) -> Vector3:
 	var p := Vector2(x, z)
 	if not box.has_point(p):
 		return Vector3(g, 0.0, 0.0)
-	var codes: PackedInt32Array = _cells.get(_key(p), PackedInt32Array())
-	if codes.is_empty():
+	var nr := _nearest(p)
+	if nr.x < 0.0:
 		return Vector3(g, 0.0, 0.0)
-	var best := INF
-	var bt := -1
-	var bk := 0
-	var bu := 0.0
-	var blat := 0.0
-	for code in codes:
-		var t: Dictionary = tracks[code >> 16]
-		var pts: PackedVector2Array = t["p"]
-		var k := code & 0xffff
-		var a := pts[k]
-		var ab := pts[k + 1] - a
-		var l2 := ab.length_squared()
-		if l2 < 0.0001:
-			continue
-		var u := (p - a).dot(ab) / l2
-		# Butt ends: nothing past a track's first or last sample (the tunnel's mouth).
-		if (u < 0.0 and k == 0) or (u > 1.0 and k == pts.size() - 2):
-			continue
-		u = clampf(u, 0.0, 1.0)
-		var lat := ab.cross(p - a) / sqrt(l2)
-		var d := absf(lat)
-		if d < best:
-			best = d
-			bt = code >> 16
-			bk = k
-			bu = u
-			blat = lat
-	if bt < 0:
-		return Vector3(g, 0.0, 0.0)
+	var bt := int(nr.x)
+	var bk := int(nr.y)
+	var bu := nr.z
+	var blat := nr.w
+	var best := absf(blat)
 	var t: Dictionary = tracks[bt]
 	var cut: PackedByteArray = t["cut"]
 	var f: PackedFloat32Array = t["f"]
@@ -543,9 +662,18 @@ func at(x: float, z: float, g: float) -> Vector3:
 		var rim := rv.x if left else rv.y
 		var wv: Vector2 = (t["w"] as PackedVector2Array)[bk].lerp((t["w"] as PackedVector2Array)[bk + 1], bu)
 		var walled := (wv.x if left else wv.y) > 0.5
-		if walled and past < b:
-			h = floor_h if past < WALL_FLAT else lerpf(floor_h, maxf(rim, floor_h), (past - WALL_FLAT) / (b - WALL_FLAT))
-			kind = 2.0
+		var sv := Vector2.ZERO
+		if t.has("s"):
+			sv = (t["s"] as PackedVector2Array)[bk].lerp((t["s"] as PackedVector2Array)[bk + 1], bu)
+		var s := sv.x if left else sv.y
+		if walled and past < b and s > 0.0 and past < s:
+			h = lerpf(floor_h, wall_foot(floor_h, rim, s), past / s)  # the grass below a set-back wall
+			kind = HELD_KIND
+		elif walled and past < b:
+			var foot := wall_foot(floor_h, rim, s)
+			var q := past - s
+			h = foot if q < WALL_FLAT else lerpf(foot, maxf(rim, foot), (q - WALL_FLAT) / maxf(b - s - WALL_FLAT, 0.01))
+			kind = HELD_KIND if s > 0.0 and q < WALL_FLAT else 2.0
 		elif b < 0.0 and past <= _other_gap(t, bk, bu, left):
 			h = floor_h  # another track's floor beyond: the floor runs on, as far as that track
 		elif b < 0.0:
@@ -569,6 +697,56 @@ func at(x: float, z: float, g: float) -> Vector3:
 	return Vector3(h, kind, past)
 
 
+## The nearest track segment to p: Vector4(track, segment, u along it, signed lateral distance);
+## x -1 where none (`at`, `wall_band`).
+func _nearest(p: Vector2) -> Vector4:
+	var codes: PackedInt32Array = _cells.get(_key(p), PackedInt32Array())
+	var best := INF
+	var out := Vector4(-1.0, 0.0, 0.0, 0.0)
+	for code in codes:
+		var t: Dictionary = tracks[code >> 16]
+		var pts: PackedVector2Array = t["p"]
+		var k := code & 0xffff
+		var a := pts[k]
+		var ab := pts[k + 1] - a
+		var l2 := ab.length_squared()
+		if l2 < 0.0001:
+			continue
+		var u := (p - a).dot(ab) / l2
+		# Butt ends: nothing past a track's first or last sample (the tunnel's mouth).
+		if (u < 0.0 and k == 0) or (u > 1.0 and k == pts.size() - 2):
+			continue
+		u = clampf(u, 0.0, 1.0)
+		var lat := ab.cross(p - a) / sqrt(l2)
+		if absf(lat) < best:
+			best = absf(lat)
+			out = Vector4(code >> 16, k, u, lat)
+	return out
+
+
+## Where p lies against a walled side's drawn wall: metres past the back of its top band (the face
+## at the setback, then WALL_W + 0.4 of coping, map_builder.gd `_cut_wall_piece`), negative in front
+## of it or under it; INF where p's side is not walled (check_rail_cut step 10).
+func wall_band(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	if not box.has_point(p):
+		return INF
+	var nr := _nearest(p)
+	if nr.x < 0.0:
+		return INF
+	var t: Dictionary = tracks[int(nr.x)]
+	var k := int(nr.y)
+	var left := nr.w > 0.0
+	var wv: Vector2 = (t["w"] as PackedVector2Array)[k].lerp((t["w"] as PackedVector2Array)[k + 1], nr.z)
+	if (wv.x if left else wv.y) <= 0.5:
+		return INF
+	var sv := Vector2.ZERO
+	if t.has("s"):
+		sv = (t["s"] as PackedVector2Array)[k].lerp((t["s"] as PackedVector2Array)[k + 1], nr.z)
+	var past := absf(nr.w) - float(t.get("fw", FLOOR_W))
+	return past - ((sv.x if left else sv.y) + WALL_W + 0.4)
+
+
 ## How far past the floor's edge an inner side's floor runs on: to the other track it found.
 static func _other_gap(t: Dictionary, k: int, u: float, left: bool) -> float:
 	if not t.has("o"):
@@ -583,7 +761,8 @@ static func _other_gap(t: Dictionary, k: int, u: float, left: bool) -> float:
 
 ## The outer edges of the cutting, as polylines: [{"toe": PackedVector2Array (the floor's edge),
 ## "top": PackedVector2Array (the bank's top), "fh": PackedFloat32Array floors, "rh": rims}].
-## One run per stretch of a track side that has a bank at least 1.2 m high.
+## One run per stretch of a track side that has a bank at least 1.2 m high. "s": a wall's setback from
+## the toe per point (0: its face at the toe; else grass from the toe to it, `wall_foot`).
 func edges() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for t in tracks:
@@ -594,7 +773,9 @@ func edges() -> Array[Dictionary]:
 		var bs: PackedVector2Array = t["b"]
 		var rs: PackedVector2Array = t["r"]
 		var ws: PackedVector2Array = t["w"]
+		var ss: PackedVector2Array = t.get("s", PackedVector2Array())
 		for side in 2:
+			var setb := PackedFloat32Array()
 			var toe := PackedVector2Array()
 			var top := PackedVector2Array()
 			var fh := PackedFloat32Array()
@@ -616,9 +797,11 @@ func edges() -> Array[Dictionary]:
 						rh.append(maxf(rim, f[k]))
 						outs.append(nm)
 						wall.append(1 if w else 0)
+						setb.append(0.0 if ss.is_empty() else (ss[k].x if side == 0 else ss[k].y))
 				if not ok and toe.size() > 0:
 					if toe.size() >= 3:
-						out.append({"toe": toe, "top": top, "fh": fh, "rh": rh, "out": outs, "wall": wall})
+						out.append({"toe": toe, "top": top, "fh": fh, "rh": rh, "out": outs, "wall": wall, "s": setb})
+					setb = PackedFloat32Array()
 					toe = PackedVector2Array()
 					top = PackedVector2Array()
 					fh = PackedFloat32Array()

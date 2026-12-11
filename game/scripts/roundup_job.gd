@@ -116,12 +116,22 @@ static func pick_depots(zone_list: Array, spacing: float, keep := Callable()) ->
 	return out
 
 
+## F 2026-12-10: the round-up is PARKED (out of the game: no depots, offers, map squares, QUESTS row
+## or pointer) until it is fixed; the code stays and `--roundup` (dev) still runs it. Likely cause
+## of the panel's "68 m" against the arrow's "1066 m" (unconfirmed, needs the phone): the panel
+## measures this job's nearest Leżak, but the arrow is the FIRST activity of the director with a
+## target (activities.gd `targeted`), which was another one's, so two jobs' targets were shown at
+## once. check_side_jobs.gd guards `parked`.
+static func parked(dev_flag: bool) -> bool:
+	return not dev_flag
+
+
 ## Wires the round-up from the game (activity.gd `install`; main.gd's `_build_storefronts` until
 ## TD-4 b10). None without the side jobs (its rings are their markers, its test is theirs).
 ## --autopilot drives its runs, --roundup offers it at the depot nearest the car and logs it, as
 ## --parody-log does.
 func install(ctx: GameCtx) -> bool:
-	if ctx.jobs == null:
+	if ctx.jobs == null or parked(ctx.flags.roundup_flag):
 		return false
 	super(ctx)
 	name = "RoundupJob"
@@ -315,7 +325,7 @@ func offer(i: int) -> bool:
 ## here only).
 func _begin() -> void:
 	if depot < 0 or targets.is_empty():
-		finish()  # started with nothing to collect (nobody does): over at once
+		finish("failed")  # started with nothing to collect (nobody does): over at once
 		return
 	stage = Stage.OFFER
 	_show_depots(false)
@@ -326,7 +336,7 @@ func _begin() -> void:
 	show_card(["ZBIERZ %d LEŻAKÓW" % n, "Round up %d Leżaks" % n],
 			["Bagażnik mieści %d. %d zł za sztukę, +%d zł za komplet w 6 min." % [BOOT, PER, BONUS],
 			"The boot holds %d. %d zł each, +%d zł for all of them within 6 min." % [BOOT, PER, BONUS]],
-			PackedStringArray(["GO!", "NOT NOW"]), OFFER_LIFE)
+			PackedStringArray(OFFER_BUTTONS), OFFER_LIFE)
 	if dialogue != null:
 		dialogue.say(func() -> Vector3: return at, "Leżak", "lezak", "start", 4.5, PIN_COLOUR, 1.6, true)
 	print("roundup: offer at depot %d (%d,%d): %d Leżaks within %d m" % [depot, roundi(at.x), roundi(at.z), n, roundi(REACH)])
@@ -338,14 +348,14 @@ func _card_pressed(index: int) -> void:
 			if index == 0:
 				_go()
 			else:
-				finish()
+				finish("quit")  # NOT NOW: no run was played (Astra fix 1b)
 		Stage.RESULT:
 			finish()
 
 
 ## A card nobody answered: the offer as NOT NOW, the result as OK.
 func _card_expired() -> void:
-	finish()
+	finish("timeout" if stage == Stage.OFFER else "done")
 
 
 func _go() -> void:

@@ -1,2 +1,0 @@
-part: 4
-| 20zzfontann1 | Drive to Park Fontann below the Old Town by day, past the pool and along the channels, honk by the head; then at 20:00-21:00 stop on the amphitheatre and watch the evening show for a minute, with the BENCH card open | the jets leap round the car and all fire on the horn; at dusk the show starts (coloured jets on the beat, the mist screen's pictures, the radio ducked under the track), the crowd stands on the amphitheatre, the water's sound is heard; the frame holds during the show (the screen is one additive quad) | Park Fontann PR |

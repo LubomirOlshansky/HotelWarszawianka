@@ -41,6 +41,12 @@ const BUMP_MIN_KMH := 15.0
 ## A bump's reaction (a driver's shout) comes in the same moment as the hit: the hit counts this long.
 const HIT_MEMORY := 0.6
 const NEAR_MISS_GAP := 60.0
+## A hit's own reaction ("bump": a driver's shout; "crazy": a taxi that cut in) is the reply to
+## something that just happened, so it speaks at any speed and in a race or a chase (F 2026-12-08:
+## "bump lines never show"; build 20 plan v3: the budget muted them above MUTE_KMH, in races and for
+## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
+const LOUD_KEYS := ["bump", "crazy"]
+const LOUD_GAP := 10.0
 
 ## Reading time (F 2026-11-05: "messages disappear too fast, I don't have time to read"): how long
 ## a line stays up is its length, not a fixed few seconds. READ_BASE s to notice it, then
@@ -55,6 +61,9 @@ var level := DEFAULT_LEVEL
 ## messages.gd's context now: 0 free roam, 1 a quest, 2 a chase, 3 a scripted moment (hud.gd sets it).
 var context := 0
 var clock := 0.0
+## The first seconds of a new player's driving (messages.gd new_player_quiet; hud.gd sets it): no
+## reaction or ambient line, so the first steering is not read over.
+var new_player := false
 ## The player's speed now (km/h) and whether a card is up; set by tick().
 var kmh := 0.0
 var cards := false
@@ -65,6 +74,7 @@ var dropped := [0, 0, 0, 0]
 var _last_new := -INF
 var _reaction_at := -INF
 var _near_miss_at := -INF
+var _loud_at := -INF
 var _quiet_until := -INF
 var _hit_at := -INF
 var _hit_kmh := 0.0
@@ -119,6 +129,17 @@ func hit(speed_kmh: float) -> void:
 func allows(kind: int, on_screen := 0, key := "") -> bool:
 	if kind == QUEST or kind == POLICE:
 		return true
+	# Fast or in a race the usual rules would mute it: a hit's reaction has its own, looser ones.
+	if new_player:
+		return false
+	var loud := kind == REACTION and key in LOUD_KEYS and (kmh > MUTE_KMH or context == 2)
+	if loud:
+		if context >= 3 or quiet() or clock - _loud_at < LOUD_GAP or on_screen >= MAX_ON_SCREEN \
+				or clock - _last_new < gap():
+			return false
+		if key == "bump" and (clock - _hit_at > HIT_MEMORY or _hit_kmh < BUMP_MIN_KMH):
+			return false
+		return true
 	if (context >= 1 and kind == AMBIENT) or (context >= 2 and kind == REACTION):
 		return false
 	if quiet() or kmh > MUTE_KMH or on_screen >= max_on_screen():
@@ -146,6 +167,8 @@ func take(kind: int, on_screen := 0, key := "") -> bool:
 	_last_new = clock
 	if kind == REACTION:
 		_reaction_at = clock
+		if key in LOUD_KEYS:
+			_loud_at = clock
 		if key == "near_miss":
 			_near_miss_at = clock
 	return true

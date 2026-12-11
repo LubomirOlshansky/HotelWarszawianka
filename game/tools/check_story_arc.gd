@@ -1,17 +1,18 @@
 extends SceneTree
 ## The story "Doba w Warszawie" (story_arc.gd, F 2026-11-26), pure: made-up saves in, chapters out,
 ## no map, no game. Checks that:
-## - data/story_arc.json has the six chapters in F's order (tajny, padel, tesla, meet, smola, boat), each
+## - data/story_arc.json has the seven chapters in F's order (tajny, tesla, padel, chairs, smola, meet, boat; F 2026-12-10: TESŁO before padel, Smoła before the night meet, the chair race after padel), each
 ##   with a title and a friend in both languages and a story hour in 0-24;
 ## - a fresh save has nothing done and chapter 1 next; `qdone_` marks finish a chapter; played out
-##   of order, `next_id` is the first one not done; all six done: no next, header 6/6;
+##   of order, `next_id` is the first one not done; all seven done: no next, header 7/7;
 ## - chapter 1: the Tajny klient stage 3 finishes it; stage 1 or 2 (under way) does not, even with a
 ##   job done; a save that never saw it (stage 0) counts the old guide's end or any job;
 ## - an old save (before qdone_) counts the night meet and the boat by their job counts, never the
 ##   TESŁO (strangers' tows count there too), padel (paid as "trend") or Smoła (paid as "rave");
 ## - gold only with `qgold_`; `newly_done` returns each done chapter once and marks it seen;
 ## - the rows carry the next flag on one chapter only;
-## - every chapter but "tajny" is a story_quests.gd questline id (main.gd `stories.add`), the id its
+## - every chapter but "tajny" is a story_quests.gd questline id (main.gd `stories.add`, or an activity's
+##   own `story_def` joined by `add_own`: the chair race), the id its
 ##   finish marks `qdone_` with.
 ##   godot --headless --path game --script res://tools/check_story_arc.gd
 
@@ -29,7 +30,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	var ids := StoryArc.ids()
-	_expect(Array(ids) == ["tajny", "padel", "tesla", "meet", "smola", "boat"], "the chapters are %s, not F's six in order" % ids)
+	_expect(Array(ids) == ["tajny", "tesla", "padel", "chairs", "smola", "meet", "boat"], "the chapters are %s, not F's seven in order" % ids)
 	for c: Dictionary in StoryArc.chapters():
 		for k: String in ["title", "friend"]:
 			var v: Variant = c.get(k)
@@ -41,9 +42,13 @@ func _initialize() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var re := RegEx.create_from_string("stories\\.add\\(\\{\"id\": \"([a-z_]+)\"")
 	var defs := re.search_all(main_src).map(func(m: RegExMatch) -> String: return m.get_string(1))
+	# The activities that describe their own questline (`story_def`, story_quests.gd `add_own`): their id const.
+	var chairs_src := FileAccess.get_file_as_string("res://scripts/chair_race.gd")
+	if chairs_src.contains("func story_def") and chairs_src.contains("const STORY_ID := \"chairs\""):
+		defs.append("chairs")
 	for id in ids:
 		_expect(id == StoryArc.TAJNY_KEY or id in defs, "chapter %s is not a questline id in main.gd's stories.add (%s)" % [id, defs])
-	_expect(StoryArc.number("meet") == 4 and StoryArc.number("x") == 0, "chapter numbers")
+	_expect(StoryArc.number("chairs") == 4 and StoryArc.number("smola") == 5 and StoryArc.number("meet") == 6 and StoryArc.number("x") == 0, "chapter numbers")
 	_expect(is_equal_approx(StoryArc.hour("boat"), 6.5) and StoryArc.hour("x") < 0.0, "story hours")
 
 	# A fresh save.
@@ -55,19 +60,19 @@ func _initialize() -> void:
 	jobs["kebab"] = 1
 	_expect(not StoryArc.is_done("tajny", intro, jobs), "the Tajny klient under way (stage 2) counts as done")
 	intro["tajny"] = 3
-	_expect(StoryArc.is_done("tajny", intro, jobs) and StoryArc.next_id(intro, jobs) == "padel", "stage 3 does not finish chapter 1")
+	_expect(StoryArc.is_done("tajny", intro, jobs) and StoryArc.next_id(intro, jobs) == "tesla", "stage 3 does not finish chapter 1 (chapter 2 is TESŁO since 2026-12-10)")
 	# A save that never saw the opening: the old guide's end, or any job.
 	_expect(StoryArc.is_done("tajny", {"done": 1}, {}), "the old guide's end does not count chapter 1")
 	_expect(StoryArc.is_done("tajny", {}, {"podwozka": 2}), "a job on an old save does not count chapter 1")
 	_expect(not StoryArc.is_done("tajny", {}, {}), "an empty old save counts chapter 1")
 
-	# Out of order: the boat first, then the next is still padel.
+	# Out of order: the boat first, then the next is still TESŁO.
 	intro["qdone_boat"] = 1
-	_expect(StoryArc.is_done("boat", intro, jobs) and StoryArc.next_id(intro, jobs) == "padel", "a chapter played out of order moved the next one")
+	_expect(StoryArc.is_done("boat", intro, jobs) and StoryArc.next_id(intro, jobs) == "tesla", "a chapter played out of order moved the next one")
 	_expect(StoryArc.done_count(intro, jobs) == 2, "two chapters done counted %d" % StoryArc.done_count(intro, jobs))
 	var rows := StoryArc.rows(intro, jobs)
 	var nexts := rows.filter(func(r: Dictionary) -> bool: return bool(r["next"]))
-	_expect(rows.size() == 6 and nexts.size() == 1 and str(nexts[0]["id"]) == "padel", "the rows' next flag")
+	_expect(rows.size() == 7 and nexts.size() == 1 and str(nexts[0]["id"]) == "tesla", "the rows' next flag")
 
 	# Old saves: job counts for the meet and the boat, never for TESŁO, padel or Smoła; the counts
 	# become the qdone_ marks once, on load (`settle_old`, Astra #10: STORY and the call gate read
@@ -107,10 +112,10 @@ func _initialize() -> void:
 	for r: Dictionary in StoryArc.rows(intro, jobs):
 		_expect(str(r["napkin"][0]) != "" and str(r["napkin"][1]) != "", "%s's row carries its napkin line" % r["id"])
 
-	# All six.
+	# All seven.
 	for id in ids:
 		intro["qdone_" + id] = 1
-	_expect(StoryArc.next_id(intro, jobs) == "" and StoryArc.header(intro, jobs)[0] == "DOBA W WARSZAWIE 6/6", "all six done: %s" % [StoryArc.header(intro, jobs)])
+	_expect(StoryArc.next_id(intro, jobs) == "" and StoryArc.header(intro, jobs)[0] == "DOBA W WARSZAWIE 7/7", "all seven done: %s" % [StoryArc.header(intro, jobs)])
 
 	if _problems == 0:
 		print("check_story_arc: OK (%d chapters: %s)" % [ids.size(), ", ".join(ids)])

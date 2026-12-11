@@ -1,2 +1,0 @@
-part: 5
-| 20zzshowers1 | Settings → GRA → Pogoda shows Zmienna · Sucho · Deszcz in one row on the iPhone 11 / 375 pt; then drive 15-20 min in Zmienna (Showers) by day and at night, Galaxy A56 and iPhone | one shower comes (4-8 min in): a few drops, a build, a hold, a fade over 2-4 min; streets stay shiny a minute after; no hitch as it starts; A56 frame at the shower's peak within 3 fps of dry; never starts during a race or a job | rain showers (F 2026-12-05) |

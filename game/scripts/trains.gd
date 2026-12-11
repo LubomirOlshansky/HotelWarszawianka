@@ -36,7 +36,8 @@ const PORTALS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0)]
 ## Every tunnel mouth drawn (map_builder.gd `_build_rail_portals`, its signals): PORTALS and the
 ## WKD slot's two by Varso (F 2026-12-03). No train runs the WKD's 180 m between them (a way in
 ## needs a 300 m run, `_sources`), so they are no ways in or out.
-const MOUTHS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0), Vector2(-1609.0, 698.2), Vector2(-1779.4, 756.1)]
+const MOUTHS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0), Vector2(-1609.0, 698.2), Vector2(-1779.4, 756.1),
+		Vector2(-2381.7, 948.2), Vector2(-2437.7, 968.0)]
 const PORTAL_R := 40.0
 ## The cross-city tunnel under Plac Zawiszy: the 10 m terrain grid has the cutting's floor (7.5 m)
 ## up to its mouth, then the street (14.2 m) over the tunnel, but OSM keeps the tracks on to
@@ -58,9 +59,22 @@ const TUNNEL_POWISLE := [Vector2(186.7, 100.5), Vector2(170.3, 53.3), Vector2(11
 ## Warszawa Śródmieście WKD's hall by Rondo Czterdziestolatka (the tracks cut 3 m in from the end
 ## of OSM's fences) and its tunnel west under Plac Starynkiewicza (OSM's tracks end 2.4 m past the
 ## fences; cut on the fences' line), each square to the slot, a mouth at each (MOUTHS).
+## The covered way under Plac Zawiszy (build 20, F's comments M4): OSM bridges only the Towarowa-
+## Grójecka slab (tools/rail_covers.py "zawiszy"), but the street and the square cover the outer
+## tracks past its ends, so their gravel and sleepers were drawn at the street's height and tore
+## through its paving south of the slab, and the cutting's ground climbed in a ragged lip to the
+## street at its corners. The tracks are cut on the slab's two outer edge lines (its edge pieces'
+## outer sides, 1.6 m out, run 18 m south and 72 m north of the east edge's end), each a mouth
+## with its headwall (MOUTHS, `_build_rail_portals`); a covered way (COVERED), trains run through.
+const TUNNEL_PLAC_ZAWISZY := [Vector2(-2366.0, 980.2), Vector2(-2405.7, 899.4), Vector2(-2457.5, 922.9),
+		Vector2(-2427.5, 988.3)]
 const TUNNEL_WKD_EAST := [Vector2(-1606.3, 715.2), Vector2(-1617.3, 683.0), Vector2(-1576.6, 669.2), Vector2(-1565.6, 701.4)]
 const TUNNEL_WKD_WEST := [Vector2(-1771.1, 771.2), Vector2(-1782.0, 739.0), Vector2(-1832.2, 756.1), Vector2(-1821.2, 788.3)]
 const TUNNELS := [TUNNEL_ZAWISZY, TUNNEL_POWISLE, TUNNEL_WKD_EAST, TUNNEL_WKD_WEST]
+## Covered ways: no rails, beds, wires or signals are drawn in them and the ground over them is
+## solid (as in TUNNELS), but trains run through them out of sight (`_pose` hides a car with an end
+## in one), so the network is not split there (Warszawa Główna's terminus is served from the east).
+const COVERED := [TUNNEL_PLAC_ZAWISZY]
 ## A platform within this distance of a track (its centre from the track's line) is a stop.
 const PLATFORM_NEAR := 9.0
 ## A train this close to the end of its piece holds the next one.
@@ -157,10 +171,17 @@ const MUSEUM_ENDS := [Vector2(-2531.6, 870.1), Vector2(-2529.9, 874.5), Vector2(
 const MUSEUM_X := -2895.0
 
 
-## The rails trains run on (trim_rails without the museum's sidings east of MUSEUM_X).
-static func service_rails(rails: Array) -> Array:
+## Every polygon the rails are not drawn in: TUNNELS and COVERED.
+static func all_tunnels() -> Array:
+	return TUNNELS + COVERED
+
+
+## The rails trains run on (trim_rails without the museum's sidings east of MUSEUM_X). `run`: the
+## trains' own graph, which goes on through the covered ways (COVERED); without it (the catenary,
+## the signals, the rail checks) they are cut away like the tunnels.
+static func service_rails(rails: Array, run := false) -> Array:
 	var out: Array = []
-	for r in trim_rails(rails):
+	for r in (_trim_tunnels(rails, TUNNELS) if run else trim_rails(rails)):
 		var f: Array = r["p"]
 		var n := f.size()
 		var museum := false
@@ -187,10 +208,22 @@ static func service_rails(rails: Array) -> Array:
 
 
 static func trim_rails(rails: Array) -> Array:
+	return _trim_tunnels(rails, all_tunnels())
+
+
+static func _trim_tunnels(rails: Array, polys: Array) -> Array:
 	var out: Array = rails
-	for t: Array in TUNNELS:
+	for t: Array in polys:
 		out = _trim_by(out, PackedVector2Array(t))
 	return out
+
+
+## Whether p lies in a covered way (COVERED): a car there is out of sight.
+static func covered(p: Vector2) -> bool:
+	for t: Array in COVERED:
+		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
+			return true
+	return false
 
 
 ## trim_rails for one tunnel polygon.
@@ -231,7 +264,7 @@ func setup(map_node: Node3D, data: Dictionary) -> void:
 	_bounds = Rect2(float(b[0]), float(b[1]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1]))
 	var lines: Array[PackedVector2Array] = []
 	var decks := PackedInt32Array()
-	for r in service_rails(data.get("rails", [])):
+	for r in service_rails(data.get("rails", []), true):
 		var flat: Array = r["p"]
 		var p := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
@@ -1242,6 +1275,11 @@ func _pose(t: Train) -> void:
 			continue
 		var front := _back_point(t, b0)
 		var rear := _back_point(t, b1)
+		if covered(front) or covered(rear):
+			# Under Plac Zawiszy's covered way (COVERED): out of sight until it comes out.
+			body.visible = false
+			body.collision_layer = 0
+			continue
 		var yf := _back_height(t, b0)
 		var yr := _back_height(t, b1)
 		var y := (yf + yr) * 0.5

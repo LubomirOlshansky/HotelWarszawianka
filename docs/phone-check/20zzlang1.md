@@ -1,2 +1,0 @@
-part: 1
-| 20zzlang1 | Delete the app, set the phone to Polish (iPhone: Settings → General → Language; Android: System → Languages), install and open it; then delete it again, set the phone to Ukrainian, install and open it; then tap POLSKI on the title, quit, switch the phone to English and open the game again | Polish phone: the title, the opening's captions and the first hint are Polish; Ukrainian phone: English; the saved POLSKI pick stays Polish after the phone's language changed | #1425 |

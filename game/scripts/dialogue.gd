@@ -16,12 +16,21 @@ extends Node
 ## who drove Kebabulo (radio_host lines `mlask`). main.gd's: () -> bool, chapter 1 done. Unset: never.
 var story_heard: Callable
 const MLASK_CHANCE := 0.25
+## One offer slot PR 6 (F 2026-12-10, "how to tell players about Mirek's garage"): the host
+## sometimes reads Mirek's ad (radio_host lines `garage`) while an upgrade is affordable there.
+## garage.gd's setup sets it: () -> bool. Unset: never.
+var garage_ad: Callable
+const GARAGE_AD_CHANCE := 0.2
 ## Wawa-life step 1 (docs/design/wawa-life.md section 5): what is on in the city now. In a KEBAB FM
 ## or MORDOR FM slot the host names one fact of city_now.gd `facts`, with CITY_CHANCE, from
 ## data/dialogue.json `radio_city` (the line made for its tag, `{what}` filled), not one of the last
 ## CITY_MEMORY he named. main.gd's: the game clock (-> {hour, weekday}; unset: he only jokes), the
 ## city life node (Fat Thursday) and the 11 listopada node, each may be null. `city_now`, when set
 ## (checks), gives the facts instead.
+## The message director's context now (hud.gd context_now; unset: always free). The host holds a
+## due line while it is a chase or a scripted moment, and says it when that ends, instead of the
+## ticker dropping it unheard (build 20 plan v3).
+var host_context: Callable
 var city_clock: Callable
 var city_life: Node
 var event_day: Node
@@ -229,6 +238,8 @@ func _frame(dt: float) -> void:
 	if _host_t >= _host_next:
 		if host_hold:
 			return  # loop 2d-1
+		if host_context.is_valid() and int(host_context.call()) >= 2:
+			return  # a race, a chase, a scripted moment: stays due
 		_speak(group)
 
 
@@ -251,17 +262,27 @@ func _speak(group: String) -> void:
 	host_first = -1.0
 	_host_next = _rng.randf_range(_gap().x, _gap().y)
 	var l: Array = []
+	var city := false
 	if group == "radio_polnoc" and _ident:
 		l = ident()
 	_ident = false
 	if l.is_empty() and group == "radio_host" and story_heard.is_valid() and _rng.randf() < MLASK_CHANCE and bool(story_heard.call()):
 		l = line(group, "mlask", true)
+	if l.is_empty() and group == "radio_host" and _on_kebab_fm() and garage_ad.is_valid() and _rng.randf() < GARAGE_AD_CHANCE and bool(garage_ad.call()):
+		l = line(group, "garage", true)
 	if l.is_empty() and group == "radio_host" and (city_now.is_valid() or city_clock.is_valid()) and _rng.randf() < CITY_CHANCE:
 		l = city_line(city_facts(), _rng.randf())
+		city = not l.is_empty()
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
-		radio.announce(l[0], l[1])
+		radio.announce(l[0], l[1], city)
+
+
+## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read
+## the same radio_host lines (Codex review of the one offer PR 6).
+func _on_kebab_fm() -> bool:
+	return radio != null and radio.has_method("station_index") and int(radio.station) == int(radio.station_index("nocna_fm"))
 
 
 ## Wawa-life step 1: what is on in the city now (city_now.gd), from the game clock and the two nodes.

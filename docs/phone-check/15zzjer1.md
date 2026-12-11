@@ -1,2 +1,0 @@
-part: 4
-| 15zzjer1 | Drive Aleje Jerozolimskie past Kebab u Kemala, west to east, by day and at night, and fly the heli over Nos. 85, 87 and 91 | the yellow columned house, the grey office and the stone-fronted office each read as their own building with their own windows and ground floor; the Kemal shop still sits cleanly between them; night windows light by row without shimmer; no hitch crossing the sector on the weakest phone | Jerozolimskie 85-91 models |

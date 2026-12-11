@@ -1,2 +1,0 @@
-part: 4
-| 15zzmik96 | Open the BENCH card and drive Elektoralna past number 12 and around Rondo ONZ past Twarda 28. Repeat by day, at dusk, at 21:00 and at 03:00. Tap both sites and fly over the courtyard and curved hall. | Check the institute’s pale portico, sash groups, and the faint wash below the brighter lanterns. Watch the lobby transom and lower windows fade by the hour. Osnos keeps its sealed windows dark above the metro lights. Check both cards, the neighbours, and the frame time on the BENCH card. | MIK and Kamienica Lejba Osnosa, queue #96 |

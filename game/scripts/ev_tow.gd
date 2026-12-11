@@ -43,7 +43,7 @@ const Messages := preload("res://scripts/messages.gd")
 const NAME := "TESŁO"
 const MODEL := "Model Ś"
 const CALLER := "Bartek"
-## His questline's id (main.gd `_build_stories`, story_arc.json chapter 3).
+## His questline's id (main.gd `_build_stories`, story_arc.json chapter 2 since 2026-12-10).
 const STORY_ID := "tesla"
 const COLOUR := Color("#3fd17a")        ## the job's colour: charger green
 const PICK_COLOUR := Color("#ffc23a")   ## the car to pick up (the rescues' amber)
@@ -90,6 +90,8 @@ const TIP_RESPECT := 10
 const QUICK := 150.0
 const BONUS := 60
 const RESULT_LIFE := 10.0
+## The story result's handoff card waits this long for GRAJ / PÓŹNIEJ (then PÓŹNIEJ), as padel's does.
+const HANDOFF_LIFE := 30.0
 ## The stranded cars: the first after FIRST_STRAND s, the next GAP_STRAND s after one clears.
 static var FIRST_STRAND: Vector2 = Pacer.span("ev_tow", "first_strand")
 static var GAP_STRAND: Vector2 = Pacer.span("ev_tow", "strand_gap")
@@ -106,7 +108,18 @@ const CHARGERS := [
 	{"id": "koszyki", "place": "Hala Koszyki", "at": Vector2(-896.6, 1334.9)},
 	{"id": "tarasy", "place": "Złote Tarasy", "at": Vector2(-1558.6, 461.2)},
 	{"id": "palac", "place": "Pałac Kultury", "at": Vector2(-1080.0, 250.0)},
+	{"id": "leguminy", "place": "Stadion Leguminy", "at": Vector2(1200.0, 1380.0)},
 ]
+## The story's chapter 2 (F 2026-12-10: "Kebabulo, then the heli, landing somewhere close to padel";
+## "the dead TESŁO near MDM, it's a nice area"): while TESŁO is the story's next chapter, Bartek's car
+## always stands on Plac Konstytucji in front of MDM (STORY_CAR, the square's carriageway nearest it)
+## and goes to the charger by Stadion Leguminy (STORY_CHARGER), ~430 m from WTS DESKA, where padel
+## (chapter 3) starts. Any later call is the old one: a road 450-1050 m away, the charger by distance.
+const STORY_CAR := Vector2(-560.0, 1355.0)
+const STORY_CHARGER := "leguminy"
+## How far round STORY_CAR a road for the car is looked for, and the shortest edge that holds it.
+const STORY_REACH := 90.0
+const STORY_EDGE := 30.0
 
 ## The car's size (x wide, y high, z long) and the paints.
 const SIZE := Vector3(1.95, 1.44, 4.7)
@@ -492,6 +505,42 @@ static func pick_charger(list: Array, from: Vector2, lo: float, near := false) -
 	return best if best >= 0 else far
 
 
+## The index of the charger `id` in `list` (-1 when the map has none there).
+static func charger_index(list: Array, id: String) -> int:
+	for i in list.size():
+		if str(list[i]["id"]) == id:
+			return i
+	return -1
+
+
+## The story's spot for Bartek's car (chapter 2): the kerb lane of the ground road of two lanes or
+## more nearest STORY_CAR (within STORY_REACH m, an edge of STORY_EDGE m or longer, off tunnels,
+## decks and bridges), the car in the middle of the edge: {e, lane, s}, or {} when there is none.
+static func story_spot(g: LaneGraph) -> Dictionary:
+	if g == null:
+		return {}
+	var best := {}
+	var best_d := STORY_REACH
+	for e in g.e_s0.size():
+		if g.e_lanes[e] < 2 or g.e_tn[e] >= 0 or g.e_dk[e] >= 0 or g.e_bridge[e] != 0:
+			continue
+		var s0: float = g.e_s0[e]
+		var s1: float = g.e_s1[e]
+		if s1 - s0 < STORY_EDGE:
+			continue
+		var s := (s0 + s1) * 0.5
+		var d := g.point_at(e, s).distance_to(STORY_CAR)
+		if d < best_d:
+			best_d = d
+			best = {"e": e, "lane": g.e_lanes[e] - 1, "s": s}
+	return best
+
+
+## Bartek's call is the story's chapter 2 now (his chapter not played yet and next in order).
+func _story_run() -> bool:
+	return wallet != null and "intro" in wallet and story_next(wallet.intro, wallet.jobs)
+
+
 ## The pay for a carry: [złoty, respect, bonus], a stranger's tip or Bartek's, quick or not.
 static func pay(stranger: bool, secs: float) -> Array:
 	var bonus := BONUS if secs <= QUICK else 0
@@ -549,7 +598,8 @@ func step(dt: float) -> void:
 		Stage.RESULT:
 			# The car stays on the bay for a moment, the card up or already closed, then it goes.
 			_result_t += dt
-			if _result_t > RESULT_LIFE or Vector2(at.x, at.z).distance_to(Vector2(job["at"].x, job["at"].z)) > 220.0:
+			var asking := str(job.get("next", "")) != "" and _card_up  # the handoff waits for its answer
+			if (_result_t > RESULT_LIFE and not asking) or Vector2(at.x, at.z).distance_to(Vector2(job["at"].x, job["at"].z)) > 220.0:
 				finish()
 
 
@@ -614,21 +664,32 @@ func _call_card() -> Dictionary:
 func _offer_card() -> Dictionary:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	var from := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
-	var spot := pick_car_spot(graph, from, CAR_FROM, CAR_TO, _rng)
+	var story := _story_run()
+	var spot := story_spot(graph) if story else {}
+	var bay := charger_index(chargers, STORY_CHARGER) if story else -1
+	if spot.is_empty() or bay < 0:
+		story = false
+		spot = pick_car_spot(graph, from, CAR_FROM, CAR_TO, _rng)
 	if spot.is_empty():
 		spot = pick_car_spot(graph, from, 150.0, CAR_TO * 1.6, _rng)
 	if spot.is_empty():
 		return {}
 	var p := pose(graph, spot)
 	job = {"at": p[0], "yaw": p[1], "e": spot["e"], "lane": spot["lane"], "s": spot["s"], "street": graph.e_name[spot["e"]],
-			"stranger": false, "driver": null}
-	target = pick_charger(chargers, Vector2(p[0].x, p[0].z), 600.0)
+			"stranger": false, "driver": null, "story": story}
+	target = bay if story else pick_charger(chargers, Vector2(p[0].x, p[0].z), 600.0)
 	var street: String = job["street"] if job["street"] != "" else "jakiejś bocznej"
 	var street_en: String = job["street"] if job["street"] != "" else "some side street"
 	var place: String = chargers[target]["place"]
 	_log("offer: car on %s at %d,%d, charger %s %.0f m on" % [street_en, roundi(p[0].x), roundi(p[0].z), chargers[target]["id"],
 			Vector2(p[0].x, p[0].z).distance_to(Vector2(chargers[target]["at"].x, chargers[target]["at"].z))])
-	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER, "buttons": ["LECĘ!|ON MY WAY", "NIE TERAZ|NOT NOW"],
+	# Chapter 2's call names the square and the charger (dialogue.json `ev_tow`, tag "story_offer";
+	# without that line the ordinary call below, which names the street and the place too).
+	var said: Array = dialogue.line("ev_tow", "story_offer", true) if story and dialogue != null else []
+	if said.size() >= 2:
+		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
+				"body": [str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)]}
+	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 			"body": ["„Siema! Słuchaj, mam sprawę… Moje %s stanęło na %s. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy %s? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”" % [NAME, street, place],
 			"\"Hey! Listen, I need a favour… My %s died on %s. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by %s? Coffee's on me. Two. Charging takes ages anyway.\"" % [NAME, street_en, place]]}
 
@@ -872,9 +933,7 @@ func _set_down() -> void:
 	var p := pay(bool(job["stranger"]), _carry_clock)
 	last_pay = {"zl": p[0], "respect": p[1], "bonus": p[2], "secs": _carry_clock}
 	result = Result.GOLD if p[2] > 0 else Result.SILVER  # Bartek's chapter: gold for the quick-flight bonus
-	if wallet != null:
-		wallet.pay(p[0], p[1], "ev_tow")
-	bank_result()  # paid: the chapter's result now, not 10 s later in `finish` (S1-1)
+	pay_and_bank(p[0], p[1], "ev_tow")  # paid: the chapter's result now, one write (S1-1, A03)
 	carried += 1
 	_said_low = false
 	var title := "NAŁADOWANE: 3 %"
@@ -886,11 +945,46 @@ func _set_down() -> void:
 		show_card([title, "CHARGED: 3 %"], ["Kierowca obcego %s płaci %d zł%s. „Pan z nieba! Napiszę na grupie, że diesle nie mają takiego serwisu.”" % [NAME, p[0], bonus_pl],
 				"The stranger pays %d zł%s. \"A man from the sky! I'm posting in the group that diesels get no service like this.\"" % [p[0], bonus_en]],
 				PackedStringArray(["OK"]))
+	elif bool(job.get("story", false)):
+		# Chapter 2's end hands over to chapter 3 at once (F 2026-12-10: "then DESKA"): the line under
+		# the result and GRAJ 3/6 / PÓŹNIEJ, as padel's own result does (activity.gd `handoff_*`).
+		# The words: dialogue.json `ev_tow`, tag "story_done" ({who} {zl} {bonus} {respect}).
+		var said: Array = dialogue.line("ev_tow", "story_done", true) if dialogue != null else []
+		if said.size() < 2:
+			said = ["{who}: +{zl}{bonus}, +{respect}", "{who}: +{zl}{bonus}, +{respect}"]
+		var body := [_fill(str(said[0]), p, bonus_pl), _fill(str(said[1]), p, bonus_en)]
+		var nid := handoff_id()
+		job["next"] = nid
+		var buttons := PackedStringArray(["OK"])
+		if nid != "":
+			var nl := handoff_line(nid)
+			body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
+			buttons = handoff_buttons(nid)
+		show_card([title, "CHARGED: 3 %"], body, buttons, HANDOFF_LIFE if nid != "" else 0.0)
 	else:
 		show_card([title, "CHARGED: 3 %"], ["%s płaci %d zł%s i +%d szacunku. „40 minut i jestem jak nowy. Kawa i rogal na mnie. A szwagrowi z Pasatini ani słowa!”" % [CALLER, p[0], bonus_pl, p[1]],
 				"%s pays %d zł%s and +%d respect. \"40 minutes and I'm good as new. Coffee and a croissant on me. And not a word to my brother-in-law with the Pasatini!\"" % [CALLER, p[0], bonus_en, p[1]]],
 				PackedStringArray(["OK"]))
 	_log("set down at %s after %.0f s: +%d zł" % [c["id"], _carry_clock, p[0]])
+
+
+## A story line's blanks: {who} Bartek, {zl} the pay, {bonus} the quick-flight words, {respect}.
+func _fill(line: String, p: Array, bonus: String) -> String:
+	return line.replace("{who}", CALLER).replace("{zl}", str(p[0])).replace("{bonus}", bonus).replace("{respect}", str(p[1]))
+
+
+## The story result's handoff (chapter 2 to 3): GRAJ starts padel now, PÓŹNIEJ leaves Kuba owed.
+## Any other result card (OK) changes nothing: the run ends on its own clock.
+func _card_pressed(index: int) -> void:
+	var nid := str(job.get("next", ""))
+	if stage == Stage.RESULT and nid != "":
+		job["next"] = ""
+		hand_off(nid, index == 0)
+
+
+## A handoff nobody answered is PÓŹNIEJ (a chapter never starts by itself), anything else its OK.
+func _card_expired() -> void:
+	_card_pressed(1 if str(job.get("next", "")) != "" else 0)
 
 
 ## The ✕ only while flying to the car or carrying it (not over the result card).

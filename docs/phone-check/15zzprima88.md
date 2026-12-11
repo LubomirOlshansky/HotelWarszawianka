@@ -1,2 +1,0 @@
-part: 4
-| 15zzprima88 | Open the BENCH card and drive Nowogrodzka past Prima Court and Roma. Repeat by day, at dusk, at 22:00 and after 03:00. Tap both landmarks. | Check the office ribbons and Roma's attic row and stage house. Watch office floors thin out by the hour. Compare Roma's closing lobby against its lit letters and cornice. Check frame time, neighbouring shells and both tap cards. | Prima Court and Dom Katolicki Roma, queue #88 |

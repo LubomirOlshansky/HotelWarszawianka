@@ -7,15 +7,28 @@ extends SceneTree
 ##   that settings file starts at Low;
 ## - back from the background (`resumed`) Auto takes Low at once, choice still Auto, nothing saved as
 ##   the player's;
-## - a manual Medium at 10 fps is kept (no drop, no change on resume);
+## - a manual Medium at 10 fps is kept (no drop, no change on resume) and named heavy once;
+## - a manual Low is never named heavy (nothing is lower), also after a fresh pick, and does not
+##   hold the governor (QualityKeep.holds_governor: only a manual level above Low does; fix 3d);
 ## - a struggle at Low resets the calm count (it can't climb back on the calm sessions around it);
 ## - three calm sessions take a step back, as before.
+## Build 20 T5 (F 2026-12-10), Auto's live steps (quality_keep.gd `_live_frame`), on real frame counts:
+## - a steady 12 fps on Auto Medium steps down to Low in the session, choice still Auto, nothing saved
+##   as the player's and no auto_drop from the live step itself;
+## - dips (3 s at 8 fps in every 10 s, the rest 40 fps) and a slow start inside LIVE_SETTLE never step;
+## - two calm minutes at the lower level with the governor at its top step back up, never above the
+##   device's level; a second drop after that locks the steps up for the session;
+## - heat (thermal.gd, forced): hot = no step up, and a struggling session is not held against the
+##   next launch; severe = the floor is LIVE_HOT_FPS (24 fps steps down, at no heat it doesn't);
+##   headroom maps onto Android's levels;
+## - a manual level and a held governor never step.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
+const Thermal := preload("res://scripts/thermal.gd")
 
 const PATH := "user://check_quality_keep.cfg"
 
@@ -29,7 +42,7 @@ class FakeMain:
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
 	var auto_quality := Tiers.MEDIUM
-	var governor := {"late_share": 0.0}
+	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2}
 	var _wide := false
 	var flying := false
 	var title: Object = null
@@ -73,10 +86,12 @@ func _launch(base: int, choice := Tiers.AUTO) -> Array:
 	return [m, keep]
 
 
-## `seconds` of play with `late` of the refreshes missed (10 fps at a 60 cap: 0.83).
+## `seconds` of play with `late` of the refreshes missed (10 fps at a 60 cap: 0.83). The session
+## verdict reads `late`; the frames come at 60 a second so the live steps (which count frames) stay
+## out of these cases (`_live` drives them).
 func _play(m: FakeMain, keep: RefCounted, seconds: float, late: float) -> void:
 	m.governor["late_share"] = late
-	var dt := 0.1
+	var dt := 1.0 / 60.0
 	var n := int(seconds / dt)
 	for i in n:
 		m.t += dt
@@ -172,8 +187,36 @@ func _initialize() -> void:
 	_expect(int(pm.settings.auto_drop) == 0, "manual Medium at 10 fps earns no Auto step (drop %d)" % pm.settings.auto_drop)
 	p[1].resumed(pm)
 	_expect(pm.quality == Tiers.MEDIUM and pm.applied == 0, "resume keeps the player's Medium (%s)" % Tiers.NAMES[pm.quality])
+	_expect(bool(p[1]._heavy_said), "a heavy manual Medium is named once (the note above Low)")
+
+	# Fix 3d (2026-12-10): at a manual Low there is nothing lower, so no "heavy" note, and the governor's
+	# cuts run there (held only on a manual level above Low; never at Auto).
+	print("a manual Low:")
+	_fresh()
+	var lo := _launch(Tiers.HIGH, Tiers.LOW)
+	var lm: FakeMain = lo[0]
+	_play(lm, lo[1], 200.0, 0.83)
+	_expect(not bool(lo[1]._heavy_said), "a heavy manual Low says nothing (Settings has nothing lower)")
+	lm.quality_choice = Tiers.MEDIUM
+	lm.quality = Tiers.MEDIUM
+	lo[1].chosen(lm, false)
+	lm.quality_choice = Tiers.LOW
+	lm.quality = Tiers.LOW
+	lo[1].chosen(lm, false)
+	_play(lm, lo[1], 200.0, 0.83)
+	_expect(not bool(lo[1]._heavy_said), "picking Low again (chosen re-arms) still says nothing at Low")
+	_expect(not QualityKeep.holds_governor(Tiers.LOW, Tiers.LOW), "a manual Low leaves the governor's cuts on")
+	_expect(QualityKeep.holds_governor(Tiers.MEDIUM, Tiers.MEDIUM) and QualityKeep.holds_governor(Tiers.EXPERIMENTAL, Tiers.EXPERIMENTAL),
+			"a manual Medium or Max holds the governor")
+	_expect(not QualityKeep.holds_governor(Tiers.AUTO, Tiers.LOW) and not QualityKeep.holds_governor(Tiers.AUTO, Tiers.HIGH),
+			"Auto never holds the governor")
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("QualityKeep.holds_governor(quality_choice, quality)") and not src.contains("or quality_choice != Tiers.AUTO) and flags._flag_governor"),
+			"main.gd _govern holds the governor by holds_governor, not by any manual level")
 
 	_experimental_guard()
+	_live_steps()
+	Thermal.forced = -2
 	_fresh()
 	if problems.is_empty():
 		print("check_quality_keep: OK (step down saved, taken on resume and at a cold launch, manual kept)")
@@ -182,3 +225,100 @@ func _initialize() -> void:
 		for line in problems:
 			print("check_quality_keep: FAIL %s" % line)
 		quit(1)
+
+
+## `seconds` of frames at `fps` (each frame dt = 1/fps), `late` of the refreshes missed.
+func _live(m: FakeMain, keep: RefCounted, seconds: float, fps: float, late := 0.0) -> void:
+	m.governor["late_share"] = late
+	var dt := 1.0 / fps
+	for i in int(seconds * fps):
+		m.t += dt
+		keep.frame(m, dt)
+
+
+func _live_steps() -> void:
+	print("Auto's live steps:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: RefCounted = r[1]
+	_live(m, keep, 20.0, 12.0)
+	_expect(m.quality == Tiers.MEDIUM, "no step inside LIVE_SETTLE (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 40.0, 12.0)
+	_expect(m.quality == Tiers.LOW and m.quality_choice == Tiers.AUTO, "a steady 12 fps steps Auto Medium down to Low live (%s)" % Tiers.NAMES[m.quality])
+	_expect(int(m.settings.auto_drop) == 0 and int(m.settings.quality) == Tiers.AUTO, "the live step saves no drop and no player's level")
+	_live(m, keep, 60.0, 12.0)
+	_expect(m.quality == Tiers.LOW and m.applied == 1, "nothing below Low (applied %d)" % m.applied)
+	_live(m, keep, LIVE_SETTLE() + 130.0, 60.0)
+	_expect(m.quality == Tiers.MEDIUM, "two calm minutes step back up to Medium (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 300.0, 60.0)
+	_expect(m.quality == Tiers.MEDIUM, "never above the device's level (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 60.0, 12.0)
+	_expect(m.quality == Tiers.LOW, "a second struggle steps down again (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 400.0, 60.0)
+	_expect(m.quality == Tiers.LOW, "after it could not hold Medium, no more steps up this session (%s)" % Tiers.NAMES[m.quality])
+
+	print("dips:")
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 31.0, 60.0)
+	for i in 12:
+		_live(m, keep, 3.0, 8.0)
+		_live(m, keep, 7.0, 40.0)
+	_expect(m.quality == Tiers.HIGH and m.applied == 0, "3 s dips in every 10 s never step (%s)" % Tiers.NAMES[m.quality])
+
+	print("a busy governor holds the step up:")
+	_fresh()
+	r = _launch(Tiers.MEDIUM)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0)
+	m.governor["gpu"] = 1
+	_live(m, keep, LIVE_SETTLE() + 200.0, 60.0)
+	_expect(m.quality == Tiers.LOW, "no step up while the governor has extras trimmed (%s)" % Tiers.NAMES[m.quality])
+
+	print("heat:")
+	_fresh()
+	Thermal.forced = Thermal.MODERATE
+	r = _launch(Tiers.MEDIUM)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0)
+	_live(m, keep, LIVE_SETTLE() + 300.0, 60.0)
+	_expect(m.quality == Tiers.LOW, "a hot phone never steps up (%s)" % Tiers.NAMES[m.quality])
+	_fresh()
+	var h := _launch(Tiers.MEDIUM)
+	_play(h[0], h[1], 200.0, 0.83)
+	_expect(int((h[0] as FakeMain).settings.auto_drop) == 0, "a struggle while hot is not held against the next launch (drop %d)" % (h[0] as FakeMain).settings.auto_drop)
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	_live(r[0], r[1], 60.0, 24.0)
+	_expect((r[0] as FakeMain).quality == Tiers.HIGH, "24 fps at no heat is kept (steady 30-ish is fine)")
+	Thermal.forced = Thermal.SEVERE
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	_live(r[0], r[1], 60.0, 24.0)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "24 fps on a severely hot phone steps down (%s)" % Tiers.NAMES[(r[0] as FakeMain).quality])
+	_expect(Thermal.from_headroom(0.5) == Thermal.NONE and Thermal.from_headroom(0.9) == Thermal.LIGHT
+			and Thermal.from_headroom(0.96) == Thermal.MODERATE and Thermal.from_headroom(1.2) == Thermal.SEVERE,
+			"headroom maps onto Android's levels (ADPF: 0.85 light, 0.95 act, 1.0 severe)")
+	Thermal.forced = Thermal.NONE
+
+	print("never for a picked level or a held governor:")
+	_fresh()
+	r = _launch(Tiers.HIGH, Tiers.MEDIUM)
+	_live(r[0], r[1], 120.0, 12.0)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a manual Medium at 12 fps is kept")
+	_fresh()
+	r = _launch(Tiers.MEDIUM)
+	(r[0] as FakeMain).governor["held"] = true
+	_live(r[0], r[1], 120.0, 12.0)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a held governor (bench, probe) holds the live steps")
+
+
+func LIVE_SETTLE() -> float:
+	return QualityKeep.LIVE_SETTLE

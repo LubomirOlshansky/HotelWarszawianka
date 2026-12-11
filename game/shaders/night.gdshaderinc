@@ -60,10 +60,10 @@ const float POOL_CAP = 0.3;
 // colour (warm, neutral or a mix, at full strength), a = the band's level (0 outside the pools).
 // `frag` is FRAGCOORD.xy. `soft` 0..1 (the road's wetness, F's night reel 2026-12-08: "the lamps
 // light the road in circles, one after another"): on wet asphalt the bands blend into one smooth
-// falloff that runs into the next lamp's, and the lamps' long streaks (ground.gdshader
-// lamp_reflection) lead; dry nights keep the bands. Also for a light that is not in the lamp-light
+// falloff that runs into the next lamp's, and the lamps' streaks (wet_streaks.gdshader,
+// ADR-0036) lead; since F 2026-12-10 the ground passes 1 on every night (no bands). Also for a light that is not in the lamp-light
 // map (the lamps under a viaduct, read from the surface map's G byte under a deck: ground.gdshader).
-vec4 pool_bands(vec2 lm, vec2 frag, float soft) {
+vec4 pool_bands(vec2 lm, vec2 frag, float soft, float wet) {
 	float s = lm.r + lm.g;
 	// How much s changes across one pixel: the width of the dithered seam.
 	float e = fwidth(s);
@@ -71,13 +71,16 @@ vec4 pool_bands(vec2 lm, vec2 frag, float soft) {
 	vec4 above = step(POOL_STEPS, vec4(s)) + checker * step(POOL_STEPS - e, vec4(s)) * step(vec4(s), POOL_STEPS);
 	float band = min(dot(above, vec4(1.0)), 4.0);
 	float level = band < 0.5 ? 0.0 : (band < 1.5 ? POOL_LEVELS.x : (band < 2.5 ? POOL_LEVELS.y : (band < 3.5 ? POOL_LEVELS.z : POOL_LEVELS.w)));
-	float smooth_level = POOL_LEVELS.w * smoothstep(0.03, 1.0, s) * 0.8;
+	// Dry (wet 0) the smooth pool is fuller and brighter, as bright as the bands' middle, so a
+	// dry street keeps its circles of light; wet (1) it is the reel's look (ADR-0029/0033).
+	float fall = smoothstep(0.03, 1.0, s);
+	float smooth_level = POOL_LEVELS.w * mix(sqrt(fall), fall * 0.8, wet);
 	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), mix(level, smooth_level, soft));
 }
 
 // The street lamps' light at a point in bands (pool_bands of the lamp-light map).
-vec4 lamp_pool(vec2 xz, vec2 frag, float soft) {
-	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag, soft);
+vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet) {
+	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag, soft, wet);
 }
 
 // What a lamp pool adds to a surface of colour `surf` (linear) at the pool's band:
