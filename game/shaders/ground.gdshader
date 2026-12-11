@@ -784,12 +784,15 @@ void fragment() {
 		float s_walk = float(any(bvec4(id == 2, id == 4, id == 10, id == 20))) + float(id == 5);
 		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
-		float keep = s_soft * 1.5 + s_walk * 0.85 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
+		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
 		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
 		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);
-		base = mix(base * mix(1.0, 0.8, snow_cover * s_road), s_white, s_on);
+		// bare ground under snow is grey slush, not its dry colour (art review: tan read as sand)
+		vec3 s_slush = mix(vec3(0.62, 0.65, 0.69), vec3(0.29, 0.31, 0.33), s_road);
+		base = mix(base, s_slush * mix(0.92, 1.0, n2), snow_cover * min(1.0, s_walk + s_road) * 0.75);
+		base = mix(base, s_white, s_on);
 	}
 	vec2 shade_map = city_ao_at(wp);
 	float ghost = ghost_fade(VERTEX.xy, wp);

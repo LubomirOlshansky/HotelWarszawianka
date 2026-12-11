@@ -751,7 +751,7 @@ func _apply(look: Dictionary) -> void:
 	if overcast > 0.0:
 		var k := overcast
 		sun.light_color = sun.light_color.lerp(Color("#dfe2e6"), k)
-		sun.light_energy *= 1.0 - 0.7 * k
+		sun.light_energy *= 1.0 - 0.6 * k
 		sun.shadow_opacity *= 1.0 - 0.75 * k
 		env.ambient_light_color = env.ambient_light_color.lerp(Color("#b9c0ca"), k)
 		env.ambient_light_energy *= 1.0 + 0.5 * k

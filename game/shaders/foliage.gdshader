@@ -116,7 +116,8 @@ vec3 conifer_shape(vec3 v, int kind) {
 float leaves_left(int kind, float fall, float seed) {
 	vec4 f = texelFetch(tree_look, ivec2(kind, 2), 0);
 	float gone = clamp((fall + (seed - 0.5) * 0.2 - f.x) / max(f.y, 0.05), 0.0, 1.0);
-	return 1.0 - gone * (1.0 - f.z);
+	// Boar-reel snow test (promo only): in the snow (tree_season.w) no kind keeps its brown leaves.
+	return 1.0 - gone * (1.0 - f.z * (1.0 - step(0.001, tree_season.w)));
 }
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
