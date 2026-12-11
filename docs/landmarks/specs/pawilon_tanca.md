@@ -48,6 +48,8 @@ leaf, a blue crescent, the big red-teal swirl just south-east of the middle, a r
 a red star, the black flower; three small dark windows (one near the south-east end, two towards
 Palomka). Where the lines below disagree, this paragraph wins.
 
+**Palomka refit from F's photos, 2026-12-10.** Cream sails (`#e8dcb2`) over the end deck: per bay one triangle from an anchor 5.2 m up the end wall to the inner poles and one twisted triangle between the inner and outer poles, above the LED bars; the river deck's three low sails in the same cream. The bar stands against the end wall: a golden slatted screen (twelve slats, 2.3 m), a dark counter with a warm lit strip (M_LAMP), the barman behind it and two guests at its front (`palomka_plan`); a planted bed with four shrub clumps along the wall's other half. On the lawn past the end deck, up to sixteen leżaki scattered loosely and kept off the mapped paths (`palomka_lezaki`, F's pins), most with a guest in them.
+
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | river face | NE, to the boulevard and the Vistula | 135 | refs/pawilon_scene/blvd/street/map_1502232557553481.jpg | yes | long white wall over the boulevard steps, a small dark window and a door, dark kiosks in front (Mapillary 2025-12-17: no murals readable; the 3D Tiles still show them) |
@@ -102,7 +104,7 @@ By day and in rain: the white box is the brightest thing on the boulevard in the
 
 ## 8. Detail level and budget
 
-L2, triangle budget 3800 for the site `pawilon_tanca`, an exception to L2's 3000 (one site, three bold line-mural faces, solid 3D letters on a frame, 13 cafe sets; built 2724 in round 1, 3532 in Phase D, 2026-11-19); `bulwary_bary` goes from 1760 to 2800
+L2, triangle budget 4300 for the site `pawilon_tanca`, an exception to L2's 3000 (one site, three bold line-mural faces, solid 3D letters on a frame, 13 cafe sets, Palomka's sails and bar, the leżaki; built 2724 in round 1, 3532 in Phase D, 2026-11-19, 3800 after the Palomka refit, 2026-12-10); `bulwary_bary` goes from 1760 to 2800
 (2282 with the five extra kiosks, +820). Both budgets are entries of `check_mesh_quality.gd`.
 
 ## 9. Parts table

@@ -12,27 +12,29 @@ extends Node3D
 ## teak armchairs with cream cushions, the tower's glass wall behind, a glass balustrade, the
 ## Palace's tower beyond it over a field of city lights, bulb garlands.
 ##
-## The evening, in steps: the arrival (F 2026-11-11 wanted the quest inside, not on cards in the
-## street): the LOBBY of Warsaw Financial Centre (LOBBY, in the same mesh, out of the room's view)
-## where the three come out of the revolving door, walk up to the doorman at his lectern by the
-## lounge's lift (his dress-code joke), then into the lift while its doors slide open; the LIFT's
-## cabin (CAB), the floor number over its door counting up to the 38th while they talk, its doors
-## opening on the lounge's glow; then the room and the waiter's order
-## (Ivan a pale beer, Bogdan green tea), the three choices at the table on the panel (whose flavour,
-## how strong, the pipe's name: Shisha.vote_card; a choice already made is skipped), then the
-## mini-game "Miks u Mistrza" with Mistrz Dymek: two jars of six on a sweet/cool chart (Ivan's and
-## Bogdan's pins; the mix is the midpoint, hearts 0-3 each by distance, the car's strength vote
-## tips them; strong gets the master's two hoses), the coal (tap in the band, narrower when
-## stronger), the first draw (hold, release in the band: a smoke ring). The score 0-9 sets the
-## master's verdict and the pay. Then PALIĆ (the smoke scene: the bowl's trickle, exhales, rings,
-## haze), TARAS (the same on the terrace) or WYJDŹ. Every guest can be tapped (data/shisha.json
-## "taps").
+## The evening, in steps (Bitok po 200, F 2026-12-11; docs/design/bitok-po-200.md): the LOBBY of the
+## Warsaw Financial Centre (LOBBY, in the same mesh, out of the room's view) where Stas and you come
+## out of the revolving door and walk up to Artur at his lectern by the lounge's lift: the face
+## control, a quiz on the panel that can't be failed, only lost with style ("W jakiej sprawie?": NA
+## STOLIK, then the password BITOK PO 200; two misses and Stas shows his chart, Artur lets them in
+## out of pity; `door_card`, `door_answer`); then the lift opens; the LIFT's cabin (CAB), the floor
+## number counting up to the 38th; the room and the waiter's order (Stas asks for Bitcoin at 200,
+## Edik has it at 47, the arbitrage team at the next table pitches ROI), the three choices at the
+## table on the panel (who picks the flavour, how strong, the pipe's name: Shisha.vote_card), then
+## the mini-game "Miks u Mistrza" with Mistrz Edik: two jars of six crypto flavours on a sweet/cool
+## chart (Edik's and Stas's pins; the mix is the midpoint, hearts 0-3 each by distance, the strength
+## vote tips them; strong gets the master's two hoses), the coal (tap in the band: Edik finds
+## "bitok po 200"), the first draw (hold, release in the band: a smoke ring). The score 0-9 sets the
+## master's verdict and the pay. Then PALIĆ (the smoke scene, the pump on Stas's phone), TARAS (out
+## to the terrace, where a UGC creator films and sends them back in; then the pump) or WYJDŹ.
+## Every guest can be tapped (data/shisha.json "taps").
 ##
 ## Cost: six draw calls (the room, terrace, lobby and cabin mesh, the people, the smoke, the warm
 ## light cones, the moving parts: the lift doors and the revolving door's wings in one MultiMesh,
 ## and the floor number, a Label3D); the city is out of view. Built once, on the first visit.
 
 const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Club := preload("res://scripts/club.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
@@ -76,9 +78,10 @@ const LIFT_Z := 2.4
 const LIFTS_Z := [-3.2, -0.4, LIFT_Z]
 const LIFT_FRONT := Vector3(-7.0, 0.0, 2.4)
 const LIFT_IN := Vector3(-8.9, 0.0, 2.4)
-## The three in a loose group (Ivan leads), and where they stand in the cabin (CAB-local).
-const GROUP := [Vector3(0, 0, 0), Vector3(0.75, 0, -0.55), Vector3(0.8, 0, 0.55)]
-const CAB_SPOTS := [Vector3(0.1, 0, -0.5), Vector3(0.65, 0, 0.3), Vector3(-0.35, 0, 0.45)]
+## Our two (Stas leads), in a loose group, and where they stand in the cabin (CAB-local).
+const OURS_N := 2
+const GROUP := [Vector3(0, 0, 0), Vector3(0.8, 0, 0.5)]
+const CAB_SPOTS := [Vector3(0.1, 0, -0.45), Vector3(-0.2, 0, 0.45)]
 const WALK_A := 4.0
 const WALK_B := 3.0
 const DOOR_S := 1.0
@@ -87,8 +90,10 @@ const DOOR_S := 1.0
 const CHOICE_BTN := Vector2(300, 56)
 const JAR_BTN := Vector2(92, 52)
 ## The speakers' names in English (one language on screen: Lang.pick).
-const SPEAKER_EN := {"Ty": "You", "Bramkarz": "Doorman", "Recepcja": "Reception", "Winda": "Lift",
-		"Kelner": "Waiter", "Mistrz": "Master Dymek", "Goście": "Guests", "Oliwka": "Olive tree"}
+const SPEAKER_EN := {"Ty": "You", "Artur": "Artur · door", "Recepcja": "Reception", "Winda": "Lift",
+		"Kelner": "Waiter", "Edik": "Master Edik", "Goście": "Guests", "Oliwka": "Olive tree", "Tima": "The team",
+		"Vika": "Vika · UGC"}
+const SPEAKER_PL := {"Artur": "Artur · bramka", "Edik": "Mistrz Edik", "Vika": "Vika · UGC"}
 const OURS := Vector3(-1.2, 0.0, 0.6)
 const OURS_TER := TERRACE + Vector3(-1.0, 0.0, 0.8)
 const TEAL := Color("#2fb8a0")
@@ -96,10 +101,24 @@ const GOLD := Color("#e2bf7a")
 const TAP_R := 1.4
 ## The room's own warm light at night (`warm`).
 const INNER_GLOW := 0.5
+## Bitok po 200 (F 2026-12-11): floor fans by the tables, [room-local foot, yaw the wind blows
+## toward (0 = +Z)]; within FAN_R m in front of one, a puff is pushed FAN_PUSH m/s² along it
+## (`fan_push`), so the smoke bends away from the tables.
+const FANS := [[Vector3(-6.4, 0, -2.6), 0.9], [Vector3(-3.6, 0, -2.6), -0.9], [Vector3(-0.8, 0, -2.6), 0.9],
+		[Vector3(2.0, 0, -2.6), -0.9], [Vector3(4.0, 0, -2.6), 0.9], [Vector3(6.8, 0, -2.6), -0.9],
+		[Vector3(-3.0, 0, 1.6), 1.9], [Vector3(3.4, 0, 2.8), -2.2]]
+const FAN_R := 2.2
+const FAN_PUSH := 0.9
+const FAN_H := 1.25
+## The farthest a pushed puff can be from a fan's foot (FAN_R along, the cone's widest across).
+const FAN_REACH2 := FAN_R * FAN_R + (0.6 + 0.35 * FAN_R) * (0.6 + 0.35 * FAN_R)
+## Tima's table (the arbitrage team's booth) and Vika's ring light on the balcony.
+const TIMA_TABLE := Vector3(-5.0, 0, -3.9)
+const RING_LIGHT := TERRACE + Vector3(3.0, 0, -1.4)
 
 ## The mini-game: the friends' pins on the sweet/cool chart.
-const IVAN_PIN := Vector2(3.5, 1.5)
-const BOGDAN_PIN := Vector2(1.5, 4.0)
+const EDIK_PIN := Vector2(3.5, 1.5)
+const STAS_PIN := Vector2(1.5, 4.0)
 ## Hearts by the mix's distance from a pin: under [0] 3, under [1] 2, under [2] 1.
 const HEART_D := [1.5, 2.3, 3.2]
 ## The coal's glow rises 0..1 every COAL_CYCLE s; the band's middle and half-width (strength 1).
@@ -119,14 +138,19 @@ const STEP_LIFE := 14.0
 const AUTO_WAIT := 5.0
 ## Smoke puffs in the pool.
 const PUFFS := 180
-const JAR_COLOURS := {"arbuz": Color("#e8506a"), "jablko": Color("#9fd04a"), "guma": Color("#ff8ac8"),
-		"ogorek": Color("#7ad6a0"), "mgla": Color("#b8c8e0"), "zupa": Color("#d8442a")}
+const JAR_COLOURS := {"altsezon": Color("#ffb03a"), "stablecoin": Color("#9fd04a"), "chomik": Color("#ff8ac8"),
+		"likwidacja": Color("#e8506a"), "portfel": Color("#8fd8ff"), "rugpull": Color("#b07aff")}
 
 ## The jars' names on the buttons (the full names in the hint once picked).
-const JAR_SHORT := {"arbuz": ["ARBUZ", "MELON"], "jablko": ["JABŁKO", "APPLE"], "guma": ["GUMA", "GUM"],
-		"ogorek": ["OGÓREK", "CUCUMBER"], "mgla": ["MGŁA", "MIST"], "zupa": ["ZUPA", "SOUP"]}
+const JAR_SHORT := {"altsezon": ["ALTSEZON", "ALTSEASON"], "stablecoin": ["STABLE", "STABLE"], "chomik": ["CHOMIK", "HAMSTER"],
+		"likwidacja": ["LIKWIDACJA", "LIQUIDATED"], "portfel": ["PORTFEL", "WALLET"], "rugpull": ["RUGPULL", "RUG PULL"]}
 
 enum Step { NONE, LOBBY, LIFT, ORDER, CHOOSE, JARS, COAL, DRAW, RESULT, SMOKE }
+
+## The legend jar: Stas loves it, the master does not.
+const LEGEND := "rugpull"
+## The face control: misses before Stas shows his chart and Artur lets them in.
+const DOOR_MISSES := 2
 
 ## How it ended ("smoke", "terrace", "leave") and the score 0..9.
 signal done(how: String, score: int)
@@ -169,6 +193,12 @@ var _people: MultiMeshInstance3D
 var _smoke: MultiMeshInstance3D
 var _lights: MultiMeshInstance3D
 var _seats: Array = []          ## [local position, yaw, colour] per person instance
+## Our two's and the master's seats in the room (the terrace moves them; back inside puts them back).
+var _home_seats: Array = []
+## The face control: the question up (0 the business, 1 the password, 2 passed, -1 not asked yet)
+## and the misses so far.
+var door_q := -1
+var door_misses := 0
 var _clock := 0.0
 var _step_t := 0.0
 var _lines: Array = []
@@ -217,6 +247,7 @@ var _door := 0.0
 var _cab_door := 0.0
 var _spin := 0.0
 var _floor_now := -1
+var _door_t := 0.0
 var _eta := 1.0
 var _cab_centre := Vector3.ZERO
 var _movers: MultiMeshInstance3D
@@ -244,21 +275,21 @@ static func hearts_at(pin: Vector2, mix: Vector2) -> int:
 	return 0
 
 
-## Ivan's and Bogdan's hearts for two jars and the strength: strong (4-5) pleases Bogdan (Ivan
-## gets the master's second hose through ice), light (1-2) pleases Ivan and bores Bogdan; the
-## tomato soup is a legend (Bogdan 3, Ivan 0).
+## Edik's (x) and Stas's (y) hearts for two jars and the strength: strong (4-5, x100) pleases Stas
+## (the driver gets the master's second hose through ice), light (1-2, stable) pleases Edik and
+## bores Stas; the rugpull jar is a legend (Stas 3, Edik 0).
 static func friends_hearts(a: Dictionary, b: Dictionary, s: int) -> Vector2i:
-	if String(a["id"]) == "zupa" or String(b["id"]) == "zupa":
+	if String(a["id"]) == LEGEND or String(b["id"]) == LEGEND:
 		return Vector2i(0, 3)
 	var m := mix_point(a, b)
-	var iv := hearts_at(IVAN_PIN, m)
-	var bo := hearts_at(BOGDAN_PIN, m)
+	var ed := hearts_at(EDIK_PIN, m)
+	var st := hearts_at(STAS_PIN, m)
 	if s >= 4:
-		bo += 1
+		st += 1
 	elif s <= 2:
-		iv += 1
-		bo -= 1
-	return Vector2i(clampi(iv, 0, 3), clampi(bo, 0, 3))
+		ed += 1
+		st -= 1
+	return Vector2i(clampi(ed, 0, 3), clampi(st, 0, 3))
 
 
 ## The coal's band [from, to] on the glow 0..1: narrower the stronger.
@@ -303,9 +334,57 @@ static func best_jars(jars: Array, s: int) -> Array:
 	return best
 
 
+## The fans' feet and wind directions in the plane, worked out once from FANS (`fan_push`).
+static var _fan_at: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(f[0].x, f[0].z)))
+static var _fan_dir: PackedVector2Array = PackedVector2Array(FANS.map(func(f: Array) -> Vector2: return Vector2(sin(float(f[1])), cos(float(f[1])))))
+
+
+## A floor fan's push on a puff at `p` (room-local), m/s² (zero outside every fan's cone). Out of
+## the fans' height band at once; per fan a squared-distance reject before the cone test.
+static func fan_push(p: Vector3) -> Vector3:
+	if absf(p.y - FAN_H) > 0.9:
+		return Vector3.ZERO
+	var q := Vector2(p.x, p.z)
+	var out := Vector2.ZERO
+	for i in _fan_at.size():
+		var d := q - _fan_at[i]
+		if d.length_squared() > FAN_REACH2:
+			continue
+		var dir := _fan_dir[i]
+		var along := d.dot(dir)
+		if along <= 0.0 or along > FAN_R or (d - dir * along).length() > 0.6 + along * 0.35:
+			continue
+		out += dir * FAN_PUSH * (1.0 - along / FAN_R)
+	return Vector3(out.x, 0.0, out.y)
+
+
 ## The jar the car's flavour vote puts in the bowl first.
 static func first_jar(flavour: String) -> String:
-	return {"ivan": "arbuz", "bogdan": "ogorek"}.get(flavour, "jablko")
+	return {"stas": "likwidacja", "tima": "chomik"}.get(flavour, "stablecoin")
+
+
+## The face control's question `k` (0: "W jakiej sprawie?", 1: the password): [title pl, title en,
+## body pl, body en, buttons].
+static func door_card(k: int) -> Array:
+	if k == 0:
+		return ["BRAMKA · W JAKIEJ SPRAWIE?", "THE DOOR · WHAT'S YOUR BUSINESS?",
+				"Artur patrzy na listę. Stas szepcze: na stolik.", "Artur looks at the list. Stas whispers: a table.",
+				PackedStringArray(["NA STOLIK|A TABLE", "PO PRAWILNYM PYTANIU|ON THE RIGHT QUESTION", "POPALIĆ|A SMOKE"])]
+	return ["BRAMKA · HASŁO?", "THE DOOR · PASSWORD?",
+			"Na liście nie ma 'Hodl'. Artur czeka.", "There's no 'Hodl' on the list. Artur waits.",
+			PackedStringArray(["BITOK PO 200|BITCOIN AT 200", "PODAJ SEED-FRAZĘ|GIVE THE SEED PHRASE", "POKAŻ WYKRES|SHOW THE CHART"])]
+
+
+## An answer at the door: [scene, next] with next 1 (the password), 0 (asked again) or 2 (in).
+## `misses` before this answer: the DOOR_MISSES-th miss lets them in out of pity.
+static func door_answer(k: int, i: int, misses: int) -> Array:
+	if k == 0:
+		if i == 0:
+			return ["door_table", 1]
+		if misses + 1 >= DOOR_MISSES:
+			return ["door_pity", 2]
+		return ["door_question" if i == 1 else "door_smoke", 0]
+	return [["door_bitok", "door_seed", "door_chart"][clampi(i, 0, 2)], 2]
 
 
 # --- the room and the terrace (one mesh) ----------------------------------------------------
@@ -371,6 +450,15 @@ static func room_mesh() -> ArrayMesh:
 	for p: Vector3 in [Vector3(-hx + 0.9, 0, -hz + 0.9), Vector3(-2.2, 0, -hz + 0.8), Vector3(3.0, 0, -hz + 0.8),
 			Vector3(hx - 0.9, 0, -0.6), Vector3(-3.6, 0, 3.6), Vector3(-hx + 0.9, 0, 0.0)]:
 		_olive(st, p, rng)
+	# Bitok po 200 (F 2026-12-11): the floor fans, Tima's laptop table, the BITOK PO 200 lightbox.
+	for f: Array in FANS:
+		_fan(st, f[0], float(f[1]))
+	_laptop(st, TIMA_TABLE + Vector3(-0.35, 0.61, 0.25), 0.3)
+	_laptop(st, TIMA_TABLE + Vector3(0.4, 0.61, 0.2), -0.4)
+	Models.box(st, Vector3(-hx + 0.3, 3.15, 3.0), Vector3(0.12, 0.62, 2.6), Color("#101012"), Models.FIXED)
+	Models.box(st, Vector3(-hx + 0.37, 3.15, 3.0), Vector3(0.02, 0.5, 2.46), Color("#f2b33a"), Models.LIT_SIGN)
+	var lsp := 2.2 / float(PixelFont.width("BITOK PO 200"))
+	PixelFont.add_quads(st, "BITOK PO 200", Vector3(-hx + 0.385, 3.15 + lsp * float(PixelFont.ROWS) * 0.5, 3.0 + 1.1), Vector3(0, 0, -1), Vector3(0, -1, 0), lsp, Color("#1a1208"), Models.FIXED)
 	# The terrace door at the window wall's right end, lit warm, its sign.
 	Models.box(st, Vector3(hx - 1.3, 1.25, -hz + 0.06), Vector3(1.4, 2.5, 0.06), Color("#ffd89a"), Models.LIT_SIGN)
 	Models.box(st, Vector3(hx - 1.3, 2.62, -hz + 0.09), Vector3(1.0, 0.14, 0.03), TEAL, Models.LIT_SIGN)
@@ -378,6 +466,48 @@ static func room_mesh() -> ArrayMesh:
 	_lobby(st, rng)
 	_cabin(st)
 	return warm(st.commit(), INNER_GLOW)
+
+
+## A floor fan: a round black base, a chrome pole, the head (a grey grille, a dark hub) turned to
+## blow toward `yaw` (0 = +Z).
+static func _fan(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	var head := at + Vector3(0, FAN_H, 0)
+	Club._leaf(st, at + Vector3(0, 0.02, 0), b, Vector3(0.4, 0.04, 0.4), Color("#141416"))
+	Club._leaf(st, at + Vector3(0, FAN_H * 0.5, 0), b, Vector3(0.04, FAN_H, 0.04), Color("#c9ccd1"))
+	# The grille's ring (eight bars round), the blades' disc behind it, the hub and the motor.
+	for k in 8:
+		var a := TAU * k / 8.0
+		Club._leaf(st, head + b * Vector3(cos(a) * 0.27, sin(a) * 0.27, 0.0), b * Basis(Vector3.FORWARD, a + PI * 0.5),
+				Vector3(0.22, 0.04, 0.06), Color("#d4d7dc"))
+	Club._leaf(st, head - b * Vector3(0, 0, 0.02), b, Vector3(0.42, 0.42, 0.02), Color("#5c6066"))
+	Club._leaf(st, head + b * Vector3(0, 0, 0.04), b, Vector3(0.12, 0.12, 0.04), Color("#1d1d20"))
+	Club._leaf(st, head - b * Vector3(0, 0, 0.12), b, Vector3(0.18, 0.18, 0.14), Color("#2a2a2e"))
+
+
+## An open laptop on a table: the base, the lid with its cold screen glow (the arbitrage
+## team's spreadsheet), turned by `yaw`.
+static func _laptop(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	Club._leaf(st, at + Vector3(0, 0.01, 0), b, Vector3(0.42, 0.02, 0.3), Color("#b9bcc2"))
+	var lid := b * Basis(Vector3.RIGHT, -0.25)
+	Club._leaf(st, at + b * Vector3(0, 0.15, -0.16), lid, Vector3(0.42, 0.28, 0.015), Color("#b9bcc2"))
+	Club._leaf(st, at + b * Vector3(0, 0.15, -0.145), lid, Vector3(0.36, 0.23, 0.01), Color("#9fe0ff"), Models.LIT_SIGN)
+
+
+## Vika's ring light on its tripod (the balcony): three legs, a pole, the white ring as twelve
+## lit segments, a phone in the middle.
+static func _ring_light(st: SurfaceTool, at: Vector3, yaw_a: float) -> void:
+	var b := Basis(Vector3.UP, yaw_a)
+	for k in 3:
+		var a := TAU * k / 3.0
+		Club._leaf(st, at + Vector3(cos(a) * 0.22, 0.42, sin(a) * 0.22), Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.3), Vector3(0.03, 0.86, 0.03), Color("#141416"))
+	Club._leaf(st, at + Vector3(0, 1.2, 0), b, Vector3(0.03, 0.8, 0.03), Color("#141416"))
+	var c := at + Vector3(0, 1.72, 0)
+	for k in 12:
+		var a := TAU * k / 12.0
+		Models.box(st, c + b * Vector3(cos(a) * 0.24, sin(a) * 0.24, 0), Vector3(0.11, 0.11, 0.03), Color("#fff6ea"), Models.LIT_SIGN)
+	Club._leaf(st, c, b, Vector3(0.08, 0.15, 0.01), Color("#141416"))
 
 
 ## The room's warm light at night: every plain part (FIXED) turned into a "hero" part lit from
@@ -507,7 +637,7 @@ static func _hookah(st: SurfaceTool, at: Vector3, rng: RandomNumberGenerator) ->
 	Models.box(st, at + Vector3(0, 0.16, 0), Vector3(0.3, 0.32, 0.3), glass, Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.34, 0), Vector3(0.18, 0.06, 0.18), glass, Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.62, 0), Vector3(0.05, 0.5, 0.05), Color("#b8954a"), Models.FIXED)
-	Models.box(st, at + Vector3(0, 0.82, 0), Vector3(0.3, 0.02, 0.3), Color("#c9ccd1"), Models.FIXED)
+	Props.serving_tray(st, at + Vector3(0, 0.82, 0))
 	Models.box(st, at + Vector3(0, 0.9, 0), Vector3(0.14, 0.12, 0.14), Color("#7a4a32"), Models.FIXED)
 	Models.box(st, at + Vector3(0, 0.98, 0), Vector3(0.12, 0.04, 0.12), Color("#ff6a2a"), Models.LIT_SIGN)
 	var a := rng.randf() * TAU
@@ -602,6 +732,8 @@ static func _terrace(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 			Club._leaf(st, c + Vector3(cos(a), 0, sin(a)) * 0.28 + Vector3(0, 0.7, 0), b, Vector3(0.66, 0.5, 0.08), Color("#8a5a32"))
 	for p: Vector3 in [o + Vector3(-hx + 0.9, 0, -hz + 0.9), o + Vector3(hx - 0.9, 0, -hz + 0.9), o + Vector3(hx - 0.9, 0, 1.0)]:
 		_olive(st, p, rng)
+	# Vika's ring light, turned to her seat (the UGC balcony).
+	_ring_light(st, RING_LIGHT, atan2(4.2 - 3.0, -2.4 + 1.4))
 	# The garlands: posts at the front corners, bulbs swinging low to the curtain wall.
 	for pole: Vector3 in [o + Vector3(-hx + 0.4, 0, hz - 0.4), o + Vector3(hx - 0.4, 0, hz - 0.4)]:
 		Models.box(st, pole + Vector3(0, 1.7, 0), Vector3(0.08, 3.4, 0.08), Color("#2a2a30"), Models.FIXED)
@@ -815,8 +947,9 @@ func _build(world: Node3D) -> void:
 	_show(false)
 
 
-## The people (one MultiMesh, room-local): our three on the banquette, Mistrz Dymek standing at
-## our table, the waiter, the barman, guests at the booths, the armchairs and on the terrace.
+## The people (one MultiMesh, room-local): Stas and you on the banquette, Edik standing at
+## our table, the waiter, the barman, guests at the booths (Tima), the armchairs and on the
+## terrace (Vika films there).
 func _build_people(world: Node3D) -> void:
 	var dmat := Models.material().duplicate() as ShaderMaterial
 	dmat.set_shader_parameter("walk", 0.0)
@@ -827,14 +960,14 @@ func _build_people(world: Node3D) -> void:
 		var p := c + Vector3(cos(a), -0.42, sin(a)) * r
 		p.y = -0.42
 		return [p, atan2(-cos(a), -sin(a))]
-	# Ours: Ivan (navy hoodie), Bogdan (tennis white), you (teal); the opening faces the camera.
-	var named := [["Ivan", 165.0, Color("#2f3e6a")], ["Bogdan", 225.0, Color("#f2f2ee")], ["Ty", 285.0, TEAL]]
+	# Ours: Stas (black puffer), you (teal); the opening faces the camera.
+	var named := [["Stas", 190.0, Color("#16161a")], ["Ty", 270.0, TEAL]]
 	for row: Array in named:
 		var s: Array = ring.call(OURS, 1.25, row[1])
 		_seats.append([s[0], s[1], row[2]])
 		people.append([row[0], s[0]])
 	_seats.append([OURS + Vector3(1.75, 0, -0.35), atan2(-1.0, 0.2), Color("#3a2a22")])
-	people.append(["Mistrz", OURS + Vector3(1.75, 0, -0.35)])
+	people.append(["Edik", OURS + Vector3(1.75, 0, -0.35)])
 	_seats.append([Vector3(-6.2, 0, 1.6), PI * 0.5, Color("#e8e2d6")])
 	people.append(["Kelner", Vector3(-6.2, 0, 1.6)])
 	_seats.append([Vector3(-ROOM.x * 0.5 + 0.75, 0, 3.6), PI * 0.5, Color("#2a2a2e")])
@@ -846,7 +979,7 @@ func _build_people(world: Node3D) -> void:
 			var s: Array = ring.call(b, 1.15, a)
 			_seats.append([s[0], s[1], clothes[k % clothes.size()]])
 			if k % 3 == 1:
-				people.append(["Goście", s[0]])
+				people.append(["Tima" if k == 1 else "Goście", s[0]])
 			k += 1
 	for g: Vector3 in [Vector3(4.6, 0, 1.4), Vector3(5.6, 0, 4.4)]:
 		for j in 2:
@@ -855,17 +988,21 @@ func _build_people(world: Node3D) -> void:
 			_seats.append([Vector3(p.x, -0.38, p.z), atan2(-cos(a), -sin(a)), clothes[k % clothes.size()]])
 			k += 1
 	people.append(["Goście", _seats[_seats.size() - 1][0]])
+	var vika := true  # the first terrace seat is Vika, filming (the UGC balcony)
 	for t: Vector3 in [TERRACE + Vector3(4.2, 0, -2.4), TERRACE + Vector3(4.6, 0, 3.0), TERRACE + Vector3(-4.8, 0, 3.0)]:
 		for j in 2:
 			var a := TAU * j / 4.0 + 0.3
 			var p := t + Vector3(cos(a), 0, sin(a)) * 0.95
 			_seats.append([Vector3(p.x, -0.38, p.z), atan2(-cos(a), -sin(a)), clothes[k % clothes.size()]])
+			if vika:
+				people.append(["Vika", Vector3(p.x, -0.38, p.z)])
+				vika = false
 			k += 1
 	people.append(["Oliwka", Vector3(-3.6, 0, 3.6)])
 	# The lobby (F 2026-11-11): the doorman at his lectern by our lift, the receptionist.
 	_lobby_i = _seats.size()
 	_seats.append([LOBBY + DOORMAN, PI * 0.5, Color("#141418")])
-	people.append(["Bramkarz", LOBBY + DOORMAN])
+	people.append(["Artur", LOBBY + DOORMAN])
 	var desk := LOBBY + Vector3(2.0, 0, -LOB.y * 0.5 + 0.8)
 	_seats.append([desk, 0.0, Color("#3a4a5a")])
 	people.append(["Recepcja", desk])
@@ -886,6 +1023,9 @@ func _build_people(world: Node3D) -> void:
 	_people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_people.position = PLACE
 	world.add_child(_people)
+	_home_seats = []
+	for i in OURS_N + 1:
+		_home_seats.append([_seats[i][0], _seats[i][1]])
 
 
 ## The moving parts of the arrival (one MultiMesh of unit boxes, unshaded): 0-1 our lift's doors
@@ -1134,7 +1274,7 @@ func _draw_chart() -> void:
 	_chart.draw_line(area.position, area.position + Vector2(0, area.size.y), Color(1, 1, 1, 0.5), 2.0)
 	_chart.draw_string(font, Vector2(area.position.x, sz.y - 6), Lang.pick("SŁODKIE →", "SWEET →"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.7))
 	_chart.draw_string(font, Vector2(area.end.x - 70, area.end.y - 6), Lang.pick("↑ CHŁÓD", "↑ COOL"), HORIZONTAL_ALIGNMENT_RIGHT, 64, fs, Color(1, 1, 1, 0.7))
-	for pin: Array in [[IVAN_PIN, "IVAN", Color("#7aa0ff")], [BOGDAN_PIN, "BOGDAN", Color("#f2f2ee")]]:
+	for pin: Array in [[EDIK_PIN, "EDIK", Color("#ffd27a")], [STAS_PIN, "STAS", Color("#3dff7a")]]:
 		var c: Vector2 = to.call(pin[0])
 		_chart.draw_circle(c, 11.0, Color(pin[2], 0.18))
 		_chart.draw_circle(c, 5.0, pin[2])
@@ -1149,7 +1289,7 @@ func _draw_chart() -> void:
 		var m: Vector2 = to.call(mix_point(_jar(picked[0]), _jar(picked[1])))
 		_chart.draw_circle(m, 6.0, GOLD)
 		_chart.draw_string(font, m + Vector2(8, 12), "MIX", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
-	var hs := "Ivan %s   Bogdan %s" % [_hearts_text(hearts_now.x), _hearts_text(hearts_now.y)]
+	var hs := "Edik %s   Stas %s" % [_hearts_text(hearts_now.x), _hearts_text(hearts_now.y)]
 	if picked.size() == 2:
 		_chart.draw_string(font, Vector2(area.position.x + 6, area.position.y + fs + 2), hs, HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, fs, GOLD)
 
@@ -1181,6 +1321,8 @@ func enter(world: Node3D, v: Dictionary) -> void:
 	if not _built:
 		_build(world)
 	votes = v
+	door_q = -1
+	door_misses = 0
 	strength = int(v.get("strength", 3))
 	picked = []
 	hearts_now = Vector2i.ZERO
@@ -1219,6 +1361,50 @@ func _start_lobby() -> void:
 	_queue("door")
 	_sound("door_swish")
 	_log("lobby")
+
+
+## The face control: question `k` on the panel's answers, Artur waiting.
+func _ask_door(k: int) -> void:
+	door_q = k
+	_door_t = 0.0
+	var c := door_card(k)
+	_game.visible = true
+	_chart.visible = false
+	_bar.visible = false
+	_jar_box.visible = false
+	_act.visible = false
+	_choice_box.visible = true
+	_game_title.text = Lang.pick(String(c[0]), String(c[1]))
+	_game_hint.text = Lang.pick(String(c[2]), String(c[3]))
+	var ans: PackedStringArray = c[4]
+	for i in 3:
+		var w := ans[i].split("|")
+		_chip_text(_choice_btns[i], w[0], w[1] if w.size() > 1 else w[0])
+	_layout()
+	_log("door: question %d" % k)
+
+
+## The door's question waits for an answer; the auto player gives the right one, and nobody
+## answering for STEP_LIFE s is the right one too (Stas answers).
+func _door_wait(dt: float) -> void:
+	if not _choice_box.visible:
+		if _lines.is_empty():
+			_ask_door(door_q)
+		return
+	_door_t += dt
+	if (auto_play and _door_t > AUTO_WAIT) or _door_t > STEP_LIFE:
+		_on_door(0)
+
+
+func _on_door(i: int) -> void:
+	var r := door_answer(door_q, i, door_misses)
+	if int(r[1]) == 0:
+		door_misses += 1
+	_choice_box.visible = false
+	_game.visible = false
+	_queue(String(r[0]))
+	_log("door: answer %d to %d: %s" % [i, door_q, r[0]])
+	door_q = int(r[1])
 
 
 ## The ride: the cabin, the lift's lines, the floor number counting up to the 38th.
@@ -1264,17 +1450,17 @@ func _go(where: String) -> void:
 	_cab_centre = centre
 	_floor_lbl.visible = where in ["lobby", "winda"]
 	_show(true)
-	if ter:
-		for i in 4:
-			var a := deg_to_rad([200.0, 250.0, 300.0, 40.0][i])
+	for i in OURS_N + 1:
+		if ter:
+			var a := deg_to_rad([215.0, 285.0, 40.0][i])
 			var p := OURS_TER + Vector3(cos(a), 0, sin(a)) * 1.0
-			p.y = -0.38 if i < 3 else 0.0
+			p.y = -0.38 if i < OURS_N else 0.0
 			_seats[i][0] = p
 			_seats[i][1] = atan2(-cos(a), -sin(a))
-		people[0][1] = _seats[0][0]
-		people[1][1] = _seats[1][0]
-		people[2][1] = _seats[2][0]
-		people[3][1] = _seats[3][0]
+		elif i < _home_seats.size():
+			_seats[i][0] = _home_seats[i][0]
+			_seats[i][1] = _home_seats[i][1]
+		people[i][1] = _seats[i][0]
 	_pose_people()
 
 
@@ -1329,8 +1515,8 @@ func _set_step(s: Step) -> void:
 				_chip_text(_choice_btns[i], w[0], w[1] if w.size() > 1 else w[0])
 		Step.JARS:
 			_game_title.text = Lang.pick("MIKS U MISTRZA · 1/3 SŁOIKI", "THE MASTER'S MIX · 1/3 JARS")
-			_game_hint.text = Lang.pick("Wybierz dwa słoiki. Miks to środek między nimi. Ivan lubi słodko, Bogdan chłodno.",
-					"Pick two jars. The mix is halfway between them. Ivan likes sweet, Bogdan likes cool.")
+			_game_hint.text = Lang.pick("Wybierz dwa słoiki. Miks to środek między nimi. Edik lubi słodko, Stas chłodno.",
+					"Pick two jars. The mix is halfway between them. Edik likes sweet, Stas likes cool.")
 		Step.COAL:
 			_game_title.text = Lang.pick("MIKS U MISTRZA · 2/3 WĘGIEL", "THE MASTER'S MIX · 2/3 COAL")
 			_game_hint.text = Lang.pick("Stuknij, gdy żar jest w zielonym. Im mocniej, tym węższe pole.",
@@ -1350,7 +1536,7 @@ func _set_step(s: Step) -> void:
 
 
 func _pipe(i: int) -> String:
-	var p: Array = votes.get("name", ["Forhend", "Forehand"])
+	var p: Array = votes.get("name", ["Hodl", "Hodl"])
 	return String(p[i])
 
 
@@ -1412,7 +1598,13 @@ func _process(dt: float) -> void:
 			elif _step_t > STEP_LIFE * 2.0:
 				_start_smoke("smoke")
 		Step.SMOKE:
-			if _step_t > SMOKE_S and _lines.is_empty():
+			if area == "taras" and _lines.is_empty():
+				# Sent back from the balcony: inside, the pump on Stas's phone.
+				_go("sala")
+				_title.text = Lang.pick("SENATOREK · 38. piętro", "SENATOREK · 38th floor")
+				_queue("ring")
+				_queue("finale")
+			elif _step_t > SMOKE_S and _lines.is_empty():
 				_finish(how)
 
 
@@ -1425,10 +1617,15 @@ func _lobby_tick(dt: float) -> void:
 		0:
 			_set_floor(clampi(FLOOR - int(FLOOR * _step_t / _eta), 0, FLOOR))
 			if _walk_t >= WALK_A and _lines.is_empty():
-				_phase = 1
-				_walk_t = 0.0
-				_set_floor(0)
-				_sound("lift_ding")
+				if door_q < 0:
+					_ask_door(0)
+				elif door_q < 2:
+					_door_wait(dt)
+				else:
+					_phase = 1
+					_walk_t = 0.0
+					_set_floor(0)
+					_sound("lift_ding")
 		1:
 			_door = clampf(_walk_t / DOOR_S, 0.0, 1.0)
 			if _walk_t >= WALK_B + 0.6:
@@ -1549,6 +1746,9 @@ func _next_choice() -> void:
 
 
 func _on_choice(i: int) -> void:
+	if step_now == Step.LOBBY and door_q in [0, 1] and _choice_box.visible:
+		_on_door(i)
+		return
 	if step_now != Step.CHOOSE:
 		return
 	Shisha.apply_vote(votes, choice, i)
@@ -1579,7 +1779,7 @@ func _on_jar(id: String) -> void:
 		_game_hint.text = Lang.pick("Miks: %s + %s" % [a.get("pl", ""), b.get("pl", "")], "Mix: %s + %s" % [a.get("en", ""), b.get("en", "")])
 		hearts_now = friends_hearts(a, b, strength)
 		_chart.queue_redraw()
-		if "zupa" in picked:
+		if LEGEND in picked:
 			_queue("soup")
 		elif strength >= 4:
 			_queue("two_hoses")
@@ -1615,7 +1815,7 @@ func _end_draw() -> void:
 	ringed = draw_ok(_cloud)
 	_queue("draw_good" if ringed else "draw_bad")
 	if ringed:
-		_puff_ring(_seat_head(2), Vector3(1, 0.1, 1).normalized())
+		_puff_ring(_seat_head(0), Vector3(1, 0.1, 1).normalized())
 	else:
 		_exhale(_seat_head(0), 8)
 	score = total(hearts_now, coal_pts, ringed)
@@ -1634,8 +1834,12 @@ func _start_smoke(where: String) -> void:
 		_go("taras")
 		_title.text = Lang.pick("SENATOREK · taras", "SENATOREK · terrace")
 	_set_step(Step.SMOKE)
-	_queue("terrace" if where == "terrace" else "smoke")
-	_queue("ring")
+	if where == "terrace":
+		_queue("terrace")  # the UGC creator sends them back in (`_process`), then the pump
+	else:
+		_queue("smoke")
+		_queue("ring")
+		_queue("finale")
 	_log("smoke: %s" % where)
 
 
@@ -1662,13 +1866,13 @@ func _lines_tick(dt: float) -> void:
 
 func _say(who: String, pl: String, en: String) -> void:
 	_speaker = who
-	_who.text = Lang.pick(who, String(SPEAKER_EN.get(who, who)))
+	_who.text = Lang.pick(String(SPEAKER_PL.get(who, who)), String(SPEAKER_EN.get(who, who)))
 	_line.text = Lang.pick(pl, en)
-	Portraits.set_badge(_face, who, GOLD if who == "Bramkarz" else TEAL)
+	Portraits.set_badge(_face, who, GOLD if who == "Artur" else TEAL)
 	_talk.visible = true
 	_layout()
-	if who in ["Ivan", "Bogdan", "Ty"] and step_now == Step.SMOKE:
-		_exhale(_seat_head(["Ivan", "Bogdan", "Ty"].find(who)), 5)
+	if who in ["Stas", "Ty"] and step_now == Step.SMOKE:
+		_exhale(_seat_head(["Stas", "Ty"].find(who)), 5)
 
 
 # --- the smoke and the people -------------------------------------------------------------------
@@ -1692,14 +1896,14 @@ func _smoke_tick(dt: float) -> void:
 		_exhale_t -= dt
 		if _exhale_t <= 0.0:
 			_exhale_t = _rng.randf_range(1.4, 2.4)
-			_turn = (_turn + 1) % 3
+			_turn = (_turn + 1) % OURS_N
 			_exhale(_seat_head(_turn), 6)
 		_ring_t -= dt
 		if _ring_t <= 0.0:
 			_ring_t = _rng.randf_range(4.0, 6.0)
-			_puff_ring(_seat_head(1), Vector3(1, 0.15, 1).normalized())
+			_puff_ring(_seat_head(0), Vector3(1, 0.15, 1).normalized())
 	elif smoking and _rng.randf() < dt * 0.3:
-		_exhale(_seat_head(_rng.randi() % 3), 4)
+		_exhale(_seat_head(_rng.randi() % OURS_N), 4)
 	var mm := _smoke.multimesh
 	for i in PUFFS:
 		if _page[i] >= _plife[i]:
@@ -1709,6 +1913,8 @@ func _smoke_tick(dt: float) -> void:
 		_pp[i] += _pv[i] * dt
 		_pv[i] *= 1.0 - 0.6 * dt
 		_pv[i].y += 0.05 * dt
+		if area == "sala":
+			_pv[i] += fan_push(_pp[i]) * dt
 		var s := lerpf(_psize[i].x, _psize[i].y, sqrt(t))
 		var a := _palpha[i] * minf(1.0, t * 6.0) * (1.0 - t)
 		if t >= 1.0:
@@ -1754,12 +1960,12 @@ func _seat_head(i: int) -> Vector3:
 
 func _pose_people() -> void:
 	var dm := _people.multimesh
-	for i in mini(6, _seats.size()):
+	for i in mini(OURS_N + 3, _seats.size()):
 		var p: Vector3 = _seats[i][0]
 		var y: float = _seats[i][1]
 		var talking := i < people.size() and String(people[i][0]) == _speaker and _speaker != ""
 		var bob := 0.03 * absf(sin(_clock * 7.0)) if talking else 0.0
-		if i < 3:
+		if i < OURS_N:
 			var w := _arrival_pose(i)
 			if not w.is_empty():
 				# On foot: a walking bob, no seated sway; a tap finds them where they stand.
@@ -1769,18 +1975,18 @@ func _pose_people() -> void:
 				dm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, w[1]), (w[0] as Vector3) + Vector3(0, bob, 0)))
 				continue
 			people[i][1] = p
-		if i == 4:
+		if i == OURS_N + 1:
 			# The waiter goes between the bar and our table.
 			var t := 0.5 - 0.5 * cos(_clock * 0.25)
 			p = Vector3(-6.2, 0, 1.6).lerp(OURS + Vector3(-1.6, 0, 1.4), t) if area == "sala" else Vector3(-6.2, 0, 1.6)
 			y = atan2(OURS.x - -6.2, OURS.z - 1.6) if sin(_clock * 0.25) > 0.0 else atan2(-6.2 - OURS.x, 1.6 - OURS.z)
-		dm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, y + (sin(_clock * 0.7 + i) * 0.08 if i < 3 else 0.0)), p + Vector3(0, bob, 0)))
+		dm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, y + (sin(_clock * 0.7 + i) * 0.08 if i < OURS_N else 0.0)), p + Vector3(0, bob, 0)))
 	# The doorman and the receptionist nod when they talk.
 	for k in 2:
 		var j := _lobby_i + k
 		if j >= _seats.size():
 			break
-		var who := "Bramkarz" if k == 0 else "Recepcja"
+		var who := "Artur" if k == 0 else "Recepcja"
 		var nod := 0.03 * absf(sin(_clock * 7.0)) if _speaker == who else 0.0
 		dm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, _seats[j][1]), (_seats[j][0] as Vector3) + Vector3(0, nod, 0)))
 
@@ -1835,12 +2041,12 @@ func pick(at: Vector2) -> int:
 	return best
 
 
-## A tap on someone: one of their lines (data/shisha.json "taps"; you and Ivan/Bogdan too).
+## A tap on someone: one of their lines (data/shisha.json "taps"; you get Stas's).
 func tap(name: String) -> void:
 	var taps: Dictionary = _data.get("taps", {})
 	var key := name
 	if key == "Ty":
-		key = "Ivan"
+		key = "Stas"
 	var rows: Array = taps.get(key, [])
 	if rows.is_empty():
 		return

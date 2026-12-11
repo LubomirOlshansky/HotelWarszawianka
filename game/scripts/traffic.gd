@@ -331,6 +331,13 @@ const MISTAKE_NEAR := 110.0
 const MISTAKE_FAST := 1.3
 const MISTAKE_SLIDE := 4.5
 const MISTAKE_DAZE := 0.8
+## Snow (`snow`, weather.gd; F 2026-12-11: "cars should randomly slide on the road"): the town's cars
+## (not racers, chasers, crazy drivers, buses or police) drive SNOW_SLOW slower and keep SNOW_HEADWAY
+## more headway, and one coming to a corner (turn > 0.6) within MISTAKE_NEAR m of the player, seen,
+## fishtails at SNOW_SLIP x snow of them: the racers' mistake (out wide, a moment off the gas).
+const SNOW_SLOW := 0.15
+const SNOW_HEADWAY := 0.4
+const SNOW_SLIP := 0.12
 ## Wrong turns (Słoik's satnav): at a junction with a choice, more than WRONG_FAR m from the
 ## finish, a WRONG_CHANCE roll takes the second-best way (the route's distances bring him back).
 ## A racer with a plan (race_planner.gd) rolls only where a road out costs it real seconds
@@ -703,6 +710,8 @@ class Driver:
 	var race_rng: RandomNumberGenerator
 	var on_cut := false
 	var mistake_side := 0.0
+	## Its `mistake_side` is a snow fishtail (traffic SNOW_SLIP), played only if seen as it comes out.
+	var snow_slip := false
 	var block_t := 0.0
 	var block_off := 0.0
 	var block_wait := 0.0
@@ -913,6 +922,9 @@ var crazy_count := 0
 var crazy_target := 3
 var pasat_count := 0
 var _crazy_rng := RandomNumberGenerator.new()
+## 0..1, how snowy the roads are (main.gd from weather.gd `snow`; see SNOW_*).
+var snow := 0.0
+var _snow_rng := RandomNumberGenerator.new()
 ## Road life stage 2: the lawetas' generator.
 var _tow_rng := RandomNumberGenerator.new()
 ## Road life (2026-11-26): the Elkas' share (main.gd --elka=X; 0: none), the Elkas out now, their
@@ -1054,6 +1066,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	_looks.seed = 2027
 	_loud_rng.seed = 2028
 	_crazy_rng.seed = 2030
+	_snow_rng.seed = 2031
 	_tow_rng.seed = 2031
 	_elka_rng.seed = 2032
 	_lane_cars.resize(graph.lane_count)
@@ -1731,6 +1744,7 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	d.doubt = false
 	d.hop_go = false
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	d.block_t = 0.0
 	d.held_up = 0.0
 	d.wrong_t = 0.0
@@ -2433,6 +2447,12 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float) -> void:
 	if d.race_top > 0.0 and not d.route.is_empty() and d.crazy == 0 and not d.chase and not d.ghost and _away(d):
 		# A racer out of the town's cars owes this street's expected delay (AWAY_* above).
 		d.away_debt += race_delay(graph, e, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share, race_density())
+	if d.snow_slip:
+		# A snow fishtail: only while it still snows (none once a race stages) and seen, near.
+		d.snow_slip = false
+		if snow <= 0.0 or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() >= MISTAKE_NEAR \
+				or not on_screen(d.pos, d.size.y):
+			d.mistake_side = 0.0
 	if d.mistake_side != 0.0:
 		# Human rivals: in too fast, out wide: it slides off its line and lifts off a moment.
 		d.daze = MISTAKE_DAZE
@@ -2460,6 +2480,13 @@ func _register(d: Driver, lane_id: int) -> void:
 
 
 ## Picks the edge after this one (`_choose_way`), and brings a racer's line up to date with it.
+## A car of the town's own traffic (snow slows it and it may slide): not a racer, a chaser, a
+## crazy driver, the autopilot, a bus, police or a car with its own top speed.
+func _town_car(d: Driver, racer: bool) -> bool:
+	return not racer and d.crazy == 0 and not d.chase and not d.ghost and d.v_cap <= 0.0 \
+			and d.kind != Kind.BUS and d.kind != Kind.POLICE and d.route.is_empty()
+
+
 func _choose_next(d: Driver) -> void:
 	_choose_way(d)
 	_line_sync(d)
@@ -2635,6 +2662,12 @@ func _choose_way(d: Driver) -> void:
 				and _crazy_rng.randf() < d.race_mistake:
 			d.v_turn *= MISTAKE_FAST
 			d.mistake_side = _outside(e, best)
+	if snow > 0.0 and best != rev and turn > 0.6 and d.mistake_side == 0.0 and _town_car(d, racing_mode(d)) \
+			and _snow_rng.randf() < SNOW_SLIP * snow:
+		# Snow: a town car will slide wide out of this corner (the mistake's slide), if the player
+		# sees it as it comes out (checked then: `snow_slip`).
+		d.mistake_side = _outside(e, best)
+		d.snow_slip = true
 	d.next_reg = graph.e_lane0[best] + d.next_lane
 	# A racing rival chances some reds.
 	# The night-buses loop: a bus on a route (to a stop, the race to the Palm) never does.
@@ -2828,6 +2861,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if racer and d.on_cut and not d.in_conn and not d.hop_go and d.next_edge >= 0 and RaceCuts.is_link(d.conn):
 		hop_stop = _hop_look(d)
 	var v0 := graph.e_speed[e] * d.speed_factor
+	var town := snow > 0.0 and _town_car(d, racer)
+	if town:
+		v0 *= 1.0 - SNOW_SLOW * snow
 	if racer and d.race_top > 0.0:
 		v0 = boosted(d, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share * d.race_effort)
 		if d.crazy > 0:
@@ -3151,7 +3187,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var amax := d.race_accel * d.race_boost if racer else ACCEL * d.accel_factor
 	var a := amax * (1.0 - ratio * ratio * ratio * ratio)
 	if gap < INF:
-		var head := RACE_HEADWAY if racer else HEADWAY
+		var head := RACE_HEADWAY if racer else HEADWAY * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
 		var comfy := sqrt(amax * RACE_DECEL) if racer else sqrt(ACCEL * DECEL)
 		# (Step 4b: a racer on a street stands RACE_GAP m short, room to steer out; steering out,
 		# it closes up.)
@@ -4255,6 +4291,7 @@ func _curve_back(d: Driver) -> bool:
 	d.squeeze = 0.0
 	d.pass_t = 0.0
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	d.plan_edge = -1
 	d.wrong_edge = -1
 	_way_clear(d)
@@ -4445,6 +4482,7 @@ func _u_turn(d: Driver) -> bool:
 	d.back_v = 0.0
 	d.on_cut = false
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	return true
 
 

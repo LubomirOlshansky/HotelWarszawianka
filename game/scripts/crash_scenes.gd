@@ -185,6 +185,10 @@ const BUBBLE := Color("#ff6b5a")
 const WRECK_SHAPES := 4
 
 var traffic: Node3D
+## 0..1, how snowy the roads are (main.gd from weather.gd `snow`): the next scene comes up to
+## SNOW_SOONER sooner (F 2026-12-11: "in the snow cars should crash more often").
+var snow := 0.0
+const SNOW_SOONER := 0.5
 var graph: LaneGraph
 var map: Node3D
 var walkers: Node3D
@@ -259,6 +263,10 @@ const KINDS := ["taxi", "tow", "delivery", "sober"]
 ## graph, the map, the words, the police, the radio, the sound, the HUD, the wallet, the clock,
 ## the view's focus, the player's vehicle and the test flags (--crash=..., --crash-log). main.gd
 ## adds the walkers and the callables to other systems.
+## The wait before the next scene (s): GAP, up to SNOW_SOONER shorter on a snowy road.
+func next_gap() -> float:
+	return _rng.randf_range(GAP.x, GAP.y) * (1.0 - SNOW_SOONER * clampf(snow, 0.0, 1.0))
+
 func install(ctx) -> void:
 	traffic = ctx.traffic
 	graph = ctx.graph
@@ -385,7 +393,7 @@ func step(dt: float) -> void:
 	var over: bool = float(scene["age"]) >= float(scene["life"]) or dist > FAR
 	if over and not seen():
 		clear()
-		wait = _rng.randf_range(GAP.x, GAP.y)
+		wait = next_gap()
 		_log("next scene in %.0f s" % wait)
 		return
 	_report(over)

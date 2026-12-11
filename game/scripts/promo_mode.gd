@@ -34,6 +34,12 @@ extends Node
 ##   build that allows portrait (tools/export_ios.sh --portrait, the `promo_portrait` feature):
 ##   iOS stops an app that turns to an orientation its Info.plist does not list, and the players'
 ##   builds stay landscape only. On a Mac the window turns.
+## - THE STAMP (F 2026-12-11: "I want to send a screenshot so it is clear 1:1"): a guide that leaves
+##   a band above or below it (9:16 on a tall screen) gets a thin black and white code in the band
+##   (promo_stamp.gd): the camera, the frame's view height (the VIEW of the guide's frame, not of the
+##   whole screen: a 9:16 frame on a 1320x2868 phone is 0.82 of VIEW), the clock, date and weather.
+##   A screenshot of the framed shot is then the whole shot: tools/promo_shot.py reads it and prints
+##   the flags and the render size; no COPY step. COPY's `--size` is the frame's height too.
 ## The camera is orthographic (docs/architecture/decisions.md): there is no field of view; the
 ## view's height in metres is its zoom (the readout's VIEW, the copied --size).
 
@@ -46,6 +52,7 @@ const DevFlags := preload("res://scripts/dev_flags.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
+const PromoStamp := preload("res://scripts/promo_stamp.gd")
 
 enum Cam { CAR, FREE }
 enum HudShow { SHOW, GHOST, HIDE }
@@ -371,6 +378,41 @@ func _apply_hud_off() -> void:
 
 # --- shots -------------------------------------------------------------------------------------
 
+## The guide's frame in the screen (the whole screen for FULL): the reel's picture is this.
+func frame_rect(screen: Vector2) -> Rect2:
+	var ratio: float = GUIDES[guide][1]
+	if ratio <= 0.0:
+		return Rect2(Vector2.ZERO, screen)
+	var w := minf(screen.x, screen.y * ratio)
+	var h := w / ratio
+	return Rect2((screen - Vector2(w, h)) * 0.5, Vector2(w, h))
+
+
+## The view's height in metres of the guide's frame: `size` is the whole screen's, so a 9:16
+## frame on a taller phone is smaller. A render of the frame (1080x1920, `--size=` this) shows
+## what the guide showed.
+func frame_size() -> float:
+	var screen := get_viewport().get_visible_rect().size
+	return size * frame_rect(screen).size.y / maxf(screen.y, 1.0)
+
+
+## The frame's width over its height (the guide's, or the screen's for FULL).
+func frame_ratio() -> float:
+	var f := frame_rect(get_viewport().get_visible_rect().size)
+	return f.size.x / maxf(f.size.y, 1.0)
+
+
+## The shot as the stamp carries it (promo_stamp.gd `pack`).
+func stamp_bytes() -> PackedByteArray:
+	var hour := -1.0
+	if game.tod != null:
+		hour = float(game.tod.local_clock()["hour"])
+	return PromoStamp.pack({"x": focus.x, "y": focus.y, "z": focus.z, "yaw": yaw, "tilt": pitch,
+			"frame": frame_size(), "screen": size, "ratio": frame_ratio(), "hour": hour, "date": _date(),
+			"weather": 1 if game.weather != null and game.weather.state != 0 else 0,
+			"game_clock": game.tod != null and game.tod.game_clock})
+
+
 ## The game flags that render this frame (dev_flags.gd: --cam, --yaw, --pitch, --size, --clock,
 ## --date, --weather).
 func shot_flags() -> String:
@@ -378,7 +420,7 @@ func shot_flags() -> String:
 	parts.append("--cam=%.1f,%.1f,%.1f" % [focus.x, focus.y, focus.z])
 	parts.append("--yaw=%.1f" % fposmod(yaw, 360.0))
 	parts.append("--pitch=%.1f" % -pitch)
-	parts.append("--size=%.1f" % size)
+	parts.append("--size=%.2f" % frame_size())
 	if game.tod != null:
 		var h := float(game.tod.local_clock()["hour"])
 		parts.append("--game-clock")
@@ -748,7 +790,8 @@ func _refresh() -> void:
 	lines.append("%s  %s  %s  %s" % [_clock_text(), _date_text(), sun,
 			"rain" if game.weather != null and game.weather.state != 0 else "dry"])
 	var cam_word := ("VERT " if portrait else "") + ("FREE" if cam_mode == Cam.FREE else ("CAR LOCK" if yaw_lock else "CAR %+.0f°" % yaw_offset))
-	lines.append("%s  clock %s  %s  %dx%d" % [cam_word, _speed_word(), GUIDES[guide][0], int(screen.x), int(screen.y)])
+	var guide_word := str(GUIDES[guide][0]) if guide == 0 else "%s %.1f m" % [GUIDES[guide][0], frame_size()]
+	lines.append("%s  clock %s  %s  %dx%d" % [cam_word, _speed_word(), guide_word, int(screen.x), int(screen.y)])
 	if move != Vector3.ZERO:
 		lines.append("GLIDE %+.3f %+.3f  SPIN %+.1f°/s" % [move.x, move.y, move.z])
 	var shots: PackedStringArray = game.settings.promo_shots
@@ -802,21 +845,35 @@ static func _compass(y: float) -> String:
 	return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(heading / 45.0)) % 8]
 
 
+## The stamp in the band outside the frame: the lower band if it holds the code, else the upper.
+## The panel (drawn over this layer) hides it while it is open: close it for the screenshot.
+func _draw_stamp(screen: Vector2, frame: Rect2) -> void:
+	var cell := screen.x / float(PromoStamp.CELLS)
+	var high := cell * PromoStamp.HEIGHT_CELLS
+	var below := screen.y - frame.end.y
+	var above := frame.position.y
+	var top := -1.0
+	if below >= high:
+		top = frame.end.y + (below - high) * 0.5
+	elif above >= high:
+		top = (above - high) * 0.5
+	if top >= 0.0:
+		PromoStamp.draw(_overlay, stamp_bytes(), top, screen.x)
+
+
 ## The frame guide (outside it dimmed) and the thirds.
 func _draw_guides() -> void:
 	var screen := _overlay.size
-	var frame := Rect2(Vector2.ZERO, screen)
+	var frame := frame_rect(screen)
 	var ratio: float = GUIDES[guide][1]
 	if ratio > 0.0:
-		var w := minf(screen.x, screen.y * ratio)
-		var h := w / ratio
-		frame = Rect2((screen - Vector2(w, h)) * 0.5, Vector2(w, h))
 		var dim := Color(UiKit.CARD_SOLID, 0.72)
 		_overlay.draw_rect(Rect2(0.0, 0.0, frame.position.x, screen.y), dim)
 		_overlay.draw_rect(Rect2(frame.end.x, 0.0, screen.x - frame.end.x, screen.y), dim)
 		_overlay.draw_rect(Rect2(frame.position.x, 0.0, frame.size.x, frame.position.y), dim)
 		_overlay.draw_rect(Rect2(frame.position.x, frame.end.y, frame.size.x, screen.y - frame.end.y), dim)
 		_overlay.draw_rect(frame, Color(UiKit.GOLD, 0.8), false, maxf(1.0, _pt))
+		_draw_stamp(screen, frame)
 	if grid:
 		var line := Color(UiKit.INK, 0.45)
 		for k in [1.0 / 3.0, 2.0 / 3.0]:
@@ -925,12 +982,25 @@ func _log(line: String) -> void:
 
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
-## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd), which runs itself.
-static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
+## the self-running Saski and Powiśle casts selected by --reel.
+static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
+		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
+		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+		rig.name = "PromoPowisle"
+		rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		world.add_child(rig)
+		rig.setup(reel, map, graph, data, m)
 	return make_heli(flags.promo_heli, map, world)
+
+
+## The Powiśle take keeps the tram tracks and runs its own deck traffic.
+static func setup_trams(flags: DevFlags, trams: Trams, graph: LaneGraph, map: Node3D, data: Dictionary) -> void:
+	if not flags.is_powisle_reel():
+		await trams.setup(graph, map, data)
 
 
 ## --promo-heli=X0,Z0,X1,Z1,UP[,SHARE[,SCALE]] (teaser 5, F 2026-11-21): a second helicopter that

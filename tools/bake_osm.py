@@ -666,6 +666,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Centralna's paving, car parks and lamps use the final walls, aisles and parked rows.
     import centralna_ground
     centralna_ground.apply(out)
+    # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
+    import powisle_ground
+    print("powisle_ground: " + powisle_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)

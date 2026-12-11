@@ -65,6 +65,12 @@ var state := CLEAR
 var mode := M_CLEAR
 var amount := 0.0
 var wet := 0.0
+## 0..1, how snowy the roads are (F 2026-12-11, the driving rethink): main.gd hands it to the car
+## (grip, the tail swing), skids.gd's trail, traffic.gd and crash_scenes.gd. Set by --snow-road=X or
+## the DEV row "Śnieg na drodze" (session only) until the snow look sets it with its cover.
+var snow := 0.0
+## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
+var shader_wetness := 0.0
 ## Quality: how many streaks (1 = all).
 var density := 1.0
 var tod: Node
@@ -87,6 +93,8 @@ var _plen := 0.0
 var _from := 0.0
 var _held := false
 var _applied := Vector2(-1.0, -1.0)
+## Lamp dash noise advances with rain, so changing rain never shifts the current pattern.
+var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
@@ -101,6 +109,16 @@ const SNOW_STEPS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.45, 0.0), Vecto
 const SNOW_NAMES := ["OFF", "LIGHT", "FALLING", "HEAVY"]
 
 
+## The road's snow to those that drive on it (main.gd every frame: the car, traffic.gd, crash_scenes.gd;
+## a null one, e.g. no traffic, is skipped): none while `timed` (a race or any timed run but a job:
+## the rivals plan for dry grip and the records share keys, the Codex review 2026-12-11).
+func feed_snow(to: Array, timed: bool) -> void:
+	var road := 0.0 if timed else snow
+	for n: Object in to:
+		if n != null:
+			n.set("snow", road)
+
+
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
 
@@ -110,6 +128,9 @@ static func parse(text: String) -> int:
 func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
+	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
+	snow = clampf(float(road_snow), 0.0, 1.0) if road_snow != null else 0.0
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:
@@ -195,6 +216,10 @@ func toggle() -> void:
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(minf(dt, 0.25))
+	var rain := _applied.x
+	if rain > 0.0:
+		_streak_phase += 0.3 * rain * dt
+		RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -318,7 +343,8 @@ func _apply(force := false) -> void:
 			and absf(now.x - _applied.x) < STEP and absf(now.y - _applied.y) < STEP:
 		return
 	_applied = now
-	RenderingServer.global_shader_parameter_set("wetness", wet)
+	shader_wetness = wet
+	RenderingServer.global_shader_parameter_set("wetness", shader_wetness)
 	RenderingServer.global_shader_parameter_set("rain", amount)
 	RenderingServer.global_shader_parameter_set("snow_cover", snow_cover)
 	if post != null:

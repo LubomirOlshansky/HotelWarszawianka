@@ -13,6 +13,12 @@ extends SceneTree
 ##   the focus, follow_camera.gd `parse_free` reads it; --pitch is the game's minus the tilt);
 ## - VERTICAL takes the 9:16 guide and keeps the view's metres per pixel as the screen turns,
 ##   HORIZONTAL and PROMO OFF turn it back;
+## - the frame: the guide's frame is a share of the screen's view (9:16 on a screen taller than that
+##   is smaller than VIEW), COPY's --size is that frame's height, FULL leaves it the screen's;
+## - the stamp (promo_stamp.gd): a screenshot carrying the code in the band outside the guide reads
+##   back with tools/promo_shot.py to the same camera, clock and frame, also resized and as a JPEG
+##   of 70 quality when Pillow is there, and a screenshot without it (or with the panel over it)
+##   says so and exits 1;
 ## - --promo=free,grid,9:16 sets those switches;
 ## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
 ##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
@@ -26,6 +32,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 const Settings := preload("res://scripts/settings.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const PromoStamp := preload("res://scripts/promo_stamp.gd")
 
 var _fails: Array[String] = []
 
@@ -110,6 +117,68 @@ func _video_rigs() -> void:
 	world.free()
 	map.free()
 	m.free()
+
+
+## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.
+func _frame_and_stamp(p: PromoMode) -> void:
+	var screen := p.get_viewport().get_visible_rect().size
+	p.size = 160.7
+	p.guide = 0
+	_expect(is_equal_approx(p.frame_size(), 160.7), "FULL: the frame is not the screen's view")
+	p.guide = 2
+	var want := 160.7 * minf(screen.x, screen.y * 9.0 / 16.0) / (9.0 / 16.0) / screen.y
+	_expect(absf(p.frame_size() - want) < 0.01 and absf(p.frame_ratio() - 9.0 / 16.0) < 0.001,
+			"9:16: the frame is %.2f m, not %.2f" % [p.frame_size(), want])
+	_expect(("--size=%.2f" % p.frame_size()) in p.shot_flags(), "COPY's --size is not the guide's frame: %s" % p.shot_flags())
+
+	# A phone-shaped screenshot: the game's picture grey, the code in the lower band.
+	p.focus = Vector3(175.3, -14.1, -972.8)
+	p.yaw = 165.6
+	p.pitch = 14.1
+	var bytes := p.stamp_bytes()
+	var shot := Image.create(1320, 2868, false, Image.FORMAT_RGB8)
+	shot.fill(Color(0.35, 0.4, 0.3))
+	var code := PromoStamp.image(bytes, 1320)
+	shot.blit_rect(code, Rect2i(Vector2i.ZERO, code.get_size()), Vector2i(0, 2868 - 260 + (260 - code.get_height()) / 2))
+	var dir := OS.get_temp_dir().path_join("check_promo_stamp")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var png := dir.path_join("shot.png")
+	shot.save_png(png)
+	var tool_py := ProjectSettings.globalize_path("res://").path_join("../tools/promo_shot.py").simplify_path()
+	var out := _run_tool(tool_py, png)
+	_expect(out.size() == 2 and out[0] == 0, "promo_shot.py did not read the stamp: %s" % str(out))
+	if out.size() == 2 and out[0] == 0:
+		var s: Variant = JSON.parse_string(out[1])
+		_expect(s is Dictionary, "promo_shot.py --json is not a dictionary: %s" % out[1])
+		if s is Dictionary:
+			_expect(absf(float(s["x"]) - 175.3) < 0.01 and absf(float(s["z"]) + 972.8) < 0.01 and absf(float(s["yaw"]) - 165.6) < 0.01
+					and absf(float(s["tilt"]) - 14.1) < 0.01 and absf(float(s["frame_m"]) - p.frame_size()) < 0.001
+					and absf(float(s["screen_m"]) - 160.7) < 0.001 and absf(float(s["ratio"]) - 9.0 / 16.0) < 0.001,
+					"the stamp read back as another shot: %s" % out[1])
+			_expect(str(s["render"]) == "1080x1920" and ("--size=%.2f" % p.frame_size()) in str(s["flags"])
+					and str(s["flags"]).begins_with("--cam=175.30,-14.10,-972.80 --yaw=165.60 --pitch=-14.10"), "the render size or flags are off: %s" % out[1])
+	# A smaller copy of the same picture reads the same; a screenshot with no code says so.
+	var small := shot.duplicate() as Image
+	small.resize(990, 2151, Image.INTERPOLATE_BILINEAR)
+	small.save_png(dir.path_join("small.png"))
+	var o2 := _run_tool(tool_py, dir.path_join("small.png"))
+	_expect(o2.size() == 2 and o2[0] == 0, "a resized screenshot did not read: %s" % str(o2))
+	var blank := Image.create(1320, 2868, false, Image.FORMAT_RGB8)
+	blank.fill(Color(0.1, 0.1, 0.1))
+	blank.save_png(dir.path_join("blank.png"))
+	var o3 := _run_tool(tool_py, dir.path_join("blank.png"))
+	_expect(o3.size() == 2 and o3[0] == 1, "a screenshot with no stamp did not exit 1: %s" % str(o3))
+	# The packed bytes: the check and the filler.
+	_expect(bytes.size() == PromoStamp.BYTES and bytes[PromoStamp.PACKED + 4] == 0xA5, "the stamp's bytes are not the layout's")
+
+
+## python3 -I promo_shot.py PNG --json: [exit code, stdout], or [] when python3 is missing.
+func _run_tool(tool_py: String, png: String) -> Array:
+	var output: Array = []
+	var code := OS.execute("python3", ["-I", tool_py, png, "--json"], output, true)
+	if code == -1:
+		return []
+	return [code, str(output[0]).strip_edges() if output.size() > 0 else ""]
 
 
 func _expect(fact: bool, what: String) -> void:
@@ -272,6 +341,8 @@ func _promo() -> void:
 	p.set_portrait(false)
 	_expect(not p.portrait and p.guide == 0, "HORIZONTAL did not bring the full screen back")
 	p.set_portrait(true)
+
+	_frame_and_stamp(p)
 
 	# Off: the game's camera, speed and car back (and the screen landscape).
 	var cuts := g.cuts

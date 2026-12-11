@@ -156,8 +156,8 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Phone := preload("res://scripts/phone.gd")
 const Tour := preload("res://scripts/tour.gd")
 
-## "Dym u Senatorka", Ivan's shisha night (shisha.gd, F's ask 2026-11-08), and the lounge upstairs
-## at Emilii Plater 53 (lounge.gd).
+## "Bitok po 200", Stas's hidden shisha night (shisha.gd, F 2026-11-08, redone 2026-12-11), and the
+## lounge upstairs at Emilii Plater 53 (lounge.gd).
 const Shisha := preload("res://scripts/shisha.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
@@ -485,7 +485,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new()
+var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -509,14 +509,15 @@ var _boat_mask := Vector2i.ZERO
 ## The cinema tour (tour.gd with data/kino_tour.json): --kino-tour=call (Wiktor phones now), =go (the tour starts with
 ## the car at the pickup), =auto (that, the cards answered by themselves), =0 (none); --kino-log.
 var kino_tour: Tour
-## The shisha night (shisha.gd): --shisha-call (Ivan rings now), --shisha-meet (Ivan gets in now),
-## --shisha-door (both in, 25 m from the lounge's entrance), --shisha-arrive (stopped at it, the
-## lounge playing itself from the door), --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
+## The shisha night "Bitok po 200" (shisha.gd): --shisha-call (Stas rings now), --shisha-meet (Stas
+## gets in now), --shisha-spot (parked at his hidden spot at Browary), --shisha-door (25 m from the
+## lounge's entrance), --shisha-arrive (stopped at it, the lounge playing itself from the door),
+## --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
 ## --shisha-log.
 var shisha: Shisha
 var lounge: Lounge
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
-## itself, then the game quits), --padel-log.
+## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log.
 var padel: PadelMatch
 var _padel_heli_mode := Node.PROCESS_MODE_INHERIT
 ## The city SubViewport's update mode before set_city_drawn(false) turned it off.
@@ -1601,7 +1602,6 @@ func _build_world() -> void:
 	heli.set_map(map)  # map north: the L-shaped outline, not the bounding box
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
-	promo_heli = PromoMode.make_video_rigs(flags, map, world, self)  # --promo-heli, --reel= (videos); the heli or null
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1719,6 +1719,7 @@ func _build_world() -> void:
 	await _load_mark(0.26)
 	if data.has("graph"):
 		graph = LaneGraph.new(data["graph"], map)
+	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
 	if flags.contacts_to != "":
 		if harness != null: harness._start_contact_log(data)
 	_start_soft_things()
@@ -1865,7 +1866,7 @@ func _build_world() -> void:
 	dekalog_tour = _join(Tour.new("dekalog"), world) as Tour
 	kino_tour = _join(Tour.new("kino"), world) as Tour
 	await LoadYield.tick("tours")
-	# Ivan's call, the two pickups and the entrance (shisha.gd wires itself); none with --no-traffic
+	# Stas's spot at Browary, his call, the pickup and the entrance (shisha.gd wires itself); none with --no-traffic
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
 	# join, and so are the --shisha-lounge / --shisha-terrace test starts: the room is main.gd's. The
 	# lounge plays itself in a test run that arrives at it by itself.
@@ -1877,7 +1878,7 @@ func _build_world() -> void:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
 				shisha.meet()
 				shisha.skip_inside()
-				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Forhend", "Forehand"]}, true)
+				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Hodl", "Hodl"]}, true)
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (ev_tow.gd wires itself), under main.gd; none with
@@ -2017,7 +2018,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	car.bumped.connect(traffic.on_player_bump)
 	trams = Trams.new()
 	world.add_child(trams)
-	await trams.setup(graph, map, data)
+	await PromoMode.setup_trams(flags, trams, graph, map, data)
 	await LoadYield.tick("trams.setup")
 	trams.traffic = traffic
 	traffic.trams = trams
@@ -2653,9 +2654,9 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 ## and the city's sounds (the crowds' murmur and the guitar). None with --crowd=0 or without the
 ## notebook's places.
 func _build_crowds(data: Dictionary, world: Node3D) -> void:
-	if flags.crowd_flag == 0 or notes == null or not notes.ready_ok:
+	if (flags.crowd_flag == 0 and not flags.is_powisle_reel()) or notes == null or not notes.ready_ok:
 		return
-	crowds = Crowds.new()
+	crowds = Crowds.new(flags.is_powisle_reel())
 	crowds.name = "Crowds"
 	crowds.map = map
 	crowds.dialogue = dialogue
@@ -2966,8 +2967,7 @@ func _build_garage(world: Node3D) -> void:
 						Color("#7ad36a"), 2.2, true))
 	garage.busy = func() -> bool:
 		return flying or title != null or _phone_bench or hud.settings_open() or hud.full_map_open() \
-				or hud.call_showing() or (fotka != null and fotka.is_open()) or missions.has_target() \
-				or (jobs != null and activities.job_on()) or (rivals != null and rivals.busy()) \
+				or hud.call_showing() or (fotka != null and fotka.is_open()) or activities.busy() \
 				or (police != null and not police.calm())
 	world.add_child(garage)
 	if flags.paint_flag != "":
@@ -3124,7 +3124,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.why_blocked = func() -> String:
 		return _free_block(true, true)
 	stories.skip_to = _story_skip_to
-	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
+	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3181,6 +3181,7 @@ func _build_stories(world: Node3D) -> void:
 				"hello": TrendJob.PADEL_HELLO, "closed": TrendJob.PADEL_CLOSED,
 				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]), "days": [],
 				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
 	if meet != null and meet.meets.size() > 0:
 		# The start is Darek on the kerb of Parkingowa by Rondo Dmowskiego (StreetMeet.START, F
@@ -3203,8 +3204,8 @@ func _build_stories(world: Node3D) -> void:
 						"\"The cinemas are asleep. So are the distributors. Come by after two in the afternoon, we'll start with Amondo\""],
 				"at": kino_tour.pickup_at(), "colour": kino_tour.colour, "hours": kino_tour.hours,
 				"call": kino_tour.ring, "meet": kino_tour.meet, "busy": kino_tour.busy, "idle": kino_tour.idle})
-	# The shisha night is a hidden quest (F 2026-11-08): no story, no pin, no phone call. Press and
-	# hold "+" for Shisha.SECRET_HOLD_S seconds anywhere (`_shisha_secret`, F 2026-11-10) and he rings.
+	# The shisha night is a hidden quest (F 2026-11-08, 2026-12-11): no story, no pin, no phone call.
+	# Stop by Stas at Browary Warszawskie and he leans in (shisha.gd `_spot_tick`).
 	if shisha != null:
 		shisha.auto = false
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
@@ -3259,19 +3260,6 @@ func _story_mark(id: String, gold: bool) -> void:
 		wallet.save()
 
 
-## The shisha night's hidden start (F 2026-11-08, 2026-11-10: anywhere in the city, only this, no
-## pin or marker): "+" (the zoom-in button, or + / = on a keyboard) held `Shisha.SECRET_HOLD_S`
-## seconds (read a few times a second, `_story_tick`) on the ground, with no other quest, not inside
-## a club or the lounge, the quest idle, and Ivan rings.
-func _shisha_secret(busy: bool) -> void:
-	if busy or shisha == null or shisha.home.is_empty() or flying or car == null or not shisha.idle():
-		return
-	if (club != null and club.inside) or (lounge != null and lounge.inside) or hud.zoom_in_held_s() < Shisha.SECRET_HOLD_S:
-		return
-	if shisha.ring():
-		print("shisha: + held: Ivan rings")
-
-
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
 func _quest_running() -> bool:
 	if (rivals != null and rivals.busy()) or (jobs != null and activities.job_on()) or (missions != null and missions.has_target()):
@@ -3297,7 +3285,6 @@ func _story_tick() -> void:
 	stories.focus = focus
 	if tod != null:  # real time inside a questline (game_time.gd `held_for`), never under Promo mode's speeds
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
-	_shisha_secret(focus)
 	_meet_night()
 	_rave_night()
 	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
@@ -3581,7 +3568,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "ride/job/trend job busy"
 	if activities.busy():
 		return activities.busy_tag() + " busy"
-	if not player and tracking.order_on(quest_pin):  # F's playtest 2026-12-10: no race offer on the way to an order
+	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
 	if flying or car.in_water:
 		return "in the air or in water"
@@ -3858,7 +3845,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.enter_padel = _enter_padel
 		if flags.padel_flag >= 0.0:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
-				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3}, true))
+				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3, "indoor": flags.padel_hall}, true))
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
@@ -4231,7 +4218,7 @@ func _build_cassettes(world: Node3D) -> void:
 ## Loop 3h slice 2: the 20 Syrenki (syrenki.gd) on the notebook's places and the lane graph; the
 ## find is checked at 5 Hz through the notebook's probe.
 func _build_syrenki(world: Node3D) -> void:
-	syrenki = Syrenki.new()
+	syrenki = Syrenki.new("s05_kasa" if flags.is_powisle_reel() else "")
 	syrenki.name = "Syrenki"
 	syrenki.wallet = wallet
 	syrenki.hud = hud
@@ -4874,8 +4861,7 @@ func _quest_entries() -> Array:
 	if trend_job != null and (jobs == null or not activities.job_on()) and (rides == null or not rides.busy()):
 		places.append_array(trend_job.offer_places())
 	for p: Dictionary in places:
-		out.append(Lines.entry("%s_%.0f_%.0f" % [p["group"], p["at"].x, p["at"].y], str(p["group"]), Lines.Line.CAR,
-				str(p["name"][0]), str(p["name"][1]), p["at"], p["colour"]))
+		out.append(Lines.place_entry(p))
 	if jobs != null and activities.job_on():
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -5031,7 +5017,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
 			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
 			var sid := str(e.get("story", ""))
-			var started := (_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
+			var started := (_teleport_refusal(true).is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
 			# Astra bug hunt 2026-12-07 C04: a refused CALL leaves the tracked place in the save.
 			if started:
 				quest_pin = {}
@@ -5062,7 +5048,7 @@ func _call_rival_out(rung: int) -> void:
 
 ## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
 ## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
-func _teleport_refusal() -> Array:
+func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
@@ -5071,7 +5057,8 @@ func _teleport_refusal() -> Array:
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return [] if activities == null else activities.player_block(_quest_running(), missions)
+	var slot_taken := quest_call and activities != null and activities.slot_blocker(null, true) != null
+	return [] if activities == null else activities.player_block(slot_taken or _quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5145,7 +5132,7 @@ func _settings_state() -> Dictionary:
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
-			"where": _feedback_where()}.merged(FeelTune.state(car))
+			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0}.merged(FeelTune.state(car))
 
 
 ## Where the player is, for the feedback card (feedback.gd): "Śródmieście · car at -120, 340 · 14:05".
@@ -5229,6 +5216,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
+		"snow_road": weather.snow = 1.0 if int(value) == 1 else 0.0  # DEV „Śnieg na drodze" (F 2026-12-11), session only
 		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
@@ -5893,7 +5881,8 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
-	wet_streaks.update(cam, cam_focus, weather.wet, tod.lights_on)
+	weather.feed_snow([car, traffic, crash_scenes], activities.busy() and not activities.job_on())
+	wet_streaks.update(cam, cam_focus, weather.shader_wetness, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
@@ -6302,6 +6291,9 @@ func _main_line_tick(dt: float) -> void:
 ## The arrow and minimap dot for the mission target.
 func _show_target() -> void:
 	_free_now = false
+	if bool(quest_pin.get("order", false)) and (not tracking.order_on(quest_pin) \
+			or (jobs != null and jobs.order_stand() == quest_pin["at"])):
+		quest_pin = {}
 	# The activity kit (tech-debt TD-2): whichever activity sends the player somewhere now (in the
 	# air one that is flown; the rescue line is, and comes last).
 	var act := activities.targeted(flying)
@@ -6316,6 +6308,11 @@ func _show_target() -> void:
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()))
 		_new_target(act.target_source(), ap)
+		return
+	if activities.focus(_quest_running(), missions):
+		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+		_put_target(Vector2.INF, Color.WHITE, false)
+		_last_target_source = ""
 		return
 	# The pointer to the next kebab stand (the delivered card's NASTĘPNE): no activity is on then.
 	# (A delivery's door is the kit's target, above.)
@@ -6340,8 +6337,6 @@ func _show_target() -> void:
 			if moved != Vector2.INF:
 				quest_pin["at"] = moved
 				qp = moved
-		# F's playtest 2026-12-10: a car place picked in the helicopter (the phone's GŁODNO order) is
-		# shown in the air too and is reached only on the ground (`pin_shows`, `pin_reached`).
 		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
@@ -6373,12 +6368,12 @@ func _show_target() -> void:
 		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
 		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12)
 		_put_target(Vector2.INF, Color.WHITE, false)
-		_free_now = not _quest_running()
+		_free_now = true
 		return
 	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_put_target(Vector2.INF, Color.WHITE, false)
 	_last_target_source = ""
-	_free_now = not _quest_running()  # quest focus: no main-line toast over a countdown or a door
+	_free_now = true
 
 
 ## Camera loop: a new rescue or delivery target (not a race's: they come one after another) gets a
@@ -6883,8 +6878,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not _started or title != null:
 		return
 	var key := event as InputEventKey
-	if key and not key.echo and key.physical_keycode in [KEY_EQUAL, KEY_KP_ADD]:
-		hud.zoom_in_key(key.pressed)  # "+" held on a keyboard counts like the on-screen "+" (the shisha secret)
 	if key and key.pressed and not key.echo:
 		match key.physical_keycode:
 			KEY_Q:

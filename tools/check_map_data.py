@@ -124,7 +124,7 @@ MAP = os.path.join(ROOT, "game", "map")
 # and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
 # kerbs 9500 are recorded. Before: 129 / 46 / 9512.
 EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572,
+            "surfaces": 1618, "markings": 13110, "symbols": 3827, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
@@ -531,6 +531,25 @@ def gd_city_inputs():
     return lists
 
 
+def cache_key_gaps(listed):
+    """[(workflow, [city inputs its map-derived hashFiles patterns miss])] for every workflow with that key.
+
+    The derived map files are cached under a key hashed from those patterns; a city input left out
+    lets a changed input reuse sectors baked from the old one (an exact key hit is never re-saved)."""
+    import fnmatch
+    out = []
+    folder = os.path.join(ROOT, ".github", "workflows")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            text = fh.read()
+        for m in re.finditer(r"map-derived-\$\{\{ hashFiles\(([^)]*)\)", text):
+            pats = re.findall(r"'([^']+)'", m.group(1))
+            miss = sorted(p for p in listed if not any(fnmatch.fnmatch("game/" + p, q) for q in pats))
+            if miss:
+                out.append((name, miss))
+    return out
+
+
 def inputs_check():
     """--inputs: every script and data file the bake reaches is a city input, in both lists."""
     scripts, data = bake_reach()
@@ -552,6 +571,12 @@ def inputs_check():
     gone = sorted(p for p in listed if not os.path.isfile(os.path.join(ROOT, "game", p)) and not p.startswith("map/"))
     if gone:
         print("check_map_data: FAIL: city inputs that don't exist: " + ", ".join(gone))
+        failed += 1
+    for wf, uncovered in cache_key_gaps(listed):
+        # 2026-12-11 (PR #1517): a street-fronts set changed but the CI cache key didn't, so the
+        # jobs restored sectors baked from the old set under the same (immutable) key and --fresh failed.
+        print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these city inputs (add them to "
+              "its hashFiles list): %s" % (wf, ", ".join(uncovered)))
         failed += 1
     if not failed:
         print("check_map_data: OK (the bake reaches %d scripts and %d data files, all %d city inputs)"

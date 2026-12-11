@@ -260,7 +260,10 @@ const TOTAL := 43589
 ## 2026-12-10 (#1472, -18: Nordic Park's landmark site in place of building 5418's typed panels,
 ## and the deck tram crossings' nose kerbs dropped under the Poniatowski and Gdański viaducts):
 ## 43342 - 18 = 43324, `--record` on the head merged with main.
-const TOTAL_TYPED := 43324
+## 2026-12-11 Powiśle reel take 3: the south-east gate tower's passage (its pier and base
+## colliders split round the opening), the scanned gate's run under the deck dropped, 19 piers moved
+## off cycle paths: 43324 → 43279, `--record` on a fresh bake of the branch merged with main.
+const TOTAL_TYPED := 43279
 
 var problems: Array[String] = []
 var verbose := false

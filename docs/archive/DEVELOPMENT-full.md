@@ -5500,6 +5500,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
+(a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
+the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
+asphalt (Street View 2018) with three white bikes, and pulls the railway land's ballast north of
+the cross-city line back to 1.6 m past the outer track (grass up to it, as in 3D Tiles).
+`bake_structures.Under` now keeps piers off ground cycle paths, `--clear-cycle-piers` moved the
+19 baked ones standing on one, and `check_roads` C4 fails on any. New counts, on purpose, in
+`tools/check_map_data.py`: surfaces 1618 (1617), symbols 3827 (3824). Version 2 of the pass also lays the slip-road zebra by the saucer square across the slip's straight (it sat on the bend); counts unchanged.
+
 **Deck tram crossings (2026-12-10, PR #1472)**. `road_smooth.tram_crossings` took tram tracks on
 a bridge deck (`dk`) for a bed on the ground, so 13 roads and footways under the Poniatowski and
 Gdański viaducts got a paved crossing, 12 rounded median noses and their 12 kerbs (F's "flat half
@@ -6195,6 +6204,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.125,0.0625,0.3` the Dead of night); for one-off experiments: the repo's scripts name a phase with `--night-phase=` instead (check_night_sync rule c). Without a pin a fixed look with no `--clock=` pins its own phase (Dusk the dusk, Dawn the dawn, Night and Day the Evening; night audit PR 4), Promo Mode the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
+| `--snow-road=X` | the roads this snowy (0..1) for the run: weather.gd `snow` (the car's grip, brakes, wheelspin and tail swing, the snow trail, the town's traffic slower and sliding, crash scenes sooner); the DEV row "Śnieg na drodze" sets 1 for the session (F 2026-12-11) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
 | `--weather=clear\|rain` | the whole run dry or in the rain (no random showers; default: the saved mode, Clear in test runs) |
 | `--showers=now\|on\|off\|fast:N` | random showers (weather.gd, Changeable): `now` starts one at once, `on`/`off` override the test-run default (off), `fast:N` runs their clock xN; `--showers-log` prints the `showers:` lines |
@@ -6320,6 +6330,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--decks-bot=perfect\|mid\|poor\|none` | Za deckami: a bot plays the set (`decks_sim.gd`'s bots), the view closes itself 2.5 s after the receipt |
 | `--decks-log` | Za deckami: `decks:` lines (the start and its tracks, each mix's grade, `decks: over: <TIER> avg <x> paid <zł>/<respect>`, a frame note 3 s into the set). Verify step `decks-run` |
 | `--padel-match[=HOUR]` | arcade padel (padel_match.gd): straight onto the DESKA court at HOUR (default 12; 20 is the floodlit night), the match plays itself, the game quits at its end |
+| `--padel-hall` | with `--padel-match`: the covered PALETY PADEL hall look (Błonia) instead of the open DESKA court |
 | `--padel-log` | arcade padel: one line per point, the match's in and out, each of your taps (ring ms left) and hits (err ms in game time, clean, clean total) |
 | `--shisha-call` | shisha night (shisha.gd): Ivan rings now (ODBIERZ, then JADĘ!). With `--autopilot` the whole night plays itself: the call and the offer taken, the drive to Ivan, the courts and the lounge, the evening inside, both drop-offs, the result card (`--shisha-log`: `shisha: done: smoke, score N, +N zł +N respect`). Verify step `shisha-run` |
 | `--shisha-meet` | shisha night: the car at Ivan's kerb in 19. Dzielnica, Ivan gets in, on to Bogdan at the Żelazna court |

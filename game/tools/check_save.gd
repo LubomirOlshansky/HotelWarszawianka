@@ -41,6 +41,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_save.gd
 
 const ChairRace := preload("res://scripts/chair_race.gd")
+const ErrorTrap := preload("res://scripts/error_trap.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
@@ -63,8 +64,10 @@ func _initialize() -> void:
 	_clean()
 	_old_save()
 	_round_trip()
+	_seen_after_downgrade()
 	_chairs()
 	_old_story()
+	_old_story_handoff()
 	_newer()
 	_nosave()
 	_missing()
@@ -212,15 +215,22 @@ func _round_trip() -> void:
 			and sealed_text.ends_with("[end]\n\nok=true\n"), "[seen] is not written before the sealed [end]")
 	var bits_line := sealed_text.substr(sealed_text.find("bits="), sealed_text.find("\n", sealed_text.find("bits=")) - sealed_text.find("bits="))
 	_expect(bits_line.begins_with("bits=\"") and bits_line.length() > 8, "the saved [seen] line: %s" % bits_line)
-	for junk: String in ["bits=\"!!not base64%%\"", "bits=\"abc\"", "bits=42"]:
+	var trap := ErrorTrap.new()
+	OS.add_logger(trap)
+	for junk: String in ["bits=\"!!not base64%%\"", "bits=\"abc\"", "bits=42", "bits=\"=AAA\"",
+			"bits=\"A===\"", "bits=\"AA=A\"", "bits=\"%s\"" % "AAAA".repeat(Wallet.SEEN_MAX / 24 + 1)]:
 		var f := FileAccess.open(SCRATCH, FileAccess.WRITE)
 		f.store_string(sealed_text.replace(bits_line, junk))
 		f.close()
 		var g := Wallet.new()
 		g.path = SCRATCH
+		var errors := trap.total
 		g.load_save()
-		_expect(g.seen_count() == 0 and g.zl == b.zl, "a garbage [seen] value (%s) didn't load as an empty map: %d squares, %d zł" % [junk, g.seen_count(), g.zl])
+		_expect(trap.total == errors, "a garbage [seen] value emitted an engine error: %s" % junk.left(32))
+		_expect(g.seen_count() == 0 and g.zl == b.zl and g.intro == b.intro and g.keep == b.keep,
+				"a garbage [seen] value (%s) should clear only the visited map" % junk.left(32))
 		g.free()
+	OS.remove_logger(trap)
 	var f2 := FileAccess.open(SCRATCH, FileAccess.WRITE)
 	f2.store_string(sealed_text)
 	f2.close()
@@ -234,6 +244,41 @@ func _round_trip() -> void:
 	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
 	w.free()
 	b.free()
+
+
+## Older builds knew [keep] and kept [seen] as an unknown section, even through New Game.
+func _seen_after_downgrade() -> void:
+	_drop(SCRATCH)
+	var old := ConfigFile.new()
+	old.set_value("save", "version", Wallet.VERSION)
+	old.set_value("wallet", "zl", 40)
+	old.set_value("seen", "bits", "AQ==")
+	old.save(SCRATCH)
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.load_save()
+	_expect(w.seen(0), "an unstamped visited map from the first [seen] build should still load")
+	w.save()
+	w.free()
+	_expect(old.load(SCRATCH) == OK, "the upgraded save reads")
+	# A normal downgrade save preserves [keep]. New Game wipes it but copies unknown [seen].
+	old.set_value("wallet", "zl", 50)
+	old.save(SCRATCH)
+	var continued := Wallet.new()
+	continued.path = SCRATCH
+	continued.load_save()
+	_expect(continued.seen(0) and continued.zl == 50, "continuing on the older build lost the visited map")
+	continued.free()
+	if old.has_section("keep"):
+		old.erase_section("keep")
+	old.set_value("wallet", "zl", 20)  # the player already earned money in the new career
+	old.save(SCRATCH)
+	var fresh := Wallet.new()
+	fresh.path = SCRATCH
+	fresh.load_save()
+	_expect(fresh.seen_count() == 0 and fresh.zl == 20, "New Game on an older build inherited the last career's visited map")
+	fresh.free()
+	_drop(SCRATCH)
 
 
 ## Astra #9 and #10: a save from before the chapters' done marks (2026-11-25) loads with them
@@ -283,6 +328,30 @@ func _old_story() -> void:
 	_expect(int(e.intro.get(QuestBook.RUN_KEY + "boat", 0)) == QuestBook.RUN_REPLAY and QuestBook.cut_short(e.intro, "boat"),
 			"a replay's run mark did not survive a save and load as a replay: %s" % e.intro)
 	e.free()
+	_drop(SCRATCH)
+
+
+## In the six-chapter story, finishing Smoła owed the call for chapter 5 (the meet).
+func _old_story_handoff() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	for id: String in ["tajny", "tesla", "padel", "smola"]:
+		cfg.set_value("intro", "qdone_" + id, 1)
+	cfg.set_value("intro", Wallet.OWED_CHAPTER_KEY, 5)
+	cfg.save(SCRATCH)
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.load_save()
+	_expect(w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
+			"a six-chapter save did not migrate the owed call to the next unfinished chapter: %s" % w.intro)
+	w.save()
+	w.free()
+	var again := Wallet.new()
+	again.path = SCRATCH
+	again.load_save()
+	_expect(again.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a save and reload")
+	again.free()
 	_drop(SCRATCH)
 
 

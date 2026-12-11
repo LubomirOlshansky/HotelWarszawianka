@@ -466,8 +466,8 @@ func _check_sites(c: Crowds) -> void:
 # 11. -------------------------------------------------------------------------------------------
 
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
-## (river.gd `bulwar_bar_plans`): ten sites with plans on the full map and on the prebuilt index's data, the
-## peak sums to at most 220 figures (+0 draw calls: they share their cell's MultiMesh), staff first, the
+## (river.gd `bulwar_bar_plans`): eleven sites with plans on the full map and on the prebuilt index's data, the
+## peak sums to at most 260 figures (+0 draw calls: they share their cell's MultiMesh), staff first, the
 ## summer-evening curve, the barges busier on a Friday and Saturday, thin in rain, empty in the morning;
 ## and the steps' props (one MultiMesh of at most PROPS_MAX boxes) that go with their sitters.
 func _check_bars(c: Crowds, data: Dictionary) -> void:
@@ -486,7 +486,7 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 		for sl: Dictionary in slots:
 			_expect(sl.has("y") and not is_nan(float(sl["y"])), "%s: a slot without a height" % id)
 		total += int(s["max"])
-	_expect(total <= 220, "the bars' peak figures %d (want at most 220)" % total)
+	_expect(total <= 260, "the bars' peak figures %d (want at most 260)" % total)
 	var live := Crowds.bar_level
 	_expect(live.call(20.0, 5, 7, false, true) == 1.0 and live.call(20.0, 5, 7, false, false) == 1.0, "a Friday evening in July is the peak")
 	_expect(live.call(20.0, 3, 7, false, true) < live.call(20.0, 5, 7, false, true) and live.call(20.0, 3, 7, false, false) == 1.0,
@@ -496,7 +496,7 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 	_expect(live.call(20.0, 5, 7, true, true) <= 0.2 and live.call(20.0, 5, 1, false, true) < 0.3, "thin in rain and in January")
 	_expect(live.call(0.5, 6, 7, false, true) > 0.8, "the small hours after a Friday are still full")
 	_expect(Crowds.bar_count(50, 2, 0.0) == 0 and Crowds.bar_count(50, 2, 0.01) == 2 and Crowds.bar_count(50, 2, 1.0) == 50, "bar_count: staff first, the cap last")
-	# The prebuilt index's data has the same ten plans (the prebuilt city has no builder at run time).
+	# The prebuilt index's data has the same eleven plans (the prebuilt city has no builder at run time).
 	var idx: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json")) if FileAccess.file_exists("res://map/index.json") else null
 	if idx is Dictionary:
 		var plans: Dictionary = Crowds.Landmarks.bulwar_bar_plans(idx, func(_x: float, _z: float) -> float: return 0.0, Callable())

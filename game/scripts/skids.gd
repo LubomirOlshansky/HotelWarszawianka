@@ -10,6 +10,14 @@ const MAX_MARKS := 1600
 ## Metres between two marks of one wheel: the city's, and along the path (the quad's length).
 const STEP := 0.45
 const STEP_ALONG := 0.70
+## Snow (car.gd `snow`, F 2026-12-11): on a road this snowy the wheels leave a trail wherever the car
+## rolls faster than TRAIL_V m/s, not only in a slide, laid along the path (the same ring: ~560 m).
+const SNOW_TRAIL := 0.3
+const TRAIL_V := 2.0
+## Along the path: at most this many marks to fill one frame's gap (4 x 0.70 m: 30 fps to ~300 km/h),
+## and a wheel that moved over JUMP m in one frame starts a new trail.
+const CATCH_UP := 4
+const JUMP := 8.0
 
 var car: CharacterBody3D
 var ground_height: Callable
@@ -42,24 +50,38 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var sliding: bool = car.slip > 3.0 or (car.brakes_on and car.forward_speed > 8.0)
-	if not sliding:
+	var trail := float(car.get("snow") if "snow" in car else 0.0) > SNOW_TRAIL and str(car.get("model")) != "bike" \
+			and Vector2(car.vel.x, car.vel.z).length() > TRAIL_V and not bool(car.get("in_water"))
+	if not sliding and not trail:
 		_last = [Vector3.INF, Vector3.INF]
 		return
 	var heading := Basis(Vector3.UP, car.rotation.y)
 	var gap := STEP
-	if along_velocity and Vector2(car.vel.x, car.vel.z).length() > 0.5:
+	var along := along_velocity or trail
+	if along and Vector2(car.vel.x, car.vel.z).length() > 0.5:
 		heading = Basis(Vector3.UP, atan2(-car.vel.x, -car.vel.z))
 		gap = STEP_ALONG
 	for w in 2:
 		var p: Vector3 = car.global_transform * Vector3(-0.78 if w == 0 else 0.78, 0.0, 1.3)
+		if _last[w] != Vector3.INF and p.distance_to(_last[w]) > JUMP:
+			_last[w] = Vector3.INF  # a jump (a tow, a teleport): a new trail, no line across the city
 		if _last[w] != Vector3.INF and p.distance_to(_last[w]) < gap:
 			continue
 		# Along the path the marks are laid exactly a quad apart from the last one, so they abut
-		# whatever the frame's distance (the city's keep the wheel's own point).
-		if along_velocity and _last[w] != Vector3.INF and p.distance_to(_last[w]) < gap * 2.0:
-			p = _last[w] + (p - _last[w]).normalized() * gap
-		p.y = ground_height.call(p.x, p.z) + 0.02
-		multimesh.set_instance_transform(_next, Transform3D(heading, p))
-		_next = (_next + 1) % max_marks
-		multimesh.visible_instance_count = mini(multimesh.visible_instance_count + 1, max_marks)
-		_last[w] = p
+		# whatever the frame's distance (the city's keep the wheel's own point); a fast car at 30 fps
+		# goes over a quad a frame, so the frame's gap is filled, at most CATCH_UP marks.
+		var n := 0
+		while along and _last[w] != Vector3.INF and p.distance_to(_last[w]) >= gap and n < CATCH_UP:
+			_stamp(w, _last[w] + (p - _last[w]).normalized() * gap, heading)
+			n += 1
+		if n == 0:
+			_stamp(w, p, heading)
+
+
+## One mark of wheel `w` at `p` (its height from the ground), the ring's next slot.
+func _stamp(w: int, p: Vector3, heading: Basis) -> void:
+	p.y = ground_height.call(p.x, p.z) + 0.02
+	multimesh.set_instance_transform(_next, Transform3D(heading, p))
+	_next = (_next + 1) % max_marks
+	multimesh.visible_instance_count = mini(multimesh.visible_instance_count + 1, max_marks)
+	_last[w] = p

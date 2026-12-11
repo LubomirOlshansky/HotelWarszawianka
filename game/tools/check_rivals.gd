@@ -169,6 +169,9 @@ class Probe extends Activity:
 	pass
 
 
+const Main := preload("res://scripts/main.gd")
+
+
 var problems: Array[String] = []
 var _n := 0
 var _part := ""
@@ -277,7 +280,7 @@ func _eq(got: Variant, want: Variant, what: String) -> void:
 
 ## A fresh world: the traffic, the rivals on the kit with the probe beside them, the stand-ins, the car on
 ## a lane at `at`. `auto`: the autopilot's ghost, at `pace`. `night`: the time of day.
-func _new_world(auto: bool, pace := WIN_PACE, night := false, at := HOME) -> void:
+func _new_world(auto: bool, pace := WIN_PACE, night := false, at := HOME, director: Activities = null) -> void:
 	_free_world()
 	_graph.clock = 0.0
 	_world = Node3D.new()
@@ -330,7 +333,7 @@ func _new_world(auto: bool, pace := WIN_PACE, night := false, at := HOME) -> voi
 	_rv.map = _map
 	_rv.car = _car
 	_rv.setup(_world, _data)
-	_dir = Activities.new()
+	_dir = director if director != null else Activities.new()
 	_dir.add(_rv, func() -> bool: return true)
 	_probe = Probe.new()
 	_probe.tag = "probe"
@@ -905,12 +908,21 @@ func _e_holds() -> void:
 	_hold("a card up", func() -> void: _hud.show_card("INNA KARTA", "tekst", PackedStringArray(["OK"]), Color.WHITE),
 			func() -> void: _hud.hide_card())
 	_hold("the full map open", func() -> void: _hud.map_open = true, func() -> void: _hud.map_open = false)
-	# A prompt that is up is withdrawn when another activity starts.
-	_probe.phase = Activity.Phase.RUN
-	_run_frames(150)
-	_eq(int(_rv.state), 0, "a prompt is withdrawn when another activity starts")
-	_eq(_hud.challenge, "", "the withdrawn prompt is off the HUD")
-	_probe.phase = Activity.Phase.IDLE
+	_calls.put(Activity.Phase.RING)
+	_frame()
+	_eq(int(_rv.state), 0, "an incoming call withdraws a prompt on the next tick")
+	_eq(_hud.challenge, "", "no rival prompt beside an incoming call")
+	_calls.put(Activity.Phase.IDLE)
+	var game := Main.new()
+	_new_world(true, WIN_PACE, false, HOME, game.activities)
+	_rv.preset_ladder(6)
+	game.quest_pin = {"id": "food", "at": HOME, "order": true}
+	_tail(SLOIK)
+	_run_frames(240)
+	_eq(_hud.challenge, "", "a taken food order holds rival challenges")
+	game.quest_pin = {}
+	_ok(_reach(1, 900), "rival challenges return when the order hold ends")
+	game.free()
 	# Spacer's quiet: the prompt shows, the rival says nothing, the flash still starts the race.
 	_new_world(true, WIN_PACE)
 	_rv.preset_ladder(6)

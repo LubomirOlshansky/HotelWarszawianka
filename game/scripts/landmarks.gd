@@ -308,6 +308,21 @@ const INFO := {
 	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
 			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
 			"A seven-storey courtyard block behind the riverside blocks."],
+	"wk_back_a": ["Nowy blok przy Elektrowni Powiśle",
+			"Długi jasny blok obok dawnej elektrowni.",
+			"A long pale block beside the old power station."],
+	"wk_back_b": ["Zachodnie skrzydło zabudowy przy Lipowej",
+			"Piaskowe skrzydło osiedla za blokami przy Wybrzeżu.",
+			"The sand-coloured west wing of the estate behind the riverside blocks."],
+	"wk_back_c": ["Biała kamienica przy Lipowej",
+			"Pięciopiętrowy jasny dom przy Lipowej.",
+			"A five-storey pale house on Lipowa."],
+	"wk_back_d": ["Szary blok przy Lipowej",
+			"Sześciopiętrowy szary dom przy Lipowej.",
+			"A six-storey grey house on Lipowa."],
+	"wk_back_e": ["Kamienice z czerwonymi dachami przy Dobrej",
+			"Dwie kremowe kamienice pod czerwonymi dachami.",
+			"Two cream houses under red roofs."],
 	"holiday_inn": ["Holiday Inn Warsaw City Centre",
 			"Smukły hotel na trójkątnej działce przy Twardej.",
 			"A slender hotel on a triangular plot on Twarda."],
@@ -1795,6 +1810,12 @@ const INFO := {
 	"warsztat_mirka": ["Warsztat u Mirka",
 			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
 			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
+	"rynek_swieta": ["Święta na Rynku Starego Miasta",
+			"Lodowisko dookoła Syrenki pod parasolem z tysięcy żarówek, krąg drewnianych budek z grzańcem, białe świetlne drzewa i kolorowe bramy. Do 14 lutego.",
+			"An ice rink round the Syrenka under an umbrella of thousands of bulbs, a ring of wooden stalls with mulled wine, white light trees and coloured arches. Until 14 February."],
+	"zamkowy_swieta": ["Legendy na Placu Zamkowym",
+			"Napis WARSZAWA z gwiazdą, labirynt z turkusowych świateł ze złotą rybką, Złota Kaczka w koronie, ramka Wars i Sawa i świecąca księga legend. Do 14 lutego.",
+			"The WARSZAWA letters with a star, a maze of turquoise lights with the golden fish, the Golden Duck in her crown, a Wars i Sawa frame and a lit book of legends. Until 14 February."],
 	"wiecha_swieta": ["Święta w Pasażu Wiecha",
 			"Spadające gwiazdy na każdej latarni, piernikowy ludzik, przez którego się przechodzi, neonowa choinka i bombki, w których można usiąść. Do Trzech Króli.",
 			"Shooting stars on every lamp mast, a gingerbread man you walk through, a neon fir and baubles you can sit in. Until Epiphany."],
@@ -1822,6 +1843,9 @@ const INFO := {
 	"ncs": ["Narodowe Centrum Sportu",
 			"Dawny pawilon Stadionu Dziesięciolecia, dziś biura operatora.",
 			"The former Stadion Dziesięciolecia pavilion, now stadium offices."],
+	"padel_blonia": ["PALETY PADEL",
+			"Biała hala z niebieskimi kortami na Błoniach pod Stadionem.",
+			"A white padel hall with blue courts on the Błonia by the stadium."],
 	"wschodnia_podm": ["Warszawa Wschodnia (podmiejski)",
 			"Hala od ulicy Lubelskiej pod fałdowanym żelbetowym dachem.",
 			"The Lubelska suburban hall under its folded concrete roof."],
@@ -1864,6 +1888,9 @@ const INFO := {
 	"pawilon_tanca": ["Pawilon Tańca",
 			"Biały pawilon nad bulwarem z napisem MUZEUM na dachu i cienkoliniowymi muralami; przy nim Palomka z białymi krzesłami.",
 			"A white pavilion above the boulevard with MUZEUM on its roof and fine-line murals; Palomka's white chairs beside it."],
+	"bella_italia": ["Bella Wiślana",
+			"Długi, ciemny pawilon z szklanym frontem nad Wisłą i piaszczysty taras pod białymi parasolami; w piątek wieczorem nie ma wolnego stolika.",
+			"A long dark pavilion with a glass front above the Vistula and a sand terrace under white parasols; on a Friday evening there is not a free table."],
 	"zachodni_brzezek": ["Zachodni Brzeżek",
 			"Bar z wielkim tarasem przy Wioślarskiej: szary beton, białe litery, palmy w beczkach i lampiony nad Wisłą.",
 			"A bar with a big terrace on Wioślarska: grey concrete, white letters, palms in barrels and bulbs above the Vistula."],
@@ -2007,6 +2034,7 @@ const PARTS: Array[String] = [
 	"srodmiescie",
 	"ujazdow",
 	"wiecha_swieta",
+	"old_town_xmas",
 	"wola",
 	"wola_offices",
 	"works",
@@ -2384,6 +2412,9 @@ func _find_sites() -> void:
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
+	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
+	_run(&"_find_rynek_swieta", [])
+	_run(&"_find_zamkowy_swieta", [])
 	_run(&"_find_arkadia", [])
 	_run(&"_find_forest", [])
 	_run(&"_find_prosta32", [])
@@ -2506,9 +2537,12 @@ func _find_sites() -> void:
 	_run(&"_find_bulwary_pool", [])
 	# Schodki nad Wisłą (2026-11-19, spec docs/landmarks/specs/schodki_wisla.md): the seating steps' band.
 	_run(&"_find_schodki_wisla", [])
+	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
+	_run(&"_find_punkt_widokowy", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
 	_run(&"_find_pawilon_tanca", [])
 	_run(&"_find_zachodni_brzezek", [])
+	_run(&"_find_bella_italia", [])
 	_run(&"_find_bbc_barges", [])
 	_run(&"_find_plyta_desantu", [])
 	_run(&"_find_srodmiescie", [])
@@ -2661,6 +2695,7 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
 	_run(&"_find_teresy", [])
@@ -2905,6 +2940,7 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_frascati", [])
+	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3078,6 +3114,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
+			"rynek_swieta":
+				_run(&"_build_rynek_swieta", [s])
+			"zamkowy_swieta":
+				_run(&"_build_zamkowy_swieta", [s])
 			"zamkowy":
 				_run(&"_build_zamkowy", [s])
 			"prymasowski":
@@ -3708,8 +3748,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"wizytki":
 				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
-				_mark_zone(s)  # the nave stays LoD2's, in its skin; the front is ours
-				_run(&"_build_karmelici", [s])
+				_run(&"_build_karmelici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"branickich":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
 				_run(&"_build_branickich", [s])
@@ -3999,6 +4038,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wschodnia_podm", [s])
 			"ncs":
 				_run(&"_build_ncs", [s])
+			"padel_blonia":
+				_run(&"_build_padel_blonia", [s])
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":
@@ -4033,10 +4074,15 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"schodki_wisla":
 				_id = 0  # ground-level steps: no card, not on the picking grid
 				_run(&"_build_schodki_wisla", [s])
+			"punkt_widokowy":
+				_id = 0  # a ground-level plaza: no card, not on the picking grid
+				_run(&"_build_punkt_widokowy", [s])
 			"pawilon_tanca":
 				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":
 				_run(&"_build_zachodni_brzezek", [s])
+			"bella_italia":
+				_run(&"_build_bella_italia", [s])
 			"plyta_desantu":
 				_run(&"_build_plyta_desantu", [s])
 			"barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas":
@@ -4057,6 +4103,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wk_blocks_a", [s])
 			"wk_blocks_b":
 				_run(&"_build_wk_blocks_b", [s])
+			"wk_back_a", "wk_back_b", "wk_back_c", "wk_back_d", "wk_back_e":
+				_run(&"_build_wk_back", [s])
 
 
 			"teresy":

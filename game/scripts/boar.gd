@@ -46,6 +46,10 @@ static var _mat: ShaderMaterial
 
 ## One material for every part: the vertex colour as albedo plus a quarter of it as emission, so
 ## the shadow side never goes black against a bright sky.
+const HAT_RED := Color("#c8202a")
+const HAT_FUR := Color("#f4f1ea")
+
+
 static func material() -> Material:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
@@ -140,7 +144,8 @@ static func _bristles(st: SurfaceTool, from: Vector3, to: Vector3, n: int, w: fl
 
 ## piglet: a warchlak, the striped baby (build it as is and scale the root ~0.45): light coat with
 ## cream stripes, no tusks, a small crest.
-static func build(wings := Wings.NONE, piglet := false) -> Dictionary:
+## `hat`: a Santa hat on the head (the Christmas boar reel, F 2026-12-11; +1 draw call).
+static func build(wings := Wings.NONE, piglet := false, hat := false) -> Dictionary:
 	var coat := PIG_COAT if piglet else COAT
 	var coat_dark := PIG_COAT.darkened(0.15) if piglet else COAT_DARK
 	var root := Node3D.new()
@@ -200,6 +205,21 @@ static func build(wings := Wings.NONE, piglet := false) -> Dictionary:
 			_box(st, b * Vector3(0, 0.08, 0.032), Vector3(0.07, 0.09, 0.01), EAR_IN, b)
 		, "ear")
 		ears.append(ear)
+	if hat:
+		var k := 0.66 if piglet else 0.86
+		_part(head, Vector3(0, 0.3 * k + 0.02, 0.14), func(st: SurfaceTool) -> void:
+			# A fur brim, a red cone leaning back, its floppy tip bent to the side, a white pompom.
+			_box(st, Vector3(0, 0.0, 0), Vector3(0.56, 0.11, 0.46) * k, HAT_FUR)
+			var lean := Basis(Vector3.BACK, 0.35) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.15)
+			var cone := 0.42 * k
+			var mid := Vector3(0, 0.05 * k, 0) + lean * Vector3(0, 0, cone * 0.5)
+			_taper(st, mid, Vector2(0.46, 0.38) * k, Vector2(0.16, 0.14) * k, cone, HAT_RED, lean)
+			var top := Vector3(0, 0.05 * k, 0) + lean * Vector3(0, 0, cone)
+			var flop := Basis(Vector3.BACK, 1.2) * lean
+			_taper(st, top + flop * Vector3(0, 0, 0.09 * k), Vector2(0.16, 0.14) * k, Vector2(0.07, 0.07) * k, 0.18 * k, HAT_RED.darkened(0.08), flop)
+			var tip := top + flop * Vector3(0, 0, 0.2 * k)
+			_box(st, tip, Vector3(0.14, 0.14, 0.14) * k, HAT_FUR)
+		, "hat")
 	var legs: Array[Node3D] = []
 	for i in 4:
 		var front := i < 2
