@@ -23,6 +23,17 @@ uniform float sway = 1.0;
 uniform vec3 tint = vec3(1.0);
 // Rotor wash from a low helicopter: x, z of the rotor and a strength (0 = none).
 uniform vec3 wash = vec3(0.0);
+// Christmas 2026 (F 12 Dec, the city's photos): every tree along Krakowskie Przedmieście wrapped
+// in warm fairy lights, crowns and trunks, Plac Zamkowy to Świętokrzyska. The street's middle as
+// a polyline (centrum.json roads "Krakowskie Przedmieście", binned every 90 m) and how far out
+// its trees stand; `fairy_lights` 0 turns it off (the seasons switch, S0).
+const int KP_N = 11;
+const vec2 KP_LINE[11] = vec2[](vec2(-712.0, -1420.0), vec2(-703.7, -1302.9), vec2(-681.1, -1213.2),
+		vec2(-663.8, -1091.0), vec2(-646.4, -1031.2), vec2(-604.1, -932.6), vec2(-567.2, -842.0),
+		vec2(-530.2, -751.8), vec2(-487.8, -643.2), vec2(-459.3, -568.6), vec2(-436.8, -493.3));
+const float KP_REACH = 22.0;
+uniform float fairy_lights = 1.0;
+varying float fairy;
 varying vec3 world_pos;
 // Height of the vertex above the tree's (or parked car's) foot, for the lamp light.
 varying float lift_h;
@@ -142,6 +153,19 @@ vec3 autumn(vec3 c) {
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lift_h = VERTEX.y;
+	fairy = 0.0;
+	if (fairy_lights > 0.0) {
+		float dmin = 1e6;
+		for (int i = 0; i < KP_N - 1; i++) {
+			vec2 a = KP_LINE[i];
+			vec2 ab = KP_LINE[i + 1] - a;
+			float t = clamp(dot(world_pos.xz - a, ab) / dot(ab, ab), 0.0, 1.0);
+			dmin = min(dmin, length(world_pos.xz - a - ab * t));
+		}
+		// crowns (sway > 0) and trunks (a bark tint) only, never the parked cars (sway 0, tint 1)
+		float tree = max(step(0.001, sway), step(0.001, distance(tint, vec3(1.0))));
+		fairy = fairy_lights * tree * (1.0 - smoothstep(KP_REACH - 3.0, KP_REACH, dmin));
+	}
 	paint = COLOR.rgb * tint;
 	leaves = 1.0;
 	bark = 0.0;
@@ -240,6 +264,16 @@ void fragment() {
 	SPECULAR = 0.15;
 	if (lights_on > 0.001) {
 		EMISSION = col * lamp_light(world_pos.xz) * (1.0 - smoothstep(1.5, 8.5, lift_h)) * 2.0 * lights_on;
+	}
+	if (fairy > 0.001) {
+		// the fairy lights: one warm bulb in about every seventh 0.2 m cell, twinkling slowly,
+		// faint by day, bright at dusk and night
+		vec3 fc = floor(world_pos / 0.2);
+		float fh = hash12(fc.xz + fc.y * vec2(5.3, 9.1));
+		float bulb = step(0.86, fh) * (0.65 + 0.35 * sin(TIME * 2.3 + fh * 40.0));
+		vec3 warm = vec3(1.0, 0.72, 0.38);
+		ALBEDO = mix(ALBEDO, warm, bulb * fairy * 0.35);
+		EMISSION += warm * bulb * fairy * mix(0.12, 3.0, lights_on);
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);

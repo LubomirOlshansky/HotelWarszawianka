@@ -777,6 +777,14 @@ void fragment() {
 		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
+		// F 12 Dec: people's trodden paths across the snowy squares and footways: the noise's
+		// mid-level lines wander like desire paths; on them the snow is pressed to grey slush
+		// with footprints, the white kept between.
+		float s_p1 = 1.0 - smoothstep(0.018, 0.05, abs(value_noise(wp * 0.11 + 7.7) - 0.5));
+		float s_p2 = 1.0 - smoothstep(0.012, 0.035, abs(value_noise(wp * 0.23 + 2.9) - 0.5));
+		float s_prints = step(0.55, hash12(floor(wp * 3.2)));
+		float s_trod = s_walk * max(s_p1, s_p2 * 0.8) * mix(0.75, 1.0, s_prints);
+		s_on *= 1.0 - s_trod * 0.85;
 		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);
 		// bare ground under snow is grey slush, not its dry colour (art review: tan read as sand)
 		vec3 s_slush = mix(vec3(0.62, 0.65, 0.69), vec3(0.29, 0.31, 0.33), s_road);

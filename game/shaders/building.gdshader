@@ -456,6 +456,7 @@ const int M_GLASS = 12;
 const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
+const int M_ICE = 16;
 
 // The towers' own skins (landmarks.gd TOWERS, the landmarks loop): M_SKIN's fraction picks the
 // pattern (style / 16), the vertex colour is the glass. Each reads as its tower from the
@@ -1180,6 +1181,28 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	} else if (mode == M_PANE) {
 		// One pane of a modelled block: param packs its night (class, rank, colour), so it is lit whole.
 		return typed_pane(col, param, glow);
+	} else if (mode == M_ICE) {
+		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
+		// mirrored in it, the skates' scratches as long pale streaks that wander round, a darker
+		// wet sheen between; the snow never settles on it (fragment), the lamps glint at night.
+		if (wall) {
+			return col;
+		}
+		float ang = value_noise(wp.xz * 0.08) * 6.2832;
+		vec2 dir = vec2(cos(ang), sin(ang));
+		vec2 q = vec2(dot(wp.xz, dir), dot(wp.xz, vec2(-dir.y, dir.x)));
+		float scratch = smoothstep(0.62, 0.9, value_noise(vec2(q.x * 0.35, q.y * 9.0)));
+		float wet = value_noise(wp.xz * 0.6 + 4.2);
+		vec3 sky = srgb_to_linear(sky_colour);
+		vec3 ice = mix(col * vec3(0.86, 0.92, 1.0), sky * 1.2, 0.38 + 0.2 * wet);
+		ice = mix(ice, vec3(0.95, 0.97, 1.0), scratch * 0.55);
+		// at night the rink's floodlights throw slow coloured pools on it (F 12 Dec photo:
+		// violet, blue, green, pink)
+		float hue = value_noise(wp.xz * 0.09 + 3.0);
+		vec3 tint = 0.5 + 0.5 * cos(6.2832 * (hue * 1.6 + vec3(0.0, 0.33, 0.67)));
+		float pool = smoothstep(0.45, 0.75, value_noise(wp.xz * 0.15 + vec2(TIME * 0.03, 0.0)));
+		glow = ice * 0.18 * lights_on + tint * pool * 0.9 * lights_on;
+		return ice;
 	} else if (mode == M_GLASS) {
 		return wall ? glass_wall(col, uv.x, uv.y, top, 1.5, 4.0, 0.34, glow) : col;
 	} else if (mode == M_GOTHIC) {
@@ -1411,10 +1434,12 @@ void fragment() {
 	float s_patch = value_noise(world_pos.xz * 0.22) * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
 	float s_on = step(0.001, snow_cover) * s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
 	s_on *= 1.0 - 0.7 * step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);  // a spruce keeps its green under a dusting (teal copper roofs do not)
+	s_on *= float(mode != M_ICE);  // a rink is swept and flooded, never white
 	col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.1;
+	float is_ice = float(mode == M_ICE);
+	ROUGHNESS = mix(0.95, 0.12, is_ice);
+	SPECULAR = mix(0.1, 0.75, is_ice);
 	if (mode == M_GOLD) {
 		ROUGHNESS = 0.35;
 		METALLIC = 0.55;
