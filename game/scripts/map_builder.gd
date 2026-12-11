@@ -3156,18 +3156,26 @@ var _cut = RailCut.new()
 var _yard = RailYard.new()
 
 
-## A footway's lift over the ground (an island platform OSM maps as a footway: RailYard.HEIGHT),
-## by its ends (RailYard.key); pedestrians.gd asks.
+## A constant footway lift over the ground, for a platform ring or the library roof garden.
 func footway_lift(line: PackedVector2Array) -> float:
 	if line.size() < 2:
 		return 0.0
-	var lift := float(_yard.lifts.get(RailYard.key(line), 0.0))
-	if lift != 0.0:
-		return lift
+	if line[0].distance_to(line[-1]) < 1.0 and _yard.lifts.has(RailYard.key(line)):
+		return RailYard.HEIGHT
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
 		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
+
+
+## Open footways inferred as platforms may continue beyond the retained slab.
+func is_island_footway(line: PackedVector2Array) -> bool:
+	return line.size() >= 2 and line[0].distance_to(line[-1]) >= 1.0 and _yard.lifts.has(RailYard.key(line))
+
+
+## The lift at a walker's position on an inferred platform footway.
+func island_footway_lift(p: Vector2) -> float:
+	return _yard.island_lift(p)
 
 
 ## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
@@ -4003,8 +4011,7 @@ func _build_yard_platforms(st) -> void:
 		var nms := PackedVector2Array()
 		var ys := PackedFloat32Array()
 		for k in n:
-			var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
-			var nm := Vector2(-d.y, d.x)
+			var nm := RailYard._normal(pts, k)
 			nms.append(nm)
 			left.append(pts[k] + nm * hl[k])
 			right.append(pts[k] - nm * hr[k])

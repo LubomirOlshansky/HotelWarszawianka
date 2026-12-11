@@ -781,8 +781,7 @@ func final_target() -> Vector3:
 func flash() -> void:
 	if state != State.PROMPT:
 		return
-	# The chip can stay up a moment after the player got busy (a friend walking up, a rescue):
-	# no race on top of another activity.
+	# The slot can be taken before the next prompt tick.
 	if not bool(free_now.call()):
 		return
 	car.flash_lights()
@@ -1103,11 +1102,11 @@ func _idle_tick(dt: float) -> void:
 		State.PROMPT:
 			if not _can_challenge(rival):
 				_lost_sight += dt
-				if _lost_sight > 1.2:
-					state = State.CRUISE
-					hud.hide_challenge()
 			else:
 				_lost_sight = 0.0
+			if _prompt_blocked() or _lost_sight > 1.2:
+				state = State.CRUISE
+				hud.hide_challenge()
 			_out_tick(dt)
 			if state == State.PROMPT:
 				_look_for_start(dt)
@@ -1151,12 +1150,15 @@ func _run_tick(dt: float) -> void:
 					_plan_tick()
 
 
+## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
+func _prompt_blocked() -> bool:
+	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+			or (hud != null and hud.cards_up())
+
+
 func _look_for_challenge() -> void:
-	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)):
-		return  # ... nor while any other call waits its turn: a rival's challenge comes last (the one offer slot)
-	if hud != null and hud.cards_up():
-		return  # no prompt over a result or win card (2026-11-08)
+	if flying or guide_hold or _prompt_blocked():
+		return
 	if _rest_t > 0.0:
 		return  # The Six: a moment after a race's card
 	for i in _drivers.size():
@@ -1182,7 +1184,7 @@ func _look_for_challenge() -> void:
 ## The Six: within RACE_REACH m in any direction, at the car's height. The old ladder: close
 ## behind the rival (within 15 m, roughly in its lane), both moving.
 func _can_challenge(i: int) -> bool:
-	if flying or not bool(free_now.call()):
+	if flying:
 		return false
 	var d = _drivers[i]
 	var rel := Vector2(d.pos.x - car.global_position.x, d.pos.z - car.global_position.z)

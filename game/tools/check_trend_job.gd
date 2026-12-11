@@ -1435,7 +1435,7 @@ func _g_deska() -> void:
 	other._waited = -INF
 	_ok(not tj.fares_outranked(), "nothing waits: the fares may come")
 	var src := FileAccess.get_file_as_string("res://scripts/rivals.gd")
-	_ok(src.contains("bool(request_up.call()) or bool(outranked.call(-1)):"), "rivals.gd's challenge asks `outranked` (a waiting call goes first)")
+	_ok(src.contains("bool(request_up.call()) or bool(outranked.call(-1))"), "rivals.gd's challenge asks `outranked` (a waiting call goes first)")
 	hud.calls_ok = true
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings when the message director agrees")
 	_press(1)

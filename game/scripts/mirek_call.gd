@@ -7,8 +7,8 @@ extends "res://scripts/activity.gd"
 ## run ends at the forecourt, where the garage asks its own WJEŻDŻAM card. Turned down or rung out, the
 ## call is not made again (the missed one waits in the phone's inbox; the spanner on both maps stays).
 ## It replaces the garage's first-earnings toast (`garage.call_tells`).
-## Kept: wallet `keep.mirek_called` (set when the phone rings). Cost: idle, the kit's twice-a-second
-## clock; on the drive one beacon and the status line.
+## Kept: wallet `keep.mirek_called` after an answer or discovery, and an absolute expiry for a
+## missed call so the phone can restore it on launch.
 
 const Garage := preload("res://scripts/garage.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -18,18 +18,21 @@ const Lang := preload("res://scripts/lang.gd")
 const THERE := Garage.RING
 ## Already this close to the forecourt when the call is due: no call (the player found it).
 const NEAR := 150.0
+const MISSED_UNTIL := "mirek_missed_until"
 
-## The garage (main.gd `_build_garage` joins this call beside it): its words and whether its card is open.
-var garage: Node
+## The garage (main.gd `_build_garage` joins this call beside it) reports its forecourt opening.
+var garage: Garage
 var _wc := {}
 
 
-func _init(g: Node = null) -> void:
+func _init(g: Garage = null) -> void:
 	garage = g
 
 
 func install(ctx: GameCtx) -> bool:
 	if ctx.wallet == null or bool(ctx.wallet.keep.get("mirek_called", false)):
+		return false
+	if ctx.wallet.keep.has(MISSED_UNTIL) and float(ctx.wallet.keep[MISSED_UNTIL]) <= _wall_time():
 		return false
 	super(ctx)
 	name = "MirekCall"
@@ -44,20 +47,17 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	log_on = bool(ctx.flags.garage_log) if "garage_log" in ctx.flags else false
 	autopilot = ctx.flags.autopilot
-	if garage != null and "call_tells" in garage:
+	if garage != null:
 		garage.call_tells = true  # the call says where, not the first-earnings toast
+		garage.opened.connect(_garage_opened)
 	return true
 
 
-## Due: never called on this save, something earned, the garage card not open and the car not already
-## by the forecourt.
+## Due: the introduction is still pending, something was earned and the car is away from the forecourt.
 func due() -> bool:
-	if wallet == null or bool(wallet.keep.get("mirek_called", false)):
+	if wallet == null or bool(wallet.keep.get("mirek_called", false)) or wallet.keep.has(MISSED_UNTIL):
 		return false
 	if not Garage.open_rule(wallet.jobs, int(wallet.zl), wallet.paints):
-		return false
-	if garage != null and garage.has_method("is_open") and bool(garage.is_open()):
-		wallet.keep_set("mirek_called", true)  # found the garage by themselves: no call needed
 		return false
 	if vehicle.is_valid():
 		var p: Vector3 = vehicle.call()[0]
@@ -69,6 +69,29 @@ func due() -> bool:
 func _idle_tick(dt: float) -> void:
 	if due():
 		super(dt)
+
+
+## The garage pauses the tree on open, so record the visit in the signal handler.
+func _garage_opened() -> void:
+	if garage.mode == "garage" and idle() and not wallet.keep.has(MISSED_UNTIL):
+		_settle_call()
+
+
+## Close out the introduction after an answer, refusal or visit.
+func _settle_call() -> void:
+	if wallet != null and not bool(wallet.keep.get("mirek_called", false)):
+		wallet.keep_unset(MISSED_UNTIL)
+		wallet.keep_set("mirek_called", true)
+
+
+func _wall_time() -> float:
+	return Time.get_unix_time_from_system()
+
+
+## The fresh director restores only the time left on the original missed call.
+func missed_call_age() -> float:
+	var left := float(wallet.keep.get(MISSED_UNTIL, 0.0)) - _wall_time()
+	return maxf(0.0, OfferSlot.INBOX_LIFE - left) if left > 0.0 else -1.0
 
 
 # --- the words -----------------------------------------------------------------------------------
@@ -85,12 +108,20 @@ func _call_card() -> Dictionary:
 	return {"who": "Mirek", "about": _w("call"), "face": "mirek"}
 
 
-## The phone rang: the call is made, whatever the answer (F: Mirek calls once).
+## The phone announced the garage, so its first-earnings toast can stay quiet.
 func _show_ring() -> void:
 	super()
-	if wallet != null:
-		wallet.keep_set("mirek_called", true)
+	if wallet != null and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep_set("garage_told", true)
+
+
+## Keep a missed call until the inbox's deadline. A player who answered or declined is done.
+func _call_said(choice: String) -> void:
+	if choice == "rang_out" and wallet != null:
+		wallet.keep_set(MISSED_UNTIL, _wall_time() + OfferSlot.INBOX_LIFE)
+	else:
+		_settle_call()
+	super(choice)
 
 
 ## ODBIERZ is the yes: the drive starts at once, no offer card to answer again.

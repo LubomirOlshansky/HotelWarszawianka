@@ -344,7 +344,7 @@ func _queue_owed(id: String) -> bool:
 	owed = id
 	_owed_in = OWED_CALL
 	_owed_left = OWED_MAX
-	wallet.set_owed_chapter(StoryArc.number(id))
+	wallet.set_owed_chapter(id)
 	_log("%s: chapter %d's friend phones first" % [id, StoryArc.number(id)])
 	return true
 
@@ -385,8 +385,8 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		return
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if _seen < 0 and wallet.intro.has(Wallet.OWED_CHAPTER_KEY):
-		if nxt != "" and int(wallet.intro[Wallet.OWED_CHAPTER_KEY]) == StoryArc.number(nxt):
+	if _seen < 0 and wallet.intro.has(Wallet.OWED_CHAPTER_ID_KEY):
+		if nxt != "" and wallet.intro[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
 			_queue_owed(nxt)
 		if owed == "":
 			_clear_owed()

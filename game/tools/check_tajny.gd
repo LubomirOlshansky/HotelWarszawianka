@@ -602,7 +602,7 @@ func _owed() -> void:
 	old.free()
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
-	_expect(main_src.contains("(_teleport_refusal().is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
+	_expect(main_src.contains("(_teleport_refusal(true).is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
 
 
 ## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a

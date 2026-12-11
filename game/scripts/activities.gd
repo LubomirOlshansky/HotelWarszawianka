@@ -62,6 +62,8 @@ signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
+## A hold shared by automatic offers, including activities with their own world tests.
+var _automatic_hold: Callable
 ## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
 var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
@@ -94,6 +96,15 @@ var _last: Activity = null
 var _holds := {}
 
 
+func _init(automatic_hold := Callable()) -> void:
+	_automatic_hold = automatic_hold
+
+
+## A taken food order holds offers until its tracked route is reached or expires.
+func automatic_offers_held() -> bool:
+	return _automatic_hold.is_valid() and bool(_automatic_hold.call())
+
+
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
 ## test for everything outside the kit, when `world_free` does not fit it (the EV tow starts from
 ## the air, which `world_free` refuses).
@@ -118,6 +129,9 @@ func add(a: Activity, world := Callable()) -> void:
 	a.story_mark = _story_mark
 	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)
+	var missed_age := a.missed_call_age()
+	if missed_age >= 0.0:
+		_answered(a, "rang_out", missed_age)
 
 
 ## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
@@ -193,7 +207,7 @@ func busy_tag() -> String:
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
 ## Janusz z Paszatem rolling up for the first race).
 func may_start(a: Activity) -> bool:
-	if _blocking_activity(a) != null:
+	if automatic_offers_held() or slot_blocker(a) != null:
 		return false
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
@@ -202,7 +216,7 @@ func may_start(a: Activity) -> bool:
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 func start_blocker(a: Activity) -> String:
-	var blocker := _blocking_activity(a)
+	var blocker := slot_blocker(a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
@@ -213,13 +227,13 @@ func start_blocker(a: Activity) -> String:
 	return "" if world.call() else "world gate"
 
 
-## The active run or roadside offer that holds other starts.
-func _blocking_activity(a: Activity) -> Activity:
+## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
+func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
 	var on := current()
 	if on != null and on != a:
 		return on
 	for o in list:
-		if o != a and (o.holds_road() or _rings_in_slot(o)):
+		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 
@@ -495,11 +509,11 @@ func _put_off() -> void:
 
 ## A call was answered (`choice`: "taken", "declined", "rang_out"): one that rang out goes to the phone's
 ## inbox (offer_slot.gd), one taken leaves it.
-func _answered(a: Activity, choice: String) -> void:
+func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()))
+				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()), missed_age)
 	else:
 		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
 

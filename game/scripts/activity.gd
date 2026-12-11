@@ -1043,6 +1043,11 @@ func ring_again(_story: String) -> bool:
 	return ring()
 
 
+## On joining the director, seconds since a saved missed call rang out, or -1 with none to restore.
+func missed_call_age() -> float:
+	return -1.0
+
+
 ## The questline's id `_invite` names, or "".
 ## The questline this activity's call or offer invites to now ("" for a plain job): for the stats.
 func invite_id() -> String:
