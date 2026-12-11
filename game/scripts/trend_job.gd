@@ -446,6 +446,42 @@ func hold_padel(on: bool) -> void:
 
 ## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
 ## it (or with no save to read) the random callers ring.
+## The roadside fares (and the Mlask van's offer) give way now: a call of a kind before a request
+## waits its turn (the director's `outranked`, asked for the fares' own kind, not the DESKA call's).
+func fares_outranked() -> bool:
+	return bool(outranked.call(int(OfferSlot.Kind.REQUEST)))
+
+
+## The player is far enough from the court for Kuba's call to ring (`offer_deski_call` refuses nearer).
+func _deski_far() -> bool:
+	return Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE) >= DESKI_NEAR
+
+
+## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
+func _deski_due(hour: float) -> bool:
+	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+			and _played >= _deski_at
+
+
+## The slot's kind (offer_slot.gd): idle with the padel chapter's DESKA call due, a story chapter's
+## call (it goes before a friend's); else the kit's (a ringing chapter call is STORY by its invite,
+## the fares are requests).
+func offer_kind() -> OfferSlot.Kind:
+	if _deski_waits():
+		return OfferSlot.Kind.STORY
+	return super()
+
+
+## While idle with the padel chapter's call due and able to ring, its chapter is the one it invites to,
+## so the director orders it among the chapters (chapter 2 before 3) before it rings.
+func invite_id() -> String:
+	return "padel" if _deski_waits() else super()
+
+
+func _deski_waits() -> bool:
+	return phase == Phase.IDLE and _padel_story() and life != null and _deski_due(float(life.hour_now())) and _deski_far()
+
+
 func _padel_story() -> bool:
 	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
@@ -595,7 +631,8 @@ func _look() -> void:
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var hour: float = life.hour_now()
 	_van_tick(hour, life.weekday_now())
-	if not van.is_empty() and _van_node.visible and p.distance_to(Vector2(van["ring"].x, van["ring"].z)) <= ML_OFFER_R \
+	var fares_wait := fares_outranked()
+	if not fares_wait and not van.is_empty() and _van_node.visible and p.distance_to(Vector2(van["ring"].x, van["ring"].z)) <= ML_OFFER_R \
 			and _played >= float(_cool.get(-3, 0.0)):
 		_cool[-3] = _played + ML_COOL
 		if offer_mlask():
@@ -603,6 +640,13 @@ func _look() -> void:
 	# The message director's call spacing and quiet time, and TD-3's variety (the director's `my_turn`).
 	var calls_ok: bool = not hold_calls(mission_on, _played, _call_rest, bool(call_waiting.call())) \
 			and _call_gate() and bool(my_turn.call())
+	# The one offer slot (Codex review 2026-12-10): Kuba's DESKA call that is due and held says so
+	# (`call_waits`, so a lower kind gives way to it), and the roadside fares give way to any call of a
+	# kind before a request's that waits (`outranked`).
+	if not calls_ok and _deski_due(hour) and _deski_far():
+		_waited = _session
+	if fares_wait:
+		return
 	if calls_ok and not dz_done and not dz_off and van_out(hour) and _played >= _dz_at:
 		_dz_at = _played + DZ_COOL
 		if offer_dzemini():
@@ -618,7 +662,7 @@ func _look() -> void:
 		_kawa_at = _played + CoffeeRun.COOL
 		if offer_kawa_call():
 			return
-	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
+	if calls_ok and _deski_due(hour):
 		_deski_at = _played + (DESKI_RETRY if _padel_story() and _padel_next() else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return

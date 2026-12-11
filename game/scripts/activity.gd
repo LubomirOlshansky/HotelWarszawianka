@@ -118,6 +118,11 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## Another activity's call of a kind that goes first (offer_slot.gd: story, friend, rescue, request,
+## rival) is due and waits (`call_waits`): an offer that comes by itself from the road (a rival's
+## challenge, the trend job's roadside fares) gives way to it (the director sets this: `outranked`).
+## Called with the offer's kind (an OfferSlot.Kind; -1: the activity's own `offer_kind`).
+var outranked: Callable = func(_kind: int) -> bool: return false
 ## The director's ears: this activity's run starts (`start`) and ends (`_end` from the run). It tells
 ## every other activity (`other_started`, `other_ended`), and the message director that a run ended
 ## (the quiet time). `on_ring`: its phone rang (`ring`), whoever asked: the director keeps who rang last.
