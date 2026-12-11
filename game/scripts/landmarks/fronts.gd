@@ -967,6 +967,8 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["win"] = [float(j["win"][0]), float(j["win"][1]), float(j["win"][2])]
 	if j.has("balc"):
 		look["balc"] = (j["balc"] as Array).map(func(v): return int(v))
+	if j.has("gate"):
+		look["gate"] = [float(j["gate"][0]), float(j["gate"][1])]
 	if j.has("roof_shape"):
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):
