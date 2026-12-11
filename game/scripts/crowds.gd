@@ -90,8 +90,9 @@ const POLICE_GAP := 45.0
 const FOOT_REACH := 40.0
 ## The steps' crowd at its peak (F, 2026-11-19: the whole 195 m band, was 80 on a shore-distance fan).
 const STEPS_MAX := 180
-## Punkt widokowy's seat flights (2026-12-11, F: people sitting on the stairs) share the band's sitters.
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k"]
+## Punkt widokowy's seat flights and the Patton quay steps (2026-12-11, F: people sitting on the stairs)
+## share the band's sitters.
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -120,7 +121,7 @@ const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
 ## (landmarks river.gd `bulwar_bar_plans`: the seats the Phase C builders lay). The most each site
 ## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 258.
 ## `barge` ones are busier on a Friday and Saturday night. The sums go to check_crowds.gd.
-const BAR_MAX := {"palomka": 28, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
+const BAR_MAX := {"palomka": 28, "boskajola": 24, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
 		"barka_kalmar": 26, "barka_barkas": 22, "plyta_0": 12, "plyta_1": 8, "plyta_2": 8}
 const BAR_BARGES := ["barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas"]
 ## The staff's shirts (a black apron and a white shirt) and what they carry nothing of.
@@ -161,7 +162,7 @@ const DECKS := {
 	# The University Library's lookout (F, 2026-11-20): people at the railing of the steel drum on
 	# the round corner at Lipowa, landmarks.gd `_buw_rotunda` (18.3 m: the 15 m deck and the floor's
 	# 3.3 m over it); the roof garden's hours, 8-20 (*guess*).
-	"buw_lookout": {"at": Vector2(156.73, -945.31), "max": 8, "open": 8.0, "close": 20.0,
+	"buw_lookout": {"at": Vector2(156.73, -945.31), "max": 12, "open": 8.0, "close": 20.0,
 			"half": 1.9, "axis": Vector2(0.207, -0.978), "up": 18.35, "gap": 0.95},
 }
 const ROOF_MAX := 16
@@ -529,6 +530,13 @@ const COATS := ["#1f1f22", "#1c2230", "#2b2c2f", "#3a3b3f", "#c9a23a", "#e8e4d8"
 const ZAKWAS_TAG := "zag_rozen"
 const ZAKWAS_ID := "trend_zakwas"
 const ZAKWAS_MAX := 18
+## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; powisle3.gd
+## `_wk_a_lodziarnia`): a trend-style queue along the block's front from its hatch (shared.gd
+## WK_LODY_GATE), under the awning (WK_LODY_OUT_M out from the wall). Open 11:00-22:00; a summer evening
+## is its busiest (WK_LODY_MAX at 17-21), a winter one 2 and nobody in the rain.
+const WK_LODY_ID := "wk_syrenka"
+const WK_LODY_MAX := 10
+const WK_LODY_OUT_M := 1.0
 ## KRINGULA PIZZA (F's list of ideas #6, 2026-11-02; a parody of the Neapolitan pizzeria Warsaw
 ## queues for): the hype shop, open 12:00-23:00, never under 24 in the line, 40 at the Friday and
 ## Saturday dinner hours and on a Sunday afternoon; tag "kringula" (ecstatic fans, placeholder copy,
@@ -1051,6 +1059,18 @@ static func milk_queue(hour: float, weekday: int) -> Array:
 	return [10, "kolejka"]
 
 
+## SYRENKA's line now: [people, "lody"]. 11:00-22:00; summer (May-Sep) afternoons 6, 17:00-21:00 the full
+## WK_LODY_MAX, a weekend afternoon too; October-April 2; nobody in the rain.
+static func lody_queue(hour: float, weekday: int, month: int, rain: bool) -> Array:
+	if rain or hour < 11.0 or hour >= 22.0:
+		return [0, ""]
+	if month < 5 or month > 9:
+		return [2, "lody"]
+	if (hour >= 17.0 and hour < 21.0) or (weekday >= 6 and hour >= 13.0):
+		return [WK_LODY_MAX, "lody"]
+	return [6, "lody"]
+
+
 ## ZAKWAS I ROŻEN's line now: [people, "zakwas"]. 12:00-24:00; see ZAKWAS_MAX.
 static func zakwas_queue(hour: float, weekday: int) -> Array:
 	if hour < 12.0:
@@ -1306,6 +1326,9 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 				"at": Notebook.project(data.get("origin", [52.234, 21.024]), float(ll[0]), float(ll[1]))})
 	# The drop's queue at Vipkac's front (vipkac_drop.gd holds it while its run is on).
 	_add_site({"id": Vipkac.QUEUE_ID, "kind": "trend", "max": Vipkac.QUEUE_N, "tag": "", "at": Vipkac.queue_at()})
+	_add_site({"id": WK_LODY_ID, "kind": "trend", "max": WK_LODY_MAX, "tag": "", "at": Landmarks.WK_LODY_GATE,
+			"gate": Landmarks.WK_LODY_GATE, "along": -Landmarks.WK_LODY_ALONG, "out": Landmarks.WK_LODY_OUT,
+			"out_m": WK_LODY_OUT_M, "start": 1.6})
 	var zak: Dictionary = Zaglebie.shop(ZAKWAS_TAG)
 	if not zak.is_empty():
 		var zl: Array = zak["ll"]
@@ -1965,9 +1988,11 @@ func _place_gate(s: Dictionary) -> void:
 	var out := Vector2(-along.y, along.x)
 	if out.dot(Vector2(0.327, 0.945)) < 0.0 and str(s["id"]) == "smola":
 		out = -out
+	if s.has("out"):
+		out = s["out"]  # a gate that says which way is the street (SYRENKA: the along runs the other way)
 	var line := PackedVector2Array()
 	for k in int(s["max"]) * 2 + 2:
-		line.append(gate + out * SMOLA_OUT + along * (2.2 + k * QUEUE_GAP))
+		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * QUEUE_GAP))
 	s["door"] = gate + out * 0.6
 	s["out"] = out
 	s["line"] = line
@@ -2033,7 +2058,9 @@ func _place_steps(s: Dictionary) -> void:
 			var slot := {"p": st[0], "pose": SIT, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
 			if not stair.is_empty():
 				slot["y"] = lerpf(float(stair["ha"]), float(stair["hb"]), float(st[2]) / float(n))
-			var gid := int(st[3]) + (0 if first else 100000)
+			# Each band its own id range: two bands' groups shared ids (the props and the mandat's target took
+			# them as one group) once more than two bands sat people.
+			var gid := int(st[3]) + 100000 * STEPS_KEYS.find(key)
 			slot["gid"] = gid
 			slot["row"] = int(st[2])
 			if not by_group.has(gid):
@@ -2989,6 +3016,8 @@ func tick(step: float) -> void:
 					q = coffee_queue(hour, weekday)
 				elif s["id"] == PIURE_ID:
 					q = piure_queue(hour, weekday)
+				elif s["id"] == WK_LODY_ID:
+					q = lody_queue(hour, weekday, month, rain)
 				elif s["id"] == ZAKWAS_ID:
 					q = zakwas_queue(hour, weekday)
 				elif s["id"] == DZEMINI_ID:
