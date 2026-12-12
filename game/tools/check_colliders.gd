@@ -29,7 +29,7 @@ extends SceneTree
 ## the overhangs (O) are counted only.
 ##
 ## Prints the counts per class and kind and `check_colliders: OK (...)` (exit 0), or the findings
-## and exit 1. Default: the SECTORS (check_solids.gd's six and six more), about 1.5 min; --all
+## and exit 1. Default: the SECTORS (check_solids.gd's six and eight more), about 1.5 min; --all
 ## every sector and the `same` sites too (~11 min in the cloud).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --sectors=i,j;i,j
 ##       --verbose --review=DIR --prebuilt]
@@ -44,9 +44,11 @@ const Solidity := preload("res://scripts/solidity.gd")
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
 ## Centralna's cutting and the tram stops on Aleje (-3,0), Praga by Most Śląsko-Dąbrowski (0,-2).
-## The extra sectors cover the local sweeps at WKD Ochota and Resort.
+## The extra sectors cover the local landmark sweeps.
 const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
 const RESORT_SECTOR := Vector2i(-3, -3)
+const VARSO_SECTOR := Vector2i(-4, 1)
+const PATTON_SECTOR := Vector2i(0, -3)
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
 ## through it), so the collider is whole where the footway meets the base.
@@ -56,7 +58,7 @@ const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
 const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the deck
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
 		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
-		WKD_OCHOTA_SECTOR, RESORT_SECTOR]
+		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR]
 ## A drawing under this is no drawing for a hard class (m; PT-47's planter kerbs drew 0.2 m).
 const R2_LOW := 0.3
 ## R2: no collider more than this outside its drawing in plan (m).
@@ -236,7 +238,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
 func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key != WKD_OCHOTA_SECTOR and key != RESORT_SECTOR and key != KRT_SECTOR:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR]:
 		return
 	_landmark_sweeps(_built, key, "runtime")
 	if not test_prebuilt:
@@ -251,7 +253,7 @@ func _check_landmark_sweeps(key: Vector2i) -> void:
 	saved.free()
 
 
-## The track and shop share a footprint at different heights. The pergola has open bays.
+## Probe the landmarks at car height on each approach, including the gaps between posts.
 func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 	if key == WKD_OCHOTA_SECTOR:
 		var axis := Railway.WKD_OCH_A
@@ -272,6 +274,23 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		for p: Vector2 in [KRT_DOOR, KRT_STONE]:
 			if not _landmark_hit(sector, p, KRT_ALONG * 4.0, y):
 				problems.append("%s Kruczkowskiego: no collision round the south-west house at %s" % [source, p])
+	elif key == PATTON_SECTOR:
+		# Cross the retaining face at car height from both the Bella deck and the lower steps.
+		var seam := Vector2(209.7, -1075.6)
+		var across := Vector2(0.74, 0.67)
+		for side: Vector2 in [seam - across, seam + across]:
+			var y: float = runtime.terrain_height(side.x, side.y) + 1.0
+			if not _landmark_hit(sector, seam, across, y):
+				problems.append("%s Patton: no collision at the Bella quay wall from %s" % [source, side])
+	elif key == VARSO_SECTOR:
+		var post := Vector2(-1561.2, 683.6)
+		var bay := Vector2(-1562.4, 683.0)
+		var across := Vector2(-1.0, 2.0).normalized()
+		var y: float = runtime.terrain_height(post.x, post.y) + 1.0
+		if not _landmark_hit(sector, post, across, y):
+			problems.append("%s Varso WKD: no collision at the canopy column" % source)
+		if _landmark_hit(sector, bay, across, y):
+			problems.append("%s Varso WKD: landmark blocks the open canopy bay" % source)
 	else:
 		var post := Vector2(-1144.04, -1082.64)
 		var along := Vector2(12.4, -6.2).normalized()
