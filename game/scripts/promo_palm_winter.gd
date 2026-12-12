@@ -12,11 +12,14 @@ const PALM := Vector2(-213.9, 238.5)
 const SNOW := Color("#eef3f8")
 const SNOW_SHADE := Color("#d3dde8")
 ## The skid starts this many seconds after the scene starts (--pw-skid=S moves it).
-var skid_t0 := 9.0
-var skid_dur := 3.2
+var skid_t0 := 11.0
+var skid_dur := 3.0
 var skid_freeze := -1.0
 
 var _eggs: Node
+var _life: Object
+var _t := 0.0
+var _dodge := {}
 var _trams: Object
 var _frame := 0
 var _cam: Camera3D
@@ -28,8 +31,9 @@ var _spray: CPUParticles3D
 var _lit_mat: StandardMaterial3D
 
 
-func setup(_flags: Object, trams: Object, _traffic: Object, eggs: Node) -> void:
+func setup(_flags: Object, trams: Object, _traffic: Object, eggs: Node, life: Object = null) -> void:
 	_eggs = eggs
+	_life = life
 	_trams = trams
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pw-skid="):
@@ -60,17 +64,16 @@ func at_px(sx: float, sy: float) -> Vector3:
 	return Vector3(q.x, ground(Vector2(q.x, q.z)).y, q.z)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_frame += 1
+	_t += dt
 	if _frame == 3:
 		_cam = get_viewport().get_camera_3d()
 		_gy = ground(PALM).y
 		_scene()
-	if _frame % 60 == 0 and _trams != null:
-		var tr = _trams.trams[1]
-		print("PWTRAM ", _frame, " ", tr.pos, " v=", tr.v, " posed=", tr.posed, " n=", tr.n_cars, " vis=", tr.cars[0].visible)
 	if _car != null:
-		_skid(float(_frame) / 60.0 if skid_freeze < 0.0 else skid_freeze)
+		_skid(_t if skid_freeze < 0.0 else skid_freeze)
+		_gang_dodge()
 
 
 # --- meshes --------------------------------------------------------------------------------
@@ -314,8 +317,7 @@ func _skid_car() -> void:
 	mi.mesh = m[0]
 	mi.material_override = mat
 	_car.add_child(mi)
-	_car_a = at_w(-194.3, 218.8)
-	_car_b = at_w(-219.7, 225.5)
+	_setup_path()
 	_spray = CPUParticles3D.new()
 	_spray.amount = 60
 	_spray.lifetime = 0.9
@@ -340,19 +342,72 @@ func _skid_car() -> void:
 ## swings round to ~70 degrees, the speed drains, a small rock when the kerb stops it.
 func _skid(t: float) -> void:
 	var u := clampf((t - skid_t0) / skid_dur, 0.0, 1.0)
-	var way := _car_b - _car_a
-	way.y = 0.0
-	var dist := way.length()
-	var dir := way / dist
 	var along := 1.0 - pow(1.0 - u, 2.2)
-	var pos := _car_a + dir * dist * along * 0.85
-	var side := Vector3(-dir.z, 0, dir.x)
-	pos += side * -2.6 * smoothstep(0.35, 0.95, u)
-	pos.y = ground(Vector2(pos.x, pos.z)).y
-	var slip := deg_to_rad(68.0) * (1.0 - exp(-5.0 * u)) * (1.0 + 0.1 * sin(u * 9.0))
-	var heading := atan2(-dir.x, -dir.z)
+	var near := lerpf(4.6, 1.9, smoothstep(0.25, 0.92, u))
+	var pos2 := _p0 + _tw * (_run * along) + _kn * near
+	if u > 0.9:
+		var w := u - 0.9
+		pos2 += _kn * 0.35 * maxf(sin(w * 40.0), 0.0) * exp(-30.0 * w)  # the kerb nudges it back
+	var pos := Vector3(pos2.x, ground(pos2).y, pos2.y)
+	var slip := deg_to_rad(72.0) * (1.0 - exp(-5.0 * u)) * (1.0 + 0.08 * sin(u * 9.0))
+	var heading := atan2(-_tw.x, -_tw.y)
 	_car.position = pos
 	_car.rotation = Vector3(0, heading + slip, 0)
-	if u > 0.8:
-		_car.rotation.z = 0.05 * exp(-6.0 * (u - 0.8)) * sin((u - 0.8) * 60.0)
-	_spray.emitting = u > 0.02 and u < 0.9
+	if u > 0.9:
+		_car.rotation.z = 0.06 * exp(-20.0 * (u - 0.9)) * sin((u - 0.9) * 90.0)
+	_spray.emitting = u > 0.02 and u < 0.93
+	_car_u = u
+
+
+## Where the car is on the road: it comes west along the island's south kerb and slides in at its
+## curved end (the bed outline, eggs.gd PALM_BEDS), the kerb's outward normal `_kn`.
+func _setup_path() -> void:
+	var k := Vector2(-223.4, 235.1)
+	_kn = Vector2(-0.35, -0.94)
+	_tw = Vector2(-0.94, 0.35)
+	_run = 18.0
+	_p0 = k - _tw * _run + _kn * 0.0
+	_car_a = Vector3(_p0.x, 0, _p0.y)
+
+
+var _kn := Vector2.ZERO
+var _tw := Vector2.ZERO
+var _run := 18.0
+var _p0 := Vector2.ZERO
+var _car_u := 0.0
+var _gang_base := {}
+
+
+## The scoot gang brakes and swerves away while the car slides by.
+func _gang_dodge() -> void:
+	if _life == null:
+		for n in get_parent().get_children():
+			var sc: Script = n.get_script()
+			if sc != null and sc.resource_path.ends_with("city_life.gd"):
+				_life = n
+		if _life == null:
+			return
+	var here := Vector2(_car.position.x, _car.position.z)
+	for m: Object in _life._mob:
+		if m.kind != "scoot":
+			continue
+		var id: int = m.get_instance_id()
+		if not _gang_base.has(id):
+			_gang_base[id] = [m.v, m.off]
+		var mp: Vector2 = m.p2
+		var d: float = mp.distance_to(here)
+		var base: Array = _gang_base[id]
+		if d < 20.0 and _car_u > 0.0 and _car_u < 1.0:
+			m.v = lerpf(m.v, 0.4, 0.2)
+			m.want_off = float(base[1]) + _away
+		else:
+			m.v = lerpf(m.v, float(base[0]), 0.05)
+			m.want_off = float(base[1])
+	if _frame % 30 == 0:
+		for m: Object in _life._mob:
+			if m.kind == "scoot":
+				print("PWGANG t=%.1f at %s v=%.1f off=%.2f car=%s" % [_t, m.p2, m.v, m.off, here])
+				break
+
+
+var _away := 1.2
