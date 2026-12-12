@@ -10,6 +10,8 @@
 
 - found: `time_of_day.look_hour(DAY)` without the game clock now reads the fixed Day look's Friday 14:00 from `look_clock` (was a stale 11:00). Only `check_game_time` calls that branch: `start_clock` sets `game_clock` before it calls `look_hour`, and fixed-look shots go through `set_mode`'s non-clock path, which never reads it, so Day-look shot baselines and dev runs keep Friday 14:00 and no shot set depended on 11:00.
 
+- fixed: check_couriers' drive-at case asserted the city-wide swerve/hop counters, so another kerb rider dodging on the same road (here Aleje Jerozolimskie after the new hour tables shifted which rider is picked) failed it; it now asserts the target rider's own dodge kind.
+
 ## Roadmap
 
 - ticked: "S3: a lively 11:00 opening"
