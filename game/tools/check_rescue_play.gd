@@ -417,6 +417,7 @@ func _map_requests_and_rescue_keys() -> void:
 	game._ctx.world = world
 	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
 	game._build_stories(world)
+	game.stories.vehicle = func() -> Array: return [PLAYER, 0.0, false, 0.0]  # no car in this fixture: the story resolver asks where the player is
 	game._add(m, func() -> bool: return true)
 	var full := FullMap.new()
 	full.bounds = Rect2(-1000, -1000, 2000, 2000)
