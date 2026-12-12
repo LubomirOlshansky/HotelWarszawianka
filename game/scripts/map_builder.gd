@@ -7293,6 +7293,42 @@ func roof_height(x: float, z: float) -> float:
 	return _roof[j * _roof_nx + i]
 
 
+## Walk the roof cells crossed by a sightline. In each cell the lower of the two ray heights
+## is enough to test its flat roof, even on a short or steep segment.
+func roof_line_clear(from: Vector3, to: Vector3) -> bool:
+	if _roof.is_empty():
+		return true
+	var x := (from.x - _roof_x0) / ROOF_CELL
+	var z := (from.z - _roof_z0) / ROOF_CELL
+	var dx := (to.x - from.x) / ROOF_CELL
+	var dz := (to.z - from.z) / ROOF_CELL
+	var i := floori(x)
+	var j := floori(z)
+	var step_x := int(signf(dx))
+	var step_z := int(signf(dz))
+	var stride_x := 1.0 / absf(dx) if dx != 0.0 else INF
+	var stride_z := 1.0 / absf(dz) if dz != 0.0 else INF
+	var next_x := absf(i + int(step_x > 0) - x) * stride_x if dx != 0.0 else INF
+	var next_z := absf(j + int(step_z > 0) - z) * stride_z if dz != 0.0 else INF
+	var enter := 0.0
+	while true:
+		var leave := minf(next_x, next_z)
+		if i >= 0 and i < _roof_nx and j >= 0 and j < _roof_nz:
+			var low_t := enter if from.y <= to.y else minf(leave, 1.0)
+			if _roof[j * _roof_nx + i] > lerpf(from.y, to.y, low_t):
+				return false
+		if leave >= 1.0:
+			return roof_height(to.x, to.z) <= to.y
+		if next_x == leave:
+			i += step_x
+			next_x += stride_x
+		if next_z == leave:
+			j += step_z
+			next_z += stride_z
+		enter = leave
+	return true
+
+
 ## Loop 3c: roof_height while the city is built: a sector's own grid during its build.
 func _built_roof(x: float, z: float) -> float:
 	if not _in_sector:

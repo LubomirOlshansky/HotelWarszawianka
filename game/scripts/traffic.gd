@@ -1683,7 +1683,7 @@ func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRE
 	return d
 
 
-## Puts a driver on a lane and into the active list.
+## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	d.active = true
 	d.reg = -1
@@ -1711,6 +1711,8 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	d.conn_end = -1.0
 	d.run_red = false
 	d.yield_t = 0.0
+	d.cross_ignore = 0.0
+	d.cross_wait = 0.0
 	d.pass_t = 0.0
 	d.pass_cap = INF
 	d.pass_wait = 0.0
@@ -1897,10 +1899,18 @@ func reroute(d: Driver, dist: PackedFloat32Array) -> void:
 		d.route = dist
 
 
+## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
 func stop_racing(d: Driver) -> void:
 	d.route = PackedFloat32Array()
 	d.finish = -1
 	d.away_debt = 0.0
+	d.squeeze = 0.0
+	_pass_end(d, 0.0)
+	d.cross_ignore = 0.0
+	d.cross_wait = 0.0
+	d.block_t = 0.0
+	d.block_off = 0.0
+	d.block_wait = 0.0
 	d.plan = null
 	d.plan_edge = -1
 	d.wrong_edge = -1

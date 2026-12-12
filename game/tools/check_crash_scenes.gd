@@ -15,6 +15,7 @@ extends SceneTree
 ##      ever inside the scene; after clear() the wrecks are back in the pool;
 ##   5. the timer on that road: the first scene within FIRST s, placed ahead of the moving car
 ##      and out of sight; cleared after its life (not while seen); the next after GAP.
+##      Long legs get a hazards van from a separate countdown, even as their road metres tick down.
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
@@ -22,6 +23,7 @@ const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
@@ -46,7 +48,6 @@ func _run() -> void:
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
 	_check_route_heading()
-	_check_van_leg()
 	_check_hazard_lines()
 	_check_spots(g, digest)
 	await _check_traffic(map, digest)
@@ -134,21 +135,6 @@ func _check_route_heading() -> void:
 		problems.append("route_heading without a route is not the heading")
 	if CrashScenes.route_heading(at, Vector3(105.0, 0.0, 100.0), fb) != fb:
 		problems.append("route_heading with the guide point on the car is not the heading")
-
-
-## Fun drives lane B: the van comes on a long leg, once per goal.
-func _check_van_leg() -> void:
-	var g := Vector2(500.0, 500.0)
-	if not CrashScenes.long_leg(1500.0, g, Vector2.INF):
-		problems.append("a 1.5 km leg got no van")
-	if CrashScenes.long_leg(400.0, g, Vector2.INF):
-		problems.append("a 400 m leg got a van")
-	if CrashScenes.long_leg(1500.0, Vector2.INF, Vector2.INF):
-		problems.append("no goal got a van")
-	if CrashScenes.long_leg(1500.0, g, g):
-		problems.append("the same leg got a second van")
-	if not CrashScenes.long_leg(1500.0, Vector2(900.0, 100.0), g):
-		problems.append("a new goal got no van")
 
 
 ## The van driver's tags all have lines (dialogue.json `hazard_driver`).
@@ -416,7 +402,152 @@ func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 			break
 	cs.snow = 0.0
 	cs.clear()
+	_check_van_countdown(cs, pos, digest)
+	cs.clear()
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
 	await process_frame
+
+
+## Run the real route guide and scene clocks, with random delivery scenes disabled.
+func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray) -> void:
+	var hud := Fakes.Hud.new()
+	hud.heading = Vector2.RIGHT
+	var guide := TargetRoute.new(hud, cs.graph)
+	root.add_child(guide)
+	guide.set_process(false)
+	cs.delivery_share = 0.0
+	cs.vehicle = func() -> Array: return [pos[0], 43.2, hud.flying]
+	var hush := [false]
+	cs.hushed = func() -> bool: return bool(hush[0])
+	var delay_ticks := ceili(CrashScenes.VAN_DELAY / CrashScenes.TICK)
+	var goal := Vector2(1100.0, 1.6)
+	var start := Vector2(60.0, 1.6)
+
+	# The main star stands in for a pin only while the guide runs, and the guide hushes scenes, so
+	# every case here shows its pin.
+	for owner: String in ["jobs", "", TargetRoute.OWNER]:
+		_van_start(cs, guide, hud, goal, start, owner, pos)
+		var ordinary := cs.wait
+		_van_steps(cs, guide, hud, pos, delay_ticks)
+		var leg := guide.leg()
+		if leg["goal"] != goal or float(leg["left"]) < CrashScenes.LONG_LEG or hud.route_owner != owner:
+			problems.append("R02: owner %s should report its long destination and road metres, got %s" % [str([owner]), leg])
+		if not cs.scene.is_empty() or not is_equal_approx(cs.wait, ordinary - delay_ticks * CrashScenes.TICK):
+			problems.append("R06: owner %s moved the ordinary countdown or placed the van early" % str([owner]))
+		_van_steps(cs, guide, hud, pos, 1)
+		_expect_van(cs, "R02 long leg for owner %s" % str([owner]))
+
+	# Start at 850 m. The deadline passes during a hush, after the car is below 800 m.
+	goal.x = 1030.0
+	_van_start(cs, guide, hud, goal, goal - Vector2(850.0, 0.0), TargetRoute.OWNER, pos)
+	hush[0] = true
+	_van_steps(cs, guide, hud, pos, delay_ticks + 8, 12.0)
+	if not cs.scene.is_empty():
+		problems.append("R03: the van appeared during the hush")
+	hush[0] = false
+	hud.flying = true
+	_van_steps(cs, guide, hud, pos, 1)
+	if not cs.scene.is_empty():
+		problems.append("R03: the van appeared during the temporary loss of the road route in flight")
+	hud.flying = false
+	_van_steps(cs, guide, hud, pos, 1, 12.0)
+	_expect_van(cs, "R03: a leg starting at 850 m kept the van below 800 m")
+	digest.append("850 m leg kept its van at %.0f m left" % guide.leg()["left"])
+
+	# Cancelling or reaching the destination drops only the van, even if the guide is not reticked.
+	for reached: bool in [false, true]:
+		goal.x += 60.0
+		_van_start(cs, guide, hud, goal, start, TargetRoute.OWNER, pos)
+		var ordinary := cs.wait
+		_van_steps(cs, guide, hud, pos, 4)
+		if reached:
+			hud.car_at = goal
+		else:
+			hud.markers.set_target(Vector2.INF, Color.WHITE)
+			cs.step(CrashScenes.TICK)
+		_van_steps(cs, guide, hud, pos, delay_ticks + 2)
+		var ticks := delay_ticks + 6 + (0 if reached else 1)
+		if not cs.scene.is_empty() or not is_equal_approx(cs.wait, ordinary - ticks * CrashScenes.TICK):
+			problems.append("R06: %s a leg changed the ordinary countdown" % ("completing" if reached else "cancelling"))
+
+	# A better road measurement can cross the threshold without changing the destination.
+	var short_goal := Vector2(820.0, 1.6)
+	_van_start(cs, guide, hud, short_goal, start, TargetRoute.OWNER, pos)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	var short_leg := guide.leg()
+	if not cs.scene.is_empty() or float(short_leg["left"]) >= CrashScenes.LONG_LEG:
+		problems.append("R06: the short first measurement should leave the scene empty")
+	guide._publish(PackedVector2Array([start, Vector2(320.0, 1.6), Vector2(500.0, 250.0),
+			Vector2(700.0, 1.6), short_goal]), PackedInt32Array(), Color.WHITE)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.leg().get("id") != short_leg.get("id") or float(guide.leg()["left"]) < CrashScenes.LONG_LEG:
+		problems.append("R06: the route correction should measure longer on the same leg")
+	_expect_van(cs, "R06: the corrected long route qualified on the same leg")
+
+	# A tracked target moves far enough for another actual search, but has already had its van.
+	goal.x = 1090.0
+	_van_start(cs, guide, hud, goal, start, TargetRoute.OWNER, pos, "track:1")
+	var ordinary := cs.wait
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	_expect_van(cs, "R07: initial moving target")
+	var id: int = guide.leg().get("id", 0)
+	var searches := guide.searches
+	if not cs.scene.is_empty():
+		cs.scene["age"] = cs.scene["life"]
+		_van_steps(cs, guide, hud, pos, 1)
+		if not cs.scene.is_empty() or cs.wait < ordinary - (delay_ticks + 1) * CrashScenes.TICK:
+			problems.append("R06: clearing the van shortened the ordinary wait")
+	goal.x += 70.0
+	hud.markers.set_target(goal, Color.WHITE, "track:1", true)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.searches <= searches or guide.leg().get("id") != id or not cs.scene.is_empty():
+		problems.append("R07: a moving target must re-search without starting another van leg")
+		cs.clear()
+	hud.markers.set_target(goal, Color.WHITE, "track:2", true)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.leg().get("id") == id:
+		problems.append("R07: re-selecting the same destination must start a new leg")
+	_expect_van(cs, "R07: re-selected destination")
+
+	# An occupied scene slot holds a due van without evicting the ordinary scene.
+	_van_start(cs, guide, hud, goal, start, "jobs", pos)
+	if not cs.place(start, Vector2.RIGHT, true, Vector2(400.0, 1.6), "crash"):
+		problems.append("van countdown: could not set up the ordinary scene")
+	else:
+		_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+		if cs.scene.get("kind", "") != "crash":
+			problems.append("van countdown: the due van replaced an active scene")
+		else:
+			cs.scene["age"] = cs.scene["life"]
+			_van_steps(cs, guide, hud, pos, 2)
+			_expect_van(cs, "van countdown: the due van took the slot once it was free")
+	guide.free()
+	hud.free()
+
+
+func _van_start(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, goal: Vector2, start: Vector2, owner: String, pos: Array, source := "") -> void:
+	cs.clear()
+	cs.setup(11)
+	hud.markers.set_target(Vector2.INF, Color.WHITE)
+	guide.tick(CrashScenes.TICK)
+	hud.markers.set_target(goal, Color.WHITE, source, source != "")
+	hud.clear_minimap_route(hud.route_owner)
+	hud.car_at = start
+	pos[0] = Vector3(start.x, 0.0, start.y)
+	if owner != TargetRoute.OWNER:
+		hud.set_minimap_route(PackedVector2Array([start, goal]), Color.WHITE, owner)
+
+
+func _van_steps(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, pos: Array, ticks: int, speed := 0.0) -> void:
+	for i in ticks:
+		hud.car_at.x += speed * CrashScenes.TICK
+		pos[0] = Vector3(hud.car_at.x, 0.0, hud.car_at.y)
+		guide.tick(CrashScenes.TICK)
+		cs.step(CrashScenes.TICK)
+
+
+func _expect_van(cs: CrashScenes, detail: String) -> void:
+	if cs.scene.get("kind", "") != "delivery":
+		problems.append("%s, got %s" % [detail, cs.scene.get("kind", "no scene")])

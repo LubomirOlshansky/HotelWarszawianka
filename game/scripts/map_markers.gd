@@ -75,6 +75,10 @@ var _views := {}
 ## and a reader that caches can compare `version`.
 var _writes := {}
 var version := 0
+## The navigation destination and its start generation, even while the main star stands for its pin.
+var destination := Vector2.INF
+var target_generation := 0
+var _target_source := ""
 
 
 ## Whether `view` shows `layer` in `context` (the rule table).
@@ -119,10 +123,13 @@ func put_all(owner: String, marks: Array) -> void:
 	_changed(owner)
 
 
-## The active target (main.gd `_put_target`, every frame): its one TARGET mark at `xz`, or none
-## (`xz` INF).
-func set_target(xz: Vector2, colour: Color) -> void:
-	if xz == Vector2.INF:
+## Publish the destination every frame. A moving target keeps its generation as its pin moves.
+func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true) -> void:
+	if xz.is_finite() and (not destination.is_finite() or source != _target_source or (not moving and xz != destination)):
+		target_generation += 1
+	destination = xz
+	_target_source = source
+	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)
 	else:
 		put(ACTIVE_TARGET, Layer.TARGET, xz, colour, 0, "target")

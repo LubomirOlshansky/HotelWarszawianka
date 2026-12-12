@@ -57,6 +57,7 @@ const ChaseRoute := preload("res://scripts/police/chase_route.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
 const TRAPS_PATH := "res://data/police_traps.json"
 const DIALOGUE_PATH := "res://dialogue/police.dialogue"
 const DIALOGUE_MANAGER := "res://addons/dialogue_manager/dialogue_manager.gd"
@@ -128,10 +129,9 @@ const RED_REACH := 60.0
 const WRONG_WAY := 3.0
 const BUMP := 2.0
 const RAM := 6.0
-## Sight: eye heights (m), the roof grid's step, the farthest a unit sees.
+## Sight: eye heights (m) and the farthest a unit sees.
 const EYE := 2.2
 const TARGET_EYE := 1.2
-const SIGHT_STEP := 4.0
 const SIGHT_REACH := 160.0
 ## Speed traps: limit + TRAP_OVER inside the RADAR m before the officer; stop within LIZAK_STOP
 ## m under LIZAK_SLOW → pull-over; LIZAK_PAST m past → koguty 1; stopped elsewhere
@@ -215,6 +215,9 @@ const ROAM_OVER := 2.0
 var map: Node3D
 var graph: LaneGraph
 var traffic: Node3D
+var soft_things: SoftThings
+## The city's parked bays are available even before the sector at a junction loads.
+var _parked_bays := PackedFloat32Array()
 var car: CharacterBody3D
 var cam: Camera3D
 var hud: CanvasLayer
@@ -385,6 +388,7 @@ var _follow_last := false
 func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	for k in nodes:
 		set(k, nodes[k])
+	_parked_bays = PackedFloat32Array(data.get("parked", []))
 	now = opts.get("now", false)
 	log_on = opts.get("log", false)
 	auto = String(opts.get("auto", ""))
@@ -693,6 +697,7 @@ func _perceive() -> void:
 			if u.driver != null and not u in _engaged and u.role() == "patrol" and u.sees and u.dist < SECOND_UNIT:
 				if _raise("second unit %d" % u.number):
 					_engage(u, "chaser")
+					break  # the next patrol has to wait for the new level's hold
 	_lane_check()
 
 
@@ -791,14 +796,7 @@ func _offences_seen() -> void:
 
 ## Is the line between a unit's eye and the player's car clear of the roof grid?
 func _sight(a: Vector3, b: Vector3) -> bool:
-	var from := a + Vector3(0, EYE, 0)
-	var to := b + Vector3(0, TARGET_EYE, 0)
-	var n := int(Vector2(to.x - from.x, to.z - from.z).length() / SIGHT_STEP)
-	for k in range(1, n):
-		var q := from.lerp(to, float(k) / n)
-		if map.roof_height(q.x, q.z) > q.y:
-			return false
-	return true
+	return map.roof_line_clear(a + Vector3(0, EYE, 0), b + Vector3(0, TARGET_EYE, 0))
 
 
 ## Hiding spots: under a bridge deck or in a tunnel.
@@ -880,12 +878,20 @@ func _on_bumped(d, speed: float) -> void:
 	_offence("ram" if speed > RAM else "bump", u)
 
 
-func _start_chase(lvl: int, u, why: String) -> void:
+## Start only with a unit that can actually pursue, so a scene car cannot award an escape.
+func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	if gentle:
 		_log("no chase in Spacer (%s)" % why)
 		return
-	if u == null:
+	if not _can_start_chase(u):
 		u = _nearest_unit()
+		if u == null:
+			_log("no chase: no eligible unit (%s)" % why)
+			return
+		var need := RAID_ESCAPE if raid_chase else ESCAPE_DIST
+		if _xz(u.driver.pos).distance_to(_xz(car.global_position)) >= need:
+			_log("no chase: no eligible unit within %.0f m (%s)" % [need, why])
+			return
 	phase = Phase.CHASE
 	level = lvl
 	top_level = lvl
@@ -901,17 +907,16 @@ func _start_chase(lvl: int, u, why: String) -> void:
 	strikes = 0
 	chases_started += 1
 	_in_chase = true
-	_log("L%d (%s)%s" % [lvl, why, " unit %d" % u.number if u != null else ""])
+	_log("L%d (%s) unit %d" % [lvl, why, u.number])
 	_log("wallet %d zł (chase start)" % wallet.zl)
-	if u != null:
-		_engage(u, "chaser")
-		_say(u, "police_chase", "start", true)
+	_engage(u, "chaser")
+	_say(u, "police_chase", "start", true)
 	_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 	sfx_cue("whoop")
-	if lvl >= 2:
-		_place_blocker()
 	if lvl >= 3:
 		_place_roadblock()
+	elif lvl >= 2:
+		_place_blocker()
 
 
 func _engage(u, role: String) -> void:
@@ -926,6 +931,7 @@ func _engage(u, role: String) -> void:
 
 
 ## +1 level (koguty 2: a blocker, 3: the roadblock), unless at 3 or in the backstop's last NO_RISE s.
+## Patrol sightings wait for LEVEL_HOLD. Rams are exempt and use their own RAM_GAP cooldown.
 func _raise(why: String) -> bool:
 	if level >= 3 or chase_t > BACKSTOP - NO_RISE:
 		return false
@@ -945,6 +951,9 @@ func _raise(why: String) -> bool:
 
 func _chase_frame(dt: float) -> void:
 	chase_t += dt
+	if _chaser() == null:
+		_end("no units")
+		return
 	if chase_t >= BACKSTOP:
 		_end("shift")
 		return
@@ -964,12 +973,10 @@ func _chase_frame(dt: float) -> void:
 			far = false
 		if u.sees:
 			seen = true
-		# Astra bug hunt 2026-12-07 B-12: only a chaser on this level can pull the player over.
-		if u.role() == "chaser" and u.dist < near and absf(u.driver.pos.y - p.y) < PULL_LEVEL_GAP:
+		# Only a chaser who sees the player on the same level can count toward the stop timer.
+		if u.role() == "chaser" and u.sees and u.dist < near and absf(u.driver.pos.y - p.y) < PULL_LEVEL_GAP:
 			near = u.dist
 			nearest = u
-	if _engaged.is_empty():
-		far = true
 	_raid_t = maxf(0.0, _raid_t - dt)
 	# Unseen: in the chase no unit sees the car; in the search none sees it within RESEEN m.
 	var close_seen := false
@@ -990,7 +997,7 @@ func _chase_frame(dt: float) -> void:
 		if (far or _unseen >= UNSEEN) and _raid_t <= 0.0:
 			phase = Phase.SEARCH
 			_search_t = 0.0
-			_log("search (%s)" % ("120 m away" if far else "out of sight %.1f s" % _unseen))
+			_log("search (%s)" % ("%.0f m away" % need if far else "out of sight %.1f s" % _unseen))
 			return
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
@@ -1125,6 +1132,8 @@ func _end(how: String) -> void:
 			_log("guard talk done")
 		"quit":
 			_log("raid chase called off after %.1f s: the meet was given up" % t)
+		"no units":
+			_log("chase ended after %.1f s: no engaged chaser" % t)
 		"rescue":
 			# Loop 3g-2 (police.md 8.1): accepting a rescue ends the chase, straight to the cooldown.
 			_log("chase ended after %.1f s: rescue accepted" % t)
@@ -1172,12 +1181,22 @@ func _chaser():
 	return null
 
 
-func _nearest_unit():
-	var best = null
+## A patrol or a trap can leave its post to pursue. Dedicated scene and service units stay put.
+func _can_start_chase(u: Unit) -> bool:
+	return u != null and u.driver != null and u.driver.active and u.role() in ["patrol", "trap"]
+
+
+## Find a substitute pursuer when an offence came from a unit that stays at its post.
+func _nearest_unit() -> Unit:
+	var best: Unit = null
+	var best_d := INF
+	var at := _xz(car.global_position)
 	for u in _units:
-		# Loop 3g-2: never the guards' car (guards never call the police) nor the escort.
-		if u.driver != null and not u.role() in ["guard", "guard_follow", "escort", "club", "crash", "ambulance"] and (best == null or u.dist < best.dist):
-			best = u
+		if _can_start_chase(u):
+			var dist := at.distance_squared_to(_xz(u.driver.pos))
+			if dist < best_d:
+				best = u
+				best_d = dist
 	return best
 
 
@@ -1431,57 +1450,165 @@ func _spot_ahead(lo: float, hi: float) -> Array:
 	return []
 
 
-## Koguty 2: a blocker parked across the far lane at a junction ahead (≥ 3.5 m left clear).
+## Koguty 2: a single blocker at a junction ahead.
 func _place_blocker() -> void:
-	var spot := _spot_ahead(250.0, 400.0)
-	if spot.is_empty():
-		_log("no blocker spot ahead")
-		return
-	var e: int = spot[0]
-	var s: float = spot[1]
-	var d = traffic.add_police(e, 0, s)
-	if d == null:
-		return
-	var u = _bind(d, "blocker")
-	if u == null:
-		traffic.remove(d)
-		return
-	var dir := graph.direction(e, s)
-	var off := graph.lane_offset(e, 0) - (0.0 if graph.e_lanes[e] > 1 else graph.e_lw[e] * 0.5 + 0.6)
-	var q := graph.point_at(e, s, off)
-	var yaw := atan2(-dir.x, -dir.y) + deg_to_rad(55.0)
-	traffic.park(d, e, s, Vector3(q.x, graph.height(e, s), q.y), yaw, 0 if graph.e_lanes[e] > 1 else -1)
-	_engaged.append(u)
-	_log("blocker (unit %d) at %d,%d" % [u.number, roundi(q.x), roundi(q.y)])
+	_place_barrier(false)
 
 
-## Koguty 3: two cars in a V at the next junction ahead, a ≥ 4 m gap in the middle.
+## Koguty 3: a two-car V with a single-blocker fallback.
 func _place_roadblock() -> void:
-	var spot := _spot_ahead(150.0, 320.0)
+	_place_barrier(true)
+
+
+## Half the collision box's projection across the road, for clearance at a rotated blocker.
+static func _blocker_half_width(size: Vector3, turn: float) -> float:
+	return (size.x * absf(cos(turn)) + size.z * absf(sin(turn))) * 0.5
+
+
+## The boundaries of a directed carriageway, projected onto the approach's cross-road axis.
+func _road_span(e: int, s: float, at: Vector2, across: Vector2) -> Vector2:
+	var half := graph.e_lw[e] * 0.5
+	var a := (graph.point_at(e, s, graph.lane_offset(e, 0) - half) - at).dot(across)
+	var b := (graph.point_at(e, s, graph.lane_offset(e, graph.e_lanes[e] - 1) + half) - at).dot(across)
+	return Vector2(minf(a, b), maxf(a, b))
+
+
+## Largest continuous opening after projecting the parked boxes across the road.
+static func _blocker_gap(road: Vector2, boxes: Array[Vector2]) -> float:
+	var from := road.x
+	var gap := 0.0
+	for box in boxes:
+		if box.y <= road.x or box.x >= road.y:
+			continue
+		gap = maxf(gap, box.x - from)
+		from = maxf(from, minf(box.y, road.y))
+	return maxf(gap, road.y - from)
+
+
+## A parked box anywhere in the placement area claims the spot, including a scene or a car on
+## the reverse edge. Project its whole footprint, so off-lane parked cars also count.
+func _barrier_occupied(at: Vector3, dir: Vector2, across: Vector2, area: Vector2, reach: float) -> bool:
+	var base := atan2(-dir.x, -dir.y)
+	var origin := _xz(at)
+	for d in traffic.drivers():
+		if not d.active or not d.parked or absf(d.pos.y - at.y) > PULL_LEVEL_GAP:
+			continue
+		var delta := _xz(d.pos) - origin
+		if _parked_box_meets(Vector2(delta.dot(dir), delta.dot(across)), d.yaw - base, d.size, area, reach):
+			return true
+	var extent := dir.abs() * reach + across.abs() * maxf(absf(area.x), absf(area.y))
+	var size := Vector3(SoftThings.CAR_HALF.x * 2.0, SoftThings.CAR_HIGH, SoftThings.CAR_HALF.y * 2.0)
+	if soft_things != null:
+		for parked: SoftThings.Parked in soft_things.parked_near(origin - extent, origin + extent):
+			var pose := parked.xf
+			if parked.hidden or absf(pose.origin.y - at.y) > PULL_LEVEL_GAP:
+				continue
+			var delta := _xz(pose.origin) - origin
+			var yaw := atan2(pose.basis.z.x, pose.basis.z.z)
+			if _parked_box_meets(Vector2(delta.dot(dir), delta.dot(across)), yaw - base, size, area, reach):
+				return true
+	# Hard cars and bays outside the streamed area come from the map index. A loaded soft car's
+	# live pose above takes precedence over its bay, including when it has been towed.
+	var bounds := Rect2(origin - extent, extent * 2.0).grow(SoftThings.CAR_HALF.length())
+	for i in range(0, _parked_bays.size() - 3, 4):
+		var bay := Vector2(_parked_bays[i], _parked_bays[i + 1])
+		if not bounds.has_point(bay):
+			continue
+		if soft_things != null and soft_things.parked(SoftThings.car_id(bay.x, bay.y)) != null:
+			continue
+		if absf(map.terrain_height(bay.x, bay.y) - at.y) > PULL_LEVEL_GAP:
+			continue
+		var delta := bay - origin
+		if _parked_box_meets(Vector2(delta.dot(dir), delta.dot(across)), float(_parked_bays[i + 2]) - base, size, area, reach):
+			return true
+	return false
+
+
+static func _parked_box_meets(pos: Vector2, turn: float, size: Vector3, area: Vector2, reach: float) -> bool:
+	if absf(pos.x) > reach + _blocker_half_width(size, turn + PI * 0.5):
+		return false
+	var half := _blocker_half_width(size, turn)
+	return pos.y + half >= area.x and pos.y - half <= area.y
+
+
+## Check both directions before parking. Both cars and police units are reserved before a V is
+## committed, so a failed reservation cannot leave one arm on the road.
+func _place_barrier(want_v: bool) -> void:
+	var kind := "roadblock" if want_v else "blocker"
+	var spot := _spot_ahead(150.0, 320.0) if want_v else _spot_ahead(250.0, 400.0)
 	if spot.is_empty():
-		_log("no roadblock spot ahead")
+		_log("no %s spot ahead" % kind)
 		return
 	var e: int = spot[0]
 	var s: float = spot[1]
 	var n := graph.e_lanes[e]
-	var left := graph.lane_offset(e, 0) - graph.e_lw[e] * 0.5
-	var right := graph.lane_offset(e, n - 1) + graph.e_lw[e] * 0.5
 	var dir := graph.direction(e, s)
+	var across := Vector2(-dir.y, dir.x)
+	var origin := graph.point_at(e, s)
+	var at := Vector3(origin.x, graph.height(e, s), origin.y)
+	var road := _road_span(e, s, origin, across)
+	var reverse := graph.e_reverse[e]
+	var opposite := _road_span(reverse, graph.project(reverse, origin), origin, across) if reverse >= 0 else Vector2.ZERO
+	var min_open := 2.5 if n == 1 else 2.8
+	var opposite_open := (2.5 if graph.e_lanes[reverse] == 1 else 2.8) if reverse >= 0 else 0.0
+	if road.y - road.x < min_open or opposite.y - opposite.x < opposite_open:
+		_log("no %s at %s: carriageway too narrow for a safe opening" % [kind, origin.round()])
+		return
+	var first = traffic.add_police(e, 0, s)
+	if first == null:
+		return
+	var turn := deg_to_rad(40.0)
+	var half := _blocker_half_width(first.size, turn)
+	var left := road.x + 0.4
+	var right := road.y - 0.4
+	var boxes: Array[Vector2] = [Vector2(left - half, left + half), Vector2(right - half, right + half)]
+	var use_v := want_v and right - left - 2.0 * half >= 4.0 and _blocker_gap(opposite, boxes) >= opposite_open
+	var lane := 0
+	if not use_v:
+		turn = deg_to_rad(55.0)
+		half = _blocker_half_width(first.size, turn)
+		var preferred := road.x - half + 0.6 if n == 1 else road.x + (road.y - road.x) / (2.0 * n)
+		# Keep a centimetre of margin when shifting a box to the clearance limit.
+		left = minf(preferred, road.y - min_open - half - 0.01)
+		boxes.assign([Vector2(left - half, left + half)])
+		if _blocker_gap(opposite, boxes) < opposite_open:
+			left = maxf(road.x + road.y - preferred, road.x + min_open + half + 0.01)
+			turn = -turn
+			lane = n - 1
+			boxes.assign([Vector2(left - half, left + half)])
+		if _blocker_gap(road, boxes) < min_open or _blocker_gap(opposite, boxes) < opposite_open:
+			traffic.remove(first)
+			_log("no %s at %s: no safe opening for traffic in both directions" % [kind, origin.round()])
+			return
+	var area := Vector2(minf(road.x, boxes.front().x), maxf(road.y, boxes.back().y))
+	if reverse >= 0:
+		area = Vector2(minf(area.x, opposite.x), maxf(area.y, opposite.y))
+	var reach: float = Vector2(first.size.x, first.size.z).length() * 0.5
+	if _barrier_occupied(at, dir, across, area, reach):
+		traffic.remove(first)
+		_log("no %s at %s: a parked vehicle occupies the spot" % [kind, origin.round()])
+		return
+	if _free.size() < (2 if use_v else 1):
+		traffic.remove(first)
+		return
 	var base := atan2(-dir.x, -dir.y)
-	for k in 2:
-		var d = traffic.add_police(e, 0 if k == 0 else n - 1, s)
-		if d == null:
+	var lateral := Vector3(across.x, 0.0, across.y)
+	if use_v:
+		var second = traffic.add_police(e, n - 1, s)
+		if second == null:
+			traffic.remove(first)
 			return
-		var u = _bind(d, "roadblock")
-		if u == null:
-			traffic.remove(d)
-			return
-		var off := left + 0.4 if k == 0 else right - 0.4
-		var q := graph.point_at(e, s, off)
-		traffic.park(d, e, s, Vector3(q.x, graph.height(e, s), q.y), base + deg_to_rad(40.0 if k == 0 else -40.0),
-				(0 if k == 0 else n - 1) if n > 2 else -1)
+		_engaged.append(_bind(first, "roadblock"))
+		_engaged.append(_bind(second, "roadblock"))
+		traffic.park(first, e, s, at + lateral * left, base + turn, 0 if n > 2 else -1)
+		traffic.park(second, e, s, at + lateral * right, base - turn, n - 1 if n > 2 else -1)
+		_log("roadblock at %s" % [origin.round()])
+	else:
+		var u: Unit = _bind(first, "blocker")
 		_engaged.append(u)
-	_log("roadblock at %s" % [graph.point_at(e, s).round()])
+		var pos := at + lateral * left
+		traffic.park(first, e, s, pos, base + turn, lane if n > 1 else -1)
+		_log("blocker (unit %d) at %d,%d" % [u.number, roundi(pos.x), roundi(pos.z)])
 
 
 # --- speed traps and the lizak ---------------------------------------------------------------
@@ -1652,11 +1779,13 @@ func _lizak_frame(dt: float) -> void:
 		_lizak_done("the car went")
 		return
 	_officer(t, true)
-	var p := _xz(car.global_position)
-	var rel: Vector2 = p - t["officer"]
+	var p := car.global_position
+	var at: Vector2 = t["officer"]
+	var rel := _xz(p) - at
 	var along: float = rel.dot(t["dir"])
 	var speed: float = car.vel.length()
-	if rel.length() < LIZAK_STOP and speed < LIZAK_SLOW:
+	var officer := Vector3(at.x, map.ground_height(at.x, at.y), at.y)
+	if not flying and rel.length() < LIZAK_STOP and speed < LIZAK_SLOW and absf(officer.y - p.y) < PULL_LEVEL_GAP and _sight(officer, p):
 		var u = t["unit"]
 		_log("stopped %.1f m from the officer" % rel.length())
 		_lizak_done("")
@@ -2572,28 +2701,37 @@ func _test_frame() -> void:
 		_test_pullover(po)
 	for o in _offences:
 		if o[0] == _frame:
-			var u = _nearest_unit()
 			_log("test offence %s" % o[1])
-			if o[1] == "ram":
-				_offence("ram", u)
+			if o[1] == "ram-patrol":
+				var patrol := _test_patrol(12.0)
+				if patrol != null:
+					_offence("ram", patrol)
+				else:
+					_log("no patrol for the test ram")
 			else:
-				_offence(o[1], u)
+				_offence(o[1], _nearest_unit())
 
 
 ## --police=N: a chase at level N, the chaser 40 m behind on the player's lane.
 func _test_chase(lvl: int) -> void:
-	var d = _car_behind(40.0)
-	if d == null:
+	var u := _test_patrol(40.0)
+	if u == null:
 		_log("no lane for the test chase")
 		return
-	var u = _bind(d, "patrol")
-	if u == null:
-		traffic.remove(d)
-		return
 	# Coming up at the road's pace, as a patrol car that saw something would.
-	d.v = graph.e_speed[d.edge] * 0.6
+	u.driver.v = graph.e_speed[u.driver.edge] * 0.6
 	_track_player()
 	_start_chase(lvl, u, "test")
+
+
+func _test_patrol(back: float) -> Unit:
+	var d = _car_behind(back)
+	if d == null:
+		return null
+	var u: Unit = _bind(d, "patrol")
+	if u == null:
+		traffic.remove(d)
+	return u
 
 
 ## --pullover=TAG: the conversation at once, a patrol car stopped behind (routine, trap, kebab,
