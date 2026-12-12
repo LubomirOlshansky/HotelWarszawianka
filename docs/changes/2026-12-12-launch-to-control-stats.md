@@ -5,5 +5,7 @@
 - found: Exits before analytics setup still need a comparison with observed cold starts on the phone.
 - found: A held driving key or gamepad stick can move the car during the opening flight while the touch controls are hidden.
 
+- found: store privacy answers do not change: these are still anonymous app-activity analytics with the same random install ID, no personal data and no tracking. The privacy page (EN+PL) names the new measures and goes live with this merge (site.yml deploys on push to main when docs/privacy.md changes), before any store build sends them.
+
 ## Decisions
-- none: PlayStats owns the launch counter and events. The title and HUD report timing and input through signals.
+- none: PlayStats already owns analytics; the launch counter and events stay inside it, and the title and HUD only report timing and input through signals (no new cross-system pattern).
