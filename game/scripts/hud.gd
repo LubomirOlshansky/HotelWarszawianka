@@ -4254,6 +4254,16 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 	if away:
 		return
+	if not visible:
+		# A screen that hides the HUD (club, lounge, padel, Kemal's counter, the opening) owns the
+		# screen: no new touch starts a minimap tap, a landmark tap or a steer under it. A finger
+		# lifted now still lets go of a pedal or the stick it held before the HUD hid (Astra 6.3
+		# bug hunt 2026-12-12, D01/C-01: a tap on the hidden minimap paused the game invisibly).
+		_map_tap = []
+		_taps.clear()
+		var lift := (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.is_pressed()
+		if not lift:
+			return
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it

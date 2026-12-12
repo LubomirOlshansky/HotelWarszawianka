@@ -4673,8 +4673,8 @@ func _open_settings() -> void:
 ## F's asks (2026-10-30): the full-screen map (hud.gd, full_map.gd) on the car or the helicopter,
 ## the notebook's places found on it. The game pauses under it, like the settings card.
 func _open_full_map() -> void:
-	if not _started or title != null or hud.settings_open() or hud.full_map_open():
-		return
+	if not _started or title != null or hud.settings_open() or hud.full_map_open() or not hud.visible:
+		return  # a hidden HUD (club, lounge, padel): an invisible map would pause the game (Astra 6.3 hunt S1-1)
 	if _phone_bench:
 		_end_phone_bench(false)
 	var pos := _vehicle_position()
