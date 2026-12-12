@@ -4898,6 +4898,13 @@ func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
 			var g1: float = map.terrain_height(q1.x, q1.y) - 0.1
 			_quad(Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(p1.x, t1, p1.y),
 					Vector3(-o.x, 0.0, -o.y), PW_CONCRETE.darkened(0.06))
+			# Keep level kerbs open. At a drop the inner face must stop a car on the upper quay too.
+			var mid := (p0 + p1) * 0.5
+			var outside := mid + o * 0.45
+			var inside := mid - o * 0.3
+			if map.terrain_height(outside.x, outside.y) - map.terrain_height(inside.x, inside.y) >= 0.35:
+				map._solid(&"landmark", [Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0 + 1.2, p0.y),
+						Vector3(p1.x, y0, p1.y), Vector3(p0.x, t0 + 1.2, p0.y), Vector3(p1.x, t1 + 1.2, p1.y)], _r2)
 			_quad(Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
 					Vector3.UP, SCHODKI_COPING)
 			_quad(Vector3(q0.x, minf(g0, t0 - 0.05), q0.y), Vector3(q1.x, minf(g1, t1 - 0.05), q1.y), Vector3(q1.x, t1, q1.y),

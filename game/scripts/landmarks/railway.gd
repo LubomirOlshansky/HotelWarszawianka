@@ -839,7 +839,6 @@ const POW_BANK_EDGE := [
 ]
 const POW_BANK_SEGMENT := 1.5
 const POW_BANK_CONCRETE := Color("#929393")
-const POW_PLATFORM_TIPS := [Vector2(364.9, -22.3), Vector2(372.4, -11.9)]
 
 
 func _find_powisle() -> void:
@@ -884,7 +883,6 @@ func _pow_roof(u: float, v: float, hu: float, hv: float) -> float:
 
 func _build_powisle(site: Dictionary) -> void:
 	_pow_plantings()
-	_pow_trim_platform_tips()
 	_pow_retaining_edge()
 	_pow_upper(site["frame"])
 	_pow_portal()
@@ -958,34 +956,6 @@ func _pow_edge_section(p: Vector2, half_width: float) -> PackedVector3Array:
 		Vector3(a.x, bottom, a.y), Vector3(a.x, top, a.y),
 		Vector3(b.x, bottom, b.y), Vector3(b.x, top, b.y),
 	])
-
-
-## Clip the two local slab tips before the sector builds platform faces and station furniture.
-func _pow_trim_platform_tips() -> void:
-	var sector: Dictionary = map.data
-	var platforms: Array = sector.get("platforms", [])
-	var east := Vector2(0.814, -0.581).normalized()
-	var across := Vector2(-east.y, east.x) * 24.0
-	for i in platforms.size():
-		var p: Dictionary = platforms[i]
-		if float(p["h"]) < 0.7:
-			continue
-		var ring := _pts(p["p"])
-		for tip: Vector2 in POW_PLATFORM_TIPS:
-			if not ring.has(tip):
-				continue
-			var end := tip - east * 6.5
-			var west := end - east * 260.0
-			var clipped := Geometry2D.intersect_polygons(ring, PackedVector2Array([west - across, end - across, end + across, west + across]))
-			if clipped.is_empty():
-				continue
-			var replacement := p.duplicate()
-			var flat: Array = []
-			for q: Vector2 in clipped[0]:
-				flat.append_array([q.x, q.y])
-			replacement["p"] = flat
-			platforms[i] = replacement
-			break
 
 
 ## The station block over the tunnel's mouth, the pier between its two mouths and the stair from

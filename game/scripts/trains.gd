@@ -296,6 +296,9 @@ func setup(map_node: Node3D, data: Dictionary) -> void:
 			cut = i
 		_add_both(p.slice(cut), decks[li])
 	for plat in data.get("platforms", []):
+		if plat.has("train_stop"):
+			_platforms.append(plat["train_stop"])
+			continue
 		var flat: Array = plat["p"]
 		var c := Vector2.ZERO
 		for k in range(0, flat.size() - 1, 2):

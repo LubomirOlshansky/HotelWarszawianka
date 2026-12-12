@@ -964,6 +964,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		return root
 	var whole := data
 	data = parsed
+	trim_powisle_platforms(data.get("platforms", []))
 	_out = root
 	_in_sector = true
 	_sector = key
@@ -1262,6 +1263,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	trim_powisle_platforms(data.get("platforms", []))
 	var b: Array = data["bounds"]
 	bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
 	outside.clear()
@@ -10659,6 +10661,39 @@ const SOLID_PLATFORM := 0.5
 ## left open (check_drive: OSM's tram platforms overlap the outer lanes of Prosta, Niepodległości,
 ## Okopowa..., where a wall would stop traffic and the car in lane 0). The fence or kerb is there.
 const PLATFORM_ROAD_CLEAR := 1.8
+
+
+const POW_PLATFORM_TIPS := [Vector2(364.9, -22.3), Vector2(372.4, -11.9)]
+
+
+## Shorten Powiśle's two east ends as the map and its sectors are read. The height index,
+## canopies, ballast cutouts and slabs all need the same outline before construction starts.
+func trim_powisle_platforms(platforms: Array) -> void:
+	var east := Vector2(0.814, -0.581).normalized()
+	var across := Vector2(-east.y, east.x) * 24.0
+	for i in platforms.size():
+		var p: Dictionary = platforms[i]
+		if float(p["h"]) < 0.7:
+			continue
+		var ring := _pts(p["p"])
+		for tip: Vector2 in POW_PLATFORM_TIPS:
+			if not ring.has(tip):
+				continue
+			var end := tip - east * 6.5
+			var west := end - east * 260.0
+			var clipped := Geometry2D.intersect_polygons(ring, PackedVector2Array([west - across, end - across, end + across, west + across]))
+			if clipped.is_empty():
+				continue
+			var replacement := p.duplicate()
+			var flat: Array = []
+			for q: Vector2 in clipped[0]:
+				flat.append_array([q.x, q.y])
+			# The cut removes several vertices at one end. Keep the mapped stop for Trains
+			# before their loss shifts the vertex average west along the track.
+			replacement["train_stop"] = _centre_of(ring)
+			replacement["p"] = flat
+			platforms[i] = replacement
+			break
 
 
 ## The road centre-line segments near the high platforms (a, b, reach), for _by_road.
