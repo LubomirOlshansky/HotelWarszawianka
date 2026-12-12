@@ -581,7 +581,8 @@ func begin(resumed := false) -> void:
 	if not resumed:
 		_play = 0.0
 		_playing_sent = 0
-	set_super("opening", _opening)
+	if _opening != "":
+		set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
 	_recover()

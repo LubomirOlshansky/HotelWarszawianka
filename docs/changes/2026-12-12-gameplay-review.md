@@ -7,3 +7,6 @@
 - fixed: kept the next friend’s call priority through a rollback save and the launch opening when opting into stats mid-drive
 - fixed: Restore Defaults keeps the session’s DEV night look, and the gearbox reuses its thresholds while the speed cap stays the same
 - fixed: the Bitok portrait check now catches missing and misrouted textures
+
+## Decisions
+- none: the owed-chapter id moves from the intro slot to the string-safe keep section (old saves migrate on load); no new owner or pattern
