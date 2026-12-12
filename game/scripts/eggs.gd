@@ -54,6 +54,7 @@ var player_vel := Vector3.ZERO
 var flying := false
 ## Testing: the day the barriers are placed for (yyyymmdd); 0 = today.
 var day := 0
+var barriers_day := 0  # The day actually used when the roadworks were built.
 ## Loop MW-6: the street today's roadworks are on (E37's condition: egg_book.gd), and a street
 ## they must go on (`--egg=e37`: the egg's own street, so its run needs no rare date).
 var barrier_street := ""
@@ -694,6 +695,7 @@ func _build_barriers(data: Dictionary) -> void:
 	if today == 0:
 		var d := Time.get_date_dict_from_system()
 		today = int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
+	barriers_day = today
 	var rng := RandomNumberGenerator.new()
 	rng.seed = today
 	# Map north: 120 m inside the map's outline (it was the bounding box; the corner left outside).

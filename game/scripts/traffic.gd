@@ -533,6 +533,7 @@ const HALO := [Color(1.0, 0.08, 0.04, 0.9), Color(1.0, 0.45, 0.02, 0.85), Color(
 
 class Driver:
 	var active := false
+	var generation := 0
 	var kind := 0
 	var slot := -1
 	## Rivals: their own car model, never despawned.
@@ -1665,8 +1666,13 @@ func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRE
 	return d
 
 
+var _spawn_generation := 0
+
+
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float) -> void:
+	_spawn_generation += 1
+	d.generation = _spawn_generation
 	d.active = true
 	d.reg = -1
 	d.next_reg = -1

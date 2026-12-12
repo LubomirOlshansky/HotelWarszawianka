@@ -55,6 +55,7 @@ extends Node3D
 ## more than ACTIVE_R m from the view's focus have no figures at all. The logic ticks at 2 Hz.
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -3266,6 +3267,9 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 	if dialogue == null:
 		return
 	var l: Array = dialogue.say_ambient(anchor, speaker, group, tag, 4.0, accent, 2.2, prefer or tag != "")
+	if Exposure.active != null and not l.is_empty():
+		if (group == "club_door" and tag in ["reject", "car", "car_black"]) or (group == "schodki" and tag == "guitar"):
+			Exposure.active.record_line(&"crowds", StringName(group), tag, dialogue, anchor, false, tag)
 	if log_on and not l.is_empty():
 		print("night: line %s/%s: %s" % [group, tag, l[0]])
 

@@ -5,6 +5,7 @@ extends Node3D
 ## into a footway that joins it, or turn back at a dead end.
 
 const Models := preload("res://scripts/models.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 
@@ -102,6 +103,7 @@ const DIVE_PITCH := 1.3
 const LIE_T := 0.8
 const GETUP_T := 0.45
 const DIVE_ALL := DIVE_T + LIE_T + GETUP_T
+var _dive_generations := {}
 ## A walker off his footway after a dive walks back onto it at this many m/s sideways.
 const DRIFT_BACK := 0.5
 ## Fun drives lane C: a walker's dive (time left of DIVE_ALL), where it starts and lands (along his
@@ -623,7 +625,19 @@ func dive(car: Vector3, vel: Vector2, half_w := 0.9) -> Array[Vector3]:
 		if in_the_way(along, lat, reach, half_w):
 			_dive_from(k, side, lat, half_w)
 			out.append(p)
+			if Exposure.active != null:
+				_report_dive(k)
 	return out
+
+
+func _report_dive(k: int) -> void:
+	var generation := dives
+	_dive_generations[k] = generation
+	var anchor := func() -> Variant:
+		if _alive[k] == 0 or _dive[k] <= 0.0 or _dive_generations[k] != generation:
+			return null
+		return _pos[k] if visible else Vector3.INF
+	Exposure.active.record_pulse(&"city_life", &"walker_dive", "player_pass", anchor, DIVE_ALL, true, 1.25)
 
 
 ## Fun drives lane C: a walker `along` m ahead of the car's middle and `lat` m off its line is in its

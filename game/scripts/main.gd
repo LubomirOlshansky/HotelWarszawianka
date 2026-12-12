@@ -5964,11 +5964,11 @@ func _process(dt: float) -> void:
 	if frame in shots:
 		if harness != null: harness._capture(frame)
 	_govern()
+	if harness != null: harness._frame(dt)
 	_main_usec = Time.get_ticks_usec() - t_main
 	# Loop G1, --stress=cpu: after the game loop's own time is taken (the load isn't the game's).
 	if flags._stress_kind == "cpu" and _stressing():
 		_busy(flags._stress_n)
-
 
 ## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
 ## the vehicle and covers it and its surroundings on screen keeps only a thin dither

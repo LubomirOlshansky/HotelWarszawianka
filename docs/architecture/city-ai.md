@@ -46,6 +46,10 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   └─ zamkowy_christmas.gd  its Christmas evening: the tree-lighting crowd (phones up, a cheer at the star), Santas by the stage, Santa's sleigh with the flying boars (santa_sleigh.gd, boar.gd) circling over the castle; shown only after dusk
 ```
 
+| Street measurement | Owner and interface |
+| --- | --- |
+| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
+
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
 - **A Driver is a cursor on a lane**: edge `e`, lane, distance `s`, speed. It follows the lane at

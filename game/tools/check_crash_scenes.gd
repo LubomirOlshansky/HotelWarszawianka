@@ -19,6 +19,10 @@ extends SceneTree
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Police := preload("res://scripts/police.gd")
+const RoadLife := preload("res://scripts/road_life.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
@@ -54,6 +58,10 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var digest := PackedStringArray()
+	_check_exposure(digest)
+	_check_exposure_boundaries()
+	_check_exposure_participants()
+	_check_bubble_exposure()
 	_check_mesh(digest)
 	_check_lines(digest)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
@@ -64,6 +72,7 @@ func _run() -> void:
 	_check_hazard_lines()
 	_check_spots(g, digest)
 	await _check_startup(map)
+	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
 	if problems.is_empty():
@@ -74,6 +83,141 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_crash_scenes: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_exposure(digest: PackedStringArray) -> void:
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var full := root.get_visible_rect()
+	var view := full.grow(-full.size.y * 0.1)
+	var centre := Vector3(0.0, -1.0, -10.0)
+	var visible := func(p: Vector3) -> bool: return Exposure.projected(p, cam, view, 0.0)
+	Exposure.report(&"fixture", &"crash", "offscreen", Exposure.Stage.ACTION, Vector3(200.0, 0.0, -10.0))
+	Exposure.report(&"fixture", &"crash", "wrong_level", Exposure.Stage.ACTION, Vector3(0.0, Exposure.LEVEL_GAP + 0.1, -20.0))
+	Exposure.report(&"fixture", &"crash", "waiting", Exposure.Stage.PLACED, centre)
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.ACTION, centre)
+	exposure.sample(visible)
+	for i in 2:
+		exposure.advance(0.2, 25.0)
+		exposure.sample(visible)
+	if int(exposure.summary()["exposed"]) != 0:
+		problems.append("street exposure counted at 0.4 s")
+	exposure.advance(0.3, 25.0)
+	exposure.sample(visible)
+	var totals: Dictionary = exposure.summary()
+	if int(totals["exposed"]) != 1 or not totals["instances"]["fixture/crash/readable"]["times"].has("exposed"):
+		problems.append("street exposure must count only the readable, same-level action at 0.7 s")
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.CLEARED)
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.ACTION, centre)
+	for i in 6:
+		exposure.advance(0.2, 0.0)
+		exposure.sample(visible)
+	totals = exposure.summary()
+	if int(totals["exposed"]) != 1:
+		problems.append("street exposure counted an offscreen, unstarted, wrong-level or repeated instance")
+	if not is_equal_approx(float(totals["longest_quiet_seconds"]["moving"]), 0.7) 			or not is_equal_approx(float(totals["longest_quiet_seconds"]["elapsed"]), 1.2):
+		problems.append("street exposure dropped the leading moving gap or the trailing elapsed gap")
+	Exposure.active = null
+	cam.free()
+	digest.append("street exposure threshold, projection, level, grouped identity and quiet gaps")
+
+
+func _poll(exposure: Exposure, frames: int, visible: Callable) -> void:
+	for i in frames:
+		exposure.advance(1.0 / 30.0, 25.0)
+		if exposure.sample_due():
+			exposure.sample(visible)
+
+
+func _check_exposure_boundaries() -> void:
+	var visible := func(_p: Vector3) -> bool: return true
+	for phase in 6:
+		var exposure := Exposure.new()
+		_poll(exposure, 6 + phase, visible)
+		var readable := exposure.record_pulse(&"fixture", &"short", "readable", Vector3.ZERO, 0.7, false, 0.0)
+		var brief_id := exposure.record_pulse(&"fixture", &"short", "brief", Vector3.ZERO, 0.57, false, 1.0)
+		exposure.record_pulse(&"fixture", &"short", "brief", Vector3.ONE, 0.57, false, 1.0)
+		_poll(exposure, 15, visible)
+		if exposure.summary()["exposed"] != 0:
+			problems.append("street exposure reached 0.6 s too early at poll phase %d" % phase)
+		_poll(exposure, 15, visible)
+		var out := exposure.summary()
+		if out["exposed"] != 1 or not out["instances"]["fixture/short/" + readable]["times"].has("exposed"):
+			problems.append("street exposure lost a partial interval at poll phase %d" % phase)
+		var brief: Dictionary = out["instances"]["fixture/short/" + brief_id]
+		if not is_equal_approx(float(brief["seconds"]), 0.57):
+			problems.append("overlapping participants did not share one clock at poll phase %d" % phase)
+
+
+func _check_exposure_participants() -> void:
+	var exposure := Exposure.new()
+	var positions := [Vector3.LEFT, Vector3.LEFT]
+	var visible := func(p: Vector3) -> bool: return p.x >= 0.0
+	_poll(exposure, 7, visible)
+	exposure.record_pulse(&"fixture", &"divers", "pass", func() -> Vector3: return positions[0], 0.35, true, 1.25)
+	exposure.record_pulse(&"fixture", &"divers", "expired", func() -> Vector3: return positions[0], 0.35, false, 1.25)
+	_poll(exposure, 9, visible)
+	exposure.record_pulse(&"fixture", &"divers", "pass", func() -> Vector3: return positions[1], 0.9, true, 1.25)
+	exposure.record_pulse(&"fixture", &"divers", "expired", Vector3.LEFT, 0.9, false, 1.25)
+	_poll(exposure, 5, visible)
+	positions.assign([Vector3.RIGHT, Vector3.RIGHT])
+	_poll(exposure, 35, visible)
+	var out := exposure.summary()
+	if out["instances"].size() != 2 or out["exposed"] != 1 or out["provoked"] != 1:
+		problems.append("a merged encounter lost its late mover or kept its expired participant")
+
+
+func _check_bubble_exposure() -> void:
+	var exposure := Exposure.new()
+	var bubbles := Bubbles.new()
+	root.size = Vector2i(960, 540)
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = bubbles
+	var visible := func(_p: Vector3) -> bool: return true
+	var anchor := Vector3.ZERO
+	bubbles.say(anchor, "", "Watch this", "", 4.0)
+	exposure.record_line(&"fixture", &"line", "evicted", dialogue, anchor, false, "evicted")
+	bubbles._frame(0.5)
+	exposure.advance(0.5, 25.0)
+	bubbles.exposure_layout()  # It has typed, but there is no projected layout yet.
+	exposure.sample(visible)
+	bubbles.project = func(_p: Vector3) -> Vector2: return Vector2(480.0, 270.0)
+	bubbles.exposure_layout()
+	exposure.advance(0.35, 25.0)
+	bubbles.hush(anchor)
+	bubbles.say(anchor, "", "Replacement", "", 4.0)
+	bubbles._frame(1.0)
+	bubbles.exposure_layout()
+	exposure.advance(1.0, 25.0)
+	exposure.sample(visible)
+	var out := exposure.summary()
+	var evicted: Dictionary = out["instances"].get("fixture/line/evicted#1", {})
+	if out["exposed"] != 0 or not is_equal_approx(float(evicted.get("seconds", -1.0)), 0.35):
+		problems.append("waiting or replaced bubble time counted as displayed dialogue")
+	exposure.record_line(&"fixture", &"line", "shown", dialogue, anchor)
+	bubbles.exposure_layout()
+	_poll(exposure, 20, visible)
+	if exposure.summary()["exposed"] != 1:
+		problems.append("a readable live bubble did not qualify")
+	bubbles.clear()
+	bubbles.chatter.clock += 100.0
+	if not bubbles.say_reaction(anchor, "", "Chase!", "", 4.0):
+		problems.append("could not start the chase bubble fixture")
+	exposure.record_line(&"fixture", &"line", "chase", dialogue, anchor)
+	bubbles._frame(0.5)
+	bubbles.exposure_layout()
+	exposure.advance(0.35, 25.0)
+	bubbles.chatter.context = 2
+	bubbles._frame(1.0 / 30.0)
+	_poll(exposure, 30, visible)
+	if bubbles.count() != 0 or exposure.summary()["exposed"] != 1:
+		problems.append("a chase-evicted bubble remained eligible")
+	bubbles.free()
+	dialogue.free()
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
@@ -270,6 +414,115 @@ func _road(map: Node3D) -> Array:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	return [g, traffic, cam]
+
+
+func _check_owner_exposure(map: Node3D) -> void:
+	var made := _road(map)
+	var graph: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	await process_frame
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var police := Police.new()
+	police.graph = graph
+	police.traffic = traffic
+	police.map = map
+	var unit := Police.Unit.new(1)
+	var d := traffic.add_police(0, 1, 45.0)
+	var generation := d.generation
+	var slot := d.slot
+	unit.driver = d
+	police._unit_of[d] = unit
+	var at := Vector3(45.0, 0.0, 0.0)
+	traffic.park(d, 0, 45.0, at, 0.0)
+	var trap := {"unit": unit, "officer": Vector2(45.0, 0.0), "exposure_id": "trap"}
+	police.traps.append(trap)
+	police._trap_exposure(trap, Exposure.Stage.ACTION)
+	var visible := func(_p: Vector3) -> bool: return true
+	_poll(exposure, 9, visible)
+	police.pull_out(unit)
+	_poll(exposure, 27, visible)
+	var out := exposure.summary()
+	if trap["unit"] != null or d.parked or out["exposed"] != 0 or not out["instances"]["police/police/trap"]["times"].has("cleared"):
+		problems.append("a trap was still eligible after its unit pulled out")
+	# Reuse the pooled driver before the next observation without changing the stale owner.
+	trap["unit"] = unit
+	trap["exposure_id"] = "stale"
+	traffic.park(d, 0, 45.0, at, 0.0)
+	police._trap_exposure(trap, Exposure.Stage.ACTION)
+	traffic.remove(d)
+	var recycled := traffic.add_police(0, 1, 45.0)
+	traffic.park(recycled, 0, 45.0, at, 0.0)
+	_poll(exposure, 30, visible)
+	if recycled != d or recycled.slot != slot or recycled.generation == generation or exposure.summary()["exposed"] != 0:
+		problems.append("a recycled render slot could satisfy the old trap's exposure anchor")
+	# Arrivals turn their lights off while the car is still on screen and the run still lingers.
+	var road := RoadLife.new()
+	road.traffic = traffic
+	traffic._view = Rect2(-10000, -10000, 20000, 20000)
+	for fire: bool in [false, true]:
+		road.sent += 1
+		road.run = {"d": recycled, "age": 0.0, "done": false, "fire": fire, "linger": 0.0, "goal": "fixture"}
+		traffic.set_lights(recycled, true)
+		road._run_exposure(Exposure.Stage.ACTION)
+		_poll(exposure, 9, visible)
+		recycled.arrived = true
+		road._follow(1.0 / 30.0, [recycled.pos, 0.0, false, 0.0])
+		_poll(exposure, 30, visible)
+		var family := "fire_run" if fire else "ambulance_run"
+		var times: Dictionary = exposure.summary()["instances"]["road_life/%s/%d" % [family, road.sent]]["times"]
+		if road.run.is_empty() or recycled.lights or not times.has("cleared") or times.has("exposed"):
+			problems.append("%s visibility outlived the lights and siren" % family)
+	_check_elka_cues(road, traffic, recycled, exposure)
+	Exposure.active = null
+	unit.free()
+	police.free()
+	road.free()
+	traffic.free()
+	(made[2] as Camera3D).free()
+
+
+func _check_elka_cues(road: RoadLife, traffic: Traffic, d: Traffic.Driver, exposure: Exposure) -> void:
+	var bubbles := Bubbles.new()
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	bubbles.project = func(_p: Vector3) -> Vector2: return Vector2(480.0, 270.0)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = bubbles
+	road.dialogue = dialogue
+	var anchor := func() -> Vector3: return d.pos
+	d.dress = Traffic.DRESS_ELKA
+	traffic.elka_count += 1
+	road._report_elka_cue(d, "elka_instructor", anchor, false)
+	var first_id: String = road._elka_encounters[d.generation][1]
+	_poll(exposure, 210, func(_p: Vector3) -> bool: return false)
+	bubbles.say(anchor, "", "Easy does it", "", 3.0)
+	road._report_elka_cue(d, "elka_honked", anchor, true)
+	bubbles._frame(0.5)
+	bubbles.exposure_layout()
+	_poll(exposure, 24, func(_p: Vector3) -> bool: return false)
+	var generation := d.generation
+	var slot := d.slot
+	traffic.remove(d)
+	var next := traffic.add_police(0, 1, 45.0)
+	road._expire_elka_encounters([next.pos, 0.0, false])
+	road._report_elka_cue(next, "elka_learner", anchor, false)
+	var second_id: String = road._elka_encounters[next.generation][1]
+	road._expire_elka_encounters([next.pos + Vector3.RIGHT * 50.0, 0.0, false])
+	road._report_elka_cue(next, "elka_honked", anchor, false)
+	var third_id: String = road._elka_encounters[next.generation][1]
+	var events: Dictionary = exposure.summary()["instances"]
+	var prefix := "road_life/elka/"
+	var first: Dictionary = events.get(prefix + first_id, {})
+	var cues: Array = first.get("cues", [])
+	if cues.size() != 2 or cues[0]["cause"] != "tail" or cues[1]["cause"] != "honk" \
+			or not first.get("provoked", false) or not first["times"].has("exposed"):
+		problems.append("a later Elka honk lost its cue or inherited the earlier tailing cause")
+	if next.slot != slot or next.generation == generation or first_id in [second_id, third_id] or second_id == third_id \
+			or not events.has(prefix + second_id) or not events.has(prefix + third_id):
+		problems.append("Elka spawn reuse or re-encounter did not get its own identity")
+	bubbles.free()
+	dialogue.free()
 
 
 func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:

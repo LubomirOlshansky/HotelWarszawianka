@@ -23,6 +23,7 @@ extends Node3D
 ## 2 Hz; the packs move at 15 Hz and the dancers at 10 Hz only while near the view. The rules are
 ## static functions (check_packs.gd runs them on synthetic clocks and the real map).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -990,7 +991,7 @@ func _club_talk(c: Dictionary, step: float, eye: Vector2, car2: Vector2) -> void
 	c["line_t"] = _rng.randf_range(LINE_GAP.x, LINE_GAP.y)
 	var j := (n - 1) if close else _rng.randi() % mini(n, 6)
 	_say(func() -> Vector3: return (c["pos"] as PackedVector3Array)[mini(j, int(c["n"]) - 1)] + Vector3(0, 2.0, 0) if int(c["n"]) > 0 else Vector3.INF,
-			"", group, "car" if close else "", BUBBLE, close)
+			"", group, "car" if close else "", BUBBLE, close, c)
 
 
 ## A rave's lines: the DJ to a slow car near the booth (`dj`), else a dancer now and then on screen.
@@ -1012,19 +1013,22 @@ func _rave_talk(r: Dictionary, step: float, eye: Vector2, car2: Vector2, kmh: fl
 	r["line_t"] = _rng.randf_range(LINE_GAP.x, LINE_GAP.y)
 	if slow and _rng.randf() < 0.6:
 		var dj: Vector3 = r["dj"]
-		_say(func() -> Vector3: return dj + Vector3(0, 2.2, 0), "DJ Espresso", "coffee_rave", "dj", RAVE_BUBBLE, true)
+		_say(func() -> Vector3: return dj + Vector3(0, 2.2, 0), "DJ Espresso", "coffee_rave", "dj", RAVE_BUBBLE, true, r)
 	else:
 		var slots: Array = r["slots"]
 		var p: Vector3 = slots[_rng.randi() % mini(int(r["n"]), slots.size())][0]
 		_say(func() -> Vector3: return p + Vector3(0, 2.1, 0), "", "coffee_rave", "", RAVE_BUBBLE)
 
 
-func _say(anchor: Callable, speaker: String, group: String, tag: String, accent: Color, prefer := false) -> void:
+func _say(anchor: Callable, speaker: String, group: String, tag: String, accent: Color, prefer := false, pack: Variant = null) -> void:
 	if dialogue == null:
 		return
 	var l: Array = dialogue.say_ambient(anchor, speaker, group, tag, 4.0, accent, 2.2, prefer or tag != "")
 	if not l.is_empty():
 		lines_said += 1
+		if Exposure.active != null and tag in ["car", "dj"]:
+			var source: Variant = pack.get("id", pack.get("at"))
+			Exposure.active.record_line(&"packs", StringName(group), source, dialogue, anchor, false, tag)
 		if log_on:
 			print("packs: line %s/%s: %s" % [group, tag, l[0]])
 
