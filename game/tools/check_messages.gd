@@ -341,14 +341,14 @@ func _check_hud() -> void:
 
 	# The challenge as a call to action.
 	hud.clear_all()
-	hud.show_challenge("WYŚCIG · PANI HALINA", Color("#ff6fa8"), "RACE · PANI HALINA", "Mruga do ciebie! Dotknij albo L",
+	hud.show_challenge("WYŚCIG · JANUSZ", Color("#ff6fa8"), "RACE · JANUSZ", "Mruga do ciebie! Dotknij albo L",
 			"Flashing you! Tap or L to race")
 	hud._layout()
 	_tick(hud, b, 0.1)
 	var ch: Button = hud._challenge
 	_expect(ch.visible, "the challenge isn't on screen")
 	_expect(ch.size.y >= hud.CTA_H * pt - 0.5, "the challenge is %.0f pt tall, not a call to action" % (ch.size.y / pt))
-	_expect(String((ch.get_child(0).get_child(0) as Label).text).contains("HALINA"), "the challenge doesn't name the racer")
+	_expect(String((ch.get_child(0).get_child(0) as Label).text).contains("JANUSZ"), "the challenge doesn't name the racer")
 	_expect(ch.scale.x > 1.05, "the challenge didn't pop in")
 	_tick(hud, b, 1.0)
 	_expect(ch.scale.x < 1.05, "the challenge kept growing")

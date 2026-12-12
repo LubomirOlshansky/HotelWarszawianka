@@ -39,6 +39,9 @@ func _init() -> void:
 	# river mirror that jumped a step at a time as the view turned).
 	if not post.contains("for (int b = 0; b < 3; b++)") or not post.contains("t = hi;"):
 		_fail("post.gdshader's reflection no longer refines its hits (the saw-toothed, jumping river mirror)")
+	if not (post.contains("ray - scene < thickness") and post.contains("float hi = t;")
+			and post.contains("if (gap > 0.2 && gap < thickness) {\n\t\t\t\t\t\t\thi = mid;")):
+		_fail("post.gdshader's reflection refinement can replace a coarse hit with foreground outside the depth window")
 	# 2. The ground's puddles and lamp light.
 	var maps := FileAccess.get_file_as_string("res://shaders/city_maps.gdshaderinc")
 	if not ground.contains("puddle = city_standing_water(surf, wetness)") or not post.contains("float puddle = city_standing_water(surf, wetness);"):

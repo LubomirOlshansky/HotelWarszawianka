@@ -182,6 +182,7 @@ void fragment() {
 			vec2 duv = (PROJECTION_MATRIX * vec4(r_view, 0.0)).xy * 0.5;
 			float span = 30.0;
 			float step_t = span / float(reflect_steps);
+			float thickness = step_t * 0.6 + 2.0;
 			ivec2 bp = ivec2(FRAGCOORD.xy) % 4;
 			float jitter = (BAYER[bp.y * 4 + bp.x] + 0.5) / 16.0;
 			// Ripples bend the water's reflection sideways.
@@ -197,17 +198,19 @@ void fragment() {
 				}
 				float ray = c - r_view.z * t;
 				float scene = linear_depth(uv, INV_PROJECTION_MATRIX);
-				if (scene < ray - 0.2 && ray - scene < step_t * 0.6 + 2.0) {
+				if (scene < ray - 0.2 && ray - scene < thickness) {
 					// A hit somewhere in the last step: halve that step three times to find where
 					// the ray really meets the surface (F's heli video, 2026-12-10). Without it the
 					// mirrored bridge's edge lands on whole steps (3 m at 10 steps), a saw-toothed
-					// band that jumps a step at a time as the view turns. Only hit pixels pay it.
+					// band that jumps a step at a time as the view turns. Keep the coarse hit in
+					// hi until a closer sample passes the same depth window.
 					float lo = max(t - step_t, 0.0);
 					float hi = t;
 					for (int b = 0; b < 3; b++) {
 						float mid = 0.5 * (lo + hi);
 						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
-						if (linear_depth(muv, INV_PROJECTION_MATRIX) < c - r_view.z * mid - 0.2) {
+						float gap = c - r_view.z * mid - linear_depth(muv, INV_PROJECTION_MATRIX);
+						if (gap > 0.2 && gap < thickness) {
 							hi = mid;
 						} else {
 							lo = mid;

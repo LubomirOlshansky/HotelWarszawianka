@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0ogx4entti4v"
-path="res://.godot/imported/bogdan_tenis.png-2fc7e29ac5c612cbd20e3990243f4b58.ctex"
+uid="uid://btb5jqta5e7e1"
+path="res://.godot/imported/vika.png-431b238cbc4aa2506f7de738a79332e2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/portraits/bogdan_tenis.png"
-dest_files=["res://.godot/imported/bogdan_tenis.png-2fc7e29ac5c612cbd20e3990243f4b58.ctex"]
+source_file="res://art/portraits/vika.png"
+dest_files=["res://.godot/imported/vika.png-431b238cbc4aa2506f7de738a79332e2.ctex"]
 
 [params]
 

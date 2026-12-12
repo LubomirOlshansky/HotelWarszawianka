@@ -732,7 +732,7 @@ const SKINS := [
 	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
-	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#5e8f80"},
+	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "model": true, "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#6b9e8a"},
 	{"key": "zamoyski", "osm": "Pałac Zamoyskich", "mode": M_MONUMENT, "wall": "#e7dcba", "roof": "#6a6762"},
 	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
 	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
@@ -860,6 +860,7 @@ const SKINS := [
 	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
 			"at": [Vector2(-2076.95, -994.71)]},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
+	{"key": "palac_blekitny", "osm": "Pałac Błękitny", "model": true, "mode": M_STONE, "wall": "#e2d8c4", "roof": "#88b0a1"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
 			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
@@ -1739,6 +1740,8 @@ var embankment: Array[PackedVector2Array] = []
 
 const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
 
+## Selects the filmed terrace layout before the runtime landmark meshes are built.
+static var powisle_reel_terrace := false
 
 const POW_DRUM_R := 6.0        # the glass drum's radius (2026-12-10: 3D Tiles top and street photos, the saucer overhangs it ~4.6 m)
 
@@ -1940,6 +1943,13 @@ const SCHODKI_FLIGHTS := [
 	[Vector2(463.0, -854.6), Vector2(456.5, -842.7)], [Vector2(452.7, -865.0), Vector2(441.4, -858.1)],
 	[Vector2(512.6, -803.6), Vector2(499.4, -798.0)], [Vector2(488.3, -819.9), Vector2(483.3, -815.1)],
 	[Vector2(499.4, -808.4), Vector2(495.3, -802.4)], [Vector2(521.2, -794.3), Vector2(510.4, -786.3)],
+	# Punkt widokowy (2026-12-11): the walking stairs through its seat flight (OSM's 253.0,-1006.5 to
+	# 249.1,-1004.4, squared to the flight) and through its landing's rows.
+	[Vector2(252.5, -1007.0), Vector2(249.6, -1003.9)], [Vector2(265.1, -989.9), Vector2(260.9, -987.8)],
+	# The Patton quay steps (2026-12-11, SUNKEN `pw_quay_steps`, `pw_quay_low`): the full-height stair along the
+	# plaza's north-west wall (F's oblique; frame u -32.7, v 14.6 to 21.7, its 3 m ends reaching the top edge and
+	# the quay), and OSM's flight 677 by the barge (u -71.15) from the walkway down the lower rows to the quay.
+	[Vector2(255.6, -1032.8), Vector2(260.3, -1038.0)], [Vector2(232.7, -1064.8), Vector2(233.4, -1065.5)],
 ]
 
 
@@ -2081,6 +2091,11 @@ const BBC_SAND := Color("#d9c493")
 ## glass), umbrellas, tables, seats, the neon word and tube, the round logo, and flags: sand (a
 ## floating beach), canopy, stages, pallets (pallet sofas), lez (leżaki), lamps (industrial lamps),
 ## plants (potted palms).
+## Bar barges taken off the river, kept here to bring back: NOWA FALKA was built 2026-11-19 from F's
+## aerial of the Pawilon ("a long dark hall, a sand deck full of white umbrellas"), which was the Bella
+## Wiślana pavilion and its sand deck on the quay; F's 2026 aerial (refs/bella) and the 3D Tiles show no barge
+## off the Patton steps (F 2026-12-11: the dark hull in front of the steps). No site, no plan, no guests.
+const BBC_GONE := ["barka_nowa_falka"]
 const BBC_BARGES := {
 	# F's aerial photo of the Pawilon: a long dark hall under a flat roof, a sand-coloured deck
 	# full of white umbrellas and tables (Nowa Fala and Marina's neighbour, here the parody).
@@ -2248,6 +2263,46 @@ static func _bar_plan(f: Array, seats: Array, standing: Array, staff: Array) -> 
 	return {"seats": seats, "standing": standing, "staff": staff, "centre": f[0]}
 
 
+## The leżaki on the lawn past Palomka's end deck (local u, v in `pawilon_frame`, f = [origin, a, b]):
+## scattered loosely over the lawn (a fixed hash jitter, so the build and the crowd plan agree), never on a
+## mapped path (2 m clear of its centreline) or closer than 1.6 m to another (F, 2026-12-10). Shared by the
+## build and the crowd plan.
+static func palomka_lezaki(data: Dictionary, f: Array, hu: float) -> Array[Vector2]:
+	var o: Vector2 = f[0]
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	var segs: Array = []
+	for pth: Dictionary in data.get("paths", []):
+		var flat: Array = pth.get("p", [])
+		var clear: float = float(pth.get("w", 2.0)) * 0.5 + 1.0
+		for i in range(0, flat.size() - 3, 2):
+			var p0 := Vector2(flat[i], flat[i + 1])
+			var p1 := Vector2(flat[i + 2], flat[i + 3])
+			if p0.distance_to(o) < 120.0 or p1.distance_to(o) < 120.0:
+				segs.append([p0, p1, clear])
+	var out: Array[Vector2] = []
+	for k in 60:
+		var h1 := fposmod(sin(float(k) * 12.9898) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(float(k) * 78.233 + 1.7) * 24634.6345, 1.0)
+		var c := Vector2(-hu - 9.5 - h1 * 12.0, -8.0 + h2 * 15.0)
+		var w := o + a * c.x + b * c.y
+		var ok := true
+		for sg: Array in segs:
+			if w.distance_to(Geometry2D.get_closest_point_to_segment(w, sg[0], sg[1])) < float(sg[2]):
+				ok = false
+				break
+		if ok:
+			for q: Vector2 in out:
+				if q.distance_to(c) < 1.6:
+					ok = false
+					break
+		if ok:
+			out.append(c)
+		if out.size() >= 16:
+			break
+	return out
+
+
 ## Palomka's plan (`_bbc_palomka`): the 13 café sets (a chair each side of the table), guests at the
 ## counter, one barman behind it. Frame: the pavilion's box, v towards the river.
 static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
@@ -2286,13 +2341,81 @@ static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
 	for st: Vector2 in sets:
 		seats.append(_bar_seat(f, st.x, st.y - 0.75, y + BAR_CHAIR_H, 0.0, 1.0))
 		seats.append(_bar_seat(f, st.x, st.y + 0.75, y + BAR_CHAIR_H, 0.0, -1.0))
-	var standing: Array = [_bar_seat(f, -hu - 6.4, hv + 3.7, y, 0.0, 1.0), _bar_seat(f, -hu - 4.6, hv + 3.7, y, 0.0, 1.0)]
-	var staff: Array = [_bar_seat(f, -hu - 5.5, hv + 4.8, y, 0.0, -1.0)]
+	# The bar stands against the end wall (counter u -hu-0.75 to -hu-1.35, v 1.9 to 4.7): guests at its
+	# front, the barman between it and the slatted screen.
+	var n := 0
+	for c: Vector2 in palomka_lezaki(data, f, hu):
+		n += 1
+		if n % 4 == 0:
+			continue
+		var gp: Vector2 = (f[0] as Vector2) + a * c.x + b * c.y
+		seats.append(_bar_seat(f, c.x, c.y, float(ground.call(gp.x, gp.y)) + BAR_LEZAK_H, 0.0, 1.0))
+	var standing: Array = [_bar_seat(f, -hu - 1.75, 2.5, y, 1.0, 0.0), _bar_seat(f, -hu - 1.75, 3.6, y, 1.0, 0.0)]
+	var staff: Array = [_bar_seat(f, -hu - 0.48, 3.3, y, -1.0, 0.0)]
 	return _bar_plan(f, seats, standing, staff)
 
 
 ## Zachodni Brzeżek's plan (`_build_zachodni_brzezek`): the deck's tables with their benches, the four
 ## tables of the roof terrace, a waiter on the deck. Frame: the club's river face.
+## Boskajola's terrace at BUW's Lipowa corner (powisle.gd `_buw_cafe`; F, 2026-11-20 and 2026-12-10 "enlarge it"):
+## BUW_ROUND_* the outline's corner arc, BUW_CAFE_* the Lipowa strip's frame (moved here so the crowd plan reads them).
+const BUW_ROUND_C := Vector2(158.2, -945.0)
+const BUW_ROUND_R := 4.5
+const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the corner's bisector
+## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
+## (F, 2026-12-11, v4 pin 4; powisle3.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
+## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
+## front's direction (u growing north-west) and the way out to the street. The queue runs along -u.
+const WK_LODY_U := 112.6
+const WK_LODY_GATE := Vector2(186.53, -911.75)
+const WK_LODY_ALONG := Vector2(-0.6107, -0.7919)
+const WK_LODY_OUT := Vector2(0.7919, -0.6107)
+const BUW_CAFE_ALONG := Vector2(-0.892, 0.451)   # along Lipowa, away from the corner
+const BUW_CAFE_OUT := Vector2(0.451, 0.892)      # out of the Lipowa front
+const BUW_CAFE_FROM := Vector2(157.9, -940.2)    # the arc's end on Lipowa
+const BOSK_LIPOWA_LEN := 24.0
+## The Wybrzeże side of the corner: along that front away from the corner, and out of it.
+const BOSK_WYB_ALONG := Vector2(-0.451, -0.892)
+const BOSK_WYB_OUT := Vector2(0.892, -0.451)
+
+
+## Boskajola's tables: [centre (x, z), along, out, on its own ground]: six under umbrellas on the Lipowa strip
+## and three on the Wybrzeże side by the gate pier, each on its own ground sample (Lipowa slopes).
+static func boskajola_tables() -> Array:
+	var out: Array = []
+	for k in 6:
+		out.append([BUW_CAFE_FROM + BUW_CAFE_ALONG * (3.0 + 3.7 * float(k)) + BUW_CAFE_OUT * 2.9, BUW_CAFE_ALONG, BUW_CAFE_OUT, true])
+	var w0 := BUW_ROUND_C + BOSK_WYB_OUT * BUW_ROUND_R
+	for k in 3:
+		out.append([w0 + BOSK_WYB_ALONG * (3.2 + 3.7 * float(k)) + BOSK_WYB_OUT * 2.6, BOSK_WYB_ALONG, BOSK_WYB_OUT, true])
+	return out
+
+
+## Boskajola's guests: two of the three chairs at each table taken (the third, at the table's end, every other
+## table), a waiter on the Lipowa strip. A plan in `bulwar_bar_plans`' shape (crowds.gd kind `bar`).
+static func boskajola_plan(ground: Callable) -> Dictionary:
+	var seats: Array = []
+	var cen := Vector2.ZERO
+	var n := 0
+	for t: Array in boskajola_tables():
+		var p: Vector2 = t[0]
+		var e: Vector2 = t[1]
+		var o: Vector2 = t[2]
+		var f: Array = [p + e * 0.6, e, o]
+		var y := float(ground.call(p.x, p.y)) + 0.1 + BAR_CHAIR_H
+		seats.append(_bar_seat(f, 0.0, 0.75, y, 0.0, -1.0))
+		seats.append(_bar_seat(f, 0.0, -0.75, y, 0.0, 1.0))
+		if n % 2 == 0:
+			seats.append(_bar_seat(f, 0.75, 0.0, y, -1.0, 0.0))
+		cen += p
+		n += 1
+	var mid: Vector2 = BUW_CAFE_FROM + BUW_CAFE_ALONG * 12.0 + BUW_CAFE_OUT * 4.3
+	var fw: Array = [mid, BUW_CAFE_ALONG, BUW_CAFE_OUT]
+	var staff: Array = [_bar_seat(fw, 0.0, 0.0, float(ground.call(mid.x, mid.y)) + 0.1, 0.0, -1.0)]
+	var plan := _bar_plan([cen / float(maxi(n, 1)), BUW_CAFE_ALONG, BUW_CAFE_OUT], seats, [], staff)
+	return plan
+
+
 static func zachodni_plan(data: Dictionary, ground: Callable) -> Dictionary:
 	var q := PackedVector2Array()
 	for l in data.get("landmarks", []):
@@ -2453,6 +2576,104 @@ static func plyta_plans(ring: PackedVector2Array, ground: Callable) -> Array:
 	return out
 
 
+## Bella Wiślana (OSM `Bella Italia`, spec docs/landmarks/specs/bella_italia.md): the restaurant pavilion on
+## the lower boulevard and its sand umbrella deck. Local frame as `_bulwar_set` leaves it: u along the
+## pavilion towards the north-west (the pergola is at -u), v towards the river. Used by the builder and by
+## `bella_plan`, so the guests sit where the chairs are.
+const BELLA_NAME := "Bella Italia"
+const BELLA_PERGOLA_D := 7.9           ## the pergola's depth along u, from the south-east end
+## The sand deck's run along u and out from the pavilion's axis, v: OSM's sand area (`sand` 262) on the quay
+## (2026-12-11; the 3D Tiles top view had it 2 m inboard, u -34.5..26, v 11.5..22.5, but OSM's waterfront
+## railing and the water, which the quay's wall must meet, are OSM's too).
+const BELLA_DECK_U := Vector2(-35.1, 29.8)
+const BELLA_DECK_V := Vector2(13.6, 24.8)
+## The sand's top over the quay's floor (SUNKEN `bella_quay_top`, the ground there): OSM's sand area lies
+## map_builder Y_AREA + 7 mm over it.
+const BELLA_SAND_UP := 0.03
+## The white parasols' (u, v): one row, measured on the 3D Tiles top view (18.3 px/m), moved 2 m riverwards
+## with the deck onto OSM's sand (2026-12-11).
+const BELLA_BRELLAS := [Vector2(16.1, 17.6), Vector2(11.7, 17.8), Vector2(4.9, 18.0), Vector2(-2.4, 18.2),
+		Vector2(-8.8, 18.4), Vector2(-15.5, 18.7), Vector2(-23.0, 19.1), Vector2(-30.1, 19.4)]
+## Lounge sofas between the parasols, inboard of the row, facing the river: (u, v).
+const BELLA_SOFAS := [Vector2(14.0, 14.9), Vector2(8.3, 15.0), Vector2(1.3, 15.2), Vector2(-5.6, 15.3),
+		Vector2(-12.2, 15.5), Vector2(-19.3, 15.8), Vector2(-26.6, 16.0)]
+
+
+## The deck's middle (u, v): the quay's flat floor there is the deck's (the builder and `bella_plan` read it).
+static func bella_deck_mid() -> Vector2:
+	return Vector2((BELLA_DECK_U.x + BELLA_DECK_U.y) * 0.5, (BELLA_DECK_V.x + BELLA_DECK_V.y) * 0.5)
+
+
+static func bella_frame(poly: PackedVector2Array) -> Array:
+	var f := _barge_frame(poly)
+	if f.is_empty():
+		return f
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	if b.dot(BULWAR_RIVER) < 0.0:
+		a = -a
+		b = -b
+	return [f[0], a, b, f[3], f[4]]
+
+
+## The café sets on the paving before the glazed river face and under the pergola: local (u, v) of each
+## table, a chair each side along v.
+static func bella_terrace(hu: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for k in 6:
+		out.append(Vector2(-hu + BELLA_PERGOLA_D + 3.0 + 5.2 * float(k), 5.6))
+	return out
+
+
+static func bella_pergola(hu: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for cu: float in [-hu + 2.2, -hu + 5.6]:
+		for cv: float in [-1.9, 1.9]:
+			out.append(Vector2(cu, cv))
+	return out
+
+
+## The four chairs round a parasol's table: (du, dv, away) from the table's (u, v).
+const BELLA_CHAIRS := [Vector3(-0.45, -0.95, -1.0), Vector3(0.45, -0.95, -1.0), Vector3(-0.45, 0.95, 1.0), Vector3(0.45, 0.95, 1.0)]
+
+
+static func bella_plan(data: Dictionary, ground: Callable) -> Dictionary:
+	var q := PackedVector2Array()
+	for l in data.get("landmarks", []):
+		if l["name"] == BELLA_NAME:
+			var flat: Array = l["p"]
+			for i in range(0, flat.size() - 1, 2):
+				q.append(Vector2(flat[i], flat[i + 1]))
+			break
+	if q.size() < 3:
+		return {}
+	var bf := bella_frame(q)
+	if bf.is_empty():
+		return {}
+	var f: Array = [bf[0], bf[1], bf[2]]
+	var hu: float = bf[3]
+	var hv: float = bf[4]
+	var dc: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * bella_deck_mid().x + (f[2] as Vector2) * bella_deck_mid().y
+	var deck := float(ground.call(dc.x, dc.y)) + BELLA_SAND_UP
+	var seats: Array = []
+	for t: Vector2 in BELLA_BRELLAS:
+		for c: Vector3 in BELLA_CHAIRS:
+			seats.append(_bar_seat(f, t.x + c.x, t.y + c.y, deck + BAR_CHAIR_H, 0.0, -c.z))
+	for s: Vector2 in BELLA_SOFAS:
+		for du: float in [-0.45, 0.45]:
+			seats.append(_bar_seat(f, s.x + du, s.y, deck + BAR_SOFA_H, 0.0, 1.0))
+	var sets: Array[Vector2] = bella_terrace(hu)
+	sets.append_array(bella_pergola(hu))
+	for st: Vector2 in sets:
+		var p: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * st.x + (f[2] as Vector2) * st.y
+		var y := float(ground.call(p.x, p.y))
+		seats.append(_bar_seat(f, st.x, st.y - 0.75, y + BAR_CHAIR_H, 0.0, 1.0))
+		seats.append(_bar_seat(f, st.x, st.y + 0.75, y + BAR_CHAIR_H, 0.0, -1.0))
+	var sp: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * 2.0 + (f[2] as Vector2) * (hv + 2.6)
+	var staff: Array = [_bar_seat(f, 2.0, hv + 2.6, float(ground.call(sp.x, sp.y)), 0.0, -1.0)]
+	return _bar_plan(f, seats, [], staff)
+
+
 ## Every terrace, deck and barge plan of the boulevards, by site id: {"palomka", "zachodni_brzezek",
 ## "barka_*", "plyta_0..2"} -> {"seats", "standing", "staff", "centre"}. `shore` may be an invalid Callable.
 static func bulwar_bar_plans(data: Dictionary, ground: Callable, shore: Callable) -> Dictionary:
@@ -2463,9 +2684,15 @@ static func bulwar_bar_plans(data: Dictionary, ground: Callable, shore: Callable
 	var z := zachodni_plan(data, ground)
 	if not z.is_empty():
 		out["zachodni_brzezek"] = z
+	out["boskajola"] = boskajola_plan(ground)
+	var bp0 := bella_plan(data, ground)
+	if not bp0.is_empty():
+		out["bella_italia"] = bp0
 	var ring := bbc_river_of(data)
 	if ring.size() >= 8:
 		for key: String in BBC_BARGES:
+			if key in BBC_GONE:
+				continue
 			var bp := bbc_barge_plan(key, ring, ground, shore)
 			if not bp.is_empty():
 				out[key] = bp

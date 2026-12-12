@@ -1565,7 +1565,10 @@ func _resort_sloped_awning(u0: float, u1: float, v0: float, v1: float, y_back: f
 	for i in posts:
 		var t := 0.0 if posts <= 1 else float(i) / float(posts - 1)
 		var u := lerpf(u0 + 0.12, u1 - 0.12, t)
-		_kbox(u - 0.045, u + 0.045, v1 - 0.14, v1 - 0.05, _g, y_front, PAL_IRON)
+		var v := v1 - 0.095
+		var post := _rect(u, v, 0.045, 0.045)
+		_prism(post, _g, y_front, PAL_IRON, PAL_IRON.darkened(0.1), M_STONE, M_STONE)
+		_collide_span(post, _g, y_front)
 
 
 ## Non-hero rear faces (WSW service alley and NNW tree verge): plain concrete, dark base plinth,

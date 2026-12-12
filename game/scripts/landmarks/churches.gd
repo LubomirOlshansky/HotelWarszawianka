@@ -2948,41 +2948,86 @@ func _build_pallotyni(site: Dictionary) -> void:
 
 
 ## St Anthony of Padua's church of the Franciscans (Kościół św. Antoniego Padewskiego, Senatorska
-## 31; 1679-1682, front 1757, rebuilt after 1944): a white plastered Baroque church under steep
-## orange-red tile roofs, hipped at the chancel and the transept ends, a slim slate-grey octagonal
-## turret with a green copper double onion and lantern riding the ridge past the crossing, low
-## aisles and sacristies under green lean-to roofs, the two-storey classicist front with a porch and
-## a pediment with an oculus, the octagonal chapel north of it under a red tile roof and lantern,
-## and the low arcaded cloister wings enclosing the cross square in front. A model that replaces the
-## kit church. From 15 Commons photos (refs/churches/st_anthony_senatorska, reference only, never
-## shipped), the OSM outline and GUGiK's LoD2 (over the ground: the nave's eaves 16 and ridge 22.5,
-## the transept's ridge 20, the aisles 9.5, the chapel 9 with its roof to 12.8, the cloister
-## wings 6). Spec docs/landmarks/specs/antoniego.md.
-## Frame: origin by the nave's front, u along the church from the front (u = -2) to the chancel
-## (u = 40.5), v to its north (the chapel's side).
+## 31; 1679-1682, front 1757, rebuilt after 1944; refit 2026-12-10 against 3D Tiles, Street View,
+## Mapillary and 15 Commons photos): a white-plastered Baroque church under steep orange-red tile
+## roofs (gabled front, hipped chancel and transepts), slim slate-grey octagonal crossing turret
+## with green copper double onion, open columned lantern and gold orb/cross, green copper SW aisle,
+## link wing and hipped sacristy, dark slate NE sacristy, flat two-storey classicist front (flush
+## pedimented portal with medallion, no porch), SW octagonal chapel with red tile pyramid and dark
+## copper onion lantern, cross square with central crucifix and Senatorska plinth/railing wall,
+## two red-roofed arcaded cloister wings ending in flat-roofed classicist gate pavilions, and two
+## red-roofed connecting wings snapping to the Reformati friary quadrangle at v = -25.5.
+## Spec docs/landmarks/specs/antoniego.md.
+## Frame: origin AN_O, +u along AN_A (SE front->chancel), +v along AN_B (SW toward chapel/park).
 const AN_O := Vector2(-1211.2, -978.4)
 const AN_A := Vector2(0.7251, 0.6886)
-const AN_WALL := Color("#f0ece2")      ## the white plaster (photos)
-const AN_TRIM := Color("#e0d9ca")      ## cornices, pilasters, ledges
-const AN_ROOF := Color("#c4603d")      ## the orange-red tiles
-const AN_COPPER := Color("#5f8f7e")    ## the green copper onions and lean-to roofs
-const AN_SLATE := Color("#4c5156")     ## the turret's slate-grey octagon
-const AN_DOOR := Color("#3a2f28")      ## doors and the cloister's dark arches
+const AN_WALL := Color("#f0ece2")      ## warm white plaster (photos 01/04/05)
+const AN_TRIM := Color("#ded7c7")      ## cornices, pilasters, ledges, stone surrounds
+const AN_ROOF := Color("#c4603d")      ## orange-red clay roof tiles (photos 01/05/09)
+const AN_COPPER := Color("#5f8f7e")    ## patinated green copper turret, SW aisle, link & sacristy
+const AN_SLATE := Color("#4c5156")     ## turret slate-grey octagonal shaft
+const AN_DOOR := Color("#3a2f28")      ## dark oak doors and deep shadow recesses
 
 
-## Panes along a wall from p to q (local metres), its outside on the left of p→q: a round-headed
-## look (a pane and a narrower one on it) every `step` metres, sill at y (absolute), `w` by `h`.
-## Puts the church's frame back.
-func _an_side(p: Vector2, q: Vector2, step: float, y: float, w: float, h: float, t0 := 0.0, t1 := 1.0) -> void:
-	var n := kit_front(_w(p.x, p.y), _w(q.x, q.y))
-	var u0 := n * t0
-	var u1 := n * t1
-	var k := maxi(1, floori((u1 - u0) / step))
-	var cols: Array = []
-	for i in k:
-		cols.append(u0 + (float(i) + 0.5) * (u1 - u0) / float(k))
-	kit_panes(cols, [y], w, h, PAL_GLASS_DARK, 0.05)
-	kit_panes(cols, [y + h], w * 0.6, w * 0.3, PAL_GLASS_DARK, 0.05)
+## Builds a row of dark gridded church clerestory windows plus small oval oculi under the eaves
+## on the wall from p to q (local AN coordinates, outside on the left of p->q), then restores AN.
+func _an_clerestory(p: Vector2, q: Vector2, rhythm: Array, y_win: float, h_win: float, hw: float,
+		y_oc: float) -> void:
+	var ln := kit_front(_w(p.x, p.y), _w(q.x, q.y))
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	var cols := kit_rhythm(0.9, ln - 0.9, rhythm)
+	kit_casements(cols, [y_win], h_win, hw, PAL_IRON, PAL_GLASS_DARK, Bars.GRID, true, AN_TRIM)
+	for u_c: float in cols:
+		var oc := _w(u_c, 0.05)
+		_disc(Vector3(oc.x, y_oc, oc.y), Vector3(_b.x, 0.0, _b.y), 0.42, 8, AN_TRIM)
+		var oi := _w(u_c, 0.08)
+		_disc(Vector3(oi.x, y_oc, oi.y), Vector3(_b.x, 0.0, _b.y), 0.28, 8, PAL_GLASS_DARK)
+	kit_front(AN_O, AN_O + AN_A)
+
+
+## A shallow pale-plaster blind round-headed arch panel on the current front (used on the outer
+## cloister walls and gate-pavilion flanks; Mapillary map_1933165707153257 & photo 06).
+func _an_blind_arch(u: float, y: float, h: float, hw: float) -> void:
+	var f := _face
+	var w := hw + 0.18
+	var recess := AN_WALL.darkened(0.09)
+	_kquad(u - w, u + w, y, y + h, f + 0.03, AN_TRIM)
+	_kquad(u - hw, u + hw, y, y + h, f + 0.055, recess)
+	for k in 4:
+		var a0 := PI * k / 4.0
+		var a1 := PI * (k + 1) / 4.0
+		_ktri(u, y + h, u + cos(a0) * w, y + h + sin(a0) * w, u + cos(a1) * w, y + h + sin(a1) * w, f + 0.03, AN_TRIM)
+		_ktri(u, y + h, u + cos(a0) * hw, y + h + sin(a0) * hw, u + cos(a1) * hw, y + h + sin(a1) * hw, f + 0.055, recess)
+
+
+## Builds one of the two flat-roofed classicist Senatorska gate pavilions (u0..u1, v0..v1 in AN),
+## with paired Tuscan columns framing its arched NW gateway and a blind arch on its outer flank.
+func _an_gate_pavilion(u0: float, u1: float, v0: float, v1: float, g: float, outer_sw: bool) -> void:
+	var ring := _lpoly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]])
+	var eave := g + 6.0
+	var top := g + 7.2
+	_prism(ring, g - 1.0, top, AN_WALL, Color(0, 0, 0, 0), M_STONE)
+	kit_ledge_ring(ring, g - 0.8, 0.90, PAL_WARM_GRANITE, 0.05)
+	kit_ledge_ring(ring, eave - 0.40, 0.40, AN_TRIM, 0.25)
+	kit_ledge_ring(ring, top - 0.18, 0.20, AN_TRIM, 0.14)
+	_cap(_ring_out(ring, -0.22), eave + 0.30, AN_COPPER.lightened(0.12))  # flat green-grey sheet roof inside attic
+	# NW face on Senatorska: paired Tuscan columns + tall arched gateway
+	var ln := kit_front(_w(u0, v0), _w(u0, v1))
+	kit_shade(0.05, ln - 0.05, eave - 0.43, 0.24, AN_WALL)
+	kit_gateway(ln * 0.5, g + 0.14, 3.2, 1.15, AN_TRIM, true)
+	for cx: float in [0.65, 1.45, ln - 1.45, ln - 0.65]:
+		kit_column(cx, 0.36, g + 0.15, eave - 0.42, AN_TRIM, 0.20)
+	# Outer side face (SW for SW pavilion, NE for NE pavilion): pale blind round arch + corner pilasters
+	kit_front(AN_O, AN_O + AN_A)
+	var sln: float
+	if outer_sw:
+		sln = kit_front(_w(u0, v1), _w(u1, v1))
+	else:
+		sln = kit_front(_w(u1, v0), _w(u0, v0))
+	kit_pilaster(0.55, g + 0.35, eave - 0.45, AN_TRIM, 0.45, 0.08)
+	kit_pilaster(sln - 0.55, g + 0.35, eave - 0.45, AN_TRIM, 0.45, 0.08)
+	_an_blind_arch(sln * 0.5, g + 0.8, 2.7, 1.05)
 	kit_front(AN_O, AN_O + AN_A)
 
 
@@ -2993,120 +3038,233 @@ func _build_antoniego(site: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	_mode = M_STONE
-	# --- the nave and chancel: walls to 16, the roof to 22.5, a gable on the front, hipped at the
-	# chancel end
-	var nave := _lpoly([[-2.0, -10.5], [40.5, -10.5], [40.5, 3.5], [-2.0, 3.5]])
+	kit_flood(FLOOD_SOFT)
+	# --- 1. Nave and chancel (u -2.1..41.5, v -10.5..3.7; eaves g+16.0, ridge g+22.6, hipped SE)
+	var nave := _lpoly([[-2.1, -10.5], [41.5, -10.5], [41.5, 3.7], [-2.1, 3.7]])
 	_prism(nave, g - 1.0, g + 16.0, AN_WALL, none, M_STONE)
-	kit_ledge_ring(nave, g + 15.5, 0.5, AN_TRIM, 0.25)
-	_gable(-2.0, 33.5, -3.5, 7.0, g + 16.0, 6.5, AN_ROOF, AN_ROOF, true)
-	_hip(33.5, -3.5, 7.0, 6.8, g + 16.0, 6.2, AN_ROOF)  # a little inside the gable's slopes
-	# --- the transept across it: walls to 16, a hipped roof to 20
-	_prism(_rect(23.0, -14.1, 3.5, 3.6), g - 1.0, g + 16.0, AN_WALL, none, M_STONE)
-	_prism(_rect(23.0, 5.4, 3.5, 1.9), g - 1.0, g + 16.0, AN_WALL, none, M_STONE)
-	_hip(23.0, -5.2, 3.5, 12.5, g + 16.0, 4.0, AN_ROOF)
-	# --- the low aisles and sacristies under green lean-to roofs
-	_lbox(9.25, -11.7, 10.25, 1.2, g - 1.0, g + 7.6, AN_WALL)
-	_dk_lean(-1.0, 19.5, -12.9, -10.5, g + 7.6, g + 9.6, AN_WALL, AN_COPPER)
-	_lbox(10.1, 4.5, 9.4, 1.0, g - 1.0, g + 7.6, AN_WALL)
-	_dk_lean(0.7, 19.5, 5.5, 3.5, g + 7.6, g + 9.4, AN_WALL, AN_COPPER)
-	_lbox(33.5, -14.4, 7.0, 3.9, g - 1.0, g + 6.0, AN_WALL)
-	_dk_lean(26.5, 40.5, -18.3, -10.5, g + 6.0, g + 8.2, AN_WALL, AN_COPPER)
-	_lbox(34.1, 5.5, 7.6, 2.0, g - 1.0, g + 6.4, AN_WALL)
-	_dk_lean(26.5, 41.7, 7.5, 3.5, g + 6.4, g + 8.0, AN_WALL, AN_COPPER)
-	# --- the turret on the ridge: a slate octagon, a green onion, the lantern and a second onion
-	var tc := _w(28.5, -3.5)
-	_prism(_circle(tc, 1.55, 8), g + 20.0, g + 26.2, AN_SLATE, none, M_STONE)
-	kit_ledge_ring(_circle(tc, 1.55, 8), g + 26.0, 0.25, AN_SLATE.lightened(0.1), 0.12)
-	_frustum(_circle(tc, 1.6, 8), g + 26.25, _circle(tc, 2.0, 8), g + 27.1, AN_COPPER)
-	_frustum(_circle(tc, 2.0, 8), g + 27.1, _circle(tc, 1.1, 8), g + 28.3, AN_COPPER)
-	_frustum(_circle(tc, 1.1, 8), g + 28.3, _circle(tc, 0.55, 8), g + 28.9, AN_COPPER)
-	_prism(_circle(tc, 0.6, 8), g + 28.9, g + 30.5, AN_DOOR, none, M_STONE)
-	_frustum(_circle(tc, 0.7, 8), g + 30.5, _circle(tc, 0.95, 8), g + 31.1, AN_COPPER)
-	_frustum(_circle(tc, 0.95, 8), g + 31.1, _circle(tc, 0.12, 8), g + 32.4, AN_COPPER)
-	_kap_cross(28.5, -3.5, g + 32.4, 1.8)
-	for k in 4:  # the quatrefoil openings on the slate octagon
+	kit_ledge_ring(nave, g + 15.55, 0.48, AN_TRIM, 0.30)
+	_gable(-2.04, 34.4, -3.4, 7.1, g + 16.0, 6.6, AN_WALL, AN_ROOF, false)
+	# Seamless mitered SE hip roof closing u 34.4..41.5 to ridge point (34.4, -3.4, g + 22.6)
+	var pt := func(u: float, v: float, y: float) -> Vector3:
+		var q := _w(u, v)
+		return Vector3(q.x, y, q.y)
+	var r_peak: Vector3 = pt.call(34.4, -3.4, g + 22.6)
+	var c_se_sw: Vector3 = pt.call(41.5, 3.7, g + 16.0)
+	var c_se_ne: Vector3 = pt.call(41.5, -10.5, g + 16.0)
+	var c_m_sw: Vector3 = pt.call(34.4, 3.7, g + 16.0)
+	var c_m_ne: Vector3 = pt.call(34.4, -10.5, g + 16.0)
+	var uv0 := Vector2(-1, -1)
+	var n_se := (Vector3(_a.x, 0.0, _a.y) * 6.6 + Vector3.UP * 7.1).normalized()
+	var n_sw := (Vector3(_b.x, 0.0, _b.y) * 6.6 + Vector3.UP * 7.1).normalized()
+	var n_ne := (Vector3(-_b.x, 0.0, -_b.y) * 6.6 + Vector3.UP * 7.1).normalized()
+	_tri(c_se_sw, c_se_ne, r_peak, n_se, AN_ROOF, uv0, uv0, uv0, -1.0)
+	_tri(c_m_sw, c_se_sw, r_peak, n_sw, AN_ROOF, uv0, uv0, uv0, -1.0)
+	_tri(c_se_ne, c_m_ne, r_peak, n_ne, AN_ROOF, uv0, uv0, uv0, -1.0)
+	_kap_cross(34.4, -3.4, g + 22.6, 1.3)
+	# --- 2. Transept arms (SW & NE, eaves g+16.0, hipped orange-red roofs to g+20.2)
+	var tr_sw := _lpoly([[19.3, 3.45], [26.9, 3.45], [26.9, 7.8], [19.3, 7.8]])
+	_prism(tr_sw, g - 1.0, g + 16.0, AN_WALL, none, M_STONE)
+	kit_ledge_ring(tr_sw, g + 15.48, 0.44, AN_TRIM, 0.24)
+	_hip(23.1, 2.8, 3.9, 5.1, g + 16.0, 4.2, AN_ROOF)
+	_kap_cross(23.1, 4.9, g + 20.2, 1.2)
+	var tr_ne := _lpoly([[19.3, -16.8], [26.9, -16.8], [26.9, -10.25], [19.3, -10.25]])
+	_prism(tr_ne, g - 1.0, g + 16.0, AN_WALL, none, M_STONE)
+	kit_ledge_ring(tr_ne, g + 15.48, 0.44, AN_TRIM, 0.24)
+	_hip(23.1, -11.8, 3.9, 5.1, g + 16.0, 4.2, AN_ROOF)
+	# --- 3. Low aisles and sacristies (SW aisle & hipped SW sacristy green copper; NE sacristy dark slate)
+	_lbox(9.0, 4.55, 10.2, 1.05, g - 1.0, g + 7.2, AN_WALL)
+	_dk_lean(-1.2, 19.2, 5.75, 3.55, g + 7.2, g + 9.2, AN_WALL, AN_COPPER)
+	_lbox(9.0, -11.6, 10.2, 1.3, g - 1.0, g + 7.2, AN_WALL)
+	_dk_lean(-1.2, 19.2, -13.0, -10.35, g + 7.2, g + 9.2, AN_WALL, AN_COPPER)
+	# SW sacristy (u 26.95..41.38, v 3.50..7.80): green copper hipped roof matching photos 05/09/10
+	var sac_sw := _lpoly([[26.95, 3.50], [41.38, 3.50], [41.38, 7.80], [26.95, 7.80]])
+	_prism(sac_sw, g - 1.0, g + 6.8, AN_WALL, none, M_STONE)
+	kit_ledge_ring(sac_sw, g + 6.46, 0.30, AN_TRIM, 0.18)
+	var ss_e0: Vector3 = pt.call(26.95, 7.95, g + 6.8)
+	var ss_e1: Vector3 = pt.call(41.52, 7.95, g + 6.8)
+	var ss_e2: Vector3 = pt.call(41.52, 3.55, g + 6.8)
+	var ss_r0: Vector3 = pt.call(26.95, 3.55, g + 9.0)
+	var ss_r1: Vector3 = pt.call(37.5, 3.55, g + 9.0)
+	var n_ss_sw := (Vector3(_b.x, 0.0, _b.y) * 2.2 + Vector3.UP * 4.4).normalized()
+	var n_ss_se := (Vector3(_a.x, 0.0, _a.y) * 2.2 + Vector3.UP * 4.0).normalized()
+	_quad(ss_e0, ss_e1, ss_r1, ss_r0, n_ss_sw, AN_COPPER)
+	_tri(ss_e1, ss_e2, ss_r1, n_ss_se, AN_COPPER, uv0, uv0, uv0, -1.0)
+	# NE sacristy (u 26.95..40.55, v -18.3..-10.35): weathered slate metal roof per 3D Tiles h225/h315
+	_lbox(33.75, -14.32, 6.8, 3.98, g - 1.0, g + 6.4, AN_WALL)
+	_dk_lean(26.95, 40.55, -18.4, -10.35, g + 6.4, g + 8.6, AN_WALL, PAL_ROOF_GREY.darkened(0.12))
+	# --- 4. Crossing turret (sygnaturka at u 28.5, v -3.4: slate shaft, double copper onion, open lantern)
+	var tc := _w(28.5, -3.4)
+	_prism(_circle(tc, 1.52, 8), g + 20.2, g + 26.0, AN_SLATE, none, M_STONE)
+	kit_ledge_ring(_circle(tc, 1.52, 8), g + 25.78, 0.30, AN_SLATE.lightened(0.1), 0.14)
+	_frustum(_circle(tc, 1.58, 8), g + 26.1, _circle(tc, 2.04, 8), g + 27.1, AN_COPPER)
+	_frustum(_circle(tc, 2.04, 8), g + 27.1, _circle(tc, 1.12, 8), g + 28.3, AN_COPPER)
+	_frustum(_circle(tc, 1.12, 8), g + 28.3, _circle(tc, 0.62, 8), g + 29.0, AN_COPPER)
+	_prism(_circle(tc, 0.52, 8), g + 29.0, g + 30.65, AN_DOOR, none, M_STONE)
+	for k in 4:  # slender green-copper lantern colonnettes around the dark open void
+		var ang := TAU * float(k) / 4.0 + PI * 0.25
+		var d := Vector2.from_angle(ang) * 0.72
+		_prism(_circle(tc + d, 0.09, 6), g + 29.0, g + 30.65, AN_COPPER.lightened(0.1), none, M_STONE)
+	_frustum(_circle(tc, 0.72, 8), g + 30.65, _circle(tc, 1.02, 8), g + 31.3, AN_COPPER)
+	_frustum(_circle(tc, 1.02, 8), g + 31.3, _circle(tc, 0.34, 8), g + 32.3, AN_COPPER)
+	_frustum(_circle(tc, 0.34, 8), g + 32.3, _circle(tc, 0.45, 8), g + 32.65, AN_COPPER)
+	_frustum(_circle(tc, 0.45, 8), g + 32.65, _circle(tc, 0.12, 8), g + 33.15, AN_COPPER)
+	_frustum(_circle(tc, 0.16, 6), g + 33.15, _circle(tc, 0.22, 6), g + 33.32, PAL_GOLD)
+	_frustum(_circle(tc, 0.22, 6), g + 33.32, _circle(tc, 0.08, 6), g + 33.5, PAL_GOLD)
+	_kap_cross(28.5, -3.4, g + 33.5, 1.65)
+	for k in 4:  # four quatrefoil oculi on the slate octagon
 		var ang := TAU * (float(k) * 2.0 + 1.0) / 8.0
 		var d := Vector2.from_angle(ang)
-		var c3 := Vector3(tc.x + d.x * 1.48, g + 24.6, tc.y + d.y * 1.48)
-		_disc(c3, Vector3(d.x, 0.0, d.y), 0.45, 6, AN_DOOR)
-	# --- the front: two storeys, pilasters, a porch with a balustrade, a tall arched window, the
-	# pediment with its oculus and cross
-	kit_front(_w(-2.0, -12.9), _w(-2.0, 6.1))
+		var c3 := Vector3(tc.x + d.x * 1.46, g + 24.5, tc.y + d.y * 1.46)
+		_disc(c3, Vector3(d.x, 0.0, d.y), 0.42, 6, AN_DOOR)
+	# --- 5. Flat classicist NW front on Cross Square (NO projecting porch; photos 04/06/13)
+	# Lower flanking returns extending the front across the aisles (inset from nave corners)
+	_lbox(-1.68, -11.75, 0.40, 1.15, g - 1.0, g + 9.48, AN_WALL)
+	_lbox(-1.68, 4.65, 0.40, 0.88, g - 1.0, g + 9.48, AN_WALL)
+	# Scroll volute + urn pedestals on lower front wings (photos 06/13/14)
+	for sv: float in [-11.5, 4.6]:
+		_lbox(-1.68, sv, 0.30, 0.68, g + 9.52, g + 10.55, AN_TRIM)
+		_pinnacle(-1.68, sv, 0.50, g + 10.60, 1.15, AN_TRIM)
+	kit_front(_w(-2.1, -12.9), _w(-2.1, 5.5))
 	kit_face(0.0)
-	kit_ledge(0.0, 19.0, g + 9.6, 0.6, AN_TRIM, 0.2)
-	for pu: float in [2.6, 5.6, 13.2, 16.2]:
-		kit_pilaster(pu, g, g + 9.6, AN_TRIM, 0.8, 0.15)
-	for pu: float in [4.0, 14.8]:
-		kit_pilaster(pu, g + 10.2, g + 15.5, AN_TRIM, 0.8, 0.15)
-	kit_panes([9.4], [g + 10.6], 1.8, 3.4, PAL_GLASS_DARK, 0.05)
-	kit_panes([9.4], [g + 14.0], 1.1, 0.6, PAL_GLASS_DARK, 0.05)
-	kit_pediment(9.4, 7.3, g + 16.0, 6.1, AN_WALL, AN_ROOF, 0.35)
-	var oc := _w(9.4, 0.4)
-	_disc(Vector3(oc.x, g + 18.6, oc.y), Vector3(_b.x, 0.0, _b.y), 0.9, 8, PAL_GLASS_DARK)
-	_kbox(5.9, 12.9, 0.0, 3.4, g - 0.5, g + 6.6, AN_WALL)
-	_kbox(5.7, 13.1, -0.05, 3.6, g + 6.6, g + 7.0, AN_TRIM)
-	kit_face(3.4)
-	kit_door(9.4, g, 5.0, 1.5, AN_TRIM, AN_DOOR, true)
-	kit_attic(5.9, 12.9, g + 7.0, AN_TRIM, 0.9)
-	kit_face(0.0)
-	kit_column(6.3, 3.8, g, g + 6.6, AN_TRIM, 0.3)
-	kit_column(12.5, 3.8, g, g + 6.6, AN_TRIM, 0.3)
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	kit_ledge(0.0, 7.8, g - 0.6, 1.38, PAL_WARM_GRANITE, 0.08)
+	kit_ledge(11.2, 18.4, g - 0.6, 1.38, PAL_WARM_GRANITE, 0.08)
+	# Lower tier paired pilasters, flush pedimented door, medallion, 2 small square windows & wall lanterns
+	for pu: float in [2.8, 3.8, 6.4, 7.4, 11.6, 12.6, 15.2, 16.2]:
+		kit_pilaster(pu, g + 0.84, g + 9.04, AN_TRIM, 0.55, 0.14)
+	kit_door(9.5, g + 0.15, 3.75, 1.15, AN_TRIM, AN_DOOR, false)
+	kit_pediment(9.5, 1.55, g + 4.10, 0.78, AN_TRIM, AN_TRIM, 0.24)
+	var med := _w(9.5, 0.08)
+	_disc(Vector3(med.x, g + 5.85, med.y), Vector3(_b.x, 0.0, _b.y), 0.88, 10, AN_TRIM.darkened(0.08))
+	kit_casements([5.1, 13.9], [g + 1.4], 0.95, 0.42, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, AN_TRIM)
+	for lu: float in [7.95, 11.05]:  # small black wrought-iron entrance lanterns
+		_kbox(lu - 0.12, lu + 0.12, 0.06, 0.28, g + 3.25, g + 3.75, PAL_IRON)
+	# Mid-storey cornice with orange-red tile drip strip (photos 04/13)
+	kit_shade(0.05, 18.35, g + 9.02, 0.26, AN_WALL)
+	kit_ledge(0.0, 18.4, g + 9.10, 0.42, AN_TRIM, 0.28)
+	kit_ledge(0.0, 18.4, g + 9.56, 0.20, AN_ROOF, 0.30)
+	# Upper tier paired pilasters, large segmentally-arched central window + curved hood
+	for pu: float in [2.8, 3.8, 6.4, 7.4, 11.6, 12.6, 15.2, 16.2]:
+		kit_pilaster(pu, g + 9.82, g + 15.48, AN_TRIM, 0.55, 0.14)
+	kit_casement(9.5, g + 10.35, 3.55, 1.48, PAL_IRON, PAL_GLASS_DARK, Bars.GRID, true, AN_TRIM)
+	kit_ledge(7.75, 11.25, g + 14.25, 0.26, AN_TRIM, 0.22)
+	kit_shade(2.45, 16.55, g + 15.44, 0.26, AN_WALL)
+	kit_ledge(2.2, 16.8, g + 15.55, 0.42, AN_TRIM, 0.32)
+	# Pediment with painted round oculus, shoulder urns & iron cross
+	kit_pediment(9.5, 7.25, g + 16.05, 6.05, AN_WALL, AN_ROOF, 0.36, AN_WALL.darkened(0.05))
+	var oc_ring := _w(9.5, 0.42)
+	_disc(Vector3(oc_ring.x, g + 18.65, oc_ring.y), Vector3(_b.x, 0.0, _b.y), 1.08, 10, AN_TRIM)
+	var oc_in := _w(9.5, 0.46)
+	_disc(Vector3(oc_in.x, g + 18.65, oc_in.y), Vector3(_b.x, 0.0, _b.y), 0.86, 10, PAL_GLASS_DARK.lerp(PAL_OCHRE, 0.25))
+	for uu: float in [2.75, 16.25]:
+		_kbox(uu - 0.22, uu + 0.22, 0.06, 0.34, g + 16.08, g + 17.25, AN_TRIM)
 	kit_front(AN_O, AN_O + AN_A)
-	_kap_cross(-2.2, -3.5, g + 22.3, 2.0)
-	# --- windows: the nave's tall round-headed ones over the aisles, the chancel's, the transept
-	# ends' big ones, small oval-ish ones at the chancel end
-	_an_side(Vector2(0.7, 3.5), Vector2(19.5, 3.5), 4.7, g + 10.6, 1.4, 3.4)
-	_an_side(Vector2(19.5, -10.5), Vector2(-1.0, -10.5), 5.0, g + 10.6, 1.4, 3.4)
-	_an_side(Vector2(26.5, 3.5), Vector2(40.5, 3.5), 4.7, g + 9.6, 1.4, 4.0)
-	_an_side(Vector2(40.5, -10.5), Vector2(26.5, -10.5), 4.7, g + 9.6, 1.4, 4.0)
-	_an_side(Vector2(26.5, -17.7), Vector2(19.5, -17.7), 7.0, g + 7.0, 2.0, 5.2)
-	_an_side(Vector2(19.5, 7.3), Vector2(26.5, 7.3), 7.0, g + 7.0, 2.0, 5.2)
-	_an_side(Vector2(40.5, 3.5), Vector2(40.5, -10.5), 4.6, g + 11.0, 0.9, 0.9)
-	_an_side(Vector2(40.5, -10.5), Vector2(40.5, -18.3), 3.9, g + 1.8, 1.0, 2.2)
-	_an_side(Vector2(41.7, 7.5), Vector2(41.7, 3.5), 4.0, g + 1.8, 1.0, 2.2)
-	_an_side(Vector2(40.5, -18.3), Vector2(26.5, -18.3), 3.5, g + 1.8, 1.0, 2.2)
-	_an_side(Vector2(26.5, 7.5), Vector2(41.7, 7.5), 3.8, g + 1.8, 1.0, 2.2)
-	_an_side(Vector2(19.5, -12.9), Vector2(-1.0, -12.9), 4.1, g + 2.0, 1.0, 2.6)
-	# --- the link wing north of the front and the octagonal chapel at its end
-	_lbox(4.75, 12.25, 4.25, 6.75, g - 1.0, g + 7.0, AN_WALL)
-	_hip(4.75, 12.25, 4.25, 6.75, g + 7.0, 1.8, AN_ROOF)
-	_an_side(Vector2(9.0, 19.0), Vector2(9.0, 5.5), 3.4, g + 2.0, 1.0, 2.4)
-	_an_side(Vector2(0.5, 5.5), Vector2(0.5, 19.0), 3.4, g + 2.0, 1.0, 2.4)
-	var ch := _circle(_w(4.3, 24.3), 5.8, 8)
-	_prism(ch, g - 1.0, g + 9.0, AN_WALL, none, M_STONE)
-	kit_ledge_ring(ch, g + 8.6, 0.4, AN_TRIM, 0.2)
-	_pyramid(_ring_out(ch, 0.25), g + 9.0, g + 12.8, AN_ROOF)
-	var cc := _w(4.3, 24.3)
-	_prism(_circle(cc, 0.7, 8), g + 11.6, g + 13.6, AN_WALL, none, M_STONE)
-	_frustum(_circle(cc, 0.85, 8), g + 13.6, _circle(cc, 0.1, 8), g + 15.0, AN_DOOR)
-	for k in 8:
-		if k == 6:
-			continue
-		var a := ch[(k + 1) % 8]
-		var b := ch[k]
-		var ln := kit_front(a, b)
-		kit_panes([ln * 0.5], [g + 3.4], 1.0, 2.4, PAL_GLASS_DARK, 0.05)
+	_kap_cross(-2.25, -3.4, g + 22.15, 2.2)
+	# --- 6. Church clerestory, transept, chancel & sacristy windows (photos 01/05/08/09/10/15)
+	_an_clerestory(Vector2(0.0, 3.7), Vector2(19.3, 3.7), [1, 1, 1], g + 10.6, 3.0, 0.95, g + 14.7)
+	_an_clerestory(Vector2(19.3, -10.5), Vector2(0.0, -10.5), [1, 1, 1], g + 10.6, 3.0, 0.95, g + 14.7)
+	_an_clerestory(Vector2(26.9, 3.7), Vector2(41.5, 3.7), [1, 1.25], g + 9.8, 3.4, 1.05, g + 14.7)
+	_an_clerestory(Vector2(41.5, -10.5), Vector2(26.9, -10.5), [1, 1.25], g + 9.8, 3.4, 1.05, g + 14.7)
+	_an_clerestory(Vector2(19.3, 7.8), Vector2(26.9, 7.8), [1], g + 10.4, 3.2, 1.15, g + 14.7)
+	_an_clerestory(Vector2(26.9, -16.8), Vector2(19.3, -16.8), [1], g + 10.4, 3.2, 1.15, g + 14.7)
+	_an_clerestory(Vector2(41.5, 3.7), Vector2(41.5, -10.5), [1], g + 10.2, 3.5, 1.25, g + 14.7)
+	# SW sacristy 3 round-headed windows (photos 09/10/15)
+	var sw_sac_ln := kit_front(_w(26.95, 7.8), _w(41.38, 7.8))
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	for u_s: float in kit_rhythm(1.2, sw_sac_ln - 1.2, [1, 1, 1]):
+		kit_round_window(_w(u_s, 0.04), _a, _b, g + 2.0, g + 4.4, 0.58, AN_TRIM, PAL_GLASS_DARK)
 	kit_front(AN_O, AN_O + AN_A)
-	# --- the cloister wings round the cross square in front, and their end pavilions on the street
-	_lbox(-11.9, 16.75, 12.4, 2.05, g - 1.0, g + 5.0, AN_WALL)
-	_hip(-11.9, 16.75, 12.4, 2.05, g + 5.0, 1.3, AN_ROOF)
-	_lbox(-1.7, -17.45, 1.2, 4.55, g - 1.0, g + 6.0, AN_WALL)  # the gate wall south of the front
-	_hip(-1.7, -17.45, 1.2, 4.55, g + 6.0, 0.9, AN_ROOF)
-	_lbox(-13.5, -23.75, 10.5, 1.75, g - 1.0, g + 5.0, AN_WALL)
-	_hip(-13.5, -23.75, 10.5, 1.75, g + 5.0, 1.3, AN_ROOF)
-	for pv: float in [16.75, -24.4]:
-		_lbox(-27.15, pv, 3.1, 2.9, g - 1.0, g + 6.0, AN_WALL)
-		_hip(-27.15, pv, 3.1, 2.9, g + 6.0, 2.2, AN_ROOF)
-	for wing: Array in [[Vector2(-0.5, 14.7), Vector2(-24.3, 14.7)], [Vector2(-24.0, -22.0), Vector2(-3.0, -22.0)]]:
-		var p0: Vector2 = wing[0]
-		var p1: Vector2 = wing[1]
+	# --- 7. SW Link wing (green copper roof!) & Octagonal chapel (red pyramid + bronze onion lantern)
+	_lbox(4.3, 12.25, 4.0, 6.75, g - 1.0, g + 7.2, AN_WALL)
+	_hip(4.3, 12.25, 4.15, 6.85, g + 7.2, 1.85, AN_COPPER)
+	for lw: Array in [[Vector2(8.3, 19.0), Vector2(8.3, 5.5)], [Vector2(0.3, 5.5), Vector2(0.3, 19.0)]]:
+		var p0: Vector2 = lw[0]
+		var p1: Vector2 = lw[1]
+		var lln := kit_front(_w(p0.x, p0.y), _w(p1.x, p1.y))
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark
+		kit_casements(kit_rhythm(1.4, lln - 1.4, [1, 1, 1]), [g + 2.4], 2.0, 0.55,
+				PAL_WHITE_STONE, PAL_GLASS_DARK, Bars.CROSS, true)
 		kit_front(AN_O, AN_O + AN_A)
-		var ln := kit_front(_w(p0.x, p0.y), _w(p1.x, p1.y))
-		var k := floori(ln / 3.2)
-		for i in k:  # the cloister's dark open arches on the square
-			var au := (float(i) + 0.5) * ln / float(k)
-			_wall(_w(au - 0.95, 0.04), _w(au + 0.95, 0.04), g + 0.1, g + 3.4, _b, AN_DOOR)
+	var cc := _w(4.3, 24.3)
+	var ch := _circle(cc, 5.6, 8)
+	_prism(ch, g - 1.0, g + 8.6, AN_WALL, none, M_STONE)
+	kit_ledge_ring(ch, g - 0.8, 1.55, PAL_WARM_GRANITE, 0.06)
+	kit_ledge_ring(ch, g + 8.18, 0.42, AN_TRIM, 0.24)
+	_pyramid(_ring_out(ch, 0.30), g + 8.65, g + 12.6, AN_ROOF)
+	# Dark weathered-bronze baroque onion lantern on chapel (photos 02/15)
+	_prism(_circle(cc, 0.82, 8), g + 11.9, g + 13.7, PAL_BRONZE, none, M_STONE)
+	_frustum(_circle(cc, 0.88, 8), g + 13.7, _circle(cc, 1.20, 8), g + 14.3, PAL_BRONZE.lightened(0.08))
+	_frustum(_circle(cc, 1.20, 8), g + 14.3, _circle(cc, 0.55, 8), g + 14.95, PAL_BRONZE)
+	_frustum(_circle(cc, 0.55, 8), g + 14.95, _circle(cc, 0.14, 8), g + 15.35, PAL_BRONZE)
+	_frustum(_circle(cc, 0.16, 6), g + 15.35, _circle(cc, 0.18, 6), g + 15.55, PAL_GOLD)
+	_kap_cross(4.3, 24.3, g + 15.55, 1.15)
+	for k in 8:  # 2x2 white casement windows on the chapel's exposed facets (photo 02)
+		if k == 5 or k == 6:
+			continue
+		var a := ch[k]
+		var b := ch[(k + 1) % 8]
+		var fln := kit_front_out(a, b, _out(ch, a, b))
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark
+		kit_casement(fln * 0.5, g + 4.1, 1.65, 0.62, PAL_WHITE_STONE, PAL_GLASS_DARK, Bars.CROSS, true, AN_TRIM)
 	kit_front(AN_O, AN_O + AN_A)
+	# --- 8. Two classicist flat-roofed gate pavilions & two red-roofed arcaded cloister wings
+	_an_gate_pavilion(-30.2, -24.1, 13.8, 19.7, g, true)
+	_an_gate_pavilion(-27.3, -21.7, -27.2, -21.6, g, false)
+	# SW cloister wing (u -24.25..-0.55, v 14.8..18.8)
+	_lbox(-12.4, 16.8, 11.85, 2.0, g - 1.0, g + 4.8, AN_WALL)
+	_hip(-12.4, 16.8, 11.95, 2.15, g + 4.8, 1.5, AN_ROOF)
+	var sw_in := kit_front(_w(-0.7, 14.8), _w(-24.0, 14.8))
+	kit_arcade(0.8, sw_in - 0.8, g + 0.1, g + 4.2, 7, AN_WALL, AN_WALL, AN_DOOR, true, false)
+	kit_front(AN_O, AN_O + AN_A)
+	var sw_out := kit_front(_w(-24.0, 18.8), _w(-0.7, 18.8))
+	for bu: float in kit_rhythm(1.2, sw_out - 1.2, [1, 1, 1, 1, 1, 1]):
+		_an_blind_arch(bu, g + 0.9, 2.2, 0.85)
+	kit_front(AN_O, AN_O + AN_A)
+	# NE cloister wing (u -21.85..-2.95, v -25.5..-22.0; blind arches visible in Mapillary map_1933165707153257)
+	_lbox(-12.4, -23.75, 9.45, 1.75, g - 1.0, g + 4.8, AN_WALL)
+	_hip(-12.4, -23.75, 9.55, 1.9, g + 4.8, 1.5, AN_ROOF)
+	var ne_in := kit_front(_w(-21.6, -22.0), _w(-3.2, -22.0))
+	kit_arcade(0.8, ne_in - 0.8, g + 0.1, g + 4.2, 6, AN_WALL, AN_WALL, AN_DOOR, true, false)
+	kit_front(AN_O, AN_O + AN_A)
+	var ne_out := kit_front(_w(-3.2, -25.5), _w(-21.6, -25.5))
+	kit_ledge(0.0, ne_out, g + 4.42, 0.35, AN_TRIM, 0.16)
+	for bu: float in kit_rhythm(1.0, ne_out - 1.0, [1, 1, 1, 1, 1]):
+		_an_blind_arch(bu, g + 0.9, 2.2, 0.9)
+	kit_front(AN_O, AN_O + AN_A)
+	# --- 9. NW & SE connecting wings bridging church NE flank to friary at v = -25.5 (framing Court 50)
+	_lbox(3.1, -19.05, 6.2, 6.3, g - 1.0, g + 8.5, AN_WALL)
+	_hip(3.1, -19.05, 6.3, 6.45, g + 8.5, 3.4, AN_ROOF)
+	var c50_nw := kit_front(_w(9.3, -12.8), _w(9.3, -25.3))
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	kit_panes(kit_rhythm(1.5, c50_nw - 1.5, [1, 1, 1]), [g + 1.6, g + 5.0], 1.1, 1.7, PAL_GLASS_DARK)
+	kit_front(AN_O, AN_O + AN_A)
+	_lbox(27.75, -22.4, 4.95, 4.8, g - 1.0, g + 7.5, AN_WALL)
+	_hip(27.75, -22.4, 5.1, 4.95, g + 7.5, 3.2, AN_ROOF)
+	var c50_se := kit_front(_w(22.8, -27.2), _w(22.8, -17.6))
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	kit_panes(kit_rhythm(1.2, c50_se - 1.2, [1, 1]), [g + 1.6, g + 4.7], 1.0, 1.6, PAL_GLASS_DARK)
+	kit_front(AN_O, AN_O + AN_A)
+	# --- 10. Senatorska forecourt plinth wall, iron railing line & central wooden crucifix (photos 04/13)
+	var fw_ln := kit_front(_w(-26.8, -21.45), _w(-29.5, 13.65))
+	_kbox(0.0, fw_ln, -0.22, 0.22, g - 0.6, g + 1.32, PAL_WARM_GRANITE)
+	_kbox(0.0, fw_ln, -0.28, 0.28, g + 1.36, g + 1.50, AN_TRIM)
+	_kbox(0.0, fw_ln, -0.05, 0.05, g + 2.26, g + 2.38, PAL_IRON)
+	for pk in 9:
+		var pu := fw_ln * (float(pk) + 0.5) / 9.0
+		_kbox(pu - 0.06, pu + 0.06, -0.06, 0.06, g + 1.54, g + 2.22, PAL_IRON)
+	kit_front(AN_O, AN_O + AN_A)
+	# Central crucifix in octagonal fenced planter bed (u -14.5, v -3.4)
+	var cr_c := _w(-14.5, -3.4)
+	_prism(_circle(cr_c, 2.5, 8), g - 0.4, g + 0.55, PAL_WARM_GRANITE, Color("#3f5938"), M_STONE, M_STONE)
+	kit_ledge_ring(_circle(cr_c, 2.5, 8), g + 0.95, 0.14, PAL_IRON, 0.04)
+	_lbox(-14.5, -3.4, 0.11, 0.11, g + 0.4, g + 5.6, PAL_OAK, M_STONE, PAL_OAK)
+	_lbox(-14.5, -3.4, 0.08, 1.05, g + 4.15, g + 4.38, PAL_OAK, M_STONE, PAL_OAK)
 	_collide(outline)
 
 
@@ -4023,71 +4181,165 @@ func _build_wizytki_klasztor(site: Dictionary) -> void:
 
 
 ## The Franciscan Reformati friary beside St Anthony of Padua's (Klasztor Reformatów, Senatorska
-## 31; 1680s, rebuilt after 1944): four ranges round a closed courtyard on the church's north-east
-## side, between the church and the street, under red tile hipped roofs. A model that replaces the
-## plain OpenStreetMap block (building 12816, unnamed `monastery`). The massing is GUGiK's LoD2
-## (over the ground: the eaves about 9, the ridges about 13; the courtyard about 18 x 14 m). The
-## church's 15 Commons photos (refs/churches/st_anthony_senatorska) show the complex in white
-## plaster under orange-red tiles, but none shows the friary's own outer walls, so it takes the
-## church's colours and plain window rows (defaults, docs/QUESTIONS.md). Spec
-## docs/landmarks/specs/reformaci_klasztor.md.
-## Frame: origin at the block's west corner, u to the south-east along the range by the street, +v
-## to the north-east.
-const RFM_O := Vector2(-1193.3, -1001.9)
-const RFM_A := Vector2(0.6655, -0.7464)
-const RFM_WALL := Color("#f0ece2")      ## white plaster (the church's, photos)
-const RFM_TRIM := Color("#e0d9ca")      ## cornice, plinth band
-const RFM_ROOF := Color("#c4603d")      ## orange-red tiles (the church's, photos)
+## 31; 1680s, rebuilt after 1944; L2 refit 2026-12-10 against 3D Tiles, Street View ouxGDF7k,
+## Mapillary and Court 49): two-storey warm cream-plaster closed four-wing quadrangle round an
+## open tree-filled courtyard (Court 49), continuous steep orange-red tile hipped roofs with five
+## chimneys and skylights, 11-bay Senatorska front and 9-bay Przeskok front with hooded ground-floor
+## white casements, sill-only upper casements and central Baroque stone portals with steps and wall
+## lanterns. Snaps cleanly to `church_antoniego` along the v = -25.5 seam.
+## Spec docs/landmarks/specs/reformaci_klasztor.md.
+const RFM_WALL := Color("#e6dec9")      ## warm cream plaster (Street View ouxGDF7k / Mapillary)
+const RFM_TRIM := Color("#f2eee5")      ## off-white wood window frames, cornice & stone hoods
+const RFM_PLINTH := Color("#b8b1a2")    ## pale warm-grey plinth band
+const RFM_ROOF := Color("#c4603d")      ## orange-red clay tile roofs matching the church
+const RFM_DOOR := Color("#3c241d")      ## dark brown double wooden portals
+const RFM_RING: Array[Vector2] = [
+	Vector2(-1169.9, -1028.8),  # N corner (Senatorska x Przeskok)
+	Vector2(-1195.9, -999.0),   # W/SW corner (meets church NW link & NE cloister)
+	Vector2(-1168.7, -975.7),   # S corner (meets church SE link)
+	Vector2(-1143.0, -1005.6),  # E corner (Przeskok x SE yard)
+]
+const RFM_COURT: Array[Vector2] = [
+	Vector2(-1170.31, -1011.0),
+	Vector2(-1183.12, -997.52),
+	Vector2(-1173.55, -988.43),
+	Vector2(-1160.74, -1001.91),
+]
+const RFM_RIDGE: Array[Vector2] = [
+	Vector2(-1169.55, -1019.93),
+	Vector2(-1189.52, -998.91),
+	Vector2(-1171.83, -982.1),
+	Vector2(-1151.86, -1003.13),
+]
 
 
 func _build_reformaci_klasztor(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["outline"]
-	kit_front(RFM_O, RFM_O + RFM_A)
+	var ring := kit_ccw(PackedVector2Array(RFM_RING))
+	var court := kit_ccw(PackedVector2Array(RFM_COURT))
+	var ridge_ring := kit_ccw(PackedVector2Array(RFM_RIDGE))
 	_g = _ground_under(outline)
 	var g := _g
 	_mode = M_STONE
 	var eave := g + 9.0
-	var court := _rect(13.0, 17.5, 9.0, 7.0)
-	_prism(outline, g - 1.0, eave, RFM_WALL, Color(0, 0, 0, 0), M_STONE, M_STONE)
-	_cap_holes(outline, [court], eave, RFM_ROOF.darkened(0.25))
-	kit_cornice_ring(outline, eave - 0.3, RFM_TRIM, 0.3, 0.3)
-	kit_ledge_ring(outline, g - 1.0, 1.2, RFM_TRIM, 0.06)
-	# --- the courtyard: walls facing in
-	var n := court.size()
-	for k in n:
+	var ridge := g + 13.4
+	# --- 1. Outer 4-wing shell, plinth & moulded white eaves cornice
+	_prism(ring, g - 1.0, eave, RFM_WALL, Color(0, 0, 0, 0), M_STONE)
+	kit_ledge_ring(ring, g - 0.8, 1.65, RFM_PLINTH, 0.08)
+	kit_cornice_ring(ring, eave - 0.42, RFM_TRIM, 0.42, 0.42)
+	# --- 2. Open inner courtyard (Court 49): inward walls + flat-pane cell windows
+	var cn := court.size()
+	for k in cn:
 		var a := court[k]
-		var b := court[(k + 1) % n]
-		_wall(a, b, g - 0.6, eave, -_out(court, a, b), RFM_WALL, 0.0)
-	# --- the hipped roofs, one per range (LoD2 ridges)
-	_hip(16.0, 5.25, 20.0, 5.25, eave, 4.0, RFM_ROOF)      # the range by the street
-	_hip(16.0, 30.2, 20.0, 5.7, eave, 4.0, RFM_ROOF)       # the range by the church
-	_hip(0.0, 17.5, 3.9, 7.5, eave, 3.0, RFM_ROOF)         # the short north-west range
-	_hip(29.2, 17.7, 6.9, 17.7, eave, 4.0, RFM_ROOF)       # the long south-east range
-	# --- two rows of windows round every outer wall long enough for one
-	var m := outline.size()
-	for k in m:
-		var ln := kit_front(outline[(k + 1) % m], outline[k])
-		if ln < 3.0:
-			continue
-		var c := maxi(1, floori(ln / 3.4))
-		var cols: Array = []
-		for i in c:
-			cols.append((float(i) + 0.5) * ln / float(c))
-		kit_panes(cols, [g + 1.4, g + 5.0], 1.1, 1.9, PAL_GLASS_DARK, 0.05)
-	# --- and on the courtyard walls, facing in
-	for k in n:
-		var a := court[k]
-		var b := court[(k + 1) % n]
-		var ln := kit_front(a, b)
-		if _b.dot(-_out(court, a, b)) < 0.0:
-			ln = kit_front(b, a)
-		var c := maxi(1, floori(ln / 3.4))
-		var cols: Array = []
-		for i in c:
-			cols.append((float(i) + 0.5) * ln / float(c))
-		kit_panes(cols, [g + 1.4, g + 5.0], 1.1, 1.9, PAL_GLASS_DARK, 0.05)
-	kit_front(RFM_O, RFM_O + RFM_A)
+		var b := court[(k + 1) % cn]
+		var in_n := -_out(court, a, b)
+		_wall(a, b, g - 0.8, eave, in_n, RFM_WALL, 0.0)
+		var cln := kit_front_out(a, b, in_n)
+		kit_night("flats_warm")
+		kit_flat(7.0)  # Profile: flats_warm
+		kit_ledge(0.0, cln, eave - 0.28, 0.28, RFM_TRIM, 0.14)
+		var bays_n := 6 if cln > 15.0 else 5
+		var rr: Array = []
+		for _i in bays_n:
+			rr.append(1)
+		kit_panes(kit_rhythm(1.2, cln - 1.2, rr), [g + 1.5, g + 5.25], 1.15, 1.75, PAL_GLASS_DARK)
+	# --- 3. Continuous mitered 4-wing hipped tile roof (outer frustum + inward courtyard slopes)
+	var e_out := _ring_out(ring, 0.36)
+	_frustum(e_out, eave, ridge_ring, ridge, RFM_ROOF)
+	# Small dark roof skylights on NW (0), SE (2) and NE (3) slopes (3D Tiles h135/h225, map_766654597378129)
+	for sk_side: Array in [[0, 6], [2, 4], [3, 5]]:
+		var si: int = sk_side[0]
+		var sc: int = sk_side[1]
+		var ea := e_out[si]
+		var eb := e_out[(si + 1) % cn]
+		var ra := ridge_ring[si]
+		var rb := ridge_ring[(si + 1) % cn]
+		var p_e0 := Vector3(ea.x, eave, ea.y)
+		var p_e1 := Vector3(eb.x, eave, eb.y)
+		var p_r0 := Vector3(ra.x, ridge, ra.y)
+		var p_r1 := Vector3(rb.x, ridge, rb.y)
+		var sn := (p_e1 - p_e0).cross(p_r0 - p_e0).normalized()
+		if sn.y < 0.0:
+			sn = -sn
+		for k in sc:
+			var t := lerpf(0.18, 0.82, float(k) / float(maxi(sc - 1, 1)))
+			var dt := 0.020
+			var b0 := p_e0.lerp(p_e1, t - dt).lerp(p_r0.lerp(p_r1, t - dt), 0.36) + sn * 0.07
+			var b1 := p_e0.lerp(p_e1, t + dt).lerp(p_r0.lerp(p_r1, t + dt), 0.36) + sn * 0.07
+			var t1 := p_e0.lerp(p_e1, t + dt).lerp(p_r0.lerp(p_r1, t + dt), 0.56) + sn * 0.07
+			var t0 := p_e0.lerp(p_e1, t - dt).lerp(p_r0.lerp(p_r1, t - dt), 0.56) + sn * 0.07
+			_quad(b0, b1, t1, t0, sn, PAL_DARK_STEEL)
+	var e_in := _ring_out(court, -0.25)
+	var cc := _centre(court)
+	for k in cn:
+		var r0 := ridge_ring[k]
+		var r1 := ridge_ring[(k + 1) % cn]
+		var c0 := e_in[k]
+		var c1 := e_in[(k + 1) % cn]
+		var p0 := Vector3(r0.x, ridge, r0.y)
+		var p1 := Vector3(r1.x, ridge, r1.y)
+		var p2 := Vector3(c1.x, eave, c1.y)
+		var p3 := Vector3(c0.x, eave, c0.y)
+		var nrm := (p1 - p0).cross(p3 - p0).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		var mid := (r0 + r1) * 0.5 - cc
+		if Vector2(nrm.x, nrm.z).dot(mid) > 0.0:
+			nrm = Vector3(-nrm.x, absf(nrm.y), -nrm.z).normalized()
+		_quad(p0, p1, p2, p3, nrm, RFM_ROOF)
+	# --- 4. Four outer facades: NW Senatorska (11 bays), SW Court 50, SE yard (10 bays), NE Przeskok (9 bays)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var ln := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("flats_warm")
+		kit_flat(7.0)  # Profile: flats_warm
+		if i == 0 or i == 3:  # hero street fronts: NW Senatorska (11 bays) and NE Przeskok (9 bays)
+			kit_shade(0.05, ln - 0.05, eave - 0.45, 0.28, RFM_WALL)
+			var nb := 11 if i == 0 else 9
+			var door_idx := 5 if i == 0 else 4
+			var rr: Array = []
+			for _k in nb:
+				rr.append(1)
+			var cols := kit_rhythm(1.4, ln - 1.4, rr)
+			for k in cols.size():
+				var cu: float = cols[k]
+				if k == door_idx:
+					# Baroque stone portal: steps, dark double door, stone crest pediment, 2 wall lanterns
+					kit_face(0.09)
+					kit_door(cu, g + 0.58, 3.02, 0.88, RFM_TRIM, RFM_DOOR, false)
+					kit_pediment(cu, 1.15, g + 3.85, 0.65, RFM_TRIM, RFM_TRIM, 0.22)
+					kit_face(0.0)
+					_kbox(cu - 1.45, cu + 1.45, 0.10, 1.28, g - 0.4, g + 0.24, PAL_PALE_CONCRETE)
+					_kbox(cu - 1.25, cu + 1.25, 0.10, 0.92, g + 0.28, g + 0.56, PAL_PALE_CONCRETE)
+					if i == 3:  # Przeskok portal cheek walls & wrought-iron lanterns (Street View ouxGDF7k)
+						_kbox(cu - 1.45, cu - 1.05, 0.12, 1.18, g + 0.28, g + 0.94, PAL_PALE_CONCRETE)
+						_kbox(cu + 1.05, cu + 1.45, 0.12, 1.18, g + 0.28, g + 0.94, PAL_PALE_CONCRETE)
+						for lu: float in [cu - 1.35, cu + 1.35]:
+							_kbox(lu - 0.12, lu + 0.12, 0.10, 0.36, g + 3.25, g + 3.75, PAL_IRON)
+				else:
+					kit_tenement_window(cu, g + 1.45, 2.15, 0.68, RFM_TRIM, RFM_TRIM, Head.HOOD, PAL_GLASS_DARK, Bars.CROSS)
+			kit_casements(cols, [g + 5.25], 1.65, 0.64, RFM_TRIM, PAL_GLASS_DARK, Bars.CROSS, true)
+		elif i == 2:  # SE yard face (10 regular bays, east corner visible in Mapillary map_766654597378129)
+			kit_shade(0.05, ln - 0.05, eave - 0.45, 0.25, RFM_WALL)
+			var cols := kit_rhythm(1.4, ln - 1.4, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+			kit_casements(cols, [g + 1.45], 2.05, 0.66, RFM_TRIM, PAL_GLASS_DARK, Bars.CROSS, true, RFM_TRIM)
+			kit_casements(cols, [g + 5.25], 1.65, 0.62, RFM_TRIM, PAL_GLASS_DARK, Bars.CROSS, true)
+		else:  # SW face: only place windows on the central span opening onto Court 50
+			var cols := kit_rhythm(11.0, ln - 11.0, [1, 1, 1, 1, 1])
+			kit_panes(cols, [g + 1.5, g + 5.25], 1.15, 1.75, PAL_GLASS_DARK)
+	# --- 5. Plastered chimney stacks along the ridges (3D Tiles top / h135 / h225)
+	var nw_ln := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	kit_chimney(nw_ln * 0.72, -5.6, ridge - 0.6, 2.1, RFM_WALL, 1.0)
+	var ne_ln := kit_front_out(ring[3], ring[0], _out(ring, ring[3], ring[0]))
+	kit_chimney(ne_ln * 0.28, -6.8, ridge - 0.6, 2.1, RFM_WALL, 1.0)
+	kit_chimney(ne_ln * 0.76, -6.8, ridge - 0.6, 2.1, RFM_WALL, 1.0)
+	var se_ln := kit_front_out(ring[2], ring[3], _out(ring, ring[2], ring[3]))
+	kit_chimney(se_ln * 0.25, -5.7, ridge - 0.6, 2.1, RFM_WALL, 1.0)
+	kit_chimney(se_ln * 0.82, -5.7, ridge - 0.6, 2.0, RFM_WALL, 0.9)
+	kit_front(AN_O, AN_O + AN_A)
 	_collide(outline)
+	_collide(court)
 
 
 ## The Field Cathedral's presbytery (plebania of Katedra Polowa Wojska Polskiego, Długa 13/15):
@@ -7634,30 +7886,303 @@ const KARM := Vector2(-598.9, -1042.4)  # the front's north end, 2.2 m out from 
 const KARM_AXIS := Vector2(0.507, 0.862)
 const KARM_MID := 13.0
 
-const KARM_SAND := Color("#c9b78c")
-const KARM_OCHRE := Color("#b39a62")
-const KARM_TRIM := Color("#d8c9a2")
-const KARM_GLOBE := Color("#5e9e8a")
-const KARM_ROOF := Color("#7d8a7c")
+const KARM_SAND := Color("#c9b78c")       # sandstone front wall (kept from lower front)
+const KARM_BODY := Color("#d8cdb2")       # pale warm cream-sandstone plaster of nave, transept, aisles (3D Tiles)
+const KARM_OCHRE := Color("#b39a62")      # ochre plinth, steps, deep niche shadow (kept)
+const KARM_TRIM := Color("#d8c9a2")       # sandstone columns, entablature, statues (kept)
+const KARM_SIDE_TRIM := Color("#ede5d2")  # crisp pale trim for side pilasters, cornices, window surrounds
+const KARM_COPPER := Color("#6b9e8a")     # verdigris patina copper roof (3D Tiles)
+const KARM_GLOBE := Color("#5e9e8a")      # deeper green patina copper for the globe cupola and turret caps
 
 
-## The Carmelite church's front (Kościół Wniebowzięcia NMP i św. Józefa; Fontana and Szreger,
-## 1761-1781), photos 24-25: the nave stays LoD2's (a kept skin); the model is the two-storey
-## sandstone front. Below: two pairs of engaged Tuscan columns round the big door, pilasters at
-## the ends, two round-headed side doors. Above, set back behind a balustraded balcony: a temple
-## front of four free-standing Corinthian columns with a big arched window, two statues in
-## niches, a straight entablature and an attic with sculpture groups, crowned by a green copper
-## globe with a gilt finial; a lantern turret with round openings and a green cap either side.
-## Frame: origin at the front's north end, u south along the front (26 m), +v out of it (west).
-func _build_karmelici(_site: Dictionary) -> void:
+## Restores the Carmelite church's home frame (origin at the front's north end, u south along the
+## front 0..26, +v west towards Krakowskie Przedmieście, -v east into the nave).
+func _karm_home() -> void:
 	_o = KARM
 	_a = KARM_AXIS.normalized()
 	_b = Vector2(-_a.y, _a.x)
+
+
+## A solid, broad Baroque sculpture group on a moulded pedestal at (cu, cv), foot on `y0`, radius
+## scale `r`, total height `h`: built from chunky stacked frustums so it reads as a sculptural mass
+## rather than a thin spike.
+func _karm_group(cu: float, cv: float, y0: float, r: float, h: float, pedestal := true) -> void:
+	var c := _w(cu, cv)
+	var y1 := y0
+	if pedestal:
+		var ped_h := h * 0.28
+		_lbox(cu, cv, r * 1.15, r * 0.92, y0, y0 + ped_h, KARM_TRIM, M_STONE, KARM_TRIM.lightened(0.05))
+		y1 = y0 + ped_h
+	var sc := KARM_TRIM.lightened(0.07)
+	var y2 := y0 + h * 0.68
+	var y3 := y0 + h
+	_frustum(_circle(c, r, 6), y1, _circle(c, r * 0.85, 6), y2, sc)
+	_frustum(_circle(c, r * 0.85, 6), y2, _circle(c, r * 0.44, 6), y3, sc, sc)
+
+
+## One of the two flanking lantern turrets at (cu, cv) standing on the lower cornice at `y0`:
+## plinth, square drum with round openings on front, outer side and back, projecting cornice,
+## curved green copper Baroque bell cap and a compact gilt orb finial.
+func _karm_turret(cu: float, cv: float, y0: float, sd: float) -> void:
+	var none := Color(0, 0, 0, 0)
+	_lbox(cu, cv, 1.95, 1.85, y0, y0 + 0.85, KARM_TRIM.darkened(0.04), M_STONE, KARM_TRIM)
+	_lbox(cu, cv, 1.75, 1.65, y0 + 0.85, y0 + 4.8, KARM_SAND, M_STONE, KARM_SAND)
+	# bold round lantern openings framed by trim rings on front (+v), outer side (sd * u), and back (-v)
+	var oy := y0 + 2.85
+	var nb := Vector3(_b.x, 0.0, _b.y)
+	var na := Vector3(_a.x, 0.0, _a.y) * sd
+	var pf := _w(cu, cv + 1.65)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.03, nb, 0.92, 8, KARM_TRIM)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.07, nb, 0.74, 8, KP_DARK)
+	var pb := _w(cu, cv - 1.65)
+	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.03, -nb, 0.92, 8, KARM_TRIM)
+	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.07, -nb, 0.74, 8, KP_DARK)
+	var po := _w(cu + sd * 1.75, cv)
+	_disc(Vector3(po.x, oy, po.y) + na * 0.03, na, 0.92, 8, KARM_TRIM)
+	_disc(Vector3(po.x, oy, po.y) + na * 0.07, na, 0.74, 8, KP_DARK)
+	# projecting cornice and curved green copper bell-dome cap
+	_lbox(cu, cv, 2.0, 1.9, y0 + 4.8, y0 + 5.35, KARM_TRIM.lightened(0.04), M_STONE, KARM_TRIM.lightened(0.06))
+	var tc := _w(cu, cv)
+	_frustum(_circle(tc, 1.75, 8), y0 + 5.35, _circle(tc, 1.48, 8), y0 + 6.15, KARM_GLOBE, none)
+	_frustum(_circle(tc, 1.48, 8), y0 + 6.15, _circle(tc, 0.88, 8), y0 + 7.05, KARM_GLOBE, none)
+	_frustum(_circle(tc, 0.88, 8), y0 + 7.05, _circle(tc, 0.30, 8), y0 + 7.65, KARM_GLOBE, KARM_GLOBE)
+	# compact gilt orb and finial
+	_frustum(_circle(tc, 0.24, 6), y0 + 7.65, _circle(tc, 0.32, 6), y0 + 7.95, KP_GOLD, none)
+	_frustum(_circle(tc, 0.32, 6), y0 + 7.95, _circle(tc, 0.14, 6), y0 + 8.20, KP_GOLD, KP_GOLD)
+	_lbox(cu, cv, 0.10, 0.10, y0 + 8.20, y0 + 8.70, KP_GOLD, M_STONE, KP_GOLD)
+
+
+## The church's iconic green copper globe/cupola on its pedestal and waisted drum, crowned by a
+## gilt orb and cross finial (proportioned from refs/karmelici/3dtiles face090, face000, h060).
+func _karm_globe(cu: float, cv: float, y0: float) -> void:
+	var none := Color(0, 0, 0, 0)
+	var c := _w(cu, cv)
+	# square stone pedestal sitting on the attic roof
+	_lbox(cu, cv, 2.05, 1.85, y0, y0 + 0.8, KARM_TRIM, M_STONE, KARM_COPPER)
+	# waisted green copper drum
+	_frustum(_circle(c, 1.95, 10), y0 + 0.8, _circle(c, 1.48, 10), y0 + 1.65, KARM_GLOBE.darkened(0.06), none)
+	# big bulbous copper globe/cupola swelling to r 1.95 m (3.9 m across), tapering smoothly to neck
+	_frustum(_circle(c, 1.48, 10), y0 + 1.65, _circle(c, 1.95, 10), y0 + 2.65, KARM_GLOBE, none)
+	_frustum(_circle(c, 1.95, 10), y0 + 2.65, _circle(c, 1.88, 10), y0 + 3.45, KARM_GLOBE.lightened(0.03), none)
+	_frustum(_circle(c, 1.88, 10), y0 + 3.45, _circle(c, 1.32, 10), y0 + 4.3, KARM_GLOBE.lightened(0.04), none)
+	_frustum(_circle(c, 1.32, 10), y0 + 4.3, _circle(c, 0.54, 10), y0 + 5.0, KARM_GLOBE, none)
+	_frustum(_circle(c, 0.54, 10), y0 + 5.0, _circle(c, 0.24, 10), y0 + 5.45, KARM_GLOBE, KARM_GLOBE)
+	# gilt orb and bold readable cross finial
+	_frustum(_circle(c, 0.24, 6), y0 + 5.45, _circle(c, 0.38, 6), y0 + 5.75, KP_GOLD, none)
+	_frustum(_circle(c, 0.38, 6), y0 + 5.75, _circle(c, 0.18, 6), y0 + 6.00, KP_GOLD, KP_GOLD)
+	_lbox(cu, cv, 0.11, 0.11, y0 + 6.00, y0 + 7.25, KP_GOLD, M_STONE, KP_GOLD)
+	_lbox(cu, cv, 0.52, 0.11, y0 + 6.55, y0 + 6.77, KP_GOLD, M_STONE, KP_GOLD)
+
+
+## Watertight cruciform green copper gable roof over the nave, transept and chancel: eight planar
+## slope quads meeting along exact 45-degree crossing valleys at (uc, vc), plus the front gable
+## triangle behind the attic.
+func _karm_roof(uc: float, vc: float, hw: float, vf: float, vb: float, un: float, us: float,
+		ye: float, yr: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var pt := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	var emit_slope := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
+		var n := (p1 - p0).cross(p3 - p0).normalized()
+		if n.y < 0.0:
+			n = -n
+		_quad(p0, p1, p2, p3, n, KARM_COPPER)
+	# west nave slopes (from vf to crossing valleys at vc + hw)
+	emit_slope.call(pt.call(uc - hw, vf, ye), pt.call(uc - hw, vc + hw, ye), pt.call(uc, vc, yr), pt.call(uc, vf, yr))
+	emit_slope.call(pt.call(uc + hw, vf, ye), pt.call(uc + hw, vc + hw, ye), pt.call(uc, vc, yr), pt.call(uc, vf, yr))
+	# east chancel slopes (from crossing valleys at vc - hw to vb)
+	emit_slope.call(pt.call(uc - hw, vc - hw, ye), pt.call(uc - hw, vb, ye), pt.call(uc, vb, yr), pt.call(uc, vc, yr))
+	emit_slope.call(pt.call(uc + hw, vc - hw, ye), pt.call(uc + hw, vb, ye), pt.call(uc, vb, yr), pt.call(uc, vc, yr))
+	# north transept slopes (from un to crossing valleys at uc - hw)
+	emit_slope.call(pt.call(un, vc + hw, ye), pt.call(uc - hw, vc + hw, ye), pt.call(uc, vc, yr), pt.call(un, vc, yr))
+	emit_slope.call(pt.call(un, vc - hw, ye), pt.call(uc - hw, vc - hw, ye), pt.call(uc, vc, yr), pt.call(un, vc, yr))
+	# south transept slopes (from crossing valleys at uc + hw to us)
+	emit_slope.call(pt.call(uc + hw, vc + hw, ye), pt.call(us, vc + hw, ye), pt.call(us, vc, yr), pt.call(uc, vc, yr))
+	emit_slope.call(pt.call(uc + hw, vc - hw, ye), pt.call(us, vc - hw, ye), pt.call(us, vc, yr), pt.call(uc, vc, yr))
+	# west nave gable triangle closing the roof behind the attic
+	var fwd := Vector3(_b.x, 0.0, _b.y)
+	var none := Vector2(-1, -1)
+	_tri(pt.call(uc - hw, vf, ye), pt.call(uc + hw, vf, ye), pt.call(uc, vf, yr), fwd, KARM_BODY,
+			none, none, none, yr - _g)
+	_mode = keep
+
+
+## A Baroque stepped gable closing a transept arm or the east chancel end: triangular roof closure,
+## stepped upper stage with trim coping, small attic casement windows and a crowning pediment cap.
+## `p0..p1` spans the wall width (13.6 m), facing `out`.
+func _karm_gable(p0: Vector2, p1: Vector2, out: Vector2, ye: float, yr: float, attic_windows: bool) -> void:
+	var w := kit_front_out(p0, p1, out)
+	var mid := w * 0.5
+	var h := yr - ye
+	var keep := _mode
+	_mode = M_STONE
+	kit_face(0.0)
+	kit_night("public_dark")
+	# solid triangular roof-closure gable slab (offset from box faces so nothing z-fights)
+	var n3 := Vector3(_b.x, 0.0, _b.y)
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	var none := Vector2(-1, -1)
+	_tri(at.call(0.0, 0.0, ye), at.call(w, 0.0, ye), at.call(mid, 0.0, yr), n3, KARM_BODY, none, none, none, yr - _g)
+	_tri(at.call(0.0, -0.60, ye), at.call(w, -0.60, ye), at.call(mid, -0.60, yr), -n3, KARM_BODY, none, none, none, yr - _g)
+	# Baroque stepped parapet stage (lower parapet, taller central pier, pediment cap)
+	_kbox(0.0, w, -0.45, 0.05, ye, ye + 1.5, KARM_BODY)
+	_kbox(-0.15, w + 0.15, -0.52, 0.25, ye + 1.5, ye + 1.85, KARM_SIDE_TRIM)
+	_kbox(mid - 3.6, mid + 3.6, -0.45, 0.05, ye + 1.85, ye + h * 0.76, KARM_BODY)
+	_kbox(mid - 3.8, mid + 3.8, -0.52, 0.25, ye + h * 0.76, ye + h * 0.76 + 0.35, KARM_SIDE_TRIM)
+	kit_face(0.05)
+	kit_pediment(mid, 3.7, ye + h * 0.76 + 0.35, 1.9, KARM_BODY, KARM_SIDE_TRIM, 0.45)
+	if attic_windows:
+		kit_casement(mid - 1.15, ye + 2.4, 1.4, 0.55, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KARM_SIDE_TRIM)
+		kit_casement(mid + 1.15, ye + 2.4, 1.4, 0.55, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KARM_SIDE_TRIM)
+	_mode = keep
+	_karm_home()
+
+
+## Places a row of tall round-headed facade-kit windows (`kit_tenement_window Head.ARCH`) framed
+## by pilasters (`kit_pilaster` or `kit_lesenes`) along a side wall from `p0` to `p1` facing `out`.
+func _karm_side_bays(p0: Vector2, p1: Vector2, out: Vector2, bays: int, y_sill: float, h_rect: float,
+		hw: float, y_pil0: float, y_pil1: float, boxed_pilasters: bool, bars: Bars = Bars.CROSS) -> void:
+	var w := kit_front_out(p0, p1, out)
+	kit_face(0.0)
+	kit_night("public_dark")
+	var margin := 0.85
+	var span := w - 2.0 * margin
+	if boxed_pilasters:
+		for k in bays + 1:
+			var pu := margin + span * float(k) / float(bays)
+			kit_pilaster(pu, y_pil0, y_pil1, KARM_SIDE_TRIM, 0.72, 0.14)
+	else:
+		kit_lesenes(margin, w - margin, y_pil0, y_pil1, bays + 1, KARM_SIDE_TRIM, 0.65)
+	for k in bays:
+		var wu := margin + span * (float(k) + 0.5) / float(bays)
+		kit_tenement_window(wu, y_sill, h_rect, hw, PAL_IRON, KARM_SIDE_TRIM, Head.ARCH, PAL_GLASS_DARK, bars)
+	_karm_home()
+
+
+## Builds the whole body of the Carmelite church behind the front (replaces LoD2 via SKINS `model`):
+## narthex back-block, three-aisled nave under green copper lean-to and steep gable roofs,
+## full-height cruciform transept with Baroque stepped gables, chancel and flanking east wings,
+## and facade-kit round-headed windows between pilasters along every visible side.
+func _karm_body(g: float) -> void:
+	var foot := g - 1.0
+	_mode = M_STONE
+	# narthex back-block connecting the kept lower front (ends at v = -2.5) cleanly to aisles and nave
+	_kbox(0.05, 25.95, -5.8, -2.5, foot, g + 1.0, KARM_OCHRE)
+	_kbox(0.05, 25.95, -5.8, -2.5, g + 1.0, g + 9.2, KARM_SAND)
+	_kbox(-0.1, 26.1, -5.9, -2.5, g + 9.2, g + 10.3, KARM_TRIM)
+	# central nave + crossing + chancel main hall (u 6.2..19.8, v -53.4..-3.0 meeting the upper front)
+	_kbox(6.2, 19.8, -53.4, -3.0, foot, g + 17.1, KARM_BODY)
+	# nave and chancel clerestory eaves cornices (interrupted at the transept)
+	_kbox(5.9, 20.1, -26.2, -3.1, g + 17.0, g + 17.7, KARM_SIDE_TRIM)
+	_kbox(5.9, 20.1, -53.6, -39.8, g + 17.0, g + 17.7, KARM_SIDE_TRIM)
+	# north and south transept arms (abutting central hall at u = 6.2 / 19.8 with zero overlap)
+	for arm: Array in [[0.6, 6.2, 0.35, 6.2], [19.8, 25.8, 19.8, 26.05]]:
+		var u0 := float(arm[0])
+		var u1 := float(arm[1])
+		_kbox(u0, u1, -39.8, -26.2, foot, g + 1.0, KARM_OCHRE)
+		_kbox(u0, u1, -39.8, -26.2, g + 1.0, g + 17.1, KARM_BODY)
+		_kbox(float(arm[2]), float(arm[3]), -40.05, -25.95, g + 17.0, g + 17.7, KARM_SIDE_TRIM)
+	# side aisles (v -26.2..-5.6) and flanking east sacristy/chapel wings (v -53.4..-39.8)
+	var aisles: Array = [
+		[0.8, 6.2, -26.2, -5.6, -1.0],
+		[19.8, 25.4, -26.2, -5.6, 1.0],
+		[0.8, 6.2, -53.4, -39.8, -1.0],
+		[19.8, 25.8, -53.4, -39.8, 1.0],
+	]
+	for ai: Array in aisles:
+		var u0 := float(ai[0])
+		var u1 := float(ai[1])
+		var v0 := float(ai[2])
+		var v1 := float(ai[3])
+		var sd := float(ai[4])
+		_kbox(u0, u1, v0, v1, foot, g + 1.0, KARM_OCHRE)
+		_kbox(u0, u1, v0, v1, g + 1.0, g + 9.1, KARM_BODY)
+		var cu0 := u0 - 0.25 if sd < 0.0 else u0
+		var cu1 := u1 + 0.25 if sd > 0.0 else u1
+		_kbox(cu0, cu1, v0, v1, g + 9.0, g + 9.5, KARM_SIDE_TRIM)
+		# green copper lean-to roof sloping from outer cornice up against the nave/chancel wall
+		var u_out := cu0 if sd < 0.0 else cu1
+		var u_in := 6.2 if sd < 0.0 else 19.8
+		var p0 := _w(u_out, v0)
+		var p1 := _w(u_out, v1)
+		var p2 := _w(u_in, v1)
+		var p3 := _w(u_in, v0)
+		var q0 := Vector3(p0.x, g + 9.5, p0.y)
+		var q1 := Vector3(p1.x, g + 9.5, p1.y)
+		var q2 := Vector3(p2.x, g + 11.6, p2.y)
+		var q3 := Vector3(p3.x, g + 11.6, p3.y)
+		var ln := (q1 - q0).cross(q3 - q0).normalized()
+		if ln.y < 0.0:
+			ln = -ln
+		_quad(q0, q1, q2, q3, ln, KARM_COPPER)
+		# end cap triangle of the lean-to where it faces open air (east wings' east face)
+		if v0 < -50.0:
+			var e_n := Vector3(-_b.x, 0.0, -_b.y)
+			var p_in_lo := Vector3(p3.x, g + 9.5, p3.y)
+			_tri(q0, p_in_lo, q3, e_n, KARM_BODY, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 11.6)
+	# cruciform green copper roof (eaves g + 17.7, ridge g + 24.5) running forward to the attic at v = -2.8
+	# and stopping cleanly inside the three Baroque stepped gables (no green edges poking through)
+	_karm_roof(KARM_MID, -33.0, 7.05, -2.8, -53.35, 0.65, 25.75, g + 17.7, g + 24.5)
+	_karm_gable(_w(25.8, -26.2), _w(25.8, -39.8), _a, g + 17.7, g + 24.5, true)
+	_karm_gable(_w(0.6, -39.8), _w(0.6, -26.2), -_a, g + 17.7, g + 24.5, true)
+	_karm_gable(_w(6.2, -53.4), _w(19.8, -53.4), -_b, g + 17.7, g + 24.5, false)
+	# small windows on the north/south side returns of the front narthex block (face180, h120)
+	for nr: Array in [[_w(25.95, -2.5), _w(25.95, -5.8), _a], [_w(0.05, -5.8), _w(0.05, -2.5), -_a]]:
+		var nw := kit_front_out(nr[0], nr[1], nr[2])
+		kit_face(0.0)
+		kit_night("public_dark")
+		kit_casement(nw * 0.5, g + 4.4, 2.2, 0.65, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KARM_TRIM)
+		_karm_home()
+	# --- side facades (facade kit: tall round-headed windows between pilasters) ---
+	# nave clerestory (south u = 19.8, north u = 6.2): 3 bays between 4 boxed pilasters
+	_karm_side_bays(_w(19.8, -5.8), _w(19.8, -26.0), _a, 3, g + 12.2, 2.9, 0.95, g + 11.6, g + 17.0, true)
+	_karm_side_bays(_w(6.2, -26.0), _w(6.2, -5.8), -_a, 3, g + 12.2, 2.9, 0.95, g + 11.6, g + 17.0, true)
+	# side aisles (south u = 25.4, north u = 0.8): 3 bays between 4 lesenes
+	_karm_side_bays(_w(25.4, -5.8), _w(25.4, -26.0), _a, 3, g + 4.0, 2.7, 0.90, g + 1.0, g + 9.0, false)
+	_karm_side_bays(_w(0.8, -26.0), _w(0.8, -5.8), -_a, 3, g + 4.0, 2.7, 0.90, g + 1.0, g + 9.0, false)
+	# chancel clerestory (south u = 19.8, north u = 6.2): 2 bays between 3 lesenes
+	_karm_side_bays(_w(19.8, -40.0), _w(19.8, -53.2), _a, 2, g + 12.2, 2.9, 0.95, g + 11.6, g + 17.0, false, Bars.MULLION)
+	_karm_side_bays(_w(6.2, -53.2), _w(6.2, -40.0), -_a, 2, g + 12.2, 2.9, 0.95, g + 11.6, g + 17.0, false, Bars.MULLION)
+	# flanking east wings (south u = 25.8, north u = 0.8): 2 arched bays between 3 lesenes
+	_karm_side_bays(_w(25.8, -40.0), _w(25.8, -53.2), _a, 2, g + 4.0, 2.7, 0.85, g + 1.0, g + 9.0, false, Bars.MULLION)
+	_karm_side_bays(_w(0.8, -53.2), _w(0.8, -40.0), -_a, 2, g + 4.0, 2.7, 0.85, g + 1.0, g + 9.0, false, Bars.MULLION)
+	# transept end walls (south u = 25.8, north u = 0.6): grand central arched window + corner lesenes + belt course
+	for tr: Array in [[_w(25.8, -26.2), _w(25.8, -39.8), _a], [_w(0.6, -39.8), _w(0.6, -26.2), -_a]]:
+		var tw := kit_front_out(tr[0], tr[1], tr[2])
+		kit_face(0.0)
+		kit_night("public_dark")
+		kit_lesenes(0.85, tw - 0.85, g + 1.0, g + 17.0, 2, KARM_SIDE_TRIM, 0.85)
+		kit_tenement_window(tw * 0.5, g + 10.6, 3.2, 1.35, PAL_IRON, KARM_SIDE_TRIM, Head.ARCH, PAL_GLASS_DARK, Bars.GRID)
+		kit_ledge(1.35, tw - 1.35, g + 9.1, 0.4, KARM_SIDE_TRIM, 0.14)
+		_karm_home()
+	# east chancel end wall (v = -53.4): central tall round-headed window framed by corner lesenes
+	var ew := kit_front_out(_w(6.2, -53.4), _w(19.8, -53.4), -_b)
+	kit_face(0.0)
+	kit_night("public_dark")
+	kit_lesenes(0.9, ew - 0.9, g + 1.0, g + 17.0, 2, KARM_SIDE_TRIM, 0.75)
+	kit_tenement_window(ew * 0.5, g + 11.4, 3.4, 1.15, PAL_IRON, KARM_SIDE_TRIM, Head.ARCH, PAL_GLASS_DARK, Bars.MULLION)
+	_karm_home()
+
+
+## The Carmelite church (Kościół Wniebowzięcia NMP i św. Józefa; Fontana and Szreger, 1761-1781):
+## full model replacing LoD2 (SKINS `model`: true, refit 2026-12-11 from refs/karmelici/3dtiles and
+## docs/landmarks/specs/karmelici.md). Keeps the lower sandstone front as approved (paired engaged
+## Tuscan columns, pilasters, three doors, steps); rebuilds the upper temple front, attic with solid
+## sculpture groups, big green copper globe/cupola on its drum with gilt finial, two lantern turrets
+## with round openings and curved green caps, plus the cruciform nave, aisles, transept, chancel,
+## green copper roof and facade-kit round-headed side windows between pilasters.
+## Frame: origin at the front's north end, u south along the front (26 m), +v out of it (west).
+func _build_karmelici(site: Dictionary) -> void:
+	_karm_home()
 	var m := KARM_MID
 	_g = map.terrain_height(_w(m, 1.5).x, _w(m, 1.5).y)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
 	_mode = M_STONE
+	# --- lower front (KEPT AS IS) ---
 	_lbox(m, -0.8, 13.3, 1.5, g - 0.6, g + 1.0, KARM_OCHRE, M_STONE, KARM_OCHRE.lightened(0.05))
 	_lbox(m, -1.1, 13.0, 1.4, g + 1.0, g + 9.2, KARM_SAND, M_STONE, KARM_SAND)
 	for sd: float in [-1.0, 1.0]:
@@ -7674,40 +8199,53 @@ func _build_karmelici(_site: Dictionary) -> void:
 	for k in 3:  # three steps down to the street
 		_lbox(m, 1.0 + 0.5 * k, 4.4 - 0.5 * k, 0.5 + 0.5 * (2 - k), g - 0.6, g + 0.15 + 0.35 * (2 - k), KARM_OCHRE,
 				M_STONE, KARM_OCHRE.lightened(0.04))
-	# the upper storey: the wall set back, the balcony and its balustrade before it
-	_lbox(m, -1.5, 8.2, 1.5, g + 10.3, g + 18.0, KARM_SAND, M_STONE, KARM_SAND)
-	_kp_balustrade(-7.6 + m, 1.1, 7.6 + m, 1.1, g + 10.3, 1.0, KARM_TRIM, 2.5)
-	for u: float in [-5.4, -1.9, 1.9, 5.4]:
-		_column(m + u, 0.4, 0.4, g + 10.3, g + 17.0, KARM_TRIM)
-	_kp_arch_open(m, 0.05, g + 11.6, g + 14.6, 1.3, KP_DARK)  # the big window
-	for sd: float in [-1.0, 1.0]:  # the niches and their statues
-		_kp_arch_open(m + sd * 3.65, 0.05, g + 11.6, g + 14.4, 0.75, KARM_OCHRE.darkened(0.25))
-		_kp_figure(m + sd * 3.65, 0.25, g + 11.7, 2.4, KARM_TRIM.lightened(0.05))
-	_lbox(m, -1.0, 8.3, 2.0, g + 17.0, g + 18.0, KARM_TRIM, M_STONE, KARM_TRIM)
-	# the attic, its sculpture groups, the copper globe and the gilt finial
-	_lbox(m, -1.3, 6.4, 1.6, g + 18.0, g + 19.6, KARM_SAND, M_STONE, KARM_SAND)
-	for u: float in [-7.6, -3.0, 3.0, 7.6]:
-		_lbox(m + u, 0.3, 0.45, 0.4, g + 18.0, g + 19.0, KARM_TRIM, M_STONE, KARM_TRIM)
-		_kp_figure(m + u, 0.3, g + 19.0, 1.8, KARM_TRIM)
-	var c := _w(m, -0.3)
-	_frustum(_circle(c, 0.6, 10), g + 19.6, _circle(c, 1.25, 10), g + 20.6, KARM_GLOBE)
-	_frustum(_circle(c, 1.25, 10), g + 20.6, _circle(c, 0.9, 10), g + 21.8, KARM_GLOBE)
-	_frustum(_circle(c, 0.9, 10), g + 21.8, _circle(c, 0.25, 10), g + 22.4, KARM_GLOBE, KARM_GLOBE)
-	_lbox(m, -0.3, 0.1, 0.1, g + 22.4, g + 24.6, KP_GOLD, M_STONE, KP_GOLD)
-	_lbox(m, -0.3, 0.5, 0.1, g + 23.6, g + 23.85, KP_GOLD, M_STONE, KP_GOLD)
-	# the lantern turrets either side of the upper storey: a square drum with round openings,
-	# a green cap and a small finial
+	# --- upper storey: temple front set back behind balustraded balcony, 4 Corinthian columns ---
+	_kbox(m - 7.8, m + 7.8, -3.1, -0.4, g + 10.3, g + 17.4, KARM_SAND)
+	_kp_balustrade(m - 7.8, 1.1, m + 7.8, 1.1, g + 10.3, 1.05, KARM_TRIM, 3.0)
 	for sd: float in [-1.0, 1.0]:
-		var u := m + sd * 10.6
-		_lbox(u, -0.6, 1.6, 1.0, g + 10.3, g + 14.6, KARM_SAND, M_STONE, KARM_SAND)
-		_lbox(u, -0.6, 1.75, 1.15, g + 14.6, g + 15.1, KARM_TRIM, M_STONE, KARM_TRIM)
-		var t := _w(u, -0.6)
-		var nb := Vector3(_b.x, 0.0, _b.y)
-		_disc(Vector3(_w(u, 0.45).x, g + 12.5, _w(u, 0.45).y), nb, 0.55, 8, KP_DARK)
-		_frustum(_circle(t, 1.3, 8), g + 15.1, _circle(t, 0.35, 8), g + 17.0, KARM_GLOBE, none)
-		_prism(_circle(t, 0.35, 8), g + 17.0, g + 17.5, KARM_GLOBE, KARM_GLOBE, M_STONE, M_STONE)
-		_lbox(u, -0.6, 0.06, 0.06, g + 17.5, g + 18.6, KP_GOLD, M_STONE, KP_GOLD)
+		_lbox(m + sd * 7.75, 0.35, 0.14, 0.75, g + 10.3, g + 11.35, KARM_TRIM, M_STONE, KARM_TRIM)
+		_lbox(m + sd * 7.45, -0.05, 0.42, 0.35, g + 10.3, g + 17.4, KARM_TRIM, M_STONE, KARM_TRIM)
+	for u: float in [-5.4, -1.9, 1.9, 5.4]:
+		kit_column(m + u, 0.55, g + 10.3, g + 17.4, KARM_TRIM, 0.42, Order.CORINTHIAN)
+	# central grand arched window with surround and cross bars; flanking statue niches
+	_kp_arch_open(m, -0.37, g + 11.2, g + 14.6, 1.55, KARM_TRIM)
+	_kp_arch_open(m, -0.33, g + 11.4, g + 14.6, 1.32, KP_DARK)
+	_lbox(m, -0.30, 0.08, 0.03, g + 11.4, g + 15.8, PAL_IRON, M_STONE, PAL_IRON)
+	_lbox(m, -0.30, 1.32, 0.03, g + 14.52, g + 14.68, PAL_IRON, M_STONE, PAL_IRON)
+	for sd: float in [-1.0, 1.0]:
+		_kp_arch_open(m + sd * 3.65, -0.36, g + 11.4, g + 14.4, 0.80, KARM_OCHRE.darkened(0.25))
+		_karm_group(m + sd * 3.65, -0.10, g + 11.5, 0.34, 2.35, false)
+	# upper entablature and bold overhanging cornice
+	_kbox(m - 8.0, m + 8.0, -3.1, 1.0, g + 17.4, g + 18.15, KARM_TRIM.darkened(0.04))
+	_kbox(m - 8.4, m + 8.4, -3.2, 1.45, g + 18.15, g + 18.65, KARM_TRIM.lightened(0.05))
+	# --- crown: solid stepped attic, 4 sculptural groups, copper attic cap, big copper globe ---
+	_kbox(m - 6.2, m + 6.2, -3.0, 0.4, g + 18.65, g + 21.15, KARM_SAND)
+	for u: float in [-5.6, -2.4, 2.4, 5.6]:
+		_lbox(m + u, 0.52, 0.36, 0.16, g + 18.65, g + 21.15, KARM_TRIM, M_STONE, KARM_TRIM)
+	_lbox(m, 0.46, 1.85, 0.08, g + 19.2, g + 20.6, KARM_OCHRE.lightened(0.12), M_STONE, KARM_TRIM)
+	_kbox(m - 6.5, m + 6.5, -3.1, 0.75, g + 21.15, g + 21.55, KARM_TRIM.lightened(0.04))
+	# sloped green copper attic cap deck meeting the nave roof cleanly behind the attic
+	_frustum(_rect(m, -1.3, 6.2, 1.6), g + 21.55, _rect(m, -1.3, 5.6, 1.2), g + 22.15, KARM_COPPER, KARM_COPPER)
+	# stepped attic cheek wings and four solid, broad Baroque sculpture groups (outer and inner pairs)
+	for sd: float in [-1.0, 1.0]:
+		var u_lo := m + 6.2 if sd > 0.0 else m - 7.9
+		var u_hi := m + 7.9 if sd > 0.0 else m - 6.2
+		_kbox(u_lo, u_hi, -2.6, 0.35, g + 18.65, g + 19.85, KARM_SAND)
+		_kbox(u_lo - (0.0 if sd > 0.0 else 0.15), u_hi + (0.15 if sd > 0.0 else 0.0),
+				-2.7, 0.5, g + 19.85, g + 20.1, KARM_TRIM)
+		_karm_group(m + sd * 7.15, 0.25, g + 20.1, 0.58, 1.95)
+		_karm_group(m + sd * 4.2, -0.15, g + 21.55, 0.66, 2.05)
+	# the big green copper globe/cupola on its drum with gilt finial
+	_karm_globe(m, -0.85, g + 21.55)
+	# the two flanking lantern turrets with round openings and curved green copper caps
+	for sd: float in [-1.0, 1.0]:
+		_karm_turret(m + sd * 10.6, -1.3, g + 10.3, sd)
+	# --- whole church body behind the front ---
+	_karm_body(g)
+	# collision: front steps and the mapped church outline
 	_collide(_rect(m, 1.5, 4.4, 1.0))
+	if site.has("zone") and not (site["zone"] as Array).is_empty():
+		_collide(site["zone"][0])
 
 
 # --- Zamek Ostrogskich and the Chopin Institute (Tamka 41) -----------------------------------

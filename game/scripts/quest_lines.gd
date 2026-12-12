@@ -83,6 +83,14 @@ static func entry(id: String, group: String, line: int, pl: String, en: String, 
 	return {"id": id, "group": group, "line": line, "pl": pl, "en": en, "at": at, "colour": colour, "action": action}
 
 
+## The same job-place entry for QUESTS and the phone, so each stand keeps its map identity.
+static func place_entry(place: Dictionary) -> Dictionary:
+	var group := str(place["group"])
+	var at: Vector2 = place["at"]
+	var names: Array = place["name"]
+	return entry("%s_%.0f_%.0f" % [group, at.x, at.y], group, Line.CAR, str(names[0]), str(names[1]), at, place["colour"])
+
+
 ## The compass point (0 north .. 7 north-west) of `to` seen from `from` (map +x east, -z north).
 static func compass(from: Vector2, to: Vector2) -> int:
 	var d := to - from
@@ -156,9 +164,9 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 
 ## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never). A car place
 ## (a kebab stand, a garage) is reached only on the ground: flown over in the helicopter it stays
-## pinned (F's playtest 2026-12-10: the order picked in the air was gone after the landing).
+## pinned. A taken food order waits for the stand's order card instead (main.gd `_show_target`).
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
-	if pin.is_empty() or pin.get("at", Vector2.INF) == Vector2.INF:
+	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
 	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
 		return false
@@ -174,7 +182,7 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 
 
 ## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
-## most this many seconds (main.gd `_order_on`); past it the pin stays, as a plain tracked place.
+## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
 const ORDER_HOLD := 300.0
 
 

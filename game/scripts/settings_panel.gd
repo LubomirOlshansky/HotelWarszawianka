@@ -757,6 +757,10 @@ func _dev_page(body: Control) -> Control:
 	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
 	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	# F 2026-12-11 (the driving rethink, "As planned"): drive a snowy road before the snow look exists
+	# (weather.gd `snow`: grip, the tail swing, the trail, the town's traffic; session only).
+	_heading(dev[17], "Śnieg na drodze", "Snowy roads")
+	_segments(dev[17], "snow_road", ON_OFF)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05

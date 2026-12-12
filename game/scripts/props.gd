@@ -249,12 +249,11 @@ static func palm_garden(beds: Array, ground: Callable, keep: Vector3, seed_n: in
 ## by the Party House (F's photos, 2026-11-20): an orange folding frame and a black sling
 ## (the sponsor's logo left off), and in most of them someone lying back, in a summer shirt.
 ## `spots` are [x, z, yaw, ground y, sitter (0/1)] in world space, `seed_n` picks the shirts.
-static func deckchairs(spots: Array, seed_n: int) -> ArrayMesh:
+static func deckchairs(spots: Array, seed_n: int, sling := Color("#1e1f22")) -> ArrayMesh:
 	var st := _begin()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
 	var frame := Color("#e8742a")
-	var sling := Color("#1e1f22")
 	var shirts := [Color("#f2efe8"), Color("#2f6fb5"), Color("#e0b23a"), Color("#3b8f5a"), Color("#e57aa0"),
 			Color("#d8432f"), Color("#5aa9c9"), Color("#2b2c2f"), Color("#f2d13a"), Color("#c96b2c")]
 	var legs := [Color("#2b3a55"), Color("#3a3a3d"), Color("#c9b38c"), Color("#5a6a7a")]
@@ -392,6 +391,11 @@ static func _inside(poly: PackedVector2Array, box2: Rect2, rng: RandomNumberGene
 
 
 # --- pigeons -----------------------------------------------------------------------------
+
+## The lounge's silver tray, also carried by the Powiśle waiter.
+static func serving_tray(st: SurfaceTool, at: Vector3) -> void:
+	Models.box(st, at, Vector3(0.3, 0.02, 0.3), Color("#c9ccd1"), Models.FIXED)
+
 
 ## A pigeon about 0.7 m long (bigger than life, so it reads): grey body, a green
 ## and violet neck, dark wing bars. `flying` spreads the wings.

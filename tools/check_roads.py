@@ -14,7 +14,7 @@ and the raw OpenStreetMap export (for C7 only; skipped when it isn't there).
 | C1  grade      | a drivable road's own surface rises > 12 % over any 6 m (service roads 20 %) |
 | C2  joints     | roads sharing a vertex differ by > 0.15 m in surface height there; or (map review A) a kerb or edge line runs across the road at a deck's joint with the ground (3 m or more within 4 m of the end) |
 | C3  clearance  | a ground road, tram or rail under a deck with 0.3 m < clearance < 4.7 m (footways < 2.5 m) |
-| C4  piers      | a pier footprint (the bake's `decks.piers`, loop 3b) within 1 m of a road (half-width), tram or rail under it |
+| C4  piers      | a pier footprint (the bake's `decks.piers`, loop 3b) within 1 m of a road (half-width), tram, rail or ground cycle path under it |
 | C5  solids     | a road or lane runs >= 4 m inside a building / landmark footprint around its height |
 | C6  deck ends  | a deck piece ends > 1 m above the terrain with nothing continuing (the map's rim allowed) |
 | C7  dropped    | the raw OSM has a drivable tunnel or cutting the map file doesn't |
@@ -930,6 +930,11 @@ class Check:
             put(t, TRAM_HALF, "tram")
         for t in m.d.get("rails", []):
             put(t, RAIL_HALF, "rail")
+        # F 2026-12-11: a ground cycle path is under the deck too (a pier stood in the lane under
+        # Most Poniatowskiego at Kruczkowskiego; bake_structures.Under now keeps clear of it).
+        for c in m.d.get("paths", []):
+            if c.get("k") == "cycle" and c.get("dk") is None:
+                put(c, float(c.get("w", 2.0)) * 0.5, "cycle path")
         # Loop 3b (R5): the piers, portal legs and cap beams the bake placed (`decks.piers`,
         # tools/bake_structures.py), as the game builds and collides them; each footprint
         # against what runs under it (anything not on the pier's own deck and lower than

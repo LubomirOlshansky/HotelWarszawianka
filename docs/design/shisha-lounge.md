@@ -1,5 +1,8 @@
 # Shisha lounge quest: "Dym u Senatorka" (analysis and design, F 2026-11-08)
 
+> **Superseded 2026-12-11** by [bitok-po-200.md](bitok-po-200.md): Ivan and Bogdan are gone, Stas at
+> Browary is the night now. The lounge's room, lift, mini-game and terrace below still hold.
+
 Status: ANALYSIS ONLY, nothing built. F's ask (2026-11-08): a friend phones, "wanna smoke some
 shisha?"; you pick him up at 19. Dzielnica, pick up a second friend, argue in the car about
 flavours and how strong it should be, arrive at a lounge with a parody name ("Senator lounge"),

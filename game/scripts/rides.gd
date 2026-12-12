@@ -574,11 +574,9 @@ func smashed(speed: float) -> void:
 
 # --- offers --------------------------------------------------------------------------------------
 
-## Nothing else on: no rescue, race, kebab or słoiki, not flying, no call's card up. A call
-## ringing (WEZWANIE waiting on the context button) doesn't stop a request card: taking the
-## ride puts the call off, as any job does.
+## The director's offer slot and the ride's own conditions must both allow a request.
 func _free() -> bool:
-	if flying or away or car.in_water or bool(rescue_busy.call()):
+	if flying or away or car.in_water or not bool(free_now.call()):
 		return false
 	if mission_on.is_valid() and bool(mission_on.call()):
 		return false
@@ -586,7 +584,7 @@ func _free() -> bool:
 		return false  # no request over a result or win card (2026-11-08)
 	if jobs != null and jobs.side_busy():
 		return false  # loop MW-4: the "Na czasie" job too
-	# PT-15 (2026-11-03): nor while a rival's prompt is up or Pani Halina rolls up to flash for the
+	# PT-15 (2026-11-03): nor while a rival's prompt is up or Janusz z Paszatem rolls up to flash for the
 	# first race (rivals.gd `calling`): a "ŁUBER · New ride" card came up over her flash-back offer.
 	return rivals == null or not (rivals.busy() or rivals.calling())
 
@@ -624,9 +622,11 @@ func _on_context(owner: String) -> void:
 
 
 ## The phone's ŁUBER app is on and may look for a passenger now (phone.gd `facts`; the ZADANIA row
-## "ask for a ride" opens that app): in the car, nothing else on, past the first FIRST_OFFER seconds.
+## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
+## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
+## that come by themselves (`_process`).
 func can_request() -> bool:
-	return idle() and _free() and _played >= FIRST_OFFER
+	return idle() and _free()
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
@@ -663,7 +663,7 @@ func peek() -> Dictionary:
 ## the phone closed (closing clears `peeked`); empty means the one still in `peeked`.
 func take_peeked(offer: Dictionary = {}) -> bool:
 	var r := offer if not offer.is_empty() else peeked
-	if r.is_empty() or not idle():
+	if r.is_empty() or not can_request():
 		return false
 	_ride = r
 	peeked = {}

@@ -62,6 +62,10 @@ The drawn ground is deliberately not the asked ground (`_drawn_corner_raw`): it 
 terrain)` (raised approaches are drawn by their own sides, `_build_fill_sides`), 0.1 m lower under a
 lowering profile (`SET_SINK`), and a sunken ring grown by a sub-cell diagonal; sub-cells are 0.5 m
 (59 `SUNKEN` entries), 1 m or 2 m (the cut), propagated across shared edges against cracks.
+Since 2026-12-11 a `SUNKEN` entry may be `raise` (the Bella Wiślana quay, `bella_quay_top`): its floor wins
+over the grid where it is higher too (`_fill_base`, `sunk_raised`), the drawn ground stays the grid's
+under it (no sub-cells; its site's slab hides it), and a ground fill lies on the raised floor only where a
+whole triangle is on it (`_emit_draped`). Guard: `game/tools/check_quay_walls.gd`.
 
 ## 3. What the critique changed (Fable, 2026-12-03)
 
