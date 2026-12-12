@@ -8,3 +8,6 @@
 - found: the decorations are always on (like the Jarmark and the Zamkowy tree); the seasons plan (S0) should switch them off after 14 February
 - found: the 2026 set also has a carousel on Nowe Miasto, light figures (angel, king, devil, wolf), a disc light floor and an arch tunnel with a projected carpet (the city's carousel of 4 Dec 2026), not built yet
 - found: building.gdshader got material M_ICE (16) for rink ice; foliage.gdshader carries the Krakowskie fairy-light corridor as a const polyline (`fairy_lights` 0 turns it off)
+
+## Decisions
+- none: the decorations and the Krakowskie fairy lights are on all year for now (like the Jarmark and the Zamkowy tree), no date gate; the seasons plan (S0) will own switching them off after 14 February

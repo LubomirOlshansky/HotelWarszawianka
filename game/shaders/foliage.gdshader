@@ -32,6 +32,8 @@ const vec2 KP_LINE[11] = vec2[](vec2(-712.0, -1420.0), vec2(-703.7, -1302.9), ve
 		vec2(-663.8, -1091.0), vec2(-646.4, -1031.2), vec2(-604.1, -932.6), vec2(-567.2, -842.0),
 		vec2(-530.2, -751.8), vec2(-487.8, -643.2), vec2(-459.3, -568.6), vec2(-436.8, -493.3));
 const float KP_REACH = 22.0;
+const vec2 KP_BOX_MIN = vec2(-735.0, -1443.0);
+const vec2 KP_BOX_MAX = vec2(-414.0, -470.0);
 uniform float fairy_lights = 1.0;
 varying float fairy;
 varying vec3 world_pos;
@@ -153,7 +155,12 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lift_h = VERTEX.y;
 	fairy = 0.0;
-	if (fairy_lights > 0.0) {
+	// crowns (sway > 0) and trunks (a bark tint) only, never the parked cars (sway 0, tint 1); and
+	// only inside the corridor's box (KP_LINE grown by KP_REACH), so the rest of the city's trees
+	// skip the segment loop
+	float kp_tree = max(step(0.001, sway), step(0.001, distance(tint, vec3(1.0))));
+	bool kp_in = all(greaterThan(world_pos.xz, KP_BOX_MIN)) && all(lessThan(world_pos.xz, KP_BOX_MAX));
+	if (fairy_lights > 0.0 && kp_tree > 0.5 && kp_in) {
 		float dmin = 1e6;
 		for (int i = 0; i < KP_N - 1; i++) {
 			vec2 a = KP_LINE[i];
@@ -161,9 +168,7 @@ void vertex() {
 			float t = clamp(dot(world_pos.xz - a, ab) / dot(ab, ab), 0.0, 1.0);
 			dmin = min(dmin, length(world_pos.xz - a - ab * t));
 		}
-		// crowns (sway > 0) and trunks (a bark tint) only, never the parked cars (sway 0, tint 1)
-		float tree = max(step(0.001, sway), step(0.001, distance(tint, vec3(1.0))));
-		fairy = fairy_lights * tree * (1.0 - smoothstep(KP_REACH - 3.0, KP_REACH, dmin));
+		fairy = fairy_lights * (1.0 - smoothstep(KP_REACH - 3.0, KP_REACH, dmin));
 	}
 	paint = COLOR.rgb * tint;
 	leaves = 1.0;

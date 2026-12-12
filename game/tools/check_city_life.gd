@@ -865,6 +865,19 @@ func _check_boulevard_rules() -> void:
 			var su := d.dot(CityLife.SKATE_A)
 			_expect(su > 7.0 and su < 45.0 and absf(d.dot(Vector2(-CityLife.SKATE_A.y, CityLife.SKATE_A.x))) < 10.0 or su >= 1.5 and su < 45.0 and absf(float(f[4])) < 1.0, "a skater off the plaza at t %.1f" % (st * 0.5))
 			_expect(float(f[4]) >= 0.0 and float(f[4]) < 0.8 and int(f[2]) == CityLife.SKATER, "a skater's lift %.2f or shape" % float(f[4]))
+	# The Christmas rink's skaters (old_town_xmas.gd rynek_swieta): all on the ice ring round the
+	# Syrenka (6..14.2 m from the fountain), never out of RINK_HOURS, the bladers' shape, standing on
+	# the ice's height; and room for them in the one MultiMesh beside the boulevard riders and the
+	# Kościuszkowców skaters (they are appended last, so a short cap would drop them first).
+	var flat := func(_q: Vector2) -> float: return 0.0
+	_expect(CityLife.rink_figures(300.0, 15.0, 0.14, flat).size() == CityLife.RINK_SKATERS.size(), "rink skaters by day")
+	_expect(CityLife.rink_figures(300.0, 5.0, 0.14, flat).is_empty(), "rink skaters out of RINK_HOURS")
+	for st in 160:
+		for f: Array in CityLife.rink_figures(st * 0.75, 18.0, 0.14, flat):
+			var rd := ((f[0] as Vector2) - CityLife.RINK_C).length()
+			_expect(rd >= 6.0 - 0.01 and rd <= 14.2 + 0.01, "a rink skater off the ice (%.2f m) at t %.1f" % [rd, st * 0.75])
+			_expect(int(f[2]) == CityLife.BLADER and absf(float(f[4]) - 0.14) < 0.001, "a rink skater's shape or lift")
+	_expect(riders.size() + skaters.size() + CityLife.RINK_SKATERS.size() <= CityLife.SCOOT_CAP, "riders, skaters and rink skaters overflow the scooters' MultiMesh")
 	# The words.
 	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	var lines: Array = words.get("policja_bulwar", [])
