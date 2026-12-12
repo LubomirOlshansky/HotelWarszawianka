@@ -646,6 +646,7 @@ const BUDGET := {
 	"mw_nsu": 1900,
 	"mw_poli": 3100,
 	"mw_cnk": 1100,
+	"mw_varso": 1200,  # the WKD entrance by Varso: two wells and the canopy (build 20 M1)
 	"rondo_wells": 6000,  # 2026-11-26: Rondo Dmowskiego's twelve stairwells sunk 3.5 m: coping, railings, treads, mouths
 	"trojca": 3700,  # 2026-11-14 photo rebuild: rusticated drum, arched windows, framed oculi, Doric porticoes with lunettes, dormers, glazed lantern (measured 3361)
 	"unit": 1450,  # 2026-11-19: the Dragon Skin dress (green wall, MODERATO) and the corner café board

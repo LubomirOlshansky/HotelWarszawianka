@@ -2983,6 +2983,19 @@ const SUNKEN := [
 		"a": Vector2(432.3, -625.8), "b": Vector2(436.6, -620.7),
 		"ring": [Vector2(433.8, -627.2), Vector2(440.2, -619.3), Vector2(437.3, -617.0), Vector2(430.7, -624.7)],
 		"walk": [Vector2(432.3, -625.8), Vector2(436.6, -620.7), Vector2(439.6, -616.9)]},
+	# The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10: "the car
+	# park hole"): the two flights under the curved canopy (steps 114 and 157, 25 and 24 risers)
+	# fall from the pavement in the canopy's waist out to its two round ends, where the passages run
+	# on under the street. Before this they lay drawn on the flat pavement and the canopy was a
+	# thick dark block; the site `mw_varso` draws the walls, treads and the thin canopy on columns.
+	{"key": "mw_varso_e", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1556.8, 681.3), "b": Vector2(-1548.6, 678.4),
+		"ring": [Vector2(-1556.3, 683.5), Vector2(-1546.5, 680.0), Vector2(-1548.0, 675.9), Vector2(-1557.8, 679.3)],
+		"walk": [Vector2(-1556.8, 681.3), Vector2(-1548.6, 678.4), Vector2(-1546.1, 677.5)]},
+	{"key": "mw_varso_w", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1566.1, 684.6), "b": Vector2(-1574.4, 687.5),
+		"ring": [Vector2(-1566.5, 682.4), Vector2(-1576.4, 685.9), Vector2(-1575.0, 690.0), Vector2(-1565.1, 686.6)],
+		"walk": [Vector2(-1566.1, 684.6), Vector2(-1574.4, 687.5), Vector2(-1576.9, 688.4)]},
 	# Punkt widokowy, the stepped viewing plaza south-east of the Pawilon Tańca (2026-12-11, spec
 	# docs/landmarks/specs/punkt_widokowy.md; Google 3D Tiles refs/pawilon_scene, Mapillary and Panoramax
 	# refs/punkt_widokowy): the upper striped terrace at the park's level (the 10 m grid's -13.8..-14.4)
@@ -3121,6 +3134,13 @@ const GRID_HOLD := [
 	# sagged the kiosk promenade by up to 0.4 m towards the rows from u -95 to -70; held at the level of
 	# the top-edge nodes beside them (-17.12..-17.15), the rings cut the rest down.
 	[Vector2(223.9, -1059.6), -17.13], [Vector2(213.9, -1069.6), -17.15],
+	# The car park and pavement by the WKD entrance at Varso (build 20 map row M1, F 2026-12-10: "the
+	# car park hole", white slopes): GUGiK's grid holds the stair wells and the WKD's buried mouth as
+	# pits 6-8 m deep under the 14.2-14.8 m pavement (-1566 670 at 7.9, -1586 680 at 6.2, -1596 680
+	# at 9.8, -1576 680 at 12.6); each held at the mean of the nodes round it. The flights' own wells
+	# are SUNKEN `mw_varso_*`, cut back down inside their rings.
+	[Vector2(-1566.1, 670.4), 14.5], [Vector2(-1576.1, 680.4), 14.35], [Vector2(-1586.1, 680.4), 14.3],
+	[Vector2(-1596.1, 680.4), 14.2],
 ]
 
 
