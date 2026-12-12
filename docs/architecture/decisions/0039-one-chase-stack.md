@@ -1,8 +1,8 @@
 # ADR-0039: Every chasing or racing AI car drives one chase stack, with bounded help read from data
 
-- Status: proposed (lands with the plan's docs PR)
+- Status: proposed (lands with #1551)
 - Date: 2026-12-12
-- PRs: the docs PR of docs/design/chases-and-living-street.md (PR C2 builds the stack)
+- PRs: #1551 (the plan; PR C2 builds the stack)
 - Area: city
 - Owner: docs/design/chases-and-living-street.md; game/scripts/race_session.gd, chase_target.gd and chase_policy.gd (new, PR C2), game/data/chase_profiles.json, game/data/chase_courses.json
 - Guards: check_race_planner, check_police, check_rivals, check_race_bench (verify steps of the same names); PR C3/C4 add the chase bench marks (unjustified U-turns 0, visible ghosting 0, stuck < 2 %)
