@@ -60,6 +60,7 @@ extends Node
 ## through `tipsy`) a fine and a floored respect loss; driving on past the officer costs 3 respect
 ## (road_rules.gd; F 2026-11-23: no chase).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -246,6 +247,7 @@ var honk_replies := 0
 var wait := 0.0
 var scene := {}
 ## Scenes placed and cleared this session (the checks, the log).
+var _exposure_id := 0
 var placed := 0
 var cleared := 0
 var _rng := RandomNumberGenerator.new()
@@ -316,6 +318,7 @@ func test_flag(flag: String, from: Vector2, heading: Vector2) -> void:
 
 
 func setup(seed_value := -1) -> void:
+	seed_value = Exposure.seed_for(seed_value, 101)
 	if seed_value >= 0:
 		_rng.seed = seed_value
 		_hail_rng.seed = seed_value + 73
@@ -711,6 +714,9 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 		# Road life: at night, now and then a sobriety check instead (once a session).
 		if sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) and _rng.randf() < sober_share:
 			kind = "sober"
+	if Exposure.active != null:
+		_exposure_id += 1
+		Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.ELIGIBLE)
 	var spot := {}
 	for attempt in 6:
 		if at != Vector2.INF:
@@ -736,7 +742,11 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 		spot["lay"] = lay
 		break
 	if spot.is_empty():
+		if Exposure.active != null:
+			Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.CLEARED)
 		return false
+	if Exposure.active != null:
+		Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.PREPARED)
 	var lay: Dictionary = spot["lay"]
 	var e: int = spot["e"]
 	var lane: int = spot["lane"]
@@ -782,6 +792,8 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 		if d == null and c[0] in ["hitter", "hit", "taxi", "car", "tow", "van", "checked"]:
 			for o in drivers:
 				_drop(o)
+			if Exposure.active != null:
+				Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.CLEARED)
 			return false
 		if d != null:
 			drivers.append(d)
@@ -815,6 +827,13 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 		scene["tow_truck"] = tow_truck
 		scene["tow_at"] = s0 + float(at_s["tow"])
 	placed += 1
+	# Parked wrecks, a check and the hazards van are already in action when assembled.
+	# The tow itself starts when the lift moves.
+	if Exposure.active != null:
+		if kind == "tow":
+			_exposure(Exposure.Stage.PLACED)
+		else:
+			_exposure(Exposure.Stage.ACTION)
 	var m: Vector2 = lay["mid"]
 	_log("scene %d (%s) at %d,%d (%s, lane %d of %d, %d vehicles, %.0f m away, lives %.0f s)" % [placed, kind, roundi(m.x), roundi(m.y),
 			street if street != "" else "a nameless road", lane, graph.e_lanes[e], drivers.size(), from.distance_to(m), scene["life"]])
@@ -864,6 +883,27 @@ func _spot_at(p: Vector2) -> Dictionary:
 	return best
 
 
+static func _exposure_family(kind: String) -> StringName:
+	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop",
+			"crash_tow": "crash"}.get(kind, kind))
+
+
+## Keep the taxi's hail, a van's horn reply, and the wreck's tow on their parent occurrence.
+func _exposure(stage: Exposure.Stage, cue := "") -> void:
+	if Exposure.active == null:
+		return
+	var anchor := Callable()
+	if stage == Exposure.Stage.ACTION:
+		var drivers: Array = scene["drivers"]
+		anchor = func() -> Array[Vector3]:
+			var points: Array[Vector3] = []
+			for d in drivers:
+				if d.active:
+					points.append(d.pos)
+			return points
+	Exposure.report(&"crash_scenes", _exposure_family(scene["kind"]), _exposure_id, stage, anchor, false, cue)
+
+
 ## The scene now in view (any of its vehicles or its middle)?
 func seen() -> bool:
 	if scene.is_empty():
@@ -892,6 +932,7 @@ func _report(over: bool) -> void:
 func clear() -> void:
 	if scene.is_empty():
 		return
+	_exposure(Exposure.Stage.CLEARED)
 	if hud != null:
 		hud.set_scene_mark(Vector2.INF)
 	if sfx != null:
@@ -931,6 +972,7 @@ func _start_load() -> void:
 	scene["tow_stage"] = 1
 	scene["load_t"] = 0.0
 	scene["load_from"] = [car.pos, car.yaw]
+	_exposure(Exposure.Stage.ACTION)
 	_log("the laweta starts loading")
 
 
@@ -966,6 +1008,8 @@ func _tow_leave() -> void:
 	scene["drivers"].erase(tow)
 	traffic.unpark(tow, int(scene["e"]), int(scene["lane"]), float(scene["tow_at"]))
 	tow.persistent = false
+	if scene["kind"] == "tow":
+		_exposure(Exposure.Stage.CLEARED)
 	towed += 1
 	_log("the laweta drives off")
 
@@ -1025,6 +1069,7 @@ func _hail_step(v: Array) -> void:
 	if bool(scene.get("hailed", false)):
 		if stranded_on.is_valid() and bool(stranded_on.call()):
 			scene["gone"] = true
+			_exposure(Exposure.Stage.RESPONDED, "taxi_hail_accepted")
 			if walkers != null:
 				walkers.clear_scene(PASSENGER)
 			if dialogue != null:
@@ -1038,6 +1083,7 @@ func _hail_step(v: Array) -> void:
 	if Vector2(p.x, p.z).distance_to(Vector2(me.x, me.z)) > HAIL_REACH:
 		return
 	scene["hailed"] = true
+	_exposure(Exposure.Stage.ACTION, "taxi_hail")
 	hails += 1
 	if dialogue != null:
 		dialogue.say_ambient(_anchor(PASSENGER), "", TAXI_LINES, "hail", 3.4, TAXI_BUBBLE, 2.4, true)
@@ -1073,6 +1119,7 @@ func _delivery_step() -> void:
 	if van == null or float(scene["age"]) < float(scene["stay"]):
 		return
 	scene["van"] = null
+	_exposure(Exposure.Stage.CLEARED)
 	if not van.active:
 		return
 	van.hazard = false
@@ -1098,6 +1145,7 @@ func honk(at: Vector3) -> void:
 		return
 	scene["honk_at"] = _clock
 	honk_replies += 1
+	_exposure(Exposure.Stage.RESPONDED, "van_honk_reply")
 	_say(0, "honked")
 
 
@@ -1124,6 +1172,7 @@ func _sober_step(dt: float, v: Array) -> void:
 		if stage == 1 and Rules.sober_passed(rel.x, rel.y):
 			scene["sober"] = 3
 			sober_passed += 1
+			_exposure(Exposure.Stage.RESPONDED, "drove_past")
 			var took: int = wallet.lose_respect(Rules.SOBER_PASS_LOSS, Rules.respect_floor(int(wallet.respect))) if wallet != null else 0
 			_say(1, "passed")
 			_toast("passed", took)
@@ -1138,6 +1187,7 @@ func _sober_step(dt: float, v: Array) -> void:
 		scene["sober"] = 2
 		scene["blow"] = SOBER_BLOW
 		sober_tests += 1
+		_exposure(Exposure.Stage.RESPONDED, "breath_test")
 		_say(0, "blow")
 		_toast("blow", 0)
 		_log("breath test")

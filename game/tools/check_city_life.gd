@@ -22,6 +22,9 @@ extends SceneTree
 ## Prints "check_city_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_city_life.gd [-- --verbose]
 
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -70,6 +73,8 @@ func _run() -> void:
 	_check_scooter_zones()
 	_check_pay()
 	_check_zajac()
+	_check_action_exposure()
+	_check_distinctive_lines()
 	_check_fat_thursday()
 	_check_meshes()
 	_check_armchair_rules()
@@ -353,6 +358,89 @@ func _check_zajac() -> void:
 
 
 # 6. -------------------------------------------------------------------------------------------
+
+func _check_action_exposure() -> void:
+	var life := CityLife.new()
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var rider := CityLife.Mover.new()
+	rider.vis = true
+	rider.p2 = Vector2(CityLife.ENC_NEAR.x + 1.0, 0.0)
+	life._scoots.append(rider)
+	var visible := func(_p: Vector3) -> bool: return true
+	for interrupted: bool in [true, false]:
+		life._encounter(Vector2.ZERO, Vector2.ZERO)
+		var family := "scooter_phone" if rider.shape == CityLife.SC_PHONE else "scooter_wipeout"
+		var key := "city_life/%s/%s" % [family, rider.stop_exposure]
+		exposure.advance(0.2, 25.0)
+		exposure.sample(visible)
+		life._step_scoot_stop(rider, 0.1 if interrupted else rider.stun, interrupted)
+		_expect(rider.stun == 0.0 and rider.stop_exposure.is_empty(), "a scooter stop kept eligibility after its pose ended")
+		for i in 4:
+			exposure.advance(0.2, 25.0)
+			exposure.sample(visible)
+		var event: Dictionary = exposure.summary()["instances"].get(key, {})
+		var times: Dictionary = event.get("times", {})
+		_expect(times.has("cleared") and not times.has("exposed"), "a short scooter stop kept counting after it ended")
+	var people := Pedestrians.new()
+	people._alive = PackedByteArray([1])
+	people._dive = PackedFloat32Array([Pedestrians.DIVE_ALL])
+	people._pos = PackedVector3Array([Vector3.LEFT])
+	people._report_dive(0)
+	var in_view := func(p: Vector3) -> bool: return p.x > 0.0
+	exposure.advance(0.2, 25.0)
+	exposure.sample(in_view)
+	_expect(exposure.summary()["exposed"] == 0, "the walker was counted at an offscreen dive origin")
+	people._pos[0] = Vector3.RIGHT
+	for i in 5:
+		exposure.advance(0.2, 25.0)
+		exposure.sample(in_view)
+	_expect(exposure.summary()["exposed"] == 1, "the dive anchor did not move with the actual walker")
+	Exposure.active = null
+	people.free()
+	life.free()
+
+
+func _check_distinctive_lines() -> void:
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var life := CityLife.new()
+	var bubbles := Bubbles.new()
+	var dialogue := Dialogue.new()
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	dialogue.bubbles = bubbles
+	dialogue.lines = {
+		"runners": [["Go!", "Go!", {"only": "zajac"}]],
+		"dog_walkers": [["Photo!", "Photo!", {"only": "influencer"}]],
+	}
+	life.dialogue = dialogue
+	life._kolka = {"len": 1000.0, "pts": PackedVector2Array([Vector2.ZERO, Vector2(1000.0, 0.0)]),
+			"cum": PackedFloat32Array([0.0, 1000.0]), "h": PackedFloat32Array([0.0, 0.0]), "date": 20261211}
+	life._kolka_started = 0.0
+	life.t = 10.0
+	life._zajac_m = 599.0
+	var car_at := Vector3(life._kolka_lead(1000.0), 0.0, 10.0)
+	life._zajac_last = car_at - Vector3.RIGHT * 1.5
+	life._zajac_tick(car_at, 12.0, false, 0.5)
+	bubbles.clear()
+	bubbles.chatter.clock += 100.0
+	life._infl = {"at": Vector2.ZERO, "line_t": 0.0}
+	life._infl_tick(Vector2.ZERO, 0.0, false, 0.5)
+	var events: Dictionary = exposure.summary()["instances"]
+	var cheers := {}
+	for event: Dictionary in events.values():
+		for cue: Dictionary in event["cues"]:
+			cheers[cue["kind"]] = event["provoked"]
+	_expect(life.zajac_cheers == 1 and events.size() == 2
+			and cheers.get("zajac", false) and cheers.get("influencer") == false,
+			"accepted Zając and influencer lines need separate street encounters")
+	bubbles.clear()
+	Exposure.active = null
+	dialogue.free()
+	bubbles.free()
+	life.free()
+
 
 func _check_fat_thursday() -> void:
 	# Easter 2026-04-05, 2027-03-28, 2028-04-16: Fat Thursday 52 days before.

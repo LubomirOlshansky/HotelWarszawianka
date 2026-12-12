@@ -36,6 +36,7 @@ extends Node3D
 ## (walkers, runners and far riders at 7.5 Hz) only while something is near the view; far from
 ## all of it nothing but the tick runs. The rules are static functions (check_city_life.gd runs them on synthetic clocks and dates).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -459,6 +460,7 @@ class Mover:
 	var bump_t := -INF
 	var roll_side := 1.0
 	var bump_said := false
+	var stop_exposure := ""
 
 
 var map: Node3D
@@ -2900,12 +2902,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		if scoot and m.stun > 0.0:
 			# A Kukuryźnik on the ground or on the phone: still, until the time is up or the car
 			# comes close (then he is up and off).
-			m.stun = maxf(0.0, m.stun - mdt)
-			if has_car and p0.distance_squared_to(car2) < 36.0:
-				m.stun = 0.0
-			if m.stun <= 0.0:
-				m.shape = m.base
-				_full = true
+			_step_scoot_stop(m, mdt, has_car and p0.distance_squared_to(car2) < 36.0)
 			continue
 		var s0 := m.s
 		var s1 := s0 + m.v * mdt * m.dir
@@ -3002,6 +2999,7 @@ func _dodge_step(m: Mover, car2: Vector2) -> void:
 		print("pedzik: a %s %s at %.0f, %.0f (the car's path %.1f m off, %.0f km/h)" % ["kerb rider" if m.ke >= 0 else "rider",
 				"swerves" if d == DODGE_SWERVE else "hops", m.p2.x, m.p2.y, gap, _car_kmh])
 	if sc:
+		_scoot_exposure(m, &"scooter_dodge", CALM_T, true)
 		if says_near_miss(t, _pedzik_t, _car_kmh):
 			_pedzik_t = t
 			_scoot_say(m, "near_miss", true)
@@ -3804,7 +3802,9 @@ func _zajac_tick(vp: Vector3, kmh: float, flying: bool, step: float) -> void:
 	zajac_cheers += 1
 	var anchor := func() -> Vector3: return (_kolka_at(_kolka_lead(length))[0] as Vector3) + Vector3(0, 2.0, 0)
 	if dialogue != null:
-		dialogue.say_ambient(anchor, "Kolka", "runners", "zajac", 4.0, BUBBLE, 2.2, true)
+		var line: Array = dialogue.say_ambient(anchor, "Kolka", "runners", "zajac", 4.0, BUBBLE, 2.2, true)
+		if Exposure.active != null and not line.is_empty():
+			Exposure.active.record_line(&"city_life", &"runners", zajac_cheers, dialogue, anchor, true, "zajac")
 	if sfx != null and car != null:
 		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0)
 	# This run's start window is checked by _kolka_clock; E29 can pay as long as the run is underway.
@@ -3834,7 +3834,9 @@ func _kolka_talk(eye: Vector2, step: float) -> void:
 			var anchor := func() -> Vector3:
 				var q := _kolka_centre()
 				return Vector3(q.x, _ground(q) + 2.0, q.y) if q != Vector2.INF else Vector3.INF
-			dialogue.say_ambient(anchor, "Kolka", "runners", "", 4.0, BUBBLE, 2.2)
+			var line: Array = dialogue.say_ambient(anchor, "Kolka", "runners", "", 4.0, BUBBLE, 2.2)
+			if Exposure.active != null and not line.is_empty():
+				Exposure.active.record_line(&"city_life", &"runners", "kolka", dialogue, anchor, false, "kolka")
 
 
 ## --zajac --autopilot: the car beside the club's front at its pace, 10 m to the side.
@@ -3878,7 +3880,10 @@ func horn(at: Vector3) -> void:
 			horn_lines += 1
 			var m := d
 			if dialogue != null:
-				dialogue.say_reaction(func() -> Vector3: return (m["p3"] as Vector3) + Vector3(0, 2.0, 0), "", "dog_walkers", "horn", 4.0, BUBBLE, 2.2, true)
+				var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.0, 0)
+				var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", "horn", 4.0, BUBBLE, 2.2, true)
+				if Exposure.active != null and not line.is_empty():
+					Exposure.active.record_line(&"city_life", &"dog_horn", m.get_instance_id(), dialogue, anchor, true, "horn")
 			if dogs_log:
 				print("dogs: the walker's horn line")
 
@@ -3895,7 +3900,10 @@ func _tiny_tick(p: Vector2, kmh: float) -> void:
 		tiny_lines += 1
 		var m := d
 		if dialogue != null:
-			dialogue.say_reaction(func() -> Vector3: return m.p3 + Vector3(0, 2.3, 0), "", "dog_walkers", "tiny", 4.0, BUBBLE, 2.2, true)
+			var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.3, 0)
+			var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", "tiny", 4.0, BUBBLE, 2.2, true)
+			if Exposure.active != null and not line.is_empty():
+				Exposure.active.record_line(&"city_life", &"dog_walker", m.get_instance_id(), dialogue, anchor, false, "tiny")
 		if dogs_log:
 			print("dogs: a big guy's tiny-dog line")
 		return
@@ -3914,7 +3922,9 @@ func _infl_tick(p: Vector2, kmh: float, flying: bool, step: float) -> void:
 		_infl["line_t"] = LINE_GAP
 		if dialogue != null:
 			var spot := Vector3(at.x, _ground(at) + 2.2, at.y)
-			dialogue.say_ambient(func() -> Vector3: return spot, "", "dog_walkers", "influencer", 4.0, BUBBLE, 2.2, true)
+			var line: Array = dialogue.say_ambient(spot, "", "dog_walkers", "influencer", 4.0, BUBBLE, 2.2, true)
+			if Exposure.active != null and not line.is_empty():
+				Exposure.active.record_line(&"city_life", &"dog_walker", "influencer", dialogue, spot, false, "influencer")
 
 
 ## The ball on the Kopernik roof (E16): a call when the helicopter comes near, picked up within
@@ -3933,7 +3943,9 @@ func _aport_tick(veh: Array) -> void:
 	if aport_step(mem, vp, float(veh[4]), _aport["ball"], dog):
 		if dialogue != null:
 			var spot := dog + Vector3(1.0, 2.2, 0.6)
-			dialogue.say_ambient(func() -> Vector3: return spot, "", "dog_walkers", "", 4.0, BUBBLE, 2.2)
+			var line: Array = dialogue.say_ambient(spot, "", "dog_walkers", "", 4.0, BUBBLE, 2.2)
+			if Exposure.active != null and not line.is_empty():
+				Exposure.active.record_line(&"city_life", &"dog_walker", "aport", dialogue, spot, true, "ball_returned")
 		if sfx != null:
 			sfx.play_at("bark_big", dog)
 		_fire("e16")
@@ -4015,7 +4027,9 @@ func _hyrax_talk(step: float) -> void:
 		if dialogue != null:
 			var q := c + Vector2.from_angle(t * HYRAX_V / HYRAX_LOOP_R) * HYRAX_LOOP_R
 			var spot := Vector3(q.x, _ground(q) + 2.0, q.y)
-			dialogue.say_ambient(func() -> Vector3: return spot, "", "runners", "hyrax", 4.0, BUBBLE, 2.2, true)
+			var line: Array = dialogue.say_ambient(spot, "", "runners", "hyrax", 4.0, BUBBLE, 2.2, true)
+			if Exposure.active != null and not line.is_empty():
+				Exposure.active.record_line(&"city_life", &"runners", "hyrax", dialogue, spot, false, "hyrax")
 	if float(_hyrax["whistle"]) <= 0.0:
 		_hyrax["whistle"] = _rng.randf_range(60.0, 90.0)
 		if sfx != null:
@@ -4172,6 +4186,14 @@ func _start_mob(eye: Vector2) -> void:
 		_mob.append(m)
 	_full = true
 	scoot_mobs += 1
+	if Exposure.active != null:
+		var riders := _mob.duplicate()
+		Exposure.pulse(&"city_life", &"scooter_mob", scoot_mobs, func() -> Array[Vector3]:
+			var points: Array[Vector3] = []
+			for rider: Mover in riders:
+				if rider in _mob and rider.vis:
+					points.append(rider.p3)
+			return points, MOB_LIFE)
 	_seen_mob = true
 	_scoot_say(lead, "mob", false)
 	if life_log:
@@ -4201,7 +4223,13 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 				var n := int(walkers.leap(m.p2 + dir * LEAP_AHEAD, dir, r))
 				if n > 0:
 					scoot_leaps += n
-					_shout(m)
+					var encounter := ""
+					if Exposure.active != null:
+						var source := "mob-%d" % scoot_mobs if m.mob else str(m.get_instance_id())
+						var at := m.p3 - Vector3(dir.x, 0.0, dir.y) * 1.5
+						encounter = Exposure.active.record_pulse(&"city_life", &"scooter_walker", source,
+								at, Pedestrians.JUMP_T, false, 1.5)
+					_shout(m, encounter)
 			if ground and m.ke >= 0:
 				_overtake(m, car2, cv, kmh)
 	_enc_t -= step
@@ -4211,7 +4239,7 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 
 
 ## A walker who leapt shouts after the rider (once per SHOUT_GAP s), where he was.
-func _shout(m: Mover) -> void:
+func _shout(m: Mover, encounter: String) -> void:
 	if t - _shout_t < SHOUT_GAP:
 		return
 	_shout_t = t
@@ -4220,7 +4248,9 @@ func _shout(m: Mover) -> void:
 		return
 	var at := m.p3 - Vector3(m.udir.x, 0.0, m.udir.y) * m.dir * 1.5 + Vector3(0, 2.0, 0)
 	var tag := "zone" if _sc_zones.at(m.p2.x, m.p2.y) != "" else ""
-	dialogue.say_ambient(at, "", "kukuryznik_walker", tag, 3.5, Color("#f2efe8"), 2.0, tag != "")
+	var line: Array = dialogue.say_ambient(at, "", "kukuryznik_walker", tag, 3.5, Color("#f2efe8"), 2.0, tag != "")
+	if Exposure.active != null and not line.is_empty():
+		Exposure.active.record_line(&"city_life", &"scooter_walker", null, dialogue, at, false, "shout", encounter)
 
 
 ## The overtake (the viral clip of a scooter passing a car at 100): a kerb rider behind the car
@@ -4246,6 +4276,7 @@ func _overtake(m: Mover, car2: Vector2, cv: Vector2, kmh: float) -> void:
 		m.boost = m.v
 		m.v = minf(SCOOT_TOP, speed + OVERTAKE_PLUS)
 		scoot_overtakes += 1
+		_scoot_exposure(m, &"scooter_overtake", 0.0)
 		_seen_sc = true
 		if life_log:
 			print("life: a Kukuryznik overtakes the car at %.0f km/h" % (m.v * 3.6))
@@ -4280,6 +4311,8 @@ func _encounter(eye: Vector2, car2: Vector2) -> void:
 	else:
 		scoot_mamas += 1
 	_seen_sc = true
+	if Exposure.active != null:
+		pick.stop_exposure = _scoot_exposure(pick, &"scooter_wipeout" if gleba else &"scooter_phone", INF)
 	_scoot_say(pick, "gleba" if gleba else "mama", false)
 	if life_log:
 		print("life: a Kukuryznik %s at %.0f, %.0f" % ["wipes out" if gleba else "calls his mum", pick.p2.x, pick.p2.y])
@@ -4313,7 +4346,10 @@ func _gang_tick(eye: Vector2, car2: Vector2, kmh: float) -> void:
 			_gang_t = t
 			scoot_lines += 1
 			if dialogue != null:
-				dialogue.say_reaction(gp + Vector3(0, 2.2, 0), "", "kukuryznik", "gang", 4.0, SCOOT_BUBBLE, 2.2, true, "kukuryznik_gang")
+				var anchor := gp + Vector3(0, 2.2, 0)
+				var line: Array = dialogue.say_reaction(anchor, "", "kukuryznik", "gang", 4.0, SCOOT_BUBBLE, 2.2, true, "kukuryznik_gang")
+				if Exposure.active != null and not line.is_empty():
+					Exposure.active.record_line(&"city_life", &"gang_line", gp, dialogue, anchor, false, "gang")
 			return
 
 
@@ -4338,6 +4374,31 @@ func _gang_spots_of(i: int) -> Array:
 		out.append([p3, yaw + (0.5 if k % 2 == 0 else -0.5), Color(HOODIES[(i * 3 + k) % HOODIES.size()])])
 	_gang_spots[i] = out
 	return out
+
+
+## The pose ends when its timer runs out or the car interrupts the stop.
+func _step_scoot_stop(m: Mover, dt: float, interrupted: bool) -> void:
+	m.stun = 0.0 if interrupted else maxf(0.0, m.stun - dt)
+	if m.stun > 0.0:
+		return
+	if Exposure.active != null and m.stop_exposure != "":
+		var family := &"scooter_wipeout" if m.shape == SC_GLEBA else &"scooter_phone"
+		Exposure.report(&"city_life", family, m.stop_exposure, Exposure.Stage.CLEARED)
+		m.stop_exposure = ""
+	m.shape = m.base
+	_full = true
+
+
+## A moving rider's action owns its line too. Zero uses the boost flag's real lifetime.
+func _scoot_exposure(m: Mover, family: StringName, span: float, provoked := false) -> String:
+	if Exposure.active == null:
+		return ""
+	var anchor := func() -> Variant:
+		if (m not in _scoots and m not in _mob) or (span == 0.0 and m.boost <= 0.0):
+			return null
+		return m.p3 if m.vis else Vector3.INF
+	return Exposure.active.record_pulse(&"city_life", family, m.get_instance_id(), anchor,
+			span if span > 0.0 else INF, provoked, 0.0)
 
 
 ## A Kukuryźnik's line over his head (`reaction`: to the player, else ambient chatter).
@@ -4448,6 +4509,7 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	bumps += 1
 	if m.kd == SCOOT_K:
 		_seen_sc = true
+		_scoot_exposure(m, &"scooter_bump", BUMP_T, true)
 	if life_log or pedzik_log:
 		print("life: the car bumps a %s at %.0f, %.0f (%.0f km/h)" % ["Kukuryznik" if m.kd == SCOOT_K else "Pedzik courier",
 				m.p2.x, m.p2.y, _car_kmh])

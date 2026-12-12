@@ -43,6 +43,7 @@ var spent_usec := 0
 ## The night-buses loop (E25, buses.gd): times a speed trap caught the player speeding past it.
 var trap_flashes := 0
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Access := preload("res://scripts/access.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -335,6 +336,7 @@ var _lizak_trap: Dictionary = {}
 var _lizak_t := 0.0
 var _lizak_still := 0.0
 var _today := 0
+var _trap_exposure_serial := 0
 var _traps_announced := -1.0e9
 ## The pull-over.
 var talk: Talk
@@ -567,10 +569,9 @@ func _unbind(u) -> void:
 	_unit_of.erase(u.driver)
 	_engaged.erase(u)
 	chase_route.forget(u)
+	_detach_trap(u, _first)
 	for t in traps:
-		if t["unit"] == u:
-			t["unit"] = null
-			_officer(t, false)
+		_detach_trap(u, t)
 	for c: Dictionary in _clubs.values():
 		if c["unit"] == u:
 			c["unit"] = null
@@ -598,11 +599,18 @@ func pull_out(u) -> void:
 	var d = u.driver
 	var e: int = d.edge
 	var lane: int = graph.e_lanes[e] - 1
-	traffic.unpark(d, e, lane, clampf(d.s, graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
+	_detach_trap(u, _first)
 	for t in traps:
-		if t["unit"] == u:
-			t["unit"] = null
-			_officer(t, false)
+		_detach_trap(u, t)
+	traffic.unpark(d, e, lane, clampf(d.s, graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
+
+
+func _detach_trap(u, t: Dictionary) -> void:
+	if t.get("unit") != u:
+		return
+	_trap_exposure(t, Exposure.Stage.CLEARED)
+	t["unit"] = null
+	_officer(t, false)
 
 
 ## G13 leftovers (2026-11-02): the chasers' and the escort's top speed, Unit.CHASE_SHARE of the
@@ -924,6 +932,11 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	_log("L%d (%s) unit %d" % [lvl, why, u.number])
 	_log("wallet %d zł (chase start)" % wallet.zl)
 	_engage(u, "chaser")
+	if Exposure.active != null:
+		var d = u.driver
+		Exposure.report(&"police", &"police", "chase-%d" % chases_started, Exposure.Stage.ACTION,
+				func() -> Vector3: return d.pos if d.active and u.driver == d and u.role() == "chaser" else Vector3.INF,
+				why not in ["raid", "test"], "chase_start")
 	_say(u, "police_chase", "start", true)
 	_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 	sfx_cue("whoop")
@@ -1124,6 +1137,10 @@ func stand_down() -> void:
 
 
 func _end(how: String) -> void:
+	if Exposure.active != null:
+		var id := "chase-%d" % chases_started
+		Exposure.report(&"police", &"police", id, Exposure.Stage.RESPONDED, null, false, how)
+		Exposure.report(&"police", &"police", id, Exposure.Stage.CLEARED)
 	var t := chase_t
 	raid_chase = false
 	_raid_t = 0.0
@@ -1776,6 +1793,28 @@ func _spawn_trap_car(t: Dictionary) -> void:
 	traffic.park(d, e, t["s"], Vector3(at.x, map.ground_height(at.x, at.y), at.y), -deg_to_rad(t["heading"]))
 	t["unit"] = u
 	_officer(t, true)
+	if Exposure.active != null:
+		_trap_exposure_serial += 1
+		t["exposure_id"] = "trap-%d-%d" % [int(t.get("id", 0)), _trap_exposure_serial]
+		_trap_exposure(t, Exposure.Stage.ACTION, "trap")
+
+
+## The lizak is the same radar encounter, with a new cue recorded under the trap's ID.
+func _trap_exposure(t: Dictionary, stage: Exposure.Stage, cue := "") -> void:
+	if Exposure.active == null or not t.has("exposure_id"):
+		return
+	var anchor := Callable()
+	if stage == Exposure.Stage.ACTION:
+		var officer := _v3(t["officer"])
+		var u = t["unit"]
+		var d = u.driver
+		var generation: int = d.generation
+		anchor = func() -> Variant:
+			if t["unit"] != u or u.driver != d or _unit_of.get(d) != u \
+					or not d.active or not d.parked or d.generation != generation:
+				return null
+			return [officer, d.pos]
+	Exposure.report(&"police", &"police", t["exposure_id"], stage, anchor, false, cue)
 
 
 ## The trap's officer, a pedestrian instance standing at the kerb facing the traffic.
@@ -1805,6 +1844,7 @@ func _lizak(t: Dictionary, speed: float, before: float) -> void:
 	grace_over = true
 	_officer(t, true)
 	sfx_cue("whistle")
+	_trap_exposure(t, Exposure.Stage.ACTION, "lizak")
 	_log("lizak (trap %d, %d km/h in %d, %.1f m before the officer, unit %d)" % [t["id"], roundi(speed * 3.6),
 			roundi(t["limit"] * 3.6), before, t["unit"].number])
 
@@ -1824,12 +1864,14 @@ func _lizak_frame(dt: float) -> void:
 	var officer := Vector3(at.x, map.ground_height(at.x, at.y), at.y)
 	if not flying and rel.length() < LIZAK_STOP and speed < LIZAK_SLOW and absf(officer.y - p.y) < PULL_LEVEL_GAP and _sight(officer, p):
 		var u = t["unit"]
+		_trap_exposure(t, Exposure.Stage.RESPONDED, "stopped")
 		_log("stopped %.1f m from the officer" % rel.length())
 		_lizak_done("")
 		# Loop 3g-2: the scripted first contact's stop is the routine check.
 		_pull_over("routine" if t.get("first", false) else "trap", u)
 		return
 	if along > LIZAK_PAST:
+		_trap_exposure(t, Exposure.Stage.RESPONDED, "drove_on")
 		var u = t["unit"]
 		_lizak_done("")
 		if t.get("first", false):
@@ -2699,6 +2741,7 @@ func _first_clear() -> void:
 	_first = {}
 	if t.is_empty():
 		return
+	_trap_exposure(t, Exposure.Stage.CLEARED)
 	if walkers != null:
 		walkers.clear_fixed(FIRST_SLOT)
 	var u = t["unit"]

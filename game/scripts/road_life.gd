@@ -47,6 +47,7 @@ extends Node
 ## and one shortest-path table per hospital, made the first
 ## time that hospital is wanted and kept.
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -157,6 +158,8 @@ var _elka_t := 0.0
 var _elka_wait := 0.0
 var _elka_turn := 0
 var _elka_honk_at := -INF
+var _elka_encounters := {}
+var _elka_encounter_serial := 0
 var _wed_now := false
 
 ## Seconds to the next ambulance; the run now ({} = none).
@@ -232,6 +235,7 @@ func install(ctx) -> bool:
 
 
 func setup(seed_value := -1) -> void:
+	seed_value = Exposure.seed_for(seed_value, 211)
 	if seed_value >= 0:
 		_rng.seed = seed_value
 	else:
@@ -390,10 +394,23 @@ func send(near: bool) -> bool:
 	sent += 1
 	run = {"d": d, "fire": fire, "age": 0.0, "block_t": 0.0, "warned": false, "was_in_way": false, "thanked": false,
 			"blocked": false, "hit": false, "done": false, "linger": 0.0, "goal": goal["name"], "lane0": -1}
+	_run_exposure(Exposure.Stage.ACTION)
 	_log("%s %d from %d,%d (edge %d, %.0f m back) to %s, %.0f m by road" % [_what(), sent, roundi(at.x), roundi(at.y),
 			e, back, goal["name"], traffic.remaining(d)])
 	_announce(graph.e_name[e], "fire" if fire else "ambulance")
 	return true
+
+
+func _run_exposure(stage: Exposure.Stage, cue := "") -> void:
+	if Exposure.active == null:
+		return
+	var anchor := Callable()
+	if stage == Exposure.Stage.ACTION:
+		var d: Traffic.Driver = run["d"]
+		var generation := d.generation
+		anchor = func() -> Variant: return d.pos if d.active and d.generation == generation else null
+	Exposure.report(&"road_life", &"fire_run" if run.get("fire", false) else &"ambulance_run",
+			sent, stage, anchor, false, cue)
 
 
 ## "fire engine" or "ambulance" for the log.
@@ -512,6 +529,7 @@ func _follow(dt: float, v: Array) -> void:
 		var there: bool = d.arrived or traffic.remaining(d) < REACHED
 		if there or float(run["age"]) > LIFE:
 			run["done"] = true
+			_run_exposure(Exposure.Stage.CLEARED)
 			traffic.stop_racing(d)
 			traffic.set_lights(d, false)
 			reached = there
@@ -564,6 +582,7 @@ func _rules(d: Traffic.Driver, amb: Vector2, me: Vector2, v: Array, dt: float) -
 		if not bool(run["blocked"]) and not bool(run["thanked"]) and block_t >= Rules.BLOCK_TIME:
 			run["blocked"] = true
 			blocked += 1
+			_run_exposure(Exposure.Stage.RESPONDED, "blocked")
 			var took: int = wallet.lose_respect(Rules.BLOCK_LOSS, Rules.respect_floor(int(wallet.respect))) if wallet != null else 0
 			_toast(_tag("block"), took)
 			_shout(d, _crew("block"))
@@ -578,6 +597,7 @@ func _rules(d: Traffic.Driver, amb: Vector2, me: Vector2, v: Array, dt: float) -
 				return
 			run["thanked"] = true
 			thanked += 1
+			_run_exposure(Exposure.Stage.RESPONDED, "gave_way")
 			if wallet != null:
 				wallet.add_respect(Rules.THANKS_GAIN)
 			_toast(_tag("thanks"), Rules.THANKS_GAIN)
@@ -612,6 +632,7 @@ func _on_bumped(d, speed: float) -> void:
 		return
 	run["hit"] = true
 	hits += 1
+	_run_exposure(Exposure.Stage.RESPONDED, "hit")
 	var took: int = wallet.lose_respect(Rules.HIT_LOSS, Rules.respect_floor(int(wallet.respect))) if wallet != null else 0
 	_toast(_tag("hit"), took)
 	_shout(d, _crew("hit"))
@@ -623,6 +644,7 @@ func _on_bumped(d, speed: float) -> void:
 ## of sight, back to its pool; in view, lights off, it drives on as traffic until the band lets it
 ## go), the next one's time.
 func _end(why: String) -> void:
+	_run_exposure(Exposure.Stage.CLEARED)
 	var d = run.get("d")
 	var what := _what()
 	if sfx != null:
@@ -729,6 +751,8 @@ func _elka_ahead(fwd: Vector2):
 ## most every ELKA_GAP s.
 func _elka_step(dt: float, v: Array) -> void:
 	_elka_wait -= dt
+	if Exposure.active != null:
+		_expire_elka_encounters(v)
 	if bool(v[2]) or car == null:
 		_elka_t = 0.0
 		return
@@ -765,6 +789,7 @@ func honk(at: Vector3) -> void:
 		if d.active and Vector2(d.pos.x, d.pos.z).distance_to(me) < WED_GUEST_NEAR:
 			convoy["guest"] = true
 			guests += 1
+			Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.RESPONDED, null, false, "guest")
 			if wallet != null:
 				wallet.add_respect(WED_GUEST_GAIN)
 			_toast("wed_guest", WED_GUEST_GAIN)
@@ -850,6 +875,7 @@ func send_convoy(near: bool) -> bool:
 		d.v = graph.e_speed[e] * 0.5
 	convoys += 1
 	convoy = {"cars": cars, "age": 0.0, "honk_t": 0.0, "shout_t": 0.0, "shouts": 0, "guest": false, "goal": goal["name"]}
+	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.PLACED)
 	_log("wedding convoy %d on edge %d (%s) to %s, %.0f m by road" % [convoys, e, graph.e_name[e], goal["name"],
 			traffic.remaining(cars[0])])
 	_announce(graph.e_name[e], "wedding")
@@ -889,6 +915,16 @@ func _convoy_step(dt: float, v: Array) -> void:
 		var live: Array = (convoy["cars"] as Array).filter(func(o) -> bool: return o.active)
 		var who = live[_rng.randi() % live.size()]
 		wed_honks += 1
+		if Exposure.active != null and not convoy.has("exposure_action"):
+			convoy["exposure_action"] = true
+			var cars: Array = convoy["cars"]
+			Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.ACTION,
+					func() -> Array[Vector3]:
+						var points: Array[Vector3] = []
+						for d in cars:
+							if d.active and d.dress == Traffic.DRESS_WEDDING:
+								points.append(d.pos)
+						return points)
 		if sfx != null:
 			sfx.play_at("horn_double" if _rng.randf() < 0.5 else "horn", who.pos, _rng.randf_range(-4.0, -1.0))
 	convoy["shout_t"] = float(convoy["shout_t"]) - dt
@@ -900,6 +936,7 @@ func _convoy_step(dt: float, v: Array) -> void:
 
 
 func _end_convoy(why: String) -> void:
+	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.CLEARED)
 	for d in convoy["cars"]:
 		if not d.active:
 			continue
@@ -931,11 +968,36 @@ func _shout(d, tag: String, colour := Color(0, 0, 0, 0)) -> void:
 	if dialogue == null:
 		return
 	var pos: Vector3 = d.pos
-	var anchor := func() -> Vector3: return d.pos if d.active else pos
+	var generation: int = d.generation
+	var anchor := func() -> Vector3: return d.pos if d.active and d.generation == generation else pos
 	var high := 3.0 if not tag.begins_with("fireman") else 3.8
 	if colour.a == 0.0:
 		colour = FIREMAN if tag.begins_with("fireman") else MEDIC
-	dialogue.say_ambient(anchor, "", LINES, tag, high, colour, 2.9, true)
+	var line: Array = dialogue.say_ambient(anchor, "", LINES, tag, high, colour, 2.9, true)
+	if Exposure.active != null and tag.begins_with("elka_"):
+		_report_elka_cue(d, tag, anchor, not line.is_empty())
+
+
+## Follow each Elka's encounter while that spawn is still within interaction range.
+func _expire_elka_encounters(v: Array) -> void:
+	var me: Vector3 = v[0]
+	for generation: int in _elka_encounters.keys():
+		var entry: Array = _elka_encounters[generation]
+		var d: Traffic.Driver = entry[0]
+		if not d.active or d.generation != generation or bool(v[2]) or d.pos.distance_to(me) > ELKA_HONK:
+			Exposure.report(&"road_life", &"elka", entry[1], Exposure.Stage.CLEARED)
+			_elka_encounters.erase(generation)
+
+
+func _report_elka_cue(d: Traffic.Driver, tag: String, anchor: Callable, accepted: bool) -> void:
+	if not _elka_encounters.has(d.generation):
+		_elka_encounter_serial += 1
+		_elka_encounters[d.generation] = [d, "elka-%d-%d" % [d.generation, _elka_encounter_serial]]
+	var id: String = _elka_encounters[d.generation][1]
+	var honked := tag == "elka_honked"
+	Exposure.active.record(&"road_life", &"elka", id, Exposure.Stage.ACTION, null, honked, tag, "honk" if honked else "tail")
+	if accepted:
+		Exposure.active.record_line(&"road_life", &"elka", null, dialogue, anchor, honked, "", id)
 
 
 ## KEBAB FM's host (`radio_host` lines tagged `tag`, {street} the road's name).
