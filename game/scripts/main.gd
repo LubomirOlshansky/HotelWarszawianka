@@ -3208,7 +3208,7 @@ func _build_stories(world: Node3D) -> void:
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
 	# is in the STORIES tab only (a tap there rings Bartek), no pin on the map.
 	if ev_tow != null and not ev_tow.chargers.is_empty():
-		if tajny != null and tajny.active: ev_tow.heli_available = Wallet.first_success.bind(wallet)
+		if tajny != null and tajny.active: ev_tow.heli_available = func() -> bool: return not tajny.active or Wallet.first_success(wallet)  # gate only while the opening runs
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
 				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
