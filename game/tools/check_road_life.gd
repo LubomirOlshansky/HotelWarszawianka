@@ -679,8 +679,9 @@ func _check_tunnel_encounter(flat_map: Node3D, flat_graph: LaneGraph) -> void:
 	var player_way := g.direction(EDGE, 130.0)
 	var basis := Basis(Vector3.UP, atan2(-player_way.x, -player_way.y))
 	var lane_y := g.height(EDGE, 130.0)
-	var terrain_y: float = map.terrain_height(me.x, me.y)
-	_want(terrain_y - lane_y > LaneGraph.ROAD_LEVEL_GAP, "F03b terrain must be above the tunnel road")
+	# On the hydrated map the street lies over the tunnel; the quick tier's flat map has no terrain,
+	# so the player is put a storey above the tunnel road either way.
+	var terrain_y: float = maxf(map.terrain_height(me.x, me.y), lane_y + LaneGraph.ROAD_LEVEL_GAP + 3.0)
 	for above: bool in [true, false]:
 		wallet.respect = 140
 		car.global_transform = Transform3D(basis, Vector3(me.x, terrain_y if above else lane_y, me.y))

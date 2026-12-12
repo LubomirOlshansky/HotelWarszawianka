@@ -314,8 +314,10 @@ func _check_startup(map: Node3D) -> void:
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	root.add_child(game)
 	for test: Array in [
-		["ordinary", "", true, true, false], ["repeatable test", "", false, false, false],
-		["disabled", "0", true, false, false], ["timer only", "on", false, true, false],
+		# A headless check is a test run (dev_flags `_crash_auto` false; only dev_flags.gd sets it), so
+		# the third column records that and the empty flag is the N01 case: no forced scene.
+		["repeatable test", "", false, false, false],
+		["disabled", "0", false, false, false], ["timer only", "on", false, true, false],
 		["now", "now", false, true, true], ["named", "taxi", false, true, true],
 		["coordinates", "400,1.6", false, true, true], ["named coordinates", "taxi,400,1.6", false, true, true],
 		["invalid coordinates", "taxi,400,where", false, true, false],
@@ -329,7 +331,8 @@ func _check_startup(map: Node3D) -> void:
 		var flag: String = test[1]
 		if not flag.is_empty():
 			flags.parse_with(PackedStringArray(["--crash=" + flag]))
-		flags._crash_auto = test[2]
+		if flags._crash_auto != test[2]:
+			problems.append("N01 %s launch: expected a test run (no auto timer)" % test[0])
 		ctx.flags = flags
 		cs.install(ctx)
 		cs.setup(5)

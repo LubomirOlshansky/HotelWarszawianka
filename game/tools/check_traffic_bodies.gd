@@ -144,7 +144,12 @@ func _run() -> void:
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
-	await _check_map_clearance(data, cam)
+	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
+	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
+	if ResourceLoader.exists("res://map/index.res"):
+		await _check_map_clearance(data, cam)
+	else:
+		print("traffic bodies: level cases skipped (no game/map/index.res; step trafficlevels runs them)")
 	if verbose:
 		print("traffic bodies: %.1f µs a step" % (float(usec) / (60 * SECONDS)))
 	for c in root.get_children():
