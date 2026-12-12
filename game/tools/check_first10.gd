@@ -90,6 +90,7 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
 	if _problems == 0:
@@ -1065,6 +1066,34 @@ func _powisle() -> void:
 		_summary.append("Powiśle arrow at %.0f, %.0f" % [at.x, at.z])
 	f.free()
 	d.free()
+
+
+## Engagement plan 2026-12-12: a won rival race is a first success (F's question 1: HELI and the phone
+## open with it), and a fast approach to the guided stand gets the lift-off line, at most twice.
+func _first_success() -> void:
+	var w := _fresh()
+	_expect(not Wallet.first_success(w), "a fresh save has no first success")
+	w.jobs["race"] = 1
+	_expect(Wallet.first_success(w) and w.jobs_done() == 0, "a won race is a first success, job totals unchanged")
+	var w2 := _fresh()
+	w2.jobs["kebab"] = 1
+	_expect(Wallet.first_success(w2), "a paid delivery is a first success")
+	_expect(Wallet.is_success_kind("race") and Wallet.is_success_kind("kebab") and not Wallet.is_success_kind("courier")
+			and not Wallet.is_success_kind("meet_drag"), "race and jobs open HELI, other NOT_JOBS payouts don't")
+	var fast := First10.SLOW_SPEED + 3.0
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, fast, true, 0, false, false), "fast near the stand: the lift-off line")
+	_expect(not First10.slow_due(First10.SLOW_NEAR + 5.0, fast, true, 0, false, false), "far from the stand: no line")
+	_expect(not First10.slow_due(First10.SLOW_NEAR - 5.0, First10.SLOW_SPEED - 3.0, true, 0, false, false), "slow enough: no line")
+	_expect(not First10.slow_due(10.0, fast, false, 0, false, false), "told this approach: not again until PASS_FAR")
+	_expect(not First10.slow_due(10.0, fast, true, First10.SLOW_TELLS, false, false), "at most SLOW_TELLS a launch")
+	_expect(not First10.slow_due(10.0, fast, true, 0, true, false) and not First10.slow_due(10.0, fast, true, 0, false, true),
+			"no line with the order on or after the first delivery")
+	_expect(First10.SLOW_SPEED >= Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
+			"the line speaks only above the stand's catch speed, and re-arms past PASS_FAR")
+	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
+	w.free()
+	w2.free()
+	_summary.append("first success: race win counts, lift-off line")
 
 
 ## F 2026-12-07 (the "First 10 minutes" plan): on Tajny klient's fresh save the first kebab comes

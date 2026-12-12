@@ -64,6 +64,7 @@ const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PalmTastingUi := preload("res://scripts/palm_tasting_ui.gd")
 const KemalWindowUi := preload("res://scripts/kemal_window_ui.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const SITE := Crowds.KEMAL_ID
 const KEEP := "kemal_mlask"
@@ -337,7 +338,7 @@ func setup(world: Node3D) -> void:
 		_due = _rng.randf_range(CALL_AT.x, CALL_AT.y) if saved == Saved.NONE else CALL_AT.x * 0.5
 		# HELI and the phone open with the first success (F 2026-12-07): a paid job already, or the
 		# first win (first10.gd), or this chapter's end (`_done`).
-		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and wallet.jobs_done() == 0:
+		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and not Wallet.first_success(wallet):
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)

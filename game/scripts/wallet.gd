@@ -785,6 +785,18 @@ func jobs_done() -> int:
 	return n
 
 
+## The save's first success (F 2026-12-12, engagement plan question 1): a paid job, or a won rival
+## race (a street race pays only a win, rivals.gd). HELI and the phone open with it (first10.gd,
+## tajny_klient.gd `setup`). `w`: this wallet or a check's stand-in with `jobs` and `jobs_done()`.
+static func first_success(w: Node) -> bool:
+	return w != null and (int(w.jobs_done()) > 0 or int(w.jobs.get("race", 0)) > 0)
+
+
+## A payout of `kind` is a first success (see `first_success`).
+static func is_success_kind(kind: String) -> bool:
+	return kind == "race" or not kind in NOT_JOBS
+
+
 ## Pays `amount` złoty out of the wallet (the garage loop's paint job, car or part; THE TAPCZAN's beer) and saves;
 ## false (nothing paid) when there are not that many.
 func spend(amount: int) -> bool:

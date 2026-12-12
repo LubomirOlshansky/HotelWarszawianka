@@ -7936,6 +7936,7 @@
   ],
   "first_steps": [
     ["Dowieź kebab", "Deliver a kebab", {"only": "step_kebab"}],
+    ["Puść gaz! Budka łapie tylko wolne auta.", "Lift off! The stand only catches slow cars.", {"only": "stand_slow"}],
     ["Podwieź kogoś (Łuber)", "Give a lift (Łuber)", {"only": "step_ride"}],
     ["Ścigaj się z rywalem", "Race a rival", {"only": "step_race"}],
     ["Odbierz wezwanie ratunkowe", "Answer a rescue call", {"only": "step_rescue"}],
