@@ -2562,6 +2562,10 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	eggs.force_street = flags.barrier_force
 	world.add_child(eggs)
 	eggs.setup(nodes, data)
+	if flags.palm_winter:
+		var pw := PromoPalmWinter.new()
+		world.add_child(pw)
+		pw.setup(flags, trams, traffic, eggs)
 	if flags.solo_site != "":
 		eggs.visible = false  # a landmark alone (--solo): no easter-egg markers
 	zamkowy_life = PlacZamkowyLife.new()
