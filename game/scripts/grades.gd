@@ -11,29 +11,53 @@ extends RefCounted
 
 ## The looks Settings offers, in the order of its segments; the saved value is the index.
 const SETTING := ["warsaw", "neon", "classic"]
-const NAMES := ["warsaw", "neon", "classic", "natural", "cinematic", "golden", "pastel", "n1", "moon", "moonriver"]
+const NAMES := ["warsaw", "neon", "classic", "natural", "cinematic", "golden", "pastel", "n1", "moon", "moonriver",
+		"film_2am", "film_rain", "film_sodium"]
 
 ## The grade values that leave the image alone (merged into every look first).
 const NEUTRAL := {
 	"g_gain": Vector3(1, 1, 1), "g_contrast": 1.0, "g_pivot": 0.18, "g_lift": Vector3(0, 0, 0),
 	"g_vibrance": 0.0, "g_shoulder": 0.0, "g_rod": 0.0, "g_rod_lift": 0.0, "moon_path": 0.0,
+	"g_sat": 1.0, "g_mist": 0.0, "g_halation": 0.0, "g_grain": 0.0, "g_vignette": 0.0,
 }
 
-## Night research prototypes (F, 2026-12-11, thread "Research a playable night look"): Natural with
-## the night's dark, ambient-lit pixels turned blue-grey and lifted (g_rod, g_rod_lift: "N1
-## brighter"), a stronger, angled moon light ("moon") and the moon's path on the river on clear
-## nights ("moonriver"). Shown only through --grade= / --grade-sweep= for comparison sheets.
-const NIGHT_TESTS := {
+## The DEV page's night looks (F, 2026-12-11/12, the night research doc "Night that stays playable,
+## and the 2 a.m. reel grade"): the Natural look by day and at dusk, its night changed. Game
+## candidates: "n1" (dark, ambient-lit pixels turned blue-grey and lifted: g_rod, g_rod_lift),
+## "moon" (a stronger, angled moon light that gives the city a lit and a shaded side) and
+## "moonriver" (plus the moon's broken path on the river on clear nights: moon_path). Video looks
+## for the night reel, more film than game: "film_2am" (the recommended "2 a.m."), "film_rain"
+## (colder, greyer, more mist) and "film_sodium" (teal shade, orange light, hard contrast), with
+## mist, halation and grain (g_mist, g_halation, g_grain), less colour (g_sat) and more vignette.
+## Picked live from DEV → Wygląd → Noc (session only); --grade=NAME and --grade-sweep= for sheets.
+const NIGHT_LOOKS := {
 	"n1": {"g_rod": 0.5, "g_rod_lift": 0.9},
 	"moon": {
-		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.85, "sun_pitch": -24.0,
-		"sun_yaw": -60.0, "ambient_energy": 0.36,
+		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.8, "sun_pitch": -24.0,
+		"sun_yaw": -60.0, "ambient_energy": 0.42,
 	},
 	"moonriver": {
-		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.85, "sun_pitch": -24.0,
-		"sun_yaw": -60.0, "ambient_energy": 0.36, "moon_path": 1.0,
+		"g_rod": 0.5, "g_rod_lift": 0.45, "sun": Color("#c8d4ff"), "sun_energy": 0.8, "sun_pitch": -24.0,
+		"sun_yaw": -60.0, "ambient_energy": 0.42, "moon_path": 1.0,
+	},
+	"film_2am": {
+		"g_rod": 0.7, "tone_amount": 1.0, "tone_shadow": Vector3(0.86, 0.98, 1.12), "tone_light": Vector3(1.08, 1.0, 0.86),
+		"g_gain": Vector3(0.85, 0.85, 0.85), "g_contrast": 1.12, "g_pivot": 0.1, "g_lift": Vector3(0.003, 0.003, 0.004),
+		"g_shoulder": 0.4, "g_sat": 0.82, "g_mist": 0.22, "g_halation": 0.55, "g_grain": 0.025, "g_vignette": 0.2,
+	},
+	"film_rain": {
+		"g_rod": 0.85, "tone_amount": 1.0, "tone_shadow": Vector3(0.84, 0.98, 1.14), "tone_light": Vector3(1.0, 1.0, 0.97),
+		"g_gain": Vector3(0.78, 0.78, 0.78), "g_contrast": 1.1, "g_pivot": 0.1, "g_lift": Vector3(0.004, 0.004, 0.005),
+		"g_shoulder": 0.5, "g_sat": 0.62, "g_mist": 0.32, "g_halation": 0.3, "g_grain": 0.03, "g_vignette": 0.25,
+	},
+	"film_sodium": {
+		"g_rod": 0.55, "tone_amount": 1.0, "tone_shadow": Vector3(0.8, 1.0, 1.1), "tone_light": Vector3(1.14, 1.0, 0.78),
+		"g_gain": Vector3(0.9, 0.9, 0.9), "g_contrast": 1.25, "g_pivot": 0.1, "g_lift": Vector3(0.001, 0.001, 0.002),
+		"g_sat": 0.9, "g_mist": 0.12, "g_halation": 0.6, "g_grain": 0.025, "g_vignette": 0.2,
 	},
 }
+## The DEV page's night look slider, in its order: "" = the Settings look (Kolory), then NIGHT_LOOKS.
+const DEV_NIGHT := ["", "n1", "moon", "moonriver", "film_2am", "film_rain", "film_sodium"]
 
 ## name -> [day, dusk, night] overrides.
 const LOOKS := {
@@ -145,9 +169,9 @@ const LOOKS := {
 static func looks_of(name: String) -> Array:
 	if name == "warsaw":
 		return [LOOKS["natural"][0], LOOKS["golden"][1], LOOKS["natural"][2]]
-	if NIGHT_TESTS.has(name):
+	if NIGHT_LOOKS.has(name):
 		var night: Dictionary = (LOOKS["natural"][2] as Dictionary).duplicate()
-		night.merge(NIGHT_TESTS[name], true)
+		night.merge(NIGHT_LOOKS[name], true)
 		return [LOOKS["natural"][0], LOOKS["golden"][1], night]
 	return LOOKS.get(name, LOOKS["classic"])
 

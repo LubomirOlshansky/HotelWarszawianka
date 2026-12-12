@@ -6,6 +6,9 @@ extends SceneTree
 ##   - "classic" overrides nothing and its grade values are the neutral ones (the picture before
 ##     2026-11-15, exactly); unknown names fall back to it;
 ##   - "warsaw" is Natural by day and night with Golden's dusk;
+##   - the DEV page's night looks (NIGHT_LOOKS, DEV_NIGHT) are all in NAMES, change only the night
+##     and keep Natural's day and Golden's dusk; their film values stay in range (colour 0.4..1.2,
+##     mist, halation and the moon path 0..1, grain under 0.1, the extra vignette under 0.4);
 ##   - the values stay in the range the post pass was tuned for (contrast 0.8..1.4, the pivot
 ##     above 0, lift under 0.06, the shoulder 0..1, glow at most 1: Low has no glow at all).
 ## Prints `check_grades: OK` (exit 0) or the problems (exit 1).
@@ -22,7 +25,7 @@ func _initialize() -> void:
 			problems.append("SETTING's %s is not in NAMES" % name)
 	for name: String in Grades.NAMES:
 		var over: Array = Grades.looks_of(name)
-		if name != "warsaw" and not Grades.LOOKS.has(name):
+		if name != "warsaw" and not Grades.LOOKS.has(name) and not Grades.NIGHT_LOOKS.has(name):
 			problems.append("%s has no entry in LOOKS" % name)
 			continue
 		if over.size() != 3:
@@ -44,6 +47,10 @@ func _initialize() -> void:
 					or maxf(lift.x, maxf(lift.y, lift.z)) > 0.06 or look["g_shoulder"] < 0.0 or look["g_shoulder"] > 1.0 \
 					or look["glow"] > 1.0:
 				problems.append("%s[%d] has a grade value out of range" % [name, i])
+			if look["g_sat"] < 0.4 or look["g_sat"] > 1.2 or look["g_mist"] < 0.0 or look["g_mist"] > 1.0 \
+					or look["g_halation"] < 0.0 or look["g_halation"] > 1.0 or look["moon_path"] < 0.0 or look["moon_path"] > 1.0 \
+					or look["g_grain"] < 0.0 or look["g_grain"] > 0.1 or look["g_vignette"] < 0.0 or look["g_vignette"] > 0.4:
+				problems.append("%s[%d] has a film value out of range" % [name, i])
 	for i in 3:
 		var classic: Dictionary = Grades.apply(base, "classic")[i]
 		var unknown: Dictionary = Grades.apply(base, "no such look")[i]
@@ -55,6 +62,15 @@ func _initialize() -> void:
 				problems.append("classic[%d] grades the image ('%s')" % [i, key])
 	if Grades.looks_of("warsaw") != [Grades.LOOKS["natural"][0], Grades.LOOKS["golden"][1], Grades.LOOKS["natural"][2]]:
 		problems.append("warsaw is not Natural with Golden's dusk")
+	var warsaw: Array = Grades.looks_of("warsaw")
+	for name: String in Grades.NIGHT_LOOKS:
+		if name not in Grades.NAMES or name not in Grades.DEV_NIGHT:
+			problems.append("night look %s is not in NAMES and DEV_NIGHT" % name)
+		var over: Array = Grades.looks_of(name)
+		if over[0] != warsaw[0] or over[1] != warsaw[1]:
+			problems.append("night look %s changes the day or the dusk" % name)
+	if Grades.DEV_NIGHT.size() != Grades.NIGHT_LOOKS.size() + 1 or Grades.DEV_NIGHT[0] != "":
+		problems.append("DEV_NIGHT is not the Settings look then every NIGHT_LOOKS name")
 	if Grades.SETTING[0] != "warsaw":
 		problems.append("the default look (SETTING[0]) is %s, not warsaw" % Grades.SETTING[0])
 	for p in problems:
