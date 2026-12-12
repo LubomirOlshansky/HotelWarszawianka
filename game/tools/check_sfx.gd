@@ -290,6 +290,25 @@ func _private_players(dir_path: String, out: Array[String]) -> void:
 ## push brings it back, and the tyres' roll stays under its cap at any speed.
 func _drive_feel() -> Array[String]:
 	var out: Array[String] = []
+	# Run the live gearbox through a boost and back. At steady speed it reuses the same thresholds.
+	var car := preload("res://scripts/car.gd").new()
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.car = car
+	sfx.setup({})
+	for boost: bool in [false, true, false]:
+		car.nitro_on = boost
+		car.forward_speed = car.top_speed()
+		sfx._engine(0.1, 0.0)
+		var gears := sfx._gears
+		for i in 30:
+			sfx._engine(0.1, 0.0)
+		if not is_same(gears, sfx._gears) or gears != Sfx.gear_tops(car.top_speed()):
+			out.append("the gearbox did not keep the thresholds for %.1f m/s" % car.top_speed())
+		if absf(sfx._rpm - Sfx.cruise_rpm(car.top_speed(), car.top_speed())) > 1.0:
+			out.append("live cruise at %.1f m/s with nitro %s reached %.0f rpm" % [car.top_speed(), boost, sfx._rpm])
+	sfx.free()
+	car.free()
 	for top: float in [24.0, 30.0, 30.0 * 1.15, 36.0, 42.0]:
 		var rpm := Sfx.cruise_rpm(top, top)
 		if rpm < 2400.0 or rpm > 3000.0:
@@ -301,7 +320,7 @@ func _drive_feel() -> Array[String]:
 	if Sfx.cruise_share(Sfx.CRUISE_AFTER + Sfx.CRUISE_EASE + 0.1) > Sfx.CRUISE_LOAD + 0.001:
 		out.append("a long steady cruise keeps the engine at %.2f load" % Sfx.cruise_share(10.0))
 	var engine := FileAccess.get_file_as_string("res://scripts/sfx.gd")
-	for wire in ["car.throttle * cruise_share(_steady)", "var gears := gear_tops(", "var roll := tyre_levels(v, wet)"]:
+	for wire in ["car.throttle * cruise_share(_steady)", "var roll := tyre_levels(v, wet)"]:
 		if not engine.contains(wire):
 			out.append("sfx.gd _engine lost its wiring: " + wire)
 	for v: float in [5.0, 15.0, 28.0, 40.0, 60.0]:

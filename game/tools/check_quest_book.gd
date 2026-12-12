@@ -1,6 +1,6 @@
 extends SceneTree
-## The QUESTS screen's contents (quest_book.gd, F's ask 2026-11-17), pure: made-up facts in, tabs
-## out, no map, no game. Checks that:
+## The QUESTS screen's contents (quest_book.gd, F's ask 2026-11-17), made-up facts in, tabs out,
+## plus the game's ride entry while the map is open. Checks that:
 ## - every word key the builder and the screen use is in dialogue.json's "quest_book" group in both
 ##   languages (a missing one would show its key), and every "%" line takes its arguments;
 ## - the tabs come in TABS' order (plan row 7, 2026-12-10: story, friends, jobs, races, collection,
@@ -61,7 +61,46 @@ func _expect(ok: bool, what: String) -> void:
 		print("  WRONG: %s" % what)
 
 
+## The real map is already up when main collects the entries. A card behind it still blocks a ride.
+func _ride_entry() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	var hud := game.Hud.new()
+	root.add_child(hud)
+	game.hud = hud
+	game.rides = game.Rides.new()
+	game.car = game.Car.new()
+	root.add_child(game.car)
+	game.wallet = game.Wallet.new()
+	game.wallet.persistent = false
+	game.rides.car = game.car
+	game.rides.hud = hud
+	game.activities.add(game.rides, func() -> bool: return true)
+	var full := preload("res://scripts/full_map.gd").new()
+	hud.add_child(full)
+	hud.full_map = full
+	full.bounds = Rect2(-1000, -1000, 2000, 2000)
+	full.data = {"areas": [], "roads": []}
+	full.open(Vector2.ZERO, 0.0)
+	game._fill_map_list(game._quest_entries())
+	for id: String in ["job_ride", "step_ride"]:
+		var row := QuestBook.find(full.tabs, id)
+		var buttons: Array = _tab(full.tabs, row[0])["items"][row[1]]["buttons"] if row[1] >= 0 else []
+		_expect(hud.full_map_open() and not buttons.is_empty() and buttons[0]["key"] == "start",
+				"QUESTS lost the ride request on %s while the full map is open" % id)
+	_expect(not game.rides.can_request(), "a request outside the directory must wait for the map to close")
+	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
+	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
+			"QUESTS offered a ride over a card")
+	game.wallet.free()
+	game.rides.free()
+	game.car.free()
+	hud.free()
+	game.free()
+
+
 func _initialize() -> void:
+	await process_frame
+	_ride_entry()
 	_words()
 	var f := _facts()
 	_tabs(f)

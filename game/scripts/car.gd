@@ -1609,9 +1609,8 @@ func road_brake(wet_share: float) -> float:
 func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
 	_gas_peak_t += dt
 	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
-		if gas >= _gas_peak or gas >= SWING_LIFT_TO:
-			_gas_peak = gas
-			_gas_peak_t = 0.0
+		_gas_peak = gas
+		_gas_peak_t = 0.0
 	var lift := _gas_peak >= SWING_LIFT_FROM and gas <= SWING_LIFT_TO
 	var stab := pressed and not _brake_was
 	_brake_was = pressed

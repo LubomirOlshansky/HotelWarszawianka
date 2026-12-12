@@ -262,6 +262,10 @@ func _snow() -> void:
 	var dt := 1.0 / 60.0
 	var v := 50.0 / 3.6
 	c.steer_now = 0.6
+	c._swing_step(1.0, v, 0.7, false, dt)
+	for i in 9:
+		c._swing_step(1.0, v, 0.1, false, dt)
+	_expect(c._swing_step(1.0, v, 0.0, false, dt) == 0.0, "snow: a release after 10 ticks used a stale throttle peak")
 	c._swing_step(1.0, v, 1.0, false, dt)
 	var kick := c._swing_step(1.0, v, 0.0, false, dt)
 	_expect(kick > 0.2 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.2-%.1f)" % [kick, Car.SWING_KICK])

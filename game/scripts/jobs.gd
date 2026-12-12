@@ -878,13 +878,14 @@ static func order_step(first: bool, far: bool, expired: bool) -> String:
 ## G12 part 2: the job places the ZADANIA list may name now ([{group, at (map x, z), name [pl, en],
 ## colour}]): the kebab stands and słoiki stations while no job, ride, rescue or race is on (the
 ## helicopter too: the list is for planning), the Leżak depots while they are out (night).
-func offer_places() -> Array:
+## GŁODNO is for immediate pickup. A stand waiting for the car to leave is still a map place.
+func offer_places(pickup := false) -> Array:
 	var out: Array = []
 	if not idle() or bool(rescue_busy.call()) or (rides != null and rides.busy()) \
 			or (trend != null and trend.busy()) or round_busy() or (rivals != null and rivals.busy()):
 		return out
 	for s in _stands:
-		if not bool(s["open"]):
+		if not bool(s["open"]) or (pickup and s["cool"]):
 			continue
 		var who: String = "Kebab 24h" if s["name"] == "" else String(s["name"]).capitalize()
 		out.append({"group": "kebab", "at": Vector2(s["ring"].x, s["ring"].z), "colour": KEBAB_COLOUR,

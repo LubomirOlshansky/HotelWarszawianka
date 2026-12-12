@@ -593,7 +593,7 @@ func at_entrance(at: Vector3, kmh: float, dt: float) -> bool:
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
+	if not _flying and Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
