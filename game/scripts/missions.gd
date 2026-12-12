@@ -77,7 +77,6 @@ var places := Places.new()
 ## This session has rescued the peacock (rescue_places.gd `peacock`, once per session).
 var _peacock_done := false
 var _mission: Dictionary = {}
-var _success := false
 var _time_left := 0.0
 var _limit := 0.0
 var _hold := 0.0
@@ -409,7 +408,7 @@ func secondary() -> bool:
 	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		hud.press_card(0 if state == State.RESULT and _success else 1)
+		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
 	return true
 
 
@@ -421,7 +420,7 @@ func card_pressed(index: int) -> void:
 ## The ✕ on the status line: the rescue is called off (the failure card).
 func abort() -> void:
 	if takes_abort():
-		_finish(false, ["Akcja odwołana.", "You called the rescue off."])
+		_finish("quit", ["Akcja odwołana.", "You called the rescue off."])
 
 
 ## The ✕ calls the rescue off while it sends the player somewhere (the director asks, activities.gd `abort`).
@@ -442,7 +441,7 @@ func _on_card(index: int) -> void:
 			_call_said("declined")
 			close()
 		return
-	if state == State.RESULT and _success:
+	if state == State.RESULT and end_how == "done":
 		index += 1  # no TRY AGAIN button
 	if state == State.OFFER:
 		if index == 0:
@@ -551,7 +550,7 @@ func _run_tick(dt: float) -> void:
 		_time_left -= dt
 		hud.tick_clock(_time_left)
 	if _time_left <= 0.0:
-		_finish(false, ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
+		_finish("timeout", ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
 		return
 	var target := target_position()
 	var d := Vector2(pos.x - target.x, pos.z - target.z).length()
@@ -586,7 +585,7 @@ func _run_tick(dt: float) -> void:
 		if picking:
 			_picked_up()
 		else:
-			_finish(true, [])
+			_finish("done")
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
@@ -617,12 +616,12 @@ func _tag() -> String:
 
 
 ## `why`: [Polish, English] (a failure's reason).
-func _finish(success: bool, why: Array) -> void:
-	_success = success
+func _finish(how: String, why: Array = []) -> void:
+	end_how = how
 	state = State.RESULT
-	print("rescue %s: %s, %s left" % ["done" if success else "failed", _mission["short"], _clock(_time_left)])
+	print("rescue %s: %s, %s left" % ["done" if how == "done" else "failed", _mission["short"], _clock(_time_left)])
 	hud.hide_status()
-	if success:
+	if how == "done":
 		var route := _flat(_mission["pos"], _mission["hospital"]["pos"])
 		if _mission.get("peacock", false):
 			_peacock_done = true

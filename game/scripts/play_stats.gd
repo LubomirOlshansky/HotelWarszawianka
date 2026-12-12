@@ -241,6 +241,7 @@ var _hang := ""
 ## The leg being driven (`leg_end`): open between one activity's end (or the session's start) and the
 ## next one's start; its source tag, play seconds, metres by car and seconds in the heli.
 var _leg_open := false
+var _leg_paused := false
 var _leg_from := "start"
 var _leg_s := 0.0
 var _leg_m := 0.0
@@ -577,6 +578,9 @@ func begin(resumed := false) -> void:
 	_last_pos = Vector3.INF
 	if not resumed:
 		_leg_reset("start")
+	elif _leg_paused:
+		_leg_reset("resume")
+	_leg_paused = false
 	_zl0 = int(wallet.zl) if wallet != null else 0
 	if not resumed:
 		_play = 0.0
@@ -610,6 +614,7 @@ func pause() -> void:
 	if mode == Mode.OFF or not _begun or _ended:
 		return
 	_ended = true
+	_leg_paused = _leg_open
 	_leg_close("left", "", 10.0)
 	_drop_checkpoint()  # ended in order: the session_end below is queued on the disk
 	var minutes := _stretch() / 60.0
@@ -801,6 +806,8 @@ func _on_run_started(a: Object) -> void:
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
 	track("activity_start", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "t_play_s": _play})
 	var id := str(a.get("run_story"))
+	if id == "" and a.has_method("stats_chapter"):  # the opening keeps its own save (tajny_klient.gd)
+		id = str(a.call("stats_chapter"))
 	var n := StoryArc.number(id)
 	if n > 0:
 		_chapter_replay = _chapter_done(id)
@@ -817,6 +824,9 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 			"duration_s": seconds, "t_play_s": _play})
 	var id := str(a.get("ended_story"))
 	var res := int(a.get("ended_result")) if a.get("ended_result") != null else 0
+	if id == "" and a.has_method("stats_chapter"):  # the opening: its result stays on the run
+		id = str(a.call("stats_chapter"))
+		res = int(a.get("result")) if a.get("result") != null else 0
 	var n := StoryArc.number(id)
 	if how == "done" and n > 0 and res > 0:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
