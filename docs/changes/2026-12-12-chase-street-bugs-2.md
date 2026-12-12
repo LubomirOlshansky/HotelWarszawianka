@@ -11,3 +11,6 @@
 - fixed: CH-09, pull-over time resets when the chaser loses sight or the chase changes phase
 - fixed: R10, a night-meet raid supersedes the officer stop or resumes a chase from SEARCH
 - found: CH-01f/CH-01g, at angled tram crossings (45-70 degrees) a car can still be given way into a tram or skip braking by the alignment exemption; also on main before this PR (plan C7, shared clearance)
+
+## Decisions
+- none: bug fixes inside existing owners; the road-level gap (lane_graph ROAD_LEVEL_GAP, 3 m, the value traffic's BODY_LEVEL_GAP already used) and the tram right-of-way rule are shared between traffic.gd and trams.gd rather than new patterns; the chase stack itself stays ADR-0039's work
