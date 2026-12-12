@@ -17,6 +17,7 @@ const FUR := Color("#fff4e3")
 const FUR_SHADE := Color("#e0d4d1")
 const SKIN := Color("#efa688")
 const ROSE := Color("#db746d")
+const LEAD_SCALE := 0.68
 const REIN_HAND := Vector3(-0.44, 1.37, -2.30)
 const WAVE_SHOULDER := Vector3(0.33, 1.50, -2.99)
 const BOARS: Array[Vector3] = [
@@ -44,9 +45,11 @@ static var _shared_material: ShaderMaterial
 
 ## Builds an unparented rig. Move or orient root for flight and pass the dictionary to pose().
 ## `pairs`: rows of two boars in tandem in the traces, 1 to 3 (the Santa-hat boar reel, F 2026-12-12:
-## "a team of boars, 2, 4, 6, like in the cartoons"); `hats`: Santa hats on the team.
-static func build(pairs := 2, hats := false) -> Dictionary:
+## "a team of boars, 2, 4, 6, like in the cartoons"); `hats`: Santa hats on the team; `lead`: a
+## striped piglet (warchlak, LEAD_SCALE) leading in front of the pairs (F: "2 big, 1 smaller").
+static func build(pairs := 2, hats := false, lead := false) -> Dictionary:
 	var team := team_of(pairs)
+	var lead_at := team[team.size() - 1] * Vector3(0, 1, 1) + Vector3(0.0, 0.3, 2.4)
 	var root := Node3D.new()
 	root.name = "SantaSleigh"
 	var float_joint := Node3D.new()
@@ -59,6 +62,10 @@ static func build(pairs := 2, hats := false) -> Dictionary:
 	_draw_sleigh(st)
 	_draw_santa(st)
 	_draw_tack(st, team)
+	if lead:
+		for side in [-1.0, 1.0]:
+			var front: Vector3 = team[team.size() - (2 if side < 0.0 else 1)]
+			_trace(st, front + Vector3(-side * 0.336, 0.60, 0.29), lead_at + Vector3(side * 0.2, 0.42, 0.2), 0.07)
 
 	var boar := BOAR.build(BOAR.Wings.FEATHERS, false, hats)
 	var template: Node3D = boar["root"]
@@ -80,6 +87,27 @@ static func build(pairs := 2, hats := false) -> Dictionary:
 		var placement := Transform3D(Basis.IDENTITY, offset)
 		for part in parts:
 			_append_part(st, part, placement * _template_transform(part, template))
+	if lead:
+		var pig := BOAR.build(BOAR.Wings.FEATHERS, true, hats)
+		var ptemplate: Node3D = pig["root"]
+		var pbody: Node3D = pig["body"]
+		pbody.transform = Transform3D.IDENTITY
+		var phead: Node3D = pig["head"]
+		phead.rotation = Vector3.ZERO
+		var plegs: Array[Node3D] = pig["legs"]
+		for i in plegs.size():
+			plegs[i].rotation.x = 1.19 if i < 2 else -1.15
+		var pparts: Array[Node3D] = [pbody, phead, pig["tail"]]
+		pparts.append_array(pig["ears"])
+		pparts.append_array(plegs)
+		for j in phead.get_children():
+			if j.name == "hat":
+				pparts.append(j)
+		var pplace := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * LEAD_SCALE), lead_at)
+		for part in pparts:
+			_append_part(st, part, pplace * _template_transform(part, ptemplate))
+		ptemplate.free()
+		team.append(lead_at)
 	_add_mesh(float_joint, "SleighAndTeam", st.commit())
 
 	var wings: Array[MultiMesh] = []
@@ -102,7 +130,7 @@ static func build(pairs := 2, hats := false) -> Dictionary:
 
 	var wave := _add_mesh(float_joint, "Wave", _wave_mesh())
 	wave.position = WAVE_SHOULDER
-	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave, "team": team}
+	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave, "team": team, "lead": lead}
 	pose(rig, 0.0)
 	return rig
 
@@ -130,8 +158,9 @@ static func pose(rig: Dictionary, t: float) -> void:
 		for i in team.size():
 			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + 1.05 * float(i / 2)
 			var flap := 0.16 + 0.69 * sin(beat)
-			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15)
-			var basis := Basis(Vector3.BACK, s * flap).scaled_local(Vector3(0.86, 1.0, 1.0))
+			var k := LEAD_SCALE if rig.get("lead", false) and i == team.size() - 1 else 1.0
+			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15) * k
+			var basis := Basis(Vector3.BACK, s * flap).scaled_local(Vector3(0.86, 1.0, 1.0) * k)
 			wings[side].set_instance_transform(i, Transform3D(basis, pivot))
 	var wave: MeshInstance3D = rig["wave"]
 	wave.rotation = Vector3(0.0, 0.16 * sin(TAU * 0.90 * t + 0.65), 0.18 + 0.34 * sin(TAU * 0.90 * t))

@@ -4,11 +4,12 @@ const Sleigh := preload("res://scripts/santa_sleigh.gd")
 ## Santa's sleigh and its boar team alone from five sides on a plain sky, one PNG each, for a model
 ## check (the Santa-hat boar reel, F 2026-12-12: "show the model on its own, close up"). Reel branch
 ## only. Needs a renderer (xvfb), not --headless:
-##   godot --path game --resolution 900x700 --script res://tools/sleigh_sheet.gd -- --out=DIR [--pairs=1|2|3] [--hats]
+##   godot --path game --resolution 900x700 --script res://tools/sleigh_sheet.gd -- --out=DIR [--pairs=1|2|3] [--hats] [--lead]
 
 var out := "user://sleigh_sheet"
 var pairs := 1
 var hats := false
+var lead := false
 var rig: Dictionary
 var cam: Camera3D
 var frame := 0
@@ -26,6 +27,8 @@ func _initialize() -> void:
 			pairs = int(a.trim_prefix("--pairs="))
 		elif a == "--hats":
 			hats = true
+		elif a == "--lead":
+			lead = true
 	DirAccess.make_dir_recursive_absolute(out)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -45,12 +48,12 @@ func _initialize() -> void:
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	sun.look_at_from_position(Vector3(4, 6, 5), Vector3.ZERO, Vector3.UP)
-	rig = Sleigh.build(pairs, hats)
+	rig = Sleigh.build(pairs, hats, lead)
 	world.add_child(rig["root"])
 	Sleigh.pose(rig, 0.07)
 	# The whole length: the sleigh's back (z -4.8) to the lead pair's snouts.
 	var team := Sleigh.team_of(pairs)
-	var front: float = team[team.size() - 1].z + 1.2
+	var front: float = team[team.size() - 1].z + (3.4 if lead else 1.2)
 	look = Vector3(0, 1.1, (-4.8 + front) * 0.5)
 	reach = (front + 4.8) * 1.15 + 3.0
 	cam = Camera3D.new()
