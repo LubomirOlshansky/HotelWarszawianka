@@ -2655,7 +2655,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 func _build_crowds(data: Dictionary, world: Node3D) -> void:
 	if (flags.crowd_flag == 0 and not flags.is_powisle_reel()) or notes == null or not notes.ready_ok:
 		return
-	crowds = Crowds.new(flags.is_powisle_reel())
+	crowds = Crowds.new(flags.is_powisle_reel() and not flags.is_powisle_snow())
 	crowds.name = "Crowds"
 	crowds.map = map
 	crowds.dialogue = dialogue

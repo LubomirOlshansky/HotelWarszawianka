@@ -59,6 +59,10 @@ const DANCE_SLOT := 4
 const VISITOR_SLOT := 6
 const VISITOR_COUNT := 3
 const PIGEON_CUE := 3.5
+## The snowy take: where on the westbound deck lane the bump stands (share of its length), and
+## how far past the frame's right edge the eastbound-reversed train starts (rail metres).
+const BUMP_AT := 0.42
+const TRAIN_BACK_LEAD := 95.0
 const PIGEON_HOME := [Vector2(402.8, 6.3), Vector2(404.4, 5.7), Vector2(405.5, 7.4), Vector2(406.6, 6.4)]
 
 var _main: Node
@@ -94,6 +98,14 @@ var _dance_floor: Vector3
 var _pigeon_homes: Array[Vector3] = []
 var _pigeons_ground: MultiMesh
 var _pigeons_air: MultiMesh
+## The snowy take (--reel=powisle,START,snow; F 2026-12-12): closed winter cars instead of the
+## two open ones, no terrace, concert or cyclist, the train from the other side, and a small
+## fender-bender on the deck.
+var _snow := false
+var _cars: MultiMesh            # the winter cars that replace the roadster and the Kadilak
+var _bump: MultiMesh            # the two cars of the bump on the deck, and their drivers
+var _bump_people: MultiMesh
+var _bump_s := 0.0              # where the bump stands on the westbound deck lane
 
 
 ## Build the cast with the same graph and map data used by city traffic.
@@ -101,18 +113,53 @@ func setup(reel: PackedStringArray, map: Node3D, graph: LaneGraph, data: Diction
 	_main = main
 	if reel.size() >= 2 and reel[1].is_valid_float():
 		_start = maxf(0.0, float(reel[1]))
+	_snow = reel.size() >= 3 and reel[2] == "snow"
 	_build_roads(graph)
 	_build_rail(map, data.get("rails", []))
 	_build_paths(map, data.get("paths", []))
 	var terrace := Terrace.new(data)
-	_check_posts(terrace)
+	if not _snow:
+		_check_posts(terrace)
 	_build_terrace(map, terrace)
 	_build_cast()
 	_build_terrace_cast()
-	_build_terrace_props(map, terrace)
+	if not _snow:
+		_build_terrace_props(map, terrace)
+	else:
+		_build_winter_cars()
 	_build_waiting(map)
 	CityLife.no_riders = true
 	_pose(0.0)
+
+
+## Closed cars in winter colours where the summer take has the open roadster and the Kadilak,
+## and the bump: two cars stopped askew on the westbound deck lane, their drivers beside them.
+func _build_winter_cars() -> void:
+	_roadster.visible = false
+	_kadilak.visible = false
+	_cars = _instances(self, Models.traffic_mesh(0), 2, Models.material())
+	_cars.set_instance_custom_data(0, Color(0.16, 0.22, 0.34, 0.0))   # navy hatchback, under the arch
+	_cars.set_instance_custom_data(1, Color(0.62, 0.64, 0.66, 2.0))   # silver estate, on the deck
+	_bump = _instances(self, Models.traffic_mesh(0), 2, Models.material())
+	_bump_people = _instances(self, Models.person_mesh(), 2, Models.material())
+	if _deck_west.point_count < 2:
+		return
+	var s := _deck_west.get_baked_length() * BUMP_AT
+	_bump_s = s
+	var a := _pose_between(_deck_west.sample_baked(s + 1.4), _deck_west.sample_baked(s - 1.4))
+	var b := _pose_between(_deck_west.sample_baked(s + 5.6), _deck_west.sample_baked(s + 2.8))
+	a.basis = a.basis.rotated(Vector3.UP, 0.32)
+	a.origin += a.basis.x * 0.4
+	b.basis = b.basis.rotated(Vector3.UP, -0.12)
+	_bump.set_instance_transform(0, a)
+	_bump.set_instance_transform(1, b)
+	_bump.set_instance_custom_data(0, Color(0.7, 0.12, 0.1, 1.0))    # red saloon behind
+	_bump.set_instance_custom_data(1, Color(0.93, 0.92, 0.88, 3.0))  # white SUV it nudged
+	var side := b.basis.x * -2.0
+	_bump_people.set_instance_transform(0, Transform3D(Basis(Vector3.UP, 0.9), (a.origin + b.origin) * 0.5 + side))
+	_bump_people.set_instance_transform(1, Transform3D(Basis(Vector3.UP, -2.4), (a.origin + b.origin) * 0.5 + side + b.basis.z * -1.2))
+	_bump_people.set_instance_custom_data(0, Color(0.2, 0.2, 0.22, 0.5))
+	_bump_people.set_instance_custom_data(1, Color(0.55, 0.15, 0.2, 0.3))
 
 
 ## The people and dogs standing at the lower crossings, and the walk between them (F 2026-12-11).
@@ -429,6 +476,24 @@ func _pose_consist(cars: Array[Node3D], track: Curve3D, head: float, car_length:
 		cars[i].transform = _pose_between(track.sample_baked(front), track.sample_baked(front - car_length))
 
 
+## The same as _road_pose for one MultiMesh car (hidden off its path).
+func _multi_road_pose(mm: MultiMesh, i: int, path: Curve3D, s: float, half_wheelbase: float) -> void:
+	if path.point_count < 2 or s < 0.0 or s >= path.get_baked_length():
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		return
+	var axle := _pose_between(path.sample_baked(s + half_wheelbase), path.sample_baked(s - half_wheelbase))
+	mm.set_instance_transform(i, Transform3D(axle.basis, path.sample_baked(s)))
+
+
+## A consist running back down the track: the head at the lowest offset, facing down it.
+func _pose_consist_back(cars: Array[Node3D], track: Curve3D, head: float, car_length: float, gap: float) -> void:
+	if track.point_count < 2:
+		return
+	for i in cars.size():
+		var front := head + i * (car_length + gap)
+		cars[i].transform = _pose_between(track.sample_baked(front), track.sample_baked(front + car_length))
+
+
 ## A pedalled or walking actor follows the path tangent, keeping the body upright.
 static func _upright_pose(path: Curve3D, s: float, direction := 1.0) -> Transform3D:
 	var d := (path.sample_baked(s + 0.4) - path.sample_baked(s - 0.4)) * direction
@@ -441,6 +506,11 @@ func _pose_guests(t: float) -> void:
 	for i in DECK_WALK_STARTS.size():
 		var s := _deck_walk_cue + float(DECK_WALK_STARTS[i]) + t * 1.28
 		_guests.set_instance_transform(i, _upright_pose(_deck_walk, s))
+	if _snow:
+		_tray.visible = false
+		for i in range(DECK_WALK_STARTS.size(), _guests.instance_count):
+			_guests.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		return
 	_tray.visible = _service.point_count >= 2
 	if _tray.visible:
 		var server := _walk_aisle(_service, 0.65 + t * 1.05)
@@ -507,14 +577,23 @@ func _check_posts(terrace: Terrace) -> void:
 
 ## Put the entire cast at a single time.
 func _pose(t: float) -> void:
-	_road_pose(_roadster, _road, t * CAR_SPEED, 1.15)
 	_road_pose(_taxi, _road, (t - TAXI_DELAY) * CAR_SPEED, 1.4)
 	_road_pose(_bus, _deck, t * BUS_SPEED, 3.0)
-	_road_pose(_kadilak, _deck_west, t * CAR_SPEED, 1.55)
-	var head := _train_start - TRAIN_LEAD + TRAIN_SPEED * t
-	_pose_consist(_train, _rail, head, Trains.CAR, Trains.GAP)
-	if _cycle.point_count > 1:
-		_riders.set_instance_transform(0, _upright_pose(_cycle, CYCLE_START + t * 4.25))
+	if _snow:
+		_multi_road_pose(_cars, 0, _road, t * CAR_SPEED, 1.2)
+		# The silver estate rolls up and waits behind the bump.
+		_multi_road_pose(_cars, 1, _deck_west, minf((t - 1.0) * CAR_SPEED * 0.7, _bump_s - 9.5), 1.4)
+		# The train comes from the other side (F 2026-12-12): its head runs back down the track.
+		var back := _train_start - TRAIN_LEAD + TRAIN_BACK_LEAD - TRAIN_SPEED * t
+		_pose_consist_back(_train, _rail, back, Trains.CAR, Trains.GAP)
+		_riders.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	else:
+		_road_pose(_roadster, _road, t * CAR_SPEED, 1.15)
+		_road_pose(_kadilak, _deck_west, t * CAR_SPEED, 1.55)
+		var head := _train_start - TRAIN_LEAD + TRAIN_SPEED * t
+		_pose_consist(_train, _rail, head, Trains.CAR, Trains.GAP)
+		if _cycle.point_count > 1:
+			_riders.set_instance_transform(0, _upright_pose(_cycle, CYCLE_START + t * 4.25))
 	_pose_guests(t)
 	_pose_pigeons(t)
 	if _walk2.point_count > 1:

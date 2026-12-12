@@ -1286,11 +1286,13 @@ func _pow_lower() -> void:
 		plan["tables"] = seating["tables"]
 		plan["seats"] = seating["seats"]
 		plan["chairs"] = []  # the reel places the occupied orange folding chairs.
-	_pow_terrace(plan, g)
-	_pow_stage(plan, g)
+	if not powisle_winter:
+		_pow_terrace(plan, g)
+		_pow_stage(plan, g)
 	_no_roof = keep
 	_collide(drum)
-	_collide(plan["stage"])
+	if not powisle_winter:
+		_collide(plan["stage"])
 
 
 ## The spots set in the saucer's white underside (F's dusk photo: a ring of small lights over the

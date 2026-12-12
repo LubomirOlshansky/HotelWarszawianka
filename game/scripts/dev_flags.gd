@@ -1426,7 +1426,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
-	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel() and not is_powisle_snow()
+	preload("res://scripts/landmarks.gd").powisle_winter = is_powisle_snow()
 	if is_powisle_reel():
 		_powisle_shot(m, args)
 		# The reel's terrace (orange chairs, its tables, the guests on them) is drawn only when the
@@ -1499,6 +1500,12 @@ func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 
 
+## The snowy take (--reel=powisle,START,snow; F 2026-12-12: it snowed in Warsaw): winter trees,
+## snow on everything, no concert or summer terrace, midday light.
+func is_powisle_snow() -> bool:
+	return is_powisle_reel() and reel.size() >= 3 and reel[2] == "snow"
+
+
 ## F's chosen frame (PROMO readout, 2026-12-10): X 421.8 Y -14.1 Z 2.6, yaw 46.3, tilt 32.2,
 ## view 107.8 m, Fri 13:25 4 Dec 2026. Defaults only, so the crew can still reframe or relight.
 func _powisle_shot(m: Node, args: PackedStringArray) -> void:
@@ -1518,10 +1525,17 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	if not _flag_yaw:
 		m.cam_yaw = 46.3
 		_flag_yaw = true
+	var snowy := is_powisle_snow()
 	if live_clock == "":
-		live_clock = "13:25"
+		live_clock = "12:00" if snowy else "13:25"
 	if live_date == 0:
-		live_date = 20261204
+		live_date = 20261212 if snowy else 20261204
+	if snowy:
+		if start_snow == Vector2.ZERO:
+			start_snow = Vector2(0.9, 0.45)
+		season = "winter"
+		TimeOfDay.winter = true
+		RenderingServer.global_shader_parameter_set("tree_season", Vector4(1, 1, 0, 0.6))
 	for arg: String in args:
 		if arg.begins_with("--time="):
 			return
@@ -1532,8 +1546,9 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	game_clock = true
 	# Summer-green trees in the reel (F 2026-12-11 on take 4: "the trees for the reel green"); only
 	# the leaves: the clock, sun and date stay F's.
-	season = "summer"
-	RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
+	if not snowy:
+		season = "summer"
+		RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
 
 
 func parse_stream() -> void:
