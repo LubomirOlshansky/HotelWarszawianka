@@ -43,10 +43,10 @@ static var _shared_material: ShaderMaterial
 
 
 ## Builds an unparented rig. Move or orient root for flight and pass the dictionary to pose().
-## `pair`: only the front pair of boars in the traces (the Santa-hat boar reel, F 2026-12-12: "Santa
-## on a sleigh harnessed with two boars"); `hats`: Santa hats on the team.
-static func build(pair := false, hats := false) -> Dictionary:
-	var team: Array[Vector3] = BOARS.slice(0, 2) if pair else BOARS.duplicate()
+## `pairs`: rows of two boars in tandem in the traces, 1 to 3 (the Santa-hat boar reel, F 2026-12-12:
+## "a team of boars, 2, 4, 6, like in the cartoons"); `hats`: Santa hats on the team.
+static func build(pairs := 2, hats := false) -> Dictionary:
+	var team := team_of(pairs)
 	var root := Node3D.new()
 	root.name = "SantaSleigh"
 	var float_joint := Node3D.new()
@@ -90,7 +90,7 @@ static func build(pair := false, hats := false) -> Dictionary:
 		wing.transform_format = MultiMesh.TRANSFORM_3D
 		wing.mesh = _wing_mesh(template_wings[side], template_tips[side], -1.0 if side == 0 else 1.0)
 		wing.instance_count = team.size()
-		wing.custom_aabb = AABB(Vector3(-3.2, 0.3, -0.5), Vector3(6.4, 2.8, 5.0))
+		wing.custom_aabb = AABB(Vector3(-3.2, 0.3, -0.5), Vector3(6.4, 2.8, 2.0 + 3.0 * float(team.size() / 2)))
 		var flock := MultiMeshInstance3D.new()
 		flock.name = "LeftWings" if side == 0 else "RightWings"
 		flock.multimesh = wing
@@ -109,6 +109,17 @@ static func build(pair := false, hats := false) -> Dictionary:
 
 ## Use absolute time in seconds. Phase offsets distinguish the two rows and keep all four boars
 ## from hitting the same stroke together. The wave is at the shoulder, clear of the reins.
+## The boars' places, a pair per row, each row ROW_STEP further ahead of the sleigh.
+static func team_of(pairs: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for k in clampi(pairs, 1, 3):
+		# each row a little higher, the team climbing ahead of the sleigh like the cartoons' reindeer
+		var row := BOARS[2] - BOARS[0] + Vector3(0.0, 0.3, 0.0)
+		out.append(BOARS[0] + row * float(k))
+		out.append(BOARS[1] + row * float(k))
+	return out
+
+
 static func pose(rig: Dictionary, t: float) -> void:
 	var float_joint: Node3D = rig["float_joint"]
 	float_joint.position.y = 0.085 * sin(TAU * 0.85 * t)
@@ -117,7 +128,7 @@ static func pose(rig: Dictionary, t: float) -> void:
 		var s := -1.0 if side == 0 else 1.0
 		var team: Array = rig.get("team", BOARS)
 		for i in team.size():
-			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + (1.05 if i >= 2 else 0.0)
+			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + 1.05 * float(i / 2)
 			var flap := 0.16 + 0.69 * sin(beat)
 			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15)
 			var basis := Basis(Vector3.BACK, s * flap).scaled_local(Vector3(0.86, 1.0, 1.0))
@@ -383,14 +394,14 @@ static func _draw_tack(st: SurfaceTool, team: Array[Vector3]) -> void:
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var rear := team[side]
-		var lead := team[side + 2] if team.size() > 2 else rear
 		var rear_eye := rear + Vector3(-s * 0.336, 0.60, 0.29)
-		var lead_eye := lead + Vector3(-s * 0.336, 0.60, 0.29)
 		var hitch := Vector3(s * 0.38, 1.19, -1.52)
 		_trace(st, REIN_HAND + Vector3(s * 0.047, 0, 0.07), hitch, 0.065)
 		_trace(st, hitch, rear_eye, 0.09)
-		if team.size() > 2:
-			_trace(st, rear_eye, lead_eye, 0.09)
+		for k in range(side + 2, team.size(), 2):
+			var back_eye := team[k - 2] + Vector3(-s * 0.336, 0.60, 0.29)
+			var lead_eye := team[k] + Vector3(-s * 0.336, 0.60, 0.29)
+			_trace(st, back_eye, lead_eye, 0.09)
 		_box(st, hitch, Vector3(0.13, 0.14, 0.19), GOLD)
 	for origin in team:
 		_box(st, origin + Vector3(0, 0.914, 0.29), Vector3(0.625, 0.075, 0.13), LEATHER)

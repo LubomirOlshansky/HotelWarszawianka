@@ -33,8 +33,9 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, _m: Node) 
 	world.add_child(n)
 	n.global_position = Vector3(x, map.ground_height(x, z) + up, z)
 	n.rotation.y = -heading + PI   # the boar's nose is its +z
-	if reel[0] == "sanie":
-		n._sleigh = Sleigh.build(true, true)
+	if reel[0].begins_with("sanie"):
+		# sanie = one pair; sanie4, sanie6 = two or three pairs in tandem
+		n._sleigh = Sleigh.build(maxi(int(reel[0].trim_prefix("sanie")), 2) / 2, true)
 		var sr: Node3D = n._sleigh["root"]
 		sr.scale = Vector3.ONE * sc
 		n.add_child(sr)
