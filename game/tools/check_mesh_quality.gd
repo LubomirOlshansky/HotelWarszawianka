@@ -237,7 +237,7 @@ const BUDGET := {
 	"blekitny": 1850,  # 2026-11-15 photo pass (1521 tris): mirror glass, the glass barrel vault, the helipad box, the screen and the antennas
 	"bridge": 700,
 	"grzybowska77": 2000,
-	"buw": 13000,  # 2026-12-11 v4 pins: east-lawn planting and paths (shrubs, clipped bushes, small trees), low ivy by the rotunda (12639 tris); 2026-12-11 Wybrzeże front: louvred shaft towers, copper frames, ivy, eave (12209 tris); 2026-12-11 Boskajola enlarged (F: nine umbrella tables, Lipowa strip and the Wybrzeże corner): 11499 tris; 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
+	"buw": 14800,  # 2026-12-11 the corner rebuilt from F's Street View photos (concrete walls with framed windows and ivy, open steel-mesh dome, stone portal with steps, planters, two more umbrella tables): 14057 tris; 2026-12-11 v4 pins: east-lawn planting and paths (shrubs, clipped bushes, small trees), low ivy by the rotunda (12639 tris); 2026-12-11 Wybrzeże front: louvred shaft towers, copper frames, ivy, eave (12209 tris); 2026-12-11 Boskajola enlarged (F: nine umbrella tables, Lipowa strip and the Wybrzeże corner): 11499 tris; 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
 	"dziennikarstwa": 1650,
 	"artes_liberales": 1350,
 	"central": 340,

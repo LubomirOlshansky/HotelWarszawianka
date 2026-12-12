@@ -121,7 +121,7 @@ const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
 ## (landmarks river.gd `bulwar_bar_plans`: the seats the Phase C builders lay). The most each site
 ## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 258.
 ## `barge` ones are busier on a Friday and Saturday night. The sums go to check_crowds.gd.
-const BAR_MAX := {"palomka": 28, "boskajola": 24, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
+const BAR_MAX := {"palomka": 28, "boskajola": 30, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
 		"barka_kalmar": 26, "barka_barkas": 22, "plyta_0": 12, "plyta_1": 8, "plyta_2": 8}
 const BAR_BARGES := ["barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas"]
 ## The staff's shirts (a black apron and a white shirt) and what they carry nothing of.

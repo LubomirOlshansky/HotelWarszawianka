@@ -3027,7 +3027,8 @@ const SUNKEN := [
 	# footway 6098 and the waterfront railing on its edge), three rows and a narrow quay; the grid drew
 	# it as one 4.7 m slope (-17.1 to -21.8). In the frame: the top edge v 11.6, six 1.1 m treads to
 	# the walkway (v 18.2..19.5, -20.3), three 1.25 m treads to the quay (v 23.25, -21.9, the schodki's
-	# quay over the river's -23.1) and the quay to 0.4 m inside the shore line (as `schodki_wisla`):
+	# quay over the river's -23.1) and the quay to 0.4 m inside OSM's shore line (as `schodki_wisla`; the
+	# bottom tread, standing in the water since 2026-12-11: tools/quay_water.py, `quay_water_*` below):
 	# nine 0.53 m risers. The lower band has no coping or lamps of its own (`coping`). The rings' ends are
 	# given to 1 cm so the two bands' end walls run on in one line (landmarks/river.gd `_pw_cheeks`). Walking stairs:
 	# shared.gd SCHODKI_FLIGHTS (the south-east one along the plaza's wall, OSM's 677 by the barge).
@@ -3047,6 +3048,7 @@ const SUNKEN := [
 	# higher too (the slope under it is lifted, so people, props and the car stand level on it; the drawn
 	# ground stays the grid's, hidden under the site's slab, so no sub-cells). Its wall line is the railing
 	# 0.25 m riverwards; its inner edge v 11.5 of the pavilion's frame, where the promenade's grid is -17.02..-17.14.
+	# The wall drops straight into the river (`quay_water_*` below): there is no lower quay or walk under it.
 	{"key": "bella_quay_top", "site": "bella_italia", "style": "floor", "raise": true, "sub": 10, "hb": -17.05,
 		"a": Vector2(180.0, -1110.0), "b": Vector2(180.0, -1110.0),
 		"ring": [Vector2(206.28, -1071.86), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
@@ -3054,35 +3056,48 @@ const SUNKEN := [
 			Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
 			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50),
 			Vector2(69.65, -1189.31)]},
-	# Under its wall the narrow lower quay at the water (OSM's footway 6104 walks it), at the Patton steps'
-	# quay level (-21.9) out to 0.4 m inside the shore line, as `pw_quay_low`; in pieces of ~30 m, because the
-	# drawn ground takes a ring's sub-cells over its whole box (one 180 m diagonal ring: 170 cells).
-	{"key": "bella_quay_low_0", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(205.0, -1090.0), "b": Vector2(205.0, -1090.0),
-		"ring": [Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(198.83, -1095.90), Vector2(200.38, -1097.70),
-			Vector2(216.65, -1083.31)]},
-	{"key": "bella_quay_low_1", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(188.0, -1106.0), "b": Vector2(188.0, -1106.0),
-		"ring": [Vector2(198.83, -1095.90), Vector2(195.03, -1099.24), Vector2(176.23, -1115.33), Vector2(177.67, -1117.00),
-			Vector2(200.38, -1097.70)]},
-	{"key": "bella_quay_low_2", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(165.0, -1126.0), "b": Vector2(165.0, -1126.0),
-		"ring": [Vector2(176.23, -1115.33), Vector2(165.23, -1124.74), Vector2(153.46, -1134.86), Vector2(154.80, -1136.42),
-			Vector2(177.67, -1117.00)]},
-	{"key": "bella_quay_low_3", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(142.0, -1145.0), "b": Vector2(142.0, -1145.0),
-		"ring": [Vector2(153.46, -1134.86), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
-			Vector2(134.43, -1150.94), Vector2(130.51, -1154.19), Vector2(131.94, -1155.85), Vector2(154.80, -1136.42)]},
-	{"key": "bella_quay_low_4", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(120.0, -1164.0), "b": Vector2(120.0, -1164.0),
-		"ring": [Vector2(130.51, -1154.19), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
-			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(107.51, -1173.45), Vector2(109.08, -1175.27),
-			Vector2(131.94, -1155.85)]},
-	# It stops 3 m short of the stair's foot (steps 690 at u 145.3): a ring's grown outline skips a mapped flight.
-	{"key": "bella_quay_low_5", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -21.9,
-		"a": Vector2(95.0, -1186.0), "b": Vector2(95.0, -1186.0),
-		"ring": [Vector2(107.51, -1173.45), Vector2(78.89, -1197.37), Vector2(80.61, -1199.38), Vector2(83.66, -1196.87),
-			Vector2(109.08, -1175.27)]},
+	# The river at the foot of that wall and of the Patton steps' bottom tread (F, 2026-12-11, his Google aerial
+	# refs/bella_quay/f_aerial_quay.png and the 3D Tiles renders refs/bella_quay/3dtiles: one vertical concrete wall
+	# from the deck into the water, no lower walk, only the steps go down to it). tools/quay_water.py brings OSM's
+	# riverbank (3.1 m off the wall, 0.4 m off the tread) to the wall's foot; under it the 10 m grid still sloped
+	# from the deck's -17 to the river over 8-25 m (the nodes just past the wall -18.7..-22.1), so the water laid
+	# on it climbed the bank in a wavy line. These floors lie at the river's level (the median of the grid's river
+	# nodes here, -23.13) from the wall's foot out to where the grid is at it (13 m off the deck, 15-20 m off the
+	# steps): the drawn ground and the water on it lie flat and meet the wall and the tread in a straight line,
+	# their grown outline (sub 5: 2.8 m) under the deck's and the tread's slabs, whose walls reach down to it.
+	# In ~30 m pieces: the drawn ground takes a ring's sub-cells over its whole box. Guard:
+	# game/tools/check_quay_walls.gd (the drawn ground riverward of the wall at the river's level).
+	{"key": "quay_water_0", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(258.0, -1058.0), "b": Vector2(258.0, -1058.0),
+		"ring": [Vector2(264.58, -1040.93), Vector2(240.62, -1062.12), Vector2(251.88, -1074.86), Vector2(277.83, -1055.91)]},
+	{"key": "quay_water_1", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(234.0, -1079.0), "b": Vector2(234.0, -1079.0),
+		"ring": [Vector2(240.62, -1062.12), Vector2(216.65, -1083.31), Vector2(226.59, -1094.55), Vector2(251.88, -1074.86)]},
+	{"key": "quay_water_2", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(212.0, -1092.0), "b": Vector2(212.0, -1092.0),
+		"ring": [Vector2(216.65, -1083.31), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
+			Vector2(203.45, -1109.15), Vector2(225.26, -1093.05)]},
+	{"key": "quay_water_3", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(192.0, -1111.0), "b": Vector2(192.0, -1111.0),
+		"ring": [Vector2(195.03, -1099.24), Vector2(180.13, -1111.99), Vector2(188.55, -1121.90), Vector2(203.45, -1109.15)]},
+	{"key": "quay_water_4", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(177.0, -1123.0), "b": Vector2(177.0, -1123.0),
+		"ring": [Vector2(180.13, -1111.99), Vector2(165.23, -1124.74), Vector2(173.65, -1134.65), Vector2(188.55, -1121.90)]},
+	{"key": "quay_water_5", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(152.0, -1141.0), "b": Vector2(152.0, -1141.0),
+		"ring": [Vector2(165.23, -1124.74), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
+			Vector2(134.43, -1150.94), Vector2(142.85, -1160.85), Vector2(173.65, -1134.65)]},
+	{"key": "quay_water_6", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(124.0, -1164.0), "b": Vector2(124.0, -1164.0),
+		"ring": [Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
+			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(120.25, -1179.75), Vector2(142.85, -1160.85)]},
+	{"key": "quay_water_7", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(107.0, -1182.0), "b": Vector2(107.0, -1182.0),
+		"ring": [Vector2(111.83, -1169.84), Vector2(94.78, -1184.09), Vector2(103.20, -1194.00), Vector2(120.25, -1179.75)]},
+	{"key": "quay_water_8", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(88.0, -1197.0), "b": Vector2(88.0, -1197.0),
+		"ring": [Vector2(94.78, -1184.09), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50), Vector2(85.97, -1208.41),
+			Vector2(103.20, -1194.00)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -3159,7 +3174,8 @@ const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
-## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway)}.
+## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
+## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`)}.
 @export_storage var _sunk: Array[Dictionary] = []
 @export_storage var _sunk_box := Rect2()
 ## The raised rings' (`raise`) boxes merged: `sunk_raised` asks nothing outside it (every ground fill's
@@ -3220,7 +3236,7 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
 			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
-			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false))}
+			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
@@ -3246,6 +3262,19 @@ func sunk_raised(x: float, z: float, grown := false) -> bool:
 	for sk: Dictionary in _sunk:
 		if sk.get("raise", false) and (sk["box"] as Rect2).has_point(p) \
 				and Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
+			return true
+	return false
+
+
+## True when plan point (x, z) lies in a river floor ring (SUNKEN `water`: the river's level at a quay
+## wall's foot, `quay_water_*`): open water, nothing stands on it.
+func in_quay_water(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	if _sunk.is_empty() or not _sunk_box.has_point(p):
+		return false
+	for sk: Dictionary in _sunk:
+		if sk.get("water", false) and (sk["box"] as Rect2).has_point(p) \
+				and Geometry2D.is_point_in_polygon(p, sk["ring"]):
 			return true
 	return false
 
@@ -7530,7 +7559,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 	var p := [a, b, c]
 	# On a raised floor (SUNKEN `raise`) a fill lies on that floor, over the grid the site's slab hides, when
 	# the whole triangle is on it; one reaching past its edge lies on the drawn ground (under the slab, or on
-	# the lower quay beyond its wall), never as a slope down the wall.
+	# the water beyond its wall), never as a slope down the wall.
 	var raised := _on_grid and _dk < 0 and _tn < 0 and sunk_raised(a.x, a.z) and sunk_raised(b.x, b.z) \
 			and sunk_raised(c.x, c.z)
 	for k in 3:
@@ -10348,7 +10377,9 @@ const SEAM_WET := 6.0
 const SHORE_TOP := Color("#c9c4b8")
 const SHORE_FACE := Color("#8d8a83")
 ## The runs, each [polyline, water side (+1 left, -1 right), natural (0 built, 1 a sandy bank,
-## 2 a green one: bake_banks.py)], found once for the stone, the natural banks and the collider.
+## 2 a green one: bake_banks.py), box, quay (a built run at a quay wall's foot, `shore` q from
+## tools/quay_water.py: the collider, no stone; the fountains' rings have no 5th entry)], found once for
+## the stone, the natural banks and the collider.
 var _shore_lines: Array = []
 var _shore_baked := 0
 var _shore_fountains := 0
@@ -10403,16 +10434,19 @@ func _find_shore_lines() -> Array:
 	var lines := []
 	var runs: Array[PackedVector2Array] = []
 	var kinds: Array[int] = []
+	var quays: Array[bool] = []
 	for sh in data.get("shore", []):
 		runs.append(_pts(sh["p"]))
 		kinds.append(int(sh.get("n", 0)))
+		quays.append(int(sh.get("q", 0)) == 1)
 	_shore_baked = runs.size()
 	var extra := _shore_under_decks(runs)
 	runs.append_array(extra)
 	for k in extra.size():
 		kinds.append(0)
+		quays.append(false)
 	for i in runs.size():
-		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0)])
+		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0), quays[i]])
 	return lines
 
 
@@ -10427,6 +10461,10 @@ func _build_shore_stone(st) -> void:
 			var poly: PackedVector2Array = line[0]
 			for i in poly.size() - 1:
 				natural += poly[i].distance_to(poly[i + 1])
+			continue
+		# A quay wall's foot (`shore` q, tools/quay_water.py): the wall or the steps the site draws stand on the
+		# line, straight into the water; a stone there would stand in the water as a ledge.
+		if (line as Array).size() > 4 and bool(line[4]):
 			continue
 		length += _shore_edge(st, line[0], line[1])
 	_layer = layer

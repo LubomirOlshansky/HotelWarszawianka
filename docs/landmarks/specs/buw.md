@@ -223,16 +223,18 @@ Wisłostrada tunnel's mouth and of the MUZEUM pavilion with Paloma. Photos stay 
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| rotunda walls | glass wall, teal posts every 1.6 m, transoms, ivy | the arc's edges | the outline's round corner (`BUW_ROUND_C`, r 4.5 m) | M_GLASS #5c8f83, M_STONE #2f7a6c | the corner's glass bays |
+| rotunda walls | pale grey concrete wall (v7, F's Street View photos), two rows of big square windows (2.6 m) in 0.22 m green frames above a dark shopfront, a trellis of thin bars and rails, ivy in 0.5 m ragged columns (green, red, brown) with tufts | the arc's edges | the outline's round corner (`BUW_ROUND_C`, r 4.5 m) | M_STONE #bdbab1, frames #2c7a63, panes #3c5f60, trellis #2f4a36 | the corner's concrete bays under ivy |
 | band chamfer | the band's ring | the arc to one chord | `_buw_chamfer` | as the band | no hole at the corner |
-| rotunda dome | 5 frustums of a quarter ellipse, 12 meridian ribs, 2 ring ribs | r 6 m at the walls' top to r 3 m, 1 m over the deck | centre 1.5 m in from the arc's (`BUW_LOOKOUT`) | M_STONE #5f9f86, ribs #2f6250 | the ribbed glass dome |
-| drum | prism + rim band + 10 seams | r 3 m, 1 to 3.3 m over the deck | on the dome | M_STONE #8e989a, floor #5d6466 | the steel drum |
-| railing | mesh ring both sides, tube handrail, open at the stair | 1.05 m | the floor's edge | #a9c9b4, tube #6f8fae | the platform's railing |
+| rotunda dome | an open cage (v7): one solid copper-green band frustum at the foot (the first of 5 steps of a quarter ellipse), 12 meridian ribs 0.24 m, 24 thin bars between them, a ring at every step, a dark floor 3.5 m down so the sky is not seen through; no solid panels above the band | r 6 m at the walls' top to r 3 m, 1 m over the deck | centre 1.5 m in from the arc's (`BUW_LOOKOUT`) | M_STONE #5d8f79 band, ribs #2f6250 | the open steel-mesh dome |
+| drum | prism from the cage's floor to the lookout floor + rim band + 10 seams | r 3 m, 1 to 3.3 m over the deck | on the dome | M_STONE #bcb9b0 (pale concrete, v7), floor #5d6466 | the concrete drum |
+| railing | a post per 18 degrees, two thin rails, tube handrail, seen from both sides (a mesh, v7), open at the stair | 1.05 m | the floor's edge | #a9c9b4, tube #6f8fae | the platform's railing |
 | binocular | post + orange head | 1.4 m | the river side of the floor | #e0782e | the coin telescope |
 | stair | 13 grating treads, 2 stringers, mesh rails, a post | 1.5 m wide, 6.4 m run, 3.2 m rise | into the garden along OSM's footway | #5d6466, #8e989a | the steel stair |
 | oculus | paving ring, copper rim, 3-ring glass funnel with 16 ribs, dark floor, mesh railing | r 8.2 m, 5.5 m deep, foot 0.42 r | the mapped round (the deck open over it) | M_STONE #5d7fa3 / #b9cad6, ribs #2e5c4a | the funnel skylight |
 | mound | 5 rings of a dome over the hill's ellipse, ivy facets, a dark opening on top | 22 x 34 m, 6.5 m | `BUW_MOUND` | ivy greens, red patches | the ivy hill |
-| Boskajola | paving, black rail, 4 white square umbrellas, tables, chairs, sign | 14 x 4.4 m | Lipowa pavement by the corner | #f1eee6, #b8b1a3 | the pizzeria (parody of Boscaiola) |
+| Boskajola | paving, black rail, 11 open white square umbrellas over tables with chairs (6 on Lipowa, 3 on Wybrzeże, one each side of the portal), sign BOSKAJOLA | 14 x 4.4 m | Lipowa pavement by the corner | #f1eee6, #b8b1a3 | the pizzeria (parody of Boscaiola; the real one is "Pizza & Vino") |
+| corner portal | two square pillars of 7 rusticated courses (1.2 m), a lintel, a mossy cornice, an attic with a raised band of the dates 1886-1936 (blocks, no text), an arched glass door in a stone surround (14 slices), 3 semicircular steps (r 2.2, 1.8, 1.4), the dark infill | 5.2 m wide, 5.4 m high, 2 m deep | the arc's middle (`BUW_PORTAL_DIR`), 4.5 m from `BUW_ROUND_C` | M_STONE #bcb8aa, joints #a6a294, moss #7f8a68 | the stone portal (F's photos, 2026-12-11) |
+| corner planters | 5 concrete troughs with lime and green foliage and flowers along the wall either side of the portal, a red barrel with a terracotta pot and fern, a black bin | 1.4 x 0.6 m, barrel 0.95 m | `_buw_corner_planters` | #a9a699, #b3302a | the flower beds and the red barrel |
 | gate pier | stone box, cornice, attic, arched niches both sides | 2.4 x 1.7 x 4 m | the corner, 3 m out | #ddd3bd, niche #5b5348 | the old gate pier |
 
 Elsewhere in the same change: the Wisłostrada tunnel's north mouth (map_builder `_wislostrada_portal`:
@@ -240,3 +242,17 @@ one beige portal over both carriageways, the pier between, a fascia, green lane 
 under the ground over the first 14 m where the terrain's cells fell away), the MUZEUM pavilion 10.5 m
 tall (was 8) with its murals stretched up. The house "with the green front" F named is not
 changed: which one is unclear (docs/QUESTIONS.md).
+
+
+## Rotunda rebuilt (F, 2026-12-11, Street View of the corner, v7)
+
+F's three photos of the corner (refs/buw/f_photos, reference only): the walls are pale grey concrete with big square
+windows in thick green frames in two rows over the ground floor, grown over with ivy (green, red-brown in autumn) on a
+trellis grid; the dome is an open cage of green steel ribs with a mesh between them, only its foot a solid copper-green
+band; on it a pale concrete drum with a mesh railing ring; at the corner a stone portal (two rusticated pillars, a
+heavy lintel carved 1886-1936, an arched glass door, three semicircular steps), and the pizzeria's tables under
+umbrellas, flower troughs and a red barrel either side. `_buw_rotunda_wall`, `_buw_rotunda` (dome, drum, railing),
+`_buw_portal`, `_buw_corner_planters` and the two portal tables in `boskajola_tables` (shared.gd) build it. The sign stays
+BOSKAJOLA (not in game/data/brand_denylist.json). The dome's rise stays at 3.5 m (the lookout deck and crowds.gd
+`buw_lookout` fix the floor), so it is flatter than the real one. The lintel's dates are raised blocks, not text. One
+tree thinned: `BUW_TREES_FREE` keeps three scanned trees (a plane and two conifers) off the camera's line to the portal.

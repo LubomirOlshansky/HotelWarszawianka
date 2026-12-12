@@ -2362,6 +2362,8 @@ static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
 const BUW_ROUND_C := Vector2(158.2, -945.0)
 const BUW_ROUND_R := 4.5
 const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the corner's bisector
+## The stone portal's way out (F, 2026-12-11; powisle.gd `_buw_portal`): the middle of the corner's arc, 33 degrees.
+const BUW_PORTAL_DIR := Vector2(0.835, 0.55)
 ## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
 ## (F, 2026-12-11, v4 pin 4; powisle3.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
 ## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
@@ -2379,8 +2381,8 @@ const BOSK_WYB_ALONG := Vector2(-0.451, -0.892)
 const BOSK_WYB_OUT := Vector2(0.892, -0.451)
 
 
-## Boskajola's tables: [centre (x, z), along, out, on its own ground]: six under umbrellas on the Lipowa strip
-## and three on the Wybrzeże side by the gate pier, each on its own ground sample (Lipowa slopes).
+## Boskajola's tables: [centre (x, z), along, out, on its own ground]: six under umbrellas on the Lipowa strip,
+## three on the Wybrzeże side and one each side of the stone portal, each on its own ground sample (Lipowa slopes).
 static func boskajola_tables() -> Array:
 	var out: Array = []
 	for k in 6:
@@ -2388,6 +2390,9 @@ static func boskajola_tables() -> Array:
 	var w0 := BUW_ROUND_C + BOSK_WYB_OUT * BUW_ROUND_R
 	for k in 3:
 		out.append([w0 + BOSK_WYB_ALONG * (3.2 + 3.7 * float(k)) + BOSK_WYB_OUT * 2.6, BOSK_WYB_ALONG, BOSK_WYB_OUT, true])
+	# one on each side of the stone portal (F, 2026-12-11: tables and umbrellas both sides of it), 8 m out
+	out.append([BUW_ROUND_C + BUW_PORTAL_DIR.rotated(0.66) * 8.2, BUW_CAFE_ALONG, BUW_CAFE_OUT, true])
+	out.append([BUW_ROUND_C + BUW_PORTAL_DIR.rotated(-0.58) * 8.4, BOSK_WYB_ALONG, BOSK_WYB_OUT, true])
 	return out
 
 
