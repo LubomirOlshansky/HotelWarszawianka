@@ -1859,7 +1859,7 @@ static func hut(b, at: Vector2, yaw := 0.0, g := NAN, roof := HUT_ROOF_DARK, sno
 	var eave := 2.3
 	var rise := 0.95
 	c.box(-hu, hu, -hv, hv, 0.0, eave, JM_WHITE_KIT, Color(0, 0, 0, 0))
-	c.rect_panel(0.0, -hv - 0.02, -PI * 0.5, 2.6, 1.05, eave - 0.3, Color("#cf8d4c"), M_LAMP)
+	c.rect_panel(0.0, -hv - 0.035, -PI * 0.5, 2.6, 1.05, eave - 0.3, Color("#cf8d4c"), M_LAMP)  # 3.5 cm proud: at 2 cm it z-fought the wall
 	c.box(-hu, hu, -hv - 0.4, -hv, 0.93, 1.03, Color("#6b4a2e"))
 	c.gable(hu, hv, eave, rise, JM_WHITE_KIT, roof, roof.darkened(0.2), 0.15, 0.4)
 	c.done()
@@ -2048,9 +2048,9 @@ static func gift_box(b, at: Vector2, yaw := 0.0, g := NAN, size := 1.6, color :=
 	c.box(-h, h, -h, h, 0.0, size, color.darkened(0.3), color.darkened(0.2), M_LAMP)
 	var rb := 0.12 * size
 	c.box(-rb, rb, -h - 0.02, h + 0.02, 0.0, size + 0.02, GOLD, GOLD, M_LAMP)
-	c.box(-h - 0.02, h + 0.02, -rb, rb, 0.0, size + 0.02, GOLD, GOLD, M_LAMP)
+	c.box(-h - 0.02, h + 0.02, -rb, rb, 0.0, size + 0.045, GOLD, GOLD, M_LAMP)
 	c.pbox(-0.3 * size, 0.0, 0.4, 0.25 * size, 0.08 * size, size, size + 0.22 * size, GOLD, CLEAR, M_LAMP)
-	c.pbox(0.3 * size, 0.0, -0.4, 0.25 * size, 0.08 * size, size, size + 0.22 * size, GOLD, CLEAR, M_LAMP)
+	c.pbox(0.3 * size, 0.04, -0.4, 0.25 * size, 0.08 * size, size, size + 0.22 * size, GOLD, CLEAR, M_LAMP)  # 4 cm aside: the two loops' faces met in one plane
 	c.box(-0.08 * size, 0.08 * size, -0.08 * size, 0.08 * size, size, size + 0.16 * size, GOLD.darkened(0.1), CLEAR, M_LAMP)
 	c.done()
 

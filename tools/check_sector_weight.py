@@ -133,6 +133,12 @@ A local bake measures s_0_-3 at 1662433 (+5.5 %, inside the ratchet, so not reco
 and pieces unchanged: the rings add ~78k ground vertices (187.6k -> 266.0k in a runtime build
 of the sector with and without them), no draw calls.
 
+2026-12-12, Old Town Christmas 2026 (PR #1537): s_-2_-4 recorded in bytes only,
+3513671 -> 4358475 (+24 %, CI's prebuilt bake of the PR), nodes and pieces unchanged (no new
+draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k triangles) and the
+Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
+inside its check_mesh_quality budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
