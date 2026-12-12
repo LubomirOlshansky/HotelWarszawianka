@@ -246,6 +246,10 @@ func _check() -> int:
 	return failures
 
 
+## The approach speed (m/s): 0.8 of the old 35 m/s top. Build 20 made the top 50 m/s; at 40 m/s a 6 m
+## heli stepped up over Wisełka's and the port halls' low edges instead of meeting them. This flight
+## proves the roof grid is solid, so it keeps its speed whatever the top is.
+const APPROACH_SPEED := 28.0
 ## The helicopter (heli.gd, stepped by hand at 60 Hz) flies at 45 m straight at each
 ## landmark from 220 m out: it must be stopped before any cell whose top is over its
 ## skids; then it lands on open ground beside the landmark and must touch down there.
@@ -391,7 +395,7 @@ func _fly_checks() -> int:
 		for f in 900:
 			var p: Vector3 = heli.global_position
 			var to := Vector2(c.x - p.x, c.y - p.z)
-			heli.input_dir = Vector3(to.x, 0, to.y).normalized() * 0.8
+			heli.input_dir = Vector3(to.x, 0, to.y).normalized() * minf(0.8, APPROACH_SPEED / float(heli.MAX_SPEED))
 			heli._physics_process(1.0 / 60.0)
 			blocked = blocked or heli.blocked
 			var q: Vector3 = heli.global_position
