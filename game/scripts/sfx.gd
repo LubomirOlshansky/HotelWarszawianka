@@ -304,6 +304,8 @@ var _last_take := {}
 var _pool3: Array[AudioStreamPlayer3D] = []
 var _listener: AudioListener3D
 var _gear := 1
+var _gear_top := -1.0
+var _gears: Array[float] = []
 var _rpm := RPM_IDLE
 var _dip := 0.0
 var _last_v := 0.0
@@ -739,17 +741,19 @@ func _engine(dt: float, wet: float) -> void:
 	_acc = lerpf(_acc, accel, 1.0 - exp(-4.0 * dt))
 	_steady = _steady + dt if absf(_acc) < STEADY and v > CRUISE_FROM and _dip <= 0.0 else 0.0
 	_load = lerpf(_load, clampf(maxf(car.throttle * cruise_share(_steady), accel / 3.0), 0.0, 1.0), 1.0 - exp(-6.0 * dt))
-	var top_v: Variant = car.get(&"max_speed")
-	var mult_v: Variant = car.get(&"top_mult")
-	var gears := gear_tops(float(top_v if top_v != null else 30.0) * float(mult_v if mult_v != null else 1.0))
-	if _gear < 5 and v > gears[_gear] + 0.3:
+	# Tune and nitro change the cap too. Refit the gearbox only when that cap changes.
+	var top: float = car.top_speed()
+	if top != _gear_top:
+		_gear_top = top
+		_gears = gear_tops(top)
+	if _gear < 5 and v > _gears[_gear] + 0.3:
 		_gear += 1
 		_dip = 0.22
 		_steady = 0.0
-	elif _gear > 1 and v < gears[_gear - 1] - 1.5:
+	elif _gear > 1 and v < _gears[_gear - 1] - 1.5:
 		_gear -= 1
-	var lo: float = gears[_gear - 1]
-	var hi: float = gears[_gear]
+	var lo: float = _gears[_gear - 1]
+	var hi: float = _gears[_gear]
 	var target := lerpf(RPM_IDLE if _gear == 1 else RPM_SHIFTED, RPM_TOP, clampf((v - lo) / (hi - lo), 0.0, 1.0))
 	if _gear == 1 and v < 4.0:
 		target = maxf(target, RPM_IDLE + 1550.0 * _load)
@@ -781,7 +785,7 @@ func _engine(dt: float, wet: float) -> void:
 	# The bike: tyres and chain by speed (full at its top, car.gd BIKE_TOP); the hub ticks off
 	# the pedals while it still rolls.
 	var bike: bool = say[2]
-	var ride := clampf(v / maxf(car.top_speed(), 1.0), 0.0, 1.0) if bike else 0.0
+	var ride := clampf(v / maxf(top, 1.0), 0.0, 1.0) if bike else 0.0
 	_drive("bike_roll", pow(ride, 0.7) * (1.0 - 0.4 * wet) * float(bike), 0.6 + 0.6 * ride, dt, 6.0)
 	var coast := float(bike and car.throttle < 0.05 and v > 1.0)
 	_drive("bike_freewheel", coast * (0.4 + 0.6 * ride), 0.55 + 0.75 * ride, dt, 10.0)

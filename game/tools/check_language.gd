@@ -58,6 +58,7 @@ func _run() -> void:
 	await process_frame
 	_check_resolve()
 	_check_uk()
+	_check_uk_switch()
 	_check_settings()
 	for code in Lang.CODES:
 		Lang.set_code(code)
@@ -173,6 +174,30 @@ func _check_uk() -> void:
 	if Lang.split("TAK · TAKE") != "БЕРУ":
 		_fail("split: the English half in Ukrainian (%s)" % Lang.split("TAK · TAKE"))
 	Lang.set_code(Lang.PL)
+
+
+## The flag-only language has no button. The first tap on either saved choice must switch.
+func _check_uk_switch() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	game.settings.persistent = false
+	game.weather = game.Weather.new()
+	game.tod = game.TimeOfDay.new()
+	var panel := SettingsPanel.new()
+	root.add_child(panel)
+	panel.changed.connect(game._on_setting)
+	for i in Lang.CODES.size():
+		Lang.set_code(Lang.UK)
+		panel.open(game._settings_state())
+		var b: Button = panel._groups["lang"][i]
+		b.set_pressed_no_signal(not b.button_pressed)
+		b.pressed.emit()
+		if Lang.code != Lang.CODES[i] or game.settings.lang != Lang.CODES[i]:
+			_fail("first tap from Ukrainian did not switch to %s" % Lang.CODES[i])
+		panel.close()
+	panel.free()
+	game.weather.free()
+	game.tod.free()
+	game.free()
 
 
 ## settings.gd keeps the choice; --nosave does not.

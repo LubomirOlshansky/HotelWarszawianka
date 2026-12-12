@@ -223,6 +223,7 @@ const PLAYING_AT := [2, 5, 10]
 var _playing_sent := 0
 ## The guide (first10.gd), for the `opening` super property at `begin`.
 var _first10: Object = null
+var _opening := ""
 var _supers: Dictionary = {}
 var _key: Dictionary = {}
 var _checkpoint_t := 0.0
@@ -562,6 +563,9 @@ var _pending_note := ""
 
 ## The player is in the game (the title went, or there was none).
 func begin(resumed := false) -> void:
+	# The guide may finish before a mid-drive opt-in. Remember the launch locally even when off.
+	if not resumed and not _in_game and _first10 != null and _first10.has_method("opening_path"):
+		_opening = str(_first10.call("opening_path"))
 	_in_game = true
 	if mode == Mode.OFF or not _ended:
 		return
@@ -577,10 +581,7 @@ func begin(resumed := false) -> void:
 	if not resumed:
 		_play = 0.0
 		_playing_sent = 0
-		# Plan row 10: every event says which opening this launch had (first10.gd `opening_path`;
-		# a resume keeps the launch's, even once the first win is over).
-		if _first10 != null and _first10.has_method("opening_path"):
-			set_super("opening", str(_first10.call("opening_path")))
+	set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
 	_recover()
