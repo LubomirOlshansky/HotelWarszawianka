@@ -286,18 +286,33 @@ func install(ctx) -> void:
 	var f = ctx.flags
 	if f != null:
 		log_on = f.crash_log
-		enabled = f._crash_auto or f.crash_flag != ""
+		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
-## --crash=now, =KIND, =X,Z or =KIND,X,Z (dev_flags.gd): a scene (of that kind) ahead of the car
-## now (`from`, `heading`; it may be in view), or on the fitting road nearest X,Z.
+## Force a scene only for an explicit shot flag and when the city can host it. Named and
+## coordinate forms share the same validation so malformed coordinates cannot become a spot.
 func test_flag(flag: String, from: Vector2, heading: Vector2) -> void:
-	var xz := flag.split(",")
-	var kind: String = xz[0] if xz[0] in KINDS else ""
-	if kind != "" and xz.size() == 3:
-		xz = xz.slice(1)
-	if flag == "now" or kind == flag or xz.size() == 2:
-		place(from, heading, true, Vector2(float(xz[0]), float(xz[1])) if xz.size() == 2 else Vector2.INF, kind)
+	if not enabled or flag.is_empty() or flag in ["on", "0"]:
+		return
+	if hushed.is_valid() and bool(hushed.call()):
+		return
+	if flag == "now" or flag in KINDS:
+		place(from, heading, true, Vector2.INF, "" if flag == "now" else flag)
+		return
+	var parts := flag.split(",")
+	var kind := ""
+	var i := 0
+	if parts.size() == 3 and parts[0] in KINDS:
+		kind = parts[0]
+		i = 1
+	if parts.size() != i + 2:
+		return
+	var x := parts[i].strip_edges()
+	var z := parts[i + 1].strip_edges()
+	if x.is_valid_float() and z.is_valid_float():
+		var at := Vector2(x.to_float(), z.to_float())
+		if at.is_finite():
+			place(from, heading, true, at, kind)
 
 
 func setup(seed_value := -1) -> void:

@@ -89,9 +89,9 @@ static func gave_way(lane_then: int, lane_now: int, player_v: float) -> bool:
 	return lane_now != lane_then or absf(player_v) < GAVE_WAY_V
 
 
-## Blocking for long enough to count (`way_t`: seconds in its way so far).
-static func blocking(way_t: float, player_v: float, lanes_its_way: int) -> bool:
-	return way_t >= BLOCK_TIME and player_v >= BLOCK_MOVING and lanes_its_way >= 2
+## Count only continuous time spent moving in its way with a lane to give way into.
+static func blocking_time(seconds: float, dt: float, in_its_way: bool, player_v: float, lanes_its_way: int) -> float:
+	return seconds + dt if in_its_way and player_v >= BLOCK_MOVING and lanes_its_way >= 2 else 0.0
 
 
 ## A driver behind honks: the player's car has stood `still_t` s and the light ahead has been green

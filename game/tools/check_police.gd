@@ -898,6 +898,36 @@ func _occluded_pull_over() -> void:
 				"the same chaser can pull over once it sees the stopped player")
 
 
+## The player must stop for a fresh hold when a chaser loses sight or switches to SEARCH.
+func _interrupted_pull_over() -> void:
+	for interruption: String in ["distance", "sight"]:
+		_fresh(true)
+		var u: Unit = _patrol(493.0)
+		p._start_chase(1, u, "check")
+		p._chase_frame(Police.PULL_HOLD - 0.2)
+		_case("CH-09 partial hold", p.phase == Police.Phase.CHASE and p._still > 0.0,
+				"the player had almost stopped long enough")
+		if interruption == "distance":
+			u.dist = Police.ESCAPE_DIST + 1.0
+		else:
+			map.wall_x = 496.0
+			p._perceive()
+		p._chase_frame(DT)
+		_case("CH-09 %s interrupted hold" % interruption, p._still == 0.0
+				and p.phase == (Police.Phase.SEARCH if interruption == "distance" else Police.Phase.CHASE),
+				"the current stop must expire as soon as the chaser is too far or cannot see")
+		map.wall_x = INF
+		p._perceive()
+		p._chase_frame(DT)
+		p._chase_frame(0.3)
+		_case("CH-09 %s fresh stop" % interruption, p.phase == Police.Phase.CHASE,
+				"briefly stopping after reacquisition must not pull the player over")
+		if p.phase == Police.Phase.CHASE:
+			p._chase_frame(Police.PULL_HOLD)
+			_case("CH-09 %s full stop" % interruption, p.phase == Police.Phase.PULLOVER,
+					"an uninterrupted new hold must still pull the player over")
+
+
 ## The officer's stop uses their own sightline, with the same level limit as a chaser.
 func _occluded_lizak() -> void:
 	for obstruction: String in ["wall", "other level", "clear"]:
@@ -915,6 +945,53 @@ func _occluded_lizak() -> void:
 		var expected := Police.Phase.PULLOVER if clear else Police.Phase.LIZAK
 		_case("R05 lizak %s" % obstruction, p.phase == expected and (not clear or p._talk_unit == u),
 				"the officer can stop the player at the same level with a clear sightline")
+
+
+## A night-meet raid supersedes the roadside stop and can be called off with the meet.
+func _raid_during_lizak() -> void:
+	_fresh(true)
+	var u: Unit = _patrol(493.0)
+	u.set_role("trap")
+	var trap := {"id": 1, "unit": u, "officer": Vector2(493.0, 6.5), "dir": Vector2.RIGHT, "limit": 13.9}
+	p._lizak(trap, 30.0, 7.0)
+	_case("R10 empty raid", p.raid(car.global_position, 0, 1) == 0 and not p.raid_chase
+			and p.phase == Police.Phase.LIZAK and trap["waving"],
+			"an empty raid must leave the officer encounter running")
+	var sent: int = p.raid(car.global_position, 2, 1, 0.0)
+	_case("R10 raid supersedes lizak", sent > 0 and p.phase == Police.Phase.CHASE and p.raid_chase
+			and p.chases_started == 1 and not trap["waving"] and p._chaser() != null,
+			"the raid needs a real chase and the officer must stop waving")
+	if p.phase == Police.Phase.LIZAK:
+		car.vel = Vector3.RIGHT * 10.0
+		p._lizak_frame(Police.LIZAK_LONGEST + DT)
+	p.stand_down()
+	_case("R10 raid stands down", p.phase == Police.Phase.CALM and not p.raid_chase and p._engaged.is_empty()
+			and p.chases_started == p.chases_ended,
+			"giving up the meet must clear the raid and its engaged units")
+
+
+## A raid renews the chase even when the new patrols are beyond ordinary rediscovery range.
+func _raid_during_search() -> void:
+	_fresh(true)
+	var u: Unit = _patrol(400.0)
+	p._start_chase(1, u, "check")
+	u.dist = Police.ESCAPE_DIST + 1.0
+	u.sees = false
+	p._chase_frame(DT)
+	_case("R10a setup", p.phase == Police.Phase.SEARCH, "the existing chase entered SEARCH")
+	p._search_t = Police.SEARCH - DT * 0.25
+	p.chase_t = 27.0
+	var started: int = p.chases_started
+	var ended: int = p.chases_ended
+	var sent: int = p.raid(car.global_position, 3, 2, 0.0)
+	_case("R10a raid resumes chase", sent > 0 and p.phase == Police.Phase.CHASE
+			and p.level == 2 and p.top_level == 2 and p._search_t == 0.0 and p.chase_t == 27.0,
+			"the raid must resume at level 2, clear the search timer and preserve chase time")
+	p._chase_frame(DT)
+	_case("R10a raid survives old deadline", p.phase == Police.Phase.CHASE and p.raid_chase
+			and p.chases_started == started and p.chases_ended == ended,
+			"the old deadline must not end the raid or count a new chase")
+	p.stand_down()
 
 
 ## Put two visible patrols in the same perception pass and exercise both hold windows.
@@ -1156,7 +1233,10 @@ func _chase_regressions() -> void:
 	_patrol_hold()
 	_roadblock()
 	await _occluded_pull_over()
+	_interrupted_pull_over()
 	_occluded_lizak()
+	_raid_during_lizak()
+	_raid_during_search()
 	await _chase_eligibility()
 	_scripted_ram()
 	_search_distance_log()

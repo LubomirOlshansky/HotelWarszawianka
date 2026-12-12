@@ -117,6 +117,9 @@ func _run() -> void:
 	await _check_ambulance(map, digest, "aside")
 	await _check_ambulance(map, digest, "round")
 	await _check_ambulance(map, digest, "blocked")
+	await _check_blocking_interruptions(map)
+	await _check_tunnel_block(map, g)
+	await _check_tunnel_encounter(map, g)
 	await _check_ambulance(map, digest, "fire")
 	await _check_hit(map, digest)
 	await _check_fire_hit(map, digest)
@@ -164,10 +167,10 @@ func _check_rules(digest: PackedStringArray) -> void:
 	_want(not Rules.at_fault(6.0, 0.3, Vector2(-5.0, 0.4), 10.0), "a standing car is at fault")
 	_want(not Rules.at_fault(4.0, 5.0, Vector2(4.0, 0.3), 14.0), "the ambulance into the car's back counts as the player's fault")
 	_want(not Rules.at_fault(1.0, 8.0, Vector2(-5.0, 0.4), 10.0), "a brush under BUMP is at fault")
-	_want(Rules.blocking(4.5, 8.0, 2), "4.5 s in its way at 29 km/h on two lanes is not blocking")
-	_want(not Rules.blocking(4.5, 1.0, 2), "a car standing in a queue is blocking")
-	_want(not Rules.blocking(4.5, 8.0, 1), "a one-lane road is blocking")
-	_want(not Rules.blocking(3.0, 8.0, 2), "3 s is blocking")
+	_want(Rules.blocking_time(3.75, 0.25, true, 4.2, 2) >= Rules.BLOCK_TIME, "four seconds at 4.2 m/s must count")
+	_want(Rules.blocking_time(3.75, 0.25, true, 4.19, 2) == 0.0, "going below 4.2 m/s must reset the hold")
+	_want(Rules.blocking_time(3.75, 0.25, true, 8.0, 1) == 0.0, "one lane must reset the hold")
+	_want(Rules.blocking_time(2.75, 0.25, true, 8.0, 2) < Rules.BLOCK_TIME, "three seconds must stay below the threshold")
 	_want(Rules.gave_way(0, 1, 9.0) and Rules.gave_way(0, 0, 2.0) and not Rules.gave_way(0, 0, 9.0), "gave_way's three cases")
 	_want(Rules.honk_at_green(3.0, 4.0, 7.0), "no honk 3 s into a green, 4 m from the line, a car 7 m behind")
 	_want(not Rules.honk_at_green(1.0, 4.0, 7.0) and not Rules.honk_at_green(3.0, 30.0, 7.0) and not Rules.honk_at_green(3.0, 4.0, 20.0),
@@ -572,6 +575,132 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 		problems.append("ambulance (%s): never reached the hospital" % mode)
 	digest.append("%s: started %.0f m back, %+d respect, run %.0f s" % ["fire engine" if fire else "ambulance " + mode, start_gap, got, t])
 	_free(bits)
+	await process_frame
+
+
+## A short sample after a stop or single lane cannot reuse time from before the interruption.
+func _check_blocking_interruptions(map: Node3D) -> void:
+	var respect := Ladder.threshold(1) + 40
+	for interruption: String in ["stopped", "one lane", "out of the way"]:
+		var bits := _life(map, respect)
+		var life: RoadLife = bits[0]
+		var traffic: Traffic = bits[1]
+		var car: Node3D = bits[2]
+		var wallet: Fakes.Wallet = bits[3]
+		var g := traffic.graph
+		await process_frame
+		car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(300.0, 0.0, 1.6))
+		if not life.send(true):
+			problems.append("F03 %s: no ambulance sent" % interruption)
+			_free(bits)
+			continue
+		var d: Traffic.Driver = life.run["d"]
+		var amb := Vector2(d.pos.x, d.pos.z)
+		var me := amb + Vector2(10.0, 0.0)
+		var moving := [car.global_position, Rules.BLOCK_MOVING * 3.6, false, Rules.BLOCK_MOVING]
+		var sample := moving.duplicate()
+		var interrupted := me
+		for k in int(Rules.BLOCK_TIME / RoadLife.TICK) - 2:
+			life._rules(d, amb, me, moving, RoadLife.TICK)
+		if interruption == "stopped":
+			sample[3] = 0.0
+		elif interruption == "one lane":
+			g.e_lanes[d.edge] = 1
+		else:
+			interrupted.y += Rules.WAY_SIDE + 1.0
+		for k in ceili(Rules.BLOCK_TIME / RoadLife.TICK) + 1:
+			life._rules(d, amb, interrupted, sample, RoadLife.TICK)
+		g.e_lanes[d.edge] = 2
+		life._rules(d, amb, me, moving, RoadLife.TICK)
+		_want(wallet.respect == respect, "F03 %s: first qualifying sample cost respect" % interruption)
+		for k in ceili(Rules.BLOCK_TIME / RoadLife.TICK) - 2:
+			life._rules(d, amb, me, moving, RoadLife.TICK)
+		_want(wallet.respect == respect, "F03 %s: blocking cost respect before the full hold" % interruption)
+		life._rules(d, amb, me, moving, RoadLife.TICK)
+		life._rules(d, amb, me, moving, RoadLife.TICK)
+		_want(wallet.respect == respect - Rules.BLOCK_LOSS and life.blocked == 1,
+				"F03 %s: continuous blocking must cost respect once" % interruption)
+		_free(bits)
+	await process_frame
+
+
+## Drive for the whole hold on a two-lane section of Tunel Wisłostrady.
+func _check_tunnel_block(map: Node3D, g: LaneGraph) -> void:
+	var bits := _life(map, 140)
+	var life: RoadLife = bits[0]
+	var wallet: Fakes.Wallet = bits[3]
+	var car: Node3D = bits[2]
+	life.graph = g
+	const EDGE := 3
+	_want(g.e_tn[EDGE] >= 0 and g.e_lanes[EDGE] == 2, "F03a tunnel fixture must have two lanes")
+	var d := Traffic.Driver.new()
+	d.edge = EDGE
+	life.run = {"d": d, "fire": false, "block_t": 0.0, "warned": true, "was_in_way": true,
+			"blocked": false, "hit": false, "thanked": false, "lane0": 0}
+	for height in [6.0, 0.0]:
+		for k in 18:
+			var s := 120.0 + 2.0 * k
+			var amb := g.point_at(EDGE, s, g.lane_offset(EDGE, 0))
+			var me := g.point_at(EDGE, s + 10.0, g.lane_offset(EDGE, 0))
+			var way := g.direction(EDGE, s)
+			var player_way := g.direction(EDGE, s + 10.0)
+			d.yaw = atan2(-way.x, -way.y)
+			d.pos = Vector3(amb.x, g.height(EDGE, s), amb.y)
+			car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-player_way.x, -player_way.y)),
+					Vector3(me.x, g.height(EDGE, s + 10.0) + height, me.y))
+			life._rules(d, amb, me, [car.global_position, 28.8, false, 8.0], 0.25)
+		if height > 0.0:
+			_want(wallet.respect == 140, "F03a traffic above the tunnel must not count as blocking")
+	_want(wallet.respect == 137 and life.blocked == 1, "F03a blocking in Tunel Wisłostrady did not cost -3 once")
+	life.run.clear()
+	_free(bits)
+	await process_frame
+
+
+## A stopped player above Tunel Wisłostrady is never part of the ambulance encounter below.
+func _check_tunnel_encounter(flat_map: Node3D, flat_graph: LaneGraph) -> void:
+	const EDGE := 3
+	var map := flat_map
+	var g := flat_graph
+	if ResourceLoader.exists("res://map/index.res"):
+		map = (load("res://map/index.res") as PackedScene).instantiate()
+		map.data = map.index_data
+		map.hydrate_heights()
+		root.add_child(map)
+		g = LaneGraph.new(map.data["graph"], map)
+	var bits := _life(map, 140)
+	var life: RoadLife = bits[0]
+	var wallet: Fakes.Wallet = bits[3]
+	var car: Node3D = bits[2]
+	life.graph = g
+	var d := Traffic.Driver.new()
+	d.edge = EDGE
+	var me := g.point_at(EDGE, 130.0, g.lane_offset(EDGE, 0))
+	var player_way := g.direction(EDGE, 130.0)
+	var basis := Basis(Vector3.UP, atan2(-player_way.x, -player_way.y))
+	var lane_y := g.height(EDGE, 130.0)
+	# On the hydrated map the street lies over the tunnel; the quick tier's flat map has no terrain,
+	# so the player is put a storey above the tunnel road either way.
+	var terrain_y: float = maxf(map.terrain_height(me.x, me.y), lane_y + LaneGraph.ROAD_LEVEL_GAP + 3.0)
+	for above: bool in [true, false]:
+		wallet.respect = 140
+		car.global_transform = Transform3D(basis, Vector3(me.x, terrain_y if above else lane_y, me.y))
+		life.run = {"d": d, "fire": false, "block_t": 0.0, "warned": false, "was_in_way": false,
+				"blocked": false, "hit": false, "thanked": false, "lane0": -1}
+		for s: float in [120.0, 125.0, 130.0, 135.0]:
+			var amb := g.point_at(EDGE, s, g.lane_offset(EDGE, 0))
+			var way := g.direction(EDGE, s)
+			d.yaw = atan2(-way.x, -way.y)
+			d.pos = Vector3(amb.x, g.height(EDGE, s), amb.y)
+			life._rules(d, amb, me, [car.global_position, 0.0, false, 0.0], 0.25)
+		_want(bool(life.run["warned"]) != above and bool(life.run["was_in_way"]) != above
+				and (int(life.run["lane0"]) >= 0) != above, "F03b warning or lane recorded on the wrong level")
+		_want(bool(life.run["thanked"]) != above and wallet.respect == (140 if above else 140 + Rules.THANKS_GAIN),
+				"F03b reward for giving way on the wrong level")
+	life.run.clear()
+	_free(bits)
+	if map != flat_map:
+		map.queue_free()
 	await process_frame
 
 
