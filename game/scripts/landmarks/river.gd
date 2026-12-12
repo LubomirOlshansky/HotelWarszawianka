@@ -3232,6 +3232,10 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 	for q in _schodki_meet(_schodki_strip(f, length, length + 40.0), ring):
 		var c := _centre(q)
 		var g := minf(_ground_under(q), map.terrain_height(c.x, c.y))
+		# Down to the drawn ground under its edges too: a river floor beside it (`quay_water_*`, under the
+		# Patton steps' bottom tread) reaches under its edge by a sub-cell, and its face goes down into the water.
+		for p: Vector2 in q:
+			g = minf(g, map.sunk_floor(p.x, p.y, true))
 		_schodki_slab(q, minf(hb - 0.3, g - 0.05), hb, SCHODKI_QUAY.darkened(0.12), SCHODKI_QUAY)
 	# A band whose top is another band's walkway (the Patton quay steps' lower rows) has no coping or lamps.
 	if bool(sk.get("coping", true)):
@@ -4288,7 +4292,7 @@ func _find_bella_italia() -> void:
 	var hu: float = f[3]
 	var hv: float = f[4]
 	var zone: Array = [_largest(Geometry2D.offset_polygon(q, 0.6, Geometry2D.JOIN_MITER))]
-	# The quay (SUNKEN `bella_quay_top`: the sand deck and the planter strip, its wall to the lower quay).
+	# The quay (SUNKEN `bella_quay_top`: the sand deck and the planter strip, its wall into the river).
 	var top := _bella_quay_ring()
 	if top.size() >= 3:
 		zone.append(_largest(Geometry2D.offset_polygon(top, 0.6, Geometry2D.JOIN_MITER)))
@@ -4419,7 +4423,7 @@ func _build_bella_italia(site: Dictionary) -> void:
 	for st: Vector2 in bella_terrace(hu):
 		_bbc_cafe_set(st.x, st.y, _bella_ground(st.x, st.y))
 	# The quay (F, 2026-12-11: the deck hung down into the water): one flat top at the promenade's level, its
-	# concrete wall straight down to the lower quay, the planter strip north-west of the deck.
+	# concrete wall straight down into the river, the planter strip north-west of the deck.
 	_bella_quay()
 	# The sand deck: OSM's sand area on the quay's floor (map_builder draws it); a low timber edging round it
 	# on the promenade's side and its ends (the railing and the coping close the river side).
@@ -4471,9 +4475,9 @@ func _bella_quay_ring() -> PackedVector2Array:
 
 
 ## The quay's top as a slab (frame set by `_build_bella_italia`): its paving just under the floor's level
-## (the ground layers lie on it), the wall along the river down under the lower quay's floor with a pale
-## coping, the ends and the promenade's edge down to the ground beyond; then the planter strip. Off the
-## roof and tap grids: it is ground, not the restaurant.
+## (the ground layers lie on it), the wall along the river straight down under the water (SUNKEN
+## `quay_water_*`, the river's floor at its foot) with a pale coping, the ends and the promenade's edge down
+## to the ground beyond; then the planter strip. Off the roof and tap grids: it is ground, not the restaurant.
 func _bella_quay() -> void:
 	var ring := _bella_quay_ring()
 	if ring.size() < 3:
@@ -4497,7 +4501,7 @@ func _bella_quay() -> void:
 		var y0 := minf(_bella_beyond(a, o), _bella_beyond(b, o)) - 0.15
 		var river := la.y > 20.0 and lb.y > 20.0
 		if river:
-			# The wall to the lower quay, and the coping on its top, BELLA_COPING_W inboard.
+			# The wall into the river, and the coping on its top, BELLA_COPING_W inboard.
 			var cy := top + BELLA_COPING_UP
 			_wall(a, b, y0, cy, o, BELLA_QUAY_WALL)
 			var ai := a - o * BELLA_COPING_W
@@ -4517,7 +4521,7 @@ func _bella_local(p: Vector2) -> Vector2:
 	return Vector2((p - _o).dot(_a), (p - _o).dot(_b))
 
 
-## The ground just beyond a quay edge at p (outwards o): the lower quay's floor, the promenade, the steps.
+## The ground just beyond a quay edge at p (outwards o): the river's floor (`quay_water_*`), the promenade, the steps.
 func _bella_beyond(p: Vector2, o: Vector2) -> float:
 	var q := p + o * 0.6
 	return minf(map.terrain_height(q.x, q.y), map.sunk_floor(q.x, q.y))
@@ -4885,6 +4889,27 @@ func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
 			continue
 		var o := _out(ring, a, b)
 		var along := (b - a).normalized()
+		# The part of the edge beside the river (the bottom tread's north-west end past the Bella deck's
+		# corner, SUNKEN `quay_water_*`): no kerb or cap over the water, the tread's own slab closes that end
+		# down into it; the wall stops where the water starts, with no end face there (the deck's wall stands on it).
+		var wet_a := _pw_wet(a, o)
+		var wet_b := _pw_wet(b, o)
+		if wet_a and wet_b:
+			continue
+		if wet_a or wet_b:
+			var lo := 0.0
+			var hi := 1.0
+			for _i in 20:
+				var mid := (lo + hi) * 0.5
+				if _pw_wet(a.lerp(b, mid), o) == wet_a:
+					lo = mid
+				else:
+					hi = mid
+			var cut := a.lerp(b, (lo + hi) * 0.5)
+			if wet_a:
+				a = cut
+			else:
+				b = cut
 		var n := maxi(1, ceili(a.distance_to(b)))
 		for k in n:
 			var p0 := a.lerp(b, float(k) / n) - o * 0.05
@@ -4896,6 +4921,12 @@ func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
 			var y0 := minf(map.terrain_height(p0.x - o.x * 0.3, p0.y - o.y * 0.3), map.terrain_height(p1.x - o.x * 0.3, p1.y - o.y * 0.3)) - 0.15
 			var g0: float = map.terrain_height(q0.x, q0.y) - 0.1
 			var g1: float = map.terrain_height(q1.x, q1.y) - 0.1
+			# A cap corner on the deck's wall line, at the river's edge: its face stops at the cap (the deck's wall
+			# goes on down into the water there).
+			if map.in_quay_water(q0.x, q0.y):
+				g0 = t0
+			if map.in_quay_water(q1.x, q1.y):
+				g1 = t1
 			_quad(Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(p1.x, t1, p1.y),
 					Vector3(-o.x, 0.0, -o.y), PW_CONCRETE.darkened(0.06))
 			# Keep level kerbs open. At a drop the inner face must stop a car on the upper quay too.
@@ -4910,12 +4941,19 @@ func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
 			_quad(Vector3(q0.x, minf(g0, t0 - 0.05), q0.y), Vector3(q1.x, minf(g1, t1 - 0.05), q1.y), Vector3(q1.x, t1, q1.y),
 					Vector3(q0.x, t0, q0.y), Vector3(o.x, 0.0, o.y), PW_CONCRETE.darkened(0.06))
 			# The wall's two ends: the promenade's (top) and the quay's (the river sees it).
-			if k == 0 and not _pw_in_other(a - along * 0.2, ring, bands):
+			if k == 0 and not wet_a and not _pw_in_other(a - along * 0.2, ring, bands):
 				_quad(Vector3(q0.x, y0, q0.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y),
 						Vector3(-along.x, 0.0, -along.y), PW_CONCRETE.darkened(0.1))
-			if k == n - 1 and not _pw_in_other(b + along * 0.2, ring, bands):
+			if k == n - 1 and not wet_b and not _pw_in_other(b + along * 0.2, ring, bands):
 				_quad(Vector3(p1.x, y0, p1.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
 						Vector3(along.x, 0.0, along.y), PW_CONCRETE.darkened(0.1))
+
+
+## Whether a quay band's end edge at plan point p (outwards o) has the river beside it (SUNKEN `quay_water_*`
+## where its cheek's top is read, `_pw_cheek_top`).
+func _pw_wet(p: Vector2, o: Vector2) -> bool:
+	var q := p + o * 0.45
+	return map.in_quay_water(q.x, q.y)
 
 
 ## Whether plan point p lies in one of `bands` other than `own` (grown 0.1 m: a shared edge counts).

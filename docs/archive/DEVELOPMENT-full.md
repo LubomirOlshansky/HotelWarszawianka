@@ -5500,6 +5500,18 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
+`tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
+riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
+natural bank run and footway 6104 between, to the wall's foot along 247 m (`WALL`, the riverward edges of
+SUNKEN `pw_quay_low` and `bella_quay_top`): 244.5 m of `shore` run cut, one run along the wall marked `q`
+(map_builder.gd lays its collider, no granite edge; without it `_shore_under_decks` closed the open edge
+with a stone on the terrain's heights along the wall's line), two footway vertices dropped (6104's lower
+quay, 6102's stub to the gone barge), 6104 laid 1.2 m inside the tread, one scanned tree moved 0.6 m onto
+the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`water`, -23.13) replace
+the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
+behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
+
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
 the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
