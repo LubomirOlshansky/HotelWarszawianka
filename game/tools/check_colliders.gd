@@ -282,6 +282,11 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			var y: float = runtime.terrain_height(side.x, side.y) + 1.0
 			if not _landmark_hit(sector, seam, across, y):
 				problems.append("%s Patton: no collision at the Bella quay wall from %s" % [source, side])
+		# The Kładka's first boardwalk shares this sector. Its low bench must still stop a car.
+		var bench := Vector2(73.0, -1331.0)
+		var walk: float = runtime.ground_height(bench.x, bench.y)
+		if not _landmark_hit(sector, bench, Vector2(0.64, 0.77), walk + 0.35, "Solid_prop"):
+			problems.append("%s Kładka: no collision at the boardwalk bench" % source)
 	elif key == VARSO_SECTOR:
 		var post := Vector2(-1561.2, 683.6)
 		var bay := Vector2(-1562.4, 683.0)
@@ -303,9 +308,9 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s Resort: landmark blocks the open pergola bay" % source)
 
 
-## A two-metre horizontal sweep through `p`, against the sector's double-sided landmark triangles.
-func _landmark_hit(sector: Node3D, p: Vector2, d: Vector2, y: float) -> bool:
-	var body := sector.get_node_or_null("Solid_landmark")
+## A horizontal sweep through `p` against the chosen class's double-sided triangles.
+func _landmark_hit(sector: Node3D, p: Vector2, d: Vector2, y: float, path: NodePath = ^"Solid_landmark") -> bool:
+	var body := sector.get_node_or_null(path)
 	if body == null:
 		return false
 	var a := Vector3(p.x - d.x, y, p.y - d.y)

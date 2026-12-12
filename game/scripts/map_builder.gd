@@ -10688,6 +10688,9 @@ func trim_powisle_platforms(platforms: Array) -> void:
 			var flat: Array = []
 			for q: Vector2 in clipped[0]:
 				flat.append_array([q.x, q.y])
+			# The cut removes several vertices at one end. Keep the mapped stop for Trains
+			# before their loss shifts the vertex average west along the track.
+			replacement["train_stop"] = _centre_of(ring)
 			replacement["p"] = flat
 			platforms[i] = replacement
 			break
