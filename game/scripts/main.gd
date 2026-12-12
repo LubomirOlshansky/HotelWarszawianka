@@ -4500,6 +4500,8 @@ func _load_settings() -> void:
 	Lang.log_missing = "--lang-missing" in game_args()
 	if flags._flag_lang in Lang.CODES or flags._flag_lang == Lang.UK:
 		Lang.set_code(flags._flag_lang)  # uk: the flag-only Ukrainian (lang.gd), never saved
+		if Lang.code == Lang.UK:
+			preload("res://scripts/lang_uk.gd").install()
 	elif Boot.title == null:
 		Lang.set_code(Lang.resolve(settings.lang, Lang.launch_locale(game_args())))
 	# else: the boot scene's title is up; it read the same settings, and the player may have

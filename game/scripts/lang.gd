@@ -14,10 +14,11 @@ extends RefCounted
 ##   split     "POLSKI · ENGLISH" or "Polski\nEnglish" (older inline pairs) -> the shown half.
 ##   uk        Ukrainian (F 2026-12-12, the Ukrainian trailer of Bitok po 200): a small flag-only
 ##             language (`--lang=uk`, never saved, not on the title screen or in Settings). Its
-##             words are data/lang_uk.json, keyed by the English text (or the Polish one where a
-##             text has no English); a key with %d or %s matches a formatted text. A text with no
-##             Ukrainian falls back to English, so it reads as English with Ukrainian where it is
-##             written. `--lang-missing` prints each untranslated text once (to grow the table).
+##             words come from lang_uk.gd (`set_uk_table`, keyed by the English text, or the Polish
+##             one where a text has no English); a key with %d or %s matches a formatted text. A
+##             text with no Ukrainian falls back to English. The table's file is named in lang_uk.gd,
+##             not here: this script is a city input (the bake reaches it), the table is not.
+##             `--lang-missing` prints each untranslated text once (to grow the table).
 
 const PL := "pl"
 const EN := "en"
@@ -26,12 +27,10 @@ const CODES := [PL, EN]
 const NAMES := {"pl": "POLSKI", "en": "ENGLISH"}
 
 const UK := "uk"
-const UK_DATA := "res://data/lang_uk.json"
 
 static var code := PL
 ## --lang-missing: print every text Ukrainian has no words for, once.
 static var log_missing := false
-static var _uk_loaded := false
 static var _uk: Dictionary = {}      ## English (or Polish) text -> Ukrainian
 static var _uk_pats: Array = []      ## [RegEx, Ukrainian template] for keys with %d / %s
 static var _uk_seen: Dictionary = {} ## text -> shown (the pattern results and the misses)
@@ -82,8 +81,6 @@ static func pick(pl: String, en: String) -> String:
 static func uk(text: String) -> String:
 	if text == "":
 		return text
-	if not _uk_loaded:
-		_load_uk()
 	if _uk.has(text):
 		return _uk[text]
 	if _uk_seen.has(text):
@@ -107,14 +104,11 @@ static func uk(text: String) -> String:
 	return shown
 
 
-static func _load_uk() -> void:
-	_uk_loaded = true
-	var f := FileAccess.open(UK_DATA, FileAccess.READ)
-	if f == null:
-		return
-	var d: Variant = JSON.parse_string(f.get_as_text())
-	if not d is Dictionary:
-		return
+## The Ukrainian table (lang_uk.gd reads it): exact keys, and the %d/%s keys as patterns.
+static func set_uk_table(d: Dictionary) -> void:
+	_uk.clear()
+	_uk_pats.clear()
+	_uk_seen.clear()
 	for k: String in d:
 		if k.begins_with("_"):
 			continue
@@ -173,14 +167,9 @@ const TITLE_WORDS := {
 static func title(s: String) -> String:
 	if code == PL:
 		return s
-	if code == UK and _uk_has(s):
+	if code == UK and _uk.has(s):
 		return uk(s)
 	for k: String in TITLE_WORDS:
 		s = s.replace(k, TITLE_WORDS[k])
 	return uk(s) if code == UK else s
 
-
-static func _uk_has(s: String) -> bool:
-	if not _uk_loaded:
-		_load_uk()
-	return _uk.has(s)

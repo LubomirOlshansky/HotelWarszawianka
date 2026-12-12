@@ -22,6 +22,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const PoliceBalloon := preload("res://scripts/police/police_balloon.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LangUk := preload("res://scripts/lang_uk.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Title := preload("res://scripts/title.gd")
@@ -146,11 +147,11 @@ func _check_resolve() -> void:
 func _check_uk() -> void:
 	if Lang.UK in Lang.CODES or Lang.resolve(Lang.UK, "uk") == Lang.UK:
 		_fail("uk must stay flag-only: never a saved choice, never the phone's default")
-	var f := FileAccess.open(Lang.UK_DATA, FileAccess.READ)
-	var table: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
-	if not table is Dictionary:
-		_fail("%s must be a JSON object" % Lang.UK_DATA)
+	var table: Dictionary = LangUk.table()
+	if table.is_empty():
+		_fail("%s must be a JSON object" % LangUk.DATA)
 		return
+	LangUk.install()
 	for k: String in table:
 		var v := String(table[k])
 		if v.strip_edges() == "":
