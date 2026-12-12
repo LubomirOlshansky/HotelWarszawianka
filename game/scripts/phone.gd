@@ -13,6 +13,9 @@ extends RefCounted
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
+const EvTow := preload("res://scripts/ev_tow.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Feedback := preload("res://scripts/feedback.gd")
@@ -66,11 +69,17 @@ func _story_next(wallet: Variant) -> Dictionary:
 	if wallet == null or m.get("stories") == null or not ("intro" in wallet):
 		return {}
 	var nid := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if nid == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro):
+		# A suggestion only. Keep the opening's place in QUESTS and never lend a helicopter.
+		nid = EvTow.STORY_ID
+		if not Wallet.first_success(wallet) or StoryArc.is_done(nid, wallet.intro, wallet.jobs):
+			return {}
 	var c := StoryArc.chapter(nid)
 	var f10: Variant = m.get("first10")
 	if c.is_empty() or not bool(m.get("stories").playable(nid)) or (f10 != null and bool(f10.friends_wait())):
-		return {}  # only a chapter a tap can start now (Codex review of PR 5: Tajny klient, --meet=0, the guide's hold)
-	return {"id": nid, "title": c.get("title", ["", ""]), "friend": c.get("friend", ["", ""]),
+		return {}
+	var title: Array = Rules.words("next_tow") if nid == EvTow.STORY_ID else c["title"]
+	return {"id": nid, "title": title, "friend": c.get("friend", ["", ""]),
 			"n": StoryArc.number(nid), "of": StoryArc.ids().size()}
 
 
@@ -253,7 +262,7 @@ func _next(kind: String, id: String) -> void:
 	match kind:
 		"story":
 			var stories: Variant = m.get("stories")
-			ok = stories != null and not busy() and bool(stories.play(id))
+			ok = stories != null and not busy() and _story_next(m.get("wallet")).get("id") == id and bool(stories.play(id))
 		"garage":
 			var garage: Variant = m.get("garage")
 			var e: Dictionary = garage.quest_entry() if garage != null else {}

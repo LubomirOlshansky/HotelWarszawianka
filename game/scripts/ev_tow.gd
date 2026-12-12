@@ -147,6 +147,11 @@ var auto := true
 
 var stage := Stage.NONE
 var call_in := 0.0
+## During the opening HELI is hidden until the first success. No loan for this tow.
+var heli_available: Callable
+## The road graph is fixed. Only an explicit call reserves this pickup out of order.
+var _story_spot := {}
+var _chapter_call := false
 var strand_in := 0.0
 ## The car on the job: {at: Vector3, yaw, e, lane, s, driver, street, stranger: bool}; {} none.
 var job := {}
@@ -223,6 +228,7 @@ func setup(world: Node3D, seed_value := -1) -> void:
 	_totem = _node(world, charger_mesh())
 	if graph != null:
 		chargers = find_chargers(graph, map)
+		_story_spot = story_spot(graph)
 	var names := PackedStringArray()
 	for c in chargers:
 		names.append("%s %d,%d" % [c["id"], roundi(c["at"].x), roundi(c["at"].z)])
@@ -536,9 +542,26 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 	return best
 
 
-## Bartek's call is the story's chapter 2 now (his chapter not played yet and next in order).
+## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
+func story_ready() -> bool:
+	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
+			and (not heli_available.is_valid() or bool(heli_available.call()))
+
+
+func story_ring() -> bool:
+	if not idle() or not story_ready():
+		return false
+	_chapter_call = true
+	return super.ring()
+
+
+func ring_again(story: String) -> bool:
+	return story_ring() if story == STORY_ID else ring()
+
+
+## An explicit chapter or the next chapter in order.
 func _story_run() -> bool:
-	return wallet != null and "intro" in wallet and story_next(wallet.intro, wallet.jobs)
+	return _chapter_call or (wallet != null and "intro" in wallet and story_next(wallet.intro, wallet.jobs))
 
 
 ## The pay for a carry: [złoty, respect, bonus], a stranger's tip or Bartek's, quick or not.
@@ -650,7 +673,9 @@ func stop_spot() -> Vector3:
 
 ## The phone rings (--ev-call too): the first card, ANSWER / DECLINE. False with no chargers.
 func ring() -> bool:
-	if chargers.is_empty() or graph == null:
+	if _story_run():
+		return story_ring()
+	if chargers.is_empty() or graph == null or (heli_available.is_valid() and not heli_available.call()):
 		return false
 	return super.ring()
 
@@ -665,12 +690,11 @@ func _offer_card() -> Dictionary:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	var from := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
 	var story := _story_run()
-	var spot := story_spot(graph) if story else {}
+	if story and not story_ready():
+		return {}
+	var spot := _story_spot if story else pick_car_spot(graph, from, CAR_FROM, CAR_TO, _rng)
 	var bay := charger_index(chargers, STORY_CHARGER) if story else -1
-	if spot.is_empty() or bay < 0:
-		story = false
-		spot = pick_car_spot(graph, from, CAR_FROM, CAR_TO, _rng)
-	if spot.is_empty():
+	if not story and spot.is_empty():
 		spot = pick_car_spot(graph, from, 150.0, CAR_TO * 1.6, _rng)
 	if spot.is_empty():
 		return {}
@@ -704,11 +728,13 @@ func _refused(timed_out: bool) -> void:
 		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
 
 
-## A stranger's car is a tip, not Bartek's questline (Astra #32): no questline, so the kit's `start`
-## writes no run mark (`qrun_tesla`, no "Dokończymy?" or resume after a close mid-tow) and its end never
-## closes the chapter. `job` is the stranger's before `start` (`_stranger_hook`).
+## Only the authored route can mark or finish the chapter. A stranger's tow and Bartek's
+## ordinary calls stay ordinary even when a chapter is unfinished.
 func _invite() -> Array:
-	return [] if bool(job.get("stranger", false)) else super()
+	# At idle the director still needs the chapter id for priority and completed-call suppression.
+	if phase == Phase.IDLE:
+		return super()
+	return super() if _chapter_call and not bool(job.get("stranger", false)) else []
 
 
 ## The run begins: LECĘ! (--ev-tow too), his car on the road, the helicopter up, the pickup ring
@@ -957,9 +983,11 @@ func _set_down() -> void:
 		job["next"] = nid
 		var buttons := PackedStringArray(["OK"])
 		if nid != "":
-			var nl := handoff_line(nid)
+			var offer := handoff_offer(nid)
+			job["next"] = offer["id"]
+			var nl: Array = offer["line"]
 			body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
-			buttons = handoff_buttons(nid)
+			buttons = offer["buttons"]
 		show_card([title, "CHARGED: 3 %"], body, buttons, HANDOFF_LIFE if nid != "" else 0.0)
 	else:
 		show_card([title, "CHARGED: 3 %"], ["%s płaci %d zł%s i +%d szacunku. „40 minut i jestem jak nowy. Kawa i rogal na mnie. A szwagrowi z Pasatini ani słowa!”" % [CALLER, p[0], bonus_pl, p[1]],
@@ -1004,6 +1032,7 @@ func drop(by_player: bool) -> void:
 ## a tow the car, the rope and the charger's totem go and the rescue calls come back; after a
 ## call or an offer nobody took, only the next call's time is drawn.
 func _ended() -> void:
+	_chapter_call = false
 	var was_stranger := bool(job.get("stranger", false))
 	stage = Stage.NONE
 	if not _towing:

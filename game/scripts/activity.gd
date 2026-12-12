@@ -169,6 +169,8 @@ var story_cut: Callable
 ## (id, now: bool): the handoff card's answer: GRAJ starts that chapter at once (now), PÓŹNIEJ has its
 ## friend phone later (story_quests.gd `add` sets its `play`). Unset: no handoff.
 var handoff_to: Callable
+## (id, closing activity) -> bool, before putting PLAY on a result.
+var handoff_ready: Callable
 ## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
 var handoff_sync := false
 ## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
@@ -677,6 +679,17 @@ func handoff_id() -> String:
 	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
 
 
+## Keep the next chapter visible when it cannot start. OK only closes this result.
+func handoff_offer(nid: String) -> Dictionary:
+	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
+		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+	return {"id": nid, "line": handoff_line(nid), "buttons": handoff_buttons(nid)}
+
+
+static func handoff_unavailable(nid: String) -> Array:
+	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.chapter(nid)["title"]])
+
+
 ## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
 static func handoff_line(nid: String) -> Array:
 	var c := QuestBook.StoryArc.chapter(nid)
@@ -695,7 +708,11 @@ static func handoff_buttons(nid: String) -> PackedStringArray:
 
 ## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
 func hand_off(nid: String, now: bool) -> void:
+	if phase != Phase.RUN:
+		return
 	finish("done")
+	if nid == "":
+		return
 	_log("handoff: %s %s" % [nid, "now" if now else "later"])
 	if handoff_sync:
 		handoff_to.call(nid, now)

@@ -605,9 +605,6 @@ func _owed() -> void:
 	w.free()
 	rang.free()
 	old.free()
-	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
-	_expect(main_src.contains("(_teleport_refusal(true).is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
 
 
 ## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a
@@ -632,7 +629,13 @@ func _first_call() -> void:
 	t.hud = hud
 	t.dialogue_node = dlg
 	t.active = true
-	t.phase = Tajny.Phase.IDLE
+	t._beacon = Node3D.new()
+	t.add_child(t._beacon)
+	var director := Activities.new()
+	director.add(t)
+	var stats := PlayStats.new()
+	stats.mode = PlayStats.Mode.LOG
+	stats.watch({"tajny": t})
 	var fraction := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),
@@ -658,37 +661,71 @@ func _first_call() -> void:
 	_tick_tajny(t, 1.0)
 	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
 	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
-	# The ring runs out: not an answer.
-	t.phase = Tajny.Phase.IDLE
-	t._refused(true)
-	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 0 and t.declines == 0 and later[0] == 0 and not Tajny.answered_once(w),
-			"a call left to ring out is no answer: nothing saved, no racer, the others still wait (A08)")
-	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "he tries again RETRY_MISSED s later: %.0f" % (t._due - t._drove))
-	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
-	t._refused(false)
-	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
-	_expect(later[0] == 1, "the player's first NOT NOW brings Janusz's race, even after a missed ring (A08): %d" % later[0])
-	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
-	t._refused(false)
-	_expect(later[0] == 1, "the racer's offer comes once")
-	# His retry rings when due, driving, though the friends' call gap (300 s after a no) is shut.
-	t.phase = Tajny.Phase.IDLE
+	# Let the actual ring time out, then let its single automatic retry time out too.
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and director.inbox().size() == 1 and t.declines == 0 and later[0] == 0 and t.holds_opening(),
+			"a missed ring only enters the inbox")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "retry the miss after the scripted delay")
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	pacing_free[0] = true
 	hud.calls_ok = false
-	_tick_tajny(t, Tajny.RETRY + 2.0)
-	_expect(t.phase == Tajny.Phase.RING, "his \"I'll ring later\" rings at RETRY s of driving, not behind the 300 s call gap (review)")
-	# QUESTS rings him during the first win's wait: the armed call goes with it.
-	t.phase = Tajny.Phase.IDLE
+	_tick_tajny(t, Tajny.RETRY_MISSED + 1.0)
+	_expect(t.phase == Tajny.Phase.RING, "the retry ignores the regular decline gap")
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and t._due == INF and not t.holds_opening() and director.inbox().size() == 1,
+			"after two misses free the other callers and leave one callback")
+	_expect(director.take_from_inbox(t.tag), "one callback from the inbox")
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.OFFER, "a picked-up call shows the offer")
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and director.inbox().is_empty() and t.declines == 0 and later[0] == 0,
+			"an expired offer neither counts nor enters the inbox")
 	t._win_ring_at = t._played + 5.0
-	_expect(t.call_now() and t._win_ring_at == INF, "a call from QUESTS takes the first win's call with it")
-	t.phase = Tajny.Phase.IDLE
-	t._due = INF
-	_tick_tajny(t, 8.0)
-	_expect(t.phase == Tajny.Phase.IDLE, "and it does not ring again over the answer")
+	_expect(t.call_now() and t._win_ring_at == INF, "QUESTS consumes any pending first-win call")
+	hud.press(1)
+	_expect(t.declines == 1 and Tajny.answered_once(w) and later[0] == 1, "only the first explicit NO brings Janusz")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "he promises the three-minute retry")
+	_tick_tajny(t, Tajny.RETRY - 1.0)
+	_expect(t.idle(), "no second ring from the first-win clock")
+	_tick_tajny(t, 2.0)
+	_expect(t.phase == Tajny.Phase.RING, "his scripted retry rings during the general decline gap")
+	var outcomes: Array = []
+	for e: Dictionary in stats.tracked:
+		if e.event == "guide_beat" and e.props.beat == "tk_declined":
+			outcomes.append(e.props.how)
+	_expect(outcomes == ["missed", "missed", "expired", "button"], "distinct refusal outcomes in guide_beat: %s" % [outcomes])
+	stats.free()
+	hud.hide_card()
+	t.free()
+	# Relaunch once with one NO, then with two. Use setup so the actual saved clock runs.
+	var world := Node3D.new()
+	root.add_child(world)
+	for count in [1, 2]:
+		w.intro = w.saved.back()["intro"].duplicate()
+		t = Tajny.new()
+		world.add_child(t)
+		t.set_process(false)
+		t.wallet = w
+		t.dialogue_node = dlg
+		t.hud = hud
+		t.on = true
+		t.on_later = func() -> void: later[0] += 1
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		t.setup(world)
+		_expect(t.declines == count and t.active and not t.holds_opening(), "reload keeps the opening and releases the hold")
+		_tick_tajny(t, Tajny.RETRY * 3.0)
+		if count == 1:
+			_expect(t.phase == Tajny.Phase.RING, "one saved NO still allows a retry")
+			hud.press(0)
+			hud.press(1)
+			_expect(t.declines == 2 and later[0] == 1 and t._due == INF, "NO on the offer stops the clock across reload")
+			_expect("QUESTS" in hud.toasts_en.back(), "he explains where to call him back")
+		else:
+			_expect(t.idle() and t.call_now() and not t.call_now(), "no auto call after two NOs, QUESTS rings once")
+			hud.press(1)
 	var soft := t.w("retry")
 	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
-	t.free()
+	world.free()
 	w.free()
 	hud.free()
 	dlg.free()

@@ -215,13 +215,15 @@ func may_start(a: Activity) -> bool:
 
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
-func start_blocker(a: Activity) -> String:
-	var blocker := slot_blocker(a)
+## A chapter preview ignores only the activity whose result is closing. A chapter the player
+## chose uses the player gate even for the tow (its automatic clock also waits for quiet).
+func start_blocker(a: Activity, closing: Activity = null, chapter := false) -> String:
+	var blocker := slot_blocker(closing if chapter else a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
-		var reason := str(player_world_block.call())
-		if reason != "" or not _own_world.has(a):
+		var reason := str(player_world_block.call(closing) if closing != null else player_world_block.call())
+		if chapter or reason != "" or not _own_world.has(a):
 			return reason
 	var world: Callable = _own_world.get(a, world_free)
 	return "" if world.call() else "world gate"
@@ -229,11 +231,8 @@ func start_blocker(a: Activity) -> String:
 
 ## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
 func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
-	var on := current()
-	if on != null and on != a:
-		return on
 	for o in list:
-		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
+		if o != a and (o.busy() or o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 

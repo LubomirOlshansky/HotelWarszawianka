@@ -93,6 +93,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
+	_retry_race()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
@@ -1005,7 +1006,8 @@ func _words() -> void:
 			_expect(str(x).length() <= 110, "a card's body at most 110 characters: %s (%d)" % [x, str(x).length()])
 	# The choice card (F's playtest 2026-11-16): every key is in dialogue.json (a missing one reads as its own name),
 	# the numbers in the words are the game's (ladder stake and gain, Łuber's base fare, the route's km).
-	for k: String in ["choice_title", "choice_body", "choice_race", "choice_ride", "choice_fly", "next_rival", "next_waits", "tick_race"]:
+	for k: String in ["choice_title", "choice_body", "choice_race", "choice_ride", "choice_fly", "next_rival", "next_waits", "tick_race",
+			"choice_stopped", "route_title", "route_body", "route_button", "retry_body", "retry_button", "retry_exit"]:
 		var w: Array = FirstSteps.words(k)
 		_expect(w.size() == 2 and str(w[0]) != k and str(w[1]) != k and str(w[0]) != str(w[1]), "dialogue.json first_steps has %s in both languages: %s" % [k, w])
 	var cw := First10.choice_words(0.8)
@@ -1296,7 +1298,7 @@ func _first_win_v2() -> void:
 	var riv := Rivals.new()
 	g.rivals = riv
 	var tk := ToyTajny.new()
-	g.link_tajny(tk, func() -> Node: return null)
+	g.link_tajny(tk)
 	w.intro[First10.FIRST_WIN_KEY] = "paid"
 	_win_clock(g, 20.0)
 	_expect(riv.guide_hold, "after the first win, while Kebabulo is not answered: no rival's RACE prompt (B20-8)")
@@ -1309,8 +1311,88 @@ func _first_win_v2() -> void:
 	_summary.append("first win v2")
 
 
+## After a failed lane search the saved choice beat cannot consume the player's answer.
+func _retry_race() -> void:
+	var r := _win_rig()
+	var g: First10 = r.g
+	var hud: ToyHud = r.hud
+	var w: Wallet = r.w
+	w.intro[First10.FIRST_WIN_KEY] = 1
+	var riv := ToyRivals.new()
+	g.rivals = riv
+	var outcomes: Array[String] = []
+	var record := func(id: String, how: String, _t: float) -> void:
+		if id == "janusz":
+			outcomes.append(how)
+	g.beat.connect(record)
+	var tk := ToyTajny.new()
+	tk.declines = 1
+	tk.held = false
+	g.link_tajny(tk)  # reloaded between NO and the first offer
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect("ROUTE" in hud.button_words[0] and "ring" in hud.body_en, "with no staged rival offer a route")
+	hud.press(0)
+	_expect(hud.card_is(g) and hud.buttons == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
+			"no lane: retry and exit stay visible")
+	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
+			"no lane: save only the retry")
+	var pending := w.intro.duplicate()
+	_win_free(r)
+	tk.free()
+	for take in [true, false]:
+		w = _fresh()
+		w.intro = pending.duplicate()
+		hud = ToyHud.new()
+		g = First10.new()
+		g.wallet = w
+		g.hud = hud
+		g.rivals = riv
+		g.beat.connect(record)
+		g.setup(false)
+		g.begin()
+		_win_clock(g, First10.LATER_DELAY + 0.5)
+		_expect(hud.card_is(g) and hud.buttons == 2, "reload restores the retry after a saved choice beat")
+		if take:
+			riv.spot = Vector2(55, 48)
+			hud.press(0)
+			_expect(w.intro.get("choice_pick") == 1 and g.hint_at == Vector3(55, 0, 48) and outcomes.back() == "routed",
+					"success sets the arrow to the actual ring without claiming a start")
+			riv.called_out = -1
+			riv.started = true
+			g.tick()
+			g.tick()
+			_expect(outcomes == ["failed", "routed", "reached"] and not g.hint_shown(), "entering the ring is counted once")
+			riv.started = false
+		else:
+			hud.press(1)
+			_expect(w.intro.get("choice_pick") == 4 and outcomes.back() == "exit", "exit commits just drive")
+		g.tick()
+		_expect(w.intro.get("janusz_retry", 0) == 0 and not riv.guide_hold and not hud.cards_up(), "both answers release the slot")
+		g.free()
+		hud.free()
+		w.free()
+	r = _win_rig()
+	g = r.g
+	g.rivals = riv
+	riv.stage = true
+	g.beat.connect(record)
+	g.later_choice()
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect("START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
+	r.hud.press(0)
+	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
+	_win_free(r)
+	riv.free()
+
+
 ## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
 class ToyRivals extends Node:
+	var stage := false
+	var waiting := false
+	var started := false
+	var spot := Vector2.INF
+	var rival := 0
+	var called_out := -1
 	var guide_hold := false
 	var first_result := ""
 	var state := 0
@@ -1319,26 +1401,36 @@ class ToyRivals extends Node:
 	func raced() -> bool:
 		return false
 	func first_waiting() -> bool:
-		return false
+		return waiting
 	func first_stopped() -> bool:
-		return false
+		return waiting
+	func first_start() -> bool:
+		waiting = false
+		started = true
+		return true
+	func racing() -> bool:
+		return started
 	func call_first(_name := "", _prompt := true) -> bool:
-		return false
+		waiting = stage
+		return waiting
 	func first_route_m() -> float:
-		return -1.0
+		return 800.0 if waiting else -1.0
 	func first_decline() -> void:
-		pass
-	func call_out(_i: int) -> Vector2:
-		return Vector2.INF
+		waiting = false
+	func call_out(i: int) -> Vector2:
+		called_out = i if spot != Vector2.INF else -1
+		return spot
 	func index_of(_name: String) -> int:
 		return 0
 
 
 ## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).
 class ToyTajny extends Node:
+	var active := true
+	var saved := 0
+	var declines := 0
 	var held := true
 	var open_quests: Callable
-	var play_next: Callable
 	var wait_first: Callable
 	var on_later: Callable
 	func holds_opening() -> bool:
