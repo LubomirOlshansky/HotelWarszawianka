@@ -97,8 +97,9 @@ class Img:
         return sum(t) / len(t)
 
 
-def find_top(img):
-    """The code's top border row: a row of black across the whole width under a white one."""
+def find_tops(img):
+    """Every candidate for the code's top border row: a row of black across the whole width under a
+    white one. An earlier border (a letterbox edge) must not hide the stamp below it (2026-12-12)."""
     cell = img.w / CELLS
     xs = [(i + 0.5) * cell for i in range(CELLS)]
     ys = list(range(0, int(img.h * 0.4))) + list(range(int(img.h * 0.6), img.h))
@@ -110,14 +111,18 @@ def find_top(img):
             continue
         above = [img.lum(x, y - 1) for x in xs]
         if sum(v > 150 for v in above) >= CELLS * 0.9:
-            return y + 1  # the first row that is black under a white one
-    return None
+            yield y + 1  # a row that is black under a white one
 
 
 def read(img):
-    top = find_top(img)
-    if top is None:
-        return None
+    for top in find_tops(img):
+        found = read_at(img, top)
+        if found is not None:
+            return found
+    return None
+
+
+def read_at(img, top):
     cell = img.w / CELLS
     bits = []
     for r in range(ROWS):
@@ -147,7 +152,9 @@ def render_size(ratio):
 def flags(s):
     out = ["--cam=%.2f,%.2f,%.2f" % (s["x"], s["y"], s["z"]), "--yaw=%.2f" % s["yaw"],
            "--pitch=%.2f" % -s["tilt"], "--size=%.2f" % s["frame_m"]]
-    if s["hour"] is not None and s["game_clock"]:
+    if s["hour"] is not None:
+        # A fixed look (--time=night) has an hour too; the game clock set to it lights the same
+        # (time_of_day.gd set_mode), so the render must not fall back to Day (2026-12-12).
         mins = int(round(s["hour"] * 60))
         out += ["--game-clock", "--clock=%02d:%02d" % (mins // 60 % 24, mins % 60)]
         if s["date"]:

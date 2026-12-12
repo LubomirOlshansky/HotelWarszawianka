@@ -172,6 +172,22 @@ func _frame_and_stamp(p: PromoMode) -> void:
 	blank.save_png(dir.path_join("blank.png"))
 	var o3 := _run_tool(tool_py, dir.path_join("blank.png"))
 	_expect(o3.size() == 2 and o3[0] == 1, "a screenshot with no stamp did not exit 1: %s" % str(o3))
+	# 2026-12-12 (Codex review): a letterbox edge above the stamp must not hide it, and a fixed
+	# look (game_clock off, e.g. --time=night) still renders at its hour, not as Day.
+	var fixed := PromoStamp.pack({"x": 1.0, "y": 2.0, "z": 3.0, "yaw": 10.0, "tilt": 20.0, "frame": 50.0, "screen": 90.0,
+			"ratio": 9.0 / 16.0, "hour": 22.5, "date": 20261212, "weather": 0, "game_clock": false})
+	var decoy := shot.duplicate() as Image
+	decoy.fill_rect(Rect2i(0, 80, 1320, 10), Color.WHITE)
+	decoy.fill_rect(Rect2i(0, 90, 1320, 10), Color.BLACK)
+	var fcode := PromoStamp.image(fixed, 1320)
+	decoy.blit_rect(fcode, Rect2i(Vector2i.ZERO, fcode.get_size()), Vector2i(0, 2868 - 260 + (260 - fcode.get_height()) / 2))
+	decoy.save_png(dir.path_join("decoy.png"))
+	var o4 := _run_tool(tool_py, dir.path_join("decoy.png"))
+	_expect(o4.size() == 2 and o4[0] == 0, "a border above the stamp hid it: %s" % str(o4))
+	if o4.size() == 2 and o4[0] == 0:
+		var s4: Variant = JSON.parse_string(o4[1])
+		_expect(s4 is Dictionary and "--clock=22:30" in str(s4["flags"]) and "--game-clock" in str(s4["flags"]),
+				"a fixed-look shot lost its hour (rendered as Day): %s" % o4[1])
 	# The packed bytes: the check and the filler.
 	_expect(bytes.size() == PromoStamp.BYTES and bytes[PromoStamp.PACKED + 4] == 0xA5, "the stamp's bytes are not the layout's")
 
