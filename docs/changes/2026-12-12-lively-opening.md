@@ -8,6 +8,8 @@
 - found: city_life `_shown_bits()` reads `_arm_on` before the tick updates it, so the armchair man's visibility lags one 0.5 s tick across 20:00 (S4).
 - found: the S2a route sample at 11:00 lost two provoked walker dives on Marszałkowska after this change (people in view rose on every route); the city-life and pedestrian seeds are fixed per run, so one extra spawn reshuffles the sample. Vary owner seeds before reading small encounter deltas.
 
+- found: `time_of_day.look_hour(DAY)` without the game clock now reads the fixed Day look's Friday 14:00 from `look_clock` (was a stale 11:00). Only `check_game_time` calls that branch: `start_clock` sets `game_clock` before it calls `look_hour`, and fixed-look shots go through `set_mode`'s non-clock path, which never reads it, so Day-look shot baselines and dev runs keep Friday 14:00 and no shot set depended on 11:00.
+
 ## Roadmap
 
 - ticked: "S3: a lively 11:00 opening"
