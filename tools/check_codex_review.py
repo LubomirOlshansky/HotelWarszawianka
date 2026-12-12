@@ -1,4 +1,4 @@
-#!/usr/bin/env python3 -I
+#!/usr/bin/env python3
 """Verify step `codexreview`: the daily review runner cannot move its checkpoint wrongly.
 
 Usage: python3 -I tools/check_codex_review.py
