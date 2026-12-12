@@ -363,7 +363,12 @@ func _e1_gate() -> void:
 	var where := {"at": Vector3(0, 0, 0), "kmh": 0.0}
 	var ev := _event(where)
 	var def := ev.story_def()
-	_expect(not StoryQuests.shown(def) and QuestBook.story_facts([def], [22.0, 5], {}).is_empty(), "E1: before a night meet the questline is not in QUESTS")
+	# First 10 minutes plan row 7 (2026-12-10): before a night meet it is a locked RACES row only (how to open it), no FRIENDS row.
+	var locked := QuestBook.story_facts([def], [22.0, 5], {})
+	var tabs := QuestBook.tabs({"stories": locked})
+	_expect(not StoryQuests.shown(def) and locked.size() == 1 and bool(locked[0].get("locked", false))
+			and QuestBook.find(tabs, "story_" + str(def["id"]))[0] == "" and QuestBook.find(tabs, "race_" + str(def["id"]))[0] == "rivals",
+			"E1: before a night meet the questline is only a locked RACES row in QUESTS")
 	for k in 3600 * 2:
 		ev._idle_tick(0.5)
 	_expect(ev.phase == Activity.Phase.IDLE, "E1: Darek rang before the first night meet")
@@ -393,7 +398,8 @@ func _e2_drive() -> void:
 	ev.ring()
 	ev.card_pressed(0)  # the call: answered
 	var hud := ev.hud as Fakes.Hud
-	_expect(ev.phase == Activity.Phase.OFFER and "WCHODZĘ" in str(hud.button_words), "E2: the offer's buttons are %s (want WCHODZĘ / NIE DZIŚ)" % hud.button_words)
+	_expect(ev.phase == Activity.Phase.OFFER and hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS),
+			"E2: the offer's buttons are %s (want the one answer, BIORĘ / NIE TERAZ)" % hud.button_words)
 	ev.card_pressed(0)  # WCHODZĘ
 	var tp := ev.target_position()
 	_expect(ev.phase == Activity.Phase.RUN and Vector2(tp.x, tp.z).distance_to(ev.gate) < 0.01, "E2: WCHODZĘ sets the gate's target (%s)" % tp)

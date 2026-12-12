@@ -44,8 +44,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
-## drive_controls.gd's schemes (POINT, CLASSIC, FIXED).
-const CLASSIC := 1
+const DriveControls := preload("res://scripts/drive_controls.gd")
+const CLASSIC := DriveControls.CLASSIC
 
 ## Loop 2e: the HUD's type scale, in points. Body text is 13 pt or more, labels 11 pt.
 const T_BANNER := UiKit.T_BANNER
@@ -248,10 +248,11 @@ var _vehicle_button: Button
 ## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
 ## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
 var _phone_button: Button
+## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
+var phone_badge := 0
 var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
-var _zoom_in_down_ms := -1
 var _radio_button: Button
 ## Beta radio (2026-11-02): DALEJ · NEXT under RADIO while the station has more than one song
 ## (the hold on RADIO and Shift+R stay); set_radio_skip shows it.
@@ -409,19 +410,6 @@ var _taps := {}
 ## The status panel's picture row: a kebab's steam or the słoiki run's jars.
 var _status_icons: Control
 var _icons := {}
-## How long the "+" zoom chip has been held down (s; 0 when not): the shisha night's hidden start.
-## The + / = key down or up (main.gd): held like the on-screen "+".
-func zoom_in_key(down: bool) -> void:
-	if down and _zoom_in_down_ms < 0:
-		_zoom_in_down_ms = Time.get_ticks_msec()
-	elif not down:
-		_zoom_in_down_ms = -1
-
-
-func zoom_in_held_s() -> float:
-	return 0.0 if _zoom_in_down_ms < 0 else float(Time.get_ticks_msec() - _zoom_in_down_ms) / 1000.0
-
-
 ## The map marker registry (map_markers.gd, TD-13): the street jobs' places and the round-up's
 ## pins (JOB), the notebook's "?" marks (PLACE), the garage (SERVICE) and the final's start (MAIN,
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
@@ -532,11 +520,6 @@ const POLICE_BLUE := Color("#1f4fd8")
 const SCENE_AMBER := UiKit.HEAT
 const LENS_BLUE := Color("#3d7bff")
 const LENS_RED := UiKit.ALERT
-## Road life: the ambulance's edge mark (models.gd AMBULANCE_YELLOW and its red).
-const AMB_YELLOW := UiKit.AMBULANCE
-const AMB_RED := UiKit.AMBULANCE_CROSS
-## Road life stage 3: the fire engine's edge mark (models.gd FIRE_RED, a white flame).
-const FIRE_RED := UiKit.FIRE_ENGINE
 var _police_pill: PanelContainer
 var _police_pl: Label
 var _police_en: Label
@@ -583,6 +566,9 @@ var away := false
 ## and goes at the first touch, click or key. `input_ms`: when the last touch, click or key came
 ## (Time.get_ticks_msec; 0: none yet).
 var input_ms := 0
+## Armed at the handoff to the driver. The guide's input_ms also counts menus and skip taps.
+signal first_drive_input
+var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
 ## First hour step 6: the spotlight (`spotlight`): what it points at ("minimap", "heli", "climb",
@@ -754,8 +740,6 @@ func _ready() -> void:
 	_zoom_in_button = _chip(self, "+", "", Color(0, 0, 0, 0))
 	_zoom_in_button.name = "zoom_in"
 	_zoom_in_button.pressed.connect(func(): zoom_pressed.emit(-1))
-	_zoom_in_button.button_down.connect(func(): _zoom_in_down_ms = Time.get_ticks_msec())
-	_zoom_in_button.button_up.connect(func(): _zoom_in_down_ms = -1)
 	for zb: Button in [_zoom_out_button, _zoom_in_button]:
 		_set_chip(zb, zb.get_child(0).get_child(0).text, "", 44.0)
 
@@ -1201,7 +1185,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _col_y), DOWN],
 				[beside, DOWN], [top, DOWN], [bottom, UP], [beside_low, UP]]
 	if c == _ticker:
-		return [[Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
+		# F 2026-12-10: the caption jumped between the bottom left, the middle and the top as other
+		# panels took its room. One fixed slot, the right-hand column under the top row (it flows
+		# down under what stands there, never sideways); the old spots stay as fallbacks.
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
 	return []
 
 
@@ -1750,6 +1737,21 @@ func ticker(text: String, colour: Color, subtitle := "") -> void:
 	_ticker_line(text, colour, subtitle, Messages.RADIO)
 
 
+## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
+## a friend). F's screenshot at 89 km/h (10 Dec): the radio ticker, the race prompt and the police
+## panel all covered the road at once. While this is true (or the car is fast) the host waits
+## (dialogue.host_context, main.gd) and a radio caption that still comes is dropped.
+func text_busy() -> bool:
+	var panel: bool = speech != null and speech.has_method("panel_busy") and bool(speech.call("panel_busy"))
+	return bool(_wants.get(_challenge, false)) or panel
+
+
+## The host's due line waits: a text block is up, or the car is fast (Chatter.MUTE_KMH), as with the
+## city's own chatter.
+func host_wait() -> bool:
+	return text_busy() or _kmh > Chatter.MUTE_KMH
+
+
 ## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
 ## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
 func ticker_city(text: String, colour: Color) -> void:
@@ -1762,6 +1764,8 @@ func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) 
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
+	if not own and text_busy():
+		return
 	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
@@ -2156,6 +2160,16 @@ func hide_card() -> void:
 	_set_card_x(-1)
 
 
+## A key's press of the showing card's button `index` (M / K, the pad's A / X): the same path as a
+## tap, so a call answered by key counts as answered (messages.gd `call_closed`), not as a hidden
+## card's no (Codex review 2026-12-10). False with no card up.
+func press_card(index: int) -> bool:
+	if not card_showing():
+		return false
+	_press_card(index)
+	return true
+
+
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
 ## `index` (to the card's owner, as a tap on that button would). Call it right after `show_card`
 ## or `show_side_card` (and `own_card`); the next card shown, or `hide_card`, takes it away. The
@@ -2433,7 +2447,7 @@ func _set_call_width(w := 0.0) -> void:
 
 
 ## An incoming call in the phone view, in the right-hand column beside the car like the side
-## card: `who` the caller's name ("Ivan", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
+## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
 ## `about` what they are to you. The
 ## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
 ## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
@@ -3280,9 +3294,21 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 	var white := Color(1, 1, 1, colour.a)
 	match shape:
 		MapIcons.POI_KEBAB:
-			_tri_fan(at, half + o, 0.0, TAU, Color(OUTLINE, colour.a))
-			_tri_fan(at, half, 0.0, TAU, colour)
-			_tri(at + Vector2(0, -half * 0.62), at + Vector2(half * 0.46, half * 0.56), at + Vector2(-half * 0.46, half * 0.56), white, white, white)
+			# F 2026-12-10: a döner on its spit, so the stand reads as a kebab: the white meat cone
+			# (wide on top), two slice lines across it in the disc's colour, the spit above and below.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-h * 0.07, -h * 0.82), Vector2(h * 0.14, h * 1.62)), white)
+			var c0 := at + Vector2(-h * 0.5, -h * 0.5)
+			var c1 := at + Vector2(h * 0.5, -h * 0.5)
+			var c2 := at + Vector2(h * 0.2, h * 0.5)
+			var c3 := at + Vector2(-h * 0.2, h * 0.5)
+			_tri(c0, c1, c2, white, white, white)
+			_tri(c0, c2, c3, white, white, white)
+			if half >= 2.5 * pt:
+				_tri_rect(Rect2(at + Vector2(-h * 0.42, -h * 0.2), Vector2(h * 0.84, h * 0.09)), colour)
+				_tri_rect(Rect2(at + Vector2(-h * 0.32, h * 0.12), Vector2(h * 0.64, h * 0.09)), colour)
 		MapIcons.POI_STATION:
 			var out := Color(OUTLINE, colour.a)
 			var e := half * 1.3 + o * 1.4
@@ -3337,6 +3363,23 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
+		MapIcons.POI_WRENCH:
+			# A spanner on a disc in `colour` (Mirek's garage): a white handle from the lower left to
+			# the upper right, a round head there with its jaw cut out in the disc's colour.
+			var h := half * 1.25
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			var d := Vector2(0.7071, -0.7071)  # along the handle, up to the right
+			var n := Vector2(0.7071, 0.7071) * h * 0.12  # its half width
+			var p0 := at - d * h * 0.66
+			var p1 := at + d * h * 0.3
+			_tri_quad(p0 - n, p1 - n, p1 + n, p0 + n, [white, white, white, white])
+			_tri_fan(p0, h * 0.14, 0.0, TAU, white)
+			var head := at + d * h * 0.38
+			_tri_fan(head, h * 0.34, 0.0, TAU, white)
+			var jaw := head + d * h * 0.22
+			var m := Vector2(0.7071, 0.7071) * h * 0.1
+			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -3461,7 +3504,7 @@ func set_quest_focus(focus: bool) -> void:
 ## A card in the right-hand column under the top row, as wide as the room right of the car's
 ## spot allows (at most CARD_W points): the car stays in view (Łuber's request and result).
 ## The same card, recipe and point sizes; the next show_card() puts it back in the middle.
-## F 2026-11-10: `face` names who is talking (a quest offer: "Ivan"), and their portrait, or
+## F 2026-11-10: `face` names who is talking (a quest offer: "Stas"), and their portrait, or
 ## their initial on a disc, stands before the title (Portraits).
 func show_side_card(title: String, body: String, buttons: PackedStringArray, accent: Color, title_en := "",
 		body_en := "", stacked := false, face := "") -> void:
@@ -4209,6 +4252,16 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 	if away:
 		return
+	if not visible:
+		# A screen that hides the HUD (club, lounge, padel, Kemal's counter, the opening) owns the
+		# screen: no new touch starts a minimap tap, a landmark tap or a steer under it. A finger
+		# lifted now still lets go of a pedal or the stick it held before the HUD hid (Astra 6.3
+		# bug hunt 2026-12-12, D01/C-01: a tap on the hidden minimap paused the game invisibly).
+		_map_tap = []
+		_taps.clear()
+		var lift := (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.is_pressed()
+		if not lift:
+			return
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
@@ -4381,6 +4434,32 @@ func _input(event: InputEvent) -> void:
 				_brake_index = drag.index
 				brake = true
 				_pad.queue_redraw()
+	if await_drive_input and not flying and _drive_input(event):
+		await_drive_input = false
+		first_drive_input.emit()
+
+
+## Only a steering or gas action accepted by the current scheme. A resting thumb can
+## still become a tap or a pinch, and automatic gas has no touch index.
+func _drive_input(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return false
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return key in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_W, KEY_UP] or (scheme != CLASSIC and key in [KEY_S, KEY_DOWN])
+	if event is InputEventJoypadMotion:
+		if event.axis == JOY_AXIS_TRIGGER_RIGHT:
+			return scheme == CLASSIC and event.axis_value > Gamepad.TRIGGER
+		return (event.axis == JOY_AXIS_LEFT_X or (scheme != CLASSIC and event.axis == JOY_AXIS_LEFT_Y)) \
+				and absf(event.axis_value) > Gamepad.DEAD
+	if event is InputEventScreenTouch and not event.pressed:
+		return false
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return false
+	var finger: int = event.index
+	if finger == _stick_index:
+		return absf(stick.x) > DriveControls.STEER_DEAD if scheme == CLASSIC else stick.length() > DriveControls.DEAD
+	return finger == _gas_index or finger == _left_index or finger == _right_index
 
 
 ## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
@@ -4982,6 +5061,22 @@ func _draw_phone() -> void:
 	_phone_button.draw_rect(body, ink, false, maxf(1.5, 1.6 * pt))
 	_phone_button.draw_rect(Rect2(body.position + Vector2(2.2, 3.0) * pt, Vector2(7.6, 11.0) * pt), Color(ink, 0.35))
 	_phone_button.draw_circle(c + Vector2(0, 8.0) * pt, 1.3 * pt, ink)
+	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
+		var bc := c + Vector2(13.0, -13.0) * pt
+		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var font := ThemeDB.fallback_font
+		var fs := _px(T_LABEL)
+		var txt := str(mini(phone_badge, 9))
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).
+func set_phone_badge(n: int) -> void:
+	if n == phone_badge:
+		return
+	phone_badge = n
+	_phone_button.queue_redraw()
 
 
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the
@@ -5336,22 +5431,6 @@ func _draw_police_gap() -> void:
 ## The overlay: the blue-red edge breath at `breath` (0..1; at most 10 % opacity at the very
 ## edge), the chasers' screen points (HUD pixels; one off screen gets a rooster pinned to the
 ## edge, towards it), and the lizak paddle over a trap's officer (a screen point, or INF).
-## Road life (road_life.gd): the ambulance's screen point (HUD pixels) while it is on a call near
-## the player, or INF. Off screen it gets its own mark pinned to the edge, towards it: an
-## ambulance-yellow disc with a red cross (never the police's rooster, so nobody reads it as a
-## chase). `fire`: the fire engine's instead, a red disc with a white flame.
-var _amb_edge := Vector2.INF
-var _amb_fire := false
-
-
-func ambulance_edge(p: Vector2, fire := false) -> void:
-	if p == _amb_edge and fire == _amb_fire:
-		return
-	_amb_edge = p
-	_amb_fire = fire
-	_police_fx.queue_redraw()
-
-
 func police_fx(breath: float, chasers: PackedVector2Array, lizak: Vector2) -> void:
 	var was := _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF
 	_breath = breath
@@ -5403,27 +5482,6 @@ func _draw_police_fx() -> void:
 		_tri_fan(at, 15.0 * pt, 0.0, TAU, CARD_BG)
 		_tri_ring(at, 13.0 * pt, 15.0 * pt, 0.0, TAU, LENS_BLUE if flip else LENS_RED)
 		_tri_fan(at + Vector2(0, 4.0 * pt), 8.0 * pt, PI, TAU, LENS_BLUE if flip else LENS_RED)
-	if _amb_edge != Vector2.INF and inside.size.x > 0.0 and inside.size.y > 0.0 and not inside.has_point(_amb_edge):
-		# Road life: the ambulance off screen: a yellow disc with a red cross, pulsing, at the edge
-		# (the fire engine: a red disc, a white flame).
-		var centre := inside.get_center()
-		var d := _amb_edge - centre
-		var k := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
-		var at := centre + d * k
-		var r := (15.0 + (1.5 if flip else 0.0)) * pt
-		_tri_fan(at, r + 2.0 * pt, 0.0, TAU, OUTLINE)
-		if _amb_fire:
-			# The fire engine: a red disc with a white flame (a round base, a tip, a lick each side).
-			_tri_fan(at, r, 0.0, TAU, FIRE_RED)
-			_tri_fan(at + Vector2(0, 3.0) * pt, 5.5 * pt, 0.0, TAU, Color.WHITE)
-			var w := Color.WHITE
-			_tri(at + Vector2(-5.2, 1.5) * pt, at + Vector2(0, -10.0) * pt, at + Vector2(5.2, 1.5) * pt, w, w, w)
-			_tri(at + Vector2(-5.5, 3.0) * pt, at + Vector2(-6.5, -4.0) * pt, at + Vector2(-2.0, 0.0) * pt, w, w, w)
-			_tri(at + Vector2(5.5, 3.0) * pt, at + Vector2(6.5, -4.0) * pt, at + Vector2(2.0, 0.0) * pt, w, w, w)
-		else:
-			_tri_fan(at, r, 0.0, TAU, AMB_YELLOW)
-			_tri_rect(Rect2(at - Vector2(2.5, 8.0) * pt, Vector2(5.0, 16.0) * pt), AMB_RED)
-			_tri_rect(Rect2(at - Vector2(8.0, 2.5) * pt, Vector2(16.0, 5.0) * pt), AMB_RED)
 	if _lizak != Vector2.INF:
 		# The lizak (the round stop paddle) over the officer, bobbing 2 pt at 2 Hz.
 		var bob := sin(Time.get_ticks_msec() * 0.001 * TAU * 2.0) * 2.0 * pt
@@ -5433,7 +5491,7 @@ func _draw_police_fx() -> void:
 		_tri_fan(c, 8.0 * pt, 0.0, TAU, LENS_RED)
 		_tri_fan(c, 5.0 * pt, 0.0, TAU, INK)
 	_tri_flush(o)
-	if _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF or _koguty_mode == 1 or _amb_edge != Vector2.INF:
+	if _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF or _koguty_mode == 1:
 		o.queue_redraw()
 
 

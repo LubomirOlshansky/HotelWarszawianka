@@ -29,8 +29,11 @@ extends SceneTree
 ## Prints "check_ev_tow: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_ev_tow.gd [-- --verbose]
 
+const Story := preload("res://scripts/story_quests.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TrendJob := preload("res://scripts/trend_job.gd")
 const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -38,6 +41,8 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 90
+## The story chapter's card words (dialogue.json ev_tow tags story_*): a card, not a bubble.
+const CARD_LINE := 320
 const DT := 1.0 / 60.0
 
 
@@ -151,7 +156,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for l: Array in all.get("ev_tow", []):
 		var only: String = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
 		by_tag[only] = int(by_tag.get(only, 0)) + 1
-		_line_ok("ev_tow", l, banned)
+		_line_ok("ev_tow", l, banned, CARD_LINE if only.begins_with("story_") else BUBBLE)  # story_*: card words, not bubbles
 	for tag: String in ["hello", "hook", "carry", "swing", "drop", "stranger", "roof_blocked"]:
 		var want := 12 if tag == "carry" else 1
 		if int(by_tag.get(tag, 0)) < want:
@@ -314,6 +319,32 @@ func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
 				far += 1
 	if ok < 34:
 		problems.append("Bartek's car placed from only %d of 40 places" % ok)
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	for tag: String in ["story_offer", "story_done"]:
+		var hit := (words.get("ev_tow", []) as Array).filter(func(l: Array) -> bool: return l.size() > 2 and l[2] is Dictionary and l[2].get("only", "") == tag)
+		if hit.size() != 1:
+			problems.append("story: dialogue.json ev_tow has %d %s lines, want 1" % [hit.size(), tag])
+		elif tag == "story_offer" and not (str(hit[0][0]).contains("Konstytucji") and str(hit[0][1]).contains("Leguminy")):
+			problems.append("story: the chapter's call does not name Plac Konstytucji and Stadion Leguminy")
+	# Story chapter 2 (F 2026-12-10): the car on Plac Konstytucji by MDM, the bay by Stadion Leguminy,
+	# and that bay a short hop from padel's gate (chapter 3 starts there), not across town.
+	var st := EvTow.story_spot(g)
+	var bay_i := EvTow.charger_index(found, EvTow.STORY_CHARGER)
+	if st.is_empty():
+		problems.append("story: no road for Bartek's car within %.0f m of Plac Konstytucji" % EvTow.STORY_REACH)
+	elif g.e_tn[st["e"]] >= 0 or g.e_dk[st["e"]] >= 0 or g.e_bridge[st["e"]] != 0 or int(st["lane"]) != g.e_lanes[st["e"]] - 1:
+		problems.append("story: Bartek's car spot on edge %d is not a ground kerb lane" % st["e"])
+	if bay_i < 0:
+		problems.append("story: no charger %s on the map" % EvTow.STORY_CHARGER)
+	else:
+		var gate := Vector2(TrendJob.DESKI_GATE)
+		var sb := Vector2(found[bay_i]["at"].x, found[bay_i]["at"].z)
+		if sb.distance_to(gate) > 700.0:
+			problems.append("story: the charger is %.0f m from padel's gate (want 700 m or less)" % sb.distance_to(gate))
+		if not st.is_empty():
+			var sp: Vector3 = EvTow.pose(g, st)[0]
+			digest.append("story: car %s %d,%d, carry %.0f m, bay %.0f m from DESKA" % [g.e_name[st["e"]], roundi(sp.x), roundi(sp.z),
+					Vector2(sp.x, sp.z).distance_to(sb), sb.distance_to(gate)])
 	digest.append("%d chargers, car spots %d/40 (charger 600 m+ away for %d)" % [found.size(), ok, far])
 
 
@@ -652,12 +683,17 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.carried == 3 and t.calls == 3, "three calls answered, three cars carried")
 
 	# Given up.
+	var endings: Array[String] = []
+	_director.run_ended.connect(func(a: Activity, how: String, _seconds: float) -> void:
+		if a == t:
+			endings.append(how))
 	var money := _wallet.money
 	_take()
 	_frames(1.0)
 	_hud.abort_pressed.emit()
 	_ok(t.idle() and not t._car.visible and _lanes.held.is_empty() and not _calls._held() and _hud.status == "" and not b.visible
 			and _wallet.money == money and _said("ev_tow:drop") == 0, "the ✕ on the way to the car: everything gone, no pay")
+	_ok(endings == ["quit"], "the ✕ on the way to the car ends once as quit: %s" % [endings])
 	_take()
 	_hook_on()
 	p = _heli.global_position
@@ -665,6 +701,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hud.abort_pressed.emit()
 	_ok(t.idle() and not t._rope.visible and _heli.sling == 0.0 and not t._car.visible and not t._totem.visible and not b.visible
 			and _said("ev_tow:drop") == 1 and _wallet.money == money and not _calls._held(), "the ✕ with the car on the rope: Bartek sighs, no pay")
+	_ok(endings == ["quit", "quit"], "the ✕ with the car on the rope ends once as quit: %s" % [endings])
 
 	# The test flags' way in (main.gd `_ev_start`): the kit's presses, then the hook at once.
 	t.ring()
@@ -718,6 +755,61 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hud.press(0)
 	_frames(EvTow.RESULT_LIFE)
 	_ok(t.idle() and not _calls._held() and t.call_in == bartek, "over; a stranger's tow does not move Bartek's next call")
+
+	# Story chapter 2 (F 2026-12-10): with Tajny klient done and TESŁO next, his car is on Plac
+	# Konstytucji by MDM and goes to the charger by Stadion Leguminy, wherever the player is.
+	_wallet.intro = {"tajny": 3}
+	t.ring()
+	_hud.press(0)
+	var sc: Vector3 = t.job.get("at", Vector3.INF)
+	_ok(t.phase == Activity.Phase.OFFER and bool(t.job.get("story", false)) and sc != Vector3.INF
+			and Vector2(sc.x, sc.z).distance_to(EvTow.STORY_CAR) < EvTow.STORY_REACH,
+			"chapter 2: his car stands on Plac Konstytucji (%s)" % [sc])
+	_ok(t.target == EvTow.charger_index(t.chargers, EvTow.STORY_CHARGER) and _talk.line_asks.has("ev_tow:story_offer"),
+			"chapter 2: the charger by Stadion Leguminy, the call's words from dialogue.json's story_offer")
+	_hud.press(1)
+	_wallet.intro = {"tajny": 3, "qdone_tesla": 1}
+	t.ring()
+	_hud.press(0)
+	_ok(not bool(t.job.get("story", false)) and t.phase == Activity.Phase.OFFER, "after chapter 2 his calls are the old ones again")
+	_hud.press(1)
+	_wallet.intro = {}
+
+	# Out of order from CO TERAZ. The explicit pickup stays on the authored route even
+	# when the opening is owed. No fallback to a random road or the nearest other bay.
+	var bank := Wallet.new()
+	bank.persistent = false
+	bank.intro = {"tajny_no": 2, "tajny_owed": 1}
+	t.wallet = bank
+	var story := Story.new()
+	story.wallet = bank
+	story.play_block = _director.start_blocker
+	story.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
+	_director.player_world_block = func() -> String: return ""
+	t.heli_available = Wallet.first_success.bind(bank)
+	_ok(not story.playable("tesla") and not story.start("tesla") and not t.ring(), "no HELI: no automatic or requested tow")
+	bank.jobs["kebab"] = 1
+	_ok(t.ring() and t.answer_now() and not t.job.get("story", false) and t.run_story == "" and marks.is_empty(),
+			"an ordinary call cannot spend the chapter on a random tow")
+	t.drop(false)
+	var bay_index := EvTow.charger_index(t.chargers, EvTow.STORY_CHARGER)
+	var destination := t.chargers.pop_at(bay_index) as Dictionary
+	_ok(not story.playable("tesla") and not story.play("tesla") and t.idle(), "missing story bay rejects PLAY without a ring")
+	t.chargers.insert(bay_index, destination)
+	var spot := t._story_spot
+	t._story_spot = {}
+	_ok(not story.play("tesla") and t.idle(), "missing story spot cannot start a random tow")
+	t._story_spot = spot
+	var cards := _hud.shown
+	_ok(story.play("tesla") and t.run_story == EvTow.STORY_ID and t.job.get("story", false) and t.job.at == sc and t.target == bay_index and _hud.shown == cards,
+			"out-of-order PLAY starts the authored tow quietly")
+	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
+	t.drop(false)
+	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
+	t.wallet = _wallet
+	t.heli_available = Callable()
+	story.free()
+	bank.free()
 
 	# No chargers on the map: no call.
 	var kept: Array[Dictionary] = t.chargers

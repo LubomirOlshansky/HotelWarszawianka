@@ -274,10 +274,7 @@ func _call_card() -> Dictionary:
 func _offer_card() -> Dictionary:
 	var name := quest_name()
 	var body := _words("car") if not won() and not _rematch() else _words("gate")
-	var yes := DriftLine.word("in")
-	var no := DriftLine.word("not_today")
-	return {"title": [str(name[0]).to_upper(), str(name[1]).to_upper()], "body": [body[0], body[1]], "face": StreetMeet.FRIEND,
-			"buttons": PackedStringArray(["%s|%s" % [yes[0], yes[1]], "%s|%s" % [no[0], no[1]]])}
+	return {"title": [str(name[0]).to_upper(), str(name[1]).to_upper()], "body": [body[0], body[1]], "face": StreetMeet.FRIEND}
 
 
 func _refused(timed_out: bool) -> void:

@@ -21,6 +21,7 @@ extends SceneTree
 
 const POST := "res://shaders/post.gdshader"
 const GROUND := "res://shaders/ground.gdshader"
+const Tiers := preload("res://scripts/tiers.gd")
 
 var _fails: PackedStringArray = []
 
@@ -35,7 +36,26 @@ func _init() -> void:
 	# 1. The post pass: nothing on a deck's footprint mirrors.
 	if not post.contains("if (surf.a > 0.0) {\n\t\t\twater = 0.0;\n\t\t\troad = 0.0;\n\t\t\tpaving = 0.0;"):
 		_fail("post.gdshader mirrors on bridge decks again (the river under them, the lit stays on them)")
+	# The mirror's march refines a hit inside its step (2026-12-10: whole 3 m steps drew a saw-toothed
+	# river mirror that jumped a step at a time as the view turned).
+	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var refinement := main.get_slice('set_shader_parameter("reflect_refine",', 1).get_slice("\n", 0)
+	if not refinement.contains('Tiers.value(quality, "reflect_refine")') \
+			or not post.contains("for (int b = 0; b < reflect_refine; b++)") or not post.contains("t = hi;"):
+		_fail("the reflection hit must use the tier's refinement count")
+	for tier in Tiers.QUALITY.size():
+		if Tiers.value(tier, "reflect_refine") != (3 if tier >= Tiers.HIGH else 0):
+			_fail("%s: only High and above refine the coarse hit three times" % Tiers.NAMES[tier])
+	if not (post.contains("ray - scene < thickness") and post.contains("float hi = t;")
+			and post.contains("if (gap > 0.2 && gap < thickness) {\n\t\t\t\t\t\t\thi = mid;")):
+		_fail("post.gdshader's reflection refinement can replace a coarse hit with foreground outside the depth window")
 	# 2. The ground's puddles and lamp light.
+	# Only the river mesh can supply moonlight. A screen pixel above the river can be a boat.
+	var water := ground.get_slice("else if (id == 3) {", 1).get_slice("\n\t}", 0)
+	var moon := water.get_slice("if (all(bvec4(flowing, surf.a == 0.0,", 1).get_slice("\n\t\t}", 0)
+	if post.contains("moon_path") or not water.contains("bool flowing = surf.b > 0.9;") \
+			or not moon.contains("moon_path > 0.0") or not moon.contains("emit += silver"):
+		_fail("moon glints must be emitted only by drawn flowing water outside deck footprints")
 	var maps := FileAccess.get_file_as_string("res://shaders/city_maps.gdshaderinc")
 	if not ground.contains("puddle = city_standing_water(surf, wetness)") or not post.contains("float puddle = city_standing_water(surf, wetness);"):
 		_fail("ground or post no longer take the standing water from the surface map (ADR-0036)")
@@ -61,10 +81,10 @@ func _init() -> void:
 		_fail("lamp_columns lost its column mask (the lit water turns into one wide patch again)")
 	# 4. Wet lamp pools (ADR-0029).
 	var night := FileAccess.get_file_as_string("res://shaders/night.gdshaderinc")
-	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft)") or not night.contains("mix(level, smooth_level, soft)"):
+	if not night.contains("vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet)") or not night.contains("mix(level, smooth_level, soft)"):
 		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
-	if not ground.contains("lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness))"):
-		_fail("ground.gdshader no longer softens the lamp pools on wet roads (ADR-0029)")
+	if not (ground.contains("lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness)") and ground.contains("pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)")):
+		_fail("ground.gdshader's lamp pools are banded again on some nights (ADR-0029, F 2026-12-10: smooth always)")
 	if not ground.contains("pool.a *= 1.0 - 0.6 * wetness;"):
 		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0036)")
 	_finish()

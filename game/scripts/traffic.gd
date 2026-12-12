@@ -34,6 +34,7 @@ extends Node3D
 var spent_usec := 0
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Trams := preload("res://scripts/trams.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const Models := preload("res://scripts/models.gd")
@@ -70,19 +71,13 @@ const PATH_LOOK := 0.8
 const PATH_MARGIN := 0.2
 const PATH_AHEAD := 14.0
 const PATH_EXIT := 6.0
-## The traffic loop: a car gives way to a tram's body (TRAM_CAR m cars, TRAM_HALF m half width,
-## as trams.gd) and the front car's next TRAM_LOOK s, with TRAM_MARGIN m to spare (it looked at
-## three points of each tram car, missed the body between them, and stopped by its centre, so a
-## car crossing at a slant stopped with its corner in the tram's way).
-const TRAM_CAR := 10.5
-const TRAM_HALF := 1.2
-const TRAM_MARGIN := 0.8
+## Seconds of a tram nose's motion a driver looks ahead when yielding.
 const TRAM_LOOK := 1.5
 ## Kinematic bodies for the cars nearest the player.
 const BODIES := 12
 const BODY_RANGE := 40.0
-## A car several metres above or below the player is on another road level.
-const BODY_LEVEL_GAP := 3.0
+## Bodies and driving responses share this level limit so traffic on another deck ignores the player.
+const BODY_LEVEL_GAP := LaneGraph.ROAD_LEVEL_GAP
 ## The driving-feel loop: a hit car takes SHOVE_ALONG of the player's speed beyond its own along
 ## its lane and slides sideways at SHOVE_SIDE of the player's speed across it (at most
 ## SHOVE_SLIDE m/s, slowing at SLIDE_DECEL m/s², at most SHOVE_ACROSS m off its line), and is
@@ -205,7 +200,7 @@ const RACE_LOOK := 30.0
 ## Racer mode: a pass over the centre line minds the oncoming lanes whose line lies within this
 ## many metres of the line it drives itself (a car's width and a margin): the lane it is driven
 ## in. On a street with two lanes each way the far oncoming lane is a lane's width clear of the
-## pass; counted too, it kept Pani Halina 15 s behind a row of cars on Książęca while the lane
+## pass; counted too, it kept Janusz z Paszatem 15 s behind a row of cars on Książęca while the lane
 ## she would have used was empty (race bench, step 4a: with honest corners she came to that
 ## street in another gap of the town's cars).
 const RACE_PASS_BESIDE := 2.5
@@ -241,7 +236,7 @@ const RACE_STUCK_END := 0.7
 const RACE_STUCK_LIGHTS := 7.4
 ## Out of the band of town cars round the view (MARGIN, and AWAY_ROOM m beyond it) a racer had
 ## empty streets: in Busy traffic a rival that left the player at the line came home up to 38 %
-## sooner than alone among the town's cars (the race bench: Halina in 107 s against 131 s,
+## sooner than alone among the town's cars (the race bench: Janusz in 107 s against 131 s,
 ## Zbyszek in 83 s against 135 s). Out there it owes each street's expected delay instead
 ## (`away_debt`, s) and pays by covering less ground a second: `away_pace` of its speed,
 ## 1 / (1 + debt / AWAY_TAU), moved AWAY_EASE a second at most so its speed over the ground has
@@ -331,6 +326,13 @@ const MISTAKE_NEAR := 110.0
 const MISTAKE_FAST := 1.3
 const MISTAKE_SLIDE := 4.5
 const MISTAKE_DAZE := 0.8
+## Snow (`snow`, weather.gd; F 2026-12-11: "cars should randomly slide on the road"): the town's cars
+## (not racers, chasers, crazy drivers, buses or police) drive SNOW_SLOW slower and keep SNOW_HEADWAY
+## more headway, and one coming to a corner (turn > 0.6) within MISTAKE_NEAR m of the player, seen,
+## fishtails at SNOW_SLIP x snow of them: the racers' mistake (out wide, a moment off the gas).
+const SNOW_SLOW := 0.15
+const SNOW_HEADWAY := 0.4
+const SNOW_SLIP := 0.12
 ## Wrong turns (Słoik's satnav): at a junction with a choice, more than WRONG_FAR m from the
 ## finish, a WRONG_CHANCE roll takes the second-best way (the route's distances bring him back).
 ## A racer with a plan (race_planner.gd) rolls only where a road out costs it real seconds
@@ -531,6 +533,7 @@ const HALO := [Color(1.0, 0.08, 0.04, 0.9), Color(1.0, 0.45, 0.02, 0.85), Color(
 
 class Driver:
 	var active := false
+	var generation := 0
 	var kind := 0
 	var slot := -1
 	## Rivals: their own car model, never despawned.
@@ -703,6 +706,8 @@ class Driver:
 	var race_rng: RandomNumberGenerator
 	var on_cut := false
 	var mistake_side := 0.0
+	## Its `mistake_side` is a snow fishtail (traffic SNOW_SLIP), played only if seen as it comes out.
+	var snow_slip := false
 	var block_t := 0.0
 	var block_off := 0.0
 	var block_wait := 0.0
@@ -762,8 +767,8 @@ class Driver:
 	## a car ignore them for a moment.
 	var cross_wait := 0.0
 	var cross_ignore := 0.0
-	## A tram is in its path (it waits; the tram doesn't wait for it).
-	var sees_tram := false
+	## Trams have right of way, so their clearance is independent of the road-car look and its cache.
+	var tram_gap := INF
 	## Loop 3g-1, police cars: the light bar flashing (SIREN), a roaming patrol (spawned by the
 	## band), parked off the lane (a speed trap's car, a blocker, a roadblock: not driven, not
 	## in any lane, `off` metres right of the centreline, `park_yaw` its heading), chasing (its
@@ -913,6 +918,9 @@ var crazy_count := 0
 var crazy_target := 3
 var pasat_count := 0
 var _crazy_rng := RandomNumberGenerator.new()
+## 0..1, how snowy the roads are (main.gd from weather.gd `snow`; see SNOW_*).
+var snow := 0.0
+var _snow_rng := RandomNumberGenerator.new()
 ## Road life stage 2: the lawetas' generator.
 var _tow_rng := RandomNumberGenerator.new()
 ## Road life (2026-11-26): the Elkas' share (main.gd --elka=X; 0: none), the Elkas out now, their
@@ -943,15 +951,7 @@ var _ov_tram_moving := 0
 var _ov_tram_spots := {}
 var _ov_tram_still := 0
 ## The trams (trams.gd), set by the game: cars give way to them.
-var trams: Node3D
-var _tram_at := PackedVector2Array()
-var _tram_axis := PackedVector2Array()
-## The traffic loop (2026-10-30): how far ahead of each gathered tram car (m) it is looked for:
-## the front car's next TRAM_LOOK s at its speed, 0 for the others.
-var _tram_ahead := PackedFloat32Array()
-## The traffic loop: whether each gathered tram car is the front one (a car already in front of a
-## tram's nose drives on and clears it; the tram waits).
-var _tram_front := PackedByteArray()
+var trams: Trams
 ## Spawn slots around the view: edge, position, running total of their weight.
 var _slot_e := PackedInt32Array()
 var _slot_s := PackedFloat32Array()
@@ -1054,6 +1054,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	_looks.seed = 2027
 	_loud_rng.seed = 2028
 	_crazy_rng.seed = 2030
+	_snow_rng.seed = 2031
 	_tow_rng.seed = 2031
 	_elka_rng.seed = 2032
 	_lane_cars.resize(graph.lane_count)
@@ -1213,7 +1214,7 @@ func _bodies_step(_dt: float) -> void:
 	if player_on_road:
 		for d in _active:
 			# Astra bug hunt 2026-12-07 D05: another deck must not use up the collision pool.
-			if d.ghost or absf(d.pos.y - player_pos.y) > BODY_LEVEL_GAP:
+			if not _player_on_level(d):
 				continue
 			var d2 := Vector2(d.pos.x, d.pos.z).distance_squared_to(p)
 			if d2 > BODY_RANGE * BODY_RANGE:
@@ -1536,14 +1537,9 @@ func _try_spawn(anywhere: bool) -> bool:
 	for o in _active:
 		if Vector2(o.pos.x, o.pos.z).distance_squared_to(q) < 100.0 + o.length * o.length:
 			return false
-	# The traffic loop: and of the trams (a car was put down beside the rails, under a passing
-	# tram's side; the tram cars gathered by _give_way_to_trams last frame).
-	for c in _tram_at.size():
-		var rel := q - _tram_at[c]
-		var along := rel.dot(_tram_axis[c])
-		if along > -TRAM_CAR * 0.5 - 6.0 and along < TRAM_CAR * 0.5 + _tram_ahead[c] + 12.0 \
-				and absf(rel.cross(_tram_axis[c])) < TRAM_HALF + 4.0:
-			return false
+	# Check the candidate against the current tram positions before committing the spawn.
+	if trams != null and _tram_at_spawn(q, y):
+		return false
 	var d: Driver = _free.pop_back()
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
@@ -1670,8 +1666,13 @@ func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRE
 	return d
 
 
-## Puts a driver on a lane and into the active list.
+var _spawn_generation := 0
+
+
+## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float) -> void:
+	_spawn_generation += 1
+	d.generation = _spawn_generation
 	d.active = true
 	d.reg = -1
 	d.next_reg = -1
@@ -1698,6 +1699,9 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	d.conn_end = -1.0
 	d.run_red = false
 	d.yield_t = 0.0
+	d.cross_ignore = 0.0
+	d.cross_wait = 0.0
+	d.tram_gap = INF
 	d.pass_t = 0.0
 	d.pass_cap = INF
 	d.pass_wait = 0.0
@@ -1731,6 +1735,7 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	d.doubt = false
 	d.hop_go = false
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	d.block_t = 0.0
 	d.held_up = 0.0
 	d.wrong_t = 0.0
@@ -1883,10 +1888,18 @@ func reroute(d: Driver, dist: PackedFloat32Array) -> void:
 		d.route = dist
 
 
+## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
 func stop_racing(d: Driver) -> void:
 	d.route = PackedFloat32Array()
 	d.finish = -1
 	d.away_debt = 0.0
+	d.squeeze = 0.0
+	_pass_end(d, 0.0)
+	d.cross_ignore = 0.0
+	d.cross_wait = 0.0
+	d.block_t = 0.0
+	d.block_off = 0.0
+	d.block_wait = 0.0
 	d.plan = null
 	d.plan_edge = -1
 	d.wrong_edge = -1
@@ -2200,7 +2213,7 @@ func _junction_conflicts() -> void:
 	junction_cars.clear()
 	for d in _active:
 		d.cross_gap = INF
-		d.sees_tram = false
+		d.tram_gap = INF
 		# (Also just out of a junction curve: its first metres still lie in the junction box.)
 		if not d.ghost and not d.parked and (d.in_conn or graph.e_s1[d.edge] - d.s < 14.0
 				or d.s - graph.e_s0[d.edge] < PATH_EXIT):
@@ -2299,24 +2312,28 @@ func _count_overlaps() -> void:
 	for tram in trams.trams:
 		if tram.v < 0.3:
 			_ov_tram_still += 1
-		for body in tram.cars:
-			if not body.visible:
+		var nose := Vector2(tram.pos.x, tram.pos.z)
+		var reach := Trams.length_of(tram) + 8.0
+		for d in _active:
+			var body := Vector2(d.pos.x, d.pos.z)
+			if body.distance_squared_to(nose) > reach * reach or d.ghost or d.parked or d.clip < 1.0:
 				continue
-			var t: Transform3D = body.global_transform
-			var tc := Vector2(t.origin.x, t.origin.z)
-			var tf := -Vector2(t.basis.z.x, t.basis.z.z).normalized()
-			for d in _active:
-				if d.ghost or d.parked or d.clip < 1.0 or absf(d.pos.y - t.origin.y) > 2.5:
+			trams.crossing_footprint(tram)
+			for k in tram.n_cars:
+				var at := tram.crossing_at[k]
+				var half := tram.crossing_half[k]
+				if half <= 0.0 or absf(d.pos.y - at.y) > BODY_LEVEL_GAP:
 					continue
-				var rel := Vector2(d.pos.x, d.pos.z) - tc
+				var axis := tram.crossing_axis[k]
+				var rel := body - Vector2(at.x, at.z)
 				if rel.length_squared() > 64.0:
 					continue
-				if _sat(tf, 10.5, 2.4, Vector2(-sin(d.yaw), -cos(d.yaw)), d.length, d.size.x, rel):
+				if _sat(axis, half * 2.0, Trams.HALF_WIDTH * 2.0, Vector2(-sin(d.yaw), -cos(d.yaw)), d.length, d.size.x, rel):
 					_ov_tram += 1
 					if tram.v > 0.3:
 						_ov_tram_moving += 1
-					var key := Vector2i(roundi(d.pos.x / 10.0) * 10, roundi(d.pos.z / 10.0) * 10)
-					_ov_tram_spots[key] = int(_ov_tram_spots.get(key, 0)) + 1
+					var spot := Vector2i(roundi(d.pos.x / 10.0) * 10, roundi(d.pos.z / 10.0) * 10)
+					_ov_tram_spots[spot] = int(_ov_tram_spots.get(spot, 0)) + 1
 
 
 ## Two boxes (forward axis, length, width) overlap beyond the margin, the second at rel.
@@ -2433,6 +2450,12 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float) -> void:
 	if d.race_top > 0.0 and not d.route.is_empty() and d.crazy == 0 and not d.chase and not d.ghost and _away(d):
 		# A racer out of the town's cars owes this street's expected delay (AWAY_* above).
 		d.away_debt += race_delay(graph, e, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share, race_density())
+	if d.snow_slip:
+		# A snow fishtail: only while it still snows (none once a race stages) and seen, near.
+		d.snow_slip = false
+		if snow <= 0.0 or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() >= MISTAKE_NEAR \
+				or not on_screen(d.pos, d.size.y):
+			d.mistake_side = 0.0
 	if d.mistake_side != 0.0:
 		# Human rivals: in too fast, out wide: it slides off its line and lifts off a moment.
 		d.daze = MISTAKE_DAZE
@@ -2460,6 +2483,13 @@ func _register(d: Driver, lane_id: int) -> void:
 
 
 ## Picks the edge after this one (`_choose_way`), and brings a racer's line up to date with it.
+## A car of the town's own traffic (snow slows it and it may slide): not a racer, a chaser, a
+## crazy driver, the autopilot, a bus, police or a car with its own top speed.
+func _town_car(d: Driver, racer: bool) -> bool:
+	return not racer and d.crazy == 0 and not d.chase and not d.ghost and d.v_cap <= 0.0 \
+			and d.kind != Kind.BUS and d.kind != Kind.POLICE and d.route.is_empty()
+
+
 func _choose_next(d: Driver) -> void:
 	_choose_way(d)
 	_line_sync(d)
@@ -2635,6 +2665,12 @@ func _choose_way(d: Driver) -> void:
 				and _crazy_rng.randf() < d.race_mistake:
 			d.v_turn *= MISTAKE_FAST
 			d.mistake_side = _outside(e, best)
+	if snow > 0.0 and best != rev and turn > 0.6 and d.mistake_side == 0.0 and _town_car(d, racing_mode(d)) \
+			and _snow_rng.randf() < SNOW_SLIP * snow:
+		# Snow: a town car will slide wide out of this corner (the mistake's slide), if the player
+		# sees it as it comes out (checked then: `snow_slip`).
+		d.mistake_side = _outside(e, best)
+		d.snow_slip = true
 	d.next_reg = graph.e_lane0[best] + d.next_lane
 	# A racing rival chances some reds.
 	# The night-buses loop: a bus on a route (to a stop, the race to the Palm) never does.
@@ -2777,7 +2813,7 @@ func _outside(e: int, f: int) -> float:
 func _race_block(d: Driver, dt: float) -> void:
 	d.block_t -= dt
 	d.block_wait -= dt
-	if d.block_t > 0.0 or d.block_wait > 0.0 or d.in_conn or d.pass_t > 0.0 or not player_on_road:
+	if d.block_t > 0.0 or d.block_wait > 0.0 or d.in_conn or d.pass_t > 0.0 or not _player_on_level(d):
 		return
 	var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 	var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
@@ -2810,6 +2846,23 @@ static func racing_mode(d) -> bool:
 	return d.race_accel > 0.0 and (not d.route.is_empty() or d.crazy > 0)
 
 
+## Treat the player's car as traffic only on the driver's road level, including under bridges.
+func _player_on_level(d: Driver) -> bool:
+	return player_on_road and not d.ghost and absf(d.pos.y - player_pos.y) <= BODY_LEVEL_GAP
+
+
+## Forward look-ahead compares the player to the road at their position, including on ramps.
+func _player_level_ahead(d: Driver, along: float) -> bool:
+	var e := d.edge
+	if d.in_conn:
+		var t := (d.cu + along) / maxf(d.conn_len, 0.01)
+		if t <= 1.0:
+			return absf(player_pos.y - lerpf(d.conn_y0, d.conn_y1, maxf(t, 0.0))) <= BODY_LEVEL_GAP
+		e = d.next_edge
+	var pp := Vector2(player_pos.x, player_pos.z)
+	return absf(player_pos.y - graph.height(e, graph.project(e, pp))) <= BODY_LEVEL_GAP
+
+
 func _drive(d: Driver, dt: float) -> void:
 	if d.parked:
 		# Loop 3g-1: a police car parked off the lane (a trap, a blocker, a roadblock).
@@ -2828,6 +2881,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if racer and d.on_cut and not d.in_conn and not d.hop_go and d.next_edge >= 0 and RaceCuts.is_link(d.conn):
 		hop_stop = _hop_look(d)
 	var v0 := graph.e_speed[e] * d.speed_factor
+	var town := snow > 0.0 and _town_car(d, racer)
+	if town:
+		v0 *= 1.0 - SNOW_SLOW * snow
 	if racer and d.race_top > 0.0:
 		v0 = boosted(d, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share * d.race_effort)
 		if d.crazy > 0:
@@ -2923,7 +2979,7 @@ func _drive(d: Driver, dt: float) -> void:
 			var way := graph.direction(e, clampf(d.s, 0.0, graph.e_len[e]))
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			d.shoulder_t -= dt
-			if d.shoulder_t <= 0.0 or not player_on_road or rel.dot(way) < -(PLAYER_LONG + d.length) * 0.5 - 1.0 \
+			if d.shoulder_t <= 0.0 or not _player_on_level(d) or rel.dot(way) < -(PLAYER_LONG + d.length) * 0.5 - 1.0 \
 					or Vector2(player_vel.x, player_vel.z).length_squared() > 4.0:
 				d.shoulder = 0.0
 			else:
@@ -3041,13 +3097,14 @@ func _drive(d: Driver, dt: float) -> void:
 			if hg < gap:
 				gap = hg
 				lead_v = 0.0
-		if player_on_road:
+		if player_on_road and not d.ghost:
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			if rel.length_squared() < (1600.0 if d.chase else 900.0):
 				var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 				var along := rel.dot(fwd)
 				var g := INF
-				if racer and not d.chase and d.next_edge >= 0 and (d.in_conn or along > graph.e_s1[e] - d.s):
+				var curve_look := racer and not d.chase and d.next_edge >= 0 and (d.in_conn or along > graph.e_s1[e] - d.s)
+				if curve_look:
 					# A racer looks along its own way: from the end of its street on, the corridor
 					# bends with the junction's curve. The player's car at the mouth of the street
 					# opposite is not in the way of a turn; one that turned the corner ahead still is.
@@ -3074,12 +3131,12 @@ func _drive(d: Driver, dt: float) -> void:
 				# sees the player anywhere across its own carriageway (it never draws alongside to pass).
 				elif along > 0.0 and (absf(rel.cross(fwd)) < (4.0 if d.chase else 2.3) or (d.chase and d.line != null and _on_carriageway(d, rel))):
 					g = along - d.length * 0.5 - d.keep_gap
-				if g < INF:
+				if g < INF and (curve_look or _player_level_ahead(d, along)):
 					player_gap = g
 					if g < gap:
 						gap = g
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
-		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and not d.sees_tram:
+		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and d.tram_gap == INF:
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -3092,6 +3149,11 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
+	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
+	# can all change the road-car gap. The tram clearance always applies.
+	if d.tram_gap < INF and d.tram_gap <= gap:
+		gap = d.tram_gap
+		lead_v = 0.0
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
@@ -3151,7 +3213,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var amax := d.race_accel * d.race_boost if racer else ACCEL * d.accel_factor
 	var a := amax * (1.0 - ratio * ratio * ratio * ratio)
 	if gap < INF:
-		var head := RACE_HEADWAY if racer else HEADWAY
+		var head := RACE_HEADWAY if racer else HEADWAY * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
 		var comfy := sqrt(amax * RACE_DECEL) if racer else sqrt(ACCEL * DECEL)
 		# (Step 4b: a racer on a street stands RACE_GAP m short, room to steer out; steering out,
 		# it closes up.)
@@ -3192,6 +3254,8 @@ func _drive(d: Driver, dt: float) -> void:
 	var step := d.v * dt
 	if d.away_debt > 0.0 or d.away_pace < 1.0:
 		step *= _away_pace(d, dt)
+	if d.tram_gap < INF:
+		step = minf(step, maxf(d.tram_gap, 0.0))
 	# The lane graph's metres the step makes: on a racing line by the line's own way.
 	var along := step
 	if d.line != null:
@@ -3332,7 +3396,9 @@ func _player_gap_in_curve(d: Driver) -> float:
 			near = dd
 			near_t = t
 	if near_t >= 0.0:
-		return before + (near_t - t0) * d.conn_len - back
+		if absf(player_pos.y - lerpf(d.conn_y0, d.conn_y1, near_t)) <= BODY_LEVEL_GAP:
+			return before + (near_t - t0) * d.conn_len - back
+		return INF
 	if span < rest:
 		return INF
 	var last := d.conn.size() - 1
@@ -3340,7 +3406,9 @@ func _player_gap_in_curve(d: Driver) -> float:
 	var rel := pp - d.conn[last]
 	var along := rel.dot(on)
 	if along > 0.0 and along < RACE_LOOK and absf(rel.cross(on)) < 2.3:
-		return before + rest + along - back
+		var next := d.next_edge
+		if absf(player_pos.y - graph.height(next, graph.project(next, pp))) <= BODY_LEVEL_GAP:
+			return before + rest + along - back
 	return INF
 
 
@@ -3442,7 +3510,7 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 						d.shoulder_t = SHOULDER_MOST
 		else:
 			d.back_wait = 0.0
-		# A knot of cars in a junction box (headless runs: Halina stood 20 s at the start behind
+		# A knot of cars in a junction box (headless runs: Janusz stood 20 s at the start behind
 		# a town car that stood too): a racer slips through after RACE_KNOT_LAST s, seen or not.
 		# A crazy driver (town traffic, no race to win) never slips through a queue.
 		if d.still > d.race_knot and d.crazy == 0:
@@ -3813,7 +3881,7 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 				var dd: float = at - o.ls
 				if dd > -(o.length + d.length) * 0.5 - 1.0 and dd < (o.length + d.length) * 0.5 + 1.0 + (d.v + o.v) * 0.4:
 					_side_limit(d, _lat_at(e, graph.e_len[e] - o.ls, Vector2(o.pos.x, o.pos.z)) - dev, o.size.x)
-	if player_on_road and not d.ghost:
+	if _player_on_level(d):
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 		if rel.length_squared() < 100.0:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
@@ -3911,10 +3979,13 @@ func _pass_cars(d: Driver, from: float) -> void:
 			_pass_add(o.ls - o.length * 0.5, o.ls + o.length * 0.5, o.v)
 	if player_on_road and not d.ghost and not d.chase:
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
-		if rel.length_squared() < 3600.0 and absf(player_pos.y - d.pos.y) < 2.5:
+		if rel.length_squared() < 3600.0:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
-			var at := d.ls + rel.dot(way)
-			if at + PLAYER_LONG * 0.5 > from and absf(_lat_at(e, d.s + rel.dot(way), Vector2(player_pos.x, player_pos.z)) - graph.lane_offset(e, 0)) < graph.e_lw[e] * 0.5 + 0.5:
+			var along := rel.dot(way)
+			var at := d.ls + along
+			if at + PLAYER_LONG * 0.5 > from \
+					and absf(_lat_at(e, d.s + along, Vector2(player_pos.x, player_pos.z)) - graph.lane_offset(e, 0)) < graph.e_lw[e] * 0.5 + 0.5 \
+					and _player_level_ahead(d, along):
 				_pass_add(at - PLAYER_LONG * 0.5, at + PLAYER_LONG * 0.5, maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(way)))
 
 
@@ -4255,6 +4326,7 @@ func _curve_back(d: Driver) -> bool:
 	d.squeeze = 0.0
 	d.pass_t = 0.0
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	d.plan_edge = -1
 	d.wrong_edge = -1
 	_way_clear(d)
@@ -4317,7 +4389,7 @@ func _room_behind(d: Driver) -> Vector2:
 		var along := -rel.dot(fwd)
 		if along > 0.0 and absf(rel.cross(fwd)) < (o.size.x + d.size.x) * 0.5 + 0.5:
 			behind = minf(behind, along - (o.length + d.length) * 0.5)
-	if player_on_road and not d.ghost:
+	if _player_on_level(d):
 		var rel := Vector2(player_pos.x - here.x, player_pos.z - here.y)
 		var along := -rel.dot(fwd)
 		if along > 0.0 and absf(rel.cross(fwd)) < 2.3 and along - d.length * 0.5 - d.keep_gap < behind:
@@ -4335,7 +4407,7 @@ func _coming_out(d: Driver, left: int) -> bool:
 			for o in _lane_cars[graph.e_lane0[left] + k]:
 				if o != d and (o.back == BACK_OUT or o.back == BACK_CURVE):
 					return true
-	if player_on_road and not d.ghost:
+	if _player_on_level(d):
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 		var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 		var along := rel.dot(fwd)
@@ -4385,7 +4457,7 @@ func _back_along(d: Driver, dt: float, to: float, v_end: float) -> int:
 ## Turning back: whether the player's car (a disc of its half diagonal) lies in the way of d's
 ## body anywhere along `curve`.
 func _player_in(d: Driver, curve: PackedVector2Array) -> bool:
-	if not player_on_road or d.ghost:
+	if not _player_on_level(d):
 		return false
 	var pp := Vector2(player_pos.x, player_pos.z)
 	if pp.distance_squared_to(curve[0]) > 900.0:
@@ -4445,6 +4517,7 @@ func _u_turn(d: Driver) -> bool:
 	d.back_v = 0.0
 	d.on_cut = false
 	d.mistake_side = 0.0
+	d.snow_slip = false
 	return true
 
 
@@ -4561,66 +4634,74 @@ func _drive_back(d: Driver, dt: float) -> void:
 	_place(d)
 
 
-## Cars at a junction give way to a tram in their path: where the car's way meets each tram car's
-## line, if the tram car's body (or the front car's next TRAM_LOOK s) is there, the car stops with
-## its box TRAM_MARGIN m from the tram's side, whatever the angle it crosses at.
-func _give_way_to_trams() -> void:
-	# Each visible tram car once: centre and axis (gathered first; reading node
-	# transforms inside the loop below would cost far more than the maths).
-	_tram_at.clear()
-	_tram_axis.clear()
-	_tram_ahead.clear()
-	_tram_front.clear()
+## The nose bounds the distance to every car, including through tight bends.
+func _tram_at_spawn(q: Vector2, y: float) -> bool:
 	for tram in trams.trams:
-		for k in tram.cars.size():
-			var body: AnimatableBody3D = tram.cars[k]
-			if body.visible:
-				var t: Transform3D = body.global_transform
-				_tram_at.append(Vector2(t.origin.x, t.origin.z))
-				# Forward: the cars' -Z faces the way the tram goes.
-				_tram_axis.append(-Vector2(t.basis.z.x, t.basis.z.z).normalized())
-				_tram_ahead.append(tram.v * TRAM_LOOK if k == 0 else 0.0)
-				_tram_front.append(1 if k == 0 else 0)
-	for d in junction_cars:
-		var f := Vector2(-sin(d.yaw), -cos(d.yaw))
-		var at := Vector2(d.pos.x, d.pos.z)
-		for c in _tram_at.size():
-			var rel := _tram_at[c] - at
-			if rel.length_squared() > 900.0:
+		var ahead := tram.v * TRAM_LOOK
+		var reach := Trams.length_of(tram) + ahead + 14.0
+		if q.distance_squared_to(Vector2(tram.pos.x, tram.pos.z)) > reach * reach:
+			continue
+		trams.crossing_footprint(tram)
+		for k in tram.n_cars:
+			var at := tram.crossing_at[k]
+			var half := tram.crossing_half[k]
+			if half <= 0.0 or absf(y - at.y) > BODY_LEVEL_GAP:
 				continue
-			var axis := _tram_axis[c]
-			if absf(axis.dot(f)) > 0.9:
-				continue  # running alongside the track, not across it
-			# Across the track: the car's centre is `side` m from the tram car's line and
-			# closes on it at `fn` m per metre driven (only if it is heading towards it).
-			var n := Vector2(-axis.y, axis.x)
-			var side := rel.dot(n)
-			var fn := f.dot(n)
-			if side * fn <= 0.0:
-				continue  # past the line, driving away from it
-			fn = absf(fn)
-			var fa := absf(f.dot(axis))
-			# How far the car's box reaches towards the line, and along it.
-			var ext_n := fn * d.length * 0.5 + fa * d.size.x * 0.5
-			var ext_a := fa * d.length * 0.5 + fn * d.size.x * 0.5
-			var to_line := absf(side) / fn
-			if to_line > 22.0:
+			var rel := q - Vector2(at.x, at.z)
+			var axis := tram.crossing_axis[k]
+			var along := rel.dot(axis)
+			if along > -half - 6.0 and along < half + (ahead if k == 0 else 0.0) + 12.0 \
+					and absf(rel.cross(axis)) < Trams.HALF_WIDTH + 4.0:
+				return true
+	return false
+
+
+## The road car already in the sweep clears it first. Other road cars stop short
+## of the simulated tram bodies and the nose's next metres, including on approach.
+func _give_way_to_trams() -> void:
+	for tram in trams.trams:
+		var nose := Vector2(tram.pos.x, tram.pos.z)
+		var reach := Trams.length_of(tram) + 30.0
+		var ahead := tram.v * TRAM_LOOK
+		for d in _active:
+			var at := Vector2(d.pos.x, d.pos.z)
+			if at.distance_squared_to(nose) > reach * reach or d.ghost or d.parked:
 				continue
-			# Where the car's path meets the line, from the tram car's centre along its axis:
-			# in the way if the tram car's body (or the front car's next metres) is there.
-			var t := (f * to_line - rel).dot(axis)
-			if t < -TRAM_CAR * 0.5 - ext_a - TRAM_MARGIN or t > TRAM_CAR * 0.5 + _tram_ahead[c] + ext_a + TRAM_MARGIN:
-				continue
-			# The gap along the car's way until its box is TRAM_MARGIN from the tram's side.
-			var g := (absf(side) - ext_n - TRAM_HALF - TRAM_MARGIN) / fn
-			# Already in the way in front of the tram's nose: drive on and clear it (it waits;
-			# waiting here too stopped both for good).
-			if g < 0.0 and _tram_front[c] == 1 and t > TRAM_CAR * 0.5:
-				continue
-			if g < d.cross_gap:
-				d.cross_gap = g
-				d.cross_v = 0.0
-			d.sees_tram = true
+			trams.crossing_footprint(tram)
+			var f := Vector2(-sin(d.yaw), -cos(d.yaw))
+			var gap := INF
+			for k in tram.n_cars:
+				var centre := tram.crossing_at[k]
+				var half := tram.crossing_half[k]
+				if half <= 0.0 or absf(d.pos.y - centre.y) > BODY_LEVEL_GAP:
+					continue
+				var rel := Vector2(centre.x, centre.z) - at
+				if rel.length_squared() > 900.0:
+					continue
+				var axis := tram.crossing_axis[k]
+				var fa := absf(f.dot(axis))
+				if fa > 0.9:
+					continue  # running alongside the track
+				var n := Vector2(-axis.y, axis.x)
+				var side := rel.dot(n)
+				var fn := f.dot(n)
+				if side * fn <= 0.0:
+					continue  # past the line, driving away from it
+				fn = absf(fn)
+				var to_line := absf(side) / fn
+				if to_line > 22.0:
+					continue
+				var t := (f * to_line - rel).dot(axis)
+				var ext_n := fn * d.length * 0.5 + fa * d.size.x * 0.5
+				var ext_a := fa * d.length * 0.5 + fn * d.size.x * 0.5
+				var clearance := Trams.crossing_clearance(fa)
+				var look := ahead if k == 0 else 0.0
+				if t < -half - ext_a - clearance or t > half + look + ext_a + clearance:
+					continue
+				gap = minf(gap, (absf(side) - ext_n - clearance - 0.05) / fn)
+			if gap < d.tram_gap and (at.distance_squared_to(nose) > Trams.SWEEP_REACH_SQ \
+					or trams.sweep_gap(tram, d.pos, f, d.size.x, d.length) == INF):
+				d.tram_gap = gap
 
 
 ## Gap to the first stop line ahead that shows red (or amber the car can stop for).

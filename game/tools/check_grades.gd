@@ -6,12 +6,17 @@ extends SceneTree
 ##   - "classic" overrides nothing and its grade values are the neutral ones (the picture before
 ##     2026-11-15, exactly); unknown names fall back to it;
 ##   - "warsaw" is Natural by day and night with Golden's dusk;
+##   - the DEV page's night looks (NIGHT_LOOKS, DEV_NIGHT) are all in NAMES, change only the night
+##     and keep Natural's day and Golden's dusk; their film values stay in range (colour 0.4..1.2,
+##     mist, halation and the moon path 0..1, grain under 0.1, the extra vignette under 0.4);
 ##   - the values stay in the range the post pass was tuned for (contrast 0.8..1.4, the pivot
 ##     above 0, lift under 0.06, the shoulder 0..1, glow at most 1: Low has no glow at all).
 ## Prints `check_grades: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_grades.gd
 
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
+const Weather := preload("res://scripts/weather.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 
 func _initialize() -> void:
@@ -22,7 +27,7 @@ func _initialize() -> void:
 			problems.append("SETTING's %s is not in NAMES" % name)
 	for name: String in Grades.NAMES:
 		var over: Array = Grades.looks_of(name)
-		if name != "warsaw" and not Grades.LOOKS.has(name):
+		if name != "warsaw" and not Grades.LOOKS.has(name) and not Grades.NIGHT_LOOKS.has(name):
 			problems.append("%s has no entry in LOOKS" % name)
 			continue
 		if over.size() != 3:
@@ -44,6 +49,10 @@ func _initialize() -> void:
 					or maxf(lift.x, maxf(lift.y, lift.z)) > 0.06 or look["g_shoulder"] < 0.0 or look["g_shoulder"] > 1.0 \
 					or look["glow"] > 1.0:
 				problems.append("%s[%d] has a grade value out of range" % [name, i])
+			if look["g_sat"] < 0.4 or look["g_sat"] > 1.2 or look["g_mist"] < 0.0 or look["g_mist"] > 1.0 \
+					or look["g_halation"] < 0.0 or look["g_halation"] > 1.0 or look["moon_path"] < 0.0 or look["moon_path"] > 1.0 \
+					or look["g_grain"] < 0.0 or look["g_grain"] > 0.1 or look["g_vignette"] < 0.0 or look["g_vignette"] > 0.4:
+				problems.append("%s[%d] has a film value out of range" % [name, i])
 	for i in 3:
 		var classic: Dictionary = Grades.apply(base, "classic")[i]
 		var unknown: Dictionary = Grades.apply(base, "no such look")[i]
@@ -55,10 +64,42 @@ func _initialize() -> void:
 				problems.append("classic[%d] grades the image ('%s')" % [i, key])
 	if Grades.looks_of("warsaw") != [Grades.LOOKS["natural"][0], Grades.LOOKS["golden"][1], Grades.LOOKS["natural"][2]]:
 		problems.append("warsaw is not Natural with Golden's dusk")
+	var warsaw: Array = Grades.looks_of("warsaw")
+	for name: String in Grades.NIGHT_LOOKS:
+		if name not in Grades.NAMES or name not in Grades.DEV_NIGHT:
+			problems.append("night look %s is not in NAMES and DEV_NIGHT" % name)
+		var over: Array = Grades.looks_of(name)
+		if over[0] != warsaw[0] or over[1] != warsaw[1]:
+			problems.append("night look %s changes the day or the dusk" % name)
+	if Grades.DEV_NIGHT.size() != Grades.NIGHT_LOOKS.size() + 1 or Grades.DEV_NIGHT[0] != "":
+		problems.append("DEV_NIGHT is not the Settings look then every NIGHT_LOOKS name")
 	if Grades.SETTING[0] != "warsaw":
 		problems.append("the default look (SETTING[0]) is %s, not warsaw" % Grades.SETTING[0])
+	_check_moon_rain(problems)
 	for p in problems:
 		printerr("check_grades: %s" % p)
 	if problems.is_empty():
 		print("check_grades: OK (%d looks, Settings offers %s)" % [Grades.NAMES.size(), ", ".join(Grades.SETTING)])
 	quit(0 if problems.is_empty() else 1)
+
+
+## Full rain extinguishes the moon on every tier. Only the falling streaks thin out.
+func _check_moon_rain(problems: Array[String]) -> void:
+	var ground := FileAccess.get_file_as_string("res://shaders/ground.gdshader")
+	var tod := FileAccess.get_file_as_string("res://scripts/time_of_day.gd")
+	if not ProjectSettings.has_setting("shader_globals/moon_path") or not ground.contains("global uniform float moon_path;") \
+			or not tod.contains('global_shader_parameter_set("moon_path", look["moon_path"])'):
+		problems.append("the active grade must supply the river's moon path")
+	var weather := Weather.new()
+	weather.post = ShaderMaterial.new()
+	weather.post.shader = load("res://shaders/post.gdshader")
+	weather.set_state(Weather.RAIN, true)
+	for tier in Tiers.QUALITY.size():
+		weather.density = Tiers.value(tier, "rain")
+		weather.refresh()
+		if weather.amount != 1.0 or not is_equal_approx(weather.post.get_shader_parameter("rain"), weather.density):
+			problems.append("%s: full rain and falling streak density are out of sync" % Tiers.NAMES[tier])
+	weather.free()
+	if not FileAccess.get_file_as_string("res://scripts/weather.gd").contains('global_shader_parameter_set("rain", amount)') \
+			or not ground.contains("global uniform float rain;") or not ground.contains("moon_path * (1.0 - rain)"):
+		problems.append("the moon must fade with global rain, independent of the tier's streak density")

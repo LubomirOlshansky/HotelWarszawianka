@@ -106,6 +106,245 @@ EXTRA_ADDRESSES = [
     ("Plac Mirowski", "1"),                # hala_mirowska: the market hall
     ("Koszykowa", "63"),                   # hala_koszyki: the food hall
 ]
+# --- the commerce layer (living-city phase 2, 2026-12-10) -----------------------------------------
+# What a town's high street is made of, with each real chain's PARODY id (never its name: the
+# aliases are tools/chain_aliases.json, bake-side; the game's names are game/data/chains.json).
+# Appended after every older poi, so their order is unchanged:
+#   shop    `t` supermarket | variety | chemist | bakery | pharmacy
+#   food    `t` fast_food | cafe | restaurant | ice_cream; `cu` the cuisine class (CUISINES)
+#   money   `t` bank | atm | exchange
+#   fuel    a filling station
+#   locker  a parcel locker: `yaw` its front (Basis(UP, yaw) turns +Z to it, towards the street), at
+#           a pose kept clear of every Solids reason but a building's wall behind it; `stop` the kerb
+#           point a car pulls up at (on the carriageway, LOCKER_KERB m in from its edge)
+# Every one: `id` the OSM element ("n123", "w45": stable across re-bakes), `x, z`, `door` (the
+# road point a car pulls up at, as `address`), `c` the parody chain when its brand has one, `lv`
+# its level when mapped off the ground floor. Below-ground ones (an underpass, a metro hall) are left out.
+COMMERCE_KINDS = ("shop", "food", "money", "fuel", "locker")
+CHAIN_ALIASES = os.path.join(TOOLS, "chain_aliases.json")
+CUISINES = (("kebab", ("kebab", "doner", "döner", "shawarma", "falafel")), ("pizza", ("pizza",)),
+            ("burger", ("burger",)), ("chicken", ("chicken",)), ("sushi", ("sushi", "japanese", "ramen")),
+            ("asian", ("asian", "chinese", "vietnamese", "thai", "indian", "korean", "pho", "noodle")),
+            ("polish", ("polish", "regional", "pierogi", "milk_bar")), ("italian", ("italian", "pasta")),
+            ("sandwich", ("sandwich", "bagel", "hot_dog", "zapiekanka")),
+            ("coffee", ("coffee_shop", "coffee", "cake", "dessert", "donut", "waffle", "crepe", "ice_cream")))
+# The discount chains mapped as clothes or household shops that a Warsaw local counts as "variety".
+DISCOUNT_BRANDS = {"pepco", "action", "kik", "sinsay", "tedi", "dealz", "half price", "tk maxx", "homla", "jysk"}
+LOCKER_R = 0.5        # a locker's half depth with a margin (the bank of boxes is ~0.65 m deep)
+LOCKER_WIDTH = 2.4    # its width along the wall (props.gd add_parcel_locker)
+LOCKER_SLIDE = 12.0   # how far a locker slides from its mapped point towards the street to stand clear
+LOCKER_STOP_REACH = 35.0
+LOCKER_KERB = 1.3     # the stop this far in from the carriageway's edge (a parked car's half width)
+
+
+def commerce_class(tags):
+    """(kind, type) of an OSM element's tags in the commerce layer, or None."""
+    shop, amenity = tags.get("shop"), tags.get("amenity")
+    if shop == "supermarket":
+        return "shop", "supermarket"
+    if shop in ("variety_store", "discount") or (shop and tags.get("brand", "").lower() in DISCOUNT_BRANDS):
+        return "shop", "variety"
+    if shop == "chemist":
+        return "shop", "chemist"
+    if shop in ("bakery", "pastry"):
+        return "shop", "bakery"
+    if amenity == "pharmacy" or tags.get("healthcare") == "pharmacy":
+        return "shop", "pharmacy"
+    if amenity in ("fast_food", "cafe", "restaurant", "ice_cream"):
+        return "food", amenity
+    if amenity in ("bank", "atm"):
+        return "money", amenity
+    if amenity == "bureau_de_change":
+        return "money", "exchange"
+    if amenity == "fuel":
+        return "fuel", "fuel"
+    if amenity == "parcel_locker" or (amenity == "vending_machine" and "parcel" in tags.get("vending", "")):
+        return "locker", "locker"
+    return None
+
+
+def cuisine_class(tags):
+    c = tags.get("cuisine", "").lower()
+    for name, words in CUISINES:
+        if any(w in c for w in words):
+            return name
+    return "other" if c else ""
+
+
+CHAINS = os.path.join(os.path.dirname(TOOLS), "game", "data", "chains.json")
+
+
+def load_aliases(path=CHAIN_ALIASES, catalogue=CHAINS):
+    """[(chain id, kinds, [lower-case brand words])] in the file's order; a row's kinds default to
+    its chain's in the catalogue. Raises when a row names a chain the catalogue lacks."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    with open(catalogue, encoding="utf-8") as f:
+        chains = json.load(f)["chains"]
+    out = []
+    for c in data["chains"]:
+        if c["chain"] not in chains:
+            raise ValueError(f"chain_aliases: {c['chain']} is not in {catalogue}")
+        out.append((c["chain"], c.get("kinds") or chains[c["chain"]]["kinds"], [m.lower() for m in c["match"]]))
+    return out
+
+
+def chain_of(tags, kind, aliases):
+    """The parody chain id of a branded element (its brand, else its operator or name), or ""."""
+    keys = [tags.get(k, "").lower().strip() for k in ("brand", "operator", "name")]
+    for chain, kinds, words in aliases:
+        if kinds and kind not in kinds:
+            continue
+        for k, v in enumerate(keys):
+            if not v:
+                continue
+            if v in words or (k > 0 and any(v.startswith(w + " ") or v == w for w in words)):
+                return chain
+    return ""
+
+
+def brand_label(tags):
+    """The real brand an element names, for the bake-side count report only (never shipped)."""
+    return (tags.get("brand") or "").strip()
+
+
+def add_commerce(out, els, nodes, ways, map_dir, aliases=None, report=None):
+    """Append the commerce pois (above) to out["pois"]; tag the convenience shops with `c` too.
+    `report`, a dict, gets the counts by kind, type, real brand and parody chain (bake-side)."""
+    import bake_osm
+    aliases = load_aliases() if aliases is None else aliases
+    shape = map_shape.Shape(out["bounds"], out.get("outside", []))
+    inner = shape.grow(-RIM)
+    water = Polys()
+    for a in out.get("areas", []):
+        if a["k"] == "water":
+            water.add(pairs(a["p"]), "water")
+    roads_grid = _road_grid(out, JOB_ROADS)
+    lod2 = None
+    lod2_path = os.path.join(map_dir, "lod2.json")
+    if os.path.exists(lod2_path):
+        with open(lod2_path, encoding="utf-8") as f:
+            lod2 = json.load(f)
+    solids = None
+    pois = out["pois"]
+    found = []
+    seen = set()
+    for e in els:
+        t = e.get("tags", {})
+        if not t:
+            continue
+        cls = commerce_class(t)
+        conv = t.get("shop") == "convenience"
+        if cls is None and not conv:
+            continue
+        lv = _first_num(t.get("level", "0"))
+        if lv is not None and lv < 0:
+            continue
+        p = bake_osm.element_point(e, nodes, ways)
+        if p is None or not inner.contains(*p) or water.inside(*p):
+            continue
+        kind, typ = cls if cls else ("convenience", "convenience")
+        key = (kind, typ, round(p[0] / 3.0), round(p[1] / 3.0))
+        if key in seen:
+            continue   # the same place mapped twice (a node inside its own area)
+        seen.add(key)
+        found.append((e, t, kind, typ, p, lv))
+    counts = {}
+    if report is not None:
+        report.setdefault("brands", {})
+        report.setdefault("chains", {})
+        report.setdefault("types", {})
+    added = []
+    conv_pois = [q for q in pois if q["k"] == "convenience"]
+    for e, t, kind, typ, p, lv in found:
+        chain = chain_of(t, kind, aliases)
+        if report is not None:
+            label = brand_label(t)
+            tk = f"{kind}/{typ}"
+            report["types"][tk] = report["types"].get(tk, 0) + 1
+            if label:
+                bk = (tk, label)
+                report["brands"][bk] = report["brands"].get(bk, 0) + 1
+            if chain:
+                report["chains"][chain] = report["chains"].get(chain, 0) + 1
+        if kind == "convenience":
+            # The convenience pois stay as bake_osm made them: only their chain is added.
+            if chain:
+                near = min(conv_pois, key=lambda q: math.hypot(q["x"] - p[0], q["z"] - p[1]), default=None)
+                if near is not None and math.hypot(near["x"] - p[0], near["z"] - p[1]) < 3.0:
+                    near["c"] = chain
+            continue
+        hit = roads_grid.nearest(p[0], p[1], DOOR_REACH)
+        if hit is None:
+            continue
+        poi = {"k": kind, "id": e["type"][0] + str(e["id"]), "x": round(p[0], 1), "z": round(p[1], 1),
+               "door": [round(hit[1][0], 1), round(hit[1][1], 1)]}
+        if kind != typ:
+            poi["t"] = typ
+        if chain:
+            poi["c"] = chain
+        if kind == "food":
+            cu = cuisine_class(t)
+            if cu:
+                poi["cu"] = cu
+        if lv:
+            poi["lv"] = lv
+        if kind == "locker":
+            if solids is None:
+                solids = Solids(out, lod2, kerb_points(els, nodes))
+            if not _pose_locker(poi, hit, solids):
+                counts["locker (no clear pose)"] = counts.get("locker (no clear pose)", 0) + 1
+                continue
+        added.append(poi)
+        counts[kind] = counts.get(kind, 0) + 1
+    added.sort(key=lambda q: (COMMERCE_KINDS.index(q["k"]), q["id"]))
+    pois += added
+    tagged = sum(1 for q in conv_pois if q.get("c"))
+    print("commerce pois: " + ", ".join(f"{k} {v}" for k, v in counts.items())
+          + f"; convenience with a chain {tagged} of {len(conv_pois)}")
+    return counts
+
+
+def locker_clear(solids, x, z, ux, uz):
+    """A locker's bank (LOCKER_WIDTH along its wall, facing (ux, uz)) stands clear at (x, z): three
+    discs along it touch nothing but a building's wall (bike paths included), and none is inside a
+    building."""
+    for k in (-1.0, 0.0, 1.0):
+        px, pz = x - uz * k * LOCKER_WIDTH / 3.0, z + ux * k * LOCKER_WIDTH / 3.0
+        if solids.blocked(px, pz, LOCKER_R, skip=("building",)) is not None or solids.polys.inside(px, pz) is not None:
+            return False
+        if solids.cycle.near(px, pz, LOCKER_R):
+            return False
+    return True
+
+
+def _pose_locker(poi, hit, solids):
+    """Slide a locker from its mapped point towards its street until it stands clear (its back
+    may touch a wall), face it to the street and find its kerb stop. False when it can't stand."""
+    x0, z0 = poi["x"], poi["z"]
+    dx, dz = hit[1][0] - x0, hit[1][1] - z0
+    ln = math.hypot(dx, dz)
+    if ln < 1.0:
+        return False
+    ux, uz = dx / ln, dz / ln
+    s = 0.0
+    while s <= min(LOCKER_SLIDE, ln - 2.0):
+        x, z = round(x0 + ux * s, 1), round(z0 + uz * s, 1)   # tested as written
+        if locker_clear(solids, x, z, ux, uz):
+            break
+        s += 0.25
+    else:
+        return False
+    poi["x"], poi["z"] = x, z
+    poi["yaw"] = round(math.atan2(ux, uz), 2)
+    road = hit[2]
+    d = math.hypot(hit[1][0] - x, hit[1][1] - z)
+    if d <= LOCKER_STOP_REACH:
+        back = max(0.0, road["w"] * 0.5 - LOCKER_KERB)
+        poi["stop"] = [round(hit[1][0] - ux * back, 1), round(hit[1][1] - uz * back, 1)]
+    return True
+
+
 JOB_ROADS = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street"}
 STREETS = JOB_ROADS | {"trunk"}
 
@@ -252,6 +491,12 @@ class Solids:
                     s.add(e, e, 3.0, "kerb ramp")
         for x, z in kerb_nodes:
             s.add((x, z), (x, z), 3.0, "kerb ramp")
+        # Bike paths: kept apart from `segs` (the scooters' and older pois' poses must not move);
+        # locker_clear tests them (F 2026-12-10: no locker on a bike path).
+        self.cycle = Segs()
+        for p in data.get("paths", []):
+            if p["k"] == "cycle":
+                self.cycle.add_line(pairs(p["p"]), p.get("w", 2.0) * 0.5 + 0.8, "bike path")
         for t in data.get("trams", []):
             s.add_line(pairs(t["p"]), 2.0, "tram track")
         for t in data.get("rails", []):
@@ -517,6 +762,7 @@ def add(out, els, nodes, ways, map_dir):
     solids = Solids(out, lod2, kerb_points(els, nodes), metros)
     zones, scooters = scatter(out, els, solids, shops, metros, water)
     pois += shops + metros + docks + extra + zones + scooters
+    add_commerce(out, els, nodes, ways, map_dir)
     counts = {"convenience": len(shops), "subway_entrance": len(metros), "bicycle_rental": len(docks),
               "address (extra)": len(extra), "scooter_zone": len(zones), "scooter": len(scooters)}
     poses = {}
@@ -836,26 +1082,68 @@ def _area(pts):
     return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
 
 
+def write_report(report, path):
+    """The per-chain count report (bake-side: it names the real brands; never shipped)."""
+    lines = ["# Commerce on the map: counts by type, brand and parody chain", "",
+             "Made by `python3 -I tools/bake_street_pois.py --commerce ... --report=...`. Real brand names",
+             "appear here only; the game gets the parody chain ids (game/data/chains.json).", "",
+             "## By type", "", "| type | count |", "| --- | --- |"]
+    for k in sorted(report["types"], key=lambda k: -report["types"][k]):
+        lines.append(f"| {k} | {report['types'][k]} |")
+    lines += ["", "## By parody chain", "", "| chain id | count |", "| --- | --- |"]
+    for k in sorted(report["chains"], key=lambda k: (-report["chains"][k], k)):
+        lines.append(f"| {k} | {report['chains'][k]} |")
+    lines += ["", "## By real brand (OSM `brand`, 2 or more)", "", "| type | brand | count |", "| --- | --- | --- |"]
+    for (tk, b), n in sorted(report["brands"].items(), key=lambda kv: (-kv[1], kv[0])):
+        if n >= 2:
+            lines.append(f"| {tk} | {b} | {n} |")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def main(argv):
+    """Dry run (default): every street poi again from osm_demo.json, written only with --out.
+    --commerce MAP OSM [--report=FILE] [--in-place]: only the commerce layer again, from an OSM
+    cut (tools/osm_commerce_cut.py), on a finished map: the older pois stay byte for byte (the
+    convenience shops get their `c`). --in-place writes MAP itself (the commerce layer reads no
+    other key of it and changes none, so a cloud thread without the raw downloads can bake it);
+    re-run the sector split, bake_city and check_map_data afterwards as after any re-bake."""
     root = os.path.dirname(TOOLS)
     args = [a for a in argv if not a.startswith("--")]
     out_path = next((a.split("=", 1)[1] for a in argv if a.startswith("--out=")), None)
+    report_path = next((a.split("=", 1)[1] for a in argv if a.startswith("--report=")), None)
+    commerce = "--commerce" in argv
     src = args[0] if args else os.path.join(root, "game", "map", "centrum.json")
     osm = args[1] if len(args) > 1 else os.path.join(root, "data", "work", "demo", "osm_demo.json")
     with open(src, encoding="utf-8") as f:
         data = json.load(f)
-    data["pois"] = [p for p in data["pois"] if p["k"] not in KINDS and not (p["k"] == "address" and p.get("v"))]
+    if commerce:
+        data["pois"] = [p for p in data["pois"] if p["k"] not in COMMERCE_KINDS]
+        for p in data["pois"]:
+            if p["k"] == "convenience":
+                p.pop("c", None)
+    else:
+        data["pois"] = [p for p in data["pois"] if p["k"] not in KINDS + COMMERCE_KINDS
+                        and not (p["k"] == "address" and p.get("v"))]
     print(f"pois before: {len(data['pois'])}")
     with open(osm, encoding="utf-8") as f:
         els = json.load(f)["elements"]
     nodes = {e["id"]: (e["lat"], e["lon"]) for e in els if e["type"] == "node"}
     ways = {e["id"]: e for e in els if e["type"] == "way"}
-    add(data, els, nodes, ways, os.path.dirname(os.path.abspath(src)))
+    report = {} if report_path else None
+    if commerce:
+        add_commerce(data, els, nodes, ways, os.path.dirname(os.path.abspath(src)), report=report)
+    else:
+        add(data, els, nodes, ways, os.path.dirname(os.path.abspath(src)))
     print(f"pois after: {len(data['pois'])}")
+    if report_path:
+        write_report(report, report_path)
+    if commerce and "--in-place" in argv:
+        out_path = src
+    elif out_path and os.path.abspath(os.path.dirname(out_path)) == os.path.abspath(os.path.join(root, "game", "map")):
+        print("bake_street_pois: not writing into game/map: re-bake with tools/bake_osm.py (or --commerce --in-place)")
+        return 2
     if out_path:
-        if os.path.abspath(os.path.dirname(out_path)) == os.path.abspath(os.path.join(root, "game", "map")):
-            print("bake_street_pois: not writing into game/map: re-bake with tools/bake_osm.py")
-            return 2
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     return 0

@@ -7,9 +7,9 @@ extends MultiMeshInstance3D
 ##
 ## Its data: every loaded sector's "wet_lamps" meta (map_builder.gd `_wet_lamp_records`: the lamp
 ## heads the sector owns, saved with the prebuilt scene, so both city paths read the same list; the
-## whole city's map with --monolithic), fed by main.gd `_on_sector_ready` (twice a sector: once is
-## enough) and dropped when the root leaves the tree. main.gd calls `update` every frame with the
-## camera, its focus, the weather's wetness and the night's lights_on; the cards are rebuilt only when
+## whole city's map with --monolithic), fed by main.gd `_on_sector_ready` (during loading and once
+## visible) and dropped when the root leaves the tree. main.gd calls `update` every frame with the
+## camera, its focus, the shader's wetness and the night's lights_on; the cards are rebuilt only when
 ## the view moves or turns, the zoom or the loaded sectors change. Hidden (no draw call) unless the
 ## street is wet at night. The cap per quality tier is `Tiers.QUALITY` "streaks".
 
@@ -20,8 +20,9 @@ const STRIDE := 7
 const MOVE := 12.0
 const TURN := 0.999
 const ZOOM := 0.05
-## Shown from this wetness and lights_on up (the shader fades in continuously above it).
-const SHOW := 0.02
+## The wetness at which the shader starts fading in, shared with its material.
+const WET_ONSET := 0.2
+const LIGHTS_ONSET := 0.02
 
 var cap := 256
 var shown := 0
@@ -34,6 +35,7 @@ var _dirty := true
 var _focus := Vector3(INF, 0.0, INF)
 var _fwd := Vector3.ZERO
 var _size := 0.0
+var _viewport := Vector2.ZERO
 
 
 func _init() -> void:
@@ -50,17 +52,20 @@ func _init() -> void:
 	multimesh = mm
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/wet_streaks.gdshader")
+	mat.set_shader_parameter(&"wet_onset", WET_ONSET)
 	mat.render_priority = 1  # after the post-process quad, as the car beams
 	material_override = mat
 	visible = false
 
 
-## A sector is in: its lamp heads join the list (the same root twice is once).
-func add_sector(root: Node) -> void:
+## Register the lamp heads once and refresh their selection once the streamer shows the root.
+func add_sector(root: Node3D) -> void:
 	if root == null or not root.has_meta(&"wet_lamps"):
 		return
 	var id := root.get_instance_id()
 	if _roots.has(id):
+		if root.is_visible_in_tree():
+			_dirty = true
 		return
 	var rec := root.get_meta(&"wet_lamps") as PackedFloat32Array
 	if rec.size() / STRIDE > 0xFFFF or _roots.size() >= 0xFF:
@@ -72,13 +77,14 @@ func add_sector(root: Node) -> void:
 	_dirty = true
 
 
-## The lamps' extent on the ground (x, z), to skip a sector out of reach whole.
-func _bounds(rec: PackedFloat32Array) -> Rect2:
+## Feet and heads, so the sector test covers every street elevation and lamp height.
+func _bounds(rec: PackedFloat32Array) -> AABB:
 	if rec.size() < STRIDE:
-		return Rect2(Vector2(INF, INF), Vector2.ZERO)
-	var box := Rect2(rec[0], rec[2], 0.0, 0.0)
+		return AABB()
+	var box := AABB(Vector3(rec[0], rec[3], rec[2]), Vector3.ZERO)
 	for i in range(0, rec.size() - STRIDE + 1, STRIDE):
-		box = box.expand(Vector2(rec[i], rec[i + 2]))
+		box = box.expand(Vector3(rec[i], rec[i + 3], rec[i + 2]))
+		box = box.expand(Vector3(rec[i], rec[i + 1], rec[i + 2]))
 	return box
 
 
@@ -100,16 +106,21 @@ func set_cap(n: int) -> void:
 
 ## Every frame: show the cards when the street is wet at night, rebuild them when the view changed.
 func update(cam: Camera3D, focus: Vector3, wet: float, lights: float) -> void:
-	var on := cam != null and wet > SHOW and lights > SHOW and cap > 0
+	var on := cam != null and wet > WET_ONSET and lights > LIGHTS_ONSET and cap > 0
 	if not on:
 		visible = false
 		return
 	visible = true
 	var fwd := -cam.global_transform.basis.z
 	var size := cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 60.0
-	var moved := Vector2(focus.x - _focus.x, focus.z - _focus.z).length() > _move(size)
-	if _dirty or moved or fwd.dot(_fwd) < TURN or absf(size - _size) > _size * ZOOM:
-		_rebuild(focus, fwd, size)
+	var margin := _move(size)
+	var moved := focus.distance_squared_to(_focus) > margin * margin
+	var viewport := cam.get_viewport().get_visible_rect().size
+	# Near the horizon a small tilt change zooms the footprint long before TURN fires.
+	var zoomed := absf(size - _size) > _size * ZOOM or absf(fwd.y - _fwd.y) > absf(_fwd.y) * ZOOM
+	if _dirty or moved or fwd.dot(_fwd) < TURN or zoomed or viewport != _viewport:
+		_viewport = viewport
+		_rebuild(cam, focus, fwd, size, margin)
 
 
 ## How far the focus may move before a rebuild: MOVE at the driving zoom, a tenth of the view when
@@ -118,36 +129,61 @@ func _move(size: float) -> float:
 	return maxf(MOVE, size * 0.1)
 
 
+## Limit for a near-horizontal camera below Promo's minimum pitch (audit #1512).
+const GROUND_AHEAD := 600.0
+
+
 ## The `cap` lamps nearest the view's centre, inside the view's reach plus the farthest a lamp's
 ## streak lands from its foot. Sectors whose lamps all lie out of reach are skipped whole; the rest
 ## go into one packed key list (distance², sector slot, lamp), sorted natively only when there are
 ## more than `cap`; the cards are written to the MultiMesh in one buffer.
-func _rebuild(focus: Vector3, fwd: Vector3, size: float) -> void:
+func _rebuild(cam: Camera3D, focus: Vector3, fwd: Vector3, size: float, margin: float) -> void:
 	_dirty = false
 	_focus = focus
 	_fwd = fwd
 	_size = size
-	var shift := minf(10.0 * Vector2(fwd.x, fwd.z).length() / maxf(-fwd.y, 0.08), 70.0)
-	var reach := size * 1.1 + shift + _move(size)
-	var r2 := reach * reach
-	var c := Vector2(focus.x, focus.z)
+	# The orthographic view projected onto a horizontal street. At Promo's lowest tilt
+	# (5°) its height stretches by 11.5, while its width is unchanged.
+	var camera := cam.get_camera_transform()
+	var half_view := cam.get_camera_projection().get_viewport_half_extents()
+	var tilt := maxf(-fwd.y, 0.08)
+	var half_ground := Vector2(half_view.x, half_view.y / tilt) + Vector2.ONE * margin
+	var side := Vector2(camera.basis.x.x, camera.basis.x.z)
+	var forward := Vector2(side.y, -side.x)
+	var shift := Vector2(fwd.x, fwd.z).length() / tilt
+	# Start on the centre ray beside the focus, then intersect each lamp's own street.
+	var limit := GROUND_AHEAD if -fwd.y < 0.08 else cam.far
+	var origin := camera.origin + fwd * (focus - camera.origin).dot(fwd)
+	var centre := Vector2(origin.x, origin.z)
+	var reach := half_ground.length()
 	var recs: Array[PackedFloat32Array] = []
 	var keys := PackedInt64Array()
 	for id in _roots:
 		var entry: Array = _roots[id]
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_visible_in_tree():
 			continue
-		var box: Rect2 = entry[2]
-		if box.grow(reach).has_point(c) == false:
+		var box: AABB = entry[2]
+		var c := centre + forward * clampf((origin.y - box.get_center().y) * shift, -limit, limit)
+		var height := maxf(box.size.y, 0.5)
+		# Include the centre's travel across the sector's elevations and the longest card.
+		var pad := reach + 0.5 * height * shift + _card_reach(height, shift)
+		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(pad).has_point(c):
 			continue
 		var slot := recs.size()
 		if slot > 0xFF:
 			break  # the packed key holds 256 sectors in reach; more (never seen) keeps the nearest found so far
 		var rec: PackedFloat32Array = entry[1]
 		recs.append(rec)
+		var across_limit := half_ground.x + 0.55 + 0.06 * height
 		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
-			var d := c.distance_squared_to(Vector2(rec[i], rec[i + 2]))
-			if d < r2:
+			var delta := Vector2(rec[i], rec[i + 2]) - centre
+			var across := delta.dot(side)
+			if absf(across) > across_limit:
+				continue
+			var along := delta.dot(forward) - clampf((origin.y - rec[i + 3]) * shift, -limit, limit)
+			var h := maxf(rec[i + 1] - rec[i + 3], 0.5)
+			if along >= -half_ground.y - 0.8 and along <= half_ground.y + _card_reach(h, shift):
+				var d := across * across + along * along
 				keys.append((int(d) << 24) | (slot << 16) | (i / STRIDE))
 	if keys.size() > cap:
 		keys.sort()
@@ -156,12 +192,17 @@ func _rebuild(focus: Vector3, fwd: Vector3, size: float) -> void:
 	if _buf.size() != multimesh.instance_count * 16:
 		_buf.resize(multimesh.instance_count * 16)
 		_buf.fill(0.0)
+	var bounds := AABB()
+	var tallest := 0.5
 	for k in n:
 		var key := keys[k]
 		var rec := recs[(key >> 16) & 0xFF]
 		var i := int(key & 0xFFFF) * STRIDE
 		var y := rec[i + 3] + 0.06
 		var h := maxf(rec[i + 1] - rec[i + 3], 0.5)
+		var foot := Vector3(rec[i], y, rec[i + 2])
+		bounds = bounds.expand(foot) if k > 0 else AABB(foot, Vector3.ZERO)
+		tallest = maxf(tallest, h)
 		feet[k] = Vector4(rec[i], y, rec[i + 2], h)
 		var o := k * 16
 		_buf[o] = 1.0; _buf[o + 1] = 0.0; _buf[o + 2] = 0.0; _buf[o + 3] = rec[i]
@@ -171,5 +212,9 @@ func _rebuild(focus: Vector3, fwd: Vector3, size: float) -> void:
 	multimesh.buffer = _buf
 	multimesh.visible_instance_count = n
 	shown = n
-	custom_aabb = AABB(Vector3(c.x - reach - 80.0, focus.y - 60.0, c.y - reach - 80.0),
-			Vector3(2.0 * (reach + 80.0), 140.0, 2.0 * (reach + 80.0)))
+	custom_aabb = bounds.grow(_card_reach(tallest, shift)) if n > 0 else AABB()
+
+
+## wet_streaks.gdshader: mirror displacement, full stretch and a bound on the half-width.
+func _card_reach(h: float, shift: float) -> float:
+	return h * shift + 3.8 + 1.5 * h + 0.55 + 0.06 * h

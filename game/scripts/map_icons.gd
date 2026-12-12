@@ -25,8 +25,11 @@ const POI_MUG := 6
 ## A swivel office chair (a back, a seat, the stem, a five-star base): the Spire's staff door for the
 ## office-chair race (chair_race.gd, SERVICE layer, PR 3a). Drawn by hud.gd `poi_mark` on both maps.
 const POI_CHAIR := 7
-## The SERVICE marks drawn as their own icon (`poi_mark`) rather than the garage's diamond.
-const SERVICE_ICONS := [POI_MUG, POI_CHAIR]
+## A spanner on a disc: Mirek's garage (garage.gd, SERVICE layer; F 2026-12-10: "how to tell the
+## player there is Mirek's garage", a plain diamond said nothing). Drawn by hud.gd `poi_mark` on both maps.
+const POI_WRENCH := 8
+## The SERVICE marks drawn as their own icon (`poi_mark`) rather than a plain diamond.
+const SERVICE_ICONS := [POI_MUG, POI_CHAIR, POI_WRENCH]
 
 const INK := Color("#fff8e8")
 const DARK := Color("#1d1a24")

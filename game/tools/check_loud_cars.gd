@@ -7,7 +7,7 @@ extends SceneTree
 ##      orange or the police's blue;
 ##   2. the meet at Browary: every car clear of every building outline (1 m), of every road's
 ##      carriageway (0.5 m) and of the trees' trunks (0.6 m), no two cars overlapping, none of
-##      the crowd's spots inside a car or a building;
+##      the crowd's spots inside a car or a building; Stas's spot (shisha.gd) clear of all three;
 ##   3. the lines: car_meet (8+ untagged, 3+ "rev"), loud_driver (5+), radio_host "loud" (3+, one
 ##      saying "liczą obroty"), Polish and English, bubbles under 70 characters, no real brand;
 ##      the sound file and its level in sfx.gd;
@@ -18,6 +18,7 @@ extends SceneTree
 ## Prints "check_loud_cars: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_loud_cars.gd [-- --verbose]
 
+const Shisha := preload("res://scripts/shisha.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
@@ -158,7 +159,25 @@ func _check_meet(data: Dictionary, digest: PackedStringArray) -> void:
 		for poly in polys:
 			if Geometry2D.is_point_in_polygon(p, poly):
 				problems.append("meet spot %d inside a building" % k)
-	digest.append("meet %d cars, %d spots, clear" % [cars.size(), slots.size()])
+	# Stas's spot (shisha.gd SPOT_ST, the hidden hookah night): a person on the paving, clear of the
+	# meet's cars (0.5 m), of every building (1 m) and off every carriageway.
+	var st := LoudCars.at(Shisha.SPOT_ST.x, Shisha.SPOT_ST.y)
+	for i in cars.size():
+		if Geometry2D.is_point_in_polygon(st, _corners(cars[i], size, 0.5)):
+			problems.append("Stas's spot %s within 0.5 m of meet car %d" % [st, i])
+	for poly in polys:
+		if Geometry2D.is_point_in_polygon(st, poly):
+			problems.append("Stas's spot %s inside a building" % st)
+		for k in poly.size():
+			if st.distance_to(Geometry2D.get_closest_point_to_segment(st, poly[k], poly[(k + 1) % poly.size()])) < 1.0:
+				problems.append("Stas's spot %s within 1 m of a building" % st)
+				break
+	for r: Array in roads:
+		var q: PackedVector2Array = r[0]
+		for k in q.size() - 1:
+			if st.distance_to(Geometry2D.get_closest_point_to_segment(st, q[k], q[k + 1])) < float(r[1]):
+				problems.append("Stas's spot %s on %s's carriageway" % [st, r[2]])
+	digest.append("meet %d cars, %d spots, Stas's spot, clear" % [cars.size(), slots.size()])
 
 
 func _check_lines(digest: PackedStringArray) -> void:

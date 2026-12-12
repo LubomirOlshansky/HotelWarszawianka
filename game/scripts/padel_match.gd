@@ -90,7 +90,7 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 		"perfect", "early", "late", "yours", "rally", "racket", "strings", "smash", "whiff", "ooh",
 		"you", "hit", "lob", "games", "coach", "basia", "vs", "howto_title", "howto", "howto_go",
 		"howto_coach", "warm", "skip", "warm_clean", "warm_good", "warm_early", "warm_late", "warm_miss",
-		"warm_done", "prezes_warm", "quit_confirm"]
+		"warm_done", "prezes_warm", "quit_confirm", "title_hall", "hall_hello"]
 
 ## The match's end: games won by your pair and by the rivals, the sim's stats.
 signal done(games_us: int, games_them: int, stats: Dictionary)
@@ -109,6 +109,9 @@ var sim: PadelSim
 var partner := "Kuba"
 var rivals := ["Prezes", "Zbyszek"]
 var flew := false
+## The covered court (PALETY PADEL's membrane hall on the Błonia, landmarks/praga.gd `padel_blonia`):
+## the same match under a white membrane roof, a blue court, hall lamps instead of sky and floodlights.
+var indoor := false
 
 var W := MIN_W
 var _layer: CanvasLayer
@@ -194,6 +197,7 @@ func enter(info: Dictionary) -> void:
 	rivals = info.get("rivals", ["Prezes", "Zbyszek"])
 	hour = float(info.get("hour", 12.0))
 	flew = bool(info.get("flew", false))
+	indoor = bool(info.get("indoor", false))
 	_rng.seed = int(info.get("seed", 1))
 	if _layer == null:
 		_build()
@@ -207,7 +211,7 @@ func enter(info: Dictionary) -> void:
 	sim.setup(int(info.get("seed", 1)), partner, rivals, _howto)
 	if resumed:
 		sim.resume_at(back)
-	_palette = palette(hour)
+	_palette = hall_palette(hour) if indoor else palette(hour)
 	_night = bool(_palette["night"])
 	_make_crowd()
 	_parts.clear()
@@ -238,7 +242,7 @@ func enter(info: Dictionary) -> void:
 		_amb.play()
 	if not _howto:
 		_intro_lines()
-	elif flew:
+	elif flew and not indoor:
 		_say_sub(_line("basia"), 4.5)
 	set_process(true)
 	_log("city before: %d draw calls, %d objects in the frame" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
@@ -250,8 +254,10 @@ func enter(info: Dictionary) -> void:
 func _intro_lines() -> void:
 	var vs: Array = lines_of("vs")[0]
 	_say_sub(Lang.pick(vs[0], vs[1]) % [_you_name(), partner.to_upper(), String(rivals[0]).to_upper(), String(rivals[1]).to_upper()], INTRO_S)
-	_say(_line("title"), GOLD, INTRO_S)
-	if flew and not _howto_shown:
+	_say(_line("title_hall" if indoor else "title"), GOLD, INTRO_S)
+	if indoor:
+		_say_sub(_line("hall_hello"), 4.0)
+	elif flew and not _howto_shown:
 		_say_sub(_line("basia"), 4.5)
 
 
@@ -417,6 +423,18 @@ static func palette(h: float) -> Dictionary:
 	return {"night": false, "sky": [Color("#4f86d8"), Color("#7fb0ea"), Color("#c6dcf2")], "sun": Color("#fffbe0"),
 			"tree": Color("#2c5a2a"), "tree2": Color("#3f7a34"), "lawn": Color("#5fae3c"), "lawn2": Color("#71c046"),
 			"hall": Color("#aab4bc"), "hall2": Color("#8e99a2"), "light": 1.0, "court": COURT}
+
+
+## The covered court's colours (PALETY PADEL's hall): the membrane's white by day, the hall lamps
+## after dark; the lawn keys are the hall's grey floor, the court is the club's blue. `night` stays
+## false (no stars, no floodlight pools: the lamps light the court evenly), `dark` says the windows
+## of the lower band show the night outside.
+static func hall_palette(h: float) -> Dictionary:
+	var dark := h >= 17.0 or h < 7.0
+	return {"night": false, "dark": dark, "sky": [Color("#dfe4ea"), Color("#eef1f4"), Color("#f7f8f9")], "sun": Color(0, 0, 0, 0),
+			"tree": Color("#9aa0a6"), "tree2": Color("#c9ced4"), "lawn": Color("#7d8288"), "lawn2": Color("#868b91"),
+			"hall": Color("#e6e9ec"), "hall2": Color("#b8bec5"), "light": 1.0, "court": Color("#2f63b8"),
+			"window": Color("#1a2640") if dark else Color("#b9d3ea")}
 
 
 func _make_crowd() -> void:
@@ -754,6 +772,9 @@ func _draw_scene() -> void:
 
 
 func _draw_sky() -> void:
+	if indoor:
+		_draw_hall_roof()
+		return
 	var sky: Array = _palette["sky"]
 	var bands := 9
 	for i in bands:
@@ -792,7 +813,80 @@ func _draw_sky() -> void:
 		_rect(x + 2, y + 4, w - 4, 1, cc.darkened(0.12))
 
 
+## Under the membrane: the white roof from inside, the grey portal trusses, the lamp rows.
+func _draw_hall_roof() -> void:
+	var sky: Array = _palette["sky"]
+	var bands := 9
+	for i in bands:
+		var k := float(i) / (bands - 1)
+		_rect(0, i * 11, W, 12, (sky[0] as Color).lerp(sky[2], k))
+	var px := _cam_x * 0.2
+	var truss := Color("#9aa0a6")
+	# The portal frames: a shallow gable every 64 px, with a tie beam and two diagonals.
+	for i in int(W / 64.0) + 3:
+		var x := -64.0 + i * 64.0 + fposmod(px, 64.0)
+		_rect(x, 0, 2, 98, truss)
+		_ln(Vector2(x, 30), Vector2(x + 32, 6), truss)
+		_ln(Vector2(x + 32, 6), Vector2(x + 64, 30), truss)
+	_rect(0, 30, W, 1, truss)
+	_rect(0, 6, W, 1, truss.lightened(0.2))
+	# Two rows of hall lamps along the roof, brighter after dark.
+	var dark := bool(_palette.get("dark", false))
+	for row: float in [16.0, 40.0]:
+		for i in int(W / 48.0) + 2:
+			var x := -24.0 + i * 48.0 + fposmod(px * 1.2, 48.0)
+			_rect(x, row, 14, 2, Color("#fffbe8"))
+			if dark:
+				_rect(x - 3, row + 2, 20, 1, Color(1, 0.98, 0.9, 0.35))
+
+
+## The far side of the hall: the next blue courts behind their glass, the hall's long wall (the
+## clear lower band with the outside in it, the white membrane above), the PALETY banner.
+func _draw_hall_far() -> void:
+	var px := _cam_x * 0.3
+	var wall: Color = _palette["hall"]
+	var win: Color = _palette["window"]
+	# The long wall: white membrane over the clear lower band, the frame legs.
+	_rect(0, 56, W, 24, wall)
+	_rect(0, 80, W, 18, win)
+	if not bool(_palette.get("dark", false)):
+		# Trees and the stadium's red-white ring beyond the clear band by day.
+		for i in 14:
+			var x := -20.0 + i * (W + 40.0) / 13.0 + px * 0.4
+			_canvas.draw_circle(Vector2(x, 92), 7.0, Color("#6f9a62"))
+		_rect(W * 0.55 + px * 0.4, 84, 90, 6, Color("#c8463c"))
+		_rect(W * 0.55 + px * 0.4, 82, 90, 2, Color("#eeeeee"))
+	_rect(0, 79, W, 1, Color("#9aa0a6"))
+	for i in int(W / 40.0) + 3:
+		var x := -40.0 + i * 40.0 + fposmod(px, 40.0)
+		_rect(x, 56, 2, 42, Color("#9aa0a6"))
+	# The club's banner on the membrane: PALETY with the red racket arc.
+	var bx := W * 0.5 + px - 40.0
+	_rect(bx, 60, 80, 14, Color("#1f1d3d"))
+	_text("PALETY", bx + 40, 63, Color("#f5f8ff"), 1, true, false)
+	_ln(Vector2(bx + 66, 72), Vector2(bx + 74, 62), Color("#d9312b"))
+	# The neighbouring court: blue turf and its dark glass behind ours.
+	_rect(0, 94, W, 4, Color("#2a58a4"))
+	# The hall's floor.
+	var lawn: Color = _palette["lawn"]
+	var lawn2: Color = _palette["lawn2"]
+	_rect(0, 98, W, H - 98, lawn)
+	for k in 6:
+		_rect(0, 100 + k * 16, W, 8, lawn2)
+	# Bunting along the top of the far fence, as at DESKA.
+	var a := _pr(0, PadelSim.WID, PadelSim.WALL_H + 0.3)
+	var b := _pr(PadelSim.LEN, PadelSim.WID, PadelSim.WALL_H + 0.3)
+	_ln(a, b, Color(0.1, 0.1, 0.1, 0.6))
+	for k in 24:
+		var q := a.lerp(b, (k + 0.5) / 24.0)
+		var bc := [US, THEM, LINE][k % 3] as Color
+		_poly([q, q + Vector2(4, 0), q + Vector2(2, 4 + sin(_t * 3.0 + k) * 0.7)], bc)
+
+
 func _draw_far() -> void:
+	if indoor:
+		_draw_hall_far()
+		return
 	var px := _cam_x * 0.3
 	var t1: Color = _palette["tree"]
 	var t2: Color = _palette["tree2"]
@@ -993,9 +1087,10 @@ func _draw_walls_far() -> void:
 		_ln(_pr(x, 0, 0), _pr(x, Wd, 0), FRAME)
 	if _flash_t > 0.0:
 		_canvas.draw_circle(_flash_p.round(), 3.0 + (1.0 - _flash_t) * 8.0, Color(1, 1, 1, 0.5 * _flash_t))
-	# The floodlights, swan-necked, beyond the far corners.
-	for x: float in [-1.0, L + 1.0]:
-		_floodlight(x, Wd + 0.7, x < 0.0)
+	# The floodlights, swan-necked, beyond the far corners (none under the hall's roof).
+	if not indoor:
+		for x: float in [-1.0, L + 1.0]:
+			_floodlight(x, Wd + 0.7, x < 0.0)
 
 
 func _mesh_panel(a: Vector3, b: Vector3, c: Color) -> void:
@@ -1219,8 +1314,9 @@ func _draw_walls_near() -> void:
 	for x: float in [0.0, L]:
 		_ln(_pr(x, 0, 0), _pr(x, 0, 4.0), FRAME)
 		_ln(_pr(x, 0, 4.0), _pr(x, PadelSim.WID, 4.0), FRAME)
-	for x: float in [-1.0, L + 1.0]:
-		_floodlight(x, -0.9, x < 0.0)
+	if not indoor:
+		for x: float in [-1.0, L + 1.0]:
+			_floodlight(x, -0.9, x < 0.0)
 
 
 ## The foreground: the lawn's edge and maple leaves over the top corners (the deckchairs stand on
@@ -1229,6 +1325,8 @@ func _draw_front() -> void:
 	var px := _cam_x * 1.4
 	var lawn: Color = _palette["lawn"]
 	_rect(0, H - 6, W, 6, lawn.darkened(0.2))
+	if indoor:
+		return
 	# Leaves: dark maple silhouettes that sway.
 	var leaf := Color("#173a1a", 0.85) if not _night else Color("#050c08", 0.9)
 	for i in 7:
@@ -1245,6 +1343,8 @@ func _draw_front() -> void:
 
 ## The club's beige sling deckchairs with DESKA on the cloth, on the lawn by the court (F's photos).
 func _draw_chairs() -> void:
+	if indoor:
+		return
 	for spot: Vector3 in [Vector3(-2.6, 6.5, 1.0), Vector3(-2.4, 3.2, 1.0), Vector3(22.4, 3.5, -1.0)]:
 		var b := _pr(spot.x, spot.y, 0).round()
 		var s := spot.z

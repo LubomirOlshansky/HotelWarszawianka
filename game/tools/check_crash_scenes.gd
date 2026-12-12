@@ -15,20 +15,39 @@ extends SceneTree
 ##      ever inside the scene; after clear() the wrecks are back in the pool;
 ##   5. the timer on that road: the first scene within FIRST s, placed ahead of the moving car
 ##      and out of sight; cleared after its life (not while seen); the next after GAP.
+##      Long legs get a hazards van from a separate countdown, even as their road metres tick down.
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Police := preload("res://scripts/police.gd")
+const RoadLife := preload("res://scripts/road_life.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const Main := preload("res://scripts/main.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 
 
 var problems: Array[String] = []
 var verbose := false
+
+
+## Exercise Main's launch wiring with the same isolated road as the parser cases.
+class StartupMain extends Main:
+	var startup_ctx := GameCtx.new()
+
+	func _ready() -> void:
+		pass
+
+	func _build_ctx() -> GameCtx:
+		return startup_ctx
 
 
 func _initialize() -> void:
@@ -39,13 +58,21 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var digest := PackedStringArray()
+	_check_exposure(digest)
+	_check_exposure_boundaries()
+	_check_exposure_participants()
+	_check_bubble_exposure()
 	_check_mesh(digest)
 	_check_lines(digest)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
+	_check_route_heading()
+	_check_hazard_lines()
 	_check_spots(g, digest)
+	await _check_startup(map)
+	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
 	if problems.is_empty():
@@ -56,6 +83,141 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_crash_scenes: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_exposure(digest: PackedStringArray) -> void:
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var full := root.get_visible_rect()
+	var view := full.grow(-full.size.y * 0.1)
+	var centre := Vector3(0.0, -1.0, -10.0)
+	var visible := func(p: Vector3) -> bool: return Exposure.projected(p, cam, view, 0.0)
+	Exposure.report(&"fixture", &"crash", "offscreen", Exposure.Stage.ACTION, Vector3(200.0, 0.0, -10.0))
+	Exposure.report(&"fixture", &"crash", "wrong_level", Exposure.Stage.ACTION, Vector3(0.0, Exposure.LEVEL_GAP + 0.1, -20.0))
+	Exposure.report(&"fixture", &"crash", "waiting", Exposure.Stage.PLACED, centre)
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.ACTION, centre)
+	exposure.sample(visible)
+	for i in 2:
+		exposure.advance(0.2, 25.0)
+		exposure.sample(visible)
+	if int(exposure.summary()["exposed"]) != 0:
+		problems.append("street exposure counted at 0.4 s")
+	exposure.advance(0.3, 25.0)
+	exposure.sample(visible)
+	var totals: Dictionary = exposure.summary()
+	if int(totals["exposed"]) != 1 or not totals["instances"]["fixture/crash/readable"]["times"].has("exposed"):
+		problems.append("street exposure must count only the readable, same-level action at 0.7 s")
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.CLEARED)
+	Exposure.report(&"fixture", &"crash", "readable", Exposure.Stage.ACTION, centre)
+	for i in 6:
+		exposure.advance(0.2, 0.0)
+		exposure.sample(visible)
+	totals = exposure.summary()
+	if int(totals["exposed"]) != 1:
+		problems.append("street exposure counted an offscreen, unstarted, wrong-level or repeated instance")
+	if not is_equal_approx(float(totals["longest_quiet_seconds"]["moving"]), 0.7) 			or not is_equal_approx(float(totals["longest_quiet_seconds"]["elapsed"]), 1.2):
+		problems.append("street exposure dropped the leading moving gap or the trailing elapsed gap")
+	Exposure.active = null
+	cam.free()
+	digest.append("street exposure threshold, projection, level, grouped identity and quiet gaps")
+
+
+func _poll(exposure: Exposure, frames: int, visible: Callable) -> void:
+	for i in frames:
+		exposure.advance(1.0 / 30.0, 25.0)
+		if exposure.sample_due():
+			exposure.sample(visible)
+
+
+func _check_exposure_boundaries() -> void:
+	var visible := func(_p: Vector3) -> bool: return true
+	for phase in 6:
+		var exposure := Exposure.new()
+		_poll(exposure, 6 + phase, visible)
+		var readable := exposure.record_pulse(&"fixture", &"short", "readable", Vector3.ZERO, 0.7, false, 0.0)
+		var brief_id := exposure.record_pulse(&"fixture", &"short", "brief", Vector3.ZERO, 0.57, false, 1.0)
+		exposure.record_pulse(&"fixture", &"short", "brief", Vector3.ONE, 0.57, false, 1.0)
+		_poll(exposure, 15, visible)
+		if exposure.summary()["exposed"] != 0:
+			problems.append("street exposure reached 0.6 s too early at poll phase %d" % phase)
+		_poll(exposure, 15, visible)
+		var out := exposure.summary()
+		if out["exposed"] != 1 or not out["instances"]["fixture/short/" + readable]["times"].has("exposed"):
+			problems.append("street exposure lost a partial interval at poll phase %d" % phase)
+		var brief: Dictionary = out["instances"]["fixture/short/" + brief_id]
+		if not is_equal_approx(float(brief["seconds"]), 0.57):
+			problems.append("overlapping participants did not share one clock at poll phase %d" % phase)
+
+
+func _check_exposure_participants() -> void:
+	var exposure := Exposure.new()
+	var positions := [Vector3.LEFT, Vector3.LEFT]
+	var visible := func(p: Vector3) -> bool: return p.x >= 0.0
+	_poll(exposure, 7, visible)
+	exposure.record_pulse(&"fixture", &"divers", "pass", func() -> Vector3: return positions[0], 0.35, true, 1.25)
+	exposure.record_pulse(&"fixture", &"divers", "expired", func() -> Vector3: return positions[0], 0.35, false, 1.25)
+	_poll(exposure, 9, visible)
+	exposure.record_pulse(&"fixture", &"divers", "pass", func() -> Vector3: return positions[1], 0.9, true, 1.25)
+	exposure.record_pulse(&"fixture", &"divers", "expired", Vector3.LEFT, 0.9, false, 1.25)
+	_poll(exposure, 5, visible)
+	positions.assign([Vector3.RIGHT, Vector3.RIGHT])
+	_poll(exposure, 35, visible)
+	var out := exposure.summary()
+	if out["instances"].size() != 2 or out["exposed"] != 1 or out["provoked"] != 1:
+		problems.append("a merged encounter lost its late mover or kept its expired participant")
+
+
+func _check_bubble_exposure() -> void:
+	var exposure := Exposure.new()
+	var bubbles := Bubbles.new()
+	root.size = Vector2i(960, 540)
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = bubbles
+	var visible := func(_p: Vector3) -> bool: return true
+	var anchor := Vector3.ZERO
+	bubbles.say(anchor, "", "Watch this", "", 4.0)
+	exposure.record_line(&"fixture", &"line", "evicted", dialogue, anchor, false, "evicted")
+	bubbles._frame(0.5)
+	exposure.advance(0.5, 25.0)
+	bubbles.exposure_layout()  # It has typed, but there is no projected layout yet.
+	exposure.sample(visible)
+	bubbles.project = func(_p: Vector3) -> Vector2: return Vector2(480.0, 270.0)
+	bubbles.exposure_layout()
+	exposure.advance(0.35, 25.0)
+	bubbles.hush(anchor)
+	bubbles.say(anchor, "", "Replacement", "", 4.0)
+	bubbles._frame(1.0)
+	bubbles.exposure_layout()
+	exposure.advance(1.0, 25.0)
+	exposure.sample(visible)
+	var out := exposure.summary()
+	var evicted: Dictionary = out["instances"].get("fixture/line/evicted#1", {})
+	if out["exposed"] != 0 or not is_equal_approx(float(evicted.get("seconds", -1.0)), 0.35):
+		problems.append("waiting or replaced bubble time counted as displayed dialogue")
+	exposure.record_line(&"fixture", &"line", "shown", dialogue, anchor)
+	bubbles.exposure_layout()
+	_poll(exposure, 20, visible)
+	if exposure.summary()["exposed"] != 1:
+		problems.append("a readable live bubble did not qualify")
+	bubbles.clear()
+	bubbles.chatter.clock += 100.0
+	if not bubbles.say_reaction(anchor, "", "Chase!", "", 4.0):
+		problems.append("could not start the chase bubble fixture")
+	exposure.record_line(&"fixture", &"line", "chase", dialogue, anchor)
+	bubbles._frame(0.5)
+	bubbles.exposure_layout()
+	exposure.advance(0.35, 25.0)
+	bubbles.chatter.context = 2
+	bubbles._frame(1.0 / 30.0)
+	_poll(exposure, 30, visible)
+	if bubbles.count() != 0 or exposure.summary()["exposed"] != 1:
+		problems.append("a chase-evicted bubble remained eligible")
+	bubbles.free()
+	dialogue.free()
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
@@ -118,6 +280,33 @@ static func _escape(s: String) -> String:
 	for c in s:
 		out += "\\" + c if c in ".+*?^$()[]{}|\\" else c
 	return out
+
+
+## Build 20 plan v3: scenes aim along the road route, not the car's heading; no route, the heading.
+func _check_route_heading() -> void:
+	var at := Vector2(100.0, 100.0)
+	var fb := Vector2.UP
+	var a := CrashScenes.route_heading(at, Vector3(300.0, 0.0, 100.0), fb)
+	if a.distance_to(Vector2.RIGHT) > 0.01:
+		problems.append("route_heading ignores the route: %s" % str(a))
+	if CrashScenes.route_heading(at, Vector3.INF, fb) != fb:
+		problems.append("route_heading without a route is not the heading")
+	if CrashScenes.route_heading(at, Vector3(105.0, 0.0, 100.0), fb) != fb:
+		problems.append("route_heading with the guide point on the car is not the heading")
+
+
+## The van driver's tags all have lines (dialogue.json `hazard_driver`).
+func _check_hazard_lines() -> void:
+	var f := FileAccess.open("res://data/dialogue.json", FileAccess.READ)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	var have := {}
+	for l: Array in d.get(CrashScenes.HAZARD_LINES, []):
+		have[String((l[2] as Dictionary).get("only", ""))] = true
+	for night in [false, true]:
+		for turn in 6:
+			var tag := CrashScenes.hazard_tag(turn, night)
+			if not have.has(tag):
+				problems.append("hazard_driver has no line for tag %s" % tag)
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
@@ -227,6 +416,115 @@ func _road(map: Node3D) -> Array:
 	return [g, traffic, cam]
 
 
+func _check_owner_exposure(map: Node3D) -> void:
+	var made := _road(map)
+	var graph: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	await process_frame
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var police := Police.new()
+	police.graph = graph
+	police.traffic = traffic
+	police.map = map
+	var unit := Police.Unit.new(1)
+	var d := traffic.add_police(0, 1, 45.0)
+	var generation := d.generation
+	var slot := d.slot
+	unit.driver = d
+	police._unit_of[d] = unit
+	var at := Vector3(45.0, 0.0, 0.0)
+	traffic.park(d, 0, 45.0, at, 0.0)
+	var trap := {"unit": unit, "officer": Vector2(45.0, 0.0), "exposure_id": "trap"}
+	police.traps.append(trap)
+	police._trap_exposure(trap, Exposure.Stage.ACTION)
+	var visible := func(_p: Vector3) -> bool: return true
+	_poll(exposure, 9, visible)
+	police.pull_out(unit)
+	_poll(exposure, 27, visible)
+	var out := exposure.summary()
+	if trap["unit"] != null or d.parked or out["exposed"] != 0 or not out["instances"]["police/police/trap"]["times"].has("cleared"):
+		problems.append("a trap was still eligible after its unit pulled out")
+	# Reuse the pooled driver before the next observation without changing the stale owner.
+	trap["unit"] = unit
+	trap["exposure_id"] = "stale"
+	traffic.park(d, 0, 45.0, at, 0.0)
+	police._trap_exposure(trap, Exposure.Stage.ACTION)
+	traffic.remove(d)
+	var recycled := traffic.add_police(0, 1, 45.0)
+	traffic.park(recycled, 0, 45.0, at, 0.0)
+	_poll(exposure, 30, visible)
+	if recycled != d or recycled.slot != slot or recycled.generation == generation or exposure.summary()["exposed"] != 0:
+		problems.append("a recycled render slot could satisfy the old trap's exposure anchor")
+	# Arrivals turn their lights off while the car is still on screen and the run still lingers.
+	var road := RoadLife.new()
+	road.traffic = traffic
+	traffic._view = Rect2(-10000, -10000, 20000, 20000)
+	for fire: bool in [false, true]:
+		road.sent += 1
+		road.run = {"d": recycled, "age": 0.0, "done": false, "fire": fire, "linger": 0.0, "goal": "fixture"}
+		traffic.set_lights(recycled, true)
+		road._run_exposure(Exposure.Stage.ACTION)
+		_poll(exposure, 9, visible)
+		recycled.arrived = true
+		road._follow(1.0 / 30.0, [recycled.pos, 0.0, false, 0.0])
+		_poll(exposure, 30, visible)
+		var family := "fire_run" if fire else "ambulance_run"
+		var times: Dictionary = exposure.summary()["instances"]["road_life/%s/%d" % [family, road.sent]]["times"]
+		if road.run.is_empty() or recycled.lights or not times.has("cleared") or times.has("exposed"):
+			problems.append("%s visibility outlived the lights and siren" % family)
+	_check_elka_cues(road, traffic, recycled, exposure)
+	Exposure.active = null
+	unit.free()
+	police.free()
+	road.free()
+	traffic.free()
+	(made[2] as Camera3D).free()
+
+
+func _check_elka_cues(road: RoadLife, traffic: Traffic, d: Traffic.Driver, exposure: Exposure) -> void:
+	var bubbles := Bubbles.new()
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	bubbles.project = func(_p: Vector3) -> Vector2: return Vector2(480.0, 270.0)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = bubbles
+	road.dialogue = dialogue
+	var anchor := func() -> Vector3: return d.pos
+	d.dress = Traffic.DRESS_ELKA
+	traffic.elka_count += 1
+	road._report_elka_cue(d, "elka_instructor", anchor, false)
+	var first_id: String = road._elka_encounters[d.generation][1]
+	_poll(exposure, 210, func(_p: Vector3) -> bool: return false)
+	bubbles.say(anchor, "", "Easy does it", "", 3.0)
+	road._report_elka_cue(d, "elka_honked", anchor, true)
+	bubbles._frame(0.5)
+	bubbles.exposure_layout()
+	_poll(exposure, 24, func(_p: Vector3) -> bool: return false)
+	var generation := d.generation
+	var slot := d.slot
+	traffic.remove(d)
+	var next := traffic.add_police(0, 1, 45.0)
+	road._expire_elka_encounters([next.pos, 0.0, false])
+	road._report_elka_cue(next, "elka_learner", anchor, false)
+	var second_id: String = road._elka_encounters[next.generation][1]
+	road._expire_elka_encounters([next.pos + Vector3.RIGHT * 50.0, 0.0, false])
+	road._report_elka_cue(next, "elka_honked", anchor, false)
+	var third_id: String = road._elka_encounters[next.generation][1]
+	var events: Dictionary = exposure.summary()["instances"]
+	var prefix := "road_life/elka/"
+	var first: Dictionary = events.get(prefix + first_id, {})
+	var cues: Array = first.get("cues", [])
+	if cues.size() != 2 or cues[0]["cause"] != "tail" or cues[1]["cause"] != "honk" \
+			or not first.get("provoked", false) or not first["times"].has("exposed"):
+		problems.append("a later Elka honk lost its cue or inherited the earlier tailing cause")
+	if next.slot != slot or next.generation == generation or first_id in [second_id, third_id] or second_id == third_id \
+			or not events.has(prefix + second_id) or not events.has(prefix + third_id):
+		problems.append("Elka spawn reuse or re-encounter did not get its own identity")
+	bubbles.free()
+	dialogue.free()
+
+
 func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	var cs := CrashScenes.new()
 	cs.traffic = traffic
@@ -245,6 +543,106 @@ func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	cs.set_process(false)
 	root.add_child(cs)
 	return cs
+
+
+## Exercise the launch flags on a road that can place a scene at startup, with or without hush.
+func _check_startup(map: Node3D) -> void:
+	# The fixture builds these systems in isolation. Hold the same dependency in the city build.
+	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var build := source.get_slice("\nfunc _build_world(", 1).get_slice("\nfunc ", 0)
+	var guide_at := build.find("\n\t_build_first10()")
+	if guide_at < 0 or build.find("\n\t_build_crash_scenes()") <= guide_at:
+		problems.append("N01a city startup must initialise the guide before forcing crash placement")
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	await process_frame
+	var cs := _scenes(made[0], traffic, map)
+	var ctx := GameCtx.new()
+	ctx.traffic = traffic
+	ctx.graph = made[0]
+	ctx.map = map
+	ctx.dialogue = cs.dialogue
+	var start := Vector2(300.0, 1.6)
+	var game := StartupMain.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	for test: Array in [
+		# A headless check is a test run (dev_flags `_crash_auto` false; only dev_flags.gd sets it), so
+		# the third column records that and the empty flag is the N01 case: no forced scene.
+		["repeatable test", "", false, false, false],
+		["disabled", "0", false, false, false], ["timer only", "on", false, true, false],
+		["now", "now", false, true, true], ["named", "taxi", false, true, true],
+		["coordinates", "400,1.6", false, true, true], ["named coordinates", "taxi,400,1.6", false, true, true],
+		["invalid coordinates", "taxi,400,where", false, true, false],
+		["trailing comma", "taxi,", false, true, false],
+		["overflow", "400,1e40", false, true, false],
+		["unknown kind", "unknown,400,1.6", false, true, false],
+		["hushed", "now", false, true, false],
+	]:
+		var flags := Main.DevFlags.new()
+		flags.m = game
+		var flag: String = test[1]
+		if not flag.is_empty():
+			flags.parse_with(PackedStringArray(["--crash=" + flag]))
+		if flags._crash_auto != test[2]:
+			problems.append("N01 %s launch: expected a test run (no auto timer)" % test[0])
+		ctx.flags = flags
+		cs.install(ctx)
+		cs.setup(5)
+		cs.hushed = func() -> bool: return test[0] == "hushed"
+		cs.test_flag(flags.crash_flag, start, Vector2.RIGHT)
+		if cs.enabled != test[3] or (not cs.scene.is_empty()) != test[4]:
+			problems.append("N01 %s launch: enabled %s, placed %s" % [test[0], cs.enabled, not cs.scene.is_empty()])
+		if test[4] and not cs.scene.is_empty():
+			if flag.begins_with("taxi") and cs.scene["kind"] != "taxi":
+				problems.append("N01 %s launch: requested taxi check, got %s" % [test[0], cs.scene["kind"]])
+			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.SPAN * 0.5 - 400.0) > 1.0:
+				problems.append("N01 %s launch: ignored requested position" % test[0])
+		cs.clear()
+	cs.queue_free()
+	game.startup_ctx = ctx
+	game.startup_ctx.flags = game.flags
+	game.flags.m = game
+	game.traffic = traffic
+	game.car = Main.Car.new()
+	game.add_child(game.car)
+	game.car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(start.x, 0.0, start.y))
+	game.police = Main.Police.new()
+	game.add_child(game.police)
+	ctx.police = game.police
+	ctx.car = game.car
+	game.police.phase = Main.Police.Phase.CHASE
+	game.flags.parse_with(PackedStringArray(["--crash=now"]))
+	game._build_crash_scenes()
+	if game.crash_scenes == null or not game.crash_scenes.scene.is_empty():
+		problems.append("N01 main startup: a forced scene ignored the active chase")
+	if game.crash_scenes != null:
+		game.crash_scenes.clear()
+		game.crash_scenes.queue_free()
+	if game.road_life != null:
+		game.road_life.queue_free()
+	game.police.phase = Main.Police.Phase.CALM
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	game.add_child(game.wallet)
+	game.flags.parse_with(PackedStringArray(["--first10", "--tajny=0", "--crash=now"]))
+	game._build_first10()
+	game._build_crash_scenes()
+	if not game.first10.guide or not game.crash_scenes.scene.is_empty():
+		problems.append("N01a a pending first10 guide did not prevent forced startup placement")
+	game.first10.begin()
+	if not game.first10.guide_on() or not game.crash_scenes.hushed.call() \
+			or game.road_life == null or not game.road_life.hushed.call():
+		problems.append("N01a the active guide did not hush crash scenes and road life")
+	game.first10.fired["done"] = game.first10.t
+	if game.first10.guide_on() or game.crash_scenes.hushed.call() \
+			or (game.road_life != null and game.road_life.hushed.call()):
+		problems.append("N01a the finished guide still hushed crash scenes and road life")
+	game.crash_scenes.clear()
+	game.queue_free()
+	traffic.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
 
 
 func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
@@ -362,8 +760,161 @@ func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 	if said < 3:
 		problems.append("timer: %d lines said with the car by the scene (want 3+)" % said)
 	digest.append("timer: first at %.0f s, lived %.0f s, next %.0f s later, %d lines said" % [first_at, life, gap, said])
+	# Snow (F 2026-12-11: "cars should crash more often"): the next scene comes sooner, never later.
+	cs.snow = 1.0
+	for i in 50:
+		var w := cs.next_gap()
+		if w > CrashScenes.GAP.y * (1.0 - CrashScenes.SNOW_SOONER) + 0.01 or w < CrashScenes.GAP.x * (1.0 - CrashScenes.SNOW_SOONER) - 0.01:
+			problems.append("timer: on snow the next scene waits %.0f s (want %.0f-%.0f)" % [w, CrashScenes.GAP.x * 0.5, CrashScenes.GAP.y * 0.5])
+			break
+	cs.snow = 0.0
+	cs.clear()
+	_check_van_countdown(cs, pos, digest)
 	cs.clear()
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
 	await process_frame
+
+
+## Run the real route guide and scene clocks, with random delivery scenes disabled.
+func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray) -> void:
+	var hud := Fakes.Hud.new()
+	hud.heading = Vector2.RIGHT
+	var guide := TargetRoute.new(hud, cs.graph)
+	root.add_child(guide)
+	guide.set_process(false)
+	cs.delivery_share = 0.0
+	cs.vehicle = func() -> Array: return [pos[0], 43.2, hud.flying]
+	var hush := [false]
+	cs.hushed = func() -> bool: return bool(hush[0])
+	var delay_ticks := ceili(CrashScenes.VAN_DELAY / CrashScenes.TICK)
+	var goal := Vector2(1100.0, 1.6)
+	var start := Vector2(60.0, 1.6)
+
+	# The main star stands in for a pin only while the guide runs, and the guide hushes scenes, so
+	# every case here shows its pin.
+	for owner: String in ["jobs", "", TargetRoute.OWNER]:
+		_van_start(cs, guide, hud, goal, start, owner, pos)
+		var ordinary := cs.wait
+		_van_steps(cs, guide, hud, pos, delay_ticks)
+		var leg := guide.leg()
+		if leg["goal"] != goal or float(leg["left"]) < CrashScenes.LONG_LEG or hud.route_owner != owner:
+			problems.append("R02: owner %s should report its long destination and road metres, got %s" % [str([owner]), leg])
+		if not cs.scene.is_empty() or not is_equal_approx(cs.wait, ordinary - delay_ticks * CrashScenes.TICK):
+			problems.append("R06: owner %s moved the ordinary countdown or placed the van early" % str([owner]))
+		_van_steps(cs, guide, hud, pos, 1)
+		_expect_van(cs, "R02 long leg for owner %s" % str([owner]))
+
+	# Start at 850 m. The deadline passes during a hush, after the car is below 800 m.
+	goal.x = 1030.0
+	_van_start(cs, guide, hud, goal, goal - Vector2(850.0, 0.0), TargetRoute.OWNER, pos)
+	hush[0] = true
+	_van_steps(cs, guide, hud, pos, delay_ticks + 8, 12.0)
+	if not cs.scene.is_empty():
+		problems.append("R03: the van appeared during the hush")
+	hush[0] = false
+	hud.flying = true
+	_van_steps(cs, guide, hud, pos, 1)
+	if not cs.scene.is_empty():
+		problems.append("R03: the van appeared during the temporary loss of the road route in flight")
+	hud.flying = false
+	_van_steps(cs, guide, hud, pos, 1, 12.0)
+	_expect_van(cs, "R03: a leg starting at 850 m kept the van below 800 m")
+	digest.append("850 m leg kept its van at %.0f m left" % guide.leg()["left"])
+
+	# Cancelling or reaching the destination drops only the van, even if the guide is not reticked.
+	for reached: bool in [false, true]:
+		goal.x += 60.0
+		_van_start(cs, guide, hud, goal, start, TargetRoute.OWNER, pos)
+		var ordinary := cs.wait
+		_van_steps(cs, guide, hud, pos, 4)
+		if reached:
+			hud.car_at = goal
+		else:
+			hud.markers.set_target(Vector2.INF, Color.WHITE)
+			cs.step(CrashScenes.TICK)
+		_van_steps(cs, guide, hud, pos, delay_ticks + 2)
+		var ticks := delay_ticks + 6 + (0 if reached else 1)
+		if not cs.scene.is_empty() or not is_equal_approx(cs.wait, ordinary - ticks * CrashScenes.TICK):
+			problems.append("R06: %s a leg changed the ordinary countdown" % ("completing" if reached else "cancelling"))
+
+	# A better road measurement can cross the threshold without changing the destination.
+	var short_goal := Vector2(820.0, 1.6)
+	_van_start(cs, guide, hud, short_goal, start, TargetRoute.OWNER, pos)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	var short_leg := guide.leg()
+	if not cs.scene.is_empty() or float(short_leg["left"]) >= CrashScenes.LONG_LEG:
+		problems.append("R06: the short first measurement should leave the scene empty")
+	guide._publish(PackedVector2Array([start, Vector2(320.0, 1.6), Vector2(500.0, 250.0),
+			Vector2(700.0, 1.6), short_goal]), PackedInt32Array(), Color.WHITE)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.leg().get("id") != short_leg.get("id") or float(guide.leg()["left"]) < CrashScenes.LONG_LEG:
+		problems.append("R06: the route correction should measure longer on the same leg")
+	_expect_van(cs, "R06: the corrected long route qualified on the same leg")
+
+	# A tracked target moves far enough for another actual search, but has already had its van.
+	goal.x = 1090.0
+	_van_start(cs, guide, hud, goal, start, TargetRoute.OWNER, pos, "track:1")
+	var ordinary := cs.wait
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	_expect_van(cs, "R07: initial moving target")
+	var id: int = guide.leg().get("id", 0)
+	var searches := guide.searches
+	if not cs.scene.is_empty():
+		cs.scene["age"] = cs.scene["life"]
+		_van_steps(cs, guide, hud, pos, 1)
+		if not cs.scene.is_empty() or cs.wait < ordinary - (delay_ticks + 1) * CrashScenes.TICK:
+			problems.append("R06: clearing the van shortened the ordinary wait")
+	goal.x += 70.0
+	hud.markers.set_target(goal, Color.WHITE, "track:1", true)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.searches <= searches or guide.leg().get("id") != id or not cs.scene.is_empty():
+		problems.append("R07: a moving target must re-search without starting another van leg")
+		cs.clear()
+	hud.markers.set_target(goal, Color.WHITE, "track:2", true)
+	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+	if guide.leg().get("id") == id:
+		problems.append("R07: re-selecting the same destination must start a new leg")
+	_expect_van(cs, "R07: re-selected destination")
+
+	# An occupied scene slot holds a due van without evicting the ordinary scene.
+	_van_start(cs, guide, hud, goal, start, "jobs", pos)
+	if not cs.place(start, Vector2.RIGHT, true, Vector2(400.0, 1.6), "crash"):
+		problems.append("van countdown: could not set up the ordinary scene")
+	else:
+		_van_steps(cs, guide, hud, pos, delay_ticks + 1)
+		if cs.scene.get("kind", "") != "crash":
+			problems.append("van countdown: the due van replaced an active scene")
+		else:
+			cs.scene["age"] = cs.scene["life"]
+			_van_steps(cs, guide, hud, pos, 2)
+			_expect_van(cs, "van countdown: the due van took the slot once it was free")
+	guide.free()
+	hud.free()
+
+
+func _van_start(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, goal: Vector2, start: Vector2, owner: String, pos: Array, source := "") -> void:
+	cs.clear()
+	cs.setup(11)
+	hud.markers.set_target(Vector2.INF, Color.WHITE)
+	guide.tick(CrashScenes.TICK)
+	hud.markers.set_target(goal, Color.WHITE, source, source != "")
+	hud.clear_minimap_route(hud.route_owner)
+	hud.car_at = start
+	pos[0] = Vector3(start.x, 0.0, start.y)
+	if owner != TargetRoute.OWNER:
+		hud.set_minimap_route(PackedVector2Array([start, goal]), Color.WHITE, owner)
+
+
+func _van_steps(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, pos: Array, ticks: int, speed := 0.0) -> void:
+	for i in ticks:
+		hud.car_at.x += speed * CrashScenes.TICK
+		pos[0] = Vector3(hud.car_at.x, 0.0, hud.car_at.y)
+		guide.tick(CrashScenes.TICK)
+		cs.step(CrashScenes.TICK)
+
+
+func _expect_van(cs: CrashScenes, detail: String) -> void:
+	if cs.scene.get("kind", "") != "delivery":
+		problems.append("%s, got %s" % [detail, cs.scene.get("kind", "no scene")])

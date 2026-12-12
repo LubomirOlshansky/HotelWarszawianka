@@ -18,11 +18,51 @@ const Crowds := preload("res://scripts/crowds.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Controls := preload("res://scripts/drive_controls.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
+const Exposure := preload("res://scripts/street_exposure.gd")
+const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+## Baked road coordinates (start, goal, compass headings, km/h). One continuous traversal.
+const STREET_ROUTES := {
+	"marszalkowska": [Vector2(-756, 713), Vector2(-1302, -757), 340.0, 331.0, 40.0],
+	"hoza": [Vector2(-1303, 1087), Vector2(-105, 668), 70.0, 72.0, 34.0],
+	"powisle": [Vector2(37, -1119), Vector2(595, -432), 138.0, 141.0, 24.0],
+}
+const STREET_MOVING_SECONDS := 120.0
+const STREET_HEADLESS_SIZE := Vector2i(960, 540)
+
+var _street: Exposure
+var _street_track: RouteTrack
+var _street_distance := 0.0
+var _street_started := false
+var _street_written := false
+var _street_people_t := 0.0
+var _street_config := {}
+var _street_people := {"pedestrians": Vector2i.ZERO, "crowds": Vector2i.ZERO}
+var _street_people_samples := 0
+
 ## The game (main.gd).
-var m: Main
+var m: Main:
+	set(game):
+		m = game
+		if m.flags.street_report:
+			_street = Exposure.new()
+			_street.run_seed = m.flags.street_seed
+			Exposure.active = _street
+			if _street.run_seed >= 0:
+				seed(_street.run_seed)
+			if STREET_ROUTES.has(m.flags.street_route):
+				if DisplayServer.get_name() == "headless":
+					# The headless display ignores the engine's --resolution flag.
+					m.get_window().size = STREET_HEADLESS_SIZE
+				var row: Array = STREET_ROUTES[m.flags.street_route]
+				var at: Vector2 = row[0]
+				m.start_at = Vector3(at.x, 0.0, at.y)
+				m.start_heading = float(row[2])
+			m.tree_exiting.connect(_street_finish)
 
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
@@ -230,15 +270,250 @@ func _egg_rig(dt: float) -> void:
 				m.heli.global_position = Vector3(p.x, m.heli.global_position.y, p.y)
 				m.heli.vel = v
 			else:
-				m.car.global_position = Vector3(p.x, m.map.ground_height(p.x, p.y) + 0.05, p.y)
-				m.car.rotation.y = atan2(-dir.x, -dir.y)
-				m.car.vel = v
+				_place_rig_car(p, dir, speed, m.map.ground_height(p.x, p.y) + 0.05)
 		"land":
 			m.heli.climb = -1.0
 		"hover", "between":
 			m.heli.input_dir = Vector3.ZERO
 		_:
 			m.car.vel = Vector3.ZERO
+
+
+
+## The car route rig used by --egg and --street-route.
+func _place_rig_car(at: Vector2, dir: Vector2, speed: float, height: float) -> void:
+	m.car.global_position = Vector3(at.x, height, at.y)
+	m.car.rotation.y = atan2(-dir.x, -dir.y)
+	m.car.vel = Vector3(dir.x, 0.0, dir.y) * speed
+
+
+func _frame(dt: float) -> void:
+	if m.flags.street_report and m.title == null and not _street_written:
+		_street_frame(dt)
+
+
+func _street_frame(dt: float) -> void:
+	if not _street_started:
+		if m.flags.street_route != "" and not _street_build_route():
+			m.get_tree().quit(1)
+			return
+		_street_started = true
+		_street.begin()
+		if _street_track != null:
+			m.car.collision_mask = 0
+			m.car.collision_layer = 0
+			m.car.set_physics_process(false)
+			_street_drive(0.0)
+			m._cut_camera()
+		_street_config = _street_effective_config()
+		return
+	var v: Vector3 = m.car.vel
+	_street.advance(dt, Vector2(v.x, v.z).length() * 3.6 if not m.flying and not (m.boat_race != null and m.boat_race.boating()) else 0.0)
+	if DisplayServer.get_name() == "headless":
+		m.bubbles.exposure_layout()
+	var sample := _street.sample_due()
+	_street_people_t += dt
+	if sample or _street_people_t + 0.000001 >= 0.5:
+		var player := m._vehicle_position()
+		# Camera projection is in subviewport pixels, the HUD's safe rect in window pixels.
+		var rect: Rect2 = m.hud._target_inside()
+		var shrink := float(m.view.stretch_shrink)
+		rect = Rect2(rect.position / shrink, rect.size / shrink).intersection(m.cam.get_viewport().get_visible_rect())
+		if sample:
+			_street.sample(func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y))
+		if _street_people_t + 0.000001 >= 0.5:
+			_street_people_t = 0.0
+			_street_census(player, rect)
+	if _street_track != null:
+		if _street.moving + 0.000001 >= STREET_MOVING_SECONDS:
+			_street_finish()
+			m.get_tree().quit()
+		else:
+			_street_drive(dt)
+
+
+func _street_build_route() -> bool:
+	var row: Array = STREET_ROUTES.get(m.flags.street_route, [])
+	if row.is_empty() or m.graph == null:
+		push_error("street report: unknown or unavailable route '%s'" % m.flags.street_route)
+		return false
+	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
+	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, true, true)
+	var goal := m.graph.snap(row[1], 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
+	if start.is_empty() or goal.is_empty():
+		push_error("street report: could not snap the route endpoints")
+		return false
+	var line := RouteLine.new(m.graph)
+	line.to_lane(int(goal[0]), float(goal[2]))
+	var points := PackedVector2Array()
+	var edges := PackedInt32Array()
+	if not line.walk(int(start[0]), float(start[2]), points, edges) or points.size() < 2:
+		push_error("street report: could not build the road route")
+		return false
+	for i in points.size():
+		var e := edges[i]
+		var s := m.graph.project(e, points[i])
+		points[i] = m.graph.point_at(e, s, m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
+	var track := RouteTrack.new(m.graph)
+	track.set_route(points, edges)
+	var needed := STREET_MOVING_SECONDS * float(row[4]) / 3.6
+	if track.total() < needed:
+		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
+		return false
+	_street_track = track
+	return true
+
+
+func _street_drive(dt: float) -> void:
+	var speed: float = float(STREET_ROUTES[m.flags.street_route][4]) / 3.6
+	_street_distance += speed * dt
+	var p := _street_track.point_along(_street_distance)
+	var dir := (_street_track.point_along(_street_distance + 2.0) - p).normalized()
+	var i := clampi(_street_track.cum.bsearch(_street_distance), 0, _street_track.ids.size() - 1)
+	var e := _street_track.ids[i]
+	var h := m.graph.height(e, m.graph.project(e, p))
+	_place_rig_car(p, dir, speed, h + 0.05)
+	m.car.forward_speed = speed
+	m.car.reset_physics_interpolation()
+
+
+## Count the submitted people instances, including special pedestrian slots and the crowds'
+## walking routes. Their CPU buffers already carry the translations (no renderer readback).
+func _street_census(player: Vector3, rect: Rect2) -> void:
+	var f := -m.car.global_transform.basis.z
+	var ahead := Vector2(f.x, f.z).normalized()
+	if m.walkers != null and m.walkers.visible:
+		_street_people["pedestrians"] += _street_count_people(m.walkers._buf, -1, player, ahead, rect)
+	if m.crowds != null and m.crowds.visible:
+		var counts := Vector2i.ZERO
+		for cell: Dictionary in m.crowds._cells.values():
+			counts += _street_count_people(cell["buf"], cell["mm"].visible_instance_count, player, ahead, rect)
+		counts += _street_count_people(m.crowds._walk_buf, m.crowds._walk_mm.visible_instance_count, player, ahead, rect)
+		_street_people["crowds"] += counts
+	_street_people_samples += 1
+
+
+func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, ahead: Vector2, rect: Rect2) -> Vector2i:
+	var totals := Vector2i.ZERO
+	var end := buf.size() if count < 0 else mini(count * 16, buf.size())
+	for i in range(0, end, 16):
+		if is_zero_approx(absf(buf[i]) + absf(buf[i + 1]) + absf(buf[i + 2])):
+			continue # An unused or hidden instance has zero scale.
+		var p := Vector3(buf[i + 3], buf[i + 7], buf[i + 11])
+		if not Exposure.on_level(p, player.y):
+			continue
+		totals.x += int(Exposure.projected(p, m.cam, rect, player.y))
+		var delta := Vector2(p.x - player.x, p.z - player.z)
+		totals.y += int(delta.dot(ahead) > 0.0 and delta.length_squared() <= 900.0)
+	return totals
+
+
+func _street_effective_config() -> Dictionary:
+	var crash := m.crash_scenes
+	var road := m.road_life
+	var owners := {
+		"crash_scenes": _street_owner(crash, {"scheduler": crash != null and crash.enabled,
+				"scene_present": crash != null and not crash.scene.is_empty()}),
+		"road_life": _street_owner(road, {"ambulance": road != null and road.ambulance_on,
+				"green_honks": road != null and road.honk_on, "wedding": road != null and road.wedding_on,
+				"elka": road != null and road.elka_on and m.traffic != null and m.traffic.elka_share > 0.0}),
+		"city_life": _street_owner(m.life, {"movers": m.life != null and m.life.amount > 0.0,
+				"pedzik": m.life != null and m.life.pedzik_on,
+				"walker_dives": m.life != null and m.walkers != null}),
+		"crowds": _street_owner(m.crowds, {"crowds": m.crowds != null and m.crowds.amount > 0.0,
+				"car_meets": m.crowds != null and m.crowds.meet_on}),
+		"packs": _street_owner(m.packs, {"packs": m.packs != null and (m.packs.amount > 0.0 or m.packs.force)}),
+		"police": _street_owner(m.police, {"patrols": m.police != null and m.traffic != null and m.traffic.police_target > 0,
+				"traps": m.police != null and not m.police.traps.is_empty()}),
+		"pedestrians": _street_owner(m.walkers, {"walkers": m.walkers != null and m.walkers.limit > 0}),
+	}
+	var local := m.tod.local_clock()
+	var screen := m.get_viewport().get_visible_rect().size
+	var seeds := {"sample": m.flags.street_seed, "global_override": m.flags.street_seed,
+			"pedestrians": m.walkers._rng.seed if m.walkers != null else null,
+			"city_life": m.life._rng.seed if m.life != null else null,
+			"crowds": m.crowds._rng.seed if m.crowds != null else null,
+			"packs": m.packs._rng.seed if m.packs != null else null,
+			"crash_scenes": crash._rng.seed if crash != null else null,
+			"taxi_hail": crash._hail_rng.seed if crash != null else null,
+			"road_life": road._rng.seed if road != null else null, "weather": m.weather.rng.seed}
+	if m.traffic != null:
+		seeds["traffic"] = m.traffic._rng.seed
+		seeds["traffic_looks"] = m.traffic._looks.seed
+		seeds["traffic_loud"] = m.traffic._loud_rng.seed
+		seeds["traffic_crazy"] = m.traffic._crazy_rng.seed
+		seeds["traffic_snow"] = m.traffic._snow_rng.seed
+		seeds["traffic_tow"] = m.traffic._tow_rng.seed
+		seeds["traffic_elka"] = m.traffic._elka_rng.seed
+	return {"game_clock": m.tod.game_clock, "clock_speed": m.tod.speed, "hour": local["hour"],
+			"weekday": local["weekday"], "date": m._crowd_calendar()["date"], "requested_date": m.flags.live_date,
+			"look": TimeOfDay.look_at(float(local["hour"])), "requested_look": TimeOfDay.NAMES[m.flags.start_time],
+			"traffic_level": Settings.TRAFFIC_KEYS[m.traffic_level], "traffic_none": m.flags.traffic_none,
+			"quality": Tiers.NAMES[m.quality], "owners": owners, "ordinary_automatic_systems": m.flags._crash_auto,
+			"traffic_density": m.traffic.density if m.traffic != null else 0.0,
+			"walker_limit": m.walkers.limit if m.walkers != null else 0, "guide": m.first10 != null and m.first10.guide,
+			"automatic": {"rave": m.flags._rave_auto, "shisha": m.flags._shisha_auto, "meet": m.flags._meet_auto,
+				"ev_tow": m.flags._ev_auto, "crawl": m.flags._crawl_auto, "showers": m.weather.showers},
+			"requested_street_switches": {"crash": m.flags.crash_flag, "ambulance": m.flags.ambulance_flag,
+				"wedding": m.flags.wedding_flag, "elka": m.flags.elka_flag},
+			"scenario_day": {"requested": m.flags.barrier_day,
+				"police_traps": m.police._today if m.police != null else null,
+				"roadworks": m.eggs.barriers_day if m.eggs != null else null},
+			"elka_share": m.traffic.elka_share if m.traffic != null else 0.0,
+			"collision_preset": m.car.collide, "soft": m._soft_on(), "governor_held": m.governor.held,
+			"car_physics": m.car.is_physics_processing(), "car_collision_layer": m.car.collision_layer,
+			"car_collision_mask": m.car.collision_mask,
+			"weather_mode": m.weather.mode, "seeds": seeds, "route": m.flags.street_route,
+			"route_m": _street_track.total() if _street_track != null else null,
+			"prebuilt": m.streamer != null and m.streamer.prebuilt, "display": DisplayServer.get_name(),
+			"viewport_px": [screen.x, screen.y]}
+
+
+static func _street_owner(node: Node, switches: Dictionary) -> Dictionary:
+	return {"installed": node != null, "processing": node != null and node.is_processing(),
+			"visible": (node as Node3D).visible if node is Node3D else null, "active": switches}
+
+
+func _street_finish() -> void:
+	if _street_written:
+		return
+	_street_written = true
+	if Exposure.active == _street:
+		Exposure.active = null
+	var out := _street.summary()
+	if _street_started and m.is_inside_tree():
+		out["effective_end"] = _street_effective_config()
+	out["effective_start"] = _street_config
+	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= STREET_MOVING_SECONDS)
+	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
+			"Building occlusion is not tested.",
+			"People ahead are on the same level in a forward half-disc of radius 30 m."]
+	if DisplayServer.get_name() == "headless":
+		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
+	if m.flags.street_route != "":
+		out["limits"].append("Route rig sets pose and speed directly and bypasses player-car physics and collisions. C4 covers real-car driving.")
+		out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
+	elif m.flags.autopilot or m.flags.bench:
+		out["limits"].append("Autopilot/bench can move the car directly without physics or collision.")
+	var people := {"samples": _street_people_samples}
+	for owner: String in _street_people:
+		var mean: Vector2 = Vector2(_street_people[owner]) / maxf(_street_people_samples, 1)
+		people[owner] = {"mean_in_view": mean.x, "mean_ahead_30m": mean.y}
+	out["people"] = people
+	# A stdout-only report still carries both snapshots.
+	var line := out.duplicate()
+	line.erase("instances")
+	if not m.flags.street_report_file.is_empty():
+		line.erase("effective_end")
+	print("street report: " + JSON.stringify(line))
+	if not m.flags.street_report_file.is_empty():
+		var file := FileAccess.open(m.flags.street_report_file, FileAccess.WRITE)
+		if file == null:
+			push_error("street report: could not write %s (%s)" % [m.flags.street_report_file, FileAccess.get_open_error()])
+		else:
+			file.store_string(JSON.stringify(out, "	") + "
+")
+			file.close()
 
 
 ## --quest-quit: the full map open, its quit button tapped twice (if it shows).

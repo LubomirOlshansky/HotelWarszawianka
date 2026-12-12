@@ -9,7 +9,6 @@ alberta.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
-antoniego.md
 archikatedra.md
 architektura.md
 archiwum_agad.md
@@ -76,7 +75,6 @@ bulwary_basen.md
 burke.md
 bursa_6.md
 bursa_salezjanska.md
-buw.md
 carpathia.md
 cedet.md
 central_point.md
@@ -131,7 +129,6 @@ dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
@@ -162,7 +159,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_saski.md
 hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
@@ -212,7 +208,6 @@ kaplica_hoza.md
 kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
-karmelici.md
 karol.md
 karowa18a.md
 kaskada.md
@@ -384,7 +379,6 @@ pasta.md
 patelnia.md
 pauza_ochota.md
 pavilions.md
-pawilon_tanca.md
 pawilony.md
 pereca.md
 petyskus.md
@@ -439,7 +433,6 @@ port_majami.md
 port_praski.md
 port_wtw.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md
@@ -475,7 +468,6 @@ radzyminska_wolominska.md
 ratuszowa_10.md
 ratuszowa_12_14.md
 reduta_bp.md
-reformaci_klasztor.md
 reformowany.md
 restaura_gorskiego.md
 rez_foksal.md

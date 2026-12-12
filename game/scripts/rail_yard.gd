@@ -21,7 +21,7 @@ const MAX_WIDTH := 11.0
 ## Each: {"i": path index, "p": PackedVector2Array samples, "l": PackedFloat32Array half widths
 ## to the left (+normal), "r": to the right}.
 var platforms: Array[Dictionary] = []
-## Footway key (its ends rounded, `key`) -> HEIGHT, for pedestrians.gd.
+## Footway key (its ends rounded) -> HEIGHT. Open footways also need an island footprint test.
 var lifts := {}
 ## Platform outlines OSM maps as closed footways: PackedVector2Array polygons (counter-clockwise).
 var rings: Array[PackedVector2Array] = []
@@ -30,6 +30,7 @@ var _cells := {}
 ## sample] pairs near it, for base_at.
 var bases: Array[PackedFloat32Array] = []
 var _pcells := {}
+var _footprints: Array[PackedVector2Array] = []
 
 
 static func key(line: PackedVector2Array) -> Vector4i:
@@ -52,6 +53,7 @@ func restore(s: Dictionary) -> void:
 	_cells = s.get("cells", {})
 	bases.assign(s.get("bases", []))
 	_pcells = s.get("pcells", {})
+	_make_footprints()
 
 
 ## `osm`: the platforms OSM maps as platforms ({"p": flat}); a footway on one is left to it.
@@ -60,6 +62,7 @@ func setup(paths: Array, rails: Array, osm: Array = []) -> void:
 	rings.clear()
 	lifts.clear()
 	_cells.clear()
+	_footprints.clear()
 	for r: Dictionary in rails:
 		if r.has("dk") and int(r["dk"]) >= 0:
 			continue
@@ -115,9 +118,14 @@ func setup(paths: Array, rails: Array, osm: Array = []) -> void:
 		var l := PackedFloat32Array()
 		var r := PackedFloat32Array()
 		var good := 0
+		var nms := PackedVector2Array()
 		for k in pts.size():
-			var d := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
+			# The island's direction over AXIS_SPAN samples each way, not the footway's own bend: OSM
+			# footways jog across the island (Główna's west end), and edges measured square to a jog
+			# kinked there (build 20 M2 item 4).
+			var d := (pts[mini(k + AXIS_SPAN, pts.size() - 1)] - pts[maxi(k - AXIS_SPAN, 0)]).normalized()
 			var nm := Vector2(-d.y, d.x)
+			nms.append(nm)
 			var dl := _side(pts[k], nm, d)
 			var dr := _side(pts[k], -nm, d)
 			if dl < INF and dr < INF:
@@ -134,8 +142,51 @@ func setup(paths: Array, rails: Array, osm: Array = []) -> void:
 		widths.sort()
 		if widths[widths.size() / 2] > MAX_WIDTH:
 			continue  # a path between two tracks far apart, not an island platform
-		platforms.append({"i": i, "p": pts, "l": _smooth(l), "r": _smooth(r)})
+		# The island runs midway between its two tracks' edges, whatever line the footway takes on it:
+		# the edges stay straight where the footway jogs (build 20 M2 item 4).
+		var mid := PackedVector2Array()
+		var half := PackedFloat32Array()
+		for k in pts.size():
+			mid.append(pts[k] + nms[k] * (l[k] - r[k]) * 0.5)
+			half.append((l[k] + r[k]) * 0.5)
+		mid = _smooth_line(mid)
+		half = _smooth(half)
+		# Ends where the footway hooks off the island (to a stair or a crossing): the island stops
+		# where its line still runs with the tracks.
+		while mid.size() > 6 and _hooks(mid, mid.size() - 1, -1):
+			mid.remove_at(mid.size() - 1)
+			half.remove_at(half.size() - 1)
+		while mid.size() > 6 and _hooks(mid, 0, 1):
+			mid.remove_at(0)
+			half.remove_at(0)
+		platforms.append({"i": i, "p": mid, "l": half, "r": half.duplicate(), "f": pts})
 		lifts[key(line)] = HEIGHT
+	# A short footway that lies on a longer island is that island (OSM maps two or three along
+	# one): drawn as its own island it overlapped the other at an angle (build 20 M2 item 4).
+	var keep: Array[Dictionary] = []
+	for a: Dictionary in platforms:
+		var inside := false
+		for b: Dictionary in platforms:
+			if b != a and (b["p"] as PackedVector2Array).size() > (a["p"] as PackedVector2Array).size() and _on_island(a["p"], b):
+				inside = true
+				break
+		if not inside:
+			keep.append(a)
+	platforms.assign(keep)
+	_make_footprints()
+
+
+## Whether most of `pts` lie on island `b` (within its half width and a metre of its centre).
+static func _on_island(pts: PackedVector2Array, b: Dictionary) -> bool:
+	var bp: PackedVector2Array = b["p"]
+	var hw: PackedFloat32Array = b["l"]
+	var on := 0
+	for q in pts:
+		for k in bp.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(q, bp[k], bp[k + 1]).distance_to(q) < hw[k] + 1.0:
+				on += 1
+				break
+	return on > pts.size() / 2
 
 
 ## The bed height under each platform sample: the lower of the grid at its two tracks.
@@ -186,6 +237,34 @@ static func _normal(pts: PackedVector2Array, k: int) -> Vector2:
 	return Vector2(-d.y, d.x)
 
 
+## The retained slabs' outlines, using the same edges as map_builder's platform tops.
+func _make_footprints() -> void:
+	_footprints.clear()
+	for pl: Dictionary in platforms:
+		var pts: PackedVector2Array = pl["p"]
+		var l: PackedFloat32Array = pl["l"]
+		var r: PackedFloat32Array = pl["r"]
+		var ring := PackedVector2Array()
+		ring.resize(pts.size() * 2)
+		for k in pts.size():
+			var n := _normal(pts, k)
+			ring[k] = pts[k] + n * l[k]
+			ring[ring.size() - 1 - k] = pts[k] - n * r[k]
+		_footprints.append(ring)
+
+
+## Lift a walker only within a retained slab, including its exact ends.
+func island_lift(p: Vector2) -> float:
+	var list: PackedInt32Array = _pcells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), PackedInt32Array())
+	var last := -1
+	for j in range(0, list.size(), 2):
+		var i := list[j]
+		if i != last and Geometry2D.is_point_in_polygon(p, _footprints[i]):
+			return HEIGHT
+		last = i
+	return 0.0
+
+
 ## Whether most of `pts` already lie on a platform: an OSM platform polygon, or an island an
 ## earlier footway gave (the second footway OSM draws along the same island).
 func _covered(pts: PackedVector2Array, osm: Array[PackedVector2Array]) -> bool:
@@ -198,7 +277,7 @@ func _covered(pts: PackedVector2Array, osm: Array[PackedVector2Array]) -> bool:
 				break
 		if not hit:
 			for pl: Dictionary in platforms:
-				var pp: PackedVector2Array = pl["p"]
+				var pp: PackedVector2Array = pl.get("f", pl["p"])  # the footway it came from
 				for k in pp.size() - 1:
 					if Geometry2D.get_closest_point_to_segment(q, pp[k], pp[k + 1]).distance_to(q) < 6.0:
 						hit = true
@@ -272,6 +351,34 @@ func _side(p: Vector2, out: Vector2, d: Vector2) -> float:
 			# The perpendicular distance, not the slant one.
 			best = minf(best, absf(v.dot(out)))
 	return best
+
+
+## Whether the island's last piece at end `k` (stepping `dir` inward) turns more than HOOK_DEG
+## off the line of the four pieces before it.
+static func _hooks(v: PackedVector2Array, k: int, dir: int) -> bool:
+	var last := (v[k] - v[k + dir]).normalized()
+	var axis := (v[k + dir] - v[k + dir * 5]).normalized()
+	return last.dot(axis) < cos(deg_to_rad(HOOK_DEG))
+
+
+const HOOK_DEG := 12.0
+
+
+## How many samples each way give an island's direction (`setup`).
+const AXIS_SPAN := 3
+
+
+## A line averaged over its neighbours (two each way), ends kept.
+static func _smooth_line(v: PackedVector2Array) -> PackedVector2Array:
+	var out := v.duplicate()
+	for k in range(1, v.size() - 1):
+		var s := Vector2.ZERO
+		var c := 0
+		for j in range(maxi(0, k - 2), mini(v.size(), k + 3)):
+			s += v[j]
+			c += 1
+		out[k] = s / c
+	return out
 
 
 static func _fill_gaps(v: PackedFloat32Array) -> void:

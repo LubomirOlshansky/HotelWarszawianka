@@ -57,6 +57,8 @@ func _initialize() -> void:
 	_waits()
 	_loading_bar()
 	await _player_launch()
+	_prompt(true)
+	_prompt(false)
 	await _run_with_flags()
 	await _release_build()
 	Lang.set_code(lang_before)
@@ -96,6 +98,24 @@ func _which_launch() -> void:
 	_expect(Boot.player_launch(PackedStringArray(["--nosave", "--boot"])), "--boot among the flags is a player's launch")
 	_expect(not Boot.player_launch(PackedStringArray(["--nosave"])), "any other flag is a run with flags")
 	_expect(not Boot.player_launch(PackedStringArray(["--headless", "--path", "."])), "the engine's own flags are a run with flags")
+
+
+## A capped wait and an idle streamer both produce one prompt before auto-go dismisses it.
+func _prompt(capped: bool) -> void:
+	var t := Title.new()
+	root.add_child(t)
+	var stamps: Array = []
+	t.prompt_ready.connect(func(ms: int, hit: bool) -> void: stamps.append([ms, hit]))
+	t.dismissed.connect(func() -> void: stamps.append(t.dismissed_ms))
+	t.auto_go = true
+	var start := Time.get_ticks_msec()
+	t.set_ready(capped)
+	t.set_ready(not capped)
+	t.dismiss()
+	_expect(stamps.size() == 2 and stamps[0][1] == capped and stamps[0][0] >= start
+			and stamps[1] >= stamps[0][0] and stamps[1] <= Time.get_ticks_msec(),
+			"one ordered prompt and dismissal, capped=%s: %s" % [capped, stamps])
+	t.free()
 
 
 ## boot.gd's preloads, and theirs, read from the sources.
@@ -155,7 +175,9 @@ func _player_launch() -> void:
 	kept.lang = Lang.PL
 	kept.save()
 	Lang.set_code(Lang.EN)
+	var start := Time.get_ticks_msec()
 	var boot := _boot(["--boot"])
+	var ready := Time.get_ticks_msec()
 	boot.set_process(false)  # the load goes on; the scene change waits for this check
 	await process_frame
 	await process_frame
@@ -163,7 +185,7 @@ func _player_launch() -> void:
 	_expect(title != null and title.is_inside_tree() and title.get_parent() == root, "the title is in the tree, under the root, within two frames")
 	_expect(Lang.code == Lang.PL, "in the settings' language (got %s)" % Lang.code)
 	_expect(Boot.trap != null and Boot.trap.path == SESSION and FileAccess.file_exists(SESSION), "the trap is running and has opened the session file")
-	_expect(Boot.title_ms >= 0, "the title's time is kept for the log")
+	_expect(Boot.title_ms >= start and Boot.title_ms <= ready, "the boot stamp is from _ready before the threaded load")
 	if title == null:
 		return
 	_expect(title.phase_name == "scripts" and title.process_mode == Node.PROCESS_MODE_ALWAYS, "the title's bar has its first share and the title runs while the tree is paused")

@@ -79,6 +79,8 @@ const OPEN_M := 150.0
 const FINAL_M := 60.0
 ## The slot's route serves the arrow when it ends this near (m) the target.
 const END_M := 60.0
+## Beyond this distance, reaching the end of the dotted route alone does not complete the leg.
+const LEG_ARRIVE_M := 12.0
 ## A lane at another level than the car (m) is not the car's (a road under a bridge, a tunnel).
 const LEVEL_M := 4.0
 ## A car that moved more than this (m) in one step was moved (a tow, a respawn): re-plan at once.
@@ -103,6 +105,7 @@ var _line: RouteLine
 ## The goal of the last search (INF: none) and the time since it.
 var _goal := Vector2.INF
 var _since := 0.0
+var _measured_leg := 0
 ## How many searches so far (a check reads it).
 var searches := 0
 ## The road arrow (2026-12-03). The vehicle's position (main.gd `_vehicle_position`; null in the
@@ -173,6 +176,7 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 	project = to_screen
 	line_clear = _ray_clear
 	name = "target_route"
+	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
 	if graph != null:
 		_line = RouteLine.new(graph)
 		_main = RouteTrack.new(graph)
@@ -202,6 +206,7 @@ func tick(dt: float) -> void:
 		if _line.active():
 			_plan(dt, markers.target_colour())
 	_guide_tick(dt, at)
+	_measured_leg = markers.target_generation
 
 
 ## The search to the goal's nearest lane point; false when no road is near it.
@@ -409,6 +414,18 @@ func guide_point() -> Vector3:
 	return Vector3(p.x, 0.0 if is_nan(y) else y, p.y)
 
 
+## The active destination and its road metres (-1 until measured; measured while its pin shows,
+## whoever draws the route). The start generation stays the same through route searches and moving-target updates.
+func leg() -> Dictionary:
+	if hud == null:
+		return {}
+	var markers: MapMarkers = hud.markers
+	var id := markers.target_generation if markers.destination.is_finite() else 0
+	var left := road_m if id != 0 and id == _measured_leg else -1.0
+	var complete := left == 0.0 and markers.destination.distance_to(hud.minimap_car()) <= LEG_ARRIVE_M
+	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
+
+
 ## The guide (every frame, no search): the car's spot on the slot's route, the guide point ahead,
 ## the turn hint, on route or not; then the HUD. Off the route on show (ours) while a re-plan waits
 ## for its hysteresis, the arrow already follows the last walk from the car (`_fresh`), so it never
@@ -580,7 +597,7 @@ func _flips(car: Vector2) -> void:
 func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 	if not hud.has_method("set_guide"):
 		return
-	var ok := guide != Vector2.INF and project.is_valid() and arrow_way != Vector2.ZERO
+	var ok := at.is_finite() and guide != Vector2.INF and project.is_valid() and arrow_way != Vector2.ZERO
 	var dir := Vector2.ZERO
 	if ok:
 		var y := _car_y()

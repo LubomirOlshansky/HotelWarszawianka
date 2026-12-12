@@ -63,12 +63,13 @@ const HARNESS_LISTS := [
 	["--nosave", "--drive-into-water=1015,-85"], ["--nosave", "--clicks=640:360:200"],
 	["--nosave", "--drag=600:300:300:100:0:320"], ["--nosave", "--stops={STOPS}"],
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
+	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
+	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
 ]
-const STOPS_FILE := "user://check_dev_flags_stops.json"
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"]}
+const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
@@ -98,7 +99,10 @@ func _go() -> void:
 	var wants := _wants_names(dev, fields, owned)
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
+	_street_sample()
+	_barrier_flags()
 	_race_flags_skip_title()
+	_reel_builds_at_runtime()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -106,6 +110,41 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+## The preset goes through the same parsers, including the switches needed by a test run.
+func _street_sample() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	f.parse_with(PackedStringArray(["--street-sample", "--street-route=hoza", "--street-seed=17", "--street-report=x.json"]))
+	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17:
+		_fails.append("street sample does not preserve the report destination and seed")
+	if f._crash_auto or f.show_title or not f.free_roam:
+		_fails.append("street route does not start a title-free test drive")
+	if not f.game_clock or f.live_date != 20261211 or f.live_clock != "11:00" or f.start_time != f.TimeOfDay.DAY:
+		_fails.append("street sample does not start in daylight at 11:00 on 2026-12-11")
+	if f._flag_traffic != 1 or f._flag_quality != f.Tiers.HIGH:
+		_fails.append("street sample should use Low traffic and High quality")
+	if f.crash_flag != "on" or f.ambulance_flag != "on" or f.wedding_flag != "on" or not is_equal_approx(f.elka_flag, 0.025):
+		_fails.append("street sample does not restore the street timers and Elka share")
+	if f.barrier_day != 20261211:
+		_fails.append("street sample does not pin the speed trap and roadworks day")
+	if not f._flag_soft or f._flag_collide != &"mid":
+		_fails.append("street sample does not use soft scenery and mid collisions")
+	game.free()
+
+
+## The date and barrier style use distinct values under the same flag, in either order.
+func _barrier_flags() -> void:
+	var game: Node = load(MAIN).new()
+	for args: Array in [["--barriers=typed", "--barriers=20261111"], ["--barriers=20261111", "--barriers=typed"]]:
+		var f := DevFlags.new()
+		f.m = game
+		f.parse_with(PackedStringArray(args))
+		if f.barrier_day != 20261111 or f._flag_barriers != &"typed":
+			_fails.append("barrier day and style did not survive %s" % [args])
+	game.free()
 
 
 ## PT-71 (Autopilot 2026-12-01): --chairs= and --drift= start their race at once, so the run skips
@@ -118,6 +157,23 @@ func _race_flags_skip_title() -> void:
 		f.parse_with(args)
 		if f.show_title == not args.is_empty():
 			_fails.append("PT-71: %s leaves show_title %s" % [" ".join(args) if not args.is_empty() else "an empty list", f.show_title])
+	game.free()
+
+
+## Codex review of PR #1520: the Powiśle reel's terrace exists only on the runtime path, so
+## --reel=powisle with --prebuilt (tools/clip.sh adds it) still builds the city at runtime.
+func _reel_builds_at_runtime() -> void:
+	var game: Node = load(MAIN).new()
+	var f := DevFlags.new()
+	f.m = game
+	f.parse_with(PackedStringArray(["--prebuilt", "--reel=powisle,8", "--nohud"]))
+	if f.prebuilt:
+		_fails.append("--reel=powisle --prebuilt keeps the prebuilt city (its saved terrace has no reel seats)")
+	if not f.game_clock or f.start_time != preload("res://scripts/time_of_day.gd").DAY or f.live_clock != "13:25" or f.live_date != 20261204:
+		_fails.append("--reel=powisle is not on the game clock at F's 13:25, 4 Dec (his frame's golden light)")
+	if f.season != "summer":
+		_fails.append("--reel=powisle does not take the summer-green trees (F, take 4)")
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = false
 	game.free()
 
 
@@ -309,9 +365,13 @@ func _wants_runs() -> Array:
 		off += 1
 		if _wants_after(list):
 			_fails.append("wants_harness() is true after %s: that run would load the harness" % " ".join(list))
-	var fa := FileAccess.open(STOPS_FILE, FileAccess.WRITE)
-	fa.store_string("[[0, 0, 0, -30, 60, \"a\"]]")
-	fa.close()
+	var stops_file := "user://check_dev_flags_stops_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var fa := FileAccess.open(stops_file, FileAccess.WRITE)
+	if fa == null:
+		_fails.append("could not create the --stops fixture")
+	else:
+		fa.store_string("[[0, 0, 0, -30, 60, \"a\"]]")
+		fa.close()
 	var book := EggBook.new()
 	var egg := ""
 	if book.load_eggs() and not book.by_id.is_empty():
@@ -322,11 +382,10 @@ func _wants_runs() -> Array:
 	for list: Array in HARNESS_LISTS:
 		var l := []
 		for a: String in list:
-			l.append(a.replace("{STOPS}", STOPS_FILE).replace("{EGG}", egg))
+			l.append(a.replace("{STOPS}", stops_file).replace("{EGG}", egg))
 		on += 1
 		if not _wants_after(l):
 			_fails.append("wants_harness() is false after %s: its test would run with no harness" % " ".join(l))
-	DirAccess.remove_absolute(STOPS_FILE)
 	# parse_stream()'s three (it reads the run's own list, so they are set as it sets them)
 	for name in ["_spots", "_pass_kind", "_soak_minutes"]:
 		var game: Node = load(MAIN).new()
@@ -340,6 +399,8 @@ func _wants_runs() -> Array:
 		if not f.wants_harness():
 			_fails.append("wants_harness() is false with %s set (--spots=, --stream-pass=, --stream-soak=)" % name)
 		game.free()
+	if fa != null and DirAccess.remove_absolute(ProjectSettings.globalize_path(stops_file)) != OK:
+		_fails.append("could not remove the --stops fixture")
 	return [off, on]
 
 

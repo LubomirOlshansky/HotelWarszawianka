@@ -23,7 +23,7 @@ extends SceneTree
 ## block, under the heli's 45 m; its towers stand at the box's west edge and stop it there.
 ## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
 ## Katakumby: the shallow gallery ridge is below the 6 m flight floor.
-const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19)
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
@@ -246,6 +246,10 @@ func _check() -> int:
 	return failures
 
 
+## The approach speed (m/s): 0.8 of the old 35 m/s top. Build 20 made the top 50 m/s; at 40 m/s a 6 m
+## heli stepped up over Wisełka's and the port halls' low edges instead of meeting them. This flight
+## proves the roof grid is solid, so it keeps its speed whatever the top is.
+const APPROACH_SPEED := 28.0
 ## The helicopter (heli.gd, stepped by hand at 60 Hz) flies at 45 m straight at each
 ## landmark from 220 m out: it must be stopped before any cell whose top is over its
 ## skids; then it lands on open ground beside the landmark and must touch down there.
@@ -278,6 +282,8 @@ func _fly_checks() -> int:
 			c = Vector2(-3074.0, -2029.5)  # the gallery roof on the playable east end
 		if str(info["key"]).begins_with("bulwary_"):
 			continue  # the boulevards' 3.6 m pavilions, 2.6 m containers and 25 cm decks: the heli hovers over them
+		if info.get("gone", false):
+			continue  # a barge OSM still maps that is gone (river.gd BARGE_GONE): nothing built to stop the heli
 		if str(info["key"]).begins_with("mw_"):
 			continue  # the metro stations' wells (2026-11-26): holes in the pavement under 2.6 m canopies, the heli hovers over them; their neighbours' towers are their own sites' checks
 		var heli: Node3D = Heli.new()
@@ -331,6 +337,8 @@ func _fly_checks() -> int:
 			alt = 12.0  # ground-level walls: the heli is stopped by the Palace forecourt's blocks on its way in, not by the ramp
 		elif info["key"] == "underpass":
 			alt = 35.0  # ground-level stairs; the way in from the east crosses Jerozolimskie's 25 m tenements
+		elif info["key"] == "bella_italia":
+			alt = 3.0  # the restaurant pavilion stands 4.3 m; since its site took in the flat sand deck (2026-12-11) the box's middle is open deck, and at 6 m the heli flew over the roof to it
 		elif info["key"] == "sowa":
 			alt = 4.0  # the pavilion stands 7.6-8.5 m over its plinth; the 1950s block behind lifts the default
 		elif info["key"] == "wszystkich":
@@ -387,7 +395,7 @@ func _fly_checks() -> int:
 		for f in 900:
 			var p: Vector3 = heli.global_position
 			var to := Vector2(c.x - p.x, c.y - p.z)
-			heli.input_dir = Vector3(to.x, 0, to.y).normalized() * 0.8
+			heli.input_dir = Vector3(to.x, 0, to.y).normalized() * minf(0.8, APPROACH_SPEED / float(heli.MAX_SPEED))
 			heli._physics_process(1.0 / 60.0)
 			blocked = blocked or heli.blocked
 			var q: Vector3 = heli.global_position

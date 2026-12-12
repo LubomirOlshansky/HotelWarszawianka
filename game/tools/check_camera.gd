@@ -1,7 +1,7 @@
 extends SceneTree
 ## The rising chase (follow_camera.gd VIEW_RISING, camera rework F 2026-12-05): players said the 30°
 ## view made driving hard because what is ahead comes too late, and the top-down view lost where the
-## car points (0 of 7 players who tried it kept it). The rising chase sits at 35° at a crawl and
+## car points (0 of 7 players who tried it kept it). The rising chase sits at 30° at a crawl and
 ## rises to 50° with speed, the view widening by the sight rule so ~2.8 s of road shows ahead.
 ## Cases: the angle's curve, the sight rule at speed, the rate limits (no snap), a dab of the brake
 ## not dropping the view, the cap, classic's old speed zoom unchanged, the Obraz row's mapping, the
@@ -45,9 +45,9 @@ func _drive(cam: FollowCamera, kmh: float, secs: float, top_down := false) -> fl
 
 
 func _init() -> void:
-	# The angle: 35° at a crawl, 50° flat out, never falling as the speed grows.
-	_expect(is_equal_approx(FollowCamera.rise_target(0.0), FollowCamera.RISE_LOW), "35 degrees at a standstill")
-	_expect(is_equal_approx(FollowCamera.rise_target(30.0), FollowCamera.RISE_LOW), "35 degrees in town traffic (30 km/h)")
+	# The angle: 30° at a crawl, 50° flat out, never falling as the speed grows.
+	_expect(is_equal_approx(FollowCamera.rise_target(0.0), FollowCamera.RISE_LOW), "30 degrees at a standstill")
+	_expect(is_equal_approx(FollowCamera.rise_target(30.0), FollowCamera.RISE_LOW), "30 degrees in town traffic (30 km/h)")
 	_expect(is_equal_approx(FollowCamera.rise_target(100.0), FollowCamera.RISE_HIGH), "50 degrees at 100 km/h")
 	var last := 0.0
 	for k in range(0, 160, 5):
@@ -59,7 +59,7 @@ func _init() -> void:
 	var cam := FollowCamera.new()
 	_expect(cam.set_mode(FollowCamera.VIEW_TOP_DOWN), "VIEW_TOP_DOWN is main.gd's top_down")
 	_expect(not cam.set_mode(FollowCamera.VIEW_RISING), "the rising chase is not top_down")
-	_expect(is_equal_approx(cam.pitch_now(-30.0), -FollowCamera.RISE_LOW), "the rising chase starts at 35 degrees")
+	_expect(is_equal_approx(cam.pitch_now(-30.0), -FollowCamera.RISE_LOW), "the rising chase starts at 30 degrees")
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 
@@ -68,7 +68,7 @@ func _init() -> void:
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM), "classic: +25 % at top speed")
 	_expect(is_equal_approx(_drive(cam, 54.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM * 0.5), "classic: +12.5 % at half speed")
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1, true), 65.0 * FollowCamera.TOP_DOWN_ZOOM), "top-down: +50 % at top speed")
-	_expect(is_equal_approx(cam.zoom_share(false), FollowCamera.SPEED_ZOOM), "classic's widest view for the shadow")
+	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SPEED_ZOOM)), "classic's widest view for the shadow")
 
 	# The rising chase at speed: steep, wide, ~2.8 s of road ahead, within the cap.
 	cam.set_mode(FollowCamera.VIEW_RISING)
@@ -79,8 +79,31 @@ func _init() -> void:
 	_expect(ahead >= 100.0 / 3.6 * 2.7, "about 2.8 s of road ahead at 100 km/h (%.0f m)" % ahead)
 	_expect(z <= 65.0 * FollowCamera.SIGHT_CAP + 0.001, "the speed zoom stays within the cap (%.0f m)" % z)
 	_expect(z > 65.0 * FollowCamera.SPEED_ZOOM, "wider than classic at speed (%.0f m)" % z)
-	_expect(is_equal_approx(_drive(cam, 250.0, 0.1), 65.0 * FollowCamera.SIGHT_CAP), "capped at +60 % however fast")
-	_expect(is_equal_approx(cam.zoom_share(false), FollowCamera.SIGHT_CAP), "the shadow's widest view knows the cap")
+	_expect(is_equal_approx(_drive(cam, 250.0, 0.1), 65.0 * FollowCamera.SIGHT_CAP_FAST), "capped at +120 % however fast (nitro)")
+	_expect(_drive(cam, 108.0, 6.0) <= 65.0 * FollowCamera.SIGHT_CAP + 0.001, "the stock car's top speed keeps the small cap")
+	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow's widest view knows the cap")
+	# Build 20 (B20-13; F 2026-12-10 chose the small zoom-out): a close start widens by SIGHT_CAP at
+	# most, and still shows more road flat out than standing still.
+	for start: float in [FollowCamera.VIEWS[0], FollowCamera.START_VIEW]:
+		cam.set_mode(FollowCamera.VIEW_RISING)
+		var zs := 0.0
+		for i in 600:
+			zs = cam.speed_zoom(start, 108.0 / 3.6, 30.0, false, 1.0 / 60.0)
+		var seen := (start + zs) * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(cam.rise)) / (108.0 / 3.6)
+		_expect(seen >= 1.4, "a %.0f m start shows %.2f s of road at 108 km/h (want 1.4)" % [start, seen])
+		_expect(start + zs <= start * (1.0 + FollowCamera.SIGHT_CAP) + 0.001, "a %.0f m start widens to %.0f m at most" % [start, start + zs])
+		_expect(is_equal_approx(cam.widest(start, false), start * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow knows a %.0f m start's widest" % start)
+	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS.find(FollowCamera.START_VIEW) == 1,
+			"the start view has one closer step and the rest wider")
+	_expect(FollowCamera.VIEWS[-1] <= FollowCamera.DEFAULT_SIZE, "no zoom wider than the bench's 80 m view")
+	# The helicopter flies its own angle (Astra B-11): the same in the air after a standstill and after
+	# a fast straight.
+	for kmh: float in [0.0, 108.0]:
+		cam.set_mode(FollowCamera.VIEW_RISING)
+		_drive(cam, kmh, 6.0)
+		for i in 360:
+			cam.fly_step(1.0 / 60.0)
+		_expect(is_equal_approx(cam.rise, FollowCamera.RISE_FLY), "after %.0f km/h the flight's angle is %.1f (want %.0f)" % [kmh, cam.rise, FollowCamera.RISE_FLY])
 	# Slow: the player's own zoom, no extra.
 	cam.set_mode(FollowCamera.VIEW_RISING)
 	_expect(_drive(cam, 30.0, 3.0) == 0.0, "no speed zoom in town traffic")
@@ -99,7 +122,7 @@ func _init() -> void:
 	_drive(cam, 40.0, 1.0)
 	_expect(cam.rise > FollowCamera.RISE_HIGH - 3.0, "a dab of the brake keeps the view up (%.1f)" % cam.rise)
 	_drive(cam, 0.0, 10.0)
-	_expect(absf(cam.rise - FollowCamera.RISE_LOW) < 0.1, "a stop settles back to 35 degrees (%.1f)" % cam.rise)
+	_expect(absf(cam.rise - FollowCamera.RISE_LOW) < 0.1, "a stop settles back to 30 degrees (%.1f)" % cam.rise)
 
 	# DEV's top that follows: steep, turns with the car (not top_down), sighted.
 	_expect(not cam.set_mode(FollowCamera.VIEW_TOP_FOLLOW), "the top that follows is not the north-up top")
@@ -123,7 +146,7 @@ func _init() -> void:
 func _finish(size: float) -> void:
 	_cancel_look()
 	if _problems == 0:
-		print("check_camera: OK (35-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
+		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
 	quit(0 if _problems == 0 else 1)
 
 
@@ -175,7 +198,23 @@ func _saves() -> void:
 				"a save at %.0f degrees%s loads as view %d at %.0f (got %d at %.0f)" % [c[0], " (since the rework)" if c[1] else "", c[2], c[3], s.camera_view, s.pitch])
 		DirAccess.remove_absolute(path)
 	var fresh := Settings.new()
-	_expect(fresh.camera_view == FollowCamera.VIEW_NORMAL, "a fresh install starts on the classic view")
+	_expect(fresh.camera_view == FollowCamera.VIEW_RISING, "a fresh install starts on the rising chase (build 20)")
+	_expect(is_equal_approx(fresh.view, FollowCamera.START_VIEW), "a fresh install starts at the 40 m view (build 20)")
+	# A save from before the views had a key keeps the classic view, and its zoom.
+	var path0 := dir.path_join("settings.cfg")
+	var cfg0 := ConfigFile.new()
+	cfg0.set_value("display", "pitch", 30.0)
+	cfg0.set_value("display", "view", 65.0)
+	cfg0.save(path0)
+	var old := Settings.new()
+	old.path = path0
+	old.load_file()
+	_expect(old.camera_view == FollowCamera.VIEW_NORMAL and is_equal_approx(old.view, 65.0), "an old save keeps classic at 65 m (got %d at %.0f)" % [old.camera_view, old.view])
+	cfg0.set_value("display", "view", 125.0)
+	cfg0.save(path0)
+	old.load_file()
+	_expect(is_equal_approx(old.view, FollowCamera.VIEWS[-1]), "a save at the old 125 m loads at the widest step")
+	DirAccess.remove_absolute(path0)
 
 
 ## main.gd asks follow_camera.gd for the pitch, the speed zoom and the shadow's widest view, and the
@@ -184,6 +223,7 @@ func _wiring() -> void:
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main.contains("fcam.pitch_now(camera_pitch)"), "main.gd _view_pitch asks fcam.pitch_now")
 	_expect(main.contains("fcam.speed_zoom(view, speed,"), "main.gd's speed zoom is fcam.speed_zoom")
-	_expect(main.contains("fcam.zoom_share(top_down)"), "main.gd _camera_far knows the rising chase's widest view")
+	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
+	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")

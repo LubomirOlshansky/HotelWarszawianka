@@ -42,6 +42,7 @@ func _run() -> void:
 	_check_fleet(trams, digest)
 	_check_vintage(trams, digest)
 	_check_running(trams, digest)
+	_check_visibility(trams)
 	trams.free()
 	map.free()
 	if problems.is_empty():
@@ -154,3 +155,27 @@ func _check_running(trams: Trams, digest: PackedStringArray) -> void:
 	if moved < Trams.COUNT - 2:
 		problems.append("running: only %d of %d trams moved 20 m in a minute" % [moved, Trams.COUNT])
 	digest.append("%d of %d moved in a minute" % [moved, Trams.COUNT])
+
+
+## A body that leaves the posing range disappears and comes back at its new simulated position.
+func _check_visibility(trams: Trams) -> void:
+	var t := trams.trams[0]
+	var body := t.cars[0]
+	trams.player_on_road = true
+	trams.player_pos = t.pos
+	trams._process(1.0 / 60.0)
+	var there := body.global_position
+	if not body.is_visible_in_tree() or body.collision_layer == 0:
+		problems.append("CH-01e tram body was hidden or inactive while in posing range")
+	trams.player_pos = t.pos + Vector3(800.0, 0.0, 800.0)
+	var stayed_hidden := true
+	for k in 60 * 30:
+		trams._process(1.0 / 60.0)
+		stayed_hidden = stayed_hidden and not body.is_visible_in_tree() and body.collision_layer == 0
+	if not stayed_hidden:
+		problems.append("CH-01e an unposed tram body kept its visibility or collider")
+	trams.player_pos = t.pos
+	trams._process(1.0 / 60.0)
+	if not body.is_visible_in_tree() or body.collision_layer == 0 or body.global_position.distance_to(there) < 1.0 \
+			or body.global_position.distance_to(t.pos) > t.car_len:
+		problems.append("CH-01e tram body did not reappear at the simulated tram")

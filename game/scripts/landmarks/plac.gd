@@ -590,6 +590,25 @@ const EUROPEJSKI_SHOP := Color("#4a4036")
 const EUROPEJSKI_GOLD := Color(1.0, 0.8, 0.45)
 const EUROPEJSKI_WORD := "HOTEL EUROPEJSKI"
 const EUROPEJSKI_H := EURO_TOP  # the far skyline and the checks
+## Courtyard bounds in the orthogonal frame rooted at NW corner (EURO_CORNERS[3]), +u east along
+## the north front, +v south perpendicular to it (3D Tiles europejski_top.png 2026-12-11).
+const EURO_COURT_U0 := 16.0   # west inner wall (16 m inside Plac Piłsudskiego front)
+const EURO_COURT_U1 := 58.0   # east inner wall (~17 m inside NE, ~29 m inside SE)
+const EURO_COURT_V0 := 16.0   # north inner wall (16 m inside Ossolińskich front)
+const EURO_COURT_V1 := 48.0   # south inner wall (~16 m inside south front)
+const EURO_COURT_R := 3.5     # rounded inner corner radius
+const EURO_COURT_SEGS := 3    # facets per rounded inner corner
+const EURO_ROOF_STEP := 0.7   # setback of the glazed courtyard roof storey from the stone court wall
+const EUROPEJSKI_COURT_DECK := Color("#545b60")     # dark slate-grey courtyard terrace (3D Tiles top)
+const EUROPEJSKI_ATRIUM_GLASS := Color("#334c62")   # dark blue-grey atrium skylight glass (M_GLASS_ROOF)
+const EUROPEJSKI_ATRIUM_FRAME := Color("#bcc4ca")   # lighter steel frame ribs and skylight ridges
+const EUROPEJSKI_COURT_CURTAIN := Color("#4e6d70")  # blue-green courtyard roof-storey curtain glass
+const EUROPEJSKI_ROOF_SPANDREL := Color("#3b4e50")  # dark teal-grey spandrel band on inner roof storey
+const EUROPEJSKI_MULLION := Color("#9ab0aa")        # pale metallic mullions on inner roof storey
+const EUROPEJSKI_ROOF_DECK := Color("#88908e")      # pale grey-green mechanical roof deck (3D Tiles top)
+const EUROPEJSKI_HVAC := Color("#b6bcbd")           # pale sheet-metal HVAC housings and ducts
+const EUROPEJSKI_HVAC_TOP := Color("#4b5358")       # medium-dark cooling fan grilles on chiller rows
+const EUROPEJSKI_RIM := Color("#5d7872")            # patinated green-grey inner roof-storey coping rim
 ## The Tomb: the middle of its arcade, the arcade's long axis (north), its piers along it.
 const GROB := Vector2(-865.75, -768.7)
 const GROB_AXIS := Vector2(-0.2425, -0.970)
@@ -860,7 +879,10 @@ func _build_europejski(site: Dictionary) -> void:
 	_prism(_euro_ring(-0.2), g + EURO_T1, g + EURO_T1 + 0.3, EUROPEJSKI_TRIM, none, M_STONE)
 	_prism(_euro_ring(-0.3), g + EURO_CORNICE - 0.7, g + EURO_CORNICE, EUROPEJSKI_TRIM.darkened(0.03), none, M_STONE)
 	# The main cornice and the roof round the courtyard.
-	var court := _euro_ring(EURO_WING)
+	_euro_court_frame()
+	var court := _euro_court_ring(EURO_COURT_U0, EURO_COURT_U1, EURO_COURT_V0, EURO_COURT_V1, EURO_COURT_R)
+	var inner := _euro_court_ring(EURO_COURT_U0 - EURO_ROOF_STEP, EURO_COURT_U1 + EURO_ROOF_STEP,
+			EURO_COURT_V0 - EURO_ROOF_STEP, EURO_COURT_V1 + EURO_ROOF_STEP, EURO_COURT_R + EURO_ROOF_STEP)
 	_prism(_euro_ring(-0.7), g + EURO_CORNICE, g + EURO_TOP, EUROPEJSKI_TRIM.lightened(0.04), none, M_STONE)
 	_mode = M_STONE
 	_cap_holes(_euro_ring(-0.7), [court], g + EURO_TOP, EUROPEJSKI_LEAD)
@@ -877,22 +899,267 @@ func _build_europejski(site: Dictionary) -> void:
 	_mode = M_STONE
 	_frustum(louvre0, g + EURO_ROOF - 1.3, _euro_ring(2.2), g + EURO_ROOF - 0.5, EUROPEJSKI_ROOF.lightened(0.04))
 	_frustum(_euro_ring(2.2), g + EURO_ROOF - 0.5, louvre1, g + EURO_ROOF, EUROPEJSKI_ROOF.lightened(0.08))
-	var inner := _euro_ring(EURO_WING - 1.8)
-	_cap_holes(louvre1, [inner], g + EURO_ROOF, EUROPEJSKI_ZINC)
-	# The courtyard: its walls face in (stone with windows), the glass roof low over it.
-	for j in inner.size():
-		var a := inner[j]
-		var b := inner[(j + 1) % inner.size()]
-		_mode = M_GLASS
-		_wall(a, b, g + EURO_TOP, g + EURO_ROOF, -_euro_out(a, b), EUROPEJSKI_ROOF)
+	_cap_holes(louvre1, [inner], g + EURO_ROOF, EUROPEJSKI_ROOF_DECK)
+	# The courtyard: inward walls with facade-kit windows, glazed roof storey, pitched atrium skylight
+	# bays with steel frame grids, raised east pavilion, and roof-deck HVAC plant (3D Tiles 2026-12-11).
+	_euro_courtyard(g, court, inner)
+	_collide(raw)  # the mapped outline: the car meets the facade where the map's pavement ends
+
+
+## Sets the orthogonal local frame aligned with Hotel Europejski's courtyard: origin at NW corner,
+## +u east along the Ossolińskich (north) front, +v south perpendicular to it.
+func _euro_court_frame() -> void:
+	_o = EURO_CORNERS[3]
+	_a = ((EURO_CORNERS[0] as Vector2) - _o).normalized()
+	_b = Vector2(-_a.y, _a.x)
+
+
+## A counter-clockwise rounded rectangle in the courtyard frame (u0..u1, v0..v1, corner radius r),
+## with EURO_COURT_SEGS facets per rounded corner.
+func _euro_court_ring(u0: float, u1: float, v0: float, v1: float, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var corners: Array = [
+		[u0 + r, v0 + r, PI, 1.5 * PI],
+		[u1 - r, v0 + r, -0.5 * PI, 0.0],
+		[u1 - r, v1 - r, 0.0, 0.5 * PI],
+		[u0 + r, v1 - r, 0.5 * PI, PI],
+	]
+	for cfg: Array in corners:
+		var cu: float = cfg[0]
+		var cv: float = cfg[1]
+		var a0: float = cfg[2]
+		var a1: float = cfg[3]
+		for k in EURO_COURT_SEGS + 1:
+			var ang := lerpf(a0, a1, float(k) / float(EURO_COURT_SEGS))
+			pts.append(_w(cu + cos(ang) * r, cv + sin(ang) * r))
+	return kit_ccw(pts)
+
+
+## An open-bottom 3-face steel skylight frame bar from a to b (6 triangles, no night flood).
+func _euro_bar(a: Vector3, b: Vector3, w: float, h: float, col: Color) -> void:
+	var dir := (b - a).normalized()
+	var side := Vector3.UP.cross(dir)
+	if side.length_squared() < 0.001:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var up := dir.cross(side).normalized()
+	if up.y < 0.0:
+		up = -up
+		side = -side
+	var sx := side * (w * 0.5)
+	var sy := up * (h * 0.5)
+	var keep := _mode
+	_mode = M_STONE
+	_quad(a - sx + sy, b - sx + sy, b + sx + sy, a + sx + sy, up, col.lightened(0.06))
+	_quad(a - sx - sy, b - sx - sy, b - sx + sy, a - sx + sy, -side, col)
+	_quad(a + sx + sy, b + sx + sy, b + sx - sy, a + sx - sy, side, col.darkened(0.06))
+	_mode = keep
+
+
+## One pitched glass skylight ridge in the courtyard frame: dark steel curb, dark blue-grey glass
+## slopes (M_GLASS_ROOF + 0.5 with interior UVs so the sky reflects cleanly by day and glows softly
+## warm amber at night without diagonal bars), and a lighter 3D steel frame grid of ridge, eave
+## beams, optional mid-slope purlins, and transverse structural ribs.
+func _euro_skylight_bay(u0: float, u1: float, v0: float, v1: float, y_base: float, y_eave: float,
+		y_ridge: float, bays: int, glass: Color, purlins := true) -> void:
+	var none := Color(0, 0, 0, 0)
+	var curb := kit_ccw(_rect((u0 + u1) * 0.5, (v0 + v1) * 0.5, (u1 - u0) * 0.5, (v1 - v0) * 0.5))
+	_prism(curb, y_base, y_eave, PAL_DARK_STEEL, none, M_STONE)
+	var vm := (v0 + v1) * 0.5
+	var rise := y_ridge - y_eave
+	var run := (v1 - v0) * 0.5
+	var b3 := Vector3(_b.x, 0.0, _b.y)
+	var a3 := Vector3(_a.x, 0.0, _a.y)
+	var nn := (-b3 * rise + Vector3.UP * run).normalized()
+	var ns := (b3 * rise + Vector3.UP * run).normalized()
+	var p_nw := _w(u0, v0)
+	var p_ne := _w(u1, v0)
+	var p_sw := _w(u0, v1)
+	var p_se := _w(u1, v1)
+	var p_rw := _w(u0, vm)
+	var p_re := _w(u1, vm)
+	var v_nw := Vector3(p_nw.x, y_eave, p_nw.y)
+	var v_ne := Vector3(p_ne.x, y_eave, p_ne.y)
+	var v_sw := Vector3(p_sw.x, y_eave, p_sw.y)
+	var v_se := Vector3(p_se.x, y_eave, p_se.y)
+	var v_rw := Vector3(p_rw.x, y_ridge, p_rw.y)
+	var v_re := Vector3(p_re.x, y_ridge, p_re.y)
+	# Interior pane UVs (-2.33, -2.33) in M_GLASS_ROOF + 0.5 suppress the shader's diagonal mesh lines
+	# while keeping sky reflection by day and soft warm amber atrium glow at night under our 3D frame.
+	var guv := Vector2(-2.33, -2.33)
+	_mode = M_GLASS_ROOF + 0.5
+	_quad(v_nw, v_ne, v_re, v_rw, nn, glass, guv, guv, guv, guv)
+	_quad(v_se, v_sw, v_rw, v_re, ns, glass, guv, guv, guv, guv)
+	_tri(v_nw, v_sw, v_rw, -a3, glass, guv, guv, guv, -1.0)
+	_tri(v_se, v_ne, v_re, a3, glass, guv, guv, guv, -1.0)
+	# Visible lighter steel frame grid raised cleanly proud of the glass (no z-fighting, no night flood).
+	var frame := EUROPEJSKI_ATRIUM_FRAME
+	_euro_bar(v_rw + Vector3(0.0, 0.10, 0.0), v_re + Vector3(0.0, 0.10, 0.0), 0.24, 0.20, frame)
+	_euro_bar(v_nw + Vector3(0.0, 0.06, 0.0), v_ne + Vector3(0.0, 0.06, 0.0), 0.18, 0.14, frame)
+	_euro_bar(v_sw + Vector3(0.0, 0.06, 0.0), v_se + Vector3(0.0, 0.06, 0.0), 0.18, 0.14, frame)
+	if purlins:
+		var ym := (y_eave + y_ridge) * 0.5 + 0.06
+		for vp: float in [(v0 + vm) * 0.5, (v1 + vm) * 0.5]:
+			var pa := _w(u0, vp)
+			var pb := _w(u1, vp)
+			_euro_bar(Vector3(pa.x, ym, pa.y), Vector3(pb.x, ym, pb.y), 0.14, 0.12, frame)
+	for k in bays + 1:
+		var u := lerpf(u0, u1, float(k) / float(bays))
+		var qn := _w(u, v0)
+		var qs := _w(u, v1)
+		var qm := _w(u, vm)
+		var apex := Vector3(qm.x, y_ridge + 0.06, qm.y)
+		_euro_bar(Vector3(qn.x, y_eave + 0.04, qn.y), apex, 0.16, 0.12, frame)
+		_euro_bar(Vector3(qs.x, y_eave + 0.04, qs.y), apex, 0.16, 0.12, frame)
+	_mode = M_STONE
+
+
+## Rebuilds Hotel Europejski's courtyard: inward historic stone walls with facade-kit window rows,
+## the 2-storey glazed courtyard roof storey (kit_curtain) with coping parapet, the multi-bay pitched
+## atrium glass skylight roof with lighter steel frame grids and central lantern, the raised east
+## courtyard pavilion, and roof-deck HVAC plant runs (3D Tiles europejski_top.png, h000..h300).
+func _euro_courtyard(g: float, court: PackedVector2Array, inner: PackedVector2Array) -> void:
+	_euro_court_frame()
+	var u0 := EURO_COURT_U0
+	var u1 := EURO_COURT_U1
+	var v0 := EURO_COURT_V0
+	var v1 := EURO_COURT_V1
+	var r := EURO_COURT_R
+	var iu0 := u0 - EURO_ROOF_STEP
+	var iu1 := u1 + EURO_ROOF_STEP
+	var iv0 := v0 - EURO_ROOF_STEP
+	var iv1 := v1 + EURO_ROOF_STEP
+	var ir := r + EURO_ROOF_STEP
+	var centre := _w((u0 + u1) * 0.5, (v0 + v1) * 0.5)
+	# 1. Inward historic stone walls (g + 8.5..20.0 m) and courtyard-side roof storey (20.0..25.0 m).
 	for j in court.size():
 		var a := court[j]
 		var b := court[(j + 1) % court.size()]
-		_mode = M_MONUMENT
-		_wall(a, b, g + EURO_COURT, g + EURO_TOP, -_euro_out(a, b), EUROPEJSKI_WALL)
+		var dir := (b - a).normalized()
+		var n := Vector2(-dir.y, dir.x)
+		if n.dot(centre - (a + b) * 0.5) < 0.0:
+			n = -n
+		_mode = M_STONE
+		_wall(a, b, g + EURO_COURT, g + EURO_TOP, n, EUROPEJSKI_WALL)
+	for j in inner.size():
+		var a := inner[j]
+		var b := inner[(j + 1) % inner.size()]
+		var dir := (b - a).normalized()
+		var n := Vector2(-dir.y, dir.x)
+		if n.dot(centre - (a + b) * 0.5) < 0.0:
+			n = -n
+		# Straight runs take kit_curtain over dark spandrel backing; corner facets use M_GLASS.
+		if a.distance_to(b) > 8.0:
+			_mode = M_STONE
+			_wall(a, b, g + EURO_TOP, g + EURO_ROOF, n, EUROPEJSKI_ROOF_SPANDREL)
+		else:
+			_mode = M_GLASS
+			_wall(a, b, g + EURO_TOP, g + EURO_ROOF, n, EUROPEJSKI_COURT_CURTAIN)
 	_mode = M_STONE
-	_cap(court, g + EURO_COURT, EUROPEJSKI_COURT)
-	_collide(raw)  # the mapped outline: the car meets the facade where the map's pavement ends
+	# Patinated green-grey inner roof-storey coping rim around the courtyard opening (25.0..25.45 m).
+	var inner_rim := _euro_court_ring(iu0 - 1.1, iu1 + 1.1, iv0 - 1.1, iv1 + 1.1, ir + 1.1)
+	var rim_top := g + EURO_ROOF + 0.45
+	for j in inner.size():
+		var a := inner[j]
+		var b := inner[(j + 1) % inner.size()]
+		var dir := (b - a).normalized()
+		var n := Vector2(-dir.y, dir.x)
+		if n.dot(centre - (a + b) * 0.5) < 0.0:
+			n = -n
+		_wall(a, b, g + EURO_ROOF, rim_top, n, EUROPEJSKI_RIM)
+	for j in inner_rim.size():
+		var a := inner_rim[j]
+		var b := inner_rim[(j + 1) % inner_rim.size()]
+		var dir := (b - a).normalized()
+		var n := Vector2(-dir.y, dir.x)
+		if n.dot((a + b) * 0.5 - centre) < 0.0:
+			n = -n
+		_wall(a, b, g + EURO_ROOF, rim_top, n, EUROPEJSKI_RIM.darkened(0.06))
+	_strip(inner, inner_rim, rim_top, EUROPEJSKI_RIM.lightened(0.05))
+	# 2. Facade-kit windows on the four straight stone courtyard walls and kit_curtain on the roof storey.
+	var court_faces: Array = [
+		[_w(u0 + r, v0), _w(u1 - r, v0), _b, 10, false],   # north wall, faces south
+		[_w(u1, v0 + r), _w(u1, v1 - r), -_a, 7, true],    # east wall, faces west (pavilion covers low middle)
+		[_w(u1 - r, v1), _w(u0 + r, v1), -_b, 10, false],  # south wall, faces north
+		[_w(u0, v1 - r), _w(u0, v0 + r), _a, 7, false],    # west wall, faces east
+	]
+	var roof_faces: Array = [
+		[_w(u0 + r, iv0), _w(u1 - r, iv0), _b],
+		[_w(iu1, v0 + r), _w(iu1, v1 - r), -_a],
+		[_w(u1 - r, iv1), _w(u0 + r, iv1), -_b],
+		[_w(iu0, v1 - r), _w(iu0, v0 + r), _a],
+	]
+	for face: Array in court_faces:
+		var w := kit_front_out(face[0], face[1], face[2])
+		var bays: int = face[3]
+		var is_east: bool = face[4]
+		kit_night("hotel_grid", EURO_TOP)
+		kit_flat(6.2)  # Profile: hotel_grid
+		kit_ledge(0.0, w, g + EURO_TOP - 0.55, 0.55, EUROPEJSKI_TRIM, 0.22)
+		kit_shade(0.0, w, g + EURO_TOP - 0.55, 0.35, EUROPEJSKI_WALL)
+		kit_ledge(0.0, w, g + EURO_T1, 0.28, EUROPEJSKI_TRIM, 0.14)
+		kit_ledge(0.0, w, g + EURO_COURT, 0.45, PAL_PALE_CONCRETE, 0.12)
+		var rhythm: Array = []
+		for _k in bays:
+			rhythm.append(1)
+		var cols := kit_rhythm(1.0, w - 1.0, rhythm)
+		var skip_low: Array = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0)] if is_east else []
+		kit_casements(cols, [g + 9.5], 2.1, 0.58, PAL_DARK_STEEL, EUROPEJSKI_GLASS, Bars.MULLION, true, Color(0, 0, 0, 0), skip_low)
+		kit_casements(cols, [g + 13.3], 2.1, 0.58, PAL_DARK_STEEL, EUROPEJSKI_GLASS, Bars.MULLION, true)
+		kit_casements(cols, [g + 16.7], 1.65, 0.54, PAL_DARK_STEEL, EUROPEJSKI_GLASS, Bars.MULLION, true)
+	for rface: Array in roof_faces:
+		var rw := kit_front_out(rface[0], rface[1], rface[2])
+		kit_night("office_rows", EURO_ROOF)
+		kit_curtain(0.0, rw, g + EURO_TOP + 0.12, g + EURO_ROOF - 0.12, 2.3, 2.38,
+				EUROPEJSKI_COURT_CURTAIN, EUROPEJSKI_ROOF_SPANDREL, EUROPEJSKI_MULLION)
+	# 3. Courtyard deck, raised east inner pavilion, and multi-bay pitched glass atrium roof.
+	_euro_court_frame()
+	_mode = M_STONE
+	_cap(court, g + EURO_COURT, EUROPEJSKI_COURT_DECK)
+	# East raised inner pavilion / terrace wing along the east courtyard wall (3D Tiles top).
+	var pav_top := g + 11.3
+	_lbox(54.35, 32.0, 3.55, 9.5, g + EURO_COURT, pav_top, EUROPEJSKI_WALL.darkened(0.04), M_STONE,
+			EUROPEJSKI_COURT_DECK.darkened(0.08))
+	_parapet(kit_ccw(_rect(54.35, 32.0, 3.55, 9.5)), pav_top, 0.28, PAL_PALE_CONCRETE)
+	# Skylight ridge running N-S along the pavilion top (rotated 90 deg in the courtyard frame).
+	var keep_a := _a
+	var keep_b := _b
+	_a = keep_b
+	_b = -keep_a
+	_euro_skylight_bay(25.0, 39.0, -56.5, -52.2, pav_top, pav_top + 0.25, pav_top + 0.85, 4, EUROPEJSKI_ATRIUM_GLASS, false)
+	_a = keep_a
+	_b = keep_b
+	# Glazed ribbon on the pavilion's west face looking across the atrium roof.
+	var pw := kit_front_out(_w(50.8, 41.5), _w(50.8, 22.5), -_a)
+	kit_night("hotel_grid", 11.3)
+	kit_ribbon(1.2, pw - 1.2, g + 9.25, 1.4, 2.75, PAL_DARK_STEEL, EUROPEJSKI_GLASS)
+	# Main atrium glazed skylight roof: three parallel E-W pitched skylight banks with steel frame grid.
+	_euro_court_frame()
+	_euro_skylight_bay(18.4, 49.0, 35.0, 40.15, g + EURO_COURT, g + 8.9, g + 10.75, 7, EUROPEJSKI_ATRIUM_GLASS, true)
+	_euro_skylight_bay(18.4, 49.0, 40.45, 45.6, g + EURO_COURT, g + 8.9, g + 10.75, 7, EUROPEJSKI_ATRIUM_GLASS, true)
+	_euro_skylight_bay(19.2, 48.2, 29.2, 33.4, g + EURO_COURT, g + 8.9, g + 10.25, 6, EUROPEJSKI_ATRIUM_GLASS.lightened(0.05), false)
+	_euro_skylight_bay(18.6, 48.8, 18.2, 27.4, g + EURO_COURT, g + 8.85, g + 10.05, 7, EUROPEJSKI_ATRIUM_GLASS.darkened(0.04), true)
+	# Central glazed lantern astride the north skylight bay (warm interior clerestory + pitched glass cap).
+	var lantern_ring := kit_ccw(_rect(29.0, 22.8, 4.5, 1.8))
+	_prism(lantern_ring, g + 9.4, g + 10.55, EUROPEJSKI_ATRIUM_GLASS.lightened(0.08), Color(0, 0, 0, 0), M_PAVILION)
+	_euro_skylight_bay(24.5, 33.5, 21.0, 24.6, g + 10.45, g + 10.55, g + 11.25, 3, EUROPEJSKI_ATRIUM_GLASS.lightened(0.06), false)
+	# 4. Roof-deck HVAC chiller rows and ductwork on the four wings (3D Tiles europejski_top.png).
+	var deck_y := g + EURO_ROOF
+	# South wing chiller banks (dark louvered tops) + duct spine
+	_lbox(26.0, 54.6, 12.0, 1.75, deck_y, deck_y + 1.35, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	_lbox(54.0, 54.6, 11.0, 1.75, deck_y, deck_y + 1.35, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	_lbox(40.0, 57.6, 22.0, 0.55, deck_y, deck_y + 0.72, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC.lightened(0.05))
+	# North wing air-handling housings and connecting duct
+	_lbox(25.0, 8.8, 11.0, 1.65, deck_y, deck_y + 1.15, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC.darkened(0.08))
+	_lbox(52.0, 9.0, 10.0, 1.7, deck_y, deck_y + 1.2, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	_lbox(39.0, 8.9, 3.2, 0.55, deck_y, deck_y + 0.72, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC.lightened(0.05))
+	# West wing mechanical boxes
+	_lbox(8.9, 24.5, 2.0, 6.5, deck_y, deck_y + 1.1, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC.darkened(0.08))
+	_lbox(8.9, 40.0, 2.0, 6.0, deck_y, deck_y + 1.15, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	# East wing wider mechanical plant clusters and duct run
+	_lbox(67.0, 24.0, 3.8, 6.8, deck_y, deck_y + 1.2, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	_lbox(68.5, 41.0, 5.2, 7.0, deck_y, deck_y + 1.35, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC_TOP)
+	_lbox(61.8, 33.0, 0.7, 13.0, deck_y, deck_y + 0.75, EUROPEJSKI_HVAC, M_STONE, EUROPEJSKI_HVAC.lightened(0.05))
 
 
 # --- TR Warszawa's building site ----------------------------------------------------------

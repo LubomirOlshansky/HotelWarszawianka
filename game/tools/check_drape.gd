@@ -21,7 +21,8 @@ extends SceneTree
 ##    tracks' gravel shoulders and dark beds, the rails. Where the drawn ground stands over one of
 ##    them by more than twice its depth bias (the 30° pitch), the beige ground shows through it
 ##    (F's phone videos, 2026-11-07: the ground tore through the ballast and cut the rails into
-##    crawling dashes from the helicopter). Under RAIL_ALLOWED m2 each.
+##    crawling dashes from the helicopter). Under RAIL_ALLOWED m2 each; the rest of the map's track
+##    under RAIL_CITY_ALLOWED (the sleepers behind Powiśle's club, F's reel pins, 10-11 Dec).
 ##
 ## Prints the area per kind and `check_drape: OK` when every kind has under ALLOWED m2 (strips:
 ## ALLOWED_STRIPS); else exit 1. ~12 s (6 s of it building the city).
@@ -59,6 +60,9 @@ const CELL := 8.0
 const RAIL_BOX := Rect2(-3140.0, 740.0, 1250.0, 460.0)
 const RAILS := {8: "rails", 9: "track beds", 15: "track gravel and the cutting's floor"}
 const RAIL_ALLOWED := 400.0
+## Pass 3 outside the cutting (Powiśle behind the club, F's reel pins 10-11 Dec: 10 m bed pieces sagged
+## under the grid's triangles and the ground covered the sleepers; map_builder.gd RAIL_GRID_BENT).
+const RAIL_CITY_ALLOWED := 400.0
 const STRIPS := {4: "footways and paving", 5: "cycle paths", 10: "steps", 17: "wet bands and rims", 18: "foam lines"}
 
 
@@ -75,6 +79,8 @@ func _initialize() -> void:
 	var strips := {}
 	var rail_hid := {}
 	var rail_total := {}
+	var city_hid := {}
+	var city_total := {}
 	var worst: Array = []
 	# The areas' triangles (a, b, c each) and their bias; the strip samples some area could hide
 	# (x, y, z and bias), with their kind and share of area, and the cells they are in.
@@ -109,13 +115,14 @@ func _initialize() -> void:
 				var area := absf((b.x - a.x) * (cc.z - a.z) - (cc.x - a.x) * (b.z - a.z)) * 0.5
 				var centre := (a + b + cc) / 3.0
 				if rail:
-					if not RAIL_BOX.has_point(Vector2(centre.x, centre.z)):
-						continue
-					rail_total[id] = float(rail_total.get(id, 0.0)) + area
+					var in_cut := RAIL_BOX.has_point(Vector2(centre.x, centre.z))
+					var tot: Dictionary = rail_total if in_cut else city_total
+					var hid: Dictionary = rail_hid if in_cut else city_hid
+					tot[id] = float(tot.get(id, 0.0)) + area
 					for p: Vector3 in [centre, (centre + a) * 0.5, (centre + b) * 0.5, (centre + cc) * 0.5]:
 						var over: float = map._drawn_height(p.x, p.z) - p.y
 						if over * PITCH_SIN >= bias:
-							rail_hid[id] = float(rail_hid.get(id, 0.0)) + area * 0.25
+							hid[id] = float(hid.get(id, 0.0)) + area * 0.25
 							if verbose:
 								worst.append([over, p.x, p.z, RAILS[id]])
 					continue
@@ -193,6 +200,11 @@ func _initialize() -> void:
 		var h := float(rail_hid.get(id, 0.0))
 		print("check_drape: %s in the cutting: %.0f m2 of %.0f m2 under the ground" % [RAILS[id], h, float(rail_total.get(id, 0.0))])
 		if h >= RAIL_ALLOWED:
+			fails += 1
+	for id in RAILS:
+		var h := float(city_hid.get(id, 0.0))
+		print("check_drape: %s outside the cutting: %.0f m2 of %.0f m2 under the ground" % [RAILS[id], h, float(city_total.get(id, 0.0))])
+		if h >= RAIL_CITY_ALLOWED:
 			fails += 1
 	if verbose:
 		worst.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])

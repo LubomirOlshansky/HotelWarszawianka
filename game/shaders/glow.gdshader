@@ -27,10 +27,10 @@ uniform bool radial = false;
 uniform bool blink = false;
 // Night plan C1: the least size in pixels of a halo whose instance is scaled under 1 (0: none).
 uniform float small_px = 0.0;
-// The player's road-light mesh uses smooth wet headlights and brake streaks.
+// The player's road-light mesh uses smooth headlights (every night) and wet brake streaks.
 instance uniform bool player_beams = false;
 instance uniform float braking = 0.0;
-// Traffic: the same wet smoothing on the fan ahead and the same tail streaks, always at
+// Traffic: the same smooth fan ahead and the same wet tail streaks, always at
 // cruising length (traffic has no per-car brake state on this mesh).
 instance uniform bool soft_fan = false;
 varying flat float smooth_beam;
@@ -41,8 +41,9 @@ void vertex() {
 	float player = float(player_beams);
 	float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);
 	float wet = smoothstep(0.1, 0.6, wetness);
-	smooth_beam = mix(player * wet, 1.0, tail);
-	smooth_beam = max(smooth_beam, float(soft_fan) * wet * step(VERTEX.z, 0.0));
+	// Every car's headlight fan is smooth on every night, dry too (F, 2026-12-10: "always, not
+	// only in rain"); only the red tail streaks stay wet-only, as a reflection in water.
+	smooth_beam = max(player, float(soft_fan));
 	VERTEX.z -= tail * UV.y * 0.9 * (1.0 - braking);
 	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.

@@ -7,7 +7,8 @@ extends "res://scripts/activity.gd"
 ## says a line when picked up, the crew another at the hospital (dialogue.gd), and
 ## a rescue pays złoty and respect (wallet.gd). Loop 2e: no card at the start: a call comes in
 ## during play (FIRST_CALL seconds in, then NEXT_CALL after each one ends or is put off) and
-## waits as the HUD's context button, WEZWANIE, until the player opens it.
+## rings in the call card like any friend's call (since the one offer slot, F 2026-12-10; before, it
+## waited on the HUD's context button, WEZWANIE, until the player opened it).
 ##
 ## M1 (TD-1's last activity): an activity of the kit (activity.gd). Its stages (`State`, which
 ## police.gd reads by number) ride on the kit's phases: IDLE and CLOSED are IDLE (the countdown,
@@ -40,6 +41,8 @@ const DROPOFF_COLOUR := Color("#56d68a")
 ## green against amber.
 const DROPOFF_SAFE := Color("#4aa3ff")
 const FAIL_COLOUR := Color("#e2574c")
+## The ring in the call card (one offer slot, PR 2): who calls and what about, before the call's own card.
+const CALLER := "Dyspozytor 112|Dispatch 112"
 
 ## Mission n is of kind ORDER[(n - 1) % 4] (rescue_places.gd `Kind`), so --mission=2 is always a roof.
 const ORDER := [Places.Kind.STREET, Places.Kind.ROOF, Places.Kind.RIVER, Places.Kind.PARK]
@@ -74,7 +77,6 @@ var places := Places.new()
 ## This session has rescued the peacock (rescue_places.gd `peacock`, once per session).
 var _peacock_done := false
 var _mission: Dictionary = {}
-var _success := false
 var _time_left := 0.0
 var _limit := 0.0
 var _hold := 0.0
@@ -131,8 +133,7 @@ func setup(map_node: Node3D, data := {}, world: Node3D = null, hud_layer: Canvas
 	hud = hud_layer
 	tag = "rescue"
 	colour = PICKUP_COLOUR
-	_offer_life = card_life  # the call card's, the kit's own (`offer`)
-	card_life = INF  # the pill waits until pressed (`_show_ring`)
+	_offer_life = card_life  # the call card's, the kit's own (`offer`, `_show_ring`)
 	pill_call = true
 	flown = true  # either vehicle: the arrow shows in the air too, and main.gd's autopilot has its own drive
 	set_process(false)
@@ -192,7 +193,7 @@ func offer(n: int) -> void:
 	var where := _where(_mission["pos"])
 	hud.show_card("WEZWANIE %d · %s" % [n, TITLES_PL[_mission["kind"]]],
 			"%s\nOd ciebie: %s · Szpital: %s · czas %s" % [_mission["text_pl"], where[0], _mission["hospital"]["name"], _clock(limit)],
-			PackedStringArray(["ACCEPT", "SKIP", "LATER"]), PICKUP_COLOUR, false,
+			PackedStringArray(OFFER_BUTTONS), PICKUP_COLOUR, false,
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
@@ -353,26 +354,30 @@ static func warm_haptics() -> bool:
 # --- end sweep 2 ---------------------------------------------------------------------------
 
 
-## Loop 2e: a call came in: the context button (WEZWANIE · rescue call) waits until pressed.
+## Loop 2e: a call came in. Since the one offer slot (F 2026-12-10, PR 2): it rings in the call card
+## like every friend's call, ODBIERZ / ODRZUĆ, for the kit's `card_life`; a call nobody answers goes to
+## the phone's inbox (activities.gd) and the next comes in half the wait. It no longer waits on the
+## context button: F landed the helicopter and found WEZWANIE there with no idea what it was.
 func _ring() -> void:
 	if places.hospitals.is_empty():
 		return
 	ring()
 
 
-## The kit's ring, as the rescue line's: the pill, a toast, a lighter buzz (not the phone's card).
+## The dispatcher's call (the kit's call card words; the phone's inbox keeps them for a call nobody answered).
+func _call_card() -> Dictionary:
+	return {"who": CALLER, "about": QuestBook.words("rescue_call")}  # dialogue.json quest_book
+
+
+## The kit's ring, as the rescue line's: the dispatcher's call card (its buttons come here: `own_card`),
+## the news ticker out, a buzz.
 func _show_ring() -> void:
 	state = State.RINGING
-	card_life = INF  # the pill waits until pressed
-	if hud.get("messages") != null:
-		hud.messages.call_rang(false)  # the pill waits until pressed: its gap counts from the ring
-	hud.show_pill("WEZWANIE", "rescue call")
-	if hud.pad_mode:
-		hud.toast(Gamepad.fmt("Wezwanie ratunkowe! {a}: odbierz."), Gamepad.fmt("A rescue call came in: {a} to answer."))
-	elif hud.get("keys_mode"):
-		hud.toast("Wezwanie ratunkowe! M: odbierz.", "A rescue call came in: M to answer.")
-	else:
-		hud.toast("Wezwanie ratunkowe!", "A rescue call came in: tap the button at the top.")
+	card_life = _offer_life
+	var c := _call_card()
+	hud.show_call(str(c["who"]), str(c["about"][0]), PICKUP_COLOUR, str(c["about"][1]))
+	_own_card()
+	hud.ticker_out()
 	# Sweep 2: the buzz is timed so the phone's log shows the call's hitch is gone (it was
 	# the haptic engine starting inside this frame: warm_haptics()).
 	var t0 := Time.get_ticks_usec()
@@ -383,10 +388,10 @@ func _show_ring() -> void:
 ## Keyboard: M answers the card's first button (the director asks, activities.gd `primary`). True
 ## while its card is up, held or not (the key goes no further, as before the kit).
 func primary() -> bool:
-	if state != State.OFFER and state != State.RESULT:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_on_card(0)
+		hud.press_card(0)
 	return true
 
 
@@ -400,10 +405,10 @@ func call_now() -> void:
 
 ## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
 func secondary() -> bool:
-	if state != State.OFFER and state != State.RESULT:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_on_card(1 if state == State.OFFER else (0 if _success else 1))
+		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
 	return true
 
 
@@ -415,7 +420,7 @@ func card_pressed(index: int) -> void:
 ## The ✕ on the status line: the rescue is called off (the failure card).
 func abort() -> void:
 	if takes_abort():
-		_finish(false, ["Akcja odwołana.", "You called the rescue off."])
+		_finish("quit", ["Akcja odwołana.", "You called the rescue off."])
 
 
 ## The ✕ calls the rescue off while it sends the player somewhere (the director asks, activities.gd `abort`).
@@ -423,16 +428,24 @@ func takes_abort() -> bool:
 	return has_target()
 
 
-## Card buttons: an offer is ACCEPT / SKIP / LATER, a success NEXT CALL / FREE ROAM,
-## a failure TRY AGAIN / NEXT CALL / FREE ROAM.
+## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
+## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
-	if state == State.RESULT and _success:
+	if state == State.RINGING:
+		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
+		_hide_own_card()
+		if index == 0:
+			_call_said("taken")
+			offer(number + 1)
+		else:
+			_call_said("declined")
+			close()
+		return
+	if state == State.RESULT and end_how == "done":
 		index += 1  # no TRY AGAIN button
 	if state == State.OFFER:
 		if index == 0:
 			accept()
-		elif index == 1:
-			offer(number + 1)
 		else:
 			close()
 	elif state == State.RESULT:
@@ -514,7 +527,10 @@ func _idle_tick(dt: float) -> void:
 		# HUD's call gate says so (free roam, settled, spaced from any other call, past the quiet
 		# time after a finish), and not straight again while another's call waits (TD-3's variety:
 		# `_ring_turn`); till then it waits at zero (`call_waits`).
-		if not _call_gate():
+		# Codex review 2026-12-10 (finding 1): the call card is the one offer slot, so the
+		# dispatcher waits while any card is up (a friend's greeting at a quest marker included),
+		# as every other caller does through `free_now`; another's ringing call holds it in `my_turn`.
+		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
 		elif not _ring_turn():
@@ -534,7 +550,7 @@ func _run_tick(dt: float) -> void:
 		_time_left -= dt
 		hud.tick_clock(_time_left)
 	if _time_left <= 0.0:
-		_finish(false, ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
+		_finish("timeout", ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
 		return
 	var target := target_position()
 	var d := Vector2(pos.x - target.x, pos.z - target.z).length()
@@ -569,7 +585,7 @@ func _run_tick(dt: float) -> void:
 		if picking:
 			_picked_up()
 		else:
-			_finish(true, [])
+			_finish("done")
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
@@ -600,12 +616,12 @@ func _tag() -> String:
 
 
 ## `why`: [Polish, English] (a failure's reason).
-func _finish(success: bool, why: Array) -> void:
-	_success = success
+func _finish(how: String, why: Array = []) -> void:
+	end_how = how
 	state = State.RESULT
-	print("rescue %s: %s, %s left" % ["done" if success else "failed", _mission["short"], _clock(_time_left)])
+	print("rescue %s: %s, %s left" % ["done" if how == "done" else "failed", _mission["short"], _clock(_time_left)])
 	hud.hide_status()
-	if success:
+	if how == "done":
 		var route := _flat(_mission["pos"], _mission["hospital"]["pos"])
 		if _mission.get("peacock", false):
 			_peacock_done = true
@@ -698,7 +714,7 @@ func _end_run() -> void:
 ## The call card went unanswered for the kit's `card_life` (activity.gd `_process`; the card is down):
 ## put off as LATER does, the next call in half the wait, as the kit's other calls nobody answered.
 func _refused(timed_out: bool) -> void:
-	if timed_out and state == State.OFFER:
+	if timed_out and (state == State.OFFER or state == State.RINGING):
 		close()
 		_call_in = NEXT_CALL * 0.5
 
@@ -718,8 +734,17 @@ func calls_put_off() -> void:
 
 ## The questline friend walked up (main.gd): a call still ringing is put off.
 func put_off() -> void:
-	if state == State.RINGING:
-		close()
+	set_aside()
+
+
+## The kit's set-aside, as the line's: the ringing call goes to the phone's inbox (`rang_out`), the
+## line closes (the next call NEXT_CALL away, as `close` sets).
+func set_aside() -> void:
+	if state != State.RINGING:
+		return
+	_hide_own_card()
+	_call_said("rang_out")
+	close()
 
 
 ## The guide's questions (first10.gd): the pill is up; the result card is up.

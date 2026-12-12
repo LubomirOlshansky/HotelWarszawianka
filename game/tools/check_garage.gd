@@ -27,12 +27,30 @@ const EggBook := preload("res://scripts/egg_book.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
+const MirekCall := preload("res://scripts/mirek_call.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
+
+
+## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
+class TimedMirek extends "res://scripts/mirek_call.gd":
+	var wall_time := 1800000000.0
+
+	func _wall_time() -> float:
+		return wall_time
 
 var problems: Array[String] = []
 
@@ -46,6 +64,10 @@ func _run() -> void:
 	_check_paints()
 	_check_rules()
 	_check_place()
+	_check_call()
+	_check_forecourt_during_opening()
+	_check_missed_call()
+	_check_discovery()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -161,6 +183,221 @@ func _check_place() -> void:
 	_expect("mine: a paint owned", GarageCard.mine_shows("paint", "switch"), true)
 	_expect("mine: a paint not bought", GarageCard.mine_shows("paint", "buy"), false)
 	_expect("mine: a locked paint", GarageCard.mine_shows("paint", "locked"), false)
+	# F 2026-12-10 ("how to tell the player there is Mirek's garage"): the maps show the garage as a
+	# spanner icon (a plain diamond said nothing), on both maps in free driving and in the air.
+	var src := FileAccess.get_file_as_string("res://scripts/garage.gd")
+	if not src.contains("MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH"):
+		problems.append("map: the garage's mark is not the spanner icon (MapIcons.POI_WRENCH)")
+	if not MapIcons.POI_WRENCH in MapIcons.SERVICE_ICONS:
+		problems.append("map: the spanner is not drawn as a SERVICE icon (map_icons.gd SERVICE_ICONS)")
+	for ctx in [MapMarkers.Context.FREE, MapMarkers.Context.AIR]:
+		for view in [MapMarkers.View.MINIMAP, MapMarkers.View.FULL_MAP]:
+			if not MapMarkers.shows(MapMarkers.Layer.SERVICE, view, ctx):
+				problems.append("map: the garage should show on both maps, free and in the air")
+
+
+## Mirek's one call (mirek_call.gd, F 2026-12-10: "how do we tell the player about Mirek's garage?"):
+## due only once something is earned and the car is not already by the forecourt; it rings once per
+## save; ODBIERZ sends the player to SPOT with the kit's arrow, no second
+## card; the run ends at the forecourt; the first-earnings toast gives way to the call.
+func _check_call() -> void:
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	var world := Node3D.new()
+	root.add_child(world)
+	var w := _wallet(0)
+	var g := _garage(w)
+	g.hud = hud
+	var at := [Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)]
+	var m: Node = MirekCall.new(g)
+	m.hud = hud
+	m.wallet = w
+	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
+	root.add_child(m)
+	m.setup(world)
+	m.set_process(false)
+	_expect("call: not due with nothing earned", m.due(), false)
+	w.zl = 40
+	_expect("call: due once something is earned", m.due(), true)
+	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
+	_expect("call: not due by the forecourt (found it already)", m.due(), false)
+	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
+	g.call_tells = true
+	var toasts: int = hud.toasts.size()
+	g._refresh()
+	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
+	_expect("call: rings", m.ring(), true)
+	hud.press(0)
+	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
+	_expect("call: answering settles the introduction", bool(w.keep.get("mirek_called", false)), true)
+	_expect("call: due no more", m.due(), false)
+	_expect("call: the arrow leads to the forecourt", Vector2(m.target_position().x, m.target_position().z).distance_to(Garage.SPOT) < 0.5, true)
+	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
+	m._run_tick(0.1)
+	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
+	at[0] = Vector3(Garage.SPOT.x + 5.0, 0.0, Garage.SPOT.y)
+	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
+	m._run_tick(0.1)
+	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
+	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
+	m._run_tick(0.1)
+	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
+	# The game joins it beside the garage, and draws the spanner (not the fallback square).
+	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
+		problems.append("call: main.gd `_build_garage` no longer joins Mirek's call")
+	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
+		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
+	# CO TERAZ?'s garage suggestion (garage.gd `best_buy`): something the wallet pays for now, none when broke.
+	w.zl = 0
+	_expect("best buy: nothing with 0 zł", g.best_buy().is_empty(), true)
+	w.zl = 5000
+	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
+	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
+	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
+	_expect("quest entry: none before setup", g.quest_entry().is_empty(), true)
+	var d := Dialogue.new()
+	g.dialogue = d
+	g.setup(world)
+	_expect("quest entry: Mirek's row and pin once set up (CO TERAZ?, QUESTS)", str(g.quest_entry().get("id", "")) == "garage" and g.quest_entry()["at"] == Garage.SPOT, true)
+	_expect("radio ad: setup wires dialogue.garage_ad", d.garage_ad.is_valid(), true)
+	_expect("radio ad: on with an upgrade affordable", d.garage_ad.is_valid() and bool(d.garage_ad.call()), true)
+	w.zl = 0
+	_expect("radio ad: off when broke", d.garage_ad.is_valid() and bool(d.garage_ad.call()), false)
+	d.free()
+	m.free()
+	g.free()
+	w.free()
+	world.free()
+	hud.free()
+
+
+## Mirek waits for the opening to finish even if the car stops on the forecourt.
+func _check_forecourt_during_opening() -> void:
+	var game := Main.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	game.wallet = _wallet(40) as Wallet
+	game.wallet.keep["mirek_called"] = true
+	game.dialogue = Dialogue.new()
+	world.add_child(game.dialogue)
+	game.hud = Hud.new()
+	world.add_child(game.hud)
+	game.missions = preload("res://scripts/missions.gd").new()
+	world.add_child(game.missions)
+	game._build_garage(world)
+	var car: CharacterBody3D = Car.new()
+	world.add_child(car)
+	game.garage.car = car
+	car.global_position = game.garage.at
+	game.tajny = preload("res://scripts/tajny_klient.gd").new()
+	world.add_child(game.tajny)
+	game.activities.add(game.tajny)
+	game.tajny.phase = game.tajny.Phase.RUN
+	game.garage.tick()
+	_expect("forecourt: no garage offer during Tajny klient", game.hud.card_is(game.garage), false)
+	game.tajny.phase = game.tajny.Phase.IDLE
+	game.garage.tick()
+	_expect("forecourt: the garage asks once the opening is over", game.hud.card_is(game.garage), true)
+	game.wallet.free()
+	world.free()
+	game.free()
+
+
+## Reload the missed call with a fresh wallet and activity director, using the original deadline.
+func _check_missed_call() -> void:
+	const PATH := "user://check_garage_missed.cfg"
+	var world := Node3D.new()
+	root.add_child(world)
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var ctx := GameCtx.new()
+	ctx.flags = {"autopilot": false}
+	ctx.hud = hud
+	ctx.world = world
+	var w := Wallet.new()
+	w.path = PATH
+	w.zl = 40
+	w.save()
+	ctx.wallet = w
+	var m := TimedMirek.new()
+	var director := Activities.new()
+	_expect("missed call: an earned introduction installs", m.install(ctx), true)
+	world.add_child(m)
+	m.setup_in(ctx)
+	director.add(m)
+	m.ring()
+	m._process(m.card_life + 0.1)
+	_expect("missed call: it starts in the inbox", director.inbox().size(), 1)
+	_expect("missed call: it doesn't also ring by itself", m.due(), false)
+	m.free()
+	w.free()
+
+	var reloaded := Wallet.new()
+	reloaded.path = PATH
+	reloaded.load_save()
+	ctx.wallet = reloaded
+	var resumed := TimedMirek.new()
+	resumed.wall_time += OfferSlot.INBOX_LIFE - 10.0
+	var fresh := Activities.new()
+	var uptime := [0.0]
+	fresh.now = func() -> float: return uptime[0]
+	var installed := resumed.install(ctx)
+	_expect("missed call: install after restart before the deadline", installed, true)
+	if installed:
+		world.add_child(resumed)
+		resumed.setup_in(ctx)
+		fresh.add(resumed)
+		_expect("missed call: restored to the fresh director's inbox", fresh.inbox().size(), 1)
+		uptime[0] = 10.1
+		_expect("missed call: restart does not extend the window", fresh.inbox().size(), 0)
+	resumed.free()
+	reloaded.free()
+
+	var expired := Wallet.new()
+	expired.path = PATH
+	expired.load_save()
+	ctx.wallet = expired
+	var late := TimedMirek.new()
+	late.wall_time += OfferSlot.INBOX_LIFE + 1.0
+	var late_director := Activities.new()
+	var late_installed := late.install(ctx)
+	if late_installed:
+		late_director.add(late)
+	_expect("missed call: restart after the deadline keeps Mirek quiet", late_installed or not late_director.inbox().is_empty(), false)
+	late.free()
+	expired.free()
+	world.free()
+	hud.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## The workshop is discovered while the tree is paused. Opening MOJE AUTO does not discover it.
+func _check_discovery() -> void:
+	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
+	root.add_child(hud)
+	var w := _wallet(40)
+	var g := Garage.new()
+	g.wallet = w
+	g.hud = hud
+	g.opened.connect(func() -> void: paused = true)
+	g.closed.connect(func() -> void: paused = false)
+	var ctx := GameCtx.new()
+	ctx.flags = {"autopilot": false}
+	ctx.wallet = w
+	ctx.hud = hud
+	var m := MirekCall.new(g)
+	_expect("discovery: the introduction installs", m.install(ctx), true)
+	g.open_card("parts", "mine")
+	g.close_card()
+	_expect("discovery: MOJE AUTO leaves the introduction due", m.due(), true)
+	g.open_card()
+	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
+	g.close_card()
+	_expect("discovery: the introduction stays quiet after driving away", m.due(), false)
+	m.free()
+	g.free()
+	w.free()
+	hud.free()
 
 
 func _check_buying() -> void:
@@ -409,8 +646,9 @@ func _check_shop_rules() -> void:
 		if str(row["name"][0]).length() > 32:
 			problems.append("shop: %s's Polish name is over 32 characters" % id)
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}}
-	_expect("rule tt 1500", Upgrades.rule("tt", 1500, st), "buy")
-	_expect("rule tt 1499", Upgrades.rule("tt", 1499, st), "short")
+	_expect("rule mjata 800", Upgrades.rule("mjata", 800, st), "buy")
+	_expect("rule mjata 799", Upgrades.rule("mjata", 799, st), "short")
+	_expect("rule tt off sale", Upgrades.rule("tt", 99999, st), Upgrades.RETIRED)
 	_expect("rule hatch on", Upgrades.rule("hatch", 0, st), "on")
 	_expect("rule nitro 350", Upgrades.rule("nitro", 350, st), "buy")
 	_expect("rule nitro 349", Upgrades.rule("nitro", 349, st), "short")
@@ -470,8 +708,25 @@ func _check_meme_cars() -> void:
 	var st := {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": []}
 	_expect("bawarka locked", Upgrades.rule("bawarka", 99999, st), "locked")
 	_expect("bolonez to buy", Upgrades.rule("bolonez", 300, st), "buy")
+	# The driving feel rethink (F 2026-12-10): seven cars for sale; the TT, GieR 86 and Porsza are off
+	# sale (no tile, no purchase) but an owner keeps switching to them and they drive with their parts.
+	var for_sale: Array = []
+	for c: Dictionary in Upgrades.CARS:
+		var cid := str(c["id"])
+		if Upgrades.rule(cid, 99999, {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": ["bawarka"], "respect": 99999}) != Upgrades.RETIRED:
+			for_sale.append(cid)
+	_expect("cars for sale", ",".join(for_sale), "hatch,bolonez,paszat,mjata,kadilak,bawarka,mruczelago")
+	for rid: String in ["tt", "gr86", "porsza"]:
+		var owned := {"car": "hatch", "cars": {rid: 20261201}, "nitro": false, "tune": {"engine": 2}, "open": [], "respect": 0}
+		_expect("%s off sale" % rid, Upgrades.rule(rid, 99999, {"car": "hatch", "cars": {}, "nitro": false, "tune": {}, "open": [], "respect": 99999}), Upgrades.RETIRED)
+		_expect("%s kept by its owner" % rid, Upgrades.rule(rid, 0, owned), "switch")
+		owned["car"] = rid
+		_expect("%s on the road" % rid, Upgrades.rule(rid, 0, owned), "on")
+		var drives := Upgrades.stats(rid, owned["tune"])
+		if not is_equal_approx(float(drives["top_mult"]), float(Upgrades.car(rid)["top"]) * (1.0 + 2.0 * float(Upgrades.part("engine")["top"]))):
+			problems.append("cars: an owned %s does not drive as itself with its parts" % rid)
 	# F 2026-11-27: the top cars open with respect (wallet.respect), not at once.
-	for id: String in ["porsza", "mruczelago"]:
+	for id: String in ["mruczelago"]:
 		var need := int(Upgrades.car(id).get("respect", 0))
 		if need <= 0:
 			problems.append("cars: %s has no respect gate" % id)
@@ -479,8 +734,6 @@ func _check_meme_cars() -> void:
 		_expect("%s locked under %d respect" % [id, need], Upgrades.rule(id, 99999, st), "locked")
 		st["respect"] = need
 		_expect("%s open at %d respect" % [id, need], Upgrades.rule(id, 99999, st), "buy")
-	if int(Upgrades.car("mruczelago")["respect"]) <= int(Upgrades.car("porsza")["respect"]):
-		problems.append("cars: the Mruczelago does not need more respect than the Porsza")
 	st["respect"] = 0
 	st["open"] = ["bawarka"]
 	_expect("bawarka open", Upgrades.rule("bawarka", 2500, st), "buy")
@@ -500,7 +753,7 @@ func _check_shop_buying() -> void:
 	var w := _wallet(0)
 	var g := _garage(w)
 	_expect("tyres with 0 zł", g.choose_item("tyres"), "short")
-	w.zl = 100 + 180 + 280 + 120 + 220 + 320 + 350 + 1500 + 10
+	w.zl = 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800 + 10
 	var total := int(w.zl)
 	for lv in 3:
 		_expect("tyres level %d" % (lv + 1), g.choose_item("tyres"), "buy")
@@ -512,15 +765,20 @@ func _check_shop_buying() -> void:
 	_expect("nitro", g.choose_item("nitro"), "buy")
 	_expect("nitro owned", bool(w.nitro), true)
 	_expect("nitro again", g.choose_item("nitro"), "owned")
-	_expect("the TT", g.choose_item("tt"), "buy")
-	_expect("the TT on the road", str(w.car), "tt")
+	_expect("the TT, off sale", g.choose_item("tt"), Upgrades.RETIRED)
+	_expect("the Mjata", g.choose_item("mjata"), "buy")
+	_expect("the Mjata on the road", str(w.car), "mjata")
 	_expect("zł left", int(w.zl), 10)
-	_expect("the TT again", g.choose_item("tt"), "on")
+	_expect("the Mjata again", g.choose_item("mjata"), "on")
 	_expect("back to the hatch (free)", g.choose_item("hatch"), "switch")
 	_expect("on the hatch", str(w.car), "hatch")
-	_expect("the TT, owned, free", g.choose_item("tt"), "switch")
+	_expect("the Mjata, owned, free", g.choose_item("mjata"), "switch")
 	_expect("zł after switching", int(w.zl), 10)
-	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 1500)
+	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800)
+	# A save that bought the TT before it went off sale keeps it, free to switch to.
+	w.cars["tt"] = 20261201
+	_expect("an owned TT, off sale, free", g.choose_item("tt"), "switch")
+	_expect("zł after the owned TT", int(w.zl), 10)
 	g.free()
 	w.free()
 
@@ -530,7 +788,7 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	g.choose_item("tt")
+	g.choose_item("mjata")
 	g.choose_item("nitro")
 	g.choose_item("tyres")
 	g.choose_item("tyres")
@@ -540,12 +798,12 @@ func _check_shop_save() -> void:
 	back.persistent = true
 	back.path = SCRATCH
 	back.load_save()
-	_expect("saved car", str(back.car), "tt")
-	_expect("saved cars", back.cars.has("tt"), true)
+	_expect("saved car", str(back.car), "mjata")
+	_expect("saved cars", back.cars.has("mjata"), true)
 	_expect("saved nitro", bool(back.nitro), true)
 	_expect("saved tyres", Upgrades.level(back.tune, "tyres"), 2)
 	_expect("saved engine", Upgrades.level(back.tune, "engine"), 1)
-	_expect("saved zł", int(back.zl), 5000 - 1500 - 350 - 100 - 180 - 120)
+	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120)
 	_expect("has progress", back.has_progress(), true)
 	# A save from before G13 (a [garage] section with paints only): the hatch, untuned, no nitro.
 	var old := ConfigFile.new()
@@ -571,6 +829,21 @@ func _check_shop_save() -> void:
 	w3.path = SCRATCH
 	w3.load_save()
 	_expect("an unowned car in the file", str(w3.car), "hatch")
+	# Driving feel rethink PR 2 (audit): that car is retired, so no tile is left to show for it.
+	var st3 := {"car": str(w3.car), "cars": w3.cars, "nitro": false, "tune": w3.tune, "open": [], "respect": 0}
+	_expect("the retired TT after the fall-back", Upgrades.rule("tt", 99999, st3), Upgrades.RETIRED)
+	# A save that owns a retired car and drives it keeps it on the road after loading.
+	var keeps := ConfigFile.new()
+	keeps.set_value("garage", "car", "porsza")
+	keeps.set_value("garage", "ownc_porsza", 20261120)
+	keeps.save(SCRATCH)
+	var w4 := _wallet(0)
+	w4.persistent = true
+	w4.path = SCRATCH
+	w4.load_save()
+	_expect("an owned retired car loads", str(w4.car), "porsza")
+	_expect("its tile", Upgrades.rule("porsza", 0, {"car": str(w4.car), "cars": w4.cars, "nitro": false, "tune": w4.tune, "open": [], "respect": 0}), "on")
+	w4.free()
 	_expect("a level of 9 in the file", Upgrades.level(w3.tune, "tyres"), 3)
 	w3.reset()
 	_expect("reset car", str(w3.car), "hatch")
@@ -589,6 +862,9 @@ func _check_shop_car() -> void:
 	var nodes := car.find_children("*", "", true, false).size()
 	var mesh_before: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	var w := _wallet(100000)
+	# The TT and the GieR 86 are off sale (F 2026-12-10): a save that owns them drives them as ever.
+	w.cars["tt"] = 20261201
+	w.cars["gr86"] = 20261201
 	var g := _garage(w)
 	g.car = car
 	g.choose_item("tt")

@@ -864,6 +864,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			"aboard: straight to the door, the gate's red, the radio on MORDOR FM")
 	_hud.abort_pressed.emit()
 	_ok(c.idle() and not _director.busy(), "the ✕ ends it")
+	# Called back from the phone's inbox after the ring ended and cleared `kind` (Codex review of the one
+	# offer PR 5): Mati rings for Smoła again, not for the rave.
+	_ok(c.kind == "" and c.ring_again("smola") and c.kind == "smola", "a missed Smoła call called back rings for Smoła")
+	_hud.press(1)
+	_ok(c.idle(), "turned down again: back to free play")
 
 	# The script's dice, draw for draw through one night (the kerbs and the door's questions come
 	# from the same dice, so a draw added, dropped or moved would change every night after it).

@@ -237,6 +237,11 @@ var _axis := Vector2.ZERO
 var _axis_origin := Vector2.ZERO
 ## The street.y of a strip's centre line, taken off its UV2 (the ballast's, `_strip`).
 var _across0 := 0.0
+## The ballast's street.x shift: street.x is the distance run along the track (from `_along_start`
+## at the polyline's first point), not each segment's own world projection, so the sleepers keep
+## their 0.65 m step over a bend and across a join (Powiśle reel 2026-12-10: they jumped there).
+var _along0 := 0.0
+var _along_start := 0.0
 var _uv2 := Vector2.ZERO
 ## Bridge decks (tools/bake_roads.py): pieces with a height every few metres, one per
 ## bridge road, footway, tram track or railway, in groups (one structure each). Each
@@ -1038,6 +1043,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		return root
 	var whole := data
 	data = parsed
+	trim_powisle_platforms(data.get("platforms", []))
 	_out = root
 	_in_sector = true
 	_sector = key
@@ -1260,6 +1266,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_build_lazienkowski(walls)
 	_build_slasko(walls)
 	_build_powisle(walls)
+	_build_kruczk_rail(walls)
 	_build_garage_doors(walls)
 	_build_garage_mouths(walls)
 	barriers.build_guard_rails(walls)
@@ -1338,6 +1345,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	trim_powisle_platforms(data.get("platforms", []))
 	var b: Array = data["bounds"]
 	bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
 	outside.clear()
@@ -1633,6 +1641,10 @@ func terrain_height(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
 	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
+	# Nor over the tracks' own floor outside a tunnel (build 20: Plac Zawiszy's west mouth, where an
+	# apron's blend lifted the outer track 1.9 m; `_fill_height` the same for its corridor).
+	if _cut.has(Vector2(x, z)) and not _over_tunnel(x, z) and _deep_floor(x, z, _fill_height_base(x, z)):
+		return h
 	# Loop 3b: an apron where a structure's end meets the ground: under its last APRON_IN metres
 	# the ground is held under the end's height, then it blends from that height (flat across,
 	# as the deck or tunnel is) to the terrain.
@@ -1673,9 +1685,12 @@ func _fill_height(x: float, z: float) -> float:
 	var fl := _slot_floor(x, z)
 	if not is_nan(fl):
 		return fl
-	if _near_apron(x, z):
+	# An apron never holds the ground over the tracks' own floor (`_deep_floor`): the street that
+	# covered them at Plac Zawiszy is a covered way now (Trains.COVERED, build 20), and
+	# outside it a footway's apron at the slab's corner held a ragged lip over the outer track.
+	if _near_apron(x, z) and not _deep_floor(x, z, h):
 		return h
-	# Over a tunnel (Trains.TUNNELS) the ground is solid: the cutting ends at the mouth, and a
+	# Over a tunnel or covered way (Trains.all_tunnels) the ground is solid: the cutting ends at the mouth, and a
 	# street over the tunnel's roof never sinks into the bank of a track that ended under it
 	# (Żelazna by the cross-city tunnel's west mouth, F 2026-11-16).
 	if _over_tunnel(x, z):
@@ -1695,6 +1710,10 @@ func _fill_height(x: float, z: float) -> float:
 		# step 1, 2026-12-06: the grid's 0.5 m ripples every 10 m under Ochota's tracks were ridden
 		# as a wobble). It used to be left to the grid there for check_drape's areas; see ADR-0020.
 		return minf(h, c.x)
+	# Below a set-back wall the wall holds the ground (rail_cut.gd HELD_KIND): Ochota's footway along
+	# the wall's top lifted 3 m terraces in front of its face (build 20 M2).
+	if c.y > 2.0 and c.y < 2.5:
+		return c.x
 	if h > g + 0.05:
 		return h
 	# By a bridge over the cut the bank never digs under the grid: its abutment stands on the
@@ -1716,7 +1735,7 @@ func _slot_floor(x: float, z: float) -> float:
 	return c.x if c.y >= 0.5 and c.y < 2.5 else NAN
 
 
-## Whether (x, z) lies in one of Trains.TUNNELS (the rails are cut there, `trim_rails`).
+## Whether (x, z) lies in one of Trains.all_tunnels() (the rails are cut there, `trim_rails`).
 func _over_tunnel(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
 	for t: Array in _tunnel_polys:
@@ -1775,7 +1794,7 @@ var _tunnel_polys: Array = _make_tunnel_polys()
 
 static func _make_tunnel_polys() -> Array:
 	var out: Array = []
-	for t: Array in Trains.TUNNELS:
+	for t: Array in Trains.all_tunnels():
 		var poly := PackedVector2Array(t)
 		var r := Rect2(poly[0], Vector2.ZERO)
 		for q in poly:
@@ -1824,7 +1843,7 @@ func _deep_floor(x: float, z: float, h: float) -> bool:
 
 
 ## The cutting's floor this far under the ground is the tracks' own bed (`_deep_floor`).
-const LANDING_OVER_FLOOR := 2.5
+const LANDING_OVER_FLOOR := 1.0
 
 
 ## Where a deck over the cut box lands on the ground (an end within 2 m of the grid): the ground
@@ -1839,8 +1858,11 @@ const LANDING_BLEND := 6.0
 func _landing_blend(x: float, z: float, deep := false) -> float:
 	var t := 1.0
 	for e in _cut_landings:
-		if deep and e.z < 0.0:
-			continue  # a footbridge's landing, on the tracks' floor (railway step 1, Ochota)
+		if deep:
+			# On the tracks' own floor no landing holds the ground: a footbridge's (railway step 1,
+			# Ochota), nor a street's (build 20: where a street covers the tracks it is a covered
+			# way, Trains.COVERED; its corner held the outer track 6 m up at Plac Zawiszy's mouth).
+			continue
 		var r := absf(e.z) + LANDING_BLEND
 		if absf(x - e.x) < r and absf(z - e.y) < r:
 			t = minf(t, clampf((Vector2(x - e.x, z - e.y).length() - absf(e.z)) / LANDING_BLEND, 0.0, 1.0))
@@ -1891,10 +1913,11 @@ func _set_hit_at(x: float, z: float) -> bool:
 ## parent: the first-10 replay's `car: state not a number` (check_height_threads.gd).
 func _fill_base(x: float, z: float, hit: bool) -> float:
 	var h := _grid_height(x, z)
-	# A sunken place's floor (SUNKEN) wins over the grid and the approaches.
+	# A sunken place's floor (SUNKEN) wins over the grid and the approaches; a raised one (`raise`: a
+	# quay's flat top the grid blurs into a slope) also where it is higher.
 	if _sunk_box.has_point(Vector2(x, z)):
 		var f := sunk_floor(x, z)
-		if f < h:
+		if f < h or (f < INF and sunk_raised(x, z)):
 			return 0.0 if hit else f
 	if _fill_cells.is_empty():
 		return 0.0 if hit else h
@@ -3131,6 +3154,134 @@ const SUNKEN := [
 		"a": Vector2(432.3, -625.8), "b": Vector2(436.6, -620.7),
 		"ring": [Vector2(433.8, -627.2), Vector2(440.2, -619.3), Vector2(437.3, -617.0), Vector2(430.7, -624.7)],
 		"walk": [Vector2(432.3, -625.8), Vector2(436.6, -620.7), Vector2(439.6, -616.9)]},
+	# The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10: "the car
+	# park hole"): the two flights under the curved canopy (steps 114 and 157, 25 and 24 risers)
+	# fall from the pavement in the canopy's waist out to its two round ends, where the passages run
+	# on under the street. Before this they lay drawn on the flat pavement and the canopy was a
+	# thick dark block; the site `mw_varso` draws the walls, treads and the thin canopy on columns.
+	{"key": "mw_varso_e", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1556.8, 681.3), "b": Vector2(-1548.6, 678.4),
+		"ring": [Vector2(-1556.3, 683.5), Vector2(-1546.5, 680.0), Vector2(-1548.0, 675.9), Vector2(-1557.8, 679.3)],
+		"walk": [Vector2(-1556.8, 681.3), Vector2(-1548.6, 678.4), Vector2(-1546.1, 677.5)]},
+	{"key": "mw_varso_w", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1566.1, 684.6), "b": Vector2(-1574.4, 687.5),
+		"ring": [Vector2(-1566.5, 682.4), Vector2(-1576.4, 685.9), Vector2(-1575.0, 690.0), Vector2(-1565.1, 686.6)],
+		"walk": [Vector2(-1566.1, 684.6), Vector2(-1574.4, 687.5), Vector2(-1576.9, 688.4)]},
+	# Punkt widokowy, the stepped viewing plaza south-east of the Pawilon Tańca (2026-12-11, spec
+	# docs/landmarks/specs/punkt_widokowy.md; Google 3D Tiles refs/pawilon_scene, Mapillary and Panoramax
+	# refs/punkt_widokowy): the upper striped terrace at the park's level (the 10 m grid's -13.8..-14.4)
+	# falls to the lower plaza on the boulevard (the grid's own -16.8) by a long seat flight (`pw_steps`),
+	# a raised landing (`pw_box`, -15.4) reached by seat rows from the terrace (`pw_steps_k`, its walking
+	# stair OSM's 260.9,-987.8), by its north-west stair from the plaza (`pw_box_nw`) and by a short flight
+	# from the park's ledge (`pw_steps_e`), and a second seat flight south-east (`pw_steps_se`; OSM's
+	# stone wall stands on its top). OSM maps only stubs. The grid blurred the 2.8 m drop over 20 m;
+	# GRID_HOLD holds the nodes by the flights' tops at the terrace's level, these rings cut the rest
+	# down. Site `punkt_widokowy` (landmarks/river.gd) draws the rows, the landing, the paving bands, the
+	# masts and the bollards; the seat flights seat crowds.gd's sitters (STEPS_KEYS).
+	{"key": "pw_steps", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -16.8, "rows": 6,
+		"a": Vector2(248.8, -1004.9), "b": Vector2(251.2, -1007.6),
+		"ring": [Vector2(239.5, -1013.3), Vector2(258.1, -996.5), Vector2(260.9, -999.6), Vector2(242.4, -1016.4)]},
+	# Its top starts 0.25 m along from the long flight's end, so the two copings don't overlap.
+	{"key": "pw_steps_k", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -15.4, "rows": 3,
+		"a": Vector2(261.9, -988.0), "b": Vector2(264.2, -989.1),
+		"ring": [Vector2(258.17, -996.62), Vector2(258.17, -996.28), Vector2(265.6, -979.5), Vector2(267.5, -981.6), Vector2(261.2, -996.9),
+			Vector2(261.4, -997.2), Vector2(260.2, -998.9)]},
+	{"key": "pw_steps_e", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -15.4, "rows": 3,
+		"a": Vector2(272.7, -982.1), "b": Vector2(270.4, -984.2),
+		"ring": [Vector2(276.1, -985.9), Vector2(268.2, -977.2), Vector2(265.6, -979.5), Vector2(267.5, -981.6),
+			Vector2(273.5, -988.2)]},
+	{"key": "pw_steps_se", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -16.8, "rows": 6,
+		"a": Vector2(286.3, -970.4), "b": Vector2(289.0, -973.3),
+		"ring": [Vector2(273.7, -981.8), Vector2(299.7, -958.3), Vector2(302.8, -961.7), Vector2(276.8, -985.2)]},
+	{"key": "pw_box", "site": "punkt_widokowy", "style": "floor", "sub": 10, "hb": -15.4,
+		"a": Vector2(266.9, -992.1), "b": Vector2(266.9, -992.1),
+		"ring": [Vector2(263.8, -999.9), Vector2(273.5, -988.2), Vector2(267.5, -981.6), Vector2(261.2, -996.9)]},
+	# `ha`: its top is the landing's floor, not the grid's height at `a`.
+	{"key": "pw_box_nw", "site": "punkt_widokowy", "style": "stair", "sub": 10, "hb": -16.8, "ha": -15.4,
+		"a": Vector2(262.6, -998.6), "b": Vector2(261.2, -999.9),
+		"ring": [Vector2(262.5, -1001.4), Vector2(263.8, -999.9), Vector2(261.4, -997.2), Vector2(260.2, -998.9)]},
+	{"key": "pw_plaza", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -16.8,
+		"a": Vector2(270.0, -1000.0), "b": Vector2(270.0, -1000.0),
+		"ring": [Vector2(242.4, -1016.4), Vector2(260.9, -999.6), Vector2(262.5, -1001.4), Vector2(263.8, -999.9),
+			Vector2(273.5, -988.2), Vector2(302.8, -961.7), Vector2(316.4, -976.8), Vector2(256.1, -1031.5)]},
+	# The Patton quay steps (Bulwar gen. George'a Smitha Pattona; F, 2026-12-11, his Google oblique
+	# refs/pawilon_scene/stairs and the 3D Tiles top view): long concrete seat rows from the kiosk
+	# promenade down to the water, from the plaza's north-west end (u -31.5 of its frame) to the Bella
+	# Wiślana deck's south-east end (u -97.1; the rings stop at u -95.5, the end wall's cap fills the rest), 64 m. The top view shows six rows, a ~2 m walkway (OSM's
+	# footway 6098 and the waterfront railing on its edge), three rows and a narrow quay; the grid drew
+	# it as one 4.7 m slope (-17.1 to -21.8). In the frame: the top edge v 11.6, six 1.1 m treads to
+	# the walkway (v 18.2..19.5, -20.3), three 1.25 m treads to the quay (v 23.25, -21.9, the schodki's
+	# quay over the river's -23.1) and the quay to 0.4 m inside OSM's shore line (as `schodki_wisla`; the
+	# bottom tread, standing in the water since 2026-12-11: tools/quay_water.py, `quay_water_*` below):
+	# nine 0.53 m risers. The lower band has no coping or lamps of its own (`coping`). The rings' ends are
+	# given to 1 cm so the two bands' end walls run on in one line (landmarks/river.gd `_pw_cheeks`). Walking stairs:
+	# shared.gd SCHODKI_FLIGHTS (the south-east one along the plaza's wall, OSM's 677 by the barge).
+	{"key": "pw_quay_steps", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -20.3, "rows": 6,
+		"a": Vector2(230.4, -1051.5), "b": Vector2(234.8, -1056.4),
+		"ring": [Vector2(207.02, -1072.68), Vector2(254.44, -1029.73), Vector2(259.74, -1035.59), Vector2(212.32, -1078.53)]},
+	{"key": "pw_quay_low", "site": "punkt_widokowy", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 3,
+		"coping": false, "a": Vector2(235.7, -1057.4), "b": Vector2(238.2, -1060.2),
+		"ring": [Vector2(212.32, -1078.53), Vector2(259.74, -1035.59), Vector2(264.58, -1040.93), Vector2(216.65, -1083.31)]},
+	# The Bella Wiślana quay, north-west of the Patton steps (F, 2026-12-11: "this platform with umbrellas, it
+	# hangs straight down into the water... ours is made wrong"; his Google aerial and the 3D Tiles
+	# refs/bella_italia, refs/pawilon_scene): one flat quay top at the promenade's level from the steps' end wall
+	# (`pw_quay_*`'s north-west edge) 180 m to the stair OSM maps at its far end (steps 690): the restaurant's
+	# sand deck, then the planter strip, ending at the river in a vertical concrete wall that OSM's waterfront
+	# railing (lines 1494) runs along. The 10 m grid drew its last 5 m as a slope from -17.1 into the water (the
+	# deck's slab hung over it, the sand area lay on it). `raise`: this floor wins over the grid where it is
+	# higher too (the slope under it is lifted, so people, props and the car stand level on it; the drawn
+	# ground stays the grid's, hidden under the site's slab, so no sub-cells). Its wall line is the railing
+	# 0.25 m riverwards; its inner edge v 11.5 of the pavilion's frame, where the promenade's grid is -17.02..-17.14.
+	# The wall drops straight into the river (`quay_water_*` below): there is no lower quay or walk under it.
+	{"key": "bella_quay_top", "site": "bella_italia", "style": "floor", "raise": true, "sub": 10, "hb": -17.05,
+		"a": Vector2(180.0, -1110.0), "b": Vector2(180.0, -1110.0),
+		"ring": [Vector2(206.28, -1071.86), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
+			Vector2(165.23, -1124.74), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
+			Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
+			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50),
+			Vector2(69.65, -1189.31)]},
+	# The river at the foot of that wall and of the Patton steps' bottom tread (F, 2026-12-11, his Google aerial
+	# refs/bella_quay/f_aerial_quay.png and the 3D Tiles renders refs/bella_quay/3dtiles: one vertical concrete wall
+	# from the deck into the water, no lower walk, only the steps go down to it). tools/quay_water.py brings OSM's
+	# riverbank (3.1 m off the wall, 0.4 m off the tread) to the wall's foot; under it the 10 m grid still sloped
+	# from the deck's -17 to the river over 8-25 m (the nodes just past the wall -18.7..-22.1), so the water laid
+	# on it climbed the bank in a wavy line. These floors lie at the river's level (the median of the grid's river
+	# nodes here, -23.13) from the wall's foot out to where the grid is at it (13 m off the deck, 15-20 m off the
+	# steps): the drawn ground and the water on it lie flat and meet the wall and the tread in a straight line,
+	# their grown outline (sub 5: 2.8 m) under the deck's and the tread's slabs, whose walls reach down to it.
+	# In ~30 m pieces: the drawn ground takes a ring's sub-cells over its whole box. Guard:
+	# game/tools/check_quay_walls.gd (the drawn ground riverward of the wall at the river's level).
+	{"key": "quay_water_0", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(258.0, -1058.0), "b": Vector2(258.0, -1058.0),
+		"ring": [Vector2(264.58, -1040.93), Vector2(240.62, -1062.12), Vector2(251.88, -1074.86), Vector2(277.83, -1055.91)]},
+	{"key": "quay_water_1", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(234.0, -1079.0), "b": Vector2(234.0, -1079.0),
+		"ring": [Vector2(240.62, -1062.12), Vector2(216.65, -1083.31), Vector2(226.59, -1094.55), Vector2(251.88, -1074.86)]},
+	{"key": "quay_water_2", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(212.0, -1092.0), "b": Vector2(212.0, -1092.0),
+		"ring": [Vector2(216.65, -1083.31), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
+			Vector2(203.45, -1109.15), Vector2(225.26, -1093.05)]},
+	{"key": "quay_water_3", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(192.0, -1111.0), "b": Vector2(192.0, -1111.0),
+		"ring": [Vector2(195.03, -1099.24), Vector2(180.13, -1111.99), Vector2(188.55, -1121.90), Vector2(203.45, -1109.15)]},
+	{"key": "quay_water_4", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(177.0, -1123.0), "b": Vector2(177.0, -1123.0),
+		"ring": [Vector2(180.13, -1111.99), Vector2(165.23, -1124.74), Vector2(173.65, -1134.65), Vector2(188.55, -1121.90)]},
+	{"key": "quay_water_5", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(152.0, -1141.0), "b": Vector2(152.0, -1141.0),
+		"ring": [Vector2(165.23, -1124.74), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
+			Vector2(134.43, -1150.94), Vector2(142.85, -1160.85), Vector2(173.65, -1134.65)]},
+	{"key": "quay_water_6", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(124.0, -1164.0), "b": Vector2(124.0, -1164.0),
+		"ring": [Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
+			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(120.25, -1179.75), Vector2(142.85, -1160.85)]},
+	{"key": "quay_water_7", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(107.0, -1182.0), "b": Vector2(107.0, -1182.0),
+		"ring": [Vector2(111.83, -1169.84), Vector2(94.78, -1184.09), Vector2(103.20, -1194.00), Vector2(120.25, -1179.75)]},
+	{"key": "quay_water_8", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(88.0, -1197.0), "b": Vector2(88.0, -1197.0),
+		"ring": [Vector2(94.78, -1184.09), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50), Vector2(85.97, -1208.41),
+			Vector2(103.20, -1194.00)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -3157,6 +3308,25 @@ const GRID_HOLD := [
 	# -33 -102). Held at the road's level; the bank starts at the next nodes east, as it does
 	# north and south of here.
 	[Vector2(-636.1, -2039.6), -14.75], [Vector2(-636.1, -2049.6), -14.75],
+	# Punkt widokowy (2026-12-11, SUNKEN `pw_*`): the plaza's nodes next to the flights' tops, which
+	# pulled the upper terrace's edge down into a 2.8 m slope; each held at the mean of the terrace's
+	# nodes beside it. Every point their cells reach below the tops lies in a `pw_*` ring (the rings cut
+	# it back down); outside them the terrace rises at most 0.26 m (the north-west flight's end).
+	[Vector2(243.9, -1009.6), -13.79], [Vector2(253.9, -1009.6), -13.98], [Vector2(263.9, -1009.6), -14.28],
+	[Vector2(263.9, -999.6), -13.97], [Vector2(263.9, -989.6), -13.97], [Vector2(273.9, -989.6), -14.19],
+	[Vector2(283.9, -989.6), -14.32], [Vector2(283.9, -979.6), -14.25], [Vector2(293.9, -979.6), -14.4],
+	[Vector2(293.9, -969.6), -14.35],
+	# The Patton quay steps (SUNKEN `pw_quay_steps`): two nodes just past the top edge (-17.42, -17.61)
+	# sagged the kiosk promenade by up to 0.4 m towards the rows from u -95 to -70; held at the level of
+	# the top-edge nodes beside them (-17.12..-17.15), the rings cut the rest down.
+	[Vector2(223.9, -1059.6), -17.13], [Vector2(213.9, -1069.6), -17.15],
+	# The car park and pavement by the WKD entrance at Varso (build 20 map row M1, F 2026-12-10: "the
+	# car park hole", white slopes): GUGiK's grid holds the stair wells and the WKD's buried mouth as
+	# pits 6-8 m deep under the 14.2-14.8 m pavement (-1566 670 at 7.9, -1586 680 at 6.2, -1596 680
+	# at 9.8, -1576 680 at 12.6); each held at the mean of the nodes round it. The flights' own wells
+	# are SUNKEN `mw_varso_*`, cut back down inside their rings.
+	[Vector2(-1566.1, 670.4), 14.5], [Vector2(-1576.1, 680.4), 14.35], [Vector2(-1586.1, 680.4), 14.3],
+	[Vector2(-1596.1, 680.4), 14.2],
 ]
 
 
@@ -3194,14 +3364,20 @@ const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
-## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk"}.
+## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
+## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
+## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`)}.
 @export_storage var _sunk: Array[Dictionary] = []
 @export_storage var _sunk_box := Rect2()
+## The raised rings' (`raise`) boxes merged: `sunk_raised` asks nothing outside it (every ground fill's
+## triangle asks it three times).
+@export_storage var _raise_box := Rect2()
 
 
 func _load_sunken() -> void:
 	_sunk.clear()
 	_sunk_box = Rect2()
+	_raise_box = Rect2()
 	if _t_h.is_empty():
 		return
 	for e: Dictionary in SUNKEN:
@@ -3209,6 +3385,8 @@ func _load_sunken() -> void:
 		var sk := sunk_entry(e, _grid_height(at.x, at.y), float(_terrain["step"]))
 		_sunk.append(sk)
 		_sunk_box = sk["box"] if not _sunk_box.has_area() else _sunk_box.merge(sk["box"])
+		if sk["raise"]:
+			_raise_box = sk["box"] if not _raise_box.has_area() else _raise_box.merge(sk["box"])
 
 
 ## SUNKEN's plan entry `key` (ring, a, b, drop; no heights), or {}: for crowds.gd's seat plans.
@@ -3232,6 +3410,9 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 	for q in grown:
 		box = box.expand(q)
 	ha -= float(e.get("top", 0.0))
+	# `ha`: a stair whose top is another ring's floor (Punkt widokowy's landing), not the grid's.
+	if e.has("ha"):
+		ha = float(e["ha"])
 	var hb := float(e["hb"])
 	if is_nan(hb):
 		hb = ha - float(e["drop"])
@@ -3245,7 +3426,8 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"site": e.get("site", "sunken"), "style": e.get("style", "rail"), "walk": PackedVector2Array(e.get("walk", [])),
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
-			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0))}
+			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
+			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
@@ -3260,6 +3442,32 @@ func sunk_floor(x: float, z: float, grown := false) -> float:
 			continue
 		best = minf(best, sunk_level(sk, p))
 	return best
+
+
+## True when plan point (x, z) lies in a raised SUNKEN ring (`raise`, `grown` its grown outline): a floor
+## that wins over the grid where it is higher too (the Bella Wiślana quay's top over the grid's slope).
+func sunk_raised(x: float, z: float, grown := false) -> bool:
+	var p := Vector2(x, z)
+	if not _raise_box.has_point(p):
+		return false
+	for sk: Dictionary in _sunk:
+		if sk.get("raise", false) and (sk["box"] as Rect2).has_point(p) \
+				and Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
+			return true
+	return false
+
+
+## True when plan point (x, z) lies in a river floor ring (SUNKEN `water`: the river's level at a quay
+## wall's foot, `quay_water_*`): open water, nothing stands on it.
+func in_quay_water(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	if _sunk.is_empty() or not _sunk_box.has_point(p):
+		return false
+	for sk: Dictionary in _sunk:
+		if sk.get("water", false) and (sk["box"] as Rect2).has_point(p) \
+				and Geometry2D.is_point_in_polygon(p, sk["ring"]):
+			return true
+	return false
 
 
 ## True when plan point (x, z) lies in a SUNKEN ring's grown outline (its drawn floor).
@@ -3305,18 +3513,26 @@ var _cut = RailCut.new()
 var _yard = RailYard.new()
 
 
-## A footway's lift over the ground (an island platform OSM maps as a footway: RailYard.HEIGHT),
-## by its ends (RailYard.key); pedestrians.gd asks.
+## A constant footway lift over the ground, for a platform ring or the library roof garden.
 func footway_lift(line: PackedVector2Array) -> float:
 	if line.size() < 2:
 		return 0.0
-	var lift := float(_yard.lifts.get(RailYard.key(line), 0.0))
-	if lift != 0.0:
-		return lift
+	if line[0].distance_to(line[-1]) < 1.0 and _yard.lifts.has(RailYard.key(line)):
+		return RailYard.HEIGHT
 	# F (2026-11-13): people on the University Library's roof garden (landmarks.gd garden_lift)
 	if not _buw_looked:
 		_library_lookup()
 	return Landmarks.garden_lift(line, _library_ring) if _library_ring.size() >= 3 else 0.0
+
+
+## Open footways inferred as platforms may continue beyond the retained slab.
+func is_island_footway(line: PackedVector2Array) -> bool:
+	return line.size() >= 2 and line[0].distance_to(line[-1]) >= 1.0 and _yard.lifts.has(RailYard.key(line))
+
+
+## The lift at a walker's position on an inferred platform footway.
+func island_footway_lift(p: Vector2) -> float:
+	return _yard.island_lift(p)
 
 
 ## The University Library's outline for footway_lift (`_freeze_heights`; a stub map that never ran
@@ -3339,6 +3555,18 @@ func _library_lookup() -> void:
 @export_storage var _rail_state := {}
 
 
+## OSM's retaining walls for the cutting (rail_cut.gd `setup`): walls, and the concrete parapets that
+## stand on one (build 20 M2: Ochota's precast wall and parapet along Aleje Jerozolimskie).
+## The index carries them as "cut_walls" (tools/bake_sectors.py): its builder has no lines.
+func _cut_walls() -> Array:
+	var out: Array = []
+	for l: Dictionary in data.get("cut_walls", data.get("lines", [])):
+		var k := str(l.get("k", ""))
+		if k == "wall" or (k == "fence" and str(l.get("ty", "")).begins_with("parapet")):
+			out.append(_pts(l["p"]))
+	return out
+
+
 func _load_cut() -> void:
 	_cut = RailCut.new()
 	_yard = RailYard.new()
@@ -3348,7 +3576,7 @@ func _load_cut() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	_yard.set_bases(_grid_height)
-	_cut.setup(Trains.trim_rails(data.get("rails", [])), _grid_height)
+	_cut.setup(Trains.trim_rails(data.get("rails", [])), _grid_height, _cut_walls())
 	var samples := 0
 	for t: Dictionary in _cut.tracks:
 		for c in (t["cut"] as PackedByteArray):
@@ -3954,10 +4182,18 @@ func _build_cut_banks(st) -> void:
 		var toe: PackedVector2Array = run["toe"]
 		var top: PackedVector2Array = run["top"]
 		var wall: PackedByteArray = run["wall"]
+		var setb: PackedFloat32Array = run["s"]
+		var outs: PackedVector2Array = run["out"]
 		for k in toe.size() - 1:
+			var hi_k := top[k]
+			var hi_k1 := top[k + 1]
 			if wall[k] == 1 or wall[k + 1] == 1:
-				continue
-			var quad := PackedVector2Array([toe[k], toe[k + 1], top[k + 1], top[k]])
+				# A set-back wall (rail_cut.gd SETBACK_MIN): grass from the toe to its foot.
+				if wall[k] == 0 or wall[k + 1] == 0 or setb[k] <= 0.0 or setb[k + 1] <= 0.0:
+					continue
+				hi_k = toe[k] + outs[k] * setb[k]
+				hi_k1 = toe[k + 1] + outs[k + 1] * setb[k + 1]
+			var quad := PackedVector2Array([toe[k], toe[k + 1], hi_k1, hi_k])
 			# A path or street down the bank keeps its own surface (check_drape: the grass lay
 			# over the Ochota footbridge's foot).
 			var mid := (toe[k] + toe[k + 1] + top[k] + top[k + 1]) * 0.25
@@ -4035,6 +4271,7 @@ func _build_cutting(st) -> void:
 		var rh: PackedFloat32Array = run["rh"]
 		var outs: PackedVector2Array = run["out"]
 		var wall: PackedByteArray = run["wall"]
+		var setb: PackedFloat32Array = run["s"]
 		var fence := PackedVector2Array()
 		var along := 0.0
 		for k in toe.size():
@@ -4056,8 +4293,10 @@ func _build_cutting(st) -> void:
 				var mid := (toe[k] + toe[k + 1]) * 0.5
 				if mine or (not _in_sector or _sector_rect.has_point(mid)):
 					if not _in_sector or _sector_rect.has_point(mid):
-						_cut_wall_piece(st, toe[k], toe[k + 1], outs[k], outs[k + 1], fh[k], fh[k + 1], rh[k], rh[k + 1],
-								free and not _cut_by_street(streets, top[k + 1]), along)
+						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
+						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
+								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
+								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1]), along)
 			along += seg
 		if fence.size() >= 2:
 			barriers.railing_along(st, fence, 1.7, 0.0, CUT_FENCE, CUT_FENCE.darkened(0.2), true, &"railing")
@@ -4129,8 +4368,7 @@ func _build_yard_platforms(st) -> void:
 		var nms := PackedVector2Array()
 		var ys := PackedFloat32Array()
 		for k in n:
-			var d := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
-			var nm := Vector2(-d.y, d.x)
+			var nm := RailYard._normal(pts, k)
 			nms.append(nm)
 			left.append(pts[k] + nm * hl[k])
 			right.append(pts[k] - nm * hr[k])
@@ -4473,6 +4711,11 @@ func _build_footbridge_stairs(st) -> void:
 				continue
 			if _in_sector and not _sector_rect.has_point(at):
 				continue
+			# A station hall's site has its own way down (Warszawa Ochota: the stairs from the hall
+			# onto the island under it; F 2026-12-10 build 20 M2, "remove this building": a lift
+			# shaft stood on the platform under the bridge, which the real station has not).
+			if _marks != null and _marks.replaces(at):
+				continue
 			var axis: Vector2 = hits[0][1]
 			var top := float(plat[2]) if float(plat[2]) >= 0.0 else terrain_height(at.x, at.y) + RailYard.HEIGHT
 			var k := cum.bsearch(along) - 1
@@ -4572,6 +4815,8 @@ const RAIL_MOUTH := 6.4
 ## How far back from the rails' ends a mouth's headwall and roof reach: past TUNNEL_CAP and the slope
 ## up to the solid ground behind it (the dark back stands at 3.5 m).
 const RAIL_MOUTH_DEEP := 8.0
+## A street slab's underside under its top (the slab top 0.08 m under the ways, 1.3 m thick).
+const DECK_UNDER := 1.38
 
 
 func _build_rail_portals(st) -> void:
@@ -4611,14 +4856,25 @@ func _build_rail_portals(st) -> void:
 		var w := hi - lo + 5.0
 		var inside := mid + d * 10.0
 		var top := maxf(terrain_height(inside.x, inside.y), y + RAIL_MOUTH + 1.0) + 0.5
+		var mouth_h := RAIL_MOUTH
+		# Under a street's slab (Plac Zawiszy, build 20) the slab is the mouth's roof and its edge
+		# the headwall: the mouth stops under the slab's underside, no block over the street.
+		var slab := INF
+		for t: float in _decks_at(inside.x, inside.y):
+			if t > y + 2.0:
+				slab = minf(slab, t - DECK_UNDER)
+		if slab < INF:
+			mouth_h = minf(RAIL_MOUTH, slab - y)
+			top = y + mouth_h
 		var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
 		var head := mid + d * 0.6
 		# The headwall runs back over the whole mouth (its front at the rails' ends, its back past the
 		# dark back wall): the mouth is roofed, so from above the street's ground meets the headwall
 		# with no slot down into the mouth (F 2026-11-17, Żelazna; TUNNEL_CAP).
 		var roof := mid + d * (RAIL_MOUTH_DEEP * 0.5)
-		_box_oriented(st, Vector3(roof.x, (y + RAIL_MOUTH + top) * 0.5 + 0.01, roof.y), basis,
-				Vector3(w + 2.4, top - y - RAIL_MOUTH, RAIL_MOUTH_DEEP), PORTAL_CONCRETE)
+		if top - y - mouth_h > 0.05:
+			_box_oriented(st, Vector3(roof.x, (y + mouth_h + top) * 0.5 + 0.01, roof.y), basis,
+					Vector3(w + 2.4, top - y - mouth_h, RAIL_MOUTH_DEEP), PORTAL_CONCRETE)
 		for sgn in [-1.0, 1.0]:
 			var p: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
 			_box_oriented(st, Vector3(p.x, (y - 0.5 + top) * 0.5, p.y), basis, Vector3(1.2, top - y + 0.5, 1.2),
@@ -4626,19 +4882,19 @@ func _build_rail_portals(st) -> void:
 		var back := mid + d * 3.5
 		var l0 := back - side * w * 0.5
 		var r0 := back + side * w * 0.5
-		_quad(st, Vector3(l0.x, y - 0.3, l0.y), Vector3(r0.x, y - 0.3, r0.y), Vector3(r0.x, y + RAIL_MOUTH, r0.y),
-				Vector3(l0.x, y + RAIL_MOUTH, l0.y), Vector3(-d.x, 0.0, -d.y), PORTAL_DARK)
+		_quad(st, Vector3(l0.x, y - 0.3, l0.y), Vector3(r0.x, y - 0.3, r0.y), Vector3(r0.x, y + mouth_h, r0.y),
+				Vector3(l0.x, y + mouth_h, l0.y), Vector3(-d.x, 0.0, -d.y), PORTAL_DARK)
 		# The mouth's inner walls and roof, from the headwall to the dark back.
 		for sgn in [-1.0, 1.0]:
 			var a: Vector2 = mid + side * sgn * w * 0.5
 			var b: Vector2 = back + side * sgn * w * 0.5
 			var n := Vector3(-side.x * sgn, 0.0, -side.y * sgn)
-			_quad(st, Vector3(a.x, y - 0.3, a.y), Vector3(b.x, y - 0.3, b.y), Vector3(b.x, y + RAIL_MOUTH, b.y),
-					Vector3(a.x, y + RAIL_MOUTH, a.y), n, PORTAL_DARK.lightened(0.1))
+			_quad(st, Vector3(a.x, y - 0.3, a.y), Vector3(b.x, y - 0.3, b.y), Vector3(b.x, y + mouth_h, b.y),
+					Vector3(a.x, y + mouth_h, a.y), n, PORTAL_DARK.lightened(0.1))
 		var la := mid - side * w * 0.5
 		var ra := mid + side * w * 0.5
-		_quad(st, Vector3(la.x, y + RAIL_MOUTH, la.y), Vector3(ra.x, y + RAIL_MOUTH, ra.y), Vector3(r0.x, y + RAIL_MOUTH, r0.y),
-				Vector3(l0.x, y + RAIL_MOUTH, l0.y), Vector3.DOWN, PORTAL_DARK)
+		_quad(st, Vector3(la.x, y + mouth_h, la.y), Vector3(ra.x, y + mouth_h, ra.y), Vector3(r0.x, y + mouth_h, r0.y),
+				Vector3(l0.x, y + mouth_h, l0.y), Vector3.DOWN, PORTAL_DARK)
 	_uv2 = Vector2.ZERO
 
 
@@ -4856,9 +5112,38 @@ func _place_gantry(row: Array, plats: Array[PackedVector2Array]) -> bool:
 	var r1 := _mast_reach(last, across, y, plats)
 	if r0 <= 0.0 or r1 <= 0.0:
 		return false
+	if beam_hit(first - across * r0, last + across * r1, y) != Vector2.INF:
+		return false  # the beam would run through a roof (a station hall): the wire hangs from it
 	(row[0] as Array).append(r0)
 	(row[row.size() - 1] as Array).append(r1)
 	return true
+
+
+## Build 20 map row M2 (2026-12-10): Ochota's hall had a portal's beam through its roof, because
+## only the legs were tested. The first point along a portal's beam (a to b, every half roof cell)
+## inside something built that stands through the beam's band, or Vector2.INF: a landmark's model
+## (`_marks.replaces`, the hall) on ground under the beam's top, or the roof grid's top over the
+## beam's bottom and under BEAM_ROOF_MAX over the rails. A deck there is `_under_deck`'s case
+## (the wire hangs from it), not a hit. check_rail_network notes the same test (MAST, why 4).
+const BEAM_ROOF_MAX := 16.0
+func beam_hit(a: Vector2, b: Vector2, y: float) -> Vector2:
+	var bottom := y + CATENARY_H + 0.9
+	var top := y + CATENARY_H + 1.7
+	var n := maxi(2, ceili(a.distance_to(b) / (ROOF_CELL * 0.5)))
+	for k in range(1, n):
+		var p := a.lerp(b, float(k) / n)
+		var deck := false
+		for d: float in _decks_at(p.x, p.y):
+			if d > y + 1.0:
+				deck = true
+		if deck:
+			continue
+		if _marks != null and _marks.replaces(p) and terrain_height(p.x, p.y) < top:
+			return p
+		var r := _built_roof(p.x, p.y)
+		if r > bottom and r < y + BEAM_ROOF_MAX:
+			return p
+	return Vector2.INF
 
 
 ## A gantry row's two legs (x, z): MAST_OUT beyond its outer tracks (`_gantry`).
@@ -6493,6 +6778,168 @@ func _build_powisle(st) -> void:
 	_uv2 = Vector2.ZERO
 
 
+## The cross-city line's bridge over Kruczkowskiego by Warszawa Powiśle (F's reel ask and his
+## note on the build-20 M3 sheet, 2026-12-10: "two tunnels"): a masonry viaduct under the four
+## tracks with two arches, one over each of Kruczkowskiego's carriageways (the north-bound one
+## with the cycle path, the south-bound one with the footway), a pier between them and the
+## abutments into the embankment either side (3D Tiles orbits refs/powisle_club, street photos
+## refs/powisle_club/street). The bake gave it a slab on two pairs of thin piers; those are
+## skipped here (`_kruczk_rail_skips`). Frame: KR_O on the bridge's middle, +u along the tracks
+## (east-north-east), +v across them (south-south-east, the club's side).
+const KR_O := Vector2(413.0, -59.6)
+const KR_U := Vector2(0.8, -0.6)
+const KR_SPAN := Vector2(-16.0, 28.5)    ## the faces' ends along u (the deck pieces run -22 to 28.6)
+const KR_HALF := 9.4                     ## the faces across the tracks (v = ±), under the slab's edges
+## The arches [u0, u1] (Kruczkowskiego's carriageways at u -0.5 and 17.7, the cycle path at -5.5,
+## the footway at 24.5): the pier between them u 8.0-10.5.
+const KR_ARCHES: Array[Vector2] = [Vector2(-9.0, 8.0), Vector2(10.5, 27.5)]
+const KR_SPRING := 3.0                   ## the arches spring this far over the road
+const KR_CROWN := 0.9                    ## and keep this much masonry under the slab at the crown
+const KR_STONE := Color("#cdb795")       ## the faces: weathered sandstone-beige (3D Tiles, photos)
+const KR_VAULT := Color("#8d8476")       ## the vaults' soffits, sooty
+const KR_RING := Color("#ddd0b6")        ## the arch rings' paler voussoirs
+
+
+## The rail deck group over the bridge, or -1 when the bake has none there.
+func _kruczk_rail_group() -> int:
+	var probe := KR_O + Vector2(-KR_U.y, KR_U.x) * -5.3
+	for d: Dictionary in _decks:
+		if d["k"] != "rail":
+			continue
+		var pts: PackedVector2Array = d["pts"]
+		for q in pts:
+			if q.distance_to(probe) < 6.0:
+				return int(d["g"])
+	return -1
+
+
+## True for a bake pier the masonry arches replace.
+func _kruczk_rail_skips(c: Vector2) -> bool:
+	var q := c - KR_O
+	var s := q.dot(KR_U)
+	var t := q.dot(Vector2(-KR_U.y, KR_U.x))
+	return s > KR_SPAN.x and s < KR_SPAN.y and absf(t) < KR_HALF + 1.5
+
+
+## The arch's intrados over the road at u, or NAN outside the arches (a segment of a circle
+## from the springing to the crown).
+func _kr_arch_y(u: float, ground: float, soffit: float) -> float:
+	for a: Vector2 in KR_ARCHES:
+		if u < a.x or u > a.y:
+			continue
+		var h := (a.y - a.x) * 0.5
+		var spring := ground + KR_SPRING
+		var rise := maxf(0.5, soffit - KR_CROWN - spring)
+		var r := (h * h + rise * rise) / (2.0 * rise)
+		var x := u - (a.x + a.y) * 0.5
+		return spring + sqrt(maxf(0.0, r * r - x * x)) - (r - rise)
+	return NAN
+
+
+func _build_kruczk_rail(st) -> void:
+	var grp := _kruczk_rail_group()
+	if grp < 0:
+		return
+	_uv2 = Vector2(0.5, -1.0)
+	var u := KR_U
+	var v := Vector2(-u.y, u.x)
+	var at := func(s: float, t: float) -> Vector2:
+		return KR_O + u * s + v * t
+	var soffit := func(s: float) -> float:
+		var p: Vector2 = at.call(s, 0.0)
+		return deck_height(grp, p.x, p.y) - 1.4
+	var ground := func(s: float) -> float:
+		var p: Vector2 = at.call(s, 0.0)
+		return minf(terrain_height(p.x, p.y), terrain_height(p.x + v.x * KR_HALF, p.y + v.y * KR_HALF))
+	var road_g := float(ground.call(-0.5))
+	var road_g2 := float(ground.call(17.7))
+	var step := 1.0
+	var n := int((KR_SPAN.y - KR_SPAN.x) / step)
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(v.x, 0.0, v.y) * side
+		for i in n:
+			var s0 := KR_SPAN.x + i * step
+			var s1 := s0 + step
+			var mid: Vector2 = at.call((s0 + s1) * 0.5, side * KR_HALF)
+			if _in_sector and not _sector_rect.has_point(mid):
+				continue
+			var rg := road_g if s0 < 9.0 else road_g2
+			var top0: float = soffit.call(s0)
+			var top1: float = soffit.call(s1)
+			var a0 := _kr_arch_y(s0, rg, top0)
+			var a1 := _kr_arch_y(s1, rg, top1)
+			var b0: float = a0 if not is_nan(a0) else float(ground.call(s0)) - 0.4
+			var b1: float = a1 if not is_nan(a1) else float(ground.call(s1)) - 0.4
+			if not is_nan(a0) and is_nan(a1):
+				b1 = rg + KR_SPRING
+			if is_nan(a0) and not is_nan(a1):
+				b0 = rg + KR_SPRING
+			if top0 - b0 < 0.05 and top1 - b1 < 0.05:
+				continue
+			var p0: Vector2 = at.call(s0, side * KR_HALF)
+			var p1: Vector2 = at.call(s1, side * KR_HALF)
+			# The face, a cornice band under the slab and the paler ring round each arch.
+			_quad(st, Vector3(p0.x, b0, p0.y), Vector3(p1.x, b1, p1.y), Vector3(p1.x, top1 - 0.6, p1.y),
+					Vector3(p0.x, top0 - 0.6, p0.y), out, KR_STONE)
+			var c0: Vector2 = p0 + v * side * 0.25
+			var c1: Vector2 = p1 + v * side * 0.25
+			_quad(st, Vector3(c0.x, top0 - 0.6, c0.y), Vector3(c1.x, top1 - 0.6, c1.y), Vector3(c1.x, top1 + 0.05, c1.y),
+					Vector3(c0.x, top0 + 0.05, c0.y), out, KR_RING.darkened(0.05))
+			_quad(st, Vector3(p0.x, top0 - 0.6, p0.y), Vector3(p1.x, top1 - 0.6, p1.y), Vector3(c1.x, top1 - 0.6, c1.y),
+					Vector3(c0.x, top0 - 0.6, c0.y), Vector3.DOWN, KR_STONE.darkened(0.2))
+			if not is_nan(a0) and not is_nan(a1):
+				var r0: Vector2 = p0 + v * side * 0.12
+				var r1: Vector2 = p1 + v * side * 0.12
+				_quad(st, Vector3(r0.x, a0, r0.y), Vector3(r1.x, a1, r1.y), Vector3(r1.x, a1 + 0.9, r1.y),
+						Vector3(r0.x, a0 + 0.9, r0.y), out, KR_RING)
+				_quad(st, Vector3(p0.x, a0, p0.y), Vector3(p1.x, a1, p1.y), Vector3(r1.x, a1, r1.y),
+						Vector3(r0.x, a0, r0.y), Vector3.DOWN, KR_RING.darkened(0.15))
+	# The vaults (their soffits face down into the road) and the walls under the springing.
+	for a: Vector2 in KR_ARCHES:
+		var rg := road_g if a.x < 9.0 else road_g2
+		var m := int(ceil((a.y - a.x) / 0.8))
+		for i in m:
+			var s0 := lerpf(a.x, a.y, float(i) / m)
+			var s1 := lerpf(a.x, a.y, float(i + 1) / m)
+			var mid: Vector2 = at.call((s0 + s1) * 0.5, 0.0)
+			if _in_sector and not _sector_rect.has_point(mid):
+				continue
+			var y0 := _kr_arch_y(s0, rg, soffit.call(s0))
+			var y1 := _kr_arch_y(s1, rg, soffit.call(s1))
+			var q0: Vector2 = at.call(s0, -KR_HALF)
+			var q1: Vector2 = at.call(s1, -KR_HALF)
+			var w0: Vector2 = at.call(s0, KR_HALF)
+			var w1: Vector2 = at.call(s1, KR_HALF)
+			var nrm := Vector3(KR_U.x * (y1 - y0), -(s1 - s0), KR_U.y * (y1 - y0)).normalized()
+			_quad(st, Vector3(q0.x, y0, q0.y), Vector3(w0.x, y0, w0.y), Vector3(w1.x, y1, w1.y), Vector3(q1.x, y1, q1.y), nrm, KR_VAULT)
+		for e: float in [a.x, a.y]:
+			var into := 1.0 if e == a.x else -1.0   # the wall faces into the arch
+			var c: Vector2 = at.call(e, 0.0)
+			if _in_sector and not _sector_rect.has_point(c):
+				continue
+			var q0: Vector2 = at.call(e, -KR_HALF)
+			var q1: Vector2 = at.call(e, KR_HALF)
+			var top := rg + KR_SPRING
+			_quad(st, Vector3(q0.x, rg - 0.4, q0.y), Vector3(q1.x, rg - 0.4, q1.y), Vector3(q1.x, top, q1.y), Vector3(q0.x, top, q0.y),
+					Vector3(KR_U.x, 0.0, KR_U.y) * into, KR_STONE.darkened(0.1))
+	# The solid masonry: the abutments and the pier between the arches.
+	var solids: Array[Vector2] = [Vector2(KR_SPAN.x, KR_ARCHES[0].x), Vector2(KR_ARCHES[0].y, KR_ARCHES[1].x),
+			Vector2(KR_ARCHES[1].y, KR_SPAN.y)]
+	for b: Vector2 in solids:
+		var c: Vector2 = at.call((b.x + b.y) * 0.5, 0.0)
+		if _in_sector and not _sector_rect.has_point(c):
+			continue
+		var y0 := float(ground.call((b.x + b.y) * 0.5)) - 1.0
+		var y1: float = soffit.call((b.x + b.y) * 0.5)
+		var ring: Array[Vector2] = [at.call(b.x, -KR_HALF), at.call(b.y, -KR_HALF), at.call(b.y, KR_HALF), at.call(b.x, KR_HALF)]
+		for k in 4:
+			var p := ring[k]
+			var q := ring[(k + 1) % 4]
+			_solid(&"pier", [Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y),
+					Vector3(p.x, y0, p.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y)])
+	_uv2 = Vector2.ZERO
+
+
 ## A point on side's arcade plane at s, `out` metres outwards of it (towards the street).
 func _pv_at(f: Array, side: int, s: float, out := 0.0) -> Vector2:
 	var o: Vector2 = f[0]
@@ -7015,6 +7462,42 @@ func roof_height(x: float, z: float) -> float:
 	return _roof[j * _roof_nx + i]
 
 
+## Walk the roof cells crossed by a sightline. In each cell the lower of the two ray heights
+## is enough to test its flat roof, even on a short or steep segment.
+func roof_line_clear(from: Vector3, to: Vector3) -> bool:
+	if _roof.is_empty():
+		return true
+	var x := (from.x - _roof_x0) / ROOF_CELL
+	var z := (from.z - _roof_z0) / ROOF_CELL
+	var dx := (to.x - from.x) / ROOF_CELL
+	var dz := (to.z - from.z) / ROOF_CELL
+	var i := floori(x)
+	var j := floori(z)
+	var step_x := int(signf(dx))
+	var step_z := int(signf(dz))
+	var stride_x := 1.0 / absf(dx) if dx != 0.0 else INF
+	var stride_z := 1.0 / absf(dz) if dz != 0.0 else INF
+	var next_x := absf(i + int(step_x > 0) - x) * stride_x if dx != 0.0 else INF
+	var next_z := absf(j + int(step_z > 0) - z) * stride_z if dz != 0.0 else INF
+	var enter := 0.0
+	while true:
+		var leave := minf(next_x, next_z)
+		if i >= 0 and i < _roof_nx and j >= 0 and j < _roof_nz:
+			var low_t := enter if from.y <= to.y else minf(leave, 1.0)
+			if _roof[j * _roof_nx + i] > lerpf(from.y, to.y, low_t):
+				return false
+		if leave >= 1.0:
+			return roof_height(to.x, to.z) <= to.y
+		if next_x == leave:
+			i += step_x
+			next_x += stride_x
+		if next_z == leave:
+			j += step_z
+			next_z += stride_z
+		enter = leave
+	return true
+
+
 ## Loop 3c: roof_height while the city is built: a sector's own grid during its build.
 func _built_roof(x: float, z: float) -> float:
 	if not _in_sector:
@@ -7301,6 +7784,11 @@ func _drape_edge(a: Vector3, b: Vector3, c: Vector3) -> float:
 ## when it was noted as covering the ground (`_cover_on`).
 func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 	var p := [a, b, c]
+	# On a raised floor (SUNKEN `raise`) a fill lies on that floor, over the grid the site's slab hides, when
+	# the whole triangle is on it; one reaching past its edge lies on the drawn ground (under the slab, or on
+	# the water beyond its wall), never as a slope down the wall.
+	var raised := _on_grid and _dk < 0 and _tn < 0 and sunk_raised(a.x, a.z) and sunk_raised(b.x, b.z) \
+			and sunk_raised(c.x, c.z)
 	for k in 3:
 		var v: Vector3 = p[k]
 		var h := _surface_height(v.x, v.z)
@@ -7311,7 +7799,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 			# there lies on that floor (at the Arka's cut the embankment's grass stood up over
 			# the floor in spikes along the cheek walls, F 2026-11-21).
 			var drawn := _drawn_height(v.x, v.z)
-			h = drawn if _in_sunk_grown(v.x, v.z) else maxf(h, drawn)
+			h = drawn if _in_sunk_grown(v.x, v.z) and not raised else maxf(h, drawn)
 		p[k] = Vector3(v.x, h + v.y, v.z)
 	if ((p[1] - p[0]).cross(p[2] - p[0]).dot(Vector3.UP) > 0.0) == CLOCKWISE_FRONT:
 		p = [p[0], p[2], p[1]]
@@ -7333,7 +7821,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(_drape_bias, _layer))
 		var local := Vector2(v.x, v.z) - _axis_origin
-		st.set_uv2(Vector2(local.dot(axis), axis.cross(local) - _across0))
+		st.set_uv2(Vector2(local.dot(axis) - _along0, axis.cross(local) - _across0))
 		st.add_vertex(v)
 	return noted
 
@@ -7528,6 +8016,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
 		col = SETTS
 	var hw := width * 0.5
+	var run := _along_start
 	for i in poly.size() - 1:
 		var a := poly[i]
 		var b := poly[i + 1]
@@ -7538,8 +8027,10 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		_axis = dir
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
-		# pixel read as dashes).
+		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
 		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST else 0.0
+		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
+		run += d.length()
 		if extend:
 			a -= dir * hw
 			b += dir * hw
@@ -7559,17 +8050,54 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
 		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
+		# A rail bed piece where the grid bends under it (RAIL_GRID_BENT) takes the grid cells' exact
+		# drape: as one straight piece it sagged under the grid's two triangles a cell where the
+		# ground falls 1-3 m within one, and the ground covered the sleepers (Powiśle behind the
+		# club, F's reel pins 10-11 Dec). Only those pieces: the clipping adds triangles.
+		var may_bend := _exact_strip and not _on_grid and _drape_bias >= 0.0 and _dk < 0 and _tn < 0 and not _t_h.is_empty()
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
+			if may_bend and _grid_bent(p, q, hw):
+				_on_grid = true
+				_fill_grid_cells(st, PackedVector2Array([p + side, q + side, q - side, p - side]), y, col)
+				_on_grid = false
+				continue
 			_quad(st, Vector3(p.x + side.x, y, p.y + side.y), Vector3(q.x + side.x, y, q.y + side.y),
 					Vector3(q.x - side.x, y, q.y - side.y), Vector3(p.x - side.x, y, p.y - side.y), Vector3.UP, col)
 		_on_grid = false
 	_axis = Vector2.ZERO
 	_across0 = 0.0
+	_along0 = 0.0
 
 
 # --- layers -------------------------------------------------------------------
+
+## A rail bed piece over the grid sags under it when the grid bends between its ends by more than this.
+const RAIL_GRID_BENT := 0.12
+
+
+## Whether the grid under strip a-b (half width hw) bends away from the straight line between its ends'
+## heights by more than RAIL_GRID_BENT m: sampled every 2.5 m along both edges and the middle.
+func _grid_bent(a: Vector2, b: Vector2, hw: float) -> bool:
+	if _t_h.is_empty():
+		return false
+	var d := b - a
+	var l := d.length()
+	if l < 0.01:
+		return false
+	var side := Vector2(-d.y, d.x) / l * hw
+	for off: Vector2 in [Vector2.ZERO, side, -side]:
+		var ha := _grid_height(a.x + off.x, a.y + off.y)
+		var hb := _grid_height(b.x + off.x, b.y + off.y)
+		var n := maxi(2, ceili(l / 2.5))
+		for k in range(1, n):
+			var t := float(k) / n
+			var p := a.lerp(b, t) + off
+			if absf(_grid_height(p.x, p.y) - lerpf(ha, hb, t)) > RAIL_GRID_BENT:
+				return true
+	return false
+
 
 ## The map ends like a diorama: earth walls drop from the terrain edge.
 func _build_edges(st) -> void:
@@ -7748,8 +8276,11 @@ func _fine_index() -> void:
 	for c: Vector2i in cut_cells:
 		if c.x >= 0 and c.y >= 0 and c.x <= nx - 2 and c.y <= nz - 2:
 			_fine_cells[c] = maxi(int(_fine_cells.get(c, 0)), int(cut_cells[c]))
-	# Sunken places: every cell their grown ring reaches, in their own sub-cells.
+	# Sunken places: every cell their grown ring reaches, in their own sub-cells. Not a raised floor: the
+	# drawn ground stays the grid's under it (`_drawn_corner_raw` takes the lower), hidden by its site's slab.
 	for sk: Dictionary in _sunk:
+		if sk.get("raise", false):
+			continue
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
 			for i in range(clampi(floori((r.position.x - gx) / step), 0, nx - 2), clampi(floori((r.end.x - gx) / step), 0, nx - 2) + 1):
@@ -8774,6 +9305,11 @@ func _build_paths(st) -> void:
 			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
+		if p.has("tone") and (p["k"] == "cycle" or int(p.get("flat", 0)) == 1):
+			# A toned cycle path (powisle_ground.py: grey asphalt) leaves the cycle layer, which
+			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's;
+			# a `flat` walk (plain asphalt, no paver joints) goes there too.
+			_layer = L_ROAD
 		_dk = int(p.get("dk", -1))
 		_strip(st, _pts(p["p"]), float(p["w"]), y, col)
 	_dk = -1
@@ -9366,7 +9902,8 @@ func _stair_skipped(poly: PackedVector2Array) -> bool:
 	if Geometry2D.is_point_in_polygon((poly[0] + poly[poly.size() - 1]) * 0.5, PackedVector2Array(TRYBUNA_ZONE)):
 		return true
 	for q in [poly[0], poly[poly.size() - 1]]:
-		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)):
+		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)) \
+				and not sunk_raised(q.x, q.y, true):
 			return true
 		for r: Rect2 in STAIR_SKIP:
 			if r.has_point(q):
@@ -9766,6 +10303,7 @@ func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vect
 func _build_rail_beds(st) -> void:
 	var bias := _drape_bias
 	_exact_strip = true
+	var starts := _rail_starts()
 	for r in Trains.trim_rails(data.get("rails", [])):
 		_dk = int(r.get("dk", -1))
 		var poly := _pts(r["p"])
@@ -9774,11 +10312,92 @@ func _build_rail_beds(st) -> void:
 		_strip(st, poly, 4.6, Y_PATH, Color("#8d8579"))
 		_layer = L_BALLAST
 		_drape_bias = bias
+		_along_start = float(starts.get(_rail_id(r["p"]), 0.0))
 		_strip(st, poly, 2.7, Y_PATH, Color("#615b54"))
+	_along_start = 0.0
 	_drape_bias = bias
 	_exact_strip = false
 	_dk = -1
 	_layer = L_GROUND
+
+
+## Each rail polyline's run start (`rail_phases`) by `_rail_id`, from the whole network (the
+## index's rails, which a sector's file only holds a share of), so both city paths and every sector
+## agree whatever the build order. ~3 ms for 261 polylines, once per map.
+var _rail_start_cache := {}
+
+
+func _rail_starts() -> Dictionary:
+	if _rail_start_cache.is_empty():
+		var src: Dictionary = index_data if index_data.has("rails") else data
+		var rails: Array = Trains.trim_rails(src.get("rails", []))
+		var ph := rail_phases(rails)
+		for i in rails.size():
+			_rail_start_cache[_rail_id(rails[i]["p"])] = ph[i]
+	return _rail_start_cache
+
+
+static func _rail_id(p: Array) -> String:
+	return "%.1f,%.1f|%.1f,%.1f|%d" % [p[0], p[1], p[p.size() - 2], p[p.size() - 1], p.size()]
+
+
+## Where each rail polyline's run starts (`_along_start`), so a track's sleepers run on unbroken
+## from one polyline into the next that joins it end to end: a start or end on an end already
+## placed takes its run there, the rest start at 0. Where three meet (a switch) the two first
+## placed line up.
+static func rail_phases(rails: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(rails.size())
+	var lens := PackedFloat32Array()
+	var ends: Array = []
+	for r in rails:
+		var p: Array = r["p"]
+		var l := 0.0
+		for i in range(0, p.size() - 3, 2):
+			l += Vector2(float(p[i + 2]) - float(p[i]), float(p[i + 3]) - float(p[i + 1])).length()
+		lens.append(l)
+		ends.append([_rail_key(p[0], p[1]), _rail_key(p[p.size() - 2], p[p.size() - 1])])
+	var placed := {}  # end key -> run there
+	var done := PackedByteArray()
+	done.resize(rails.size())
+	var left := rails.size()
+	while left > 0:
+		var grew := false
+		for i in rails.size():
+			if done[i]:
+				continue
+			var s0: Variant = placed.get(ends[i][0])
+			var s1: Variant = placed.get(ends[i][1])
+			if s0 == null and s1 == null:
+				continue
+			out[i] = float(s0) if s0 != null else float(s1) - lens[i]
+			placed[ends[i][0]] = out[i]
+			placed[ends[i][1]] = out[i] + lens[i]
+			done[i] = 1
+			left -= 1
+			grew = true
+		if not grew:
+			for i in rails.size():
+				if not done[i]:
+					out[i] = 0.0
+					placed[ends[i][0]] = 0.0
+					placed[ends[i][1]] = lens[i]
+					done[i] = 1
+					left -= 1
+					break
+	# Only the phase counts: kept under one sleeper step, so street.x stays as small as a polyline's
+	# own length (it was a world coordinate before), full precision on a phone.
+	for i in out.size():
+		out[i] = fposmod(out[i], SLEEPER_STEP)
+	return out
+
+
+## ground.gdshader's sleeper step along street.x (`rail_phases`).
+const SLEEPER_STEP := 0.65
+
+
+static func _rail_key(x: Variant, z: Variant) -> Vector2i:
+	return Vector2i(roundi(float(x) * 5.0), roundi(float(z) * 5.0))
 
 
 func _build_rails(st) -> void:
@@ -10168,6 +10787,8 @@ func _build_bridge_structures(st) -> void:
 			continue  # Most Poniatowskiego's stone piers and arches stand here (`_build_poniatowski`)
 		if _powisle_skips(pv, Vector2(float(p["c"][0]), float(p["c"][1]))):
 			continue  # the Powiśle viaduct's arcade stands here (`_build_powisle`)
+		if _kruczk_rail_skips(Vector2(float(p["c"][0]), float(p["c"][1]))):
+			continue  # the cross-city line's two masonry arches over Kruczkowskiego (`_build_kruczk_rail`)
 		_pier(st, p, concrete.darkened(0.1))
 	_build_lazienkowski_piers(st, lz)
 	_uv2 = Vector2.ZERO
@@ -10225,7 +10846,9 @@ const SEAM_WET := 6.0
 const SHORE_TOP := Color("#c9c4b8")
 const SHORE_FACE := Color("#8d8a83")
 ## The runs, each [polyline, water side (+1 left, -1 right), natural (0 built, 1 a sandy bank,
-## 2 a green one: bake_banks.py)], found once for the stone, the natural banks and the collider.
+## 2 a green one: bake_banks.py), box, quay (a built run at a quay wall's foot, `shore` q from
+## tools/quay_water.py: the collider, no stone; the fountains' rings have no 5th entry)], found once for
+## the stone, the natural banks and the collider.
 var _shore_lines: Array = []
 var _shore_baked := 0
 var _shore_fountains := 0
@@ -10280,16 +10903,19 @@ func _find_shore_lines() -> Array:
 	var lines := []
 	var runs: Array[PackedVector2Array] = []
 	var kinds: Array[int] = []
+	var quays: Array[bool] = []
 	for sh in data.get("shore", []):
 		runs.append(_pts(sh["p"]))
 		kinds.append(int(sh.get("n", 0)))
+		quays.append(int(sh.get("q", 0)) == 1)
 	_shore_baked = runs.size()
 	var extra := _shore_under_decks(runs)
 	runs.append_array(extra)
 	for k in extra.size():
 		kinds.append(0)
+		quays.append(false)
 	for i in runs.size():
-		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0)])
+		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0), quays[i]])
 	return lines
 
 
@@ -10304,6 +10930,10 @@ func _build_shore_stone(st) -> void:
 			var poly: PackedVector2Array = line[0]
 			for i in poly.size() - 1:
 				natural += poly[i].distance_to(poly[i + 1])
+			continue
+		# A quay wall's foot (`shore` q, tools/quay_water.py): the wall or the steps the site draws stand on the
+		# line, straight into the water; a stone there would stand in the water as a ledge.
+		if (line as Array).size() > 4 and bool(line[4]):
 			continue
 		length += _shore_edge(st, line[0], line[1])
 	_layer = layer
@@ -10516,6 +11146,39 @@ const SOLID_PLATFORM := 0.5
 ## left open (check_drive: OSM's tram platforms overlap the outer lanes of Prosta, Niepodległości,
 ## Okopowa..., where a wall would stop traffic and the car in lane 0). The fence or kerb is there.
 const PLATFORM_ROAD_CLEAR := 1.8
+
+
+const POW_PLATFORM_TIPS := [Vector2(364.9, -22.3), Vector2(372.4, -11.9)]
+
+
+## Shorten Powiśle's two east ends as the map and its sectors are read. The height index,
+## canopies, ballast cutouts and slabs all need the same outline before construction starts.
+func trim_powisle_platforms(platforms: Array) -> void:
+	var east := Vector2(0.814, -0.581).normalized()
+	var across := Vector2(-east.y, east.x) * 24.0
+	for i in platforms.size():
+		var p: Dictionary = platforms[i]
+		if float(p["h"]) < 0.7:
+			continue
+		var ring := _pts(p["p"])
+		for tip: Vector2 in POW_PLATFORM_TIPS:
+			if not ring.has(tip):
+				continue
+			var end := tip - east * 6.5
+			var west := end - east * 260.0
+			var clipped := Geometry2D.intersect_polygons(ring, PackedVector2Array([west - across, end - across, end + across, west + across]))
+			if clipped.is_empty():
+				continue
+			var replacement := p.duplicate()
+			var flat: Array = []
+			for q: Vector2 in clipped[0]:
+				flat.append_array([q.x, q.y])
+			# The cut removes several vertices at one end. Keep the mapped stop for Trains
+			# before their loss shifts the vertex average west along the track.
+			replacement["train_stop"] = _centre_of(ring)
+			replacement["p"] = flat
+			platforms[i] = replacement
+			break
 
 
 ## The road centre-line segments near the high platforms (a, b, reach), for _by_road.

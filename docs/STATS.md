@@ -9,7 +9,10 @@ doc: https://claude.ai/artifact/429FNJDfrpt6PRypbTaor3 (Ukrainian). F moved it i
 
 - `game/scripts/play_stats.gd` is the one owner. `main.gd` builds it after the guide
   (`_build_play_stats`), hands it the systems once (`watch`) and calls `begin` (title gone),
-  `pause` (background, close) and `resume`. It listens to signals; no feature calls it.
+  `opening_ended` (after the full flight or its skip), `pause` (background, close or New Game)
+  and `resume`. Boot keeps its original title timestamp. PlayStats reads it at `watch`, after
+  setup checks the setting and SDK opt-out, then listens to the title and HUD. Exits before
+  setup remain invisible. Compare observed cold starts with `boot_ready` counts on each platform.
 - The SDK is PostHog's official GDScript one (`game/addons/posthog`, v0.1.4, MIT, docs/ADDONS.md),
   EU Cloud (`https://eu.i.posthog.com`, Frankfurt), project "Around Warsaw".
   `person_profiles = NEVER`, no exception capture, no feature flags, the SDK's own
@@ -29,7 +32,7 @@ doc: https://claude.ai/artifact/429FNJDfrpt6PRypbTaor3 (Ukrainian). F moved it i
 | `--nosave` (every test run) | no |
 | Settings → Dźwięk → "Anonimowa statystyka · Anonymous stats" off | no; the queue is dropped |
 | `--stats=log` | prints `play_stats: <event> <json>`, sends nothing (check `stats`) |
-| `--stats=send` | sends from a debug build if the token file is there (a device test) |
+| `--stats=send` | sends from a debug build with the token and stats enabled (a device test). Neither debug flag overrides an opt-out |
 | `--stats=off` | no |
 
 The token lives in `game/data/stats_key.json` (`{"api_key": "phc_…", "host":
@@ -42,15 +45,20 @@ of git (CLAUDE.md: no keys in tracked files).
 
 | Event | Properties | Answers |
 | --- | --- | --- |
-| `session_start` | fresh_save, resumed (back from the background; a focus loss alone, such as Control Center, no longer ends a session from 2026-11-23), zl, load_ms (a launch: milliseconds from the engine's start to the start's sectors in; 0 after a resume), title_ms (engine start to the tap on "tap to drive"; 0 after a resume), quality (graphics level), crashed_before (the last session never ended in order) | sessions, new vs returning, load time by phone, graphics level, crash rate |
-| `session_end` | minutes_played (this stretch only: since the launch or the last return from the background, so a launch's stretches add up; from 2026-11-23), km_driven, zl_earned, runs_done, heli_pct, how (`end` in order; `lost`: the session was killed or crashed in the foreground, sent at the next launch from a checkpoint file written every 15 s). A `lost` end also carries the crash crumbs of its last checkpoint (from 2026-11-30, slugs only, never a position): activity (the run on), district, vehicle (car/heli/boat), sector (the camera's, `s_x_z`: a coarse map cell of 512 x 512 m, not a coordinate), worker (the sector the streamer was loading or building), venue (drift stadium and the like), and hang (`jump`/`quit`: the main thread was held by the streamer's worker for 30 s, written at once) | play time, what a session holds, where and why release builds crash or hang |
+| `launch_stage` | stage (`boot_ready`, `title_ready`, `title_dismissed`, then `opening_ended` only for the opening flight), ms (milliseconds from engine start, including waits), cap_hit (true only if the title offered play with sectors still pending at the wait limit) | where people leave before control. Subtract dismissal from opening end for elapsed flyover time, including a shortened flight after a skip |
+| `control_ready` | fresh_save (boolean from the initial session) | first chance to drive, once per launch at the guide clock's start, after any opening flight |
+| `first_input` | ms (foreground milliseconds since control_ready) | first steering or throttle action on touch, keyboard or gamepad. Menu choices and the skip tap do not count |
+| `session_start` | launch, stretch, first_move_ms, moving_s, pin, offer, fresh_save, resumed (back from the background; a focus loss alone, such as Control Center, no longer ends a session from 2026-11-23), zl, load_ms (a launch: milliseconds from the engine's start to the start's sectors in; 0 after a resume), title_ms (engine start to the tap on "tap to drive"; 0 after a resume), quality (graphics level), crashed_before (the last session never ended in order) | sessions, new vs returning, load time by phone, graphics level, crash rate |
+| `session_end` | launch, stretch, first_move_ms, moving_s, pin, offer, minutes_played (this stretch only: since the launch or the last return from the background, so a launch's stretches add up; from 2026-11-23), km_driven, zl_earned, runs_done, heli_pct, how (`end` in order; `lost`: the session was killed or crashed in the foreground, sent at the next launch from a checkpoint file written every 15 s). A `lost` end also carries the crash crumbs of its last checkpoint (from 2026-11-30, slugs only, never a position): activity (the run on), district, vehicle (car/heli/boat), sector (the camera's, `s_x_z`: a coarse map cell of 512 x 512 m, not a coordinate), worker (the sector the streamer was loading or building), venue (drift stadium and the like), and hang (`jump`/`quit`: the main thread was held by the streamer's worker for 30 s, written at once) | play time, what a session holds, where and why release builds crash or hang |
 | `stall` | why (jump/quit), sector, seconds, t_play_s | the main thread waited 30 s or more for the streamer's worker and then went on (from 2026-11-30) |
 | (every event) | `$app_build` "0.1 (14, 839dfd2)": the version, the build number or Android version code and the commit, from data/build_stamp.json that tools/export_ios.sh and export_android.sh write ("0.1 (dev)" in a run from the editor) | which build a phone runs |
 | `fps_sample` | avg_fps, low_fps, draw_calls, frame_cap (60 on an iPhone), minute, quality (the level drawn, a slug), scale (image pixels: 1 full, 2 half), flying, choice (`auto` or the level the player picked, from 2026-12-04), t_play_s, cpu_ms (the governor's CPU ms per frame), governor (its levels, `g2_c2`, `_held` when held), tris (the frame's triangles; the last three from 2026-12-10), worst_ms (the window's longest frame, ms), hitches (frames over 100 ms in the window), heat (Android's thermal level, -1 unknown, e.g. iOS; the last three from build 21; a level or vehicle change starts a new window) | the phone's frame rate in the wild (at 0.5, 2, 5, 10 and 20 minutes of play from 2026-12-04; before: 2 and 10), so a phone that slows as it warms shows |
 | `settings_now` | angle (camera degrees, 90 top-down), camera (`classic`, `rising`, `top`, `aerial`, `top_follow`: the camera view, from 2026-12-05), choice (`auto` or the picked level), quality (the level drawn), auto_drop (Auto's saved steps down), fps, controls, pads, handling, grade, traffic, image_full, text_large, collide, lane_assist, calm | what each launch plays on, not only what was changed (once per launch, not after a resume; from 2026-12-04) |
 | `quality_change` | from, to, choice (`auto`: Auto moved, e.g. its step on a resume; else the level the player picked), t_play_s, why (`live_down` / `live_up`: Auto's live steps, `resume`, `player`, `auto`; from build 21) | when and why the level drawn changes during play (from 2026-12-04) |
-| `guide_beat` | beat, how, t_play_s | the first-hour funnel (first10.gd beats) |
-| `activity_start` / `activity_end` | activity, job, how (done/quit/timeout/ended; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
+| `guide_beat` | beat, how, t_play_s | the first-hour funnel (seconds of play). `tk_declined` distinguishes `missed` rings, `expired` offers, the first `button` refusal and subsequent `quiet` refusals. `janusz` records `started` from a standing start, `routed` to a ring, `reached` when the ring starts the race, `failed` placement, `exit` or `expired` |
+| `still_playing` | first_move_ms, moving_s, pin, offer, minute (2, 5, 10: minutes of play this launch), t_play_s | who is still playing 2, 5 and 10 minutes after the title, without waiting for the next launch's `session_end` (from build 21) |
+| `activity_start` / `activity_end` | activity, job, how (jobs and rescues report `done`/`failed`/`quit`/`timeout` from build 22; other activities may say `ended`; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
+| `leg_end` | first_move_ms, moving_s, pin, offer, from (the activity tag the leg began after, `start` for a session's first, `resume` for a free leg that reopens after backgrounding from build 22), to (the activity that began), how (`started`; `left` for a leg of at least 10 s when the app went away), seconds, km (by car), fly_s (seconds in the heli), t_play_s (from 2026-12-10) | how long the drives between places take, and how many are flown |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
 | `chase_end` | how, t_play_s | police chases |
 | `call` | id, activity, choice, t_play_s | each answer to a ringing call: taken, declined, rang_out (`id` the questline it invites to) |
@@ -66,7 +74,22 @@ of git (CLAUDE.md: no keys in tracked files).
 | `save_problem` | kind | damaged or failed saves |
 | `stats_off` | | how many turn it off |
 
-Every event also carries `platform` (`ios`, `android`, or `mac_ios_app` for the iPhone app on a Mac, from the model code `iPhone99,x`), `device_model`, `device_name` (`mac_ios_app` on a Mac), `os_version`, `test_device`, `lang`, `quality_tier` (set again when the level drawn changes, from 2026-12-10), `controls`, `gpu` (a slug from the GPU's name, `mali_g52_mc2`, `adreno_610`; from 2026-12-04), `ram_gb` (the phone's memory, whole GiB) (put on every event by `before_send`, so the SDK's own Installed/Opened events carry them too; before 2026-11-21 they and `$device_model` were missing on those and on builds before 18 Nov) and the
+PlayStats adds `schema` (2), `launch` (one-based eligible process launch in the install's
+`play_stats_state.json`, shared across New Game reloads), `stretch` (0 before the first session,
+then one-based within the launch) and `foreground_ms` (milliseconds since control, zero before
+it, including reading paused screens and excluding time in the background). A recovered end
+uses the saved fields from the last checkpoint. Older checkpoints lack these fields. Opting
+in during play starts timing at opt-in and does not replay earlier milestones. The original `load_ms`, `title_ms`,
+`t_play_s` and play minutes keep their old clocks, including any flight after the title.
+
+On session, leg and retention rows, `first_move_ms` is the launch's first observed car movement
+in foreground milliseconds from control (−1 until seen). `moving_s` counts one-second car
+samples with 1 to under 80 metres of horizontal travel after control, for the stretch, leg or
+whole launch respectively. `pin` means a quest pin is set and `offer` means a call card or
+free-driving request is up at sampling time. Both are booleans. No control values or positions
+are sent.
+
+Every event also carries `platform` (`ios`, `android`, or `mac_ios_app` for the iPhone app on a Mac, from the model code `iPhone99,x`), `device_model`, `device_name` (`mac_ios_app` on a Mac), `os_version`, `test_device`, `lang`, `quality_tier` (set again when the level drawn changes, from 2026-12-10), `controls`, `gpu` (a slug from the GPU's name, `mali_g52_mc2`, `adreno_610`; from 2026-12-04), `ram_gb` (the phone's memory, whole GiB), `opening` (the launch's opening, set at the title's tap: `first_win` a fresh save that starts at the kebab stand, `guide` the old guide, `none` any later launch; from build 21) (put on every event by `before_send`, so the SDK's own Installed/Opened events carry them too; before 2026-11-21 they and `$device_model` were missing on those and on builds before 18 Nov) and the
 SDK's `$os`, `$os_version`, `$app_version`, `$session_id`. A string property must be a short slug
 (`[a-z0-9_.-]`, at most 32 characters) or it is dropped, so no free text can leave.
 

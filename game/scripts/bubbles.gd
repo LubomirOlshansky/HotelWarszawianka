@@ -2,8 +2,8 @@ extends Control
 ## Speech bubbles and name tags over things in the world, drawn in the HUD layer
 ## (full resolution, above the pixel-art view, so they need no 3D transparency).
 ##
-## Anyone can talk: pass a Node3D (the bubble follows it) or a Callable that returns
-## a world position. A line is Polish with an optional English subtitle; it types
+## Anyone can talk: pass a Node3D (the bubble follows it), a Callable that returns
+## a world position, or a fixed Vector3. A line is Polish with an optional English subtitle; it types
 ## itself out, stays a few seconds and fades. One bubble per speaker: a new line
 ## replaces the old one. Off-screen speakers are pinned to the screen edge with the
 ## tail pointing their way.
@@ -63,6 +63,7 @@ const INK := UiKit.INK
 const SUB := UiKit.SUB
 
 var _bubbles: Array[Dictionary] = []
+var _exposure_lines: Array[Array] = []
 var _tags: Array[Dictionary] = []
 var _panel: StyleBoxFlat
 var _tag_box: StyleBoxFlat
@@ -133,7 +134,7 @@ func _make_room() -> void:
 			if int(_bubbles[i].get("kind", Chatter.QUEST)) >= Chatter.REACTION:
 				drop = i
 				break
-		_bubbles.remove_at(drop)
+		_drop_bubble(drop)
 
 
 ## Ambient chatter (crowds, dog walkers, bus stops...) keeps quiet while the player drives
@@ -212,11 +213,11 @@ func _measure(b: Dictionary, width: float) -> Dictionary:
 func hush(anchor: Variant) -> void:
 	for i in range(_bubbles.size() - 1, -1, -1):
 		if _same(_bubbles[i]["anchor"], anchor):
-			_bubbles.remove_at(i)
+			_drop_bubble(i)
 	queue_redraw()
 
 
-## Anchors can be nodes or callables; == between the two kinds is an error.
+## Compare anchors of the same type so a fixed point can share the HUD with moving speakers.
 static func _same(a: Variant, b: Variant) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
@@ -231,15 +232,83 @@ func forget(speaker: String) -> void:
 		_next_line()
 	for i in range(_bubbles.size() - 1, -1, -1):
 		if str(_bubbles[i].get("speaker", "")) == speaker:
-			_bubbles.remove_at(i)
+			_drop_bubble(i)
 	queue_redraw()
 
 
 func clear() -> void:
+	while not _exposure_lines.is_empty():
+		_end_exposure_line(_exposure_lines.size() - 1)
 	_bubbles.clear()
 	_queue.clear()
 	_cur = {}
 	queue_redraw()
+
+
+## Bind to the particular accepted bubble before another line can replace it at this anchor.
+func exposure_line(anchor: Variant, clock: Callable) -> Dictionary:
+	for b in _bubbles:
+		if _same(b["anchor"], anchor):
+			var state := {"since": -1.0, "spans": [], "ended": false, "end": INF}
+			if not visibility_changed.is_connected(_exposure_visibility_changed):
+				visibility_changed.connect(_exposure_visibility_changed)
+			_exposure_lines.append([b, clock, state])
+			return state
+	return {}
+
+
+func _exposure_visibility_changed() -> void:
+	if not _exposure_lines.is_empty() and not is_visible_in_tree():
+		_observe_exposure_layout([], Rect2())
+
+
+## Headless has no draw pass. Run the same layout for the tracked bubbles.
+func exposure_layout() -> void:
+	if not _exposure_lines.is_empty():
+		layout()
+
+
+func _drop_bubble(i: int) -> void:
+	if not _exposure_lines.is_empty():
+		for k in range(_exposure_lines.size() - 1, -1, -1):
+			if is_same(_exposure_lines[k][0], _bubbles[i]):
+				_end_exposure_line(k)
+	_bubbles.remove_at(i)
+
+
+func _end_exposure_line(i: int) -> void:
+	var tracked := _exposure_lines[i]
+	var clock: Callable = tracked[1]
+	var state: Dictionary = tracked[2]
+	var now: float = clock.call()
+	_readable_line(state, now, false)
+	state["ended"] = true
+	state["end"] = now
+	_exposure_lines.remove_at(i)
+
+
+func _observe_exposure_layout(rows: Array, area: Rect2) -> void:
+	for tracked in _exposure_lines:
+		var b: Dictionary = tracked[0]
+		var clock: Callable = tracked[1]
+		var now: float = clock.call()
+		var readable := false
+		if is_visible_in_tree() and float(b["age"]) >= maxf(float(b["typing"]), 0.12) \
+				and float(b["age"]) <= float(b["life"]) - FADE:
+			for row: Array in rows:
+				if is_same(row[0], b) and area.encloses(row[2]):
+					readable = true
+					break
+		_readable_line(tracked[2], now, readable)
+
+
+static func _readable_line(state: Dictionary, now: float, readable: bool) -> void:
+	var since: float = state["since"]
+	if readable and since < 0.0:
+		state["since"] = now
+	elif not readable and since >= 0.0:
+		state["spans"].append(Vector2(since, now))
+		state["since"] = -1.0
 
 
 ## How many bubbles are up.
@@ -287,7 +356,7 @@ func _frame(dt: float) -> void:
 		# A chase began (messages.gd): the city's chatter already up goes, one voice stays.
 		for i in range(_bubbles.size() - 1, -1, -1):
 			if int(_bubbles[i].get("kind", Chatter.QUEST)) >= Chatter.REACTION or _bubbles.size() > chatter.max_on_screen():
-				_bubbles.remove_at(i)
+				_drop_bubble(i)
 	for i in range(_bubbles.size() - 1, -1, -1):
 		var b := _bubbles[i]
 		if b.get("waiting", false):
@@ -296,11 +365,15 @@ func _frame(dt: float) -> void:
 			b["age"] = float(b["age"]) + dt
 		if b["age"] >= b["life"] or float(b.get("waited", 0.0)) > MAX_WAIT \
 				or (b["anchor"] is Object and not is_instance_valid(b["anchor"])):
-			_bubbles.remove_at(i)
+			_drop_bubble(i)
 	queue_redraw()
 
 
+## Resolve the tail's world position. Fixed points already include the speaker's height.
 func _where(anchor: Variant, height: float) -> Vector3:
+	if anchor is Vector3:
+		var point: Vector3 = anchor
+		return point if point.is_finite() else Vector3.INF
 	if anchor is Callable:
 		return (anchor as Callable).call()
 	if anchor is Node3D and is_instance_valid(anchor):
@@ -351,6 +424,8 @@ func layout() -> Array:
 	rects.clear()
 	overlaps = 0
 	if not project.is_valid():
+		if not _exposure_lines.is_empty():
+			_observe_exposure_layout(out, Rect2())
 		return out
 	var area := _area()
 	var placed := _hud_rects()
@@ -392,6 +467,8 @@ func layout() -> Array:
 		placed.append(rect)
 		rects.append(rect)
 		out.append([b, at, rect, m])
+	if not _exposure_lines.is_empty():
+		_observe_exposure_layout(out, area)
 	return out
 
 

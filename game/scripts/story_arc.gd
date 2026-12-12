@@ -1,10 +1,12 @@
 extends RefCounted
 ## The story, "Doba w Warszawie · 24 hours in Warsaw" (F 2026-11-26: "make the story from those 5
 ## quests ... separate from the garage and the bar, the side jobs to grind, the racing with rivals;
-## First steps just bonuses"). The design: docs/design/story-structure.md. Six chapters, one game
-## day, one vehicle each, in data/story_arc.json's order: Tajny klient (Kebabulo, noon), Padel na
-## Desce (Kuba), Stanęło TESŁO (Bartek, dusk), Nocny spot (Darek, night), Smoła (Mati, late night;
-## F 2026-11-27: "a strong quest"), Wiślana Szprotka
+## First steps just bonuses"). The design: docs/design/story-structure.md. Seven chapters, one game
+## day, one vehicle each, in data/story_arc.json's order: Tajny klient (Kebabulo, noon), Stanęło
+## TESŁO (Bartek, 14:00; before padel since F 2026-12-10: "Kebabulo, then the heli landing close to
+## padel, then padel"), Padel na Desce (Kuba, 16:00), Wyścig krzeseł (Aga z IT, 18:00; F
+## 2026-12-10: "put the chairs mini game to the story"), Smoła (Mati, 22:00; F 2026-11-27: "a strong
+## quest"; before the night meet since F 2026-12-10), Nocny spot (Darek, 23:30), Wiślana Szprotka
 ## (Szymek, dawn).
 ##
 ## Gates are calls, never doors: every chapter can be played at any time from QUESTS or its spot,
@@ -27,9 +29,10 @@ const GOLD_KEY := "qgold_"
 const SEEN_KEY := "qseen_"
 ## `qnap_<id>`: the chapter's friend has written their line on the napkin (once, at the first finish).
 const NAPKIN_KEY := "qnap_"
-## tajny_klient.gd STAGE_KEY and its Saved.DONE (not preloaded: that script is a node with a map).
+## The opening's id and saved stage and win facts (tajny_klient.gd).
 const TAJNY_KEY := "tajny"
 const TAJNY_DONE := 3
+const TAJNY_WON := "tajny_won"
 ## tajny_klient.gd OWED_KEY and NO_KEY: the save owes the opening, or Kebabulo already rang. Either
 ## means the save saw it, so money or a job earned since never counts chapter 1 as done (Astra #2).
 const TAJNY_OWED := "tajny_owed"
@@ -96,9 +99,12 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 ## Astra #10: a save older than the `qdone_` marks (2026-11-25) gets them from its job counts: a
 ## chapter whose `old_job` (story_arc.json) was paid is marked done in `intro`, so STORY and the
 ## call gate (main.gd `story_closed`, quest_book.gd `is_done`) read the same mark and no friend
-## phones about a chapter STORY shows done. wallet.gd `load_save` runs it; true when it marked one.
+## phones about a chapter STORY shows done. The opening gets gold only with a settled stage and
+## a recorded race win. wallet.gd `load_save` runs this; true when it wrote a mark.
 static func settle_old(intro: Dictionary, jobs: Dictionary) -> bool:
 	var marked := false
+	if int(intro.get(TAJNY_KEY, 0)) == TAJNY_DONE and int(intro.get(TAJNY_WON, 0)) == 1:
+		marked = mark_gold(TAJNY_KEY, intro)
 	for c: Dictionary in chapters():
 		var old := str(c.get("old_job", ""))
 		var id := str(c["id"])
@@ -113,6 +119,14 @@ static func is_gold(id: String, intro: Dictionary) -> bool:
 	return intro.has(GOLD_KEY + id)
 
 
+## Record a chapter's win. True when this added the gold mark.
+static func mark_gold(id: String, intro: Dictionary) -> bool:
+	if is_gold(id, intro):
+		return false
+	intro[GOLD_KEY + id] = 1
+	return true
+
+
 ## How many chapters are done.
 static func done_count(intro: Dictionary, jobs: Dictionary) -> int:
 	var n := 0
@@ -122,7 +136,7 @@ static func done_count(intro: Dictionary, jobs: Dictionary) -> int:
 	return n
 
 
-## The first chapter in order not done yet ("" when all six are).
+## The first chapter in order not done yet ("" when all are done).
 static func next_id(intro: Dictionary, jobs: Dictionary) -> String:
 	for id in ids():
 		if not is_done(id, intro, jobs):

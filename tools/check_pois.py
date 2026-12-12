@@ -24,6 +24,9 @@ and counts, by class:
                     ZONE_SPACING, not exactly one egg zone with one standing scooter, an odd share
                     off 1 in 15 or a roof share off 1 in 40, a subway entrance without a yaw, a corner
                     shop without its door
+  Q7 commerce       the commerce layer (living-city phase 2): ids, doors, types, chain ids against
+                    game/data/chains.json, lockers clear (Q1-Q4 like a scooter, their back may touch
+                    a wall), with a yaw and a kerb stop on the carriageway within reach
 
 Prints each class's count (up to 5 places with a ready --at=), the counts per kind and pose,
 a `check_pois counts:` line, `check_pois: OK` and exits 0 when all are 0; exit 1 otherwise. --points=FILE checks a list of
@@ -46,7 +49,8 @@ CLASS = {
     "crossing": "Q3", "kerb ramp": "Q3",
 }
 NAMES = {"Q1": "off the map", "Q2": "on the carriageway", "Q3": "on a crossing or kerb ramp",
-         "Q4": "in or against something solid", "Q5": "not on its spot", "Q6": "rules"}
+         "Q4": "in or against something solid", "Q5": "not on its spot", "Q6": "rules",
+         "Q7": "commerce"}
 
 
 class Report:
@@ -184,6 +188,8 @@ def main(argv):
         if p["k"] == "convenience" and not p.get("door"):
             rep.add("Q6", p["x"], p["z"], "corner shop without a door")
 
+    commerce(pois, shape, solids, rep)
+
     kinds = {}
     for p in pois:
         kinds[p["k"]] = kinds.get(p["k"], 0) + 1
@@ -203,6 +209,50 @@ def main(argv):
           + f" · scooters {len(scooters)}, zones {len(zones)}")
     print("check_pois: " + ("OK" if bad == 0 else f"{bad} problems"))
     return 0 if bad == 0 else 1
+
+
+def commerce(pois, shape, solids, rep):
+    """Q7, the commerce layer (bake_street_pois.COMMERCE_KINDS): each has a unique OSM id
+    ("n"/"w"/"r" + digits), a door, a type its kind allows, a chain id the catalogue (with its
+    kinds) knows; a locker stands clear (its back may touch a wall, never inside a building),
+    has a yaw, and its kerb stop, when it has one, is on the carriageway within reach."""
+    with open(bsp.CHAINS, encoding="utf-8") as f:
+        chains = json.load(f)["chains"]
+    types = {"shop": {"supermarket", "variety", "chemist", "bakery", "pharmacy"},
+             "food": {"fast_food", "cafe", "restaurant", "ice_cream"}, "money": {"bank", "atm", "exchange"}}
+    ids = set()
+    for p in pois:
+        k = p["k"]
+        if k == "convenience" and p.get("c") and k not in chains.get(p["c"], {}).get("kinds", []):
+            rep.add("Q7", p["x"], p["z"], f"convenience with an unknown chain {p['c']}")
+        if k not in bsp.COMMERCE_KINDS:
+            continue
+        x, z = p["x"], p["z"]
+        pid = str(p.get("id", ""))
+        if not (len(pid) > 1 and pid[0] in "nwr" and pid[1:].isdigit()) or pid in ids:
+            rep.add("Q7", x, z, f"{k} with a missing or repeated id {pid}")
+        ids.add(pid)
+        if not shape.contains(x, z):
+            rep.add("Q1", x, z, k)
+        if not p.get("door"):
+            rep.add("Q7", x, z, f"{k} without a door")
+        if k in types and p.get("t") not in types[k]:
+            rep.add("Q7", x, z, f"{k} with an odd type {p.get('t')}")
+        c = p.get("c")
+        if c and k not in chains.get(c, {}).get("kinds", []):
+            rep.add("Q7", x, z, f"{k} with an unknown chain {c}")
+        if k == "locker":
+            if "yaw" not in p:
+                rep.add("Q7", x, z, "locker without a yaw")
+            elif not bsp.locker_clear(solids, x, z, math.sin(p["yaw"]), math.cos(p["yaw"])):
+                why = solids.blocked(x, z, bsp.LOCKER_R, skip=("building",)) or solids.polys.inside(x, z) or "something solid"
+                rep.add(CLASS.get(why, "Q4"), x, z, "locker: " + why)
+            st = p.get("stop")
+            if st:
+                hit = solids.segs.near(st[0], st[1], 0.0)
+                on_road = (hit and hit[0] == "carriageway") or solids.polys.inside(st[0], st[1]) == "carriageway"
+                if not on_road or math.hypot(st[0] - x, st[1] - z) > bsp.LOCKER_STOP_REACH:
+                    rep.add("Q7", x, z, "locker stop off the carriageway or out of reach")
 
 
 def _by_what(items):

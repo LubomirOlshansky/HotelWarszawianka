@@ -10,7 +10,7 @@ extends RefCounted
 ## | reverse | "Hold BRAKE to reverse" round the brake | trying to drive in one spot for STALL_HINT s (car.gd `stalled`), before the tow offer at Car.STALL_TIME | the car moves |
 ## | minimap | "Tap the map: all of Warsaw" round the minimap | free driving after the first pay or MINIMAP_DRIVE_S s of it, the full map never opened; twice at most | the map opens |
 ## | heli | "Roof? Take the helicopter" round HELI | a rescue only the helicopter reaches, by car | the take-off |
-## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 3 (Bartek's TESŁO) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
+## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
 ##
@@ -39,14 +39,16 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "car"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
 const STOP_FAST := 4.5
 ## Trying to drive in one spot this long (s): "hold BRAKE to reverse" (the tow offer comes at 8).
 const STALL_HINT := 3.0
-## A roof rescue's person this near (m, flat) while flying: "land by the person".
+## A roof rescue's person this near (m, flat) while flying: "hover low over them" with the ▲ ▼ pad lit
+## (build 20 plan, Astra B-10: it said "land" and lit CAR, which a roof refuses; missions.gd takes a
+## hover within 4 m).
 const LAND_NEAR := 120.0
 ## At least this long (s) between two hints that are not urgent (the minimap's).
 const GAP := 20.0
@@ -161,7 +163,7 @@ func decide(f: Dictionary) -> String:
 	return ""
 
 
-## Story chapter 3 is the first one the helicopter must fly, and the HELI chip was hidden through
+## Story chapter 2 (TESŁO) is the first one the helicopter must fly, and the HELI chip was hidden through
 ## chapter 1 (fix-plan critique items 14 and 41): its chip is pointed at while Bartek's run waits
 ## for the helicopter on the ground (`tow_call`), or, in free driving, while his chapter is the
 ## story's next (`tesla_next`) and the player has never flown.

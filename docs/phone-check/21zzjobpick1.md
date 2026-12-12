@@ -1,0 +1,2 @@
+part: 5
+| 21zzjobpick1 | On the A56 and the iPhone 11, a fresh launch with the console log on: read the "jobs: well-built roads from N sites in X ms" line, then take 5 kebab orders and 5 ŁUBER rides and watch the frame when each order card appears | write the build ms (it runs behind the loading bar, Mac ~70-110 ms) and the measured pick hitch when an order card appears (the pick with the visited map and notebook, #1504: Mac ~13 ms, the audit expects ~50 ms on the A56) for each phone; no visible stall when an order comes | #1497 #1504 |

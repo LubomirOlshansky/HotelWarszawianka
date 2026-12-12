@@ -36,3 +36,4 @@ F reviews the reel or the phone check 20zzwetpools1, or the rain gets a strength
 
 ## History
 - 2026-12-08: written (F picked "softer in the rain", then look D of four cloud renders).
+- 2026-12-10: the ground's lamp pools (and the under-deck lamps') are smooth on every night, dry too (F: "smooth always"); dry pools use a fuller curve (sqrt), wet keeps the reel's. Guard: check_deck_surface.

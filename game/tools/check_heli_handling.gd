@@ -21,8 +21,10 @@ const Heli := preload("res://scripts/heli.gd")
 const DT := 1.0 / 60.0
 const MIN_SHARE := 0.35
 const FollowCamera := preload("res://scripts/follow_camera.gd")
-const STOP_LIMIT := 14.0
-const LOADED_STOP := 18.0
+## The stop from full speed, as seconds of that speed (14 m and 18 m at the old 35 m/s top; build 20
+## made the top 50 m/s, so the limit is the time it takes, not a fixed distance).
+const STOP_LIMIT := 0.4
+const LOADED_STOP := 0.69
 const EASE_LIMIT := 1.2
 const TURN_LIMIT := 1.8
 const BACK_LIMIT := 10.0
@@ -145,7 +147,7 @@ func _stop(sling: float) -> void:
 		h._physics_process(DT)
 		t += DT
 	var d := h.global_position.x - x0
-	var limit := STOP_LIMIT if sling == 0.0 else LOADED_STOP
+	var limit := (STOP_LIMIT if sling == 0.0 else LOADED_STOP) * Heli.MAX_SPEED * (1.0 - Heli.LOAD_SLOW * sling)
 	print("check_heli_handling: stop from full speed (sling %.0f): %.1f m, %.2f s" % [sling, d, t])
 	if d > limit:
 		bad.append("stop from full speed (sling %.0f) took %.1f m (limit %.1f)" % [sling, d, limit])
@@ -268,6 +270,27 @@ func _camera() -> void:
 	print("check_heli_handling: camera: held %.1f deg, 4 s after the release %.1f deg (heading 90)" % [held, yaw])
 	if absf(90.0 - yaw) > 5.0:
 		bad.append("the camera was %.0f degrees off the heading 4 s after the release" % absf(90.0 - yaw))
+	# Build 20 (B20-14): held ahead (the stick in the screen's top half) the camera comes round as the
+	# helicopter turns; held sideways it still waits (ADR-0026's spiral); a thumb resting in the dead
+	# zone is no hold.
+	yaw = 0.0
+	t = 0.0
+	while t < 4.0:
+		yaw = cam.heli_yaw(yaw, 45.0, true, 0.0, DT, FollowCamera.aims_ahead(Vector2(0.7, -0.7)))
+		t += DT
+	print("check_heli_handling: camera: held ahead 4 s, %.1f deg (heading 45)" % yaw)
+	if absf(45.0 - yaw) > 5.0:
+		bad.append("held ahead, the camera was %.0f degrees off a 45 degree turn after 4 s" % absf(45.0 - yaw))
+	yaw = 0.0
+	for i in 180:
+		yaw = cam.heli_yaw(yaw, 90.0, true, 0.0, DT, FollowCamera.aims_ahead(Vector2(1.0, 0.0)))
+	if absf(yaw) > 0.5:
+		bad.append("held sideways, the camera turned %.0f degrees" % yaw)
+	if FollowCamera.aims_ahead(Vector2.ZERO) or FollowCamera.aims_ahead(Vector2(0.0, 1.0)):
+		bad.append("no aim, or one down the screen, counts as flying ahead")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	if not main_src.contains("_heli_held = aim != Vector2.ZERO"):
+		bad.append("main.gd's held is not the aim that steers (a resting thumb holds the camera)")
 
 
 ## 9: auto_lift off: the tower stops it at its height, as check_landmarks.gd needs.

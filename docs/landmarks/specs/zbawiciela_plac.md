@@ -12,6 +12,10 @@ and separate closeups of the street returns.
 
 The frontage refit measures 9786 triangles.
 
+Corner house refit (2026-12-11, F's pin on the fronts study: "modelled below, nothing above"):
+planned 12000 before the build, 2000 for the northwest corner house's dressed upper floors and
+for windows on the blank yard and end walls of the two western backings; measured 11598.
+
 ## Identity
 
 Cream Tuscan shafts support a deep stone entablature with an open stone balustrade above.
@@ -39,7 +43,7 @@ them, with freestanding supports on the pavement side.
 | Southwest sweep, −458,1589 | 7.6 m roof, 42 × 37 m | Broad bend and arched returns at Nowowiejska and the church end | match, keep the low terrace |
 | Northeast sweep, −367,1546 | 7.6 m roof, 23 × 7 m | Short bend and an arched return along Wyzwolenia | fixed, finish the return east of the mapped strip |
 | Southeast sweep | No low roof part | Long recessed arcade and projecting stone terrace along the west front of no. 2 | fixed, add the projecting terrace and columns against the existing block |
-| Northwest backing corner | Gap between the western MDM wing and Kamienica Domańskich | Four upper window rows and a compact flat roof behind the terrace | fixed, add the missing corner mass at the arcade |
+| Northwest backing corner | Gap between the western MDM wing and Kamienica Domańskich; the 7.6 m roof part only (no LoD2) | `refs/zbp_nw/3dtiles/zbp_nw_top.png` 2026-12-11: a near-square block about 19 x 17 m with a green-grey flat roof, four floors and an attic over the terrace, its yard line just short of Domańskich's south corner | fixed 2026-12-11: full block to `ZBP_HOUSE_YARD`, 23.2 m (five rows over the 7.6 m terrace; the old 9.3 m deep strip left a blank tower) |
 | Southwest backing curve | Roof-only strip meets the mapped west wing | Four upper rows across the sweep and a dark red flat roof | fixed, fill the gap behind the arcade up to the existing MDM west wing |
 | Northeast backing curve and Wyzwolenia end | Roof-only strip beyond the taller adjoining house | Three upper window rows and a stepped gray deck between that house and the Wyzwolenia wing | fixed, add the shallow missing block with the Plan C frontage |
 | MDM west wing | Existing `mdm` block at −517.8,1568.4 | Street wing feeds into the southwest curve | match, southern facade schedule in `mdm` |
@@ -59,6 +63,8 @@ them, with freestanding supports on the pavement side.
 | Side | Faces | View | Photo | Hero | Shows |
 | --- | --- | --- | --- | --- | --- |
 | Northwest corner | Nowowiejska and the western mouth of the square | 45 | refs/zbp_w/street/map_544987987583612.jpg | yes | Four close round-headed street bays, square end pier, pale balustrade |
+| Northwest corner house, upper floors | The square and the Marszałkowska return | 0 | refs/domanskich/streetview/PH3YyA-wKAl8Y9nY6XxT9Q_h000.jpg | yes | Over the terrace: one window per arcade bay, cornice hoods on the two lower rows, plain surrounds above, a main cornice and an attic row, corner pilaster strips |
+| Northwest corner house, yard and ends | Domańskich's courtyard and the gateway gap to Nowowiejska | 270 | refs/domanskich/streetview/R4f1kG2T771bSUE0FgbFHA_h280.jpg | no | Plain rendered walls with sparse punched windows over the gap to Domańskich |
 | Southwest curve | Roundabout and church crossing | 135 | refs/zbp_sw/street/map_128563493438137.jpg | yes | About ten Tuscan bays along the sweep, a tall arch at the end, recessed shops |
 | Southwest return | Nowowiejska | 135 | refs/zbp_w/street/map_205195872033614.jpg | yes | Five close arched openings rhythmically spaced along the tram street |
 | Northeast curve | Roundabout | 315 | refs/zbp_ne/street/map_2739889562807925.jpg | yes | Short run of flat Tuscan bays, flowerpots, pilastered upstairs wall and pale rails |
@@ -136,6 +142,8 @@ course beyond the arcades, with fewer lit windows in the rooms above.
 | supports | `kit_column(Order.TUSCAN)` and round-headed return spandrels | About 6 m tall, radius 0.50 m | Along square and street sides | `PAL_WHITE_STONE` | Free columns and arched ends |
 | balusters | Coping, sill and pierced stone profile | 0.86 m tall | Street edge of terraces | `PAL_PALE_CONCRETE`, `M_STONE` | Open stone balustrade |
 | backing | Swept masonry and `kit_casements` | Three or four upper rows | Behind the roof-only map parts | `PAL_CREAM_STONE` | Connected apartment frontages |
+| corner house | Block to `ZBP_HOUSE_YARD`, `kit_tenement_window` (HOOD, NONE), `kit_cornice_ring`, attic `kit_casements`, `kit_lesenes` | 19 x 17 m, 23.2 m | Northwest arcade (`_zbp_corner_house`) | `PAL_CREAM_STONE`, `MDM_TRIM` | One window per arcade bay over the terrace |
+| yard walls | Plain `kit_casements` (mullion) from the ground up, every ~3.6 m | Every floor | Yard and end walls of the two western backings (`_zbp_yard_faces`) | `MDM_FRAME`, `MDM_GLASS` | No blank wall seen from the roundabout or the next streets |
 | ceiling | Lit soffit with suspended pendants | 0.35–0.55 m pendants | Above pedestrian bays | `M_STONE_LIT`, `M_LAMP` | Warm interior ceiling |
 | glazing | Recessed frames, shop glass and transoms | Ground floor and first-floor bar bays | Arcade back wall | `M_STONE`, `M_PAVILION` | Shops and Plan C |
 | neon | Existing storefront tube lettering | One cyan sign | Northeast square-facing frontage | Storefront neon | Plan C entrance |

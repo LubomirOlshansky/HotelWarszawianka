@@ -190,6 +190,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"NA DACHU", "KORONA PLAZA", "KORONA", "PLAZA", "HOLIDEJ INN", "ORAKEL", "STANDARD CZARTER", "HUB",
 		# The University Library's pizzeria under the lookout (F, 2026-11-20): a parody of its name.
 		"BOSKAJOLA",
+		# The ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4): a parody of the mermaid's name.
+		"SYRENKA",
 		# Pasaż Wiecha's cafés and shops (F, 2026-11-22: OSM and the photos), parodies: the loft
 		# restaurant, the vegan bar, the bubble tea, the grill, the jars, the pierogi, the sushi, the
 		# Czech pub, Scena Relax's café and pizzeria, the café on Zgoda.
@@ -200,7 +202,13 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
 		"RADIO",
 		# Wiejska 12A: one glass panel for each letter of the publisher parody.
-		"C", "Y", "J", "i", "K"]
+		"C", "Y", "J", "i", "K", "RZECZNA",
+		# Hotel Saski (Plac Bankowy 1): parody of the ground-floor Italian restaurant.
+		"OTTO PIZZIERI",
+		# Bielańska 1 modernist bar pavilion: parody sign on its corner roof pylon.
+		"RESORTO",
+		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
+		"PALETY", "PADEL", "KORTY DO PADLA"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.

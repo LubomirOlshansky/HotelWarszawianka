@@ -22,6 +22,9 @@ extends SceneTree
 ## Prints "check_city_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_city_life.gd [-- --verbose]
 
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -70,6 +73,8 @@ func _run() -> void:
 	_check_scooter_zones()
 	_check_pay()
 	_check_zajac()
+	_check_action_exposure()
+	_check_distinctive_lines()
 	_check_fat_thursday()
 	_check_meshes()
 	_check_armchair_rules()
@@ -353,6 +358,89 @@ func _check_zajac() -> void:
 
 
 # 6. -------------------------------------------------------------------------------------------
+
+func _check_action_exposure() -> void:
+	var life := CityLife.new()
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var rider := CityLife.Mover.new()
+	rider.vis = true
+	rider.p2 = Vector2(CityLife.ENC_NEAR.x + 1.0, 0.0)
+	life._scoots.append(rider)
+	var visible := func(_p: Vector3) -> bool: return true
+	for interrupted: bool in [true, false]:
+		life._encounter(Vector2.ZERO, Vector2.ZERO)
+		var family := "scooter_phone" if rider.shape == CityLife.SC_PHONE else "scooter_wipeout"
+		var key := "city_life/%s/%s" % [family, rider.stop_exposure]
+		exposure.advance(0.2, 25.0)
+		exposure.sample(visible)
+		life._step_scoot_stop(rider, 0.1 if interrupted else rider.stun, interrupted)
+		_expect(rider.stun == 0.0 and rider.stop_exposure.is_empty(), "a scooter stop kept eligibility after its pose ended")
+		for i in 4:
+			exposure.advance(0.2, 25.0)
+			exposure.sample(visible)
+		var event: Dictionary = exposure.summary()["instances"].get(key, {})
+		var times: Dictionary = event.get("times", {})
+		_expect(times.has("cleared") and not times.has("exposed"), "a short scooter stop kept counting after it ended")
+	var people := Pedestrians.new()
+	people._alive = PackedByteArray([1])
+	people._dive = PackedFloat32Array([Pedestrians.DIVE_ALL])
+	people._pos = PackedVector3Array([Vector3.LEFT])
+	people._report_dive(0)
+	var in_view := func(p: Vector3) -> bool: return p.x > 0.0
+	exposure.advance(0.2, 25.0)
+	exposure.sample(in_view)
+	_expect(exposure.summary()["exposed"] == 0, "the walker was counted at an offscreen dive origin")
+	people._pos[0] = Vector3.RIGHT
+	for i in 5:
+		exposure.advance(0.2, 25.0)
+		exposure.sample(in_view)
+	_expect(exposure.summary()["exposed"] == 1, "the dive anchor did not move with the actual walker")
+	Exposure.active = null
+	people.free()
+	life.free()
+
+
+func _check_distinctive_lines() -> void:
+	var exposure := Exposure.new()
+	Exposure.active = exposure
+	var life := CityLife.new()
+	var bubbles := Bubbles.new()
+	var dialogue := Dialogue.new()
+	root.add_child(bubbles)
+	bubbles.set_process(false)
+	dialogue.bubbles = bubbles
+	dialogue.lines = {
+		"runners": [["Go!", "Go!", {"only": "zajac"}]],
+		"dog_walkers": [["Photo!", "Photo!", {"only": "influencer"}]],
+	}
+	life.dialogue = dialogue
+	life._kolka = {"len": 1000.0, "pts": PackedVector2Array([Vector2.ZERO, Vector2(1000.0, 0.0)]),
+			"cum": PackedFloat32Array([0.0, 1000.0]), "h": PackedFloat32Array([0.0, 0.0]), "date": 20261211}
+	life._kolka_started = 0.0
+	life.t = 10.0
+	life._zajac_m = 599.0
+	var car_at := Vector3(life._kolka_lead(1000.0), 0.0, 10.0)
+	life._zajac_last = car_at - Vector3.RIGHT * 1.5
+	life._zajac_tick(car_at, 12.0, false, 0.5)
+	bubbles.clear()
+	bubbles.chatter.clock += 100.0
+	life._infl = {"at": Vector2.ZERO, "line_t": 0.0}
+	life._infl_tick(Vector2.ZERO, 0.0, false, 0.5)
+	var events: Dictionary = exposure.summary()["instances"]
+	var cheers := {}
+	for event: Dictionary in events.values():
+		for cue: Dictionary in event["cues"]:
+			cheers[cue["kind"]] = event["provoked"]
+	_expect(life.zajac_cheers == 1 and events.size() == 2
+			and cheers.get("zajac", false) and cheers.get("influencer") == false,
+			"accepted Zając and influencer lines need separate street encounters")
+	bubbles.clear()
+	Exposure.active = null
+	dialogue.free()
+	bubbles.free()
+	life.free()
+
 
 func _check_fat_thursday() -> void:
 	# Easter 2026-04-05, 2027-03-28, 2028-04-16: Fat Thursday 52 days before.
@@ -649,6 +737,15 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	_expect(CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 0.0), Vector2.LEFT, 9.0), "the path beside is direction-blind")
 	_expect(not CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 0.0), Vector2.DOWN, 9.0), "a crossing road counted as beside")
 	_expect(not CityLife.cycle_path_near(idx["cyc"], idx["cyc_grid"], Vector2(50.0, 30.0), Vector2.RIGHT, 9.0), "a path 25 m off counted as beside")
+	# F, 2026-12-10: the boulevards' wide promenade (foot, >= BLVD_SHARED_W) is in both sets, so riders use it;
+	# a narrow footway stays walkers' only.
+	# Only on the boulevards (a spot of Crowds.BULWARY): a wide footway elsewhere stays walkers' only (audit, #1503).
+	var spot: Vector2 = Crowds.BULWARY["chill_bulwary_1"][0]
+	var shared := CityLife.build_index([{"k": "foot", "dk": -1, "w": 5.0, "p": [spot.x - 40.0, spot.y, spot.x + 40.0, spot.y]},
+			{"k": "foot", "dk": -1, "w": 2.2, "p": [spot.x - 40.0, spot.y + 20.0, spot.x + 40.0, spot.y + 20.0]},
+			{"k": "foot", "dk": -1, "w": 5.0, "p": [0.0, 0.0, 80.0, 0.0]}], [], Vector2.INF, Vector2.INF)
+	_expect((shared["cyc"] as Array).size() == 1, "the riders' set is not exactly the wide boulevard promenade (a narrow or off-boulevard footway in it?)")
+	_expect((shared["foot"] as Array).size() == 3, "the shared promenade dropped out of the walkers' set")
 	if not kolka.is_empty():
 		_check_kolka_clock(life)
 	_summary["city"] = "%d walkers at Plac Zbawiciela 07:30, Kolka %.0f m, dock %d bikes, %.0f µs per game second" % [
@@ -856,6 +953,19 @@ func _check_boulevard_rules() -> void:
 			var su := d.dot(CityLife.SKATE_A)
 			_expect(su > 7.0 and su < 45.0 and absf(d.dot(Vector2(-CityLife.SKATE_A.y, CityLife.SKATE_A.x))) < 10.0 or su >= 1.5 and su < 45.0 and absf(float(f[4])) < 1.0, "a skater off the plaza at t %.1f" % (st * 0.5))
 			_expect(float(f[4]) >= 0.0 and float(f[4]) < 0.8 and int(f[2]) == CityLife.SKATER, "a skater's lift %.2f or shape" % float(f[4]))
+	# The Christmas rink's skaters (old_town_xmas.gd rynek_swieta): all on the ice ring round the
+	# Syrenka (6..14.2 m from the fountain), never out of RINK_HOURS, the bladers' shape, standing on
+	# the ice's height; and room for them in the one MultiMesh beside the boulevard riders and the
+	# Kościuszkowców skaters (they are appended last, so a short cap would drop them first).
+	var flat := func(_q: Vector2) -> float: return 0.0
+	_expect(CityLife.rink_figures(300.0, 15.0, 0.14, flat).size() == CityLife.RINK_SKATERS.size(), "rink skaters by day")
+	_expect(CityLife.rink_figures(300.0, 5.0, 0.14, flat).is_empty(), "rink skaters out of RINK_HOURS")
+	for st in 160:
+		for f: Array in CityLife.rink_figures(st * 0.75, 18.0, 0.14, flat):
+			var rd := ((f[0] as Vector2) - CityLife.RINK_C).length()
+			_expect(rd >= 6.0 - 0.01 and rd <= 14.2 + 0.01, "a rink skater off the ice (%.2f m) at t %.1f" % [rd, st * 0.75])
+			_expect(int(f[2]) == CityLife.BLADER and absf(float(f[4]) - 0.14) < 0.001, "a rink skater's shape or lift")
+	_expect(riders.size() + skaters.size() + CityLife.RINK_SKATERS.size() <= CityLife.SCOOT_CAP, "riders, skaters and rink skaters overflow the scooters' MultiMesh")
 	# The words.
 	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	var lines: Array = words.get("policja_bulwar", [])

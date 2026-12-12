@@ -16,6 +16,11 @@ extends Node
 ## who drove Kebabulo (radio_host lines `mlask`). main.gd's: () -> bool, chapter 1 done. Unset: never.
 var story_heard: Callable
 const MLASK_CHANCE := 0.25
+## One offer slot PR 6 (F 2026-12-10, "how to tell players about Mirek's garage"): the host
+## sometimes reads Mirek's ad (radio_host lines `garage`) while an upgrade is affordable there.
+## garage.gd's setup sets it: () -> bool. Unset: never.
+var garage_ad: Callable
+const GARAGE_AD_CHANCE := 0.2
 ## Wawa-life step 1 (docs/design/wawa-life.md section 5): what is on in the city now. In a KEBAB FM
 ## or MORDOR FM slot the host names one fact of city_now.gd `facts`, with CITY_CHANCE, from
 ## data/dialogue.json `radio_city` (the line made for its tag, `{what}` filled), not one of the last
@@ -166,6 +171,11 @@ func say_reaction(anchor: Variant, speaker: String, group: String, tag := "", se
 	return say(anchor, speaker, group, tag, seconds, accent, height, prefer, Chatter.REACTION, key)
 
 
+## The check attaches only to a floating line the bubble owner actually accepted.
+func exposure_line(anchor: Variant, clock: Callable) -> Dictionary:
+	return bubbles.exposure_line(anchor, clock) if bubbles != null else {}
+
+
 # --- drivers' shouts ------------------------------------------------------------------
 
 ## The player's car hit an AI car (traffic.bumped_driver).
@@ -263,6 +273,8 @@ func _speak(group: String) -> void:
 	_ident = false
 	if l.is_empty() and group == "radio_host" and story_heard.is_valid() and _rng.randf() < MLASK_CHANCE and bool(story_heard.call()):
 		l = line(group, "mlask", true)
+	if l.is_empty() and group == "radio_host" and _on_kebab_fm() and garage_ad.is_valid() and _rng.randf() < GARAGE_AD_CHANCE and bool(garage_ad.call()):
+		l = line(group, "garage", true)
 	if l.is_empty() and group == "radio_host" and (city_now.is_valid() or city_clock.is_valid()) and _rng.randf() < CITY_CHANCE:
 		l = city_line(city_facts(), _rng.randf())
 		city = not l.is_empty()
@@ -270,6 +282,12 @@ func _speak(group: String) -> void:
 		l = line(group)
 	if not l.is_empty():
 		radio.announce(l[0], l[1], city)
+
+
+## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read
+## the same radio_host lines (Codex review of the one offer PR 6).
+func _on_kebab_fm() -> bool:
+	return radio != null and radio.has_method("station_index") and int(radio.station) == int(radio.station_index("nocna_fm"))
 
 
 ## Wawa-life step 1: what is on in the city now (city_now.gd), from the game clock and the two nodes.

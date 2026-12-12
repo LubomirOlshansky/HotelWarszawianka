@@ -118,6 +118,11 @@ const DESKI_FLY_KMH := 40.0
 const DESKI_AGAIN := Vector2(60.0, 90.0)
 ## No call within this many metres of the gate.
 const DESKI_NEAR := 250.0
+## PALETY PADEL, the covered courts on the Błonia by the stadium (landmarks/praga.gd `padel_blonia`,
+## F 2026-12-11): a walk-in ring by the clubhouse, no call. Met there, a friend short of a fourth
+## takes the player straight onto a court: the same arcade match, on its indoor look.
+const PALETY_GATE := Vector2(1656.0, -883.0)
+const PALETY_HOURS := Vector2(7.0, 24.0)
 const DESKI_CALLERS := ["Kuba", "Zuzia", "Bartek", "Iga", "Olek", "Magda"]
 const DESKI_INJURED := ["Marta", "Ola", "Michał od Excela", "Prezes z Mokotowa"]
 ## The DESKA call's opening (as Szymek's boat race and Mati's rave): the phone rings first, with
@@ -446,6 +451,42 @@ func hold_padel(on: bool) -> void:
 
 ## Kuba's chapter is still ahead on this save (not done, silver or gold): its call is Kuba's. After
 ## it (or with no save to read) the random callers ring.
+## The roadside fares (and the Mlask van's offer) give way now: a call of a kind before a request
+## waits its turn (the director's `outranked`, asked for the fares' own kind, not the DESKA call's).
+func fares_outranked() -> bool:
+	return bool(outranked.call(int(OfferSlot.Kind.REQUEST)))
+
+
+## The player is far enough from the court for Kuba's call to ring (`offer_deski_call` refuses nearer).
+func _deski_far() -> bool:
+	return Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE) >= DESKI_NEAR
+
+
+## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
+func _deski_due(hour: float) -> bool:
+	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+			and _played >= _deski_at
+
+
+## The slot's kind (offer_slot.gd): idle with the padel chapter's DESKA call due, a story chapter's
+## call (it goes before a friend's); else the kit's (a ringing chapter call is STORY by its invite,
+## the fares are requests).
+func offer_kind() -> OfferSlot.Kind:
+	if _deski_waits():
+		return OfferSlot.Kind.STORY
+	return super()
+
+
+## While idle with the padel chapter's call due and able to ring, its chapter is the one it invites to,
+## so the director orders it among the chapters (chapter 2 before 3) before it rings.
+func invite_id() -> String:
+	return "padel" if _deski_waits() else super()
+
+
+func _deski_waits() -> bool:
+	return phase == Phase.IDLE and _padel_story() and life != null and _deski_due(float(life.hour_now())) and _deski_far()
+
+
 func _padel_story() -> bool:
 	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
@@ -595,7 +636,8 @@ func _look() -> void:
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var hour: float = life.hour_now()
 	_van_tick(hour, life.weekday_now())
-	if not van.is_empty() and _van_node.visible and p.distance_to(Vector2(van["ring"].x, van["ring"].z)) <= ML_OFFER_R \
+	var fares_wait := fares_outranked()
+	if not fares_wait and not van.is_empty() and _van_node.visible and p.distance_to(Vector2(van["ring"].x, van["ring"].z)) <= ML_OFFER_R \
 			and _played >= float(_cool.get(-3, 0.0)):
 		_cool[-3] = _played + ML_COOL
 		if offer_mlask():
@@ -603,6 +645,13 @@ func _look() -> void:
 	# The message director's call spacing and quiet time, and TD-3's variety (the director's `my_turn`).
 	var calls_ok: bool = not hold_calls(mission_on, _played, _call_rest, bool(call_waiting.call())) \
 			and _call_gate() and bool(my_turn.call())
+	# The one offer slot (Codex review 2026-12-10): Kuba's DESKA call that is due and held says so
+	# (`call_waits`, so a lower kind gives way to it), and the roadside fares give way to any call of a
+	# kind before a request's that waits (`outranked`).
+	if not calls_ok and _deski_due(hour) and _deski_far():
+		_waited = _session
+	if fares_wait:
+		return
 	if calls_ok and not dz_done and not dz_off and van_out(hour) and _played >= _dz_at:
 		_dz_at = _played + DZ_COOL
 		if offer_dzemini():
@@ -618,7 +667,7 @@ func _look() -> void:
 		_kawa_at = _played + CoffeeRun.COOL
 		if offer_kawa_call():
 			return
-	if calls_ok and not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] and _played >= _deski_at:
+	if calls_ok and _deski_due(hour):
 		_deski_at = _played + (DESKI_RETRY if _padel_story() and _padel_next() else DESKI_COOL)  # a call that rings sets DESKI_COOL itself
 		if offer_deski_call():
 			return
@@ -693,8 +742,7 @@ func offer(i: int) -> bool:
 	colour = COLOUR
 	_asked = {"title": ["NA CZASIE · %s" % order["word"], "On trend · %s" % st["word"]],
 			"body": ["Biuro z Ronda Daszyńskiego chce trend, zanim minie. Dowóz w 6 min.",
-			"Rondo Daszyńskiego wants it before it's over. 6 min to deliver."],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Rondo Daszyńskiego wants it before it's over. 6 min to deliver."]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -729,8 +777,7 @@ func offer_drop() -> bool:
 	colour = DROP_COLOUR
 	_asked = {"title": ["LIMITKA · PISTACJA", "Limited drop · PISTACJA"],
 			"body": ["Dropu jest tylko do 18:30. Znajomy chce pudełko, zanim się roztopi. Dowóz w 5 min.",
-			"A friend wants a box before it melts. The drop ends at 18:30. 5 min to deliver."],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"A friend wants a box before it melts. The drop ends at 18:30. 5 min to deliver."]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -766,8 +813,7 @@ func offer_czwarty() -> bool:
 	colour = CZ_COLOUR
 	_asked = {"title": ["CZWARTY · " + venue.to_upper(), "Fourth player · " + venue],
 			"body": ["Grają we trzech. Zabierz %s spod %s i dowieź na kort w 7 min." % [order["customer"], order["from"]],
-			"Three players are waiting. Fetch %s from %s and bring them to the court in 7 min." % [order["customer"], order["from"]]],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Three players are waiting. Fetch %s from %s and bring them to the court in 7 min." % [order["customer"], order["from"]]]}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -788,7 +834,7 @@ func offer_deski_call(force := false) -> bool:
 	rng.seed = done * 7001 + 53 + roundi(_played)
 	var who: String = DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]
 	if _padel_story():
-		who = "Kuba"  # the story's chapter 2 is always Kuba's call (fix-plan v2 F4); repeats are anyone's
+		who = "Kuba"  # the story's padel chapter (3 since 2026-12-10) is always Kuba's call (fix-plan v2 F4); repeats are anyone's
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
@@ -807,12 +853,12 @@ func offer_deski_call(force := false) -> bool:
 	return true
 
 
-## The DESKA call's order (the phone's or the gate's): who asks, who is hurt, the gate's ring.
-func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int) -> void:
+## A padel match at either gate. Only DESKA belongs to Kuba's call.
+func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int, gate := DESKI_GATE, venue := "deski") -> void:
 	_deski_at = maxf(_deski_at, _played + DESKI_COOL)
-	order = {"kind": "czwarty", "call": true, "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(DESKI_GATE.x, gy, DESKI_GATE.y),
-			"door_ring": Vector3(DESKI_GATE.x, gy, DESKI_GATE.y), "road": dist * 1.3,
-			"name": "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
+	order = {"kind": "czwarty", "call": venue == "deski", "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(gate.x, gy, gate.y),
+			"door_ring": Vector3(gate.x, gy, gate.y), "road": dist * 1.3, "venue": venue,
+			"name": "PALETY PADEL" if venue == "palety" else "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
 	colour = CZ_COLOUR
 	var bio: Array = DESKI_BIOS.get(who, ["Znajomy z padla.", "A friend from padel."])
 	_caller = {"who": who, "about": bio, "face": _deski_face(who)}
@@ -832,6 +878,8 @@ func _invite() -> Array:
 		"kawa":
 			return invites.get("kawa", [])
 		"czwarty":
+			if _at_palety():
+				return invites.get("palety", [])
 			# Only the DESKA call is Kuba's padel chapter; the roadside "Czwarty" fare by PADELNIA is a
 			# plain job (Astra critique #6: it finished the chapter without a match).
 			return invites.get("padel", []) if bool(order.get("call", false)) else []
@@ -859,7 +907,7 @@ func _deski_offer() -> Dictionary:
 	return {"title": ["%s: „BRAKUJE CZWARTEGO!”" % who.to_upper(), "%s: \"We need a fourth!\"" % who],
 			"body": ["„Halo? Gramy na Desce w padla, a %s ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”" % hurt,
 			"\"Hello? We're playing padel at DESKA, but %s has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"" % hurt],
-			"buttons": PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TODAY"]), "face": _deski_face(who)}
+			"face": _deski_face(who)}
 
 
 # --- "Mlask": Kebabulo's review (G5) ----------------------------------------------------------
@@ -1153,8 +1201,7 @@ func offer_mlask(force_here := false) -> bool:
 	colour = ML_COLOUR
 	_asked = {"title": ["MLASK · KEBABULO", "Smack · Kebabulo"],
 			"body": ["Siema, tu Kebabulo! %s, nowe miejsce. Weź mi coś, tylko ma być ciepłe." % order["word"],
-			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]],
-			"buttons": PackedStringArray(["ACCEPT", "SKIP"])}
+			"Hi, Kebabulo here! %s, a new place. Grab me something, and keep it warm." % order["word"]]}
 	if kebab:
 		var menu: Dictionary = KebabStand.stand_of(ML_STAND)
 		var wish := Vector2i(_rng.randi() % maxi(1, (menu.get("dishes", []) as Array).size()),
@@ -1417,7 +1464,7 @@ func offer_dzemini(force := false) -> bool:
 	_asked = {"title": ["📞 KEBABULO DZWONI", "Kebabulo is calling"],
 			"body": ["„Siema, tu Kebabulo! Na Świętokrzyskiej otworzyli DŻEMINI KEBAB, mięso kroi agent AI. Kup mi jednego i przywieź do vana, póki ciepły!”",
 			"\"Hi, Kebabulo here! DŻEMINI KEBAB just opened on Świętokrzyska, an AI agent carves the meat. Get me one and bring it to my van while it's warm!\""],
-			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": "Kebabulo"}
+			"face": "Kebabulo"}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -1814,8 +1861,8 @@ func _start_match() -> void:
 		_hide_own_card()
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
-				"on_game": _padel_game}
-		var kept: Variant = wallet.keep.get(PADEL_GAMES_KEY) if wallet != null else null
+				"on_game": _padel_game, "indoor": _at_palety()}
+		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
 		if kept is Array and (kept as Array).size() == 3:
 			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
 			info["games"] = [int(kept[0]), int(kept[1])]
@@ -1847,22 +1894,27 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 
 ## Astra hunt A14: the arcade match's games, kept after each game that leaves it open (padel_match.gd
 ## `on_game`), so a match the OS closed under the player comes back at those games, not 0:0. The
-## match's end (any: the result or the ✕) and any end of the run forget them.
+## original [games won, games lost, seed] key stays with DESKA, including older saves.
 const PADEL_GAMES_KEY := "padel_games"
+
+
+func _games_key() -> String:
+	return "palety_games" if _at_palety() else PADEL_GAMES_KEY
 
 
 func _padel_game(g: Array) -> void:
 	if wallet != null and phase == Phase.RUN and str(order.get("stage", "")) == "arcade":
-		wallet.keep_set(PADEL_GAMES_KEY, [int(g[0]), int(g[1]), int(order.get("seed", done))])
+		wallet.keep_set(_games_key(), [int(g[0]), int(g[1]), int(order.get("seed", done))])
 
 
 func _forget_games(save_now: bool) -> void:
-	if wallet == null or not wallet.keep.has(PADEL_GAMES_KEY):
+	var key := _games_key()
+	if wallet == null or not wallet.keep.has(key):
 		return
 	if save_now:
-		wallet.keep_set(PADEL_GAMES_KEY, null)
+		wallet.keep_set(key, null)
 	else:
-		wallet.keep_unset(PADEL_GAMES_KEY)  # the settlement's own write takes it
+		wallet.keep_unset(key)  # the settlement's own write takes it
 
 
 func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
@@ -1955,14 +2007,16 @@ func _end_match() -> void:
 	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
 			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
-	# says what comes next with one GRAJ that starts it (Bartek's TESŁO by helicopter at 19:30).
-	var nid := handoff_id()
+	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
+	var nid := handoff_id() if run_story == "padel" else ""
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])
 	if nid != "":
-		var nl := handoff_line(nid)
+		var offer := handoff_offer(nid)
+		order["next"] = offer["id"]
+		var nl: Array = offer["line"]
 		body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
-		buttons = handoff_buttons(nid)
+		buttons = offer["buttons"]
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],
@@ -2014,10 +2068,11 @@ func _fail(words: Array, how := "failed") -> void:
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
 	_close_counter()
-	_forget_games(true)
+	if str(order.get("stage", "")) == "arcade":
+		_forget_games(true)
 	stage = Stage.NONE
 	_met = false
-	if _is_cz() and bool(order.get("call", false)) and _padel_story():
+	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story():
 		# The story's DESKA call ended and padel is still not done (turned down, rung out, the court
 		# left): Kuba rings again soon, not DESKI_COOL later (Astra hunt A23).
 		_deski_at = _played + randf_range(DESKI_AGAIN.x, DESKI_AGAIN.y)
@@ -2055,7 +2110,7 @@ func offer_kawa_call(force := false) -> bool:
 	colour = CoffeeRun.COLOUR
 	var txt := CoffeeRun.call_text()
 	_asked = {"title": [str(txt[0]), "%s is calling" % CoffeeRun.CALLER], "body": [str(txt[1]), str(txt[2])],
-			"buttons": PackedStringArray(["JADĘ|ON MY WAY", "NIE TERAZ|NOT NOW"]), "face": CoffeeRun.CALLER}
+			"face": CoffeeRun.CALLER}
 	_offer()
 	hud.ticker_out()
 	if log_on:
@@ -2130,7 +2185,51 @@ func padel_meet() -> bool:
 
 ## True while the DESKA call runs (quest focus): the drive or the match.
 func padel_busy() -> bool:
-	return busy() and _is_cz() and bool(order.get("call", false))
+	return busy() and _is_cz() and bool(order.get("call", false)) and not _at_palety()
+
+
+# --- PALETY PADEL on the Błonia: the walk-in court (F 2026-12-11) ------------------------------
+
+const PALETY_NAME := ["Padel pod plandeką", "Padel under canvas"]
+const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz? Do dwóch gemów”",
+		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in? First to two games\""]
+const PALETY_CLOSED := ["„Hala zamknięta, lampy zgaszone. Gramy od siódmej rano do północy”",
+		"\"The hall is shut, the lamps are off. We play from seven in the morning till midnight\""]
+
+
+## The order is PALETY's (the covered court on the Błonia), not DESKA's.
+func _at_palety() -> bool:
+	return str(order.get("venue", "")) == "palety"
+
+
+## PALETY PADEL's story for the stories owner (main.gd _build_stories adds it): a ring by the
+## clubhouse on the Błonia (F 2026-12-11), walk in and play the same match on the covered court; no call.
+func palety_story() -> Dictionary:
+	return {"id": "palety", "pl": PALETY_NAME[0], "en": PALETY_NAME[1], "who": ["Magda", "Magda"],
+			"blurb": ["Padel pod plandeką na Błoniach.", "Covered padel on the Błonia."],
+			"hello": PALETY_HELLO, "closed": PALETY_CLOSED, "at": PALETY_GATE, "colour": PADEL_COLOUR,
+			"hours": PALETY_HOURS, "days": [], "meet": palety_meet,
+			"busy": palety_busy, "idle": padel_idle}
+
+
+## Met in person at PALETY's ring: straight onto the covered court. False unless idle.
+func palety_meet() -> bool:
+	if not idle():
+		return false
+	var gy: float = map.terrain_height(PALETY_GATE.x, PALETY_GATE.y)
+	var dist := Vector2(player_pos.x, player_pos.z).distance_to(PALETY_GATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = done * 7001 + 97 + roundi(_played)
+	_deski_order(str(DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]), str(DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]),
+			gy, dist, rng.randi(), PALETY_GATE, "palety")
+	_met = true
+	start()
+	return true
+
+
+## True while a PALETY match runs.
+func palety_busy() -> bool:
+	return busy() and _is_cz() and _at_palety()
 
 
 ## Idle: no job and no call (the padel questline may start now).

@@ -40,3 +40,8 @@ low pass between towers.
 
 ## History
 - 2026-12-07: written with #1432.
+- 2026-12-10 (build 20, B20-14): a hold counts only past the stick's dead zone (a resting thumb held
+  the camera the whole flight), and a hold within 60° of the screen's top (flying ahead) lets the
+  camera come round behind a turn at a gentle 0.8/s (`FollowCamera.aims_ahead`); the held way keeps its
+  world direction, so the turn ends there. A sideways or backwards hold still waits (the spiral).
+  Top speed 35 → 50 m/s with EASE_BRAKE 3.6 and LOAD_SLOW 0.45; the stop check is in seconds of top speed.

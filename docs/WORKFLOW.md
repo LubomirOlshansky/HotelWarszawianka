@@ -53,6 +53,10 @@ rules now live in CLAUDE.md "Work and merging" and "Model routing"; in short:
 - The audit thread's GO is needed only for map data and bakes, shaders, per-frame or performance
   code, save data, platform/export and CI. It is posted on the PR with the reviewed sha, and it
   carries over commits that only merge main, add docs or sort `tools/ci_steps.txt`.
+- Code review (F, 2026-12-11): no Codex review per PR. The daily review thread (07:00 Warsaw)
+  runs the `codex-review` skill over main's merges since the last reviewed sha, verifies each
+  finding, logs it in `/mnt/project-files/code-review/log.md`, fixes S1 at once and S2 the same
+  day. Before a store build the review must cover the build's sha with no open S1.
 
 ## Playtesting and the bug log
 
@@ -237,6 +241,8 @@ Every plan ends a stage with "F looks on the phone", so the build has a beat of 
 
 1. **When.** A build is cut when `docs/PHONE-CHECK.md` has 15 open lines or three days have
    passed since the last build, whichever comes first. The coordinator names the commit.
+   The daily Codex review must cover that commit with no open S1 in its log (skill
+   `codex-review` section 3); if it does not, run it on the gap first.
 2. **The build gate at that commit**, on the Mac (one thread's run): every `local` step of
    `tools/ci_steps.txt` (no pull request runs them: the autopilot runs, the soaks, the streaming
    walk, the race marks, the sector order; the nightly runs them on Linux too, and its last

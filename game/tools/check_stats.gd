@@ -29,6 +29,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -48,11 +49,15 @@ func _initialize() -> void:
 	await process_frame
 	_consent()
 	_enable_while_playing()
+	_launch_state()
 	_log()
 	_device()
 	_signals()
 	_crumbs()
 	_heli()
+	_opening()
+	for path: String in ["none", "skip", "full"]:
+		_handoff(path)
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -78,7 +83,9 @@ func _mode() -> void:
 	_expect(PlayStats.mode_for(false, false, true, "", true) == OFF, "--nosave sent")
 	_expect(PlayStats.mode_for(false, true, false, "", true) == OFF, "the setting off sent")
 	_expect(PlayStats.mode_for(false, true, true, "", false) == OFF, "no token but not OFF")
-	_expect(PlayStats.mode_for(true, false, false, "log", false) == LOG, "--stats=log did not log")
+	_expect(PlayStats.mode_for(true, false, true, "log", false) == LOG, "--stats=log did not log")
+	for flag: String in ["log", "send"]:
+		_expect(PlayStats.mode_for(true, true, false, flag, true) == OFF, "debug override ignored opt-out")
 	_expect(PlayStats.mode_for(true, false, true, "send", false) == LOG, "--stats=send without a token did not fall back to log")
 	_expect(PlayStats.mode_for(true, false, true, "send", true) == SEND, "--stats=send with a token did not send")
 	_expect(PlayStats.mode_for(false, true, true, "off", true) == OFF, "--stats=off did not win")
@@ -99,8 +106,15 @@ func _list() -> void:
 	_expect(PlayStats.slug("Śródmieście") == "srodmiescie", "slug folds Polish letters: %s" % PlayStats.slug("Śródmieście"))
 	for bad in ["ola@example.com", "a sentence that is far too long to be a slug ever", "nazwa/ścieżka", ""]:
 		_expect(PlayStats.slug(bad) == "", "slug let '%s' through" % bad)
+	for outcome in ["failed", "routed", "reached", "started", "exit", "expired"]:
+		var data := {"beat": "janusz", "how": outcome, "t_play_s": 31}
+		_expect(PlayStats.clean("guide_beat", data).get("props") == data, "guide outcome lost: %s" % outcome)
 	var r := PlayStats.clean("radio", {"station": "who knows? (free text)"})
 	_expect(not (r["props"] as Dictionary).has("station"), "free text left as a station")
+	for row: Array in [["launch_stage", {"stage": "title_ready", "ms": 123, "cap_hit": true}],
+			["control_ready", {"fresh_save": true}], ["first_input", {"ms": 8}]]:
+		_expect(PlayStats.clean(row[0], row[1]).get("props") == row[1], "missing launch schema: %s" % [row])
+	_expect(PlayStats.clean("launch_stage", {"stage": "unknown"}).is_empty(), "unlisted launch stage accepted")
 
 
 func _key() -> void:
@@ -137,6 +151,11 @@ func _consent() -> void:
 	var opted_out: bool = s._sdk != null and s._sdk.is_initialized and s._sdk.is_opted_out
 	_expect(opted_out and s.mode == PlayStats.Mode.OFF and not s._setting_on,
 			"a stale stats ON setting does not opt the SDK back in on launch")
+	s.watch({"boot_ms": 1})
+	s.begin(false, true)
+	s.opening_ended()
+	s._on_drive_input()
+	_expect(s.tracked.is_empty() and s._launch.ordinal == 0, "SDK opt-out recorded a launch")
 	if opted_out:
 		var settings := Settings.new()
 		settings.path = dir.path_join("settings.cfg")
@@ -237,6 +256,10 @@ func _log() -> void:
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
 		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
+	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
+	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
+			func(e: Dictionary) -> int: return int(e["props"]["minute"]))
+	_expect(playing == [2, 5, 10], "still_playing minutes: %s" % [playing])
 	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
 	s._fps_sent = 0  # the window runs again (it stops once every sample is sent)
 	level[0] = "Low"
@@ -305,7 +328,9 @@ func _log() -> void:
 	t.begin()
 	var lost := t.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
 	_expect(lost.size() == 1 and lost[0]["props"].get("how") == "lost" and float(lost[0]["props"].get("minutes_played", 0)) == 10.0, "a lost session was not recovered: %s" % [lost])
-	_expect(bool(t.tracked.back()["props"].get("crashed_before", false)), "session_start did not carry crashed_before")
+	var starts := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_start")
+	_expect(starts.size() == 1 and starts[0].props.crashed_before, "session_start did not carry crashed_before")
+	_expect(lost.size() == 1 and not lost[0].props.has("launch"), "legacy checkpoint acquired the new launch ordinal")
 	t.pause()
 	t.queue_free()
 	# The story funnel: the three new events pass the white list, with their props.
@@ -414,6 +439,7 @@ func _signals() -> void:
 	_expect(d.has_signal("call_answered"), "activities.gd has no call_answered")
 	a.free()
 	_chapters()
+	_resumed_legs()
 
 
 ## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
@@ -429,7 +455,7 @@ func _chapters() -> void:
 	a.run_story = "padel"
 	s._on_run_started(a)
 	var st := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_start")
-	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 2 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
+	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 3 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
 	wallet.intro["qdone_padel"] = 1  # what finish() writes before the director hears the end
 	a.ended_story = "padel"
 	a.ended_result = Activity.Result.GOLD
@@ -439,10 +465,68 @@ func _chapters() -> void:
 	a.ended_result = Activity.Result.NONE
 	s._on_run_ended(a, "done", 10.0)
 	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_done").size() == 1, "a run with no result logged chapter_done")
+	# leg_end: the drive between two activities (a short hop under 3 s is not a leg).
+	s._leg_reset("trend job")
+	s._leg_s = 95.0
+	s._leg_m = 1800.0
+	s._leg_fly = 20.0
+	var b := Activity.new()
+	b.tag = "next job"
+	s._on_run_started(b)
+	var lg := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+	_expect(lg.size() == 1 and lg[0]["props"]["from"] == "trend_job" and lg[0]["props"]["to"] == "next_job"
+			and int(lg[0]["props"]["seconds"]) == 95 and absf(float(lg[0]["props"]["km"]) - 1.8) < 0.01
+			and int(lg[0]["props"]["fly_s"]) == 20, "leg_end: %s" % [lg])
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a second start with no leg between logged leg_end")
+	s._on_run_ended(b, "done", 5.0)
+	s._leg_s = 1.0
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a 1 s hop logged leg_end")
+	b.free()
 	a.free()
 	wallet.free()
 	s.pause()
 	s.queue_free()
+
+
+func _resumed_legs() -> void:
+	var s := PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.begin()
+	var a := Activity.new()
+	a.tag = "rescue"
+	for before: int in [2, 12]:
+		s.tracked.clear()
+		for second in before:
+			s._process(1.0)
+		s.pause()
+		s.pause()
+		_expect(_names(s).count("leg_end") == (1 if before >= 10 else 0),
+				"a %d s free drive only logs left when it reaches 10 s" % before)
+		s.resume()
+		for second in 30:
+			s._process(1.0)
+		s._on_run_started(a)
+		var legs := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+		var resumed := legs.filter(func(e: Dictionary) -> bool: return e["props"]["from"] == "resume")
+		_expect(resumed.size() == 1 and resumed[0]["props"]["how"] == "started"
+				and resumed[0]["props"]["to"] == a.tag and int(resumed[0]["props"]["seconds"]) == 30,
+				"30 s of driving after a %d s pre-pause leg: %s" % [before, legs])
+		# A run already under way at pause cannot open a free-drive leg during the run.
+		s.pause()
+		s.resume()
+		for second in 12:
+			s._process(1.0)
+		s.pause()
+		_expect(_names(s).count("leg_end") == legs.size(), "a mid-run resume logged a free leg")
+		s.resume()
+		_expect(not s._leg_open, "a second mid-run resume opened a free leg")
+		s._on_run_ended(a, "done", 30.0)
+	s.pause()
+	a.free()
+	s.free()
 
 
 class FakeWallet extends Node:
@@ -476,8 +560,13 @@ func _documented() -> void:
 		if row == "":
 			_expect(false, "docs/STATS.md has no row for the event %s" % event)
 			continue
-		for prop: String in PlayStats.EVENTS[event]:
+		var fields: Dictionary = PlayStats.EVENTS[event].duplicate()
+		if event in PlayStats.DRIVE_ROWS:
+			fields.merge(PlayStats.DRIVE)
+		for prop: String in fields:
 			_expect(row.contains(prop), "docs/STATS.md's %s row doesn't name %s" % [event, prop])
+	for prop: String in PlayStats.CLOCK:
+		_expect(stats.contains("`%s`" % prop), "undocumented clock field " + prop)
 	var s: PlayStats = PlayStats.new()
 	s.setup(true, false, true, "log", {"lang": "pl", "quality_tier": "low", "controls": "pads", "test_device": false})
 	for k: String in s._supers:
@@ -500,12 +589,21 @@ func _enable_while_playing() -> void:
 		return
 	var s: PlayStats = release_toggle.new()
 	root.add_child(s)
+	s.state_path = ""
 	s.quality_now = func() -> String: return "High"
 	s._key = {"api_key": "phc_check"}
 	s._setting_on = false
+	s.watch({"boot_ms": 1})
+	s._on_prompt_ready(2, true)
+	var guide := Opening.new()
+	s._first10 = guide
 	s.begin()
+	guide.path = "none"
 	_expect(s.tracked.is_empty(), "A25 stats OFF emitted a session event")
 	s.set_enabled(true)
+	s._on_drive_input()
+	_expect(_names(s) == ["session_start"], "mid-drive opt-in replayed pre-consent milestones")
+	_expect(s._supers.get("opening") == "first_win", "mid-drive opt-in lost the launch opening")
 	for second in 120:
 		s._process(1.0)
 	s.pause()
@@ -514,6 +612,201 @@ func _enable_while_playing() -> void:
 			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
 			"A25 opting in after entering the city emits no session start or summary (%s)" % [_names(s)])
 	s.free()
+
+
+## Kill a resumed stretch, then recover it in a new process with the same analytics file.
+func _launch_state() -> void:
+	var path := "user://check_stats_launch.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"job_start": true}))
+	f.close()
+	var s := PlayStats.new()
+	s.state_path = path
+	s.watch({"boot_ms": 1})
+	s._on_drive_input()
+	_expect(s.tracked.is_empty() and not s._state().has("launch"), "before setup a launch was counted")
+	_expect(s._before_send({"event": "Application Opened"}) == null, "SDK lifecycle event before setup")
+	s.setup(true, false, true, "log", {})
+	var car := Node3D.new()
+	root.add_child(car)
+	s.watch({"boot_ms": 1, "car": car, "pinned": func() -> bool: return true})
+	s._on_prompt_ready(9, true)
+	_expect(s.tracked.size() == 2 and s.tracked[1].props.cap_hit and s.tracked[1].props.launch == 1,
+			"the capped prompt and launch number must arrive even without dismissal")
+	_expect(not s._first_time("job_start") and s._first_time("job_done"), "counter overwrote first-job marks")
+	s.begin(false, true)
+	s._second()
+	car.position.x += 4
+	s._second()
+	car.position.x += 4
+	s.opening_ended()
+	s._second()
+	_expect(s._launch.first_move_ms == -1, "pre-control movement attributed to the driver")
+	s.pause()
+	s.resume()
+	s._second()
+	car.position.x += 3
+	s._second()
+	car.position.x += 200
+	s._second()
+	s._write_checkpoint()
+	var saved: Dictionary = _checkpoint().get("context", {})
+	_expect(saved.get("launch") == 1 and saved.get("stretch") == 2 and saved.get("pin") == true
+			and saved.get("moving_s") == 1 and saved.get("first_move_ms", -1) >= 0,
+			"checkpoint clock, pin and movement: %s" % saved)
+	s.free()
+	car.free()
+	var t := PlayStats.new()
+	t.state_path = path
+	t.setup(true, false, true, "log", {})
+	t.watch({"boot_ms": 1})
+	t.begin()
+	var lost := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_end")
+	_expect(lost.size() == 1 and lost[0].props.launch == 1 and lost[0].props.stretch == 2
+			and lost[0].props.moving_s == 1 and lost[0].props.pin, "lost end attributed to the recovering launch")
+	t.pause()
+	var fresh := t.tracked.filter(func(e: Dictionary) -> bool: return e.props.get("how") != "lost")
+	_expect(fresh.all(func(e: Dictionary) -> bool: return e.props.launch == 2) and t._state().get("job_done") == true,
+			"counter did not advance once or lost a first-job mark")
+	var reload := PlayStats.new(t._launch)
+	reload.state_path = path
+	reload.setup(true, false, true, "log", {})
+	reload.watch({"boot_ms": 1})
+	reload.begin(false, true)
+	reload.opening_ended()
+	_expect(_names(reload) == ["session_start"] and reload._state().launch == 2, "scene reload duplicated the launch")
+	reload.pause()
+	reload.resume()
+	reload.set_enabled(false)
+	_expect(reload._before_send({"event": "Application Backgrounded"}) == null, "SDK lifecycle event after opt-out")
+	_expect(not FileAccess.file_exists(PlayStats.CHECKPOINT_PATH), "opt-out left a recoverable session")
+	var n := reload.tracked.size()
+	reload._on_drive_input()
+	reload._on_prompt_ready(5, false)
+	reload.opening_ended()
+	_expect(reload.tracked.size() == n, "pending input or stage recorded after opt-out")
+	reload.free()
+	t.free()
+
+
+## Real main.gd handoff with no city. Suppress only the delayed broadcast (it needs the world).
+class LaunchGame extends Main:
+	func _radio_greeting() -> void:
+		pass
+
+
+func _drive_key(key: Key) -> InputEventKey:
+	var press := InputEventKey.new()
+	press.physical_keycode = key
+	press.pressed = true
+	return press
+
+
+func _handoff(path: String) -> void:
+	var m := LaunchGame.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	m._pause = LaunchGame.PauseReasons.new(self)
+	m.tod = LaunchGame.TimeOfDay.new()
+	m.tod.mode = LaunchGame.TimeOfDay.NIGHT
+	m.wallet = LaunchGame.Wallet.new()
+	m.wallet.persistent = false
+	m.wallet.zl = 1 if path == "none" else 0
+	m.radio = LaunchGame.Radio.new()
+	m.dialogue = LaunchGame.Dialogue.new()
+	m.first10 = LaunchGame.First10.new()
+	m.first10.opening = path != "none"
+	# The command line decides the flyover (dev_flags.gd owns every flag): a normal launch flies in,
+	# --notitle is a test run without it.
+	m.flags.m = m
+	m.flags.parse_with(PackedStringArray(["--stats=log"] + ([] if m.first10.opening else ["--notitle"])))
+	_expect(m.flags.cinematic_flyin == m.first10.opening, path + ": the command line set the flyover")
+	m.view = SubViewportContainer.new()
+	for node: Node in [m.tod, m.wallet, m.radio, m.dialogue, m.first10, m.view]:
+		m.add_child(node)
+	m.hud = LaunchGame.Hud.new()
+	m.hud.scheme = LaunchGame.Hud.CLASSIC
+	m.title = LaunchGame.Title.new()
+	m.car = LaunchGame.Car.new()
+	m.cam = Camera3D.new()
+	m.moments = LaunchGame.CameraShots.new()
+	var title := m.title
+	for node: Node in [m.hud, title, m.car, m.cam, m.moments]:
+		world.add_child(node)
+	m.moments.setup(m.cam, world)
+	LaunchGame._stats_launch = PlayStats.Launch.new()
+	LaunchGame.Boot.title_ms = Time.get_ticks_msec()
+	m._build_play_stats()
+	var s := m.play_stats
+	title.dismissed.connect(m._on_title_dismissed)
+	m._title_wait_t = Time.get_ticks_msec()
+	m._title_frame()
+	m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s) == ["launch_stage", "launch_stage"], path + ": no input or session while waiting on title")
+	title.dismiss()
+	title.dismiss()
+	if path != "none":
+		s._process(1.0)
+		m.hud._input(_drive_key(KEY_A))
+		_expect(m._opening_on and not m.first10._running and not _names(s).has("control_ready")
+				and not _names(s).has("first_input") and s._foreground_ms() == 0, path + ": flyover is not control")
+		if path == "skip":
+			s.pause()
+			s.resume()
+			_expect(not _names(s).has("control_ready"), "background during opening granted control")
+		for frame in 4:
+			m.moments.frame(Transform3D.IDENTITY, 80.0, 0.2)
+		if path == "skip":
+			m.moments.skip()
+			_expect(not _names(s).has("control_ready"), "skip tap granted control before the return blend")
+		m.moments.frame(Transform3D.IDENTITY, 80.0, LaunchGame.CameraShots.OPEN_TIME)
+	var stages := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "launch_stage")
+	var expected := ["boot_ready", "title_ready", "title_dismissed"]
+	if path != "none":
+		expected.append("opening_ended")
+	_expect(stages.map(func(e: Dictionary) -> String: return e.props.stage) == expected, path + ": ordered stages %s" % [stages])
+	var last := LaunchGame.Boot.title_ms
+	for row: Dictionary in stages:
+		_expect(row.props.ms >= last and row.props.ms <= Time.get_ticks_msec() and not row.props.cap_hit,
+				path + ": bad process timestamp or cap " + str(row))
+		last = row.props.ms
+	var ready := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "control_ready")
+	_expect(m.first10._running and ready.size() == 1 and ready[0].props.fresh_save == (path != "none")
+			and _names(s).rfind("launch_stage") < _names(s).find("control_ready"), path + ": control and guide handoff")
+	s.opening_ended()  # duplicate or unrelated camera notification
+	_expect(_names(s).count("launch_stage") == expected.size(), path + ": duplicate camera end recorded")
+	s.pause()
+	var frozen := s._foreground_ms()
+	OS.delay_msec(3)
+	m.hud._input(_drive_key(KEY_W))
+	_expect(s._foreground_ms() == frozen, "time spent in background counted")
+	s.resume()
+	m.hud._input(_drive_key(KEY_M))
+	var pad := InputEventJoypadMotion.new()
+	pad.axis = JOY_AXIS_LEFT_X
+	pad.axis_value = 0.01
+	m.hud._input(pad)
+	_expect(not _names(s).has("first_input"), path + ": menu, stick noise or background input counted")
+	OS.delay_msec(3)
+	if path == "full":
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = true
+		touch.position = m.hud._gas_centre()
+		m.hud._input(touch)
+	elif path == "skip":
+		pad.axis_value = 0.9
+		m.hud._input(pad)
+	else:
+		m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s).back() == "first_input" and s.tracked.back().props.ms >= frozen + 3, path + ": first drive input")
+	m.hud._input(_drive_key(KEY_D))
+	s.pause()
+	s.resume()
+	m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s).count("first_input") == 1 and _names(s).count("control_ready") == 1, path + ": duplicate input/control")
+	s.pause()
+	m.free()
+	world.free()
 
 
 class FakeHeli:
@@ -558,3 +851,28 @@ func _heli() -> void:
 	s.pause()  # ends in order: no checkpoint left for the next run to read as a lost session
 	s.free()
 	heli.free()
+
+
+## Plan row 10: the launch's opening goes on every event (`opening`), read from the guide at the
+## title's tap; a resume keeps it.
+class Opening extends RefCounted:
+	var path := "first_win"
+
+	func opening_path() -> String:
+		return path
+
+
+func _opening() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {"platform": "Linux"})
+	var g := Opening.new()
+	s._first10 = g
+	s.begin()
+	_expect(s._supers.get("opening") == "first_win", "opening at a fresh launch: %s" % s._supers.get("opening"))
+	g.path = "none"
+	s.pause()
+	s.begin(true)
+	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
+	s.pause()
+	s.free()

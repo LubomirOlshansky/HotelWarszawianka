@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
 ##   says hello with WCHODZĘ, and the clock jumps to the opening hour on the tap: the night meet,
@@ -41,6 +42,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -92,6 +94,10 @@ var why_blocked: Callable
 ## `_mission_block` (Astra critique #8, 2026-12-04): before, `start` asked only the friend's own
 ## phase, so QUESTS rang a second friend over a running chapter.
 var start_block: Callable = func() -> String: return ""
+## Director's player gate for PLAY, including a preview while the previous result is closing.
+var play_block: Callable
+## The opening owns its checkpoint and call clock. Keep it out of defs and the owed-call queue.
+var _opening: Callable
 var _last_why := ""
 ## () -> [hour: float, weekday: int]
 var clock: Callable = func() -> Array: return [12.0, 3]
@@ -151,12 +157,28 @@ func add(def: Dictionary) -> int:
 	defs.append(d)
 	# Its activity's result card can hand off to the next chapter (activity.gd `hand_off`): GRAJ / PÓŹNIEJ.
 	var call: Callable = d.get("call", Callable())
-	var act: Object = call.get_object() if call.is_valid() else null
-	if act != null and "handoff_to" in act:
-		act.set("handoff_to", play)
-	if act != null and "offer_empty" in act:
-		act.set("offer_empty", _offer_empty)
+	_wire_handoff(call)
 	return defs.size() - 1
+
+
+func bind_opening(call: Callable) -> void:
+	_opening = call
+	_wire_handoff(call)
+
+
+func _wire_handoff(call: Callable) -> void:
+	var act := call.get_object() as Activity if call.is_valid() else null
+	if act != null:
+		act.handoff_to = _handoff
+		act.handoff_ready = playable
+		act.offer_empty = _offer_empty
+
+
+## The slot may have changed between drawing the button and dispatching the deferred press.
+func _handoff(id: String, now: bool) -> void:
+	if not play(id, now) and hud != null:
+		var words := Activity.handoff_unavailable(id)
+		hud.toast(words[0], words[1])
 
 
 ## Joins the questline of every activity in `acts` that describes its own (`story_def`: drift_event.gd,
@@ -343,7 +365,7 @@ func _queue_owed(id: String) -> bool:
 	owed = id
 	_owed_in = OWED_CALL
 	_owed_left = OWED_MAX
-	wallet.set_owed_chapter(StoryArc.number(id))
+	wallet.set_owed_chapter(id)
 	_log("%s: chapter %d's friend phones first" % [id, StoryArc.number(id)])
 	return true
 
@@ -384,8 +406,8 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		return
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if _seen < 0 and wallet.intro.has(Wallet.OWED_CHAPTER_KEY):
-		if nxt != "" and int(wallet.intro[Wallet.OWED_CHAPTER_KEY]) == StoryArc.number(nxt):
+	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
+		if nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
 			_queue_owed(nxt)
 		if owed == "":
 			_clear_owed()
@@ -512,7 +534,7 @@ func _greet(i: int) -> void:
 			var later: Array = _later_words(d)
 			pl = "%s\n%s" % [pl, later[0]]
 			en = "%s\n%s" % [en, later[1]]
-		hud.show_side_card(title_pl, pl, PackedStringArray(["WCHODZĘ!|I'M IN!", "NIE TERAZ|NOT NOW"]),
+		hud.show_side_card(title_pl, pl, PackedStringArray(Activity.OFFER_BUTTONS),
 				d["colour"], title_en, en, false, str(who[1]))
 		_own()
 		_log("%s: %s walks up (%s)" % [d["id"], who[1], "open" if open else "closed, the clock jumps on yes"])
@@ -599,55 +621,70 @@ func _on_card(index: int) -> void:
 		_log("%s: not now" % d["id"])
 
 
-## The beta list's start: the friend phones now (any hour). False when it can't (busy, another
-## mission on: `start_block`, no call).
+## One lookup for QUESTS, the phone and every chapter card. Preview is side-effect free.
+## CALL may put an unanswered ring aside. PLAY needs the slot free after the closing result.
+func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
+	var call := Callable()
+	if id == StoryArc.TAJNY_KEY:
+		call = _opening
+		if not call.is_valid() or not call.get_object().active:
+			return Callable()
+	else:
+		var i := find(id)
+		if i < 0 or not shown(defs[i]):
+			return Callable()
+		call = defs[i].get("call", Callable())
+		var idle: Callable = defs[i].get("idle", Callable())
+		if idle.is_valid() and not bool(idle.call()):
+			return Callable()
+		var ready: Callable = defs[i].get("ready", Callable())
+		if ready.is_valid() and not bool(ready.call()):
+			return Callable()
+	if not call.is_valid() or talking() or (vehicle.is_valid() and bool(vehicle.call()[2])):
+		return Callable()
+	var act := call.get_object() as Activity
+	if act != null and not act.idle():
+		return Callable()
+	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
+		return Callable()
+	if playing and play_block.is_valid() and str(play_block.call(act, closing, true)) != "":
+		return Callable()
+	return call
+
+
+func playable(id: String, closing: Activity = null) -> bool:
+	return _resolve(id, true, closing).is_valid()
+
+
+## QUESTS calls the friend. The opening may already have a saved run to resume.
 func start(id: String) -> bool:
-	var i := find(id)
-	if i < 0 or not shown(defs[i]):
-		return false
-	var why := str(start_block.call())
-	if why != "":
-		_log("%s: not from the list now (%s)" % [id, why])
-		return false
-	var call: Callable = defs[i].get("call", Callable())
-	var ok := call.is_valid() and bool(call.call())
-	_log("%s: started from the list (%s)" % [id, "ok" if ok else "refused"])
-	if ok and id == owed:
-		_clear_owed()
-	return ok
+	return _dispatch(id, false)
 
 
-## The player chose the chapter (the handoff's GRAJ, CO DALEJ's GRAJ 2/6): it starts at once, no
-## ring and no offer card to answer again (Astra hunt A13), at the chapter's story hour (story_arc.json
-## `hour`: the clock jumps there, as the card says). `now` false is the handoff's PÓŹNIEJ (`later`).
-## Falls back to the ordinary call when the activity has no quiet answer; false when nothing started
-## (then the owed call stays owed, Astra hunt A19).
 func play(id: String, now := true) -> bool:
 	if not now:
 		later(id)
 		return true
-	var i := find(id)
-	if i < 0 or not shown(defs[i]):
-		return false
-	var why := str(start_block.call())
-	if why != "":
-		_log("%s: not played now (%s)" % [id, why])
-		return false
-	var call: Callable = defs[i].get("call", Callable())
+	return _dispatch(id, true)
+
+
+## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
+func _dispatch(id: String, playing: bool) -> bool:
+	var call := _resolve(id, playing)
 	if not call.is_valid():
 		return false
+	var act := call.get_object() as Activity
 	var h := StoryArc.hour(id)
-	if h >= 0.0 and skip_to.is_valid() and StoryArc.number(id) > 1:
+	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
 		skip_to.call(h)
-	var act: Object = call.get_object()
-	var quiet := act != null and "quiet_ring" in act and act.has_method("answer_now")
-	if quiet:
+	if playing and act != null:
 		act.quiet_ring = true
 	var ok := bool(call.call())
-	if quiet:
+	if playing and act != null:
 		act.quiet_ring = false
-		ok = ok and bool(act.answer_now())
-	_log("%s: played now (%s)" % [id, "ok" if ok else "refused"])
+		if ok and act.phase == Activity.Phase.RING:
+			ok = act.answer_now()
+		ok = ok and act.phase == Activity.Phase.RUN
 	if ok and id == owed:
 		_clear_owed()
 	return ok

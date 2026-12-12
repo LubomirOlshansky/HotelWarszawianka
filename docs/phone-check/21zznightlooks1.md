@@ -1,0 +1,2 @@
+part: 5
+| 21zznightlooks1 | DEV → Look → Time of day Night, then step through Night look (test), dry and in rain, on the iPhone and the A56; plus one BENCH on the A56 or iPhone 11 with the default look, this build against the build before (audit condition, #1533) | streets between lamps read in each look; the film looks' glow and grain hold the frame rate; As in Colours brings back today's night; the default look's BENCH matches the build before | #1533 |

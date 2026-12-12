@@ -50,6 +50,7 @@ uniform vec3 ghost_sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float ghost_car_y = -10000.0;
 global uniform float wetness;
 global uniform float rain;
+global uniform float moon_path;
 varying vec3 world_pos;
 varying vec2 street;
 varying float layer;
@@ -723,6 +724,16 @@ void fragment() {
 		float broad = smoothstep(0.3, 0.8, value_noise(vec2(dot(wp, AX) * 0.012, dot(wp, AY) * 0.03) + vec2(TIME * 0.004, 0.0)));
 		emit += srgb_to_linear(sky_colour) * night * (0.05 + 0.16 * broad + 0.1 * crest) * mix(1.0, 0.75, deep);
 		emit += srgb_to_linear(vec3(0.55, 0.32, 0.42)) * night * 0.1 * (1.0 - smoothstep(2.0, 40.0, d));
+		// Moon + river follows the eye. Only the river itself emits it, clear of decks.
+		if (all(bvec4(flowing, surf.a == 0.0, moon_path > 0.0, all(bvec2(lights_on > 0.5, rain < 0.99))))) {
+			float dx = (SCREEN_UV.x - 0.66) / 0.08;
+			float moon_band = exp(-dx * dx * 1.4);
+			vec2 cell = floor(FRAGCOORD.xy * vec2(1.0 / 3.0, 1.0));
+			float phase = floor(TIME * 2.5 + hash12(cell + 5.0) * 9.0);
+			float flash = step(1.0 - 0.6 * moon_band, hash12(cell + phase));
+			vec3 silver = vec3(0.62, 0.7, 0.92);
+			emit += silver * (flash * 0.6 + moon_band * 0.1) * moon_path * (1.0 - rain);
+		}
 	}
 	// The square's finish can dress grass or bare terrain. The road, kerbs and markings
 	// keep their own layers, including where the east walk meets them.
@@ -835,8 +846,10 @@ void fragment() {
 			// A texel of water in the filter's reach (R, its shore distance, is never 0 on water)
 			// brings its flow into G: none there.
 			float under_lamps = surf.r > 0.0 ? 0.0 : surf.g * (255.0 / 160.0);
-			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 0.0)
-					: lamp_pool(wp, FRAGCOORD.xy, smoothstep(0.1, 0.6, wetness));
+			// F 2026-12-10 ("the lamps' light too"): the pools are smooth on every night, dry too,
+			// like the cars' headlights (#1486); the bands are gone from the ground.
+			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)
+					: lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness);
 			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
 			// pool dims a little and the streak below brightens.
 			pool.a *= 1.0 - 0.6 * wetness;

@@ -369,7 +369,11 @@ func _kl_bench(c0: Vector3, c1: Vector3, r0: Vector2, r1: Vector2, side: int, t:
 	var along := Vector3(d.x, 0.0, d.y)
 	_quad(a - o, a + o, a + o + y, a - o + y, -along, KL_BENCH.darkened(0.1))
 	_quad(b - o, b + o, b + o + y, b - o + y, along, KL_BENCH.darkened(0.1))
-	map._solid(&"prop", PackedVector3Array([a - o, b - o, b - o + y * 2.0, a - o, b - o + y * 2.0, a - o + y * 2.0]), _r2)
+	# Embed the foot in the sloping slab. Deck colliders carry 0.3 m below the walk,
+	# otherwise the inferred surface sits most of the way up this 0.45 m bench.
+	var foot := Vector3.DOWN * 0.3
+	map._solid(&"prop", PackedVector3Array([a - o + foot, b - o + foot, b - o + y * 2.0,
+			a - o + foot, b - o + y * 2.0, a - o + y * 2.0]), _r2)
 
 
 ## A white concrete support under the girder at `c` (the walk's centre over it): an elongated

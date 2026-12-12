@@ -3781,6 +3781,366 @@ func _ncs_frieze(width: float, groups: int) -> void:
 				u + stride * 0.74, _g + 10.61, 0.117, Color("#d0a184"))
 
 
+# --- Padel hall on the Błonia: PALETY PADEL (docs/landmarks/specs/padel_blonia.md) -----------
+
+## Spec footprint corners in game metres (+x east, +z south), 36 x 58 m, bearing 164 deg (the
+## finished 2026 hall: the north part of the older 3D Tiles frame, see the spec's Massing).
+const PB_NW := Vector2(1645.5, -943.3)
+const PB_NE := Vector2(1680.1, -953.2)
+const PB_SE := Vector2(1696.1, -897.5)
+const PB_SW := Vector2(1661.5, -887.6)
+const PB_EAVE := 6.0
+const PB_RIDGE := 12.8
+## Lower clear glazing top (~45 % of eave, measured on 44cq h096, 53nu h131, KkLF h032).
+const PB_BAND_Y := 2.70
+## Portal frame bays on each long side (E1UY h260, 44cq h096) and each gable end (53nu h131, KkLF h032).
+const PB_BAYS := 18
+const PB_GABLE_BAYS := 6
+const PB_OVERHANG := 0.25
+## Measured from Street View 2026-09 (refs/rakiety/photos/) and spec section 5.
+const PB_WALL_UPPER := Color("#e6e9ec")
+const PB_VALANCE := Color("#f1f3f5")
+const PB_GLASS := Color("#3f5c80")
+const PB_COURT_BLUE := Color("#2f63b8")
+const PB_ALUM := Color("#9aa0a6")
+const PB_ROOF := Color("#f2f4f5")
+const PB_SEAM := Color("#dcdfe2")
+const PB_KERB := Color("#9c9a94")
+const PB_FENCE := Color("#2b332e")
+const PB_CLUB_NAVY := Color("#1c3766")
+const PB_CLUB_FASCIA := Color("#14264a")
+const PB_KIOSK_RED := Color("#b82927")
+const PB_KIOSK_WALL := Color("#d8dad6")
+const PB_SIGN_NAVY := Color("#1f1d3d")
+const PB_SIGN_RED := Color("#d9312b")
+const PB_SIGN_WHITE := Color("#f5f8ff")
+
+
+## No OSM outline exists yet (hall built 2026): declare the site from the spec's four corners.
+func _find_padel_blonia() -> void:
+	var zone := kit_ccw(PackedVector2Array([PB_NW, PB_NE, PB_SE, PB_SW]))
+	_add_site("padel_blonia", [zone])
+	if not sites.is_empty() and sites[-1]["key"] == "padel_blonia":
+		# Grow box to enclose the east fence (2 m), south clubhouse (5.3 m) and NW kiosk (8.5 m).
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(10.0)
+
+
+## PALETY PADEL: a 36 x 58 m gabled membrane padel hall with south navy clubhouse and NW kiosk.
+func _build_padel_blonia(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	var n_mid := (PB_NW + PB_NE) * 0.5
+	var s_mid := (PB_SW + PB_SE) * 0.5
+	var length := n_mid.distance_to(s_mid)
+	var half_w := PB_NW.distance_to(PB_NE) * 0.5
+	var along := (s_mid - n_mid).normalized()  # north -> south (bearing 164 deg)
+	var west := Vector2(-along.y, along.x)     # east -> west
+	_o = n_mid
+	_a = along
+	_b = west
+	_g = _ground_under(outline)
+	_mode = M_STONE
+	# Low concrete base grounded on the lowest footprint terrain so variation never floats.
+	var kerb := _ring_out(outline, 0.14)
+	_prism(kerb, _g - 0.6, _g + 0.12, PB_KERB, PB_KERB)
+	# Main wall body up to 6.0 m eave; gable roof and facade bands sit over this envelope.
+	_prism(outline, _g + 0.12, _g + PB_EAVE, PB_WALL_UPPER, Color.TRANSPARENT)
+	_pb_roof(length, half_w)
+	# Facades: east and west long walls (18 bays, 19 legs), north and south gable ends (6 bays, 5 inner posts).
+	_pb_long_wall(PB_NE, PB_SE, -west)
+	_pb_long_wall(PB_SW, PB_NW, west)
+	_pb_gable_wall(PB_NW, PB_NE, -along, true)
+	_pb_gable_wall(PB_SE, PB_SW, along, false)
+	# Ground structures: east mesh fence, south navy clubhouse with parody sign, and NW red-and-white kiosk.
+	_pb_fence(PB_NE, PB_SE, -west)
+	_pb_clubhouse(PB_SW, -west, along)
+	_pb_kiosk(PB_NW, -west, -along)
+	_collide(outline)
+
+
+## Symmetric gable roof (eave 6.0 m, ridge 12.8 m, ~21 deg pitch) with 0.25 m overhang and 17 inner seams.
+func _pb_roof(length: float, half_w: float) -> void:
+	var eave_y := _g + PB_EAVE
+	var ridge_y := _g + PB_RIDGE
+	var rise := PB_RIDGE - PB_EAVE
+	var oh := PB_OVERHANG
+	var slope_drop := oh * rise / half_w
+	var edge_y := eave_y - slope_drop
+	var hw_out := half_w + oh
+	var u0 := -oh
+	var u1 := length + oh
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	# Gable end triangles at u = 0 (north, facing -_a) and u = length (south, facing +_a).
+	var n_north := Vector3(-_a.x, 0.0, -_a.y)
+	var n_south := Vector3(_a.x, 0.0, _a.y)
+	var top_h := PB_RIDGE
+	_tri(at.call(0.0, -half_w, eave_y), at.call(0.0, half_w, eave_y), at.call(0.0, 0.0, ridge_y),
+			n_north, PB_WALL_UPPER, Vector2(0.0, PB_EAVE), Vector2(half_w * 2.0, PB_EAVE),
+			Vector2(half_w, top_h), top_h)
+	_tri(at.call(length, -half_w, eave_y), at.call(length, half_w, eave_y), at.call(length, 0.0, ridge_y),
+			n_south, PB_WALL_UPPER, Vector2(0.0, PB_EAVE), Vector2(half_w * 2.0, PB_EAVE),
+			Vector2(half_w, top_h), top_h)
+	var thick := Vector3.DOWN * 0.14
+	var bay_step := length / float(PB_BAYS)
+	# Roof slopes (top membrane + underside soffit + inner seams) for east (-1) and west (+1).
+	for side: float in [-1.0, 1.0]:
+		var n_top := (Vector3(_b.x, 0.0, _b.y) * side * rise + Vector3.UP * half_w).normalized()
+		var p_n_eave: Vector3 = at.call(u0, side * hw_out, edge_y)
+		var p_s_eave: Vector3 = at.call(u1, side * hw_out, edge_y)
+		var p_s_ridge: Vector3 = at.call(u1, 0.0, ridge_y)
+		var p_n_ridge: Vector3 = at.call(u0, 0.0, ridge_y)
+		_quad(p_n_eave, p_s_eave, p_s_ridge, p_n_ridge, n_top, PB_ROOF)
+		# Underside overhang strip so the 0.25 m overhang never looks hollow from below.
+		var p_n_in: Vector3 = at.call(0.0, side * half_w, eave_y)
+		var p_s_in: Vector3 = at.call(length, side * half_w, eave_y)
+		_quad(p_n_eave + thick, p_s_eave + thick, p_s_in + thick, p_n_in + thick, -n_top, PB_VALANCE)
+		# Crisp white eave fascia along each long side (44cq h096).
+		var n_out := Vector3(_b.x * side, 0.0, _b.y * side)
+		_quad(p_n_eave + thick, p_s_eave + thick, p_s_eave, p_n_eave, n_out, PB_VALANCE)
+		# Gable verge fascia and overhang soffit at north and south ends.
+		_quad(p_n_eave + thick, p_n_ridge + thick, p_n_ridge, p_n_eave, n_north, PB_VALANCE)
+		_quad(p_s_eave + thick, p_s_ridge + thick, p_s_ridge, p_s_eave, n_south, PB_VALANCE)
+		_quad(p_n_eave + thick, p_n_ridge + thick, at.call(0.0, 0.0, ridge_y) + thick, p_n_in + thick,
+				-n_top, PB_VALANCE)
+		_quad(p_s_eave + thick, p_s_ridge + thick, at.call(length, 0.0, ridge_y) + thick, p_s_in + thick,
+				-n_top, PB_VALANCE)
+		# Membrane panel seams across the slope at every inner frame line, 3.5 cm proud.
+		var lift := n_top * 0.035
+		for i in range(1, PB_BAYS):
+			var u := float(i) * bay_step
+			var e0: Vector3 = at.call(u - 0.075, side * hw_out, edge_y) + lift
+			var e1: Vector3 = at.call(u + 0.075, side * hw_out, edge_y) + lift
+			var r1: Vector3 = at.call(u + 0.075, 0.0, ridge_y) + lift
+			var r0: Vector3 = at.call(u - 0.075, 0.0, ridge_y) + lift
+			_quad(e0, e1, r1, r0, n_top, PB_SEAM)
+	# Ridge cap along the full roof length.
+	var cap_y := ridge_y + 0.045
+	_quad(at.call(u0, -0.10, cap_y), at.call(u1, -0.10, cap_y),
+			at.call(u1, 0.10, cap_y), at.call(u0, 0.10, cap_y), Vector3.UP, PB_SEAM)
+
+
+## One 58 m long wall: 18 equal bays, 45 % clear lower band, white valance hem, 55 % white upper band, 19 legs.
+func _pb_long_wall(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var width := kit_front_out(a, b, out)
+	# Profile: glass_lantern
+	kit_night("glass_lantern", PB_RIDGE)
+	var step := width / float(PB_BAYS)
+	# Clear lower band (45 % of wall, lit dusk to 24:00) with blue court turf strip and white bottom PVC skirt.
+	kit_face(-0.08)  # places kit_lobby quad at v = +0.04 (4 cm proud of wall, recessed behind legs)
+	kit_lobby(0.10, width - 0.10, PB_BAND_Y, PB_GLASS, true)
+	_kquad(0.10, width - 0.10, _g + 0.24, _g + 0.62, 0.07, PB_COURT_BLUE)
+	_kquad(0.10, width - 0.10, _g + 0.12, _g + 0.24, 0.07, PB_VALANCE)
+	# White horizontal valance / rolled curtain hem along the band joint (44cq h096).
+	kit_face(0.0)
+	kit_ledge(0.0, width, _g + PB_BAND_Y - 0.04, 0.22, PB_VALANCE, 0.09)
+	kit_shade(0.0, width, _g + PB_EAVE, 0.22, PB_WALL_UPPER)
+	# Aluminium portal frame leg at every frame line (0.18 m wide, 0.14 m proud of wall).
+	for i in PB_BAYS + 1:
+		var u := clampf(float(i) * step, 0.09, width - 0.09)
+		_kbox(u - 0.09, u + 0.09, 0.0, 0.14, _g + 0.12, _g + PB_EAVE, PB_ALUM)
+
+
+## One 36 m gable wall: 6 bays (5 intermediate posts, centre post to ridge), matching wall bands and north door.
+func _pb_gable_wall(a: Vector2, b: Vector2, out: Vector2, has_door: bool) -> void:
+	var width := kit_front_out(a, b, out)
+	# Profile: glass_lantern
+	kit_night("glass_lantern", PB_RIDGE)
+	# On the north gable (53nu h131), the open entrance sits in bay 2 from the east corner.
+	var door_u := width * (1.5 / float(PB_GABLE_BAYS))
+	var door_hw := 1.4
+	var door_pad := door_hw + 0.14
+	kit_face(-0.08)
+	if has_door:
+		kit_lobby(0.10, door_u - door_pad, PB_BAND_Y, PB_GLASS, true)
+		kit_lobby(door_u + door_pad, width - 0.10, PB_BAND_Y, PB_GLASS, true)
+		_kquad(0.10, door_u - door_pad, _g + 0.24, _g + 0.62, 0.07, PB_COURT_BLUE)
+		_kquad(door_u + door_pad, width - 0.10, _g + 0.24, _g + 0.62, 0.07, PB_COURT_BLUE)
+		_kquad(0.10, door_u - door_pad, _g + 0.12, _g + 0.24, 0.07, PB_VALANCE)
+		_kquad(door_u + door_pad, width - 0.10, _g + 0.12, _g + 0.24, 0.07, PB_VALANCE)
+	else:
+		kit_lobby(0.10, width - 0.10, PB_BAND_Y, PB_GLASS, true)
+		_kquad(0.10, width - 0.10, _g + 0.24, _g + 0.62, 0.07, PB_COURT_BLUE)
+		_kquad(0.10, width - 0.10, _g + 0.12, _g + 0.24, 0.07, PB_VALANCE)
+	kit_face(0.0)
+	if has_door:
+		kit_ledge(0.0, door_u - door_pad, _g + PB_BAND_Y - 0.04, 0.22, PB_VALANCE, 0.09)
+		kit_ledge(door_u + door_pad, width, _g + PB_BAND_Y - 0.04, 0.22, PB_VALANCE, 0.09)
+		_pb_door(door_u, door_hw, PB_BAND_Y)
+	else:
+		kit_ledge(0.0, width, _g + PB_BAND_Y - 0.04, 0.22, PB_VALANCE, 0.09)
+	# Five intermediate gable posts splitting the 36 m gable into 6 equal bays up to the roof slope.
+	var rise := PB_RIDGE - PB_EAVE
+	for i in range(1, PB_GABLE_BAYS):
+		var frac := float(i) / float(PB_GABLE_BAYS)
+		var u := width * frac
+		var dist_from_mid := absf(frac - 0.5) * 2.0
+		var post_top := _g + PB_EAVE + rise * (1.0 - dist_from_mid)
+		_kbox(u - 0.09, u + 0.09, 0.0, 0.14, _g + 0.12, post_top, PB_ALUM)
+
+
+## Glass double door in an aluminium frame, lit dusk to 24:00 (closes = true).
+func _pb_door(u_mid: float, hw: float, h: float) -> void:
+	kit_face(-0.05)
+	kit_lobby(u_mid - hw, u_mid + hw, h, PB_GLASS.lightened(0.08), true)
+	kit_face(0.0)
+	_kbox(u_mid - hw - 0.14, u_mid - hw, 0.0, 0.16, _g + 0.12, _g + h + 0.14, PB_ALUM)
+	_kbox(u_mid + hw, u_mid + hw + 0.14, 0.0, 0.16, _g + 0.12, _g + h + 0.14, PB_ALUM)
+	_kbox(u_mid - hw, u_mid + hw, 0.0, 0.16, _g + h, _g + h + 0.14, PB_ALUM)
+	_kbox(u_mid - 0.04, u_mid + 0.04, 0.07, 0.14, _g + 0.12, _g + h, PB_ALUM)
+
+
+## Open dark green-black mesh fence 2 m east of the east wall, grounded per post on terrain.
+func _pb_fence(ne: Vector2, se: Vector2, east: Vector2) -> void:
+	var p0 := ne + east * 2.0
+	var p1 := se + east * 2.0
+	var posts := 24  # one every ~2.5 m along the 58 m wall
+	var along := (p1 - p0).normalized()
+	_o = p0
+	_a = along
+	_b = east
+	_mode = M_STONE
+	var length := p0.distance_to(p1)
+	for i in posts:
+		var u := length * float(i) / float(posts - 1)
+		var q := p0 + along * u
+		var gq: float = map.terrain_height(q.x, q.y)
+		_lbox(u, 0.0, 0.04, 0.04, gq - 0.35, gq + 2.0, PB_FENCE)
+	# Four horizontal rails across terrain-following spans so the glazed hall stays visible through it.
+	var spans := 8
+	for s in spans:
+		var a := p0.lerp(p1, float(s) / float(spans))
+		var b := p0.lerp(p1, float(s + 1) / float(spans))
+		var ga: float = map.terrain_height(a.x, a.y)
+		var gb: float = map.terrain_height(b.x, b.y)
+		for ry: float in [0.15, 0.75, 1.38, 1.96]:
+			_beam(Vector3(a.x, ga + ry, a.y), Vector3(b.x, gb + ry, b.y), 0.045, PB_FENCE, false)
+
+
+## Navy modular clubhouse block along the south gable (KkLF h032): 24 x 5 m, 3.2 m tall, AC units,
+## east-end service door, and west-end sign panel (KORTY DO PADLA / PALETY PADEL) facing the service road.
+func _pb_clubhouse(sw: Vector2, east: Vector2, south: Vector2) -> void:
+	var x0 := 3.5
+	var len_e := 24.0
+	var gap := 0.3
+	var depth := 5.0
+	var h := 3.2
+	var c0 := sw + east * x0 + south * gap
+	var c1 := c0 + east * len_e
+	var c2 := c1 + south * depth
+	var c3 := c0 + south * depth
+	var ring := kit_ccw(PackedVector2Array([c0, c1, c2, c3]))
+	var gc := _ground_under(ring)
+	var keep_g := _g
+	_g = gc
+	_mode = M_STONE
+	# Main corrugated navy modular container body and flat roof fascia cap.
+	_prism(ring, gc - 0.5, gc + h - 0.14, PB_CLUB_NAVY, PAL_ROOF_DARK)
+	var cap := _ring_out(ring, 0.06)
+	_prism(cap, gc + h - 0.16, gc + h, PB_CLUB_FASCIA, PAL_ROOF_DARK)
+	# South long face (facing stadium approach): 4 container joints, 3 pale-grey AC units, east service door.
+	var s_w := kit_front_out(c2, c3, south)
+	# Profile: glass_lantern
+	kit_night("glass_lantern", h)
+	for i in range(1, 4):
+		var u := s_w * float(i) / 4.0
+		_kquad(u - 0.04, u + 0.04, gc + 0.05, gc + h - 0.18, 0.035, PB_CLUB_FASCIA)
+	# Three wall-mounted pale-grey AC condensers along the upper south face (KkLF h032).
+	for frac: float in [0.16, 0.48, 0.78]:
+		var au := s_w * (1.0 - frac)  # u runs west -> east on south face
+		_kbox(au - 0.42, au + 0.42, 0.0, 0.38, gc + 2.15, gc + 2.75, PAL_PALE_CONCRETE)
+	# Service door near east end of south face (under easternmost AC unit, KkLF h032).
+	_kquad(s_w - 3.3, s_w - 2.3, gc + 0.02, gc + 2.10, 0.04, PB_CLUB_FASCIA)
+	_kquad(s_w - 3.18, s_w - 2.42, gc + 0.08, gc + 2.02, 0.07, PAL_DARK_DOOR)
+	# West short face (facing service road): dark indigo sign board with KORTY DO PADLA + PALETY PADEL.
+	var w_w := kit_front_out(c3, c0, -east)
+	# Profile: glass_lantern
+	kit_night("glass_lantern", h)
+	var mid_u := w_w * 0.5
+	# Dark indigo backing panel on upper-mid west wall (leaving navy base and fascia visible).
+	_kquad(0.35, w_w - 0.35, gc + 0.65, gc + h - 0.25, 0.04, PB_SIGN_NAVY)
+	# Stylized white info / QR code block on lower right of sign panel (KkLF h032).
+	_kquad(mid_u + 0.55, mid_u + 1.35, gc + 0.90, gc + 1.65, 0.075, PB_SIGN_WHITE)
+	_kquad(0.65, mid_u + 0.25, gc + 1.48, gc + 1.56, 0.075, PB_SIGN_WHITE.darkened(0.2))
+	_kquad(0.65, mid_u + 0.10, gc + 1.24, gc + 1.32, 0.075, PB_SIGN_WHITE.darkened(0.2))
+	# Red racket arc (M_LAMP, 6 cm proud of sign panel) on lower-left beside parody name.
+	var wn3 := Vector3(-east.x, 0.0, -east.y)
+	var arc_v := 0.10
+	var arc_cu := 0.92
+	var arc_cy := gc + 1.04
+	var keep_mode := _mode
+	_mode = M_LAMP
+	for i in 6:
+		var a0 := lerpf(-2.1, 2.1, float(i) / 6.0)
+		var a1 := lerpf(-2.1, 2.1, float(i + 1) / 6.0)
+		var p0_in := _w(arc_cu + cos(a0) * 0.17, arc_v)
+		var p0_out := _w(arc_cu + cos(a0) * 0.24, arc_v)
+		var p1_out := _w(arc_cu + cos(a1) * 0.24, arc_v)
+		var p1_in := _w(arc_cu + cos(a1) * 0.17, arc_v)
+		_quad(Vector3(p0_in.x, arc_cy + sin(a0) * 0.21, p0_in.y),
+				Vector3(p0_out.x, arc_cy + sin(a0) * 0.28, p0_out.y),
+				Vector3(p1_out.x, arc_cy + sin(a1) * 0.28, p1_out.y),
+				Vector3(p1_in.x, arc_cy + sin(a1) * 0.21, p1_in.y), wn3, PB_SIGN_RED)
+	_mode = keep_mode
+	# Neon words on west clubhouse face: KORTY DO PADLA (generic header from photo) + PALETY / PADEL parody.
+	# MapBuilder shifts landmark signs +0.40 m along normal, so anchor -0.32 m from sign panel (+0.08 m proud).
+	var head_at := _w(mid_u, 0.04 - 0.32)
+	var name_at := _w(mid_u - 0.10, 0.04 - 0.32)
+	signs.append(["KORTY DO PADLA", Vector3(head_at.x, gc + 2.38, head_at.y), wn3, 0.20, PB_SIGN_WHITE])
+	signs.append(["PALETY", Vector3(name_at.x, gc + 1.72, name_at.y), wn3, 0.19, PB_SIGN_WHITE])
+	signs.append(["PADEL", Vector3(name_at.x, gc + 1.04, name_at.y), wn3, 0.19, PB_SIGN_WHITE])
+	# Lit glazed clubhouse reception window on the east short end (dusk to 24:00).
+	var e_w := kit_front_out(c1, c2, east)
+	kit_night("glass_lantern", h)
+	kit_face(-0.08)
+	kit_lobby(0.7, e_w - 0.7, 2.3, PB_GLASS.lightened(0.1), true)
+	kit_face(0.0)
+	_collide(ring)
+	_g = keep_g
+
+
+## Red-and-white modular kiosk container near the north-west corner (53nu h131): 3.0 x 3.0 x 2.65 m,
+## thick signal-red outer steel frame, pale off-white corrugated panels, north and west windows.
+func _pb_kiosk(nw: Vector2, east: Vector2, north: Vector2) -> void:
+	var size := 3.0
+	var h := 2.65
+	var k0 := nw + east * 4.5 + north * 5.2
+	var k1 := k0 + east * size
+	var k2 := k1 + north * size
+	var k3 := k0 + north * size
+	var ring := kit_ccw(PackedVector2Array([k0, k1, k2, k3]))
+	var gk := _ground_under(ring)
+	var keep_g := _g
+	_g = gk
+	_mode = M_STONE
+	# Concrete corner pad and signal-red steel container frame.
+	var pad := _ring_out(ring, 0.08)
+	_prism(pad, gk - 0.4, gk + 0.10, PB_KERB, PB_KERB)
+	_prism(ring, gk + 0.10, gk + h, PB_KIOSK_RED, PAL_ROOF_PALE)
+	# Recessed pale off-white panels inside the 0.22 m red frame on all four faces.
+	var faces := [[k3, k2, north], [k0, k3, -east], [k1, k0, -north], [k2, k1, east]]
+	for fi in faces.size():
+		var f: Array = faces[fi]
+		var fw := kit_front_out(f[0], f[1], f[2])
+		# Profile: glass_lantern
+		kit_night("glass_lantern", h)
+		_kquad(0.22, fw - 0.22, gk + 0.30, gk + h - 0.22, 0.03, PB_KIOSK_WALL)
+		if fi == 0:
+			# North face: single vertical window in white PVC frame (53nu h131).
+			_kquad(1.02, 1.98, gk + 1.05, gk + 2.25, 0.06, PB_VALANCE)
+			kit_face(-0.03)  # quad at v = +0.09 (3 cm proud of white frame)
+			_kquad(1.12, 1.88, gk + 1.15, gk + 2.15, 0.09, PB_GLASS, pack_pane(0, 0.25, 0.8))
+			kit_face(0.0)
+		elif fi == 1:
+			# West face (service road): wider ticket/service window with white frame and hatch bars.
+			_kquad(0.85, 2.15, gk + 1.05, gk + 2.25, 0.06, PB_VALANCE)
+			_kquad(0.95, 2.05, gk + 1.15, gk + 2.15, 0.09, PB_GLASS, pack_pane(0, 0.25, 0.8))
+			_kquad(0.95, 2.05, gk + 1.56, gk + 1.64, 0.12, PB_VALANCE)
+			_kquad(1.46, 1.54, gk + 1.15, gk + 1.60, 0.12, PB_VALANCE)
+	_collide(ring)
+	_g = keep_g
+
+
 # --- Okrzei and Szpital Praski, row 44 -------------------------------------------------------
 
 const REZ_SYMFONIA_WALL := Color("#d7d8d3")

@@ -195,8 +195,29 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		for a in angs.size():
 			for b in range(a + 1, angs.size()):
 				_expect(absf(angle_difference(angs[a], angs[b])) >= deg_to_rad(59.0), "triple corner %s: two Frogs within 60°" % id)
-	# A building's wall within reach of each (2D): the game's rays (_wall) find it on the colliders.
+	# No Frogs on a landmark's wall: every triple-corner site's rays (its own and the swings round
+	# the junction, like _place_shop) that meet a landmark outline first are refused by wall_ok
+	# (the Frogs on Plac Zbawiciela's church, F 2026-12-10).
 	var grid := _building_grid(data.get("buildings", []))
+	var lm_hits := 0
+	for s in sf.shops:
+		if s["triple"] == "":
+			continue
+		var j: Vector2 = s["j"]
+		var far := Storefronts.CORNER_FAR if s.has("corner") else Storefronts.RAY_FAR
+		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7]:
+			var road := j + ((s["road"] as Vector2) - j).rotated(turn)
+			var bld := j + ((s["bld"] as Vector2) - j).rotated(turn)
+			var hit := _first_landmark_wall(lm, grid, data["buildings"], road, bld, far)
+			if hit.is_empty():
+				continue
+			lm_hits += 1
+			_expect(not Storefronts.wall_ok(lm, hit["p"], hit["n"]), "triple corner %s: a Frogs may hang on a landmark wall at %.0f, %.0f" % [
+					s["triple"], (hit["p"] as Vector2).x, (hit["p"] as Vector2).y])
+	_expect(lm_hits > 0, "triple corners: no site's ray meets a landmark (the church guard is not exercised)")
+	# The wall the game's ray found on the church's front (3 m proud of its outline), 2026-12-10.
+	_expect(not Storefronts.wall_ok(lm, Vector2(-418.8, 1609.1), Vector2(0.0, -1.0)), "Frogs: the Plac Zbawiciela church front is not refused")
+	# A building's wall within reach of each (2D): the game's rays (_wall) find it on the colliders.
 	var walled := 0
 	var n := 0
 	for s in sf.shops:
@@ -299,6 +320,47 @@ func _building_grid(blds: Array) -> Dictionary:
 					grid[c] = []
 				(grid[c] as Array).append(i)
 	return grid
+
+
+## Where the segment from `road` towards `bld` (up to `far` m) meets a landmark outline before any
+## building outline: {"p": the hit, "n": the wall's normal towards the road}; {} otherwise.
+func _first_landmark_wall(lm: Dictionary, grid: Dictionary, blds: Array, road: Vector2, bld: Vector2, far: float) -> Dictionary:
+	var to := road + (bld - road).normalized() * minf(far, road.distance_to(bld) + 25.0)
+	var best := INF
+	var out := {}
+	var polys: Array = lm["polys"]
+	for poly: PackedVector2Array in polys:
+		var m := poly.size()
+		for e in m:
+			var a := poly[e]
+			var b := poly[(e + 1) % m]
+			var x: Variant = Geometry2D.segment_intersects_segment(road, to, a, b)
+			if x != null and road.distance_to(x) < best:
+				best = road.distance_to(x)
+				var n := (b - a).orthogonal().normalized()
+				if n.dot(road - (x as Vector2)) < 0.0:
+					n = -n
+				out = {"p": x, "n": n}
+	if out.is_empty():
+		return {}
+	var seen := {}
+	var steps := ceili(road.distance_to(to) / 32.0) + 1
+	for k in steps + 1:
+		var q := road.lerp(to, float(k) / steps)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for i: int in grid.get(Vector2i(floori(q.x / 64.0) + dx, floori(q.y / 64.0) + dz), []):
+					if seen.has(i):
+						continue
+					seen[i] = true
+					var p: Array = blds[i]["p"]
+					var mm := p.size() / 2
+					for e in mm:
+						var x: Variant = Geometry2D.segment_intersects_segment(road, to,
+								Vector2(p[e * 2], p[e * 2 + 1]), Vector2(p[(e + 1) % mm * 2], p[(e + 1) % mm * 2 + 1]))
+						if x != null and road.distance_to(x) < best - 0.5:
+							return {}
+	return out
 
 
 ## The first building outline the segment from `road` towards `bld` (up to `far` m) crosses is

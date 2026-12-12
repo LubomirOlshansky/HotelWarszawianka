@@ -27,6 +27,16 @@ const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 
+## Street exposure's production switches, through the same parsers as the explicit flags.
+const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
+		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on",
+		"--elka=0.025", "--soft", "--collide=mid"]
+
+var street_report := false
+var street_report_file := ""
+var street_route := ""
+var street_seed := -1
+
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Main
 
@@ -120,7 +130,10 @@ var heli_stick := Vector2.ZERO
 ## (0.6), drawn SCALE times its size (1), its beacon, strobe and searchlight on at night. Empty: none.
 var promo_heli := PackedFloat32Array()
 ## The Pałac Saski reel (F 2026-12-03, docs/saski-reel/README.md), --reel=saski[,START]: the keyed
-## car and camera of promo_reel.gd, START s (6) after the city is up. Empty: none.
+## car and camera of promo_reel.gd, START s (6) after the city is up.
+## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
+## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## Empty: none.
 var reel := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
@@ -317,6 +330,7 @@ var kino_log := false
 var shisha_flag := ""
 var padel_flag := -1.0
 var padel_log := false
+var padel_hall := false
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -439,6 +453,9 @@ var start_weather := 0
 var weather_forced := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
+## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
+## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
+var snow_road := -1.0
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.
@@ -593,7 +610,7 @@ func parse() -> void:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return street_report or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -604,11 +621,27 @@ func wants_harness() -> bool:
 ## The flags of `args`, in their order.
 func parse_with(args: PackedStringArray) -> void:
 	start_station = 1
-	for arg in args:
-		if arg == "--demo":
+	var expanded := PackedStringArray()
+	if "--street-sample" in args:
+		expanded.append_array(STREET_SAMPLE_FLAGS)
+		expanded.append("--street-report")
+	expanded.append_array(args)
+	for arg in expanded:
+		if arg == "--street-report" or arg.begins_with("--street-report="):
+			street_report = true
+			if arg.begins_with("--street-report="):
+				street_report_file = arg.trim_prefix("--street-report=")
+		elif arg.begins_with("--street-route="):
+			street_route = arg.trim_prefix("--street-route=")
+			street_report = true
+			free_roam = true
+			show_title = false
+		elif arg.begins_with("--street-seed="):
+			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):
-			_flag_lang = arg.trim_prefix("--lang=")  # pl or en, for shots and checks
+			_flag_lang = arg.trim_prefix("--lang=")  # pl or en, for shots and checks; uk the trailer's Ukrainian (lang.gd)
 		elif arg == "--left-handed":
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
@@ -784,11 +817,14 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--soft":
 			_flag_soft = true
 		elif arg.begins_with("--barriers="):
-			# W2 of the walls look: before the city is built (the wall builder reads it): the runtime
-			# city's walls, fences and hedges in that look (classic, typed or panels) over the palette's
-			# barrier_look. The prebuilt city is the look it was baked in (`note_barrier_look`).
-			_flag_barriers = StringName(arg.trim_prefix("--barriers="))
-			Solidity.set_barrier_look(_flag_barriers)
+			var value := arg.trim_prefix("--barriers=")
+			if value.is_valid_int():
+				barrier_day = int(value)  # The date used to place roadworks and speed traps.
+			else:
+				# W2: The runtime city's walls, fences and hedges use this look over the palette's.
+				# The prebuilt city keeps its baked look (`note_barrier_look`).
+				_flag_barriers = StringName(value)
+				Solidity.set_barrier_look(_flag_barriers)
 		elif arg.begins_with("--smash-fence="):
 			for one in arg.trim_prefix("--smash-fence=").split("+"):
 				var sf := one.split_floats(",")
@@ -916,8 +952,6 @@ func parse_with(args: PackedStringArray) -> void:
 			stamps_flag = maxi(0, int(arg.trim_prefix("--stamps=")))
 		elif arg.begins_with("--host-in="):
 			host_in = maxf(0.0, float(arg.trim_prefix("--host-in=")))
-		elif arg.begins_with("--barriers="):
-			barrier_day = int(arg.trim_prefix("--barriers="))
 		elif arg == "--reset-save":
 			reset_save = true
 		elif arg == "--boot":
@@ -960,6 +994,12 @@ func parse_with(args: PackedStringArray) -> void:
 				wet_hold = Vector2(clampf(float(pair[0]), 0.0, 1.0), clampf(float(pair[1]), 0.0, 1.0))
 			else:
 				push_error("--wet-hold expects two numbers: AMOUNT,WET")
+		elif arg.begins_with("--snow-road="):
+			var amount := arg.trim_prefix("--snow-road=")
+			if amount.is_valid_float():
+				snow_road = clampf(float(amount), 0.0, 1.0)
+			else:
+				push_error("--snow-road expects a number 0..1")
 		elif arg.begins_with("--showers="):
 			showers_flag = arg.trim_prefix("--showers=")
 		elif arg == "--showers-log":
@@ -1112,7 +1152,7 @@ func parse_with(args: PackedStringArray) -> void:
 			decks_bot = arg.trim_prefix("--decks-bot=")
 		elif arg == "--decks-log":
 			decks_log = true
-		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-hold"]:
+		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-spot"]:
 			shisha_flag = arg.trim_prefix("--shisha-")
 		elif arg.begins_with("--shisha="):
 			shisha_flag = arg.trim_prefix("--shisha=")
@@ -1122,6 +1162,8 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_flag = 12.0
 		elif arg.begins_with("--padel-match="):
 			padel_flag = float(arg.trim_prefix("--padel-match="))
+		elif arg == "--padel-hall":
+			padel_hall = true
 		elif arg == "--padel-log":
 			padel_log = true
 		elif arg == "--meet-call":
@@ -1400,6 +1442,15 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
+	if is_powisle_reel():
+		_powisle_shot(m, args)
+		# The reel's terrace (orange chairs, its tables, the guests on them) is drawn only when the
+		# saucer is built (railway.gd powisle_reel_terrace); a saved sector holds the everyday
+		# furniture, so the reel always builds the city at runtime (tools/clip.sh adds --prebuilt).
+		if prebuilt:
+			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
+		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
@@ -1447,7 +1498,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run := DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
-			or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0
+			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
 	_crash_auto = not test_run
@@ -1457,6 +1508,48 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
+
+## Whether the Powiśle reel's actors and terrace are requested.
+func is_powisle_reel() -> bool:
+	return not reel.is_empty() and reel[0] == "powisle"
+
+
+## F's chosen frame (PROMO readout, 2026-12-10): X 421.8 Y -14.1 Z 2.6, yaw 46.3, tilt 32.2,
+## view 107.8 m, Fri 13:25 4 Dec 2026. Defaults only, so the crew can still reframe or relight.
+func _powisle_shot(m: Node, args: PackedStringArray) -> void:
+	show_title = false
+	if not free_cam:
+		free_cam = true
+		no_ghost = true
+		m._free_cam_at = Vector3(421.8, -14.1, 2.6)
+		if m.start_at == Vector3.INF:
+			m.start_at = Vector3(421.8, 0.0, 2.6)
+	if not _flag_size:
+		m.base_size = 88.2  # F's 9:16 guide: VIEW 107.8 is the whole 2868 px screen, the guide 2347 px (x 0.8183)
+		_flag_size = true
+	if not _flag_pitch:
+		m.camera_pitch = -32.2
+		_flag_pitch = true
+	if not _flag_yaw:
+		m.cam_yaw = 46.3
+		_flag_yaw = true
+	if live_clock == "":
+		live_clock = "13:25"
+	if live_date == 0:
+		live_date = 20261204
+	for arg: String in args:
+		if arg.begins_with("--time="):
+			return
+	# F's frame is lit by the game clock (pacing.json time.golden stretches the low sun: +5.7° at
+	# 13:25 on 4 Dec, the golden grade), not the real sun (+11.2°, the plain Day look; take 3).
+	# promo_powisle.gd _hold_clock holds it still for the take (F 2026-12-11: the shadows must not move).
+	start_time = TimeOfDay.DAY
+	game_clock = true
+	# Summer-green trees in the reel (F 2026-12-11 on take 4: "the trees for the reel green"); only
+	# the leaves: the clock, sun and date stay F's.
+	season = "summer"
+	RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
 
 
 func parse_stream() -> void:
@@ -1507,7 +1600,8 @@ func parse_stream() -> void:
 
 ## The police's testing flags (README's flags table): --no-police, --police=1|2|3, --trap=N,
 ## --pullover=routine|trap|kebab|sloik|generic, --police-auto=escape|stop|hold, --police-now,
-## --police-log, --police-offence=FRAME:kind,... Loop 3g-2: --escort, --guards, --clamp[=sorry],
+## --police-log, --police-offence=FRAME:kind,... (ram-patrol supplies a patrol for the ram).
+## Loop 3g-2: --escort, --guards, --clamp[=sorry],
 ## --first-contact (police.md 14).
 func _police_flag(arg: String) -> void:
 	if arg == "--no-police":

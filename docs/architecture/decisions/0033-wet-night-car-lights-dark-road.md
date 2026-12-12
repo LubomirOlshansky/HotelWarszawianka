@@ -45,3 +45,4 @@ says the brake streaks or puddles read wrong at the phone's size.
 ## History
 - 2026-12-10: written (F picked L6 and brake length A; all cars soft from the 2026-12-08 sheet).
 - 2026-12-10: traffic gets the tail streaks too (F on the reel takes); guard game/tools/check_tail_streaks.gd (verify step `tailstreaks`).
+- 2026-12-10: every car's headlight fan is smooth on every night, dry too (F: "always, not only in rain"); the tail streaks stay wet-only. Guard: check_tail_streaks.

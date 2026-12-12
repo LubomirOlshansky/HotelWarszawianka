@@ -2392,8 +2392,15 @@ const ZBP_ARCADES := [
 const ZBP_ROOF_PARTS := [Vector2(-465.5, 1552.6), Vector2(-447.6, 1604.8), Vector2(-372.3, 1535.5)]
 const ZBP_DEPTHS := [4.1, 4.25, 4.0, 4.3]
 const ZBP_WALL_DEPTHS := [9.3, 12.1, 11.5]
-const ZBP_WALL_HEIGHTS := [22.2, 22.4, 20.5]
+const ZBP_WALL_HEIGHTS := [23.2, 22.4, 20.5]
 const ZBP_WALL_ROOFS := [Color("#777d70"), Color("#814f49"), PAL_ROOF_GREY]
+## The corner house's floor height over the terrace, and its windows per street face (the arcade's
+## bays: the Marszałkowska return, then the square front).
+const ZBP_HOUSE_STEP := 2.95
+const ZBP_HOUSE_BAYS := [2, 5]
+## The corner house's yard line, vertex for vertex with its arcade's back line (NE to SW): clear
+## of Domańskich's south corner (-466.5, 1535.2) and of the gateway gap west of it.
+const ZBP_HOUSE_YARD := [Vector2(-464.2, 1538.2), Vector2(-468.5, 1536.0), Vector2(-479.0, 1536.0)]
 const ZBP_SOFFIT := 6.1
 const ZBP_TOP := 7.6
 const ZBP_FRAME := Color("#484038")
@@ -2456,6 +2463,8 @@ func _find_zbawiciela_plac() -> void:
 		var front := _zbp_front_points(ZBP_ARCADES[i])
 		var depth: float = ZBP_WALL_DEPTHS[i] if i < ZBP_WALL_DEPTHS.size() else ZBP_DEPTHS[i]
 		extent.append(_zbp_strip(front, _zbp_offset(front, depth)))
+		if i == 0:
+			extent.append(PackedVector2Array(ZBP_HOUSE_YARD))
 	for plan: Array in ZBP_STREET_FRONTS:
 		extent.append(PackedVector2Array([plan[0], plan[1]]))
 	sites[-1]["box"] = _box_of(extent)
@@ -2554,12 +2563,19 @@ func _zbp_terrace_rail(front: PackedVector2Array, top: float) -> void:
 ## Redress the missing upper walls over the arcade with pitched bay groups and a belt course.
 ## The existing east backing already has its upper courses in the paired MDM site.
 func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Array, top: float) -> void:
-	var body := _zbp_strip(back, _zbp_offset(front, ZBP_WALL_DEPTHS[index]))
+	var body := _zbp_body(index, front, back)
 	var roof := _g + float(ZBP_WALL_HEIGHTS[index])
 	var col := PAL_CREAM_STONE
 	_prism(body, _g - 0.45, roof, col, ZBP_WALL_ROOFS[index], M_STONE, M_STONE)
 	_collide(body)
 	_prism(_ring_out(body, 0.18), roof - 0.48, roof - 0.09, PAL_WHITE_STONE, Color.TRANSPARENT, M_STONE)
+	if index < 2:
+		# the corner house's cornice band (frieze to slab) stays clear of the yard windows
+		var band := top + ZBP_HOUSE_STEP * 4.0 + 0.25 if index == 0 else INF
+		_zbp_yard_faces(body, back.size() - 1, roof, band - 0.45, band + 0.4)
+	if index == 0:
+		_zbp_corner_house(body, back, top, roof)
+		return
 	for i in back.size() - 1:
 		var a := back[i]
 		var b := back[i + 1]
@@ -2589,6 +2605,76 @@ func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Arra
 		if not plan_c and w >= 1.2:
 			kit_face(0.15)
 			kit_lesenes(0.16, w - 0.16, top + 0.36, roof - 0.60, 2, MDM_SAND, 0.23)
+
+
+## A backing's plan: the arcade's back line and a line `ZBP_WALL_DEPTHS` behind it, except the
+## northwest corner house, whose 3D Tiles top view (2026-12-11) shows a near-square block about
+## 19 x 17 m reaching back to Kamienica Domańskich's courtyard: its yard line is `ZBP_HOUSE_YARD`.
+func _zbp_body(index: int, front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
+	if index == 0:
+		return _zbp_strip(back, PackedVector2Array(ZBP_HOUSE_YARD))
+	return _zbp_strip(back, _zbp_offset(front, ZBP_WALL_DEPTHS[index]))
+
+
+## The northwest corner house over the arcade (MDM, Nowowiejska / Marszałkowska): four floors
+## and an attic over the terrace, one window over each arcade bay so the rows sit on the column
+## rhythm (Street View 2026-07, 3D Tiles 2026-12-11). The two lower rows carry cornice hoods, the
+## upper two plain surrounds; a main cornice under the attic and pilaster strips at the corners.
+func _zbp_corner_house(body: PackedVector2Array, back: PackedVector2Array, top: float, roof: float) -> void:
+	var cornice := top + ZBP_HOUSE_STEP * 4.0 + 0.25
+	kit_cornice_ring(body, cornice, PAL_WHITE_STONE, 0.34, 0.42)
+	for i in back.size() - 1:
+		var a := back[i]
+		var b := back[i + 1]
+		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
+		# one window per arcade bay; a back line with more edges than the table falls back to ~3 m bays
+		var bays: int = ZBP_HOUSE_BAYS[i] if i < ZBP_HOUSE_BAYS.size() else maxi(1, roundi(w / 3.0))
+		var cols: Array = []
+		for k in bays:
+			cols.append(w * (k + 0.5) / bays)
+		kit_flat(w / bays * 2.0)
+		kit_night("flats_warm", roof - _g)
+		kit_face(0.0)
+		var hw := 0.62 if w > 6.0 else 0.5
+		if w > 6.0:
+			kit_lesenes(0.0, w, top + 0.2, cornice - 0.4, 2, MDM_SAND.lightened(0.2), 0.45)
+		for f in 4:
+			var sill := top + 0.85 + ZBP_HOUSE_STEP * f
+			var h := 2.05 if f == 0 else (1.8 if f == 1 else 1.62)
+			var head := Head.HOOD if f < 2 else Head.NONE
+			for u: float in cols:
+				kit_tenement_window(u, sill, h, hw, MDM_FRAME, MDM_TRIM, head, MDM_GLASS, Bars.TEE)
+		kit_ledge(0.0, w, top + 0.85 + ZBP_HOUSE_STEP * 2.0 - 0.42, 0.16, MDM_TRIM, 0.1)
+		kit_casements(cols, [cornice + 0.95], 1.15, 0.5, MDM_FRAME, MDM_GLASS, Bars.MULLION, true, MDM_TRIM)
+
+
+## The yard and end walls of the two western arcade backings (the northeast one stands in its
+## block, out of sight): plain punched windows on every floor from the
+## ground up, so the courtyard sides seen from the roundabout and the next streets are not blank.
+## Edges 0 to `street_edges` - 1 of the ring are the street faces, dressed by the caller; no row
+## crosses band_lo..band_hi (a cornice).
+func _zbp_yard_faces(body: PackedVector2Array, street_edges: int, roof: float, band_lo: float, band_hi: float) -> void:
+	var n := body.size()
+	for i in range(street_edges, n):
+		var a := body[i]
+		var b := body[(i + 1) % n]
+		if a.distance_to(b) < 2.6:
+			continue
+		var w := kit_front_out(a, b, _out(body, a, b))
+		kit_face(0.0)
+		kit_night("flats_warm", roof - _g)
+		var count := maxi(1, floori(w / 3.6))
+		var cols: Array = []
+		for k in count:
+			cols.append(w * (k + 0.5) / count)
+		kit_flat(6.8)
+		var rows: Array = []
+		var sill := _g + 1.2
+		while sill + 1.5 < roof - 1.0:
+			if sill - 0.1 > band_hi or sill + 1.6 < band_lo:
+				rows.append(sill)
+			sill += ZBP_HOUSE_STEP
+		kit_casements(cols, rows, 1.45, 0.55, MDM_FRAME, MDM_GLASS, Bars.MULLION, false)
 
 
 ## Replace the street skin while leaving the surveyed city volume underneath. The short

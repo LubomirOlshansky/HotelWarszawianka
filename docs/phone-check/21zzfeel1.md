@@ -1,0 +1,2 @@
+part: 2
+| 21zzfeel1 | Fresh install (or Wznosząca at 40 m): drive Al. Jerozolimskie flat out; then on the iPhone 11 and the A56 (prebuilt city) fly the heli flat out over downtown and along the city edge, and tow a car on the sling (~27.5 m/s); fly ahead and turn | the car view widens only to ~64 m at top speed and junctions still read; fps holds flat out; at 50 m/s no hitches or sectors popping in late (if they do, lower heli MAX_SPEED, not the streamer); the heli camera turns with a turn ahead; the engine lets up on the straight, no tyre hiss | #1455 (audit conditions) |

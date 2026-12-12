@@ -46,6 +46,10 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   └─ zamkowy_christmas.gd  its Christmas evening: the tree-lighting crowd (phones up, a cheer at the star), Santas by the stage, Santa's sleigh with the flying boars (santa_sleigh.gd, boar.gd) circling over the castle; shown only after dusk
 ```
 
+| Street measurement | Owner and interface |
+| --- | --- |
+| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
+
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
 - **A Driver is a cursor on a lane**: edge `e`, lane, distance `s`, speed. It follows the lane at
@@ -76,8 +80,10 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 Rivals are traffic Drivers with a personality. The race AI rebuild is four layers plus a profile
 and a race object: RaceNav (where a car can go, with race links), RacePlanner (seconds to the
 finish per racer), RacePath (racing line and speed per metre), RaceDriver (overtakes, collisions,
-recovery), RacerProfile and RaceSession. **No rubber band**: difficulty comes from each rival's
-skill, not from the player's speed. All eight steps are built (race-ai.md section 8, 2026-11-14):
+recovery), RacerProfile and RaceSession. Difficulty comes from each rival's skill plus a gap
+catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind); ADR-0039 and
+docs/design/chases-and-living-street.md move all chase and race help to bounded profiles in
+`game/data/chase_profiles.json`. All eight steps are built (race-ai.md section 8, 2026-11-14):
 
 - **The profile** is a rung's racer stats in `ladder.gd` (how much of the car it uses, its
   mistakes, what it knows of the town's traffic and how it weighs a street with no way past);
@@ -209,8 +215,11 @@ traffic Driver because the campus paths are not in the lane graph.
   bit and slots when the view is near the bridge instead (the two lie 620 m apart). The sitters on
   the seating bays and the railing's standers are crowds.gd kind `kladka` (two sites, the steps'
   evening curve). Lines: `kladka` (`say_ambient`). Not Beehave, not Dialogue Manager.
-- **The leap** (`leap`, F's scooter chaos): walkers ahead of a Kukuryźnik hop to the far side of their
-  footway; the shout is city_life.gd's, through the chatter budget.
+- **The dive and the bump** (fun drives lane C, 2026-12-10): `dive` makes walkers in the player's
+  car's way dive clear (a pitched pose in the same MultiMesh, down, up, back onto the footway);
+  city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
+  drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
+  clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 

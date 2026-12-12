@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 21 November 2026
+Last updated: 12 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -23,8 +23,11 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   the Support page).
 - **Anonymous play statistics (beta).** To see how many people play, whether they come back,
   how long they play and where the game is confusing or slow, the game sends short anonymous
-  events: a session started or ended (with minutes played and kilometres driven), a job or race
-  started or finished, a district or secret found, a setting changed, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
+  events. We count launches and measure how long it takes before you can drive and when you
+  first steer or accelerate. We also record time spent moving and whether a map pin or offer
+  was active. Other events include session starts and ends (with minutes played and kilometres
+  driven), job and race starts and finishes, time between jobs, districts and secrets found,
+  settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.
@@ -70,9 +73,12 @@ można wyłączyć w Ustawieniach.
   zaproszenia do bety albo odpowiedzi, nigdy do sprzedaży ani reklam, a wiadomość z e-mailem
   usuniemy na prośbę (napisz przez stronę Wsparcie).
 - **Anonimowe statystyki gry (beta).** Żeby wiedzieć, ile osób gra, czy wracają, jak długo grają
-  i gdzie gra jest niejasna albo wolna, gra wysyła krótkie anonimowe zdarzenia: początek i koniec
+  i gdzie gra jest niejasna albo wolna, gra wysyła krótkie anonimowe zdarzenia. Zliczamy
+  uruchomienia gry i mierzymy czas do przejęcia sterowania, pierwszego skrętu lub dodania gazu
+  oraz czas w ruchu. Zapisujemy też, czy na mapie była wybrana pinezka i czy na ekranie była
+  propozycja. Gra wysyła też informacje o grze, między innymi początek i koniec
   sesji (z minutami gry i przejechanymi kilometrami), początek i koniec zlecenia lub wyścigu,
-  odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek, czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
+  czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
   identyfikator utworzony na telefonie, niepowiązany z Tobą ani z identyfikatorami urządzenia.
   Adres IP jest odrzucany po dotarciu, wysyłamy model telefonu i wersję systemu (np. „iPhone 16 Pro”, „iOS 27”), jego układ graficzny i ilość pamięci, także po to, by odróżnić Maca z aplikacją iPhone od telefonu, żeby wiedzieć, na jakich telefonach gra ma działać, ale nie listę języków. Zdarzenia
   trafiają do PostHog (EU Cloud, serwery we Frankfurcie), służą tylko do ulepszania gry, nigdy nie

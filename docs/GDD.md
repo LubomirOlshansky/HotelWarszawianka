@@ -192,7 +192,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 | Group | Who | Role |
 | --- | --- | --- |
 | The six friends | Kebabulo (food streamer, "jak z Berlina"), Kuba (signs you up without asking), Bartek (TESŁO at 3 %), Darek "Bawarka" (knows a guy), Mati (the rave), Szymek ("woda ciepła") | One story chapter each; seen again at a napkin place |
-| The Six | Pani Halina, Słoik z Radomia, Bulwar Bartek, Seba z Pragi, Taksiarz Zbyszek, Mordor Mike | Street-race rivals with their own cars and lines |
+| The Six | Janusz z Paszatem, Słoik z Radomia, Bulwar Bartek, Seba z Pragi, Taksiarz Zbyszek, Mordor Mike | Street-race rivals with their own cars and lines |
 | Hub hosts | Mirek (garage on Twarda), Pani Gienia and Hubert (beer pong), the Smoła door | Always there, never a chapter |
 | The city's types | Police and city guards, bouncers, runners, cyclists, dog people, couriers, taxi drivers, fans, the wellness circles | Lines and behaviour, not names |
 

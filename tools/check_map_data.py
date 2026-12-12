@@ -119,8 +119,16 @@ from bake_sectors import apply_lot_edits
 # lamps 11560. Before: the line above.
 # Frascati street furniture (2026-12-08): nine photo-matched masts replace three mapped ones.
 # Nineteen kerb bays replace two parked cars inside the office grounds.
-EXPECTED = {"trees3d": 308982, "pois": 5053, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1617, "markings": 13110, "symbols": 3824, "lamps": 11572}
+# Commerce layer (living-city phase 2, 2026-12-10, tools/bake_street_pois.py --commerce from
+# Geofabrik's extract, appended after every older poi): pois 7527 (+2474: shop 392, food 1434,
+# money 453, fuel 12, locker 183; 229 of the 282 convenience shops gain a chain id). Before: 5053.
+# Deck tram crossings (2026-12-10, PR #1472, road_smooth.drop_deck_crossings): the paved crossings,
+# median noses and nose kerbs that road_smooth had laid on roads and footways under the Poniatowski
+# and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
+# kerbs 9500 are recorded. Before: 129 / 46 / 9512.
+EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
+            "surfaces": 1618, "markings": 13110, "symbols": 3827, "lamps": 11572,
+            "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
@@ -187,7 +195,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
                "data/ground_poc.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
-CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts"]
+CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 SETUP = "run tools/setup_map.sh"
 # Loop 3d-1 (the user's decision): from GUGiK's data alone, derived like the split: tools/setup_map.sh
 # --full rebuilds them from data/raw (tools/fetch_demo.py's downloads and the LoD2 package).
@@ -433,6 +441,11 @@ def split_state():
     return "OK", "made from today's %s" % ", ".join(sorted(now)), stamp.get("digest", "")
 
 
+def removed_inputs(stamped, current):
+    """The inputs a city.stamp lists that the tree no longer has."""
+    return sorted(set(stamped) - set(current))
+
+
 def city_state(keys, split_digest):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
@@ -448,6 +461,9 @@ def city_state(keys, split_digest):
     if not isinstance(stamp, dict):
         return "STALE", "no sectors/city.stamp (built before loop 3d-1): " + rebuild
     changed = [p for p in city_inputs() if stamp.get("inputs", {}).get(p) != sha256_file(os.path.join(ROOT, "game", p))]
+    # An input the stamp lists but the tree no longer has (a deleted street-front set) is stale too:
+    # the sectors still hold what it drew (Codex review 2026-12-12, platform #4).
+    changed += ["%s (removed)" % p for p in removed_inputs(stamp.get("inputs", {}), city_inputs())]
     if split_digest and stamp.get("split") != split_digest:
         changed.insert(0, "the sector split")
     if changed:
@@ -456,12 +472,12 @@ def city_state(keys, split_digest):
 
 
 def city_inputs():
-    """CITY_INPUTS and the .gd and .json files of each CITY_INPUT_DIRS folder, sorted by name."""
+    """CITY_INPUTS and the .gd, .json and .bin files of each CITY_INPUT_DIRS folder, sorted by name."""
     out = list(CITY_INPUTS)
     for d in CITY_INPUT_DIRS:
         folder = os.path.join(ROOT, "game", d)
         if os.path.isdir(folder):
-            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith((".gd", ".json"))]
+            out += [d + "/" + f for f in sorted(os.listdir(folder)) if f.endswith((".gd", ".json", ".bin"))]
     return out
 
 
@@ -530,6 +546,34 @@ def gd_city_inputs():
     return lists
 
 
+def key_gaps_in(text, listed):
+    """The city inputs one workflow's map-derived hashFiles key misses; a key it cannot read counts as a gap."""
+    import fnmatch
+    miss, found = set(), 0
+    for m in re.finditer(r"map-derived-\$\{\{\s*hashFiles\(([^)]*)\)", text):
+        found += 1
+        pats = re.findall(r"'([^']+)'", m.group(1))
+        miss.update(p for p in listed if not any(fnmatch.fnmatch("game/" + p, q) for q in pats))
+    if len(re.findall(r"map-derived-\$\{\{", text)) != found:  # 2026-12-12, Codex review tools #10
+        miss.add("a map-derived key whose hashFiles(...) could not be read")
+    return sorted(miss)
+
+
+def cache_key_gaps(listed):
+    """[(workflow, [city inputs its map-derived hashFiles patterns miss])] for every workflow with that key.
+
+    The derived map files are cached under a key hashed from those patterns; a city input left out
+    lets a changed input reuse sectors baked from the old one (an exact key hit is never re-saved)."""
+    import fnmatch
+    out = []
+    folder = os.path.join(ROOT, ".github", "workflows")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            text = fh.read()
+        out += [(name, miss) for miss in [key_gaps_in(text, listed)] if miss]
+    return out
+
+
 def inputs_check():
     """--inputs: every script and data file the bake reaches is a city input, in both lists."""
     scripts, data = bake_reach()
@@ -551,6 +595,27 @@ def inputs_check():
     gone = sorted(p for p in listed if not os.path.isfile(os.path.join(ROOT, "game", p)) and not p.startswith("map/"))
     if gone:
         print("check_map_data: FAIL: city inputs that don't exist: " + ", ".join(gone))
+        failed += 1
+    for wf, uncovered in cache_key_gaps(listed):
+        # 2026-12-11 (PR #1517): a street-fronts set changed but the CI cache key didn't, so the
+        # jobs restored sectors baked from the old set under the same (immutable) key and --fresh failed.
+        print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these city inputs (add them to "
+              "its hashFiles list): %s" % (wf, ", ".join(uncovered)))
+        failed += 1
+    # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
+    # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
+    split_key = "key=map-derived-${{ hashFiles(\n 'game/scripts/**'\n)}}"
+    if key_gaps_in(split_key, ["scripts/a.gd", "data/street_blocks/1.bin"]) != ["data/street_blocks/1.bin"]:
+        print("check_map_data: FAIL: the cache-key reader misses a street_blocks gap in a key split over lines")
+        failed += 1
+    if not key_gaps_in("key=map-derived-${{ format('x') }}", ["scripts/a.gd"]):
+        print("check_map_data: FAIL: an unreadable map-derived key passes as covered")
+        failed += 1
+    if not any(p.startswith("data/street_blocks/") and p.endswith(".bin") for p in listed):
+        print("check_map_data: FAIL: data/street_blocks is not hashed into the city stamp")
+        failed += 1
+    if removed_inputs({"data/street_fronts/gone.json": "x", "scripts/a.gd": "y"}, ["scripts/a.gd"]) != ["data/street_fronts/gone.json"]:
+        print("check_map_data: FAIL: a deleted city input is not reported as removed")
         failed += 1
     if not failed:
         print("check_map_data: OK (the bake reaches %d scripts and %d data files, all %d city inputs)"
