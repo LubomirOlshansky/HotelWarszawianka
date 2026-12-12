@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
@@ -106,6 +107,7 @@ func _initialize() -> void:
 	_tabs(f)
 	_steps(f)
 	_stories(f)
+	_palety()
 	_jobs(f)
 	_rivals(f)
 	_icons(f)
@@ -158,7 +160,7 @@ func _facts() -> Dictionary:
 		chips.append({"rung": i, "state": "won" if i == 0 else ("locked" if i == Ladder.RUNGS.size() - 1 else "open")})
 	var story := func(id: String, at: Vector2, is_new: bool) -> Dictionary:
 		return {"id": id, "pl": id.to_upper(), "en": id.capitalize(), "who": ["Mati", "Mati"], "blurb": ["b", "b"],
-				"hello": ["h", "h"], "colour": Color.PURPLE, "at": at, "open": true, "when": ["", ""], "new": is_new}
+				"hello": ["h", "h"], "colour": Color.PURPLE, "at": at, "can_call": true, "open": true, "when": ["", ""], "new": is_new}
 	return {"car": Vector2.ZERO, "entries": e, "jobs": {"kebab": 3, "boat_race": 2}, "now": {}, "friends": true,
 			"steps": steps, "stories": [story.call("boat", Vector2(800, 0), false), story.call("rave", Vector2(2000, 0), true),
 			story.call("tesla", Vector2.INF, false), story.call("kino", Vector2(300, 0), false)],
@@ -279,6 +281,23 @@ func _stories(f: Dictionary) -> void:
 	_expect(_tab(QuestBook.tabs(g), "stories")["head"] == QuestBook.words("friends_wait"), "before the friends open the questlines say the friends call later")
 
 
+## The covered court is walk-in only. Its entrance still works as a quest pin.
+func _palety() -> void:
+	var trend := Trend.new()
+	var stories := QuestBook.StoryQuests.new()
+	stories.add(trend.palety_story())
+	_expect(not stories.playable("palety"), "PALETY has no phone call")
+	var facts := QuestBook.story_facts(stories.defs, [12.0, 3], {})
+	var items: Array = _tab(QuestBook.tabs({"stories": facts}), "stories")["items"]
+	_expect(items.size() == 1 and items[0]["id"] == "story_palety", "PALETY appears in Friends")
+	if not items.is_empty():
+		var buttons: Array = items[0]["buttons"]
+		_expect(buttons.size() == 1 and buttons[0]["key"] == "map" and buttons[0]["entry"]["at"] == Trend.PALETY_GATE,
+				"PALETY offers the route to its gate without CALL MAGDA")
+	stories.free()
+	trend.free()
+
+
 func _jobs(f: Dictionary) -> void:
 	var t: Dictionary = _tab(QuestBook.tabs(f), "jobs")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
@@ -376,7 +395,9 @@ func _invites() -> void:
 	defs[1]["who"] = "Mati"
 	defs[1]["hours"] = Vector2(22.0, 4.0)
 	defs[0]["who"] = "Wiesiek"
+	defs[0]["call"] = func() -> bool: return true
 	var sf := QuestBook.story_facts(defs, [12.0, 3], intro)
+	_expect(bool(sf[0].get("can_call", false)), "a questline with a phone hook keeps its call action")
 	_expect(sf.size() == 2 and bool(sf[0]["new"]) and not bool(sf[1]["new"]) and bool(sf[0]["open"]) and not bool(sf[1]["open"]),
 			"story_facts: the boat NEW and open, the rave closed at noon: %s" % [sf])
 	_expect(sf.size() == 2 and str(sf[1]["when"][1]) == "22:00-4:00" and sf[0]["at"] == Vector2.INF,

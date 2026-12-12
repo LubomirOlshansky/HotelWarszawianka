@@ -142,6 +142,7 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 			continue
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
+				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
 				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
 				"when": [StoryQuests.when_text(d, true), StoryQuests.when_text(d, false)]})
 	return out
@@ -220,7 +221,7 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##   steps: [{"id", "pl", "en", "done", "entry"}] all seven in order (first_steps.gd), [] once done;
 ##   friends: the friends call now (the third First step);
 ##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next}]), [] or missing: no STORY tab;
-##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "open", "when", "new"}];
+##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "can_call", "open", "when", "new"}];
 ##   chairs: chair_race.gd `facts_of` (the chair race's row: league, races and wins, records, medals, chairs,
 ##     "new" while the invite's row was not looked at; {} before the invite);
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
@@ -423,10 +424,11 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 		if at != Vector2.INF:
 			var pin := Lines.entry("start_" + id, "story", Lines.Line.STORY, str(name[0]), str(name[1]), at, colour)
 			buttons.append_array(_place_buttons(pin, tracked))
-		var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(name[0]), str(name[1]), Vector2.INF, colour, "story")
-		call["story"] = id
-		buttons.append({"key": "start", "words": fmt("b_phone", [[str(who[0]).to_upper(), str(who[1]).to_upper()]]),
-				"entry": call, "gold": at == Vector2.INF})
+		if bool(s.get("can_call", false)):
+			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(name[0]), str(name[1]), Vector2.INF, colour, "story")
+			call["story"] = id
+			buttons.append({"key": "start", "words": fmt("b_phone", [[str(who[0]).to_upper(), str(who[1]).to_upper()]]),
+					"entry": call, "gold": at == Vector2.INF})
 		it["buttons"] = buttons
 		it["d"] = (0.0 if it["new"] else 1e7) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
 		out.append(it)
