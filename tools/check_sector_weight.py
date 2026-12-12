@@ -118,6 +118,12 @@ unchanged (no new draw calls). Bella Wiślana's pavilion and deck, the viewing-p
 the five wk_back blocks join the sector's existing landmark meshes, each inside its
 check_mesh_quality budget.
 
+2026-12-12, Old Town Christmas 2026 (PR #1537): s_-2_-4 recorded in bytes only,
+3513671 -> 4358475 (+24 %, CI's prebuilt bake of the PR), nodes and pieces unchanged (no new
+draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k triangles) and the
+Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
+inside its check_mesh_quality budget.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
