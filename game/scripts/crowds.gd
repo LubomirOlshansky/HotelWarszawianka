@@ -953,7 +953,7 @@ static func deck_level(hour: float, weekday: int, month: int, rain: bool, open: 
 static func deck_count(max_n: int, hour: float, weekday: int, month: int, rain: bool, open: float, close: float, k := 1.0) -> int:
 	return roundi(max_n * k * deck_level(hour, weekday, month, rain, open, close))
 ## The office crowd's level 0..1: working days only, three waves (the morning rush 7-10, lunch
-## 11:30-14, the evening rush 16-19, all *guesses*); weekends are empty; rain thins it to 0.7
+## 11-14 starting with coffee breaks, the evening rush 16-19, all *guesses*); rain thins it to 0.7
 ## (umbrellas, taxis).
 static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	if weekday > 5:
@@ -962,6 +962,8 @@ static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	var v := 0.0
 	if h >= 7.0 and h < 10.0:
 		v = 1.0 if h >= 8.0 and h < 9.5 else 0.6
+	elif h >= 11.0 and h < 11.5:
+		v = 0.25
 	elif h >= 11.5 and h < 14.0:
 		v = 0.8 if h >= 12.0 and h < 13.5 else 0.4
 	elif h >= 16.0 and h < 19.0:
@@ -985,11 +987,14 @@ static func office_tag(hour: float, rain: bool) -> String:
 	return "evening"
 
 
-## Marszałkowska's tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain
-## (people wait, so the platforms fill: x1.2, capped at 1).
-static func stop_level(hour: float, weekday: int, rain: bool) -> float:
+## Tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain (people wait, so the
+## platforms fill: x1.2, capped at 1). `marsz`: Marszałkowska's own platforms also keep a busier
+## weekday 11:00 hour (S3, the game's opening hour); every other platform keeps the plain curve.
+static func stop_level(hour: float, weekday: int, rain: bool, marsz := false) -> float:
 	var w := 1.0 if weekday <= 5 else (0.6 if weekday == 6 else 0.4)
-	return minf(curve_at("commute", hour) * w * (1.2 if rain else 1.0), 1.0)
+	var late := marsz and weekday <= 5 and floori(fposmod(hour, 24.0)) == 11
+	var level := 0.5 if late else curve_at("commute", hour)
+	return minf(level * w * (1.2 if rain else 1.0), 1.0)
 
 
 ## A polygon's area (m², flat x, z pairs).
@@ -2976,7 +2981,7 @@ func tick(step: float) -> void:
 					lvl = campus_level(hour, weekday, month if live else 0, rain)
 				want = roundi(int(s["max"]) * k * lvl)
 			"stop":
-				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain), float(s.get("floor", 0.0))))
+				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain, String(s["id"]).begins_with("stop_marsz")), float(s.get("floor", 0.0))))
 			"office":
 				want = office_count(int(s["max"]), hour, weekday, rain, k)
 			"meet":
