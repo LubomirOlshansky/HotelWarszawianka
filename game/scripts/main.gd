@@ -401,6 +401,7 @@ var _stuck_offer: StuckOffer
 var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
+static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Tape
 var fotka: Fotka
@@ -846,7 +847,6 @@ func _ready() -> void:
 	LoadYield.finish()
 	if title != null:
 		_pause.release(PauseReasons.LOAD)
-	if title != null:
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
 	view.visible = true
@@ -869,9 +869,8 @@ func _ready() -> void:
 		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
 	else:
 		radio.now_playing()
-		if first10 != null and not _opening_on:
-			first10.begin()  # loop 3h slice 4: no title: the guide's clock starts now
-		play_stats.begin()
+		if first10 != null and not _opening_on: first10.begin()
+		play_stats.begin(false, _opening_on)
 	_started = true
 
 
@@ -1014,13 +1013,14 @@ func _title_frame() -> void:
 		_title_pending = maxi(_title_pending, left)
 		if _title_pending > 0:
 			title.within(1.0 - float(left) / float(_title_pending))
-	if streamer == null or streamer.idle() or Time.get_ticks_msec() - _title_wait_t > TITLE_WAIT_MS:
+	var waiting := streamer != null and not streamer.idle()
+	if not waiting or Time.get_ticks_msec() - _title_wait_t > TITLE_WAIT_MS:
 		if play_stats != null and play_stats.load_ms == 0: play_stats.load_ms = Time.get_ticks_msec()  # perf thread: the launch's load time
 		print("title: the start's sectors in after %d ms%s" % [Time.get_ticks_msec() - _title_wait_t,
-				"" if streamer == null or streamer.idle() else " (not all: the wait's limit)"])
+				" (not all: the wait's limit)" if waiting else ""])
 		_title_wait_t = -1
 		_pause.hold(PauseReasons.TITLE)  # the world waits for the tap: no NPC, race offer or dialogue before it
-		title.set_ready()
+		title.set_ready(waiting)
 		if title != null and flags.title_choice != "":
 			# Save and resume: --title-choice= picks for the player (continue, new, or ask: the question up).
 			print("title: --title-choice=%s" % flags.title_choice)
@@ -1302,6 +1302,7 @@ func _crash_note() -> void:
 
 
 func _on_new_game() -> void:
+	var zl_before_reset := wallet.zl
 	if not wallet.start_over():
 		if title != null:
 			title.new_game_failed()
@@ -1309,6 +1310,7 @@ func _on_new_game() -> void:
 			hud.settings_panel.new_game_failed()
 		return
 	_remember_on = false
+	if play_stats != null: play_stats.pause(zl_before_reset)
 	_new_game_pending = true
 	_pause.release_all()  # the scene reloads: nothing of this one keeps the next paused
 	get_tree().call_deferred("reload_current_scene")
@@ -1329,9 +1331,8 @@ func _on_title_dismissed() -> void:
 	_crash_note()
 	if flags.cinematic_flyin:
 		_fly_in()
-	if first10 != null and not _opening_on:
-		first10.begin()  # loop 3h slice 4: the guide's clock starts with the first tap
-	play_stats.begin()
+	if first10 != null and not _opening_on: first10.begin()
+	play_stats.begin(false, _opening_on)
 
 
 ## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
@@ -1405,8 +1406,8 @@ func _on_opening_ended(_what: String) -> void:
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	hud.visible = not flags.hide_hud
-	if first10 != null:
-		first10.begin()
+	if first10 != null: first10.begin()
+	play_stats.opening_ended()
 
 
 ## Camera loop: the car was put somewhere else (a tow): the view goes there at once, and a
@@ -2895,16 +2896,15 @@ func _build_wellness(world: Node3D) -> void:
 	wellness.setup()
 
 
-## The play stats (play_stats.gd): sends only from a release build with the setting on and a
-## save (never under --nosave), unless --stats= says otherwise; it hears the systems built above.
+## The play stats (play_stats.gd) hear the systems built above.
 func _build_play_stats() -> void:
-	play_stats = PlayStats.new()
-	play_stats.name = "PlayStats"
+	play_stats = PlayStats.new(_stats_launch)
 	add_child(play_stats)
 	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
+			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 

@@ -11,7 +11,10 @@ extends CanvasLayer
 ## corner (or the N key). It asks first, "ZACZĄĆ OD NOWA?", with TAK / NIE (Y or T, N or Esc), since
 ## a new game wipes the progress (wallet.gd keeps one copy, save.prev.cfg); TAK emits `new_game`.
 
+## Process ticks, recorded here even when auto-go dismisses the title in the same call.
+signal prompt_ready(ms: int, cap_hit: bool)
 signal dismissed
+var dismissed_ms := -1
 ## Save and resume: "NOWA GRA" confirmed (main.gd wipes the save and starts the city again).
 signal new_game
 
@@ -529,12 +532,16 @@ func _keep_plan() -> void:
 
 
 ## The city is built: the prompt changes and a tap or a key starts the game.
-func set_ready() -> void:
+func set_ready(cap_hit := false) -> void:
+	if ready_to_drive:
+		return
 	ready_to_drive = true
+	var now := Time.get_ticks_msec()
 	_t = 0.0
 	if phase_name != "":
-		took[phase_name] = Time.get_ticks_msec() - _ph_t0
+		took[phase_name] = now - _ph_t0
 		phase_name = ""
+	prompt_ready.emit(now, cap_hit)
 	_keep_plan()
 	progress = 1.0
 	_shown = 1.0
@@ -688,6 +695,7 @@ func dismiss() -> void:
 	if _gone:
 		return
 	_gone = true
+	dismissed_ms = Time.get_ticks_msec()
 	_prompt.modulate.a = 1.0
 	_prompt_pl.modulate.a = 1.0
 	var sfx: Variant = load(SFX)

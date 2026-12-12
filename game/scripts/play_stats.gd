@@ -55,8 +55,30 @@ const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
 
+## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
+class Launch:
+	var ordinal := 0
+	var stretch := 0
+	var stage := -1
+	var controlled := false
+	var input_pending := false
+	var foreground_ms := 0
+	var first_move_ms := -1
+	var moving_s := 0
+
+const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"]
+const SCHEMA := 2
+const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
+const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
+const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
+## One metre between the existing 1 Hz car samples rules out stationary physics jitter.
+const MOVING_M := 1.0
+
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
+	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
+	"control_ready": {"fresh_save": TYPE_BOOL},
+	"first_input": {"ms": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
@@ -185,6 +207,16 @@ var governor: Object
 ## The level drawn at the last second (`_second`), to see it change.
 var _quality_was := ""
 var load_ms := 0
+var _launch: Launch
+var _hud: Object
+var _pinned: Callable
+var _opening_pending := false
+var _fresh_save := false
+## Monotonic time includes reading paused screens. Only app backgrounding stops this clock.
+var _foreground_start := -1
+var _control_pos := Vector3.INF
+var _moving_start := 0
+var _leg_moving_start := 0
 
 var _sdk: Node
 var _setting_on := true
@@ -248,15 +280,20 @@ var _leg_m := 0.0
 var _leg_fly := 0.0
 
 
+func _init(launch := Launch.new()) -> void:
+	name = "PlayStats"
+	_launch = launch
+
+
 ## The rule for this run (pure: check_stats tests it). `flag`: --stats= ("", "log", "send", "off").
 static func mode_for(debug: bool, persistent: bool, setting_on: bool, flag: String, has_key: bool) -> int:
-	if flag == "off":
+	if flag == "off" or not setting_on:
 		return Mode.OFF
 	if flag == "log":
 		return Mode.LOG
 	if flag == "send":
 		return Mode.SEND if has_key else Mode.LOG
-	if debug or not persistent or not setting_on or not has_key:
+	if debug or not persistent or not has_key:
 		return Mode.OFF
 	return Mode.SEND
 
@@ -343,17 +380,22 @@ static func platform_for(os_name: String, model: String) -> String:
 static func clean(event: String, props: Dictionary) -> Dictionary:
 	if not EVENTS.has(event):
 		return {}
+	if event == "launch_stage" and not props.get("stage") in STAGES:
+		return {}
 	var allowed: Dictionary = EVENTS[event]
 	var out := {}
 	for k: String in props:
-		if not allowed.has(k):
+		var kind: int = allowed.get(k, CLOCK.get(k, TYPE_NIL))
+		if kind == TYPE_NIL and event in DRIVE_ROWS:
+			kind = DRIVE.get(k, TYPE_NIL)
+		if kind == TYPE_NIL:
 			continue
 		var v: Variant = props[k]
-		match int(allowed[k]):
+		match kind:
 			TYPE_BOOL:
 				out[k] = bool(v)
 			TYPE_INT:
-				out[k] = int(v)
+				out[k] = clampi(int(v), 0, 2147483647) if k == "ms" or CLOCK.has(k) else int(v)
 			TYPE_FLOAT:
 				out[k] = snappedf(float(v), 0.1)
 			TYPE_STRING:
@@ -393,6 +435,8 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 	_key = read_key()
 	_setting_on = setting_on
 	mode = mode_for(debug, persistent, setting_on, flag, not _key.is_empty())
+	if mode == Mode.LOG and state_path == STATE_PATH:
+		state_path = ""  # Debug logs must not advance the install's real launch counter.
 	_supers = {}
 	var model := OS.get_model_name()
 	var dn := device_name(model)
@@ -425,12 +469,12 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 		_supers["device_name"] = "mac_ios_app"
 	_supers["test_device"] = _test_device
 	if mode == Mode.SEND:
-		_start_sdk(flag == "send")
+		_start_sdk()
 	set_process(mode != Mode.OFF)
 	return _setting_on
 
 
-## Start the SDK. An explicit ON press or developer override can reverse a stored opt-out.
+## Start the SDK. Only an explicit ON press can reverse a stored opt-out.
 func _start_sdk(explicit_opt_in := false) -> void:
 	if _sdk != null or _key.is_empty():
 		return
@@ -476,6 +520,8 @@ func set_test_device(on: bool) -> void:
 
 
 func _before_send(event: Dictionary) -> Variant:
+	if mode != Mode.SEND:
+		return null  # No new SDK lifecycle events during the opt-out flush grace period.
 	var p: Dictionary = event.get("properties", {})
 	for k: String in STRIPPED:
 		p.erase(k)
@@ -492,6 +538,17 @@ func _before_send(event: Dictionary) -> Variant:
 func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
+	_hud = ctx.get("hud")
+	_pinned = ctx.get("pinned", Callable())
+	if _hud != null:
+		_hud.first_drive_input.connect(_on_drive_input)
+	var title: Object = ctx.get("title")
+	if title != null:
+		title.prompt_ready.connect(_on_prompt_ready)
+		title.dismissed.connect(_on_dismissed.bind(title))
+	if mode != Mode.OFF:
+		_count_launch()
+		_stage("boot_ready", int(ctx.get("boot_ms", -1)))
 	settings = ctx.get("settings")
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
@@ -562,14 +619,81 @@ func watch(ctx: Dictionary) -> void:
 var _pending_note := ""
 
 
+## Boot already recorded its tick before any analytics code loaded. Missing stages (test
+## flags) are skipped. Never replay earlier stamps on a resume, opt-in or scene reload.
+func _stage(stage: String, ms: int, cap_hit := false) -> void:
+	var index := STAGES.find(stage)
+	if mode == Mode.OFF or _launch.controlled or ms < 0 or index <= _launch.stage:
+		return
+	_launch.stage = index
+	track("launch_stage", {"stage": stage, "ms": ms, "cap_hit": cap_hit})
+
+
+func _on_prompt_ready(ms: int, cap_hit: bool) -> void:
+	_stage("title_ready", ms, cap_hit)
+
+
+func _on_dismissed(title: Object) -> void:
+	_stage("title_dismissed", title.dismissed_ms)
+
+
+## Both playing the opening through and skipping it return control here.
+func opening_ended() -> void:
+	if not _opening_pending:
+		return
+	_opening_pending = false
+	var now := Time.get_ticks_msec()
+	_stage("opening_ended", now)
+	_control_ready(now)
+
+
+func _control_ready(now: int) -> void:
+	if mode == Mode.OFF or _ended:
+		return
+	_foreground_start = now
+	if is_instance_valid(car) and car.is_inside_tree() and not is_flying.call():
+		_control_pos = car.global_position
+	if not _launch.controlled:
+		_launch.controlled = true
+		_launch.input_pending = true
+		track("control_ready", {"fresh_save": _fresh_save})
+	if _hud != null:
+		_hud.await_drive_input = _launch.input_pending
+
+
+func _on_drive_input() -> void:
+	if mode == Mode.OFF or _ended or not _launch.input_pending:
+		return
+	_launch.input_pending = false
+	track("first_input", {"ms": _foreground_ms()})
+
+
+func _foreground_ms() -> int:
+	return _launch.foreground_ms + (Time.get_ticks_msec() - _foreground_start if _foreground_start >= 0 else 0)
+
+
+func _stop_clock() -> void:
+	_launch.foreground_ms = _foreground_ms()
+	_foreground_start = -1
+	_control_pos = Vector3.INF
+	if _hud != null:
+		_hud.await_drive_input = false
+
+
 ## The player is in the game (the title went, or there was none).
-func begin(resumed := false) -> void:
+func begin(resumed := false, opening := false) -> void:
 	# The guide may finish before a mid-drive opt-in. Remember the launch locally even when off.
 	if not resumed and not _in_game and _first10 != null and _first10.has_method("opening_path"):
 		_opening = str(_first10.call("opening_path"))
 	_in_game = true
 	if mode == Mode.OFF or not _ended:
 		return
+	var now := Time.get_ticks_msec()
+	_count_launch()
+	_launch.stretch += 1
+	_moving_start = _launch.moving_s
+	if not resumed:
+		_opening_pending = opening
 	_begun = true
 	_ended = false
 	_km = 0.0
@@ -589,12 +713,16 @@ func begin(resumed := false) -> void:
 		set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
+	if not resumed:
+		_fresh_save = fresh
 	_recover()
 	# title_ms: engine start to the tap on "tap to drive" (a launch only; 0 after a resume).
 	track("session_start", {"fresh_save": fresh, "resumed": resumed, "zl": _zl0, "load_ms": load_ms,
 			"title_ms": 0 if resumed else Time.get_ticks_msec(), "quality": str(quality_now.call()),
 			"crashed_before": _crashed_before})
 	_crashed_before = false
+	if not _opening_pending and (not resumed or _launch.controlled):
+		_control_ready(now)
 	# Hunt B-21: a resume keeps the level from before the background, so a step Auto took on the way
 	# back (quality_keep.gd `resumed`) is a quality_change, not the new starting point.
 	if not resumed or _quality_was == "":
@@ -610,16 +738,23 @@ func begin(resumed := false) -> void:
 
 
 ## The app goes to the background or closes: the session's summary, then everything queued is sent.
-func pause() -> void:
-	if mode == Mode.OFF or not _begun or _ended:
+func pause(zl_before_reset: Variant = null) -> void:
+	if mode == Mode.OFF:
 		return
+	if not _begun:
+		flush()  # Leaving while the title is up still has boot and possibly title_ready.
+		return
+	if _ended:
+		return
+	_stop_clock()
 	_ended = true
 	_leg_paused = _leg_open
 	_leg_close("left", "", 10.0)
 	_drop_checkpoint()  # ended in order: the session_end below is queued on the disk
 	var minutes := _stretch() / 60.0
+	var zl := int(zl_before_reset) if zl_before_reset != null else (int(wallet.zl) if wallet != null else 0)
 	track("session_end", {"minutes_played": minutes, "km_driven": _km / 1000.0,
-			"zl_earned": (int(wallet.zl) - _zl0) if wallet != null else 0, "runs_done": _runs,
+			"zl_earned": zl - _zl0, "runs_done": _runs,
 			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0))), "how": "end"})
 	flush()
 
@@ -659,6 +794,10 @@ func _recover() -> void:
 				props[k] = (c as Dictionary)[k]
 	if str(d.get("hang", "")) != "":
 		props["hang"] = d["hang"]
+	if d.get("context") is Dictionary:
+		for k: String in d["context"]:
+			if CLOCK.has(k) or DRIVE.has(k):
+				props[k] = d["context"][k]
 	track("session_end", props)
 
 
@@ -668,7 +807,7 @@ func _write_checkpoint() -> void:
 	var f := FileAccess.open(CHECKPOINT_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"play": _stretch(), "km": _km, "runs": _runs,
+	f.store_string(JSON.stringify({"play": _stretch(), "km": _km, "runs": _runs, "context": _context("session_end"),
 			"zl": (int(wallet.zl) - _zl0) if wallet != null else 0,
 			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0))), "crumbs": crumbs(), "hang": _hang}))
 	f.close()
@@ -729,6 +868,10 @@ func set_enabled(on: bool, saved := true) -> void:
 		if mode == Mode.OFF:
 			return
 		track("stats_off", {})
+		_stop_clock()
+		_drop_checkpoint()  # A later opt-in must not report the discarded stretch as a crash.
+		_launch.input_pending = false
+		_opening_pending = false
 		mode = Mode.OFF
 		set_process(false)
 		if _sdk != null:
@@ -752,13 +895,30 @@ func set_enabled(on: bool, saved := true) -> void:
 	_ended = true
 	# Astra bug hunt 2026-12-07 A25: an opt-in can begin the first stats session mid-drive.
 	if _in_game:
+		_launch.controlled = true  # Start the clock now without replaying the handoff or arming input.
 		begin(true)
+
+
+## Measured only on events and checkpoints. Retain the previous launch's own context on recovery.
+func _context(event: String) -> Dictionary:
+	var fields := {"schema": SCHEMA, "launch": _launch.ordinal, "stretch": _launch.stretch,
+			"foreground_ms": _foreground_ms()}
+	if event in DRIVE_ROWS:
+		var base := _leg_moving_start if event == "leg_end" else _moving_start
+		fields["moving_s"] = _launch.moving_s if event == "still_playing" else _launch.moving_s - base
+		fields["first_move_ms"] = _launch.first_move_ms
+		fields["pin"] = _pinned.is_valid() and bool(_pinned.call())
+		fields["offer"] = (_hud != null and _hud.call_showing()) or (_activities != null \
+				and _activities.has_method("offering") and _activities.offering())
+	return fields
 
 
 ## One event, through the white list.
 func track(event: String, props: Dictionary) -> void:
 	if mode == Mode.OFF:
 		return
+	if _launch.ordinal > 0 and not (event == "session_end" and props.get("how") == "lost"):
+		props = props.merged(_context(event), true)
 	var e := clean(event, props)
 	if e.is_empty():
 		push_warning("play_stats.gd: '%s' is not on the white list" % event)
@@ -772,17 +932,42 @@ func track(event: String, props: Dictionary) -> void:
 		_sdk.capture(e["event"], e["props"])
 
 
-## The once-per-install funnel marks ("first_job" start / end), kept in a tiny file beside the SDK's.
+## The launch counter and first-job marks share the install's analytics file.
 const STATE_PATH := "user://play_stats_state.json"
+var state_path := STATE_PATH
+var _memory_state := {}
 
 
 func _state() -> Dictionary:
-	if not FileAccess.file_exists(STATE_PATH):
+	if state_path == "":
+		return _memory_state
+	if not FileAccess.file_exists(state_path):
 		return {}
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(STATE_PATH)) == OK and json.data is Dictionary:
+	if json.parse(FileAccess.get_file_as_string(state_path)) == OK and json.data is Dictionary:
 		return json.data
 	return {}
+
+
+func _save_state(d: Dictionary) -> void:
+	if state_path == "":
+		_memory_state = d
+		return
+	var f := FileAccess.open(state_path, FileAccess.WRITE)
+	if f == null:
+		push_warning("play_stats.gd: could not save analytics state")
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+
+
+func _count_launch() -> void:
+	if _launch.ordinal != 0:
+		return
+	var d := _state()
+	_launch.ordinal = clampi(int(d.get("launch", 0)), 0, 2147483646) + 1
+	d["launch"] = _launch.ordinal
+	_save_state(d)
 
 
 ## True the first time `mark` is asked for (and remembers it).
@@ -793,10 +978,7 @@ func _first_time(mark: String) -> bool:
 	if d.has(mark):
 		return false
 	d[mark] = true
-	var f := FileAccess.open(STATE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	_save_state(d)
 	return true
 
 
@@ -837,6 +1019,7 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 ## A new leg starts, coming from `from`.
 func _leg_reset(from: String) -> void:
 	_leg_open = true
+	_leg_moving_start = _launch.moving_s
 	_leg_from = from
 	_leg_s = 0.0
 	_leg_m = 0.0
@@ -942,15 +1125,24 @@ func _second() -> void:
 			_leg_fly += TICK
 	if car != null and is_instance_valid(car) and not flying:
 		var p := car.global_position
+		var d := 0.0
 		if _last_pos != Vector3.INF:
-			var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
+			d = Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
 			if d < JUMP:
 				_km += d
 				if _leg_open:
 					_leg_m += d
+		# Start the first movement sample at control, even if the last km sample was mid-flight.
+		if _control_pos != Vector3.INF:
+			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
+		if _foreground_start >= 0 and d >= MOVING_M and d < JUMP:
+			if _launch.first_move_ms < 0:
+				_launch.first_move_ms = _foreground_ms()
+			_launch.moving_s += 1
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
+	_control_pos = Vector3.INF
 	var q := str(quality_now.call())
 	if q != _quality_was:
 		if _quality_was != "":
