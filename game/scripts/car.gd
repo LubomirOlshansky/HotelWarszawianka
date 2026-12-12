@@ -788,7 +788,7 @@ func _step(dt: float) -> void:
 			top = minf(top, maxf(speed, TURN_CRAWL))
 	# GROUNDED: the wheel answers a little slower the faster the car goes.
 	var st := steer_time / steer_gain * ((1.0 + absf(speed) / STEER_SLOW) if weighty else 1.0)
-	if tune.get("turn", false):
+	if new_steer():
 		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
@@ -1803,9 +1803,20 @@ func _lane_pull(fwd: Vector3, speed: float) -> float:
 	return LaneAssist.yaw_pull(fwd.signed_angle_to(lane_dir, Vector3.UP), steer, speed)
 
 
+## The new steering (the driving feel rethink, F 2026-12-12: "the main thing is that the new controls
+## get in"): the turn at speed from TUNE_LAT with no floor (about 11 m at 50 km/h, 43 m at 100), the
+## wheel quicker (TUNE_STEER) and quicker still unwinding (TUNE_UNWIND). The default; the DEV row
+## „Strojenie: kierownica" Stary (`tune.turn` false) drives the old one for comparison.
+const NEW_STEER := true
+
+
+func new_steer() -> bool:
+	return bool(tune.get("turn", NEW_STEER))
+
+
 func max_turn(v: float, gas := 0.0) -> float:
 	var w := minf(turn_cap, turn_pull / maxf(v, 0.1) + turn_floor)
-	if tune.get("turn", false):
+	if new_steer():
 		w = minf(turn_cap, turn_pull * TUNE_LAT / maxf(v, 0.1))
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.

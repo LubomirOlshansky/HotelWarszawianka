@@ -1,0 +1,2 @@
+part: 2
+| 21zzsteer1 | A fresh launch, the stock hatch, both steering styles (strip and arrows): Marszałkowska at 50 km/h with a left-right lane swap, Rondo Dmowskiego all the way round at 60, then Aleje Jerozolimskie at full speed into the turn onto Nowy Świat; then DEV → "Strojenie: kierownica" Stary and the same | The new steering turns in at once and swaps sides quicker than Stary; at 50 km/h corners feel as before; flat out into a 90° corner it runs wide unless you lift (Stary takes it flat); the first delivery and Halina's race still feel fair | #PR |
