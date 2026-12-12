@@ -534,6 +534,11 @@ func _rows(parent: Control, cells: Array[int]) -> Array[VBoxContainer]:
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(page)
 	_pages.append(page)
+	return _cells(page, cells)
+
+
+## The rows of `_rows` in `page` (a page already made, or a DEV group's section), not a page of its own.
+func _cells(page: Control, cells: Array[int]) -> Array[VBoxContainer]:
 	var out: Array[VBoxContainer] = []
 	for n in cells:
 		var row := HBoxContainer.new()
@@ -664,10 +669,25 @@ func show_dev() -> void:
 		pad_focus()
 
 
-## First hour step 6: the DEV page, our own A/B switches (the Fable critique's list): handling,
-## the follow camera and the lane assist; the 20 km/h zones, collisions and smashable fences; the
-## city's chattiness, the performance overlay and TEST. The same keys as before, so main.gd and
-## settings.gd keep them as ever; only where they sit changed.
+## First hour step 6: the DEV page, our own A/B switches (the Fable critique's list). F 2026-12-12
+## ("make the DEV menu really convenient, group it, maybe sub-menus"): the switches sit in four
+## groups picked by a row of group buttons at the top, one group shown at a time: JAZDA (handling,
+## collisions, zones, fences, snow, the driving feel tuning), KAMERA (view, angle, see-through
+## window), WYGLĄD (time of day, the night look, Promo mode) and TESTY (the bench and grey boxes,
+## the performance overlay, chattiness, the test device, the new start). The same keys as before,
+## so main.gd and settings.gd keep them as ever; only where they sit changed.
+const DEV_GROUPS := [["Jazda", "Driving"], ["Kamera", "Camera"], ["Wygląd", "Look"], ["Testy", "Tests"]]
+## The DEV page's night look slider (grades.gd DEV_NIGHT order): the Settings look, the game
+## candidates, the night reel's film looks.
+const NIGHT_LOOK := [["Jak w Kolorach", "As in Colours"], ["N1 jaśniej", "N1 brighter"], ["Księżyc", "Moon"],
+	["Księżyc + rzeka", "Moon + river"], ["Film: 2:00", "Film: 2 a.m."], ["Film: deszcz", "Film: cold rain"],
+	["Film: sód", "Film: sodium"]]
+## The group on show (session only); the group sections and their buttons, in DEV_GROUPS order.
+var dev_group := 0
+var _dev_sections: Array[Control] = []
+var _dev_group_buttons: Array[Button] = []
+
+
 func _dev_page(body: Control) -> Control:
 	# Settings redesign step 3: DEV is a tab, so it scrolls inside the settings pages' size (it had
 	# grown wider and taller than a 375 pt phone); two settings a row.
@@ -676,24 +696,101 @@ func _dev_page(body: Control) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true  # the pad's focus brings the rows below into view
 	body.add_child(scroll)
-	var dev := _rows(scroll, [2, 2, 2, 2, 2, 2, 2, 2, 2])
-	_pages[_pages.size() - 1] = scroll
-	_heading(dev[0], "Kamera za autem", "Camera follows the car")
-	_segments(dev[0], "camera", CAMERA)
-	_heading(dev[1], "Prowadzenie", "Handling")
-	_segments(dev[1], "handling", HANDLING)
-	_heading(dev[2], "Strefy 20 km/h", "20 km/h zones")
-	_segments(dev[2], "zones", ON_OFF)
-	_heading(dev[3], "Zderzenia", "Collisions")
-	_segments(dev[3], "collide", COLLIDE)
-	_heading(dev[4], "Łamliwe płoty", "Smashable fences")
-	_segments(dev[4], "soft_fences", ON_OFF)
-	_heading(dev[5], "Gadatliwość miasta", "City chattiness")
-	_segments(dev[5], "chatter", CHATTER)
-	_heading(dev[6], "Licznik wydajności", "Performance overlay")
+	_pages.append(scroll)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", _px(10))
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(page)
+	var bar := HBoxContainer.new()
+	bar.name = "dev_groups"
+	bar.add_theme_constant_override("separation", _px(6))
+	page.add_child(bar)
+	_dev_sections.clear()
+	_dev_group_buttons.clear()
+	for g in DEV_GROUPS.size():
+		var b := _word_button(DEV_GROUPS[g][0], DEV_GROUPS[g][1])
+		b.name = "dev_group_%d" % g
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(show_dev_group.bind(g))
+		bar.add_child(b)
+		_dev_group_buttons.append(b)
+		var section := VBoxContainer.new()
+		section.name = "dev_section_%d" % g
+		section.add_theme_constant_override("separation", _px(6))
+		section.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(section)
+		_dev_sections.append(section)
+	# JAZDA
+	var drive := _cells(_dev_sections[0], [2, 2, 2, 2])
+	_heading(drive[0], "Prowadzenie", "Handling")
+	_segments(drive[0], "handling", HANDLING)
+	_heading(drive[1], "Zderzenia", "Collisions")
+	_segments(drive[1], "collide", COLLIDE)
+	_heading(drive[2], "Strefy 20 km/h", "20 km/h zones")
+	_segments(drive[2], "zones", ON_OFF)
+	_heading(drive[3], "Łamliwe płoty", "Smashable fences")
+	_segments(drive[3], "soft_fences", ON_OFF)
+	# F 2026-12-11 (the driving rethink, "As planned"): drive a snowy road before the snow look exists
+	# (weather.gd `snow`: grip, the tail swing, the trail, the town's traffic; session only).
+	_heading(drive[4], "Śnieg na drodze", "Snowy roads")
+	_segments(drive[4], "snow_road", ON_OFF)
+	# The driving feel rethink PR 1 (F 2026-12-10): „Strojenie jazdy", the new speed curve, steering and
+	# nitro to feel on the phone (feel_tune.gd; session only, step 0 is today's car).
+	_heading(drive[5], "Strojenie: 0-100 km/h", "Tuning: 0-100 km/h")
+	_steps(drive[5], "feel_speed", FeelTune.options("feel_speed"), 200.0)
+	_heading(drive[6], "Strojenie: kierownica", "Tuning: steering")
+	_steps(drive[6], "feel_turn", FeelTune.options("feel_turn"), 200.0)
+	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
+	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	# KAMERA
+	var cam := _cells(_dev_sections[1], [2, 2])
+	_heading(cam[0], "Kamera za autem", "Camera follows the car")
+	_segments(cam[0], "camera", CAMERA)
+	# F 2026-11-17: the camera view (follow_camera.gd VIEW_*): the game's, top-down, aerial.
+	_heading(cam[1], "Widok kamery", "Camera view")
+	_segments(cam[1], "camera_view", CAMERA_VIEW)
+	# F 2026-12-03 ("a slider from almost 0 degrees to the top view, to try the options"): the camera's
+	# angle in 5° steps (follow_camera.gd TEST_PITCHES, then top-down) and the see-through window's
+	# size round the car (GHOST_SCALES), to find the view where a car behind a wall stays readable.
+	var angles: Array = []
+	for a: float in FollowCamera.TEST_PITCHES:
+		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
+	angles.append(["Z góry", "Top"])
+	_heading(cam[2], "Kąt kamery (test)", "Camera angle (test)")
+	_steps(cam[2], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
+	var windows: Array = []
+	for s: float in FollowCamera.GHOST_SCALES:
+		windows.append(["×%s" % str(s), "×%s" % str(s)])
+	_heading(cam[3], "Okno przez budynki (test)", "See-through window (test)")
+	_steps(cam[3], "ghost", windows, 200.0)
+	# WYGLĄD
+	var look := _cells(_dev_sections[2], [1, 1, 1])
+	# Settings redesign step 3 (F 2026-11-23): the time of day (the game runs its own clock, F
+	# 2026-11-19, so this is a tester's jump). (Piksel/Pełny and the frame rate: OBRAZ → ZAAWANSOWANE.)
+	_heading(look[0], "Pora dnia", "Time of day")
+	_segments(look[0], "time", TIME)
+	_groups["time"][3].visible = false  # F 2026-11-19: no Live, the game runs its own clock (time_of_day.gd)
+	# F 2026-12-12: the night research's looks to see in the game (grades.gd NIGHT_LOOKS; session only,
+	# step 0 is the Colours setting's look). They change only the night: pick Noc above to see them.
+	_heading(look[1], "Wygląd nocy (test)", "Night look (test)")
+	_segments(look[1], "night_look", NIGHT_LOOK)
+	# Two rows: the game's candidates, then the reel's film looks (grades.gd DEV_NIGHT: 4 and 3).
+	var film_row := HBoxContainer.new()
+	film_row.add_theme_constant_override("separation", _px(6))
+	look[1].add_child(film_row)
+	for i in range(4, NIGHT_LOOK.size()):
+		var b: Button = _groups["night_look"][i]
+		b.reparent(film_row)
+	# F 2026-11-20: Promo Mode (promo_mode.gd): framing tools for the trailer and the Reels.
+	_heading(look[2], "Tryb promo", "Promo mode")
+	_segments(look[2], "promo", ON_OFF)
+	# TESTY
+	var tests := _cells(_dev_sections[3], [1, 2, 1])
+	_heading(tests[0], "Licznik wydajności", "Performance overlay")
 	var perf_row := HBoxContainer.new()
 	perf_row.add_theme_constant_override("separation", _px(6))
-	dev[6].add_child(perf_row)
+	tests[0].add_child(perf_row)
 	_segments(perf_row, "perf", ON_OFF)
 	# Loop 2b: a minute on the bench route, then a result card to copy (main.gd).
 	var bench := _word_button("TEST", "BENCH")
@@ -718,53 +815,27 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("chairs", 1))
 	perf_row.add_child(chairs)
-	# F 2026-11-20: Promo Mode (promo_mode.gd): framing tools for the trailer and the Reels.
-	_heading(dev[7], "Tryb promo", "Promo mode")
-	_segments(dev[7], "promo", ON_OFF)
-	# F 2026-11-17: the camera view (follow_camera.gd VIEW_*): the game's, top-down, aerial.
-	_heading(dev[8], "Widok kamery", "Camera view")
-	_segments(dev[8], "camera_view", CAMERA_VIEW)
+	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
+	_segments(tests[1], "chatter", CHATTER)
 	# Stats thread 2026-11-21: the tester's own phone, so the anonymous stats can leave it out.
-	_heading(dev[9], "Urządzenie testowe", "Test device (stats)")
-	_segments(dev[9], "test_device", ON_OFF)
-	# Settings redesign step 3 (F 2026-11-23): the time of day (the game runs its own clock, F
-	# 2026-11-19, so this is a tester's jump). (Piksel/Pełny and the frame rate: OBRAZ → ZAAWANSOWANE.)
-	_heading(dev[10], "Pora dnia", "Time of day")
-	_segments(dev[10], "time", TIME)
-	_groups["time"][3].visible = false  # F 2026-11-19: no Live, the game runs its own clock (time_of_day.gd)
+	_heading(tests[2], "Urządzenie testowe", "Test device (stats)")
+	_segments(tests[2], "test_device", ON_OFF)
 	# F 2026-11-26: the new opening (tajny_klient.gd) instead of the guide, on a fresh save from the next launch.
-	_heading(dev[11], "Tajny klient (nowy start)", "Secret customer (new start)")
-	_segments(dev[11], "tajny", ON_OFF)
-	# F 2026-12-03 ("a slider from almost 0 degrees to the top view, to try the options"): the camera's
-	# angle in 5° steps (follow_camera.gd TEST_PITCHES, then top-down) and the see-through window's
-	# size round the car (GHOST_SCALES), to find the view where a car behind a wall stays readable.
-	var angles: Array = []
-	for a: float in FollowCamera.TEST_PITCHES:
-		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
-	angles.append(["Z góry", "Top"])
-	_heading(dev[12], "Kąt kamery (test)", "Camera angle (test)")
-	_steps(dev[12], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
-	var windows: Array = []
-	for s: float in FollowCamera.GHOST_SCALES:
-		windows.append(["×%s" % str(s), "×%s" % str(s)])
-	_heading(dev[13], "Okno przez budynki (test)", "See-through window (test)")
-	_steps(dev[13], "ghost", windows, 200.0)
-	# The driving feel rethink PR 1 (F 2026-12-10): „Strojenie jazdy", the new speed curve, steering and
-	# nitro to feel on the phone (feel_tune.gd; session only, step 0 is today's car).
-	_heading(dev[14], "Strojenie: 0-100 km/h", "Tuning: 0-100 km/h")
-	_steps(dev[14], "feel_speed", FeelTune.options("feel_speed"), 200.0)
-	_heading(dev[15], "Strojenie: kierownica", "Tuning: steering")
-	_steps(dev[15], "feel_turn", FeelTune.options("feel_turn"), 200.0)
-	_heading(dev[16], "Strojenie: nitro", "Tuning: nitro")
-	_steps(dev[16], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
-	# F 2026-12-11 (the driving rethink, "As planned"): drive a snowy road before the snow look exists
-	# (weather.gd `snow`: grip, the tail swing, the trail, the town's traffic; session only).
-	_heading(dev[17], "Śnieg na drodze", "Snowy roads")
-	_segments(dev[17], "snow_road", ON_OFF)
+	_heading(tests[3], "Tajny klient (nowy start)", "Secret customer (new start)")
+	_segments(tests[3], "tajny", ON_OFF)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
+	show_dev_group(dev_group)
 	return scroll
+
+
+## Shows DEV group `g` (DEV_GROUPS) and lights its button; the others' switches hide.
+func show_dev_group(g: int) -> void:
+	dev_group = clampi(g, 0, DEV_GROUPS.size() - 1)
+	for k in _dev_sections.size():
+		_dev_sections[k].visible = k == dev_group
+		_dev_group_buttons[k].set_pressed_no_signal(k == dev_group)
 
 
 ## Settings redesign step 4: OBRAZ → ZAAWANSOWANE, the level (QUALITY, Max included), the frame
