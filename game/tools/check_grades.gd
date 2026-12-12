@@ -15,6 +15,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_grades.gd
 
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
+const Weather := preload("res://scripts/weather.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 
 func _initialize() -> void:
@@ -73,8 +75,31 @@ func _initialize() -> void:
 		problems.append("DEV_NIGHT is not the Settings look then every NIGHT_LOOKS name")
 	if Grades.SETTING[0] != "warsaw":
 		problems.append("the default look (SETTING[0]) is %s, not warsaw" % Grades.SETTING[0])
+	_check_moon_rain(problems)
 	for p in problems:
 		printerr("check_grades: %s" % p)
 	if problems.is_empty():
 		print("check_grades: OK (%d looks, Settings offers %s)" % [Grades.NAMES.size(), ", ".join(Grades.SETTING)])
 	quit(0 if problems.is_empty() else 1)
+
+
+## Full rain extinguishes the moon on every tier. Only the falling streaks thin out.
+func _check_moon_rain(problems: Array[String]) -> void:
+	var ground := FileAccess.get_file_as_string("res://shaders/ground.gdshader")
+	var tod := FileAccess.get_file_as_string("res://scripts/time_of_day.gd")
+	if not ProjectSettings.has_setting("shader_globals/moon_path") or not ground.contains("global uniform float moon_path;") \
+			or not tod.contains('global_shader_parameter_set("moon_path", look["moon_path"])'):
+		problems.append("the active grade must supply the river's moon path")
+	var weather := Weather.new()
+	weather.post = ShaderMaterial.new()
+	weather.post.shader = load("res://shaders/post.gdshader")
+	weather.set_state(Weather.RAIN, true)
+	for tier in Tiers.QUALITY.size():
+		weather.density = Tiers.value(tier, "rain")
+		weather.refresh()
+		if weather.amount != 1.0 or not is_equal_approx(weather.post.get_shader_parameter("rain"), weather.density):
+			problems.append("%s: full rain and falling streak density are out of sync" % Tiers.NAMES[tier])
+	weather.free()
+	if not FileAccess.get_file_as_string("res://scripts/weather.gd").contains('global_shader_parameter_set("rain", amount)') \
+			or not ground.contains("global uniform float rain;") or not ground.contains("moon_path * (1.0 - rain)"):
+		problems.append("the moon must fade with global rain, independent of the tier's streak density")

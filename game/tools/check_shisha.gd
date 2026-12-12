@@ -141,10 +141,11 @@ func _check_lines(data: Dictionary, digest: PackedStringArray) -> void:
 	# PR 3 (2026-12-11): the night's people speak with their own Codex portrait, never the
 	# initial-on-a-disc fallback or another caller's face file.
 	for who: String in FACES:
-		if not Portraits.has_face(who):
+		var face := Portraits.face(who)
+		if not Portraits.has_face(who) or face == null:
 			problems.append("faces: %s speaks in the night but has no portrait" % who)
-		elif Portraits.key(who) != who.to_lower():
-			problems.append("faces: %s resolves to '%s.png'" % [who, Portraits.key(who)])
+		elif face.resource_path != Portraits.DIR + who.to_lower() + ".png":
+			problems.append("faces: %s resolves to '%s'" % [who, face.resource_path])
 
 
 func _line_ok(group: String, l: Array, banned: Array) -> void:
@@ -502,6 +503,15 @@ func _park() -> void:
 	_kmh = 0.0
 
 
+## Taking off interrupts a partial stop. Hovering over the same ring cannot finish it.
+func _hover(stage: int) -> void:
+	_step(Shisha.HOLD * 0.5)
+	_night.vehicle = func() -> Array: return [_pos + Vector3.UP * 40.0, 0.0, true]
+	_step(Shisha.HOLD + 0.5)
+	_ok(_at(stage) and _night._hold_t == 0.0, "hovering at %s must reset the stop" % Shisha.Stage.keys()[stage])
+	_night.vehicle = func() -> Array: return [_pos, _kmh, false]
+
+
 func _far(kmh: float) -> void:
 	var t: Vector3 = _night.target_position()
 	_pos = Vector3(t.x - 200.0, t.y, t.z + 80.0)
@@ -710,6 +720,7 @@ func _play(digest: PackedStringArray) -> void:
 	_step(1.6)
 	_ok(_at(Shisha.Stage.TO_LOUNGE), "stopped a metre past the lounge's reach: not there yet")
 	_pos = c.target_position() + Vector3(Shisha.DOOR_R - 1.0, 0.0, 0.0)
+	_hover(Shisha.Stage.TO_LOUNGE)
 	_step(1.6)
 	_ok(c.inside() and _entered.size() == 1 and is_same(_entered[0], c.votes), "stopped within %d m of the kerb: the two go in, the lounge opens once with the night's votes" % Shisha.DOOR_R)
 	_ok(not c.has_target() and not b.visible and not m.visible and _hud.status == "", "inside: no target, no ring, no status line")
@@ -736,6 +747,8 @@ func _play(digest: PackedStringArray) -> void:
 	_ok(_bubbles.said.size() == 1 and _bubbles.said[0] == _line("after"), "with the evening's first line (%s)" % [_bubbles.said])
 	_park()
 	var money := _wallet.money
+	_hover(Shisha.Stage.DROP_STAS)
+	_ok(_wallet.money == money, "a hover cannot earn the fare")
 	_step(1.6)
 	_ok(_at(Shisha.Stage.RESULT), "stopped at his kerb: the night's result")
 	var want := Shisha.pay_for("smoke", 7)
@@ -764,7 +777,11 @@ func _play(digest: PackedStringArray) -> void:
 	_ok(_at(Shisha.Stage.DROP_STAS) and c.outcome == "smoke" and c.score == 5 and c.votes.size() >= 3,
 			"stopped in the gold ring at the door: in; with no lounge to open, the default votes and out (%s)" % [c.votes.keys()])
 	_park()
-	_step(1.6)
+	# Count the card's life from the tick it appeared, regardless of the arrival poll's phase.
+	for i in roundi(1.6 / DT):
+		_step(DT)
+		if _at(Shisha.Stage.RESULT):
+			break
 	_ok(_at(Shisha.Stage.RESULT) and ("„%s”" % String(c.votes["name"][0])) in _hud.body, "back: the card names the pipe they voted for")
 	_step(Shisha.RESULT_LIFE - 1.0)
 	_ok(_hud.card == "BITOK PO 200", "the card stays for its life (%s)" % _hud.card)

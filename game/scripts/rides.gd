@@ -575,12 +575,12 @@ func smashed(speed: float) -> void:
 # --- offers --------------------------------------------------------------------------------------
 
 ## The director's offer slot and the ride's own conditions must both allow a request.
-func _free() -> bool:
+func _free(directory := false) -> bool:
 	if flying or away or car.in_water or not bool(free_now.call()):
 		return false
 	if mission_on.is_valid() and bool(mission_on.call()):
 		return false
-	if idle() and hud != null and hud.cards_up():
+	if idle() and hud != null and (hud.card_showing() if directory else hud.cards_up()):
 		return false  # no request over a result or win card (2026-11-08)
 	if jobs != null and jobs.side_busy():
 		return false  # loop MW-4: the "Na czasie" job too
@@ -625,8 +625,9 @@ func _on_context(owner: String) -> void:
 ## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
 ## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
 ## that come by themselves (`_process`).
-func can_request() -> bool:
-	return idle() and _free()
+## QUESTS may list the ride under the map itself. The phone checks again after the map closes.
+func can_request(directory := false) -> bool:
+	return idle() and _free(directory)
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.

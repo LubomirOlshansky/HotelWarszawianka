@@ -53,6 +53,7 @@ cityinputs           quick
 citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
+codexreview         quick
 coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow

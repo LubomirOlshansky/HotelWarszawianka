@@ -47,9 +47,6 @@ uniform float g_shoulder = 0.0;
 // lamps, windows, signs and lights keep theirs. 0 changes nothing.
 uniform float g_rod = 0.0;
 uniform float g_rod_lift = 0.0;
-// The moon's broken silver path on the river on a clear night (0 = none): a soft column at a fixed
-// place on the screen, as a real moon path follows the eye, made of shimmering glints.
-uniform float moon_path = 0.0;
 // The night reel's film looks (grades.gd NIGHT_LOOKS film_*): colour kept (1 = all; warm, bright
 // lights keep theirs), mist (a soft blur lightened in), halation (bright parts glow orange-red),
 // moving grain and an extra vignette. 1, 0, 0, 0, 0 change nothing and cost one branch each.
@@ -67,6 +64,7 @@ uniform float stars = 0.0;
 // Reflections (main.gd sets the map; quality sets the steps) and the rain (weather.gd).
 #include "res://shaders/city_maps.gdshaderinc"
 uniform int reflect_steps = 10;
+uniform int reflect_refine = 3;
 uniform float rain = 0.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
@@ -207,14 +205,14 @@ void fragment() {
 				float ray = c - r_view.z * t;
 				float scene = linear_depth(uv, INV_PROJECTION_MATRIX);
 				if (scene < ray - 0.2 && ray - scene < thickness) {
-					// A hit somewhere in the last step: halve that step three times to find where
+					// High and above halve the last step three times to find where
 					// the ray really meets the surface (F's heli video, 2026-12-10). Without it the
 					// mirrored bridge's edge lands on whole steps (3 m at 10 steps), a saw-toothed
 					// band that jumps a step at a time as the view turns. Keep the coarse hit in
 					// hi until a closer sample passes the same depth window.
 					float lo = max(t - step_t, 0.0);
 					float hi = t;
-					for (int b = 0; b < 3; b++) {
+					for (int b = 0; b < reflect_refine; b++) {
 						float mid = 0.5 * (lo + hi);
 						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
 						float gap = c - r_view.z * mid - linear_depth(muv, INV_PROJECTION_MATRIX);
@@ -252,20 +250,6 @@ void fragment() {
 		float kd = (1.0 - smoothstep(0.008, 0.06, l0)) * lights_on;
 		col = mix(col, vec3(l0) * vec3(0.8, 0.95, 1.25), g_rod * kd);
 		col *= 1.0 + g_rod_lift * kd;
-	}
-	if (moon_path > 0.0 && lights_on > 0.5 && rain < 0.99 && texture(depth_tex, SCREEN_UV).r > 0.0) {
-		vec3 wm = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
-		vec4 sm = city_surface_at(wm.xz);
-		float wat = smoothstep(0.66, 0.8, sm.b) * (sm.a > 0.0 ? 0.0 : 1.0);
-		if (wat > 0.0) {
-			float dx = (SCREEN_UV.x - 0.66) / 0.08;
-			float band = exp(-dx * dx * 1.4);
-			vec2 cell = vec2(floor(FRAGCOORD.x / 3.0), floor(FRAGCOORD.y));
-			float g = hash(cell + floor(TIME * 2.5 + hash(cell + 5.0) * 9.0));
-			float glint = step(1.0 - 0.6 * band, g);
-			vec3 silver = vec3(0.62, 0.7, 0.92);
-			col += silver * (glint * 0.6 + band * 0.1) * wat * moon_path * (1.0 - rain);
-		}
 	}
 
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));

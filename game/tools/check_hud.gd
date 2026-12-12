@@ -836,7 +836,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 static func _story_fact(id: String, at: Vector2, is_new := false) -> Dictionary:
 	return {"id": id, "pl": "Sekretny rave pod mostem Poniatowskiego", "en": "The secret rave under Poniatowski Bridge",
 			"who": ["Mati", "Mati"], "blurb": ["Bas pod mostem", "Bass under the bridge"], "hello": ["„Wsiadam?”", "\"Can I get in?\""],
-			"colour": Color("#b06cff"), "at": at, "open": true, "when": ["", ""], "new": is_new}
+			"colour": Color("#b06cff"), "at": at, "open": true, "when": ["", ""], "new": is_new, "can_call": true}
 
 
 ## The QUESTS screen (2026-11-17, quests_screen.gd over the map): with the longest names, its parts
