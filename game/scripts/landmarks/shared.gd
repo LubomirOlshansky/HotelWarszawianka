@@ -1738,47 +1738,47 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
-const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
+const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.
 static var powisle_reel_terrace := false
 
-const POW_DRUM_R := 6.0        # the glass drum's radius (2026-12-10: 3D Tiles top and street photos, the saucer overhangs it ~4.6 m)
+const POW_DRUM_R := 5.2        # the glass drum's radius (overhang ~3.4 m under the r 8.6 m saucer; street photos & OSM)
 
 
-const POW_STAGE_DEG := -5.0    # the stage's direction from the saucer's middle (degrees from +x to +z): east, the open
-                               # paving towards Kruczkowskiego the game's camera sees past the saucer (south of it the viaduct hides the ground)
+const POW_STAGE_DEG := 8.0     # the stage's direction from the saucer's middle (degrees from +x to +z): east, keeping
+                               # the stage at (410.0, -7.6) under the canopy's east rim with the dance floor clear of chairs
 
 
-const POW_STAGE_R := 9.4       # its middle from the saucer's (under the canopy's edge: the camera sees the band)
+const POW_STAGE_R := 8.8       # its middle from the saucer's (back tucked under the r 8.6 m rim, front open to the terrace)
 
 
-const POW_STAGE_HU := 1.5      # half its depth (out) and width (across)
+const POW_STAGE_HU := 1.45     # half its depth (out) and width (across)
 
 
-const POW_STAGE_HV := 3.6
+const POW_STAGE_HV := 3.4
 
 
-const POW_STAGE_H := 0.6
+const POW_STAGE_H := 0.55
 
 
-const POW_CROWD_R := 14.6      # the standing audience: out to here, in a fan this wide (degrees)
+const POW_CROWD_R := 14.0      # the standing audience: out to here, in a fan this wide (degrees)
 
 
-const POW_CROWD_SPAN := 46.0
+const POW_CROWD_SPAN := 48.0
 
 
 const POW_CROWD_MAX := 48
 
 
-const POW_CHAIR_R := 15.8      # the deck chairs' first arc behind the standing audience, between these directions
+const POW_CHAIR_R := 14.8      # the deck chairs' first arc behind the standing audience, between these directions
 
 
-const POW_CHAIR_DEG := Vector2(-20.0, 14.0)
+const POW_CHAIR_DEG := Vector2(-24.0, 22.0)
 
 
 ## The café tables: direction (degrees), distance from the saucer's middle, chairs round it.
-const POW_TABLES := [[-36.0, 14.4, 4], [-48.0, 13.6, 3], [-60.0, 15.0, 4], [-42.0, 17.8, 2], [-54.0, 17.4, 3], [-68.0, 18.0, 2]]
+const POW_TABLES := [[-40.0, 12.8, 4], [-52.0, 12.2, 3], [-64.0, 13.6, 4], [-46.0, 15.8, 2], [-58.0, 15.6, 3], [68.0, 11.4, 3]]
 
 
 ## The round pavilion's floor: the lowest ground under its drum (the landmark and the crowds
