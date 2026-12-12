@@ -4496,8 +4496,8 @@ static func game_args() -> PackedStringArray:
 func _load_settings() -> void:
 	settings.persistent = not flags.no_save
 	settings.load_file()
-	if flags._flag_lang in Lang.CODES:
-		Lang.set_code(flags._flag_lang)
+	if flags._flag_lang in Lang.CODES or preload("res://scripts/lang_uk.gd").from_flag(flags._flag_lang, game_args()):
+		Lang.set_code(flags._flag_lang)  # uk: the flag-only Ukrainian (lang_uk.gd), never saved
 	elif Boot.title == null:
 		Lang.set_code(Lang.resolve(settings.lang, Lang.launch_locale(game_args())))
 	# else: the boot scene's title is up; it read the same settings, and the player may have

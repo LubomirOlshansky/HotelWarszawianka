@@ -615,7 +615,7 @@ func parse_with(args: PackedStringArray) -> void:
 		if arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):
-			_flag_lang = arg.trim_prefix("--lang=")  # pl or en, for shots and checks
+			_flag_lang = arg.trim_prefix("--lang=")  # pl or en, for shots and checks; uk the trailer's Ukrainian (lang.gd)
 		elif arg == "--left-handed":
 			_flag_left_handed = true  # accessibility (2026-11-01): the mirrored controls, for shots
 		elif arg == "--color-safe":
