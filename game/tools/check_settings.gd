@@ -398,12 +398,17 @@ func _restore_defaults() -> bool:
 	game.tod.env = Environment.new()
 	game.tod.sun = DirectionalLight3D.new()
 	game.tod.post = ShaderMaterial.new()
+	settings.grade = Grades.SETTING.find("neon")
+	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
 	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
 			and not game.top_down and settings.camera_view == Settings.new().camera_view \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
 	if not ok:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
+	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
+		print("Restore Defaults should reset Colours and keep the session's Moon override")
+		ok = false
 	ok = _check_night_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()

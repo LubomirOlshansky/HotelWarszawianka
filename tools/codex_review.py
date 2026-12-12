@@ -28,6 +28,7 @@ import base64
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -37,6 +38,7 @@ BRIEF = ROOT / ".claude/skills/codex-review/brief.md"
 MODEL = "gpt-6.2-sol"
 MAX_PER_RUN = 15
 DONE = "REVIEW-DONE:"
+DONE_LINE = re.compile(r"REVIEW-DONE: \d+ findings?")  # the whole last line of a finished report
 
 # area -> (path prefixes that put a commit in it, the questions added to its brief). A commit can
 # land in several areas; "tools" takes only commits no other area took (most PRs carry a check,
@@ -79,6 +81,31 @@ QUIET = ("docs/", "CLAUDE.md", "site/", "game/art/", "game/audio/", ".claude/", 
 
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def report_done(text: str) -> bool:
+    """A finished report ends on its own `REVIEW-DONE: <n> findings` line; the marker quoted in prose
+    ("the result has no REVIEW-DONE: line") does not count."""
+    lines = [l.strip() for l in text.strip().splitlines() if l.strip()]
+    return bool(lines) and DONE_LINE.fullmatch(lines[-1]) is not None
+
+
+def read_checkpoint(path: pathlib.Path, target: str) -> str:
+    """The stored sha, which must be a full commit id on target's history (a blank or half-written
+    file would otherwise make `..target` mean HEAD..target and review nothing)."""
+    start = path.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", start):
+        sys.exit(f"codex_review: checkpoint {path} does not hold a full commit sha: {start!r}")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", start, target], cwd=ROOT).returncode != 0:
+        sys.exit(f"codex_review: checkpoint {start[:12]} is not an ancestor of main {target[:12]}")
+    return start
+
+
+def write_checkpoint(path: pathlib.Path, sha: str) -> None:
+    """Replace the file in one step, so an interrupted write cannot leave it blank."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(sha + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def first_parent(spec: str) -> list[str]:
@@ -139,7 +166,9 @@ def main(argv: list[str]) -> int:
     if checkpoint is not None:
         if not checkpoint.exists():
             sys.exit(f"codex_review: no checkpoint {checkpoint}: write the last reviewed main sha in it")
-        start = checkpoint.read_text(encoding="utf-8").strip()
+        if "only" in opts:
+            sys.exit("codex_review: --only cannot be used with --checkpoint (a part left out would be skipped for good)")
+        start = read_checkpoint(checkpoint, target)
         shas = first_parent(f"{start}..{target}")
     elif "since" in opts:
         spec = opts["since"][0]
@@ -149,10 +178,9 @@ def main(argv: list[str]) -> int:
         shas = first_parent(opts["range"][0])
         target = git("rev-parse", opts["range"][0].split("..")[-1] or "HEAD").strip()
     elif "pr" in opts:
-        shas = []
-        for n in opts["pr"]:
-            got, target = commits_for_pr(int(n))
-            shas += got
+        if len(opts["pr"]) != 1:
+            sys.exit("codex_review: one --pr per run (each PR is read in its own tree)")
+        shas, target = commits_for_pr(int(opts["pr"][0]))
     else:
         print(__doc__)
         return 2
@@ -204,8 +232,13 @@ def main(argv: list[str]) -> int:
         return 0
     ensure_login()
     tree = out / "tree"
-    if not tree.exists():
+    if tree.exists():
+        if git("-C", str(tree), "rev-parse", "HEAD").strip() != target:
+            sys.exit(f"codex_review: {tree} is checked out at another sha than {target[:12]}: use a fresh --out")
+        made_tree = False  # not ours: leave it in place
+    else:
         git("worktree", "add", "-q", "--detach", str(tree), target)
+        made_tree = True
     effort = opts.get("effort", ["high"])[0]
     model = opts.get("model", [MODEL])[0]
     jobs = int(opts.get("jobs", ["4"])[0])
@@ -231,14 +264,15 @@ def main(argv: list[str]) -> int:
             running.remove(item)
             res = out / f"out-{part}.md"
             text = res.read_text(encoding="utf-8") if res.exists() else ""
-            ok = p.returncode == 0 and DONE in text
+            ok = p.returncode == 0 and report_done(text)
             manifest["parts"][part] = "done" if ok else f"failed (exit {p.returncode})"
             print(f"codex_review: {part} {manifest['parts'][part]} -> {res}")
             (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-    git("worktree", "remove", "--force", str(tree))
+    if made_tree:
+        git("worktree", "remove", "--force", str(tree))
     failed = [p for p, s in manifest["parts"].items() if s != "done"]
     if checkpoint is not None and not failed:
-        checkpoint.write_text(target + "\n", encoding="utf-8")
+        write_checkpoint(checkpoint, target)
         print(f"codex_review: checkpoint {checkpoint} -> {target[:12]}")
     elif failed:
         print(f"codex_review: FAILED parts {', '.join(failed)}: re-run; the checkpoint stays")

@@ -4876,7 +4876,7 @@ func _quest_entries() -> Array:
 		elif nxt == Ladder.FINAL and rivals.start_marker() != Vector2.INF:
 			out.append(Lines.entry("final", "final", Lines.Line.CAR, "Trzy mosty · Seba czeka", "Three bridges · Seba waits",
 					rivals.start_marker(), Rivals.FINAL_COLOUR))
-	if rides != null and rides.can_request():
+	if rides != null and rides.can_request(true):
 		out.append(Lines.entry("ride", "ride", Lines.Line.CAR, "Łuber · poproś o kurs", "Łuber · ask for a ride",
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
@@ -5129,7 +5129,7 @@ func _settings_state() -> Dictionary:
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0}.merged(FeelTune.state(car))
 
 
@@ -5193,7 +5193,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			hud.settings_panel.sync(_settings_state())
 		"grade":
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
-			tod.set_grade(Grades.SETTING[settings.grade])
+			if not batch or not Grades.NIGHT_LOOKS.has(tod.grade):
+				tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
 			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
 		"time":
@@ -6942,8 +6943,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## KURS or POMOC DROGOWA (2026-11-03). The director asks each activity in turn (a ride, a
 ## delivery, the round-up, a trend job).
 func _primary() -> void:
-	if activities.primary():
-		return  # a card's first button (the rescue line's cards too: it joined the director last)
+	if activities.primary() or hud.press_card(0):
+		return  # the kit's keys first, then cards outside it such as a friend's greeting
 	if not hud.press_pill():
 		missions.call_now()
 

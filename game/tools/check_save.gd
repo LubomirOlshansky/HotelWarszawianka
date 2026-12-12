@@ -343,14 +343,33 @@ func _old_story_handoff() -> void:
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
-	_expect(w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
+	_expect(w.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
 			"a six-chapter save did not migrate the owed call to the next unfinished chapter: %s" % w.intro)
 	w.save()
 	w.free()
+	# The previous v2 build casts every intro value to int and passes keep through unchanged.
+	cfg.clear()
+	_expect(cfg.load(SCRATCH) == OK, "read the save on rollback")
+	for key in cfg.get_section_keys("intro"):
+		cfg.set_value("intro", key, int(cfg.get_value("intro", key)))
+	cfg.save(SCRATCH)
 	var again := Wallet.new()
 	again.path = SCRATCH
 	again.load_save()
-	_expect(again.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a save and reload")
+	_expect(again.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a rollback save")
+	# A save already written with the string in intro must upgrade too.
+	cfg.set_value("intro", Wallet.OWED_CHAPTER_ID_KEY, "chairs")
+	if cfg.has_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY):
+		cfg.erase_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY)
+	cfg.save(SCRATCH)
+	again.free()
+	again = Wallet.new()
+	again.path = SCRATCH
+	again.load_save()
+	again.save()
+	cfg.clear()
+	_expect(cfg.load(SCRATCH) == OK and cfg.get_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "") == "chairs"
+			and not cfg.has_section_key("intro", Wallet.OWED_CHAPTER_ID_KEY), "the intro string was not migrated to keep")
 	again.free()
 	_drop(SCRATCH)
 

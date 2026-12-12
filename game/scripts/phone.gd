@@ -207,7 +207,7 @@ func _searched(key: String) -> void:
 			var jobs := m.get("jobs") as Jobs
 			if jobs != null and not busy():
 				var pos: Vector3 = m.call("_vehicle_position")
-				var entries := jobs.offer_places().map(Lines.place_entry)
+				var entries := jobs.offer_places(true).map(Lines.place_entry)
 				_food = Rules.food_offer(entries, Vector2(pos.x, pos.z))
 				offer = _food
 	if offer.is_empty():
