@@ -44,8 +44,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
-## drive_controls.gd's schemes (POINT, CLASSIC, FIXED).
-const CLASSIC := 1
+const DriveControls := preload("res://scripts/drive_controls.gd")
+const CLASSIC := DriveControls.CLASSIC
 
 ## Loop 2e: the HUD's type scale, in points. Body text is 13 pt or more, labels 11 pt.
 const T_BANNER := UiKit.T_BANNER
@@ -566,6 +566,9 @@ var away := false
 ## and goes at the first touch, click or key. `input_ms`: when the last touch, click or key came
 ## (Time.get_ticks_msec; 0: none yet).
 var input_ms := 0
+## Armed at the handoff to the driver. The guide's input_ms also counts menus and skip taps.
+signal first_drive_input
+var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
 ## First hour step 6: the spotlight (`spotlight`): what it points at ("minimap", "heli", "climb",
@@ -4431,6 +4434,32 @@ func _input(event: InputEvent) -> void:
 				_brake_index = drag.index
 				brake = true
 				_pad.queue_redraw()
+	if await_drive_input and not flying and _drive_input(event):
+		await_drive_input = false
+		first_drive_input.emit()
+
+
+## Only a steering or gas action accepted by the current scheme. A resting thumb can
+## still become a tap or a pinch, and automatic gas has no touch index.
+func _drive_input(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return false
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return key in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_W, KEY_UP] or (scheme != CLASSIC and key in [KEY_S, KEY_DOWN])
+	if event is InputEventJoypadMotion:
+		if event.axis == JOY_AXIS_TRIGGER_RIGHT:
+			return scheme == CLASSIC and event.axis_value > Gamepad.TRIGGER
+		return (event.axis == JOY_AXIS_LEFT_X or (scheme != CLASSIC and event.axis == JOY_AXIS_LEFT_Y)) \
+				and absf(event.axis_value) > Gamepad.DEAD
+	if event is InputEventScreenTouch and not event.pressed:
+		return false
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return false
+	var finger: int = event.index
+	if finger == _stick_index:
+		return absf(stick.x) > DriveControls.STEER_DEAD if scheme == CLASSIC else stick.length() > DriveControls.DEAD
+	return finger == _gas_index or finger == _left_index or finger == _right_index
 
 
 ## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
