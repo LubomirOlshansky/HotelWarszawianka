@@ -1394,6 +1394,15 @@ for s in $want; do
 				0) row PASS "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1)" ;;
 				*) row FAIL "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1) ($logs/centralnyramp.log)" ;;
 			esac ;;
+		codexreview)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_codex_review.py > $logs/codexreview.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "codexreview" $secs "check_codex_review: OK" ;;
+				*) row FAIL "codexreview" $secs "$(grep -m1 '^check_codex_review:' $logs/codexreview.log) ($logs/codexreview.log)" ;;
+			esac ;;
 		photofronts)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/photo_fronts_party.py --check > $logs/photofronts.log 2>&1
