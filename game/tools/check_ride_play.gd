@@ -69,6 +69,12 @@ const GATES := ["flying", "away", "mission", "water", "rescue target", "rescue o
 
 # --- the stand-ins that are this check's own ----------------------------------------------------------
 
+class PlayWallet extends Fakes.Wallet:
+	var all_seen := false
+	func seen(_cell: int) -> bool:
+		return all_seen
+
+
 ## dialogue.gd's host switch, the words `say` answers with (a bubble's Polish and English) and the
 ## comment `line` answers with.
 class PlayDialogue extends Fakes.Dialogue:
@@ -351,7 +357,7 @@ var q: Node
 var hud: Fakes.Hud
 var bubbles: Fakes.Bubbles
 var dialogue: PlayDialogue
-var wallet: Fakes.Wallet
+var wallet: PlayWallet
 var missions: Fakes.Calls
 var rivals: PlayRivals
 var jobs: PlayJobs
@@ -567,7 +573,7 @@ func _rig(full := true, kept := {}, opts := {}) -> void:
 	bubbles = Fakes.Bubbles.new()
 	dialogue = PlayDialogue.new()
 	dialogue.bubbles = bubbles
-	wallet = Fakes.Wallet.new()
+	wallet = PlayWallet.new()
 	wallet.money = 100
 	wallet.keep = kept.duplicate(true)
 	missions = Fakes.Calls.new()
@@ -1587,7 +1593,7 @@ func _e_ride() -> void:
 	_secs(0.2)
 	_ok(hud.card.begins_with("KURS · "), "no result card 2.7 s after the door")
 	_abort()
-	_ok(_in_stage(Rides.Stage.RESULT) and not q.secondary(), "the ✕ or K did something on the result card")
+	_ok(_in_stage(Rides.Stage.RESULT), "the abort control closed a receipt")
 	_secs(11.7)
 	_ok(_in_stage(Rides.Stage.RESULT), "the result card went before its 12 s")
 	_secs(0.3)
@@ -1601,7 +1607,7 @@ func _e_ride() -> void:
 	_ok(_in_stage(Rides.Stage.RESULT), "the result card went 24 m from the door")
 	_at(door + Vector2(26.0, 0.0), 9.0)
 	_secs(0.1)
-	_ok(_is_idle(), "the result card stayed 26 m from the door")
+	_ok(_is_idle() and hud.route.is_empty() and q._next_ride.is_empty(), "drive-off must leave no ride or route")
 	_through_to_card(n)
 	_ok(q.primary() and _is_idle(), "M did not close the result card")
 	_through_to_card(n)
@@ -1612,6 +1618,7 @@ func _e_ride() -> void:
 	hud.show_card("INNA", "…", PackedStringArray(["OK"]), Color.RED)
 	_ok(q.primary() and _is_idle() and hud.card == "INNA", "M under somebody else's card: the ride ends and the other's card stays")
 	hud.hide_card()
+	_next_trip(n)
 	_e_talk(n)
 	_e_driving(n)
 	_e_pay(n)
@@ -1627,6 +1634,48 @@ func _through_to_card(n: int) -> Dictionary:
 	_arrive(r)
 	_secs(2.7)
 	return r
+
+
+## A receipt previews once without requesting a second passenger under the first.
+func _next_trip(n: int) -> void:
+	_rig()
+	var count: int = q._offers
+	var old := _through_to_card(n)
+	var trip: Dictionary = q._next_ride.duplicate(true)
+	_ok(not trip.is_empty() and hud.buttons == 2, "a reachable ride gets a choice")
+	if trip.is_empty():
+		return
+	_ok(q._offers == count and q._ride.n == old.n and q.peeked.is_empty() and not q.can_request(),
+			"preview leaves the old ride and request counter alone")
+	_ok(hud.body.contains(trip.dest) and hud.body_en.contains("%d m" % roundi(trip.road))
+			and q._new_area(_v2(trip.ring), _v2(old.ring)), "the receipt names another area and road distance")
+	jobs.no_address = true  # a second draw would find nothing
+	hud.press(1)
+	_ok(_in_stage(Rides.Stage.PICKUP) and q._ride.n == trip.n and q._ride.board == trip.board
+			and q._ride.ring == trip.ring and not hud.route.is_empty(), "the tap starts the displayed passenger and route")
+	_rig()
+	_through_to_card(n)
+	var before := _toast_n()
+	jobs.side = true
+	hud.press(1)
+	_ok(_is_idle() and hud.route.is_empty() and _toast_n() == before + 1, "another job blocks a stale ride with a line")
+	_rig()
+	var ride := _ride_ready(n)
+	_arrive(ride)
+	jobs.no_address = true
+	_secs(2.7)
+	_ok(q._next_ride.is_empty() and hud.buttons == 0 and not q.secondary(), "no reachable ride, no button")
+	q.primary()
+	_rig()
+	wallet.all_seen = true
+	_through_to_card(n)
+	_ok(q._next_ride.is_empty() and hud.buttons == 0, "no new area, no repeat ride advertised")
+	q.primary()
+	_rig()
+	q.chosen_pin = func() -> Dictionary: return {"pl": "TEST", "en": "TEST"}
+	_through_to_card(n)
+	_ok(q._next_ride.is_empty() and hud.body.contains("TEST") and hud.buttons == 0, "chosen pin ahead of another fare")
+	q.primary()
 
 
 func _e_talk(n: int) -> void:
@@ -1874,10 +1923,16 @@ func _pay_case(n: int, final: float, cfg := {}) -> void:
 	var no_lines := bool(cfg.get("no_lines", false))
 	var body := ("" if no_lines else "%s: Komentarz\n" % r["name"]) + "%s\nOcena %s%s" % [money_text, _num(rating, 2), (" · " + why) if why != "" else ""]
 	_ok(hud.card == "KURS · " + _stars_text(final) and hud.card_en == "ŁUBER · Ride done", "%s: the card reads %s / %s" % [what, hud.card, hud.card_en])
+	var offer: bool = not q._next_ride.is_empty()
+	var line := Rides.PhoneRules.ride_line(q._next_ride) if offer else ["", ""]
+	var en := ("" if no_lines else "A comment ") + "%d\u00a0zł." % p["total"]
+	if offer:
+		body += "\n" + line[0]
+		en += "\n" + line[1]
 	_ok(hud.body == body, "%s: the body reads %s, want %s" % [what, hud.body, body])
-	_ok(hud.body_en == (("" if no_lines else "A comment ") + "%d\u00a0zł." % p["total"]), "%s: the English body reads %s" % [what, hud.body_en])
-	_ok(hud.side and hud.card_is(q) and hud.buttons == 0 and not hud.stacked and hud.accent == (TEAL if final >= 4.0 else RED),
-			"%s: beside the road, its own, no buttons, not stacked, %s" % [what, "teal" if final >= 4.0 else "red"])
+	_ok(hud.body_en == en, "%s: the English body reads %s" % [what, hud.body_en])
+	_ok(hud.side and hud.card_is(q) and hud.buttons == (2 if offer else 0) and not hud.stacked and hud.accent == (TEAL if final >= 4.0 else RED),
+			"%s: beside the road, its own, buttons only for an offer, not stacked, %s" % [what, "teal" if final >= 4.0 else "red"])
 	if not no_lines:
 		_ok(dialogue.line_asks.back() == "podwozka_rating:" + tag and dialogue.line_prefers.back(), "%s: the comment is asked for as podwozka_rating:%s (%s)" % [what, tag, dialogue.line_asks.back()])
 	hud.press(0)

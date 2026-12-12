@@ -1082,6 +1082,8 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 				row = _new_attempt(a)
 			facts["deliberate"] = deliberate and decision in ["accepted", "refused", "blocked"]
 			track("offer_decision", row.merged(facts))
+			if source == "handoff" and facts.phase == "pin" and decision == "accepted":
+				_handoff = {}  # directions only, no run to join
 			if decision not in ["shown", "accepted"] or (facts.phase == "pin" and decision == "accepted"):
 				_attempts.erase(a)
 		"commit":
@@ -1100,7 +1102,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if chapter == "":
 				facts.chapter = "none"
 			track("run_commit", row.merged(facts))
-			if source == "handoff" and _handoff.get("chapter") == chapter:
+			# Another fare is a direct handoff within the same activity, with no story chapter.
+			var ride: bool = chapter == "" and _handoff.get("chapter") == "ride" and _handoff.get("activity") == row.activity
+			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
 		"rebank":

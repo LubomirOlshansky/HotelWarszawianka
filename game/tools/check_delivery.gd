@@ -59,6 +59,7 @@ class FakeNotes extends Node:
 
 class SeenWallet extends Node:
 	var cells := {}
+	var best := {}
 	var notes := {}
 	var blind := false
 	func seen(c: int) -> bool:
@@ -139,8 +140,13 @@ func _run() -> void:
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["built"] = _check_built(jobs, graph, data)
+	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
+	jobs.car.free()
+	jobs.hud.free()
 	jobs.free()
+	world.free()
+	map.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
 		quit(0)
@@ -235,22 +241,41 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	jobs.hud = hud
 	jobs.car = car
 	jobs.set("_route", RouteLine.new(graph))
-	# A delivery's door: the first address 300-700 m from the first stand (Marszałkowska ×
-	# Świętokrzyska) with a lane by it.
+	# Check disconnected doors too. Pick a connected door with a choice for the ranking test.
 	var hit := []
 	for a: Dictionary in jobs.get("_addresses"):
 		var d: float = (a["door"] as Vector2).distance_to(Jobs.FIRST_STAND)
-		if d > 300.0 and d < 700.0:
-			hit = graph.snap(a["door"], 30.0, Vector2.ZERO, true)
-			if not hit.is_empty():
-				break
-	_expect(not hit.is_empty(), "no lane by the test door")
+		if d < 300.0 or d > 700.0:
+			continue
+		var lane := graph.snap(a["door"], 30.0, Vector2.ZERO, true)
+		if lane.is_empty():
+			continue
+		var at := graph.point_at(lane[0], lane[2])
+		car.global_position = Vector3(at.x, 0.0, at.y)
+		var dir := graph.direction(lane[0], lane[2])
+		car.rotation.y = atan2(-dir.x, -dir.y)
+		lane = graph.snap(at, 40.0, dir, true)
+		if lane.is_empty():
+			continue
+		var roads := graph.distances_from(graph.e_b[lane[0]], false)
+		var reachable := 0
+		var short := 0
+		for st: Dictionary in stands:
+			if not st.open:
+				continue
+			var m := graph.trip(roads, lane[0], lane[2], st.edge, st.s)
+			if is_finite(m):
+				reachable += 1
+				if m <= Jobs.ORDER_MAX and at.distance_to(Vector2(st.ring.x, st.ring.z)) >= Jobs.COOL_NEAR:
+					short += 1
+		if reachable == 0:
+			_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0, "unreachable stands hidden")
+		if short >= 2:
+			hit = lane
+			break
+	_expect(not hit.is_empty(), "no connected test door")
 	if hit.is_empty():
 		return "-"
-	var at := graph.point_at(int(hit[0]), float(hit[2]))
-	car.global_position = Vector3(at.x, 0.0, at.y)
-	var dir := graph.point_at(int(hit[0]), minf(float(hit[2]) + 1.0, graph.e_len[int(hit[0])])) - at
-	car.rotation.y = atan2(-dir.x, -dir.y)
 	var i := jobs.point_next_stand()
 	_expect(i >= 0, "NASTĘPNE picked no stand")
 	if i < 0:
@@ -277,12 +302,41 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 		var edge := hud.route_ids[-1] if hud.route_ids.size() == hud.route.size() else -1
 		_expect(edge >= 0 and hud.route[-1] == graph.point_at(edge, graph.e_len[edge]),
 				"the disconnected route ends at the last lane point instead of appending the stand's ring")
-	_expect(hud.toasts.size() == 1 and String(hud.toasts[0]).begins_with("Następne zamówienie"), "the toast: %s" % [hud.toasts])
+	_expect(hud.toasts.size() == 1 and (mine >= INF or String(hud.toasts[0]).contains("%d m" % roundi(mine))), "the toast: %s" % [hud.toasts])
 	# Another activity drew its own route since: the pointer's end leaves it alone.
 	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, Vector2.ONE]), Color.WHITE, "rides")
 	jobs.call("_route_off", true)
 	_expect(hud.route.size() == 2 and hud.route_owner == "rides", "the jobs route's end wiped the ride's route")
 	return "stand %d at %.0f m by road" % [i, mine] if mine < INF else "stand %d with a partial road route" % i
+
+
+## Check the real road graph with the discovery grid loaded. A route can be ranked
+## only after the graph supplies a finite way there.
+func _check_preview(jobs: Jobs) -> void:
+	jobs.clear_next_stand()
+	var car := jobs.car
+	var from := car.global_position
+	var w := SeenWallet.new()
+	jobs.wallet = w
+	var options := jobs.stand_trips(Vector2(from.x, from.z), false, -1, true)
+	_expect(options.size() > 1, "need two reachable stands at the test door")
+	if options.size() > 1:
+		var first := jobs.preview_stand()
+		for trip in options:
+			w.cells[JobPlaces.seen_cell(trip.at)] = true
+		var last := options.back() as Dictionary
+		if last.stand == first.stand:
+			last = options.front()
+		w.best["kebab:%d:door" % last.stand] = 20.0
+		_expect(jobs.preview_stand().stand == last.stand, "a previous best beats other familiar stands")
+		w.cells.erase(JobPlaces.seen_cell(first.at))
+		_expect(jobs.preview_stand().stand == first.stand, "an unseen stand wins over a previous best")
+		car.global_position = Vector3(20000, 0, 20000)
+		_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0 and not jobs.pointing(),
+				"no lane at the door must not yield a straight-line pickup")
+		car.global_position = from
+	jobs.wallet = null
+	w.free()
 
 
 ## 5. The stands file against the map.
