@@ -50,7 +50,7 @@ const BUDGET := {
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-	"wk_blocks_a": 3300, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: measured 2766 and 3571, +20 %
+	"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
@@ -237,7 +237,7 @@ const BUDGET := {
 	"blekitny": 1850,  # 2026-11-15 photo pass (1521 tris): mirror glass, the glass barrel vault, the helipad box, the screen and the antennas
 	"bridge": 700,
 	"grzybowska77": 2000,
-	"buw": 11100,  # 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
+	"buw": 14800,  # 2026-12-11 the corner rebuilt from F's Street View photos (concrete walls with framed windows and ivy, open steel-mesh dome, stone portal with steps, planters, two more umbrella tables): 14057 tris; 2026-12-11 v4 pins: east-lawn planting and paths (shrubs, clipped bushes, small trees), low ivy by the rotunda (12639 tris); 2026-12-11 Wybrzeże front: louvred shaft towers, copper frames, ivy, eave (12209 tris); 2026-12-11 Boskajola enlarged (F: nine umbrella tables, Lipowa strip and the Wybrzeże corner): 11499 tris; 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
 	"dziennikarstwa": 1650,
 	"artes_liberales": 1350,
 	"central": 340,
@@ -551,12 +551,12 @@ const BUDGET := {
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
 	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
-	"kruczk_towers": 2400,   # the viaduct's gate over Kruczkowskiego: 2 towers, 2 wings, 2 pavilions, piers (2026-12-10, 2010)
+	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
 	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
-	"barka_marina": 2240,
+	# "barka_marina": 2240: BARGE_GONE since 2026-12-11 (not in F's 2026 aerial); its budget comes back with it.
 	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
@@ -565,12 +565,12 @@ const BUDGET := {
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
 	"schodki_wisla": 3600,  # 2026-11-19: the seating band, ~195 m (L2): ten rows, the walking stairs, boards, coping, lamps, quay
-	"punkt_widokowy": 3670,  # 2026-12-11 (spec punkt_widokowy.md): four seat flights, the landing and its stair, paving bands, planter garden, masts, sail lamps, rust poles, boulders, LED dots (3058 measured, +20 %)
+	"punkt_widokowy": 4390,  # 2026-12-11 (spec punkt_widokowy.md): four seat flights, the landing and its stair, paving bands, planter garden, masts, sail lamps, rust poles, boulders, LED dots (3058 measured); then the Patton quay steps (two bands of nine rows, walkway, quay, two walking stairs, end walls): 3657 measured, +20 %
 	# The boulevards, phase C (2026-11-19, specs pawilon_tanca.md, zachodni_brzezek.md, barki_bary.md).
 	"pawilon_tanca": 4300,  # the white MUZEUM pavilion, bold line murals on 60-70 % of each wall, solid 3D letters on a steel frame, Palomka's terrace (Phase D, 2026-11-19; 3532 measured); Palomka refit from F's photos + scattered leżaki, 2026-12-10: 3800 measured
 	"bella_italia": 2950,  # 2026-12-10 (spec bella_italia.md): the dark timber pavilion, glazed river front, pergola, sand deck with eight parasols (2458 measured, +20 %)
 	"zachodni_brzezek": 2500,  # the grey ground floor, white letters, glass rail, the deck with palms (2016 measured)
-	"barka_nowa_falka": 3700,  # the 70 m sand-deck barge with its long dark hall, one site (3060 measured)
+	# "barka_nowa_falka": 3700 (3060 measured): BBC_GONE since 2026-12-11 (the Bella deck read as a barge); back with it.
 	"barka_zanurzenie": 950,
 	"barka_wirek": 700,
 	"barka_kalmar": 1800,
@@ -648,6 +648,7 @@ const BUDGET := {
 	"mw_nsu": 1900,
 	"mw_poli": 3100,
 	"mw_cnk": 1100,
+	"mw_varso": 1200,  # the WKD entrance by Varso: two wells and the canopy (build 20 M1)
 	"rondo_wells": 6000,  # 2026-11-26: Rondo Dmowskiego's twelve stairwells sunk 3.5 m: coping, railings, treads, mouths
 	"trojca": 3700,  # 2026-11-14 photo rebuild: rusticated drum, arched windows, framed oculi, Doric porticoes with lunettes, dormers, glazed lantern (measured 3361)
 	"unit": 1450,  # 2026-11-19: the Dragon Skin dress (green wall, MODERATO) and the corner café board

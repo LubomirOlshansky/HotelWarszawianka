@@ -281,7 +281,9 @@ func load_save() -> void:
 		ladder[key] = int(cfg.get_value("ladder", key, 1))
 	for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
 		if key == OWED_CHAPTER_ID_KEY:
-			intro[key] = str(cfg.get_value("intro", key))
+			# Migrate the first string IDs. Older v2 builds cast every intro value to int.
+			if not keep.has(key):
+				set_owed_chapter(str(cfg.get_value("intro", key)))
 		else:
 			intro[key] = int(cfg.get_value("intro", key, 1))
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
@@ -299,7 +301,7 @@ func load_save() -> void:
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
 	StoryArc.settle_old(intro, jobs)
 	# Older chapter numbers changed when the chair race joined. The debt is to the next chapter.
-	if intro.erase(OWED_CHAPTER_KEY) and not intro.has(OWED_CHAPTER_ID_KEY):
+	if intro.erase(OWED_CHAPTER_KEY) and not keep.has(OWED_CHAPTER_ID_KEY):
 		var next := StoryArc.next_id(intro, jobs)
 		if next != "":
 			set_owed_chapter(next)
@@ -557,7 +559,7 @@ func _save_config() -> ConfigFile:
 	for key in ladder:
 		cfg.set_value("ladder", key, int(ladder[key]))
 	for key in intro:
-		cfg.set_value("intro", key, intro[key] if key == OWED_CHAPTER_ID_KEY else int(intro[key]))
+		cfg.set_value("intro", key, int(intro[key]))
 	for key in cassettes:
 		cfg.set_value("cassettes", key, int(cassettes[key]))
 	for key in napkin:
@@ -752,12 +754,12 @@ func add_job_bonus(amount: int, gain: int) -> void:
 
 ## Records the next friend's priority so it can be saved with the chapter result.
 func set_owed_chapter(id: String) -> void:
-	intro[OWED_CHAPTER_ID_KEY] = id
+	keep[OWED_CHAPTER_ID_KEY] = id
 
 
 ## Clears the next friend's priority and reports whether the caller has a change to save.
 func clear_owed_chapter() -> bool:
-	return intro.erase(OWED_CHAPTER_ID_KEY)
+	return keep.erase(OWED_CHAPTER_ID_KEY)
 
 
 ## Keeps the unclaimed drag pot for the same save as the result or payout.

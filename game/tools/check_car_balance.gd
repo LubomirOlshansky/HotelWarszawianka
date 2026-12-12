@@ -37,7 +37,7 @@ const REACH_MAX := 250.0
 const KNEE_FLOOR := 0.45
 const STAGE_GAIN := 0.15
 const REACTION := 0.4
-const START_VIEW := 65.0
+const START_VIEW := FollowCamera.START_VIEW
 const TUNE_TOL := 0.05
 const TURN_50 := Vector2(10.0, 11.5)
 const TURN_100 := Vector2(40.0, 48.0)
@@ -123,7 +123,7 @@ func _init() -> void:
 				for nitro: bool in [false, true]:
 					var v: float = r["top"] * (Car.NITRO_TOP if nitro else 1.0)
 					var stop: float = v * v / (2.0 * car.brake_decel) + REACTION * v
-					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.SIGHT_CAP * START_VIEW)
+					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.sight_cap(START_VIEW, v * 3.6))
 					var ahead := size * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
 					_expect(ahead >= stop, "%s s3%s at %.0f km/h: %.0f m shown, %.0f m to stop" % [id, " nitro" if nitro else "", v * 3.6, ahead, stop])
 			car.free()
@@ -188,10 +188,17 @@ func _tune_presets() -> void:
 		_expect(absf(r[50][0] - float(row[5])) <= TUNE_TOL * float(row[5]), "tuning %s: 0-50 in %.2f s (target %.1f)" % [row[1], r[50][0], row[5]])
 		_expect(absf(r[100][0] - float(row[6])) <= TUNE_TOL * float(row[6]), "tuning %s: 0-100 in %.2f s (target %.1f)" % [row[1], r[100][0], row[6]])
 		car.free()
-	# The new steering on the default slider (settings.gd CHARACTER_DEFAULT 0.65).
+	# The new steering (the default since F 2026-12-12, car.gd NEW_STEER) on the default slider
+	# (settings.gd CHARACTER_DEFAULT 0.65); the DEV row's Stary step drives the old one (tighter at 100).
+	var old_turn := _car("hatch", 0)
+	old_turn.set_character(0.65)
+	old_turn.set_tune(FeelTune.tune_of(0, 1, 0))
+	var old100: float = (100.0 / 3.6) / old_turn.max_turn(100.0 / 3.6, 1.0)
+	_expect(not old_turn.new_steer() and old100 < TURN_100.x, "tuning steering: the Stary step turns the old way (%.1f m at 100 km/h)" % old100)
+	old_turn.free()
 	var turn := _car("hatch", 0)
 	turn.set_character(0.65)
-	turn.set_tune(FeelTune.tune_of(0, 1, 0))
+	_expect(turn.new_steer(), "the new steering is the default")
 	var r50: float = (50.0 / 3.6) / turn.max_turn(50.0 / 3.6, 1.0)
 	var r100: float = (100.0 / 3.6) / turn.max_turn(100.0 / 3.6, 1.0)
 	print("tuning steering: %.1f m at 50 km/h, %.1f m at 100" % [r50, r100])
@@ -255,6 +262,10 @@ func _snow() -> void:
 	var dt := 1.0 / 60.0
 	var v := 50.0 / 3.6
 	c.steer_now = 0.6
+	c._swing_step(1.0, v, 0.7, false, dt)
+	for i in 9:
+		c._swing_step(1.0, v, 0.1, false, dt)
+	_expect(c._swing_step(1.0, v, 0.0, false, dt) == 0.0, "snow: a release after 10 ticks used a stale throttle peak")
 	c._swing_step(1.0, v, 1.0, false, dt)
 	var kick := c._swing_step(1.0, v, 0.0, false, dt)
 	_expect(kick > 0.2 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.2-%.1f)" % [kick, Car.SWING_KICK])

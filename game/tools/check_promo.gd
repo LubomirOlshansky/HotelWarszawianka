@@ -23,6 +23,8 @@ extends SceneTree
 ## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
 ##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
 ##   builds no reel; a --reel that is not saski builds nothing either.
+## - the Powiśle rig turns the everyday riders off only while it lives: CityLife.no_riders is back to
+##   false once the rig leaves the tree (audit of #1531).
 ##   godot --headless --path game --script res://tools/check_promo.gd
 
 const PromoMode := preload("res://scripts/promo_mode.gd")
@@ -33,6 +35,7 @@ const Settings := preload("res://scripts/settings.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PromoStamp := preload("res://scripts/promo_stamp.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 
 var _fails: Array[String] = []
 
@@ -72,6 +75,7 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_riders_back()
 	if _fails.is_empty():
 		print("check_promo: OK")
 		quit(0)
@@ -168,6 +172,22 @@ func _frame_and_stamp(p: PromoMode) -> void:
 	blank.save_png(dir.path_join("blank.png"))
 	var o3 := _run_tool(tool_py, dir.path_join("blank.png"))
 	_expect(o3.size() == 2 and o3[0] == 1, "a screenshot with no stamp did not exit 1: %s" % str(o3))
+	# 2026-12-12 (Codex review): a letterbox edge above the stamp must not hide it, and a fixed
+	# look (game_clock off, e.g. --time=night) still renders at its hour, not as Day.
+	var fixed := PromoStamp.pack({"x": 1.0, "y": 2.0, "z": 3.0, "yaw": 10.0, "tilt": 20.0, "frame": 50.0, "screen": 90.0,
+			"ratio": 9.0 / 16.0, "hour": 22.5, "date": 20261212, "weather": 0, "game_clock": false})
+	var decoy := shot.duplicate() as Image
+	decoy.fill_rect(Rect2i(0, 80, 1320, 10), Color.WHITE)
+	decoy.fill_rect(Rect2i(0, 90, 1320, 10), Color.BLACK)
+	var fcode := PromoStamp.image(fixed, 1320)
+	decoy.blit_rect(fcode, Rect2i(Vector2i.ZERO, fcode.get_size()), Vector2i(0, 2868 - 260 + (260 - fcode.get_height()) / 2))
+	decoy.save_png(dir.path_join("decoy.png"))
+	var o4 := _run_tool(tool_py, dir.path_join("decoy.png"))
+	_expect(o4.size() == 2 and o4[0] == 0, "a border above the stamp hid it: %s" % str(o4))
+	if o4.size() == 2 and o4[0] == 0:
+		var s4: Variant = JSON.parse_string(o4[1])
+		_expect(s4 is Dictionary and "--clock=22:30" in str(s4["flags"]) and "--game-clock" in str(s4["flags"]),
+				"a fixed-look shot lost its hour (rendered as Day): %s" % o4[1])
 	# The packed bytes: the check and the filler.
 	_expect(bytes.size() == PromoStamp.BYTES and bytes[PromoStamp.PACKED + 4] == 0xA5, "the stamp's bytes are not the layout's")
 
@@ -351,3 +371,18 @@ func _promo() -> void:
 	_expect(is_equal_approx(g.tod.speed, Pacer.num("time", "speed")), "off left the clock at %.0fx" % g.tod.speed)
 	_expect(is_equal_approx(g.camera_pitch, -g.settings.pitch), "off left the tilt at %.1f" % g.camera_pitch)
 	_expect(not p.portrait, "off left the screen vertical")
+
+
+## The Powiśle rig sets CityLife.no_riders (no bikes through F's frame); its _exit_tree gives the
+## riders back, so a scene that goes on without the reel is never left without cyclists.
+func _riders_back() -> void:
+	var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+	rig.set_process(false)
+	CityLife.no_riders = true
+	root.add_child(rig)
+	if CityLife.rider_count(12.0) != 0:
+		_fails.append("the Powiśle rig's riders switch does not stop the riders")
+	root.remove_child(rig)
+	rig.free()
+	if CityLife.no_riders:
+		_fails.append("CityLife.no_riders stays on after the Powiśle rig leaves the tree")

@@ -14,7 +14,7 @@ var spent_usec := 0
 ## Emitted when a landing asked for with `landing = true` touches down.
 signal landed
 
-const MAX_SPEED := 35.0      # m/s, about 126 km/h
+const MAX_SPEED := 50.0      # m/s, 180 km/h (build 20 plan: was 35, barely past the car's 30; B20-22 straight flight dull)
 const CRUISE := 45.0         # default height above the ground, metres
 const MAX_HEIGHT := 360.0    # above the ground; Varso's spire tops out at 310 m
 ## The height cap (GAMEPLAY_PLAN 3.1, 2026-11-03): over most of the city the helicopter tops out
@@ -42,7 +42,7 @@ var landing := false
 ## A car hangs under it on the sling (ev_tow.gd, 0..1): top speed LOAD_SLOW and the easing
 ## LOAD_EASE lower, so the load swings less and the machine feels its weight.
 var sling := 0.0
-const LOAD_SLOW := 0.25
+const LOAD_SLOW := 0.45  # build 20: 50 m/s × 0.55 = 27.5 m/s loaded, about the old 26 (the car swung past 0.9 rad)
 const LOAD_EASE := 0.5
 ## The switch, both ways (F, 2026-12-03: "make the change car-heli faster"). The climb and the
 ## sink used to chase a target with a proportional step, so both ended in a slow exponential tail
@@ -83,9 +83,10 @@ const LIFT_HOLD := 1.0
 const LIFT_CLIMB := 26.0      # m/s, as the take-off
 const LIFT_SLOWEST := 0.2
 const LIFT_MOVING := 8.0
-## Speeding up eases at EASE_GO, braking, turning and letting go at EASE_BRAKE (1/s): ~11 m to stop.
+## Speeding up eases at EASE_GO, braking, turning and letting go at EASE_BRAKE (1/s): ~11 m to stop
+## from the old 35 m/s top, ~14 m from build 20's 50 (3.2 before it, 15 m).
 const EASE_GO := 1.6
-const EASE_BRAKE := 3.2
+const EASE_BRAKE := 3.6
 
 ## The world, set by the game: ground or bridge deck under a point, and the top of
 ## anything (ground, deck, roof) within a radius of a point.

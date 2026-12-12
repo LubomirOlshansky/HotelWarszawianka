@@ -42,6 +42,19 @@ uniform float g_pivot = 0.18;
 uniform vec3 g_lift = vec3(0.0);
 uniform float g_vibrance = 0.0;
 uniform float g_shoulder = 0.0;
+// The DEV page's night looks (grades.gd NIGHT_LOOKS, 2026-12-11): dark, ambient-lit pixels lose
+// their colour towards a blue-grey (the eye's rod vision at night) and are lifted (g_rod_lift);
+// lamps, windows, signs and lights keep theirs. 0 changes nothing.
+uniform float g_rod = 0.0;
+uniform float g_rod_lift = 0.0;
+// The night reel's film looks (grades.gd NIGHT_LOOKS film_*): colour kept (1 = all; warm, bright
+// lights keep theirs), mist (a soft blur lightened in), halation (bright parts glow orange-red),
+// moving grain and an extra vignette. 1, 0, 0, 0, 0 change nothing and cost one branch each.
+uniform float g_sat = 1.0;
+uniform float g_mist = 0.0;
+uniform float g_halation = 0.0;
+uniform float g_grain = 0.0;
+uniform float g_vignette = 0.0;
 // Sky behind the slab: top and bottom of the screen (linear), how much of it
 // replaces the plain background (0 = the day's flat colour), and stars.
 uniform float sky_amount = 0.0;
@@ -51,6 +64,7 @@ uniform float stars = 0.0;
 // Reflections (main.gd sets the map; quality sets the steps) and the rain (weather.gd).
 #include "res://shaders/city_maps.gdshaderinc"
 uniform int reflect_steps = 10;
+uniform int reflect_refine = 3;
 uniform float rain = 0.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
@@ -191,14 +205,14 @@ void fragment() {
 				float ray = c - r_view.z * t;
 				float scene = linear_depth(uv, INV_PROJECTION_MATRIX);
 				if (scene < ray - 0.2 && ray - scene < thickness) {
-					// A hit somewhere in the last step: halve that step three times to find where
+					// High and above halve the last step three times to find where
 					// the ray really meets the surface (F's heli video, 2026-12-10). Without it the
 					// mirrored bridge's edge lands on whole steps (3 m at 10 steps), a saw-toothed
 					// band that jumps a step at a time as the view turns. Keep the coarse hit in
 					// hi until a closer sample passes the same depth window.
 					float lo = max(t - step_t, 0.0);
 					float hi = t;
-					for (int b = 0; b < 3; b++) {
+					for (int b = 0; b < reflect_refine; b++) {
 						float mid = 0.5 * (lo + hi);
 						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
 						float gap = c - r_view.z * mid - linear_depth(muv, INV_PROJECTION_MATRIX);
@@ -231,6 +245,13 @@ void fragment() {
 	}
 	col = mix(col, col * 0.32, edge * outline_strength);
 
+	if (g_rod > 0.0) {
+		float l0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		float kd = (1.0 - smoothstep(0.008, 0.06, l0)) * lights_on;
+		col = mix(col, vec3(l0) * vec3(0.8, 0.95, 1.25), g_rod * kd);
+		col *= 1.0 + g_rod_lift * kd;
+	}
+
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = max(mix(vec3(luma), col, mix(1.0, saturation, saturation_share)), vec3(0.0)) * grade;
 	if (tone_amount > 0.0) {
@@ -253,8 +274,33 @@ void fragment() {
 		// Rolls the highlights off and leaves the pivot where it was.
 		col = col * (1.0 + g_shoulder * g_pivot) / (1.0 + g_shoulder * col);
 	}
+	if (g_sat != 1.0) {
+		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
+		float warm = smoothstep(0.05, 0.3, col.r - col.b) * smoothstep(0.15, 0.6, ls);
+		col = max(mix(vec3(ls), col, mix(g_sat, 1.0, warm)), vec3(0.0));
+	}
+	if (g_mist > 0.0 || g_halation > 0.0) {
+		// Sixteen taps on two rings (3 and 7 low-res pixels): a cheap soft blur of the scene.
+		vec3 bl = vec3(0.0);
+		float hl = 0.0;
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.785398 + 0.39;
+			vec2 o = vec2(cos(a), sin(a)) * px;
+			vec3 s1 = texture(screen_tex, SCREEN_UV + o * 3.0).rgb;
+			vec3 s2 = texture(screen_tex, SCREEN_UV + o * 7.0).rgb;
+			bl += s1 + s2;
+			hl += max(dot(s1, vec3(0.2126, 0.7152, 0.0722)) - 0.45, 0.0) + 1.5 * max(dot(s2, vec3(0.2126, 0.7152, 0.0722)) - 0.45, 0.0);
+		}
+		bl *= g_gain / 16.0;
+		col = mix(col, max(col, bl), g_mist);
+		col += vec3(1.0, 0.55, 0.3) * (hl / 16.0) * g_halation * 2.0;
+	}
 	float edge_dist = length((SCREEN_UV - 0.5) * vec2(1.0, 0.8));
-	col *= 1.0 - vignette * smoothstep(0.3, 0.75, edge_dist);
+	col *= 1.0 - (vignette + g_vignette) * smoothstep(0.3, 0.75, edge_dist);
+	if (g_grain > 0.0) {
+		float n = hash(FRAGCOORD.xy + fract(TIME * 7.13) * vec2(91.3, 37.7)) - 0.5;
+		col = max(col * (1.0 + n * g_grain * 4.0) + n * g_grain * 0.02, vec3(0.0));
+	}
 
 	if (rain > 0.0) {
 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,

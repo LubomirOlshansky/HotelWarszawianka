@@ -3329,7 +3329,41 @@ const METRO_WELLS_BOXES := {
 	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
 	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
 	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
+	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
 }
+## The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10, his Street
+## View and photos): a thin curved concrete canopy, two round ends joined by a waist (OSM roof part
+## 11381, every second point), 3.5 m over the pavement on slim steel columns, over the two flights
+## (SUNKEN `mw_varso_*`). It was drawn as a thick dark block standing on nothing.
+const VARSO_CANOPY := [Vector2(-1560.9, 684.4), Vector2(-1563.5, 685.1), Vector2(-1565.6, 686.6),
+	Vector2(-1567.3, 688.4), Vector2(-1568.7, 690.1), Vector2(-1570.2, 691.4), Vector2(-1572.0, 691.9),
+	Vector2(-1573.8, 691.6), Vector2(-1575.1, 690.6), Vector2(-1576.2, 688.9), Vector2(-1576.4, 687.2),
+	Vector2(-1576.1, 685.8), Vector2(-1574.6, 683.6), Vector2(-1573.2, 682.3), Vector2(-1571.2, 681.6),
+	Vector2(-1569.1, 681.7), Vector2(-1567.2, 682.2), Vector2(-1565.2, 682.3), Vector2(-1562.7, 681.9),
+	Vector2(-1560.3, 680.9), Vector2(-1558.2, 679.4), Vector2(-1556.4, 677.8), Vector2(-1555.2, 676.6),
+	Vector2(-1553.8, 675.7), Vector2(-1552.2, 675.2), Vector2(-1550.7, 675.4), Vector2(-1549.6, 676.0),
+	Vector2(-1548.8, 677.5), Vector2(-1548.7, 679.6), Vector2(-1549.2, 681.5), Vector2(-1550.3, 683.2),
+	Vector2(-1551.8, 684.5), Vector2(-1553.8, 685.3), Vector2(-1556.2, 685.4), Vector2(-1558.5, 684.8)]
+## The mapped parts the canopy and the wells replace: the stairwell box over the west flight (OSM
+## 3409, 2.5 m), two 1 m stubs at its corners (3403, 3406), and the WKD station itself (3380, a
+## `train_station` 2.5 m outline 90 m long that lies under the street: it was drawn as a shed down in
+## the grid's pit, and stood up as one over the car park once the pit was held, GRID_HOLD).
+const VARSO_PARTS := [
+	[Vector2(-1564.9, 675.8), Vector2(-1565.9, 667.1), Vector2(-1569.1, 668.1), Vector2(-1593.8, 607.1),
+		Vector2(-1595.5, 602.8), Vector2(-1600.5, 590.4), Vector2(-1587.6, 585.6), Vector2(-1556.3, 663.8),
+		Vector2(-1551.1, 672.2), Vector2(-1564.8, 676.8)],
+	[Vector2(-1569.1, 683.3), Vector2(-1574.8, 685.3), Vector2(-1573.3, 689.6), Vector2(-1567.6, 687.7)],
+	[Vector2(-1569.1, 683.3), Vector2(-1568.9, 683.8), Vector2(-1570.0, 684.1), Vector2(-1570.1, 683.7)],
+	[Vector2(-1573.3, 689.6), Vector2(-1573.6, 688.8), Vector2(-1573.1, 688.6), Vector2(-1572.8, 689.5)],
+]
+const VARSO_CANOPY_TOP := 3.5       # over the pavement at the waist
+const VARSO_CANOPY_EDGE := 0.4      # the slab's edge band
+const VARSO_CANOPY_C := Color("#a3a5a6")
+const VARSO_CANOPY_UNDER := Color("#dcdad5")
+const VARSO_COLUMN := Color("#5d6166")
+## The columns: one in each round end off the flight, two in the waist (photos: slim, few).
+const VARSO_COLUMNS := [Vector2(-1572.5, 690.6), Vector2(-1572.0, 682.6), Vector2(-1552.0, 676.2),
+	Vector2(-1553.0, 684.4), Vector2(-1561.2, 683.6), Vector2(-1563.6, 682.4)]
 ## Politechnika's two mapped escalators under their glass barrels (3D Tiles 2026-11-26: the
 ## Patelnia's kind, grey glass on steel ribs, beside each north well): q0-q1 the long side, q1-q2
 ## the mouth.
@@ -3422,6 +3456,10 @@ func _find_sunken() -> void:
 		if key == "mw_poli":
 			for b: Array in POLI_BARRELS:
 				mw.append(PackedVector2Array(b))
+		if key == "mw_varso":
+			mw.append(PackedVector2Array(VARSO_CANOPY))
+			for b: Array in VARSO_PARTS:
+				mw.append(PackedVector2Array(b))
 		_add_site(key, mw)
 	# Metro Centrum's other two glass barrels (OSM `transportation` outlines 3224 and 3401 by the
 	# Palace's park, refs 10 and 4): the mapped outlines are the plans, the boxes go.
@@ -3461,6 +3499,8 @@ func _build_sunken(site: Dictionary) -> void:
 	if key == "mw_poli":
 		for b: Array in POLI_BARRELS:
 			_glass_barrel(b)
+	if key == "mw_varso":
+		_varso_canopy()
 	if key == "sunken":
 		for b: Array in PATELNIA_BARRELS:
 			_glass_barrel(b)
@@ -3469,6 +3509,27 @@ func _build_sunken(site: Dictionary) -> void:
 				_sunk_doorway(sk)
 				_rot_stair_dress(sk)
 	_no_roof = false
+
+
+## The WKD entrance's canopy by Varso (VARSO_CANOPY): a flat concrete slab VARSO_CANOPY_EDGE thick,
+## its top VARSO_CANOPY_TOP over the pavement at the waist, a light underside (it reads lit from
+## below, as in the photos), on slim steel columns.
+func _varso_canopy() -> void:
+	var ring := PackedVector2Array(VARSO_CANOPY)
+	var c := Vector2.ZERO
+	for q in ring:
+		c += q
+	c /= ring.size()
+	var g: float = map.terrain_height(c.x, c.y)
+	var top: float = g + VARSO_CANOPY_TOP
+	var bot: float = top - VARSO_CANOPY_EDGE
+	_prism(ring, bot, top, VARSO_CANOPY_C, VARSO_CANOPY_C.darkened(0.12), M_STONE, M_STONE)
+	_soffit(ring, bot, VARSO_CANOPY_UNDER)
+	const COLUMN_WIDTH := 0.2
+	for p: Vector2 in VARSO_COLUMNS:
+		var y: float = map.terrain_height(p.x, p.y)
+		_beam(Vector3(p.x, y, p.y), Vector3(p.x, bot, p.y), COLUMN_WIDTH, VARSO_COLUMN, false)
+		_collide_span(_square(p, COLUMN_WIDTH * 0.5), y, bot)
 
 
 ## A metro well's handrails (Street View: steel rails down both sides of every flight, one down the

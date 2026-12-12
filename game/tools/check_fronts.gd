@@ -171,8 +171,14 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 		var poly: PackedVector2Array = marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0))
 		polys.append(poly)
 		var eave := _eave(part, look)
+		# `_mf_volumes`: the look's `rest` sets the part's height, its `cuts` stand at their own.
+		for r: Array in look.get("rest", []):
+			if Geometry2D.is_point_in_polygon(r[0], poly):
+				eave = float(r[1])
 		tops.append(eave)
-		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) else eave)
+		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) and not look.has("rest") else eave)
+		for c: Array in look.get("cuts", []):
+			top = maxf(top, float(c[1]))
 	var holes := _holes(polys, tops, look)
 	var roofs := _roofs(polys, tops)
 	var out := _out(polys, top + rise + OVER_TOP)

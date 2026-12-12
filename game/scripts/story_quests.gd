@@ -385,8 +385,8 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		return
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if _seen < 0 and wallet.intro.has(Wallet.OWED_CHAPTER_ID_KEY):
-		if nxt != "" and wallet.intro[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
+	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
+		if nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
 			_queue_owed(nxt)
 		if owed == "":
 			_clear_owed()

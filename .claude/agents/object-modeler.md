@@ -38,7 +38,12 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
    Facade elements come from the facade kit (`docs/design/facade-kit.md`: `kit_window`,
    `kit_balcony`, `kit_cornice` ... and the `PAL_*` colours in `game/scripts/facade_kit.gd`).
    Never write a private window, balcony, ledge, cornice, column or pediment helper: if the
-   kit has no part or style for what the spec asks, escalate.
+   kit has no part or style for what the photo shows (a diamond lattice, a hooded arch, a ball
+   parapet), add that style to `facade_kit.gd` and its doc when the brief allows it, otherwise
+   escalate. Never stand in the nearest style that looks different, and never reuse another
+   site's parts because it is "the same family": only what this side's photo shows.
+   Iterate turntable and closeups tiles beside each side's photo (one sheet per building,
+   `build/<KEY>/sheet_*.png`) until every face matches the brief's "What the photos show".
    Ordinary windows are the lean parts (`kit_casements` on the spec's `kit_rhythm` list, in the
    spec's frame colour and bars; `kit_balcony_run`, `kit_loggia`, `kit_shade`, `kit_flat` on
    housing), a bare `kit_panes` only on courtyard and back faces; `kit_front_out` and `kit_ccw`

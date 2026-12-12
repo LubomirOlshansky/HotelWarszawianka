@@ -190,6 +190,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"NA DACHU", "KORONA PLAZA", "KORONA", "PLAZA", "HOLIDEJ INN", "ORAKEL", "STANDARD CZARTER", "HUB",
 		# The University Library's pizzeria under the lookout (F, 2026-11-20): a parody of its name.
 		"BOSKAJOLA",
+		# The ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4): a parody of the mermaid's name.
+		"SYRENKA",
 		# Pasaż Wiecha's cafés and shops (F, 2026-11-22: OSM and the photos), parodies: the loft
 		# restaurant, the vegan bar, the bubble tea, the grill, the jars, the pierogi, the sushi, the
 		# Czech pub, Scena Relax's café and pizzeria, the café on Zgoda.

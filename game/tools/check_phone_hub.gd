@@ -285,8 +285,9 @@ func _food_search() -> void:
 	var jobs := Jobs.new()
 	jobs._route = RouteLine.new(null)
 	jobs._stands.assign([
-		{"open": true, "ring": Vector3(40, 0, 0), "name": "Car"},
-		{"open": true, "ring": Vector3(500, 0, 0), "name": "Heli"},
+		{"open": true, "cool": true, "ring": Vector3.ZERO, "name": "Declined"},
+		{"open": true, "cool": false, "ring": Vector3(40, 0, 0), "name": "Car"},
+		{"open": true, "cool": false, "ring": Vector3(500, 0, 0), "name": "Heli"},
 		{"open": false, "ring": Vector3(421, 0, 0), "name": "Closed"},
 	])
 	main.jobs = jobs

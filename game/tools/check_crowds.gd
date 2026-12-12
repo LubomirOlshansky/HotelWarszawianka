@@ -438,6 +438,18 @@ func _check_sites(c: Crowds) -> void:
 		_expect(not c.nearest_foot(ps["at"], Crowds.FOOT_REACH).is_empty(), "PISTACJA: no footway within %.0f m" % Crowds.FOOT_REACH)
 		_expect(ps.has("door") and ps.has("line") and (ps["line"] as PackedVector2Array).size() >= Crowds.PISTACJA_MAX + 1,
 				"PISTACJA: a line of %d spots for %d" % [(ps["line"] as PackedVector2Array).size() if ps.has("line") else 0, Crowds.PISTACJA_MAX])
+	# SYRENKA, the ice-cream café in the Wybrzeże block (v4 pin 4): a gated line along its front, full on a
+	# summer evening, thin in winter, empty at night and in the rain.
+	_expect(c.by_id.has(Crowds.WK_LODY_ID), "no crowd at SYRENKA")
+	_expect(Crowds.lody_queue(19.0, 5, 7, false)[0] == Crowds.WK_LODY_MAX and Crowds.lody_queue(19.0, 5, 1, false)[0] == 2
+			and Crowds.lody_queue(19.0, 5, 7, true)[0] == 0 and Crowds.lody_queue(3.0, 5, 7, false)[0] == 0
+			and Crowds.WK_LODY_MAX >= 8 and Crowds.WK_LODY_MAX <= 10, "SYRENKA: its line by hour")
+	if c.by_id.has(Crowds.WK_LODY_ID):
+		var ls: Dictionary = c.sites[c.by_id[Crowds.WK_LODY_ID]]
+		var ln: PackedVector2Array = ls["line"] if ls.has("line") else PackedVector2Array()
+		_expect(ln.size() >= Crowds.WK_LODY_MAX + 1, "SYRENKA: a line of %d spots for %d" % [ln.size(), Crowds.WK_LODY_MAX])
+		# the line runs along the block's front, 1 m off it, not into the street
+		_expect(ln.size() > 2 and ((ln[ln.size() - 1] - ln[0]).normalized().dot(-Landmarks.WK_LODY_ALONG) > 0.99), "SYRENKA: the line runs along the front")
 	for id in ["lusterko", "smola", "jasna_0", "lombard", "milosc_hipoteczna", "schodki_kopernik", "plan_c", "level_26", Crowds.ROOF_DOOR_ID]:
 		_expect(c.by_id.has(id), "no crowd at %s" % id)
 	for s in c.sites:
@@ -466,13 +478,16 @@ func _check_sites(c: Crowds) -> void:
 # 11. -------------------------------------------------------------------------------------------
 
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
-## (river.gd `bulwar_bar_plans`): eleven sites with plans on the full map and on the prebuilt index's data, the
-## peak sums to at most 260 figures (+0 draw calls: they share their cell's MultiMesh), staff first, the
+## (river.gd `bulwar_bar_plans`): twelve sites with plans on the full map and on the prebuilt index's data, the
+## peak sums to at most 290 figures (Boskajola's 24 joined 2026-12-11, the Pawilon reel) (+0 draw calls: they share their cell's MultiMesh), staff first, the
 ## summer-evening curve, the barges busier on a Friday and Saturday, thin in rain, empty in the morning;
 ## and the steps' props (one MultiMesh of at most PROPS_MAX boxes) that go with their sitters.
 func _check_bars(c: Crowds, data: Dictionary) -> void:
 	var total := 0
 	for id: String in Crowds.BAR_MAX:
+		if id in Crowds.Landmarks.BBC_GONE:
+			_expect(not c.by_id.has(id), "bar site %s is gone (BBC_GONE) but has guests" % id)
+			continue
 		_expect(c.by_id.has(id), "bar site %s missing (no plan from the map data)" % id)
 		if not c.by_id.has(id):
 			continue
@@ -486,7 +501,7 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 		for sl: Dictionary in slots:
 			_expect(sl.has("y") and not is_nan(float(sl["y"])), "%s: a slot without a height" % id)
 		total += int(s["max"])
-	_expect(total <= 260, "the bars' peak figures %d (want at most 260)" % total)
+	_expect(total <= 290, "the bars' peak figures %d (want at most 290)" % total)
 	var live := Crowds.bar_level
 	_expect(live.call(20.0, 5, 7, false, true) == 1.0 and live.call(20.0, 5, 7, false, false) == 1.0, "a Friday evening in July is the peak")
 	_expect(live.call(20.0, 3, 7, false, true) < live.call(20.0, 5, 7, false, true) and live.call(20.0, 3, 7, false, false) == 1.0,
@@ -501,7 +516,7 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 	if idx is Dictionary:
 		var plans: Dictionary = Crowds.Landmarks.bulwar_bar_plans(idx, func(_x: float, _z: float) -> float: return 0.0, Callable())
 		for id: String in Crowds.BAR_MAX:
-			_expect(plans.has(id), "bar plan %s missing on the prebuilt index's data" % id)
+			_expect(plans.has(id) != (id in Crowds.Landmarks.BBC_GONE), "bar plan %s missing (or gone and back) on the prebuilt index's data" % id)
 	# The steps' props: all anchored to a slot, under the cap, boxes of sane size; fewer when the crowd drops.
 	var steps: Dictionary = c.sites[c.by_id["schodki_kopernik"]]
 	var props: Array = steps["props"]

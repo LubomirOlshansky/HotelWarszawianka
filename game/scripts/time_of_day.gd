@@ -720,6 +720,7 @@ func _apply(look: Dictionary) -> void:
 	lights_on = look["lights_on"]
 	daylight = look["daylight"]
 	RenderingServer.global_shader_parameter_set("lights_on", lights_on)
+	RenderingServer.global_shader_parameter_set("moon_path", look["moon_path"])
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
 	update_night_share()
@@ -737,6 +738,10 @@ func _apply(look: Dictionary) -> void:
 	post.set_shader_parameter("g_lift", look["g_lift"])
 	post.set_shader_parameter("g_vibrance", look["g_vibrance"])
 	post.set_shader_parameter("g_shoulder", look["g_shoulder"])
+	post.set_shader_parameter("g_rod", look["g_rod"])
+	post.set_shader_parameter("g_rod_lift", look["g_rod_lift"])
+	for key: String in ["g_sat", "g_mist", "g_halation", "g_grain", "g_vignette"]:
+		post.set_shader_parameter(key, look[key])
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:

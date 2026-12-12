@@ -5500,6 +5500,18 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
+`tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
+riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
+natural bank run and footway 6104 between, to the wall's foot along 247 m (`WALL`, the riverward edges of
+SUNKEN `pw_quay_low` and `bella_quay_top`): 244.5 m of `shore` run cut, one run along the wall marked `q`
+(map_builder.gd lays its collider, no granite edge; without it `_shore_under_decks` closed the open edge
+with a stone on the terrain's heights along the wall's line), two footway vertices dropped (6104's lower
+quay, 6102's stub to the gone barge), 6104 laid 1.2 m inside the tread, one scanned tree moved 0.6 m onto
+the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`water`, -23.13) replace
+the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
+behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
+
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
 the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
@@ -6095,6 +6107,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--color-safe` | accessibility (2026-11-03): colour-safe markers for this run, as Settings → DOSTĘP sets them: the HUD's green and red tinted, the drop-off ring blue, the rescue pickup's ring dashed and the race ring chequered (`beacon.gd`); for shots |
 | `--pin=X,Z` | the road arrow (2026-12-03): a picked place at X,Z as the active target (main.gd `quest_pin`) once the world is up, so the edge arrow follows the road route there (`target_route.gd` guide point, the turn hint); for shots with `--at= --heading=` (dev_harness.gd) |
 | `--lang=pl\|en` | the language for this run (2026-11-02): over the saved choice and the phone's, not saved; `tools/check_language.gd` runs every screen in both |
+| `--lang=uk`, `--lang-missing` | the flag-only Ukrainian (F 2026-12-12, the Bitok po 200 trailer): `data/lang_uk.json` over the English, anything not there in English, never saved; `--lang-missing` prints each untranslated text once |
 | `--no-touch` | desktop (trailer loop, 2026-10-29): no touch-only controls on screen (the pedals and HAMULEC, the stick's knob and Classic's strip hint, the helicopter's ▲/▼ pads, the title's "tap to drive"); the top row, minimap, wallet, cards, bubbles and the radio caption stay, and the panels get the pedals' room; the keys still drive. For recording on the computer (`tools/check_hud.gd` checks it) |
 | `--no-input` | loop 3d-1: the window never takes the keyboard focus (`WINDOW_FLAG_NO_FOCUS`): test renders whose windows hold the focus for minutes (`check_streaming.gd` passes it; keys typed in another app had toggled the time of day, the overlay and the radio) |
 | `--prebuilt` | load the prebuilt sectors like the exported game (loop 3c: `map/index.res`, `map/proxies.scn`, `map/sectors/s_<i>_<j>.scn`; `city.scn` before) instead of building each sector from its file |

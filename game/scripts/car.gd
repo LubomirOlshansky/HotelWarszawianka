@@ -276,6 +276,9 @@ const BRAKE_TURN_ANGLE := deg_to_rad(110.0)
 const BRAKE_TURN_SPEED := 5.0
 ## Pointing more than this far off the nose: hold the speed (above a crawl) until it has turned.
 const TURN_HOLD_ANGLE := deg_to_rad(30.0)
+## Point with the new steering (NEW_STEER): pointing more than this far off the nose with the aim's
+## turn past what the car can turn at this speed: off the gas until it can (the design's "lift").
+const POINT_LIFT_ANGLE := deg_to_rad(15.0)
 const TURN_CRAWL := 6.0
 ## Walls: scraping friction (1/s), how fast a glancing hit turns the car along the wall
 ## (rad/s), the push back off a head-on hit (share of the speed lost, at most 1.2 m/s),
@@ -773,6 +776,10 @@ func _step(dt: float) -> void:
 				# Well behind at speed: brake first (the tail may slide round), then turn.
 				brake_now = true
 				gas = 0.0
+			elif new_steer() and off > POINT_LIFT_ANGLE and gas > 0.0 and speed > TURN_CRAWL and absf(rate) > turn:
+				# The new steering is wider at speed (no floor): an aim it can't turn into at this speed
+				# lifts off, as a driver would, so a tight bend between walls (the Międzymurze) is made.
+				gas = 0.0
 			elif off > TURN_HOLD_ANGLE and gas > 0.0:
 				# A big turn: no faster than now (off the gas), so the turn stays tight;
 				# from a crawl it still pulls away briskly.
@@ -788,7 +795,9 @@ func _step(dt: float) -> void:
 			top = minf(top, maxf(speed, TURN_CRAWL))
 	# GROUNDED: the wheel answers a little slower the faster the car goes.
 	var st := steer_time / steer_gain * ((1.0 + absf(speed) / STEER_SLOW) if weighty else 1.0)
-	if tune.get("turn", false):
+	if new_steer() and target_dir == Vector3.ZERO:
+		# The quicker wheel is the thumb's (strip, arrows); Point's aim keeps its own wheel time, which
+		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
 		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
@@ -1600,9 +1609,8 @@ func road_brake(wet_share: float) -> float:
 func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
 	_gas_peak_t += dt
 	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
-		if gas >= _gas_peak or gas >= SWING_LIFT_TO:
-			_gas_peak = gas
-			_gas_peak_t = 0.0
+		_gas_peak = gas
+		_gas_peak_t = 0.0
 	var lift := _gas_peak >= SWING_LIFT_FROM and gas <= SWING_LIFT_TO
 	var stab := pressed and not _brake_was
 	_brake_was = pressed
@@ -1803,9 +1811,20 @@ func _lane_pull(fwd: Vector3, speed: float) -> float:
 	return LaneAssist.yaw_pull(fwd.signed_angle_to(lane_dir, Vector3.UP), steer, speed)
 
 
+## The new steering (the driving feel rethink, F 2026-12-12: "the main thing is that the new controls
+## get in"): the turn at speed from TUNE_LAT with no floor (about 11 m at 50 km/h, 43 m at 100), the
+## wheel quicker (TUNE_STEER) and quicker still unwinding (TUNE_UNWIND). The default; the DEV row
+## „Strojenie: kierownica" Stary (`tune.turn` false) drives the old one for comparison.
+const NEW_STEER := true
+
+
+func new_steer() -> bool:
+	return bool(tune.get("turn", NEW_STEER))
+
+
 func max_turn(v: float, gas := 0.0) -> float:
 	var w := minf(turn_cap, turn_pull / maxf(v, 0.1) + turn_floor)
-	if tune.get("turn", false):
+	if new_steer():
 		w = minf(turn_cap, turn_pull * TUNE_LAT / maxf(v, 0.1))
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.

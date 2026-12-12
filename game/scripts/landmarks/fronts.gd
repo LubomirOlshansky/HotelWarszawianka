@@ -123,6 +123,7 @@ const LM_BLOCKS := [
 	"1186516012", "1186516013",  # Towarowa Towers (asbud): the quarter is rebuilt whole
 	"32129912",  # the blue glass tower on Plac Powstańców: its LoD2 mesh is open (see-through)
 	"338542425",  # Marszałkowska 99's white slab
+	"1429046485", "237168197",  # WKD entrance by Varso: the canopy and the buried station (site mw_varso, M1)
 	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
 	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
 	"924778878",  # Central Point's own podium and tower use one landmark site
@@ -967,6 +968,8 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["win"] = [float(j["win"][0]), float(j["win"][1]), float(j["win"][2])]
 	if j.has("balc"):
 		look["balc"] = (j["balc"] as Array).map(func(v): return int(v))
+	if j.has("gate"):
+		look["gate"] = [float(j["gate"][0]), float(j["gate"][1])]
 	if j.has("roof_shape"):
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):

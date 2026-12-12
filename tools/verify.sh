@@ -840,7 +840,13 @@ game() {
 		if [[ -n $fin ]]; then
 			row PASS "$label" $secs "0 errors$known · ${fin[1,110]}$watchnote"
 		else
-			row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			# STRICT_OUTCOME=1: a run that must reach its outcome fails instead of warning (2026-12-12,
+			# Codex review platform #5: the nightly Bitok replay stayed green without the payout).
+			if [[ -n ${STRICT_OUTCOME:-} ]]; then
+				row FAIL "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			else
+				row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			fi
 		fi
 	else
 		row PASS "$label" $secs "0 errors$known · ${built[1,110]}"
@@ -1394,6 +1400,15 @@ for s in $want; do
 				0) row PASS "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1)" ;;
 				*) row FAIL "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1) ($logs/centralnyramp.log)" ;;
 			esac ;;
+		codexreview)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_codex_review.py > $logs/codexreview.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "codexreview" $secs "check_codex_review: OK" ;;
+				*) row FAIL "codexreview" $secs "$(grep -m1 '^check_codex_review:' $logs/codexreview.log) ($logs/codexreview.log)" ;;
+			esac ;;
 		photofronts)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/photo_fronts_party.py --check > $logs/photofronts.log 2>&1
@@ -1826,6 +1841,9 @@ for s in $want; do
 		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
 		# street and the car park round it at their height, the slot's OSM fences off its floor.
 		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
+		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
+		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
+		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -2207,7 +2225,7 @@ for s in $want; do
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		decks-run) game decks 12000 '^decks: over: PIEC' --decks --decks-bot=perfect --decks-log ;;
-		shisha-run) game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
+		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
 		# Loop 2d-1 x 3g-1: a pull-over 25 s into that ride takes exactly one star (police.gd calls
 		# rides.on_pulled_over() when the conversation ends), on the prebuilt city.
 		ride-police) ride_police ;;

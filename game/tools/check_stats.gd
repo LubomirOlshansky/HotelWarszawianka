@@ -527,9 +527,13 @@ func _enable_while_playing() -> void:
 	s.quality_now = func() -> String: return "High"
 	s._key = {"api_key": "phc_check"}
 	s._setting_on = false
+	var guide := Opening.new()
+	s._first10 = guide
 	s.begin()
+	guide.path = "none"
 	_expect(s.tracked.is_empty(), "A25 stats OFF emitted a session event")
 	s.set_enabled(true)
+	_expect(s._supers.get("opening") == "first_win", "mid-drive opt-in lost the launch opening")
 	for second in 120:
 		s._process(1.0)
 	s.pause()
@@ -605,4 +609,5 @@ func _opening() -> void:
 	s.pause()
 	s.begin(true)
 	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
+	s.pause()
 	s.free()

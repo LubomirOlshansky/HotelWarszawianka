@@ -43,7 +43,7 @@ Fronts: `kit_ribbon` per floor on A; `kit_casements` on the faces turned to the 
 
 ## 4. Roof
 
-Read from refs/wk_back/3dtiles/wk_back_top.png: flat grey roofs with plant boxes (A, B, C, E part), red tiled hip roofs (D, E part). Plant boxes are left for a detail pass.
+Read from refs/wk_back/3dtiles/wk_back_top.png: flat grey roofs with plant boxes (A, B, C, E part), red tiled hip roofs (D, E part). Roof detail (2026-12-11, `_wk_scatter` in powisle3.gd): the flat roofs (A, B, C, E part) carry sparse plant on a 9 x 7 m grid along the longest edge, 1.8 m in from the coping (AC units, plant boxes, skylights, vent pipes, overruns, sedum patches); the red hip roofs (D, E part) carry two brick chimneys with pale copings on the ridge cap, as the red roofs in the h225 view do. Triangles: A 1114, B 2938, C 755, D 686, E 1245 (budgets unchanged).
 
 ## 5. Colour and material
 

@@ -3456,7 +3456,78 @@ func _q_padel_story() -> void:
 			"late, lost 1:2: the chapter counts (silver; finished %s)" % [finished])
 	_press(0)
 	_q_handoff()
+	_q_palety()
+	_q_courts()
 	_mark("Q")
+
+
+## A walk-in pays and settles Magda's own questline, even with Kuba's chapter next.
+func _q_palety() -> void:
+	for won: bool in [true, false]:
+		_rig()
+		director.wallet = wallet
+		wallet.intro = {"tajny": 3, "qdone_tesla": 1}
+		if not won:
+			QuestBook.mark_run(wallet.intro, "padel", true)  # DESKA was interrupted before this visit
+		var pending := QuestBook.cut_short(wallet.intro, "padel")
+		tj.invites = {"padel": Trend.PADEL_NAME, "palety": Trend.PALETY_NAME}
+		tj.story_finished = func(id: String) -> void: QuestBook.mark_result(wallet.intro, id, false)
+		tj.story_gold = func(id: String) -> void: QuestBook.mark_result(wallet.intro, id, true)
+		var asked: Array = []
+		tj.handoff_to = func(id: String, _now: bool) -> void: asked.append(id)
+		tj.handoff_sync = true
+		tj.enter_padel = func(_info: Dictionary) -> void: pass
+		var before := wallet.money
+		_ok(tj.palety_meet() and tj.run_story == "palety", "PALETY starts its own questline")
+		_ok(QuestBook.cut_short(wallet.intro, "padel") == pending, "PALETY leaves the DESKA run mark alone")
+		tj.arcade_done(2 if won else 0, 0 if won else 2, {})
+		_ok(wallet.money > before and QuestBook.is_done(wallet.intro, "palety") and wallet.intro.has("qgold_palety") == won,
+				"PALETY pays and banks its own result (won %s)" % won)
+		_ok(str(tj.order.get("next", "")) == "", "no story handoff on the PALETY result card")
+		_press(0)
+		_ok(QuestBook.cut_short(wallet.intro, "padel") == pending, "settling PALETY preserves a pending DESKA resume")
+		_ok(asked.is_empty() and not wallet.intro.has("qgold_padel") and QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == "padel",
+				"Kuba's chapter and medal stay open after PALETY")
+
+
+## Rebuild the activity between visits as on a cold start, carrying just the saved games.
+func _q_courts() -> void:
+	var legacy := [1, 0, 12345]
+	_rig({"padel_games": legacy})
+	var court := {}
+	var enter := func(info: Dictionary) -> void: court.assign(info)
+	tj.enter_padel = enter
+	_ok(tj.palety_meet() and court["indoor"] and not court.has("games") and court["seed"] != legacy[2],
+			"PALETY starts fresh with an old DESKA save")
+	(court["on_game"] as Callable).call([0, 1])
+	tj.arcade_done(0, 1, {"quit": true})
+	_ok(wallet.keep.get("padel_games") == legacy, "quitting PALETY leaves DESKA's saved games alone")
+	_rig(wallet.keep)
+	tj.enter_padel = enter
+	_ok(tj.kawa_ring(), "Zuzia offers a coffee run after relaunch")
+	_press(1)
+	_ok(tj.padel_meet() and court.get("games") == [1, 0] and court["seed"] == legacy[2],
+			"declining a coffee run preserves the legacy DESKA score and seed")
+	tj.arcade_done(2, 0, {})
+	_press(0)
+	_ok(tj.palety_meet() and not court.has("games"), "a new indoor match after quitting")
+	var indoor_seed: int = court["seed"]
+	(court["on_game"] as Callable).call([0, 1])
+	_rig(wallet.keep)
+	tj.enter_padel = enter
+	_ok(tj.padel_meet() and not court["indoor"] and not court.has("games"), "DESKA cannot resume PALETY")
+	var outdoor_seed: int = court["seed"]
+	(court["on_game"] as Callable).call([1, 1])
+	_rig(wallet.keep)
+	tj.enter_padel = enter
+	_ok(tj.palety_meet() and court.get("games") == [0, 1] and court["seed"] == indoor_seed,
+			"PALETY resumes its own match with both courts saved")
+	tj.arcade_done(2, 1, {})
+	_press(0)
+	_ok(tj.padel_meet() and court.get("games") == [1, 1] and court["seed"] == outdoor_seed,
+			"finishing PALETY preserves DESKA's own score and seed")
+	tj.arcade_done(1, 1, {"quit": true})
+	_ok(tj.palety_meet() and not court.has("games"), "finishing PALETY clears its score")
 
 
 ## Build 20 plan T2 (F's B20-37): the padel result says what comes next and one GRAJ starts it;

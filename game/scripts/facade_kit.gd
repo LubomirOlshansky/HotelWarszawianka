@@ -1497,8 +1497,9 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 # so a whole dressed window costs 6 to 14 triangles (docs/design/facade-kit.md section 3b).
 
 ## Glazing bars of `kit_casement`: none; a mullion; a mullion and a transom two thirds up; a
-## transom with a mullion under it; two mullions (three leaves); a 3 by 2 grid of small panes.
-enum Bars { NONE, MULLION, CROSS, TEE, THIRDS, GRID }
+## transom with a mullion under it; two mullions (three leaves); a 3 by 2 grid of small panes;
+## diagonal leaded lozenges (diamond lattice).
+enum Bars { NONE, MULLION, CROSS, TEE, THIRDS, GRID, DIAMOND }
 ## Lean balcony kinds of `kit_balcony_run`: a pale glass balustrade; a solid plaster or panel
 ## parapet; a dark metal screen (bars read as one veil).
 enum Rail { GLASS, SOLID, SCREEN }
@@ -1593,6 +1594,12 @@ func kit_casement(u: float, y: float, h: float, hw: float, frame: Color, glass :
 			for s: float in [-1.0, 1.0]:
 				_kquad(u + s * hw / 3.0 - t, u + s * hw / 3.0 + t, y, top - lip, v, frame)
 			_kquad(u - hw + jamb, u + hw, y + h * 0.5 - t, y + h * 0.5 + t, v, frame)
+		Bars.DIAMOND:
+			var ym := (y + top - lip) * 0.5
+			_kdiag(u - hw + jamb, y, u + hw, ym, 0.025, v, frame)
+			_kdiag(u - hw + jamb, ym, u + hw, y, 0.025, v, frame)
+			_kdiag(u - hw + jamb, ym, u + hw, top - lip, 0.025, v, frame)
+			_kdiag(u - hw + jamb, top - lip, u + hw, ym, 0.025, v, frame)
 	if sill:
 		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.155, frame.lerp(Color.WHITE, 0.35))
 
@@ -1703,8 +1710,22 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 # section 9 says which parts make which kind of building).
 
 ## Heads of `kit_tenement_window`: none; a flat lintel block; a lintel under a cornice line; a
-## lintel, cornice and a triangular pediment; a round arch of glass in a round surround.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH }
+## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
+## recessed round arch with continuous glass, shaded reveal and shadowed sill.
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD }
+
+
+## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
+func _kdiag(u0: float, y0: float, u1: float, y1: float, hw: float, v: float, col: Color) -> void:
+	var du := u1 - u0
+	var dy := y1 - y0
+	var length := sqrt(du * du + dy * dy)
+	if length < 0.01:
+		return
+	var pu := -dy / length * hw
+	var py := du / length * hw
+	_ktri(u0 - pu, y0 - py, u1 - pu, y1 - py, u1 + pu, y1 + py, v, col)
+	_ktri(u0 - pu, y0 - py, u1 + pu, y1 + py, u0 + pu, y0 + py, v, col)
 
 
 ## One flat triangle on the current front through three (u, y) points, `v` out of the frame's
@@ -1743,6 +1764,50 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 			_ktri(u, top, u + cos(a0) * w, top + sin(a0) * w, u + cos(a1) * w, top + sin(a1) * w, f + 0.03, trim)
 			_ktri(u, top + 0.07, u + cos(a0) * hw, top + 0.07 + sin(a0) * (hw - 0.07), u + cos(a1) * hw,
 					top + 0.07 + sin(a1) * (hw - 0.07), f + 0.105, glass, lit)
+		return
+	if head == Head.ARCH_HOOD:
+		# Deeply recessed round-arched window: pale arched surround, dark arched reveal, continuous
+		# arched glass (no transom break at the springing), glazing bars and shadowed pale sill.
+		var sw := hw + 0.20
+		var rv := hw + 0.07
+		var lit := _lit_flat(u, y)
+		_kquad(u - sw, u + sw, y - 0.16, top, f + 0.03, trim)
+		_kquad(u - rv, u + rv, y, top, f + 0.055, KIT_SHADE)
+		_kquad(u - sw - 0.04, u + sw + 0.04, y - 0.26, y - 0.16, f + 0.055, trim.darkened(0.32))
+		_kquad(u - hw, u + hw, y, top, f + 0.08, glass, lit)
+		for k in 4:
+			var a0 := PI * k / 4.0
+			var a1 := PI * (k + 1) / 4.0
+			_ktri(u, top, u + cos(a0) * sw, top + sin(a0) * sw, u + cos(a1) * sw, top + sin(a1) * sw, f + 0.03, trim)
+			_ktri(u, top, u + cos(a0) * rv, top + sin(a0) * rv, u + cos(a1) * rv, top + sin(a1) * rv, f + 0.055, KIT_SHADE)
+			_ktri(u, top, u + cos(a0) * hw, top + sin(a0) * hw, u + cos(a1) * hw, top + sin(a1) * hw, f + 0.08, glass, lit)
+		var vb := f + 0.105
+		var bt := 0.025
+		match bars:
+			Bars.MULLION:
+				_kquad(u - bt, u + bt, y, top + hw * 0.9, vb, frame)
+			Bars.CROSS:
+				_kquad(u - bt, u + bt, y, top + hw * 0.9, vb, frame)
+				_kquad(u - hw, u + hw, top - bt, top + bt, vb, frame)
+			Bars.TEE:
+				_kquad(u - bt, u + bt, y, top, vb, frame)
+				_kquad(u - hw, u + hw, top - bt, top + bt, vb, frame)
+			Bars.THIRDS:
+				for s: float in [-1.0, 1.0]:
+					_kquad(u + s * hw / 3.0 - bt, u + s * hw / 3.0 + bt, y, top + hw * 0.75, vb, frame)
+			Bars.GRID:
+				for s: float in [-1.0, 1.0]:
+					_kquad(u + s * hw / 3.0 - bt, u + s * hw / 3.0 + bt, y, top + hw * 0.75, vb, frame)
+				_kquad(u - hw, u + hw, y + h * 0.5 - bt, y + h * 0.5 + bt, vb, frame)
+			Bars.DIAMOND:
+				var y_arch := top + hw * 0.58
+				var ym := (y + y_arch) * 0.5
+				var dt := 0.032
+				_kdiag(u - hw, y, u + hw, ym, dt, vb, frame)
+				_kdiag(u + hw, y, u - hw, ym, dt, vb, frame)
+				_kdiag(u - hw, ym, u + hw * 0.70, y_arch, dt, vb, frame)
+				_kdiag(u + hw, ym, u - hw * 0.70, y_arch, dt, vb, frame)
+		_kquad(u - sw - 0.04, u + sw + 0.04, y - 0.16, y - 0.01, f + 0.13, trim.lightened(0.08))
 		return
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
@@ -2130,6 +2195,8 @@ func kit_sampler() -> void:
 				continue  # the oriel's column
 			if c == 2 and r == 0:
 				kit_french_balcony(tcols[c], wy - 0.8, 2.5, 0.7, PAL_WHITE_STONE, PAL_IRON, glass, PAL_WHITE_STONE)
+			elif c == 3 and r == 3:
+				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, Head.ARCH_HOOD, glass, Bars.DIAMOND)
 			else:
 				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, heads[r], glass, Bars.TEE)
 	kit_oriel(5.3, g + 4.5, g + 13.2, 1.3, PAL_CREAM_STONE, PAL_OAK, glass, 2.9)

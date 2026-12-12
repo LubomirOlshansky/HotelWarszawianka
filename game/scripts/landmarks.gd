@@ -2117,8 +2117,13 @@ func _init(builder, map_data: Dictionary) -> void:
 		if s.has("block") or s.has("quiet"):
 			continue  # street blocks and gardens come last and are no landmarks: no card, no map icon
 		var card: Array = INFO.get(s["key"], [s["key"], "", ""])
-		info.append({"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
-				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]})
+		if s.has("gone"):
+			card = [s["key"], "", ""]  # a barge OSM still maps that is gone (river.gd BARGE_GONE): its id kept, no card
+		var entry := {"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
+				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
+		if s.has("gone"):
+			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
+		info.append(entry)
 
 
 ## True when a LoD2 building or an OpenStreetMap outline centred at p is replaced.
@@ -3967,7 +3972,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"rondo":
 				_id = 0
 				_run(&"_build_rondo", [s])
-			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk":
+			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk", "mw_varso":
 				_id = 0
 				_run(&"_build_sunken", [s])
 			"metro_tubes":

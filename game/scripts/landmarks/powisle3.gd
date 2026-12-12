@@ -653,11 +653,31 @@ const WK_RINGS := {
 ## The street front of wk_blocks_a: u runs from its south-east end to its north-west end, v out to the street.
 const WK_A_FROM := Vector2(255.3, -822.6)
 const WK_A_TO := Vector2(176.1, -925.3)
-const WK_WHITE := Color("#dcdcd6")
-const WK_SLAB := Color("#ecece8")
+## Pale grey stone panels (not white), cantilevered slabs, dark brown wood-look bands: the dress
+## F's two Street View shots show on the corner block and its neighbours (refit 2026-12-11).
+const WK_WHITE := Color("#bbbab2")
+const WK_SLAB := Color("#dad9d2")
 const WK_DARK := Color("#33383d")
-const WK_ATTIC := Color("#464c53")
+const WK_BROWN := Color("#4a3832")
+const WK_ATTIC := Color("#54423b")
+const WK_RAIL := Color("#9db4ae")
+## Balcony runs per floor as fractions of a block's width, and their depth: offset so the slabs
+## step along the front like the photographed stacks (second block mirrored).
+const WK_RUNS := [[0.0, 1.0, 1.7], [0.0, 0.72, 2.0], [0.24, 1.0, 2.0], [0.0, 0.8, 1.9]]
 const WK_ROOF := Color("#6c7075")
+
+
+## SYRENKA, the ice-cream café (F, 2026-12-11, v4 pin 4: "a little café and people queue for ice cream"),
+## in the NW block's ground floor on the Wybrzeże front: its span along the front (u, the block's own),
+## the serving hatch at shared.gd WK_LODY_U. A parody of a Warsaw mermaid's name; the pavement tables.
+const WK_LODY_U0 := 104.6
+const WK_LODY_U1 := 119.0
+const WK_LODY_PINK := Color("#e8a0b4")
+const WK_LODY_MINT := Color("#9ed6c0")
+const WK_LODY_CREAM := Color("#f3e9dc")
+const WK_LODY_BOARD := Color("#2c3a34")
+## Table spots: u, v (the front's local metres, v out to the street).
+const WK_LODY_TABLES := [[121.0, 2.5], [124.4, 2.9], [127.6, 2.4]]
 
 
 func _find_wk_blocks() -> void:
@@ -704,32 +724,86 @@ func _build_wk_blocks_a(site: Dictionary) -> void:
 		if not inner.is_empty():
 			_prism(kit_ccw(inner[0]), _g + 17.0, _g + 20.3, WK_ATTIC, WK_ATTIC)
 		_prism(poly, _g + 20.3, _g + 20.8, WK_SLAB, WK_ROOF)
+		_parapet(poly, _g + 20.8, 0.3, WK_SLAB)
+	for pts: Array in links:
+		var lpoly := kit_ccw(_lpoly(pts))
+		_parapet(lpoly, link_top, 0.3, WK_SLAB.darkened(0.05))
+		var turf := Geometry2D.offset_polygon(lpoly, -1.3)
+		if turf.size() == 1:
+			_prism(kit_ccw(turf[0]), link_top - 0.05, link_top + 0.2, WK_SEDUM.darkened(0.14), WK_SEDUM)
+	_wk_a_roofs(blocks)
 	_collide(ring)
 	_wk_a_fronts(blocks, links)
 
 
+## The rooftop plant of each block as the top view shows it: a skylight strip down the middle with
+## a lift overrun and a stair house at either side, a row of air-conditioning units towards the
+## street, vent pipes, three pale plant boxes along the back. The second block is mirrored.
+func _wk_a_roofs(blocks: Array) -> void:
+	var y := _g + 20.8
+	var block_i := 0
+	for pts: Array in blocks:
+		kit_front(WK_A_FROM, WK_A_TO)
+		var u0: float = pts[0][0]
+		var u1: float = pts[1][0]
+		var depth: float = absf(float(pts[2][1])) - 1.0
+		var span := u1 - u0
+		var flip := block_i == 1
+		var d := _a
+		var put := func(fu: float, fv: float, kind: int) -> void:
+			var uu := u0 + span * (1.0 - fu if flip else fu)
+			_wk_thing(kind, _w(uu, -depth * fv), d, y)
+		for fu: float in [0.26, 0.38, 0.50]:
+			put.call(fu, 0.50, 2)
+		put.call(0.80, 0.52, 4)
+		put.call(0.12, 0.72, 4)
+		for fu: float in [0.16, 0.32, 0.48, 0.64, 0.84]:
+			put.call(fu, 0.20, 0)
+		for fu: float in [0.22, 0.58, 0.90]:
+			put.call(fu, 0.84, 1)
+		put.call(0.70, 0.30, 3)
+		put.call(0.07, 0.40, 3)
+		put.call(0.62, 0.74, 5)
+		block_i += 1
+
+
 func _wk_a_fronts(blocks: Array, links: Array) -> void:
-	var rail := Color("#9fb3bd")
 	var floors: Array = []
 	for k in 4:
 		floors.append(_g + 3.8 + 3.3 * k)
+	var block_i := 0
 	for pts: Array in blocks:
 		kit_front(WK_A_FROM, WK_A_TO)
 		var poly := kit_ccw(_lpoly(pts))
 		var u0: float = pts[0][0]
 		var u1: float = pts[1][0]
-		# The street face: dark ribbons between white slabs, glass balustrades, a dark top floor.
+		var span := u1 - u0 - 1.6
+		# The street face: pale grey stone panels with joints, dark brown bands, offset slabs
+		# with glass balustrades, a brown set-back top floor behind a glass terrace rail.
 		kit_front(WK_A_FROM, WK_A_TO)
 		kit_night("flats_warm")
 		kit_flat(6.0)
-		kit_ribbon(u0 + 1.0, u1 - 1.0, _g + 0.6, 2.3, 3.4, WK_DARK)
-		for y: float in floors:
-			kit_ribbon(u0 + 0.8, u1 - 0.8, y + 0.3, 2.3, 3.2, WK_DARK)
-			kit_balcony_run(u0 + 0.8, u1 - 0.8, y, Rail.GLASS, rail, WK_SLAB, 1.1, WK_WHITE)
+		if block_i == 2:
+			# the ice-cream café (SYRENKA) takes the middle of the NW block's ground floor
+			kit_ribbon(u0 + 1.0, WK_LODY_U0 - 0.3, _g + 0.6, 2.3, 3.4, WK_DARK)
+			kit_ribbon(WK_LODY_U1 + 0.3, u1 - 1.0, _g + 0.6, 2.3, 3.4, WK_DARK)
+		else:
+			kit_ribbon(u0 + 1.0, u1 - 1.0, _g + 0.6, 2.3, 3.4, WK_DARK)
+		for k: int in floors.size():
+			var y: float = floors[k]
+			var run: Array = WK_RUNS[k]
+			var f0: float = run[0]
+			var f1: float = run[1]
+			if block_i == 1:
+				var keep := f0
+				f0 = 1.0 - f1
+				f1 = 1.0 - keep
+			kit_ribbon(u0 + 0.8, u1 - 0.8, y + 0.3, 2.3, 3.2, WK_BROWN)
+			kit_balcony_run(u0 + 0.8 + span * f0, u0 + 0.8 + span * f1, y, Rail.GLASS, WK_RAIL, WK_SLAB, run[2], WK_WHITE)
+		kit_balcony_run(u0 + 0.2, u1 - 0.2, _g + 17.0, Rail.GLASS, WK_RAIL, WK_SLAB, 0.25)
 		kit_face(-1.5)
-		kit_ribbon(u0 + 2.0, u1 - 2.0, _g + 17.3, 2.5, 3.2, WK_DARK)
+		kit_ribbon(u0 + 2.0, u1 - 2.0, _g + 17.3, 2.5, 3.2, WK_BROWN)
 		kit_face(0.0)
-		kit_ledge(u0, u1, _g + 16.85, 0.3, WK_SLAB, 0.25)
 		# The gables and the garden face: punched windows, then bare panes.
 		for i: int in poly.size():
 			var a := poly[i]
@@ -747,12 +821,19 @@ func _wk_a_fronts(blocks: Array, links: Array) -> void:
 			for y: float in floors:
 				rows.append(y + 0.9)
 			if toward > -0.9:
-				kit_casements(cols, rows, 1.7, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
+				var corner := block_i == 2 and out.dot(Vector2(-0.6107, -0.7919)) > 0.5 and width > 8.0
+				if corner:
+					_wk_a_corner(_lpoly(pts)[1], a, width, floors)
+					rows = rows.slice(1)
+				kit_casements(cols, rows, 1.7, 0.55, WK_BROWN, PAL_GLASS_DARK, Bars.NONE, false)
 				kit_face(-1.5)
-				kit_casements(cols, [_g + 17.7], 1.7, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
+				kit_casements(cols, [_g + 17.7], 1.7, 0.55, WK_BROWN, PAL_GLASS_DARK, Bars.NONE, false)
 				kit_face(0.0)
 			else:
 				kit_panes(cols, rows, 1.1, 1.7, PAL_GLASS_DARK, 0.04)
+		if block_i == 2:
+			_wk_a_lodziarnia()
+		block_i += 1
 	for pts: Array in links:
 		kit_front(WK_A_FROM, WK_A_TO)
 		var poly := kit_ccw(_lpoly(pts))
@@ -772,6 +853,81 @@ func _wk_a_fronts(blocks: Array, links: Array) -> void:
 			kit_casements(cols, rows, 1.8, 0.55, WK_DARK, PAL_GLASS_DARK, Bars.NONE, false)
 
 
+## The corner block's Lipowa gable (photo 1): a dark glazed shop floor with louvre panels, and the
+## street balconies wrapping round the corner end at the second and fourth floors. `street_end`
+## is the gable's vertex on the street line; `a` the vertex u runs from.
+func _wk_a_corner(street_end: Vector2, a: Vector2, width: float, floors: Array) -> void:
+	var from_street := a.distance_to(street_end) < 1.5
+	var s0 := 0.0 if from_street else width * 0.55
+	var s1 := width * 0.45 if from_street else width
+	kit_shop_band(1.0, width - 4.2, _g + 0.5, _g + 3.1, 3.0, PAL_GLASS_DARK)
+	kit_bands(width - 3.9, width - 1.0, _g + 0.6, _g + 2.9, 0.3, WK_DARK)
+	for k: int in [0, 2]:
+		kit_balcony_run(s0 + 0.3, s1 - 0.3, floors[k], Rail.GLASS, WK_RAIL, WK_SLAB, 1.7, WK_WHITE)
+
+
+## The café's front on the NW block (kit frame of the street front, u along it, v out): glass with the
+## shop light, a serving hatch with a shelf, a door, a pink fascia carrying the neon name, a striped
+## awning 1.5 m out over the queue's place, a menu board on the pavement and three small tables with
+## two chairs each, every one on its own ground sample (the embankment street slopes).
+func _wk_a_lodziarnia() -> void:
+	kit_front(WK_A_FROM, WK_A_TO)
+	kit_face(0.0)
+	_mode = M_STONE
+	var y0 := _g + 0.5
+	kit_shop_band(WK_LODY_U0 + 0.6, WK_LODY_U + -1.4, y0, _g + 2.9, 3.2, PAL_GLASS_DARK, 1.0)
+	# the hatch: a lit opening with a shelf, a pink frame
+	kit_shop_bay(WK_LODY_U, _g + 1.1, _g + 2.7, 1.0, WK_LODY_PINK, Color("#f2c88a"))
+	_kbox(WK_LODY_U - 1.1, WK_LODY_U + 1.1, 0.0, 0.45, _g + 1.05, _g + 1.15, WK_LODY_CREAM)
+	kit_door(WK_LODY_U + 2.3, y0, 2.3, 0.55, WK_LODY_PINK, WK_LODY_MINT.darkened(0.3))
+	kit_shop_band(WK_LODY_U + 3.4, WK_LODY_U1 - 0.6, y0, _g + 2.9, 3.2, PAL_GLASS_DARK, 1.0)
+	# the fascia and its neon name
+	_kbox(WK_LODY_U0, WK_LODY_U1, 0.0, 0.3, _g + 3.0, _g + 3.55, WK_LODY_PINK)
+	var sign_at := _w((WK_LODY_U0 + WK_LODY_U1) * 0.5, 0.36)
+	signs.append(["SYRENKA", Vector3(sign_at.x, _g + 3.27, sign_at.y), Vector3(_b.x, 0.0, _b.y), 0.32, Color(1.0, 0.92, 0.95)])
+	# the awning: a stripe every 0.9 m, pink and cream, sloping out and down, a valance on its edge
+	var n := Vector3(_b.x * 0.5, 0.87, _b.y * 0.5)
+	var stripes := roundi((WK_LODY_U1 - WK_LODY_U0) / 0.9)
+	var sw := (WK_LODY_U1 - WK_LODY_U0) / float(stripes)
+	for k in stripes:
+		var ua := WK_LODY_U0 + sw * k
+		var ub := ua + sw
+		var col := WK_LODY_PINK if k % 2 == 0 else WK_LODY_CREAM
+		var a := _w(ua, 0.3)
+		var b := _w(ub, 0.3)
+		var c := _w(ub, 1.5)
+		var d := _w(ua, 1.5)
+		_quad(Vector3(a.x, _g + 3.0, a.y), Vector3(b.x, _g + 3.0, b.y), Vector3(c.x, _g + 2.5, c.y), Vector3(d.x, _g + 2.5, d.y), n, col)
+		_kquad(ua, ub, _g + 2.25, _g + 2.5, 1.5, col.darkened(0.06))
+	# the menu board on the pavement (an A-frame's one face: dark board, three scoops, the word)
+	var bu := WK_LODY_U1 + 0.9
+	var bp := _w(bu, 1.5)
+	var by: float = map.terrain_height(bp.x, bp.y)
+	_kbox(bu - 0.4, bu + 0.4, 1.42, 1.58, by + 0.05, by + 1.05, WK_LODY_BOARD)
+	_kbox(bu - 0.44, bu + 0.44, 1.38, 1.6, by, by + 0.05, WK_LODY_PINK.darkened(0.3))
+	kit_face(1.58)
+	kit_letters("LODY", bu, by + 0.7, 0.2, WK_LODY_CREAM)
+	for k in 3:
+		_kbox(bu - 0.24 + 0.24 * k, bu - 0.12 + 0.24 * k, 1.58, 1.64, by + 0.3, by + 0.42,
+				[WK_LODY_PINK, WK_LODY_MINT, Color("#f2d27a")][k])
+	kit_face(0.0)
+	# the pavement tables: a round top on a post and two chairs facing it, each on its own ground
+	for t: Array in WK_LODY_TABLES:
+		var tp := _w(float(t[0]), float(t[1]))
+		var ty: float = map.terrain_height(tp.x, tp.y)
+		_prism(_circle(tp, 0.05, 4), ty, ty + 0.72, WK_DARK, Color(0, 0, 0, 0), M_STONE)
+		_prism(_circle(tp, 0.46, 8), ty + 0.72, ty + 0.77, WK_LODY_CREAM, WK_LODY_CREAM, M_STONE, M_STONE)
+		for side: float in [-1.0, 1.0]:
+			var cp := tp + _a * side * 0.78
+			var cy: float = map.terrain_height(cp.x, cp.y)
+			var colour := WK_LODY_MINT if side < 0.0 else WK_LODY_PINK
+			var seat := PackedVector2Array([cp - _a * 0.2 - _b * 0.2, cp + _a * 0.2 - _b * 0.2, cp + _a * 0.2 + _b * 0.2, cp - _a * 0.2 + _b * 0.2])
+			_prism(seat, cy, cy + 0.45, colour.darkened(0.25), colour, M_STONE, M_STONE)
+			var back := cp + _a * side * 0.2
+			var bk := PackedVector2Array([back - _b * 0.2, back + _b * 0.2, back + _b * 0.2 + _a * side * 0.04, back - _b * 0.2 + _a * side * 0.04])
+			_prism(kit_ccw(bk), cy + 0.45, cy + 0.9, colour, colour, M_STONE, M_STONE)
+
+
 func _ones(n: int) -> Array:
 	var out: Array = []
 	for i in n:
@@ -779,24 +935,56 @@ func _ones(n: int) -> Array:
 	return out
 
 
+## The comb block behind the white blocks (refit 2026-12-11 from the 3D Tiles NE and SE views and
+## the Mapillary street photos in refs/wk_blocks_b/street): a cream-white stone courtyard block,
+## eight storeys on the tines and the south-east spine, seven on the north-west end of the spine;
+## the spine's NE face carries the same stepped glass balconies as the blocks in front, the tines
+## floor-to-ceiling windows with a balcony run on every other floor, a dark glazed ground floor.
+const WK_B_WALL := Color("#d4d0c4")
+const WK_B_SLAB := Color("#e8e6de")
+const WK_B_FRAME := Color("#454a50")
+const WK_B_TOP := 24.1
+const WK_B_LOW := 21.1
+## Spine axis: the outer NE edge runs from WK_B_S along WK_B_D; WK_B_N points out to the Skwer.
+const WK_B_S := Vector2(212.4, -800.8)
+const WK_B_D := Vector2(-0.560, -0.829)
+const WK_B_N := Vector2(0.829, -0.560)
+## Along the spine from its SE end (m) where the north-west end drops one storey.
+const WK_B_STEP := 62.0
+
+
 func _build_wk_blocks_b(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["parts"][0]
 	_g = _ground_under(ring)
 	_mode = M_STONE
-	var wall := Color("#c4beb0")
 	var poly := kit_ccw(ring)
-	var top := _g + 23.0
-	_prism(poly, _g - 1.2, top, wall, WK_ROOF)
-	_parapet(poly, top, 0.45, wall.lightened(0.12))
+	# The north-west end of the spine (its outer 23 m) is one storey lower than the rest.
+	var low_box := PackedVector2Array([
+		WK_B_S + WK_B_D * WK_B_STEP + WK_B_N * 6.0, WK_B_S + WK_B_D * 150.0 + WK_B_N * 6.0,
+		WK_B_S + WK_B_D * 150.0 - WK_B_N * 23.0, WK_B_S + WK_B_D * WK_B_STEP - WK_B_N * 23.0])
+	var tall: Array[PackedVector2Array] = []
+	for piece: PackedVector2Array in Geometry2D.clip_polygons(poly, low_box):
+		if not Geometry2D.is_polygon_clockwise(piece):
+			tall.append(piece)
+	_prism(poly, _g - 1.2, _g + WK_B_LOW, WK_B_WALL, WK_ROOF)
+	_parapet(poly, _g + WK_B_LOW, 0.4, WK_B_SLAB)
+	for piece: PackedVector2Array in tall:
+		_prism(kit_ccw(piece), _g + WK_B_LOW, _g + WK_B_TOP, WK_B_WALL, WK_ROOF)
+		_parapet(kit_ccw(piece), _g + WK_B_TOP, 0.4, WK_B_SLAB)
+	for piece: PackedVector2Array in tall:
+		_wk_scatter(piece, _g + WK_B_TOP, WK_B_D, 3, 7.0, 5.5)
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(poly, low_box):
+		if not Geometry2D.is_polygon_clockwise(piece):
+			_wk_scatter(piece, _g + WK_B_LOW, WK_B_D, 8, 7.0, 5.5)
 	_collide(ring)
-	# Seven storeys of tall windows; the faces turned to the street and to the north-west take
-	# casements, the rest bare panes.
-	var street := Vector2(0.7919, -0.6107)
-	var north_west := Vector2(-0.6107, -0.7919)
-	var frame := Color("#3d3f43")
-	var rows: Array = []
-	for k in 7:
-		rows.append(_g + 1.1 + 3.1 * k)
+	_wk_b_fronts(poly, low_box)
+
+
+func _wk_b_fronts(poly: PackedVector2Array, low_box: PackedVector2Array) -> void:
+	var floors: Array = []
+	for k in 6:
+		floors.append(_g + 3.4 + 2.95 * k)
+	var edge := 0
 	for i: int in poly.size():
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
@@ -804,15 +992,157 @@ func _build_wk_blocks_b(site: Dictionary) -> void:
 		var width := kit_front_out(a, b, out)
 		if width < 5.0:
 			continue
+		edge += 1
+		var toward := out.dot(WK_B_N)
+		if toward > 0.75 and width < 12.0:
+			continue
 		# Profile: flats_warm (housing default; no night photo, family default)
 		kit_night("flats_warm")
 		kit_flat(6.0)
-		var n := maxi(1, roundi((width - 1.6) / 3.4))
+		# The upper (eighth) floor exists where this edge lies outside the lowered end.
+		var mid := (a + b) * 0.5
+		var upper := not Geometry2D.is_point_in_polygon(mid - out * 0.3, low_box)
+		var rows: Array = []
+		for y: float in floors:
+			rows.append(y + 0.5)
+		if upper:
+			rows.append(_g + WK_B_LOW + 0.5)
+		if toward > 0.75 and width >= 12.0:
+			_wk_b_spine(width, floors, upper, edge)
+			continue
+		var n := maxi(1, roundi((width - 1.6) / 3.3))
 		var cols := kit_rhythm(0.8, width - 0.8, _ones(n))
-		if width >= 12.0 and (out.dot(street) > 0.5 or out.dot(north_west) > 0.5):
-			kit_casements(cols, rows, 1.9, 0.6, frame, PAL_GLASS_DARK, Bars.NONE, false)
+		if width >= 10.0 and absf(toward) > 0.75:
+			kit_ribbon(0.8, width - 0.8, _g + 0.5, 2.1, 3.3, WK_B_FRAME)
+			rows = rows.slice(1)
+		if width >= 10.0 and out.dot(Vector2(0.249, -0.969)) > 0.0:
+			kit_casements(cols, rows, 2.0, 0.55, WK_B_FRAME, PAL_GLASS_DARK, Bars.NONE, false)
+			for k: int in [1, 3, 5]:
+				kit_balcony_run(2.0 + 2.5 * ((edge + k) % 3), width - 2.0, floors[k], Rail.GLASS, WK_RAIL, WK_B_SLAB, 1.3, WK_B_WALL)
 		else:
-			kit_panes(cols, rows, 1.2, 1.8, PAL_GLASS_DARK, 0.04)
+			kit_panes(cols, rows, 1.1, 1.8, PAL_GLASS_DARK, 0.04)
+
+
+## The spine's Skwer face: a dark glazed ground floor, window bands with offset pale slabs and glass
+## rails floor by floor (as the blocks in front), the eighth floor set back as a terrace floor.
+func _wk_b_spine(width: float, floors: Array, upper: bool, edge: int) -> void:
+	kit_ribbon(0.8, width - 0.8, _g + 0.5, 2.1, 3.3, WK_B_FRAME)
+	for k: int in floors.size():
+		var f0: float = [0.0, 0.15, 0.0, 0.3, 0.05, 0.2][(k + edge) % 6]
+		var f1: float = [1.0, 0.8, 0.7, 1.0, 0.9, 0.75][(k + edge) % 6]
+		kit_ribbon(0.8, width - 0.8, floors[k] + 0.3, 1.9, 3.3, WK_BROWN)
+		kit_balcony_run(3.0 + (width - 6.0) * f0, 3.0 + (width - 6.0) * f1, floors[k], Rail.GLASS, WK_RAIL, WK_B_SLAB, 1.6, WK_B_WALL)
+	if upper:
+		kit_ribbon(2.0, width - 2.0, _g + WK_B_LOW + 0.3, 2.3, 3.3, WK_BROWN)
+
+
+# --- Roof detail for the Wybrzeże blocks and the blocks behind (2026-12-11) -----------------------
+# Read from the 3D Tiles top and orbit views (refs/wk_blocks_a, refs/wk_blocks_b, refs/pawilon_scene):
+# grey membrane roofs under a pale coping, a central row of rooftop plant (skylight strips, lift and
+# stair overruns in pale render, air-conditioning units, vent pipes, plant boxes) and the odd
+# sedum patch. Cheap boxes in the site's own mesh: no new material, node or light.
+
+const WK_PLANT := Color("#c3c7ca")
+const WK_OVERRUN := Color("#cfccc4")
+const WK_PLANT_BOX := Color("#b9b7b1")
+const WK_PIPE := Color("#4a4e52")
+const WK_SEDUM := Color("#788f55")
+const WK_SKY := Color("#3e4d5a")
+
+
+## A roof box centred at `c`, long axis `d`, half sizes `hu` (along d) and `hv`, standing on the roof at
+## `y` (sunk 5 cm into it) and `h` tall; the top is the colour, the sides a shade darker.
+func _wk_box(c: Vector2, d: Vector2, hu: float, hv: float, y: float, h: float, col: Color) -> void:
+	_prism(_wk_rect(c, d, hu, hv), y - 0.05, y + h, col.darkened(0.14), col)
+
+
+func _wk_rect(c: Vector2, d: Vector2, hu: float, hv: float) -> PackedVector2Array:
+	var e := Vector2(-d.y, d.x)
+	return kit_ccw(PackedVector2Array([c - d * hu - e * hv, c + d * hu - e * hv, c + d * hu + e * hv, c - d * hu + e * hv]))
+
+
+## A skylight: glazed sloping sides to a flat glass top, 0.7 m high.
+func _wk_sky(c: Vector2, d: Vector2, hu: float, hv: float, y: float) -> void:
+	_frustum(_wk_rect(c, d, hu, hv), y - 0.05, _wk_rect(c, d, hu * 0.8, hv * 0.45), y + 0.7, WK_SKY.darkened(0.1), WK_SKY.lightened(0.18))
+
+
+func _wk_rand(i: int, j: int, k: int) -> float:
+	return fposmod(sin(float(i) * 12.9898 + float(j) * 78.233 + float(k) * 37.719) * 43758.5453, 1.0)
+
+
+## One roof thing by its kind: 0 AC unit, 1 plant box, 2 skylight, 3 vent pipe, 4 lift or stair
+## overrun, 5 sedum patch. Returns the ring it covers (for the fit test).
+func _wk_thing(kind: int, c: Vector2, d: Vector2, y: float) -> void:
+	match kind:
+		0:
+			_wk_box(c, d, 0.9, 0.65, y, 1.0, WK_PLANT)
+		1:
+			_wk_box(c, d, 1.6, 0.9, y, 1.4, WK_PLANT_BOX)
+		2:
+			_wk_sky(c, d, 1.7, 1.1, y)
+		3:
+			_wk_box(c, d, 0.2, 0.2, y, 1.9, WK_PIPE)
+		4:
+			_wk_box(c, d, 1.8, 1.5, y, 2.7, WK_OVERRUN)
+		_:
+			_wk_box(c, d, 1.7, 1.3, y, 0.22, WK_SEDUM)
+
+
+const WK_THING_REACH := [1.1, 1.85, 2.0, 0.3, 2.35, 2.1]
+
+
+## Roof plant scattered over a flat roof `piece` at height `y` on a grid of `ds` x `dt` metres along
+## the building's axis `d`: only where the whole thing fits inside the coping (1.8 m in).
+func _wk_scatter(piece: PackedVector2Array, y: float, d: Vector2, seed: int, ds: float, dt: float) -> void:
+	var inner := Geometry2D.offset_polygon(kit_ccw(piece), -1.8)
+	if inner.is_empty():
+		return
+	var e := Vector2(-d.y, d.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p: Vector2 in piece:
+		var l := Vector2(p.dot(d), p.dot(e))
+		lo = lo.min(l)
+		hi = hi.max(l)
+	var i := 0
+	var s := lo.x + ds * 0.5
+	while s < hi.x:
+		var j := 0
+		var t := lo.y + dt * 0.5
+		while t < hi.y:
+			var r := _wk_rand(i, j, seed)
+			var kind := 0
+			if r < 0.30:
+				kind = -1
+			elif r < 0.52:
+				kind = 0
+			elif r < 0.62:
+				kind = 1
+			elif r < 0.72:
+				kind = 2
+			elif r < 0.80:
+				kind = 3
+			elif r < 0.88:
+				kind = 4
+			else:
+				kind = 5
+			if kind >= 0:
+				var jit := Vector2(_wk_rand(i, j, seed + 1) - 0.5, _wk_rand(i, j, seed + 2) - 0.5) * 1.8
+				var c := d * (s + jit.x) + e * (t + jit.y)
+				var reach: float = WK_THING_REACH[kind]
+				var fits := true
+				for q: Vector2 in [c + d * reach + e * reach, c - d * reach + e * reach, c + d * reach - e * reach, c - d * reach - e * reach]:
+					var inside := false
+					for poly: PackedVector2Array in inner:
+						if Geometry2D.is_point_in_polygon(q, poly):
+							inside = true
+					fits = fits and inside
+				if fits:
+					_wk_thing(kind, c, d, y)
+			j += 1
+			t += dt
+		i += 1
+		s += ds
 
 
 # --- The blocks behind the Wybrzeże blocks (docs/landmarks/specs/wk_back.md) -----------------------
@@ -873,6 +1203,7 @@ func _build_wk_back(site: Dictionary) -> void:
 			_wkb_hip(poly, top)
 		else:
 			_parapet(poly, top, 0.4, slab)
+			_wk_scatter(poly, top, _wk_long_axis(poly), 20 + part, 9.0, 7.0)
 		_collide(ring)
 		_wkb_faces(poly, spec, wall, slab)
 
@@ -886,6 +1217,26 @@ func _wkb_hip(poly: PackedVector2Array, eave: float) -> void:
 	var high := Geometry2D.offset_polygon(low[0], -1.8)
 	if high.size() == 1:
 		_prism(kit_ccw(high[0]), eave + 1.5, eave + 2.9, WKB_TILES.lightened(0.04), WKB_TILES.darkened(0.12))
+		# Two brick chimneys on the ridge cap, a pale coping each (the red roofs in the 3D view carry them).
+		var axis := _wk_long_axis(high[0])
+		var mid := _centre(high[0])
+		for k in 2:
+			var c := mid + axis * (float(k) * 4.0 - 2.0)
+			if Geometry2D.is_point_in_polygon(c + axis * 0.5, high[0]) and Geometry2D.is_point_in_polygon(c - axis * 0.5, high[0]):
+				_wk_box(c, axis, 0.45, 0.45, eave + 2.9, 2.0, PAL_RED_BRICK)
+				_wk_box(c, axis, 0.6, 0.6, eave + 4.85, 0.2, PAL_PALE_CONCRETE)
+
+
+## The unit direction of a ring's longest edge: the way its roof plant is laid out.
+func _wk_long_axis(ring: PackedVector2Array) -> Vector2:
+	var best := 0.0
+	var d := Vector2(1.0, 0.0)
+	for i: int in ring.size():
+		var v := ring[(i + 1) % ring.size()] - ring[i]
+		if v.length() > best:
+			best = v.length()
+			d = v / best
+	return d
 
 
 func _wkb_faces(poly: PackedVector2Array, spec: Dictionary, wall: Color, slab: Color) -> void:

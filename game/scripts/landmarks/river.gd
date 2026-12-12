@@ -689,39 +689,35 @@ func _find_powisle_towers() -> void:
 
 # --- Most Poniatowskiego's gate at Kruczkowskiego (F's reel ask, 2026-12-10; build-20 row M3) ------
 
-## The viaduct's third gate (1904-1914, the same hand as the river and Powiśle towers), where the
-## deck crosses Kruczkowskiego / Al. 3 Maja on its big concrete arch. Shape from the 3D Tiles
-## orbits (Cesium, refs/poniatowski_kruczk/3dtiles) and street photos (Mapillary 2019-2025,
-## refs/poniatowski_kruczk/street, refs/poniatowski 17 and 19): on the south edge two tall
-## stone towers rising from the street past the deck, one at each side of the arch, each with an
-## arcaded wing along the deck; on the north edge two crenellated arcade pavilions on the deck.
-## Under the deck every one stands on a stone pier with round-arched portals and windows.
-## OpenStreetMap draws the four as plain 10.9 m houses (buildings 3484-3486, 5477: 13.7 x 2.9 m
-## strips along the deck's edges); this site replaces them on their footprints.
-## [centre, side (-1 north, +1 south), tower end (+1 east, -1 west, 0 a pavilion)]
+## The viaduct's third gate (1904-1914, Stefan Szyller's neo-Renaissance hand), where the deck
+## crosses Kruczkowskiego / Al. 3 Maja on its concrete arch. Shape and facades verified from 3D
+## Tiles (refs/krt_all/3dtiles), F's photos (refs/krt/f) and Street View (refs/krt/sv): all four
+## corners carry symmetrical tripartite houses — a deeper street-to-deck pier body (granite
+## plinth, wide semicircular arched portal with mullions, two bronze plaques, 4+2 diamond-leaded
+## arched windows, 2+6+2 paired mezzanine squares, bold deck cornice) stepped back to a narrower
+## one-storey deck pavilion (3 large arched windows between colonnettes + 2 flank windows on the
+## outer face; an open 3-arch loggia on 2 columns + 2 flank windows on the deck face; cornice,
+## ball-post parapet with 4 scrolled merlons, curved ogee end gables with balls and wrought-iron
+## lamps). OpenStreetMap draws the four as plain 10.9 m houses (buildings 3484-3486, 5477: 13.7 x
+## 2.9 m strips along the deck's edges); this site replaces them on their footprints.
+## [centre, side (-1 north, +1 south), house tag (+1 SW café terrace, -1 SE awning, 0 north)]
 const KRT_PARTS := [[Vector2(453.28, 8.15), -1.0, 0.0], [Vector2(461.85, 33.58), 1.0, 1.0],
 		[Vector2(488.98, -4.1), -1.0, 0.0], [Vector2(497.6, 21.75), 1.0, -1.0]]
 const KRT_AXIS := Vector2(0.9493, -0.3144)   # along the deck, east (the outlines' long edges)
 const KRT_HALF := Vector2(6.85, 1.45)        # the outlines' half length and half depth
-const KRT_TOWER := 3.1                       # a tower's half width
-const KRT_OUT := 1.3                         # the tower and the pavilions stand this far out past the outline
+const KRT_OUT := 1.3                         # how far the lower pier stands out past the outline
 const KRT_DECK_REACH := 1.2                  # the site's zone past the outline in under the deck
-const KRT_STONE := Color("#e3dccb")          # the piers' render, a shade cooler than the shafts (photo 19, Mapillary 2025)
-## The south-east tower's street passage: the footway under the deck (OSM path along the
-## piers) comes up from the south by the wing's east end, turns east and runs through the
-## tower's base in a round-arched passage (F 2026-12-11 on the reel proof, "the road goes into
-## nothing", 3D Tiles: the arch at the tower's foot). In the tower's frame (+u east along the
-## deck, +v away from it): the passage's band across (v), its clear height over the street, and
-## how far west of the tower's own end the opening in the wing's outer face reaches.
-const KRT_PASS_V := Vector2(0.95, 2.95)
-const KRT_PASS_TALL := 3.6
-const KRT_PASS_WEST := 1.4
-## The hole the box helpers cut while one tower group is built, in the current frame's u v
-## (Rect2(u0, v0, du, dv)), and the lintel's underside; no hole unless _krt_on (heights by the
-## river are below 0, so the height itself is no sentinel).
-var _krt_on := false
-var _krt_hole := Rect2()
-var _krt_top := 0.0
+const KRT_RISE := 4.9                        # pavilion cornice height over the deck walk (photos with pedestrians)
+const KRT_WHITE := Color("#ede9df")          # warm near-white render (Street View 2026-08)
+const KRT_TRIM := Color("#d8d1c2")           # cornices, bands, surrounds, columns, posts (~9% darker than wall)
+const KRT_GRANITE := Color("#7c7a76")        # rusticated grey granite plinth
+const KRT_PLAQUE := Color("#666f63")         # weathered verdigris bronze commemorative plaques
+const KRT_FRAME := Color("#b5a78e")          # pale warm-bronze window frames and diamond lattice bars (reads light over dark glass)
+const KRT_WIN := Color("#252a2f")            # dark leaded glass (contrasts with KRT_FRAME diamond lattice)
+const KRT_SHADOW := Color("#232226")         # recessed loggia interior and soffits
+const KRT_ROOF := Color("#8a867c")           # flat roof inside the ball parapet
+const KRT_BAR_GLASS := Color("#d8b45f")      # warm lit café glazing behind the SW/SE street arch
+const KRT_LAMP := Color("#ffe090")           # warm wrought-iron gable lamp globes (M_LAMP)
 
 
 func _find_kruczk_towers() -> void:
@@ -745,151 +741,467 @@ func _build_kruczk_towers(_site: Dictionary) -> void:
 		var c: Vector2 = part[0]
 		var side: float = part[1]
 		var end: float = part[2]
-		_a = KRT_AXIS
-		_b = Vector2(-_a.y, _a.x) * side   # +v away from the deck
-		_o = c + _b * (KRT_OUT * 0.5)
-		var hv := KRT_HALF.y + KRT_OUT * 0.5
+		var h_a := KRT_AXIS
+		var h_b := Vector2(-h_a.y, h_a.x) * side   # +v away from the deck (street side)
+		_o = c
+		_a = h_a
+		_b = h_b
 		var d := _pwt_walk(c, side, KRT_HALF.y)
-		_g = _ground_under(_rect(0.0, 0.0, KRT_HALF.x, hv))
-		if end == 0.0:
-			_pwt_arcade(KRT_HALF.x, hv, _g, d)
-			_krt_pier(KRT_HALF.x, hv, _g, d)
-			continue
-		# The tower at the arch's end of the outline, its wing (a shorter arcade) behind it.
-		var tu := end * (KRT_HALF.x - KRT_TOWER)
-		var wing := KRT_HALF.x - KRT_TOWER
-		var c0 := _o
-		_o = c0 + _a * tu + _b * (hv - KRT_TOWER)   # outer face flush with the pier line: the street below runs past it (check_drive)
-		var tower_o := _o
-		var west := -KRT_TOWER - 0.32 - KRT_PASS_WEST   # the passage's west end, tower frame
-		if side > 0.0 and end > 0.0:
-			_krt_on = true
-			_krt_top = _g + KRT_PASS_TALL
-			_krt_hole = Rect2(west, KRT_PASS_V.x, KRT_TOWER + 2.0 - west, KRT_PASS_V.y - KRT_PASS_V.x)
-		_krt_pier(KRT_TOWER, KRT_TOWER, _g, d)
-		_pwt_tower(KRT_TOWER, _g, d, false)
-		_o = c0 - _a * (end * KRT_TOWER)
-		if side > 0.0 and end > 0.0:
-			# The same hole in the wing's frame: its east end, open to the south.
-			var off := Vector2((_o - tower_o).dot(_a), (_o - tower_o).dot(_b))
-			_krt_hole = Rect2(Vector2(west, KRT_PASS_V.x) - off, Vector2(KRT_TOWER + 2.0 - west, 6.0))
-		_pwt_arcade(wing, hv, _g, d)
-		_krt_pier(wing, hv, _g, d)
-		_krt_on = false
+		_g = _ground_under(_rect(0.0, 0.15, KRT_HALF.x, 2.6))
+		# bar: 2 = SW café with warm glass + terrace; 1 = SE café with warm glass + awning; 0 = north dark shop arch.
+		var bar := 2 if end > 0.0 else (1 if end < 0.0 else 0)
+		var east_pair := c.x > 470.0   # NE and SE have an arched deck doorway on their west (-u) arch-facing end
+		_krt_house(c, h_a, h_b, _g, d, d + KRT_RISE, bar, east_pair)
+	_krt_bollards()
 
 
-## The stone pier under a pavilion or tower, from the street to the walk (frame set by the
-## caller, +v away from the deck): round-arched portals on the outer face and on the ends over the
-## street, a row of small arched windows over them, rusticated bands (photos 17, 19).
-func _krt_pier(hu: float, hv: float, g: float, d: float) -> void:
-	var tall := d - g
-	if tall < 4.0:
-		return
-	_krt_box(hu + 0.32, hv + 0.32, g - 0.5, d + 0.3, KRT_STONE.darkened(0.1))
-	for y: float in [g + 1.0, g + tall * 0.55]:
-		_krt_box(hu + 0.4, hv + 0.4, y, y + 0.3, KRT_STONE.darkened(0.2))
-	var portal := minf(1.5, hu * 0.3)
-	for f in 3:
-		var nu: float = [0.0, 1.0, -1.0][f]
-		var nv: float = [1.0, 0.0, 0.0][f]
-		var out := _a * nu + _b * nv
-		var along := Vector2(-out.y, out.x)
-		var half := hu if nu == 0.0 else hv
-		var face := _w(nu * (hu + 0.32), nv * (hv + 0.32))
-		var n := 1 if half < 3.0 else 3
-		for k in n:
-			var at := face + along * ((k - (n - 1) * 0.5) * (2.0 * half / n))
-			if _krt_opens(at, nu, nv, hu + 0.32, hv + 0.32):
-				continue  # the passage's own arch is on this face; no blind portal or window over it
-			if k == (n - 1) / 2:
-				_arch_panel(at, along, out, portal, g, g + minf(tall * 0.5, 4.2), PT_DARK, 0.04, M_STONE)
-			else:
-				_arch_panel(at, along, out, 0.55, g + 1.6, g + 3.2, PT_GLASS, 0.04, M_PAVILION)
-			if tall > 7.0:
-				_arch_panel(at, along, out, 0.35, g + tall * 0.62, g + tall * 0.62 + 1.1, PT_DARK, 0.04, M_STONE)
-	if _krt_on:
-		_krt_pass_arches(hu + 0.32, hv + 0.32)
-	_krt_collide(hu + 0.3, hv + 0.3, g - 1.0, d)
+## One of the four Kruczkowskiego viaduct gatehouses: a deeper tripartite street-to-deck pier body
+## stepped back to a narrower one-storey deck pavilion with a recessed 3-arch deck loggia, a 3-arch
+## colonnette outer arcade, ball-post and 4-merlon parapet, curved ogee end gables and iron lamps.
+func _krt_house(h_o: Vector2, h_a: Vector2, h_b: Vector2, g: float, d: float, top: float,
+		bar: int, east_pair: bool) -> void:
+	var hu := KRT_HALF.x
+	var flank_u := 3.75
+	var v_lo_in := -2.45
+	var v_lo_mid := 2.75
+	var v_lo_out := 2.89
+	var hu_up := 6.75
+	var v_up_in := -1.45
+	var v_up_loggia := -0.75
+	var v_up_mid := 2.33
+	var v_up_out := 2.45
+	var loggia_u := 3.15
+	var none := Color(0, 0, 0, 0)
+	_o = h_o
+	_a = h_a
+	_b = h_b
+	# --- 1. Lower street-to-deck pier body ---
+	var has_lower := d - g > 3.0
+	if has_lower:
+		# Rusticated grey granite plinth + stepped cap moulding.
+		_prism(kit_ccw(_rect(0.0, 0.22, hu + 0.12, 2.79)), g - 0.5, g + 1.48, KRT_GRANITE, none, M_STONE)
+		_prism(kit_ccw(_rect(0.0, 0.22, hu + 0.07, 2.74)), g + 1.48, g + 1.66,
+				KRT_GRANITE.lightened(0.08), KRT_GRANITE.lightened(0.10), M_STONE, M_STONE)
+		# Tripartite lower body: 8-point U-shaped plan (flank piers proud 14 cm on the outer face).
+		var lo_poly := kit_ccw(_lpoly([
+			[-hu, v_lo_in], [hu, v_lo_in], [hu, v_lo_out], [flank_u, v_lo_out],
+			[flank_u, v_lo_mid], [-flank_u, v_lo_mid], [-flank_u, v_lo_out], [-hu, v_lo_out],
+		]))
+		_prism(lo_poly, g + 1.66, d - 0.45, KRT_WHITE, none, M_STONE)
+		# String course under the mezzanine row of paired square windows.
+		_prism(kit_ccw(_rect(0.0, 0.23, hu + 0.10, 2.75)), d - 1.58, d - 1.44,
+				KRT_TRIM, KRT_TRIM.darkened(0.06), M_STONE, M_STONE)
+		# Projecting deck-level cornice (two steps, capped where the upper pavilion steps back).
+		_prism(kit_ccw(_rect(0.0, 0.25, hu + 0.16, 2.81)), d - 0.45, d - 0.24, KRT_TRIM, none, M_STONE)
+		_prism(kit_ccw(_rect(0.0, 0.30, hu + 0.34, 2.94)), d - 0.24, d + 0.15,
+				KRT_TRIM, KRT_TRIM.darkened(0.08), M_STONE, M_STONE)
+	# --- 2. Upper one-storey deck pavilion ---
+	var up_base := d + 0.15 if has_lower else g
+	if not has_lower:
+		# Flat-ground stub (check_mesh_quality) has d == g: ground the pavilion on its plinth.
+		_prism(kit_ccw(_rect(0.0, 0.50, hu_up + 0.12, 2.07)), g - 0.5, g + 0.15,
+				KRT_GRANITE, KRT_GRANITE.lightened(0.08), M_STONE, M_STONE)
+		up_base = g + 0.15
+	# 12-point plan: 0.70 m recessed 3-arch loggia on deck (-v), 0.12 m proud flank piers on street (+v).
+	var up_poly := kit_ccw(_lpoly([
+		[-hu_up, v_up_in], [-loggia_u, v_up_in], [-loggia_u, v_up_loggia], [loggia_u, v_up_loggia],
+		[loggia_u, v_up_in], [hu_up, v_up_in], [hu_up, v_up_out], [flank_u, v_up_out],
+		[flank_u, v_up_mid], [-flank_u, v_up_mid], [-flank_u, v_up_out], [-hu_up, v_up_out],
+	]))
+	_prism(up_poly, up_base, top - 0.45, KRT_WHITE, none, M_STONE)
+	# Main roof cornice (two steps) and flat roof inside the parapet.
+	_prism(kit_ccw(_rect(0.0, 0.50, hu_up + 0.14, 2.09)), top - 0.45, top - 0.24, KRT_TRIM, none, M_STONE)
+	_prism(kit_ccw(_rect(0.0, 0.50, hu_up + 0.40, 2.35)), top - 0.24, top, KRT_TRIM, KRT_ROOF, M_STONE, M_STONE)
+	# --- 3. Facades and crown ---
+	if has_lower:
+		_krt_lower_faces(h_o, h_a, h_b, hu, flank_u, v_lo_in, v_lo_mid, v_lo_out, g, d, bar)
+	_krt_upper_faces(h_o, h_a, h_b, hu_up, flank_u, loggia_u, v_up_in, v_up_loggia, v_up_mid, v_up_out,
+			up_base, top, east_pair)
+	_krt_crown(h_o, h_a, h_b, hu_up, flank_u, v_up_in, v_up_out, top)
+	# --- 4. Solid car collision (street to deck on full lower footprint, deck to roof on pavilion) ---
+	_o = h_o
+	_a = h_a
+	_b = h_b
+	if has_lower:
+		_collide_span(_rect(0.0, 0.20, hu + 0.12, 2.75), g - 1.0, d + 0.2)
+	_collide_span(_rect(0.0, 0.50, hu_up + 0.10, 2.00), up_base - 0.2, top + 1.0)
 
 
-## The current hole clipped to the box -hu..hu, -hv..hv (an empty Rect2 when none or outside).
-func _krt_cut(hu: float, hv: float) -> Rect2:
-	if not _krt_on:
-		return Rect2()
-	return _krt_hole.intersection(Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv))
+## Lower street-to-deck facades: wide semicircular portal with mullions, two verdigris bronze
+## plaques, 4 central + 2 flank diamond-leaded arched windows, 2+6+2 paired mezzanine squares,
+## and end arches/windows.
+func _krt_lower_faces(h_o: Vector2, h_a: Vector2, h_b: Vector2, hu: float, flank_u: float,
+		v_in: float, v_mid: float, v_out: float, g: float, d: float, bar: int) -> void:
+	# Anchor ground arch + plaques + 4+2 arched windows proportionally to the real street-to-deck height (~9-10 m).
+	var arch_hw := 2.00
+	var arch_sp := minf(2.15, (d - g) * 0.22)
+	var arch_top := g + 0.05 + arch_sp + arch_hw
+	var w0 := maxf(arch_top + 0.60, d - 4.70)
+	var wh := clampf((d - 1.95) - w0 - 0.28, 1.15, 1.95)
+	var sq_y := d - 1.24
+	var sq_col := KIT_SHADE.lightened(0.05)
+	# --- Outer central bay (v = v_mid): wide arch portal, 4 tight arched windows, 3 pairs of squares ---
+	var cw := kit_front_out(h_o - h_a * flank_u + h_b * v_mid, h_o + h_a * flank_u + h_b * v_mid, h_b)
+	var cm := cw * 0.5
+	kit_night("public_dark")
+	_krt_portal(cm, g + 0.05, arch_hw, arch_sp, bar)
+	for off: float in [-1.56, -0.52, 0.52, 1.56]:
+		kit_tenement_window(cm + off, w0, wh, 0.24, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+	kit_panes([cm - 2.55, cm - 1.85, cm - 0.35, cm + 0.35, cm + 1.85, cm + 2.55], [sq_y], 0.42, 0.48, sq_col, 0.04, false)
+	# --- Outer left & right flank piers (v = v_out): bronze plaque, 1 arched window, 2 squares each ---
+	var pl_y0 := g + 2.15
+	var pl_y1 := maxf(pl_y0 + 2.10, w0 - 0.42)
+	for s: float in [-1.0, 1.0]:
+		var u0 := s * flank_u
+		var u1 := s * hu
+		var fw := kit_front_out(h_o + h_a * u0 + h_b * v_out, h_o + h_a * u1 + h_b * v_out, h_b)
+		var fm := fw * 0.5
+		kit_night("public_dark")
+		# Large verdigris bronze commemorative plaque directly below the flank arched window.
+		_kquad(fm - 0.72, fm + 0.72, pl_y0 - 0.04, pl_y1 - 0.04, 0.03, KIT_SHADE)
+		_kquad(fm - 0.69, fm + 0.69, pl_y0, pl_y1, 0.055, KRT_PLAQUE)
+		kit_tenement_window(fm, w0 + 0.12, wh + 0.08, 0.30, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		kit_panes([fm - 0.38, fm + 0.38], [sq_y], 0.42, 0.48, sq_col, 0.04, false)
+	# --- Café terrace in front of the SW house's south arch ---
+	if bar == 2:
+		_krt_terrace(h_o + h_b * v_mid, h_a, h_b)
+	# --- Short end faces (u = ±hu): arched street doorway, 1 arched window, 2 pairs of squares ---
+	for s: float in [-1.0, 1.0]:
+		var ew := kit_front_out(h_o + h_a * (s * hu) + h_b * v_in, h_o + h_a * (s * hu) + h_b * v_out, h_a * s)
+		var em := ew * 0.5
+		kit_night("public_dark")
+		kit_gateway(em, g + 0.05, 2.05, 1.20, KRT_TRIM, true)
+		kit_tenement_window(em, w0 + 0.12, wh + 0.08, 0.30, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		kit_panes([em - 1.55, em - 0.85, em + 0.85, em + 1.55], [sq_y], 0.40, 0.46, sq_col, 0.04, false)
 
 
-## The box -hu..hu, -hv..hv as up to five pieces round the hole: whole-v slabs west and east of
-## it, the strips either side of it across, and the lintel over it from _krt_top.
-func _krt_pieces(hu: float, hv: float, y0: float, y1: float) -> Array:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01 or h.size.y <= 0.01:
-		return [[Rect2(-hu, -hv, 2.0 * hu, 2.0 * hv), y0, y1]]
-	var out: Array = []
-	for r: Rect2 in [Rect2(-hu, -hv, h.position.x + hu, 2.0 * hv),
-			Rect2(h.end.x, -hv, hu - h.end.x, 2.0 * hv),
-			Rect2(h.position.x, -hv, h.size.x, h.position.y + hv),
-			Rect2(h.position.x, h.end.y, h.size.x, hv - h.end.y)]:
-		if r.size.x > 0.01 and r.size.y > 0.01:
-			out.append([r, y0, y1])
-	if y1 > _krt_top:
-		out.append([h, maxf(y0, _krt_top), y1])
-	return out
+## Wide semicircular ground-level portal/café window on the current front: pale architrave ring,
+## dark metal frame, 4 vertical mullions, horizontal transom, optional warm café glow and SE awning.
+func _krt_portal(u: float, y0: float, hw: float, spring_h: float, bar: int) -> void:
+	var f := _face
+	var sp := y0 + spring_h
+	var sw := hw + 0.34
+	var fw := hw + 0.06
+	var glass_col := KRT_BAR_GLASS if bar == 2 else (KRT_BAR_GLASS.darkened(0.32) if bar == 1 else KRT_WIN)
+	var glass_mode := M_PAVILION if bar >= 1 else M_STONE
+	_kquad(u - sw, u + sw, y0, sp, f + 0.03, KRT_TRIM)
+	_kquad(u - fw, u + fw, y0, sp, f + 0.055, PAL_IRON)
+	_kquad(u - hw, u + hw, y0 + 0.08, sp, f + 0.08, glass_col, glass_mode)
+	for k in 6:
+		var a0 := PI * k / 6.0
+		var a1 := PI * (k + 1) / 6.0
+		_ktri(u, sp, u + cos(a0) * sw, sp + sin(a0) * sw, u + cos(a1) * sw, sp + sin(a1) * sw, f + 0.03, KRT_TRIM)
+		_ktri(u, sp, u + cos(a0) * fw, sp + sin(a0) * fw, u + cos(a1) * fw, sp + sin(a1) * fw, f + 0.055, PAL_IRON)
+		_ktri(u, sp, u + cos(a0) * hw, sp + sin(a0) * hw, u + cos(a1) * hw, sp + sin(a1) * hw, f + 0.08, glass_col, glass_mode)
+	# 4 vertical mullions + horizontal spring transom.
+	var vm := f + 0.105
+	for frac: float in [-0.62, -0.22, 0.22, 0.62]:
+		var mu := u + hw * frac
+		var top_y := sp + sqrt(maxf(0.0, 1.0 - frac * frac)) * hw
+		_kquad(mu - 0.035, mu + 0.035, y0 + 0.08, top_y, vm, PAL_IRON)
+	_kquad(u - hw, u + hw, sp - 0.04, sp + 0.04, vm, PAL_IRON)
+	# SE house has a pale sloped canvas awning over its street arch (krt_se_sv1).
+	if bar == 1:
+		var keep := _mode
+		_mode = M_STONE
+		var a := _w(u - hw + 0.05, f + 0.12)
+		var b := _w(u + hw - 0.05, f + 0.12)
+		var c := _w(u + hw - 0.05, f + 0.95)
+		var d2 := _w(u - hw + 0.05, f + 0.95)
+		var n := Vector3(_b.x * 0.45, 0.89, _b.y * 0.45)
+		_quad(Vector3(a.x, sp + 0.18, a.y), Vector3(b.x, sp + 0.18, b.y), Vector3(c.x, sp - 0.18, c.y),
+				Vector3(d2.x, sp - 0.18, d2.y), n, Color("#e4e0d6"))
+		_mode = keep
 
 
-## A box of the pier or tower base centred on the frame, open through the hole when one is set.
-func _krt_box(hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
-	for piece: Array in _krt_pieces(hu, hv, y0, y1):
-		var r: Rect2 = piece[0]
-		var c := r.get_center()
-		_lbox(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5, piece[1], piece[2], col, M_STONE)
+## Upper one-storey pavilion facades: outer 3-arch colonnette arcade + 2 flank windows, real
+## recessed 3-arch open loggia on 2 columns + 2 flank windows on the deck face, and end openings.
+func _krt_upper_faces(h_o: Vector2, h_a: Vector2, h_b: Vector2, hu: float, flank_u: float,
+		loggia_u: float, v_in: float, v_loggia: float, v_mid: float, v_out: float,
+		y_base: float, top: float, east_pair: bool) -> void:
+	# --- 1. Outer (street) central bay: 3 large arched windows, 2 Corinthian colonnettes, 2 pilasters ---
+	var cw := kit_front_out(h_o - h_a * flank_u + h_b * v_mid, h_o + h_a * flank_u + h_b * v_mid, h_b)
+	var cm := cw * 0.5
+	kit_night("public_dark")
+	kit_ledge(0.0, cw, y_base + 0.58, 0.16, KRT_TRIM, 0.10)
+	for off: float in [-2.05, 0.0, 2.05]:
+		kit_tenement_window(cm + off, y_base + 1.02, 1.72, 0.55, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		# Projecting keystone above each arch crown (proud of the surround at +0.03).
+		_kbox(cm + off - 0.14, cm + off + 0.14, 0.04, 0.16, y_base + 3.50, y_base + 3.78, KRT_TRIM)
+	for off: float in [-1.025, 1.025]:
+		kit_column(cm + off, 0.15, y_base + 0.76, y_base + 2.80, KRT_TRIM, 0.15, Order.CORINTHIAN)
+	for off: float in [-3.18, 3.18]:
+		kit_pilaster(cm + off, y_base + 0.76, top - 0.72, KRT_TRIM, 0.34, 0.12)
+	kit_shade(0.0, cw, top - 0.45, 0.22, KRT_WHITE)
+	# --- 2. Outer (street) left & right flank bays: 1 narrow arched diamond window each ---
+	for s: float in [-1.0, 1.0]:
+		var fw := kit_front_out(h_o + h_a * (s * flank_u) + h_b * v_out, h_o + h_a * (s * hu) + h_b * v_out, h_b)
+		kit_night("public_dark")
+		kit_ledge(0.0, fw, y_base + 0.58, 0.16, KRT_TRIM, 0.08)
+		kit_tenement_window(fw * 0.5, y_base + 1.20, 1.48, 0.33, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		kit_shade(0.0, fw, top - 0.45, 0.20, KRT_WHITE)
+	# --- 3. Deck face (-v): 2 flank arched windows + real 0.70 m recessed 3-arch open loggia ---
+	var deck_out := -h_b
+	for s: float in [-1.0, 1.0]:
+		var dfw := kit_front_out(h_o + h_a * (s * loggia_u) + h_b * v_in, h_o + h_a * (s * hu) + h_b * v_in, deck_out)
+		kit_night("public_dark")
+		kit_tenement_window(dfw * 0.5, y_base + 1.05, 1.48, 0.34, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		kit_shade(0.0, dfw, top - 0.45, 0.20, KRT_WHITE)
+	_krt_loggia(h_o, h_a, h_b, loggia_u, v_in, v_loggia, y_base, top)
+	# --- 4. Short end faces (u = ±hu): narrow arched window, or arched deck doorway on NE/SE west end ---
+	for s: float in [-1.0, 1.0]:
+		var ew := kit_front_out(h_o + h_a * (s * hu) + h_b * v_in, h_o + h_a * (s * hu) + h_b * v_out, h_a * s)
+		kit_night("public_dark")
+		if east_pair and s < 0.0:
+			kit_gateway(ew * 0.5, y_base - 0.12, 2.25, 0.65, KRT_TRIM, true)
+		else:
+			kit_tenement_window(ew * 0.5, y_base + 1.15, 1.45, 0.34, KRT_FRAME, KRT_TRIM, Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+		kit_shade(0.0, ew, top - 0.45, 0.20, KRT_WHITE)
 
 
-## The pier's collider, open through the hole under its lintel.
-func _krt_collide(hu: float, hv: float, y0: float, y1: float) -> void:
-	for piece: Array in _krt_pieces(hu, hv, y0, y1):
-		var r: Rect2 = piece[0]
-		var c := r.get_center()
-		_collide_span(_rect(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5), piece[1], piece[2])
+## The real 0.70 m recessed 3-arch open loggia on the deck face: two free Corinthian columns,
+## three cut semicircular arch spandrels with 24 cm arch-ring thickness, shaded interior back wall
+## with two diamond-leaded arched windows and a dark doorway.
+func _krt_loggia(h_o: Vector2, h_a: Vector2, h_b: Vector2, loggia_u: float, v_in: float,
+		v_back: float, y_base: float, top: float) -> void:
+	var deck_out := -h_b
+	var y_sp := y_base + 2.40
+	var y_top := y_base + 3.30
+	var r_arch := 0.86
+	var half_bay := loggia_u / 3.0   # 1.05 m half-bay -> 3 bays of 2.10 m
+	var v_ring_back := v_in + 0.24
+	# 1. Shaded interior back wall + 2 interior diamond windows + 1 dark doorway.
+	var bw := kit_front_out(h_o - h_a * loggia_u + h_b * v_back, h_o + h_a * loggia_u + h_b * v_back, deck_out)
+	var bm := bw * 0.5
+	kit_night("public_dark")
+	_kquad(0.02, bw - 0.02, y_base, y_top + 0.15, 0.03, KRT_SHADOW.lightened(0.05))
+	kit_face(0.03)
+	kit_gateway(bm - 2.05, y_base, 2.05, 0.52, KRT_TRIM.darkened(0.25), true)
+	for off: float in [0.0, 2.05]:
+		kit_tenement_window(bm + off, y_base + 0.75, 1.55, 0.40, KRT_FRAME, KRT_TRIM.darkened(0.20),
+				Head.ARCH_HOOD, KRT_WIN, Bars.DIAMOND)
+	kit_face(0.0)
+	# 2. Ceiling soffit inside the loggia and floor threshold slab.
+	_o = h_o
+	_a = h_a
+	_b = h_b
+	var recess := kit_ccw(_lpoly([[-loggia_u + 0.02, v_in], [loggia_u - 0.02, v_in],
+			[loggia_u - 0.02, v_back - 0.02], [-loggia_u + 0.02, v_back - 0.02]]))
+	_soffit(recess, y_top + 0.10, KRT_SHADOW)
+	_prism(recess, y_base - 0.14, y_base + 0.03, KRT_TRIM.darkened(0.10), KRT_TRIM.darkened(0.10), M_STONE, M_STONE)
+	# 3. Upper entablature beam across the front of the loggia + 3 projecting keystones.
+	var fw := kit_front_out(h_o - h_a * loggia_u + h_b * v_in, h_o + h_a * loggia_u + h_b * v_in, deck_out)
+	var fm := fw * 0.5
+	_kbox(0.02, fw - 0.02, -0.24, 0.0, y_top, top - 0.45, KRT_WHITE)
+	kit_shade(0.02, fw - 0.02, top - 0.45, 0.22, KRT_WHITE)
+	# 4. Two free-standing Corinthian columns between the 3 arches.
+	for off: float in [-half_bay, half_bay]:
+		kit_column(fm + off, -0.14, y_base + 0.04, y_sp + 0.02, KRT_TRIM, 0.20, Order.CORINTHIAN)
+	# 5. Three cut semicircular arch spandrels (front face, back face, and arch-ring soffit).
+	var keep := _mode
+	_mode = M_STONE
+	var n_front := Vector3(_b.x, 0.0, _b.y)
+	var n_back := -n_front
+	for k_arch in 3:
+		var cu := fm + float(k_arch - 1) * (2.0 * half_bay)
+		_kbox(cu - 0.15, cu + 0.15, 0.03, 0.13, y_sp + r_arch - 0.04, y_top + 0.24, KRT_TRIM)
+		var pts: Array[Vector2] = []
+		for j in 5:
+			var ang := PI * float(j) / 4.0
+			pts.append(Vector2(cu + cos(ang) * r_arch, y_sp + sin(ang) * r_arch))
+		var u_r := cu + half_bay
+		var u_l := cu - half_bay
+		var tris := [
+			[Vector2(u_r, y_sp), Vector2(u_r, y_top), pts[1]],
+			[Vector2(u_r, y_sp), pts[1], pts[0]],
+			[Vector2(u_r, y_top), pts[2], pts[1]],
+			[Vector2(u_l, y_sp), pts[4], pts[3]],
+			[Vector2(u_l, y_sp), pts[3], Vector2(u_l, y_top)],
+			[Vector2(u_l, y_top), pts[3], pts[2]],
+			[Vector2(u_l, y_top), pts[2], Vector2(u_r, y_top)],
+		]
+		for t: Array in tris:
+			var q0: Vector2 = t[0]
+			var q1: Vector2 = t[1]
+			var q2: Vector2 = t[2]
+			_ktri(q0.x, q0.y, q1.x, q1.y, q2.x, q2.y, 0.0, KRT_WHITE)
+			var b0 := _w(q0.x, -0.24)
+			var b1 := _w(q1.x, -0.24)
+			var b2 := _w(q2.x, -0.24)
+			_tri(Vector3(b0.x, q0.y, b0.y), Vector3(b2.x, q2.y, b2.y), Vector3(b1.x, q1.y, b1.y),
+					n_back, KRT_WHITE.darkened(0.22), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		# Arch-ring soffit (24 cm depth connecting front and back curves).
+		for j in 4:
+			var p0: Vector2 = pts[j]
+			var p1: Vector2 = pts[j + 1]
+			var f0 := _w(p0.x, 0.0)
+			var f1 := _w(p1.x, 0.0)
+			var bk0 := _w(p0.x, -0.24)
+			var bk1 := _w(p1.x, -0.24)
+			var mid_ang := PI * (float(j) + 0.5) / 4.0
+			var n_in := Vector3(-_a.x * cos(mid_ang), -sin(mid_ang), -_a.y * cos(mid_ang)).normalized()
+			_quad(Vector3(f0.x, p0.y, f0.y), Vector3(bk0.x, p0.y, bk0.y),
+					Vector3(bk1.x, p1.y, bk1.y), Vector3(f1.x, p1.y, f1.y), n_in, KRT_TRIM.darkened(0.20))
+	_mode = keep
 
 
-## True when a face point (face nu, nv of the box hu, hv) lies in the hole's opening on that face.
-func _krt_opens(at: Vector2, nu: float, nv: float, hu: float, hv: float) -> bool:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01:
-		return false
-	var u := (at - _o).dot(_a)
-	var v := (at - _o).dot(_b)
-	if nu != 0.0:
-		var edge := h.end.x if nu > 0.0 else h.position.x
-		return absf(edge - nu * hu) < 0.05 and v > h.position.y - 0.6 and v < h.end.y + 0.6
-	var edge_v := h.end.y if nv > 0.0 else h.position.y
-	return absf(edge_v - nv * hv) < 0.05 and u > h.position.x - 0.6 and u < h.end.x + 0.6
+## Parapet crown: low wall, 4 large corner balls + 4 intermediate balls framing the central 3-bay
+## section, 4 scrolled crenellation merlons on each long side, 2 solid curved ogee end gables with
+## central balls, and 2 wrought-iron lamp brackets with warm glowing globes.
+func _krt_crown(h_o: Vector2, h_a: Vector2, h_b: Vector2, hu: float, flank_u: float,
+		v_in: float, v_out: float, top: float) -> void:
+	_o = h_o
+	_a = h_a
+	_b = h_b
+	var p_u := hu - 0.04
+	var pv_in := v_in - 0.02
+	var pv_out := v_out + 0.02
+	# Low continuous parapet wall on both long sides (runs between the corner posts cleanly).
+	for pv: float in [pv_in, pv_out]:
+		_lbox(0.0, pv, p_u - 0.25, 0.12, top, top + 0.44, KRT_WHITE, M_STONE)
+		# Corner ball posts (larger balls) and intermediate ball posts framing the central 3 bays.
+		for pu: float in [-p_u, p_u]:
+			_lbox(pu, pv, 0.24, 0.24, top, top + 0.92, KRT_TRIM, M_STONE)
+			_krt_ball(_w(pu, pv), top + 0.92, 0.28)
+		for pu: float in [-flank_u, flank_u]:
+			_lbox(pu, pv, 0.21, 0.21, top, top + 0.84, KRT_TRIM, M_STONE)
+			_krt_ball(_w(pu, pv), top + 0.84, 0.24)
+		# Four scrolled crenellation merlons between the two intermediate ball posts.
+		for mu: float in [-2.45, -0.82, 0.82, 2.45]:
+			_lbox(mu, pv, 0.40, 0.13, top + 0.44, top + 0.62, KRT_WHITE, M_STONE)
+			_lbox(mu, pv, 0.25, 0.13, top + 0.62, top + 0.94, KRT_TRIM, M_STONE)
+	# Two solid curved scrolled ogee gables on the short ends + central ball + wrought-iron lamp.
+	var vm := (pv_in + pv_out) * 0.5
+	for s: float in [-1.0, 1.0]:
+		var eu := s * p_u
+		_krt_gable(eu, pv_in + 0.26, pv_out - 0.26, top, 1.72, 0.26)
+		_lbox(eu, vm, 0.21, 0.21, top + 1.72, top + 1.92, KRT_TRIM, M_STONE)
+		_krt_ball(_w(eu, vm), top + 1.92, 0.27)
+		_krt_lamp(eu, s, pv_in + 0.35, top)
 
 
-## The hole's round arch head (dark under the vault) and a stone archivolt on every outer face
-## it opens on.
-func _krt_pass_arches(hu: float, hv: float) -> void:
-	var h := _krt_cut(hu, hv)
-	if h.size.x <= 0.01:
-		return
-	for f in 4:
-		var nu: float = [1.0, -1.0, 0.0, 0.0][f]
-		var nv: float = [0.0, 0.0, 1.0, -1.0][f]
-		var face_u := nu * hu
-		var face_v := nv * hv
-		if nu != 0.0 and absf((h.end.x if nu > 0.0 else h.position.x) - face_u) > 0.05:
-			continue
-		if nv != 0.0 and absf((h.end.y if nv > 0.0 else h.position.y) - face_v) > 0.05:
-			continue
-		var out := _a * nu + _b * nv
-		var along := Vector2(-out.y, out.x)
-		var mid := h.get_center()
-		var half := (h.size.y if nu != 0.0 else h.size.x) * 0.5
-		var face := _w(face_u if nu != 0.0 else mid.x, face_v if nv != 0.0 else mid.y)
-		# _arch_panel's top is its spring + the half width: the vault rises over the flat lintel.
-		_arch_panel(face, along, out, half + 0.25, _krt_top - 0.4, _krt_top, KRT_STONE.darkened(0.25), 0.05, M_STONE)
-		_arch_panel(face + out * 0.02, along, out, half, _krt_top - 0.4, _krt_top - 0.05, PT_DARK, 0.06, M_STONE)
+## A stone ball finial (6-sided tapered drum + 6-sided dome cap: 18 tris, reads round from all angles).
+func _krt_ball(p: Vector2, y: float, r: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_frustum(_circle(p, r * 0.55, 6), y, _circle(p, r, 6), y + r * 0.88, KRT_WHITE)
+	_pyramid(_circle(p, r, 6), y + r * 0.88, y + r * 1.82, KRT_WHITE.lightened(0.05))
+	_mode = keep
+
+
+## A solid 3D curved scrolled ogee gable on a short end at u = u_pos, spanning v0..v1, thickness
+## `thick` along u, rising from `y_base` to `y_base + peak_h`.
+func _krt_gable(u_pos: float, v0: float, v1: float, y_base: float, peak_h: float, thick: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var ht := thick * 0.5
+	var vm := (v0 + v1) * 0.5
+	var vh := (v1 - v0) * 0.5
+	var ts := [-1.0, -0.76, -0.44, -0.15, 0.15, 0.44, 0.76, 1.0]
+	var hs := [0.24, 0.34, 0.72, 0.99, 0.99, 0.72, 0.34, 0.24]
+	var n_pos := Vector3(_a.x, 0.0, _a.y)
+	var n_neg := -n_pos
+	for i in ts.size() - 1:
+		var va := vm + float(ts[i]) * vh
+		var vb := vm + float(ts[i + 1]) * vh
+		var ya := y_base + float(hs[i]) * peak_h
+		var yb := y_base + float(hs[i + 1]) * peak_h
+		var fp0 := _w(u_pos + ht, va)
+		var fp1 := _w(u_pos + ht, vb)
+		var bp0 := _w(u_pos - ht, va)
+		var bp1 := _w(u_pos - ht, vb)
+		_quad(Vector3(fp0.x, y_base, fp0.y), Vector3(fp1.x, y_base, fp1.y),
+				Vector3(fp1.x, yb, fp1.y), Vector3(fp0.x, ya, fp0.y), n_pos, KRT_WHITE)
+		_quad(Vector3(bp1.x, y_base, bp1.y), Vector3(bp0.x, y_base, bp0.y),
+				Vector3(bp0.x, ya, bp0.y), Vector3(bp1.x, yb, bp1.y), n_neg, KRT_WHITE)
+		# Curved top coping strip.
+		var dv := vb - va
+		var dy := yb - ya
+		var nt := Vector3(-_b.x * dy, dv, -_b.y * dy).normalized()
+		if nt.y < 0.0:
+			nt = -nt
+		_quad(Vector3(bp0.x, ya, bp0.y), Vector3(fp0.x, ya, fp0.y),
+				Vector3(fp1.x, yb, fp1.y), Vector3(bp1.x, yb, bp1.y), nt, KRT_TRIM)
+	_mode = keep
+
+
+## An ornate dark wrought-iron gooseneck lamp bracket mounted on the deck-side slope of an end
+## gable, curving up and out with a pendant hood and warm glowing globe (M_LAMP).
+func _krt_lamp(u_pos: float, s: float, v_pos: float, top: float) -> void:
+	var p_wall := _w(u_pos + s * 0.15, v_pos)
+	var p_arch := _w(u_pos + s * 0.50, v_pos - 0.08)
+	var p_tip := _w(u_pos + s * 0.72, v_pos - 0.14)
+	_beam(Vector3(p_wall.x, top + 0.55, p_wall.y), Vector3(p_wall.x, top + 1.55, p_wall.y), 0.07, PAL_IRON, false)
+	_beam(Vector3(p_wall.x, top + 1.48, p_wall.y), Vector3(p_arch.x, top + 1.88, p_arch.y), 0.055, PAL_IRON, false)
+	_beam(Vector3(p_arch.x, top + 1.88, p_arch.y), Vector3(p_tip.x, top + 1.52, p_tip.y), 0.055, PAL_IRON, false)
+	var keep_nr := _no_roof
+	_no_roof = true
+	_prism(_circle(p_tip, 0.20, 5), top + 1.38, top + 1.52, PAL_IRON, PAL_IRON, M_STONE, M_STONE)
+	_prism(_circle(p_tip, 0.13, 5), top + 1.15, top + 1.38, KRT_LAMP, KRT_LAMP, M_LAMP, M_LAMP)
+	_no_roof = keep_nr
+
+
+## The café terrace in front of the SW house's south arch (F's Street View, 2026-08): a paved
+## square with two white umbrellas over tables, a low wooden fence round it and bushes along it.
+func _krt_terrace(face: Vector2, along: Vector2, out: Vector2) -> void:
+	var keep := [_o, _a, _b, _mode]
+	var y := _g
+	var white := Color("#f3f0e8")
+	_o = Vector2.ZERO
+	_a = Vector2(1.0, 0.0)
+	_b = Vector2(0.0, 1.0)
+	var c := face + out * 2.6
+	_prism(kit_ccw(PackedVector2Array([c - along * 3.0 - out * 2.4, c + along * 3.0 - out * 2.4,
+			c + along * 3.0 + out * 1.9, c - along * 3.0 + out * 1.9])), y - 0.3, y + 0.04,
+			Color("#b7b2a6"), Color("#b7b2a6"), M_STONE, M_STONE)
+	for k: float in [-1.0, 1.0]:
+		var p := c + along * (k * 1.5)
+		_umbrella(p, atan2(along.x, along.y), y + 0.04, white)
+		_o = Vector2.ZERO
+		_a = Vector2(1.0, 0.0)
+		_b = Vector2(0.0, 1.0)
+	var fence := Color("#5c4a38")
+	_o = c
+	_a = along
+	_b = out
+	_lbox(0.0, 1.9, 3.0, 0.05, y, y + 0.82, fence, M_STONE)
+	for s: float in [-1.0, 1.0]:
+		_lbox(s * 3.0, 0.15, 0.05, 1.75, y, y + 0.82, fence, M_STONE)
+	var green := Color("#3f6b33")
+	for k in 6:
+		var t := float(k) / 5.0
+		var p := c + out * 2.45 + along * lerpf(-3.2, 3.2, t)
+		var r := 0.55 + 0.22 * float(k % 3)
+		_prism(_circle(p, r, 5), y, y + 0.7 + 0.28 * float((k + 1) % 2), green.lightened(0.06 * float(k % 2)),
+				green.lightened(0.15), M_STONE, M_STONE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_mode = keep[3]
+
+
+## The black ball-top bollards along the pavement by the south-west house's foot (Street View
+## 2026-08), kerb to kerb beside Al. 3 Maja's lower carriageway.
+const KRT_BOLLARDS := [Vector2(472.2, 28.6), Vector2(478.5, 47.7)]
+
+
+func _krt_bollards() -> void:
+	var keep := [_o, _a, _b]
+	_o = Vector2.ZERO
+	_a = Vector2(1.0, 0.0)
+	_b = Vector2(0.0, 1.0)
+	var a: Vector2 = KRT_BOLLARDS[0]
+	var b: Vector2 = KRT_BOLLARDS[1]
+	var n := ceili(a.distance_to(b) / 1.7)
+	var none := Color(0, 0, 0, 0)
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var y: float = map.terrain_height(p.x, p.y)
+		_prism(_circle(p, 0.1, 5), y, y + 0.95, Color("#1d1d20"), none, M_STONE)
+		_prism(_circle(p, 0.08, 5), y + 0.95, y + 1.08, Color("#e9e2c8"), Color("#f4efdc"), M_STONE, M_STONE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
 
 
 ## The walk's height by a tower or pavilion: the highest ground or deck a few metres from it
@@ -940,7 +1252,7 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 	var top := d + PWT_RISE
 	var cor := top - 3.6      # the cornice's underside
-	_krt_box(r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE)
+	_lbox(0.0, 0.0, r + 0.25, r + 0.25, g - 0.5, d + 0.5, PT_BASE, M_STONE)
 	_lbox(0.0, 0.0, r, r, d + 0.5, cor, PT_CREAM, M_STONE)
 	for cu: float in [-1.0, 1.0]:
 		for cv: float in [-1.0, 1.0]:
@@ -985,10 +1297,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 		signs.append(["WIEŻYCZKA", Vector3(at.x, d + 4.2, at.y), Vector3(-_b.x, 0.0, -_b.y), 0.22, PWT_NEON])
 	# The walk side's collider stops at the shaft (the base's plinth is 0.25 m proud): a bus in the
 	# Aleje's kerb lane brushes the plinth's line by the north tower (check_drive).
-	if _krt_on:
-		_krt_collide(r + 0.3, r + 0.3, g - 1.0, d + 6.0)
-	else:
-		_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
+	_collide_span(_rect(0.0, 0.15, r + 0.3, r + 0.15), g - 1.0, d + 6.0)
 
 
 ## The south arcade pavilion (+u along the walk, +v away from it): a stone base down to the
@@ -996,7 +1305,7 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 ## arches behind, an impost band, a cornice and the crenellation on top.
 func _pwt_arcade(hu: float, hv: float, g: float, d: float) -> void:
 	var h := d + PWT_ARCADE_H
-	_krt_box(hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE)
+	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g - 0.5, d + 0.4, PT_BASE, M_STONE)
 	_lbox(0.0, 0.0, hu, hv, d + 0.4, h, PT_CREAM, M_STONE, PT_ROOF)
 	_lbox(0.0, 0.0, hu + 0.18, hv + 0.18, h - 0.55, h - 0.15, PT_SHADE, M_STONE)
 	_attic(_rect(0.0, 0.0, hu + 0.1, hv + 0.1), h, 1.2, PT_CREAM)
@@ -1075,6 +1384,11 @@ func _pwt_kiosk() -> void:
 const BARGE_NAMES := {"Wieczór nad Wisłą": "barka_wieczor", "Marina Warszawa": "barka_marina", "Kaskada": "barka_kaskada",
 		"River Cafe": "barka_rzeczna"}
 const BARGE_WHITE_AT := Vector2(-465.0, -1848.0)
+## Barges OSM still maps that are gone (site key): the outline keeps its site, so no building stands in the
+## river, but nothing is built and it has no card. `barka_marina` (OSM "Marina Warszawa", 40 x 11 m off the
+## Patton quay steps): not in F's 2026 aerial nor in the 3D Tiles (refs/bella, refs/pawilon_scene; F
+## 2026-12-11). Take its key out to bring the barge back.
+const BARGE_GONE := ["barka_marina"]
 ## The floating sauna in the houseboat harbour (OSM a 3.6 m pavilion, mapped as a building on the
 ## water): it gets a houseboat's hull and cabin (build 20 hunt C21).
 const SAUNA_NAME := "Sauna Wisła"
@@ -1163,6 +1477,8 @@ func _find_barges() -> void:
 		var q: PackedVector2Array = named[key]
 		_add_site(key, [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))])
 		if not sites.is_empty() and sites[-1]["key"] == key:
+			if key in BARGE_GONE:
+				sites[-1]["gone"] = true
 			var hulls := _barge_split(q)
 			sites[-1]["frame"] = _barge_frame(hulls[0])
 			if hulls.size() > 1:
@@ -1342,6 +1658,8 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 
 ## A bar barge: every hull of the site (two for River Cafe), the neon name on the first.
 func _build_barge(site: Dictionary) -> void:
+	if site.get("gone", false):
+		return  # BARGE_GONE: the outline is held, nothing built
 	var first := true
 	for f: Array in site.get("frames", [site["frame"]]):
 		_barge_one(site, f, first)
@@ -2914,8 +3232,14 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 	for q in _schodki_meet(_schodki_strip(f, length, length + 40.0), ring):
 		var c := _centre(q)
 		var g := minf(_ground_under(q), map.terrain_height(c.x, c.y))
+		# Down to the drawn ground under its edges too: a river floor beside it (`quay_water_*`, under the
+		# Patton steps' bottom tread) reaches under its edge by a sub-cell, and its face goes down into the water.
+		for p: Vector2 in q:
+			g = minf(g, map.sunk_floor(p.x, p.y, true))
 		_schodki_slab(q, minf(hb - 0.3, g - 0.05), hb, SCHODKI_QUAY.darkened(0.12), SCHODKI_QUAY)
-	_schodki_top(ring, f, ha)
+	# A band whose top is another band's walkway (the Patton quay steps' lower rows) has no coping or lamps.
+	if bool(sk.get("coping", true)):
+		_schodki_top(ring, f, ha)
 	var count := 0
 	for k in n:
 		var s0 := -1.5 if k == 0 else tread * k
@@ -3642,6 +3966,8 @@ func _bbc_shore(at: Vector2) -> Array:
 
 func _find_bbc_barges() -> void:
 	for key: String in BBC_BARGES:
+		if key in BBC_GONE:
+			continue
 		var sty: Dictionary = BBC_BARGES[key]
 		var shore := _bbc_shore(sty["at"])
 		if shore.is_empty():
@@ -3966,9 +4292,11 @@ func _find_bella_italia() -> void:
 	var hu: float = f[3]
 	var hv: float = f[4]
 	var zone: Array = [_largest(Geometry2D.offset_polygon(q, 0.6, Geometry2D.JOIN_MITER))]
-	# The sand deck and the street face's stair and bins.
-	zone.append(PackedVector2Array([o + a * (BELLA_DECK_U.x - 0.5) + b * (hv + 0.3), o + a * (BELLA_DECK_U.y + 0.5) + b * (hv + 0.3),
-			o + a * (BELLA_DECK_U.y + 0.5) + b * (BELLA_DECK_V.y + 0.5), o + a * (BELLA_DECK_U.x - 0.5) + b * (BELLA_DECK_V.y + 0.5)]))
+	# The quay (SUNKEN `bella_quay_top`: the sand deck and the planter strip, its wall into the river).
+	var top := _bella_quay_ring()
+	if top.size() >= 3:
+		zone.append(_largest(Geometry2D.offset_polygon(top, 0.6, Geometry2D.JOIN_MITER)))
+	# The street face's stair and bins.
 	zone.append(PackedVector2Array([o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 2.2), o + a * (hu + 0.3) + b * (-hv - 2.2),
 			o + a * (hu + 0.3) + b * (-hv - 0.2), o + a * (-hu + BELLA_PERGOLA_D) + b * (-hv - 0.2)]))
 	_add_site("bella_italia", zone)
@@ -4094,24 +4422,20 @@ func _build_bella_italia(site: Dictionary) -> void:
 	# The terrace on the paving before the glass: café sets on their own ground.
 	for st: Vector2 in bella_terrace(hu):
 		_bbc_cafe_set(st.x, st.y, _bella_ground(st.x, st.y))
-	# The sand deck: a slab from under the lowest ground to just over the highest, a timber kerb round it.
-	var lo := INF
-	var hi := -INF
-	for c: Vector2 in [Vector2(BELLA_DECK_U.x, BELLA_DECK_V.x), Vector2(BELLA_DECK_U.y, BELLA_DECK_V.x),
-			Vector2(BELLA_DECK_U.y, BELLA_DECK_V.y), Vector2(BELLA_DECK_U.x, BELLA_DECK_V.y)]:
-		var h := _bella_ground(c.x, c.y)
-		lo = minf(lo, h)
-		hi = maxf(hi, h)
-	var sand := hi + BELLA_SAND_UP
+	# The quay (F, 2026-12-11: the deck hung down into the water): one flat top at the promenade's level, its
+	# concrete wall straight down into the river, the planter strip north-west of the deck.
+	_bella_quay()
+	# The sand deck: OSM's sand area on the quay's floor (map_builder draws it); a low timber edging round it
+	# on the promenade's side and its ends (the railing and the coping close the river side).
+	var md := bella_deck_mid()
+	var sand := _bella_ground(md.x, md.y) + BELLA_SAND_UP
 	var du0 := BELLA_DECK_U.x
 	var du1 := BELLA_DECK_U.y
 	var dv0 := BELLA_DECK_V.x
 	var dv1 := BELLA_DECK_V.y
-	_lbox((du0 + du1) * 0.5, (dv0 + dv1) * 0.5, (du1 - du0) * 0.5, (dv1 - dv0) * 0.5, lo - 0.3, sand, BBC_TIMBER_DARK, M_STONE, BBC_SAND)
-	_lbox((du0 + du1) * 0.5, dv1 - 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
-	_lbox((du0 + du1) * 0.5, dv0 + 0.08, (du1 - du0) * 0.5, 0.1, sand, sand + 0.14, BBC_TIMBER_DARK)
+	_lbox((du0 + du1) * 0.5, dv0 + 0.08, (du1 - du0) * 0.5, 0.08, sand - 0.05, sand + 0.1, BBC_TIMBER_DARK)
 	for ue: float in [du0 + 0.08, du1 - 0.08]:
-		_lbox(ue, (dv0 + dv1) * 0.5, 0.1, (dv1 - dv0) * 0.5 - 0.22, sand, sand + 0.14, BBC_TIMBER_DARK)
+		_lbox(ue, (dv0 + dv1) * 0.5 - 0.3, 0.08, (dv1 - dv0) * 0.5 - 0.46, sand - 0.05, sand + 0.1, BBC_TIMBER_DARK)
 	# Eight white parasols over round tables with four dark chairs each, lounge sofas inboard facing the river.
 	for t: Vector2 in BELLA_BRELLAS:
 		_barge_umbrella(t.x, t.y, sand, 1.9, BELLA_BRELLA)
@@ -4119,6 +4443,107 @@ func _build_bella_italia(site: Dictionary) -> void:
 			_bella_chair(t.x + c.x, t.y + c.y, sand, c.z)
 	for s: Vector2 in BELLA_SOFAS:
 		_bella_sofa(s.x, s.y, sand, 1.0)
+
+
+## The quay's top, wall and coping (3D Tiles 2026-12-10, F's aerial 2026-12-11: light concrete paving, a pale
+## coping on a grey wall), the planter strip's beds and its shade sails.
+const BELLA_QUAY_PAVE := Color("#b4b0a7")
+const BELLA_QUAY_WALL := Color("#a19d94")
+const BELLA_COPING := Color("#d2cfc7")
+const BELLA_COPING_W := 0.4      ## the coping's width inboard of the wall line
+const BELLA_COPING_UP := 0.06    ## its top over the paving
+## The planter strip north-west of the deck (F's aerial 2026-12-11; OSM maps its sand patches, `sand`
+## 263-266, and the playground, `surfaces` 613): concrete beds with clipped hedges in a row along the
+## promenade and in the gaps between the sand patches, (u, v) of the pavilion's frame; 5 x 2.4 m each.
+const BELLA_BEDS := [Vector2(34.0, 13.9), Vector2(41.0, 13.9), Vector2(48.0, 13.9), Vector2(55.0, 13.9),
+		Vector2(62.0, 13.9), Vector2(69.0, 13.9), Vector2(76.0, 13.9), Vector2(83.0, 13.9), Vector2(90.0, 13.9),
+		Vector2(97.0, 13.9), Vector2(35.0, 21.2), Vector2(41.5, 21.2), Vector2(59.0, 21.2), Vector2(65.5, 21.2)]
+const BELLA_BED_HALF := Vector2(2.5, 1.2)
+const BELLA_BED := Color("#8f8b83")
+const BELLA_HEDGE := Color("#4f6b35")
+## Two white shade sails over the strip: three corners (u, v) with each post's height.
+const BELLA_SAILS := [[Vector3(41.0, 16.2, 3.3), Vector3(47.0, 19.5, 2.7), Vector3(46.0, 15.8, 3.0)],
+		[Vector3(60.5, 16.3, 3.2), Vector3(67.5, 19.6, 2.6), Vector3(66.0, 15.9, 3.1)]]
+
+
+## The quay's top ring (SUNKEN `bella_quay_top`, as the map built it), or empty.
+func _bella_quay_ring() -> PackedVector2Array:
+	for sk: Dictionary in map._sunk:
+		if str(sk["key"]) == "bella_quay_top":
+			return sk["ring"]
+	return PackedVector2Array()
+
+
+## The quay's top as a slab (frame set by `_build_bella_italia`): its paving just under the floor's level
+## (the ground layers lie on it), the wall along the river straight down under the water (SUNKEN
+## `quay_water_*`, the river's floor at its foot) with a pale coping, the ends and the promenade's edge down
+## to the ground beyond; then the planter strip. Off the roof and tap grids: it is ground, not the restaurant.
+func _bella_quay() -> void:
+	var ring := _bella_quay_ring()
+	if ring.size() < 3:
+		return
+	var md := bella_deck_mid()
+	var top := _bella_ground(md.x, md.y) - 0.02
+	var keep_roof := _no_roof
+	var keep_id := _id
+	_no_roof = true
+	_id = 0
+	_mode = M_STONE
+	_cap(ring, top, BELLA_QUAY_PAVE)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) < 0.05:
+			continue
+		var o := _out(ring, a, b)
+		var la := _bella_local(a)
+		var lb := _bella_local(b)
+		var y0 := minf(_bella_beyond(a, o), _bella_beyond(b, o)) - 0.15
+		var river := la.y > 20.0 and lb.y > 20.0
+		if river:
+			# The wall into the river, and the coping on its top, BELLA_COPING_W inboard.
+			var cy := top + BELLA_COPING_UP
+			_wall(a, b, y0, cy, o, BELLA_QUAY_WALL)
+			var ai := a - o * BELLA_COPING_W
+			var bi := b - o * BELLA_COPING_W
+			_quad(Vector3(a.x, cy, a.y), Vector3(b.x, cy, b.y), Vector3(bi.x, cy, bi.y), Vector3(ai.x, cy, ai.y), Vector3.UP, BELLA_COPING)
+			_quad(Vector3(ai.x, top, ai.y), Vector3(bi.x, top, bi.y), Vector3(bi.x, cy, bi.y), Vector3(ai.x, cy, ai.y),
+					Vector3(-o.x, 0.0, -o.y), BELLA_COPING.darkened(0.08))
+		else:
+			_wall(a, b, y0, top, o, BELLA_QUAY_WALL)
+	_bella_planters(top + 0.02)
+	_no_roof = keep_roof
+	_id = keep_id
+
+
+## A world point in the pavilion's frame (u, v).
+func _bella_local(p: Vector2) -> Vector2:
+	return Vector2((p - _o).dot(_a), (p - _o).dot(_b))
+
+
+## The ground just beyond a quay edge at p (outwards o): the river's floor (`quay_water_*`), the promenade, the steps.
+func _bella_beyond(p: Vector2, o: Vector2) -> float:
+	var q := p + o * 0.6
+	return minf(map.terrain_height(q.x, q.y), map.sunk_floor(q.x, q.y))
+
+
+## The planter strip on the quay's floor `y`: the hedge beds and the shade sails.
+func _bella_planters(y: float) -> void:
+	_mode = M_STONE
+	for c: Vector2 in BELLA_BEDS:
+		_lbox(c.x, c.y, BELLA_BED_HALF.x, BELLA_BED_HALF.y, y - 0.05, y + 0.45, BELLA_BED, M_STONE, BELLA_BED.lightened(0.1))
+		_lbox(c.x, c.y, BELLA_BED_HALF.x - 0.2, BELLA_BED_HALF.y - 0.2, y + 0.45, y + 1.05, BELLA_HEDGE, M_STONE, BELLA_HEDGE.lightened(0.08))
+	for sail: Array in BELLA_SAILS:
+		var tops: Array[Vector3] = []
+		for c: Vector3 in sail:
+			_lbox(c.x, c.y, 0.06, 0.06, y - 0.05, y + c.z, PW_POLE)
+			var p := _w(c.x, c.y)
+			tops.append(Vector3(p.x, y + c.z - 0.1, p.y))
+		var n := (tops[1] - tops[0]).cross(tops[2] - tops[0]).normalized()
+		if n.y < 0.0:
+			n = -n
+		_tri(tops[0], tops[1], tops[2], n, PW_SAIL, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_tri(tops[0], tops[2], tops[1], -n, PW_SAIL.darkened(0.12), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 
 
 const PLYTA_HUT := Color("#5a4333")
@@ -4219,8 +4644,10 @@ const PW_U := Vector2(0.741, 0.671)
 const PW_V := Vector2(0.671, -0.741)
 ## The plaza's north-west end along u (the seat flight's end): the kiosk row stops before it.
 const PW_NW_END := -31.5
-## The site's box corners (tiny squares, as `_find_schodki_wisla`: nothing mapped is replaced).
-const PW_BOX := [Vector2(223.0, -1034.0), Vector2(319.0, -956.0)]
+## The site's box corners (tiny squares, as `_find_schodki_wisla`: nothing mapped is replaced). The first
+## two are the Patton quay steps' north-west corners (on the promenade and the quay, clear of the Bella deck's
+## zone), so every sector the band reaches builds the site.
+const PW_BOX := [Vector2(206.8, -1071.6), Vector2(216.0, -1082.8), Vector2(223.0, -1034.0), Vector2(319.0, -956.0)]
 ## The upper terrace's paving, in the frame (u, v): from the flights' tops back to the planter garden,
 ## the pavilion's south-east end and the lawn.
 const PW_UPPER := [Vector2(-31.5, -10.6), Vector2(-6.5, -10.6), Vector2(10.5, -18.1), Vector2(14.0, -18.1),
@@ -4292,6 +4719,13 @@ func _build_punkt_widokowy(_site: Dictionary) -> void:
 	for key: String in own:
 		if str((own[key] as Dictionary).get("style", "")) == "seats":
 			_schodki_band(own[key], cuts)
+	var quay_rings: Array[PackedVector2Array] = []
+	for key: String in PW_QUAY_KEYS:
+		if own.has(key):
+			quay_rings.append((own[key] as Dictionary)["ring"])
+	for key: String in PW_QUAY_KEYS:
+		if own.has(key):
+			_pw_cheeks(own[key], quay_rings)
 	if own.has("pw_box"):
 		_pw_landing(own["pw_box"])
 	if own.has("pw_box_nw"):
@@ -4430,6 +4864,125 @@ func _pw_stair(sk: Dictionary) -> void:
 		var top := lerpf(ha, hb, float(k) / n)
 		for piece in _schodki_meet(_schodki_strip(f, s0, s1), ring):
 			_schodki_slab(piece, hb - 0.1, top, SCHODKI_RISER, SCHODKI_SEAT)
+
+
+## The Patton quay steps' bands (SUNKEN `pw_quay_steps`, its walkway, `pw_quay_low` and the quay; 2026-12-11).
+const PW_QUAY_KEYS := ["pw_quay_steps", "pw_quay_low"]
+## Their end walls' cap, out from the ring: past the drawn ground's cut margin (one sub-cell's diagonal, 1.42 m).
+const PW_CHEEK_OUT := 1.5
+
+
+## A quay band's end walls: along each ring edge that runs down the band (its ends: the plaza's north-west
+## corner, the ground before the Bella deck), a concrete cheek from under the floor up to the ground beyond it
+## (the plaza's paving, the grid's slope) or a kerb over the rows' tops, capped PW_CHEEK_OUT m outwards: the
+## drawn ground takes the band's floor over that margin (`_drawn_corner`), which left a pit by the plaza's
+## paving and the deck. The inner face stands 0.05 m inside the ring, clear of the paving's own edge face.
+## `bands`: every quay band's ring; where one's wall runs on into the next's, no end face stands between them.
+func _pw_cheeks(sk: Dictionary, bands: Array[PackedVector2Array]) -> void:
+	var ring: PackedVector2Array = sk["ring"]
+	var d := ((sk["b"] as Vector2) - (sk["a"] as Vector2)).normalized()
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if absf((b - a).normalized().dot(d)) < 0.7:
+			continue
+		var o := _out(ring, a, b)
+		var along := (b - a).normalized()
+		# The part of the edge beside the river (the bottom tread's north-west end past the Bella deck's
+		# corner, SUNKEN `quay_water_*`): no kerb or cap over the water, the tread's own slab closes that end
+		# down into it; the wall stops where the water starts, with no end face there (the deck's wall stands on it).
+		var wet_a := _pw_wet(a, o)
+		var wet_b := _pw_wet(b, o)
+		if wet_a and wet_b:
+			continue
+		if wet_a or wet_b:
+			var lo := 0.0
+			var hi := 1.0
+			for _i in 20:
+				var mid := (lo + hi) * 0.5
+				if _pw_wet(a.lerp(b, mid), o) == wet_a:
+					lo = mid
+				else:
+					hi = mid
+			var cut := a.lerp(b, (lo + hi) * 0.5)
+			if wet_a:
+				a = cut
+			else:
+				b = cut
+		var n := maxi(1, ceili(a.distance_to(b)))
+		for k in n:
+			var p0 := a.lerp(b, float(k) / n) - o * 0.05
+			var p1 := a.lerp(b, float(k + 1) / n) - o * 0.05
+			var q0 := p0 + o * (PW_CHEEK_OUT + 0.05)
+			var q1 := p1 + o * (PW_CHEEK_OUT + 0.05)
+			var t0 := _pw_cheek_top(sk, p0, o)
+			var t1 := _pw_cheek_top(sk, p1, o)
+			var y0 := minf(map.terrain_height(p0.x - o.x * 0.3, p0.y - o.y * 0.3), map.terrain_height(p1.x - o.x * 0.3, p1.y - o.y * 0.3)) - 0.15
+			var g0: float = map.terrain_height(q0.x, q0.y) - 0.1
+			var g1: float = map.terrain_height(q1.x, q1.y) - 0.1
+			# A cap corner on the deck's wall line, at the river's edge: its face stops at the cap (the deck's wall
+			# goes on down into the water there).
+			if map.in_quay_water(q0.x, q0.y):
+				g0 = t0
+			if map.in_quay_water(q1.x, q1.y):
+				g1 = t1
+			_quad(Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(p1.x, t1, p1.y),
+					Vector3(-o.x, 0.0, -o.y), PW_CONCRETE.darkened(0.06))
+			# Keep level kerbs open. At a drop the inner face must stop a car on the upper quay too.
+			var mid := (p0 + p1) * 0.5
+			var outside := mid + o * 0.45
+			var inside := mid - o * 0.3
+			if map.terrain_height(outside.x, outside.y) - map.terrain_height(inside.x, inside.y) >= 0.35:
+				map._solid(&"landmark", [Vector3(p1.x, y0, p1.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0 + 1.2, p0.y),
+						Vector3(p1.x, y0, p1.y), Vector3(p0.x, t0 + 1.2, p0.y), Vector3(p1.x, t1 + 1.2, p1.y)], _r2)
+			_quad(Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
+					Vector3.UP, SCHODKI_COPING)
+			_quad(Vector3(q0.x, minf(g0, t0 - 0.05), q0.y), Vector3(q1.x, minf(g1, t1 - 0.05), q1.y), Vector3(q1.x, t1, q1.y),
+					Vector3(q0.x, t0, q0.y), Vector3(o.x, 0.0, o.y), PW_CONCRETE.darkened(0.06))
+			# The wall's two ends: the promenade's (top) and the quay's (the river sees it).
+			if k == 0 and not wet_a and not _pw_in_other(a - along * 0.2, ring, bands):
+				_quad(Vector3(q0.x, y0, q0.y), Vector3(p0.x, y0, p0.y), Vector3(p0.x, t0, p0.y), Vector3(q0.x, t0, q0.y),
+						Vector3(-along.x, 0.0, -along.y), PW_CONCRETE.darkened(0.1))
+			if k == n - 1 and not wet_b and not _pw_in_other(b + along * 0.2, ring, bands):
+				_quad(Vector3(p1.x, y0, p1.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, t1, q1.y), Vector3(p1.x, t1, p1.y),
+						Vector3(along.x, 0.0, along.y), PW_CONCRETE.darkened(0.1))
+
+
+## Whether a quay band's end edge at plan point p (outwards o) has the river beside it (SUNKEN `quay_water_*`
+## where its cheek's top is read, `_pw_cheek_top`).
+func _pw_wet(p: Vector2, o: Vector2) -> bool:
+	var q := p + o * 0.45
+	return map.in_quay_water(q.x, q.y)
+
+
+## Whether plan point p lies in one of `bands` other than `own` (grown 0.1 m: a shared edge counts).
+static func _pw_in_other(p: Vector2, own: PackedVector2Array, bands: Array[PackedVector2Array]) -> bool:
+	for r: PackedVector2Array in bands:
+		if r == own:
+			continue
+		var g := Geometry2D.offset_polygon(r, 0.1, Geometry2D.JOIN_MITER)
+		if not g.is_empty() and Geometry2D.is_point_in_polygon(p, g[0]):
+			return true
+	return false
+
+
+## The cheek's top at plan point p of a quay band's end edge (outwards o): the ground 0.4 m beyond it (over a
+## sunken floor's paving there: the plaza's) or 0.12 m over the band's row top at p, whichever is higher.
+func _pw_cheek_top(sk: Dictionary, p: Vector2, o: Vector2) -> float:
+	var q := p + o * 0.45
+	var g: float = map.terrain_height(q.x, q.y)
+	if map.sunk_floor(q.x, q.y) < INF:
+		g += PW_PAVE_LIFT
+	var a: Vector2 = sk["a"]
+	var ab: Vector2 = (sk["b"] as Vector2) - a
+	var reach := ab.length()
+	var s := (p - a).dot(ab / reach)
+	var n := int(sk["rows"])
+	var row := float(sk["hb"])
+	if s < reach:
+		row = lerpf(float(sk["ha"]), float(sk["hb"]), float(clampi(floori(s / (reach / n)), 0, n - 1)) / n)
+	return maxf(g, row) + 0.12
 
 
 ## The planter garden: a checker of 2.4 m cells, each a concrete block (some seat-high, some knee-high),

@@ -75,7 +75,6 @@ bulwary_basen.md
 burke.md
 bursa_6.md
 bursa_salezjanska.md
-buw.md
 carpathia.md
 cedet.md
 central_point.md

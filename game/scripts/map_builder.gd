@@ -964,6 +964,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		return root
 	var whole := data
 	data = parsed
+	trim_powisle_platforms(data.get("platforms", []))
 	_out = root
 	_in_sector = true
 	_sector = key
@@ -1262,6 +1263,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	trim_powisle_platforms(data.get("platforms", []))
 	var b: Array = data["bounds"]
 	bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
 	outside.clear()
@@ -1748,10 +1750,11 @@ func _set_hit_at(x: float, z: float) -> bool:
 ## parent: the first-10 replay's `car: state not a number` (check_height_threads.gd).
 func _fill_base(x: float, z: float, hit: bool) -> float:
 	var h := _grid_height(x, z)
-	# A sunken place's floor (SUNKEN) wins over the grid and the approaches.
+	# A sunken place's floor (SUNKEN) wins over the grid and the approaches; a raised one (`raise`: a
+	# quay's flat top the grid blurs into a slope) also where it is higher.
 	if _sunk_box.has_point(Vector2(x, z)):
 		var f := sunk_floor(x, z)
-		if f < h:
+		if f < h or (f < INF and sunk_raised(x, z)):
 			return 0.0 if hit else f
 	if _fill_cells.is_empty():
 		return 0.0 if hit else h
@@ -2982,6 +2985,19 @@ const SUNKEN := [
 		"a": Vector2(432.3, -625.8), "b": Vector2(436.6, -620.7),
 		"ring": [Vector2(433.8, -627.2), Vector2(440.2, -619.3), Vector2(437.3, -617.0), Vector2(430.7, -624.7)],
 		"walk": [Vector2(432.3, -625.8), Vector2(436.6, -620.7), Vector2(439.6, -616.9)]},
+	# The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10: "the car
+	# park hole"): the two flights under the curved canopy (steps 114 and 157, 25 and 24 risers)
+	# fall from the pavement in the canopy's waist out to its two round ends, where the passages run
+	# on under the street. Before this they lay drawn on the flat pavement and the canopy was a
+	# thick dark block; the site `mw_varso` draws the walls, treads and the thin canopy on columns.
+	{"key": "mw_varso_e", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1556.8, 681.3), "b": Vector2(-1548.6, 678.4),
+		"ring": [Vector2(-1556.3, 683.5), Vector2(-1546.5, 680.0), Vector2(-1548.0, 675.9), Vector2(-1557.8, 679.3)],
+		"walk": [Vector2(-1556.8, 681.3), Vector2(-1548.6, 678.4), Vector2(-1546.1, 677.5)]},
+	{"key": "mw_varso_w", "site": "mw_varso", "style": "parapet", "sub": 20, "hb": NAN, "drop": 4.0,
+		"a": Vector2(-1566.1, 684.6), "b": Vector2(-1574.4, 687.5),
+		"ring": [Vector2(-1566.5, 682.4), Vector2(-1576.4, 685.9), Vector2(-1575.0, 690.0), Vector2(-1565.1, 686.6)],
+		"walk": [Vector2(-1566.1, 684.6), Vector2(-1574.4, 687.5), Vector2(-1576.9, 688.4)]},
 	# Punkt widokowy, the stepped viewing plaza south-east of the Pawilon Tańca (2026-12-11, spec
 	# docs/landmarks/specs/punkt_widokowy.md; Google 3D Tiles refs/pawilon_scene, Mapillary and Panoramax
 	# refs/punkt_widokowy): the upper striped terrace at the park's level (the 10 m grid's -13.8..-14.4)
@@ -3019,6 +3035,84 @@ const SUNKEN := [
 		"a": Vector2(270.0, -1000.0), "b": Vector2(270.0, -1000.0),
 		"ring": [Vector2(242.4, -1016.4), Vector2(260.9, -999.6), Vector2(262.5, -1001.4), Vector2(263.8, -999.9),
 			Vector2(273.5, -988.2), Vector2(302.8, -961.7), Vector2(316.4, -976.8), Vector2(256.1, -1031.5)]},
+	# The Patton quay steps (Bulwar gen. George'a Smitha Pattona; F, 2026-12-11, his Google oblique
+	# refs/pawilon_scene/stairs and the 3D Tiles top view): long concrete seat rows from the kiosk
+	# promenade down to the water, from the plaza's north-west end (u -31.5 of its frame) to the Bella
+	# Wiślana deck's south-east end (u -97.1; the rings stop at u -95.5, the end wall's cap fills the rest), 64 m. The top view shows six rows, a ~2 m walkway (OSM's
+	# footway 6098 and the waterfront railing on its edge), three rows and a narrow quay; the grid drew
+	# it as one 4.7 m slope (-17.1 to -21.8). In the frame: the top edge v 11.6, six 1.1 m treads to
+	# the walkway (v 18.2..19.5, -20.3), three 1.25 m treads to the quay (v 23.25, -21.9, the schodki's
+	# quay over the river's -23.1) and the quay to 0.4 m inside OSM's shore line (as `schodki_wisla`; the
+	# bottom tread, standing in the water since 2026-12-11: tools/quay_water.py, `quay_water_*` below):
+	# nine 0.53 m risers. The lower band has no coping or lamps of its own (`coping`). The rings' ends are
+	# given to 1 cm so the two bands' end walls run on in one line (landmarks/river.gd `_pw_cheeks`). Walking stairs:
+	# shared.gd SCHODKI_FLIGHTS (the south-east one along the plaza's wall, OSM's 677 by the barge).
+	{"key": "pw_quay_steps", "site": "punkt_widokowy", "style": "seats", "sub": 10, "hb": -20.3, "rows": 6,
+		"a": Vector2(230.4, -1051.5), "b": Vector2(234.8, -1056.4),
+		"ring": [Vector2(207.02, -1072.68), Vector2(254.44, -1029.73), Vector2(259.74, -1035.59), Vector2(212.32, -1078.53)]},
+	{"key": "pw_quay_low", "site": "punkt_widokowy", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 3,
+		"coping": false, "a": Vector2(235.7, -1057.4), "b": Vector2(238.2, -1060.2),
+		"ring": [Vector2(212.32, -1078.53), Vector2(259.74, -1035.59), Vector2(264.58, -1040.93), Vector2(216.65, -1083.31)]},
+	# The Bella Wiślana quay, north-west of the Patton steps (F, 2026-12-11: "this platform with umbrellas, it
+	# hangs straight down into the water... ours is made wrong"; his Google aerial and the 3D Tiles
+	# refs/bella_italia, refs/pawilon_scene): one flat quay top at the promenade's level from the steps' end wall
+	# (`pw_quay_*`'s north-west edge) 180 m to the stair OSM maps at its far end (steps 690): the restaurant's
+	# sand deck, then the planter strip, ending at the river in a vertical concrete wall that OSM's waterfront
+	# railing (lines 1494) runs along. The 10 m grid drew its last 5 m as a slope from -17.1 into the water (the
+	# deck's slab hung over it, the sand area lay on it). `raise`: this floor wins over the grid where it is
+	# higher too (the slope under it is lifted, so people, props and the car stand level on it; the drawn
+	# ground stays the grid's, hidden under the site's slab, so no sub-cells). Its wall line is the railing
+	# 0.25 m riverwards; its inner edge v 11.5 of the pavilion's frame, where the promenade's grid is -17.02..-17.14.
+	# The wall drops straight into the river (`quay_water_*` below): there is no lower quay or walk under it.
+	{"key": "bella_quay_top", "site": "bella_italia", "style": "floor", "raise": true, "sub": 10, "hb": -17.05,
+		"a": Vector2(180.0, -1110.0), "b": Vector2(180.0, -1110.0),
+		"ring": [Vector2(206.28, -1071.86), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
+			Vector2(165.23, -1124.74), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
+			Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
+			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50),
+			Vector2(69.65, -1189.31)]},
+	# The river at the foot of that wall and of the Patton steps' bottom tread (F, 2026-12-11, his Google aerial
+	# refs/bella_quay/f_aerial_quay.png and the 3D Tiles renders refs/bella_quay/3dtiles: one vertical concrete wall
+	# from the deck into the water, no lower walk, only the steps go down to it). tools/quay_water.py brings OSM's
+	# riverbank (3.1 m off the wall, 0.4 m off the tread) to the wall's foot; under it the 10 m grid still sloped
+	# from the deck's -17 to the river over 8-25 m (the nodes just past the wall -18.7..-22.1), so the water laid
+	# on it climbed the bank in a wavy line. These floors lie at the river's level (the median of the grid's river
+	# nodes here, -23.13) from the wall's foot out to where the grid is at it (13 m off the deck, 15-20 m off the
+	# steps): the drawn ground and the water on it lie flat and meet the wall and the tread in a straight line,
+	# their grown outline (sub 5: 2.8 m) under the deck's and the tread's slabs, whose walls reach down to it.
+	# In ~30 m pieces: the drawn ground takes a ring's sub-cells over its whole box. Guard:
+	# game/tools/check_quay_walls.gd (the drawn ground riverward of the wall at the river's level).
+	{"key": "quay_water_0", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(258.0, -1058.0), "b": Vector2(258.0, -1058.0),
+		"ring": [Vector2(264.58, -1040.93), Vector2(240.62, -1062.12), Vector2(251.88, -1074.86), Vector2(277.83, -1055.91)]},
+	{"key": "quay_water_1", "site": "punkt_widokowy", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(234.0, -1079.0), "b": Vector2(234.0, -1079.0),
+		"ring": [Vector2(240.62, -1062.12), Vector2(216.65, -1083.31), Vector2(226.59, -1094.55), Vector2(251.88, -1074.86)]},
+	{"key": "quay_water_2", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(212.0, -1092.0), "b": Vector2(212.0, -1092.0),
+		"ring": [Vector2(216.65, -1083.31), Vector2(215.11, -1081.61), Vector2(214.03, -1082.54), Vector2(195.03, -1099.24),
+			Vector2(203.45, -1109.15), Vector2(225.26, -1093.05)]},
+	{"key": "quay_water_3", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(192.0, -1111.0), "b": Vector2(192.0, -1111.0),
+		"ring": [Vector2(195.03, -1099.24), Vector2(180.13, -1111.99), Vector2(188.55, -1121.90), Vector2(203.45, -1109.15)]},
+	{"key": "quay_water_4", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(177.0, -1123.0), "b": Vector2(177.0, -1123.0),
+		"ring": [Vector2(180.13, -1111.99), Vector2(165.23, -1124.74), Vector2(173.65, -1134.65), Vector2(188.55, -1121.90)]},
+	{"key": "quay_water_5", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(152.0, -1141.0), "b": Vector2(152.0, -1141.0),
+		"ring": [Vector2(165.23, -1124.74), Vector2(151.73, -1136.34), Vector2(150.43, -1137.54), Vector2(146.23, -1141.04),
+			Vector2(134.43, -1150.94), Vector2(142.85, -1160.85), Vector2(173.65, -1134.65)]},
+	{"key": "quay_water_6", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(124.0, -1164.0), "b": Vector2(124.0, -1164.0),
+		"ring": [Vector2(134.43, -1150.94), Vector2(124.43, -1159.24), Vector2(122.83, -1160.54), Vector2(119.33, -1163.54),
+			Vector2(117.63, -1164.94), Vector2(111.83, -1169.84), Vector2(120.25, -1179.75), Vector2(142.85, -1160.85)]},
+	{"key": "quay_water_7", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(107.0, -1182.0), "b": Vector2(107.0, -1182.0),
+		"ring": [Vector2(111.83, -1169.84), Vector2(94.78, -1184.09), Vector2(103.20, -1194.00), Vector2(120.25, -1179.75)]},
+	{"key": "quay_water_8", "site": "bella_italia", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(88.0, -1197.0), "b": Vector2(88.0, -1197.0),
+		"ring": [Vector2(94.78, -1184.09), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50), Vector2(85.97, -1208.41),
+			Vector2(103.20, -1194.00)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -3053,6 +3147,17 @@ const GRID_HOLD := [
 	[Vector2(263.9, -999.6), -13.97], [Vector2(263.9, -989.6), -13.97], [Vector2(273.9, -989.6), -14.19],
 	[Vector2(283.9, -989.6), -14.32], [Vector2(283.9, -979.6), -14.25], [Vector2(293.9, -979.6), -14.4],
 	[Vector2(293.9, -969.6), -14.35],
+	# The Patton quay steps (SUNKEN `pw_quay_steps`): two nodes just past the top edge (-17.42, -17.61)
+	# sagged the kiosk promenade by up to 0.4 m towards the rows from u -95 to -70; held at the level of
+	# the top-edge nodes beside them (-17.12..-17.15), the rings cut the rest down.
+	[Vector2(223.9, -1059.6), -17.13], [Vector2(213.9, -1069.6), -17.15],
+	# The car park and pavement by the WKD entrance at Varso (build 20 map row M1, F 2026-12-10: "the
+	# car park hole", white slopes): GUGiK's grid holds the stair wells and the WKD's buried mouth as
+	# pits 6-8 m deep under the 14.2-14.8 m pavement (-1566 670 at 7.9, -1586 680 at 6.2, -1596 680
+	# at 9.8, -1576 680 at 12.6); each held at the mean of the nodes round it. The flights' own wells
+	# are SUNKEN `mw_varso_*`, cut back down inside their rings.
+	[Vector2(-1566.1, 670.4), 14.5], [Vector2(-1576.1, 680.4), 14.35], [Vector2(-1586.1, 680.4), 14.3],
+	[Vector2(-1596.1, 680.4), 14.2],
 ]
 
 
@@ -3090,14 +3195,20 @@ const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 const SINK_MARGIN := 0.5
 ## A wall line's segment with both ends this close to a sunken ring's edge is the site's.
 const SINK_WALL_REACH := 0.6
-## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk"}.
+## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
+## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
+## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`)}.
 @export_storage var _sunk: Array[Dictionary] = []
 @export_storage var _sunk_box := Rect2()
+## The raised rings' (`raise`) boxes merged: `sunk_raised` asks nothing outside it (every ground fill's
+## triangle asks it three times).
+@export_storage var _raise_box := Rect2()
 
 
 func _load_sunken() -> void:
 	_sunk.clear()
 	_sunk_box = Rect2()
+	_raise_box = Rect2()
 	if _t_h.is_empty():
 		return
 	for e: Dictionary in SUNKEN:
@@ -3105,6 +3216,8 @@ func _load_sunken() -> void:
 		var sk := sunk_entry(e, _grid_height(at.x, at.y), float(_terrain["step"]))
 		_sunk.append(sk)
 		_sunk_box = sk["box"] if not _sunk_box.has_area() else _sunk_box.merge(sk["box"])
+		if sk["raise"]:
+			_raise_box = sk["box"] if not _raise_box.has_area() else _raise_box.merge(sk["box"])
 
 
 ## SUNKEN's plan entry `key` (ring, a, b, drop; no heights), or {}: for crowds.gd's seat plans.
@@ -3144,7 +3257,8 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"site": e.get("site", "sunken"), "style": e.get("style", "rail"), "walk": PackedVector2Array(e.get("walk", [])),
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
-			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0))}
+			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
+			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
@@ -3159,6 +3273,32 @@ func sunk_floor(x: float, z: float, grown := false) -> float:
 			continue
 		best = minf(best, sunk_level(sk, p))
 	return best
+
+
+## True when plan point (x, z) lies in a raised SUNKEN ring (`raise`, `grown` its grown outline): a floor
+## that wins over the grid where it is higher too (the Bella Wiślana quay's top over the grid's slope).
+func sunk_raised(x: float, z: float, grown := false) -> bool:
+	var p := Vector2(x, z)
+	if not _raise_box.has_point(p):
+		return false
+	for sk: Dictionary in _sunk:
+		if sk.get("raise", false) and (sk["box"] as Rect2).has_point(p) \
+				and Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
+			return true
+	return false
+
+
+## True when plan point (x, z) lies in a river floor ring (SUNKEN `water`: the river's level at a quay
+## wall's foot, `quay_water_*`): open water, nothing stands on it.
+func in_quay_water(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	if _sunk.is_empty() or not _sunk_box.has_point(p):
+		return false
+	for sk: Dictionary in _sunk:
+		if sk.get("water", false) and (sk["box"] as Rect2).has_point(p) \
+				and Geometry2D.is_point_in_polygon(p, sk["ring"]):
+			return true
+	return false
 
 
 ## True when plan point (x, z) lies in a SUNKEN ring's grown outline (its drawn floor).
@@ -7439,6 +7579,11 @@ func _drape_edge(a: Vector3, b: Vector3, c: Vector3) -> float:
 ## when it was noted as covering the ground (`_cover_on`).
 func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 	var p := [a, b, c]
+	# On a raised floor (SUNKEN `raise`) a fill lies on that floor, over the grid the site's slab hides, when
+	# the whole triangle is on it; one reaching past its edge lies on the drawn ground (under the slab, or on
+	# the water beyond its wall), never as a slope down the wall.
+	var raised := _on_grid and _dk < 0 and _tn < 0 and sunk_raised(a.x, a.z) and sunk_raised(b.x, b.z) \
+			and sunk_raised(c.x, c.z)
 	for k in 3:
 		var v: Vector3 = p[k]
 		var h := _surface_height(v.x, v.z)
@@ -7449,7 +7594,7 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 			# there lies on that floor (at the Arka's cut the embankment's grass stood up over
 			# the floor in spikes along the cheek walls, F 2026-11-21).
 			var drawn := _drawn_height(v.x, v.z)
-			h = drawn if _in_sunk_grown(v.x, v.z) else maxf(h, drawn)
+			h = drawn if _in_sunk_grown(v.x, v.z) and not raised else maxf(h, drawn)
 		p[k] = Vector3(v.x, h + v.y, v.z)
 	if ((p[1] - p[0]).cross(p[2] - p[0]).dot(Vector3.UP) > 0.0) == CLOCKWISE_FRONT:
 		p = [p[0], p[2], p[1]]
@@ -7699,9 +7844,19 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# (`_emit_draped`). Only there: the drawn ground's height costs the cut's own lookups, and
 		# map-wide it made the build (and check_drape) minutes slower for a few hundred m2.
 		_on_grid = _exact_strip and _dk < 0 and _tn < 0 and _cut.touches(Rect2(a, Vector2.ZERO).expand(b).grow(hw))
+		# A rail bed piece where the grid bends under it (RAIL_GRID_BENT) takes the grid cells' exact
+		# drape: as one straight piece it sagged under the grid's two triangles a cell where the
+		# ground falls 1-3 m within one, and the ground covered the sleepers (Powiśle behind the
+		# club, F's reel pins 10-11 Dec). Only those pieces: the clipping adds triangles.
+		var may_bend := _exact_strip and not _on_grid and _drape_bias >= 0.0 and _dk < 0 and _tn < 0 and not _t_h.is_empty()
 		for k in pieces:
 			var p := a.lerp(b, float(k) / pieces)
 			var q := a.lerp(b, float(k + 1) / pieces)
+			if may_bend and _grid_bent(p, q, hw):
+				_on_grid = true
+				_fill_grid_cells(st, PackedVector2Array([p + side, q + side, q - side, p - side]), y, col)
+				_on_grid = false
+				continue
 			_quad(st, Vector3(p.x + side.x, y, p.y + side.y), Vector3(q.x + side.x, y, q.y + side.y),
 					Vector3(q.x - side.x, y, q.y - side.y), Vector3(p.x - side.x, y, p.y - side.y), Vector3.UP, col)
 		_on_grid = false
@@ -7711,6 +7866,32 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 
 
 # --- layers -------------------------------------------------------------------
+
+## A rail bed piece over the grid sags under it when the grid bends between its ends by more than this.
+const RAIL_GRID_BENT := 0.12
+
+
+## Whether the grid under strip a-b (half width hw) bends away from the straight line between its ends'
+## heights by more than RAIL_GRID_BENT m: sampled every 2.5 m along both edges and the middle.
+func _grid_bent(a: Vector2, b: Vector2, hw: float) -> bool:
+	if _t_h.is_empty():
+		return false
+	var d := b - a
+	var l := d.length()
+	if l < 0.01:
+		return false
+	var side := Vector2(-d.y, d.x) / l * hw
+	for off: Vector2 in [Vector2.ZERO, side, -side]:
+		var ha := _grid_height(a.x + off.x, a.y + off.y)
+		var hb := _grid_height(b.x + off.x, b.y + off.y)
+		var n := maxi(2, ceili(l / 2.5))
+		for k in range(1, n):
+			var t := float(k) / n
+			var p := a.lerp(b, t) + off
+			if absf(_grid_height(p.x, p.y) - lerpf(ha, hb, t)) > RAIL_GRID_BENT:
+				return true
+	return false
+
 
 ## The map ends like a diorama: earth walls drop from the terrain edge.
 func _build_edges(st) -> void:
@@ -7889,8 +8070,11 @@ func _fine_index() -> void:
 	for c: Vector2i in cut_cells:
 		if c.x >= 0 and c.y >= 0 and c.x <= nx - 2 and c.y <= nz - 2:
 			_fine_cells[c] = maxi(int(_fine_cells.get(c, 0)), int(cut_cells[c]))
-	# Sunken places: every cell their grown ring reaches, in their own sub-cells.
+	# Sunken places: every cell their grown ring reaches, in their own sub-cells. Not a raised floor: the
+	# drawn ground stays the grid's under it (`_drawn_corner_raw` takes the lower), hidden by its site's slab.
 	for sk: Dictionary in _sunk:
+		if sk.get("raise", false):
+			continue
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
 			for i in range(clampi(floori((r.position.x - gx) / step), 0, nx - 2), clampi(floori((r.end.x - gx) / step), 0, nx - 2) + 1):
@@ -8693,9 +8877,10 @@ func _build_paths(st) -> void:
 			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
-		if p["k"] == "cycle" and p.has("tone"):
+		if p.has("tone") and (p["k"] == "cycle" or int(p.get("flat", 0)) == 1):
 			# A toned cycle path (powisle_ground.py: grey asphalt) leaves the cycle layer, which
-			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's.
+			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's;
+			# a `flat` walk (plain asphalt, no paver joints) goes there too.
 			_layer = L_ROAD
 		_dk = int(p.get("dk", -1))
 		_strip(st, _pts(p["p"]), float(p["w"]), y, col)
@@ -9273,7 +9458,8 @@ func _stair_skipped(poly: PackedVector2Array) -> bool:
 	if Geometry2D.is_point_in_polygon((poly[0] + poly[poly.size() - 1]) * 0.5, PackedVector2Array(TRYBUNA_ZONE)):
 		return true
 	for q in [poly[0], poly[poly.size() - 1]]:
-		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)):
+		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)) \
+				and not sunk_raised(q.x, q.y, true):
 			return true
 		for r: Rect2 in STAIR_SKIP:
 			if r.has_point(q):
@@ -10213,7 +10399,9 @@ const SEAM_WET := 6.0
 const SHORE_TOP := Color("#c9c4b8")
 const SHORE_FACE := Color("#8d8a83")
 ## The runs, each [polyline, water side (+1 left, -1 right), natural (0 built, 1 a sandy bank,
-## 2 a green one: bake_banks.py)], found once for the stone, the natural banks and the collider.
+## 2 a green one: bake_banks.py), box, quay (a built run at a quay wall's foot, `shore` q from
+## tools/quay_water.py: the collider, no stone; the fountains' rings have no 5th entry)], found once for
+## the stone, the natural banks and the collider.
 var _shore_lines: Array = []
 var _shore_baked := 0
 var _shore_fountains := 0
@@ -10268,16 +10456,19 @@ func _find_shore_lines() -> Array:
 	var lines := []
 	var runs: Array[PackedVector2Array] = []
 	var kinds: Array[int] = []
+	var quays: Array[bool] = []
 	for sh in data.get("shore", []):
 		runs.append(_pts(sh["p"]))
 		kinds.append(int(sh.get("n", 0)))
+		quays.append(int(sh.get("q", 0)) == 1)
 	_shore_baked = runs.size()
 	var extra := _shore_under_decks(runs)
 	runs.append_array(extra)
 	for k in extra.size():
 		kinds.append(0)
+		quays.append(false)
 	for i in runs.size():
-		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0)])
+		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0), quays[i]])
 	return lines
 
 
@@ -10292,6 +10483,10 @@ func _build_shore_stone(st) -> void:
 			var poly: PackedVector2Array = line[0]
 			for i in poly.size() - 1:
 				natural += poly[i].distance_to(poly[i + 1])
+			continue
+		# A quay wall's foot (`shore` q, tools/quay_water.py): the wall or the steps the site draws stand on the
+		# line, straight into the water; a stone there would stand in the water as a ledge.
+		if (line as Array).size() > 4 and bool(line[4]):
 			continue
 		length += _shore_edge(st, line[0], line[1])
 	_layer = layer
@@ -10504,6 +10699,39 @@ const SOLID_PLATFORM := 0.5
 ## left open (check_drive: OSM's tram platforms overlap the outer lanes of Prosta, Niepodległości,
 ## Okopowa..., where a wall would stop traffic and the car in lane 0). The fence or kerb is there.
 const PLATFORM_ROAD_CLEAR := 1.8
+
+
+const POW_PLATFORM_TIPS := [Vector2(364.9, -22.3), Vector2(372.4, -11.9)]
+
+
+## Shorten Powiśle's two east ends as the map and its sectors are read. The height index,
+## canopies, ballast cutouts and slabs all need the same outline before construction starts.
+func trim_powisle_platforms(platforms: Array) -> void:
+	var east := Vector2(0.814, -0.581).normalized()
+	var across := Vector2(-east.y, east.x) * 24.0
+	for i in platforms.size():
+		var p: Dictionary = platforms[i]
+		if float(p["h"]) < 0.7:
+			continue
+		var ring := _pts(p["p"])
+		for tip: Vector2 in POW_PLATFORM_TIPS:
+			if not ring.has(tip):
+				continue
+			var end := tip - east * 6.5
+			var west := end - east * 260.0
+			var clipped := Geometry2D.intersect_polygons(ring, PackedVector2Array([west - across, end - across, end + across, west + across]))
+			if clipped.is_empty():
+				continue
+			var replacement := p.duplicate()
+			var flat: Array = []
+			for q: Vector2 in clipped[0]:
+				flat.append_array([q.x, q.y])
+			# The cut removes several vertices at one end. Keep the mapped stop for Trains
+			# before their loss shifts the vertex average west along the track.
+			replacement["train_stop"] = _centre_of(ring)
+			replacement["p"] = flat
+			platforms[i] = replacement
+			break
 
 
 ## The road centre-line segments near the high platforms (a, b, reach), for _by_road.

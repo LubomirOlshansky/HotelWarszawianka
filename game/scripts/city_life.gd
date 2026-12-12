@@ -812,9 +812,14 @@ static func horn_reaction(now: float, last_bark: float, last_line: float) -> Arr
 	return [now - last_bark >= BARK_GAP, now - last_line >= LINE_GAP]
 
 
+## A scripted take with its own cast (promo_powisle.gd: F 2026-12-11, no bikes through the frame)
+## turns the everyday riders off.
+static var no_riders := false
+
+
 ## Cyclists by the view at `hour`.
 static func rider_count(hour: float, k := 1.0, boulevard := false) -> int:
-	if hour < float(RIDE_HOURS[0]) or hour >= float(RIDE_HOURS[1]):
+	if no_riders or hour < float(RIDE_HOURS[0]) or hour >= float(RIDE_HOURS[1]):
 		return 0
 	var base := RIDER_BASE * (2 if in_hours(RUSH, hour) else 1) * (2 if boulevard else 1)
 	return mini(roundi(base * k), roundi((BLVD_RIDERS_MAX if boulevard else RIDERS_MAX) * maxf(k, 1.0)))

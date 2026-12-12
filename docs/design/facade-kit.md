@@ -132,7 +132,8 @@ hood, an arched head).
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
 thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`
-(three leaves: post-war blocks, offices); `GRID` (3 by 2 small panes: old tenements, factories).
+(three leaves: post-war blocks, offices); `GRID` (3 by 2 small panes: old tenements, factories);
+`DIAMOND` (diagonal leaded lozenge lattice: neo-Renaissance and leaded arched windows).
 
 Layers of `kit_casement`, out of the face f, 2.5 cm apart (the mesh check calls anything within
 2 cm z-fighting): surround f + 0.03, frame f + 0.055, shade f + 0.08, pane f + 0.105 (short of the
@@ -148,7 +149,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 
 | call | what | triangles |
 | --- | --- | --- |
-| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround) | 14 to 24 (the box `kit_window` HOODED: 54) |
+| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround), `ARCH_HOOD` (a deeply recessed round arch with dark reveal, continuous arched glass, glazing bars into the arch and shadowed sill) | 14 to 30 (the box `kit_window` HOODED: 54) |
 | `kit_french_balcony(u, y, h, hw, frame, rail, glass, trim := none)` | a glazed door from the floor with a flat iron rail across it: two rails, three uprights | 18 (20 with the surround) |
 | `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
 | `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |

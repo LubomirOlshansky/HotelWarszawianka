@@ -162,6 +162,10 @@ class RescueHud extends Fakes.Hud:
 		key_presses += 1
 		return super.press_card(i)
 
+	## No context action at the friend's greeting.
+	func press_pill() -> bool:
+		return false
+
 	func show_pill(pl: String, en := "", who := "call") -> void:
 		super.show_pill(pl, en, who)
 		record.append("pill %s | %s | %s | rings %d" % [pl, en, who, messages.calls])
@@ -420,6 +424,17 @@ func _map_requests_and_rescue_keys() -> void:
 	game.add_child(full)
 	hud.full_map = full
 	full.quest_picked.connect(game._on_quest_picked)
+	# A walk-up greeting belongs to StoryQuests, outside the activity director.
+	m.quiet_start(60.0)
+	var friend := game.stories.find("kino")
+	var met := [false]
+	game.stories.defs[friend]["meet"] = func() -> bool:
+		met[0] = true
+		return true
+	game.stories.clock = func() -> Array: return [21.0, 5]
+	game.stories._greet(friend)
+	game._primary()
+	_expect(met[0] and m.state == Missions.State.CLOSED, "M should answer the greeting without opening Dispatch")
 	for id: String in ["call", "peacock"]:
 		m.quiet_start(60.0)
 		full.open(Vector2.ZERO, 0.0)
