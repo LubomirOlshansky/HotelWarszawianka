@@ -4,10 +4,10 @@ extends RefCounted
 ## separate render instances, keeping the whole Christmas delivery to four surfaces per pass.
 
 const BOAR := preload("res://scripts/boar.gd")
-const RED := Color("#ca293c")
-const COAT_RED := Color("#e03743")
-const DEEP_RED := Color("#771e35")
-const SEAT_RED := Color("#4e2635")
+const RED := Color("#d42a37")
+const COAT_RED := Color("#ef3940")
+const DEEP_RED := Color("#981b36")
+const SEAT_RED := Color("#3e2033")
 const GOLD := Color("#efb553")
 const BRASS := Color("#a96831")
 const STUD_GLOW := Color(1.0, 0.66, 0.25, 0.46)
@@ -17,7 +17,17 @@ const FUR := Color("#fff4e3")
 const FUR_SHADE := Color("#e0d4d1")
 const SKIN := Color("#efa688")
 const ROSE := Color("#db746d")
-const LEAD_SCALE := 0.68
+const LEAD_SCALE := 0.76
+## The poll's Santas (F 2026-12-12: "different Santas"; Codex Sol critique): coat, sleeve, trim, belt,
+## mitten colours and the headwear.
+const COSTUMES := {
+	"classic": [Color("#ef3940"), Color("#d42a37"), Color("#fff4e3"), Color("#29222b"), Color("#2f7a46")],
+	"bishop": [Color("#f3ead8"), Color("#e6d8bd"), Color("#efb553"), Color("#efb553"), Color("#f8f4ec")],
+	"tram": [Color("#f2c230"), Color("#d8352f"), Color("#24304f"), Color("#24304f"), Color("#29222b")],
+	"turbo": [Color("#7a4f2c"), Color("#6a4426"), Color("#f3e6cc"), Color("#29222b"), Color("#4a3322")],
+}
+static var _cos: Array = COSTUMES["classic"]
+static var _kind := "classic"
 const REIN_HAND := Vector3(-0.44, 1.37, -2.30)
 const WAVE_SHOULDER := Vector3(0.33, 1.50, -2.99)
 const BOARS: Array[Vector3] = [
@@ -47,9 +57,18 @@ static var _shared_material: ShaderMaterial
 ## `pairs`: rows of two boars in tandem in the traces, 1 to 3 (the Santa-hat boar reel, F 2026-12-12:
 ## "a team of boars, 2, 4, 6, like in the cartoons"); `hats`: Santa hats on the team; `lead`: a
 ## striped piglet (warchlak, LEAD_SCALE) leading in front of the pairs (F: "2 big, 1 smaller").
-static func build(pairs := 2, hats := false, lead := false) -> Dictionary:
+## `costume`: a key of COSTUMES; `sizes`: each boar's size (1 = a grown boar, under 0.9 a striped
+## piglet), front pair last, missing entries 1.
+static func build(pairs := 2, hats := false, lead := false, costume := "classic", sizes: Array = []) -> Dictionary:
+	_kind = costume if COSTUMES.has(costume) else "classic"
+	_cos = COSTUMES[_kind]
 	var team := team_of(pairs)
-	var lead_at := team[team.size() - 1] * Vector3(0, 1, 1) + Vector3(0.0, 0.3, 2.4)
+	var scales: Array[float] = []
+	for i in team.size():
+		var sc: float = float(sizes[i]) if i < sizes.size() else 1.0
+		scales.append(sc)
+		team[i].y += (1.0 - sc) * 0.45  # a small boar flies at the traces' height
+	var lead_at := team[team.size() - 1] * Vector3(0, 1, 1) + Vector3(0.0, 0.3, 2.85)
 	var root := Node3D.new()
 	root.name = "SantaSleigh"
 	var float_joint := Node3D.new()
@@ -61,11 +80,11 @@ static func build(pairs := 2, hats := false, lead := false) -> Dictionary:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_draw_sleigh(st)
 	_draw_santa(st)
-	_draw_tack(st, team)
+	_draw_tack(st, team, scales)
 	if lead:
 		for side in [-1.0, 1.0]:
 			var front: Vector3 = team[team.size() - (2 if side < 0.0 else 1)]
-			_trace(st, front + Vector3(-side * 0.336, 0.60, 0.29), lead_at + Vector3(side * 0.2, 0.42, 0.2), 0.07)
+			_trace(st, front + Vector3(-side * 0.336, 0.60, 0.29) * scales[team.size() - (2 if side < 0.0 else 1)], lead_at + Vector3(side * 0.2, 0.42, 0.2), 0.07)
 
 	var boar := BOAR.build(BOAR.Wings.FEATHERS, false, hats)
 	var template: Node3D = boar["root"]
@@ -83,31 +102,22 @@ static func build(pairs := 2, hats := false, lead := false) -> Dictionary:
 	for j in head.get_children():
 		if j.name == "hat":
 			parts.append(j)
-	for offset in team:
-		var placement := Transform3D(Basis.IDENTITY, offset)
-		for part in parts:
-			_append_part(st, part, placement * _template_transform(part, template))
+	var pig := BOAR.build(BOAR.Wings.FEATHERS, true, hats)
+	var ptemplate: Node3D = pig["root"]
+	var pparts := _pose_parts(pig)
+	for i in team.size():
+		var sc: float = scales[i]
+		var placement := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), team[i])
+		var small := sc < 0.9
+		for part in (pparts if small else parts):
+			_append_part(st, part, placement * _template_transform(part, ptemplate if small else template))
 	if lead:
-		var pig := BOAR.build(BOAR.Wings.FEATHERS, true, hats)
-		var ptemplate: Node3D = pig["root"]
-		var pbody: Node3D = pig["body"]
-		pbody.transform = Transform3D.IDENTITY
-		var phead: Node3D = pig["head"]
-		phead.rotation = Vector3.ZERO
-		var plegs: Array[Node3D] = pig["legs"]
-		for i in plegs.size():
-			plegs[i].rotation.x = 1.19 if i < 2 else -1.15
-		var pparts: Array[Node3D] = [pbody, phead, pig["tail"]]
-		pparts.append_array(pig["ears"])
-		pparts.append_array(plegs)
-		for j in phead.get_children():
-			if j.name == "hat":
-				pparts.append(j)
 		var pplace := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * LEAD_SCALE), lead_at)
 		for part in pparts:
 			_append_part(st, part, pplace * _template_transform(part, ptemplate))
-		ptemplate.free()
 		team.append(lead_at)
+		scales.append(LEAD_SCALE)
+	ptemplate.free()
 	_add_mesh(float_joint, "SleighAndTeam", st.commit())
 
 	var wings: Array[MultiMesh] = []
@@ -130,9 +140,27 @@ static func build(pairs := 2, hats := false, lead := false) -> Dictionary:
 
 	var wave := _add_mesh(float_joint, "Wave", _wave_mesh())
 	wave.position = WAVE_SHOULDER
-	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave, "team": team, "lead": lead}
+	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave, "team": team, "lead": lead, "scales": scales}
 	pose(rig, 0.0)
 	return rig
+
+
+## A built boar's parts in the flying pose, for baking into the team mesh.
+static func _pose_parts(b: Dictionary) -> Array[Node3D]:
+	var body: Node3D = b["body"]
+	body.transform = Transform3D.IDENTITY
+	var head: Node3D = b["head"]
+	head.rotation = Vector3.ZERO
+	var legs: Array[Node3D] = b["legs"]
+	for i in legs.size():
+		legs[i].rotation.x = 1.19 if i < 2 else -1.15
+	var parts: Array[Node3D] = [body, head, b["tail"]]
+	parts.append_array(b["ears"])
+	parts.append_array(legs)
+	for j in head.get_children():
+		if j.name == "hat":
+			parts.append(j)
+	return parts
 
 
 ## Use absolute time in seconds. Phase offsets distinguish the two rows and keep all four boars
@@ -158,7 +186,8 @@ static func pose(rig: Dictionary, t: float) -> void:
 		for i in team.size():
 			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + 1.05 * float(i / 2)
 			var flap := 0.16 + 0.69 * sin(beat)
-			var k := LEAD_SCALE if rig.get("lead", false) and i == team.size() - 1 else 1.0
+			var scs: Array = rig.get("scales", [])
+			var k: float = float(scs[i]) if i < scs.size() else 1.0
 			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15) * k
 			var basis := Basis(Vector3.BACK, s * flap).scaled_local(Vector3(0.86, 1.0, 1.0) * k)
 			wings[side].set_instance_transform(i, Transform3D(basis, pivot))
@@ -345,29 +374,51 @@ static func _gift(st: SurfaceTool, c: Vector3, size: Vector3, paper: Color, ribb
 
 ## Give the seated driver a big chudik head, rosy cheeks and a beard that reads in profile.
 static func _draw_santa(st: SurfaceTool) -> void:
+	var coat: Color = _cos[0]
+	var sleeve: Color = _cos[1]
+	var trim: Color = _cos[2]
+	var belt: Color = _cos[3]
+	var mitt: Color = _cos[4]
 	for side in [-1.0, 1.0]:
-		var x: float = 0.22 * side
-		_bar(st, Vector3(x, 0.99, -2.98), Vector3(x, 0.96, -2.45), 0.32, 0.27, COAT_RED)
-		_bar(st, Vector3(x, 1.00, -2.45), Vector3(x, 0.76, -2.33), 0.27, 0.25, RED)
-		_box(st, Vector3(x, 0.80, -2.28), Vector3(0.28, 0.14, 0.24), FUR)
+		var x: float = 0.24 * side
+		_bar(st, Vector3(x, 0.99, -2.98), Vector3(x, 0.96, -2.45), 0.32, 0.27, coat)
+		_bar(st, Vector3(x, 1.00, -2.45), Vector3(x, 0.76, -2.33), 0.27, 0.25, sleeve)
+		_box(st, Vector3(x, 0.80, -2.28), Vector3(0.28, 0.14, 0.24), trim)
 		_box(st, Vector3(x, 0.78, -2.15), Vector3(0.30, 0.17, 0.35), BOOT)
 		_box(st, Vector3(x, 0.716, -2.15), Vector3(0.316, 0.055, 0.36), LEATHER)
-	_taper(st, Vector3(0, 1.23, -2.98), Vector2(0.74, 0.53), Vector2(0.66, 0.53), 0.56,
-		COAT_RED, Basis(Vector3.RIGHT, -PI * 0.5))
-	_box(st, Vector3(0, 0.99, -2.96), Vector3(0.77, 0.10, 0.58), FUR_SHADE)
-	_box(st, Vector3(0, 1.16, -2.98), Vector3(0.755, 0.12, 0.56), BOOT)
-	_box(st, Vector3(0, 1.17, -2.685), Vector3(0.215, 0.155, 0.065), GOLD)
-	_box(st, Vector3(0, 1.17, -2.646), Vector3(0.12, 0.07, 0.028), LEATHER)
-	_box(st, Vector3(0, 1.29, -2.703), Vector3(0.095, 0.13, 0.055), FUR)
-	_box(st, Vector3(0, 1.51, -2.96), Vector3(0.61, 0.13, 0.50), FUR_SHADE)
+	# a round belly (Codex: 0.74 -> 0.88 wide, deeper), the buckle forward and bigger
+	_taper(st, Vector3(0, 1.23, -2.96), Vector2(0.88, 0.66), Vector2(0.70, 0.56), 0.56,
+		coat, Basis(Vector3.RIGHT, -PI * 0.5))
+	_box(st, Vector3(0, 0.99, -2.95), Vector3(0.90, 0.10, 0.68), trim)
+	_box(st, Vector3(0, 1.16, -2.96), Vector3(0.89, 0.12, 0.67), belt)
+	_box(st, Vector3(0, 1.17, -2.615), Vector3(0.28, 0.19, 0.065), GOLD)
+	_box(st, Vector3(0, 1.17, -2.578), Vector3(0.15, 0.08, 0.028), belt.darkened(0.3))
+	_box(st, Vector3(0, 1.31, -2.66), Vector3(0.095, 0.16, 0.055), trim)
+	_box(st, Vector3(0, 1.51, -2.96), Vector3(0.64, 0.13, 0.52), trim)
 	_draw_face(st)
+	_draw_headwear(st)
 
-	var elbow := Vector3(-0.44, 1.26, -2.73)
-	_bar(st, Vector3(-0.31, 1.46, -2.99), elbow, 0.27, 0.27, COAT_RED)
-	_bar(st, elbow, Vector3(-0.44, 1.35, -2.43), 0.225, 0.225, RED)
-	_box(st, Vector3(-0.44, 1.35, -2.43), Vector3(0.25, 0.24, 0.12), FUR)
-	_box(st, REIN_HAND, Vector3(0.23, 0.21, 0.23), BOOT)
-	_box(st, REIN_HAND + Vector3(0.108, 0.04, 0.028), Vector3(0.09, 0.11, 0.12), LEATHER)
+	var elbow := Vector3(-0.46, 1.26, -2.73)
+	_bar(st, Vector3(-0.33, 1.46, -2.99), elbow, 0.27, 0.27, coat)
+	_bar(st, elbow, Vector3(-0.44, 1.35, -2.43), 0.225, 0.225, sleeve)
+	_box(st, Vector3(-0.44, 1.35, -2.43), Vector3(0.27, 0.26, 0.13), trim)
+	_box(st, REIN_HAND, Vector3(0.24, 0.22, 0.24), mitt)
+	_box(st, REIN_HAND + Vector3(0.112, 0.04, 0.028), Vector3(0.10, 0.12, 0.12), mitt.darkened(0.2))
+	if _kind == "bishop":
+		# the golden crozier stood in the sleigh at his right, its crook over his head
+		var g := GOLD
+		_bar(st, Vector3(0.62, 0.70, -2.80), Vector3(0.62, 2.55, -2.80), 0.08, 0.08, g)
+		_bar(st, Vector3(0.62, 2.55, -2.80), Vector3(0.70, 2.74, -2.80), 0.08, 0.08, g)
+		_bar(st, Vector3(0.70, 2.74, -2.80), Vector3(0.88, 2.78, -2.80), 0.08, 0.08, g)
+		_bar(st, Vector3(0.88, 2.78, -2.80), Vector3(0.95, 2.62, -2.80), 0.08, 0.08, g)
+		_bar(st, Vector3(0.95, 2.62, -2.80), Vector3(0.86, 2.52, -2.80), 0.08, 0.08, g)
+	if _kind == "turbo":
+		# a long yellow scarf streaming back over the sack
+		var y := Color("#f4c430")
+		_box(st, Vector3(0, 1.56, -2.96), Vector3(0.66, 0.12, 0.56), y)
+		_bar(st, Vector3(0.18, 1.56, -3.22), Vector3(0.34, 1.72, -3.80), 0.20, 0.05, y)
+		_bar(st, Vector3(0.34, 1.72, -3.80), Vector3(0.28, 1.60, -4.45), 0.20, 0.05, y.darkened(0.06))
+		_box(st, Vector3(0.28, 1.60, -4.47), Vector3(0.22, 0.05, 0.08), Color("#d8352f"))
 
 
 static func _draw_face(st: SurfaceTool) -> void:
@@ -376,69 +427,105 @@ static func _draw_face(st: SurfaceTool) -> void:
 	for side in [-1.0, 1.0]:
 		_box(st, Vector3(side * 0.258, 1.755, -2.96), Vector3(0.13, 0.23, 0.28), FUR)
 		_mark(st, Vector3(side * 0.209, 1.781, -2.719), Vector2(0.12, 0.094), ROSE)
-		_mark(st, Vector3(side * 0.122, 1.844, -2.719), Vector2(0.095, 0.09), FUR)
-		_mark(st, Vector3(side * 0.114, 1.839, -2.716), Vector2(0.050, 0.059), BOOT)
-		_box(st, Vector3(side * 0.133, 1.921, -2.709), Vector3(0.135, 0.050, 0.045), FUR,
-			Basis(Vector3.BACK, side * -0.13))
+		_mark(st, Vector3(side * 0.122, 1.850, -2.719), Vector2(0.11, 0.11), FUR)
+		_mark(st, Vector3(side * 0.114, 1.848, -2.716), Vector2(0.075, 0.085), BOOT)
+		_box(st, Vector3(side * 0.133, 1.952, -2.709), Vector3(0.135, 0.050, 0.045), FUR,
+			Basis(Vector3.BACK, side * 0.10))
 
 	_taper(st, Vector3(0, 1.606, -2.750), Vector2(0.31, 0.23), Vector2(0.56, 0.29), 0.40, FUR,
 		Basis(Vector3.RIGHT, -PI * 0.5))
-	_box(st, Vector3(0.05, 1.445, -2.65), Vector3(0.21, 0.15, 0.13), FUR_SHADE,
-		Basis(Vector3.BACK, 0.14))
-	_box(st, Vector3(0.0, 1.681, -2.593), Vector3(0.155, 0.079, 0.04), LEATHER)
+	_box(st, Vector3(0.0, 1.47, -2.67), Vector3(0.18, 0.16, 0.12), FUR)
+	# a smile: a wide dark mouth with a pink tongue, the corners up
+	_box(st, Vector3(0.0, 1.676, -2.593), Vector3(0.17, 0.06, 0.04), LEATHER)
+	_box(st, Vector3(0.0, 1.664, -2.588), Vector3(0.10, 0.03, 0.04), ROSE)
 	for side in [-1.0, 1.0]:
-		_box(st, Vector3(side * 0.115, 1.723, -2.579), Vector3(0.25, 0.095, 0.12), FUR,
-			Basis(Vector3.BACK, -side * 0.29))
+		_box(st, Vector3(side * 0.095, 1.70, -2.595), Vector3(0.04, 0.05, 0.04), LEATHER)
+		_box(st, Vector3(side * 0.12, 1.735, -2.579), Vector3(0.25, 0.095, 0.12), FUR,
+			Basis(Vector3.BACK, -side * 0.35))
 	_box(st, Vector3(0, 1.787, -2.604), Vector3(0.16, 0.114, 0.18), SKIN)
 	_box(st, Vector3(0, 1.797, -2.510), Vector3(0.108, 0.062, 0.025), ROSE)
 
-	var hat := Basis(Vector3.BACK, 0.12)
-	_box(st, Vector3(-0.025, 2.005, -2.959), Vector3(0.67, 0.12, 0.54), FUR, hat)
-	_taper(st, Vector3(-0.074, 2.126, -2.972), Vector2(0.585, 0.48), Vector2(0.34, 0.30), 0.19,
-		COAT_RED, hat * Basis(Vector3.RIGHT, -PI * 0.5))
-	_bar(st, Vector3(-0.12, 2.18, -2.97), Vector3(-0.39, 2.23, -2.78), 0.22, 0.25, RED)
-	_stack(st, [
-		Vector4(2.085, 0.14, 0.14, -2.745), Vector4(2.145, 0.23, 0.22, -2.745),
-		Vector4(2.245, 0.22, 0.21, -2.745), Vector4(2.292, 0.14, 0.12, -2.745),
-	], Color(1.0, 0.95, 0.86, 0.48), Color(1.0, 0.95, 0.86, 0.48), -0.43)
+
+## The headwear that tells the poll's Santas apart at story size.
+static func _draw_headwear(st: SurfaceTool) -> void:
+	match _kind:
+		"bishop":
+			# a tall red mitre with gold bands, a gold cross at the front
+			var red := Color("#c8283a")
+			_box(st, Vector3(0, 2.03, -2.96), Vector3(0.62, 0.10, 0.54), GOLD)
+			_taper(st, Vector3(0, 2.36, -2.96), Vector2(0.58, 0.46), Vector2(0.22, 0.40), 0.56, red,
+				Basis(Vector3.RIGHT, -PI * 0.5))
+			_box(st, Vector3(0, 2.36, -2.735), Vector3(0.08, 0.52, 0.03), GOLD)
+			_box(st, Vector3(0, 2.40, -2.725), Vector3(0.24, 0.07, 0.03), GOLD)
+			_box(st, Vector3(0, 2.66, -2.96), Vector3(0.10, 0.10, 0.10), GOLD)
+		"tram":
+			# a Warsaw tram driver's navy peaked cap with a gold badge
+			var navy := Color("#24304f")
+			_box(st, Vector3(0, 2.06, -2.96), Vector3(0.60, 0.20, 0.54), navy)
+			_box(st, Vector3(0, 2.19, -2.97), Vector3(0.68, 0.07, 0.62), navy.lightened(0.08))
+			_box(st, Vector3(0, 1.985, -2.62), Vector3(0.54, 0.04, 0.22), Color("#15161a"),
+				Basis(Vector3.RIGHT, 0.18))
+			_box(st, Vector3(0, 2.08, -2.685), Vector3(0.62, 0.05, 0.02), GOLD)
+			_box(st, Vector3(0, 2.12, -2.675), Vector3(0.12, 0.10, 0.03), Color("#d8352f"))
+		"turbo":
+			# a leather flying helmet, ear flaps and big goggles pushed up on the forehead
+			var brown := Color("#6a4426")
+			_box(st, Vector3(0, 2.07, -2.97), Vector3(0.62, 0.26, 0.56), brown)
+			for side in [-1.0, 1.0]:
+				_box(st, Vector3(side * 0.30, 1.86, -2.96), Vector3(0.08, 0.30, 0.26), brown)
+				_box(st, Vector3(side * 0.13, 2.05, -2.69), Vector3(0.22, 0.18, 0.05), GOLD)
+				_box(st, Vector3(side * 0.13, 2.05, -2.665), Vector3(0.16, 0.12, 0.03), Color("#8fd0f0"))
+			_box(st, Vector3(0, 2.05, -2.70), Vector3(0.62, 0.05, 0.02), Color("#2a1d14"))
+		_:
+			# Codex: a taller crown, a proper fold down and a bigger pompom
+			var hat := Basis(Vector3.BACK, 0.12)
+			_box(st, Vector3(-0.025, 2.005, -2.959), Vector3(0.68, 0.13, 0.56), FUR, hat)
+			_taper(st, Vector3(-0.07, 2.22, -2.97), Vector2(0.585, 0.48), Vector2(0.30, 0.27), 0.32,
+				COAT_RED, hat * Basis(Vector3.RIGHT, -PI * 0.5))
+			_bar(st, Vector3(-0.12, 2.36, -2.97), Vector3(-0.40, 2.30, -2.80), 0.22, 0.24, RED)
+			_bar(st, Vector3(-0.40, 2.30, -2.80), Vector3(-0.47, 2.12, -2.74), 0.18, 0.20, RED)
+			_box(st, Vector3(-0.48, 2.05, -2.73), Vector3(0.30, 0.30, 0.30), FUR)
 
 
 static func _wave_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var elbow := Vector3(0.29, 0.10, -0.04)
-	var wrist := Vector3(0.46, 0.43, -0.06)
-	_bar(st, Vector3(-0.10, -0.04, 0.0), elbow, 0.27, 0.29, COAT_RED)
-	_bar(st, elbow, wrist, 0.235, 0.25, RED)
-	_bar(st, wrist - Vector3(0.03, 0.055, 0), wrist + Vector3(0.025, 0.06, 0), 0.26, 0.27, FUR)
+	# Codex: the mitten higher and further out, a big thumb, a thick cuff
+	var elbow := Vector3(0.32, 0.12, -0.04)
+	var wrist := Vector3(0.56, 0.58, -0.06)
+	_bar(st, Vector3(-0.10, -0.04, 0.0), elbow, 0.27, 0.29, _cos[0])
+	_bar(st, elbow, wrist, 0.235, 0.25, _cos[1])
+	_bar(st, wrist - Vector3(0.03, 0.06, 0), wrist + Vector3(0.025, 0.07, 0), 0.30, 0.30, _cos[2])
 	var palm := Basis(Vector3.BACK, -0.34)
-	_box(st, Vector3(0.505, 0.563, -0.060), Vector3(0.24, 0.23, 0.15), BOOT, palm)
-	_box(st, Vector3(0.388, 0.559, -0.047), Vector3(0.12, 0.13, 0.12), LEATHER,
+	_box(st, Vector3(0.61, 0.74, -0.060), Vector3(0.27, 0.27, 0.17), _cos[4], palm)
+	_box(st, Vector3(0.46, 0.73, -0.047), Vector3(0.14, 0.15, 0.14), _cos[4].darkened(0.15),
 		Basis(Vector3.BACK, 0.30))
 	return st.commit()
 
 
 ## Closed shoulder straps feed two tandem traces, with the reins gathered in Santa's mitten.
-static func _draw_tack(st: SurfaceTool, team: Array[Vector3]) -> void:
+static func _draw_tack(st: SurfaceTool, team: Array[Vector3], scales: Array[float]) -> void:
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var rear := team[side]
-		var rear_eye := rear + Vector3(-s * 0.336, 0.60, 0.29)
+		var rear_eye := rear + Vector3(-s * 0.336, 0.60, 0.29) * scales[side]
 		var hitch := Vector3(s * 0.38, 1.19, -1.52)
 		_trace(st, REIN_HAND + Vector3(s * 0.047, 0, 0.07), hitch, 0.065)
 		_trace(st, hitch, rear_eye, 0.09)
 		for k in range(side + 2, team.size(), 2):
-			var back_eye := team[k - 2] + Vector3(-s * 0.336, 0.60, 0.29)
-			var lead_eye := team[k] + Vector3(-s * 0.336, 0.60, 0.29)
+			var back_eye := team[k - 2] + Vector3(-s * 0.336, 0.60, 0.29) * scales[k - 2]
+			var lead_eye := team[k] + Vector3(-s * 0.336, 0.60, 0.29) * scales[k]
 			_trace(st, back_eye, lead_eye, 0.09)
 		_box(st, hitch, Vector3(0.13, 0.14, 0.19), GOLD)
-	for origin in team:
-		_box(st, origin + Vector3(0, 0.914, 0.29), Vector3(0.625, 0.075, 0.13), LEATHER)
-		_box(st, origin + Vector3(0, 0.296, 0.29), Vector3(0.63, 0.075, 0.13), LEATHER)
+	for i in team.size():
+		var origin := team[i]
+		var k := scales[i]
+		_box(st, origin + Vector3(0, 0.914, 0.29) * k, Vector3(0.625, 0.075, 0.13) * k, LEATHER)
+		_box(st, origin + Vector3(0, 0.296, 0.29) * k, Vector3(0.63, 0.075, 0.13) * k, LEATHER)
 		for side in [-1.0, 1.0]:
-			_box(st, origin + Vector3(side * 0.314, 0.60, 0.29), Vector3(0.070, 0.62, 0.13), LEATHER)
-			_box(st, origin + Vector3(side * 0.348, 0.60, 0.29), Vector3(0.045, 0.14, 0.15), GOLD)
-			_box(st, origin + Vector3(side * 0.347, 0.76, 0.29), Vector3(0.035, 0.07, 0.075), GOLD)
+			_box(st, origin + Vector3(side * 0.314, 0.60, 0.29) * k, Vector3(0.070, 0.62, 0.13) * k, LEATHER)
+			_box(st, origin + Vector3(side * 0.348, 0.60, 0.29) * k, Vector3(0.045, 0.14, 0.15) * k, GOLD)
+			_box(st, origin + Vector3(side * 0.347, 0.76, 0.29) * k, Vector3(0.035, 0.07, 0.075) * k, GOLD)
 
 
 static func _trace(st: SurfaceTool, start: Vector3, end: Vector3, width: float) -> void:

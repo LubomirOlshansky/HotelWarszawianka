@@ -10,6 +10,9 @@ var out := "user://sleigh_sheet"
 var pairs := 1
 var hats := false
 var lead := false
+var costume := "classic"
+var sizes: Array = []
+var santa := false
 var rig: Dictionary
 var cam: Camera3D
 var frame := 0
@@ -29,13 +32,20 @@ func _initialize() -> void:
 			hats = true
 		elif a == "--lead":
 			lead = true
+		elif a == "--santa":
+			santa = true
+		elif a.begins_with("--costume="):
+			costume = a.trim_prefix("--costume=")
+		elif a.begins_with("--sizes="):
+			for v in a.trim_prefix("--sizes=").split(","):
+				sizes.append(float(v))
 	DirAccess.make_dir_recursive_absolute(out)
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#a9c3d8")
+	e.background_color = Color("#91b4d0")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#c4cfda")
 	e.ambient_light_energy = 0.65
@@ -48,7 +58,7 @@ func _initialize() -> void:
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	sun.look_at_from_position(Vector3(4, 6, 5), Vector3.ZERO, Vector3.UP)
-	rig = Sleigh.build(pairs, hats, lead)
+	rig = Sleigh.build(pairs, hats, lead, costume, sizes)
 	world.add_child(rig["root"])
 	Sleigh.pose(rig, 0.07)
 	# The whole length: the sleigh's back (z -4.8) to the lead pair's snouts.
@@ -56,6 +66,10 @@ func _initialize() -> void:
 	var front: float = team[team.size() - 1].z + (3.4 if lead else 1.2)
 	look = Vector3(0, 1.1, (-4.8 + front) * 0.5)
 	reach = (front + 4.8) * 1.15 + 3.0
+	if santa:
+		# close on Santa's head and shoulders (the poll's portrait insets)
+		look = Vector3(0, 1.95, -2.85)
+		reach = 3.0
 	cam = Camera3D.new()
 	cam.fov = 30.0
 	world.add_child(cam)
