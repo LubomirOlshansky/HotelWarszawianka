@@ -569,7 +569,7 @@ func _unbind(u) -> void:
 	_unit_of.erase(u.driver)
 	_engaged.erase(u)
 	chase_route.forget(u)
-	_detach_trap(u, _first)
+	_first_exposure_clear(u)
 	for t in traps:
 		_detach_trap(u, t)
 	for c: Dictionary in _clubs.values():
@@ -599,10 +599,17 @@ func pull_out(u) -> void:
 	var d = u.driver
 	var e: int = d.edge
 	var lane: int = graph.e_lanes[e] - 1
-	_detach_trap(u, _first)
+	traffic.unpark(d, e, lane, clampf(d.s, graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
+	_first_exposure_clear(u)
 	for t in traps:
 		_detach_trap(u, t)
-	traffic.unpark(d, e, lane, clampf(d.s, graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
+
+
+## The first-contact unit's encounter ends for the street counter only; play keeps main's
+## behaviour (the first-contact trap is not released here).
+func _first_exposure_clear(u) -> void:
+	if Exposure.active != null and _first.get("unit") == u:
+		_trap_exposure(_first, Exposure.Stage.CLEARED)
 
 
 func _detach_trap(u, t: Dictionary) -> void:
