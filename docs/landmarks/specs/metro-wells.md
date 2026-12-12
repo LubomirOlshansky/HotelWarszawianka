@@ -82,3 +82,24 @@ mw_cnk 824 (check_mesh_quality BUDGET). No new draw calls.
 - flight 931 at Ratusz (Andersa): 16 steps on a 2.4 m way in an irregular wall, unclear.
 - flight 2091 by Dworzec Wodny: the boulevards' stair, not a station's.
 - Politechnika's south escalator barrels: not in OSM.
+
+## 2026-12-12: the WKD Warszawa Śródmieście entrance by Varso (`mw_varso`, build 20 map row M1)
+
+F's photo-mode shot (build 20) showed a thick dark hourglass block floating over the entrance and
+white pits round it. The cause had three parts:
+- The canopy is OSM roof part 11381 (3.0-3.5 m), which the generic builder drew as a solid block.
+- The two flights (steps 114, 157; 25 and 24 risers, falling from the waist out to the round
+  ends) were drawn flat on the pavement.
+- GUGiK's grid held the wells and the buried station as 6-8 m pits.
+
+The fix, from the photos on the M1 sheet (places-sheets/M1-varso-car-park.jpg):
+
+| Part | What | Size | Where | Colour |
+| --- | --- | --- | --- | --- |
+| canopy | flat concrete slab on the OSM outline (VARSO_CANOPY) | 0.4 m thick, top 3.5 m | over both flights and the waist | grey #a3a5a6, light underside #dcdad5 |
+| columns | slim steel | 0.2 m, six | round ends and waist, off the flights | #5d6166 |
+| wells | SUNKEN `mw_varso_e`, `mw_varso_w`, granite parapet | 4.4 m wide, 4.0 m down | under the canopy's two round ends | the M1 parapet |
+
+The grid's pits round them are held at the pavement (GRID_HOLD, 14.2-14.5 m). The WKD station's
+outline (OSM 3380, `train_station`, 90 m, under the street) is no longer drawn: it stood up as a
+shed over the car park once the pit was held.
