@@ -21,6 +21,7 @@ extends SceneTree
 
 const POST := "res://shaders/post.gdshader"
 const GROUND := "res://shaders/ground.gdshader"
+const Tiers := preload("res://scripts/tiers.gd")
 
 var _fails: PackedStringArray = []
 
@@ -37,12 +38,24 @@ func _init() -> void:
 		_fail("post.gdshader mirrors on bridge decks again (the river under them, the lit stays on them)")
 	# The mirror's march refines a hit inside its step (2026-12-10: whole 3 m steps drew a saw-toothed
 	# river mirror that jumped a step at a time as the view turned).
-	if not post.contains("for (int b = 0; b < 3; b++)") or not post.contains("t = hi;"):
-		_fail("post.gdshader's reflection no longer refines its hits (the saw-toothed, jumping river mirror)")
+	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var refinement := main.get_slice('set_shader_parameter("reflect_refine",', 1).get_slice("\n", 0)
+	if not refinement.contains('Tiers.value(quality, "reflect_refine")') \
+			or not post.contains("for (int b = 0; b < reflect_refine; b++)") or not post.contains("t = hi;"):
+		_fail("the reflection hit must use the tier's refinement count")
+	for tier in Tiers.QUALITY.size():
+		if Tiers.value(tier, "reflect_refine") != (3 if tier >= Tiers.HIGH else 0):
+			_fail("%s: only High and above refine the coarse hit three times" % Tiers.NAMES[tier])
 	if not (post.contains("ray - scene < thickness") and post.contains("float hi = t;")
 			and post.contains("if (gap > 0.2 && gap < thickness) {\n\t\t\t\t\t\t\thi = mid;")):
 		_fail("post.gdshader's reflection refinement can replace a coarse hit with foreground outside the depth window")
 	# 2. The ground's puddles and lamp light.
+	# Only the river mesh can supply moonlight. A screen pixel above the river can be a boat.
+	var water := ground.get_slice("else if (id == 3) {", 1).get_slice("\n\t}", 0)
+	var moon := water.get_slice("if (all(bvec4(flowing, surf.a == 0.0,", 1).get_slice("\n\t\t}", 0)
+	if post.contains("moon_path") or not water.contains("bool flowing = surf.b > 0.9;") \
+			or not moon.contains("moon_path > 0.0") or not moon.contains("emit += silver"):
+		_fail("moon glints must be emitted only by drawn flowing water outside deck footprints")
 	var maps := FileAccess.get_file_as_string("res://shaders/city_maps.gdshaderinc")
 	if not ground.contains("puddle = city_standing_water(surf, wetness)") or not post.contains("float puddle = city_standing_water(surf, wetness);"):
 		_fail("ground or post no longer take the standing water from the surface map (ADR-0036)")
