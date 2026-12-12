@@ -1091,6 +1091,8 @@ func _first_success() -> void:
 	_expect(First10.SLOW_SPEED >= Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
 			"the line speaks only above the stand's catch speed, and re-arms past PASS_FAR")
 	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
+	w.free()
+	w2.free()
 	_summary.append("first success: race win counts, lift-off line")
 
 
