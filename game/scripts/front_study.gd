@@ -34,18 +34,23 @@ func build() -> void:
 		# v2: on the wall the city DRAWS (tools/front_walls.gd), which can stand 1-3 m off the outline
 		var proud := 0.0
 		var drawn: Dictionary = f.get("drawn", {}) if f.get("drawn") is Dictionary else {}
-		if (variant == "v2" or variant == "v3") and drawn.get("walk") != null:
+		if variant in ["v2", "v3", "cards"] and drawn.get("walk") != null:
 			proud = float(drawn["walk"])
 		var w := a.distance_to(b)
-		if variant == "v3" and drawn.get("glass_top") != null:
+		if variant in ["v3", "cards"] and drawn.get("glass_top") != null:
 			# v3: the host draws its own glass: dress it, hang the sign at its glass top, span whole bays
 			fit["dress"] = true
 			fit["top"] = float(drawn["glass_top"])
-			var span := _bays_span(drawn.get("bays", []), w)
+			var span := [] if bool(fit.get("no_snap", false)) else _bays_span(drawn.get("bays", []), w)
 			if not span.is_empty():
 				# the probe's u runs along (-n.z, n.x) in the map plane
 				mid = mid + Vector2(-n2.y, n2.x) * (span[0] + span[1]) * 0.5
 				w = span[1] - span[0]
+		if variant == "cards" and str(drawn.get("kind", "")) == "arcade" and bool(fit.get("plate", false)) and drawn.get("upper") != null:
+			# in an arcade the plate goes on the colonnade's outer lintel, seen from the street (the card
+			# pilot: a plate inside the arcade is hidden behind the columns), at the probe's upper height
+			proud = float(drawn["upper"])
+			fit["top"] = 5.2 - 0.3
 		var base := mid + n2 * proud
 		var g: float = map.ground_height(base.x, base.y)
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, g, base.y) + n * 0.02)

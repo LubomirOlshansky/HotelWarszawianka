@@ -52,6 +52,10 @@ const STYLES := {
 			"glass": "#e6f2ee", "awning": [], "display": "", "blade": "cross", "night": "open"},
 	"kawiarnia": {"word": "KAWIARNIA", "en": "café", "frame": "#22262b", "fascia": "#22262b", "ink": "#f0c76a",
 			"glass": "#f0cf96", "awning": [], "display": "board", "terrace": true, "night": "open"},
+	"pub": {"word": "PUB", "en": "pub", "frame": "#1b1c1e", "fascia": "#1b1c1e", "ink": "#e9c46a",
+			"glass": "#f0b866", "awning": [], "display": "", "night": "open"},
+	"restauracja": {"word": "RESTAURACJA", "en": "restaurant", "frame": "#3a2f27", "fascia": "#efe7d6", "ink": "#5a2a1e",
+			"glass": "#f2d4a0", "awning": [], "display": "board", "night": "open"},
 	"sklep": {"word": "SKLEP", "en": "shop", "frame": "#3a3d42", "fascia": "#d9d4c7", "ink": "#2b2e33",
 			"glass": "#c9d3d9", "awning": [], "display": "news", "night": "open"},
 }
@@ -97,7 +101,10 @@ static func add_front(st: SurfaceTool, xf: Transform3D, style: String, w: float,
 		built.append("pier blades")
 		arcade = true
 		corner = 0
-	else:
+	elif bool(fit.get("plate", false)):
+		_plate(st, sxf, minf(w - 0.4, 2.6), Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
+		built.append("lintel plate")
+	elif not bool(fit.get("no_sign", false)):
 		_fascia(st, sxf, w, Color(s["fascia"]), Color(s["ink"]), str(s["word"]), sign_part)
 		built.append("fascia")
 	var awning: Array = s["awning"]
@@ -117,7 +124,52 @@ static func add_front(st: SurfaceTool, xf: Transform3D, style: String, w: float,
 	if bool(s.get("terrace", false)) and depth >= 2.4 and not flush:
 		_terrace(st, xf, w, minf(depth, 4.2), frame, Color(awning[0]) if not awning.is_empty() else frame)
 		built.append("terrace %.1f m" % minf(depth, 4.2))
+	built.append_array(_card_parts(st, xf, sxf, s, w, fit, sign_part))
 	return built
+
+
+## The parts a shop card asks for (a real shop seen in street photos, F 2026-12-12: look at each
+## real shop before fitting it): `plate` a small sign on the lintel inside an arcade instead of the
+## sign box, `foil` lettered window foil across the host's glass, `garden_awning` [colour, out]
+## a plain one-colour retractable awning over a pavement garden (Warsaw's are plain, never striped),
+## `barrels` standing tables.
+static func _card_parts(st: SurfaceTool, xf: Transform3D, sxf: Transform3D, s: Dictionary, w: float, fit: Dictionary,
+		sign_part: float) -> Array[String]:
+	var out: Array[String] = []
+	if bool(fit.get("foil", false)):
+		var n := maxi(1, roundi(w / 2.6))
+		for k in n:
+			var u := -w * 0.5 + w * (k + 0.5) / n
+			_b(st, xf, Vector3(u, 2.15, 0.035), Vector3(minf(2.0, w / n - 0.3), 0.5, 0.01), Color("#141416"))
+			var word := str(s["word"])
+			var px := minf(0.05, (w / n - 0.7) / float(PixelFont.width(word)))
+			var tw := PixelFont.width(word) * px
+			PixelFont.add_quads(st, word, xf * Vector3(u - tw * 0.5, 2.15 + 3.5 * px, 0.045), xf.basis.x.normalized(),
+				-xf.basis.y.normalized(), px, Color(s["ink"]), sign_part)
+		out.append("window foil")
+	if fit.has("garden_awning"):
+		var ga: Array = fit["garden_awning"]
+		var col := Color(str(ga[0]))
+		var reach := float(ga[1])
+		var basis := xf.basis.orthonormalized()
+		var tilt := Basis(basis.x, deg_to_rad(12.0)) * basis
+		var top := minf(float(fit.get("top", GLASS_TOP)) - 0.6, 3.6)   # a garden awning hangs at 3-3.6 m whatever the glass
+		var c := xf * Vector3(0, top - reach * 0.1, reach * 0.5 + 0.1)
+		Props.obox(st, c, tilt, Vector3(w, 0.05, reach * 1.02), col)
+		_b(st, xf, Vector3(0, top - reach * 0.21 - 0.12, reach + 0.1), Vector3(w, 0.24, 0.03), col.darkened(0.15))
+		for u in [-w * 0.5 + 0.1, w * 0.5 - 0.1]:
+			_b(st, xf, Vector3(u, (top - reach * 0.21) * 0.5, reach + 0.05), Vector3(0.06, top - reach * 0.21, 0.06), Color("#2a2b2d"))
+		out.append("garden awning %.1f m" % reach)
+	if int(fit.get("barrels", 0)) > 0:
+		var nb := int(fit["barrels"])
+		var reach2 := float((fit.get("garden_awning", [null, 2.4]) as Array)[1])
+		for k in nb:
+			var u := -w * 0.5 + w * (k + 0.5) / nb
+			_b(st, xf, Vector3(u, 0.5, reach2 * 0.6), Vector3(0.6, 1.0, 0.6), Color("#151517"))
+			_b(st, xf, Vector3(u, 0.62, reach2 * 0.6), Vector3(0.64, 0.06, 0.64), Color("#d9d5cc"))
+			_b(st, xf, Vector3(u, 1.03, reach2 * 0.6), Vector3(0.8, 0.05, 0.8), Color("#3b2f25"))
+		out.append("barrel tables")
+	return out
 
 
 static func _b(st: SurfaceTool, xf: Transform3D, c: Vector3, size: Vector3, col: Color, part := FIXED) -> void:
@@ -176,6 +228,16 @@ static func _fascia(st: SurfaceTool, xf: Transform3D, w: float, col: Color, ink:
 	var top := FASCIA_Y + FASCIA_H * 0.5 + 3.5 * px + PixelFont.BODY * px
 	var origin := xf * Vector3(-tw * 0.5, top, 0.235)
 	PixelFont.add_quads(st, word, origin, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, part)
+
+
+## A small sign plate on an arcade's lintel (0.44 m high, just over the glass), lit when open.
+static func _plate(st: SurfaceTool, xf: Transform3D, w: float, col: Color, ink: Color, word: String, part := LIT_SIGN) -> void:
+	var y := GLASS_TOP + 0.3
+	_b(st, xf, Vector3(0, y, 0.05), Vector3(w, 0.44, 0.08), col.darkened(0.5))
+	_b(st, xf, Vector3(0, y, 0.095), Vector3(w - 0.06, 0.38, 0.01), col, LIT_WINDOW if part == LIT_SIGN else FIXED)
+	var px := minf(0.38 * 0.62 / 7.0, (w - 0.2) / float(PixelFont.width(word)))
+	var tw := PixelFont.width(word) * px
+	PixelFont.add_quads(st, word, xf * Vector3(-tw * 0.5, y + 3.5 * px, 0.105), xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, part)
 
 
 ## A sloped striped awning over the glazing, AWNING_OUT deep, with a valance.

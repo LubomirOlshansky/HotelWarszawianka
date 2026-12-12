@@ -1,5 +1,5 @@
 {
- "_about": "Fronts study (living-city phase 2, F 2026-12-11): five spots on Marszałkowska, one front per row: style (front_kit.gd STYLES), the wall from a to b (map x, z), its outward normal n, and what the spot allows (fit: room = m of pavement beyond the 2 m walking strip, arcade, corner -1/1 at the a/b end, terrace depth, flush). Each row says which study variant shows it (v0: the first try, slabs on the wall; v1: fronts that follow the host's ground floor; v2: v1 placed on the DRAWN wall, \"drawn\" from tools/front_walls.gd: kind, walk and upper = m proud of the outline at 1.7 and 5.2 m up; v3: v2 that also spans whole window bays of the host and hangs its sign and awning at the host glass top). Built only with --front-study=VARIANT (front_study.gd). Spots from tools/front_slots.py.",
+ "_about": "Fronts study (living-city phase 2, F 2026-12-11): five spots on Marszałkowska, one front per row: style (front_kit.gd STYLES), the wall from a to b (map x, z), its outward normal n, and what the spot allows (fit: room = m of pavement beyond the 2 m walking strip, arcade, corner -1/1 at the a/b end, terrace depth, flush). Each row says which study variant shows it (v0: the first try, slabs on the wall; v1: fronts that follow the host's ground floor; v2: v1 placed on the DRAWN wall, \"drawn\" from tools/front_walls.gd: kind, walk and upper = m proud of the outline at 1.7 and 5.2 m up; v3: v2 that also spans whole window bays of the host and hangs its sign and awning at the host glass top). Built only with --front-study=VARIANT (front_study.gd). Spots from tools/front_slots.py. cards: one real shop each, fitted from street photos (\"card\": where it is in OSM, the photos looked at, what the real front is, how the game's host draws it, what was decided).",
  "fronts": [
   {
    "spot": "A_plain_row",
@@ -608,6 +608,113 @@
      [
       3.26,
       5.61
+     ]
+    ]
+   }
+  },
+  {
+   "spot": "F_card_pub",
+   "style": "pub",
+   "a": [
+    -598.35,
+    1192.17
+   ],
+   "b": [
+    -595.85,
+    1199.03
+   ],
+   "n": [
+    0.939,
+    -0.343
+   ],
+   "fit": {
+    "room": 12.9,
+    "foil": true,
+    "garden_awning": [
+     "#d9cfb8",
+     2.8
+    ],
+    "barrels": 2,
+    "no_sign": true,
+    "no_snap": true
+   },
+   "v": [
+    "cards"
+   ],
+   "card": {
+    "osm": "node/316886539 (restaurant, Marszałkowska 53)",
+    "photos": [
+     "mapillary 501937599286951, 526843459712411, 8371020279625714 (Sep 2024)",
+     "street view Mar 2023"
+    ],
+    "real": "Corner pub in an MDM stone block: tall dark-framed windows with the name in window foil, no sign box; in summer a long plain cream retractable awning over a pavement garden with barrel tables and painted boards.",
+    "host": "The game draws this front as MDM's plain double-height shop glass (to 5.9 m, two bays), not the real arched windows: the host model is simplified here, so the front only adds what stands outside it and foil on the glass.",
+    "decision": "no sign box; name as window foil; plain cream garden awning 2.8 m out along the whole frontage; 2 barrel tables"
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.15,
+    "upper": 0.15,
+    "glass_top": 5.9,
+    "sill": 0.3,
+    "bays": [
+     [
+      -5.15,
+      -2.65
+     ],
+     [
+      -2.1,
+      2.75
+     ]
+    ]
+   }
+  },
+  {
+   "spot": "G_card_arcade",
+   "style": "restauracja",
+   "a": [
+    -491.89,
+    1415.22
+   ],
+   "b": [
+    -490.51,
+    1418.98
+   ],
+   "n": [
+    0.938,
+    -0.346
+   ],
+   "fit": {
+    "room": 0.0,
+    "plate": true
+   },
+   "v": [
+    "cards"
+   ],
+   "card": {
+    "osm": "node/979596058 (restaurant, Marszałkowska 45/49)",
+    "photos": [
+     "mapillary (Sep 2024) facing the colonnade",
+     "street view interior pano (owner's, 2015): inside only"
+    ],
+    "real": "Restaurant behind MDM's Plac Konstytucji colonnade: glass shopfront set back in the arcade, small sign plates on the lintel inside the colonnade, nothing hangs out between the columns.",
+    "host": "The game matches: a real arcade, glass 2.5 m behind the columns, glass top 3.4 m (the colonnade already carries an APTEKA plate the same way).",
+    "decision": "a plate on the colonnade's outer lintel over its own bay (a plate inside the arcade is hidden behind the columns, first try); nothing between the columns"
+   },
+   "drawn": {
+    "kind": "arcade",
+    "walk": -2.48,
+    "upper": 0.14,
+    "glass_top": 3.4,
+    "sill": 0.1,
+    "bays": [
+     [
+      -3.5,
+      0.04
+     ],
+     [
+      1.09,
+      3.49
      ]
     ]
    }

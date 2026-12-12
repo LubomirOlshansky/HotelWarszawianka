@@ -123,7 +123,7 @@ def check(path, variant, walls_path=None):
     every = json.load(open(path))["fronts"]
     fresh = json.load(open(walls_path))["spots"] if walls_path else None
     fronts = [(i, f) for i, f in enumerate(every) if variant in f.get("v", [variant])]
-    snap = variant in ("v2", "v3")
+    snap = variant in ("v2", "v3", "cards")
     bad = 0
     spans = []
     for i, f in fronts:
@@ -171,6 +171,8 @@ def check(path, variant, walls_path=None):
                 out = max(out, OUT_OF["display"])
             if fit.get("terrace", 0.0) >= 2.4:
                 out = max(out, min(fit["terrace"], 4.2))
+        if fit.get("garden_awning"):
+            out = max(out, float(fit["garden_awning"][1]) + 0.1)
         if fit.get("piers") or fit.get("corner"):
             out = max(out, OUT_OF["blade"])
         w = math.hypot(b[0] - a[0], b[1] - a[1])
