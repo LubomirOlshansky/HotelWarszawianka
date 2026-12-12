@@ -3173,22 +3173,36 @@ func _card(p: Kit) -> void:
 		p.text(ol[i], x + 8, y + 52 + i * 10, Kit.LINE)
 	p.text(_w("card_grade"), x + 8, y + 76, Kit.CHALK_D)
 	p.text(tasting.board_text() + " / 10", x + cw * 0.5, y + 84, Kit.GOLD, 3, true)
-	var by := y + 122.0
+	var go := go_lines(_pick(tasting.go), cw)
+	var by := y + (118.0 if go.size() > 1 else 122.0)  # two lines of the next step: the badge a touch up
 	if not tasting.badge.is_empty():
 		p.text(_w("card_badge"), x + 8, by, Kit.CHALK_D)
 		var bt := _pick(tasting.badge)
 		var bw := Kit.text_w(bt) + 10.0
 		p.rect(x + 8, by + 10, bw, 12, Kit.GOLD)
 		p.text(bt, x + 13, by + 10, Kit.INK)
-	p.text(_w("card_shot"), x + cw * 0.5, y + ch - 46, Kit.CHALK_D, 1, true)
+	if go.is_empty():
+		p.text(_w("card_shot"), x + cw * 0.5, y + ch - 46, Kit.CHALK_D, 1, true)
+	for i in go.size():
+		p.text(go[i], x + cw * 0.5, y + ch - 46 - (go.size() - 1 - i) * 10, Kit.GOLD, 1, true)
 	p.text(_w("card_game"), x + cw * 0.5, y + ch - 34, Kit.LINE, 1, true)
 	if tasting.t >= Tasting.CARD_S:
 		var bw2 := 96.0
-		p.button(x + cw * 0.5 - bw2 * 0.5, y + ch - 22, bw2, _w("btn_next"), true, 18.0)
+		var label := _pick(tasting.go_btn) if tasting.go_btn.size() >= 2 else _w("btn_next")
+		p.button(x + cw * 0.5 - bw2 * 0.5, y + ch - 22, bw2, label, true, 18.0)
 	else:
 		var bar := cw - 40.0
 		p.rect(x + 20, y + ch - 12, bar, 2, Kit.SLATE_D)
 		p.rect(x + 20, y + ch - 12, bar * clampf(tasting.t / Tasting.CARD_S, 0.0, 1.0), 2, Kit.GOLD)
+
+
+## The owner's next step on the card (`Tasting.go`), wrapped to the card's width, two lines at most (the
+## badge sits above them; check_palm_tasting holds Tajny's race call to it).
+static func go_lines(text: String, card_w: float) -> Array:
+	if text == "":
+		return []
+	var l: Array = Array(Kit.wrap(text, int(card_w) - 16))
+	return l.slice(0, 2)
 
 
 ## The card's left edge: left of the middle when there is room for the print beside it.
