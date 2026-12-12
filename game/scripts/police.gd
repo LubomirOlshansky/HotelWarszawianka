@@ -218,6 +218,10 @@ var traffic: Node3D
 var soft_things: SoftThings
 ## The city's parked bays are available even before the sector at a junction loads.
 var _parked_bays := PackedFloat32Array()
+## The bays filed by BAY_CELL m cell (Vector2i -> Array of offsets into _parked_bays), so a
+## barrier's occupancy test reads a few cells, not the whole city (audit #1551: 5,390 bays).
+var _bay_cells := {}
+const BAY_CELL := 64.0
 var car: CharacterBody3D
 var cam: Camera3D
 var hud: CanvasLayer
@@ -389,6 +393,12 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	for k in nodes:
 		set(k, nodes[k])
 	_parked_bays = PackedFloat32Array(data.get("parked", []))
+	_bay_cells.clear()
+	for i in range(0, _parked_bays.size() - 3, 4):
+		var c := Vector2i(floori(_parked_bays[i] / BAY_CELL), floori(_parked_bays[i + 1] / BAY_CELL))
+		if not _bay_cells.has(c):
+			_bay_cells[c] = []
+		(_bay_cells[c] as Array).append(i)
 	now = opts.get("now", false)
 	log_on = opts.get("log", false)
 	auto = String(opts.get("auto", ""))
@@ -1510,7 +1520,11 @@ func _barrier_occupied(at: Vector3, dir: Vector2, across: Vector2, area: Vector2
 	# Hard cars and bays outside the streamed area come from the map index. A loaded soft car's
 	# live pose above takes precedence over its bay, including when it has been towed.
 	var bounds := Rect2(origin - extent, extent * 2.0).grow(SoftThings.CAR_HALF.length())
-	for i in range(0, _parked_bays.size() - 3, 4):
+	var near: Array = []
+	for cz in range(floori(bounds.position.y / BAY_CELL), floori(bounds.end.y / BAY_CELL) + 1):
+		for cx in range(floori(bounds.position.x / BAY_CELL), floori(bounds.end.x / BAY_CELL) + 1):
+			near.append_array(_bay_cells.get(Vector2i(cx, cz), []))
+	for i: int in near:
 		var bay := Vector2(_parked_bays[i], _parked_bays[i + 1])
 		if not bounds.has_point(bay):
 			continue
