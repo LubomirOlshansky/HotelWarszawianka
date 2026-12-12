@@ -37,6 +37,8 @@ extends Node
 signal changed(zl: int, respect: int, gained: int)
 ## A job count was added. First Steps can add its reward before the same save reaches disk.
 signal job_paid(kind: String)
+## Only issued after the write containing the race prize succeeded.
+signal race_paid(zl: int, bonus: int)
 ## The first write of this session that failed (the file is as it was): main.gd tells the player once.
 signal save_failed(error: int)
 
@@ -465,11 +467,20 @@ func save() -> void:
 	_writes += 1
 	if persistent and not newer and not blocked:
 		_write_config(_save_config())
+	if not _receipts.is_empty():
+		var receipts := _receipts
+		_receipts = []
+		if not newer and not blocked and (not persistent or save_error == OK):
+			for confirm in receipts:
+				if confirm.is_valid():
+					confirm.call()
 
 
 ## Astra hunt A03 (build 20): a settlement (the pay, the chapter's medal, its run mark, the next
 ## friend's priority) is one write, so a crash between them can't leave a paid wallet with an open
 ## chapter. Saves asked while held wait for the last `release_save`, which writes once if any did.
+var _receipts: Array[Callable] = []
+var _job_bonus := 0
 var _held := 0
 var _held_dirty := false
 var _writes := 0
@@ -728,6 +739,46 @@ func resume_spot() -> Array:
 	return [Vector3(float(session["x"]), float(session.get("y", 0.0)), float(session["z"])), float(session.get("yaw", 0.0)), int(session.get("tunnel", 0)) == 1]
 
 
+## Missing and older saves have no origin. Ignore malformed pairs.
+func run_origin(checkpoint: String) -> Dictionary:
+	var origins: Variant = keep.get("run_origin")
+	if origins is Dictionary:
+		var pair: Variant = origins.get(checkpoint)
+		if pair is Dictionary and pair.get("launch") is int and pair.get("run") is int \
+				and pair.launch > 0 and pair.run > 0:
+			return {"origin_launch": pair.launch, "origin_run": pair.run}
+	return {}
+
+
+## Shares the checkpoint's save. Only the pair of counters survives a restart.
+func set_run_origin(checkpoint: String, launch: int, run: int) -> void:
+	if checkpoint == "":
+		return
+	if not keep.get("run_origin") is Dictionary:
+		keep["run_origin"] = {}
+	keep.run_origin[checkpoint] = {"launch": launch, "run": run}
+
+
+func clear_run_origin(checkpoint: String) -> void:
+	if keep.get("run_origin") is Dictionary:
+		keep.run_origin.erase(checkpoint)
+		if keep.run_origin.is_empty():
+			keep.erase("run_origin")
+
+
+## Only an owner at a terminal result can request a receipt. Defer through the
+## outermost hold. A failed write consumes its receipts too, even if a later save works.
+func pay_run(amount: int, gain: int, kind: String, paid: bool, confirm: Callable, checkpoint: String) -> void:
+	hold_save()
+	clear_run_origin(checkpoint)
+	if paid:
+		pay(amount, gain, kind)
+	else:
+		save()
+	_receipts.append(confirm.bind(_job_bonus if paid else 0))
+	release_save()
+
+
 ## Pays `amount` złoty and `gain` respect, counts a finished job of `kind` (if any)
 ## and saves.
 func pay(amount: int, gain := 0, kind := "") -> void:
@@ -738,9 +789,12 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 		if district != "" and not kind in NOT_DISTRICT:
 			district_jobs[district] = int(district_jobs.get(district, 0)) + 1
 	var paid := zl
+	_job_bonus = 0
 	if kind != "":
 		# Astra bug hunt 2026-12-07 A10, C02: the job and its First Step share one write.
 		job_paid.emit(kind)
+	if kind == "race":
+		_receipts.append(race_paid.emit.bind(amount, _job_bonus))
 	save()
 	changed.emit(zl, respect, amount + (zl - paid))
 	print("wallet: +%d zł, +%d respect (%s) -> %d zł, respect %d" % [amount, gain, kind if kind != "" else "-", zl, respect])
@@ -748,6 +802,7 @@ func pay(amount: int, gain := 0, kind := "") -> void:
 
 ## Adds a reward during job_paid so pay() saves it and emits the total with the job.
 func add_job_bonus(amount: int, gain: int) -> void:
+	_job_bonus += amount
 	zl += amount
 	respect += gain
 

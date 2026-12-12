@@ -175,10 +175,12 @@ func _wire_handoff(call: Callable) -> void:
 
 
 ## The slot may have changed between drawing the button and dispatching the deferred press.
-func _handoff(id: String, now: bool) -> void:
-	if not play(id, now) and hud != null:
+func _handoff(id: String, now: bool) -> bool:
+	var ok := _dispatch(id, true, "handoff") if now else play(id, false)
+	if not ok and hud != null:
 		var words := Activity.handoff_unavailable(id)
 		hud.toast(words[0], words[1])
+	return ok
 
 
 ## Joins the questline of every activity in `acts` that describes its own (`story_def`: drift_event.gd,
@@ -338,6 +340,9 @@ func _process(dt: float) -> void:
 func _withdraw(why: String) -> void:
 	if greeting < 0:
 		return
+	var act := _meet_owner(defs[greeting])
+	if act != null:
+		act.close_offer("expired" if _greet_t >= CARD_LIFE else "displaced", "world")
 	_log("%s: %s" % [defs[greeting]["id"], why])
 	_greeted[str(defs[greeting]["id"])] = LAPSED_R
 	if not hud.has_method("card_is") or hud.card_is(self):
@@ -432,7 +437,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	_owed_in -= dt
 	if _owed_in > 0.0:
 		return
-	if not start(owed):
+	if not _dispatch(owed, false, "call"):
 		_owed_in = OWED_RETRY
 
 
@@ -515,6 +520,11 @@ func _note_wait(id: String, why: String, at: Vector2, start: Vector2) -> void:
 	print("stories: %s: the friend waits, blocked by: %s" % [id, why])
 
 
+func _meet_owner(d: Dictionary) -> Activity:
+	var meet: Callable = d.get("meet", Callable())
+	return meet.get_object() as Activity if meet.is_valid() else null
+
+
 ## The friend walks up and talks (no phone): the questline's offer, or when to come back.
 func _greet(i: int) -> void:
 	var d := defs[i]
@@ -545,6 +555,9 @@ func _greet(i: int) -> void:
 		hud.show_side_card(title_pl, pl, closed_buttons(d, skip_to.is_valid()), d["colour"], title_en, en, false, str(who[1]))
 		_own()
 		_log("%s: %s walks up (closed now)" % [d["id"], who[1]])
+	var act := _meet_owner(d)
+	if act != null and hud.has_method("card_is") and hud.card_is(self):
+		act.offer_step("meet", "shown", "world")
 	if auto_yes:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			if greeting == i:
@@ -611,9 +624,18 @@ func _on_card(index: int) -> void:
 		# CZEKAM DO ...: the clock jumps to the opening hour, then the quest starts as WCHODZĘ.
 		open = bool(skip_to.call(open_hour(d)))
 		_log("%s: waited till %.2f (%s)" % [d["id"], open_hour(d), "open" if open else "still closed"])
+	var act := _meet_owner(d)
+	if act != null:
+		if open and index == 0:
+			act.intent = "auto" if auto_yes else "meet"
+		else:
+			act.close_offer("refused" if index != 0 else "blocked", "tap")
 	if open and index == 0:
 		var meet: Callable = d.get("meet", Callable())
 		var ok := meet.is_valid() and bool(meet.call())
+		if act != null and not ok:
+			act.close_offer("blocked", act.intent)
+			act.intent = ""
 		_log("%s: started in person (%s)" % [d["id"], "ok" if ok else "refused"])
 		if ok and d["id"] == owed:
 			_clear_owed()
@@ -665,11 +687,11 @@ func play(id: String, now := true) -> bool:
 	if not now:
 		later(id)
 		return true
-	return _dispatch(id, true)
+	return _dispatch(id, true, "phone")
 
 
 ## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
-func _dispatch(id: String, playing: bool) -> bool:
+func _dispatch(id: String, playing: bool, source := "quests") -> bool:
 	var call := _resolve(id, playing)
 	if not call.is_valid():
 		return false
@@ -677,6 +699,8 @@ func _dispatch(id: String, playing: bool) -> bool:
 	var h := StoryArc.hour(id)
 	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
 		skip_to.call(h)
+	if act != null:
+		act.intent = "" if source == "call" else source
 	if playing and act != null:
 		act.quiet_ring = true
 	var ok := bool(call.call())
@@ -685,6 +709,8 @@ func _dispatch(id: String, playing: bool) -> bool:
 		if ok and act.phase == Activity.Phase.RING:
 			ok = act.answer_now()
 		ok = ok and act.phase == Activity.Phase.RUN
+	if not ok and act != null:
+		act.intent = ""
 	if ok and id == owed:
 		_clear_owed()
 	return ok

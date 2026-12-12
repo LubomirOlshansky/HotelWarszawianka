@@ -197,6 +197,8 @@ func offer(n: int) -> void:
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
+	if intent != "auto":
+		offer_step("offer", "shown", intent if intent != "" else "world")
 
 
 const COMPASS_PL := ["na północ", "na północny wschód", "na wschód", "na południowy wschód", "na południe", "na południowy zachód", "na zachód", "na północny zachód"]
@@ -218,6 +220,7 @@ func start(n := -1) -> void:
 	if n < 0:
 		super.start()
 		return
+	intent = "auto"
 	offer(n)
 	print("rescue call %d: %s" % [n, _mission.get("short", "?")])
 	accept()
@@ -226,7 +229,11 @@ func start(n := -1) -> void:
 func accept() -> void:
 	if _mission.is_empty():
 		return
+	var retry := state == State.RESULT
 	_end_run()  # TRY AGAIN: the failed run ends before the same call starts again
+	if retry:
+		intent = "retry"
+		offer_step("retry", "accepted", choice_source())
 	start()
 
 
@@ -262,6 +269,8 @@ func board() -> void:
 ## Hides the card; the next call comes in NEXT_CALL seconds later (loop 2e: it was a RESCUE
 ## CALLS button waiting on screen).
 func close() -> void:
+	close_offer("displaced", "world")
+	intent = ""
 	_end_run()
 	state = State.CLOSED
 	_call_in = NEXT_CALL
@@ -303,6 +312,7 @@ func request_call(heli := true) -> void:
 	if not can_request():
 		return
 	_want_heli = heli
+	intent = "quests"
 	offer(number + 1)
 	_want_heli = false
 
@@ -318,6 +328,7 @@ func request_peacock() -> void:
 	if not can_request() or not peacock_open():
 		return
 	_want_peacock = true
+	intent = "quests"
 	offer(number + 1)
 	_want_peacock = false
 
@@ -431,6 +442,8 @@ func takes_abort() -> bool:
 ## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
 ## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
+	if state == State.RINGING or (state == State.OFFER and index != 0):
+		close_offer("accepted" if index == 0 else "refused", choice_source())
 	if state == State.RINGING:
 		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
 		_hide_own_card()
@@ -629,7 +642,7 @@ func _finish(how: String, why: Array = []) -> void:
 		total_score += score
 		var pay := roundi(score * 0.08)
 		if wallet != null:
-			wallet.pay(pay, 40, "rescue")
+			pay_result(pay, 40, "rescue")
 		# The patient stands with the hospital crew; the light goes out.
 		var at: Vector3 = _mission["hospital"]["pos"]
 		_dropoff.place(at, CAR_REACH + 2.0, false, true)
@@ -758,6 +771,8 @@ func result_up() -> bool:
 
 ## The guide's replay takes the ringing call: the next call's card, accepted at once.
 func answer() -> void:
+	close_offer("accepted", "auto")
+	intent = "auto"
 	offer(number + 1)
 	accept()
 

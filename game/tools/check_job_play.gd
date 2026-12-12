@@ -319,6 +319,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
 	await _s_n_auto()
@@ -4465,6 +4466,7 @@ func _find_auto_plain() -> void:
 ## The guided first order from the first stand, GO pressed, the car in the ring; the reasons heard.
 func _result_stats() -> ResultStats:
 	var stats := ResultStats.new()
+	stats.state_path = ""
 	r.aside.add_child(stats)
 	stats.set_process(false)
 	stats.mode = ResultStats.Mode.LOG
@@ -4472,7 +4474,53 @@ func _result_stats() -> ResultStats:
 	return stats
 
 
+func _rows(stats: ResultStats, event: String) -> Array:
+	return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempts() -> void:
+	for source: String in ["tap", "auto", "drive_off", "craft"]:
+		_rig()
+		var stats := _result_stats()
+		r.q.pin_first(r.q.first_stand())
+		_ok(_rows(stats, "run_commit").is_empty(), "pin alone never commits")
+		r.q.pinned = -1
+		if source == "craft":
+			_find(0, func(o: Dictionary) -> bool: return o.get("craft", false), "craft order")
+		else:
+			_order_up()
+		var shown := _rows(stats, "offer_decision")
+		_ok(not shown.is_empty() and shown.back().decision == "shown" and _rows(stats, "run_commit").is_empty(),
+				"ORDER alone is a visible offer")
+		match source:
+			"tap": _press(0)
+			"auto": _f(550)
+			"drive_off": _drive_far(2)
+			"craft":
+				_press(0)
+				_ok(_rows(stats, "run_commit").is_empty(), "craft waits for GO")
+				_f(600)
+		var commits := _rows(stats, "run_commit")
+		_ok(commits.size() == 1 and commits[0].activity == "kebab" and commits[0].source == source and commits[0].deliberate == (source in ["tap", "craft"])
+				and commits[0].run == shown.back().run, source + " joins its order exactly once")
+		_drive_far(5)
+		_arrive_now()
+		var banks := _rows(stats, "run_bank")
+		_ok(_stage() == 3 and banks.size() == 1 and commits.size() == 1 and banks[0].run == commits[0].run
+				and banks[0].zl == r.wallet.payments[0][0], "a held receipt has its own result before dismissal")
+		_close_result()
+		_ok(_rows(stats, "run_bank") == banks, "closing cannot bank twice")
+	_rig()
+	var stats := _result_stats()
+	r.q.start_first(r.q.first_stand())
+	_press(1)
+	var drops := _rows(stats, "first_drop")
+	_ok(drops.size() == 1 and drops[0].reason == "not_now" and _rows(stats, "run_commit").is_empty()
+			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
+
+
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
+	_ok(_rows(stats, "run_bank").is_empty(), what + " cannot bank")
 	var ends := stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "activity_end")
 	_ok(_stage() == 0 and ends.size() == 1 and ends[0]["props"]["how"] == how,
 			"%s ends once as %s (%s)" % [what, how, ends])
