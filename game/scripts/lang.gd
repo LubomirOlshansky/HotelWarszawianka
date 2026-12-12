@@ -12,6 +12,12 @@ extends RefCounted
 ##             "gloss" label with it hides that label.
 ##   pick      (pl, en) -> the shown one, for a single label.
 ##   split     "POLSKI · ENGLISH" or "Polski\nEnglish" (older inline pairs) -> the shown half.
+##   uk        Ukrainian (F 2026-12-12, the Ukrainian trailer of Bitok po 200): a small flag-only
+##             language (`--lang=uk`, never saved, not on the title screen or in Settings). Its
+##             words are data/lang_uk.json, keyed by the English text (or the Polish one where a
+##             text has no English); a key with %d or %s matches a formatted text. A text with no
+##             Ukrainian falls back to English, so it reads as English with Ukrainian where it is
+##             written. `--lang-missing` prints each untranslated text once (to grow the table).
 
 const PL := "pl"
 const EN := "en"
@@ -19,11 +25,22 @@ const CODES := [PL, EN]
 ## What the language buttons say: each language in its own tongue.
 const NAMES := {"pl": "POLSKI", "en": "ENGLISH"}
 
+const UK := "uk"
+const UK_DATA := "res://data/lang_uk.json"
+
 static var code := PL
+## --lang-missing: print every text Ukrainian has no words for, once.
+static var log_missing := false
+static var _uk_loaded := false
+static var _uk: Dictionary = {}      ## English (or Polish) text -> Ukrainian
+static var _uk_pats: Array = []      ## [RegEx, Ukrainian template] for keys with %d / %s
+static var _uk_seen: Dictionary = {} ## text -> shown (the pattern results and the misses)
 
 
+## English, and Ukrainian (whose missing words fall back to English): number formats, the
+## English halves of pairs.
 static func is_en() -> bool:
-	return code == EN
+	return code == EN or code == UK
 
 
 ## The language of a player who has not chosen yet (F, 2026-12-07, replacing "English on every
@@ -48,13 +65,81 @@ static func resolve(saved: String, locale := OS.get_locale_language()) -> String
 	return saved if saved in CODES else device_code(locale)
 
 
+## A saved or chosen language; Ukrainian only from the `--lang=uk` flag (main.gd).
 static func set_code(c: String) -> void:
-	code = c if c in CODES else PL
+	code = c if c in CODES or c == UK else PL
 
 
 ## The text to show, from a Polish and an English one. No English: the Polish stands (names).
 static func pick(pl: String, en: String) -> String:
+	if code == UK:
+		return uk(en if en != "" else pl)
 	return en if code == EN and en != "" else pl
+
+
+## The Ukrainian for an English (or Polish) text: the table's words, a %d/%s key's match, or the
+## text itself when there is none.
+static func uk(text: String) -> String:
+	if text == "":
+		return text
+	if not _uk_loaded:
+		_load_uk()
+	if _uk.has(text):
+		return _uk[text]
+	if _uk_seen.has(text):
+		return _uk_seen[text]
+	var shown := text
+	var found := false
+	for pat: Array in _uk_pats:
+		var m: RegExMatch = (pat[0] as RegEx).search(text)
+		if m == null:
+			continue
+		var args: Array = []
+		for i in range(1, m.get_group_count() + 1):
+			args.append(m.get_string(i))
+		shown = String(pat[1]) % args
+		found = true
+		break
+	if not found and log_missing:
+		print("lang uk missing: ", JSON.stringify(text))
+	if _uk_seen.size() < 4096:
+		_uk_seen[text] = shown
+	return shown
+
+
+static func _load_uk() -> void:
+	_uk_loaded = true
+	var f := FileAccess.open(UK_DATA, FileAccess.READ)
+	if f == null:
+		return
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if not d is Dictionary:
+		return
+	for k: String in d:
+		if k.begins_with("_"):
+			continue
+		var v := String(d[k])
+		if "%d" in k or "%s" in k:
+			var re := RegEx.new()
+			if re.compile("^" + _pattern(k) + "$") == OK:
+				_uk_pats.append([re, v.replace("%d", "%s")])
+		else:
+			_uk[k] = v
+
+
+## A table key as a regular expression: %d a whole number, %s any text, the rest literal.
+static func _pattern(k: String) -> String:
+	var out := ""
+	var i := 0
+	while i < k.length():
+		var c := k[i]
+		if c == "%" and i + 1 < k.length() and k[i + 1] in ["d", "s"]:
+			out += "(-?[0-9]+)" if k[i + 1] == "d" else "(.*?)"
+			i += 2
+			continue
+		out += ("\\" + c) if c in ".^$*+?()[]{}|\\/" else c
+		i += 1
+	return out
 
 
 ## [shown, ""]: for sinks with a main label and a gloss label under or beside it.
@@ -68,7 +153,10 @@ static func split(s: String, sep := " · ") -> String:
 	if not sep in s:
 		return s
 	var at := s.find(sep)
-	return s.substr(0, at) if code == PL else s.substr(at + sep.length())
+	if code == PL:
+		return s.substr(0, at)
+	var en := s.substr(at + sep.length())
+	return uk(en) if code == UK else en
 
 
 ## The stock words of the HUD's Polish-only mission titles ("WYŚCIG · A → B", "ODBIÓR"), for the
@@ -83,8 +171,16 @@ const TITLE_WORDS := {
 
 ## A Polish-only title in the chosen language (Polish: as it is).
 static func title(s: String) -> String:
-	if code != EN:
+	if code == PL:
 		return s
+	if code == UK and _uk_has(s):
+		return uk(s)
 	for k: String in TITLE_WORDS:
 		s = s.replace(k, TITLE_WORDS[k])
-	return s
+	return uk(s) if code == UK else s
+
+
+static func _uk_has(s: String) -> bool:
+	if not _uk_loaded:
+		_load_uk()
+	return _uk.has(s)
