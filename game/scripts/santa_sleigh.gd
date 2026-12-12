@@ -28,6 +28,11 @@ const COSTUMES := {
 }
 static var _cos: Array = COSTUMES["classic"]
 static var _kind := "classic"
+## F 2026-12-12 ("no different hats, two different sleighs and two Santas, classic hat"): the Santa's
+## build ("jolly" round, "grandpa" tall and thin with a long beard and glasses) and the sleigh
+## ("royal" red and gold, "folk" a carved wooden góral sleigh with painted flowers).
+static var _santa := "jolly"
+static var _sleigh := "royal"
 const REIN_HAND := Vector3(-0.44, 1.37, -2.30)
 const WAVE_SHOULDER := Vector3(0.33, 1.50, -2.99)
 const BOARS: Array[Vector3] = [
@@ -59,9 +64,14 @@ static var _shared_material: ShaderMaterial
 ## striped piglet (warchlak, LEAD_SCALE) leading in front of the pairs (F: "2 big, 1 smaller").
 ## `costume`: a key of COSTUMES; `sizes`: each boar's size (1 = a grown boar, under 0.9 a striped
 ## piglet), front pair last, missing entries 1.
-static func build(pairs := 2, hats := false, lead := false, costume := "classic", sizes: Array = []) -> Dictionary:
+static func build(pairs := 2, hats := false, lead := false, costume := "classic", sizes: Array = [],
+		santa := "jolly", sleigh := "royal") -> Dictionary:
 	_kind = costume if COSTUMES.has(costume) else "classic"
 	_cos = COSTUMES[_kind]
+	_santa = santa
+	_sleigh = sleigh
+	if _santa == "grandpa" and _kind == "classic":
+		_cos = [Color("#b8232f"), Color("#a11f2b"), Color("#fff4e3"), Color("#4a2a1c"), Color("#7a1c26")]
 	var team := team_of(pairs)
 	var scales: Array[float] = []
 	for i in team.size():
@@ -278,43 +288,70 @@ static func _append_feathers(st: SurfaceTool, part: Node3D, placement: Transform
 
 ## A scooped red hull and two continuous, curled runners give the sleigh its side silhouette.
 static func _draw_sleigh(st: SurfaceTool) -> void:
+	var folk := _sleigh == "folk"
+	var hull: Color = Color("#8b5a2b") if folk else DEEP_RED
+	var hull_hi: Color = Color("#a8703a") if folk else RED
+	var trim: Color = Color("#c8283a") if folk else GOLD
+	var seat: Color = Color("#3d5a2c") if folk else SEAT_RED
+	var iron: Color = Color("#2b2b2e") if folk else GOLD
 	var wall_colors: Array[Color] = [
-		DEEP_RED, DEEP_RED, RED, GOLD, DEEP_RED, SEAT_RED, DEEP_RED, GOLD, RED, DEEP_RED,
+		hull, hull, hull_hi, trim, hull, seat, hull, trim, hull_hi, hull,
 	]
 	for i in range(1, HULL.size()):
 		_join(st, _hull_ring(HULL[i - 1]), _hull_ring(HULL[i]), wall_colors)
 	for index in [0, HULL.size() - 1]:
 		var end: Vector4 = HULL[index]
 		var center := Vector3(0, (end.z + end.w) * 0.5, end.x)
-		_box(st, center, Vector3(end.y * 1.88, end.w - end.z - 0.025, 0.12), DEEP_RED)
-		_box(st, Vector3(0, end.w, end.x), Vector3(end.y * 2.0, 0.075, 0.14), GOLD)
+		_box(st, center, Vector3(end.y * 1.88, end.w - end.z - 0.025, 0.12), hull)
+		_box(st, Vector3(0, end.w, end.x), Vector3(end.y * 2.0, 0.075, 0.14), trim)
 
 	for side in [-1.0, 1.0]:
 		var rim: Array[Vector3] = []
 		for section in HULL:
 			rim.append(Vector3((section.y - 0.012) * side, section.w, section.x))
-		_rail(st, rim, 0.105, 0.07, GOLD)
+		_rail(st, rim, 0.105, 0.07, trim)
 		var runner: Array[Vector3] = []
 		for point in RUNNER:
 			runner.append(Vector3(side * 0.77, point.y, point.x))
-		_rail(st, runner, 0.14, 0.105, GOLD)
-		_bar(st, Vector3(side * 0.77, 0.10, -4.08), Vector3(side * 0.68, 0.55, -3.84), 0.15, 0.16, BRASS)
-		_bar(st, Vector3(side * 0.77, 0.10, -2.13), Vector3(side * 0.64, 0.60, -2.39), 0.15, 0.16, BRASS)
+		_rail(st, runner, 0.14, 0.105, iron)
+		var post: Color = Color("#5e3a1c") if folk else BRASS
+		_bar(st, Vector3(side * 0.77, 0.10, -4.08), Vector3(side * 0.68, 0.55, -3.84), 0.15, 0.16, post)
+		_bar(st, Vector3(side * 0.77, 0.10, -2.13), Vector3(side * 0.64, 0.60, -2.39), 0.15, 0.16, post)
 		for stud in [Vector2(-4.22, 0.080), Vector2(-2.06, 0.073), Vector2(-1.13, 0.44)]:
 			_box(st, Vector3(side * 0.842, stud.y, stud.x), Vector3(0.052, 0.10, 0.11), STUD_GLOW,
 				Basis(Vector3.RIGHT, PI * 0.25))
 
 		# A painted diamond and two gold pinheads on the broad side panel.
 		var panel := Basis(Vector3.RIGHT, PI * 0.25) * Basis(Vector3.UP, side * PI * 0.5)
-		_mark(st, Vector3(side * 1.006, 0.727, -3.45), Vector2(0.23, 0.23), GOLD, panel)
-		_mark(st, Vector3(side * 1.008, 0.727, -3.45), Vector2(0.12, 0.12), DEEP_RED, panel)
-		for z in [-3.70, -3.20]:
-			_mark(st, Vector3(side * 1.006, 0.727, z), Vector2(0.065, 0.065), GOLD, panel)
+		if folk:
+			# a painted folk flower (parzenica-like): a yellow heart, red, blue and green petals
+			var flat := Basis(Vector3.UP, side * PI * 0.5)
+			for z in [-3.75, -3.0]:
+				var c := Vector3(side * 1.006, 0.72, z)
+				for k in 6:
+					var a := TAU * float(k) / 6.0
+					var petal: Color = [Color("#d8352f"), Color("#2f6fb8"), Color("#e8b030")][k % 3]
+					_mark(st, c + Vector3(0, sin(a) * 0.12, cos(a) * 0.12), Vector2(0.11, 0.11), petal, flat)
+				_mark(st, c + Vector3(side * 0.003, 0, 0), Vector2(0.09, 0.09), Color("#fff4e3"), flat)
+		else:
+			_mark(st, Vector3(side * 1.006, 0.727, -3.45), Vector2(0.23, 0.23), GOLD, panel)
+			_mark(st, Vector3(side * 1.008, 0.727, -3.45), Vector2(0.12, 0.12), DEEP_RED, panel)
+			for z in [-3.70, -3.20]:
+				_mark(st, Vector3(side * 1.006, 0.727, z), Vector2(0.065, 0.065), GOLD, panel)
 
-	_box(st, Vector3(0, 0.81, -2.96), Vector3(1.35, 0.27, 0.48), SEAT_RED)
-	_box(st, Vector3(0, 1.00, -3.24), Vector3(1.32, 0.50, 0.18), DEEP_RED, Basis(Vector3.RIGHT, 0.16))
-	_box(st, Vector3(0, 1.25, -3.28), Vector3(1.33, 0.09, 0.19), RED, Basis(Vector3.RIGHT, 0.16))
-	_box(st, Vector3(0, 0.63, -2.16), Vector3(1.20, 0.17, 0.55), DEEP_RED)
+	_box(st, Vector3(0, 0.81, -2.96), Vector3(1.35, 0.27, 0.48), seat)
+	_box(st, Vector3(0, 1.00, -3.24), Vector3(1.32, 0.50, 0.18), hull, Basis(Vector3.RIGHT, 0.16))
+	_box(st, Vector3(0, 1.25, -3.28), Vector3(1.33, 0.09, 0.19), trim, Basis(Vector3.RIGHT, 0.16))
+	_box(st, Vector3(0, 0.63, -2.16), Vector3(1.20, 0.17, 0.55), hull)
+	if folk:
+		# a sheepskin over the seat back and a carved prow curling up in front
+		_box(st, Vector3(0, 1.30, -3.20), Vector3(1.10, 0.10, 0.40), Color("#efe4cc"), Basis(Vector3.RIGHT, 0.16))
+		var wood := Color("#6b4226")
+		var prow: Array[Vector3] = [Vector3(0, 1.10, -1.45), Vector3(0, 1.55, -1.25), Vector3(0, 1.95, -1.30),
+			Vector3(0, 2.10, -1.52), Vector3(0, 2.00, -1.72), Vector3(0, 1.84, -1.66)]
+		for i in range(1, prow.size()):
+			_bar(st, prow[i - 1], prow[i], 0.16, 0.16, wood)
+		_box(st, Vector3(0, 1.55, -1.25), Vector3(0.20, 0.12, 0.10), Color("#d8352f"))
 	_draw_lantern(st)
 	_draw_sack(st)
 
@@ -387,14 +424,24 @@ static func _draw_santa(st: SurfaceTool) -> void:
 		_box(st, Vector3(x, 0.78, -2.15), Vector3(0.30, 0.17, 0.35), BOOT)
 		_box(st, Vector3(x, 0.716, -2.15), Vector3(0.316, 0.055, 0.36), LEATHER)
 	# a round belly (Codex: 0.74 -> 0.88 wide, deeper), the buckle forward and bigger
-	_taper(st, Vector3(0, 1.23, -2.96), Vector2(0.88, 0.66), Vector2(0.70, 0.56), 0.56,
-		coat, Basis(Vector3.RIGHT, -PI * 0.5))
-	_box(st, Vector3(0, 0.99, -2.95), Vector3(0.90, 0.10, 0.68), trim)
-	_box(st, Vector3(0, 1.16, -2.96), Vector3(0.89, 0.12, 0.67), belt)
-	_box(st, Vector3(0, 1.17, -2.615), Vector3(0.28, 0.19, 0.065), GOLD)
-	_box(st, Vector3(0, 1.17, -2.578), Vector3(0.15, 0.08, 0.028), belt.darkened(0.3))
-	_box(st, Vector3(0, 1.31, -2.66), Vector3(0.095, 0.16, 0.055), trim)
-	_box(st, Vector3(0, 1.51, -2.96), Vector3(0.64, 0.13, 0.52), trim)
+	if _santa == "grandpa":
+		# Dziadek: a slim long coat to the boots, fur hem, a long beard over the belt (_draw_face)
+		_taper(st, Vector3(0, 1.25, -2.96), Vector2(0.70, 0.56), Vector2(0.62, 0.50), 0.60,
+			coat, Basis(Vector3.RIGHT, -PI * 0.5))
+		_box(st, Vector3(0, 0.86, -2.90), Vector3(0.80, 0.26, 0.66), coat)
+		_box(st, Vector3(0, 0.74, -2.89), Vector3(0.84, 0.08, 0.68), trim)
+		_box(st, Vector3(0, 1.12, -2.96), Vector3(0.72, 0.10, 0.58), belt)
+		_box(st, Vector3(0, 1.25, -2.666), Vector3(0.10, 0.62, 0.05), trim)
+		_box(st, Vector3(0, 1.53, -2.96), Vector3(0.58, 0.12, 0.48), trim)
+	else:
+		_taper(st, Vector3(0, 1.23, -2.96), Vector2(0.88, 0.66), Vector2(0.70, 0.56), 0.56,
+			coat, Basis(Vector3.RIGHT, -PI * 0.5))
+		_box(st, Vector3(0, 0.99, -2.95), Vector3(0.90, 0.10, 0.68), trim)
+		_box(st, Vector3(0, 1.16, -2.96), Vector3(0.89, 0.12, 0.67), belt)
+		_box(st, Vector3(0, 1.17, -2.615), Vector3(0.28, 0.19, 0.065), GOLD)
+		_box(st, Vector3(0, 1.17, -2.578), Vector3(0.15, 0.08, 0.028), belt.darkened(0.3))
+		_box(st, Vector3(0, 1.31, -2.66), Vector3(0.095, 0.16, 0.055), trim)
+		_box(st, Vector3(0, 1.51, -2.96), Vector3(0.64, 0.13, 0.52), trim)
 	_draw_face(st)
 	_draw_headwear(st)
 
@@ -432,9 +479,24 @@ static func _draw_face(st: SurfaceTool) -> void:
 		_box(st, Vector3(side * 0.133, 1.952, -2.709), Vector3(0.135, 0.050, 0.045), FUR,
 			Basis(Vector3.BACK, side * 0.10))
 
-	_taper(st, Vector3(0, 1.606, -2.750), Vector2(0.31, 0.23), Vector2(0.56, 0.29), 0.40, FUR,
-		Basis(Vector3.RIGHT, -PI * 0.5))
-	_box(st, Vector3(0.0, 1.47, -2.67), Vector3(0.18, 0.16, 0.12), FUR)
+	if _santa == "grandpa":
+		# a long beard to the belt, a forked tip, round gold glasses, bushy brows
+		_taper(st, Vector3(0, 1.36, -2.735), Vector2(0.20, 0.16), Vector2(0.56, 0.28), 0.72, FUR,
+			Basis(Vector3.RIGHT, -PI * 0.5))
+		for side in [-1.0, 1.0]:
+			_box(st, Vector3(side * 0.05, 0.99, -2.70), Vector3(0.09, 0.12, 0.10), FUR_SHADE,
+				Basis(Vector3.BACK, side * 0.25))
+			var e := Vector3(side * 0.118, 1.850, -2.700)
+			for k in 4:
+				var a := k * PI * 0.5
+				var o := Vector3(cos(a), sin(a), 0) * 0.075
+				_box(st, e + o, Vector3(0.03 if k % 2 == 0 else 0.16, 0.16 if k % 2 == 0 else 0.03, 0.02), GOLD)
+			_box(st, Vector3(side * 0.13, 1.975, -2.70), Vector3(0.19, 0.07, 0.06), FUR)
+		_box(st, Vector3(0, 1.855, -2.700), Vector3(0.09, 0.025, 0.02), GOLD)
+	else:
+		_taper(st, Vector3(0, 1.606, -2.750), Vector2(0.31, 0.23), Vector2(0.56, 0.29), 0.40, FUR,
+			Basis(Vector3.RIGHT, -PI * 0.5))
+		_box(st, Vector3(0.0, 1.47, -2.67), Vector3(0.18, 0.16, 0.12), FUR)
 	# a smile: a wide dark mouth with a pink tongue, the corners up
 	_box(st, Vector3(0.0, 1.676, -2.593), Vector3(0.17, 0.06, 0.04), LEATHER)
 	_box(st, Vector3(0.0, 1.664, -2.588), Vector3(0.10, 0.03, 0.04), ROSE)
@@ -481,10 +543,16 @@ static func _draw_headwear(st: SurfaceTool) -> void:
 			var hat := Basis(Vector3.BACK, 0.12)
 			_box(st, Vector3(-0.025, 2.005, -2.959), Vector3(0.68, 0.13, 0.56), FUR, hat)
 			_taper(st, Vector3(-0.07, 2.22, -2.97), Vector2(0.585, 0.48), Vector2(0.30, 0.27), 0.32,
-				COAT_RED, hat * Basis(Vector3.RIGHT, -PI * 0.5))
-			_bar(st, Vector3(-0.12, 2.36, -2.97), Vector3(-0.40, 2.30, -2.80), 0.22, 0.24, RED)
-			_bar(st, Vector3(-0.40, 2.30, -2.80), Vector3(-0.47, 2.12, -2.74), 0.18, 0.20, RED)
-			_box(st, Vector3(-0.48, 2.05, -2.73), Vector3(0.30, 0.30, 0.30), FUR)
+				(_cos[0] if _santa == "grandpa" else COAT_RED), hat * Basis(Vector3.RIGHT, -PI * 0.5))
+			_bar(st, Vector3(-0.12, 2.36, -2.97), Vector3(-0.40, 2.30, -2.80), 0.22, 0.24, _cos[0] if _santa == "grandpa" else RED)
+			if _santa == "grandpa":
+				# the same classic hat, its tip flopping long down to the shoulder
+				_bar(st, Vector3(-0.40, 2.30, -2.80), Vector3(-0.50, 1.98, -2.76), 0.17, 0.19, _cos[0])
+				_bar(st, Vector3(-0.50, 1.98, -2.76), Vector3(-0.52, 1.78, -2.80), 0.13, 0.15, _cos[0])
+				_box(st, Vector3(-0.52, 1.70, -2.80), Vector3(0.26, 0.26, 0.26), FUR)
+			else:
+				_bar(st, Vector3(-0.40, 2.30, -2.80), Vector3(-0.47, 2.12, -2.74), 0.18, 0.20, RED)
+				_box(st, Vector3(-0.48, 2.05, -2.73), Vector3(0.30, 0.30, 0.30), FUR)
 
 
 static func _wave_mesh() -> ArrayMesh:

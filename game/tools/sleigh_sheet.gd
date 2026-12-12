@@ -4,7 +4,7 @@ const Sleigh := preload("res://scripts/santa_sleigh.gd")
 ## Santa's sleigh and its boar team alone from five sides on a plain sky, one PNG each, for a model
 ## check (the Santa-hat boar reel, F 2026-12-12: "show the model on its own, close up"). Reel branch
 ## only. Needs a renderer (xvfb), not --headless:
-##   godot --path game --resolution 900x700 --script res://tools/sleigh_sheet.gd -- --out=DIR [--pairs=1|2|3] [--hats] [--lead]
+##   godot --path game --resolution 900x700 --script res://tools/sleigh_sheet.gd -- --out=DIR [--pairs=1|2|3] [--hats] [--lead] [--style=jolly|grandpa] [--sleigh=royal|folk]
 
 var out := "user://sleigh_sheet"
 var pairs := 1
@@ -18,6 +18,9 @@ var cam: Camera3D
 var frame := 0
 var look := Vector3.ZERO
 var reach := 8.0
+## Santa model (jolly|grandpa) and sleigh model (royal|folk), see santa_sleigh.gd build().
+var style := "jolly"
+var sleigh := "royal"
 var views := [["front3q", 40.0, 16.0], ["side", 90.0, 5.0], ["back3q", 215.0, 22.0], ["front", 0.0, 8.0],
 	["top", 120.0, 55.0]]
 
@@ -34,6 +37,10 @@ func _initialize() -> void:
 			lead = true
 		elif a == "--santa":
 			santa = true
+		elif a.begins_with("--style="):
+			style = a.trim_prefix("--style=")
+		elif a.begins_with("--sleigh="):
+			sleigh = a.trim_prefix("--sleigh=")
 		elif a.begins_with("--costume="):
 			costume = a.trim_prefix("--costume=")
 		elif a.begins_with("--sizes="):
@@ -58,7 +65,7 @@ func _initialize() -> void:
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	sun.look_at_from_position(Vector3(4, 6, 5), Vector3.ZERO, Vector3.UP)
-	rig = Sleigh.build(pairs, hats, lead, costume, sizes)
+	rig = Sleigh.build(pairs, hats, lead, costume, sizes, style, sleigh)
 	world.add_child(rig["root"])
 	Sleigh.pose(rig, 0.07)
 	# The whole length: the sleigh's back (z -4.8) to the lead pair's snouts.
