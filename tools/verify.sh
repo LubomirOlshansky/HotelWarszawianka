@@ -840,7 +840,13 @@ game() {
 		if [[ -n $fin ]]; then
 			row PASS "$label" $secs "0 errors$known · ${fin[1,110]}$watchnote"
 		else
-			row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			# STRICT_OUTCOME=1: a run that must reach its outcome fails instead of warning (2026-12-12,
+			# Codex review platform #5: the nightly Bitok replay stayed green without the payout).
+			if [[ -n ${STRICT_OUTCOME:-} ]]; then
+				row FAIL "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			else
+				row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			fi
 		fi
 	else
 		row PASS "$label" $secs "0 errors$known · ${built[1,110]}"
@@ -2210,7 +2216,7 @@ for s in $want; do
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		decks-run) game decks 12000 '^decks: over: PIEC' --decks --decks-bot=perfect --decks-log ;;
-		shisha-run) game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
+		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
 		# Loop 2d-1 x 3g-1: a pull-over 25 s into that ride takes exactly one star (police.gd calls
 		# rides.on_pulled_over() when the conversation ends), on the prebuilt city.
 		ride-police) ride_police ;;
