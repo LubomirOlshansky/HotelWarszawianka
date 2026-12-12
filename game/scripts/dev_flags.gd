@@ -1418,6 +1418,12 @@ func parse_with(args: PackedStringArray) -> void:
 	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
 	if is_powisle_reel():
 		_powisle_shot(m, args)
+		# The reel's terrace (orange chairs, its tables, the guests on them) is drawn only when the
+		# saucer is built (railway.gd powisle_reel_terrace); a saved sector holds the everyday
+		# furniture, so the reel always builds the city at runtime (tools/clip.sh adds --prebuilt).
+		if prebuilt:
+			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
+		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
@@ -1508,7 +1514,15 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	for arg: String in args:
 		if arg.begins_with("--time="):
 			return
-	start_time = TimeOfDay.LIVE
+	# F's frame is lit by the game clock (pacing.json time.golden stretches the low sun: +5.7° at
+	# 13:25 on 4 Dec, the golden grade), not the real sun (+11.2°, the plain Day look; take 3).
+	# promo_powisle.gd _hold_clock holds it still for the take (F 2026-12-11: the shadows must not move).
+	start_time = TimeOfDay.DAY
+	game_clock = true
+	# Summer-green trees in the reel (F 2026-12-11 on take 4: "the trees for the reel green"); only
+	# the leaves: the clock, sun and date stay F's.
+	season = "summer"
+	RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
 
 
 func parse_stream() -> void:

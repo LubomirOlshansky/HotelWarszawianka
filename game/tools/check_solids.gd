@@ -263,7 +263,11 @@ const TOTAL := 43589
 ## 2026-12-11 Powiśle reel take 3: the south-east gate tower's passage (its pier and base
 ## colliders split round the opening), the scanned gate's run under the deck dropped, 19 piers moved
 ## off cycle paths: 43324 → 43279, `--record` on a fresh bake of the branch merged with main.
-const TOTAL_TYPED := 43279
+## 2026-12-11 take 4: the passage gone (the four Kruczkowskiego houses solid, one collider each
+## half): 43279 → 43191, `--record` on a fresh bake of the head merged with main (the same).
+## 2026-12-11 take 5 (Gemini's rebuild of the four houses: deck loggias and the café arch as their own
+## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
+const TOTAL_TYPED := 43199
 
 var problems: Array[String] = []
 var verbose := false

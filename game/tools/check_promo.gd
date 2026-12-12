@@ -23,6 +23,8 @@ extends SceneTree
 ## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
 ##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
 ##   builds no reel; a --reel that is not saski builds nothing either.
+## - the Powiśle rig turns the everyday riders off only while it lives: CityLife.no_riders is back to
+##   false once the rig leaves the tree (audit of #1531).
 ##   godot --headless --path game --script res://tools/check_promo.gd
 
 const PromoMode := preload("res://scripts/promo_mode.gd")
@@ -33,6 +35,7 @@ const Settings := preload("res://scripts/settings.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PromoStamp := preload("res://scripts/promo_stamp.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 
 var _fails: Array[String] = []
 
@@ -72,6 +75,7 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_riders_back()
 	if _fails.is_empty():
 		print("check_promo: OK")
 		quit(0)
@@ -351,3 +355,18 @@ func _promo() -> void:
 	_expect(is_equal_approx(g.tod.speed, Pacer.num("time", "speed")), "off left the clock at %.0fx" % g.tod.speed)
 	_expect(is_equal_approx(g.camera_pitch, -g.settings.pitch), "off left the tilt at %.1f" % g.camera_pitch)
 	_expect(not p.portrait, "off left the screen vertical")
+
+
+## The Powiśle rig sets CityLife.no_riders (no bikes through F's frame); its _exit_tree gives the
+## riders back, so a scene that goes on without the reel is never left without cyclists.
+func _riders_back() -> void:
+	var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+	rig.set_process(false)
+	CityLife.no_riders = true
+	root.add_child(rig)
+	if CityLife.rider_count(12.0) != 0:
+		_fails.append("the Powiśle rig's riders switch does not stop the riders")
+	root.remove_child(rig)
+	rig.free()
+	if CityLife.no_riders:
+		_fails.append("CityLife.no_riders stays on after the Powiśle rig leaves the tree")

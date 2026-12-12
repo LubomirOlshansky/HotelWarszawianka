@@ -8826,9 +8826,10 @@ func _build_paths(st) -> void:
 			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
 		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
-		if p["k"] == "cycle" and p.has("tone"):
+		if p.has("tone") and (p["k"] == "cycle" or int(p.get("flat", 0)) == 1):
 			# A toned cycle path (powisle_ground.py: grey asphalt) leaves the cycle layer, which
-			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's.
+			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's;
+			# a `flat` walk (plain asphalt, no paver joints) goes there too.
 			_layer = L_ROAD
 		_dk = int(p.get("dk", -1))
 		_strip(st, _pts(p["p"]), float(p["w"]), y, col)

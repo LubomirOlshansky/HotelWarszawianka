@@ -44,6 +44,14 @@ const DECK_WALK_FROM := Vector2(486.2, -0.3)
 const DECK_WALK_TO := Vector2(184.8, 100.1)
 const DECK_WALK_CUE := Vector2(437.0, 16.0)
 const DECK_WALK_STARTS := [-13.0, -5.0, 8.0]
+## F 2026-12-11: people with dogs at the lower crossings by the east house instead of bikes:
+## [x, z, facing x, facing z, dog (1) or a person (0)] standing, and one walker with a dog on the
+## grey walk between the two crossings.
+const WAITING := [[455.5, 55.7, -0.95, 0.31, 0], [455.9, 54.7, -0.95, 0.31, 0], [456.5, 55.9, -0.95, 0.31, 0],
+		[455.0, 54.9, -0.95, 0.31, 1], [478.0, 48.4, 0.95, -0.31, 0], [477.5, 47.3, 0.95, -0.31, 0],
+		[478.4, 47.0, 0.95, -0.31, 1]]
+const WALK2_FROM := Vector2(479.2, 47.5)
+const WALK2_TO := Vector2(455.0, 55.3)
 const CYCLE_FROM := Vector2(418.7, 7.9)
 const CYCLE_START := 7.5
 const WAITER_SLOT := 3
@@ -74,8 +82,12 @@ var _bus: Node3D
 var _kadilak: Node3D
 var _train: Array[Node3D] = []
 var _walkers: MultiMesh
+var _walk2 := Curve3D.new()
+var _walk2_man: MultiMesh
+var _walk2_dog: MultiMesh
 var _dogs: MultiMesh
 var _riders: MultiMesh
+var _posed_last := false   # the final pose is drawn; the rig then only holds the clock
 var _guests: MultiMesh
 var _tray: Node3D
 var _dance_floor: Vector3
@@ -98,7 +110,40 @@ func setup(reel: PackedStringArray, map: Node3D, graph: LaneGraph, data: Diction
 	_build_cast()
 	_build_terrace_cast()
 	_build_terrace_props(map, terrace)
+	_build_waiting(map)
+	CityLife.no_riders = true
 	_pose(0.0)
+
+
+## The people and dogs standing at the lower crossings, and the walk between them (F 2026-12-11).
+func _build_waiting(map: Node3D) -> void:
+	var people := 0
+	for w: Array in WAITING:
+		people += 1 - int(w[4])
+	var men := _instances(self, Models.person_mesh(), people, Models.material())
+	var dogs := _instances(self, CityLife.dog_mesh(), WAITING.size() - people, Models.material())
+	var clothes: Array[Color] = [Color(0.22, 0.3, 0.45, 0.41), Color(0.78, 0.62, 0.4, 0.27),
+			Color(0.55, 0.2, 0.24, 0.66), Color(0.3, 0.52, 0.4, 0.35), Color(0.9, 0.88, 0.82, 0.52)]
+	var i := 0
+	var j := 0
+	for w: Array in WAITING:
+		var at := _surface_at(map, Vector2(w[0], w[1]), -1, 0.06)
+		var basis := Basis(Vector3.UP, atan2(-float(w[2]), -float(w[3])))   # the meshes face -z
+		if int(w[4]) == 1:
+			dogs.set_instance_transform(j, Transform3D(basis.scaled(Vector3.ONE * CityLife.DOG_SCALE), at))
+			dogs.set_instance_custom_data(j, [Color(0.35, 0.25, 0.18, 1.0), Color(0.96, 0.94, 0.9, 2.0)][j % 2])
+			j += 1
+		else:
+			men.set_instance_transform(i, Transform3D(basis, at))
+			men.set_instance_custom_data(i, clothes[i % clothes.size()])
+			i += 1
+	_append_way(_walk2, map, [WALK2_FROM.x, WALK2_FROM.y, WALK2_TO.x, WALK2_TO.y], -1, 0.06)
+	var walk_mat := Models.material().duplicate() as ShaderMaterial
+	walk_mat.set_shader_parameter("walk", 0.16)
+	_walk2_man = _instances(self, Models.person_mesh(), 1, walk_mat)
+	_walk2_man.set_instance_custom_data(0, Color(0.85, 0.45, 0.3, 0.3))
+	_walk2_dog = _instances(self, CityLife.dog_mesh(), 1, Models.material())
+	_walk2_dog.set_instance_custom_data(0, Color(0.1, 0.1, 0.1, 1.0))
 
 
 ## Bake the graph's lane offsets and surface elevations into two distance-sampled paths.
@@ -472,6 +517,13 @@ func _pose(t: float) -> void:
 		_riders.set_instance_transform(0, _upright_pose(_cycle, CYCLE_START + t * 4.25))
 	_pose_guests(t)
 	_pose_pigeons(t)
+	if _walk2.point_count > 1:
+		var s2 := 2.0 + t * 1.0
+		var at2 := _walk2.sample_baked(s2)
+		var lead2 := _walk2.sample_baked(s2 + CityLife.LEAD)
+		var b2 := Basis(Vector3.UP, atan2(at2.x - lead2.x, at2.z - lead2.z))
+		_walk2_man.set_instance_transform(0, Transform3D(b2, at2))
+		_walk2_dog.set_instance_transform(0, Transform3D(b2.scaled(Vector3.ONE * CityLife.DOG_SCALE), lead2 + b2.x * 0.35))
 	if _foot.point_count > 1:
 		for i in DOG_STARTS.size():
 			var s := float(DOG_STARTS[i]) + t * 1.08
@@ -483,15 +535,31 @@ func _pose(t: float) -> void:
 			_dogs.set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * CityLife.DOG_SCALE), lead + basis.x * 0.35))
 
 
-## START delays the clock after loading. Hold the final pose when the 12 s take ends.
+## The sun holds still through the take, so no shadow moves (F 2026-12-11: "fix the time"): the
+## game clock stays at F's 13:25 and its golden light (dev_flags._powisle_shot).
+func _hold_clock() -> void:
+	var tod: Object = _main.get("tod")
+	if tod != null:
+		tod.set("speed", 0.0)
+		tod.set("hold_speed", 0.0)
+
+
+## The everyday riders come back if the scene goes on without the reel (tests, a reload).
+func _exit_tree() -> void:
+	CityLife.no_riders = false
+
+
+## START delays the clock after loading. Hold the final pose when the 12 s take ends (the clock
+## stays held after it too).
 func _process(dt: float) -> void:
+	_hold_clock()
 	if not bool(_main.get("_started")):
 		return
 	if not _rolling and _elapsed >= _start:
 		_rolling = true
 		print("reel: powisle t 0 at game frame %d" % int(_main.get("frame")))
 	var t := _elapsed - _start
-	_pose(clampf(t, 0.0, LENGTH))
-	if t >= LENGTH:
-		set_process(false)
+	if not _posed_last:
+		_pose(clampf(t, 0.0, LENGTH))
+		_posed_last = t >= LENGTH
 	_elapsed += dt

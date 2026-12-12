@@ -99,6 +99,7 @@ func _go() -> void:
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
 	_race_flags_skip_title()
+	_reel_builds_at_runtime()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -118,6 +119,23 @@ func _race_flags_skip_title() -> void:
 		f.parse_with(args)
 		if f.show_title == not args.is_empty():
 			_fails.append("PT-71: %s leaves show_title %s" % [" ".join(args) if not args.is_empty() else "an empty list", f.show_title])
+	game.free()
+
+
+## Codex review of PR #1520: the Powiśle reel's terrace exists only on the runtime path, so
+## --reel=powisle with --prebuilt (tools/clip.sh adds it) still builds the city at runtime.
+func _reel_builds_at_runtime() -> void:
+	var game: Node = load(MAIN).new()
+	var f := DevFlags.new()
+	f.m = game
+	f.parse_with(PackedStringArray(["--prebuilt", "--reel=powisle,8", "--nohud"]))
+	if f.prebuilt:
+		_fails.append("--reel=powisle --prebuilt keeps the prebuilt city (its saved terrace has no reel seats)")
+	if not f.game_clock or f.start_time != preload("res://scripts/time_of_day.gd").DAY or f.live_clock != "13:25" or f.live_date != 20261204:
+		_fails.append("--reel=powisle is not on the game clock at F's 13:25, 4 Dec (his frame's golden light)")
+	if f.season != "summer":
+		_fails.append("--reel=powisle does not take the summer-green trees (F, take 4)")
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = false
 	game.free()
 
 
