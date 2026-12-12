@@ -104,6 +104,30 @@ func _build_rynek_swieta(_site: Dictionary) -> void:
 	_xm_tree(c)
 	_mode = M_STONE
 	_no_roof = false
+	_xm_keep_guest("syrenka")
+
+
+## The rink, its LED rim and the canopy's strings lie over the Syrenka's fountain and mark its
+## picking cells as this site's: give them back, so a tap on the statue still opens her card
+## (check_landmarks, 2026-12-12).
+func _xm_keep_guest(key: String) -> void:
+	var cell: float = map.ROOF_CELL
+	for k in sites.size():
+		if sites[k]["key"] != key:
+			continue
+		var box: Rect2 = sites[k]["box"]
+		var i0 := maxi(floori((box.position.x - map._roof_x0) / cell), 0)
+		var i1 := mini(floori((box.end.x - map._roof_x0) / cell), map._roof_nx - 1)
+		var j0 := maxi(floori((box.position.y - map._roof_z0) / cell), 0)
+		var j1 := mini(floori((box.end.y - map._roof_z0) / cell), map._roof_nz - 1)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var q := Vector2(map._roof_x0 + (i + 0.5) * cell, map._roof_z0 + (j + 0.5) * cell)
+				for z: PackedVector2Array in sites[k]["zone"]:
+					if Geometry2D.is_point_in_polygon(q, z):
+						_pick.encode_u16((j * map._roof_nx + i) * 2, k + 1)
+						break
+		return
 
 
 ## The rink: ice from the fountain's railing to the boards, white boards with blue panels, a gap
@@ -613,7 +637,8 @@ func _xz_row(c: XmKit.Ctx, text: String, y: float, col0: int) -> void:
 
 func _xz_letters() -> void:
 	var c: XmKit.Ctx = XmKit.Ctx.new(self, XZ_LETTERS, XZ_LETTERS_YAW)
-	c.noroof(true)
+	# The letters and the maze write the roof grid: a tap needs a top to find the site (check_landmarks).
+	c.noroof(false)
 	c.box(-4.2, 4.2, -0.6, 0.6, 0.0, 0.35, Color("#2a2c30"), Color("#34363c"))
 	_xz_row(c, "ZAWA", 0.45, 3)
 	_xz_row(c, "ARS", 0.45 + 7.4 * XZ_PIX, 0)
@@ -644,7 +669,7 @@ func _xz_maze() -> void:
 	# on a white plinth in the middle. Here: three folded rings (r 3, 5.8, 8.6) with gaps and short
 	# folded spokes between them, every panel its own box with a lit frame.
 	var c: XmKit.Ctx = XmKit.Ctx.new(self, XZ_MAZE, 0.0)
-	c.noroof(true)
+	c.noroof(false)
 	var rings := [[3.0, [0.4, 3.5]], [5.8, [1.6, 3.9, 5.6]], [XZ_MAZE_HALF, [PI * 0.5, 0.2, 2.6, 4.2]]]
 	var n_panel := 0
 	for ri in rings.size():
