@@ -8468,7 +8468,7 @@
   "tajny_klient": [
     ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
-    ["„Siema, Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę.”", "\"Yo, Kebabulo. KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm.\"", {"only": "offer_body"}],
+    ["„Siema, Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo. KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
     ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
