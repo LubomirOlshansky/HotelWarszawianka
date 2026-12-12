@@ -1143,6 +1143,16 @@ func _director() -> void:
 	hud.press(0)
 	_expect(d.targeted() == a and d.grounded() == ["Próba nie lata", "The probe doesn't fly"], "the first runs: its target, its word on the helicopter")
 	_expect(not d.may_start(b) and d.may_start(a), "the second may not start while the first is on")
+	_expect(d.start_blocker(b, a, true) == "" and d.start_blocker(b, null, true) == a.tag,
+			"PLAY preview ignores just the closing owner, dispatch waits for it to finish")
+	var other := _probe(hud, "third")
+	d.add(other)
+	other.phase = Activity.Phase.RUN
+	_expect(d.start_blocker(b, a, true) == other.tag, "the closing activity cannot mask a second busy owner")
+	other.phase = Activity.Phase.RING
+	_expect(d.start_blocker(b, a, true) == other.tag, "preview cannot take a competing ring")
+	d.list.erase(other)
+	other.free()
 	_hour = 12.0
 	_fly = false
 	_run(b, 30.0)

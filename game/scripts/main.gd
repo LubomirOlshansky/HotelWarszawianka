@@ -1823,7 +1823,7 @@ func _build_world() -> void:
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
 	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
-	activities.player_world_block = _free_block.bind(false, true, true)  # PT-72: a player's own start
+	activities.player_world_block = func(closing: Activity = null) -> String: return _free_block(false, true, true, closing)
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -2937,7 +2937,7 @@ func _build_first10() -> void:
 	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
 	var tk_on := tajny != null and tajny.active
 	first10.setup((flags.first10_flag or flags.show_title) and not tk_on, flags.show_title, tk_on and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
-	if tajny != null: first10.link_tajny(tajny, func() -> Node: return stories)
+	if tajny != null: first10.link_tajny(tajny)
 	if flags.end_card_flag:
 		first10.end_at = 1.0
 	if flags.first_race_flag:
@@ -3113,15 +3113,15 @@ func _build_stories(world: Node3D) -> void:
 	stories.hud = hud
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
-	stories.vehicle = func() -> Array:
-		if flying:
-			return [heli.global_position, heli.speed() * 3.6, true]
-		return [car.global_position, car.vel.length() * 3.6, false]
+	stories.vehicle = _ctx.vehicle
 	stories.free_now = _story_free
-	stories.why_blocked = func() -> String:
-		return _free_block(true, true)
+	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
-	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
+	stories.wallet = wallet
+	activities.story_owed = stories.owes
+	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
+	stories.play_block = activities.start_blocker
+	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3158,7 +3158,7 @@ func _build_stories(world: Node3D) -> void:
 				"hello": ["„Siema! Jedziemy na Smołę? Selekcja jak w Berlinie, ale ja mam patent: mów mało, patrz w dal. Wsiadam?”",
 						"\"Hey! Shall we hit Smoła? The door's Berlin-strict, but I've got a system: say little, stare into the distance. Can I get in?\""],
 				"at": Vector2(sh.x, sh.z) if sh != Vector3.INF else Vector2.INF, "colour": Rave.SMOLA_COLOUR, "hours": Vector2(-1.0, -1.0), "days": [],
-				"call": func() -> bool: return rave.ring("smola"), "meet": func() -> bool: return rave.meet_in_person("smola"),
+				"call": rave.ring.bind("smola"), "meet": func() -> bool: return rave.meet_in_person("smola"),
 				"busy": func() -> bool: return rave.busy_kind("smola"), "idle": rave.idle})
 	if dekalog_tour != null:
 		stories.add({"id": "dekalog", "pl": "Dekalog na kółkach", "en": "Dekalog on wheels", "who": ["Claire", "Claire"],
@@ -3180,7 +3180,7 @@ func _build_stories(world: Node3D) -> void:
 				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
 		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
-	if meet != null and meet.meets.size() > 0:
+	if meet != null and meet.meets.size() >= 2 and bool(meet.strip.get("ok", false)):
 		# The start is Darek on the kerb of Parkingowa by Rondo Dmowskiego (StreetMeet.START, F
 		# 2026-11-11: out of the first view, a short drive from the spawn); the meet stays on Plac
 		# Defilad. Without that road, the plaza's kerb (the meet's door; F 2026-11-09: not the
@@ -3208,10 +3208,11 @@ func _build_stories(world: Node3D) -> void:
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
 	# is in the STORIES tab only (a tap there rings Bartek), no pin on the map.
 	if ev_tow != null and not ev_tow.chargers.is_empty():
+		if tajny != null and tajny.active: ev_tow.heli_available = func() -> bool: return not tajny.active or Wallet.first_success(wallet)  # gate only while the opening runs
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
 				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
-				"call": ev_tow.ring, "meet": func() -> bool: return false, "busy": ev_tow.busy,
+				"call": ev_tow.story_ring, "ready": ev_tow.story_ready, "meet": func() -> bool: return false, "busy": ev_tow.busy,
 				"idle": ev_tow.idle})
 	# One line per questline for the full map's pin (a tap shows it): [pl, en]. A start in person
 	# first puts off a rescue call still ringing (its pill), which no longer stops the friend.
@@ -3540,7 +3541,7 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 ## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground.
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
-func _free_block(ringing_ok := false, guide_ok := false, player := false) -> String:
+func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null) -> String:
 	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
@@ -3559,11 +3560,11 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "HUD offer pacing (settle, spacing, quiet or quest/chase)"
 	# Any card on screen, and the rescue line's call just come to the context button (the director's
 	# `call_fresh`) unless `ringing_ok`; its card or run is the director's (`activities.busy` below).
-	if hud.cards_up() or (activities.call_fresh() and not ringing_ok):
+	if (hud.cards_up() and (closing == null or not hud.card_is(closing))) or (activities.call_fresh() and not ringing_ok):
 		return "a card or a rescue call is up"
-	if (rides != null and rides.busy()) or (jobs != null and activities.job_on()) or (trend_job != null and trend_job.busy()):
+	if closing == null and ((rides != null and rides.busy()) or (jobs != null and activities.job_on()) or (trend_job != null and trend_job.busy())):
 		return "ride/job/trend job busy"
-	if activities.busy():
+	if closing == null and activities.busy():
 		return activities.busy_tag() + " busy"
 	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
@@ -5010,13 +5011,8 @@ func _on_quest_picked(e: Dictionary) -> void:
 			if rivals != null and rivals.night_now.is_valid():
 				rivals.night_now.call()
 		"story":
-			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
-			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
-			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
-			var sid := str(e.get("story", ""))
-			var started := (_teleport_refusal(true).is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
-			# Astra bug hunt 2026-12-07 C04: a refused CALL leaves the tracked place in the save.
-			if started:
+			# A refused CALL leaves the tracked place in the save.
+			if stories.start(str(e.get("story", ""))):
 				quest_pin = {}
 			else:
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")

@@ -137,12 +137,19 @@ func _check_v1_values(w: Node, label: String) -> void:
 	_expect(w.paint == "teal" and w.paints == {"teal": 20261031}, "%s: garage %s %s" % [label, w.paint, w.paints])
 
 
+func _no_choices(w: Wallet, label: String) -> void:
+	_expect(w.intro.get("tajny_no", 0) == 0 and w.intro.get("janusz_retry", 0) == 0 and not w.intro.has("choice_pick"),
+			label + ": no refusals, retry or committed choice")
+
+
 func _old_save() -> void:
 	_v1_fixture().save(SCRATCH)
 	var before := FileAccess.get_file_as_string(SCRATCH)
 	var w := Wallet.new()
+	_no_choices(w, "defaults")
 	w.path = SCRATCH
 	w.load_save()
+	_no_choices(w, "older save")
 	_check_v1_values(w, "v1 loaded")
 	_expect(w.loaded_version == 1 and w.migrated_from == 1 and not w.newer, "v1: version %d, migrated from %d" % [
 			w.loaded_version, w.migrated_from])
@@ -178,7 +185,7 @@ func _round_trip() -> void:
 	w.load_save()
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
-	w.intro = {"finger": 20261031, "end_seen": 20261031}  # loop 3h slice 4
+	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
 	w.napkin = {"plan_c": 20261126, "karowa": 20261127}  # the napkin (story-structure, 2026-11-26)
 	w.district = "powisle"
 	# Discover jobs PR 3: the visited map's bits, saved with the next save.
@@ -238,6 +245,7 @@ func _round_trip() -> void:
 			"round trip of the smash counters (step 7): fence %d, hedge %d" % [b.smashed("fence"), b.smashed("hedge")])
 	_expect(b.pushed_cars() == 3, "round trip of the pushed cars' counter (step 8a): %d" % b.pushed_cars())
 	b.reset()
+	_no_choices(b, "reset")
 	_expect(b.districts.is_empty() and b.district_jobs.is_empty() and b.syrenki.is_empty() and b.intro.is_empty() and b.napkin.is_empty() and b.zl == 0, "reset() left %s" % b.summary())
 	_expect(b.smashed("fence") == 0, "reset() left the smash counters: %d" % b.smashed("fence"))
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
@@ -482,11 +490,14 @@ func _newer() -> void:
 	cfg.set_value("save", "version", Wallet.VERSION + 1)
 	cfg.set_value("wallet", "zl", 500)
 	cfg.set_value("next_thing", "x", 1)
+	cfg.set_value("intro", "tajny_no", 1)
+	cfg.set_value("intro", "janusz_retry", 1)
 	cfg.save(SCRATCH_NEW)
 	var before := FileAccess.get_file_as_string(SCRATCH_NEW)
 	var w := Wallet.new()
 	w.path = SCRATCH_NEW
 	w.load_save()
+	_expect(w.intro.get("tajny_no") == 1 and w.intro.get("janusz_retry") == 1, "newer save reads the pending choice")
 	_expect(w.newer and w.zl == 500, "a newer save: newer %s, %d zł" % [w.newer, w.zl])
 	var main: GDScript = load("res://scripts/main.gd")
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})

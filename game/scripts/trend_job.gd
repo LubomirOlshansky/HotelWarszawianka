@@ -2012,9 +2012,11 @@ func _end_match() -> void:
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])
 	if nid != "":
-		var nl := handoff_line(nid)
+		var offer := handoff_offer(nid)
+		order["next"] = offer["id"]
+		var nl: Array = offer["line"]
 		body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
-		buttons = handoff_buttons(nid)
+		buttons = offer["buttons"]
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],

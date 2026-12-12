@@ -58,7 +58,7 @@ static func words(key: String) -> Array:
 static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
-			"next_story", "next_story_sub", "next_garage", "next_garage_sub", "missed", "missed_sub"]
+			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])

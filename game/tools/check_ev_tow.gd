@@ -29,6 +29,8 @@ extends SceneTree
 ## Prints "check_ev_tow: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_ev_tow.gd [-- --verbose]
 
+const Story := preload("res://scripts/story_quests.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -772,6 +774,42 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not bool(t.job.get("story", false)) and t.phase == Activity.Phase.OFFER, "after chapter 2 his calls are the old ones again")
 	_hud.press(1)
 	_wallet.intro = {}
+
+	# Out of order from CO TERAZ. The explicit pickup stays on the authored route even
+	# when the opening is owed. No fallback to a random road or the nearest other bay.
+	var bank := Wallet.new()
+	bank.persistent = false
+	bank.intro = {"tajny_no": 2, "tajny_owed": 1}
+	t.wallet = bank
+	var story := Story.new()
+	story.wallet = bank
+	story.play_block = _director.start_blocker
+	story.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
+	_director.player_world_block = func() -> String: return ""
+	t.heli_available = Wallet.first_success.bind(bank)
+	_ok(not story.playable("tesla") and not story.start("tesla") and not t.ring(), "no HELI: no automatic or requested tow")
+	bank.jobs["kebab"] = 1
+	_ok(t.ring() and t.answer_now() and not t.job.get("story", false) and t.run_story == "" and marks.is_empty(),
+			"an ordinary call cannot spend the chapter on a random tow")
+	t.drop(false)
+	var bay_index := EvTow.charger_index(t.chargers, EvTow.STORY_CHARGER)
+	var destination := t.chargers.pop_at(bay_index) as Dictionary
+	_ok(not story.playable("tesla") and not story.play("tesla") and t.idle(), "missing story bay rejects PLAY without a ring")
+	t.chargers.insert(bay_index, destination)
+	var spot := t._story_spot
+	t._story_spot = {}
+	_ok(not story.play("tesla") and t.idle(), "missing story spot cannot start a random tow")
+	t._story_spot = spot
+	var cards := _hud.shown
+	_ok(story.play("tesla") and t.run_story == EvTow.STORY_ID and t.job.get("story", false) and t.job.at == sc and t.target == bay_index and _hud.shown == cards,
+			"out-of-order PLAY starts the authored tow quietly")
+	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
+	t.drop(false)
+	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
+	t.wallet = _wallet
+	t.heli_available = Callable()
+	story.free()
+	bank.free()
 
 	# No chargers on the map: no call.
 	var kept: Array[Dictionary] = t.chargers

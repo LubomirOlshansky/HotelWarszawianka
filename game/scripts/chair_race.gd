@@ -1246,16 +1246,15 @@ func _bye_done() -> void:
 		finish()
 		return
 	_back_to_city()
-	var line := handoff_line(_handoff)
-	show_card(_sw("name"), [str(line[0]), str(line[1])], handoff_buttons(_handoff), HANDOFF_LIFE)
+	var offer := handoff_offer(_handoff)
+	_handoff = offer["id"]
+	show_card(_sw("name"), offer["line"], offer["buttons"], HANDOFF_LIFE)
 	_log("story: handoff to %s" % _handoff)
 
 
 func _card_pressed(index: int) -> void:
-	if _handoff != "":
-		hand_off(_handoff, index == 0)
+	hand_off(_handoff, index == 0)
 
 
 func _card_expired() -> void:
-	if _handoff != "":
-		hand_off(_handoff, false)
+	hand_off(_handoff, false)

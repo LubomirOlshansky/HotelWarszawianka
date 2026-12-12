@@ -106,6 +106,9 @@ func _list() -> void:
 	_expect(PlayStats.slug("Śródmieście") == "srodmiescie", "slug folds Polish letters: %s" % PlayStats.slug("Śródmieście"))
 	for bad in ["ola@example.com", "a sentence that is far too long to be a slug ever", "nazwa/ścieżka", ""]:
 		_expect(PlayStats.slug(bad) == "", "slug let '%s' through" % bad)
+	for outcome in ["failed", "routed", "reached", "started", "exit", "expired"]:
+		var data := {"beat": "janusz", "how": outcome, "t_play_s": 31}
+		_expect(PlayStats.clean("guide_beat", data).get("props") == data, "guide outcome lost: %s" % outcome)
 	var r := PlayStats.clean("radio", {"station": "who knows? (free text)"})
 	_expect(not (r["props"] as Dictionary).has("station"), "free text left as a station")
 	for row: Array in [["launch_stage", {"stage": "title_ready", "ms": 123, "cap_hit": true}],
