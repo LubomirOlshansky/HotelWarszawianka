@@ -741,17 +741,17 @@ const POW_FASCIA := Color("#6e3a2c")   # the edge band's red-brown (F's still)
 var _pow_twist := 1.0          # +1 or -1: which pair of the roof's corners stands up (_pow_upper)
 const POW_INSET := 1.6         # the glass hall's set-back under the roof's edges
 const POW_GRID := 10
-const POW_LOW_R := 10.6        # the saucer's radius: its OSM roof outline, confirmed on the 3D Tiles top view (2026-12-10; was 14.6)
-const POW_DRUM_H := 3.4
-const POW_RIM := 4.5           # the saucer's rim over the floor
-const POW_DISH := 0.8          # how far its middle dips under the rim
-const POW_SIDES := 28
+const POW_LOW_R := 8.6         # the saucer's true radius: OSM circle fit r=8.56 m (RMSE 0.08 m), confirmed on 3D Tiles top (was 10.6)
+const POW_DRUM_H := 3.15
+const POW_RIM := 4.40          # the saucer's rim over the floor (OSM h=4.3 m, street photos)
+const POW_DISH := 0.92         # how far its middle dips under the rim
+const POW_SIDES := 36
 const POW_CANOPY := 72.0       # each platform's canopy length (middle of the platform)
 const POW_BAY := 7.2           # supports' spacing
 const POW_WHITE := Color("#e6e4dd")
 const POW_GREY := Color("#8d9095")
 
-const POW_GLASS := Color("#5d717c")
+const POW_GLASS := Color("#4e626c")
 const POW_GRANITE := Color("#9b9c97")
 ## The tunnel's mouth under the upper pavilion (F's platform photo, 2026-11-13): a grey station
 ## block over two dark mouths, one per pair of tracks, a pier with a stair up from the platform
@@ -765,37 +765,45 @@ const POW_MOUTH_PIER := Vector2(-1.2, 3.6)     # the pier between the two mouths
 const POW_MOUTH_H := 6.4                       # map_builder RAIL_MOUTH
 const POW_CLAD := Color("#a3a49f")
 const POW_SIGN := Color("#24489a")
-const POW_NEON := Color(1.0, 0.82, 0.2)   # the round pavilion's yellow tube letters
+const POW_NEON := Color(1.0, 0.82, 0.22)   # the round pavilion's yellow tube letters
 const POW_BLUE := Color(0.2, 0.5, 1.0)     # the upper pavilion's letters over the doors
-# The round pavilion from F's photos (2026-11-06): the saucer's knife edge, the letter boxes on
-# the rim, the festoons, the terrace and the jazz stage (powisle_jazz_plan).
-const POW_EDGE := 0.35         # the rim's white edge
-const POW_RIBS := 16           # the top's radial seams (F's archive photo), their width, colour
-const POW_RIB_W := 0.22
-const POW_RIB := Color("#c9c6bd")
-const POW_DRAIN_R := 0.75      # the round drain in the dish's middle
-# F's reel ask (2026-12-10, his dusk photo and the 3D Tiles orbit): free-standing gold channel
-# letters on posts over the rim, no box behind them, about 1.9 m tall.
-const POW_LETTER_W := 1.1      # one letter: width, the strokes' depth, height, the gap between two
-const POW_LETTER_D := 0.24
-const POW_LETTER_H := 1.9
-const POW_LETTER_GAP := 0.14
-const POW_SPACE_W := 1.0       # between WARSZAWA and POWIŚLE
-const POW_RAIL_H := 0.35       # the steel rail the boxes stand on, over the rim's top
-const POW_TUBE := Color("#f0bf3c")         # the letters' gold faces (M_LAMP: lit at night)
-const POW_TOP := Color("#8b8a86")          # the saucer's top: weathered grey membrane (3D Tiles)
-const POW_UNDER := Color("#ecebe6")        # its underside: white (the street photos)
-const POW_DOWNLIGHT := Color(1.0, 0.86, 0.62)   # the spots set in the underside
-const POW_POSTER := [Color("#d8442f"), Color("#2f6fb3"), Color("#efc541")]
-const POW_POSTS := [-22.0, 0.0, 22.0]    # the festoons' posts over the deck chairs (degrees)
-const POW_POST_R := 15.4        # posts stand west of the Kruczkowskiego cycle path (x 417-419; F 2026-12-11: 18.6 put all three on it)
-const POW_SLING := Color("#e8682a")        # the deck chairs' orange canvas, a white band across it
+# The round pavilion remodelled from 3D Tiles, Mapillary, Street View and F's photos (2026-12-11):
+# razor-thin silver-white knife edge, smooth dark weathered roofing dish (no radial spokes),
+# rooftop drain & technical core, NW concrete embankment wing & stair, two-tone channel letters
+# (dark petrol-slate metal cans with warm gold-yellow glowing faces), glazed drum with brushed
+# aluminium doors & warm interior bar glow, ribbed concrete terrace planters and wooden garden boxes.
+const POW_EDGE := 0.18         # the rim's crisp modernist knife edge (dusk_saucer.png, map_1623525347842490.jpg)
+const POW_COPING := Color("#eeede8")       # bright silver-white metal flashing coping round the rim (top_crop.png, dusk_saucer.png)
+const POW_DRAIN_R := 0.65      # the round central rainwater drain in the dish
+# Channel letters on the rim (dusk_saucer.png, top_crop.png, map_181661557135006.jpg):
+# ~1.18 m tall slender sans-serif capitals centred SE (+55 deg), dark petrol-teal metal returns,
+# warm gold-yellow lit faces, slim steel mounting rail 0.14 m over the rim.
+const POW_LETTER_H := 1.18
+const POW_LETTER_D := 0.18
+const POW_LETTER_GAP := 0.16
+const POW_SPACE_W := 0.78
+const POW_RAIL_H := 0.14       # low steel rail over the rim coping (dusk_saucer.png)
+const POW_LETTER_ARC := 55.0   # centre of WARSZAWA POWIŚLE arc (degrees from +x to +z: SE, per top_crop.png)
+const POW_CAN := Color("#263d46")          # dark petrol-slate channel-letter cans (dusk_saucer.png)
+const POW_TUBE := Color("#f7d24f")         # glowing warm-gold letter faces (M_LAMP: dusk_saucer.png)
+const POW_TOP := Color("#6a6966")          # weathered dark-grey roofing membrane (top_crop.png, h270_crop.png)
+const POW_UNDER := Color("#efeee9")        # bright smooth off-white underside (dusk_saucer.png, street photos)
+const POW_DOWNLIGHT := Color(1.0, 0.88, 0.66)   # pin-spots tucked under the rim and over the walkway
+const POW_BAR_GLOW := Color(1.0, 0.78, 0.44)    # warm interior bar counter glow behind the drum glass
+const POW_POSTER := [Color("#d9d3c5"), Color("#c8b698"), Color("#b86b58"), Color("#567085"), Color("#d6c47e")]
+const POW_POSTS := [-25.0, 0.0, 35.0]      # festoon posts over the terrace (clear of cycle path, service aisle and chairs)
+const POW_POST_R := 14.8                   # post radius from POW_LOW_C (verified clear of cycle strip & reel chairs)
+const POW_SLING := Color("#e2622a")        # the deck chairs' orange canvas, a cream band across it
 const POW_SLING_BAND := Color("#f1ece2")
-const POW_TABLE_TOP := Color("#d9d2c4")
-const POW_RED := Color("#c8312b")          # the café tables' frames
-const POW_CHAIR := Color("#eeeeea")        # white folding chairs
-const POW_RISER := Color("#1d1d20")
-const POW_DECK := Color("#3a312b")
+const POW_TABLE_TOP := Color("#d8cfbe")
+const POW_RED := Color("#bd362e")          # the café tables' frames
+const POW_CHAIR := Color("#ecebe6")        # white folding chairs
+const POW_PLANTER := Color("#a4a39c")      # fluted concrete planters along the cycle lane (Mapillary photos)
+const POW_TIMBER := Color("#b88c5a")       # warm pine wooden bench-planters (map_542101730504644.jpg)
+const POW_SHRUB := Color("#4c6e37")        # ornamental grasses & boxwoods in the planters and lawn
+const POW_UMBRELLA := Color("#ebe3d2")     # warm canvas club umbrellas over the terrace tables
+const POW_RISER := Color("#1f2024")
+const POW_DECK := Color("#4c3c2e")
 const POW_VALANCE := Color("#e9dfc8")
 const POW_JAZZ := Color(1.0, 0.45, 0.85)   # the JAZZ neon on the valance
 const POW_TRUSS := Color("#9da1a6")
@@ -848,9 +856,9 @@ func _find_powisle() -> void:
 		return
 	var ring := PackedVector2Array()
 	for k in POW_SIDES:
-		ring.append(POW_LOW_C + Vector2.from_angle(TAU * k / POW_SIDES) * (POW_LOW_R + 1.0))
+		ring.append(POW_LOW_C + Vector2.from_angle(TAU * k / POW_SIDES) * (POW_LOW_R + 1.5))
 	_add_site("powisle", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER)), ring])
-	tree_free.append([POW_LOW_C, POW_LOW_R + 1.0])
+	tree_free.append([POW_LOW_C, POW_LOW_R + 1.2])
 	## GUGiK's 17.6 m tree on the camera side obscured the WARSZAWA POWIŚLE rim lettering.
 	tree_free.append([Vector2(399.9, 5.8), 0.75])
 	# Open the view along the track above the bank. Keep the mature trees farther downhill.
@@ -1160,45 +1168,61 @@ func _pow_rib(line: Array[Vector3], side: Vector3, r: float, col: Color) -> void
 			_quad(p0, p1, q1, q0, mid.normalized(), col)
 
 
-## The round pavilion from F's photos (2026-11-06): the café-club under the "UFO". A glass
-## drum under a wide white saucer with a thin rim, its middle dipping, its underside rising from
-## the drum to the rim; WARSZAWA POWIŚLE on top of the rim's front arc in separate dark letter
-## boxes on a steel rail, each with yellow tube letters on stand-offs (yellow by day, lit at
-## night, a neon glow over each); a festoon of warm bulbs all round the rim's edge and three more
-## out to posts over the deck chairs; the terrace: orange deck chairs (a parody brewery's, its
-## name too small to read), red café tables with white folding chairs, and the jazz stage under
-## the canopy's edge (the plan: powisle_jazz_plan, shared with crowds.gd's band and audience).
+## The round pavilion (Klubokawiarnia "Warszawa Powiśle", Romanowicz & Szymaniak 1963), remodelled
+## from 3D Tiles, Mapillary, Street View and F's photos (2026-12-11): true OSM circle r 8.6 m at
+## (401.3, -8.8), smooth weathered grey roof dish with pale metal rim coping and rooftop core,
+## razor-thin white knife edge and curved bright white soffit with rim pin-lights, NW concrete
+## embankment canopy wing and staircase, glazed drum with dark mullions, mid-transom, brushed
+## aluminium double door, warm interior bar glow, posters and A-frame boards, two-tone 3D vector
+## channel letters WARSZAWA POWIŚLE on the SE rim, terrace festoons, fluted concrete planters,
+## wooden bench-planters, bollards, bike hoops, club umbrellas, café tables and jazz stage.
 func _pow_lower() -> void:
 	var c := POW_LOW_C
 	var g := powisle_floor(map)
 	_g = g
 	var none := Color(0, 0, 0, 0)
-	var drum := PackedVector2Array()
-	var rim := PackedVector2Array()
-	for k in POW_SIDES:
-		drum.append(c + Vector2.from_angle(TAU * k / POW_SIDES) * POW_DRUM_R)
-		rim.append(c + Vector2.from_angle(TAU * k / POW_SIDES) * POW_LOW_R)
-	_prism(drum, g - 0.5, g + POW_DRUM_H, POW_GLASS.lightened(0.1), none, M_PAVILION)
-	_mullions(drum, g, g + POW_DRUM_H, 1.6, 0.05, POW_DARK)
-	# The dark transom band round the drum's top (the photos: a black frame under the saucer).
-	_prism(_pow_ring(c, POW_DRUM_R + 0.06), g + POW_DRUM_H - 0.45, g + POW_DRUM_H, POW_DARK, none, M_STONE)
-	# The saucer's top: a shallow dish from the middle (low) up to the rim.
-	var rings := [0.0, 0.45, 0.8, 1.0]
+	var drum := _pow_ring(c, POW_DRUM_R)
+	var rim := _pow_ring(c, POW_LOW_R)
+	# Solid low granite kickplate grounding the drum cleanly into the paving and rising NW bank.
+	_prism(_pow_ring(c, POW_DRUM_R + 0.08), g - 0.6, g + 0.24, Color("#34373c"), Color("#4b4d50"), M_STONE, M_STONE)
+	# Glazed bar drum (M_PAVILION glows warm amber at dusk and night) with slender dark steel
+	# mullions, mid-height horizontal transom bar and top fascia meeting the white soffit.
+	_prism(drum, g + 0.24, g + POW_DRUM_H, POW_GLASS, none, M_PAVILION)
+	_mullions(drum, g + 0.24, g + POW_DRUM_H, 1.38, 0.045, POW_DARK)
+	_prism(_pow_ring(c, POW_DRUM_R + 0.05), g + 2.24, g + 2.34, POW_DARK, none, M_STONE)
+	_prism(_pow_ring(c, POW_DRUM_R + 0.06), g + POW_DRUM_H - 0.26, g + POW_DRUM_H, POW_DARK, none, M_STONE)
+	# Warm interior pendant bar lights spaced cleanly inside the front/east upper glazing bays
+	# (dusk_saucer.png, night_aerial.png) — reads as real hanging bar lamps by day and glows warm at night.
+	_mode = M_LAMP
+	for k in range(-3, 13):
+		var a := deg_to_rad(float(k) * 12.0)
+		var d := Vector2.from_angle(a)
+		var p := c + d * (POW_DRUM_R + 0.03)
+		var e := Vector2(-d.y, d.x) * 0.11
+		_quad(Vector3(p.x - e.x, g + 2.52, p.y - e.y), Vector3(p.x + e.x, g + 2.52, p.y + e.y),
+				Vector3(p.x + e.x, g + 2.74, p.y + e.y), Vector3(p.x - e.x, g + 2.74, p.y - e.y),
+				Vector3(d.x, 0.0, d.y), POW_BAR_GLOW)
+	# The saucer's top: smooth 4-ring weathered dark-grey roofing dish (no radial spokes; top_crop.png)
+	# bordered by a crisp pale metal coping lip around the perimeter.
 	var top_y := g + POW_RIM
+	var rings := [0.0, 0.22, 0.55, 0.84, 0.965]
+	var tones := [0.16, 0.10, 0.04, 0.0]
 	_mode = M_STONE
 	for r in range(rings.size() - 1):
+		var r0: float = rings[r]
+		var r1: float = rings[r + 1]
+		var y0 := top_y - POW_DISH * (1.0 - r0 * r0)
+		var y1 := top_y - POW_DISH * (1.0 - r1 * r1)
+		var col := POW_TOP.darkened(float(tones[r]))
 		for k in POW_SIDES:
 			var a0 := Vector2.from_angle(TAU * k / POW_SIDES)
 			var a1 := Vector2.from_angle(TAU * (k + 1) / POW_SIDES)
-			var r0: float = rings[r]
-			var r1: float = rings[r + 1]
-			var y0 := top_y - POW_DISH * (1.0 - r0 * r0)
-			var y1 := top_y - POW_DISH * (1.0 - r1 * r1)
 			var p00 := c + a0 * r0 * POW_LOW_R
 			var p01 := c + a1 * r0 * POW_LOW_R
 			var p10 := c + a0 * r1 * POW_LOW_R
 			var p11 := c + a1 * r1 * POW_LOW_R
-			var q: Array[Vector3] = [Vector3(p00.x, y0, p00.y), Vector3(p10.x, y1, p10.y), Vector3(p11.x, y1, p11.y), Vector3(p01.x, y0, p01.y)]
+			var q: Array[Vector3] = [Vector3(p00.x, y0, p00.y), Vector3(p10.x, y1, p10.y),
+					Vector3(p11.x, y1, p11.y), Vector3(p01.x, y0, p01.y)]
 			var nt := (q[1] - q[0]).cross(q[3] - q[0])
 			if nt.length_squared() < 1e-6:
 				nt = (q[2] - q[0]).cross(q[1] - q[0])
@@ -1206,63 +1230,51 @@ func _pow_lower() -> void:
 			if nt.y < 0.0:
 				nt = -nt
 			if r0 == 0.0:
-				_tri(q[0], q[1], q[2], nt, POW_TOP.darkened(0.06 * (1.0 - r0)), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+				_tri(q[0], q[1], q[2], nt, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 			else:
-				_quad(q[0], q[1], q[2], q[3], nt, POW_TOP.darkened(0.06 * (1.0 - r0)))
-	# The top's ribs (F's archive photo, 2026-11-06): radial seams from the round drain in the
-	# middle out to the rim, raised a little over the dish, following its rings; the drain dark.
-	var dish := func(t: float) -> float:
-		var tt := clampf(t, 0.0, 1.0)
-		var ys := [0.0, 0.45, 0.8, 1.0]
-		for j in 3:
-			var a: float = ys[j]
-			var b: float = ys[j + 1]
-			if tt <= b:
-				var ya := top_y - POW_DISH * (1.0 - a * a)
-				var yb := top_y - POW_DISH * (1.0 - b * b)
-				return lerpf(ya, yb, (tt - a) / (b - a))
-		return top_y
-	var stops := [POW_DRAIN_R / POW_LOW_R, 0.45, 0.8, 0.985]
-	for k in POW_RIBS:
-		var d := Vector2.from_angle(TAU * (k + 0.5) / POW_RIBS)
-		var e := Vector2(-d.y, d.x) * POW_RIB_W * 0.5
-		for j in stops.size() - 1:
-			var t0: float = stops[j]
-			var t1: float = stops[j + 1]
-			var p0 := c + d * t0 * POW_LOW_R
-			var p1 := c + d * t1 * POW_LOW_R
-			var y0: float = dish.call(t0) + 0.04
-			var y1: float = dish.call(t1) + 0.04
-			var q0 := Vector3(p0.x - e.x, y0, p0.y - e.y)
-			var q1 := Vector3(p1.x - e.x, y1, p1.y - e.y)
-			var q2 := Vector3(p1.x + e.x, y1, p1.y + e.y)
-			var q3 := Vector3(p0.x + e.x, y0, p0.y + e.y)
-			var nr := (q1 - q0).cross(q3 - q0).normalized()
-			if nr.y < 0.0:
-				nr = -nr
-			_quad(q0, q1, q2, q3, nr, POW_RIB)
+				_quad(q[0], q[1], q[2], q[3], nt, col)
+	# Crisp pale silver-white metal coping ring around the outer 0.30 m of the dish (top_crop.png).
+	var rim_in := 0.965
+	var y_in := top_y - POW_DISH * (1.0 - rim_in * rim_in)
+	for k in POW_SIDES:
+		var a0 := Vector2.from_angle(TAU * k / POW_SIDES)
+		var a1 := Vector2.from_angle(TAU * (k + 1) / POW_SIDES)
+		var i0 := c + a0 * (rim_in * POW_LOW_R)
+		var i1 := c + a1 * (rim_in * POW_LOW_R)
+		var o0 := c + a0 * POW_LOW_R
+		var o1 := c + a1 * POW_LOW_R
+		_quad(Vector3(i0.x, y_in, i0.y), Vector3(o0.x, top_y, o0.y),
+				Vector3(o1.x, top_y, o1.y), Vector3(i1.x, y_in, i1.y), Vector3.UP, POW_COPING)
+	# Central recessed rainwater drain and compact weathered rooftop ventilation cluster (top_crop.png, h315_crop.png).
+	var dy := top_y - POW_DISH + 0.035
 	var drain := PackedVector2Array()
 	for k in 12:
 		drain.append(c + Vector2.from_angle(TAU * k / 12.0) * POW_DRAIN_R)
-	var dy: float = dish.call(0.0) + 0.03
 	for k in 12:
 		var a := drain[k]
 		var b := drain[(k + 1) % 12]
-		_tri(Vector3(c.x, dy, c.y), Vector3(a.x, dy, a.y), Vector3(b.x, dy, b.y), Vector3.UP, POW_GREY.darkened(0.25),
+		_tri(Vector3(c.x, dy, c.y), Vector3(a.x, dy, a.y), Vector3(b.x, dy, b.y), Vector3.UP, Color("#3a3b3e"),
 				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# The rim: a thin white edge (the photos: a knife edge, about a third of a metre).
-	_prism(rim, top_y - POW_EDGE, top_y, POW_WHITE, none, M_STONE)
-	# The underside: from the drum's top curving up to the rim's lower edge, in three bands.
+	var nw := Vector2(-0.72, -0.69).normalized()
+	var sw := Vector2(-nw.y, nw.x)
+	_pow_box(c + nw * 1.45, nw, 0.65, 0.52, dy - 0.05, dy + 0.56, Color("#5a5c60"), Color("#727478"))
+	_pow_box(c + nw * 0.70 + sw * 0.78, nw, 0.28, 0.28, dy - 0.05, dy + 0.44, Color("#84868a"), Color("#9a9c9f"))
+	_pow_box(c + nw * 2.25 - sw * 0.45, nw, 0.24, 0.34, dy + 0.04, dy + 0.48, Color("#66686c"), Color("#7e8084"))
+	# Razor-thin white modernist knife edge + subtle dark drip shadow strip underneath.
+	_prism(rim, top_y - POW_EDGE, top_y, POW_COPING, none, M_STONE)
+	# Curved bright white soffit rising smoothly in 4 bands from the drum top to the knife edge.
 	var keep := _no_roof
 	_no_roof = true
 	var under := [[POW_DRUM_R, g + POW_DRUM_H]]
-	for t: float in [0.35, 0.7, 1.0]:
-		under.append([lerpf(POW_DRUM_R, POW_LOW_R, t), g + POW_DRUM_H + (top_y - POW_EDGE - g - POW_DRUM_H) * (1.0 - (1.0 - t) * (1.0 - t))])
+	for t: float in [0.25, 0.55, 0.82, 1.0]:
+		under.append([lerpf(POW_DRUM_R, POW_LOW_R, t),
+				g + POW_DRUM_H + (top_y - POW_EDGE - g - POW_DRUM_H) * (1.0 - (1.0 - t) * (1.0 - t))])
 	for j in under.size() - 1:
 		var ra: float = under[j][0]
 		var ya: float = under[j][1]
 		var rb: float = under[j + 1][0]
 		var yb: float = under[j + 1][1]
+		var soffit_col := POW_UNDER.darkened(0.11 - 0.03 * j)
 		for k in POW_SIDES:
 			var d0 := Vector2.from_angle(TAU * k / POW_SIDES)
 			var d1 := Vector2.from_angle(TAU * (k + 1) / POW_SIDES)
@@ -1272,11 +1284,10 @@ func _pow_lower() -> void:
 			var b2 := c + d1 * ra
 			var mid := (d0 + d1).normalized()
 			var nrm := Vector3(mid.x * (yb - ya), -(rb - ra), mid.y * (yb - ya)).normalized()
-			_quad(Vector3(a.x, yb, a.y), Vector3(b.x, yb, b.y), Vector3(b2.x, ya, b2.y), Vector3(a2.x, ya, a2.y), nrm,
-					POW_UNDER.darkened(0.14 - 0.05 * j))
+			_quad(Vector3(a.x, yb, a.y), Vector3(b.x, yb, b.y), Vector3(b2.x, ya, b2.y), Vector3(a2.x, ya, a2.y), nrm, soffit_col)
+	_pow_wing(c, g, top_y)
 	_pow_downlights(g, top_y)
 	_pow_front(c, g)
-	# The letters on the rim, the bulbs round its edge and out over the terrace, the terrace, the stage.
 	_pow_letters(top_y)
 	_pow_bulbs(top_y - POW_EDGE)
 	var plan := powisle_jazz_plan()
@@ -1289,43 +1300,128 @@ func _pow_lower() -> void:
 	if not powisle_winter:
 		_pow_terrace(plan, g)
 		_pow_stage(plan, g)
+		_pow_garden(c, g)
 	_no_roof = keep
 	_collide(drum)
 	if not powisle_winter:
 		_collide(plan["stage"])
 
 
-## The spots set in the saucer's white underside (F's dusk photo: a ring of small lights over the
-## terrace), two rings facing down, lit at night (M_LAMP), pale discs by day.
+## Rear NW embankment canopy wing and stepped concrete staircase connecting the saucer to the
+## railway embankment (top_crop.png, h315_crop.png, night_aerial.png, sv5): a slender cantilevered
+## concrete slab over a recessed dark service/stair core (keeping the saucer's UFO silhouette clean
+## and light) with the stepped concrete flight and dark railing climbing its SW flank.
+func _pow_wing(c: Vector2, g: float, top_y: float) -> void:
+	var nw := Vector2(-0.72, -0.69).normalized()
+	var side := Vector2(-nw.y, nw.x)   # +side = SW (stair side visible in sv5), -side = NE
+	var roof_lo := top_y - 0.26
+	# Slender cantilevered concrete canopy slab tucked cleanly beneath the saucer's NW rim and
+	# extending out into the rising railway embankment (zero poke-through into the concave dish).
+	var p0 := c + nw * 7.8 - side * 3.1
+	var p1 := c + nw * 7.8 + side * 3.1
+	var p2 := c + nw * 11.2 + side * 2.35
+	var p3 := c + nw * 11.2 - side * 2.35
+	var wing := PackedVector2Array([p0, p1, p2, p3])
+	if Geometry2D.is_polygon_clockwise(wing):
+		wing.reverse()
+	var slab_bot := roof_lo - 0.36
+	_prism(wing, slab_bot, roof_lo, POW_COPING.darkened(0.08), Color("#8c8d89"), M_STONE, M_STONE)
+	_soffit(wing, slab_bot, POW_UNDER.darkened(0.16))
+	# Recessed dark-grey concrete service/stair enclosure tucked cleanly underneath the canopy slab.
+	var y_back: float = map.terrain_height((p2.x + p3.x) * 0.5, (p2.y + p3.y) * 0.5)
+	_pow_box(c + nw * 8.4, nw, 2.2, 1.85, minf(g, y_back) - 0.6, slab_bot + 0.02, Color("#56585c"), Color("#56585c"))
+	# Subtle low architectural stair-landing skylight curb back on the wing (behind the saucer rim; night_aerial.png).
+	var hc := c + nw * 9.6
+	_pow_box(hc, nw, 0.90, 1.40, roof_lo, roof_lo + 0.52, Color("#737579"), Color("#84868a"))
+	_pow_box(hc - nw * 0.92, -nw, 0.025, 0.92, roof_lo + 0.09, roof_lo + 0.40, POW_BAR_GLOW, POW_BAR_GLOW, M_LAMP)
+	# Stepped concrete embankment stair flight along the SW flank of the wing (visible on left of sv5).
+	var stair_o := c + nw * 5.0 + side * 3.25
+	var steps := 9
+	var run := 0.65
+	var stair_hw := 0.80
+	var y_start := g + 0.15
+	var y_end: float = maxf(y_start + 2.4, map.terrain_height((stair_o + nw * (steps * run)).x, (stair_o + nw * (steps * run)).y) + 0.15)
+	for k in steps:
+		var sp := stair_o + nw * ((float(k) + 0.5) * run)
+		var sy := lerpf(y_start, y_end, float(k + 1) / float(steps))
+		var base_y: float = minf(g, map.terrain_height(sp.x, sp.y)) - 0.5
+		_pow_box(sp, nw, run * 0.52, stair_hw, base_y, sy, Color("#9a9a95"), Color("#b2b1ab") if k % 2 == 0 else Color("#a6a59f"))
+	# Dark steel handrail along the outer SW stair edge (sv5).
+	var r0 := stair_o + side * (stair_hw + 0.10)
+	var r1 := stair_o + nw * (steps * run) + side * (stair_hw + 0.10)
+	_beam(Vector3(r0.x, y_start + 0.92, r0.y), Vector3(r1.x, y_end + 0.92, r1.y), 0.055, POW_DARK, false)
+	for k in [0, 3, 6, 9]:
+		var t := float(k) / float(steps)
+		var rp := r0.lerp(r1, t)
+		var ry := lerpf(y_start, y_end, t)
+		_beam(Vector3(rp.x, ry - 0.1, rp.y), Vector3(rp.x, ry + 0.92, rp.y), 0.045, POW_DARK, false)
+
+
+## Pin-spots tucked cleanly inside the saucer's outer white lip (dusk_saucer.png) plus an inner
+## ring of warm recessed downlights over the covered walkway around the drum.
 func _pow_downlights(g: float, top_y: float) -> void:
 	var c := POW_LOW_C
 	var rise := top_y - POW_EDGE - g - POW_DRUM_H
 	_mode = M_LAMP
-	for ring: Array in [[0.25, 12], [0.62, 24]]:
+	for ring: Array in [[0.38, 14, 0.11], [0.92, 28, 0.075]]:
 		var t: float = ring[0]
 		var n: int = ring[1]
+		var h: float = ring[2]
 		var r := lerpf(POW_DRUM_R, POW_LOW_R, t)
-		var y := g + POW_DRUM_H + rise * (1.0 - (1.0 - t) * (1.0 - t)) - 0.06
+		var y := g + POW_DRUM_H + rise * (1.0 - (1.0 - t) * (1.0 - t)) - 0.04
 		for k in n:
 			var p := c + Vector2.from_angle(TAU * (k + 0.5) / n) * r
-			var h := 0.13
 			_quad(Vector3(p.x - h, y, p.y + h), Vector3(p.x + h, y, p.y + h), Vector3(p.x + h, y, p.y - h),
 					Vector3(p.x - h, y, p.y - h), Vector3.DOWN, POW_DOWNLIGHT)
 	_mode = M_STONE
 
 
-## The glazed ground floor's front (the street photos): the double door towards Kruczkowskiego in
-## a dark frame, and posters on the glass round the drum.
+## The glazed drum's entrance and club details (map_330204685190571.jpg, dusk_saucer.png,
+## night_aerial.png): brushed-aluminium framed double glass doors toward Kruczkowskiego, concert
+## posters on the glass bays, two A-frame chalkboard menu boards outside the entrance, and the
+## angled dark-framed NE bar annex panel tucked under the saucer.
 func _pow_front(c: Vector2, g: float) -> void:
-	var door := Vector2.from_angle(deg_to_rad(10.0))
-	_pow_box(c + door * (POW_DRUM_R + 0.04), door, 0.06, 1.0, g, g + 2.5, POW_DARK, POW_DARK)
-	_pow_box(c + door * (POW_DRUM_R + 0.08), door, 0.04, 0.85, g + 0.05, g + 2.35, POW_GLASS.darkened(0.35), POW_DARK)
+	# Brushed aluminium double entrance door facing ESE (+24 deg, map_330204685190571.jpg).
+	var door := Vector2.from_angle(deg_to_rad(24.0))
+	var de := Vector2(-door.y, door.x)
+	_pow_box(c + door * (POW_DRUM_R + 0.05), door, 0.05, 1.05, g + 0.02, g + 2.32, PAL_ALUMINIUM, PAL_ALUMINIUM)
+	_pow_box(c + door * (POW_DRUM_R + 0.09), door, 0.03, 0.88, g + 0.10, g + 2.18, Color("#242e36"), POW_DARK)
+	# Centre mullion and horizontal aluminium push-bar across the double doors.
+	_pow_box(c + door * (POW_DRUM_R + 0.125), door, 0.015, 0.04, g + 0.10, g + 2.18, PAL_ALUMINIUM, PAL_ALUMINIUM)
+	_pow_box(c + door * (POW_DRUM_R + 0.13), door, 0.015, 0.84, g + 1.02, g + 1.09, PAL_ALUMINIUM, PAL_ALUMINIUM)
+	# Subtle framed concert posters & club notices near the entrance bays (map_330204685190571.jpg),
+	# leaving the tall glazed panes open so the drum glows cleanly as a warm lantern at night.
 	var k := 0
-	for deg: float in [38.0, -28.0, 75.0, 140.0, -120.0]:
+	for deg: float in [44.0, 62.0, -2.0, -22.0, 118.0]:
 		var d := Vector2.from_angle(deg_to_rad(deg))
 		var col: Color = POW_POSTER[k % POW_POSTER.size()]
-		_pow_box(c + d * (POW_DRUM_R + 0.03), d, 0.02, 0.45, g + 0.6, g + 1.9, col, col)
+		_pow_box(c + d * (POW_DRUM_R + 0.03), d, 0.015, 0.24, g + 0.95, g + 1.62, col, col)
 		k += 1
+	# Two A-frame sidewalk chalkboard menu stands beside the entrance (map_330204685190571.jpg).
+	for side_off: float in [-1.55, 1.65]:
+		var ap := c + door * (POW_DRUM_R + 1.25) + de * side_off
+		var ay: float = map.terrain_height(ap.x, ap.y)
+		var ad := (door + de * (0.25 * signf(side_off))).normalized()
+		var ae := Vector2(-ad.y, ad.x)
+		for f: float in [-1.0, 1.0]:
+			var foot := ap + ad * (f * 0.24)
+			var q0 := Vector3(foot.x - ae.x * 0.28, ay, foot.y - ae.y * 0.28)
+			var q1 := Vector3(foot.x + ae.x * 0.28, ay, foot.y + ae.y * 0.28)
+			var q2 := Vector3(ap.x + ae.x * 0.28, ay + 0.92, ap.y + ae.y * 0.28)
+			var q3 := Vector3(ap.x - ae.x * 0.28, ay + 0.92, ap.y - ae.y * 0.28)
+			var fn := Vector3(ad.x * f, 0.26, ad.y * f).normalized()
+			_quad(q0, q1, q2, q3, fn, Color("#242629"))
+		_pow_box(ap, ad, 0.04, 0.29, ay + 0.88, ay + 0.95, POW_TIMBER, POW_TIMBER)
+	# Angled glazed service/vestibule wing tucked under the NE saucer overhang (night_aerial.png right).
+	var ne := Vector2.from_angle(deg_to_rad(-48.0))
+	var nee := Vector2(-ne.y, ne.x)
+	var wing_p := c + ne * (POW_DRUM_R + 1.1)
+	_pow_box(wing_p, ne, 1.05, 1.15, g, g + 3.05, POW_GLASS.darkened(0.08), POW_DARK, M_PAVILION)
+	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g, g + 0.35, POW_DARK, POW_DARK)
+	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g + 2.85, g + 3.08, POW_DARK, POW_DARK)
+	for s: float in [-1.0, 0.0, 1.0]:
+		var mp := wing_p + ne * 1.08 + nee * (s * 1.10)
+		_beam(Vector3(mp.x, g, mp.y), Vector3(mp.x, g + 3.05, mp.y), 0.06, POW_DARK, false)
 
 
 func _pow_ring(c: Vector2, r: float) -> PackedVector2Array:
@@ -1335,119 +1431,163 @@ func _pow_ring(c: Vector2, r: float) -> PackedVector2Array:
 	return ring
 
 
-## WARSZAWA POWIŚLE on the rim's front arc (the side the game's camera sees): one dark box a
-## letter on a steel rail, facing out from the saucer's middle, the letter's strokes in yellow
-## tubes (M_LAMP: yellow by day, lit at night) a hand's breadth in front of the box, and one
-## neon glyph over each for the glow at night.
+## Vector stroke definitions for the fifteen uppercase letters of WARSZAWA POWIŚLE
+## (dusk_saucer.png, map_181661557135006.jpg): [width_norm, [[u0, v0, u1, v1], ...]] with clean
+## non-overlapping butt-joints so channel-letter faces have zero coplanar z-fighting.
+static func _pow_letter_strokes(ch: String) -> Array:
+	match ch:
+		"W":
+			return [1.04, [[0.06, 1.0, 0.24, 0.0], [0.31, 0.16, 0.48, 0.90], [0.56, 0.90, 0.73, 0.16], [0.80, 0.0, 0.98, 1.0]]]
+		"A":
+			return [0.82, [[0.06, 0.0, 0.39, 1.0], [0.46, 0.85, 0.76, 0.0], [0.24, 0.34, 0.58, 0.34]]]
+		"R":
+			return [0.78, [[0.07, 0.0, 0.07, 1.0], [0.15, 0.94, 0.58, 0.94], [0.15, 0.48, 0.58, 0.48], [0.65, 0.54, 0.65, 0.88], [0.44, 0.40, 0.72, 0.0]]]
+		"S":
+			return [0.74, [[0.14, 0.94, 0.66, 0.94], [0.07, 0.56, 0.07, 0.88], [0.14, 0.50, 0.60, 0.50], [0.67, 0.12, 0.67, 0.44], [0.08, 0.06, 0.60, 0.06]]]
+		"Ś":
+			return [0.74, [[0.14, 0.94, 0.66, 0.94], [0.07, 0.56, 0.07, 0.88], [0.14, 0.50, 0.60, 0.50], [0.67, 0.12, 0.67, 0.44], [0.08, 0.06, 0.60, 0.06], [0.32, 1.06, 0.52, 1.24]]]
+		"Z":
+			return [0.76, [[0.04, 0.94, 0.72, 0.94], [0.04, 0.06, 0.72, 0.06], [0.66, 0.84, 0.10, 0.16]]]
+		"P":
+			return [0.74, [[0.07, 0.0, 0.07, 1.0], [0.15, 0.94, 0.58, 0.94], [0.15, 0.48, 0.58, 0.48], [0.65, 0.54, 0.65, 0.88]]]
+		"O":
+			return [0.80, [[0.07, 0.13, 0.07, 0.87], [0.73, 0.13, 0.73, 0.87], [0.15, 0.94, 0.65, 0.94], [0.15, 0.06, 0.65, 0.06]]]
+		"I":
+			return [0.22, [[0.11, 0.0, 0.11, 1.0]]]
+		"L":
+			return [0.68, [[0.07, 0.0, 0.07, 1.0], [0.15, 0.06, 0.66, 0.06]]]
+		"E":
+			return [0.72, [[0.07, 0.0, 0.07, 1.0], [0.15, 0.94, 0.70, 0.94], [0.15, 0.50, 0.60, 0.50], [0.15, 0.06, 0.70, 0.06]]]
+	return [0.6, []]
+
+
+## WARSZAWA POWIŚLE on the saucer's SE rim (dusk_saucer.png, top_crop.png, night_aerial.png):
+## fifteen free-standing 3D vector channel letters on a low steel rail, dark petrol-slate metal
+## returns with bright warm-gold lit front faces (M_LAMP), plus a matched neon glow per letter
+## at night.
 func _pow_letters(top_y: float) -> void:
 	var c := POW_LOW_C
-	var o := BEHIND_FACE.normalized()
 	var text := "WARSZAWA POWIŚLE"
-	var r := POW_LOW_R - 0.75
-	var step := POW_LETTER_W + POW_LETTER_GAP
+	var r := POW_LOW_R - 0.42
+	var widths: Array[float] = []
 	var total := 0.0
-	for ch in text:
-		total += POW_SPACE_W if ch == " " else step
-	total -= POW_LETTER_GAP
-	# Arc length -> angle; the first letter at the reader's left (+along, see Neon.place).
-	var s := total * 0.5
-	var base := o.angle()
-	var rail: Array[Vector3] = []
-	for ch in text:
+	for i in text.length():
+		var ch := text[i]
 		if ch == " ":
-			s -= POW_SPACE_W
+			widths.append(POW_SPACE_W)
+			total += POW_SPACE_W
+		else:
+			var w := float(_pow_letter_strokes(ch)[0]) * POW_LETTER_H
+			widths.append(w)
+			total += w
+			if i + 1 < text.length() and text[i + 1] != " ":
+				total += POW_LETTER_GAP
+	var s := total * 0.5
+	var base := deg_to_rad(POW_LETTER_ARC)
+	var rail: Array[Vector3] = []
+	var y0 := top_y + POW_RAIL_H
+	var stroke_hw := 0.070
+	for i in text.length():
+		var ch := text[i]
+		var w := widths[i]
+		if ch == " ":
+			s -= w
 			continue
-		var phi := base + (s - POW_LETTER_W * 0.5) / r
-		s -= step
+		var phi := base + (s - w * 0.5) / r
+		s -= w + (POW_LETTER_GAP if i + 1 < text.length() and text[i + 1] != " " else 0.0)
 		var d := Vector2.from_angle(phi)
 		var p := c + d * r
-		var y0 := top_y + POW_RAIL_H
-		# Its two legs down to the rim (the letters stand free: no box behind them).
-		var e := Vector2(-d.y, d.x)
-		for side: float in [-1.0, 1.0]:
-			var f := p + e * (side * POW_LETTER_W * 0.32)
-			_beam(Vector3(f.x, top_y - 0.05, f.y), Vector3(f.x, y0 + POW_LETTER_H - 0.25, f.y), 0.05, POW_DARK, false)
-		rail.append(Vector3(p.x, top_y + POW_RAIL_H * 0.5, p.y))
-		# The strokes: the glyph's horizontal and vertical runs as tubes, odd pixels as dots.
-		var px := (POW_LETTER_H - 0.4) / 9.0
-		var right := Vector2(d.y, -d.x)  # the reader's right, facing the box
-		var gw := _pow_glyph_w(ch)
-		var face := p + d * (POW_LETTER_D * 0.5)
-		var bottom := y0 + 0.2 + px * 0.5   # the body's lowest row's centre (row BODY + 6)
-		var lit := {}
-		for q: Vector2i in _pow_glyph(ch):
-			lit[q] = true
-		var at := func(x: float, row: float) -> Vector3:
-			var w := face + right * ((x - (gw - 1) * 0.5) * px)
-			return Vector3(w.x, bottom + (PixelFont.BODY + 6 - row) * px, w.y)
-		var nrm := Vector3(d.x, 0.0, d.y)
-		var t := px * 0.45
-		var used := {}
-		_mode = M_LAMP
-		for q: Vector2i in lit:
-			# Horizontal runs from their left end.
-			if not lit.has(q - Vector2i(1, 0)) and lit.has(q + Vector2i(1, 0)):
-				var e2 := q
-				while lit.has(e2 + Vector2i(1, 0)):
-					e2 += Vector2i(1, 0)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e2.x), float(e2.y)), right, t, nrm, d)
-				for x in range(q.x, e2.x + 1):
-					used[Vector2i(x, q.y)] = true
-			# Vertical runs from their top.
-			if not lit.has(q - Vector2i(0, 1)) and lit.has(q + Vector2i(0, 1)):
-				var e3 := q
-				while lit.has(e3 + Vector2i(0, 1)):
-					e3 += Vector2i(0, 1)
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(e3.x), float(e3.y)), right, t, nrm, d)
-				for y in range(q.y, e3.y + 1):
-					used[Vector2i(q.x, y)] = true
-		for q: Vector2i in lit:
-			if not used.has(q):
-				_pow_tube(at.call(float(q.x), float(q.y)), at.call(float(q.x), float(q.y)), right, t, nrm, d)
-		_mode = M_STONE
-		# The night's glow over the box: the neon glyph of the same font, its body on the strokes.
-		var k := px / Neon.PIXEL
-		var w0 := face - d * 0.12
-		signs.append([ch, Vector3(w0.x, bottom - px * 0.5 - Neon.PAD * Neon.PIXEL * k, w0.y), Vector3(d.x, 0.0, d.y), k, POW_NEON])
-	# The rail the boxes stand on, along the arc.
+		var right := Vector2(d.y, -d.x)  # reader's right when facing the saucer
+		# Slim mounting legs from the saucer coping up to the low rail and letter base.
+		var leg_off := minf(w * 0.30, 0.24)
+		for side_s: float in ([-1.0, 1.0] if w > 0.4 else [0.0]):
+			var lf := p + right * (side_s * leg_off)
+			_beam(Vector3(lf.x, top_y - 0.04, lf.y), Vector3(lf.x, y0 + 0.06, lf.y), 0.038, POW_DARK, false)
+		rail.append(Vector3(p.x, top_y + POW_RAIL_H * 0.55, p.y))
+		# Vector strokes: dark petrol-slate channel can (M_STONE) + bright gold front face (M_LAMP).
+		var spec: Array = _pow_letter_strokes(ch)
+		var wn: float = spec[0]
+		var segs: Array = spec[1]
+		var face_c := p + d * (POW_LETTER_D * 0.5)
+		for seg: Array in segs:
+			var a2 := face_c + right * ((float(seg[0]) - wn * 0.5) * POW_LETTER_H)
+			var b2 := face_c + right * ((float(seg[2]) - wn * 0.5) * POW_LETTER_H)
+			var a3 := Vector3(a2.x, y0 + float(seg[1]) * POW_LETTER_H, a2.y)
+			var b3 := Vector3(b2.x, y0 + float(seg[3]) * POW_LETTER_H, b2.y)
+			_pow_tube(a3, b3, right, stroke_hw, Vector3(d.x, 0.0, d.y), d)
 	for i in rail.size() - 1:
-		_beam(rail[i], rail[i + 1], 0.12, POW_DARK, false)
+		_beam(rail[i], rail[i + 1], 0.065, POW_DARK, false)
 
 
-## One stroke of a channel letter between two stroke ends (a square when they meet): a gold bar
-## `t` its half width, POW_LETTER_D deep behind the face (lit at night: the caller's M_LAMP).
-func _pow_tube(a: Vector3, b: Vector3, right: Vector2, t: float, _nrm: Vector3, d: Vector2) -> void:
-	var lo := minf(a.y, b.y) - t
-	var hi := maxf(a.y, b.y) + t
-	var pa := Vector2(a.x, a.z)
-	var pb := Vector2(b.x, b.z)
-	var m := (pa + pb) * 0.5 - d * (POW_LETTER_D * 0.5)
-	if absf(a.y - b.y) > 1e-4:
-		m += d * 0.03   # an upright stands 3 cm proud of the bars it crosses: no shared face plane
-	_pow_box(m, d, POW_LETTER_D * 0.5, absf((pb - pa).dot(right)) * 0.5 + t, lo, hi, POW_TUBE, POW_TUBE.darkened(0.2), M_LAMP)
+## One 3D vector stroke of a channel letter from `a` to `b` on the front face plane: a dark
+## petrol-slate metallic return box (`POW_LETTER_D` deep, M_STONE) with a glowing warm-gold front
+## face (M_LAMP) matching F's dusk photo.
+func _pow_tube(a: Vector3, b: Vector3, _right: Vector2, t: float, nrm: Vector3, _d: Vector2) -> void:
+	var dir := b - a
+	var length := dir.length()
+	if length < 0.005:
+		return
+	dir /= length
+	var perp := nrm.cross(dir).normalized()
+	var p0 := a - dir * (t * 0.35)
+	var p1 := b + dir * (t * 0.35)
+	var f0 := p0 - perp * t
+	var f1 := p1 - perp * t
+	var f2 := p1 + perp * t
+	var f3 := p0 + perp * t
+	var back := -nrm * POW_LETTER_D
+	var b0 := f0 + back
+	var b1 := f1 + back
+	var b2 := f2 + back
+	var b3 := f3 + back
+	# Front face: bright warm gold (M_LAMP: glows at dusk/night, vivid yellow-gold by day).
+	_mode = M_LAMP
+	_quad(f0, f1, f2, f3, nrm, POW_TUBE)
+	# Metallic dark petrol-slate side returns, end caps and back (M_STONE, dusk_saucer.png).
+	_mode = M_STONE
+	var can_side := POW_CAN
+	var can_dark := POW_CAN.darkened(0.14)
+	_quad(b0, b1, f1, f0, -perp, can_side)
+	_quad(f3, f2, b2, b3, perp, can_side)
+	_quad(b3, b2, b1, b0, -nrm, can_dark)
+	_quad(b0, f0, f3, b3, -dir, can_dark)
+	_quad(f1, b1, b2, f2, dir, can_dark)
 
 
-## Warm bulbs on a wire round the rim's lower edge (sagging between hooks), and three festoons
-## from the rim out to posts over the deck chairs (F's night photo).
+## Three graceful warm-bulb festoon strings from the saucer's rim out to slim dark-steel posts
+## over the seating terrace (night_aerial.png). The rim itself stays razor-clean with tucked
+## underside pin-lights (_pow_downlights), matching dusk_saucer.png.
 func _pow_bulbs(edge_y: float) -> void:
 	var c := POW_LOW_C
-	var hooks := 30
-	for k in hooks:
-		var a := c + Vector2.from_angle(TAU * k / hooks) * (POW_LOW_R + 0.05)
-		var b := c + Vector2.from_angle(TAU * (k + 1) / hooks) * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(a.x, edge_y - 0.02, a.y), Vector3(b.x, edge_y - 0.02, b.y), 0.22, 3)
 	for deg: float in POW_POSTS:
 		var d := Vector2.from_angle(deg_to_rad(deg))
 		var foot := c + d * POW_POST_R
 		var y: float = map.terrain_height(foot.x, foot.y)
-		_beam(Vector3(foot.x, y - 0.3, foot.y), Vector3(foot.x, y + 3.4, foot.y), 0.1, POW_DARK)
-		var from := c + d * (POW_LOW_R + 0.05)
-		_pow_festoon(Vector3(from.x, edge_y - 0.02, from.y), Vector3(foot.x, y + 3.35, foot.y), 0.5, 6)
+		_beam(Vector3(foot.x, y - 0.3, foot.y), Vector3(foot.x, y + 3.45, foot.y), 0.08, POW_DARK)
+		var from := c + d * (POW_LOW_R + 0.04)
+		_pow_terrace_string(Vector3(from.x, edge_y - 0.04, from.y), Vector3(foot.x, y + 3.38, foot.y), 0.45, 7)
 
 
-## The terrace: deck chairs (orange slings with a white band, dark frames) and café tables (red
-## frames, pale tops) with white folding chairs.
-func _pow_terrace(plan: Dictionary, g: float) -> void:
+## Compact warm-bulb festoon catenary string over the terrace (lighter, crisper bulbs than the
+## barge helper).
+func _pow_terrace_string(p: Vector3, q: Vector3, sag: float, n: int) -> void:
+	var prev := p
+	for k in range(1, n + 1):
+		var t := float(k) / float(n)
+		var at := p.lerp(q, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t)
+		_beam(prev, at, 0.024, POW_DARK, false)
+		if k < n:
+			var col := Color(1.0, 0.84, 0.48) if k % 2 == 0 else Color(1.0, 0.70, 0.36)
+			var r := 0.055
+			var sq := PackedVector2Array([Vector2(at.x - r, at.z - r), Vector2(at.x + r, at.z - r),
+					Vector2(at.x + r, at.z + r), Vector2(at.x - r, at.z + r)])
+			_prism(sq, at.y - 0.13, at.y - 0.01, col, col, M_LAMP, M_LAMP)
+		prev = at
+
+
+## The terrace furniture: striped deck chairs (normal game mode; reel places its own), café tables
+## with slim frames, white folding chairs, and warm canvas club umbrellas over selected tables.
+func _pow_terrace(plan: Dictionary, _g: float) -> void:
 	for ch: Array in plan["chairs"]:
 		var p: Vector2 = ch[0]
 		var d: Vector2 = ch[1]   # towards the stage: the sitter faces it
@@ -1455,7 +1595,6 @@ func _pow_terrace(plan: Dictionary, g: float) -> void:
 		var y: float = map.terrain_height(p.x, p.y)
 		var front := 0.45
 		var back := -0.45
-		# The sling: from the front bar (low) up to the back's top, in two pieces (orange, a white band).
 		var lo := [p + d * front, 0.32]
 		var mid := [p + d * 0.0, 0.48]
 		var hi := [p + d * back, 0.95]
@@ -1475,27 +1614,34 @@ func _pow_terrace(plan: Dictionary, g: float) -> void:
 				nrm = -nrm
 			_quad(q0, q1, q2, q3, nrm, pc[2])
 			_quad(q0, q1, q2, q3, -nrm, Color(pc[2]).darkened(0.2))
-		# The frame: two side rails from the front foot up to the back, two back legs, the front bar.
 		for side: float in [-1.0, 1.0]:
 			var s := e * (side * 0.3)
 			var ff := p + d * (front + 0.1) + s
 			var bt := p + d * back + s
 			var bf := p + d * (back + 0.15) + s
-			_beam(Vector3(ff.x, y, ff.y), Vector3(bt.x, y + 1.0, bt.y), 0.05, POW_DARK, false)
-			_beam(Vector3(bf.x, y + 0.5, bf.y), Vector3(bf.x - d.x * 0.35, y, bf.y - d.y * 0.35), 0.05, POW_DARK, false)
+			_beam(Vector3(ff.x, y, ff.y), Vector3(bt.x, y + 1.0, bt.y), 0.045, POW_TIMBER.darkened(0.2), false)
+			_beam(Vector3(bf.x, y + 0.5, bf.y), Vector3(bf.x - d.x * 0.35, y, bf.y - d.y * 0.35), 0.045, POW_TIMBER.darkened(0.2), false)
 		var fl := p + d * front - e * 0.3
 		var fr := p + d * front + e * 0.3
-		_beam(Vector3(fl.x, y + 0.32, fl.y), Vector3(fr.x, y + 0.32, fr.y), 0.05, POW_DARK, false)
-	for t: Array in plan["tables"]:
+		_beam(Vector3(fl.x, y + 0.32, fl.y), Vector3(fr.x, y + 0.32, fr.y), 0.045, POW_TIMBER.darkened(0.2), false)
+	var tables: Array = plan["tables"]
+	for idx in tables.size():
+		var t: Array = tables[idx]
 		var p: Vector2 = t[0]
 		var d := Vector2.from_angle(float(t[1]))
 		var y: float = map.terrain_height(p.x, p.y)
 		_pow_box(p, d, 0.42, 0.42, y + 0.71, y + 0.75, POW_TABLE_TOP.darkened(0.1), POW_TABLE_TOP)
-		_pow_box(p, d, 0.38, 0.38, y + 0.62, y + 0.71, POW_RED, Color(0, 0, 0, 0))
+		_pow_box(p, d, 0.37, 0.37, y + 0.64, y + 0.71, POW_RED, Color(0, 0, 0, 0))
 		var e := Vector2(-d.y, d.x)
 		for corner: Vector2 in [d + e, d - e, -d + e, -d - e]:
-			var f := p + corner * 0.34
-			_beam(Vector3(f.x, y, f.y), Vector3(f.x, y + 0.63, f.y), 0.05, POW_RED, false)
+			var f := p + corner * 0.33
+			_beam(Vector3(f.x, y, f.y), Vector3(f.x, y + 0.65, f.y), 0.04, POW_RED, false)
+		# Canvas club umbrellas over three north-east garden tables (no brand mark; warm cream/terracotta).
+		if p.y < -13.0 and (idx == 4 or idx == 6 or idx == 8):
+			_beam(Vector3(p.x, y + 0.75, p.y), Vector3(p.x, y + 2.38, p.y), 0.04, POW_DARK, false)
+			var u_ring := _circle(p, 1.25, 8)
+			var u_col := POW_UMBRELLA if idx != 6 else Color("#d99a6c")
+			_pyramid(u_ring, y + 2.18, y + 2.58, u_col)
 	for st: Array in plan["seats"]:
 		var p: Vector2 = st[0]
 		var to: Vector2 = st[2]   # towards the table
@@ -1507,13 +1653,12 @@ func _pow_terrace(plan: Dictionary, g: float) -> void:
 		for side: float in [-1.0, 1.0]:
 			var a := p + to * 0.18 + e * (side * 0.17)
 			var b := p - to * 0.2 + e * (side * 0.17)
-			_beam(Vector3(a.x, y, a.y), Vector3(b.x, y + 0.88, b.y), 0.035, POW_CHAIR.darkened(0.25), false)
+			_beam(Vector3(a.x, y, a.y), Vector3(b.x, y + 0.88, b.y), 0.032, POW_CHAIR.darkened(0.25), false)
 
 
-## The jazz stage under the canopy's edge: a low black riser with a cream valance and a JAZZ neon,
-## a truss over its back with warm and blue lamps, two black speakers at its front corners, and
-## the band's instruments (an upright piano, a double bass on its stand, a drum kit, a
-## vibraphone).
+## The jazz stage tucked under the saucer's east rim: low dark riser with warm timber deck and
+## cream valance reading JAZZ, slim aluminium truss with warm/blue stage lamps, two black PA
+## speakers, upright piano, double bass, drum kit and vibraphone.
 func _pow_stage(plan: Dictionary, g: float) -> void:
 	var sc: Vector2 = plan["centre"]
 	var sd: Vector2 = plan["out"]
@@ -1521,67 +1666,150 @@ func _pow_stage(plan: Dictionary, g: float) -> void:
 	var top := g + POW_STAGE_H
 	_prism(plan["stage"], g - 0.3, top, POW_RISER, POW_DECK, M_STONE, M_STONE)
 	# The valance on the stage's front: cream cloth, the JAZZ neon on it.
-	var fc := sc + sd * (POW_STAGE_HU + 0.02)
+	var fc := sc + sd * (POW_STAGE_HU + 0.025)
 	var n3 := Vector3(sd.x, 0.0, sd.y)
 	var vl := fc - sv * (POW_STAGE_HV - 0.3)
 	var vr := fc + sv * (POW_STAGE_HV - 0.3)
-	_quad(Vector3(vl.x, g + 0.08, vl.y), Vector3(vr.x, g + 0.08, vr.y), Vector3(vr.x, top - 0.06, vr.y), Vector3(vl.x, top - 0.06, vl.y), n3, POW_VALANCE)
+	_quad(Vector3(vl.x, g + 0.08, vl.y), Vector3(vr.x, g + 0.08, vr.y), Vector3(vr.x, top - 0.05, vr.y), Vector3(vl.x, top - 0.05, vl.y), n3, POW_VALANCE)
 	var word := "JAZZ"
 	var jw := fc + sd * 0.05
-	var jk := 0.42 / (Neon.GLYPH_H * Neon.PIXEL)
-	signs.append([word, Vector3(jw.x, g + 0.12 - Neon.PAD * Neon.PIXEL * jk, jw.y), n3, jk, POW_JAZZ])
-	# The truss over the stage's back: two posts, a beam, the lamps hung under it.
-	var back := sc - sd * (POW_STAGE_HU - 0.25)
-	var tr_y := top + 2.75
+	var jk := 0.38 / (Neon.GLYPH_H * Neon.PIXEL)
+	signs.append([word, Vector3(jw.x, g + 0.10 - Neon.PAD * Neon.PIXEL * jk, jw.y), n3, jk, POW_JAZZ])
+	# Slim aluminium lighting truss at the stage's back with warm amber and blue stage cans.
+	var back := sc - sd * (POW_STAGE_HU - 0.22)
+	var tr_y := top + 2.55
 	for s: float in [-1.0, 1.0]:
 		var f := back + sv * (s * (POW_STAGE_HV - 0.2))
-		_beam(Vector3(f.x, top, f.y), Vector3(f.x, tr_y + 0.2, f.y), 0.22, POW_TRUSS)
+		_beam(Vector3(f.x, top, f.y), Vector3(f.x, tr_y + 0.15, f.y), 0.15, POW_TRUSS)
 	var t0 := back - sv * (POW_STAGE_HV - 0.2)
 	var t1 := back + sv * (POW_STAGE_HV - 0.2)
-	_beam(Vector3(t0.x, tr_y, t0.y), Vector3(t1.x, tr_y, t1.y), 0.22, POW_TRUSS)
+	_beam(Vector3(t0.x, tr_y, t0.y), Vector3(t1.x, tr_y, t1.y), 0.15, POW_TRUSS)
 	for i in 6:
-		var l := t0.lerp(t1, (i + 0.5) / 6.0) + sd * 0.15
+		var l := t0.lerp(t1, (i + 0.5) / 6.0) + sd * 0.14
 		var warm := i % 2 == 0
-		var col := Color(1.0, 0.62, 0.25) if warm else POW_GREY.darkened(0.2)
+		var col := Color(1.0, 0.66, 0.28) if warm else Color(0.32, 0.54, 0.92)
 		var keep := _mode
-		_prism(_box_poly(Rect2(l.x - 0.12, l.y - 0.12, 0.24, 0.24)), tr_y - 0.45, tr_y - 0.12, col, POW_DARK,
+		_prism(_box_poly(Rect2(l.x - 0.09, l.y - 0.09, 0.18, 0.18)), tr_y - 0.36, tr_y - 0.10, col, POW_DARK,
 				M_LAMP if warm else M_LAMP + 0.5, M_STONE)
 		_mode = keep
-	# The speakers at the front corners, on the ground beside the riser.
+	# PA speakers at the stage's front corners.
 	for s: float in [-1.0, 1.0]:
-		var p := sc + sd * (POW_STAGE_HU - 0.3) + sv * (s * (POW_STAGE_HV + 0.45))
-		_pow_box(p, sd, 0.3, 0.3, g, g + 1.5, POW_RISER, POW_DARK)
-		_pow_box(p + sd * 0.31, sd, 0.01, 0.2, g + 0.9, g + 1.3, POW_DARK.darkened(0.3), Color(0, 0, 0, 0))
-	# The upright piano behind the pianist (band slot 1), its back to the saucer.
+		var p := sc + sd * (POW_STAGE_HU - 0.28) + sv * (s * (POW_STAGE_HV + 0.42))
+		_pow_box(p, sd, 0.28, 0.28, g, g + 1.38, POW_RISER, POW_DARK)
+		_pow_box(p + sd * 0.29, sd, 0.015, 0.18, g + 0.82, g + 1.20, POW_DARK.darkened(0.3), Color(0, 0, 0, 0))
+	# Band instruments (upright piano, double bass, drum kit, vibraphone, mic stands).
 	var band: Array = plan["band"]
 	var pp: Vector2 = band[1][0]
-	_pow_box(pp - sd * 0.6, sd, 0.32, 0.75, top, top + 1.25, POW_PIANO, POW_PIANO.lightened(0.1))
-	_pow_box(pp - sd * 0.25, sd, 0.1, 0.72, top + 0.7, top + 0.78, POW_KEYS, POW_KEYS)
-	# The double bass beside the bassist (slot 0): a tall brown body on its spike, the neck up.
-	var bp: Vector2 = band[0][0] + sv * 0.45 + sd * 0.1
-	_pow_box(bp, sd, 0.12, 0.3, top + 0.15, top + 1.15, POW_BASS, POW_BASS.darkened(0.1))
-	_beam(Vector3(bp.x, top + 1.1, bp.y), Vector3(bp.x, top + 1.85, bp.y), 0.07, POW_DARK, false)
-	# The drum kit round the drummer (slot 2): the bass drum, a snare, two cymbals on stands.
+	_pow_box(pp - sd * 0.55, sd, 0.30, 0.72, top, top + 1.22, POW_PIANO, POW_PIANO.lightened(0.1))
+	_pow_box(pp - sd * 0.22, sd, 0.09, 0.68, top + 0.68, top + 0.76, POW_KEYS, POW_KEYS)
+	var bp: Vector2 = band[0][0] + sv * 0.42 + sd * 0.1
+	_beam(Vector3(bp.x, top, bp.y), Vector3(bp.x, top + 0.18, bp.y), 0.04, POW_DARK, false)
+	_pow_box(bp, sd, 0.12, 0.28, top + 0.15, top + 1.12, POW_BASS, POW_BASS.darkened(0.1))
+	_beam(Vector3(bp.x, top + 1.08, bp.y), Vector3(bp.x, top + 1.80, bp.y), 0.06, POW_DARK, false)
 	var dp: Vector2 = band[2][0]
-	var bd := dp + sd * 0.7
+	var bd := dp + sd * 0.65
 	_g = top
-	_disc(Vector3(bd.x, top + 0.3, bd.y) + n3 * 0.22, n3, 0.29, 10, POW_VALANCE)
-	_pow_box(bd, sd, 0.2, 0.3, top, top + 0.6, POW_RED.darkened(0.3), POW_RED.darkened(0.3))
+	_disc(Vector3(bd.x, top + 0.3, bd.y) + n3 * 0.21, n3, 0.28, 10, POW_VALANCE)
+	_pow_box(bd, sd, 0.19, 0.28, top, top + 0.58, POW_RED.darkened(0.3), POW_RED.darkened(0.3))
 	_g = g
-	var sn := dp + sd * 0.4 - sv * 0.4
-	_pow_box(sn, sd, 0.18, 0.18, top + 0.5, top + 0.68, Color("#d9d6cf"), Color("#ecebe6"))
-	for cy: Vector2 in [dp + sd * 0.5 + sv * 0.6, dp + sd * 0.3 - sv * 0.75]:
-		_beam(Vector3(cy.x, top, cy.y), Vector3(cy.x, top + 1.1, cy.y), 0.04, POW_DARK, false)
-		_pow_box(cy, sd, 0.25, 0.25, top + 1.1, top + 1.13, POW_BRASS, POW_BRASS)
-	# The vibraphone in front of slot 3: a frame on legs, its gold bars on top.
-	var vp: Vector2 = band[3][0] + sd * 0.55
-	_pow_box(vp, sd, 0.3, 0.7, top + 0.78, top + 0.86, POW_BRASS, POW_BRASS.lightened(0.1))
+	var sn := dp + sd * 0.38 - sv * 0.38
+	_pow_box(sn, sd, 0.17, 0.17, top + 0.48, top + 0.66, Color("#d9d6cf"), Color("#ecebe6"))
+	for cy: Vector2 in [dp + sd * 0.46 + sv * 0.55, dp + sd * 0.28 - sv * 0.70]:
+		_beam(Vector3(cy.x, top, cy.y), Vector3(cy.x, top + 1.06, cy.y), 0.038, POW_DARK, false)
+		_pow_box(cy, sd, 0.23, 0.23, top + 1.06, top + 1.09, POW_BRASS, POW_BRASS)
+	var vp: Vector2 = band[3][0] + sd * 0.52
+	_pow_box(vp, sd, 0.28, 0.66, top + 0.76, top + 0.84, POW_BRASS, POW_BRASS.lightened(0.1))
 	for s: float in [-1.0, 1.0]:
-		var lg := vp + sv * (s * 0.6)
-		_beam(Vector3(lg.x, top, lg.y), Vector3(lg.x, top + 0.78, lg.y), 0.05, POW_DARK, false)
-	# Mic stands at the bass and the vibraphone.
-	for m: Vector2 in [band[0][0] + sd * 0.45, band[3][0] + sd * 0.3 - sv * 0.7]:
-		_beam(Vector3(m.x, top, m.y), Vector3(m.x, top + 1.45, m.y), 0.03, POW_DARK, false)
+		var lg := vp + sv * (s * 0.56)
+		_beam(Vector3(lg.x, top, lg.y), Vector3(lg.x, top + 0.76, lg.y), 0.045, POW_DARK, false)
+	for m: Vector2 in [band[0][0] + sd * 0.42, band[3][0] + sd * 0.28 - sv * 0.66]:
+		_beam(Vector3(m.x, top, m.y), Vector3(m.x, top + 1.40, m.y), 0.028, POW_DARK, false)
+
+
+## The club's real street-level garden and terrace edge (Mapillary 2019-2021, sv1, top_crop.png):
+## fluted concrete planters with grasses/boxwoods along the cycle path's west edge, warm pine
+## wooden bench-planters, pale concrete mushroom bollards, dark steel inverted-U bike hoops, low
+## embankment park railings and lush lawn shrub beds west/south-west of the saucer.
+func _pow_garden(c: Vector2, _g: float) -> void:
+	_mode = M_STONE
+	# Five iconic tapered concrete planters (donice betonowe) along the west edge of the cycle lane
+	# (map_330204685190571.jpg, map_1623525347842490.jpg), verified clear of cycle lane & service aisle.
+	var along := Vector2(0.025, -1.0).normalized()
+	for pos: Vector2 in [Vector2(416.25, -1.2), Vector2(416.30, -4.8), Vector2(416.55, -10.5),
+			Vector2(416.65, -14.8), Vector2(416.65, -19.2)]:
+		_pow_planter(pos, along, 0.78, 0.30)
+	# Two warm pine timber bench-planters (map_542101730504644.jpg) framing the terrace ends.
+	for tb: Array in [[Vector2(415.7, 2.2), Vector2(0.05, -1.0)], [Vector2(415.2, -23.4), Vector2(0.25, -0.97)]]:
+		var p: Vector2 = tb[0]
+		var d: Vector2 = (tb[1] as Vector2).normalized()
+		var y: float = map.terrain_height(p.x, p.y)
+		_pow_box(p, d, 0.95, 0.38, y - 0.1, y + 0.52, POW_TIMBER, POW_TIMBER.lightened(0.08))
+		_pow_box(p, d, 0.85, 0.28, y + 0.52, y + 0.57, Color("#3b342b"), Color("#3b342b"))
+		for s: float in [-0.45, 0.0, 0.45]:
+			var sp := p + d * s
+			var sr := _circle(sp, 0.30, 6)
+			_pyramid(sr, y + 0.56, y + 1.05 + (0.12 if s == 0.0 else 0.0), POW_SHRUB.lightened(0.08 if s == 0.0 else 0.0))
+	# Pale weathered concrete rounded bollards along the north-east paving perimeter (map_1013803719154663.jpg).
+	for bp: Vector2 in [Vector2(416.6, -23.0), Vector2(416.4, 3.3), Vector2(412.2, 6.2)]:
+		var by: float = map.terrain_height(bp.x, bp.y)
+		_prism(_circle(bp, 0.19, 8), by - 0.1, by + 0.56, POW_PLANTER.lightened(0.08), POW_PLANTER.lightened(0.14), M_STONE, M_STONE)
+	# Row of four dark-steel inverted-U bike hoops at the north edge of the paving (map_857264408473588.jpg).
+	var hd := Vector2(0.75, -0.66).normalized()
+	for k in 4:
+		var hp := Vector2(408.2, -19.2) + hd * (float(k) * 0.95)
+		var hy: float = map.terrain_height(hp.x, hp.y)
+		var he := Vector2(-hd.y, hd.x)
+		var a := hp - he * 0.34
+		var b := hp + he * 0.34
+		_beam(Vector3(a.x, hy - 0.05, a.y), Vector3(a.x, hy + 0.78, a.y), 0.045, POW_DARK, false)
+		_beam(Vector3(b.x, hy - 0.05, b.y), Vector3(b.x, hy + 0.78, b.y), 0.045, POW_DARK, false)
+		_beam(Vector3(a.x, hy + 0.78, a.y), Vector3(b.x, hy + 0.78, b.y), 0.045, POW_DARK, false)
+	# Low Warsaw dark-iron embankment park fence bordering the north-east green bank (sv1, sv4).
+	var fence_pts := [Vector2(406.5, -25.2), Vector2(411.5, -27.2), Vector2(416.5, -28.0)]
+	for i in fence_pts.size() - 1:
+		var fa: Vector2 = fence_pts[i]
+		var fb: Vector2 = fence_pts[i + 1]
+		var n_posts := maxi(2, roundi(fa.distance_to(fb) / 1.8))
+		for k in n_posts + 1:
+			if i > 0 and k == 0:
+				continue
+			var fp := fa.lerp(fb, float(k) / float(n_posts))
+			var fy: float = map.terrain_height(fp.x, fp.y)
+			_beam(Vector3(fp.x, fy - 0.1, fp.y), Vector3(fp.x, fy + 1.05, fp.y), 0.05, POW_DARK, false)
+		var ya: float = map.terrain_height(fa.x, fa.y)
+		var yb: float = map.terrain_height(fb.x, fb.y)
+		_beam(Vector3(fa.x, ya + 0.98, fa.y), Vector3(fb.x, yb + 0.98, fb.y), 0.045, POW_DARK, false)
+		_beam(Vector3(fa.x, ya + 0.25, fa.y), Vector3(fb.x, yb + 0.25, fb.y), 0.04, POW_DARK, false)
+	# Lush green low-profile ornamental shrub clusters on the SW/W lawn beside the saucer (top_crop.png),
+	# clear of the NW wing and embankment staircase.
+	for sh: Array in [
+			[c + Vector2(-9.8, 3.0), 1.35, 0.82, 0.0],
+			[c + Vector2(-10.8, 0.6), 1.45, 0.92, -0.08],
+			[c + Vector2(-8.6, 5.2), 1.10, 0.72, 0.06],
+			[c + Vector2(-11.8, 4.4), 1.35, 0.86, -0.05]]:
+		var sp: Vector2 = sh[0]
+		var sr: float = sh[1]
+		var shh: float = sh[2]
+		var sy: float = map.terrain_height(sp.x, sp.y)
+		var col := POW_SHRUB.lightened(float(sh[3])) if float(sh[3]) >= 0.0 else POW_SHRUB.darkened(-float(sh[3]))
+		_prism(_circle(sp, sr * 0.85, 7), sy - 0.1, sy + shh * 0.45, col.darkened(0.08), Color(0, 0, 0, 0), M_STONE)
+		_pyramid(_circle(sp, sr * 0.85, 7), sy + shh * 0.45, sy + shh, col)
+
+
+## One fluted grey concrete Warsaw planter (gazon betonowy) with tapered concrete base, top rim,
+## dark soil bed and three compact rounded boxwood/grass mounds (Mapillary 2019-2021).
+func _pow_planter(p: Vector2, d: Vector2, hu: float, hv: float) -> void:
+	var y: float = map.terrain_height(p.x, p.y)
+	_pow_box(p, d, hu * 0.88, hv * 0.82, y - 0.08, y + 0.14, POW_PLANTER.darkened(0.14), Color(0, 0, 0, 0))
+	_pow_box(p, d, hu, hv, y + 0.14, y + 0.48, POW_PLANTER, POW_PLANTER.lightened(0.08))
+	_pow_box(p, d, hu - 0.08, hv - 0.07, y + 0.48, y + 0.51, Color("#3a332b"), Color("#3a332b"))
+	for s: float in [-0.46, 0.0, 0.46]:
+		var sp := p + d * (s * hu)
+		var r := hv * (1.02 if s == 0.0 else 0.90)
+		var h := 0.38 if s == 0.0 else 0.30
+		var col := POW_SHRUB.lightened(0.08 if s == 0.0 else 0.0)
+		_prism(_circle(sp, r, 6), y + 0.50, y + 0.50 + h * 0.55, col.darkened(0.06), Color(0, 0, 0, 0), M_STONE)
+		_pyramid(_circle(sp, r, 6), y + 0.50 + h * 0.55, y + 0.50 + h, col)
 
 
 ## One platform's canopy: a thin slab on X-shaped steel supports along its middle.
