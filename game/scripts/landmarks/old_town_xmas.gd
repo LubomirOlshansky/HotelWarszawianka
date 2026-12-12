@@ -2,9 +2,9 @@ extends "res://scripts/landmarks/shared.gd"
 ## The Old Town's Christmas 2026 (F, 2026-12-11: "model it all, it's beautiful", for the Santa-hat
 ## boar reel and for players December to February). The city's new three-year set (2026-2029,
 ## lit 4 December to 14 February): on the Rynek the round ice rink round the Syrenka under a
-## canopy of warm bulb strings from one mast to the house fronts, a ring of wooden stalls, white
-## light trees and coloured light arches at the ways in, the tree in the north corner with gold
-## gifts and a lit angel. One link of landmarks.gd's base chain (TD-10): it uses this file,
+## net of warm bulb strings fanning from two poles beside the boards, a ring of wooden stalls, white
+## light trees and coloured light arches at the ways in, the gold-lit tree in the north corner with
+## gold gifts and a lit angel. One link of landmarks.gd's base chain (TD-10): it uses this file,
 ## common.gd, the facade kit and the Jarmark's object kit (jarmark_kit.gd, a kit, not an area).
 ## Refs (never shipped): /mnt/project-files/boar-santa-reel/refs/rynek-2026/ (the city's own
 ## carousel of 4 Dec 2026, drone photos of 29 Nov and 5 Dec 2026, the rink's opening).
@@ -28,21 +28,38 @@ const XM_BOARD_H := 1.1
 const XM_ICE := Color("#b9cad6")
 const XM_BOARD := Color("#f2f3f4")
 const XM_PANEL := Color("#2d63b0")
-## The canopy: the mast stands in the pond beside the Syrenka, the strings run from its crown to
-## the house fronts all round.
-const XM_MAST := Vector2(3.0, 0.0)
-const XM_MAST_H := 15.0
-const XM_STRINGS := 36
-const XM_FRONT_U := 45.5
-const XM_FRONT_V := 35.5
-const XM_FRONT_Y := 8.0
+## The canopy (F's night photo of 6 Dec 2026 and the city's drone shot): no mast in the pond, the
+## Syrenka stands clear. Two slim dark poles stand just outside the boards, one each side of the
+## rink along the square's long axis (the photo: back-left by the white cabins, front-right); each
+## pole top is a tent peak from which warm bulb strings fan down to the stalls' backs and the
+## light trees at the ways in, and every third anchor also takes a long string from the far pole
+## across the ice, so the two fans overlap into one net of light over the rink.
+const XM_POLES := [Vector2(-17.6, -3.75), Vector2(17.6, -3.75)]  # 18 m out at 192 and 348 degrees
+const XM_POLE_H := 10.0
+## The anchors' ring: the stalls' back eaves (r 24, 2.7 m) and, in the gaps, the light trees.
+const XM_ANCHOR_R := 24.0
+const XM_ANCHOR_Y := 2.7
+const XM_ANCHORS_PER_GROUP := 8
+## Every XM_FAR_EVERY-th anchor also takes a string from the far pole (the photo: the strings over
+## the ice are fewer than round the peaks).
+const XM_FAR_EVERY := 3
+## Bulbs along a string every XM_BULB_STEP metres, XM_BULB half-size (a lit tetrahedron, so a dot
+## of 4-5 px at the reel's 80 m view; the kit's 1.25 m diamonds read as a dotted line, not a net).
+const XM_BULB_STEP := 0.95
+const XM_BULB := 0.17
+## The strings' cord: lit, warm and thin (a line of light at night, a pale cord by day).
+const XM_CORD := 0.05
+const XM_CORD_COL := Color("#ffbe6a")
+const XM_WARM2 := Color("#ffe4a8")
 ## The stalls: groups of three on a ring, gaps at the eight ways in.
 const XM_STALL_R := 22.5
 const XM_GROUPS := 8
 const XM_PER_GROUP := 3
-## The tree in the north corner (the drone photos: by the Dekert side, near the corner).
+## The tree in the north corner (the drone photos: by the Dekert side, near the corner): tall and
+## slim, 13.5 m with a 2.8 m foot radius (the night photo: about 2.5 times as tall as wide).
 const XM_TREE := Vector2(-31.0, -21.0)
-const XM_TREE_H := 12.0
+const XM_TREE_H := 13.5
+const XM_TREE_R := 2.8
 const XM_WARM := Color("#ffd9a0")
 const XM_LED := Color(0.9, 0.94, 1.0)
 const XM_GOLD := Color("#e8b030")
@@ -138,27 +155,99 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 	# The skate hire: a white cabin between the rink and the stalls, by the way in.
 	var hire: XmKit.Ctx = XmKit.Ctx.new(self, c.w(17.2, 3.4), XM_YAW + PI * 0.5, g)
 	hire.box(-2.0, 2.0, -1.0, 1.0, 0.0, 2.6, XM_BOARD, Color("#d9dcdf"))
-	hire.rect_panel(0.0, 1.02, PI * 0.5, 3.0, 1.0, 2.1, Color("#cf8d4c"), M_LAMP)
+	hire.rect_panel(0.0, 1.05, PI * 0.5, 3.0, 1.0, 2.1, Color("#cf8d4c"), M_LAMP)  # 5 cm off the wall (2 cm z-fought)
 	hire.done()
 	_collide(_circle(o, XM_RINK_R + 0.15, 24))
 
 
-## The canopy: a slim dark mast in the pond with a gold star on top; from its crown strings of warm
-## bulbs fan out to the house fronts all round (the drone photos: an umbrella over the whole square).
+## The anchor points of the canopy, local (u, v, height): eight over the backs of every stall group
+## and one in each light tree each side of every gap.
+func _xm_anchors() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for grp in XM_GROUPS:
+		var gap := TAU * float(grp) / XM_GROUPS
+		var mid := gap + TAU * 0.5 / XM_GROUPS
+		for k in XM_ANCHORS_PER_GROUP:
+			var a := mid + deg_to_rad(lerpf(-12.5, 12.5, float(k) / float(XM_ANCHORS_PER_GROUP - 1)))
+			out.append(Vector3(cos(a) * XM_ANCHOR_R, sin(a) * XM_ANCHOR_R, XM_ANCHOR_Y))
+		# the light tree on this side of the next gap (_xm_entrances: gap +- 0.11 rad, r + 3.5), its crown
+		for sd: float in [-0.11, 0.11]:
+			var b := gap + TAU / XM_GROUPS * (1.0 if sd < 0.0 else 0.0) + sd
+			out.append(Vector3(cos(b) * (XM_STALL_R + 3.5), sin(b) * (XM_STALL_R + 3.5), 4.0))
+	return out
+
+
+## The canopy: the two poles (a dark 10 m tube on a wider foot, a bulb on top, a small collision
+## circle each), one string from the nearer pole to every anchor, a second one from the far pole to
+## every third anchor, and two strings from peak to peak.
 func _xm_canopy(c: XmKit.Ctx) -> void:
 	var g := _xm_top
 	_no_roof = true
-	var foot: float = map.terrain_height(c.w(XM_MAST.x, XM_MAST.y).x, c.w(XM_MAST.x, XM_MAST.y).y) - g
-	c.prism(XM_MAST.x, XM_MAST.y, 0.2, 8, foot, XM_MAST_H, Color("#3a3c40"))
-	var crown := c.p(XM_MAST.x, XM_MAST.y, XM_MAST_H - 0.4)
-	_xm_star(c, XM_MAST.x, XM_MAST.y, XM_MAST_H + 1.0, 1.1, XM_GOLD)
-	for k in XM_STRINGS:
-		var a := TAU * (float(k) + 0.5) / XM_STRINGS
-		var d := Vector2(cos(a), sin(a))
-		# Where the ray meets the fronts' rectangle.
-		var t := minf(XM_FRONT_U / maxf(absf(d.x), 1e-4), XM_FRONT_V / maxf(absf(d.y), 1e-4))
-		var end := c.p(d.x * t, d.y * t, XM_FRONT_Y)
-		c.string(crown, end, 1.6 + 0.02 * t, XM_WARM)
+	var tops: Array[Vector3] = []
+	for pv: Vector2 in XM_POLES:
+		var at := c.w(pv.x, pv.y)
+		var foot: float = minf(map.terrain_height(at.x, at.y) - g, 0.0)
+		c.prism(pv.x, pv.y, 0.11, 6, foot, XM_POLE_H, Color("#2e3034"), Color("#2e3034"))
+		c.prism(pv.x, pv.y, 0.2, 6, foot, 0.5, Color("#2e3034"), Color("#2e3034"))
+		c.lbulb(pv.x, pv.y, XM_POLE_H + 0.12, 0.14, XM_WARM2)
+		_collide(_circle(at, 0.3, 6))
+		tops.append(c.p(pv.x, pv.y, XM_POLE_H - 0.15))
+	var anchors := _xm_anchors()
+	for i in anchors.size():
+		var a: Vector3 = anchors[i]
+		var end := c.p(a.x, a.y, a.z)
+		var d0 := Vector2(a.x, a.y).distance_to(XM_POLES[0])
+		var d1 := Vector2(a.x, a.y).distance_to(XM_POLES[1])
+		var near := 0 if d0 < d1 else 1
+		var len_near := minf(d0, d1)
+		_xm_string(c, tops[near], end, 0.25 + 0.035 * len_near, i)
+		# some anchors also from the far pole: the long strings over the ice
+		if i % XM_FAR_EVERY == 0:
+			_xm_string(c, tops[1 - near], end, 0.6 + 0.05 * maxf(d0, d1), i + 1)
+	# between the two peaks, over the Syrenka
+	_xm_string(c, tops[0], tops[1], 2.2, 7)
+	_xm_string(c, tops[0], tops[1], 3.4, 13)
+
+
+## One canopy string from a pole top to e (world): a thin lit cord sagging in four pieces (at the
+## reel's distance a string of close bulbs reads as a line of light, the photo's look) and bigger
+## warm bulbs hanging under the same curve every XM_BULB_STEP m. The strings leave the pole from
+## a ring round it at five heights and three sideways steps (`seed`), the bulbs start 1.6 m out,
+## hang at four depths and turn by string, so the many strings at a peak never lie on one plane
+## (check_mesh_quality's ZFIGHT).
+func _xm_string(c: XmKit.Ctx, top: Vector3, e: Vector3, sag: float, seed: int) -> void:
+	var out := Vector2(e.x - top.x, e.z - top.z).normalized()
+	var side := Vector2(-out.y, out.x) * (0.07 * float((seed / 5) % 3) - 0.07)
+	var a := top + Vector3(out.x * 0.16 + side.x, -0.08 * float(seed % 5), out.y * 0.16 + side.y)
+	var prev := a
+	for k in range(1, 5):
+		var t := float(k) / 4.0
+		var at := a.lerp(e, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t)
+		c.beam(prev, at, XM_CORD, XM_CORD_COL, M_LAMP)
+		prev = at
+	var n := maxi(3, ceili(a.distance_to(e) / XM_BULB_STEP))
+	for k in range(1, n):
+		var t := float(k) / float(n)
+		if a.distance_to(e) * t < 1.6:
+			continue
+		var q := a.lerp(e, t) - Vector3.UP * (sag * 4.0 * t * (1.0 - t) + 0.03 + 0.03 * float(seed % 4))
+		_xm_dot(c, q, XM_BULB, XM_WARM if (k + seed) % 3 != 0 else XM_WARM2, 2.4 * float(seed) + 0.4 * float(k))
+
+
+## A lit dot: a three-sided pyramid without a floor (3 triangles, under half the kit's diamond),
+## point up and turned by `rot`, so the many bulbs of the canopy and the tree cost little and read
+## from every side the game's cameras look from (all from above). No floor: a thousand flat bulb
+## floors at a peak would lie on shared planes (ZFIGHT).
+func _xm_dot(c: XmKit.Ctx, q: Vector3, s: float, col: Color, rot := 0.0) -> void:
+	var top := q + Vector3(0.0, s * 1.3, 0.0)
+	var foot: Array[Vector3] = []
+	for k in 3:
+		var a := rot + TAU * float(k) / 3.0
+		foot.append(q + Vector3(cos(a) * s, -s * 0.5, sin(a) * s))
+	for k in 3:
+		var p0: Vector3 = foot[k]
+		var p1: Vector3 = foot[(k + 1) % 3]
+		c.tri(top, p0, p1, col, M_LAMP, (top + p0 + p1) / 3.0 - q)
 
 
 ## The stalls: eight groups of three wooden chalets on a ring round the rink, their counters facing
@@ -242,21 +331,40 @@ func _xm_light_tree(at: Vector2, g: float, seed: int) -> void:
 	t.done()
 
 
-## The tree in the north corner: a fir with warm and gold baubles, a star, gold gift boxes round its
-## foot and a lit angel beside it.
+## The tree in the north corner (the night photo: a tall slim fir covered all over in warm gold
+## lights, so it glows gold, red baubles, a star on top): six tiers of needles round a trunk, eight
+## strands of gold and warm dots wound round them, red baubles between; gold gift boxes round its
+## foot and a lit angel beside it. By day the green tiers show through the strands.
 func _xm_tree(c: XmKit.Ctx) -> void:
 	var g := _xm_top
 	var at := c.w(XM_TREE.x, XM_TREE.y)
 	var t: XmKit.Ctx = XmKit.Ctx.new(self, at, XM_YAW, g)
 	t.prism(0, 0, 3.0, 12, 0.0, 0.35, Color("#3a2a20"), Color("#4a3628"))
-	t.fir(0, 0, XM_TREE_H, false, false, Color("#2b5a32"))
+	t.prism(0, 0, 0.3, 6, 0.35, 2.0, Color("#4a3426"))
+	var tiers := _xm_tree_tiers()
+	for k in tiers.size():
+		var tr: Vector4 = tiers[k]  # (y0, r0, y1, r1)
+		t.frustum(0, 0, tr.y, tr.x, tr.w, tr.z, 10, Color("#2f6236") if k % 2 == 0 else Color("#295a30"),
+				XmKit.CLEAR, M_STONE, -1.0, 0.31 * float(k))
 	t.noroof(true)
-	var tiers := 7
-	for k in tiers:
-		var f := float(k) / tiers
-		var y := 1.6 + f * (XM_TREE_H - 2.4)
-		var r := XM_TREE_H * 0.34 * (1.0 - f * 0.85) + 0.15
-		t.bulb_ring(0, 0, r, y, 10 + int(10.0 * (1.0 - f)), 0.17, [XM_WARM, XM_GOLD, Color("#d6252c"), XM_LED], M_LAMP, f * 2.0)
+	# The light strands: helices on the needles' outer surface from the lowest tier to the top.
+	var strands := 8
+	var turns := 6.0
+	var y_lo := tiers[0].x + 0.15
+	var y_hi := XM_TREE_H - 0.5
+	for s in strands:
+		var a0 := TAU * float(s) / strands
+		var steps := 150
+		for k in steps:
+			var f := (float(k) + 0.5 * float(s % 2)) / steps
+			var y := lerpf(y_lo, y_hi, f)
+			var r := _xm_tree_r(tiers, y) + 0.08
+			var a := a0 + TAU * turns * f
+			var q := t.p(cos(a) * r, sin(a) * r, y)
+			if k % 9 == 4 and s % 2 == 0:
+				t.bulb(q, 0.17, Color("#d6252c"))  # a red bauble
+			else:
+				_xm_dot(t, q, 0.13, XM_GOLD.lightened(0.25) if (k + s) % 3 == 0 else (XM_WARM if (k + s) % 3 == 1 else Color("#ffc85a")), a)
 	t.done()
 	_xm_star(t, 0.0, 0.0, XM_TREE_H + 0.9, 0.85, XM_GOLD)
 	for k in 6:
@@ -264,7 +372,42 @@ func _xm_tree(c: XmKit.Ctx) -> void:
 		var p := t.w(cos(a) * 2.6, sin(a) * 2.6)
 		XmKit.gift_box(self, p, a, g + 0.35, 0.9 + 0.25 * float(k % 3), XM_GOLD if k % 2 == 0 else Color("#c01c28"))
 	XmKit.led_figure(self, t.w(4.2, 2.0), XM_YAW + PI, g, 1)
+	# The kit's wings stand on a 0.7 m stub with a gap under them: here they get the angel's lit
+	# body, a bar across their roots and a head, so the figure reads as the angel and holds together.
+	var ang: XmKit.Ctx = XmKit.Ctx.new(self, t.w(4.2, 2.0), XM_YAW + PI, g)
+	ang.noroof(true)
+	ang.lbeam(Vector3(0.0, 0.0, 0.6), Vector3(0.0, 0.0, 2.0), 0.16, XM_LED, M_LAMP)
+	ang.lbeam(Vector3(-0.36, 0.0, 0.9), Vector3(0.36, 0.0, 0.9), 0.08, XM_LED, M_LAMP)
+	ang.lbulb(0.0, 0.0, 2.2, 0.16, Color("#fff4dc"))
+	ang.done()
 	_collide(_circle(at, 3.2, 12))
+
+
+## The tree's tiers as Vector4(y0, r0, y1, r1): a slim cone (XM_TREE_R at 1.2 m to a point at
+## XM_TREE_H), each tier flaring 0.3 m past it at its foot and narrowing to under half above.
+func _xm_tree_tiers() -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	var n := 6
+	var y_base := 1.2
+	var span := (XM_TREE_H - y_base) / (n + 0.4)
+	for k in n:
+		var y0 := y_base + span * float(k)
+		var y1 := minf(y0 + span * 1.45, XM_TREE_H)
+		var r0 := XM_TREE_R * (XM_TREE_H - y0) / (XM_TREE_H - y_base) + 0.3
+		var r1 := 0.0 if k == n - 1 else r0 * 0.42
+		if k == n - 1:
+			y1 = XM_TREE_H
+		out.append(Vector4(y0, r0, y1, r1))
+	return out
+
+
+## The tree's outer radius at height y: the widest tier there.
+func _xm_tree_r(tiers: Array[Vector4], y: float) -> float:
+	var r := 0.0
+	for tr in tiers:
+		if y >= tr.x and y <= tr.z:
+			r = maxf(r, lerpf(tr.y, tr.w, (y - tr.x) / (tr.z - tr.x)))
+	return r
 
 
 ## A gold eight-pointed star in two crossed planes at local (lu, lv), its centre y over the ground.
