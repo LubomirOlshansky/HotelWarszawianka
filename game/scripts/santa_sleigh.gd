@@ -43,7 +43,10 @@ static var _shared_material: ShaderMaterial
 
 
 ## Builds an unparented rig. Move or orient root for flight and pass the dictionary to pose().
-static func build() -> Dictionary:
+## `pair`: only the front pair of boars in the traces (the Santa-hat boar reel, F 2026-12-12: "Santa
+## on a sleigh harnessed with two boars"); `hats`: Santa hats on the team.
+static func build(pair := false, hats := false) -> Dictionary:
+	var team: Array[Vector3] = BOARS.slice(0, 2) if pair else BOARS.duplicate()
 	var root := Node3D.new()
 	root.name = "SantaSleigh"
 	var float_joint := Node3D.new()
@@ -55,9 +58,9 @@ static func build() -> Dictionary:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_draw_sleigh(st)
 	_draw_santa(st)
-	_draw_tack(st)
+	_draw_tack(st, team)
 
-	var boar := BOAR.build(BOAR.Wings.FEATHERS)
+	var boar := BOAR.build(BOAR.Wings.FEATHERS, false, hats)
 	var template: Node3D = boar["root"]
 	BOAR.pose_fly(boar, 0.05)
 	var body: Node3D = boar["body"]
@@ -70,7 +73,10 @@ static func build() -> Dictionary:
 	var parts: Array[Node3D] = [body, head, boar["tail"]]
 	parts.append_array(boar["ears"])
 	parts.append_array(legs)
-	for offset in BOARS:
+	for j in head.get_children():
+		if j.name == "hat":
+			parts.append(j)
+	for offset in team:
 		var placement := Transform3D(Basis.IDENTITY, offset)
 		for part in parts:
 			_append_part(st, part, placement * _template_transform(part, template))
@@ -83,7 +89,7 @@ static func build() -> Dictionary:
 		var wing := MultiMesh.new()
 		wing.transform_format = MultiMesh.TRANSFORM_3D
 		wing.mesh = _wing_mesh(template_wings[side], template_tips[side], -1.0 if side == 0 else 1.0)
-		wing.instance_count = BOARS.size()
+		wing.instance_count = team.size()
 		wing.custom_aabb = AABB(Vector3(-3.2, 0.3, -0.5), Vector3(6.4, 2.8, 5.0))
 		var flock := MultiMeshInstance3D.new()
 		flock.name = "LeftWings" if side == 0 else "RightWings"
@@ -96,7 +102,7 @@ static func build() -> Dictionary:
 
 	var wave := _add_mesh(float_joint, "Wave", _wave_mesh())
 	wave.position = WAVE_SHOULDER
-	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave}
+	var rig := {"root": root, "float_joint": float_joint, "wings": wings, "wave": wave, "team": team}
 	pose(rig, 0.0)
 	return rig
 
@@ -109,10 +115,11 @@ static func pose(rig: Dictionary, t: float) -> void:
 	var wings: Array[MultiMesh] = rig["wings"]
 	for side in wings.size():
 		var s := -1.0 if side == 0 else 1.0
-		for i in BOARS.size():
+		var team: Array = rig.get("team", BOARS)
+		for i in team.size():
 			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + (1.05 if i >= 2 else 0.0)
 			var flap := 0.16 + 0.69 * sin(beat)
-			var pivot := BOARS[i] + Vector3(0.265 * s, 0.86, 0.15)
+			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15)
 			var basis := Basis(Vector3.BACK, s * flap).scaled_local(Vector3(0.86, 1.0, 1.0))
 			wings[side].set_instance_transform(i, Transform3D(basis, pivot))
 	var wave: MeshInstance3D = rig["wave"]
@@ -372,19 +379,20 @@ static func _wave_mesh() -> ArrayMesh:
 
 
 ## Closed shoulder straps feed two tandem traces, with the reins gathered in Santa's mitten.
-static func _draw_tack(st: SurfaceTool) -> void:
+static func _draw_tack(st: SurfaceTool, team: Array[Vector3]) -> void:
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
-		var rear := BOARS[side]
-		var lead := BOARS[side + 2]
+		var rear := team[side]
+		var lead := team[side + 2] if team.size() > 2 else rear
 		var rear_eye := rear + Vector3(-s * 0.336, 0.60, 0.29)
 		var lead_eye := lead + Vector3(-s * 0.336, 0.60, 0.29)
 		var hitch := Vector3(s * 0.38, 1.19, -1.52)
 		_trace(st, REIN_HAND + Vector3(s * 0.047, 0, 0.07), hitch, 0.065)
 		_trace(st, hitch, rear_eye, 0.09)
-		_trace(st, rear_eye, lead_eye, 0.09)
+		if team.size() > 2:
+			_trace(st, rear_eye, lead_eye, 0.09)
 		_box(st, hitch, Vector3(0.13, 0.14, 0.19), GOLD)
-	for origin in BOARS:
+	for origin in team:
 		_box(st, origin + Vector3(0, 0.914, 0.29), Vector3(0.625, 0.075, 0.13), LEATHER)
 		_box(st, origin + Vector3(0, 0.296, 0.29), Vector3(0.63, 0.075, 0.13), LEATHER)
 		for side in [-1.0, 1.0]:
