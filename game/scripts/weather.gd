@@ -65,6 +65,10 @@ var state := CLEAR
 var mode := M_CLEAR
 var amount := 0.0
 var wet := 0.0
+## 0..1, how snowy the roads are (F 2026-12-11, the driving rethink): main.gd hands it to the car
+## (grip, the tail swing), skids.gd's trail, traffic.gd and crash_scenes.gd. Set by --snow-road=X or
+## the DEV row "Śnieg na drodze" (session only) until the snow look sets it with its cover.
+var snow := 0.0
 ## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
 var shader_wetness := 0.0
 ## Quality: how many streaks (1 = all).
@@ -96,6 +100,16 @@ var _away_at := -1
 var _wet_held := false
 
 
+## The road's snow to those that drive on it (main.gd every frame: the car, traffic.gd, crash_scenes.gd;
+## a null one, e.g. no traffic, is skipped): none while `timed` (a race or any timed run but a job:
+## the rivals plan for dry grip and the records share keys, the Codex review 2026-12-11).
+func feed_snow(to: Array, timed: bool) -> void:
+	var road := 0.0 if timed else snow
+	for n: Object in to:
+		if n != null:
+			n.set("snow", road)
+
+
 static func parse(text: String) -> int:
 	return RAIN if text.to_lower() in ["rain", "wet", "deszcz", "1"] else CLEAR
 
@@ -106,6 +120,8 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
+	snow = clampf(float(road_snow), 0.0, 1.0) if road_snow != null else 0.0
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:

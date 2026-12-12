@@ -993,11 +993,11 @@ func _can_abort() -> bool:
 
 
 ## ✕: the car is set down where it is (on the ground under it), no pay; Bartek sighs.
-func drop(_by_player: bool) -> void:
+func drop(by_player: bool) -> void:
 	if stage == Stage.CARRY:
 		_say("drop", true)
 	_log("given up")
-	_end(call_cool)
+	super.drop(by_player)
 
 
 ## Back to idle (the kit's `_end` has taken down the status line, the card and the ring): after

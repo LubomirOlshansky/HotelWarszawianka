@@ -10,7 +10,10 @@ extends SceneTree
 ##     the chosen language's text and never the other's; the settings panel shows every option's
 ##     name in the chosen language only, on every tab; the title screen too, and its POLSKI /
 ##     ENGLISH buttons switch it;
-##   - the credits and the loop's stock words come out in one language.
+##   - the credits and the loop's stock words come out in one language;
+##   - the flag-only Ukrainian (--lang=uk, F 2026-12-12): never saved or resolved, data/lang_uk.json
+##     well formed (no empty value, a %d/%s key's value with the same fills), every line of Bitok
+##     po 200 (data/shisha.json) in Ukrainian, a formatted text matched, anything else English.
 ## Drawn text (the notebook page, the pedals' words) is checked by hand on the phone: parked in
 ## docs/QUESTIONS.md. Prints `check_language: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_language.gd
@@ -19,6 +22,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const PoliceBalloon := preload("res://scripts/police/police_balloon.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LangUk := preload("res://scripts/lang_uk.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Title := preload("res://scripts/title.gd")
@@ -53,6 +57,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_resolve()
+	_check_uk()
+	_check_uk_switch()
 	_check_settings()
 	for code in Lang.CODES:
 		Lang.set_code(code)
@@ -136,6 +142,62 @@ func _check_resolve() -> void:
 	if Lang.title("WYŚCIG · A → B") != "RACE · A → B":
 		_fail("title: stock Polish words in English (%s)" % Lang.title("WYŚCIG · A → B"))
 	Lang.set_code(Lang.PL)
+
+
+## The trailer's Ukrainian: a flag-only language with English under it.
+func _check_uk() -> void:
+	if Lang.UK in Lang.CODES or Lang.resolve(Lang.UK, "uk") == Lang.UK:
+		_fail("uk must stay flag-only: never a saved choice, never the phone's default")
+	var table: Dictionary = LangUk.table()
+	if table.is_empty():
+		_fail("%s must be a JSON object" % LangUk.DATA)
+		return
+	LangUk.install()
+	for k: String in table:
+		var v := String(table[k])
+		if v.strip_edges() == "":
+			_fail("lang_uk.json: '%s' has no Ukrainian" % k)
+		if not k.begins_with("_") and k.count("%d") + k.count("%s") != v.count("%d") + v.count("%s"):
+			_fail("lang_uk.json: '%s' and its Ukrainian take different fills" % k)
+	Lang.set_code(Lang.UK)
+	if Lang.code != Lang.UK or not Lang.is_en():
+		_fail("set_code(uk) must hold, and number formats follow English")
+	var scenes: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/shisha.json")) as Dictionary)["scenes"]
+	for id: String in scenes:
+		for row: Array in scenes[id]:
+			if Lang.pick(String(row[1]), String(row[2])) == String(row[2]):
+				_fail("Bitok po 200 '%s' has no Ukrainian: %s" % [id, row[2]])
+	if Lang.pick("Wynik", "SCORE · 7/9") != "РЕЗУЛЬТАТ · 7/9":
+		_fail("a %%d key must match a formatted text (%s)" % Lang.pick("Wynik", "SCORE · 7/9"))
+	if Lang.pick("Tak", "Yes, a line nobody wrote") != "Yes, a line nobody wrote" or Lang.pick("Ulica", "") != "Ulica":
+		_fail("uk must fall back to English, then to the Polish name")
+	if Lang.split("TAK · TAKE") != "БЕРУ":
+		_fail("split: the English half in Ukrainian (%s)" % Lang.split("TAK · TAKE"))
+	Lang.set_code(Lang.PL)
+
+
+## The flag-only language has no button. The first tap on either saved choice must switch.
+func _check_uk_switch() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	game.settings.persistent = false
+	game.weather = game.Weather.new()
+	game.tod = game.TimeOfDay.new()
+	var panel := SettingsPanel.new()
+	root.add_child(panel)
+	panel.changed.connect(game._on_setting)
+	for i in Lang.CODES.size():
+		Lang.set_code(Lang.UK)
+		panel.open(game._settings_state())
+		var b: Button = panel._groups["lang"][i]
+		b.set_pressed_no_signal(not b.button_pressed)
+		b.pressed.emit()
+		if Lang.code != Lang.CODES[i] or game.settings.lang != Lang.CODES[i]:
+			_fail("first tap from Ukrainian did not switch to %s" % Lang.CODES[i])
+		panel.close()
+	panel.free()
+	game.weather.free()
+	game.tod.free()
+	game.free()
 
 
 ## settings.gd keeps the choice; --nosave does not.

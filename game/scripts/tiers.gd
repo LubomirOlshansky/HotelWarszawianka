@@ -32,25 +32,25 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
 ## 2 km; Ultra's 4096 halves the texels again, 0.37 → 0.18 m); glow at night; rain streaks;
-## mirror-reflection steps a pixel; the most wet-street lamp streaks (ADR-0036, wet_streaks.gd; 256 when not set, Max 512 so wide Mac and video shots keep every lamp's streak, F 2026-12-10); the traffic's share and the most pedestrians; whether
+## mirror-reflection steps a pixel and refinements per hit; the most wet-street lamp streaks (ADR-0036, wet_streaks.gd; 256 when not set, Max 512 so wide Mac and video shots keep every lamp's streak, F 2026-12-10); the traffic's share and the most pedestrians; whether
 ## things over a metre that aren't buildings or trees (map_builder.gd SMALL_CASTERS: lamps,
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
-		"reflect": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
+		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
-		"reflect": 6, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
+		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
-		"reflect": 10, "traffic": 1.0, "people": 60, "small_shadows": true},
+		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
-		"reflect": 16, "traffic": 1.0, "people": 60, "small_shadows": true,
+		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 	{"name": "Max", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
-		"reflect": 16, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
+		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
 ]
@@ -120,7 +120,7 @@ static func extra(quality: int, key: String) -> Variant:
 ## (`overrides`, key → value: today the --gfx= test flag, dev_flags.gd; the graphics options page
 ## later, docs/design/graphics-and-perf-plan.md 2.4). An override wins at every level, so one
 ## option can be measured or set on its own; missing keys fall back to the level's row, then to
-## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, traffic, people,
+## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, reflect_refine, traffic, people,
 ## small_shadows, tree_limbs, panel_holes, fine_trees, step, budget, full, msaa, aniso, lod, soft)
 ## plus `scale`: the image's whole screen pixels per image pixel, exact (no style, step or budget).
 static var overrides: Dictionary = {}

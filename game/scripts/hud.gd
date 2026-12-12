@@ -44,8 +44,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
-## drive_controls.gd's schemes (POINT, CLASSIC, FIXED).
-const CLASSIC := 1
+const DriveControls := preload("res://scripts/drive_controls.gd")
+const CLASSIC := DriveControls.CLASSIC
 
 ## Loop 2e: the HUD's type scale, in points. Body text is 13 pt or more, labels 11 pt.
 const T_BANNER := UiKit.T_BANNER
@@ -520,11 +520,6 @@ const POLICE_BLUE := Color("#1f4fd8")
 const SCENE_AMBER := UiKit.HEAT
 const LENS_BLUE := Color("#3d7bff")
 const LENS_RED := UiKit.ALERT
-## Road life: the ambulance's edge mark (models.gd AMBULANCE_YELLOW and its red).
-const AMB_YELLOW := UiKit.AMBULANCE
-const AMB_RED := UiKit.AMBULANCE_CROSS
-## Road life stage 3: the fire engine's edge mark (models.gd FIRE_RED, a white flame).
-const FIRE_RED := UiKit.FIRE_ENGINE
 var _police_pill: PanelContainer
 var _police_pl: Label
 var _police_en: Label
@@ -571,6 +566,9 @@ var away := false
 ## and goes at the first touch, click or key. `input_ms`: when the last touch, click or key came
 ## (Time.get_ticks_msec; 0: none yet).
 var input_ms := 0
+## Armed at the handoff to the driver. The guide's input_ms also counts menus and skip taps.
+signal first_drive_input
+var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
 ## First hour step 6: the spotlight (`spotlight`): what it points at ("minimap", "heli", "climb",
@@ -4254,6 +4252,16 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 	if away:
 		return
+	if not visible:
+		# A screen that hides the HUD (club, lounge, padel, Kemal's counter, the opening) owns the
+		# screen: no new touch starts a minimap tap, a landmark tap or a steer under it. A finger
+		# lifted now still lets go of a pedal or the stick it held before the HUD hid (Astra 6.3
+		# bug hunt 2026-12-12, D01/C-01: a tap on the hidden minimap paused the game invisibly).
+		_map_tap = []
+		_taps.clear()
+		var lift := (event is InputEventScreenTouch or event is InputEventMouseButton) and not event.is_pressed()
+		if not lift:
+			return
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
@@ -4426,6 +4434,32 @@ func _input(event: InputEvent) -> void:
 				_brake_index = drag.index
 				brake = true
 				_pad.queue_redraw()
+	if await_drive_input and not flying and _drive_input(event):
+		await_drive_input = false
+		first_drive_input.emit()
+
+
+## Only a steering or gas action accepted by the current scheme. A resting thumb can
+## still become a tap or a pinch, and automatic gas has no touch index.
+func _drive_input(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return false
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return key in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_W, KEY_UP] or (scheme != CLASSIC and key in [KEY_S, KEY_DOWN])
+	if event is InputEventJoypadMotion:
+		if event.axis == JOY_AXIS_TRIGGER_RIGHT:
+			return scheme == CLASSIC and event.axis_value > Gamepad.TRIGGER
+		return (event.axis == JOY_AXIS_LEFT_X or (scheme != CLASSIC and event.axis == JOY_AXIS_LEFT_Y)) \
+				and absf(event.axis_value) > Gamepad.DEAD
+	if event is InputEventScreenTouch and not event.pressed:
+		return false
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return false
+	var finger: int = event.index
+	if finger == _stick_index:
+		return absf(stick.x) > DriveControls.STEER_DEAD if scheme == CLASSIC else stick.length() > DriveControls.DEAD
+	return finger == _gas_index or finger == _left_index or finger == _right_index
 
 
 ## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
@@ -5397,22 +5431,6 @@ func _draw_police_gap() -> void:
 ## The overlay: the blue-red edge breath at `breath` (0..1; at most 10 % opacity at the very
 ## edge), the chasers' screen points (HUD pixels; one off screen gets a rooster pinned to the
 ## edge, towards it), and the lizak paddle over a trap's officer (a screen point, or INF).
-## Road life (road_life.gd): the ambulance's screen point (HUD pixels) while it is on a call near
-## the player, or INF. Off screen it gets its own mark pinned to the edge, towards it: an
-## ambulance-yellow disc with a red cross (never the police's rooster, so nobody reads it as a
-## chase). `fire`: the fire engine's instead, a red disc with a white flame.
-var _amb_edge := Vector2.INF
-var _amb_fire := false
-
-
-func ambulance_edge(p: Vector2, fire := false) -> void:
-	if p == _amb_edge and fire == _amb_fire:
-		return
-	_amb_edge = p
-	_amb_fire = fire
-	_police_fx.queue_redraw()
-
-
 func police_fx(breath: float, chasers: PackedVector2Array, lizak: Vector2) -> void:
 	var was := _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF
 	_breath = breath
@@ -5464,27 +5482,6 @@ func _draw_police_fx() -> void:
 		_tri_fan(at, 15.0 * pt, 0.0, TAU, CARD_BG)
 		_tri_ring(at, 13.0 * pt, 15.0 * pt, 0.0, TAU, LENS_BLUE if flip else LENS_RED)
 		_tri_fan(at + Vector2(0, 4.0 * pt), 8.0 * pt, PI, TAU, LENS_BLUE if flip else LENS_RED)
-	if _amb_edge != Vector2.INF and inside.size.x > 0.0 and inside.size.y > 0.0 and not inside.has_point(_amb_edge):
-		# Road life: the ambulance off screen: a yellow disc with a red cross, pulsing, at the edge
-		# (the fire engine: a red disc, a white flame).
-		var centre := inside.get_center()
-		var d := _amb_edge - centre
-		var k := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
-		var at := centre + d * k
-		var r := (15.0 + (1.5 if flip else 0.0)) * pt
-		_tri_fan(at, r + 2.0 * pt, 0.0, TAU, OUTLINE)
-		if _amb_fire:
-			# The fire engine: a red disc with a white flame (a round base, a tip, a lick each side).
-			_tri_fan(at, r, 0.0, TAU, FIRE_RED)
-			_tri_fan(at + Vector2(0, 3.0) * pt, 5.5 * pt, 0.0, TAU, Color.WHITE)
-			var w := Color.WHITE
-			_tri(at + Vector2(-5.2, 1.5) * pt, at + Vector2(0, -10.0) * pt, at + Vector2(5.2, 1.5) * pt, w, w, w)
-			_tri(at + Vector2(-5.5, 3.0) * pt, at + Vector2(-6.5, -4.0) * pt, at + Vector2(-2.0, 0.0) * pt, w, w, w)
-			_tri(at + Vector2(5.5, 3.0) * pt, at + Vector2(6.5, -4.0) * pt, at + Vector2(2.0, 0.0) * pt, w, w, w)
-		else:
-			_tri_fan(at, r, 0.0, TAU, AMB_YELLOW)
-			_tri_rect(Rect2(at - Vector2(2.5, 8.0) * pt, Vector2(5.0, 16.0) * pt), AMB_RED)
-			_tri_rect(Rect2(at - Vector2(8.0, 2.5) * pt, Vector2(16.0, 5.0) * pt), AMB_RED)
 	if _lizak != Vector2.INF:
 		# The lizak (the round stop paddle) over the officer, bobbing 2 pt at 2 Hz.
 		var bob := sin(Time.get_ticks_msec() * 0.001 * TAU * 2.0) * 2.0 * pt
@@ -5494,7 +5491,7 @@ func _draw_police_fx() -> void:
 		_tri_fan(c, 8.0 * pt, 0.0, TAU, LENS_RED)
 		_tri_fan(c, 5.0 * pt, 0.0, TAU, INK)
 	_tri_flush(o)
-	if _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF or _koguty_mode == 1 or _amb_edge != Vector2.INF:
+	if _breath > 0.0 or not _edge_roosters.is_empty() or _lizak != Vector2.INF or _koguty_mode == 1:
 		o.queue_redraw()
 
 

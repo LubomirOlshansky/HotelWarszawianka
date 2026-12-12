@@ -26,9 +26,21 @@ Defaults F accepted with "go": game lines PL+EN with Stas's Ukrainian words in L
 - Lines: game/data/shisha.json, under 90 characters, speakers Stas, Artur, Winda, Kelner, Edik,
   Tima, Vika. The check is game/tools/check_shisha.gd (step `shisha`).
 
-## Later pull requests
+## The look (second pull request)
 
-1. The lounge's look: floor fans bending the smoke, Tima's laptop glow, a BITOK PO 200 lightbox,
-   a ring light and tripod on the balcony (bench before/after).
-2. Codex portraits for Stas, Artur, Edik and Vika; the reel flag and the 10-shot reel with UA
+- Eight floor fans by the tables (`Lounge.FANS`); a puff in front of one at head height is pushed
+  along it (`fan_push`), so the smoke bends.
+- Tima's booth: two open laptops with a cold screen glow. Over the bar: the BITOK PO 200
+  lightbox (a gold panel with dark pixel-font words, all in the room mesh).
+- Vika's ring light and tripod on the balcony, turned to her seat.
+- Stas wears the «KAMIEŃ WYSPA» compass patch on his left sleeve (F 2026-12-11, "а шо по стоун
+  айленду?"): a parody badge, yellow-green with a black compass and two buttons, in one unshaded
+  mesh with his phone's glow (`Shisha.badge_mesh`). The real name is in brand_denylist.json.
+  Lines: Stas's patch "z Wólki", Artur lets them in "za patch", Vika asks if it is real.
+- Cost: the room mesh stays one surface (+1.9k triangles), no new draw call in the lounge;
+  Stas's figure keeps its two draw calls.
+
+## Later pull request
+
+1. Codex portraits for Stas, Artur, Edik and Vika; the reel flag and the 10-shot reel with UA
    captions.

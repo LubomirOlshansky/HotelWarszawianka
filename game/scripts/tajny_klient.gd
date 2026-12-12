@@ -64,11 +64,12 @@ const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PalmTastingUi := preload("res://scripts/palm_tasting_ui.gd")
 const KemalWindowUi := preload("res://scripts/kemal_window_ui.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const SITE := Crowds.KEMAL_ID
 const KEEP := "kemal_mlask"
 ## The save's [intro] keys (ints): the chapter reached and the order's picks.
-const STAGE_KEY := "tajny"
+const STAGE_KEY := StoryArc.TAJNY_KEY
 const DISH_KEY := "tajny_dish"
 const SAUCE_KEY := "tajny_sauce"
 const CAM_KEY := "tajny_cam"
@@ -76,7 +77,7 @@ const BRIBE_KEY := "tajny_bribe"
 const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
-enum Saved {NONE, TAKEN, BOUGHT, DONE}
+enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 ## Astra critique #2/#3/#4/#13 (2026-12-04), the chapter's own save, each written at the moment it
 ## changes and with the money in the same write:
 ## - OWED_KEY: this save owes the opening (written at the first launch that finds it due). Before, "due"
@@ -88,7 +89,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE}
 const OWED_KEY := "tajny_owed"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
-const WON_KEY := "tajny_won"
+const WON_KEY := StoryArc.TAJNY_WON
 enum Cp {BOUGHT, TASTED, RACED}
 ## The save's count of "not now"s to Kebabulo's call (a NOT NOW pressed; a call left to ring out is not
 ## one); after NO_FREE of them the other callers stop waiting for him (he still rings again, `RETRY`).
@@ -337,7 +338,7 @@ func setup(world: Node3D) -> void:
 		_due = _rng.randf_range(CALL_AT.x, CALL_AT.y) if saved == Saved.NONE else CALL_AT.x * 0.5
 		# HELI and the phone open with the first success (F 2026-12-07): a paid job already, or the
 		# first win (first10.gd), or this chapter's end (`_done`).
-		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and wallet.jobs_done() == 0:
+		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and not Wallet.first_success(wallet):
 			hud.set_vehicle_shown(false)
 	if car != null and car.has_signal("impact"):
 		car.impact.connect(_on_impact)
@@ -594,13 +595,25 @@ func _opening_resume() -> void:
 		hud.toast(l[0], l[1], Messages.INFO)
 
 
+## The story chapter this run counts as in the play stats (play_stats.gd). The opening keeps its own
+## save and payout (`settle`, wallet `job_paid`), so `run_story` stays "" and the kit's story marks,
+## generic resume ring and invite toasts never touch it (Opus review of E4, 2026-12-12).
+func stats_chapter() -> String:
+	return StoryArc.TAJNY_KEY
+
+
+func _chapter_words(tag: String) -> Array:
+	var words := w(tag)
+	var counts := {"chapter": StoryArc.number(StoryArc.TAJNY_KEY), "total": StoryArc.ids().size()}
+	return [str(words[0]).format(counts), str(words[1]).format(counts)]
+
+
 func _call_card() -> Dictionary:
-	var a := w("call_about")
-	return {"who": "Kebabulo", "about": a}
+	return {"who": "Kebabulo", "about": _chapter_words("call_about")}
 
 
 func _offer_card() -> Dictionary:
-	return {"title": w("offer_title"), "body": w("offer_resume" if saved >= Saved.BOUGHT else "offer_body"),
+	return {"title": _chapter_words("offer_title"), "body": w("offer_resume" if saved >= Saved.BOUGHT else "offer_body"),
 			"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_in"), _b("btn_not_now")])}
 
 
@@ -1540,14 +1553,15 @@ func _close_window() -> void:
 ## CO DALEJ?.
 func _window_done(r: Dictionary) -> void:
 	_hold_world(false)
-	if phase != Phase.RUN or stage != Stage.PAYOFF:
+	if phase != Phase.RUN or stage != Stage.PAYOFF or step == "next":
 		return
+	step = "next"
 	# The settlement is one write (Astra critique #3): the sticker kept, the chapter DONE and the pay
 	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
 	# chapter nor pay it twice. `pay` saves the keys written just before it.
 	if wallet != null:
 		wallet.keep[KEEP] = true
-		settle(wallet.intro)
+		settle(wallet.intro, won)
 		saved = Saved.DONE
 		wallet.pay(PAY, RESPECT, "tajny")
 	if crowds != null:
@@ -1559,7 +1573,6 @@ func _window_done(r: Dictionary) -> void:
 	if bool(r.get("skipped", false)):
 		_beat("szyba_skip")
 	_beat("paragon")
-	step = "next"
 	var intro: Dictionary = wallet.intro if wallet != null and "intro" in wallet else {}
 	var jobs: Dictionary = wallet.jobs if wallet != null and "jobs" in wallet else {}
 	_next_id = StoryArc.next_id(intro, jobs)
@@ -1569,7 +1582,7 @@ func _window_done(r: Dictionary) -> void:
 			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
 
 
-## CO DALEJ's first button: "GRAJ 2/6" for the next chapter (one tap starts it, the plan's row 6),
+## CO DALEJ's first button starts the next chapter with one tap,
 ## QUESTS when no chapter is next (pure, for the check). `play` is [pl, en] with %d/%d; the
 ## result is a card button "PL|EN".
 static func next_button(id: String, play: Array, quests: String) -> String:
@@ -1608,10 +1621,11 @@ func badges() -> Array:
 	return out
 
 
-## The chapter's end in the save's `intro` (pure, for the check): DONE, the old guide's end too (it
-## does not start after this), the checkpoint and the owed mark gone.
-static func settle(intro: Dictionary) -> void:
+## The chapter's end in the save's `intro`: DONE, gold on a win, the old guide's end too.
+static func settle(intro: Dictionary, race_won: bool) -> void:
 	intro[STAGE_KEY] = int(Saved.DONE)
+	if race_won:
+		StoryArc.mark_gold(StoryArc.TAJNY_KEY, intro)
 	intro["done"] = 1
 	intro.erase(CP_KEY)
 	intro.erase(OWED_KEY)
@@ -1619,7 +1633,7 @@ static func settle(intro: Dictionary) -> void:
 
 func _done(quests: bool) -> void:
 	if wallet != null and saved != Saved.DONE:  # settled at SZYBA's end already; a test run's end
-		settle(wallet.intro)
+		settle(wallet.intro, won)
 		wallet.save()
 	saved = Saved.DONE
 	active = false

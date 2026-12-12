@@ -5500,6 +5500,27 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
+`tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
+riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
+natural bank run and footway 6104 between, to the wall's foot along 247 m (`WALL`, the riverward edges of
+SUNKEN `pw_quay_low` and `bella_quay_top`): 244.5 m of `shore` run cut, one run along the wall marked `q`
+(map_builder.gd lays its collider, no granite edge; without it `_shore_under_decks` closed the open edge
+with a stone on the terrain's heights along the wall's line), two footway vertices dropped (6104's lower
+quay, 6102's stub to the gone barge), 6104 laid 1.2 m inside the tread, one scanned tree moved 0.6 m onto
+the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`water`, -23.13) replace
+the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
+behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
+
+**Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
+(a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
+the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
+asphalt (Street View 2018) with three white bikes, and pulls the railway land's ballast north of
+the cross-city line back to 1.6 m past the outer track (grass up to it, as in 3D Tiles).
+`bake_structures.Under` now keeps piers off ground cycle paths, `--clear-cycle-piers` moved the
+19 baked ones standing on one, and `check_roads` C4 fails on any. New counts, on purpose, in
+`tools/check_map_data.py`: surfaces 1618 (1617), symbols 3827 (3824). Version 2 of the pass also lays the slip-road zebra by the saucer square across the slip's straight (it sat on the bend); counts unchanged.
+
 **Deck tram crossings (2026-12-10, PR #1472)**. `road_smooth.tram_crossings` took tram tracks on
 a bridge deck (`dk`) for a bed on the ground, so 13 roads and footways under the Poniatowski and
 Gdański viaducts got a paved crossing, 12 rounded median noses and their 12 kerbs (F's "flat half
@@ -6086,6 +6107,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--color-safe` | accessibility (2026-11-03): colour-safe markers for this run, as Settings → DOSTĘP sets them: the HUD's green and red tinted, the drop-off ring blue, the rescue pickup's ring dashed and the race ring chequered (`beacon.gd`); for shots |
 | `--pin=X,Z` | the road arrow (2026-12-03): a picked place at X,Z as the active target (main.gd `quest_pin`) once the world is up, so the edge arrow follows the road route there (`target_route.gd` guide point, the turn hint); for shots with `--at= --heading=` (dev_harness.gd) |
 | `--lang=pl\|en` | the language for this run (2026-11-02): over the saved choice and the phone's, not saved; `tools/check_language.gd` runs every screen in both |
+| `--lang=uk`, `--lang-missing` | the flag-only Ukrainian (F 2026-12-12, the Bitok po 200 trailer): `data/lang_uk.json` over the English, anything not there in English, never saved; `--lang-missing` prints each untranslated text once |
 | `--no-touch` | desktop (trailer loop, 2026-10-29): no touch-only controls on screen (the pedals and HAMULEC, the stick's knob and Classic's strip hint, the helicopter's ▲/▼ pads, the title's "tap to drive"); the top row, minimap, wallet, cards, bubbles and the radio caption stay, and the panels get the pedals' room; the keys still drive. For recording on the computer (`tools/check_hud.gd` checks it) |
 | `--no-input` | loop 3d-1: the window never takes the keyboard focus (`WINDOW_FLAG_NO_FOCUS`): test renders whose windows hold the focus for minutes (`check_streaming.gd` passes it; keys typed in another app had toggled the time of day, the overlay and the radio) |
 | `--prebuilt` | load the prebuilt sectors like the exported game (loop 3c: `map/index.res`, `map/proxies.scn`, `map/sectors/s_<i>_<j>.scn`; `city.scn` before) instead of building each sector from its file |
@@ -6117,6 +6139,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--heli-alt=M` | loop 3d-2b: start in the helicopter M metres over the ground, placed there at once (360 = its highest; the memory and far-level probes) |
 | `--mission=N` | start rescue call N at once (N = 1, 5, 9… streets, 2, 6… roofs, 3, 7… river, 4, 8… parks) |
 | `--autopilot` | testing aid: fly (or, ghosting through walls, drive) to each mission target, or to the target of the activity of the kit that is on (a tour's pickup and stops); in a race or a side job, drive the route; with `--rival`, tail the rival |
+| `--street-report[=FILE]` | S2a exposure census at quit, optionally with per-instance JSON in FILE. Samples physical actions against the HUD-inset camera projection and road level at up to 5 Hz. Dialogue follows the displayed bubble. An action qualifies after 0.6 cumulative readable seconds. Counts pedestrians and crowds at 2 Hz. Moving time uses car speed over 3 km/h. The report includes start and end settings, owner switches, scenario days and quiet gaps in moving, elapsed game and real wall time. |
+| `--street-sample` | Enables the report with `--game-clock --date=20261211 --barriers=20261211 --clock=11:00 --time=day --traffic=low --quality=high --crash=on --ambulance=on --wedding=on --elka=0.025 --soft --collide=mid`. Explicit flags can override these defaults. |
+| `--street-route=marszalkowska\|hoza\|powisle`, `--street-seed=N` | S2a's fixed road rig and optional seed for the global stream, crash scenes, taxi hails and emergency and wedding runs. The car is posed directly with physics and collision bypassed. The rig quits at 120 moving seconds. `tools/street_sample.sh` runs the prebuilt matrix with a frame cap and `--nosave`. This is a manual sample. Its `--headless` option uses a 960×540 virtual view for projection diagnostics. |
 | `--ghost-pace=X` | testing aid (street races, 2026-11-04): the autopilot's speed factor in a race (default 1.8, an average player; 2.4 a quick one; `racer`: a skilled player in traffic.gd's racer mode at the car's top), for the race-AI runs (`tools/race_ai.sh`) |
 | `--handling=cruise\|sport\|grounded` | Grounded handling (2026-11-08): drive this run in that profile (car.gd PROFILES), whatever Settings → Jazda says; `check_lane_drive.gd` takes it too. Since H1 (2026-11-22) cruise and sport are the „Charakter jazdy" slider's 0.35 and 1, grounded is Realnie at the slider's place |
 | `--collide=v1\|soft\|mid\|firm` | the city objects plan, step 6 (2026-11-14): the car's collision answer (`collide_rules.gd`). `v1` (the default, no flag) is today's answer bit for bit; `soft`, `mid`, `firm` the v2 answer: a hit turns the speed along the wall keeping 97 / 90 / 80 % at a graze (less the harder it is met), a head-on hit kicks the nose 35-50° to the freer side once, a T-boned traffic car slides off its line, a tram or bus answers as a wall, ghosting through traffic after 0.8 s in Cruise. Since 2026-11-14 also Settings → Świat → Zderzenia (Klasyka = v1, the default; Miękko, Średnio, Twardo), applied live; the flag sets the run's start over the setting. `check_lane_drive.gd` and `check_steering.gd` take it too |
@@ -6195,6 +6220,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.125,0.0625,0.3` the Dead of night); for one-off experiments: the repo's scripts name a phase with `--night-phase=` instead (check_night_sync rule c). Without a pin a fixed look with no `--clock=` pins its own phase (Dusk the dusk, Dawn the dawn, Night and Day the Evening; night audit PR 4), Promo Mode the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
+| `--snow-road=X` | the roads this snowy (0..1) for the run: weather.gd `snow` (the car's grip, brakes, wheelspin and tail swing, the snow trail, the town's traffic slower and sliding, crash scenes sooner); the DEV row "Śnieg na drodze" sets 1 for the session (F 2026-12-11) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
 | `--weather=clear\|rain` | the whole run dry or in the rain (no random showers; default: the saved mode, Clear in test runs) |
 | `--showers=now\|on\|off\|fast:N` | random showers (weather.gd, Changeable): `now` starts one at once, `on`/`off` override the test-run default (off), `fast:N` runs their clock xN; `--showers-log` prints the `showers:` lines |

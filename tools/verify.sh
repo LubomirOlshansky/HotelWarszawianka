@@ -840,7 +840,13 @@ game() {
 		if [[ -n $fin ]]; then
 			row PASS "$label" $secs "0 errors$known · ${fin[1,110]}$watchnote"
 		else
-			row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			# STRICT_OUTCOME=1: a run that must reach its outcome fails instead of warning (2026-12-12,
+			# Codex review platform #5: the nightly Bitok replay stayed green without the payout).
+			if [[ -n ${STRICT_OUTCOME:-} ]]; then
+				row FAIL "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			else
+				row WARN "$label" $secs "0 errors$known, but no '$outcome' line in $frames frames ($(( frames / 60 )) s of play)"
+			fi
 		fi
 	else
 		row PASS "$label" $secs "0 errors$known · ${built[1,110]}"
@@ -921,11 +927,11 @@ police_runs() {
 	police_run p6 900 --trap=2 --pedal=gas; f=$RUN_LOG
 	expect P6 '^police: trap 2: .*\(grace\)' $f "grace"
 	grep -qE '^police: (L1|lizak)' $f && P_FAIL+=("P6: a lizak or a chase in the grace ($f)")
-	# P7: after a chase (caught), two offences 60 s apart warn in the cooldown; a ram chases.
-	police_run p7 7800 --police=1 --police-auto=stop --police-offence=4000:speed,7600:speed,7700:ram; f=$RUN_LOG
-	a=$(grep -cE '^police: warn speed \(cooldown\)' $f)
+	# P7: two cooldown warnings 60 s apart, then a ram against a patrol placed for the test.
+	police_run p7 7800 --police=1 --police-auto=stop --police-offence=4000:speed,7600:speed,7700:ram-patrol; f=$RUN_LOG
+	a=$(grep -cE '^police: warn speed( \(unit [0-9]+\))? \(cooldown\)' $f)
 	(( a == 2 )) && P_NOTE+=("P7 2 warnings") || P_FAIL+=("P7: $a 'warn speed (cooldown)' lines, want 2 ($f)")
-	expect P7 '^police: L1 \(ram\)' $f "ram→L1"
+	expect P7 '^police: L1 \(ram\) unit [0-9]+ \(frame 7700,' $f "ram→L1"
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	if (( ${#P_FAIL} == 0 )); then
 		row PASS "run: police P1-P7" $secs "0 errors · ${(j:, :)P_NOTE}"
@@ -1394,6 +1400,15 @@ for s in $want; do
 				0) row PASS "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1)" ;;
 				*) row FAIL "centralnyramp" $secs "$(grep '^centralny_ramp: ' $logs/centralnyramp.log | tail -1) ($logs/centralnyramp.log)" ;;
 			esac ;;
+		codexreview)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_codex_review.py > $logs/codexreview.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "codexreview" $secs "check_codex_review: OK" ;;
+				*) row FAIL "codexreview" $secs "$(grep -m1 '^check_codex_review:' $logs/codexreview.log) ($logs/codexreview.log)" ;;
+			esac ;;
 		photofronts)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/photo_fronts_party.py --check > $logs/photofronts.log 2>&1
@@ -1826,6 +1841,9 @@ for s in $want; do
 		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
 		# street and the car park round it at their height, the slot's OSM fences off its floor.
 		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
+		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
+		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
+		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -2023,6 +2041,8 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
+		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
+		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
 		# The railway audit (2026-11-07): the light signals at the platforms' ends and the tunnel mouths.
@@ -2207,7 +2227,7 @@ for s in $want; do
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		decks-run) game decks 12000 '^decks: over: PIEC' --decks --decks-bot=perfect --decks-log ;;
-		shisha-run) game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
+		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
 		# Loop 2d-1 x 3g-1: a pull-over 25 s into that ride takes exactly one star (police.gd calls
 		# rides.on_pulled_over() when the conversation ends), on the prebuilt city.
 		ride-police) ride_police ;;

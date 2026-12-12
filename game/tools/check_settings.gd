@@ -34,7 +34,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == 65.0 and fresh.pitch == 30.0 and fresh.camera_view == 0 \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
@@ -189,7 +189,7 @@ func _initialize() -> void:
 	var sp := Settings.new()
 	sp.path = SCRATCH_OLD
 	sp.load_file()
-	var angle_ok := sp.pitch == 30.0 and sp.view == 40.0
+	var angle_ok := sp.pitch == 30.0 and sp.view == Main.FollowCamera.VIEWS[0]  # clamped to the closest step
 	print("camera angle and zoom from a hand-edited file: %s (%.0f°, %.0f m)" % ["OK" if angle_ok else "WRONG", sp.pitch, sp.view])
 	ok = ok and angle_ok
 	# F 2026-12-03: DEV's test angle (TEST_PITCHES) and see-through window (GHOST_SCALES) round-trip;
@@ -398,14 +398,39 @@ func _restore_defaults() -> bool:
 	game.tod.env = Environment.new()
 	game.tod.sun = DirectionalLight3D.new()
 	game.tod.post = ShaderMaterial.new()
+	settings.grade = Grades.SETTING.find("neon")
+	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
 	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
-			and not game.top_down and settings.camera_view == Main.FollowCamera.VIEW_NORMAL \
+			and not game.top_down and settings.camera_view == Settings.new().camera_view \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
 	if not ok:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
+	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
+		print("Restore Defaults should reset Colours and keep the session's Moon override")
+		ok = false
+	ok = _check_night_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## In one visit a Colours change clears the DEV override. Its old button must work again.
+func _check_night_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.open(game._settings_state())
+	panel.changed.connect(game._on_setting)
+	panel.set_page("dev")
+	var n1: Button = panel._groups["night_look"][Grades.DEV_NIGHT.find("n1")]
+	n1.pressed.emit()
+	var ok: bool = game.tod.grade == "n1"
+	panel.set_page("picture")
+	panel._groups["grade"][Grades.SETTING.find("neon")].pressed.emit()
+	panel.set_page("dev")
+	ok = ok and game.tod.grade == "neon" and panel._chosen("night_look") == 0
+	n1.pressed.emit()
+	ok = ok and game.tod.grade == "n1" and n1.button_pressed
+	print("night picker N1 → Neon → N1: %s" % ("OK" if ok else "WRONG"))
 	return ok
 
 

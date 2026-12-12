@@ -265,8 +265,14 @@ func _play() -> void:
 	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(5)
 	_ok(not hud.settings_open() and not paused and p.still() == "", "B8 with the HUD hidden, Esc or Back opened the settings card or paused the game%s" % p.still())
+	# B9: the same screen, a tap where the minimap sits and the map button: no invisible map pauses the
+	# game (Astra 6.3 bug hunt 2026-12-12, D01/C-01; hud._input took touches while hidden).
+	await _tap_minimap()
+	_game.call("_open_full_map")  # the map button's other ways in (the pad's map button, QUESTS)
+	await _frames(5)
+	_ok(not hud.full_map_open() and not paused and p.still() == "", "B9 with the HUD hidden, a minimap tap or the map button opened the map or paused the game%s" % p.still())
 	hud.visible = true
-	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone; nothing behind a hidden HUD")
+	_finish("the garage card with the map over it, closed by the ✕ and by Esc; the map and the settings card alone; no card or map behind a hidden HUD")
 
 
 func _garage_open() -> bool:

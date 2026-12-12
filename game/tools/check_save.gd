@@ -291,10 +291,12 @@ func _old_story() -> void:
 	cfg.set_value("jobs", "meet_race", 2)
 	cfg.set_value("jobs", "boat_race", 1)
 	cfg.set_value("intro", "tajny", 3)
+	cfg.set_value("intro", "tajny_won", 1)
 	cfg.save(SCRATCH)
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
+	_expect(StoryArc.is_gold("tajny", w.intro), "an old settled Tajny win loads as gold: %s" % w.intro)
 	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
 	_expect(not w.intro.has("qdone_meet"), "the night meet's middle race marked the meet done (Astra #9): %s" % w.intro)
 	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
@@ -309,6 +311,7 @@ func _old_story() -> void:
 	# Once: the settled save, loaded again, gets nothing more written into it by the load.
 	var file := ConfigFile.new()
 	file.load(SCRATCH)
+	_expect(file.has_section_key("intro", "qgold_tajny"), "the backfilled gold mark is written with the next save")
 	var on_disk := {}
 	for key in file.get_section_keys("intro"):
 		on_disk[key] = int(file.get_value("intro", key))
@@ -343,14 +346,33 @@ func _old_story_handoff() -> void:
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
-	_expect(w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
+	_expect(w.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
 			"a six-chapter save did not migrate the owed call to the next unfinished chapter: %s" % w.intro)
 	w.save()
 	w.free()
+	# The previous v2 build casts every intro value to int and passes keep through unchanged.
+	cfg.clear()
+	_expect(cfg.load(SCRATCH) == OK, "read the save on rollback")
+	for key in cfg.get_section_keys("intro"):
+		cfg.set_value("intro", key, int(cfg.get_value("intro", key)))
+	cfg.save(SCRATCH)
 	var again := Wallet.new()
 	again.path = SCRATCH
 	again.load_save()
-	_expect(again.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a save and reload")
+	_expect(again.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a rollback save")
+	# A save already written with the string in intro must upgrade too.
+	cfg.set_value("intro", Wallet.OWED_CHAPTER_ID_KEY, "chairs")
+	if cfg.has_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY):
+		cfg.erase_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY)
+	cfg.save(SCRATCH)
+	again.free()
+	again = Wallet.new()
+	again.path = SCRATCH
+	again.load_save()
+	again.save()
+	cfg.clear()
+	_expect(cfg.load(SCRATCH) == OK and cfg.get_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "") == "chairs"
+			and not cfg.has_section_key("intro", Wallet.OWED_CHAPTER_ID_KEY), "the intro string was not migrated to keep")
 	again.free()
 	_drop(SCRATCH)
 

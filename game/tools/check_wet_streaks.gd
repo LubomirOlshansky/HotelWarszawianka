@@ -129,6 +129,7 @@ func _run() -> void:
 	b.free()
 	_check_sector_loading(cam)
 	_check_elevated_camera(cam)
+	_check_shallow_street(cam)
 	_check_rain_phase()
 	cam.free()
 	if _fails.is_empty():
@@ -196,6 +197,42 @@ func _check_elevated_camera(cam: Camera3D) -> void:
 	var mid := ws.custom_aabb.get_center()
 	if Vector2(mid.x - focus.x, mid.z - focus.z).length() > WetStreaks.GROUND_AHEAD + 1.0:
 		_fail("flat pitch: the selection centre went %.0f m ahead of the focus" % Vector2(mid.x, mid.z).length())
+	ws.free()
+	sector.free()
+
+
+## Promo Mode's 5° view spans 344 m each way at street level. The last lamp's foot is
+## past the top edge, but its 9 m head puts the reflection 103 m nearer the camera.
+func _check_shallow_street(cam: Camera3D) -> void:
+	var ws := WetStreaks.new()
+	var sector := Node3D.new()
+	sector.set_meta(&"wet_lamps", PackedFloat32Array([
+		0.0, 29.0, 0.0, 20.0, 1.0, 0.85, 0.6,
+		0.0, 29.0, -300.0, 20.0, 1.0, 0.85, 0.6,
+		0.0, 29.0, -435.0, 20.0, 1.0, 0.85, 0.6,
+	]))
+	root.add_child(sector)
+	root.add_child(ws)
+	ws.add_sector(sector)
+	ws.set_cap(4)
+	cam.size = 60.0
+	var focus := Vector3(0.0, 20.0, 0.0)
+	# A small tilt change can extend the footprint by over 100 m without tripping TURN.
+	_look(cam, 7.0, 0.0)
+	cam.position = focus + cam.basis.z * 500.0
+	ws.update(cam, focus, 1.0, 1.0)
+	_look(cam, 5.0, 0.0)
+	cam.position = focus + cam.basis.z * 500.0
+	ws.update(cam, focus, 1.0, 1.0)
+	if ws.feet.size() != 3:
+		_fail("shallow street: only %d of 3 in-frame reflections selected" % ws.feet.size())
+	for o in ws.feet:
+		if not ws.custom_aabb.has_point(Vector3(o.x, o.y, o.z + o.w / tan(deg_to_rad(5.0)))):
+			_fail("shallow street: reflected card outside culling box")
+	ws.set_cap(1)
+	ws.update(cam, focus, 1.0, 1.0)
+	if ws.feet.is_empty() or ws.feet[0].z != 0.0:
+		_fail("shallow street: cap measured from sea level instead of the street")
 	ws.free()
 	sector.free()
 

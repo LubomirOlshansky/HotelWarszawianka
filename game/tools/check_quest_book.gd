@@ -1,6 +1,6 @@
 extends SceneTree
-## The QUESTS screen's contents (quest_book.gd, F's ask 2026-11-17), pure: made-up facts in, tabs
-## out, no map, no game. Checks that:
+## The QUESTS screen's contents (quest_book.gd, F's ask 2026-11-17), made-up facts in, tabs out,
+## plus the game's ride entry while the map is open. Checks that:
 ## - every word key the builder and the screen use is in dialogue.json's "quest_book" group in both
 ##   languages (a missing one would show its key), and every "%" line takes its arguments;
 ## - the tabs come in TABS' order (plan row 7, 2026-12-10: story, friends, jobs, races, collection,
@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
@@ -61,12 +62,52 @@ func _expect(ok: bool, what: String) -> void:
 		print("  WRONG: %s" % what)
 
 
+## The real map is already up when main collects the entries. A card behind it still blocks a ride.
+func _ride_entry() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	var hud := game.Hud.new()
+	root.add_child(hud)
+	game.hud = hud
+	game.rides = game.Rides.new()
+	game.car = game.Car.new()
+	root.add_child(game.car)
+	game.wallet = game.Wallet.new()
+	game.wallet.persistent = false
+	game.rides.car = game.car
+	game.rides.hud = hud
+	game.activities.add(game.rides, func() -> bool: return true)
+	var full := preload("res://scripts/full_map.gd").new()
+	hud.add_child(full)
+	hud.full_map = full
+	full.bounds = Rect2(-1000, -1000, 2000, 2000)
+	full.data = {"areas": [], "roads": []}
+	full.open(Vector2.ZERO, 0.0)
+	game._fill_map_list(game._quest_entries())
+	for id: String in ["job_ride", "step_ride"]:
+		var row := QuestBook.find(full.tabs, id)
+		var buttons: Array = _tab(full.tabs, row[0])["items"][row[1]]["buttons"] if row[1] >= 0 else []
+		_expect(hud.full_map_open() and not buttons.is_empty() and buttons[0]["key"] == "start",
+				"QUESTS lost the ride request on %s while the full map is open" % id)
+	_expect(not game.rides.can_request(), "a request outside the directory must wait for the map to close")
+	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
+	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
+			"QUESTS offered a ride over a card")
+	game.wallet.free()
+	game.rides.free()
+	game.car.free()
+	hud.free()
+	game.free()
+
+
 func _initialize() -> void:
+	await process_frame
+	_ride_entry()
 	_words()
 	var f := _facts()
 	_tabs(f)
 	_steps(f)
 	_stories(f)
+	_palety()
 	_jobs(f)
 	_rivals(f)
 	_icons(f)
@@ -119,7 +160,7 @@ func _facts() -> Dictionary:
 		chips.append({"rung": i, "state": "won" if i == 0 else ("locked" if i == Ladder.RUNGS.size() - 1 else "open")})
 	var story := func(id: String, at: Vector2, is_new: bool) -> Dictionary:
 		return {"id": id, "pl": id.to_upper(), "en": id.capitalize(), "who": ["Mati", "Mati"], "blurb": ["b", "b"],
-				"hello": ["h", "h"], "colour": Color.PURPLE, "at": at, "open": true, "when": ["", ""], "new": is_new}
+				"hello": ["h", "h"], "colour": Color.PURPLE, "at": at, "can_call": true, "open": true, "when": ["", ""], "new": is_new}
 	return {"car": Vector2.ZERO, "entries": e, "jobs": {"kebab": 3, "boat_race": 2}, "now": {}, "friends": true,
 			"steps": steps, "stories": [story.call("boat", Vector2(800, 0), false), story.call("rave", Vector2(2000, 0), true),
 			story.call("tesla", Vector2.INF, false), story.call("kino", Vector2(300, 0), false)],
@@ -127,7 +168,7 @@ func _facts() -> Dictionary:
 
 
 ## The STORY tab (story PR 4): only with the `arc` fact, first, before the friends (plan row 7); its
-## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
+## rows in chapter order with their count, gold and silver, the next one marked, the questline's buttons.
 func _arc(f: Dictionary) -> void:
 	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
@@ -139,6 +180,9 @@ func _arc(f: Dictionary) -> void:
 	var t: Dictionary = _tab(tabs, "story")
 	var items: Array = t["items"]
 	_expect(t["badge"] == "3/7" and items.size() == 7, "STORY: 3/7 and seven chapters (%s, %d)" % [t["badge"], items.size()])
+	var total := str(QuestBook.StoryArc.ids().size())
+	_expect(str(t["head"][0]).contains(total) and str(t["head"][1]).contains(total),
+			"STORY's introduction names the chapter count in both languages: %s" % [t["head"]])
 	if items.size() == 7:
 		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
 		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[6]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[6]["sub"]])
@@ -240,6 +284,23 @@ func _stories(f: Dictionary) -> void:
 	_expect(_tab(QuestBook.tabs(g), "stories")["head"] == QuestBook.words("friends_wait"), "before the friends open the questlines say the friends call later")
 
 
+## The covered court is walk-in only. Its entrance still works as a quest pin.
+func _palety() -> void:
+	var trend := Trend.new()
+	var stories := QuestBook.StoryQuests.new()
+	stories.add(trend.palety_story())
+	_expect(not stories.playable("palety"), "PALETY has no phone call")
+	var facts := QuestBook.story_facts(stories.defs, [12.0, 3], {})
+	var items: Array = _tab(QuestBook.tabs({"stories": facts}), "stories")["items"]
+	_expect(items.size() == 1 and items[0]["id"] == "story_palety", "PALETY appears in Friends")
+	if not items.is_empty():
+		var buttons: Array = items[0]["buttons"]
+		_expect(buttons.size() == 1 and buttons[0]["key"] == "map" and buttons[0]["entry"]["at"] == Trend.PALETY_GATE,
+				"PALETY offers the route to its gate without CALL MAGDA")
+	stories.free()
+	trend.free()
+
+
 func _jobs(f: Dictionary) -> void:
 	var t: Dictionary = _tab(QuestBook.tabs(f), "jobs")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
@@ -337,7 +398,9 @@ func _invites() -> void:
 	defs[1]["who"] = "Mati"
 	defs[1]["hours"] = Vector2(22.0, 4.0)
 	defs[0]["who"] = "Wiesiek"
+	defs[0]["call"] = func() -> bool: return true
 	var sf := QuestBook.story_facts(defs, [12.0, 3], intro)
+	_expect(bool(sf[0].get("can_call", false)), "a questline with a phone hook keeps its call action")
 	_expect(sf.size() == 2 and bool(sf[0]["new"]) and not bool(sf[1]["new"]) and bool(sf[0]["open"]) and not bool(sf[1]["open"]),
 			"story_facts: the boat NEW and open, the rave closed at noon: %s" % [sf])
 	_expect(sf.size() == 2 and str(sf[1]["when"][1]) == "22:00-4:00" and sf[0]["at"] == Vector2.INF,

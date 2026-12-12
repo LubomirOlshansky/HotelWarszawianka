@@ -4,8 +4,8 @@ extends SceneTree
 ## - the words: every hint in both languages, eight words at most; every tip twelve at most;
 ## - `decide` on made-up facts: nothing in a chase, a scripted moment or under a card; "stop in the
 ##   ring" on the way into a ring too fast, twice at most; "reverse" after STALL_HINT s stuck, once;
-##   HELI on a roof call by car; the climb pad on the first flight until it is used; "land" near
-##   the person; the minimap after the first pay, GAP s apart, never once the map was opened;
+##   HELI on a roof call by car; the climb pad on the first flight until it is used; "hover low"
+##   near the person (the climb pad lit, build 20); the minimap after the first pay, GAP s apart, never once the map was opened;
 ##   each hint goes when its thing is done or after LIFE s;
 ## - the save's [intro] round trip, and `done_tags` on a fixture wallet;
 ## - the title: the tips load, a new one every TIP_EVERY s while the city builds, none after it
@@ -161,6 +161,13 @@ func _decide() -> void:
 	_expect(h.tick(0.2, _free({"flying": true, "land_near": true}), null) == "land", "land by the person, near")
 	h.tick(0.2, _free({"flying": true, "land_near": false}), null)
 	_expect(h.current == "", "the land hint goes at the pick-up")
+	# Build 20 (Astra B-10): a roof pick-up is a low hover, not a landing (a roof refuses CAR), so the
+	# hint lights the ▲ ▼ pad and never says to land.
+	_expect(Hints.TARGETS["land"] == "climb", "the rescue hint lights the climb pad, not CAR")
+	var tips: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tips.json"))
+	var land: Dictionary = tips["hints"]["land"]
+	_expect(not String(land["en"]).to_lower().begins_with("land") and not String(land["pl"]).to_lower().contains("wyląd"),
+			"the rescue hint asks for a hover, not a landing (%s)" % land["en"])
 	# The minimap: after the first pay, in free driving, GAP s after the last hint; never once the
 	# map was opened; gone when it opens.
 	h = Hints.new()

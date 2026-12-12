@@ -25,6 +25,7 @@ extends SceneTree
 ##   KINK    an island platform's edge (rail_yard.gd) off the straight line through the edge two
 ##           samples each side by more than KINK_TOL m: the island follows the footway's jogs, not
 ##           its tracks (build 20 M2 item 4, Główna's west end). Any one fails;
+##   TIPS    Powiśle's platform slabs, indexed tops and ballast must meet at the shortened ends;
 ##   MAST    a catenary mast or gantry leg (map_builder.catenary_plan, the builder's own spots)
 ##           stands in a platform (mapped or an island the yard found), under a deck or a roof, or
 ##           a gantry's beam runs through a roof (why 4, build 20 M2: Ochota's hall).
@@ -63,6 +64,7 @@ const MIN_KM := 35.0
 const MIN_FEET := 300
 const MIN_CAR_SAMPLES := 20000
 const GLOWNA_END := Vector2(-2835.0, 1066.1)
+const POWISLE_TIPS := [Vector2(362, -22), Vector2(370, -11)]
 
 var _path := "runtime"
 var _csv := ""
@@ -323,9 +325,10 @@ func _layers(map: MapBuilder) -> void:
 
 
 ## KINK: locate each planned edge sample in the built slab, then measure its deviation from
-## the chord two samples each side. Measure the walker at the end of the Główna footway too.
+## the chord two samples each side. Check Główna's walkers and Powiśle's slab ends in the same pass.
 func _kinks(map: MapBuilder) -> void:
-	var keys := {_sector_key(GLOWNA_END): true}
+	var powisle := _sector_key(POWISLE_TIPS[0])
+	var keys := {_sector_key(GLOWNA_END): true, powisle: true}
 	for pl: Dictionary in map._yard.platforms:
 		var pts: PackedVector2Array = pl["p"]
 		for k in pts.size() - 1:
@@ -335,6 +338,8 @@ func _kinks(map: MapBuilder) -> void:
 	for key: Vector2i in keys:
 		var sector := _sector(map, key)
 		var top := _top_faces(sector, MapBuilder.PLATFORM_TILES)
+		if key == powisle:
+			_powisle_platforms(map, top, _top_faces(sector, Color(MapBuilder.SURFACE_STYLE["ballast"][0])))
 		sector.free()
 		for v: Vector3 in top:
 			var p := Vector2(v.x, v.z)
@@ -363,6 +368,22 @@ func _kinks(map: MapBuilder) -> void:
 				if off > KINK_TOL:
 					_note("KINK", e[k], off, -1)
 	_platform_walkers(map, glow_top)
+
+
+## The removed ends expose ballast. A few metres back, each slab still carries the indexed top.
+func _powisle_platforms(map: MapBuilder, top: PackedVector3Array, ballast: PackedVector3Array) -> void:
+	for tip: Vector2 in POWISLE_TIPS:
+		if not is_nan(_top_at(top, tip)) or not is_nan(map.platform_top(tip.x, tip.y)):
+			platform_problems.append("TIPS: Powiśle slab or indexed top still at %s" % tip)
+		if is_nan(_top_at(ballast, tip)):
+			platform_problems.append("TIPS: missing ballast at %s" % tip)
+		var p := tip + Vector2(-7, 4)
+		var slab := _top_at(top, p)
+		var indexed := map.platform_top(p.x, p.y)
+		if is_nan(slab) or is_nan(indexed) or absf(slab - indexed) > 0.02:
+			platform_problems.append("TIPS: Powiśle slab %.2f, indexed top %.2f at %s" % [slab, indexed, p])
+		if not is_nan(_top_at(ballast, p)):
+			platform_problems.append("TIPS: ballast overlaps the Powiśle slab at %s" % p)
 
 
 ## Match a planned station along the edge with its nearby built vertex.

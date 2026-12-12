@@ -276,6 +276,9 @@ const BRAKE_TURN_ANGLE := deg_to_rad(110.0)
 const BRAKE_TURN_SPEED := 5.0
 ## Pointing more than this far off the nose: hold the speed (above a crawl) until it has turned.
 const TURN_HOLD_ANGLE := deg_to_rad(30.0)
+## Point with the new steering (NEW_STEER): pointing more than this far off the nose with the aim's
+## turn past what the car can turn at this speed: off the gas until it can (the design's "lift").
+const POINT_LIFT_ANGLE := deg_to_rad(15.0)
 const TURN_CRAWL := 6.0
 ## Walls: scraping friction (1/s), how fast a glancing hit turns the car along the wall
 ## (rad/s), the push back off a head-on hit (share of the speed lost, at most 1.2 m/s),
@@ -449,6 +452,18 @@ var _pre_step: Array = []
 var slip := 0.0
 ## 0..1, how wet the road is (weather.gd): a little less grip and braking in the rain.
 var wet := 0.0
+## 0..1, how snowy the road is (weather.gd `snow`; F 2026-12-11, "As planned"): the tail lets go
+## (SNOW_GRIP), the brakes bite less (SNOW_BRAKE), the wheels spin from a stop (SNOW_SPIN), and a
+## lift-off or a stab of the brake in a corner swings the tail out (`_swing`, SWING_*), caught again
+## within about a second unless the brake stays on.
+var snow := 0.0
+## The yaw rate (rad/s) the snow's tail swing adds now (decays at SWING_CATCH s; SWING_HELD on the brake).
+var swing := 0.0
+## The raw gas over the last SWING_LIFT_T s (its highest), for a lift-off read off the thumb, not off
+## Point steering's own lift before a big turn; the brake as the player pressed it last step.
+var _gas_peak := 0.0
+var _gas_peak_t := 0.0
+var _brake_was := false
 var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
@@ -761,6 +776,10 @@ func _step(dt: float) -> void:
 				# Well behind at speed: brake first (the tail may slide round), then turn.
 				brake_now = true
 				gas = 0.0
+			elif new_steer() and off > POINT_LIFT_ANGLE and gas > 0.0 and speed > TURN_CRAWL and absf(rate) > turn:
+				# The new steering is wider at speed (no floor): an aim it can't turn into at this speed
+				# lifts off, as a driver would, so a tight bend between walls (the Międzymurze) is made.
+				gas = 0.0
 			elif off > TURN_HOLD_ANGLE and gas > 0.0:
 				# A big turn: no faster than now (off the gas), so the turn stays tight;
 				# from a crawl it still pulls away briskly.
@@ -776,7 +795,9 @@ func _step(dt: float) -> void:
 			top = minf(top, maxf(speed, TURN_CRAWL))
 	# GROUNDED: the wheel answers a little slower the faster the car goes.
 	var st := steer_time / steer_gain * ((1.0 + absf(speed) / STEER_SLOW) if weighty else 1.0)
-	if tune.get("turn", false):
+	if new_steer() and target_dir == Vector3.ZERO:
+		# The quicker wheel is the thumb's (strip, arrows); Point's aim keeps its own wheel time, which
+		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
 		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
@@ -786,6 +807,7 @@ func _step(dt: float) -> void:
 	if lane_pull != 0.0:
 		var most := max_turn(absf(speed), maxf(gas, throttle))
 		yaw = clampf(yaw + lane_pull, -most, most)
+	yaw += _swing_step(yaw, speed, clampf(throttle, 0.0, 1.0), braking, dt)
 	if weighty:
 		# GROUNDED: the body's inertia: the yaw follows what the wheels ask for with a short lag.
 		yaw_rate = lerpf(yaw_rate, yaw, 1.0 - exp(-dt / (YAW_LAG + YAW_LAG_V * absf(speed))))
@@ -803,7 +825,7 @@ func _step(dt: float) -> void:
 		speed = _weighty_speed(speed, top, gas, brake_now, dt)
 	elif brake_now:
 		if speed > 0.5:
-			speed = move_toward(speed, 0.0, brake_decel * (1.0 - 0.15 * wet) * dt)
+			speed = move_toward(speed, 0.0, brake_decel * road_brake(0.15) * dt)
 		elif parked:
 			speed = move_toward(speed, 0.0, brake_decel * dt)
 		else:
@@ -827,8 +849,8 @@ func _step(dt: float) -> void:
 	if weighty:
 		lateral = _grounded_grip(lateral, (speed - speed_in) / maxf(dt, 0.0001), dt)
 	else:
-		# Wet roads: the tail lets go a little sooner and slides a little longer.
-		var g := (drift_grip if brake_now and speed > 10.0 else grip) * (1.0 - 0.22 * wet)
+		# Wet and snowy roads: the tail lets go sooner and slides longer.
+		var g := (drift_grip if brake_now and speed > 10.0 else grip) * road_grip()
 		lateral *= exp(-g * dt)
 	vel = fwd * speed + lateral
 
@@ -1212,6 +1234,15 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 ## The gas's pull from `speed` towards `top` this step (every profile: the drag and the races
 ## measure it). A light push accelerates gently; the pull fades as the car nears its top speed.
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
+	var to := _pull_dry(speed, top, gas, dt)
+	if snow > 0.0 and drag_fade < 0.0 and to > speed:
+		# Snow: the wheels spin from a stop; the pull is back in full by SPIN_V.
+		to = speed + (to - speed) * (1.0 - SNOW_SPIN * snow * clampf(1.0 - absf(speed) / SPIN_V, 0.0, 1.0))
+	return to
+
+
+## `_pull` on a dry road.
+func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
@@ -1284,7 +1315,7 @@ func _weighty_speed(speed: float, top: float, gas: float, brake_now: bool, dt: f
 			var bite := GR_BRAKE * (BRAKE_FIRST + (1.0 - BRAKE_FIRST) * _brake_build)
 			if speed < 3.0:
 				bite = GR_BRAKE
-			return move_toward(speed, 0.0, bite * (1.0 - 0.25 * wet) * dt)
+			return move_toward(speed, 0.0, bite * road_brake(0.25) * dt)
 		if parked:
 			return move_toward(speed, 0.0, brake_decel * dt)
 		return move_toward(speed, -reverse_speed, accel * 0.6 * dt)
@@ -1301,7 +1332,7 @@ func _weighty_speed(speed: float, top: float, gas: float, brake_now: bool, dt: f
 ## friction circle), so a hard stop in a bend, or a turn past the limit, lets the car slide wide.
 ## `lateral` is the sideways velocity, `a_long` the forward pull this step (m/s²); returns what is left.
 func _grounded_grip(lateral: Vector3, a_long: float, dt: float) -> Vector3:
-	var wet_k := 1.0 - 0.22 * wet
+	var wet_k := road_grip()
 	nose_load = lerpf(nose_load, clampf(-a_long / GR_BRAKE, -0.6, 1.0), 1.0 - exp(-dt / LOAD_TIME))
 	var side := lateral.length()
 	if side < 0.0001:
@@ -1412,6 +1443,9 @@ func reset_motion() -> void:
 	forward_speed = 0.0
 	steer_now = 0.0
 	yaw_rate = 0.0
+	swing = 0.0
+	_gas_peak = 0.0
+	_brake_was = false
 	nose_load = 0.0
 	_brake_build = 0.0
 	_pitch_v = 0.0
@@ -1532,6 +1566,67 @@ func top_speed() -> float:
 	if model == "bike":
 		return BIKE_TOP
 	return max_speed * top_mult * _tune_top() * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
+
+
+## Snow (see `snow`): the share of the sideways grip lost on full snow (rain loses 0.22), of the
+## brakes' bite (the stop about a third longer), and of the pull below SPIN_V m/s (the wheels spin).
+## Rain and snow together take the stronger loss, not both (Codex review: 35 % grip and a 1.78x stop
+## in GROUNDED otherwise).
+const SNOW_GRIP := 0.35
+const SNOW_BRAKE := 0.25
+const SNOW_SPIN := 0.35
+const SPIN_V := 8.3
+## The tail swing on snow: a lift-off (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO
+## within SWING_LIFT_T s) or a stab of the player's brake while turning (|steer| > SWING_STEER) above
+## SWING_V m/s kicks the yaw rate by up to SWING_KICK rad/s (SWING_BRAKE for the brake; full by
+## SWING_V + SWING_RAMP m/s): about 6 degrees of extra yaw at 50 km/h on a lift. It dies away at
+## SWING_CATCH s (the slide caught), or SWING_HELD s while the brake stays on (a spin is the player's).
+const SWING_KICK := 0.6
+const SWING_BRAKE := 0.9
+const SWING_LIFT_FROM := 0.55
+const SWING_LIFT_TO := 0.08
+const SWING_LIFT_T := 0.15
+const SWING_STEER := 0.3
+const SWING_V := 8.0
+const SWING_RAMP := 12.0
+const SWING_CATCH := 0.35
+const SWING_HELD := 0.75
+
+
+## The road's sideways grip share now: the stronger of the rain's and the snow's loss (1 dry).
+func road_grip() -> float:
+	return 1.0 - maxf(0.22 * wet, SNOW_GRIP * snow)
+
+
+## The brakes' share on this road (1 dry): the stronger of the rain's `wet_share` and SNOW_BRAKE.
+func road_brake(wet_share: float) -> float:
+	return 1.0 - maxf(wet_share * wet, SNOW_BRAKE * snow)
+
+
+## The snow's tail swing this step (`yaw` the steering's own yaw rate, `speed` m/s forward, `gas`
+## the thumb's throttle, `pressed` the player's brake, not Point's own): a new lift-off or brake stab
+## in a turn kicks it, then it is caught. Never in the drag or on the bike.
+func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
+	_gas_peak_t += dt
+	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
+		_gas_peak = gas
+		_gas_peak_t = 0.0
+	var lift := _gas_peak >= SWING_LIFT_FROM and gas <= SWING_LIFT_TO
+	var stab := pressed and not _brake_was
+	_brake_was = pressed
+	if lift:
+		_gas_peak = gas
+	if snow <= 0.0 or model == "bike" or drag_fade >= 0.0:
+		swing = 0.0
+		return 0.0
+	if (lift or stab) and absf(steer_now) > SWING_STEER and speed > SWING_V and yaw != 0.0:
+		var k := (SWING_BRAKE if stab else SWING_KICK) * snow * clampf((speed - SWING_V) / SWING_RAMP, 0.0, 1.0)
+		if absf(k) > absf(swing):
+			swing = signf(yaw) * k
+	swing *= exp(-dt / (SWING_HELD if pressed and speed > SWING_V else SWING_CATCH))
+	if absf(swing) < 0.01:
+		swing = 0.0
+	return swing
 
 
 ## The drag's own pull (street_meet.gd sets DRAG_FADE for its run, -1 off): the drive feel rethink
@@ -1716,9 +1811,20 @@ func _lane_pull(fwd: Vector3, speed: float) -> float:
 	return LaneAssist.yaw_pull(fwd.signed_angle_to(lane_dir, Vector3.UP), steer, speed)
 
 
+## The new steering (the driving feel rethink, F 2026-12-12: "the main thing is that the new controls
+## get in"): the turn at speed from TUNE_LAT with no floor (about 11 m at 50 km/h, 43 m at 100), the
+## wheel quicker (TUNE_STEER) and quicker still unwinding (TUNE_UNWIND). The default; the DEV row
+## „Strojenie: kierownica" Stary (`tune.turn` false) drives the old one for comparison.
+const NEW_STEER := true
+
+
+func new_steer() -> bool:
+	return bool(tune.get("turn", NEW_STEER))
+
+
 func max_turn(v: float, gas := 0.0) -> float:
 	var w := minf(turn_cap, turn_pull / maxf(v, 0.1) + turn_floor)
-	if tune.get("turn", false):
+	if new_steer():
 		w = minf(turn_cap, turn_pull * TUNE_LAT / maxf(v, 0.1))
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.

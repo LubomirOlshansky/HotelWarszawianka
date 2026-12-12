@@ -88,7 +88,7 @@ LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarma
 HEIGHT_READERS = {
     "terrain_height", "_fill_height", "_fill_height_base", "_set_hit_at", "_fill_base", "_grid_height",
     "ground_height", "drive_height", "_drive_level", "raise_at", "kerb_feel", "tunnel_floor",
-    "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor",
+    "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor", "sunk_raised",
     "_in_sunk_grown", "sunk_level", "footway_lift", "tunnel_height", "top_height", "roof_height",
     "_drawn_height", "_drawn_corner", "_drawn_corner_raw", "_near_apron", "_by_cut_deck", "_landing_blend",
     "_over_tunnel", "_surface_height", "platform_top", "_seam_at", "_tri_height", "_seam_level", "_seam_neighbour", "_seam_near",

@@ -94,6 +94,18 @@ func _initialize() -> void:
 			"the night meet's middle race settled the whole meet (Astra #9)")
 	for c: Dictionary in StoryArc.chapters():
 		_expect(str(c.get("old_job", "")) != "meet_race", "%s counts done from the meet's middle race" % c["id"])
+	var old_win := {StoryArc.TAJNY_KEY: StoryArc.TAJNY_DONE, StoryArc.TAJNY_WON: 1}
+	_expect(StoryArc.settle_old(old_win, {}) and StoryArc.is_gold(StoryArc.TAJNY_KEY, old_win),
+			"a settled Tajny save with a recorded win gets gold")
+	_expect(not StoryArc.settle_old(old_win, {}), "the old Tajny win is backfilled once")
+	for silver_or_open: Dictionary in [
+		{StoryArc.TAJNY_KEY: StoryArc.TAJNY_DONE},
+		{StoryArc.TAJNY_KEY: StoryArc.TAJNY_DONE, StoryArc.TAJNY_WON: 0},
+		{StoryArc.TAJNY_KEY: 2, StoryArc.TAJNY_WON: 1},
+		{"done": 1, StoryArc.TAJNY_WON: 1},
+	]:
+		_expect(not StoryArc.settle_old(silver_or_open, {}) and not StoryArc.is_gold(StoryArc.TAJNY_KEY, silver_or_open),
+				"no backfill without a settled Tajny race win: %s" % [silver_or_open])
 
 	# Gold and the quiet count.
 	_expect(not StoryArc.is_gold("boat", intro), "a finish without a win is gold")
@@ -115,7 +127,10 @@ func _initialize() -> void:
 	# All seven.
 	for id in ids:
 		intro["qdone_" + id] = 1
-	_expect(StoryArc.next_id(intro, jobs) == "" and StoryArc.header(intro, jobs)[0] == "DOBA W WARSZAWIE 7/7", "all seven done: %s" % [StoryArc.header(intro, jobs)])
+	var all_done := "%d/%d" % [ids.size(), ids.size()]
+	var header := StoryArc.header(intro, jobs)
+	_expect(StoryArc.next_id(intro, jobs) == "" and str(header[0]).ends_with(all_done)
+			and str(header[1]).ends_with(all_done), "all chapters done: %s" % [header])
 
 	if _problems == 0:
 		print("check_story_arc: OK (%d chapters: %s)" % [ids.size(), ", ".join(ids)])

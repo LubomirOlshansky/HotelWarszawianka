@@ -1810,6 +1810,12 @@ const INFO := {
 	"warsztat_mirka": ["Warsztat u Mirka",
 			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
 			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
+	"rynek_swieta": ["Święta na Rynku Starego Miasta",
+			"Lodowisko dookoła Syrenki pod parasolem z tysięcy żarówek, krąg drewnianych budek z grzańcem, białe świetlne drzewa i kolorowe bramy. Do 14 lutego.",
+			"An ice rink round the Syrenka under an umbrella of thousands of bulbs, a ring of wooden stalls with mulled wine, white light trees and coloured arches. Until 14 February."],
+	"zamkowy_swieta": ["Legendy na Placu Zamkowym",
+			"Napis WARSZAWA z gwiazdą, labirynt z turkusowych świateł ze złotą rybką, Złota Kaczka w koronie, ramka Wars i Sawa i świecąca księga legend. Do 14 lutego.",
+			"The WARSZAWA letters with a star, a maze of turquoise lights with the golden fish, the Golden Duck in her crown, a Wars i Sawa frame and a lit book of legends. Until 14 February."],
 	"wiecha_swieta": ["Święta w Pasażu Wiecha",
 			"Spadające gwiazdy na każdej latarni, piernikowy ludzik, przez którego się przechodzi, neonowa choinka i bombki, w których można usiąść. Do Trzech Króli.",
 			"Shooting stars on every lamp mast, a gingerbread man you walk through, a neon fir and baubles you can sit in. Until Epiphany."],
@@ -2028,6 +2034,7 @@ const PARTS: Array[String] = [
 	"srodmiescie",
 	"ujazdow",
 	"wiecha_swieta",
+	"old_town_xmas",
 	"wola",
 	"wola_offices",
 	"works",
@@ -2110,8 +2117,13 @@ func _init(builder, map_data: Dictionary) -> void:
 		if s.has("block") or s.has("quiet"):
 			continue  # street blocks and gardens come last and are no landmarks: no card, no map icon
 		var card: Array = INFO.get(s["key"], [s["key"], "", ""])
-		info.append({"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
-				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]})
+		if s.has("gone"):
+			card = [s["key"], "", ""]  # a barge OSM still maps that is gone (river.gd BARGE_GONE): its id kept, no card
+		var entry := {"key": s["key"], "name": card[0], "pl": card[1], "en": card[2],
+				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
+		if s.has("gone"):
+			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
+		info.append(entry)
 
 
 ## True when a LoD2 building or an OpenStreetMap outline centred at p is replaced.
@@ -2405,6 +2417,9 @@ func _find_sites() -> void:
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
+	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
+	_run(&"_find_rynek_swieta", [])
+	_run(&"_find_zamkowy_swieta", [])
 	_run(&"_find_arkadia", [])
 	_run(&"_find_forest", [])
 	_run(&"_find_prosta32", [])
@@ -3104,6 +3119,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
+			"rynek_swieta":
+				_run(&"_build_rynek_swieta", [s])
+			"zamkowy_swieta":
+				_run(&"_build_zamkowy_swieta", [s])
 			"zamkowy":
 				_run(&"_build_zamkowy", [s])
 			"prymasowski":
@@ -3734,8 +3753,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"wizytki":
 				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
-				_mark_zone(s)  # the nave stays LoD2's, in its skin; the front is ours
-				_run(&"_build_karmelici", [s])
+				_run(&"_build_karmelici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"branickich":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
 				_run(&"_build_branickich", [s])
@@ -3954,7 +3972,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"rondo":
 				_id = 0
 				_run(&"_build_rondo", [s])
-			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk":
+			"sunken", "underpass", "defilad_ramp", "powstancow_ramp", "tarasy_plaza", "rondo_wells", "mw_cen", "mw_onz", "mw_dasz", "mw_ratusz", "mw_nsu", "mw_poli", "mw_cnk", "mw_varso":
 				_id = 0
 				_run(&"_build_sunken", [s])
 			"metro_tubes":

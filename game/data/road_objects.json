@@ -64,6 +64,11 @@
    "tram_railing",
    "marszalkowska-centrum"
   ],
+  "barrier:fence:138:-976": [
+   "REMOVE",
+   "",
+   "wybrzeze-kosciuszkowskie-buw"
+  ],
   "barrier:wall:-1410:628": [
    "REPLACE",
    "island_edge",

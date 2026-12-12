@@ -75,7 +75,6 @@ bulwary_basen.md
 burke.md
 bursa_6.md
 bursa_salezjanska.md
-buw.md
 carpathia.md
 cedet.md
 central_point.md
@@ -130,7 +129,6 @@ dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
@@ -210,7 +208,6 @@ kaplica_hoza.md
 kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
-karmelici.md
 karol.md
 karowa18a.md
 kaskada.md

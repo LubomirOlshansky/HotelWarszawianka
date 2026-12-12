@@ -162,6 +162,10 @@ class RescueHud extends Fakes.Hud:
 		key_presses += 1
 		return super.press_card(i)
 
+	## No context action at the friend's greeting.
+	func press_pill() -> bool:
+		return false
+
 	func show_pill(pl: String, en := "", who := "call") -> void:
 		super.show_pill(pl, en, who)
 		record.append("pill %s | %s | %s | rings %d" % [pl, en, who, messages.calls])
@@ -420,6 +424,17 @@ func _map_requests_and_rescue_keys() -> void:
 	game.add_child(full)
 	hud.full_map = full
 	full.quest_picked.connect(game._on_quest_picked)
+	# A walk-up greeting belongs to StoryQuests, outside the activity director.
+	m.quiet_start(60.0)
+	var friend := game.stories.find("kino")
+	var met := [false]
+	game.stories.defs[friend]["meet"] = func() -> bool:
+		met[0] = true
+		return true
+	game.stories.clock = func() -> Array: return [21.0, 5]
+	game.stories._greet(friend)
+	game._primary()
+	_expect(met[0] and m.state == Missions.State.CLOSED, "M should answer the greeting without opening Dispatch")
 	for id: String in ["call", "peacock"]:
 		m.quiet_start(60.0)
 		full.open(Vector2.ZERO, 0.0)
@@ -555,6 +570,15 @@ func _one_at_a_time() -> void:
 	# 4. A failed rescue and TRY AGAIN: the director hears the first run end before the second starts.
 	counter.starts = 0
 	counter.ends = 0
+	var flow: Array[String] = []
+	var cooldowns: Array[float] = []
+	d.run_started.connect(func(a: Activity) -> void:
+		if a == m:
+			flow.append("start"))
+	d.run_ended.connect(func(a: Activity, how: String, _seconds: float) -> void:
+		if a == m:
+			flow.append(how)
+			cooldowns.append(a._next_call - a._session))
 	m.offer(m.number + 1)
 	hud.press(0)
 	_expect(counter.starts == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.starts, counter.ends])
@@ -566,11 +590,14 @@ func _one_at_a_time() -> void:
 	hud.press(0)
 	_expect(int(m.state) == Missions.State.PICKUP and counter.starts == 2 and counter.ends == 1,
 			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start"], "Q 4 timeout emitted once before retry: %s" % [flow])
 	_expect(m.has_target() and d.current() == m, "Q 4 TRY AGAIN: the same rescue on again, the line the one that is on")
 	hud.abort_pressed.emit()
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.OFFER and counter.starts == 2 and counter.ends == 2,
 			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start", "quit"] and wallet.payments.is_empty(),
+			"Q 4 an abort ends once as quit before the next call, with no pay: %s" % [flow])
 	hud.press(0)
 	var at: Vector3 = m.target_position()
 	_hold_at(at)
@@ -579,6 +606,9 @@ func _one_at_a_time() -> void:
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.CLOSED and counter.starts == 3 and counter.ends == 3,
 			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
+			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
+	_expect(cooldowns == [0.0, 0.0, 0.0], "Q 4 closing a result keeps the kit cooldown at zero: %s" % [cooldowns])
 	# 5. The call card's life is the kit's (activity.gd `card_life`); the pill still waits.
 	m.offer(m.number + 1)
 	var life: float = other.card_life  # the kit's (the other's is the base class's own)

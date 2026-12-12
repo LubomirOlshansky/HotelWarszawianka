@@ -853,10 +853,10 @@ func offer_deski_call(force := false) -> bool:
 	return true
 
 
-## The DESKA call's order (the phone's or the gate's): who asks, who is hurt, the gate's ring.
+## A padel match at either gate. Only DESKA belongs to Kuba's call.
 func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int, gate := DESKI_GATE, venue := "deski") -> void:
 	_deski_at = maxf(_deski_at, _played + DESKI_COOL)
-	order = {"kind": "czwarty", "call": true, "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(gate.x, gy, gate.y),
+	order = {"kind": "czwarty", "call": venue == "deski", "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(gate.x, gy, gate.y),
 			"door_ring": Vector3(gate.x, gy, gate.y), "road": dist * 1.3, "venue": venue,
 			"name": "PALETY PADEL" if venue == "palety" else "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
 	colour = CZ_COLOUR
@@ -878,6 +878,8 @@ func _invite() -> Array:
 		"kawa":
 			return invites.get("kawa", [])
 		"czwarty":
+			if _at_palety():
+				return invites.get("palety", [])
 			# Only the DESKA call is Kuba's padel chapter; the roadside "Czwarty" fare by PADELNIA is a
 			# plain job (Astra critique #6: it finished the chapter without a match).
 			return invites.get("padel", []) if bool(order.get("call", false)) else []
@@ -1860,7 +1862,7 @@ func _start_match() -> void:
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety()}
-		var kept: Variant = wallet.keep.get(PADEL_GAMES_KEY) if wallet != null else null
+		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
 		if kept is Array and (kept as Array).size() == 3:
 			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
 			info["games"] = [int(kept[0]), int(kept[1])]
@@ -1892,22 +1894,27 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 
 ## Astra hunt A14: the arcade match's games, kept after each game that leaves it open (padel_match.gd
 ## `on_game`), so a match the OS closed under the player comes back at those games, not 0:0. The
-## match's end (any: the result or the ✕) and any end of the run forget them.
+## original [games won, games lost, seed] key stays with DESKA, including older saves.
 const PADEL_GAMES_KEY := "padel_games"
+
+
+func _games_key() -> String:
+	return "palety_games" if _at_palety() else PADEL_GAMES_KEY
 
 
 func _padel_game(g: Array) -> void:
 	if wallet != null and phase == Phase.RUN and str(order.get("stage", "")) == "arcade":
-		wallet.keep_set(PADEL_GAMES_KEY, [int(g[0]), int(g[1]), int(order.get("seed", done))])
+		wallet.keep_set(_games_key(), [int(g[0]), int(g[1]), int(order.get("seed", done))])
 
 
 func _forget_games(save_now: bool) -> void:
-	if wallet == null or not wallet.keep.has(PADEL_GAMES_KEY):
+	var key := _games_key()
+	if wallet == null or not wallet.keep.has(key):
 		return
 	if save_now:
-		wallet.keep_set(PADEL_GAMES_KEY, null)
+		wallet.keep_set(key, null)
 	else:
-		wallet.keep_unset(PADEL_GAMES_KEY)  # the settlement's own write takes it
+		wallet.keep_unset(key)  # the settlement's own write takes it
 
 
 func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
@@ -2001,7 +2008,7 @@ func _end_match() -> void:
 			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
 	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
-	var nid := handoff_id()
+	var nid := handoff_id() if run_story == "padel" else ""
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])
 	if nid != "":
@@ -2059,7 +2066,8 @@ func _fail(words: Array, how := "failed") -> void:
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
 	_close_counter()
-	_forget_games(true)
+	if str(order.get("stage", "")) == "arcade":
+		_forget_games(true)
 	stage = Stage.NONE
 	_met = false
 	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story():
@@ -2192,18 +2200,17 @@ func _at_palety() -> bool:
 	return str(order.get("venue", "")) == "palety"
 
 
-## Met in person at PALETY's ring: straight onto the covered court, the same match as at DESKA.
-## No call, never the story's padel chapter call. False unless idle.
 ## PALETY PADEL's story for the stories owner (main.gd _build_stories adds it): a ring by the
 ## clubhouse on the Błonia (F 2026-12-11), walk in and play the same match on the covered court; no call.
 func palety_story() -> Dictionary:
 	return {"id": "palety", "pl": PALETY_NAME[0], "en": PALETY_NAME[1], "who": ["Magda", "Magda"],
 			"blurb": ["Padel pod plandeką na Błoniach.", "Covered padel on the Błonia."],
 			"hello": PALETY_HELLO, "closed": PALETY_CLOSED, "at": PALETY_GATE, "colour": PADEL_COLOUR,
-			"hours": PALETY_HOURS, "days": [], "call": palety_ring, "meet": palety_meet,
+			"hours": PALETY_HOURS, "days": [], "meet": palety_meet,
 			"busy": palety_busy, "idle": padel_idle}
 
 
+## Met in person at PALETY's ring: straight onto the covered court. False unless idle.
 func palety_meet() -> bool:
 	if not idle():
 		return false
@@ -2216,11 +2223,6 @@ func palety_meet() -> bool:
 	_met = true
 	start()
 	return true
-
-
-## PALETY's questline has no phone call: the list's start says "come by the hall".
-func palety_ring() -> bool:
-	return false
 
 
 ## True while a PALETY match runs.

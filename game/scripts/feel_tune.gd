@@ -2,7 +2,8 @@
 ## the steering's sensitivity, different cars ... make the research how arcade games do it"; the final
 ## design: https://claude.ai/artifact/AWsjmLDCMLYjuejEyhkEQx): the DEV page's „Strojenie jazdy" rows,
 ## so F can feel the new speed curve, steering and nitro on the phone before they become the game's.
-## Each row's step 0 is today's car exactly; nothing is saved (a relaunch drives today's car again).
+## Each row's step 0 is the game's own car exactly (since F 2026-12-12 that steers the new way; the
+## steering row's step 1 drives the old one); nothing is saved (a relaunch drives the game's car again).
 ## The presets write car.gd `tune` (set_tune); check_car_balance.gd holds them to their targets.
 extends RefCounted
 
@@ -20,8 +21,9 @@ const SPEED := [
 	["6 s", "6 s", 9.4, 1.2, 116.0 / 108.0, 1.8, 6.0],
 	["7,8 s", "7.8 s", 6.9, 1.3, 116.0 / 108.0, 2.4, 7.8],
 ]
-## „Skręt": today, or the design's (car.gd TUNE_LAT, TUNE_STEER, TUNE_UNWIND).
-const TURN := [["Teraz", "Today"], ["Nowy", "New"]]
+## „Skręt": the new steering (the default since F 2026-12-12, car.gd NEW_STEER: TUNE_LAT, TUNE_STEER,
+## TUNE_UNWIND), or the old one to compare (`tune.turn` false).
+const TURN := [["Nowy", "New"], ["Stary", "Old"]]
 ## „Nitro": today, or the design's (car.gd TUNE_NITRO_*).
 const NITRO := [["Teraz", "Today"], ["Nowe", "New"]]
 
@@ -44,7 +46,7 @@ static func tune_of(speed: int, turn: int, nitro: int) -> Dictionary:
 		t["p"] = float(s[3])
 		t["top"] = float(s[4])
 	if turn > 0:
-		t["turn"] = true
+		t["turn"] = false
 	if nitro > 0:
 		t["nitro"] = true
 	return t
@@ -57,7 +59,7 @@ static func state(car: Object) -> Dictionary:
 	for i in SPEED.size():
 		if float(SPEED[i][2]) > 0.0 and is_equal_approx(float(t.get("a0", 0.0)), float(SPEED[i][2])):
 			speed = i
-	return {"feel_speed": speed, "feel_turn": int(t.get("turn", false)), "feel_nitro": int(t.get("nitro", false))}
+	return {"feel_speed": speed, "feel_turn": 0 if bool(t.get("turn", true)) else 1, "feel_nitro": int(t.get("nitro", false))}
 
 
 ## A row moved: `key` to step `value` on the player's car. The audit (2026-12-10): the DEV page is

@@ -426,7 +426,7 @@ func _owed() -> void:
 	loaded.path = PATH
 	loaded.load_save()
 	_expect("the call clears its saved priority when it rings",
-			not loaded.intro.has(Wallet.OWED_CHAPTER_ID_KEY))
+			not loaded.keep.has(Wallet.OWED_CHAPTER_ID_KEY))
 	main.free()
 	bank.free()
 	loaded.free()
@@ -524,7 +524,7 @@ func _play_now() -> void:
 	act.card_pressed(0)
 	_expect("owed call: answered with nothing to offer, Bartek owed again %.0f s off (%s, %d)" % [s._owed_in, s.owed, act.phase],
 			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE
-			and w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla")
+			and w.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla")
 	act.offer = true
 	s._owed_in = 0.0
 	s.owed_tick(0.1, false, false)

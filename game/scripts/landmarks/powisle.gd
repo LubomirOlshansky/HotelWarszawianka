@@ -863,6 +863,11 @@ const BUW_PATHS := [
 			Vector2(119.0, -937.5)],
 	[Vector2(86.0, -939.0), Vector2(87.5, -944.5), Vector2(92.0, -948.0)],
 	[Vector2(62.0, -928.0), Vector2(56.5, -929.0), Vector2(48.5, -937.0), Vector2(44.5, -941.5)],
+	# F (v4 pin 3, 2026-12-11): the lawn between the oculus and the lookout, planted thick in the 3D
+	# Tiles: the stair's foot (BUW_ROUND_IN's end) to the oculus's ring, a loop north of it, a spur south
+	[Vector2(147.5, -947.3), Vector2(142.5, -947.7), Vector2(137.5, -947.5)],
+	[Vector2(143.5, -947.6), Vector2(143.2, -953.0), Vector2(139.5, -958.0), Vector2(133.0, -961.5)],
+	[Vector2(144.0, -947.6), Vector2(146.0, -943.0), Vector2(142.5, -940.2)],
 ]
 const BUW_PATH_W := 2.5
 const BUW_RING_W := 4.0      # the paved ring round the oculus
@@ -876,7 +881,11 @@ const BUW_HEATHER := Color("#7b5d6a")
 const BUW_EARTH := Color("#7a5a44")
 const BUW_FLOWERS := [Color("#d9c23e"), Color("#d9873a"), Color("#b8343f"), Color("#8b4f9e"), Color("#e07ba0")]
 const BUW_WHITE := Color("#e2e0d6")
-const BUW_BAND_DROP := 2.5  # and how far under the roof its outer edge (the walls' top) is
+## How far from the round corner's centre (m) the walls' ivy stays low and leaves the windows bare.
+const BUW_IVY_CLEAR := 12.0
+## and within this (m) the wall's piers are bare, the window bays whole.
+const BUW_IVY_BARE := 8.0
+const BUW_BAND_DROP := 2.5 # and how far under the roof its outer edge (the walls' top) is
 const BUW_BAND := Color("#5f9f86")  # the vault's green glass
 const BUW_PAVING := Color("#c9c4b4")
 const BUW_DARK := Color("#2f3a38")
@@ -916,16 +925,21 @@ const BUW_PINK_AT := Vector2(55.0, -893.0)
 const BUW_PINK_H := 11.6
 const BUW_PINK_STOREY := 2.9
 const BUW_DRUM_R := 1.5
+## the river front (Wybrzeże Kościuszkowskie): its edge's box and direction, copper window frames,
+## and the round louvred shafts (F's photo, 2026-12-11): radius, rise over the roof, the mapped vents' box
+const BUW_WYB_BOX := Rect2(108.0, -1006.0, 56.0, 62.0)
+const BUW_WYB_AXIS := Vector2(0.631, 0.775)
+const BUW_WYB_FRAME := Color("#3f8a72")
+const BUW_WYB_SHAFTS := Rect2(138.0, -975.0, 17.0, 21.0)
+const BUW_SHAFT_R := 1.65
+const BUW_SHAFT_UP := 4.5
 const BUW_DRUM_UP := 3.0               # the drums' tops over the deck
 const BUW_CONCRETE := Color("#bcb9b0")
 const BUW_SLIT := Color("#3b3e3d")
 ## The round corner at Lipowa and Wybrzeże Kościuszkowskie (F, 2026-11-20, his photos and the street
 ## photos): the walls round it in green-framed glass, the vault over it a ribbed glass dome, and on the
 ## dome's top the steel drum of the viewing platform, a mesh stair down to the garden's path (OSM's
-## footway from 145, -946 to 159, -945). BUW_ROUND_C, BUW_ROUND_R: the outline's arc (fitted).
-const BUW_ROUND_C := Vector2(158.2, -945.0)
-const BUW_ROUND_R := 4.5
-const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the corner's bisector
+## footway from 145, -946 to 159, -945). BUW_ROUND_C, BUW_ROUND_R, BUW_ROUND_IN: in shared.gd (the cafe's crowd plan reads them).
 const BUW_ROTUNDA_R := 6.0      # the dome's foot (its centre 1.5 m in from the arc's)
 const BUW_ROTUNDA_TOP := 1.0    # the dome's top (the drum's foot) over the deck
 const BUW_LOOKOUT_R := 3.0      # the drum
@@ -936,7 +950,20 @@ const BUW_STEEL_DRUM := Color("#8e989a")
 const BUW_GRATING := Color("#5d6466")
 const BUW_HANDRAIL := Color("#6f8fae")   # the platform's tube handrail (the photos: pale steel blue)
 const BUW_BINOCULAR := Color("#e0782e")
-const BUW_ROTUNDA_GLASS := Color("#5c8f83")
+## (F, 2026-12-11, his Street View photos): pale grey concrete walls, thick green window frames, a dark
+## shopfront under a green trellis, ivy with red-brown leaves, an open steel-mesh dome on a copper-green band.
+const BUW_ROTUNDA_WALL := Color("#bdbab1")
+const BUW_ROTUNDA_FRAME := Color("#2c7a63")
+const BUW_ROTUNDA_SHOP := Color("#2f3d3e")
+const BUW_TRELLIS := Color("#2f4a36")
+const BUW_IVY_BROWN := Color("#8a4b31")
+const BUW_ROTUNDA_COPPER := Color("#5d8f79")
+## The stone portal on the corner (F's photos: 1886-1936 carved on its lintel): its centre's distance from
+## BUW_ROUND_C, and the stone, the shadow of a joint, the moss on the cornice.
+const BUW_PORTAL_MID := 4.5
+const BUW_PORTAL_STONE := Color("#bcb8aa")
+const BUW_PORTAL_JOINT := Color("#a6a294")
+const BUW_PORTAL_MOSS := Color("#7f8a68")
 const BUW_ROTUNDA_RIB := Color("#2f6250")
 ## The oculus (F's photos and the garden's: a funnel of glass panes sinking into the reading rooms,
 ## not a dome): its foot's radius as a share of the rim's, and how deep it goes under the deck.
@@ -950,10 +977,10 @@ const BUW_MOUND_RISE := 5.1
 const BUW_MOUND_RED := Color("#932f3e")
 ## Boskajola, the pizzeria under the lookout (F, 2026-11-20; a parody name): white square umbrellas
 ## over tables on the Lipowa pavement by the corner, and the old stone gate pier with its arched
-## niche at the corner itself (F's photos).
-const BUW_CAFE_ALONG := Vector2(-0.892, 0.451)   # along Lipowa, away from the corner
-const BUW_CAFE_OUT := Vector2(0.451, 0.892)      # out of the Lipowa front
-const BUW_CAFE_FROM := Vector2(157.9, -940.2)    # the arc's end on Lipowa
+## niche at the corner itself (F's photos). Its layout: shared.gd `boskajola_tables` (BUW_CAFE_* there).
+## The scanned trees (centrum.json trees3d, game x, z) kept off the corner's front, on the reel camera's line to
+## the portal and its tables: a 16 m plane tree and two 16 m conifers in the lawn north-east of the corner.
+const BUW_TREES_FREE: Array[Vector2] = [Vector2(169.9, -977.3), Vector2(170.6, -999.9), Vector2(169.7, -1007.1)]
 const BUW_UMBRELLA := Color("#f1eee6")
 const BUW_STONE := Color("#ddd3bd")
 const BUW_LOWER_DOME := Vector2(20.3, -1004.0)
@@ -1020,6 +1047,10 @@ func _find_buw() -> void:
 		elif Geometry2D.is_point_in_polygon(BUW_LIGHT, q):
 			site["light"] = q
 	site["houses"] = houses
+	# F's Pawilon reel frame (2026-12-11): the scanned plane tree north-east of the corner stood in front of the
+	# portal and its tables; the builder's `_tree_blocked` skips it (a bake of the prebuilt city takes it away there).
+	for tf: Vector2 in BUW_TREES_FREE:
+		tree_free.append([tf, 1.5])
 	site["rounds"] = rounds
 	site["vents"] = vents
 	if houses.is_empty() or rounds.is_empty():
@@ -1277,6 +1308,9 @@ func _buw_walls(ring: PackedVector2Array, g: float, y1: float) -> void:
 		else:
 			_mode = M_STONE
 			_wall(a, b, g - 0.4, y1, out, BUW_WALL, run)
+			var wyb := _buw_is_wybrzeze(a, b)
+			if wyb:
+				_buw_wybrzeze_eave(a, b, out, y1)
 			var bays := floori((length - 0.8) / BUW_BAY)
 			if bays >= 1:
 				var e := (b - a) / length
@@ -1289,9 +1323,14 @@ func _buw_walls(ring: PackedVector2Array, g: float, y1: float) -> void:
 						if y + 2.3 > y1 - 0.4:
 							continue
 						_mode = M_STONE
-						_buw_face(p - e * 1.25 + out * 0.05, p + e * 1.25 + out * 0.05, y - 0.15, y + 2.45, out, BUW_FRAME)
+						_buw_face(p - e * 1.25 + out * 0.05, p + e * 1.25 + out * 0.05, y - 0.15, y + 2.45, out,
+								BUW_WYB_FRAME if wyb else BUW_FRAME)
 						_mode = M_GLASS
 						_buw_face(p - e * 1.05 + out * 0.08, p + e * 1.05 + out * 0.08, y, y + 2.3, out, BUW_PANE, t)
+						if wyb:
+							# the deep bay's copper mullion
+							_mode = M_STONE
+							_buw_face(p - e * 0.06 + out * 0.1, p + e * 0.06 + out * 0.1, y, y + 2.3, out, BUW_WYB_FRAME.darkened(0.15))
 					# ivy on the trellis between this bay and the next, and now and then over a bay
 					_mode = M_STONE
 					var ivy: Color = BUW_IVY[int(h * 13.0) % BUW_IVY.size()]
@@ -1299,8 +1338,30 @@ func _buw_walls(ring: PackedVector2Array, g: float, y1: float) -> void:
 						ivy = BUW_IVY_RED
 					var q := p + e * BUW_BAY * 0.5
 					var ih := g + 4.0 + 8.5 * _buw_hash(roundf(q.x) + 3.0, roundf(q.y))
-					_buw_face(q - e * 0.95 + out * 0.62, q + e * 0.95 + out * 0.62, g - 0.2, minf(ih, y1 + 0.3), out, ivy)
-					if h < 0.3:
+					# F (2026-12-11, v4 pin 1, "some hole here"): by the round corner the pier's ivy ran to the eave
+					# and a bay's sill-high cover stood on it, one flat near-black slab from the ground to the vault
+					# that hid the last windows (the walls were whole). Within BUW_IVY_CLEAR of the rotunda the
+					# bays keep their windows and the pier's ivy is a lower, ragged climb.
+					var by_round := p.distance_to(BUW_ROUND_C) < BUW_IVY_CLEAR
+					if wyb:
+						# F's photo of the river front: summer green, the piers grown to the eave, a bay now and
+						# then covered to its sills
+						ivy = BUW_IVY[int(h * 13.0) % BUW_IVY.size()]
+						ih = g + 9.0 + 4.0 * _buw_hash(roundf(q.x) + 3.0, roundf(q.y))
+						var half := 1.2
+						if by_round:
+							ih = g + 2.5 + 3.5 * _buw_hash(roundf(q.x) + 3.0, roundf(q.y))
+							half = 0.8
+						if not by_round or q.distance_to(BUW_ROUND_C) > BUW_IVY_BARE:
+							_buw_face(q - e * half + out * 0.62, q + e * half + out * 0.62, g - 0.2, minf(ih, y1 + 0.3), out, ivy)
+						if by_round and q.distance_to(BUW_ROUND_C) > BUW_IVY_BARE:
+							# a lighter tuft on the climb's top, the ragged edge of real ivy
+							_buw_face(q - e * 0.5 + out * 0.64, q + e * 0.5 + out * 0.64, g + 1.2, minf(ih + 1.4, y1 - 2.0), out, ivy.lightened(0.15))
+						if h > 0.55 and not by_round:
+							_buw_face(p - e * 1.0 + out * 0.6, p + e * 1.0 + out * 0.6, g - 0.2, g + 3.6 + 4.0 * h, out, ivy.darkened(0.1))
+					else:
+						_buw_face(q - e * 0.95 + out * 0.62, q + e * 0.95 + out * 0.62, g - 0.2, minf(ih, y1 + 0.3), out, ivy)
+					if h < 0.3 and not wyb and not by_round:
 						# a whole bay grown over, to a ragged top: two heights
 						var top0 := minf(g + 6.0 + 7.0 * h * 3.3, y1 + 0.3)
 						_buw_face(p - e * 1.7 + out * 0.66, p + out * 0.66, g - 0.2, top0, out, ivy.darkened(0.08))
@@ -1509,8 +1570,8 @@ func _buw_front(g: float, ring: PackedVector2Array) -> void:
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		if _buw_front_kind(a, b) != 0:
-			continue
+		if _buw_front_kind(a, b) != 0 or _buw_is_wybrzeze(a, b):
+			continue  # the river front has the shaft towers and their mesh instead
 		var length := a.distance_to(b)
 		var count := floori((length - 1.0) / 6.0)
 		if count < 1:
@@ -1684,6 +1745,68 @@ func _buw_nw_planting(site: Dictionary, top: float) -> void:
 					z += 3.0
 				x += 3.0
 
+## F (v4 pin 3, 2026-12-11, "here too some bushes"): the garden's lawn between the oculus and the
+## lookout was bare green; the 3D Tiles show it thick with shrubs, clipped bushes and small trees
+## round the paths. Clumps on a jittered 2.1 m grid inside the roof's inner edge, kept off the oculus's
+## ring, the paths (BUW_PATHS from index 4), the stair's line and the drum; every ninth a small tree
+## (at most BUW_EAST_TREES). The deck is level there, so each stands on `top`.
+const BUW_EAST := Rect2(126.0, -966.0, 31.0, 30.0)
+const BUW_EAST_TREES := 9
+
+
+func _buw_east_planting(site: Dictionary, top: float) -> void:
+	var inner := _largest(Geometry2D.offset_polygon(_simplify(site["ring"], 0.8), -(BUW_BAND_W + 0.9)))
+	if inner.size() < 3:
+		return
+	var oculus := Vector3.ZERO
+	for r: Vector3 in site.get("rounds", []):
+		if r.z > 6.0 and BUW_EAST.grow(14.0).has_point(Vector2(r.x, r.y)):
+			oculus = r
+	var paths: Array[PackedVector2Array] = []
+	for k in range(BUW_PATHS.size() - 3, BUW_PATHS.size()):
+		paths.append(PackedVector2Array(BUW_PATHS[k]))
+	var stair_a := BUW_LOOKOUT
+	var stair_b := BUW_LOOKOUT + BUW_ROUND_IN * (BUW_LOOKOUT_R + BUW_STAIR_RUN + 1.0)
+	var trees := 0
+	var gx := BUW_EAST.position.x
+	while gx < BUW_EAST.end.x:
+		var gz := BUW_EAST.position.y
+		while gz < BUW_EAST.end.y:
+			var roll := _buw_hash(roundf(gx * 5.0), roundf(gz * 5.0))
+			var at := Vector2(gx + (roll - 0.5) * 1.8, gz + (_buw_hash(gz, gx) - 0.5) * 1.8)
+			gz += 2.1
+			if roll > 0.9 or not Geometry2D.is_point_in_polygon(at, inner):
+				continue
+			if oculus.z > 0.0 and at.distance_to(Vector2(oculus.x, oculus.y)) < oculus.z + BUW_RING_W + 1.7:
+				continue
+			if at.distance_to(BUW_LOOKOUT) < BUW_LOOKOUT_R + 2.2:
+				continue
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, stair_a, stair_b)) < 2.4:
+				continue
+			var near_path := false
+			for line: PackedVector2Array in paths:
+				for j in line.size() - 1:
+					if at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[j], line[j + 1])) < BUW_PATH_W * 0.5 + 1.0:
+						near_path = true
+			if near_path:
+				continue
+			var col: Color = BUW_CLUMP[int(roll * 53.0) % BUW_CLUMP.size()]
+			if roll < 0.12 and trees < BUW_EAST_TREES:
+				trees += 1
+				_prism(_circle(at, 0.2, 4), top + 0.1, top + 1.8, BUW_TRUNK, BUW_TRUNK, M_STONE, M_STONE)
+				_frustum(_circle(at, 1.9, 7), top + 1.5, _circle(at, 1.3, 7), top + 3.2, col)
+				_frustum(_circle(at, 1.3, 7), top + 3.2, _circle(at, 0.4, 7), top + 4.3, col.lightened(0.06), col)
+			elif roll < 0.5:
+				# a clipped bush: a flat-topped drum, a hand's breadth of earth showing round it
+				var rb := 0.8 + roll * 0.9
+				_frustum(_circle(at, rb, 6), top + 0.1, _circle(at, rb * 0.82, 6), top + 1.0 + roll * 0.5, col, col.lightened(0.07))
+			else:
+				# a low shrub clump, rounder
+				var rs := 0.9 + roll * 0.8
+				_frustum(_circle(at, rs, 5), top + 0.1, _circle(at, rs * 0.5, 5), top + 0.75 + roll * 0.5, col, col.lightened(0.05))
+		gx += 2.1
+
+
 ## The 15 m roof deck holds the mapped planting beds, the raised volume at the inner court,
 ## two hall vaults and the curved Dobra arm, the red mound and the open oculus.
 func _buw_roof(site: Dictionary, g: float) -> void:
@@ -1695,6 +1818,7 @@ func _buw_roof(site: Dictionary, g: float) -> void:
 		_cap(bed[0], top + 0.12, bed[1])
 	_buw_parterre(top)
 	_buw_nw_planting(site, top)
+	_buw_east_planting(site, top)
 	_buw_glass_pavilion(top)
 	_no_roof = true
 	_buw_barrel([[Vector2(29.3, -951.7), Vector2(40.0, -930.7)],
@@ -1884,6 +2008,9 @@ func _buw_drums(site: Dictionary, g: float) -> void:
 	var vents: Array = site.get("vents", [])
 	for v: Vector3 in vents:
 		var c := Vector2(v.x, v.y)
+		if BUW_WYB_SHAFTS.has_point(c):
+			_buw_shaft(c, g, top, int(v.x * 7.0 + v.y))
+			continue
 		var r := maxf(v.z, BUW_DRUM_R)
 		var rim := top + BUW_DRUM_UP
 		var body := rim - 2.2
@@ -1903,6 +2030,64 @@ func _buw_drums(site: Dictionary, g: float) -> void:
 					Vector3(q.x, rim, q.y), Vector3(p.x, rim, p.y), Vector3.UP, BUW_CONCRETE)
 		_cap(inner, body, BUW_DARK)
 		_collide(_circle(c, r, 8))
+
+
+## The edge of the outline along Wybrzeże Kościuszkowskie (the river side, running north-east to
+## south-west from the Lipowa corner), tested on its ends and direction.
+func _buw_is_wybrzeze(a: Vector2, b: Vector2) -> bool:
+	return BUW_WYB_BOX.has_point(a) and BUW_WYB_BOX.has_point(b) and absf((b - a).normalized().dot(BUW_WYB_AXIS)) > 0.95
+
+
+## The river front's copper eave (F's Street View, 2026-12-11): a fascia 0.6 m deep and 0.4 m proud
+## along the wall's top, under the curved green glass.
+func _buw_wybrzeze_eave(a: Vector2, b: Vector2, out: Vector2, y1: float) -> void:
+	var poly := PackedVector2Array([a, b, b + out * 0.4, a + out * 0.4])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	_prism(poly, y1 - 0.6, y1 + 0.05, BUW_COPPER, BUW_COPPER.darkened(0.2), M_STONE, M_STONE)
+
+
+## A round concrete ventilation shaft before the river front (F's photo, 2026-12-11): 3.3 m across,
+## 14 sides, BUW_SHAFT_UP over the roof, vertical louvre slots in its top 3 m under a darker cap
+## ring, a steel mesh trellis round it (bars and rings) and ivy climbing it.
+func _buw_shaft(c: Vector2, g: float, top: float, seed_i: int) -> void:
+	var rim := top + BUW_SHAFT_UP
+	var shell := _circle(c, BUW_SHAFT_R, 14)
+	_prism(shell, g - 0.4, rim, BUW_CONCRETE, Color(0, 0, 0, 0), M_STONE)
+	_prism(_circle(c, BUW_SHAFT_R + 0.1, 14), rim - 0.4, rim + 0.05, BUW_CONCRETE.darkened(0.3),
+			BUW_CONCRETE.darkened(0.45), M_STONE, M_STONE)
+	_cap(_circle(c, BUW_SHAFT_R * 0.8, 14), rim + 0.08, BUW_DARK)
+	for i in range(0, 14, 2):
+		var a := shell[i]
+		var b := shell[(i + 1) % 14]
+		var m := (a + b) * 0.5
+		var e := (b - a).normalized() * 0.26
+		var so := _out(shell, a, b) * 0.03
+		_buw_face(m - e + so, m + e + so, rim - 3.3, rim - 0.5, _out(shell, a, b), BUW_SLIT)
+	# the trellis: rings and bars of mesh, to under the louvres
+	var mesh_top := rim - 3.6
+	var mesh_col := BUW_STEEL_DRUM.darkened(0.45)
+	var mesh := _circle(c, BUW_SHAFT_R + 0.07, 14)
+	for k in 5:
+		var y := g + 0.4 + (mesh_top - g - 0.4) * float(k) / 4.0
+		_prism(mesh, y, y + 0.07, mesh_col, Color(0, 0, 0, 0), M_STONE)
+	for i in range(0, 14, 2):
+		var p := mesh[i]
+		var q := mesh[(i + 1) % 14]
+		var bo := _out(mesh, p, q) * 0.03
+		_buw_face(p + bo, p.lerp(q, 0.12) + bo, g + 0.4, mesh_top, _out(mesh, p, q), mesh_col)
+	# climbing plants over some faces, to a ragged height
+	for i in 14:
+		var hh := _buw_hash(float(seed_i), float(i))
+		if hh < 0.5:
+			continue
+		var a2 := mesh[i]
+		var b2 := mesh[(i + 1) % 14]
+		var io := _out(mesh, a2, b2) * 0.06
+		_buw_face(a2 + io, b2 + io, g - 0.2, g + 3.5 + (mesh_top - g - 3.5) * hh * hh, _out(mesh, a2, b2),
+				BUW_IVY[i % BUW_IVY.size()].darkened(0.05))
+	_collide(_circle(c, BUW_SHAFT_R, 8))
+
 
 
 ## The band's ring with the round corner's arc cut to one chamfer, its first and last points: the arc's
@@ -1935,29 +2120,65 @@ func _buw_chamfer(ring: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## The round corner's walls (F's photos): green-framed glass bays three storeys up, transoms at the
-## floors, ivy (red in autumn) grown over parts of it.
+## The round corner's walls (F, 2026-12-11, his Street View photos of the corner): pale grey concrete,
+## two rows of big square windows in thick green frames above the ground floor's dark shopfront, a
+## green trellis grid over them and heavy ivy (green with red-brown autumn leaves) grown over most of
+## it, the upper row more bare. The stone portal stands in front (`_buw_portal`). The dome's copper
+## band (`_buw_rotunda`) closes it at the top.
 func _buw_rotunda_wall(a: Vector2, b: Vector2, g: float, y1: float, out: Vector2, run: float) -> void:
-	_mode = M_GLASS
-	_wall(a, b, g - 0.4, y1, out, BUW_ROTUNDA_GLASS, run)
 	_mode = M_STONE
+	_wall(a, b, g - 0.4, y1, out, BUW_ROTUNDA_WALL, run)
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return
 	var e := (b - a) / length
-	var posts := maxi(1, roundi(length / 1.6))
-	# the post at `b` is the next edge's first one (no two posts in one place)
-	for k in posts:
-		var p := a + e * (length * float(k) / float(posts)) + out * 0.06
-		_buw_face(p - e * 0.09, p + e * 0.09, g - 0.4, y1, out, BUW_FRAME)
-	for row in range(1, 4):
-		var y := g + 3.75 * float(row) - 0.2
-		if y + 0.3 < y1:
-			_buw_face(a + out * 0.11, b + out * 0.11, y, y + 0.3, out, BUW_FRAME)
-	var h := _buw_hash(roundf(a.x * 3.0), roundf(a.y * 3.0))
-	var ivy: Color = BUW_IVY_RED if h > 0.55 else BUW_IVY[int(h * 17.0) % BUW_IVY.size()]
-	var top := minf(g + 5.0 + 8.0 * h, y1 + 0.2)
-	_buw_face(a + out * 0.16, a + e * length * 0.6 + out * 0.16, g - 0.2, top, out, ivy)
+	var salt := roundf(a.x * 3.0) + roundf(a.y * 3.0) * 7.0
+	# the ground floor's dark shopfront glass
+	if length > 1.0:
+		_buw_face(a + e * 0.15 + out * 0.06, b - e * 0.15 + out * 0.06, g + 0.5, g + 3.7, out, BUW_ROTUNDA_SHOP)
+	# two rows of big square windows, each in its thick green frame (frame plane 7 cm, pane 10 cm proud)
+	var wn := floori(length / 2.0)
+	var rows: Array[Vector2] = [Vector2(5.7, 8.3), Vector2(9.0, 11.6)]
+	for k in wn:
+		var cell := length / float(wn)
+		var p := a + e * (cell * (float(k) + 0.5))
+		var half := clampf(cell - 0.9, 0.5, 1.5) * 0.5
+		for r in rows:
+			if g + r.y + 0.25 > y1:
+				continue
+			_buw_face(p - e * (half + 0.22) + out * 0.06, p + e * (half + 0.22) + out * 0.06, g + r.x - 0.22, g + r.y + 0.22, out, BUW_ROTUNDA_FRAME)
+			_buw_face(p - e * half + out * 0.1, p + e * half + out * 0.1, g + r.x, g + r.y, out, BUW_PANE)
+	# the trellis: thin dark bars every 0.9 m up to the dome's foot, three rails across
+	var bars := maxi(1, roundi(length / 0.9))
+	for k in bars:
+		var q := a + e * (length * (float(k) + 0.5) / float(bars)) + out * 0.14
+		_buw_face(q - e * 0.025, q + e * 0.025, g + 0.3, y1 - 0.2, out, BUW_TRELLIS)
+	for yy: float in [4.4, 8.5, 12.0]:
+		_buw_face(a + out * 0.14, b + out * 0.14, g + yy, g + yy + 0.05, out, BUW_TRELLIS)
+	# ivy: columns 0.5 m wide climbing from the ground to a ragged height (most of the wall, the top
+	# storey's windows bare more often), each cut into 1.5 m lengths of its own green or red-brown, a
+	# tuft of other leaves on every third; columns abut and the tufts stand 14 cm proud, so no two share a plane
+	var cols := maxi(1, roundi(length / 0.5))
+	var cw := length / float(cols)
+	for c in cols:
+		var h := _buw_hash(salt + float(c) * 3.1, 1.0)
+		var h2 := _buw_hash(salt + float(c) * 1.7 + 4.0, 2.0)
+		var reach := 1.6 if h < 0.22 else 4.0 + 8.0 * h
+		var y_lo := g - 0.2
+		var y_top := minf(g + reach, y1 + 0.1)
+		var seg := 0
+		while y_lo < y_top - 0.05:
+			var y_hi := minf(y_lo + 1.3 + 0.5 * _buw_hash(salt + float(c), float(seg)), y_top)
+			var hs := _buw_hash(salt + float(c) * 2.9, float(seg) * 4.0 + 3.0)
+			var col: Color = BUW_IVY[int(hs * 13.0) % BUW_IVY.size()]
+			if hs > 0.66:
+				col = BUW_IVY_RED if hs > 0.9 else BUW_IVY_BROWN
+			_buw_face(a + e * (cw * float(c)) + out * 0.19, a + e * (cw * float(c + 1)) + out * 0.19, y_lo, y_hi, out, col)
+			if (c + seg) % 3 == 0 and y_hi - y_lo > 0.8:
+				var tuft: Color = BUW_IVY_RED if h2 < 0.5 else BUW_IVY[int(h2 * 11.0) % BUW_IVY.size()].lightened(0.12)
+				_buw_face(a + e * (cw * (float(c) + 0.1)) + out * 0.33, a + e * (cw * (float(c) + 0.9)) + out * 0.33, y_lo + 0.25, y_hi - 0.2, out, tuft)
+			y_lo = y_hi
+			seg += 1
 
 
 ## A strip `w` wide from p0 to p1 (a rib on a curved face), facing `hint`'s way.
@@ -1991,28 +2212,42 @@ func _buw_rotunda(g: float) -> void:
 		rs.append(rd + (BUW_ROTUNDA_R - rd) * cos(th))
 		ys.append(y0 + rise * sin(th))
 	_mode = M_STONE
-	for k in steps:
-		_frustum(_circle(c, rs[k], sides), ys[k], _circle(c, rs[k + 1], sides), ys[k + 1], BUW_BAND.lightened(0.05 * k))
-	# the ribs: twelve meridians and two rings, dark green, a little proud of the glass
+	# F (2026-12-11): the dome is an open cage, not glass: a solid copper-green band only round its foot,
+	# above it twelve steel ribs and a mesh of thin rings and bars with the sky and the drum through it.
+	_frustum(_circle(c, rs[0], sides), ys[0], _circle(c, rs[1], sides), ys[1], BUW_ROTUNDA_COPPER)
+	_frustum(_circle(c, rs[0] + 0.07, sides), ys[0] + 0.05, _circle(c, rs[0] + 0.07, sides), ys[0] + 0.3, BUW_ROTUNDA_COPPER.darkened(0.2))
+	# a dark floor seen through the cage, over the walls' top
+	_cap(_circle(c, rs[0] - 0.3, sides), y0 + 0.04, BUW_ROTUNDA_SHOP)
 	for m in 12:
 		var d := Vector2.from_angle(TAU * (float(m) + 0.25) / 12.0)
 		var t := Vector3(-d.y, 0.0, d.x)
 		for k in steps:
+			var p0 := c + d * (rs[k] + 0.1)
+			var p1 := c + d * (rs[k + 1] + 0.1)
+			_buw_strip(Vector3(p0.x, ys[k], p0.y), Vector3(p1.x, ys[k + 1], p1.y), t, 0.24, BUW_ROTUNDA_RIB,
+					Vector3(d.x, 0.6, d.y))
+	# the mesh: thin bars between the ribs, rings at every step above the band
+	for m in 36:
+		if m % 3 == 0:
+			continue
+		var d := Vector2.from_angle(TAU * (float(m) + 0.25 * 3.0) / 36.0)
+		var t := Vector3(-d.y, 0.0, d.x)
+		for k in range(1, steps):
 			var p0 := c + d * (rs[k] + 0.06)
 			var p1 := c + d * (rs[k + 1] + 0.06)
-			_buw_strip(Vector3(p0.x, ys[k], p0.y), Vector3(p1.x, ys[k + 1], p1.y), t, 0.2, BUW_ROTUNDA_RIB,
-					Vector3(d.x, 0.6, d.y))
-	for k: int in [0, 2]:
-		_frustum(_circle(c, rs[k] + 0.05, sides), ys[k] - 0.02, _circle(c, rs[k] + 0.03, sides), ys[k] + 0.22, BUW_ROTUNDA_RIB)
+			_buw_strip(Vector3(p0.x, ys[k], p0.y), Vector3(p1.x, ys[k + 1], p1.y), t, 0.05, BUW_ROTUNDA_RIB, Vector3(d.x, 0.6, d.y))
+	for k in range(1, steps + 1):
+		_frustum(_circle(c, rs[k] + 0.12, sides), ys[k] - 0.05, _circle(c, rs[k] + 0.12, sides), ys[k] + 0.06, BUW_ROTUNDA_RIB)
 	# the drum and its floor
 	var yd := top + BUW_ROTUNDA_TOP
 	var yf := top + BUW_LOOKOUT_UP
-	_prism(_circle(c, rd, 20), yd - 0.3, yf, BUW_STEEL_DRUM, BUW_GRATING, M_STONE, M_STONE)
-	_frustum(_circle(c, rd + 0.05, 20), yf - 0.3, _circle(c, rd + 0.05, 20), yf + 0.02, BUW_STEEL_DRUM.darkened(0.18))
+	# F (2026-12-11): the drum is pale grey concrete, standing in the cage down to the dark floor
+	_prism(_circle(c, rd, 20), y0 + 0.04, yf, BUW_CONCRETE, BUW_GRATING, M_STONE, M_STONE)
+	_frustum(_circle(c, rd + 0.05, 20), yf - 0.3, _circle(c, rd + 0.05, 20), yf + 0.02, BUW_CONCRETE.darkened(0.14))
 	for k in 10:
 		var d := Vector2.from_angle(TAU * float(k) / 10.0)
 		var p := c + d * (rd + 0.02)
-		_buw_face(p - d.orthogonal() * 0.04, p + d.orthogonal() * 0.04, yd - 0.3, yf - 0.3, d, BUW_STEEL_DRUM.darkened(0.1))
+		_buw_face(p - d.orthogonal() * 0.04, p + d.orthogonal() * 0.04, yd - 0.3, yf - 0.3, d, BUW_CONCRETE.darkened(0.1))
 	_cap(_circle(c, rd * 0.55, 12), yf + 0.01, BUW_GRATING.darkened(0.12))
 	# the railing: a mesh ring seen from both sides, the tube on top; open where the stair comes up
 	var n := 20
@@ -2076,47 +2311,155 @@ func _buw_cafe(g: float) -> void:
 	var gy: float = map.terrain_height(mid.x, mid.y)
 	_g = gy
 	_mode = M_STONE
-	_cap(PackedVector2Array([at.call(1.2, 0.6), at.call(15.0, 0.6), at.call(15.0, 5.0), at.call(1.2, 5.0)]), gy + 0.1, Color("#b8b1a3"))
-	# the low black rail to the street, open at both ends
-	var r0: Vector2 = at.call(1.6, 5.0)
-	var r1: Vector2 = at.call(14.6, 5.0)
-	_buw_face(r0, r1, gy + 0.1, gy + 0.85, o, Color("#2b2d2e"))
-	_buw_face(r1, r0, gy + 0.1, gy + 0.85, -o, Color("#2b2d2e"))
-	for k in 4:
-		var p: Vector2 = at.call(3.0 + 3.3 * float(k), 2.9)
-		_prism(_circle(p, 0.05, 4), gy + 0.1, gy + 2.55, BUW_UMBRELLA, none, M_STONE)
-		var sq := PackedVector2Array([p - e * 1.4 - o * 1.4, p + e * 1.4 - o * 1.4, p + e * 1.4 + o * 1.4, p - e * 1.4 + o * 1.4])
-		_frustum(sq, gy + 2.2, sq, gy + 2.38, BUW_UMBRELLA.darkened(0.06))
-		_pyramid(sq, gy + 2.38, gy + 2.85, BUW_UMBRELLA)
-		_prism(_circle(p + e * 0.6, 0.42, 8), gy + 0.72, gy + 0.78, Color("#e8e4da"), Color("#e8e4da"), M_STONE, M_STONE)
-		_prism(_circle(p + e * 0.6, 0.05, 4), gy + 0.1, gy + 0.72, Color("#3a3a3a"), none, M_STONE)
-		for cd: Vector2 in [o * 0.75, -o * 0.75, e * 0.75]:
-			var cp := p + e * 0.6 + cd
-			var seat := PackedVector2Array([cp - e * 0.2 - o * 0.2, cp + e * 0.2 - o * 0.2, cp + e * 0.2 + o * 0.2, cp - e * 0.2 + o * 0.2])
-			_prism(seat, gy + 0.1, gy + 0.55, Color("#4a3a2e"), Color("#5a473a"), M_STONE, M_STONE)
+	# The Lipowa strip (F, 2026-12-10: bigger; Mapillary 2020: tables under big white square umbrellas the length of
+	# the library's Lipowa front) and the corner group on the Wybrzeże side by the gate pier.
+	# the paving and the low black rail to the street in three 8 m pieces, each on its own ground (Lipowa slopes)
+	for k in 3:
+		var s0 := 1.2 + (BOSK_LIPOWA_LEN - 1.2) * float(k) / 3.0
+		var s1 := 1.2 + (BOSK_LIPOWA_LEN - 1.2) * float(k + 1) / 3.0
+		var pm: Vector2 = at.call((s0 + s1) * 0.5, 3.0)
+		var py0: float = map.terrain_height(pm.x, pm.y)
+		_cap(PackedVector2Array([at.call(s0, 0.6), at.call(s1, 0.6), at.call(s1, 5.0), at.call(s0, 5.0)]), py0 + 0.1 + 0.03 * float(k % 2), Color("#b8b1a3"))
+		var r0: Vector2 = at.call(s0 + 0.2, 5.0)
+		var r1: Vector2 = at.call(s1 - 0.2, 5.0)
+		_buw_face(r0, r1, py0 + 0.1, py0 + 0.85, o, Color("#2b2d2e"))
+		_buw_face(r1, r0, py0 + 0.1, py0 + 0.85, -o, Color("#2b2d2e"))
+	for t: Array in boskajola_tables():
+		var p: Vector2 = t[0]
+		var te: Vector2 = t[1]
+		var to: Vector2 = t[2]
+		var ty: float = map.terrain_height(p.x, p.y)
+		_prism(_circle(p, 0.05, 4), ty + 0.1, ty + 2.55, BUW_UMBRELLA, none, M_STONE)
+		var sq := PackedVector2Array([p - te * 1.6 - to * 1.6, p + te * 1.6 - to * 1.6, p + te * 1.6 + to * 1.6, p - te * 1.6 + to * 1.6])
+		_frustum(sq, ty + 2.2, sq, ty + 2.38, BUW_UMBRELLA.darkened(0.06))
+		_pyramid(sq, ty + 2.38, ty + 2.85, BUW_UMBRELLA)
+		_prism(_circle(p + te * 0.6, 0.42, 8), ty + 0.72, ty + 0.78, Color("#e8e4da"), Color("#e8e4da"), M_STONE, M_STONE)
+		_prism(_circle(p + te * 0.6, 0.05, 4), ty + 0.1, ty + 0.72, Color("#3a3a3a"), none, M_STONE)
+		for cd: Vector2 in [to * 0.75, -to * 0.75, te * 0.75]:
+			var cp := p + te * 0.6 + cd
+			var seat := PackedVector2Array([cp - te * 0.2 - to * 0.2, cp + te * 0.2 - to * 0.2, cp + te * 0.2 + to * 0.2, cp - te * 0.2 + to * 0.2])
+			_prism(seat, ty + 0.1, ty + 0.55, Color("#4a3a2e"), Color("#5a473a"), M_STONE, M_STONE)
 	var sign_at: Vector2 = at.call(8.0, 0.08)
 	signs.append(["BOSKAJOLA", Vector3(sign_at.x, g + 3.3, sign_at.y), Vector3(o.x, 0.0, o.y), 0.32, Color(1.0, 0.9, 0.72)])
-	# the stone gate pier: a cream box, a cornice and a low attic, an arched niche on its street face
-	var a := -BUW_ROUND_IN
-	var b := a.orthogonal()
-	var gp := BUW_ROUND_C + a * (BUW_ROUND_R + 3.0)
-	var py: float = map.terrain_height(gp.x, gp.y)
-	_g = py
-	var box := func(hu: float, hv: float) -> PackedVector2Array:
-		return PackedVector2Array([gp - a * hv - b * hu, gp + a * hv - b * hu, gp + a * hv + b * hu, gp - a * hv + b * hu])
-	_prism(box.call(1.2, 0.85), py - 0.3, py + 3.2, BUW_STONE, none, M_STONE)
-	_prism(box.call(1.38, 1.02), py + 3.2, py + 3.5, BUW_STONE.lightened(0.05), BUW_STONE, M_STONE, M_STONE)
-	_prism(box.call(1.0, 0.7), py + 3.5, py + 3.95, BUW_STONE, BUW_STONE.darkened(0.06), M_STONE, M_STONE)
-	_prism(box.call(1.28, 0.95), py - 0.3, py + 0.35, BUW_STONE.darkened(0.1), none, M_STONE)
-	var niche := Color("#5b5348")
-	for s: float in [1.0, -1.0]:
-		var fc := gp + a * s * 0.87
-		_buw_face(fc - b * 0.55 * s, fc + b * 0.55 * s, py + 0.35, py + 2.1, a * s, niche)
-		# the arch's disc 3 cm proud of the niche's face, so the two never share a plane
-		var dc := fc + a * s * 0.03
-		_disc(Vector3(dc.x, py + 2.1, dc.y), Vector3(a.x * s, 0.0, a.y * s), 0.55, 10, niche)
-	_collide(box.call(1.2, 0.85))
+	# BOSKAJOLA over the shopfront left of the portal (the pizzeria's sign on the corner, F's photos)
+	var m := BUW_PORTAL_DIR
+	var sd := m.orthogonal()
+	var sp: Vector2 = BUW_ROUND_C + (m * 0.8 - sd * 0.6).normalized() * (BUW_ROUND_R + 0.12)
+	signs.append(["BOSKAJOLA", Vector3(sp.x, g + 3.0, sp.y), Vector3(m.x, 0.0, m.y), 0.3, Color(1.0, 0.82, 0.66)])
+	_buw_portal(g)
+	_buw_corner_planters(g)
 	_g = g
+
+
+## The stone portal on the round corner (F, 2026-12-11, his Street View photos): two square rusticated stone
+## pillars, a heavy lintel block under a cornice and an attic with the dates 1886-1936 as a raised band, between
+## the pillars the arched glass door, in front three semicircular steps. It stands in the arc's middle direction
+## (BUW_PORTAL_DIR), its back inside the wall; people never walk through (the door is a picture).
+func _buw_portal(g: float) -> void:
+	var none := Color(0, 0, 0, 0)
+	var m := BUW_PORTAL_DIR
+	var sd := m.orthogonal()
+	var c := BUW_ROUND_C + m * BUW_PORTAL_MID
+	var py: float = map.terrain_height(c.x, c.y)
+	_g = py
+	_mode = M_STONE
+	var box := func(u0: float, u1: float, v0: float, v1: float) -> PackedVector2Array:
+		return PackedVector2Array([c + sd * u0 + m * v0, c + sd * u0 + m * v1, c + sd * u1 + m * v1, c + sd * u1 + m * v0])
+	# pillars: a core, and seven courses of rusticated blocks, every other one 5 cm proud
+	for side: float in [-1.0, 1.0]:
+		var u0 := 1.3 if side > 0.0 else -2.5
+		var u1 := 2.5 if side > 0.0 else -1.3
+		_prism(box.call(u0 + 0.03, u1 - 0.03, -0.95, 0.97), py - 0.3, py + 3.7, BUW_PORTAL_JOINT, none, M_STONE)
+		for k in 7:
+			var grow := 0.05 * float(k % 2)
+			var y0 := py + 0.52 * float(k)
+			_prism(box.call(u0 - grow, u1 + grow, -1.0, 1.0 + grow + 0.02), y0, y0 + 0.5,
+					BUW_PORTAL_STONE.darkened(0.04 * float(k % 3)), none, M_STONE)
+	# the infill with the door: recessed 0.7 m behind the pillars' fronts
+	_prism(box.call(-1.45, 1.45, -1.0, 0.3), py - 0.3, py + 3.7, BUW_PORTAL_STONE.darkened(0.3), none, M_STONE)
+	var fv := c + m * 0.3
+	var frame := func(hw: float, y0: float, y1: float, col: Color, lift: float) -> void:
+		var qa: Vector2 = fv + sd * -hw + m * lift
+		var qb: Vector2 = fv + sd * hw + m * lift
+		_buw_face(qa, qb, y0, y1, m, col)
+	# the arched glass door in a stone surround: a rectangle and an arch of 14 slices on top of it (no two share a plane)
+	var arch := func(hw: float, y0: float, y_spring: float, col: Color, lift: float) -> void:
+		var qa: Vector2 = fv + sd * -hw + m * lift
+		var qb: Vector2 = fv + sd * hw + m * lift
+		_buw_face(qa, qb, y0, y_spring, m, col)
+		var sl := 14
+		for q in sl:
+			var u0 := -hw + 2.0 * hw * float(q) / float(sl)
+			var u1 := -hw + 2.0 * hw * float(q + 1) / float(sl)
+			var um := (u0 + u1) * 0.5
+			var hgt := sqrt(maxf(hw * hw - um * um, 0.0))
+			_buw_face(fv + sd * u0 + m * lift, fv + sd * u1 + m * lift, y_spring, y_spring + hgt, m, col)
+	arch.call(0.85, py + 0.4, py + 2.1, BUW_PORTAL_STONE.lightened(0.06), 0.02)
+	arch.call(0.62, py + 0.5, py + 2.1, BUW_ROTUNDA_SHOP, 0.08)
+	# a pale transom bar so it reads as a glazed door
+	frame.call(0.58, py + 1.25, py + 1.3, Color("#7d9a96"), 0.14)
+	# lintel, cornice with moss, the attic block carrying the dates
+	_prism(box.call(-2.6, 2.6, -1.05, 1.1), py + 3.7, py + 4.15, BUW_PORTAL_STONE.lightened(0.03), none, M_STONE)
+	_prism(box.call(-2.75, 2.75, -1.05, 1.25), py + 4.15, py + 4.4, BUW_PORTAL_STONE.darkened(0.06), BUW_PORTAL_MOSS, M_STONE, M_STONE)
+	_prism(box.call(-2.3, 2.3, -1.0, 0.95), py + 4.4, py + 5.4, BUW_PORTAL_STONE, BUW_PORTAL_MOSS, M_STONE, M_STONE)
+	var fa := c + m * 0.95
+	_buw_face(fa - sd * 1.9 + m * 0.04, fa + sd * 1.9 + m * 0.04, py + 4.62, py + 5.2, m, BUW_PORTAL_JOINT.darkened(0.08))
+	# "1886-1936" as raised glyph blocks: 4, a dash, 4
+	for k in 9:
+		var u := -1.5 + 0.375 * float(k)
+		var q := fa + sd * u + m * 0.09
+		var hh := 0.36 if k != 4 else 0.06
+		var yc := py + 4.91
+		_buw_face(q - sd * 0.1, q + sd * 0.1, yc - hh * 0.5, yc + hh * 0.5, m, BUW_PORTAL_STONE.lightened(0.1))
+	# three semicircular steps, the widest lowest (0.15 m each), in front of the pillars
+	for k in 3:
+		var o := c + m * (0.8 + 0.03 * float(k))
+		var r := 2.2 - 0.4 * float(k)
+		var ring := PackedVector2Array()
+		for q in 9:
+			var th := -PI * 0.5 + PI * float(q) / 8.0
+			ring.append(o + m * (r * cos(th)) + sd * (r * sin(th)))
+		_prism(ring, py - 0.3, py + 0.15 * float(k + 1), BUW_PORTAL_STONE.darkened(0.1 + 0.03 * float(k)), BUW_PORTAL_STONE.darkened(0.02 * float(k)), M_STONE, M_STONE)
+	_collide(box.call(-2.6, 2.6, -1.05, 1.1))
+
+
+## The corner's planters (F's photos): concrete troughs along the wall with lime and green foliage and flowers,
+## a red barrel with a terracotta pot and fern, a black bin; both sides of the portal.
+func _buw_corner_planters(g: float) -> void:
+	var none := Color("#00000000")
+	var m := BUW_PORTAL_DIR
+	var th0 := m.angle()
+	var plan: Array = [[0.62, 5.1], [0.9, 5.1], [1.18, 5.1], [-0.62, 5.1], [-0.95, 5.1]]
+	var n := 0
+	for pl: Array in plan:
+		var d := Vector2.from_angle(th0 + float(pl[0]))
+		var p := BUW_ROUND_C + d * float(pl[1])
+		var ty: float = map.terrain_height(p.x, p.y)
+		_g = ty
+		var tg := d.orthogonal()
+		var trough := PackedVector2Array([p - tg * 0.7 - d * 0.32, p + tg * 0.7 - d * 0.32, p + tg * 0.7 + d * 0.32, p - tg * 0.7 + d * 0.32])
+		_prism(trough, ty - 0.1, ty + 0.62, Color("#a9a699"), none, M_STONE)
+		var leaf: Color = BUW_IVY[n % BUW_IVY.size()].lightened(0.3) if n % 2 == 0 else Color("#9db23c")
+		var lf := PackedVector2Array([p - tg * 0.62 - d * 0.26, p + tg * 0.62 - d * 0.26, p + tg * 0.62 + d * 0.26, p - tg * 0.62 + d * 0.26])
+		var lf2 := PackedVector2Array([p - tg * 0.4 - d * 0.14, p + tg * 0.4 - d * 0.14, p + tg * 0.4 + d * 0.14, p - tg * 0.4 + d * 0.14])
+		_frustum(lf, ty + 0.62, lf2, ty + 1.05, leaf)
+		_cap(lf2, ty + 1.05, leaf.lightened(0.1))
+		var fl: Color = BUW_FLOWERS[n % BUW_FLOWERS.size()]
+		_prism(_circle(p + tg * 0.25, 0.14, 5), ty + 1.0, ty + 1.12, fl, fl, M_STONE, M_STONE)
+		_collide(trough)
+		n += 1
+	# the red barrel with a terracotta pot and a fern on it, left (Lipowa side) of the steps
+	var bd := Vector2.from_angle(th0 + 0.5)
+	var bp := BUW_ROUND_C + bd * 6.9
+	var by: float = map.terrain_height(bp.x, bp.y)
+	_g = by
+	_prism(_circle(bp, 0.4, 10), by, by + 0.95, Color("#b3302a"), Color("#8f2822"), M_STONE, M_STONE)
+	_frustum(_circle(bp, 0.3, 8), by + 0.95, _circle(bp, 0.17, 8), by + 1.22, Color("#b8683f"), Color("#4b3a2c"))
+	_frustum(_circle(bp, 0.14, 7), by + 1.22, _circle(bp, 0.55, 7), by + 1.6, Color("#4f7f3a"))
+	var kp := BUW_ROUND_C + Vector2.from_angle(th0 + 0.78) * 6.6
+	var ky: float = map.terrain_height(kp.x, kp.y)
+	_g = ky
+	_prism(_circle(kp, 0.28, 8), ky, ky + 0.8, Color("#2a2c2e"), Color("#1d1f20"), M_STONE, M_STONE)
 
 
 ## The lower garden's lawn terraces run in the mapped footway grid. Their sides taper

@@ -7936,6 +7936,7 @@
   ],
   "first_steps": [
     ["Dowieź kebab", "Deliver a kebab", {"only": "step_kebab"}],
+    ["Puść gaz! Budka łapie tylko wolne auta.", "Lift off! The stand only catches slow cars.", {"only": "stand_slow"}],
     ["Podwieź kogoś (Łuber)", "Give a lift (Łuber)", {"only": "step_ride"}],
     ["Ścigaj się z rywalem", "Race a rival", {"only": "step_race"}],
     ["Odbierz wezwanie ratunkowe", "Answer a rescue call", {"only": "step_rescue"}],
@@ -8078,8 +8079,10 @@
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
     ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["ZNAJOMI", "FRIENDS", {"only": "tab_stories"}],
-    ["Doba w Warszawie: jeden dzień, sześć rozdziałów, za każdym razem ktoś inny dzwoni. Wygrana to złoto, przegrana też się liczy.", "24 hours in Warsaw: one day, six chapters, a different friend rings each time. A win is gold, a loss still counts.", {"only": "story_head"}],
+    ["Doba w Warszawie: jeden dzień, %d rozdziałów, za każdym razem ktoś inny dzwoni. Wygrana to złoto, przegrana też się liczy.", "24 hours in Warsaw: one day, %d chapters, a different friend rings each time. A win is gold, a loss still counts.", {"only": "story_head"}],
     ["Cała doba za tobą. Złoto zawsze można jeszcze dobić.", "The whole day is behind you. Gold can always still be chased.", {"only": "story_head_done"}],
+    ["KEBAB FM · Dedykacja o świcie dla kierowcy, który już jest stąd. Miejsce na ławce trzymamy.\n%s · +%d szacunku", "KEBAB FM · A dawn dedication to the driver who's from here now. We're saving you a seat.\n%s · +%d respect", {"only": "dawn_body"}],
+    ["Dedykacja o świcie od przyjaciół. Kierowco, jesteś stąd.", "A dawn dedication from your friends. Driver, you're from here now.", {"only": "dawn_radio"}],
     ["teraz", "next", {"only": "v_arc_next"}],
     ["później", "later", {"only": "v_arc_later"}],
     ["✓ złoto", "✓ gold", {"only": "v_arc_gold"}],
@@ -8454,8 +8457,8 @@
     ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
   ],
   "tajny_klient": [
-    ["Historia 1/6 · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story 1/6 · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
-    ["HISTORIA 1/6 · TAJNY KLIENT", "Story 1/6 · Secret customer", {"only": "offer_title"}],
+    ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
     ["„Siema, tu Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego jak cywil i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo here. KEBAB U KEMALA just opened on Aleje Jerozolimskie. Everyone knows me, nobody knows you. That's a compliment. Buy one like a civilian and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
