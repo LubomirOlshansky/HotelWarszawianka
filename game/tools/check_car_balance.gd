@@ -188,10 +188,17 @@ func _tune_presets() -> void:
 		_expect(absf(r[50][0] - float(row[5])) <= TUNE_TOL * float(row[5]), "tuning %s: 0-50 in %.2f s (target %.1f)" % [row[1], r[50][0], row[5]])
 		_expect(absf(r[100][0] - float(row[6])) <= TUNE_TOL * float(row[6]), "tuning %s: 0-100 in %.2f s (target %.1f)" % [row[1], r[100][0], row[6]])
 		car.free()
-	# The new steering on the default slider (settings.gd CHARACTER_DEFAULT 0.65).
+	# The new steering (the default since F 2026-12-12, car.gd NEW_STEER) on the default slider
+	# (settings.gd CHARACTER_DEFAULT 0.65); the DEV row's Stary step drives the old one (tighter at 100).
+	var old_turn := _car("hatch", 0)
+	old_turn.set_character(0.65)
+	old_turn.set_tune(FeelTune.tune_of(0, 1, 0))
+	var old100: float = (100.0 / 3.6) / old_turn.max_turn(100.0 / 3.6, 1.0)
+	_expect(not old_turn.new_steer() and old100 < TURN_100.x, "tuning steering: the Stary step turns the old way (%.1f m at 100 km/h)" % old100)
+	old_turn.free()
 	var turn := _car("hatch", 0)
 	turn.set_character(0.65)
-	turn.set_tune(FeelTune.tune_of(0, 1, 0))
+	_expect(turn.new_steer(), "the new steering is the default")
 	var r50: float = (50.0 / 3.6) / turn.max_turn(50.0 / 3.6, 1.0)
 	var r100: float = (100.0 / 3.6) / turn.max_turn(100.0 / 3.6, 1.0)
 	print("tuning steering: %.1f m at 50 km/h, %.1f m at 100" % [r50, r100])
