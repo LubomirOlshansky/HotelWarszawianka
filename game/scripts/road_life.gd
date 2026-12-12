@@ -11,8 +11,7 @@ extends Node
 ## driver (traffic.gd `race_to`: through reds with care, round slower cars; the traffic ahead pulls
 ## over for it as for any light bar, `_give_way_to_sirens`). It is the police pool's shape 2
 ## (police.gd `ambulance_car`, role "ambulance": +0 draw calls, a bump is never an offence).
-## Off screen near the player its mark sits at the screen's edge (hud.gd `ambulance_edge`: a yellow
-## disc with a red cross). KEBAB FM's host reads it out (`radio_host` "ambulance").
+## KEBAB FM's host reads it out (`radio_host` "ambulance").
 ##
 ## The player's part (road_rules.gd, F's choice "−10, але чесно"): in its way, a toast says
 ## KARETKA Z TYŁU; letting it pass gives +3 respect (KORYTARZ ŻYCIA!) and a paramedic's thanks;
@@ -23,7 +22,7 @@ extends Node
 ## **The fire engine on a call (stage 3, F 2026-11-23 "мені всі ідеї подобаються").** FIRE_SHARE of
 ## the runs are a fire engine instead (the BUS pool's models.gd BUS_FIRE, traffic.gd
 ## `add_fire_engine`: +0 draw calls), a little slower (FIRE_TOP), with its own slow wail (sfx.gd
-## `ambulance_siren(at, true)`) and edge mark (a red disc with a white flame), racing to a fire: a
+## `ambulance_siren(at, true)`), racing to a fire: a
 ## graph node FIRE_RUN m ahead the way the player drives. The same rules and respect as the
 ## ambulance, a firefighter's lines; a bump comes by traffic.gd `bumped_siren`. Done, it switches
 ## its lights off and joins the traffic until the band lets it go out of sight.
@@ -44,8 +43,8 @@ extends Node
 ## a red. Near the player they honk all the way (sfx.gd horns, WED_HONK) and shout "Gorzko!"; the
 ## player's horn by them makes them a wedding guest once a convoy (+WED_GUEST_GAIN respect).
 ##
-## Nothing draws (the ambulance is in the police MultiMesh, the mark in the HUD's police overlay);
-## the work is a tick at TICK (4 Hz) and one shortest-path table per hospital, made the first
+## The emergency vehicles use the police MultiMesh. The work is a tick at TICK (4 Hz)
+## and one shortest-path table per hospital, made the first
 ## time that hospital is wanted and kept.
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -72,8 +71,7 @@ const REACHED := 25.0
 const LIFE := 150.0
 const FAR := 520.0
 const LINGER := 40.0
-## Its edge mark and the "behind you" toast: within MARK_NEAR m of the player.
-const MARK_NEAR := 130.0
+## The "behind you" toast: an emergency vehicle in the player's way within BEHIND_TOAST m.
 const BEHIND_TOAST := 70.0
 ## The honk at a green: at most once every HONK_GAP s, and only HONK_CHANCE of the times it could.
 const HONK_GAP := 120.0
@@ -133,8 +131,6 @@ var sfx: Node
 var car: Node3D
 ## [position, km/h, flying, forward m/s] of the player's vehicle.
 var vehicle: Callable
-## A world point on the HUD (pixels), for the edge mark.
-var project: Callable
 ## The hospitals (rescue_places.gd `hospitals`: {pos, ...}).
 var hospitals: Array = []
 ## True while no ambulance may start (main.gd: a race, a chase, the guide).
@@ -218,8 +214,6 @@ func install(ctx) -> bool:
 	car = ctx.car
 	vehicle = ctx.vehicle
 	hour = ctx.hour
-	if ctx.bubbles != null:
-		project = ctx.bubbles.project
 	if ctx.missions != null:
 		hospitals = ctx.missions.places.hospitals
 	# Its test flags (dev_flags.gd): off in a test run unless asked for, as the crash scenes.
@@ -497,8 +491,8 @@ func _route_to(node: int) -> PackedFloat32Array:
 	return _routes[node]
 
 
-## The run's tick: where the ambulance is against the player, the rules, its sound and mark, and
-## its end.
+## The run's tick tracks the ambulance relative to the player, applies the rules, updates its
+## siren, and ends the run when it leaves.
 func _follow(dt: float, v: Array) -> void:
 	var d = run["d"]
 	if not d.active:
@@ -531,9 +525,6 @@ func _follow(dt: float, v: Array) -> void:
 	var fire := bool(run["fire"])
 	if sfx != null:
 		sfx.ambulance_siren(Vector3.INF if bool(run["done"]) else d.pos + Vector3.UP * (2.6 if fire else 1.6), fire)
-	if hud != null and hud.has_method("ambulance_edge"):
-		var mark := not bool(run["done"]) and not seen and dist < MARK_NEAR and project.is_valid()
-		hud.ambulance_edge(project.call(d.pos + Vector3.UP * 1.2) if mark else Vector2.INF, fire)
 
 
 ## The player's part (road_rules.gd): the warning, giving way, blocking.
@@ -612,7 +603,7 @@ func _on_bumped(d, speed: float) -> void:
 	_log("hit the %s at %.1f m/s lost: -%d respect" % [_what(), speed, took])
 
 
-## The run ends: the siren and the mark off, the ambulance back to the pool (the fire engine: out
+## The run ends: the siren off, the ambulance back to the pool (the fire engine: out
 ## of sight, back to its pool; in view, lights off, it drives on as traffic until the band lets it
 ## go), the next one's time.
 func _end(why: String) -> void:
@@ -620,8 +611,6 @@ func _end(why: String) -> void:
 	var what := _what()
 	if sfx != null:
 		sfx.ambulance_siren(Vector3.INF)
-	if hud != null and hud.has_method("ambulance_edge"):
-		hud.ambulance_edge(Vector2.INF)
 	if d != null and d.active:
 		if bool(run.get("fire", false)):
 			if not d.route.is_empty():

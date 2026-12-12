@@ -76,8 +76,10 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 Rivals are traffic Drivers with a personality. The race AI rebuild is four layers plus a profile
 and a race object: RaceNav (where a car can go, with race links), RacePlanner (seconds to the
 finish per racer), RacePath (racing line and speed per metre), RaceDriver (overtakes, collisions,
-recovery), RacerProfile and RaceSession. **No rubber band**: difficulty comes from each rival's
-skill, not from the player's speed. All eight steps are built (race-ai.md section 8, 2026-11-14):
+recovery), RacerProfile and RaceSession. Difficulty comes from each rival's skill plus a gap
+catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind); ADR-0039 and
+docs/design/chases-and-living-street.md move all chase and race help to bounded profiles in
+`game/data/chase_profiles.json`. All eight steps are built (race-ai.md section 8, 2026-11-14):
 
 - **The profile** is a rung's racer stats in `ladder.gd` (how much of the car it uses, its
   mistakes, what it knows of the town's traffic and how it weighs a street with no way past);

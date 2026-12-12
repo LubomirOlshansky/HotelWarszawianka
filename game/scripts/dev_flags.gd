@@ -1573,7 +1573,8 @@ func parse_stream() -> void:
 
 ## The police's testing flags (README's flags table): --no-police, --police=1|2|3, --trap=N,
 ## --pullover=routine|trap|kebab|sloik|generic, --police-auto=escape|stop|hold, --police-now,
-## --police-log, --police-offence=FRAME:kind,... Loop 3g-2: --escort, --guards, --clamp[=sorry],
+## --police-log, --police-offence=FRAME:kind,... (ram-patrol supplies a patrol for the ram).
+## Loop 3g-2: --escort, --guards, --clamp[=sorry],
 ## --first-contact (police.md 14).
 func _police_flag(arg: String) -> void:
 	if arg == "--no-police":

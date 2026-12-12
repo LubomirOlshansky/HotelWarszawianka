@@ -22,7 +22,8 @@ extends SceneTree
 ##      thanks, no loss); one who keeps on while parked cars fill the kerb lane (no way round)
 ##      loses 3; it reaches the hospital at the road's end and goes back to the pool; a hit at
 ##      fault costs 10, near the floor what is left over it, at the floor nothing; its siren
-##      follows it and stops at the end;
+##      follows it and stops at the end. Both emergency vehicles have a nearby toast and radio
+##      announcement. The HUD has no emergency vehicle edge marker;
 ##   6. road life stage 2, the laweta: the VAN family's four shapes have the same parts (family()),
 ##      the shares add up; the Odholowanie's layout on 60 real-graph spots (the car behind the
 ##      laweta without overlapping, nobody inside either, the guard, the owner and the onlooker on
@@ -37,6 +38,7 @@ extends SceneTree
 
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -109,6 +111,9 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_taxi_spots(g, digest)
 	await _check_taxi_traffic(map, digest)
+	var real_hud := Hud.new()
+	_want(not real_hud.has_method("ambulance_edge"), "the HUD still exposes an emergency vehicle edge marker")
+	real_hud.free()
 	await _check_ambulance(map, digest, "aside")
 	await _check_ambulance(map, digest, "round")
 	await _check_ambulance(map, digest, "blocked")
@@ -457,6 +462,10 @@ func _life(map: Node3D, respect: int) -> Array:
 	root.add_child(ctx.wallet)
 	ctx.sfx = Fakes.Sfx.new()
 	root.add_child(ctx.sfx)
+	var radio := Fakes.Radio.new()
+	radio.station = 0
+	ctx.radio = radio
+	root.add_child(radio)
 	var car := Node3D.new()
 	root.add_child(car)
 	ctx.car = car
@@ -472,7 +481,7 @@ func _life(map: Node3D, respect: int) -> Array:
 	life.set_process(false)
 	root.add_child(life)
 	life.setup(7)
-	return [life, traffic, car, ctx.wallet, ctx.hud, ctx.sfx, made[2], speed]
+	return [life, traffic, car, ctx.wallet, ctx.hud, ctx.sfx, made[2], speed, radio]
 
 
 ## The player drives east at 30 km/h in the lane by the centre line; `mode` "aside": they move to
@@ -490,6 +499,7 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 	var hud = bits[4]
 	var sfx = bits[5]
 	var speed: Array = bits[7]
+	var radio: Fakes.Radio = bits[8]
 	if fire:
 		life.fire_share = 1.0
 	await process_frame
@@ -507,6 +517,7 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 	if not life.send(true):
 		problems.append("ambulance (%s): send() found no start" % mode)
 		return
+	_want(radio.said.size() == 1 and "Testowa" in radio.said[0], "%s: missing radio announcement with the street" % mode)
 	var d = life.run["d"]
 	if fire and (d.kind != Traffic.Kind.BUS or d.shape != Models.BUS_FIRE or not d.lights or d.tag != "fire"):
 		problems.append("fire engine: kind %d shape %d lights %s tag %s (want the BUS pool's fire engine, lights on)" % [d.kind, d.shape, d.lights, d.tag])
@@ -534,7 +545,9 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 		if tick >= RoadLife.TICK:
 			life.step(tick)
 			tick = 0.0
-		if (hud.toasts as Array).size() > 0:
+		if not warned and (hud.toasts as Array).size() > 0:
+			var gap := Vector2(d.pos.x - p.x, d.pos.z - p.z).length()
+			_want(gap < RoadLife.BEHIND_TOAST, "%s: the behind-you toast appeared %.1f m away" % [mode, gap])
 			warned = true
 		if sfx.siren != Vector3.INF:
 			siren_heard = true

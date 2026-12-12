@@ -91,7 +91,12 @@ func order_on(p: Dictionary) -> bool:
 
 ## The pin changed (main.gd's `quest_pin` setter): a place that can be kept is tracked, anything
 ## else lets the track go. True when the saved key changed. A taken order starts its hold here.
+## Bumped on every pin pick (also the same place again), so a route leg knows it is a new one.
+var generation := 0
+
+
 func pin(p: Dictionary) -> bool:
+	generation += 1
 	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) else -1
 	pending = ""
 	var now := clean(str(p.get("id", ""))) if keepable(p) else ""

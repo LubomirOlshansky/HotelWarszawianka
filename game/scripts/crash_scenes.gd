@@ -142,10 +142,13 @@ const TOW_TURNS := [1, 0, 2, 1, 2, 3, 0, 2, 1, 3, 2]
 const TOW_LINES := "tow_scene"
 const TOW_RADIO_TAG := "tow"
 const TOW_BUBBLE := Color("#ffc21a")
+const Pacer := preload("res://scripts/pacer.gd")
 ## Seconds to the first scene, between one clearing and the next, and a scene's life.
 const FIRST := Vector2(80.0, 150.0)
 const GAP := Vector2(180.0, 330.0)
 const LIFE := Vector2(150.0, 240.0)
+## Cap the scene wait on a long leg so the van can appear while there is still road ahead.
+static var VAN_DELAY: float = Pacer.num("crash_scenes", "van_delay")
 ## Where a scene goes: this many metres from the player, within ±SPREAD radians of the way they
 ## are going (anywhere round them when standing still).
 const AHEAD := Vector2(130.0, 260.0)
@@ -337,34 +340,33 @@ static func route_heading(at: Vector2, guide: Vector3, fallback: Vector2) -> Vec
 	return d.normalized() if d.length() > 20.0 else fallback
 
 
-func _guide() -> Vector3:
-	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
-	return t.call("guide_point") if t != null and t.has_method("guide_point") else Vector3.INF
-
-
 ## Fun drives (F 2026-12-10, lane B): on a long leg (a road route of LONG_LEG m or more still to go)
-## the first scene of that leg is the hazards van ("delivery"), placed on the route ahead by `_aim`,
-## so a long drive meets one. One per leg (a leg is one goal), never while hushed (a race, a chase,
-## the opening) because step() asks `hushed` first.
+## a hazards van ("delivery") is placed ahead by `_aim`, once per leg, when scenes are allowed.
 const LONG_LEG := 800.0
-var _van_goal := Vector2.INF
-var _van_leg := Vector2.INF
+var _van_leg := 0
+var _van_wait := INF
+var _van_done := false
 
 
-## A van is due: a goal, LONG_LEG m or more still to go, and no van yet for that goal (`used_goal`).
-static func long_leg(left: float, goal: Vector2, used_goal: Vector2) -> bool:
-	if goal == Vector2.INF or left < LONG_LEG:
-		return false
-	return used_goal == Vector2.INF or goal.distance_to(used_goal) > 1.0
-
-
-func _van_due() -> bool:
-	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
-	if t == null or not t.has_method("leg"):
-		return false
-	var leg: Dictionary = t.call("leg")
-	_van_leg = leg["goal"]
-	return long_leg(float(leg["left"]), _van_leg, _van_goal)
+## Latch the first qualifying measurement. A shorter or temporarily missing route keeps its
+## deadline. A new or completed destination clears it independently of the ordinary scene wait.
+func _tick_van(guide: Node, dt: float) -> void:
+	var leg: Dictionary = guide.call("leg") if guide != null and guide.has_method("leg") else {}
+	var id := int(leg.get("id", 0))
+	var left := float(leg.get("left", -1.0))
+	if id != _van_leg:
+		_van_leg = id
+		_van_wait = INF
+		_van_done = false
+	if id == 0 or _van_done:
+		return
+	if bool(leg.get("complete", false)):
+		_van_wait = INF
+		_van_done = true
+	elif _van_wait < INF:
+		_van_wait = maxf(0.0, _van_wait - dt)
+	elif left >= LONG_LEG:
+		_van_wait = VAN_DELAY
 
 
 ## One tick, `dt` seconds after the last.
@@ -375,25 +377,35 @@ func step(dt: float) -> void:
 	if _last_at != Vector2.INF and at.distance_to(_last_at) > 0.5:
 		_heading = (at - _last_at).normalized()
 	_last_at = at
-	_aim = route_heading(at, _guide(), _heading)
+	var guide := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	var guide_point: Vector3 = guide.call("guide_point") if guide != null and guide.has_method("guide_point") else Vector3.INF
+	_aim = route_heading(at, guide_point, _heading)
+	_tick_van(guide, dt)
 	if scene.is_empty():
 		wait -= dt
-		if wait <= 0.0:
-			if hushed.is_valid() and bool(hushed.call()):
+		var van_due := _van_wait <= 0.0 and not bool(v[2])
+		if wait > 0.0 and not van_due:
+			return
+		if hushed.is_valid() and bool(hushed.call()):
+			if wait <= 0.0:
 				wait = 5.0  # a race, a chase or the guide: later
+		elif van_due:
+			if place(at, _aim, false, Vector2.INF, "delivery"):
+				scene["leg_van"] = true
+				_van_done = true
+				_van_wait = INF
 			else:
-				var van := _van_due()
-				if not place(at, _aim, false, Vector2.INF, "delivery" if van else ""):
-					wait = 3.0  # nowhere fitting now: soon again
-				elif van:
-					_van_goal = _van_leg  # this leg has had its van
+				_van_wait = 3.0  # nowhere fitting now: soon again
+		elif not place(at, _aim, false):
+			wait = 3.0
 		return
 	scene["age"] = float(scene["age"]) + dt
 	var dist := at.distance_to(scene["mid"])
 	var over: bool = float(scene["age"]) >= float(scene["life"]) or dist > FAR
 	if over and not seen():
+		var carry_wait := wait if bool(scene.get("leg_van", false)) else 0.0
 		clear()
-		wait = next_gap()
+		wait = maxf(carry_wait, next_gap())
 		_log("next scene in %.0f s" % wait)
 		return
 	_report(over)

@@ -22,6 +22,10 @@
 		"first_call": 60,
 		"next_call": 90
 	},
+	"crash_scenes": {
+		"_note": "A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"van_delay": 8
+	},
 	"activity": {
 		"_note": "The default for an activity of the kit that sets nothing of its own: the first call after first_call s, then every call_cool s.",
 		"first_call": 600,

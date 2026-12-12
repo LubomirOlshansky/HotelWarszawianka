@@ -1014,7 +1014,7 @@ static func push_answer(v: Vector2, n: Vector2, offset: float) -> Vector2:
 
 ## Every parked car that may meet a box within `lo`..`hi` (the bays in the cells round it, in this
 ## sector and its neighbours, or the whole city's) and every car off its bay, not hidden.
-func _cars_near(lo: Vector2, hi: Vector2) -> Array:
+func parked_near(lo: Vector2, hi: Vector2) -> Array:
 	var out := _bays_near(lo, hi)
 	var r := Rect2(lo, hi - lo).grow(CAR_HALF.y)
 	for p: Parked in _off_bay:
@@ -1194,7 +1194,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 func _car_in_way(p: Parked, xf: Transform3D, d: Vector2, upto: float) -> Array:
 	var from := Vector2(xf.origin.x, xf.origin.z)
 	var to := from + d * upto
-	var near := _cars_near(from.min(to), from.max(to))
+	var near := parked_near(from.min(to), from.max(to))
 	var box0 := box_of(xf, CAR_HALF)
 	var cands: Array = []
 	for q: Parked in near:

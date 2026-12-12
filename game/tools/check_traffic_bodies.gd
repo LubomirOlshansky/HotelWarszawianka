@@ -10,6 +10,7 @@ extends SceneTree
 ##   3. the stand is a crowded one (more cars in range than bodies), or 1 proves nothing;
 ##   4. with the player off the road, no body has a layer.
 ## PT-66: an unpaused traffic node stays idle when setup yields before the pools exist.
+## CH-02/CH-10: ending a race and reusing a pooled driver clear its transient avoidance.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -63,6 +64,7 @@ func _run() -> void:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	await _check_startup(traffic, g, map, cam)
+	_check_avoidance_reset(traffic)
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 	traffic.player_on_road = true
@@ -175,6 +177,33 @@ func _check_startup(traffic: Traffic, g: LaneGraph, map: Node3D, cam: Camera3D) 
 	if traffic._mm[Traffic.Kind.BUS].mesh != Traffic.night_bus_mesh():
 		problems.append("PT-66: the bus sign requested during setup was not applied")
 	traffic.night_sign = false
+
+
+## Exercise stop_racing and the real pool's release and add paths with stale avoidance timers.
+func _check_avoidance_reset(traffic: Traffic) -> void:
+	var d := traffic.add_police(0, 0, traffic.graph.e_s0[0])
+	d.route = PackedFloat32Array([1.0])
+	d.squeeze = 2.0
+	d.pass_t = 2.0
+	d.cross_ignore = 2.0
+	d.cross_wait = 2.0
+	d.block_t = 1.0
+	d.block_off = traffic.graph.lane_offset(d.edge, d.lane) + 1.0
+	d.block_wait = 3.0
+	traffic.stop_racing(d)
+	if d.squeeze != 0.0 or d.pass_t != 0.0 or d.cross_ignore != 0.0 or d.cross_wait != 0.0:
+		problems.append("CH-02: a stopped racer kept its avoidance timers")
+	if d.block_t != 0.0 or d.block_off != 0.0 or d.block_wait != 0.0:
+		problems.append("R11: a race ended mid-block but kept its blocking timer, offset or cooldown")
+	d.squeeze = 2.0
+	d.pass_t = 2.0
+	d.cross_ignore = 2.0
+	d.cross_wait = 2.0
+	traffic.remove(d)
+	var reused := traffic.add_police(0, 0, traffic.graph.e_s0[0])
+	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
+		problems.append("CH-10: a reused driver kept its avoidance timers")
+	traffic.remove(reused)
 
 
 ## The landing search runs while moving traffic still has its collision layers disabled.

@@ -927,11 +927,11 @@ police_runs() {
 	police_run p6 900 --trap=2 --pedal=gas; f=$RUN_LOG
 	expect P6 '^police: trap 2: .*\(grace\)' $f "grace"
 	grep -qE '^police: (L1|lizak)' $f && P_FAIL+=("P6: a lizak or a chase in the grace ($f)")
-	# P7: after a chase (caught), two offences 60 s apart warn in the cooldown; a ram chases.
-	police_run p7 7800 --police=1 --police-auto=stop --police-offence=4000:speed,7600:speed,7700:ram; f=$RUN_LOG
-	a=$(grep -cE '^police: warn speed \(cooldown\)' $f)
+	# P7: two cooldown warnings 60 s apart, then a ram against a patrol placed for the test.
+	police_run p7 7800 --police=1 --police-auto=stop --police-offence=4000:speed,7600:speed,7700:ram-patrol; f=$RUN_LOG
+	a=$(grep -cE '^police: warn speed( \(unit [0-9]+\))? \(cooldown\)' $f)
 	(( a == 2 )) && P_NOTE+=("P7 2 warnings") || P_FAIL+=("P7: $a 'warn speed (cooldown)' lines, want 2 ($f)")
-	expect P7 '^police: L1 \(ram\)' $f "ram→L1"
+	expect P7 '^police: L1 \(ram\) unit [0-9]+ \(frame 7700,' $f "ram→L1"
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	if (( ${#P_FAIL} == 0 )); then
 		row PASS "run: police P1-P7" $secs "0 errors · ${(j:, :)P_NOTE}"

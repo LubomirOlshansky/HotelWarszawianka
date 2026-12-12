@@ -2,8 +2,8 @@ extends Control
 ## Speech bubbles and name tags over things in the world, drawn in the HUD layer
 ## (full resolution, above the pixel-art view, so they need no 3D transparency).
 ##
-## Anyone can talk: pass a Node3D (the bubble follows it) or a Callable that returns
-## a world position. A line is Polish with an optional English subtitle; it types
+## Anyone can talk: pass a Node3D (the bubble follows it), a Callable that returns
+## a world position, or a fixed Vector3. A line is Polish with an optional English subtitle; it types
 ## itself out, stays a few seconds and fades. One bubble per speaker: a new line
 ## replaces the old one. Off-screen speakers are pinned to the screen edge with the
 ## tail pointing their way.
@@ -216,7 +216,7 @@ func hush(anchor: Variant) -> void:
 	queue_redraw()
 
 
-## Anchors can be nodes or callables; == between the two kinds is an error.
+## Compare anchors of the same type so a fixed point can share the HUD with moving speakers.
 static func _same(a: Variant, b: Variant) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
@@ -300,7 +300,11 @@ func _frame(dt: float) -> void:
 	queue_redraw()
 
 
+## Resolve the tail's world position. Fixed points already include the speaker's height.
 func _where(anchor: Variant, height: float) -> Vector3:
+	if anchor is Vector3:
+		var point: Vector3 = anchor
+		return point if point.is_finite() else Vector3.INF
 	if anchor is Callable:
 		return (anchor as Callable).call()
 	if anchor is Node3D and is_instance_valid(anchor):
