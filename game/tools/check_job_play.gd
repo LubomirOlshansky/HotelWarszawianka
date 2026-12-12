@@ -215,6 +215,17 @@ class Other extends Activity:
 		return depots
 
 
+## Keep the install's first-job marks in memory while checking the real stats handler.
+class ResultStats extends "res://scripts/play_stats.gd":
+	var marks := {}
+
+	func _first_time(mark: String) -> bool:
+		if marks.has(mark):
+			return false
+		marks[mark] = true
+		return true
+
+
 class Rig:
 	var q: Node
 	var full := true
@@ -1378,12 +1389,16 @@ func _s_d_drive() -> void:
 	# the keys and the ✕ on the drive
 	_rig()
 	q = r.q
+	var stats := _result_stats()
 	_find(0, _plain_day(), "a plain order")
 	_press(0)
 	_drive_far(5)
 	_ok(not r.director.primary() and not r.director.secondary() and _stage() == 2, "D: both keys false on the drive")
 	r.hud.abort_pressed.emit()
-	_ok(_stage() == 3 and not bool(q._delivered) and r.hud.card == "KURS PRZERWANY" or r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "D: the ✕ on the drive drops the order")
+	_ok(_stage() == 3 and not bool(q._delivered) and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "D: the ✕ on the drive drops the order")
+	_by(r.car.global_position, Jobs.RESULT_OFF + 1.0, 10.0)
+	_f(2)
+	_unpaid_end(stats, "quit", "D: driving off from the dropped order")
 	# the route is walked again as the car moves
 	_rig()
 	q = r.q
@@ -1557,6 +1572,7 @@ func _s_e_results() -> void:
 	# dropped
 	_rig()
 	q = r.q
+	var stats := _result_stats()
 	_find(0, _plain_day(), "a plain order")
 	var oo := _ordr()
 	var money0: int = r.wallet.money
@@ -1568,6 +1584,7 @@ func _s_e_results() -> void:
 			and r.hud.body_en == "%s at %s will never know. The pigeons on Plac Defilad had a feast." % [oo["customer"], oo["name"]], "E: the dropped card's words")
 	_ok(not r.director.secondary(), "E: the K key on a dropped card: nothing")
 	_ok(r.director.primary() and _stage() == 0, "E: the M key closes it")
+	_unpaid_end(stats, "quit", "E: closing the dropped order with M")
 	_ok(not bool(_stand(int(oo["stand"]))["cool"]), "E: after a dropped order the stand is not cool")
 	_f()
 	_ok(_stage() == 1, "E: the car in its ring gets the next order")
@@ -4446,6 +4463,23 @@ func _find_auto_plain() -> void:
 # --- O. first hour, step 1: the quiet drop and no order pending forever ------------------------------
 
 ## The guided first order from the first stand, GO pressed, the car in the ring; the reasons heard.
+func _result_stats() -> ResultStats:
+	var stats := ResultStats.new()
+	r.aside.add_child(stats)
+	stats.set_process(false)
+	stats.mode = ResultStats.Mode.LOG
+	stats.watch({"activities": r.director, "wallet": r.wallet})
+	return stats
+
+
+func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
+	var ends := stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "activity_end")
+	_ok(_stage() == 0 and ends.size() == 1 and ends[0]["props"]["how"] == how,
+			"%s ends once as %s (%s)" % [what, how, ends])
+	_ok(r.wallet.payments.is_empty() and stats._runs == 0 and not stats.marks.has("job_done"),
+			"%s gives no pay, completed run or first-job end" % what)
+
+
 func _o_first(reasons: Array) -> Dictionary:
 	_rig()
 	var q: Node = r.q
@@ -4530,6 +4564,7 @@ func _s_o_ends() -> void:
 	# 4. An ordinary order left behind: on while hot, ends with its own red card once cold and no
 	# closer for 60 s (the wait counts from GO).
 	_rig()
+	var stats := _result_stats()
 	var o := _order_up()
 	var fair := float(o["fair"])
 	_press(0)
@@ -4542,6 +4577,7 @@ func _s_o_ends() -> void:
 			"O: the cold kebab no closer for 60 s ends with its own card (stage %d, %s)" % [_stage(), r.hud.card])
 	_f(roundi(Jobs.RESULT_LIFE * 60.0) + 10)
 	_ok(_stage() == 0, "O: and its card goes by itself, nothing left pending (stage %d)" % _stage())
+	_unpaid_end(stats, "failed", "O: the cold kebab card expires")
 	# A cold kebab still on its way keeps going.
 	_rig()
 	o = _order_up()
@@ -4554,6 +4590,7 @@ func _s_o_ends() -> void:
 	_ok(_stage() == 2 and float(r.q._heat) < Jobs.COLD, "O: a cold kebab still coming nearer is not dropped (stage %d, heat %.2f)" % [_stage(), float(r.q._heat)])
 	# 5. The słoiki run: no closer for 120 s ends it with its card; 119 s does not.
 	_rig()
+	stats = _result_stats()
 	r.q.start_sloik(0, _lone_station(0))
 	_sync()
 	_press(0)
@@ -4562,6 +4599,9 @@ func _s_o_ends() -> void:
 	_ok(_stage() == 2, "O: the słoiki run still on at %.0f s no closer" % (Jobs.SLOIK_STUCK - 1.0))
 	_o_park(300.0, 2.0)
 	_ok(_stage() == 3 and r.hud.card == "KURS PRZERWANY", "O: the słoiki run no closer for 120 s ends with its card (%s)" % r.hud.card)
+	_press(0)
+	_f()
+	_unpaid_end(stats, "failed", "O: dismissing the stalled jars card")
 	_notes.append("first order quiet by ✕, NOT NOW and 45 s; cold kebab ends at %.0f s, słoiki at %.0f s" % [end_at, Jobs.SLOIK_STUCK])
 
 

@@ -41,6 +41,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Activities := preload("res://scripts/activities.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -70,6 +72,8 @@ class FakeWallet extends Node:
 ## wallet.gd's saving: `pay` and `spend` save at once; each save keeps a copy of `intro` (what a
 ## closed app would find next launch) and the money then.
 class SaveWallet extends FakeWallet:
+	signal job_paid(kind: String)
+
 	var keep := {}
 	var respect := 0
 	var saved: Array = []
@@ -82,6 +86,7 @@ class SaveWallet extends FakeWallet:
 		respect += gain
 		if kind != "":
 			jobs[kind] = int(jobs.get(kind, 0)) + 1
+			job_paid.emit(kind)
 		save()
 
 	func spend(amount: int) -> bool:
@@ -264,10 +269,10 @@ func _words() -> void:
 		all += str(l[0]) + "\n"
 	for t: String in ["race_say_go", "race_ahead", "race_passed", "race_near", "race_bump", "race_home", "race_chat"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no race line \"%s\" (said by name)" % [Tajny.WORDS, t])
-	# The tags the script asks for: every w("...") and _b("...") in its source.
+	# The tags the script asks for by name.
 	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
 	var re := RegEx.new()
-	re.compile("(?:\\bw|_b)\\(\"([a-z_0-9]+)\"\\)")
+	re.compile("(?:\\bw|_b|_chapter_words)\\(\"([a-z_0-9]+)\"\\)")
 	var asked := 0
 	for m in re.search_all(src):
 		asked += 1
@@ -590,7 +595,7 @@ func _owed() -> void:
 	by_mark.free()
 	by_stage.free()
 	mid.free()
-	Tajny.settle(w.intro)
+	Tajny.settle(w.intro, false)
 	_expect(not Tajny.is_due(w) and StoryArc.is_done("tajny", w.intro, w.jobs) and not w.intro.has(Tajny.OWED_KEY)
 			and not w.intro.has(Tajny.CP_KEY), "settled: done, not owed, no checkpoint")
 	# QUESTS' chapter 1 row rings Kebabulo (main.gd -> `call_now`), only while the opening is on.
@@ -628,6 +633,10 @@ func _first_call() -> void:
 	t.dialogue_node = dlg
 	t.active = true
 	t.phase = Tajny.Phase.IDLE
+	var fraction := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
+	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
+		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),
+				"opening card counts the chapters in both languages: %s" % [pair])
 	var first := [true]
 	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
 	var own_free := [true]  # nothing really in the way (no card, chase, run)
@@ -701,52 +710,63 @@ func _settlement() -> void:
 		dlg._ready()
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
-	# SZYBA over: the pay and DONE in the same save, before CO DALEJ waits for its tap.
-	var w := SaveWallet.new()
-	w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
-	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
-	var t := _tajny(w, hud, dlg)
-	t.stage = Tajny.Stage.PAYOFF
-	t._window_done({})
-	var paid: Dictionary = {}
-	for snap: Dictionary in w.saved:
-		if int(snap["zl"]) >= Tajny.PAY:
-			paid = snap
-			break
-	_expect(not paid.is_empty() and int((paid["intro"] as Dictionary).get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE,
-			"the save that carries the 120 zł already says DONE (closing on CO DALEJ replayed the chapter and paid twice)")
-	_expect(t.step == "next" and hud.card_showing(), "then CO DALEJ waits for a tap")
-	_expect(not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY])) and not Tajny.is_due(w), "a launch after closing on CO DALEJ: nothing to resume or replay")
-	t._card_pressed(0)
-	_expect(w.zl == Tajny.PAY, "the tap pays nothing more (%d zł)" % w.zl)
+	# Resume from the race, take the receipt and dismiss CO DALEJ through the real Activity kit.
+	for race_won: bool in [false, true]:
+		var w := SaveWallet.new()
+		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+		w.intro[Tajny.WON_KEY] = int(race_won)
+		w.intro[Tajny.GRADE_KEY] = 94
+		var t := _tajny(w, hud, dlg)
+		var director := Activities.new()
+		director.wallet = w
+		director.add(t)
+		var stats := PlayStats.new()
+		stats.mode = PlayStats.Mode.LOG
+		stats.watch({"activities": director, "wallet": w})
+		var payouts: Array[String] = []
+		w.job_paid.connect(func(kind: String) -> void: payouts.append(kind))
+		t._load_run()
+		_expect(t.cp == Tajny.Cp.RACED and t.won == race_won and is_equal_approx(t.grade, 9.4),
+				"the race checkpoint restores the winner and grade")
+		t.start()
+		_expect(t.stage == Tajny.Stage.PAYOFF and t.step == "slap", "raced, then closed: resume at SZYBA")
+		_expect(not StoryArc.is_gold(StoryArc.TAJNY_KEY, w.intro) and w.zl == 0, "the receipt has yet to settle the race")
+		var prior_writes := w.saved.size()
+		t._window_ui._close()
+		var paid: Dictionary = w.saved.back() if not w.saved.is_empty() else {}
+		var saved_intro: Dictionary = paid.get("intro", {})
+		var medal := "gold" if race_won else "silver"
+		_expect(w.saved.size() == prior_writes + 1 and int(paid.get("zl", 0)) == Tajny.PAY
+				and int(saved_intro.get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE
+				and StoryArc.is_gold(StoryArc.TAJNY_KEY, saved_intro) == race_won,
+				"one receipt write carries pay, DONE and %s: %s" % [medal, paid])
+		_expect(t.step == "next" and hud.card_showing(), "CO DALEJ waits for a tap")
+		var reloaded := SaveWallet.new()
+		reloaded.intro = saved_intro.duplicate()
+		_expect(not Tajny.is_due(reloaded) and not Tajny.resumes(int(saved_intro.get(Tajny.STAGE_KEY, 0)))
+				and not saved_intro.has(Tajny.CP_KEY), "closing at the receipt keeps the result settled")
+		reloaded.free()
+		t._window_done({})
+		hud.press(1)
+		hud.press(1)
+		_expect(w.zl == Tajny.PAY and payouts == ["tajny"] and w.saved.size() == prior_writes + 1,
+				"one payout and progression signal even if the receipt or dismissal repeats")
+		var chapters := stats.tracked.filter(func(e: Dictionary) -> bool: return str(e["event"]).begins_with("chapter_"))
+		_expect(chapters.size() == 2 and chapters[0]["event"] == "chapter_start"
+				and chapters[1]["event"] == "chapter_done" and chapters[0]["props"]["id"] == "tajny"
+				and chapters[1]["props"]["id"] == "tajny" and chapters[1]["props"]["result"] == medal,
+				"one Tajny chapter start and one %s end: %s" % [medal, chapters])
+		t._window_ui.queue_free()
+		t.queue_free()
+		stats.free()
+		w.free()
 	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
 	# proves nothing for the game.
 	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")
 	var at := wsrc.find("\nfunc pay(")
 	var body := wsrc.substr(at, wsrc.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	_expect(body.contains("\tsave()"), "wallet.gd pay() saves in the same call (the settle-then-pay write relies on it)")
-	# A later write after DONE (stray checkpoint, grade, winner) still reads as done, whatever they hold.
-	t.cp = Tajny.Cp.TASTED
-	t.grade = 9.9
-	t.won = true
-	t._save(t.saved)
-	w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
-	_expect(int(w.intro[Tajny.STAGE_KEY]) == Tajny.Saved.DONE and not Tajny.is_due(w) and not Tajny.resumes(int(w.intro[Tajny.STAGE_KEY]))
-			and StoryArc.is_done("tajny", w.intro, w.jobs), "a DONE save with stray CP/GRADE/WON keys is still done: no resume, no replay, STORY done")
-	t.queue_free()
-	# Raced last session: the resume opens SZYBA straight away (not the Palm drive again).
-	var r := SaveWallet.new()
-	r.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
-	r.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
-	r.intro[Tajny.WON_KEY] = 1
-	r.intro[Tajny.GRADE_KEY] = 94
-	var t2 := _tajny(r, hud, dlg)
-	t2._load_run()
-	_expect(t2.cp == Tajny.Cp.RACED and t2.won and is_equal_approx(t2.grade, 9.4), "the checkpoint, the winner and the grade come back from the save")
-	t2._begin()
-	_expect(t2.stage == Tajny.Stage.PAYOFF and t2.step == "slap", "raced, then closed: the resume is SZYBA, not the Palm (stage %d, step %s)" % [t2.stage, t2.step])
-	t2._close_window()
-	t2.queue_free()
 	# Tasted last session: at the Palm again the race call comes, not a second tasting.
 	var g := SaveWallet.new()
 	var t3 := _tajny(g, hud, dlg)
@@ -775,9 +795,7 @@ func _settlement() -> void:
 	t4._bribe_answer(1)
 	_expect(int(b.intro.get(Tajny.BRIBE_KEY, 0)) == 2 and int((b.saved.back()["intro"] as Dictionary).get(Tajny.BRIBE_KEY, 0)) == 2, "showing it to the camera is saved too")
 	t4.queue_free()
-	if t2._window_ui != null:
-		t2._window_ui.queue_free()
-	for sw: Node in [w, r, g, b]:
+	for sw: Node in [g, b]:
 		sw.free()
 	hud.queue_free()
 	dlg.queue_free()

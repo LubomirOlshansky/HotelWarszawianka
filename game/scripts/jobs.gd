@@ -805,7 +805,7 @@ func _run_tick(dt: float) -> void:
 		Stage.RESULT:
 			if _t > RESULT_LIFE or _flat(car.global_position, _result_at) > RESULT_OFF:
 				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > RESULT_LIFE else "drove off"))
-				finish()
+				_close_result()
 
 
 func _look_for_work() -> void:
@@ -1406,11 +1406,11 @@ func _progress(d: float, dt: float) -> bool:
 		return true
 	if job == Job.KEBAB and _heat < COLD and _stuck >= COLD_STUCK:
 		print("jobs: the cold kebab for %s ended by itself (no closer for %.0f s)" % [_order["customer"], _stuck])
-		_abandon()
+		_abandon("failed")
 		return true
 	if job == Job.SLOIK and _stuck >= SLOIK_STUCK:
 		print("jobs: the słoiki run ended by itself (no closer for %.0f s)" % _stuck)
-		_abandon()
+		_abandon("failed")
 		return true
 	return false
 
@@ -1456,9 +1456,7 @@ func heat_hint() -> Array:
 
 
 func _arrive() -> void:
-	stage = Stage.RESULT
-	_delivered = true
-	_result_shown()
+	_result_shown("done")
 	hide_status()
 	_remove_ghost()
 	# The passenger's chatter stops: the last word is at the door.
@@ -1476,7 +1474,10 @@ func _arrive() -> void:
 
 ## PT-16: where the result card came up (it goes by itself, see RESULT_LIFE; its clock is the
 ## kit's `_t`, which starts again with the card).
-func _result_shown() -> void:
+func _result_shown(how: String) -> void:
+	stage = Stage.RESULT
+	end_how = how
+	_delivered = how == "done"
 	_result_at = car.global_position
 
 
@@ -1744,12 +1745,15 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand (not on the
-			# first delivery's card, which has none: `result_buttons`).
-			var next := index == 1 and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
-			finish()
-			if next:
-				point_next_stand()
+			_close_result(index == 1)
+
+
+## Both dismissals use the outcome that opened the card. A delivered kebab can point to the next stand.
+func _close_result(next: bool = false) -> void:
+	var point := next and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
+	finish(end_how)
+	if point:
+		point_next_stand()
 
 
 ## Loop jobs-2: key L or the ŚCIGAJ button takes the courier's challenge (false when there is none).
@@ -1782,11 +1786,9 @@ func _key(index: int) -> void:
 		_card_pressed(index)
 
 
-func _abandon() -> void:
-	stage = Stage.RESULT
-	_delivered = false
+func _abandon(how: String) -> void:
+	_result_shown(how)
 	hud.cue("fail")
-	_result_shown()
 	courier.cancel()
 	hide_status()
 	_beacon.visible = false
@@ -1810,11 +1812,11 @@ func _can_abort() -> bool:
 
 ## The ✕: the order is dropped, and its own card says so (the kit's limit on a run is not used);
 ## the guided first order goes back quietly instead (first hour, step 1).
-func drop(_by_player: bool) -> void:
+func drop(by_player: bool) -> void:
 	if job == Job.KEBAB and bool(_order.get("first", false)):
 		drop_quiet("x")
 	else:
-		_abandon()
+		_abandon("quit" if by_player else "failed")
 
 
 ## The autopilot presses no card: an order goes by its count-down (4 s on a test run) and a

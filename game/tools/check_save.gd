@@ -291,10 +291,12 @@ func _old_story() -> void:
 	cfg.set_value("jobs", "meet_race", 2)
 	cfg.set_value("jobs", "boat_race", 1)
 	cfg.set_value("intro", "tajny", 3)
+	cfg.set_value("intro", "tajny_won", 1)
 	cfg.save(SCRATCH)
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
+	_expect(StoryArc.is_gold("tajny", w.intro), "an old settled Tajny win loads as gold: %s" % w.intro)
 	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
 	_expect(not w.intro.has("qdone_meet"), "the night meet's middle race marked the meet done (Astra #9): %s" % w.intro)
 	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
@@ -309,6 +311,7 @@ func _old_story() -> void:
 	# Once: the settled save, loaded again, gets nothing more written into it by the load.
 	var file := ConfigFile.new()
 	file.load(SCRATCH)
+	_expect(file.has_section_key("intro", "qgold_tajny"), "the backfilled gold mark is written with the next save")
 	var on_disk := {}
 	for key in file.get_section_keys("intro"):
 		on_disk[key] = int(file.get_value("intro", key))

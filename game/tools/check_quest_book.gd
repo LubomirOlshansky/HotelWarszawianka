@@ -168,7 +168,7 @@ func _facts() -> Dictionary:
 
 
 ## The STORY tab (story PR 4): only with the `arc` fact, first, before the friends (plan row 7); its
-## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
+## rows in chapter order with their count, gold and silver, the next one marked, the questline's buttons.
 func _arc(f: Dictionary) -> void:
 	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
@@ -180,6 +180,9 @@ func _arc(f: Dictionary) -> void:
 	var t: Dictionary = _tab(tabs, "story")
 	var items: Array = t["items"]
 	_expect(t["badge"] == "3/7" and items.size() == 7, "STORY: 3/7 and seven chapters (%s, %d)" % [t["badge"], items.size()])
+	var total := str(QuestBook.StoryArc.ids().size())
+	_expect(str(t["head"][0]).contains(total) and str(t["head"][1]).contains(total),
+			"STORY's introduction names the chapter count in both languages: %s" % [t["head"]])
 	if items.size() == 7:
 		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
 		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[6]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[6]["sub"]])

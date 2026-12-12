@@ -419,6 +419,7 @@ func _signals() -> void:
 	_expect(d.has_signal("call_answered"), "activities.gd has no call_answered")
 	a.free()
 	_chapters()
+	_resumed_legs()
 
 
 ## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
@@ -467,6 +468,45 @@ func _chapters() -> void:
 	wallet.free()
 	s.pause()
 	s.queue_free()
+
+
+func _resumed_legs() -> void:
+	var s := PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.begin()
+	var a := Activity.new()
+	a.tag = "rescue"
+	for before: int in [2, 12]:
+		s.tracked.clear()
+		for second in before:
+			s._process(1.0)
+		s.pause()
+		s.pause()
+		_expect(_names(s).count("leg_end") == (1 if before >= 10 else 0),
+				"a %d s free drive only logs left when it reaches 10 s" % before)
+		s.resume()
+		for second in 30:
+			s._process(1.0)
+		s._on_run_started(a)
+		var legs := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+		var resumed := legs.filter(func(e: Dictionary) -> bool: return e["props"]["from"] == "resume")
+		_expect(resumed.size() == 1 and resumed[0]["props"]["how"] == "started"
+				and resumed[0]["props"]["to"] == a.tag and int(resumed[0]["props"]["seconds"]) == 30,
+				"30 s of driving after a %d s pre-pause leg: %s" % [before, legs])
+		# A run already under way at pause cannot open a free-drive leg during the run.
+		s.pause()
+		s.resume()
+		for second in 12:
+			s._process(1.0)
+		s.pause()
+		_expect(_names(s).count("leg_end") == legs.size(), "a mid-run resume logged a free leg")
+		s.resume()
+		_expect(not s._leg_open, "a second mid-run resume opened a free leg")
+		s._on_run_ended(a, "done", 30.0)
+	s.pause()
+	a.free()
+	s.free()
 
 
 class FakeWallet extends Node:

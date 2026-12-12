@@ -75,7 +75,7 @@ const NEW_KEY := "qnew_"
 ## again; the QUESTS screen and the start spot still start it on purpose).
 const DONE_KEY := "qdone_"
 ## A questline won, not only finished (story_arc.gd's GOLD_KEY, the same key).
-const GOLD_KEY := "qgold_"
+const GOLD_KEY := StoryArc.GOLD_KEY
 ## A story chapter's run under way (fix-plan v2, "Dokończymy?"): set when it starts and cleared when
 ## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
 ## calls back early to finish it.
@@ -190,13 +190,11 @@ static func mark_done(intro: Dictionary, id: String) -> void:
 ## (`qdone_<id>`, silver or gold), or with `gold` won (`qgold_<id>`, story_arc.gd GOLD_KEY; a replay's
 ## win too). True when it wrote a new mark (the caller saves).
 static func mark_result(intro: Dictionary, id: String, gold: bool) -> bool:
-	var key := (GOLD_KEY if gold else DONE_KEY) + id
-	if intro.has(key):
-		return false
 	if gold:
-		intro[key] = 1
-	else:
-		mark_done(intro, id)
+		return StoryArc.mark_gold(id, intro)
+	if is_done(intro, id):
+		return false
+	mark_done(intro, id)
 	return true
 
 
@@ -255,7 +253,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				for r: Dictionary in arc:
 					n += 1 if bool(r.get("done", false)) else 0
 				t["badge"] = "%d/%d" % [n, arc.size()]
-				t["head"] = words("story_head") if n < arc.size() else words("story_head_done")
+				t["head"] = fmt("story_head", [arc.size()]) if n < arc.size() else words("story_head_done")
 			"stories":
 				t["items"] = _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("stories_head") if bool(f.get("friends", true)) else words("friends_wait")

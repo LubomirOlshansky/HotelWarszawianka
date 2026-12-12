@@ -681,12 +681,17 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.carried == 3 and t.calls == 3, "three calls answered, three cars carried")
 
 	# Given up.
+	var endings: Array[String] = []
+	_director.run_ended.connect(func(a: Activity, how: String, _seconds: float) -> void:
+		if a == t:
+			endings.append(how))
 	var money := _wallet.money
 	_take()
 	_frames(1.0)
 	_hud.abort_pressed.emit()
 	_ok(t.idle() and not t._car.visible and _lanes.held.is_empty() and not _calls._held() and _hud.status == "" and not b.visible
 			and _wallet.money == money and _said("ev_tow:drop") == 0, "the ✕ on the way to the car: everything gone, no pay")
+	_ok(endings == ["quit"], "the ✕ on the way to the car ends once as quit: %s" % [endings])
 	_take()
 	_hook_on()
 	p = _heli.global_position
@@ -694,6 +699,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hud.abort_pressed.emit()
 	_ok(t.idle() and not t._rope.visible and _heli.sling == 0.0 and not t._car.visible and not t._totem.visible and not b.visible
 			and _said("ev_tow:drop") == 1 and _wallet.money == money and not _calls._held(), "the ✕ with the car on the rope: Bartek sighs, no pay")
+	_ok(endings == ["quit", "quit"], "the ✕ with the car on the rope ends once as quit: %s" % [endings])
 
 	# The test flags' way in (main.gd `_ev_start`): the kit's presses, then the hook at once.
 	t.ring()
