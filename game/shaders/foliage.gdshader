@@ -228,6 +228,10 @@ void fragment() {
 	// Boar-reel snow test (promo only, tree_season.w): white on the upper side of each facet,
 	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
 	if (tree_season.w > 0.001) {
+		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
+		// kinds fade to a dull, frosted tone like the rest.
+		float lum = dot(col, vec3(0.3, 0.59, 0.11));
+		col = mix(col, vec3(lum) * vec3(1.06, 1.0, 0.92), clamp(tree_season.w * 1.3, 0.0, 0.8));
 		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 		fn = fn.z < 0.0 ? -fn : fn;
 		float f_up = smoothstep(0.15, 0.6, (INV_VIEW_MATRIX * vec4(fn, 0.0)).y);

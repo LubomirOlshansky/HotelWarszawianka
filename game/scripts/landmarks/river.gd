@@ -1154,7 +1154,7 @@ func _krt_terrace(face: Vector2, along: Vector2, out: Vector2) -> void:
 	_prism(kit_ccw(PackedVector2Array([c - along * 3.0 - out * 2.4, c + along * 3.0 - out * 2.4,
 			c + along * 3.0 + out * 1.9, c - along * 3.0 + out * 1.9])), y - 0.3, y + 0.04,
 			Color("#b7b2a6"), Color("#b7b2a6"), M_STONE, M_STONE)
-	for k: float in [-1.0, 1.0]:
+	for k: float in ([] if powisle_winter else [-1.0, 1.0]):
 		var p := c + along * (k * 1.5)
 		_umbrella(p, atan2(along.x, along.y), y + 0.04, white)
 		_o = Vector2.ZERO
@@ -1168,7 +1168,8 @@ func _krt_terrace(face: Vector2, along: Vector2, out: Vector2) -> void:
 	for s: float in [-1.0, 1.0]:
 		_lbox(s * 3.0, 0.15, 0.05, 1.75, y, y + 0.82, fence, M_STONE)
 	var green := Color("#3f6b33")
-	for k in 6:
+	# The snow reel (F 12 Dec): no umbrellas and no green bushes in winter.
+	for k in (0 if powisle_winter else 6):
 		var t := float(k) / 5.0
 		var p := c + out * 2.45 + along * lerpf(-3.2, 3.2, t)
 		var r := 0.55 + 0.22 * float(k % 3)
