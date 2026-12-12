@@ -308,6 +308,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_s_p_stands_file()
 	await _s_k_auto()
 	await _s_n_auto()
 
@@ -384,6 +385,8 @@ func _rig(full := true, kept := {}, opts := {}) -> Rig:
 	q.car = s.car
 	q.tod = s.tod if full else null
 	q.map_data = opts.get("data", _data)
+	# The stands file (F 2026-12-10): the sections run on the map's stands all open; P reads the real file.
+	q.stands_path = str(opts.get("stands", ""))
 	if opts.has("boat"):
 		q.boat_spot = opts["boat"]
 	q.setup(s.world)
@@ -1163,14 +1166,14 @@ func _s_c_order() -> void:
 		return
 	r.hud.buttons_set = 0
 	o = _ordr()
-	_ok(r.hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "C: the card's buttons GO! and NOT NOW")
+	_ok(r.hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "C: the card's buttons GO! and NOT NOW")
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9" and r.hud.button_words[1] == "NOT NOW", "C: the first frame reads 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9" and r.hud.button_words[1] == Activity.OFFER_BUTTONS[1], "C: the first frame reads 9")
 	_f(29)
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "C: half a second in reads 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "C: half a second in reads 9")
 	for sec in range(1, 9):
 		_f(60)
-		_ok(r.hud.button_words[0] == "JEDZIEMY! · %d" % (9 - sec) and r.hud.button_words_en[0] == "GO! · %d" % (9 - sec), "C: %d.5 s in reads %d (%s)" % [sec, 9 - sec, r.hud.button_words[0]])
+		_ok(r.hud.button_words[0] == "BIORĘ · %d" % (9 - sec) and r.hud.button_words_en[0] == "TAKE · %d" % (9 - sec), "C: %d.5 s in reads %d (%s)" % [sec, 9 - sec, r.hud.button_words[0]])
 	_rig()
 	q = r.q
 	_find(0, _plain_day(), "a plain order")
@@ -1274,7 +1277,7 @@ func _order_vs_map(o: Dictionary, st: Dictionary) -> void:
 	_near(Vector2(ring.x, ring.z).distance_to(ring2), 0.0, 0.01, "C: the door's ring 2 m from the door")
 	_near(ring.y, _graph.surface(int(o["edge"]), ring2), 0.01, "C: the door's ring at its lane's height")
 	var road: float = o["road"]
-	_ok(road >= 400.0 and road <= (3600.0 if bool(o["across"]) else 1500.0), "C: the trip %.0f m is in 400 to 1500 (3600 across)" % road)
+	_ok(road >= Jobs.ORDER_MIN and road <= (Jobs.ACROSS_MAX if bool(o["across"]) else Jobs.ORDER_MAX), "C: the trip %.0f m is in %d to %d (%d across)" % [road, Jobs.ORDER_MIN, Jobs.ORDER_MAX, Jobs.ACROSS_MAX])
 	if bool(o["reached"]):
 		var dist := _graph.distances_from(_graph.e_b[int(st["edge"])], false)
 		_near(road, _graph.trip(dist, int(st["edge"]), float(st["s"]), int(o["edge"]), float(o["s"])), 0.01, "C: the trip is the lane graph's")
@@ -1795,7 +1798,7 @@ func _s_g_sloik() -> void:
 		var o := _ordr()
 		var dest_pl: String = st["dest_pl"]
 		_ok(int(q.job) == 2 and r.hud.card == "SŁOIKI · NIEDZIELNY WIECZÓR" and r.hud.card_en == "The słoiki run · Sunday evening" and r.hud.low \
-				and r.hud.card_is(q) and r.hud.accent == TEAL and r.hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "G: the run's card at %s" % st["name"])
+				and r.hud.card_is(q) and r.hud.accent == TEAL and r.hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "G: the run's card at %s" % st["name"])
 		_ok(r.hud.body == "%s wraca od mamy z 6 słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [o["customer"], o["name"], dest_pl, roundi(o["road"])] \
 				and r.hud.body_en == "Back from home with 6 of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % st["dest_en"], "G: the run's body")
 		var vi := _last_said("sloik_start:" + str(st["tag"]))
@@ -1808,7 +1811,7 @@ func _s_g_sloik() -> void:
 			_ok(at.x >= -2700.0 and at.y >= -2700.0 and at.x <= -1500.0 and at.y <= -1500.0 and float(o["road"]) >= 600.0 and float(o["road"]) <= 2000.0,
 					"G: a flat in the Muranów box 600 to 2000 m (%.0f)" % o["road"])
 		_f()
-		_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "G: the count-down")
+		_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "G: the count-down")
 		_f(534)
 		_ok(_stage() == 1, "G: still the order at 8.9 s")
 		_f(12)
@@ -1944,7 +1947,7 @@ func _s_i_hub() -> void:
 	r.hud.press(0)
 	_ok(r.hud.broadcast == b0 + 1 and _stage() == 1, "I: a press of somebody else's card reaches every listener, the order stays")
 	_f(5)
-	_ok(r.hud.button_words[0].begins_with("JEDZIEMY!"), "I: the count-down relabels the other's card (as it is today)")
+	_ok(r.hud.button_words[0].begins_with("BIORĘ · "), "I: the count-down relabels the other's card (as it is today)")
 	_f(540)
 	_ok(_stage() == 2 and r.hud.card == "INNA", "I: the order goes by itself at 9 s, the other's card still up")
 	_rig()
@@ -2517,6 +2520,7 @@ func _s_h_courier() -> void:
 	_f(60)
 	var behind: bool = float(c._player_left) <= float(c._rider_left)
 	_ok(r.hud.badge == ("1ST" if behind else "2ND"), "H3: the badge (%s)" % r.hud.badge)
+	_ok(r.hud.status_chase, "H3: the race's status is a chase (the radio host and Mirek's ad wait; Codex review of PR 6)")
 	if behind:
 		_ok(r.hud.status.begins_with("Pędzik: ") and r.hud.status.ends_with(" m za tobą") and r.hud.hint_en.begins_with("The courier is ") \
 				and r.hud.hint_en.ends_with(" m behind"), "H3: the race hint, ahead (%s)" % r.hud.status)
@@ -2807,11 +2811,11 @@ func _s_n_orders() -> void:
 				roads_fine = roads_fine and absf(trip_f - road) < 0.01
 				shorter_with_links += 1 if trip_t < trip_f - 0.5 else 0
 			min_road = minf(min_road, road)
-			under_500 += 1 if road < 500.0 else 0
+			under_500 += 1 if road < Jobs.ORDER_MIN + 100.0 else 0
 			names[str(o["customer"])] = true
 			if bool(o["across"]):
 				max_across = maxf(max_across, road)
-				over_3000 += 1 if road > 3000.0 else 0
+				over_3000 += 1 if road > Jobs.ACROSS_MAX * 0.8 else 0
 			if r.dialogue.line_asks.size() != asks0 + 1:
 				lines_fine = false
 				continue
@@ -2825,8 +2829,8 @@ func _s_n_orders() -> void:
 	_ok(made > 100, "N: orders made straight (%d)" % made)
 	_ok(roads_fine, "N: every reached order's road is the roads on the map, not the links off it (%d of the %d are shorter with the links)" % [shorter_with_links, made])
 	_notes.append("%d of %d orders are shorter by the links off the map" % [shorter_with_links, made])
-	_ok(min_road >= 400.0 and under_500 > 0, "N: no order under 400 m by road, some under 500 (min %.0f, %d under 500)" % [min_road, under_500])
-	_ok(max_across <= 3600.0 and over_3000 > 0, "N: no across order over 3600 m, some over 3000 (max %.0f, %d)" % [max_across, over_3000])
+	_ok(min_road >= Jobs.ORDER_MIN and under_500 > 0, "N: no order under %d m by road, some within 100 m of it (min %.0f, %d)" % [Jobs.ORDER_MIN, min_road, under_500])
+	_ok(max_across <= Jobs.ACROSS_MAX and over_3000 > 0, "N: no across order over %d m, some over 80 %% of it (max %.0f, %d)" % [Jobs.ACROSS_MAX, max_across, over_3000])
 	_ok(lines_fine, "N: each order asks its own line: office, Praga or its district, the river line preferred exactly when across")
 	_ok(names.size() >= 3 and across_rule, "N: the customers differ (%d names)" % names.size())
 	# a stand of Praga's: its order to a Praga door is not across
@@ -2892,13 +2896,13 @@ func _s_n_orders() -> void:
 	q.start_kebab(2)
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "N: the first order counts from 9")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "N: the first order counts from 9")
 	var said0: int = r.bubbles.said.size()
 	_turn_down()
 	q.start_kebab(3)
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "N: the second order counts down from 9 in its first frame")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "N: the second order counts down from 9 in its first frame")
 	_f(160)
 	_ok(r.bubbles.said.size() == said0 + 1 and r.bubbles.colours.back() == ORANGE, "N: the second order's line is said, 2.6 s after its card, in the stand's orange")
 	_rig()
@@ -3702,12 +3706,12 @@ func _s_n_sloik() -> void:
 	_ok(q.orders_started() == started0 + 1 and r.missions.closed > closed0 and r.missions._held() and r.hud.pills_hidden > pills0 and r.hud.challenges_hidden > chal0 \
 			and not bool(q._places_shown), "N: a run's card counts the order and claims the places as a kebab's does")
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9" and r.hud.button_words_en[0] == "GO! · 9", "N: the run's count-down")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "N: the run's count-down")
 	_press(1)
 	q.start_sloik(0, _lone_station(0))
 	_sync()
 	_f()
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 9", "N: the next run's count-down starts from 9 again")
+	_ok(r.hud.button_words[0] == "BIORĘ · 9", "N: the next run's count-down starts from 9 again")
 	# a station that carries its own district: the card says it in both languages
 	var made := _data.duplicate()
 	var pl: Array = (_data["pois"] as Array).duplicate()
@@ -4159,7 +4163,7 @@ func _s_n_book() -> void:
 	var bads: Array = []
 	for a: Dictionary in q._addresses:
 		var air: float = (a["door"] as Vector2).distance_to(from)
-		if air < 220.0 or air > 1500.0:
+		if air < Jobs.ORDER_MIN * 0.55 or air > Jobs.ORDER_MAX:
 			continue
 		var hit := _graph.snap(a["door"], 30.0)
 		var road := INF
@@ -4169,7 +4173,7 @@ func _s_n_book() -> void:
 				var last := _graph.nearest_node(a["door"])
 				if last >= 0 and dist[last] < INF:
 					road = (float(_graph.e_len[int(st["edge"])]) - float(st["s"])) + dist[last] + Vector2(_graph.node_pos[last]).distance_to(a["door"]) * 1.3
-		if road >= 400.0 and road <= 1500.0:
+		if road >= Jobs.ORDER_MIN and road <= Jobs.ORDER_MAX:
 			goods.append(a)
 		else:
 			bads.append(a)
@@ -4359,7 +4363,7 @@ func _s_k_auto() -> void:
 	_find_auto_plain()
 	_ok(not q.drive_player(), "K: false on the order")
 	await _af(1)
-	_ok(r.hud.button_words[0] == "JEDZIEMY! · 4", "K: the autopilot's order counts to 4")
+	_ok(r.hud.button_words[0] == "BIORĘ · 4", "K: the autopilot's order counts to 4")
 	await _af(233 - 1)
 	_ok(_stage() == 1, "K: still the order at 3.9 s")
 	await _af(10)
@@ -4559,3 +4563,71 @@ func _s_o_ends() -> void:
 	_o_park(300.0, 2.0)
 	_ok(_stage() == 3 and r.hud.card == "KURS PRZERWANY", "O: the słoiki run no closer for 120 s ends with its card (%s)" % r.hud.card)
 	_notes.append("first order quiet by ✕, NOT NOW and 45 s; cold kebab ends at %.0f s, słoiki at %.0f s" % [end_at, Jobs.SLOIK_STUCK])
+
+
+## P. The stands file (data/kebab_stands.json, F 2026-12-10, docs/design/discover-jobs.md): a closed
+## stand keeps its kiosk but has no ring and no square, is not offered, a slow pull-in in its ring
+## starts nothing, and NASTĘPNE never points at it; an open one still works; the new stands are there.
+func _s_p_stands_file() -> void:
+	_rig(true, {}, {"stands": Jobs.STANDS_PATH})
+	var q: Node = r.q
+	var closed: Array = []
+	var opened: Array = []
+	for i in q._stands.size():
+		(opened if q.stand_open(i) else closed).append(i)
+	var rules: Dictionary = Jobs.stand_rules(_data.get("origin", [52.234, 21.024]))
+	_ok(closed.size() >= 1 and closed.size() <= (rules["closed"] as PackedVector2Array).size(), "P: %d stands closed by %d lines" % [closed.size(), (rules["closed"] as PackedVector2Array).size()])
+	_ok(q.open_count() == opened.size() and opened.size() >= 20, "P: %d stands open" % opened.size())
+	var zag_open := true
+	for i in q._stands.size():
+		if str(_stand(i)["zag"]) != "":
+			zag_open = zag_open and q.stand_open(i)
+	_ok(zag_open, "P: the Zagłębie's pavilions stay open")
+	var news := 0
+	for n: Dictionary in rules["new"]:
+		for i in opened:
+			if Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Vector2(float(n["x"]), float(n["z"]))) < 45.0:
+				news += 1
+				break
+	_ok(news == (rules["new"] as Array).size(), "P: the new stands are placed and open (%d of %d)" % [news, (rules["new"] as Array).size()])
+	_at(FAR)
+	_f()
+	var hidden := true
+	for i in closed:
+		hidden = hidden and not (_stand(i)["marker"] as Node3D).visible
+	var shown := true
+	for i in opened:
+		shown = shown and (_stand(i)["marker"] as Node3D).visible
+	_ok(hidden and shown, "P: rings: the open stands' shown, the closed stands' hidden")
+	var kebab_rows := 0
+	for o: Dictionary in q.offer_places():
+		if o["group"] == "kebab":
+			kebab_rows += 1
+	_ok(kebab_rows == opened.size(), "P: offer_places has a row per open stand only (%d / %d)" % [kebab_rows, opened.size()])
+	if closed.is_empty():
+		return
+	var ring: Vector3 = _stand(closed[0])["ring"]
+	_at(Vector2(ring.x, ring.z), 2.0)
+	_f(60)
+	_ok(_stage() == 0, "P: a slow pull-in at a closed stand starts no order")
+	# Review fix (Codex, 2026-12-10): the flag's start (--kebab=N) and the guided first order skip
+	# a closed stand too; the order start itself refuses one.
+	q.call("_begin_kebab", closed[0], 0)
+	_ok(_stage() == 0, "P: an order start at a closed stand starts nothing")
+	_ok(not q.start_first(closed[0]), "P: the guided first order never starts at a closed stand")
+	_at(FAR)
+	_f()
+	var bad := 0
+	for i in closed:
+		var at: Vector3 = _stand(i)["ring"]
+		r.car.global_position = at
+		var k: int = q.point_next_stand()
+		if k < 0 or not q.stand_open(k):
+			bad += 1
+	_ok(bad == 0, "P: NASTĘPNE from each closed stand points at an open one (%d bad)" % bad)
+	var oring: Vector3 = _stand(opened[0])["ring"]
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z), 2.0)
+	_f(60)
+	_ok(_stage() == 1, "P: a slow pull-in at an open stand starts an order")

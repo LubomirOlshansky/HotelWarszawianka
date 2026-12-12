@@ -28,6 +28,9 @@ extends SceneTree
 ##    road and path point inside WKD_BOX, every 0.5 m, drives at STREET_MIN - 1 m or more unless it is over a
 ##    tunnel. The two service bridges were OSM's 8 m decks over a slot 12 m from rim to rim, so their
 ##    south ends stood over the floor: the car dropped 7 m (tools/varso_lot.py SLOT_BRIDGES).
+## 10. The banks end at the mapped retaining walls (build 20 M2): behind OSM's walls and parapets over
+##    the cutting the ground is level (it ran on down the bank: Ochota's white jagged slope). Gated in
+##    WALL_BOX, counted elsewhere.
 ##
 ## The slot's place comes from the map: the WKD samples are the baked rails inside WKD_BOX, so a
 ## re-bake that moves the tracks out of it fails step 1 (under 30 samples, or not on the floor).
@@ -44,6 +47,14 @@ const FLAT := 0.6
 const CUT_MIN_KM := 3.0
 const WIDE := 7.5        ## m from a track: its floor (1.5), the wall's foot (WALL_W 3.0), a 2 m sub-cell and 1 m slack
 const STREET_MIN := 13.8
+const WALL_NEAR := 1.5   ## m behind a mapped wall (step 10) ...
+const WALL_BACK := 2.5   ## ... level with the ground this much further back
+const WALL_LEVEL := 1.0
+## Where step 10 fails (Ochota's wall and parapet along Aleje Jerozolimskie, F's build 20 shot);
+## elsewhere it counts (a bank over a short garden wall, two walls one behind the other).
+const WALL_BOX := Rect2(-2310.0, 885.0, 150.0, 60.0)
+## At 2 m spacing, require a stretch of wall at Ochota to reach the level test.
+const MIN_OCHOTA_WALL_SAMPLES := 20
 const MOUTH_R := 12.0    ## m: the tunnel mouth's own portal and its flared walls (the tracks fan out there)
 ## [x, z, what]: the street's own height beside the slot.
 const STREET := [
@@ -232,6 +243,61 @@ func _initialize() -> void:
 	if driven < 100:
 		fails.append("only %d road samples in the slot's box" % driven)
 
+	# 10. The banks end at the mapped retaining walls (build 20 M2, Ochota): the grid's bank ran 8-11 m
+	# wide, past OSM's wall and parapet along Aleje Jerozolimskie, so the pavement was draped down it
+	# as a white jagged slope. Behind a mapped wall over the cutting the ground is level: within
+	# WALL_LEVEL of the ground WALL_BACK m further back (the street side, the higher one).
+	var walls_seen := 0
+	var ochota_walls_seen := 0
+	var walls_sloped := 0
+	var walls_failed := 0
+	for poly: PackedVector2Array in map._cut_walls():
+		for i in poly.size() - 1:
+			var a := poly[i]
+			var b := poly[i + 1]
+			if a.distance_to(b) < 0.5:
+				continue
+			var d := (b - a).normalized()
+			var nm := Vector2(-d.y, d.x)
+			var o := 1.0
+			while o < a.distance_to(b) - 0.99:
+				var q := a + d * o
+				o += 2.0
+				if not cut.has(q) or map._over_tunnel(q.x, q.y):
+					continue
+				var c: Vector3 = cut.at(q.x, q.y, map._grid_height(q.x, q.y))
+				if c.y < 1.5 or c.y > 2.5:
+					continue  # not on a bank (its shoulder past the rim is the grid's own fall)
+				var hi := nm if map.terrain_height(q.x + nm.x * 8.0, q.y + nm.y * 8.0) > map.terrain_height(q.x - nm.x * 8.0, q.y - nm.y * 8.0) else -nm
+				# A bank that tops out within WALL_NEAR + 0.5 m behind an unused wall: the wall stands on
+				# its rim (a short bank by a siding's butt end west of Plac Zawiszy), not across it.
+				var r2 := q + hi * (WALL_NEAR + 0.5)
+				var c2: Vector3 = cut.at(r2.x, r2.y, map._grid_height(r2.x, r2.y))
+				if cut.wall_band(q.x, q.y) == INF and (c2.y < 1.5 or c2.y > 2.5):
+					continue
+				# Where a wall is drawn on that side, measure from behind its top band (the ground
+				# climbs to the rim under it), not from OSM's line.
+				var near := WALL_NEAR
+				var r0 := q + hi * near
+				var band: float = cut.wall_band(r0.x, r0.y)
+				if band < INF and band < 0.0:
+					near += minf(-band, 4.0)
+				var near_h: float = map.terrain_height(q.x + hi.x * near, q.y + hi.y * near)
+				var back_h: float = map.terrain_height(q.x + hi.x * (near + WALL_BACK), q.y + hi.y * (near + WALL_BACK))
+				var gated := WALL_BOX.has_point(q)
+				walls_seen += 1
+				if gated:
+					ochota_walls_seen += 1
+				if back_h - near_h > WALL_LEVEL:
+					walls_sloped += 1
+					if gated:
+						walls_failed += 1
+					if gated and walls_failed <= 6:
+						fails.append("behind the mapped wall at (%.1f, %.1f) the ground lies %.1f m under the ground %.1f m further back: the bank runs on past the wall (rail_cut.gd `_wall_across`)" % [
+								q.x, q.y, back_h - near_h, WALL_BACK])
+	if ochota_walls_seen < MIN_OCHOTA_WALL_SAMPLES:
+		fails.append("only %d mapped wall samples at Ochota (need at least %d)" % [ochota_walls_seen, MIN_OCHOTA_WALL_SAMPLES])
+
 	# 6. Per-region bounds.
 	if cut.boxes.size() != RailCut.BOXES.size():
 		fails.append("the cut has %d region boxes, not %d (rail_cut.gd boxes)" % [cut.boxes.size(), RailCut.BOXES.size()])
@@ -239,8 +305,8 @@ func _initialize() -> void:
 		if cut.has(q) or cut.touches(Rect2(q, Vector2.ONE)):
 			fails.append("(%.0f, %.0f), between the WKD slot and the west cutting, counts as near the cut" % [q.x, q.y])
 
-	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop" % [
-			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops])
+	print("check_rail_cut counts: WKD %d samples, %d down, %d walled, %d mouths; %d slot fences left out; west %.1f km; %d lots; %d road samples, %d drop; %d mapped wall samples, %d sloped (at Ochota %d samples, %d sloped)" % [
+			samples, down, walled, mouths, dropped, west * RailCut.STEP / 1000.0, lots, driven, drops, walls_seen, walls_sloped, ochota_walls_seen, walls_failed])
 	if fails.is_empty():
 		print("check_rail_cut: OK")
 		quit(0)

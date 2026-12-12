@@ -185,6 +185,10 @@ const BUBBLE := Color("#ff6b5a")
 const WRECK_SHAPES := 4
 
 var traffic: Node3D
+## 0..1, how snowy the roads are (main.gd from weather.gd `snow`): the next scene comes up to
+## SNOW_SOONER sooner (F 2026-12-11: "in the snow cars should crash more often").
+var snow := 0.0
+const SNOW_SOONER := 0.5
 var graph: LaneGraph
 var map: Node3D
 var walkers: Node3D
@@ -245,6 +249,8 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _clock := 0.0
 var _heading := Vector2.ZERO
+## Where a scene is placed: towards the road route's next stretch when there is one, else `_heading`.
+var _aim := Vector2.ZERO
 var _last_at := Vector2.INF
 var spent_usec := 0
 
@@ -257,6 +263,10 @@ const KINDS := ["taxi", "tow", "delivery", "sober"]
 ## graph, the map, the words, the police, the radio, the sound, the HUD, the wallet, the clock,
 ## the view's focus, the player's vehicle and the test flags (--crash=..., --crash-log). main.gd
 ## adds the walkers and the callables to other systems.
+## The wait before the next scene (s): GAP, up to SNOW_SOONER shorter on a snowy road.
+func next_gap() -> float:
+	return _rng.randf_range(GAP.x, GAP.y) * (1.0 - SNOW_SOONER * clampf(snow, 0.0, 1.0))
+
 func install(ctx) -> void:
 	traffic = ctx.traffic
 	graph = ctx.graph
@@ -316,6 +326,47 @@ func _exit_tree() -> void:
 		_log("end (%d placed, %d cleared%s)" % [placed, cleared, ", 1 out" if not scene.is_empty() else ""])
 
 
+## Build 20 plan v3 (B20 "city events on the way"): scenes were placed on the car's heading, which
+## on a long leg is not where the route goes, so the player rarely met one. The aim is the direction
+## to the road route's guide point (target_route.gd, group "route_guide"; INF = no route, the air),
+## else the heading.
+static func route_heading(at: Vector2, guide: Vector3, fallback: Vector2) -> Vector2:
+	if guide == Vector3.INF or is_nan(guide.x) or is_nan(guide.z):
+		return fallback
+	var d := Vector2(guide.x, guide.z) - at
+	return d.normalized() if d.length() > 20.0 else fallback
+
+
+func _guide() -> Vector3:
+	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	return t.call("guide_point") if t != null and t.has_method("guide_point") else Vector3.INF
+
+
+## Fun drives (F 2026-12-10, lane B): on a long leg (a road route of LONG_LEG m or more still to go)
+## the first scene of that leg is the hazards van ("delivery"), placed on the route ahead by `_aim`,
+## so a long drive meets one. One per leg (a leg is one goal), never while hushed (a race, a chase,
+## the opening) because step() asks `hushed` first.
+const LONG_LEG := 800.0
+var _van_goal := Vector2.INF
+var _van_leg := Vector2.INF
+
+
+## A van is due: a goal, LONG_LEG m or more still to go, and no van yet for that goal (`used_goal`).
+static func long_leg(left: float, goal: Vector2, used_goal: Vector2) -> bool:
+	if goal == Vector2.INF or left < LONG_LEG:
+		return false
+	return used_goal == Vector2.INF or goal.distance_to(used_goal) > 1.0
+
+
+func _van_due() -> bool:
+	var t := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	if t == null or not t.has_method("leg"):
+		return false
+	var leg: Dictionary = t.call("leg")
+	_van_leg = leg["goal"]
+	return long_leg(float(leg["left"]), _van_leg, _van_goal)
+
+
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
@@ -324,20 +375,25 @@ func step(dt: float) -> void:
 	if _last_at != Vector2.INF and at.distance_to(_last_at) > 0.5:
 		_heading = (at - _last_at).normalized()
 	_last_at = at
+	_aim = route_heading(at, _guide(), _heading)
 	if scene.is_empty():
 		wait -= dt
 		if wait <= 0.0:
 			if hushed.is_valid() and bool(hushed.call()):
 				wait = 5.0  # a race, a chase or the guide: later
-			elif not place(at, _heading, false):
-				wait = 3.0  # nowhere fitting now: soon again
+			else:
+				var van := _van_due()
+				if not place(at, _aim, false, Vector2.INF, "delivery" if van else ""):
+					wait = 3.0  # nowhere fitting now: soon again
+				elif van:
+					_van_goal = _van_leg  # this leg has had its van
 		return
 	scene["age"] = float(scene["age"]) + dt
 	var dist := at.distance_to(scene["mid"])
 	var over: bool = float(scene["age"]) >= float(scene["life"]) or dist > FAR
 	if over and not seen():
 		clear()
-		wait = _rng.randf_range(GAP.x, GAP.y)
+		wait = next_gap()
 		_log("next scene in %.0f s" % wait)
 		return
 	_report(over)
@@ -896,6 +952,17 @@ func _drop(d) -> void:
 		traffic.drop_parked(d)
 
 
+## The van driver's lines (dialogue.json `hazard_driver`, tags stopped, van, night): the first is the
+## excuse for stopping, then the van's own; at night every other one is the night line.
+const HAZARD_LINES := "hazard_driver"
+
+
+static func hazard_tag(turn: int, night: bool) -> String:
+	if night and turn % 2 == 1:
+		return "night"
+	return "stopped" if turn == 0 else "van" if turn % 2 == 1 else "stopped"
+
+
 ## The next person in TURNS says a line of theirs (dialogue.json `crash_scene`).
 func _talk() -> void:
 	scene["talk"] = _rng.randf_range(TALK_GAP.x, TALK_GAP.y)
@@ -915,6 +982,9 @@ func _talk() -> void:
 	var tag: String = people_of(kind)[i][0]
 	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES}.get(kind,
 			TOW_LINES if tag == "operator" else LINES)
+	if kind == "delivery" and i == 0:
+		group = HAZARD_LINES  # the courier on his hazards (lane D's `hazard_driver`)
+		tag = hazard_tag(turn, is_night(float(hour.call()) if hour.is_valid() else 12.0))
 	var l: Array = dialogue.say_ambient(_anchor(i), "", group, tag, 3.4, _bubble(kind), 1.9, true)
 	if not l.is_empty():
 		_log("%s: %s" % [tag, l[0]])

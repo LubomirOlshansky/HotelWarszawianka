@@ -63,6 +63,7 @@ const StopAssist := preload("res://scripts/stop_assist.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const OfferSlot := preload("res://scripts/offer_slot.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 
@@ -72,7 +73,13 @@ const AUTO_CARD := 2.5
 ## A call that waits (`call_waits`) says so again at least this often (s): a mark older than this is gone
 ## (its caller stopped asking: out of its hours, in the air, held by a rule of its own).
 const WAIT_FRESH := 1.0
-const OFFER_BUTTONS := ["JADĘ|ON MY WAY", "NIE DZIŚ|NOT TODAY"]
+## The one answer to every offer (the one offer model, F 2026-12-10): the same two words on every
+## offer card, the same keys (M / K, the pad's A / X). An activity does not give its own.
+const OFFER_BUTTONS := ["BIORĘ|TAKE", "NIE TERAZ|NOT NOW"]
+## The story's handoff on a chapter's result card (build 20 plan T2, F's B20-37: after padel the next
+## step was only Bartek's call some seconds later): the next chapter, its friend, how and when, and
+## one GRAJ that starts it (story_quests.gd `play`) or PÓŹNIEJ (its friend phones later). The words
+## are the quest book's in dialogue.json: handoff_line, handoff_play, handoff_later, how_<vehicle>.
 
 ## Handed in by main.gd, as to every activity before the kit.
 var hud: CanvasLayer
@@ -101,7 +108,8 @@ var request_up: Callable = func() -> bool: return false
 ## Another activity's run holds the rescue calls now (its `rescue_calls` is HOLD or RESTART): the director
 ## sets this too; the rescue line's countdown stands still while it is true (missions.gd).
 var calls_held: Callable = func() -> bool: return false
-## Another activity's call waits on the context button now (`pill_call`: the rescue line's WEZWANIE):
+## Another activity's call rings now (`pill_call`: the rescue line's, in the call card since the one
+## offer slot):
 ## the director sets this too; the trend job's calls wait.
 var call_waiting: Callable = func() -> bool: return false
 ## The rescue line (another activity with `pill_call`) has its card or run up: the director sets this
@@ -112,6 +120,11 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## Another activity's call of a kind that goes first (offer_slot.gd: story, friend, rescue, request,
+## rival) is due and waits (`call_waits`): an offer that comes by itself from the road (a rival's
+## challenge, the trend job's roadside fares) gives way to it (the director sets this: `outranked`).
+## Called with the offer's kind (an OfferSlot.Kind; -1: the activity's own `offer_kind`).
+var outranked: Callable = func(_kind: int) -> bool: return false
 ## The director's ears: this activity's run starts (`start`) and ends (`_end` from the run). It tells
 ## every other activity (`other_started`, `other_ended`), and the message director that a run ended
 ## (the quiet time). `on_ring`: its phone rang (`ring`), whoever asked: the director keeps who rang last.
@@ -153,6 +166,16 @@ var default_result := Result.SILVER
 ## friend's own clock is back (F: no repeated calls).
 var story_mark: Callable
 var story_cut: Callable
+## (id, now: bool): the handoff card's answer: GRAJ starts that chapter at once (now), PÓŹNIEJ has its
+## friend phone later (story_quests.gd `add` sets its `play`). Unset: no handoff.
+var handoff_to: Callable
+## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
+var handoff_sync := false
+## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
+var quiet_ring := false
+## (activity): an answered call had nothing to offer (no spot to meet found from here), so the run
+## never began; story_quests.gd `add` sets it so a chapter's owed call stays owed (Astra hunt A19).
+var offer_empty: Callable
 const RESUME_AT := Vector2(25, 40)
 ## F 2026-12-03 (decision card: "Story chapters auto-resume"): a chapter cut short by a closed app
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
@@ -201,6 +224,12 @@ var arrive := StopAssist.RING
 ## player is on the water): its arrow shows in the air too, and neither the stop assist nor the
 ## autopilot's car is sent to its target (main.gd).
 var flown := false
+
+
+## Its target shows in the air now (the director's `targeted`): `flown`, or a run that may be flown
+## to by choice (trend_job.gd: the DESKA call, "drive or fly").
+func flies_to_target() -> bool:
+	return flown
 ## One of the side jobs (a kebab, a ride, the round-up): while the first minutes' guide runs its
 ## target is the main line's (the first job is the guide's goal: main.gd `_show_target`), and the
 ## other jobs are not told the player is away on a tour (main.gd's "touring").
@@ -225,10 +254,9 @@ var cards_hold := true
 ## RESTART; TD-3, F 2026-11-15).
 enum RescueCalls { GO_ON, HOLD, RESTART }
 var rescue_calls := RescueCalls.GO_ON
-## The call rings on the HUD's context button and waits there until it is pressed, not as the
-## phone's call card (`_show_ring`; with `card_life` INF it has no time limit): the rescue line's
-## WEZWANIE. While it rings nothing else of the kit phones (main.gd `_free_block`) and the trend
-## job's calls wait (`call_waiting`).
+## The rescue line (its own call card and ticking, missions.gd). Since the one offer slot (F 2026-12-10)
+## its call rings in the call card for `card_life` like every call; while it rings nothing else of the
+## kit phones (the director's `_rings_in_slot`) and the trend job's calls wait (`call_waiting`).
 var pill_call := false
 
 var phase := Phase.IDLE
@@ -562,12 +590,20 @@ func holds_opening() -> bool:
 
 
 ## An offer of this one's waits on the road outside its run: no other activity starts or phones
-## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Pani Halina rolls up for the
+## meanwhile (the director's `may_start`). Only rivals.gd says yes, while Janusz z Paszatem rolls up for the
 ## first race or stands behind the car for the choice card (nightly first10-run, 2026-11-30: the
 ## "Na czasie" call rang as the guide let the offers go, and she gave up 3 s into her roll-up, so the
 ## race came 8 minutes late). Not `busy`: everyone else reads that as a race on.
 func holds_road() -> bool:
 	return false
+
+
+## The kind of this one's offer in the one offer slot (offer_slot.gd `Kind`: a story chapter's call, a
+## friend's, the rescue line's, a side job's request, a rival's): when several calls are due at once the
+## director lets the lower kind ring first (`my_turn`). An activity whose kind the kit can't tell (a rival)
+## gives its own.
+func offer_kind() -> OfferSlot.Kind:
+	return OfferSlot.kind_of(self)
 
 
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
@@ -599,9 +635,72 @@ func ring() -> bool:
 	_waited = -INF
 	if on_ring.is_valid():
 		on_ring.call()
+	if quiet_ring:
+		_log("call put through (no ring: the player chose it)")
+		return true
 	_show_ring()
 	_log("call ringing")
 	return true
+
+
+## A ringing call answered and its offer taken at once, with no card (the player already said yes:
+## the handoff's GRAJ, story_quests.gd `play`; Astra hunt A13: GRAJ 2/6 rang the phone and asked
+## twice more). False when it was not ringing or has nothing to offer (then it goes back to idle).
+func answer_now() -> bool:
+	if phase != Phase.RING:
+		return false
+	_hide_own_card()
+	_call_said("taken")
+	var c := _offer_card()
+	if c.is_empty():
+		_end(call_cool)
+		_offer_was_empty()
+		return false
+	phase = Phase.OFFER
+	start()
+	return true
+
+
+## An answered call found nothing to offer: tell `offer_empty` (after `_end`, so the activity is idle).
+func _offer_was_empty() -> void:
+	_log("the call had nothing to offer from here")
+	if offer_empty.is_valid():
+		offer_empty.call(self)
+
+
+## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
+## story chapter, the story's end, nobody wired `handoff_to`). Asked after `bank_result`.
+func handoff_id() -> String:
+	if run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
+		return ""
+	var nid := QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs)
+	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
+
+
+## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
+static func handoff_line(nid: String) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	var h := QuestBook.StoryArc.hour(nid)
+	var at := "%d:%02d" % [int(h), roundi(fmod(h, 1.0) * 60.0)] if h >= 0.0 else ""
+	return QuestBook.fmt("handoff_line", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(), c.get("friend", ["", ""]),
+			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
+
+
+## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+static func handoff_buttons(nid: String) -> PackedStringArray:
+	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
+	var later := QuestBook.words("handoff_later")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+
+
+## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
+func hand_off(nid: String, now: bool) -> void:
+	finish("done")
+	_log("handoff: %s %s" % [nid, "now" if now else "later"])
+	if handoff_sync:
+		handoff_to.call(nid, now)
+	else:
+		handoff_to.call_deferred(nid, now)  # after the HUD is done with this card's press
 
 
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
@@ -642,6 +741,7 @@ func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
 		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
+		_offer_was_empty()
 		return
 	phase = Phase.OFFER
 	_t = 0.0
@@ -651,6 +751,20 @@ func _offer() -> void:
 			str(title[1]), str(body[1]), false, str(c.get("face", "")))
 	hud.cue("offer")
 	_own_card()
+
+
+## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
+## ring is set aside into the phone's inbox, as a call nobody answered (`rang_out`), not lost and not
+## left ringing under the other's card (Codex review 2026-12-10). The director calls it (`_rang`).
+func set_aside() -> void:
+	if phase != Phase.RING:
+		return
+	_hide_own_card()
+	_call_said("rang_out")
+	_declined()
+	_refused(true)
+	_end(call_cool * 0.5)
+	_log("call set aside (another taken)")
 
 
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
@@ -823,6 +937,20 @@ func drop(by_player: bool) -> void:
 ## an app closed on the card resumed the chapter on the next launch and paid it a second time, and a
 ## won boat race or drag came back silver (Astra bug hunt 2026-12-07, S1-1, S2-1). `finish` writes
 ## the same marks again, which changes nothing.
+## The run's payout and its chapter result in ONE save (Astra hunt A03): `wallet.pay` (when `pay_it`),
+## then `bank_result` (when `bank`), the wallet's saves held between them.
+func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := true) -> void:
+	var hold := wallet != null and wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
+	if wallet != null and pay_it:
+		wallet.pay(zl, respect, kind)
+	if bank:
+		bank_result()
+	if hold:
+		wallet.release_save()
+
+
 func bank_result() -> void:
 	if run_story == "" or result == Result.NONE:
 		return
@@ -906,6 +1034,18 @@ func _offer_card() -> Dictionary:
 ## one; an activity with several says which by its own state (rave.gd, trend_job.gd).
 func _invite() -> Array:
 	return invites.values()[0] if invites.size() == 1 else []
+
+
+## The phone's inbox calls this activity back for the chapter `story` its call rang for (the
+## director's `take_from_inbox`; "" for a plain job). An activity with several questlines rings
+## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
+func ring_again(_story: String) -> bool:
+	return ring()
+
+
+## On joining the director, seconds since a saved missed call rang out, or -1 with none to restore.
+func missed_call_age() -> float:
+	return -1.0
 
 
 ## The questline's id `_invite` names, or "".
@@ -997,12 +1137,19 @@ func grounded() -> Array:
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
 func primary() -> bool:
-	return false
+	return _press_own(0)
 
 
 ## The K key (the pad's X): the second button of a card of its own, as `primary`.
 func secondary() -> bool:
-	return false
+	return _press_own(1)
+
+
+## The one answer (ADR-0037): M / K on this activity's own call or offer card press its BIORĘ / NIE TERAZ
+## (ODBIERZ / the no on a call) as a tap would, for every activity of the kit (Codex review of PR 6).
+## A card of the run stays the subclass's to key.
+func _press_own(index: int) -> bool:
+	return (phase == Phase.RING or phase == Phase.OFFER) and hud != null and hud.card_is(self) and hud.press_card(index)
 
 
 ## The activity drives the autopilot's car itself this frame (main.gd `_autopilot`, a test run):

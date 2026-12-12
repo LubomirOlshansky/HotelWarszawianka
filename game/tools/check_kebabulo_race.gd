@@ -9,7 +9,7 @@ extends SceneTree
 ##      comes west on the north one; the finish circle (`race_finish`) reaches the north
 ##      carriageway, so the race's `ends` hold a westbound road and a car level with the shop
 ##      there is home (RaceSession.home_at), the player's car as much as his;
-##   2. his profile is a racer's, not Halina's gentle day: KEBABULO_RACER knows every shortcut, his
+##   2. his profile is a racer's, not Janusz's gentle day: KEBABULO_RACER knows every shortcut, his
 ##      share of the class top is at least RACER_SHARE, and his nerve in a queue (`knot`,
 ##      `cross_wait`) is far under the town's RACE_KNOT_LAST and RACE_CROSS_WAIT;
 ##   3. the race on clear roads: home in under CLEAR_MOST s, never through Żelazna (the U-turn
@@ -18,6 +18,13 @@ extends SceneTree
 ##      BUSY_MOST s, never standing more than STAND_MOST s at a time (before: 18.7 s in a queue at
 ##      the red before Rondo Czterdziestolatka in Low, 24 s at Rondo Dmowskiego in Busy, and 100 s
 ##      / 285 s over the race). The view follows him, so his town is real cars, not the owed delay.
+##   5. a different road home (fun-drives lane A, F 2026-12-10): `way_home` sends the race through
+##      Plac Trzech Krzyży, whose road is at most HOME_LONGER times the direct one and repeats fewer
+##      metres of the drive there; Kebabulo really drives through the checkpoint and home, the
+##      metres he drives within REPEAT_R m of the drive there fall against the direct race, his
+##      clear-road time is at most VIA_TIME_MOST times the direct race's (the limits of 3 and 4 are
+##      the direct race's times VIA_TIME_MOST), and the race's metres left (`left_by_road`: through
+##      the checkpoint, then to the finish) run on across the checkpoint and end at the finish.
 ## About 40 s. Prints "check_kebabulo_race: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kebabulo_race.gd [-- --trace]
 
@@ -25,6 +32,7 @@ const RaceBench := preload("res://tools/race_bench.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -42,6 +50,11 @@ const RACER_SHARE := 0.85
 const TIME_LIMIT := 300.0
 ## The U-turn's street.
 const UTURN := "Żelazna"
+## The road home through the checkpoint against the direct race, on clear roads (time).
+const VIA_TIME_MOST := 1.6
+## The race's metres left (`left_by_road`: the places and "the last stretch") may change this much
+## as the checkpoint is passed (the first leg's road plus the course after it, against the last leg's).
+const LEFT_JUMP := 40.0
 
 var _problems: Array[String] = []
 var _trace := false
@@ -99,8 +112,55 @@ func _initialize() -> void:
 		_fail("Kebabulo waits in a queue like a town driver (knot %s s, cross_wait %s s)" % [k.get("knot"), k.get("cross_wait")])
 
 	# The grid: the Palm's kerb as tajny_klient.gd `_find_palm_kerb` picks it (two lanes first,
-	# then the way to Kemal's by road plus the reach).
-	var dist := g.distances_to(node)
+	# then the way to the race's first leg by road plus the reach).
+	var way := TajnyKlient.way_home(g, b.planner, fe, fs, at)
+	var via: int = way["node"] if bool(way["via"]) else -1
+	if via < 0:
+		_fail("the race home is not through the checkpoint HOME_VIA (direct %.0f m, %.0f repeated; through %.0f m, %.0f repeated)" % [way["direct"], way["direct_rep"], way["through"], way["through_rep"]])
+	elif float(way["through"]) > float(way["direct"]) * TajnyKlient.HOME_LONGER or float(way["through_rep"]) >= float(way["direct_rep"]):
+		_fail("the way through the checkpoint is no better: %s" % way)
+	var dist := g.distances_to(via if via >= 0 else node)
+	var direct_grid := _grid_to(g, g.distances_to(node))
+	var grid := _grid_to(g, dist)
+	if grid.is_empty():
+		_fail("no kerb by the Palm")
+		_end(b, "")
+		return
+
+	# The drive there (Kemal's kerb to the Palm), for the repeated metres.
+	var there := TajnyKlient.road_points(g, g.distances_to(g.nearest_node(TajnyKlient.PALM), INF, false), g.e_b[fe])
+	var legs := PackedInt32Array([via, node]) if via >= 0 else PackedInt32Array([node])
+	# 5. The direct race for comparison, then the races home.
+	var plain := _race(b, direct_grid, PackedInt32Array([node]), at, -1, there)
+	var notes := PackedStringArray(["direct %.1f s, %.0f m repeated" % [plain["time"], plain["rep"]]])
+	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["busy", 3, BUSY_MOST]]:
+		var r := _race(b, grid, legs, at, int(run[1]), there)
+		if run[0] == "clear":
+			notes.append("via %.0f m repeated" % r["rep"])
+			if via >= 0 and not r["via"]:
+				_fail("Kebabulo got home without driving through the checkpoint")
+			if float(r["rep"]) >= float(plain["rep"]):
+				_fail("the road home repeats %.0f m of the drive there, the direct race %.0f m" % [r["rep"], plain["rep"]])
+			if float(r["time"]) > float(plain["time"]) * VIA_TIME_MOST:
+				_fail("the road home takes %.1f s, over %.1f x the direct race's %.1f s" % [r["time"], VIA_TIME_MOST, plain["time"]])
+			if float(r["jump"]) > LEFT_JUMP:
+				_fail("the metres left jump %.0f m at the checkpoint" % r["jump"])
+			if float(r["left_end"]) > RaceSession.FINISH_RADIUS + 20.0:
+				_fail("the metres left are still %.0f m at the finish" % r["left_end"])
+		notes.append("%s %.1f s, longest stand %.1f s" % [run[0], r["time"], r["stand"]])
+		if not r["home"]:
+			_fail("%s: not home in %.0f s" % [run[0], TIME_LIMIT])
+		elif float(r["time"]) > float(run[2]) * (VIA_TIME_MOST if legs.size() > 1 else 1.0):
+			_fail("%s: home in %.1f s, over %.0f s" % [run[0], r["time"], float(run[2]) * (VIA_TIME_MOST if legs.size() > 1 else 1.0)])
+		if float(r["stand"]) > STAND_MOST:
+			_fail("%s: stood %.1f s in one place at (%.0f, %.0f), over %.0f s" % [run[0], r["stand"], r["stand_at"].x, r["stand_at"].y, STAND_MOST])
+		if UTURN in r["streets"]:
+			_fail("%s: drove past the shop to turn round in %s (%s)" % [run[0], UTURN, " > ".join(r["streets"])])
+	_end(b, "; ".join(notes))
+
+
+## The Palm's kerb as tajny_klient.gd `_find_palm_kerb` picks it toward the race's first leg (`dist`).
+func _grid_to(g: LaneGraph, dist: PackedFloat32Array) -> Array:
 	var grid := []
 	var best := INF
 	for reach: float in TajnyKlient.PALM_REACH:
@@ -112,30 +172,12 @@ func _initialize() -> void:
 			if key < best:
 				best = key
 				grid = [h[0], maxi(g.e_lanes[h[0]] - 1, 0), h[2]]
-	if grid.is_empty():
-		_fail("no kerb by the Palm")
-		_end(b, "")
-		return
-
-	# 3 and 4. The races.
-	var notes := PackedStringArray()
-	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["busy", 3, BUSY_MOST]]:
-		var r := _race(b, grid, node, at, int(run[1]))
-		notes.append("%s %.1f s, longest stand %.1f s" % [run[0], r["time"], r["stand"]])
-		if not r["home"]:
-			_fail("%s: not home in %.0f s" % [run[0], TIME_LIMIT])
-		elif float(r["time"]) > float(run[2]):
-			_fail("%s: home in %.1f s, over %.0f s" % [run[0], r["time"], run[2]])
-		if float(r["stand"]) > STAND_MOST:
-			_fail("%s: stood %.1f s in one place at (%.0f, %.0f), over %.0f s" % [run[0], r["stand"], r["stand_at"].x, r["stand_at"].y, STAND_MOST])
-		if UTURN in r["streets"]:
-			_fail("%s: drove past the shop to turn round in %s (%s)" % [run[0], UTURN, " > ".join(r["streets"])])
-	_end(b, "; ".join(notes))
+	return grid
 
 
 ## One race back, as tajny_klient.gd `_start_race` and `_race_tick` run it (no player: the view
 ## follows Kebabulo): {home, time, stand (the longest stand, s), stand_at, streets}.
-func _race(b: RaceBench, grid: Array, node: int, at: Vector2, level: int) -> Dictionary:
+func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level: int, there: PackedVector2Array) -> Dictionary:
 	var g := b.graph
 	g.clock = 0.0
 	var cam := Camera3D.new()
@@ -156,11 +198,17 @@ func _race(b: RaceBench, grid: Array, node: int, at: Vector2, level: int) -> Dic
 	d.persistent = true
 	var race := RaceSession.new()
 	race.setup(g, traffic, b.planner, b.cuts)
-	race.course(PackedInt32Array([node]), at, RaceSession.FINISH_RADIUS)
+	race.course(legs, at, RaceSession.FINISH_RADIUS)
 	var r := TajnyKlient.add_kebabulo(race, d, 0, 7)
 	race.prepare()
 	var goal := Vector3(at.x, 0.0, at.y)
-	var out := {"home": false, "time": TIME_LIMIT, "stand": 0.0, "stand_at": Vector2.ZERO, "streets": PackedStringArray()}
+	var out := {"home": false, "time": TIME_LIMIT, "stand": 0.0, "stand_at": Vector2.ZERO, "streets": PackedStringArray(),
+			"rep": 0.0, "via": legs.size() == 1, "jump": 0.0, "left_end": INF}
+	var via_at := Vector3.INF
+	if legs.size() > 1:
+		var vp: Vector2 = g.node_pos[legs[0]]
+		via_at = Vector3(vp.x, 0.0, vp.y)
+	var last := Vector2(d.pos.x, d.pos.z)
 	var t := -TajnyKlient.COUNT_S
 	d.stun = TajnyKlient.COUNT_S + 0.5
 	var started := false
@@ -183,6 +231,17 @@ func _race(b: RaceBench, grid: Array, node: int, at: Vector2, level: int) -> Dic
 		t += DT
 		if not started:
 			continue
+		var here := Vector2(d.pos.x, d.pos.z)
+		var step := here.distance_to(last)
+		last = here
+		for q in there:
+			if q.distance_squared_to(here) < TajnyKlient.REPEAT_R * TajnyKlient.REPEAT_R:
+				out["rep"] += step
+				break
+		if not out["via"] and here.distance_to(Vector2(via_at.x, via_at.z)) < TajnyKlient.VIA_R:
+			# The player's car here would pass the checkpoint (tajny_klient.gd `_race_tick`).
+			out["via"] = true
+			out["jump"] = absf(TajnyKlient.left_by_road(g, race, r, here, goal, via_at, true) - TajnyKlient.left_by_road(g, race, r, here, goal, via_at, false))
 		still = still + DT if d.v < 1.0 else 0.0
 		if still > float(out["stand"]):
 			out["stand"] = still
@@ -194,9 +253,10 @@ func _race(b: RaceBench, grid: Array, node: int, at: Vector2, level: int) -> Dic
 		if _trace and t >= next_trace:
 			next_trace += 1.0
 			print("  trace L%d t %.0f s: %.1f m/s at (%.0f, %.0f) %s, still %.1f s" % [level, t, d.v, d.pos.x, d.pos.z, n, still])
-		if r.home or race.arrived(r) or RaceSession.home_at(g, d.pos, goal, race.ends):
+		if r.home or (r.leg == legs.size() - 1 and (race.arrived(r) or RaceSession.home_at(g, d.pos, goal, race.ends))):
 			out["home"] = true
 			out["time"] = t
+			out["left_end"] = TajnyKlient.left_by_road(g, race, r, Vector2(d.pos.x, d.pos.z), goal, via_at, true)
 			break
 	traffic.free()
 	cam.free()

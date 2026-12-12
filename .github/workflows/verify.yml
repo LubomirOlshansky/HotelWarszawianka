@@ -68,7 +68,7 @@ jobs:
 
       # The checks that read the docs: every tier runs them here, so a docs-only change needs
       # no Godot and is done in under a minute.
-      - name: Architecture map, landmark specs, decision records, change notes
+      - name: Architecture map, landmark specs, decision records, change notes, privacy page
         run: |
           python3 -I tools/check_architecture.py
           python3 -I tools/check_architecture.py --selftest
@@ -85,6 +85,7 @@ jobs:
             python3 -I tools/check_decisions.py
           fi
           python3 -I tools/changelog.py --check
+          python3 -I tools/site_build.py --check
           python3 -I tools/pr_lists.py --check
           python3 -I tools/pr_lists.py --selftest
 
@@ -201,7 +202,7 @@ jobs:
 
       - name: The derived map files' cache key
         id: key
-        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json', 'game/data/house_types.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**') }}" >> "$GITHUB_OUTPUT"
 
       # The split and the prebuilt sectors from the last run whose inputs were the same; a stale
       # or missing set (restore-keys: the newest other one) is rebuilt below (check_map_data.py

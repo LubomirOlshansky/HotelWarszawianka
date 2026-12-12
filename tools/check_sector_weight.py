@@ -112,6 +112,21 @@ the local bake reads lighter.
 recorded in bytes only, 2729293 -> 3088602 (+13 %, a fresh cloud bake of the branch on main),
 nodes and pieces unchanged (no new draw calls). Each house is inside its check_fronts.gd budget.
 
+2026-12-11, Pawilon Tańca reel surroundings (PR #1503): s_0_-2 recorded in bytes only,
+3293185 -> 3710936 (+13 %, CI's prebuilt bake of the PR merged with main), nodes and pieces
+unchanged (no new draw calls). Bella Wiślana's pavilion and deck, the viewing-point steps and
+the five wk_back blocks join the sector's existing landmark meshes, each inside its
+check_mesh_quality budget.
+
+2026-12-11, Pawilon Tańca reel scene (#1526): s_0_-3 recorded in bytes only, 1173224 ->
+1576475 (+34 %, a fresh cloud bake of the branch on main; main's own cloud bake was 1231209),
+nodes 59 -> 57 and pieces 40 -> 39 (no new draw calls). Measured against main's bake, mesh by mesh:
+the ground mesh carries it (36.6k -> 104k vertices, +370 KB), all along the Bella Wiślana quay
+(x 60..240, z -1200..-1040): the six lower-quay SUNKEN rings (bella_quay_low_0..5, sub 5) draw
+their whole boxes in 2 m sub-cells, and a 2 m walk on a diagonal fills a ~30 x 30 m box. The
+Patton quay steps add ~7k (the steps' own ground). The building meshes got lighter (the two
+barges gone). Kept on purpose: the lower quay walk is F's ask; shorter pieces would cut it.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

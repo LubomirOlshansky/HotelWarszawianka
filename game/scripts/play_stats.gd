@@ -32,6 +32,7 @@ const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Thermal := preload("res://scripts/thermal.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -49,6 +50,8 @@ const FPS_WINDOW := 10
 const JUMP := 80.0
 ## Turning the setting off: seconds the queued events (stats_off last) get to leave before opt_out.
 const OFF_GRACE := 5.0
+## A frame this long is a hitch (ms): three refreshes missed at 60 fps, a stall a player feels.
+const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
 
@@ -69,7 +72,8 @@ const EVENTS := {
 	## "g2_c2", "_held" when a manual level or a test holds it) and the frame's triangles (`tris`).
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
-			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT},
+			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
+			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
@@ -78,14 +82,25 @@ const EVENTS := {
 			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
-	## struggling session, later the live rescue) or by the player (`choice` the level picked).
-	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
+	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
+	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
+	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
+	## and 10 of play (once each per launch), so "still playing 2 min after the title" needs no
+	## session_end, which a killed app sends only at its next launch.
+	"still_playing": {"minute": TYPE_INT, "t_play_s": TYPE_INT},
 	## The funnel's bookends (stats thread 2026-11-21): the first job's start and its end (stage
 	## start / end, once per install; `how` as activity_end), so a drop between the beats and the first job shows.
 	"first_job": {"stage": TYPE_STRING, "activity": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"activity_start": {"activity": TYPE_STRING, "job": TYPE_BOOL, "t_play_s": TYPE_INT},
 	"activity_end": {"activity": TYPE_STRING, "job": TYPE_BOOL, "how": TYPE_STRING, "duration_s": TYPE_INT, "t_play_s": TYPE_INT},
+	## Fun-drives sprint lane E (2026-12-10): one drive between two activities. `from` the activity
+	## that ended it before (its tag, "start" for the session's first leg), `to` the one that began,
+	## `how` started (a run began) or left (the app went away on the way; only legs of 10 s or more),
+	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
+	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
+			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
@@ -98,7 +113,14 @@ const EVENTS := {
 			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"action": TYPE_STRING, "id": TYPE_STRING},
-	"heli_landed": {"t_play_s": TYPE_INT},
+	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
+	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
+	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
+	## (`how`: relocated, the car came back without a landing, e.g. a tow, a mission's swap) with
+	## its `seconds`, so landings alone don't undercount flights.
+	"heli_takeoff": {"district": TYPE_STRING, "activity": TYPE_STRING, "t_play_s": TYPE_INT},
+	"heli_landed": {"t_play_s": TYPE_INT, "district": TYPE_STRING, "spot": TYPE_STRING, "seconds": TYPE_INT},
+	"heli_end": {"how": TYPE_STRING, "district": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"radio": {"station": TYPE_STRING},
 	"setting": {"key": TYPE_STRING, "value": TYPE_STRING},
 	"save_problem": {"kind": TYPE_STRING},
@@ -180,7 +202,27 @@ var _play0 := 0.0
 var _zl0 := 0
 var _runs := 0
 var _fps: Array[float] = []
+## Build 20 T5 (hunt B-07): per second of the fps window, its longest frame (ms) and its hitches
+## (frames over HITCH_MS), from the real frame times, so a sample names the stalls its 1 s averages hide.
+var _worst: Array[int] = []
+var _hitch: Array[int] = []
+var _sec_worst := 0.0
+var _sec_hitch := 0
+## The state the fps window was taken in (level, flying): a change starts a new window, so one
+## sample never mixes two levels or car and heli (hunt B-07).
+var _fps_state := ""
+## Why the next level change happens (quality_keep.gd, main.gd set it just before; "" = the player).
+var change_why := ""
+## The heli's flight: when it went up (play seconds, -1 on the ground) and whether it landed.
+var _fly_t0 := -1.0
+var _landed_now := false
+var _heli: Node3D = null
 var _fps_sent := 0
+## The play minutes `still_playing` reports, and how many of them this launch has sent.
+const PLAYING_AT := [2, 5, 10]
+var _playing_sent := 0
+## The guide (first10.gd), for the `opening` super property at `begin`.
+var _first10: Object = null
 var _supers: Dictionary = {}
 var _key: Dictionary = {}
 var _checkpoint_t := 0.0
@@ -195,6 +237,13 @@ var _venues: Object
 var _streamer: Object
 ## The streamer's wait word while its worker holds the main thread (`_on_worker_stuck`), else "".
 var _hang := ""
+## The leg being driven (`leg_end`): open between one activity's end (or the session's start) and the
+## next one's start; its source tag, play seconds, metres by car and seconds in the heli.
+var _leg_open := false
+var _leg_from := "start"
+var _leg_s := 0.0
+var _leg_m := 0.0
+var _leg_fly := 0.0
 
 
 ## The rule for this run (pure: check_stats tests it). `flag`: --stats= ("", "log", "send", "off").
@@ -467,6 +516,7 @@ func watch(ctx: Dictionary) -> void:
 	if police != null:
 		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
+	_first10 = first10
 	if first10 != null:
 		first10.beat.connect(func(id: String, how: String, at: float) -> void:
 			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
@@ -491,7 +541,8 @@ func watch(ctx: Dictionary) -> void:
 		garage.upgraded.connect(func(id: String) -> void: track("garage", {"action": "upgrade", "id": id}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
-		heli.landed.connect(func() -> void: track("heli_landed", {"t_play_s": _play}))
+		_heli = heli as Node3D
+		heli.landed.connect(_on_landed)
 	var radio: Object = ctx.get("radio")
 	if radio != null:
 		radio.station_changed.connect(func(_i: int, info: Dictionary) -> void:
@@ -520,9 +571,16 @@ func begin(resumed := false) -> void:
 	_fly_s = 0.0
 	_runs = 0
 	_last_pos = Vector3.INF
+	if not resumed:
+		_leg_reset("start")
 	_zl0 = int(wallet.zl) if wallet != null else 0
 	if not resumed:
 		_play = 0.0
+		_playing_sent = 0
+		# Plan row 10: every event says which opening this launch had (first10.gd `opening_path`;
+		# a resume keeps the launch's, even once the first win is over).
+		if _first10 != null and _first10.has_method("opening_path"):
+			set_super("opening", str(_first10.call("opening_path")))
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
 	_recover()
@@ -531,7 +589,10 @@ func begin(resumed := false) -> void:
 			"title_ms": 0 if resumed else Time.get_ticks_msec(), "quality": str(quality_now.call()),
 			"crashed_before": _crashed_before})
 	_crashed_before = false
-	_quality_was = str(quality_now.call())
+	# Hunt B-21: a resume keeps the level from before the background, so a step Auto took on the way
+	# back (quality_keep.gd `resumed`) is a quality_change, not the new starting point.
+	if not resumed or _quality_was == "":
+		_quality_was = str(quality_now.call())
 	if not resumed and settings != null:
 		track("settings_now", snapshot())
 	_checkpoint_t = 0.0
@@ -547,6 +608,7 @@ func pause() -> void:
 	if mode == Mode.OFF or not _begun or _ended:
 		return
 	_ended = true
+	_leg_close("left", "", 10.0)
 	_drop_checkpoint()  # ended in order: the session_end below is queued on the disk
 	var minutes := _stretch() / 60.0
 	track("session_end", {"minutes_played": minutes, "km_driven": _km / 1000.0,
@@ -732,6 +794,7 @@ func _first_time(mark: String) -> bool:
 
 
 func _on_run_started(a: Object) -> void:
+	_leg_close("started", str(a.get("tag")), 3.0)
 	if bool(a.get("is_job")) and _first_time("job_start"):
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
 	track("activity_start", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "t_play_s": _play})
@@ -743,6 +806,7 @@ func _on_run_started(a: Object) -> void:
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
+	_leg_reset(str(a.get("tag")))
 	if bool(a.get("is_job")) and how == "done" and _first_time("job_done"):
 		track("first_job", {"stage": "end", "activity": str(a.get("tag")), "how": how, "t_play_s": _play})
 	if how in ["done", "won", "lost"]:  # a race's end says who won (rivals.gd)
@@ -756,6 +820,26 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
 		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
 				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+
+
+## A new leg starts, coming from `from`.
+func _leg_reset(from: String) -> void:
+	_leg_open = true
+	_leg_from = from
+	_leg_s = 0.0
+	_leg_m = 0.0
+	_leg_fly = 0.0
+
+
+## The open leg ends: `leg_end` when it was `min_s` seconds or more, then nothing is open.
+func _leg_close(how: String, to: String, min_s: float) -> void:
+	if not _leg_open:
+		return
+	_leg_open = false
+	if _leg_s < min_s:
+		return
+	track("leg_end", {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
+			"fly_s": int(_leg_fly), "t_play_s": _play})
 
 
 ## activity.gd's Result as the stats' word: 0 none, 1 silver, 2 gold.
@@ -819,6 +903,10 @@ func _process(dt: float) -> void:
 		return
 	_play += dt
 	_tick += dt
+	var ms := dt * 1000.0
+	_sec_worst = maxf(_sec_worst, ms)
+	if ms > HITCH_MS:
+		_sec_hitch += 1
 	if _tick < TICK:
 		return
 	_tick -= TICK
@@ -833,28 +921,55 @@ func _process(dt: float) -> void:
 ## Once a second: the distance, the time in the air, the frame-rate sample.
 func _second() -> void:
 	var flying: bool = is_flying.call()
+	_heli_second(flying)
+	if _leg_open:
+		_leg_s += TICK
 	if flying:
 		_fly_s += TICK
+		if _leg_open:
+			_leg_fly += TICK
 	if car != null and is_instance_valid(car) and not flying:
 		var p := car.global_position
 		if _last_pos != Vector3.INF:
 			var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
 			if d < JUMP:
 				_km += d
+				if _leg_open:
+					_leg_m += d
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
 	var q := str(quality_now.call())
 	if q != _quality_was:
 		if _quality_was != "":
-			track("quality_change", {"from": _quality_was, "to": q, "choice": choice_name(), "t_play_s": _play})
+			var why := change_why if change_why != "" else ("player" if choice_name() != "auto" else "auto")
+			track("quality_change", {"from": _quality_was, "to": q, "choice": choice_name(), "t_play_s": _play, "why": why})
 			set_super("quality_tier", q)  # fix 3e: was only the launch's level
 		_quality_was = q
+	change_why = ""
+	var worst := roundi(_sec_worst)
+	var hitches := _sec_hitch
+	_sec_worst = 0.0
+	_sec_hitch = 0
+	if _playing_sent < PLAYING_AT.size() and _play >= 60.0 * float(PLAYING_AT[_playing_sent]):
+		track("still_playing", {"minute": PLAYING_AT[_playing_sent], "t_play_s": _play})
+		_playing_sent += 1
 	if _fps_sent >= FPS_AT.size():
 		return
+	# Hunt B-07: a new level or vehicle starts a new window (the sample is taken a little later).
+	var state := "%s_%s" % [q, flying]
+	if state != _fps_state:
+		_fps_state = state
+		_fps.clear()
+		_worst.clear()
+		_hitch.clear()
 	_fps.append(Engine.get_frames_per_second())
+	_worst.append(worst)
+	_hitch.append(hitches)
 	if _fps.size() > FPS_WINDOW:
 		_fps.pop_front()
+		_worst.pop_front()
+		_hitch.pop_front()
 	if _play >= float(FPS_AT[_fps_sent]) and _fps.size() >= FPS_WINDOW:
 		_fps_sent += 1
 		var total := 0.0
@@ -865,4 +980,36 @@ func _second() -> void:
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
 				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
 				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
-				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))})
+				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),
+				"heat": Thermal.status()})
+
+
+## The heli's landing: where (district, roof or ground) and how long the flight was.
+func _on_landed() -> void:
+	_landed_now = true
+	var roof := _heli != null and is_instance_valid(_heli) and float(_heli.get("above_ground")) > ROOF_M
+	track("heli_landed", {"t_play_s": _play, "district": _district(), "spot": "roof" if roof else "ground",
+			"seconds": int(_play - _fly_t0) if _fly_t0 >= 0.0 else 0})
+
+
+## A landing this high over the ground is on a roof (m).
+const ROOF_M := 3.0
+
+
+## Once a second: the heli's takeoff and a flight that ended without a landing (hunt B-28).
+func _heli_second(flying: bool) -> void:
+	if flying and _fly_t0 < 0.0:
+		_fly_t0 = _play
+		_landed_now = false
+		var act := str(_activities.call("busy_tag")) if _activities != null else ""
+		track("heli_takeoff", {"district": _district(), "activity": act, "t_play_s": _play})
+	elif not flying and _fly_t0 >= 0.0:
+		if not _landed_now:
+			track("heli_end", {"how": "no_landing", "district": _district(), "seconds": int(_play - _fly_t0), "t_play_s": _play})
+		_fly_t0 = -1.0
+		_landed_now = false
+
+
+func _district() -> String:
+	return str(_districts.get("current")) if _districts != null else ""

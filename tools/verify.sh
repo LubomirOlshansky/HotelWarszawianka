@@ -147,7 +147,7 @@
 # first, one order over another, the autopilot to every end, the dice draw for draw (CI too).
 # Street races on the kit (2026-11-14): `rivals` runs game/tools/check_rivals.gd: rivals.gd played headless on the real lane graph
 # (the real traffic, the real director, the shared stand-ins): a ladder race won, lost and given up, the result card the race's
-# own, what holds a challenge back, Halina's roll-up, a locked rival, Trzy mosty at night (CI too; skipped without the map).
+# own, what holds a challenge back, Janusz's roll-up, a locked rival, Trzy mosty at night (CI too; skipped without the map).
 # Łuber on the kit (2026-11-13): `rideplay` runs game/tools/check_ride_play.gd (with --fixed-fps 60 for the
 # autopilot's frames): the real Rides on the stand-ins of tools/fakes.gd, played headless: the settings, the
 # button and what holds a request back, the request card, the way to the passenger, the ride and its stars,
@@ -248,13 +248,14 @@
 # Sekretny rave (2026-11-06): `rave` runs game/tools/check_rave.gd: the cone, booth and club-room meshes,
 # LEKTI's, Mati's, the door's and the club's lines (no brand), the rave clock, the door's three
 # questions, the lights' poses, the spots and Smoła on the real lane graph; centrum.json only (CI too).
-# Dym u Senatorka (2026-11-08): `shisha` runs game/tools/check_shisha.gd: data/shisha.json's scenes,
-# taps and jars (both languages, under 90 characters, no brand), the votes and the pay, the
-# mini-game's hearts, coal and draw, the lounge's one-surface mesh, Ivan's block, the courts and
-# the door on Emilii Plater found on the real lane graph, and (since it is an activity of the kit,
-# 2026-11-12) four nights played against the shared stand-ins; centrum.json only (CI too).
-# `shisha-run` (full set only) plays a night in the whole game with the autopilot: Ivan's call,
-# both pickups, the lounge playing itself, both drop-offs, the pay.
+# Bitok po 200 (2026-12-11, replaced Dym u Senatorka): `shisha` runs game/tools/check_shisha.gd:
+# data/shisha.json's scenes, taps and jars (both languages, under 90 characters, no brand), the
+# votes, the door quiz, the BTC ticker and the pay, the mini-game's hearts, coal and draw, the
+# lounge's one-surface mesh, Stas's kerb at Browary and the door on Emilii Plater found on the
+# real lane graph, the hidden spot (stop by Stas and he leans in), and nights played against the
+# shared stand-ins; centrum.json only (CI too).
+# `shisha-run` (full set only) plays a night in the whole game with the autopilot: Stas's call,
+# the pickup, the lounge playing itself, the drop-off, the pay.
 # Kieślowski tour (2026-11-07): `dekalog` runs game/tools/check_dekalog_tour.gd: Claire's pickup and
 # six Dekalog stops stand on drivable roads near their real places, the call, legs, shots, hits, the
 # last question and the pay (docs/design/dekalog-tour.md); since the activity kit it drives tour.gd
@@ -365,7 +366,7 @@
 # over every proven link in the prebuilt city (check_lane_drive.gd --links --prebuilt): a wall, a
 # fence or a post since put in a link's way fails it (about a minute). The racer AI rebuild (2026-11-09,
 # docs/design/race-ai.md): `racebench` runs game/tools/check_race_bench.gd: the race bench's quick
-# matrix (the prototype race Powiśle to Plac Trzech Krzyży with Pani Halina on the committed
+# matrix (the prototype race Powiśle to Plac Trzech Krzyży with Janusz z Paszatem on the committed
 # centrum.json's lane graph: clear roads, Busy traffic, a blocked street and a crash against the test
 # players, three forced routes, one race twice; the real traffic.gd and rivals.gd's own race code, no
 # city, under a minute) and its pass marks against game/data/race_bench.json: a mark recorded as a
@@ -375,7 +376,7 @@
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
-# than Halina's, the town's traffic in it by what the racer knows, a shut street once and the way round
+# than Janusz's, the town's traffic in it by what the racer knows, a shut street once and the way round
 # it, the search in slices the same as at once), Słoik's wrong turns (4 to 15 s, never the way back),
 # hairpins at the U-turn's speed, one finish line for both cars (the roads through a finish's circle,
 # the plan, the metres and the minimap's line ending where such a road enters it, the player's car home
@@ -406,7 +407,7 @@
 # yes, seen no), the card and its button, the save's [intro]; neither needs a map (CI too).
 # `first10-run` (not in --quick, ~12 min) is the headless replay: --first10 --autopilot plays the
 # first 10 minutes on the real city (the stand, the guided order, RACE on the choice card,
-# Halina's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
+# Janusz's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).
@@ -1825,6 +1826,9 @@ for s in $want; do
 		# F (2026-12-03, by Varso): the WKD's slot down in its cutting with walls and two mouths, the
 		# street and the car park round it at their height, the slot's OSM fences off its floor.
 		railcut) check railcut '^check_rail_cut:' --script res://tools/check_rail_cut.gd ;;
+		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
+		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
+		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
@@ -1882,6 +1886,7 @@ for s in $want; do
 		decksurface) check decksurface '^check_deck_surface:' --script res://tools/check_deck_surface.gd ;;
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
+		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
 		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
@@ -1941,7 +1946,7 @@ for s in $want; do
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
-		# Dym u Senatorka: the shisha night's lines, votes, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
+		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.

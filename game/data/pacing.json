@@ -27,6 +27,16 @@
 		"first_call": 600,
 		"call_cool": 1800
 	},
+	"mirek": {
+		"_note": "Mirek's one call (mirek_call.gd): once the player has earned something, after first_call s of the session at the soonest; call_cool s after a call that found nothing to offer (it rings once per save).",
+		"first_call": 30,
+		"call_cool": 600
+	},
+	"offers": {
+		"_note": "The one offer slot (offer_slot.gd, F 2026-12-10): a call nobody answered (it rang out) stays in the phone's inbox inbox_life real seconds, where the player can still take it; the inbox keeps at most inbox_max offers, one per activity.",
+		"inbox_life": 300,
+		"inbox_max": 5
+	},
 	"boat": {
 		"_note": "Szymek's boat race: between these hours, the first call after first_call s, then every call_cool s.",
 		"hours": [7, 22],
@@ -46,7 +56,7 @@
 		"call_cool": 1800
 	},
 	"shisha": {
-		"_note": "Ivan's shisha night: between these hours; the first call, then the next after a night or a no; a call that could not ring tries again after retry s.",
+		"_note": "Stas's shisha night (Bitok po 200): his spot at Browary shows between these hours; the first call, then the next after a night or a no; a call that could not ring tries again after retry s.",
 		"hours": [17, 2],
 		"first_call": [240, 420],
 		"next_call": [1500, 2400],
@@ -96,10 +106,7 @@
 		"hold_gap": 30
 	},
 	"first_steps": {
-		"_note": "The first hour's guide (first10.gd, first hour step 3): the beta card (the activities, SEE QUESTS) beta_after s after the first delivery (or the kebab let go), beta_latest s at the latest; the one choice card choice_after_beta s of free driving after it and choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
-		"beta_after": 4,
-		"beta_latest": 120,
-		"choice_after_beta": 8,
+		"_note": "The first hour's guide (first10.gd, first hour step 3): the one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
 		"choice_after": 20,
 		"choice_latest": 150,
 		"next_gap": 40,
@@ -128,10 +135,11 @@
 		"invite_after": [20, 40]
 	},
 	"tajny": {
-		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a no; after_win s of driving after the first win (first10.gd, F 2026-12-07: the first kebab comes before his call; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
+		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a NOT NOW (one is an answer: the other friends may call, build 20 plan v3) and retry_missed s after a call left to ring out; after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
-		"retry": 60,
-		"after_win": 8,
+		"retry": 180,
+		"retry_missed": 60,
+		"after_win": 10,
 		"ring_life": 20,
 		"warm": 180,
 		"bribe_at": 35,

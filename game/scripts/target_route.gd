@@ -173,6 +173,7 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 	project = to_screen
 	line_clear = _ray_clear
 	name = "target_route"
+	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
 	if graph != null:
 		_line = RouteLine.new(graph)
 		_main = RouteTrack.new(graph)
@@ -407,6 +408,12 @@ func guide_point() -> Vector3:
 	var car: Vector2 = hud.minimap_car()
 	var p := guide if arrow_way == Vector2.ZERO else car + arrow_way * maxf(1.0, car.distance_to(guide))
 	return Vector3(p.x, 0.0 if is_nan(y) else y, p.y)
+
+
+## The leg now, for crash_scenes.gd's hazards van: {"goal": Vector2 (INF none), "left": road metres left
+## to it (-1 none)}. A leg is one goal; a new goal is a new leg.
+func leg() -> Dictionary:
+	return {"goal": _goal, "left": road_m}
 
 
 ## The guide (every frame, no search): the car's spot on the slot's route, the guide point ahead,

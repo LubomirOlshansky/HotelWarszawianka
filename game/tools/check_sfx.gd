@@ -180,6 +180,8 @@ func _scene_hold() -> Array[String]:
 			out.append("padel: a player of the court's on %s, which the hold turns down" % bus)
 	if absf(_held_db("Scene")) > 0.05 or absf(Sfx.mix_db("Music")) > 0.05:
 		out.append("padel: the court's own buses turned down (Scene %+.1f, Music %+.1f)" % [_held_db("Scene"), Sfx.mix_db("Music")])
+	# Mid-match the first ✕ only warns (PR #1457, build 20 T2); the second one leaves the court.
+	court.leave()
 	court.leave()
 	Sfx.mix_step(up)
 	Sfx.apply_buses()

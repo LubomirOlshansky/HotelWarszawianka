@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-antoniego.md
 archikatedra.md
 archiwum_agad.md
 arkadia.md
@@ -32,7 +31,6 @@ bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
-buw.md
 cedet.md
 centralna.md
 centrum_praha.md
@@ -61,7 +59,6 @@ dzielnica19.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
@@ -77,7 +74,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_saski.md
 hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
@@ -92,7 +88,6 @@ kaplica_hoza.md
 kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
-karmelici.md
 karol.md
 karowa18a.md
 kaskada.md
@@ -158,7 +153,6 @@ pallotyni.md
 pallotyni_dom.md
 pasta.md
 patelnia.md
-pawilon_tanca.md
 pawilony.md
 piano_house.md
 piotr_pawel.md
@@ -186,7 +180,6 @@ pomnik_witosa.md
 poniatowski.md
 port_praski.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 praga_okrzei_row.md
@@ -197,7 +190,6 @@ prosta_office.md
 przystan.md
 pzu_jm.md
 q22.md
-reformaci_klasztor.md
 reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md

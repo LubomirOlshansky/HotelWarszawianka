@@ -15,9 +15,10 @@ extends SceneTree
 ##   pill     the real HUD's context button (PT-23): POMOC DROGOWA takes it from the ride app's
 ##            ŁUBER (up whenever a ride could be taken) and from KASETA, never from a rescue
 ##            call; ŁUBER can't take it back while the offer is up, and can once it goes
-##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car's POMOC DROGOWA takes the button
-##            from a ringing call (the ranks above stay), WEZWANIE comes back when the offer goes
-##            and when it is pressed; with no call ringing the button is left free
+##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car gets POMOC DROGOWA with a rescue
+##            call ringing, and the button is left free when the offer goes or is pressed; since the
+##            one offer slot (F 2026-12-10) no offer is ever put on the button: missions.gd never
+##            calls show_pill, and stuck_offer.gd never puts WEZWANIE back
 ## Exits 1 on a problem.
 ##
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_offer.gd
@@ -191,8 +192,8 @@ func _pill_ranks() -> void:
 ## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
 ## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
-## two-argument call is "call"; a constant name is looked up in that file). Also Ivan's secret "+ hold"
-## call must wait for a free line (shisha.gd `ring`).
+## two-argument call is "call"; a constant name is looked up in that file). Also Stas's call (the shisha
+## night's reel ring) must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
@@ -215,13 +216,13 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 			seen += 1
 			if not rank.has(owner):
 				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
-	if seen < 9:
+	if seen < 7:
 		out.append("only %d show_pill calls found: the scan is broken" % seen)
 	var sh_src := FileAccess.get_file_as_string("res://scripts/shisha.gd")
 	var at := sh_src.find("\nfunc ring(")
 	var body := sh_src.substr(at, sh_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
 	if not (body.contains("hud.call_showing()") and body.contains("hud.pill_shown(\"call\")")):
-		out.append("Ivan's secret + hold rings over another call (shisha.gd ring)")
+		out.append("Stas's shisha call rings over another call (shisha.gd ring)")
 	return out
 
 
@@ -255,27 +256,34 @@ func _call_part() -> void:
 	root.add_child(car)
 	var offer := StuckOffer.new(hud)
 	var fails: Array[String] = []
-	hud.show_pill("WEZWANIE", "rescue call")
+	# A real rescue call ringing in the call card (missions.gd `_show_ring`'s show_call), not a flag.
+	hud.show_call("Dyspozytor 112|Dispatch 112", "Wezwanie ratunkowe.", Color.RED, "A rescue call.")
+	if not hud.call_showing():
+		fails.append("the test call card did not show")
 	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 1)
+	offer.frame(true, car, 1)
 	if not hud.pill_shown("unstuck"):
-		fails.append("a stalled car got no POMOC DROGOWA over a ringing call")
+		fails.append("a stalled car got no POMOC DROGOWA with a call ringing")
 	car.stalled = 0.0
-	offer.frame(false, car, true, 2)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back when the offer went")
-	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 3)
-	offer.pressed(true)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back after the tow was pressed")
-	hud.hide_pill()
-	offer.frame(true, car, false, 4)
-	offer.pressed(false)
+	offer.frame(false, car, 2)
 	if not hud.pill_free():
-		fails.append("the button was not left free after a tow with no call")
+		fails.append("the button was not left free when the offer went (a call ringing)")
+	car.stalled = Car.STALL_TIME + 0.5
+	offer.frame(true, car, 3)
+	if not hud.press_pill():
+		fails.append("POMOC DROGOWA could not be pressed with a call ringing")
+	offer.pressed()
+	if not hud.pill_free():
+		fails.append("the button was not left free after the tow was pressed (a call ringing)")
+	if not hud.call_showing():
+		fails.append("pressing the tow took the ringing call card down")
+	# One offer slot (F 2026-12-10): no offer on the context button, only actions.
+	for f: String in ["missions.gd", "stuck_offer.gd"]:
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		if src.contains("show_pill(\"WEZWANIE\"") or (f == "missions.gd" and src.contains("show_pill(")):
+			fails.append("%s puts the rescue call on the context button again (it rings in the call card)" % f)
 	car.queue_free()
 	hud.queue_free()
 	if not fails.is_empty():
 		_problems += 1
-	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow takes a ringing call's button and gives it back"])
+	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow with a call ringing; no offer on the button"])

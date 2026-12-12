@@ -48,13 +48,9 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
-## Fascia RGB, interior in alpha (0 cool, 1 warm, 2 warm with mannequins), and neon tube colour.
-const CHAIN_STYLES := {
-	"ROSOMAK": [Color("#cd223d00"), Color(1.0, 0.98, 0.96)],
-	"HEJ BEJBE": [Color("#db3286"), Color(1.0, 0.96, 0.91)],
-	"PO GROSZU": [Color("#2457bd"), Color(1.0, 0.79, 0.29)],
-	"SZAFISKO": [Color(Color("#25252b"), 2.0), Color(1.0, 0.98, 0.95)],
-}
+## The chains' signs, fascias and tubes: chain_catalogue.gd (game/data/chains.json; the
+## styles that were here, 2026-12-10). chain_fronts.json places fronts by chain id.
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
 
 ## The sector size (the city's 512 m tiles: map_builder.gd SECTOR).
 const TILE := 512.0
@@ -70,6 +66,8 @@ const RAY_UP := 1.2
 const RAY_FAR := 45.0
 ## How far a triple corner's own sites look from its junction (Marszałkowska's corners are wide).
 const CORNER_FAR := 80.0
+## How far behind a Frogs wall wall_ok looks for a landmark (m).
+const WALL_PROBES: Array[float] = [2.0, 5.0, 8.0]
 const SHOP_SIDE := 2.6
 const PLANE_TOL := 0.35
 const SHOP_ROOF := 5.0
@@ -614,6 +612,8 @@ var _by_key := {}
 var _roots := {}
 ## Frogs standing at each triple corner so far (three, then the spares stand down: state 3).
 var _triple_placed := {}
+## The landmarks' outlines (landmark_index): a Frogs wall inside one is refused (wall_ok).
+var _landmarks := {}
 var _pending: Array[Vector2i] = []
 var _shop_mesh: ArrayMesh
 var _cafe_mesh: ArrayMesh
@@ -673,6 +673,7 @@ func setup(data: Dictionary, places: Array) -> void:
 	for v in venues:
 		avoid.append(v["road"])
 	var polys := landmark_index(data.get("landmarks", []))
+	_landmarks = polys
 	shops = pick_shops(addrs, convenience_list(data.get("pois", [])), jpos, triple_at, polys, avoid)
 	await LoadYield.tick("storefronts shops")
 	var nt := 0
@@ -747,9 +748,13 @@ func _load_chains() -> void:
 	for entry: Dictionary in data["fronts"]:
 		var road := Vector2(entry["road"][0], entry["road"][1])
 		var bld := Vector2(entry["bld"][0], entry["bld"][1])
+		var cid := str(entry["chain"])
+		if not ChainCatalogue.has(cid):
+			push_warning("storefronts: chain front %s names no catalogue chain %s" % [entry["id"], cid])
+			continue
 		var key := key_of(road)
 		_add_to_key("chains", key, chains.size())
-		chains.append({"id": entry["id"], "name": entry["name"], "width": float(entry["width"]),
+		chains.append({"id": entry["id"], "chain": cid, "name": ChainCatalogue.sign(cid), "width": float(entry["width"]),
 				"road": road, "bld": bld, "key": key, "relief": float(entry.get("relief", 0.0))})
 
 
@@ -854,6 +859,21 @@ static func on_landmark(index: Dictionary, p: Vector2) -> bool:
 		if Geometry2D.is_point_in_polygon(p, index["polys"][i]):
 			return true
 	return false
+
+
+## A Frogs front may hang on the wall the ray found at `p` (outward normal `n`, map x, z) only if
+## the building behind it is not a landmark. Only the aim point was tested before, and the triple
+## corners' made-up diagonal sites not at all, so Plac Zbawiciela's ray put a Frogs on the church
+## of the Saviour (F, 2026-12-10). The wall itself is what must not be a landmark; a landmark's
+## model can stand a few metres proud of its outline (the church's front sits 3 m out), so the
+## building is probed WALL_PROBES m behind the wall.
+static func wall_ok(index: Dictionary, p: Vector2, n: Vector2) -> bool:
+	if index.is_empty():
+		return true
+	for d: float in WALL_PROBES:
+		if on_landmark(index, p - n * d):
+			return false
+	return true
 
 
 ## The Frogs (parodies.md 2.2): the triple corners first (three addresses on different corners
@@ -1067,8 +1087,10 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 		for l: String in v["lines"]:
 			if not lines.has(l):
 				lines.append(l)
+	var chain_words := {}
 	for chain in chains:
 		var word: String = chain["name"]
+		chain_words[word] = true
 		if not lines.has(word):
 			lines.append(word)
 	var base := Neon.atlas().get_image()
@@ -1086,7 +1108,7 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 			if x < Neon.ATLAS_W:
 				tube[Vector2i(x, r * Neon.ROW_H + row)] = true)
 		# Solid backlit letters stay sharp on the coloured chain fascias.
-		if not CHAIN_STYLES.has(lines[k]):
+		if not chain_words.has(lines[k]):
 			for p: Vector2i in tube:
 				for dy in range(-2, 3):
 					for dx in range(-2, 3):
@@ -1255,6 +1277,13 @@ func _wall(space: PhysicsDirectSpaceState3D, road: Vector2, bld: Vector2, side: 
 	return {}
 
 
+## The wall `_wall` found is not a landmark's (wall_ok on the map plane).
+func _wall_free(w: Dictionary) -> bool:
+	var p: Vector3 = w["p"]
+	var n: Vector3 = w["n"]
+	return wall_ok(_landmarks, Vector2(p.x, p.z), Vector2(n.x, n.z).normalized())
+
+
 func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var s := shops[i]
 	if s["triple"] != "" and int(_triple_placed.get(s["triple"], 0)) >= 3:
@@ -1262,12 +1291,16 @@ func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		return
 	var far := CORNER_FAR if s.has("corner") else RAY_FAR
 	var w := _wall(space, s["road"], s["bld"], SHOP_SIDE, SHOP_ROOF, far)
+	if not w.is_empty() and not _wall_free(w):
+		w = {}
 	# A triple-corner shop that misses its wall swings round its junction a little (the egg needs three).
 	if w.is_empty() and s["triple"] != "":
 		var j: Vector2 = s["j"]
 		for turn: float in [0.35, -0.35, 0.7, -0.7]:
 			var road := j + ((s["road"] as Vector2) - j).rotated(turn)
 			w = _wall(space, road, j + ((s["bld"] as Vector2) - j).rotated(turn), SHOP_SIDE, SHOP_ROOF, far)
+			if not w.is_empty() and not _wall_free(w):
+				w = {}
 			if not w.is_empty():
 				s["road"] = road
 				break
@@ -1405,7 +1438,7 @@ func _build_chain_fronts(key: Vector2i, root: Node3D) -> void:
 		var chain := chains[i]
 		if chain.has("front"):
 			placed.append(chain["front"])
-			styles.append(CHAIN_STYLES[chain["name"]][0])
+			styles.append(ChainCatalogue.fascia(chain["chain"]))
 	if placed.is_empty():
 		return
 	if _chain_mesh == null:
@@ -1474,7 +1507,7 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 		if chain.has("sign"):
 			var word: String = chain["name"]
 			var c := Color(float(_row_of[word]), float(line_px(word)) / Neon.ATLAS_W, 0.0, 0.0)
-			adds.append([chain["sign"], CHAIN_STYLES[word][1], c])
+			adds.append([chain["sign"], ChainCatalogue.tube(chain["chain"]), c])
 	if adds.is_empty():
 		return
 	var holder := root.get_node_or_null("Neon") as Node3D

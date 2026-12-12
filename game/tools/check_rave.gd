@@ -794,15 +794,21 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	for row: Array in [[Rave.Stage.PICKUP, false], [Rave.Stage.MEET, true], [Rave.Stage.DRIVE, false]]:
 		if bool(row[1]):
 			_director.hold_calls("bench", Activity.RescueCalls.HOLD)  # main.gd's own hold, through the director
+		_radio.station = 0
 		_reach(int(row[0]))
 		_ok(_is(int(row[0])) and _calls._held(), "the ✕ night at stage %d is on" % int(row[0]))
 		var kept: int = c.night_spot
+		var boarded: bool = c._station_before != -2
 		money = _wallet.money
 		_hud.toasts.clear()
 		_talk.said.clear()
+		_bubbles.forgotten.clear()
 		_hud.abort_pressed.emit()
 		_ok(c.idle() and _hud.status == "" and not b.visible and not c._hood.visible and not c.has_target() and not _director.busy(), "the ✕ at stage %d ends the night: idle, nothing up" % int(row[0]))
-		_ok(_toast("Mati łapie nocny autobus") and "rave_ziomek:abort" in _talk.said and _wallet.money == money, "with the night-bus words and Mati's goodbye, nothing paid")
+		# B20-31/32 (F 2026-12-08): Mati's "abort" line queued with no run and played later in free roam.
+		_ok(_toast("Mati łapie nocny autobus") and not "rave_ziomek:abort" in _talk.said and _bubbles.forgotten == ["Mati"] and _wallet.money == money,
+				"the night-bus toast only: no Mati line queued, his unsaid lines dropped (%s, %s), nothing paid" % [_talk.said, _bubbles.forgotten])
+		_ok(not boarded or _radio.station == 0, "dropped after boarding: the radio is back from MORDOR FM (station %d)" % _radio.station)
 		_ok(_calls._held() == bool(row[1]) and c.night_spot == kept, "the calls as they were (%s) and the night spot kept" % [row[1]])
 		_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y, "LEKTI far off again")
 		_director.release_calls("bench")
@@ -812,7 +818,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_pos = Vector3.ZERO
 	_hud.toasts.clear()
 	var shown: int = _hud.shown
-	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty() and not c.heard, "met at his block: Mati is in, on to the meeting point, a password drawn, not heard")
+	var aired := _radio.said.size()
+	_ok(c.meet_in_person("rave") and _is(Rave.Stage.MEET) and _calls._held() and c.kind == "rave" and not c.password.is_empty(), "met at his block: Mati is in, on to the meeting point, a password drawn")
+	# Build 20 hunt A20: the walk-up's fresh password never aired, yet the door asks it. Boarding
+	# (MORDOR FM on) airs LEKTI's invite once with that password.
+	_ok(c.heard and _radio.said.size() == aired + 1 and c.password.to_lower() in _radio.said.back().to_lower(),
+			"the walk-up's password goes on air at boarding (heard %s, %s)" % [c.heard, _radio.said.slice(aired)])
 	_nights += 1
 	_ok(not _toast("Jedź po Matiego") and _hud.shown == shown and c.quest_spot == c.night_spot and c._hood.visible, "no call, no offer and no pickup")
 	_ok(not c.meet_in_person("rave") and not c.ring() and not c.tease() and c.busy_kind("rave") and not c.busy_kind("smola"), "no second meeting or call during the night; busy for the rave only")
@@ -853,6 +864,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			"aboard: straight to the door, the gate's red, the radio on MORDOR FM")
 	_hud.abort_pressed.emit()
 	_ok(c.idle() and not _director.busy(), "the ✕ ends it")
+	# Called back from the phone's inbox after the ring ended and cleared `kind` (Codex review of the one
+	# offer PR 5): Mati rings for Smoła again, not for the rave.
+	_ok(c.kind == "" and c.ring_again("smola") and c.kind == "smola", "a missed Smoła call called back rings for Smoła")
+	_hud.press(1)
+	_ok(c.idle(), "turned down again: back to free play")
 
 	# The script's dice, draw for draw through one night (the kerbs and the door's questions come
 	# from the same dice, so a draw added, dropped or moved would change every night after it).

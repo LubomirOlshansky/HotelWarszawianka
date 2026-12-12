@@ -171,6 +171,21 @@ func _flow(points: Dictionary) -> void:
 	w.notes[first] = 20261031
 	var after := d.marks()
 	_expect(after.size() == 2 * Districts.MARKS and not after.has(points[first]), "marks after a find: %d" % after.size())
+	# Discover jobs PR 3: the visited map. The car marks its square, the heli only flying low, the
+	# title screen nothing; a square is marked once.
+	var c0 := w.seen_count()
+	var sq := Vector2(-500.0, 500.0)
+	d.mark_seen(sq, false, 0.0, true)
+	_expect(w.seen_count() == c0, "the title screen marks no square")
+	d.mark_seen(sq, true, Districts.SEEN_HELI_ALT + 20.0)
+	_expect(w.seen_count() == c0, "the heli flying high marks no square")
+	d.mark_seen(sq, true, Districts.SEEN_HELI_ALT - 10.0)
+	_expect(w.seen_count() == c0 + 1 and w.seen(Districts.JobPlaces.seen_cell(sq)), "the heli flying low marks its square")
+	d.mark_seen(sq + Vector2(10.0, 0.0), false, 0.0)
+	d.mark_seen(sq + Vector2(0.0, 150.0), false, 0.0)
+	_expect(w.seen_count() == c0 + 2, "the car marks its square, once (%d)" % (w.seen_count() - c0))
+	d.mark_seen(Vector2(9000.0, 0.0), false, 0.0)
+	_expect(w.seen_count() == c0 + 2, "outside the frame: nothing")
 	# Completion: Powiśle's places + eggs + goal.
 	var x: Dictionary = d.districts[d.by_id["powisle"]]
 	var total := (x["places"] as Array).size() + (x["eggs"] as Array).size() + int(x["jobs_goal"])

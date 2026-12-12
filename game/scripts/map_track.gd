@@ -24,8 +24,12 @@ const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 
-## The save's [intro] key prefix: "track_<sanitised id>" (the value is 1).
+## The save's [intro] key prefix: "track_<sanitised id>".
 const KEY := "track_"
+## Old value 1 for a kebab stand could be a map pin or an order with a lost hold. Only explicitly
+## saved map pins (value 2) can be restored for a stand.
+const STAND_PREFIX := "kebab_"
+const STAND_MAP_PIN := 2
 ## The registry owner and group of the "?" marks.
 const OWNER := "unknown"
 const GROUP := "unknown"
@@ -52,17 +56,19 @@ static func clean(id: String) -> String:
 	return out
 
 
-## A pin can be kept: a place with a fixed id (a rival's pin moves and a request has no place).
+## A pin can be kept across sessions if it is a fixed place. Food orders last for this session.
 static func keepable(pin: Dictionary) -> bool:
 	return not pin.is_empty() and str(pin.get("id", "")) != "" and pin.get("at", Vector2.INF) != Vector2.INF \
-			and not (str(pin.get("group", "")) in Lines.MOVING) and str(pin.get("action", "")) == ""
+			and not (str(pin.get("group", "")) in Lines.MOVING) and str(pin.get("action", "")) == "" and not bool(pin.get("order", false))
 
 
-## The save's tracked id from `intro` ("" none): the first "track_" key; `pending` waits for it.
+## The save's tracked id from `intro` ("" none): the first restorable "track_" key.
 func load_from(intro: Dictionary) -> void:
 	pending = ""
 	for key: String in intro:
 		if key.begins_with(KEY):
+			if key.begins_with(KEY + STAND_PREFIX) and int(intro[key]) != STAND_MAP_PIN:
+				continue
 			pending = key.trim_prefix(KEY)
 			break
 	tracked = pending
@@ -70,9 +76,23 @@ func load_from(intro: Dictionary) -> void:
 	dirty = false
 
 
+## When the pin became a taken order (the phone's GŁODNO TAKE: an entry with "order"), in ms of
+## Time.get_ticks_msec(); -1 when the pin is no order (`order_on`).
+var _order_ms := -1
+
+
+## A food order the player took on the phone is on its way (F's playtest 2026-12-10: a race offer
+## popped up on the drive to the order): main.gd's `_free_block` holds the offers and calls for it as
+## for an activity's run, and `hud.quest_on` gives the maps their focus, for Lines.ORDER_HOLD s at
+## most (quest_lines.gd `order_holds`), so a forgotten order never silences the city.
+func order_on(p: Dictionary) -> bool:
+	return _order_ms >= 0 and Lines.order_holds(p, (Time.get_ticks_msec() - _order_ms) / 1000.0)
+
+
 ## The pin changed (main.gd's `quest_pin` setter): a place that can be kept is tracked, anything
-## else lets the track go. True when the saved key changed.
+## else lets the track go. True when the saved key changed. A taken order starts its hold here.
 func pin(p: Dictionary) -> bool:
+	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) else -1
 	pending = ""
 	var now := clean(str(p.get("id", ""))) if keepable(p) else ""
 	if now == tracked:
@@ -88,7 +108,7 @@ func save_to(intro: Dictionary) -> void:
 		if key.begins_with(KEY):
 			intro.erase(key)
 	if tracked != "":
-		intro[KEY + tracked] = 1
+		intro[KEY + tracked] = STAND_MAP_PIN if tracked.begins_with(STAND_PREFIX) else 1
 	dirty = false
 
 

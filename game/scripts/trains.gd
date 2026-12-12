@@ -36,7 +36,8 @@ const PORTALS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0)]
 ## Every tunnel mouth drawn (map_builder.gd `_build_rail_portals`, its signals): PORTALS and the
 ## WKD slot's two by Varso (F 2026-12-03). No train runs the WKD's 180 m between them (a way in
 ## needs a 300 m run, `_sources`), so they are no ways in or out.
-const MOUTHS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0), Vector2(-1609.0, 698.2), Vector2(-1779.4, 756.1)]
+const MOUTHS := [Vector2(-1953.5, 806.0), Vector2(176.0, 80.0), Vector2(-1609.0, 698.2), Vector2(-1779.4, 756.1),
+		Vector2(-2381.7, 948.2), Vector2(-2437.7, 968.0)]
 const PORTAL_R := 40.0
 ## The cross-city tunnel under Plac Zawiszy: the 10 m terrain grid has the cutting's floor (7.5 m)
 ## up to its mouth, then the street (14.2 m) over the tunnel, but OSM keeps the tracks on to
@@ -58,9 +59,22 @@ const TUNNEL_POWISLE := [Vector2(186.7, 100.5), Vector2(170.3, 53.3), Vector2(11
 ## Warszawa Śródmieście WKD's hall by Rondo Czterdziestolatka (the tracks cut 3 m in from the end
 ## of OSM's fences) and its tunnel west under Plac Starynkiewicza (OSM's tracks end 2.4 m past the
 ## fences; cut on the fences' line), each square to the slot, a mouth at each (MOUTHS).
+## The covered way under Plac Zawiszy (build 20, F's comments M4): OSM bridges only the Towarowa-
+## Grójecka slab (tools/rail_covers.py "zawiszy"), but the street and the square cover the outer
+## tracks past its ends, so their gravel and sleepers were drawn at the street's height and tore
+## through its paving south of the slab, and the cutting's ground climbed in a ragged lip to the
+## street at its corners. The tracks are cut on the slab's two outer edge lines (its edge pieces'
+## outer sides, 1.6 m out, run 18 m south and 72 m north of the east edge's end), each a mouth
+## with its headwall (MOUTHS, `_build_rail_portals`); a covered way (COVERED), trains run through.
+const TUNNEL_PLAC_ZAWISZY := [Vector2(-2366.0, 980.2), Vector2(-2405.7, 899.4), Vector2(-2457.5, 922.9),
+		Vector2(-2427.5, 988.3)]
 const TUNNEL_WKD_EAST := [Vector2(-1606.3, 715.2), Vector2(-1617.3, 683.0), Vector2(-1576.6, 669.2), Vector2(-1565.6, 701.4)]
 const TUNNEL_WKD_WEST := [Vector2(-1771.1, 771.2), Vector2(-1782.0, 739.0), Vector2(-1832.2, 756.1), Vector2(-1821.2, 788.3)]
 const TUNNELS := [TUNNEL_ZAWISZY, TUNNEL_POWISLE, TUNNEL_WKD_EAST, TUNNEL_WKD_WEST]
+## Covered ways: no rails, beds, wires or signals are drawn in them and the ground over them is
+## solid (as in TUNNELS), but trains run through them out of sight (`_pose` hides a car with an end
+## in one), so the network is not split there (Warszawa Główna's terminus is served from the east).
+const COVERED := [TUNNEL_PLAC_ZAWISZY]
 ## A platform within this distance of a track (its centre from the track's line) is a stop.
 const PLATFORM_NEAR := 9.0
 ## A train this close to the end of its piece holds the next one.
@@ -72,7 +86,7 @@ const GIVE_UP := 45.0
 ## the sides are left for a later pass).
 const KINDS := [
 	{"name": "KOLEJE MAZOWE", "cars": 4, "body": "#f1f0ea", "band": "#2f8a45", "door": "#f0c22c", "roof": "#9a9d9f", "stops": true, "share": 0.5, "shape": "unit"},
-	{"name": "SKiM", "cars": 3, "body": "#d3262c", "band": "#3a3d42", "door": "#f0c22c", "roof": "#8a8d90", "stops": true, "share": 0.3, "shape": "unit"},
+	{"name": "SKiM", "cars": 3, "body": "#d3262c", "band": "#3a3d42", "door": "#c42228", "roof": "#8a8d90", "stops": true, "share": 0.3, "shape": "impuls", "belt": "#efe7d2", "line": "#f0c22c"},
 	{"name": "INTERSZYBKO", "cars": 6, "body": "#d9dcdf", "band": "#1f3e78", "door": "#4a5058", "roof": "#6f7377", "stops": false, "share": 0.2, "shape": "ic", "loco": "#2f4f86"},
 ]
 
@@ -157,10 +171,17 @@ const MUSEUM_ENDS := [Vector2(-2531.6, 870.1), Vector2(-2529.9, 874.5), Vector2(
 const MUSEUM_X := -2895.0
 
 
-## The rails trains run on (trim_rails without the museum's sidings east of MUSEUM_X).
-static func service_rails(rails: Array) -> Array:
+## Every polygon the rails are not drawn in: TUNNELS and COVERED.
+static func all_tunnels() -> Array:
+	return TUNNELS + COVERED
+
+
+## The rails trains run on (trim_rails without the museum's sidings east of MUSEUM_X). `run`: the
+## trains' own graph, which goes on through the covered ways (COVERED); without it (the catenary,
+## the signals, the rail checks) they are cut away like the tunnels.
+static func service_rails(rails: Array, run := false) -> Array:
 	var out: Array = []
-	for r in trim_rails(rails):
+	for r in (_trim_tunnels(rails, TUNNELS) if run else trim_rails(rails)):
 		var f: Array = r["p"]
 		var n := f.size()
 		var museum := false
@@ -187,10 +208,22 @@ static func service_rails(rails: Array) -> Array:
 
 
 static func trim_rails(rails: Array) -> Array:
+	return _trim_tunnels(rails, all_tunnels())
+
+
+static func _trim_tunnels(rails: Array, polys: Array) -> Array:
 	var out: Array = rails
-	for t: Array in TUNNELS:
+	for t: Array in polys:
 		out = _trim_by(out, PackedVector2Array(t))
 	return out
+
+
+## Whether p lies in a covered way (COVERED): a car there is out of sight.
+static func covered(p: Vector2) -> bool:
+	for t: Array in COVERED:
+		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
+			return true
+	return false
 
 
 ## trim_rails for one tunnel polygon.
@@ -231,7 +264,7 @@ func setup(map_node: Node3D, data: Dictionary) -> void:
 	_bounds = Rect2(float(b[0]), float(b[1]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1]))
 	var lines: Array[PackedVector2Array] = []
 	var decks := PackedInt32Array()
-	for r in service_rails(data.get("rails", [])):
+	for r in service_rails(data.get("rails", []), true):
 		var flat: Array = r["p"]
 		var p := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
@@ -1242,6 +1275,11 @@ func _pose(t: Train) -> void:
 			continue
 		var front := _back_point(t, b0)
 		var rear := _back_point(t, b1)
+		if covered(front) or covered(rear):
+			# Under Plac Zawiszy's covered way (COVERED): out of sight until it comes out.
+			body.visible = false
+			body.collision_layer = 0
+			continue
 		var yf := _back_height(t, b0)
 		var yr := _back_height(t, b1)
 		var y := (yf + yr) * 0.5
@@ -1277,15 +1315,23 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 	var band := Models.fin(Color(kind["band"]))
 	var door := Models.fin(Color(kind["door"]))
 	var roof := Models.fin(Color(kind["roof"]))
+	var belt := Models.fin(Color(kind.get("belt", kind["body"])))
+	var line := Models.fin(Color(kind.get("line", kind["band"])))
 	var dark := Models.fin(Color("#232528"))
 	var skirt := Models.fin(Color("#55595e"))
 	var glass := Models.fin(Models.GLASS)
 	var lit := Models.fin(Models.GLASS, Models.LIT_WINDOW)
 	var lamp := Models.fin(Models.TAIL, Models.TAIL_LAMP) if tail else Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP)
-	var unit := String(kind.get("shape", "unit")) == "unit"
+	var shape := String(kind.get("shape", "unit"))
+	# "impuls": the city line's units (F 2026-12-10, photos of SKM's Impuls): a long sloped nose
+	# rounded in plan, roof shoulders, red cab and skirt with a cream window belt.
+	var impuls := shape == "impuls"
+	var unit := shape == "unit" or impuls
 	var hl := CAR * 0.5
 	var W := 1.45
 	var top := 4.0 if unit else 4.05
+	# An impuls body's walls stop at the shoulder; a narrower roof sits over them.
+	var wall_top := 3.72 if impuls else top
 	var floor_y := 1.0
 	# The noses: a cab at -Z (cab car, locomotive) and at +Z (the locomotive's other end).
 	var ends: Array[float] = []
@@ -1293,13 +1339,25 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 		ends.append(-1.0)
 	if role == 2:
 		ends.append(1.0)
-	var nose := 3.0 if unit else 1.8
+	var nose := 4.2 if impuls else (3.0 if unit else 1.8)
 	var z0 := -hl + (nose if ends.has(-1.0) else 0.0)
 	var z1 := hl - (nose if ends.has(1.0) else 0.0)
 	# The body between the noses.
-	var house := PackedVector2Array([Vector2(z0, floor_y), Vector2(z0, top), Vector2(z1, top), Vector2(z1, floor_y)])
+	var house := PackedVector2Array([Vector2(z0, floor_y), Vector2(z0, wall_top), Vector2(z1, wall_top), Vector2(z1, floor_y)])
 	var hw := PackedFloat32Array([W, W, W, W])
-	s.loft(house, hw, [null if ends.has(-1.0) else dark, roof, null if ends.has(1.0) else dark, null], body)
+	s.loft(house, hw, [null if ends.has(-1.0) else dark, null if impuls else roof, null if ends.has(1.0) else dark, null], body)
+	if impuls:
+		# The rounded roof: two sloped shoulders and a narrower top, closed at both ends.
+		var rw := W - 0.32
+		var cab_roof := body if role == 0 else roof
+		for sgn: float in [-1.0, 1.0]:
+			s.quad(Vector3(sgn * W, wall_top, z0), Vector3(sgn * W, wall_top, z1), Vector3(sgn * rw, top, z1),
+					Vector3(sgn * rw, top, z0), cab_roof, Vector3(sgn, 0.8, 0.0))
+		s.quad(Vector3(-rw, top, z0), Vector3(rw, top, z0), Vector3(rw, top, z1), Vector3(-rw, top, z1), roof, Vector3.UP)
+		for e: float in [-1.0, 1.0]:
+			var ze := z0 if e < 0.0 else z1
+			s.quad(Vector3(-W, wall_top, ze), Vector3(W, wall_top, ze), Vector3(rw, top, ze), Vector3(-rw, top, ze),
+					body if ends.has(e) else dark, Vector3(0.0, 0.0, e))
 	for e: float in ends:
 		# Side view from the body's join out to the bumper and back up over the windscreen.
 		var zj := z0 if e < 0.0 else z1
@@ -1307,7 +1365,13 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 		var sl := (zf - zj)  # signed nose length, outwards
 		var prof := PackedVector2Array()
 		var half := PackedFloat32Array()
-		if unit:
+		if impuls:
+			# Bumper, a long rounded snout, the windscreen raked back, the roof running into it.
+			prof = PackedVector2Array([Vector2(zj, floor_y), Vector2(zj + sl * 0.96, floor_y + 0.05),
+					Vector2(zf, 1.45), Vector2(zj + sl * 0.95, 1.95), Vector2(zj + sl * 0.8, 2.45),
+					Vector2(zj + sl * 0.52, 3.35), Vector2(zj + sl * 0.2, wall_top), Vector2(zj, wall_top)])
+			half = PackedFloat32Array([W, W - 0.25, W - 0.55, W - 0.42, W - 0.3, W - 0.16, W - 0.04, W])
+		elif unit:
 			prof = PackedVector2Array([Vector2(zj, floor_y), Vector2(zj + sl * 0.93, floor_y), Vector2(zf, 1.75),
 					Vector2(zj + sl * 0.72, 2.75), Vector2(zj + sl * 0.22, top), Vector2(zj, top)])
 			half = PackedFloat32Array([W, W - 0.08, W - 0.18, W - 0.22, W - 0.08, W])
@@ -1317,8 +1381,19 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 			half = PackedFloat32Array([W, W - 0.05, W - 0.1, W - 0.12, W - 0.05, W])
 		# (loft takes each face's outside from the outline's middle: either end's order works.)
 		var skin := [null, body, body, glass, roof, null] if unit else [null, body, glass, body, roof, null]
+		if impuls:
+			skin = [dark, body, body, body, glass, glass, body, null]
 		s.loft(prof, half, skin, body)
 		# Lamps low on the nose, a dark coupler under it, the skirt's front.
+		if impuls:
+			# Lamps in the snout's shoulders, set back where the plan narrows, and the coupler hood.
+			for x: float in [-0.68, 0.68]:
+				s.box(Vector3(x, 1.75, zj + sl * 0.9 + e * 0.04), Vector3(0.38, 0.16, 0.1), lamp)
+			s.box(Vector3(0.0, 1.05, zf - e * 0.05), Vector3(1.1, 0.25, 0.3), dark)
+			# The black band from the windscreen back along the cab's side.
+			for sgn: float in [-1.0, 1.0]:
+				s.side_rect(sgn * (W + 0.012), sgn, 2.3, 3.45, minf(zj, zj - sl * 0.9), maxf(zj, zj - sl * 0.9), glass)
+			continue
 		for x: float in [-0.9, 0.9]:
 			s.box(Vector3(x, 1.45, zf + e * 0.03), Vector3(0.36, 0.18, 0.08), lamp)
 		s.box(Vector3(0.0, 0.85, zf + e * 0.15), Vector3(0.5, 0.3, 0.5), dark)
@@ -1345,10 +1420,16 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 			doors = [lerpf(z0, z1, 0.22), lerpf(z0, z1, 0.78)]
 		else:
 			doors = [z0 + 1.6, z1 - 1.6]
-		s.side_rect(x, sgn, 1.2, 1.45, z0, z1, band)
-		var y0 := 2.15 if unit else 2.3
-		var y1 := 3.45 if unit else 3.3
-		var stops: Array[float] = [z0 + 0.3]
+		if impuls:
+			# The cream belt over the red skirt with a thin yellow line; the cab end stays red.
+			var b0 := z0 + (4.0 if role == 0 else 0.0)
+			s.side_rect(sgn * (W + 0.006), sgn, 2.0, wall_top - 0.08, b0, z1, belt)
+			s.side_rect(sgn * (W + 0.006), sgn, 1.93, 2.0, b0, z1, line)
+		else:
+			s.side_rect(x, sgn, 1.2, 1.45, z0, z1, band)
+		var y0 := 2.25 if impuls else (2.15 if unit else 2.3)
+		var y1 := 3.35 if impuls else (3.45 if unit else 3.3)
+		var stops: Array[float] = [z0 + (4.0 if impuls and role == 0 else 0.3)]
 		for d: float in doors:
 			stops.append(d - 0.85)
 			stops.append(d + 0.85)
@@ -1358,12 +1439,15 @@ static func car_mesh(kind: Dictionary, role: int, tail := false) -> ArrayMesh:
 			var b := stops[k + 1]
 			if b - a < 0.8:
 				continue
-			# A dark band behind the panes, the panes in it with thin pillars.
-			s.side_rect(x, sgn, y0 - 0.1, y1 + 0.1, a, b, dark)
+			# A dark band behind the panes, the panes in it with thin pillars (an impuls: single
+			# panes on the cream belt, pillars of cream between).
+			if not impuls:
+				s.side_rect(x, sgn, y0 - 0.1, y1 + 0.1, a, b, dark)
+			var gap := 0.2 if impuls else 0.08
 			var panes := maxi(1, roundi((b - a) / 2.3))
 			for q in panes:
-				var pa := lerpf(a, b, float(q) / panes) + 0.08
-				var pb := lerpf(a, b, float(q + 1) / panes) - 0.08
+				var pa := lerpf(a, b, float(q) / panes) + gap
+				var pb := lerpf(a, b, float(q + 1) / panes) - gap
 				s.side_rect(x + sgn * 0.006, sgn, y0, y1, pa, pb, lit)
 		for d: float in doors:
 			s.side_rect(x + sgn * 0.004, sgn, floor_y + 0.15, 3.35, d - 0.7, d + 0.7, door)

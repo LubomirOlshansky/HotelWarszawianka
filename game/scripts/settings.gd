@@ -75,6 +75,9 @@ var image_full := false
 ## Perf thread (2026-11-23): Auto's level steps down by this many after sessions that struggled, and
 ## back up one after DROP_CALM calm sessions (quality_keep.gd); `auto_calm` counts those.
 var auto_drop := 0
+## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
+## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
+var load_bar: Dictionary = {}
 var auto_calm := 0
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
@@ -230,6 +233,10 @@ func load_file() -> void:
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
+	load_bar = {}
+	if cfg.has_section("load_bar"):
+		for k: String in cfg.get_section_keys("load_bar"):
+			load_bar[k] = clampi(int(cfg.get_value("load_bar", k, 0)), 1, 120000)
 	if quality_pending and quality == EXPERIMENTAL:
 		quality = ULTRA
 		quality_pending = false
@@ -317,6 +324,8 @@ func save() -> void:
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)
 	cfg.set_value("world", "auto_calm", auto_calm)
+	for k: String in load_bar:
+		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
 	cfg.set_value("sound", "master", snappedf(master, 0.01))
 	cfg.set_value("sound", "music", snappedf(music, 0.01))

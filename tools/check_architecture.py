@@ -88,7 +88,7 @@ LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarma
 HEIGHT_READERS = {
     "terrain_height", "_fill_height", "_fill_height_base", "_set_hit_at", "_fill_base", "_grid_height",
     "ground_height", "drive_height", "_drive_level", "raise_at", "kerb_feel", "tunnel_floor",
-    "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor",
+    "tunnel_floor_under", "in_tunnel", "_decks_at", "deck_height", "_deck_centre", "_deck_hit", "sunk_floor", "sunk_raised",
     "_in_sunk_grown", "sunk_level", "footway_lift", "tunnel_height", "top_height", "roof_height",
     "_drawn_height", "_drawn_corner", "_drawn_corner_raw", "_near_apron", "_by_cut_deck", "_landing_blend",
     "_over_tunnel", "_surface_height", "platform_top", "_seam_at", "_tri_height", "_seam_level", "_seam_neighbour", "_seam_near",
@@ -190,8 +190,8 @@ RATCHETS = {
     # TD-17 (architecture audit H1, 2026-11-30): 43 on 2026-11-12 (dictionaries only), 76 of that kind
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
-    # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`).
-    "wallet writes outside wallet.gd": (103, "exact"),
+    # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
+    "wallet writes outside wallet.gd": (102, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 

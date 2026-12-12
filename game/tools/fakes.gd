@@ -233,9 +233,12 @@ class Hud extends CanvasLayer:
 	## The status line's small pictures as they were last given (hud.gd `show_status`'s `icons`:
 	## the kebab's heat, the jars); {} when the line has none.
 	var icons := {}
+	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
+	var status_chase := false
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", _chase := false) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
 		icons = i
+		status_chase = chase
 		status = h
 		hint_en = he
 		count = c
@@ -412,6 +415,13 @@ class Hud extends CanvasLayer:
 	func call_ok() -> bool:
 		return calls_ok
 
+	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
+	func press_card(i: int) -> bool:
+		if card == "":
+			return false
+		press(i)
+		return true
+
 	## A tap on the card's button `i`: to the card's owner, else to every listener.
 	func press(i: int) -> void:
 		if _owner != null and is_instance_valid(_owner):
@@ -519,6 +529,12 @@ class Bubbles extends Control:
 
 	func clear() -> void:
 		cleared += 1
+
+	## bubbles.gd's `forget`: the speakers whose lines were dropped.
+	var forgotten: Array[String] = []
+
+	func forget(speaker: String) -> void:
+		forgotten.append(speaker)
 
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
@@ -664,6 +680,10 @@ class Wallet extends Node:
 		else:
 			keep[key] = value
 		saves += 1
+
+	## wallet.gd's `keep_unset`: the key dropped, no save of its own.
+	func keep_unset(key: String) -> void:
+		keep.erase(key)
 
 	## wallet.gd's `add_respect` and `lose_respect` (road life: the ambulance's rules).
 	func add_respect(gain: int) -> void:
@@ -892,7 +912,7 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "") -> void:
+	func announce(text: String, subtitle := "", _city := false) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
 
@@ -994,6 +1014,14 @@ class Walkers extends Node3D:
 	func leap(_at: Vector2, _dir: Vector2, _r: float) -> int:
 		leaps += 1
 		return leap_answer
+
+	## pedestrians.gd's dive for the player's car: where the divers were (`dive_answer`, none by default).
+	var dive_asks := 0
+	var dive_answer: Array[Vector3] = []
+
+	func dive(_car: Vector3, _vel: Vector2, _half_w := 0.9) -> Array[Vector3]:
+		dive_asks += 1
+		return dive_answer
 
 	## pedestrians.gd's guest slots (city life's walkers and runners): taken, not drawn.
 	var guest_takes := 0

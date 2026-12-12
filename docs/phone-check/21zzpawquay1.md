@@ -1,0 +1,2 @@
+part: 5
+| 21zzpawquay1 | On the A56 (Ultra), on a July evening (~19:30 game clock, before the roof garden closes at 20:00), drive Wybrzeże Kościuszkowskie past BUW and down to the boulevard by Pawilon Tańca, then walk the Patton quay steps and Bella Wiślana's deck | frame time at the busiest spot (the Patton steps' crowd, Boskajola's terrace, the BUW lookout's 12, the SYRENKA queue) holds the A56's 40 fps; the quay steps, the flat Bella deck and the lower quay walk have no slope down the wall and no holes | #1526 |

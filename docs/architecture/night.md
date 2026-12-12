@@ -66,6 +66,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | LED screens | `dtc_screen`, `led_screen`, `spire_ticker`, `fountain_jets` shaders | own gain curves | `lights_on` only |
 | Beyond the map edge | `map_edge.gdshader` | 42 % of windows lit in the Evening, times the homes' hours; colour `(1.0, 0.72, 0.38)` | `night_hours`, `lights_on` |
 | River, wet road, reflections | `ground.gdshader`, `post.gdshader` | many `mix(x, y, daylight)` | `daylight`, `sky_colour`, `lights_on` |
+| Street lamps' streaks on wet streets | `wet_streaks.gdshader` (`wet_streaks.gd`, ADR-0036) | fades in with `lights_on` and `wetness` | `wetness`, `lights_on` |
 | Sky, stars, grade, glow | `time_of_day.gd` `LOOKS`, `grades.gd`, `post.gdshader` | per look and per grade | the look |
 | Vehicles | `car.gd` and `heli.gd` `lights` (set by `main.gd` from `tod.lights_on`), traffic's headlight pools | | `tod.lights_on`, group `night_lights` |
 | Game rules that ask "is it night" | `rides.gd`, `rivals.gd`, `police.gd`, `main.gd` (storefronts', event day's and the night nodes' tests, the ladder's final) | `NightLook.LIT`, `NightLook.NIGHT` | `tod.lit()`, `tod.is_night()` |

@@ -622,8 +622,7 @@ func _call_card() -> Dictionary:
 func _offer_card() -> Dictionary:
 	return {"title": ["SZYMEK: „ŚCIGAMY SIĘ?”", "Szymek: \"Race you?\""],
 			"body": ["„Słuchaj, %s! Pan Zdzisiek wyciągnął Złotą Rybkę, Kamil swój skuter. Płyniemy z Portu Czerniakowskiego pod Śląsko-Dąbrowski, przez kółka. Trzy pudła i odpadasz. Wchodzisz?”" % NAME,
-			"\"Listen, the %s! Pan Zdzisiek got the Złota Rybka out, Kamil his jet ski. We go from Port Czerniakowski down to Śląsko-Dąbrowski, through the rings. Three misses and you're out. You in?\"" % NAME], "face": "Szymek",
-			"buttons": ["PŁYNĘ!|I'M IN!", "NIE DZIŚ|NOT TODAY"]}
+			"\"Listen, the %s! Pan Zdzisiek got the Złota Rybka out, Kamil his jet ski. We go from Port Czerniakowski down to Śląsko-Dąbrowski, through the rings. Three misses and you're out. You in?\"" % NAME], "face": "Szymek"}
 
 
 ## Szymek met in person at the pontoon (story_quests.gd: he walks up, the player said WCHODZĘ):
@@ -1246,9 +1245,7 @@ func _finish() -> void:
 	var pay: Array = PAY[clampi(place - 1, 0, PAY.size() - 1)]
 	# The crates are paid with the place, once (CRATE_PAY zł a tin).
 	var cash := int(pay[0]) + CRATE_PAY * sprats
-	if wallet != null and cash > 0:
-		wallet.pay(cash, int(pay[1]), "boat_race")
-	bank_result()  # paid: the place (gold) now, not when the card closes (S2-1)
+	pay_and_bank(cash, int(pay[1]), "boat_race", cash > 0)  # paid: the place (gold) now, one write (S2-1, A03)
 	_nitro_set(false)
 	hugging = false
 	if _streaks != null:

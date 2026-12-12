@@ -1,232 +1,828 @@
 {
-  "_about": "Dym u Senatorka, the shisha lounge quest (F 2026-11-08; docs/design/shisha-lounge.md, the script docs/design/shisha-lounge-script.md). Scenes are lists of [speaker, Polish, English] played in order, a few seconds apart (shisha.gd, lounge.gd). Speakers: Ivan, Bogdan, Mistrz, Kelner, Bramkarz, Winda. Bubbles under 90 characters. Taps are random lines per person in the lounge. All names invented, no real brands, no drug jokes.",
+  "_about": "Bitok po 200, the hidden hookah night (F 2026-12-11; docs/design/bitok-po-200.md). It replaced Dym u Senatorka (Ivan and Bogdan). Scenes are lists of [speaker, Polish, English] played in order, a few seconds apart (shisha.gd in the car, lounge.gd inside). Speakers: Stas (the crypto friend), Artur (the door), Winda, Kelner, Edik (the hookah master), Tima (the arbitrage team), Vika (the UGC creator on the balcony). Stas keeps his Ukrainian words in Latin letters (brat, tiemka, bitok, kalik, nikoli). Bubbles under 90 characters. Taps are random lines per person in the lounge. Jars: the master's mix (lounge.gd), sweet/cool 0..5; rugpull is the legend (Stas loves it, the master does not). All names invented, no real brands, no gambling, no drug jokes.",
   "scenes": {
-    "board_ivan": [
-      ["Ivan", "Dobra, jedź. Bogdan jest na korcie na Żelaznej.", "Right, drive. Bogdan's on the court on Żelazna."],
-      ["Ivan", "Dziś robimy to na spokojnie. Żadnych zakładów.", "Tonight we do it calm. No bets."]
+    "board": [
+      [
+        "Stas",
+        "Brat! Siadaj... znaczy, ja siadam. Jedziemy na kalik.",
+        "Bro! Sit down... I mean, I'm sitting. We're going for hookah."
+      ],
+      [
+        "Stas",
+        "Bitok po 200. Do lata. Jestem spokojny.",
+        "Bitcoin at 200k. By summer. I'm calm."
+      ]
     ],
-    "leg1": [
-      ["Ivan", "Zamawiam arbuz z miętą. Zawsze arbuz z miętą.", "I'm ordering watermelon-mint. Always watermelon-mint."],
-      ["Ivan", "Ostatnio wzięliśmy 'Zupę pomidorową'. Aromat obiadu do czwartku.", "Last time we took 'Tomato Soup'. Smell of lunch till Thursday."],
-      ["Ivan", "Ile smaków w karcie? Siedemdziesiąt. A bierzemy to samo.", "Seventy flavours on the menu. And we take the same one."],
-      ["Ivan", "Podobno nowy: 'Beton cytrusowy'. Brzmi jak remont.", "They say there's a new one: 'Citrus Concrete'. Sounds like a renovation."],
-      ["Ivan", "Dziś każdy smak ma 'ice' w nazwie. Nawet ten z kebabem.", "Today every flavour has 'ice' in its name. Even the kebab one."],
-      ["Ivan", "'Mgła nad Wisłą' to po prostu mięta. W szarym słoiku.", "'Mist over the Vistula' is just mint. In a grey jar."]
+    "leg": [
+      [
+        "Stas",
+        "Teraz 47, ale to promocja. Dla swoich.",
+        "It's 47 now, but that's a discount. For insiders."
+      ],
+      [
+        "Stas",
+        "Nie jestem na minusie. Jestem na holdzie.",
+        "I'm not down. I'm holding."
+      ],
+      [
+        "Stas",
+        "Mam biuro na Browarach. Znaczy cowork. Znaczy kawiarnię.",
+        "I've got an office at Browary. Well, a cowork. Well, a café."
+      ],
+      [
+        "Stas",
+        "Altsezon już jedzie. Po prostu stoi na Marszałkowskiej.",
+        "Altseason is on its way. It's just stuck on Marszałkowska."
+      ],
+      [
+        "Stas",
+        "Kupiłem po 69. Wiesz, ile to daje przy 200? Ja też nie, ale dużo.",
+        "Bought at 69. Know what that is at 200? Me neither, but a lot."
+      ],
+      [
+        "Stas",
+        "Mama pyta, czym się zajmuję. Mówię: płynnością.",
+        "Mum asks what I do. I say: liquidity."
+      ],
+      [
+        "Stas",
+        "Chomika już nie klikam. Chomik to był bull run dla kciuka.",
+        "I don't tap the hamster any more. That was a bull run for the thumb."
+      ],
+      [
+        "Stas",
+        "Seed-frazę mam w trzech miejscach. Jedno to głowa. Słabo.",
+        "My seed phrase is in three places. One is my head. Not great."
+      ],
+      [
+        "Stas",
+        "Ta fura na Browarach? Wynajęta. Ale zdjęcia są moje.",
+        "That car at Browary? Rented. But the photos are mine."
+      ],
+      [
+        "Stas",
+        "Patch prawdziwy, brat. Z Wólki, ale prawdziwy.",
+        "The patch is real, bro. From Wólka, but real."
+      ],
+      [
+        "Stas",
+        "Kurtka KAMIEŃ WYSPA. To inwestycja, nie wydatek.",
+        "A KAMIEŃ WYSPA jacket. An investment, not an expense."
+      ],
+      [
+        "Stas",
+        "Kompas na rękawie. Żeby zawsze wiedzieć, gdzie księżyc.",
+        "A compass on the sleeve. So I always know where the moon is."
+      ]
     ],
-    "court": [
-      ["Ivan", "O, widzisz go? Ten w opasce.", "See him? The one in the headband."]
+    "arrive": [
+      [
+        "Stas",
+        "Senatorek. Tam jest bramka. Powiem ci, co mówić.",
+        "Senatorek. There's a door. I'll tell you what to say."
+      ]
     ],
-    "board_bogdan": [
-      ["Bogdan", "Siema!", "Hey!"],
-      ["Bogdan", "Mam remis, ale w szishy jestem mistrzem Woli.", "I have a draw, but I'm the Wola shisha champion."],
-      ["Bogdan", "Trener mówi: oddychaj głęboko. Zrobiłem z tego plan treningowy.", "My coach says: breathe deeply. I made it a training plan."],
-      ["Bogdan", "Najlepszy serw dnia był do kelnera w szatni.", "My best serve of the day was to the waiter in the locker room."]
+    "pump": [
+      [
+        "Stas",
+        "PAMP! Tak jedzie bull run!",
+        "PUMP! That's how a bull run drives!"
+      ],
+      [
+        "Stas",
+        "Zielona świeca! Trzymaj gaz, brat!",
+        "Green candle! Keep the throttle, bro!"
+      ],
+      [
+        "Stas",
+        "To the moon! Albo chociaż do Ronda ONZ!",
+        "To the moon! Or at least Rondo ONZ!"
+      ]
     ],
-    "flavour": [
-      ["Ivan", "Znowu ten ogórek? Bogdan, to nie jest smak, to jest zarzut.", "That cucumber again? Bogdan, that's not a flavour, it's an accusation."],
-      ["Bogdan", "Ogórek z lodami to klasyka. Klasyka z mojej głowy.", "Cucumber ice cream is a classic. A classic from my head."],
-      ["Bogdan", "To weźmy 'Zupę pomidorową z makaronem'.", "Then let's take 'Tomato Soup with Noodles'."],
-      ["Ivan", "Nie.", "No."],
-      ["Bogdan", "Raz. Tylko raz.", "Once. Just once."]
+    "liquidation": [
+      [
+        "Stas",
+        "LIKWIDACJA!",
+        "LIQUIDATION!"
+      ],
+      [
+        "Stas",
+        "Brat, mnie właśnie wyrzuciło z pozycji.",
+        "Bro, I just got kicked out of my position."
+      ],
+      [
+        "Stas",
+        "Czerwona świeca. Hamuj delikatniej, to rynek.",
+        "Red candle. Brake gently, it's a market."
+      ]
     ],
-    "flavour_ivan": [
-      ["Ivan", "Widzisz? Spokojny wybór.", "See? A calm choice."],
-      ["Bogdan", "Spokojny wybór to ma bank w nazwie.", "A calm choice is what a bank has in its name."]
-    ],
-    "flavour_bogdan": [
-      ["Bogdan", "Mówiłem! Ogórek!", "I told you! Cucumber!"],
-      ["Ivan", "To ja wezmę piwo.", "Then I'll have a beer."]
-    ],
-    "flavour_master": [
-      ["Ivan", "Zrzucamy na mistrza.", "We leave it to the master."],
-      ["Bogdan", "Mistrz zawsze mówi: zaufaj dymowi.", "The master always says: trust the smoke."]
-    ],
-    "strength": [
-      ["Bogdan", "Mocna! Jak backhand! Do końca!", "Strong! Like a backhand! All the way!"],
-      ["Ivan", "Bogdan, ja nie mogę mocnej. Ostatnio widziałem Pałac z drugiej strony.", "Bogdan, I can't do strong. Last time I saw the Palace from the other side."],
-      ["Bogdan", "Ty nie możesz nawet średniej.", "You can't even do medium."],
-      ["Ivan", "Teraz wszystko jest 'premium'. Premium węgiel, premium woda.", "Everything is 'premium' now. Premium coal, premium water."],
-      ["Bogdan", "Cena fajki rośnie szybciej niż czynsz na Woli.", "The pipe's price climbs faster than rent in Wola."],
-      ["Ivan", "Mistrz fajki: kiedyś kelner, dziś konsultant dymu. Z dwoma certyfikatami.", "Shisha master: once a waiter, now a smoke consultant. Twice certified."]
-    ],
-    "strength_low": [
-      ["Bogdan", "To nie szisza, to parówka.", "That's not shisha, that's a steamer."],
-      ["Ivan", "No, wreszcie.", "Finally."]
-    ],
-    "strength_mid": [
-      ["Ivan", "Randka. Dobrze.", "A date. Good."],
-      ["Bogdan", "Randka to też sport.", "A date is a sport too."]
-    ],
-    "strength_high": [
-      ["Bogdan", "TAK!", "YES!"],
-      ["Ivan", "Dobra, ale siedzę przy oknie. I mam piwo.", "Fine, but I sit by the window. And I have a beer."]
-    ],
-    "name": [
-      ["Bogdan", "Fajka będzie się nazywać Forhend.", "The pipe shall be called Forehand."],
-      ["Ivan", "Bogdan, fajka nie jest zawodnikiem.", "Bogdan, a pipe isn't an athlete."]
-    ],
-    "door": [
-      ["Bramkarz", "Dobry wieczór. Dress code: smart casual.", "Good evening. Dress code: smart casual."],
-      ["Bogdan", "Smart? Casual? Tenis.", "Smart? Casual? Tennis."],
-      ["Bramkarz", "Tenis jest casual. Szorty nie.", "Tennis is casual. Shorts are not."],
-      ["Ivan", "Mamy rezerwację. Na 'Ivan razy trzy'.", "We have a reservation. Under 'Ivan times three'."],
-      ["Bramkarz", "…Proszę. Winda po lewej.", "...Please. The lift is on the left."]
-    ],
-    "lift": [
-      ["Bogdan", "Ludzie, ja się boję wysokości.", "Guys, I'm afraid of heights."],
-      ["Ivan", "Ty? Na korcie skaczesz po siatce.", "You? On the court you jump the net."],
-      ["Bogdan", "Siatka ma metr. To ma sto metrów.", "The net is one metre. This is a hundred."],
-      ["Winda", "Mijamy biura. O tej porze nikt tu nie wysiada.", "Passing the offices. Nobody gets off here at this hour."],
-      ["Winda", "Piętro trzydzieste ósme. Salon. Proszę wysiadać spokojnie.", "Thirty-eighth floor. The lounge. Please exit calmly."]
-    ],
-    "order": [
-      ["Kelner", "Dobry wieczór. Co do picia, zanim przyjdzie pan Dymek?", "Good evening. Something to drink before Mr Dymek comes?"],
-      ["Ivan", "Piwo. Jasne, zimne. Bez filozofii.", "A beer. Pale, cold. No philosophy."],
-      ["Bogdan", "Herbata. Zielona, bez cukru.", "Tea. Green, no sugar."],
-      ["Ivan", "Herbata? Przed szishą? Jesteś pewien?", "Tea? Before shisha? Are you sure?"],
-      ["Bogdan", "Herbata to paliwo. Piwo to rozmowa.", "Tea is fuel. Beer is conversation."],
-      ["Kelner", "A dla kierowcy woda z miętą. Na koszt lokalu.", "And mint water for the driver. On the house."],
-      ["Mistrz", "Panowie. Mistrz Dymek. Nikt stąd nie wychodzi rozczarowany.", "Gentlemen. Master Dymek. Nobody leaves here disappointed."],
-      ["Mistrz", "Powiedzcie mi, co dziś czuje wasza dusza.", "Tell me what your soul feels tonight."],
-      ["Bogdan", "Dusza? Ja chcę ogórek.", "Soul? I want cucumber."],
-      ["Mistrz", "Ogórek też jest duszą. Proszę słoiki.", "Cucumber is also a soul. The jars, please."]
-    ],
-    "jars": [
-      ["Mistrz", "Dwa słoiki. Nie trzy, nie jeden. Dwa. Tak działa świat.", "Two jars. Not three, not one. Two. That's how the world works."]
-    ],
-    "two_hoses": [
-      ["Mistrz", "Mam rozwiązanie: dwa wężyki. Mocna misa i ten sam dym przez lód dla pana obok.", "I have a solution: two hoses. A strong bowl, and the same smoke through ice for you, sir."],
-      ["Ivan", "Mistrzu, jesteś geniuszem.", "Master, you're a genius."],
-      ["Bogdan", "To nie to samo.", "It's not the same."]
-    ],
-    "soup": [
-      ["Bogdan", "TAK!", "YES!"],
-      ["Ivan", "Znowu pachnie obiadem.", "It smells of lunch again."],
-      ["Mistrz", "Zapiszę to na ścianie, obok 'Kebaba z białym sosem'.", "I'll write it on the wall, next to 'Kebab with White Sauce'."]
-    ],
-    "coal": [
-      ["Mistrz", "Węgiel to nie ogień. Węgiel to cierpliwość.", "Coal is not fire. Coal is patience."]
-    ],
-    "coal_good": [
-      ["Mistrz", "Idealnie. Ani za gorąco, ani za zimno, ani za tanio.", "Perfect. Not too hot, not too cold, not too cheap."]
-    ],
-    "coal_early": [
-      ["Mistrz", "Za wcześnie. Dym się jeszcze nie obudził.", "Too early. The smoke hasn't woken up."]
-    ],
-    "coal_late": [
-      ["Mistrz", "Za późno. To już grill.", "Too late. That's a barbecue now."]
-    ],
-    "draw_good": [
-      ["Mistrz", "Kółko. Kółko to znak jakości.", "A ring. A ring is a sign of quality."]
-    ],
-    "draw_bad": [
-      ["Ivan", "Kh… kh… okno, proszę okno. I piwo.", "Kh... kh... a window, please. And a beer."],
-      ["Bogdan", "Weź mojej herbaty.", "Have my tea."],
-      ["Ivan", "Wolę piwo.", "I'd rather have the beer."]
-    ],
-    "result_high": [
-      ["Mistrz", "Dawno nie było takiego miksu. Zapisuję go w księdze.", "It's been a while since a mix like this. It goes in the book."],
-      ["Ivan", "Spokojnie, a jednak.", "Calm, and yet."],
-      ["Bogdan", "Sześć zero, sześć zero.", "Six-love, six-love."]
-    ],
-    "result_mid": [
-      ["Mistrz", "Przyzwoicie. Dym ma charakter.", "Decent. The smoke has character."],
-      ["Ivan", "Mogło być gorzej.", "Could be worse."],
-      ["Bogdan", "Mogło być ogórkiem.", "Could have been cucumber."]
-    ],
-    "result_low": [
-      ["Mistrz", "Ciekawe. Zostawmy to bez komentarza.", "Interesting. Let's leave it without comment."],
-      ["Bogdan", "Ja bym jeszcze raz.", "I'd go again."],
-      ["Ivan", "Ja bym poszedł do domu.", "I'd go home."]
-    ],
-    "smoke": [
-      ["Ivan", "No, to teraz możemy porozmawiać.", "Now we can talk."],
-      ["Bogdan", "Chciałbym podziękować mojemu trenerowi i mojemu kolanu.", "I'd like to thank my coach and my knee."],
-      ["Ivan", "Szisza bez piwa to jak tenis bez siatki.", "Shisha without beer is like tennis without a net."],
-      ["Bogdan", "A szisza z piwem to jak tenis z dwiema piłkami.", "And shisha with beer is like tennis with two balls."],
-      ["Bogdan", "Patrz, chmura jak Pałac.", "Look, a cloud like the Palace."],
-      ["Ivan", "Pałac ma wyższą wieżę.", "The Palace has a taller tower."],
-      ["Mistrz", "A dla kierowcy jeszcze woda z miętą. Prosto z Wilanowa.", "And more mint water for the driver. Straight from Wilanów."]
-    ],
-    "terrace": [
-      ["Bogdan", "Z tej wysokości widzę nawet kort, na którym zrobiłem remis.", "From up here I can even see the court where I got my draw."],
-      ["Ivan", "Remis z wiatrem.", "A draw with the wind."],
-      ["Bogdan", "Z wiatrem się nie remisuje. Wiatr jest sędzią.", "You don't draw with the wind. The wind is the umpire."],
-      ["Ivan", "Patrz, Pałac świeci.", "Look, the Palace is lit."],
-      ["Bogdan", "Pałac zawsze świeci. To jego praca.", "The Palace is always lit. That's its job."]
-    ],
-    "ring": [
-      ["Ivan", "Kółko! Dawaj, drugie.", "A ring! Go on, another."],
-      ["Bogdan", "To jest lepsze niż mój serw.", "That's better than my serve."]
-    ],
-    "leave": [
-      ["Ivan", "Serio? Po tym wszystkim?", "Seriously? After all that?"],
-      ["Bogdan", "Zmarnowałem ogórek.", "I wasted a cucumber."]
+    "rugpull": [
+      [
+        "Stas",
+        "Brat, to był rugpull.",
+        "Bro, that was a rug pull."
+      ],
+      [
+        "Stas",
+        "Minus dwadzieścia procent. I zderzak.",
+        "Minus twenty percent. And a bumper."
+      ]
     ],
     "after": [
-      ["Bogdan", "Wynik wieczoru: remis. Fajka też remis.", "Score of the evening: a draw. The pipe draws too."],
-      ["Ivan", "Następnym razem ja wybieram.", "Next time I choose."],
-      ["Bogdan", "Ogórek.", "Cucumber."],
-      ["Ivan", "Arbuz.", "Watermelon."]
+      [
+        "Stas",
+        "Plus zero cztery. Czujesz? Zaczęło się.",
+        "Plus zero point four. Feel it? It's started."
+      ],
+      [
+        "Stas",
+        "Mistrz Edik powiedział, że wierzy w projekt. Słyszałeś.",
+        "Master Edik said he believes in the project. You heard."
+      ],
+      [
+        "Stas",
+        "Ta dziewczyna z balkonu chce kolab. Prawie.",
+        "That girl on the balcony wants a collab. Almost."
+      ]
     ],
-    "drop_bogdan": [
-      ["Bogdan", "Dzięki! Jutro rewanż na korcie.", "Thanks! Rematch on the court tomorrow."]
+    "leave": [
+      [
+        "Stas",
+        "Wyszliśmy przed pampem. Ja tak zawsze.",
+        "We left before the pump. I always do."
+      ],
+      [
+        "Stas",
+        "Dobra. Hold to też odpoczynek.",
+        "Fine. Holding is a kind of rest too."
+      ]
     ],
-    "drop_ivan": [
-      ["Ivan", "Dzięki za kurs. Spokojnie, a jednak.", "Thanks for the ride. Calm, and yet."]
+    "drop": [
+      [
+        "Stas",
+        "Dzięki, brat. Bitok po 200. Zobaczysz.",
+        "Thanks, bro. Bitcoin at 200k. You'll see."
+      ]
     ],
     "abort": [
-      ["Ivan", "Dobra, łapię nocny autobus.", "Fine, I'll catch the night bus."]
+      [
+        "Stas",
+        "Spoko, wracam piechotą. Krokomat też się liczy.",
+        "Fine, I'm walking back. Steps count too."
+      ]
+    ],
+    "door": [
+      [
+        "Artur",
+        "Dobry wieczór.",
+        "Good evening."
+      ],
+      [
+        "Stas",
+        "Spokojnie. Pytania są prawilne, odpowiedzi też.",
+        "Relax. The questions are the right ones, so are the answers."
+      ],
+      [
+        "Artur",
+        "W jakiej sprawie?",
+        "What's your business?"
+      ]
+    ],
+    "door_table": [
+      [
+        "Artur",
+        "Na jakie nazwisko?",
+        "Under what name?"
+      ],
+      [
+        "Stas",
+        "Hodl.",
+        "Hodl."
+      ],
+      [
+        "Artur",
+        "Nie widzę. Hasło?",
+        "I don't see it. Password?"
+      ]
+    ],
+    "door_question": [
+      [
+        "Artur",
+        "Prawilne pytania zadaję tu ja.",
+        "I ask the right questions here."
+      ],
+      [
+        "Artur",
+        "Jeszcze raz. W jakiej sprawie?",
+        "Once more. What's your business?"
+      ]
+    ],
+    "door_smoke": [
+      [
+        "Artur",
+        "Popalić to na przystanku.",
+        "Smoking's for the bus stop."
+      ],
+      [
+        "Artur",
+        "Jeszcze raz. W jakiej sprawie?",
+        "Once more. What's your business?"
+      ]
+    ],
+    "door_pity": [
+      [
+        "Stas",
+        "Brat, popatrz. Minus trzydzieści procent.",
+        "Bro, look. Minus thirty percent."
+      ],
+      [
+        "Artur",
+        "...Wchodźcie, chłopaki. Winda po lewej.",
+        "...Come in, lads. The lift's on the left."
+      ],
+      [
+        "Artur",
+        "Dobra, wchodźcie. Za patch. Kompas się zgadza.",
+        "Fine, go in. For the patch. The compass checks out."
+      ]
+    ],
+    "door_bitok": [
+      [
+        "Artur",
+        "Prawilnie. Zapraszam. Winda po lewej.",
+        "Correct. Come in. The lift's on the left."
+      ]
+    ],
+    "door_seed": [
+      [
+        "Stas",
+        "Brat, nikoli.",
+        "Bro, never."
+      ],
+      [
+        "Artur",
+        "Dobra odpowiedź. Też wchodzicie.",
+        "Good answer. You're in too."
+      ]
+    ],
+    "door_chart": [
+      [
+        "Artur",
+        "Minus trzydzieści? Wchodźcie. Pierwsza herbata na koszt lokalu.",
+        "Minus thirty? Come in. First tea's on the house."
+      ]
+    ],
+    "lift": [
+      [
+        "Stas",
+        "Trzydzieste ósme piętro. Jak bitok w grudniu, tylko winda jedzie w górę.",
+        "38th floor. Like Bitcoin in December, only the lift goes up."
+      ],
+      [
+        "Stas",
+        "Widzisz? Zielona świeca. To my jedziemy.",
+        "See? A green candle. That's us going up."
+      ],
+      [
+        "Winda",
+        "Mijamy biura. O tej porze nikt tu nie wysiada.",
+        "Passing the offices. Nobody gets off here at this hour."
+      ],
+      [
+        "Winda",
+        "Piętro trzydzieste ósme. Salon. Proszę wysiadać spokojnie.",
+        "Thirty-eighth floor. The lounge. Please exit calmly."
+      ]
+    ],
+    "order": [
+      [
+        "Kelner",
+        "Dobry wieczór. Co do picia, zanim przyjdzie Mistrz Edik?",
+        "Good evening. Something to drink before Master Edik comes?"
+      ],
+      [
+        "Stas",
+        "Herbata z rokitnikiem. Jak u mamy, tylko za 39 zł.",
+        "Sea buckthorn tea. Like mum's, only for 39 zł."
+      ],
+      [
+        "Kelner",
+        "A dla kierowcy woda z miętą. Na koszt lokalu.",
+        "And mint water for the driver. On the house."
+      ],
+      [
+        "Edik",
+        "Panowie. Mistrz Edik. Nikt stąd nie wychodzi z płytkim nabiciem.",
+        "Gentlemen. Master Edik. Nobody leaves here with a shallow pack."
+      ],
+      [
+        "Stas",
+        "Mi z bitkiem po 200.",
+        "Mine with Bitcoin at 200."
+      ],
+      [
+        "Edik",
+        "Jest po 47.",
+        "We have it at 47."
+      ],
+      [
+        "Tima",
+        "Stas! Lejemy ruch na ofertę z kotami. ROI 300%.",
+        "Stas! We pour traffic into a cat offer. 300% ROI."
+      ],
+      [
+        "Stas",
+        "Ja tylko w bitok.",
+        "I'm Bitcoin only."
+      ]
+    ],
+    "flavour_stas": [
+      [
+        "Stas",
+        "Ja wybieram. Coś na x100.",
+        "I'm picking. Something for x100."
+      ],
+      [
+        "Edik",
+        "x100 to nie smak. To diagnoza.",
+        "x100 is not a flavour. It's a diagnosis."
+      ]
+    ],
+    "flavour_tima": [
+      [
+        "Tima",
+        "Bierzcie chomika. Sprawdzony offer. Z 2024.",
+        "Take the hamster. Proven offer. From 2024."
+      ],
+      [
+        "Stas",
+        "Brat, chomik to było dla kciuka.",
+        "Bro, the hamster was for thumbs."
+      ]
+    ],
+    "flavour_master": [
+      [
+        "Stas",
+        "Zrzucamy na mistrza. Mistrz to rynek.",
+        "We leave it to the master. The master is the market."
+      ],
+      [
+        "Edik",
+        "Rynek dziś ma ochotę na jabłko.",
+        "Tonight the market fancies apple."
+      ]
+    ],
+    "strength_low": [
+      [
+        "Stas",
+        "Stable? Brat, to nie kalik, to lokata.",
+        "Stable? Bro, that's not hookah, that's a savings account."
+      ],
+      [
+        "Edik",
+        "Lokata też dymi. Powoli.",
+        "A savings account smokes too. Slowly."
+      ]
+    ],
+    "strength_mid": [
+      [
+        "Edik",
+        "Hold. Rozsądnie.",
+        "Hold. Sensible."
+      ],
+      [
+        "Stas",
+        "Hold to mój styl życia.",
+        "Holding is my lifestyle."
+      ]
+    ],
+    "strength_high": [
+      [
+        "Stas",
+        "X100! Na całą dźwignię!",
+        "X100! Full leverage!"
+      ],
+      [
+        "Edik",
+        "Dobrze. Wezwę drugi wężyk. Przez lód, dla kierowcy.",
+        "Fine. I'll bring a second hose. Through ice, for the driver."
+      ]
+    ],
+    "name": [
+      [
+        "Stas",
+        "Fajka będzie się nazywać tak, jak każę rynek.",
+        "The pipe shall be called whatever the market says."
+      ],
+      [
+        "Edik",
+        "Fajki nie mają rynku. Mają charakter.",
+        "Pipes don't have a market. They have character."
+      ]
+    ],
+    "jars": [
+      [
+        "Edik",
+        "Dwa słoiki. Nie trzy, nie jeden. Dwa. Tak działa dywersyfikacja.",
+        "Two jars. Not three, not one. Two. That's diversification."
+      ]
+    ],
+    "two_hoses": [
+      [
+        "Edik",
+        "Mocna misa dla pana Stasa, a dla kierowcy ten sam dym przez lód.",
+        "A strong bowl for Mr Stas, and the same smoke through ice for the driver."
+      ],
+      [
+        "Stas",
+        "Edik, jesteś jak cold wallet. Spokojny.",
+        "Edik, you're like a cold wallet. Calm."
+      ]
+    ],
+    "soup": [
+      [
+        "Stas",
+        "RUGPULL! Biorę! Potencjał x1000!",
+        "RUG PULL! I'm in! x1000 potential!"
+      ],
+      [
+        "Edik",
+        "Wygląda jak arbuz. Smakuje jak nic.",
+        "Looks like watermelon. Tastes of nothing."
+      ],
+      [
+        "Edik",
+        "Zapiszę to na ścianie. Obok 'Chomika'.",
+        "I'll write it on the wall. Next to 'Hamster'."
+      ]
+    ],
+    "coal": [
+      [
+        "Edik",
+        "Rozkuryty?",
+        "Shall I fire it up?"
+      ],
+      [
+        "Edik",
+        "Węgiel to nie ogień. Węgiel to cierpliwość. Jak hold.",
+        "Coal is not fire. Coal is patience. Like holding."
+      ]
+    ],
+    "coal_good": [
+      [
+        "Edik",
+        "Idealnie. I wiecie co? Dla was znalazłem: bitok po 200.",
+        "Perfect. And you know what? For you I found it: Bitcoin at 200."
+      ]
+    ],
+    "coal_early": [
+      [
+        "Edik",
+        "Za wcześnie. Dym się jeszcze nie obudził. Jak altsezon.",
+        "Too early. The smoke hasn't woken up. Like altseason."
+      ]
+    ],
+    "coal_late": [
+      [
+        "Edik",
+        "Za późno. To już grill. Rozkuryty jeszcze raz?",
+        "Too late. That's a barbecue now. Fire it up again?"
+      ]
+    ],
+    "draw_good": [
+      [
+        "Edik",
+        "Kółko. Kółko to zielona świeca dymu.",
+        "A ring. A ring is the smoke's green candle."
+      ]
+    ],
+    "draw_bad": [
+      [
+        "Stas",
+        "Kh... kh... to tylko korekta.",
+        "Kh... kh... it's just a correction."
+      ],
+      [
+        "Edik",
+        "Rozkuryty?",
+        "Fire it up?"
+      ]
+    ],
+    "result_high": [
+      [
+        "Edik",
+        "Dawno nie było takiego miksu. Zapisuję go w księdze.",
+        "Haven't had a mix like this in a while. It goes in the book."
+      ],
+      [
+        "Stas",
+        "Mówiłem. Bitok po 200.",
+        "Told you. Bitcoin at 200."
+      ]
+    ],
+    "result_mid": [
+      [
+        "Edik",
+        "Przyzwoicie. Boczny trend.",
+        "Decent. Sideways trend."
+      ],
+      [
+        "Stas",
+        "Boczny trend to też trend.",
+        "Sideways is a trend too."
+      ]
+    ],
+    "result_low": [
+      [
+        "Edik",
+        "Ciekawe. Zostawmy to bez komentarza.",
+        "Interesting. Let's leave it without comment."
+      ],
+      [
+        "Stas",
+        "Kupuję dołek.",
+        "I'm buying the dip."
+      ]
+    ],
+    "smoke": [
+      [
+        "Stas",
+        "No, to teraz możemy porozmawiać o projekcie.",
+        "Now we can talk about the project."
+      ],
+      [
+        "Edik",
+        "Rozkuryty?",
+        "Fire it up?"
+      ],
+      [
+        "Stas",
+        "Edik, jeszcze nie minęła minuta.",
+        "Edik, it hasn't been a minute."
+      ],
+      [
+        "Tima",
+        "Kto włączył wiatrak na pamp?",
+        "Who set the fan to pump?"
+      ],
+      [
+        "Stas",
+        "Patrz, chmura jak świeca. Zielona.",
+        "Look, a cloud like a candle. A green one."
+      ],
+      [
+        "Edik",
+        "Rozkuryty?",
+        "Fire it up?"
+      ],
+      [
+        "Kelner",
+        "A dla kierowcy jeszcze woda z miętą.",
+        "And more mint water for the driver."
+      ]
+    ],
+    "terrace": [
+      [
+        "Vika",
+        "Wracaj! Tu jest UGC!",
+        "Back inside! UGC shoot here!"
+      ],
+      [
+        "Vika",
+        "Jesteś w kadrze, nie w umowie.",
+        "You're in the frame, not in the contract."
+      ],
+      [
+        "Stas",
+        "Kolab?",
+        "Collab?"
+      ],
+      [
+        "Vika",
+        "Barter?",
+        "Barter?"
+      ],
+      [
+        "Vika",
+        "To jest natywne. Wy nie jesteście natywni. Do środka.",
+        "This is native. You two aren't. Inside."
+      ],
+      [
+        "Stas",
+        "Dobra, brat. Pałac widzieliśmy. Wracamy.",
+        "Fine, bro. We saw the Palace. Back in."
+      ]
+    ],
+    "finale": [
+      [
+        "Stas",
+        "BTC plus zero cztery! ZACZĘŁO SIĘ!",
+        "BTC plus zero point four! IT'S STARTING!"
+      ],
+      [
+        "Tima",
+        "Do góry, Stas! Do góry!",
+        "Up, Stas! Up!"
+      ],
+      [
+        "Edik",
+        "Rozkuryty? Na pamp?",
+        "Fire it up? For the pump?"
+      ]
+    ],
+    "ring": [
+      [
+        "Stas",
+        "Kółko! Jak logo giełdy.",
+        "A ring! Like an exchange logo."
+      ],
+      [
+        "Edik",
+        "Rozkuryty?",
+        "Fire it up?"
+      ]
     ]
   },
   "taps": {
-    "Bramkarz": [
-      ["Szorty to nie strój. To deklaracja.", "Shorts aren't clothes. They're a statement."],
-      ["Trzydzieste ósme piętro. Windą, nie po schodach.", "Thirty-eighth floor. By lift, not the stairs."],
-      ["Lista jest krótka. Wy jesteście na niej. Na razie.", "The list is short. You're on it. For now."]
+    "Artur": [
+      [
+        "Lista jest krótka. Wy jesteście na niej. Na razie.",
+        "The list is short. You're on it. For now."
+      ],
+      [
+        "Trzydzieste ósme piętro. Windą, nie po schodach.",
+        "Thirty-eighth floor. By lift, not the stairs."
+      ],
+      [
+        "Prawilne pytania. Prawilne odpowiedzi. Prawilny wieczór.",
+        "Right questions. Right answers. Right evening."
+      ],
+      [
+        "KAMIEŃ WYSPA na rękawie to jeszcze nie stolik.",
+        "KAMIEŃ WYSPA on the sleeve is not a table yet."
+      ]
     ],
     "Recepcja": [
-      ["Biura zamknięte, salon otwarty. Takie miasto.", "The offices are closed, the lounge is open. That's the city."],
-      ["Do Senatorka? Pan w czerni wszystko załatwi.", "Senatorek? The man in black sorts it all out."]
+      [
+        "Biura zamknięte, salon otwarty. Takie miasto.",
+        "The offices are closed, the lounge is open. That's the city."
+      ],
+      [
+        "Do Senatorka? Pan Artur wszystko załatwi.",
+        "Senatorek? Mr Artur sorts it all out."
+      ]
     ],
     "Kelner": [
-      ["Z okna widać Pałac. Z Pałacu widać, jak palimy.", "From the window you see the Palace. From the Palace, they see us smoking."],
-      ["Woda z miętą dla kierowcy. U nas kierowca to VIP.", "Mint water for the driver. Here the driver is a VIP."],
-      ["Rezerwacja na 'Ivan razy trzy'? Mamy. Od tygodnia.", "A booking for 'Ivan times three'? We have it. Since last week."]
+      [
+        "Z okna widać Pałac. Z Pałacu widać, jak palimy.",
+        "From the window you see the Palace. From the Palace, they see us smoking."
+      ],
+      [
+        "Woda z miętą dla kierowcy. U nas kierowca to VIP.",
+        "Mint water for the driver. Here the driver is a VIP."
+      ],
+      [
+        "Płatność kryptą? Tylko napiwki.",
+        "Paying in crypto? Tips only."
+      ]
     ],
     "Barman": [
-      ["Mamy siedemdziesiąt smaków. Siedem jest dobrych.", "We have seventy flavours. Seven are good."],
-      ["Słoiki są podpisane ręcznie. Mój charakter pisma to też smak.", "The jars are hand-labelled. My handwriting is a flavour too."],
-      ["Piwo jasne? Zawsze jasne. Ciemne jest tylko niebo nad Wolą.", "Pale beer? Always pale. Only the sky over Wola is dark."]
+      [
+        "Mamy siedemdziesiąt smaków. Siedem jest dobrych.",
+        "We have seventy flavours. Seven are good."
+      ],
+      [
+        "Wiatraki? Bez nich nie widać Pałacu.",
+        "The fans? Without them you can't see the Palace."
+      ],
+      [
+        "Herbata z rokitnikiem to nasz najlepszy produkt finansowy.",
+        "Sea buckthorn tea is our best financial product."
+      ]
     ],
     "Goście": [
-      ["W Warszawie szisza jest jak kawa: każdy ma swój skład i swoje zdanie.", "In Warsaw shisha is like coffee: everyone has a blend and an opinion."],
-      ["Byliśmy tu na urodzinach. I na stypie. Ta sama fajka.", "We were here for a birthday. And a wake. Same pipe."],
-      ["Mój szef siedzi dwa stoliki dalej. Udajemy, że się nie znamy.", "My boss sits two tables away. We pretend we've never met."]
+      [
+        "Byliśmy tu na urodzinach. I na stypie. Ta sama fajka.",
+        "We were here for a birthday. And a wake. Same pipe."
+      ],
+      [
+        "Mój szef siedzi dwa stoliki dalej. Udajemy, że się nie znamy.",
+        "My boss sits two tables away. We pretend we've never met."
+      ],
+      [
+        "Tu każdy ma startup. Ja mam dwa. Oba w prezentacji.",
+        "Everyone here has a startup. I have two. Both in a deck."
+      ]
     ],
     "Oliwka": [
-      ["Prawdziwa oliwka. Podobno ma ubezpieczenie.", "A real olive tree. Reportedly insured."],
-      ["Oliwka ma lepszy widok niż połowa Woli.", "The olive tree has a better view than half of Wola."]
+      [
+        "Prawdziwa oliwka. Podobno ma ubezpieczenie.",
+        "A real olive tree. Reportedly insured."
+      ],
+      [
+        "Oliwka ma lepszy widok niż połowa Woli.",
+        "The olive tree has a better view than half of Wola."
+      ]
     ],
-    "Mistrz": [
-      ["Zaufaj dymowi.", "Trust the smoke."],
-      ["Dobra szisza jest jak dobra rozmowa: nie spiesz się.", "A good shisha is like a good talk: don't rush it."]
+    "Edik": [
+      [
+        "Rozkuryty?",
+        "Shall I fire it up?"
+      ],
+      [
+        "Gęsto czy na lekki oddech?",
+        "Dense, or a light breath?"
+      ],
+      [
+        "Dobry kalik jest jak hold: nie spiesz się.",
+        "A good hookah is like holding: don't rush it."
+      ]
     ],
-    "Ivan": [
-      ["Piwo, okno i lekka. Tak wygląda szczęście.", "A beer, a window and a light one. That's what happiness looks like."],
-      ["Ja jestem od planu. Bogdan jest od kondycji.", "I'm the plan guy. Bogdan is the fitness guy."]
+    "Stas": [
+      [
+        "Bitok po 200. Do lata.",
+        "Bitcoin at 200k. By summer."
+      ],
+      [
+        "Nie jestem na minusie. Jestem na holdzie.",
+        "I'm not down. I'm holding."
+      ],
+      [
+        "Nie dotykaj patcha. On ma swoją energię.",
+        "Don't touch the patch. It has its own energy."
+      ]
     ],
-    "Bogdan": [
-      ["Herbata i mocna. Tak trenują mistrzowie.", "Tea and a strong one. That's how champions train."],
-      ["Trener mówi: oddychaj głęboko. Zrobiłem z tego plan treningowy.", "My coach says: breathe deeply. I made it a training plan."]
+    "Tima": [
+      [
+        "Lejemy ruch na ofertę z kotami. ROI 300%.",
+        "We pour traffic into a cat offer. 300% ROI."
+      ],
+      [
+        "Stas, wchodzisz do timy? Kalik-as-a-service.",
+        "Stas, joining the team? Hookah-as-a-service."
+      ],
+      [
+        "Za tydzień konfa w Barsie. Kreo już mamy.",
+        "Conference in Barça next week. The creatives are ready."
+      ]
+    ],
+    "Vika": [
+      [
+        "Napisz 'WYJŚCIE' w komentarzu, wyślę ci.",
+        "Comment 'EXIT' and I'll DM it to you."
+      ],
+      [
+        "Jestem otwarta na współpracę z markami. Nie z wami.",
+        "I'm open to brand collabs. Not with you."
+      ],
+      [
+        "Patch oryginał? Ring light łapie go jak podróbkę.",
+        "Is the patch real? The ring light catches it like a fake."
+      ]
     ]
   },
   "jars": [
-    {"id": "arbuz", "pl": "ARBUZ Z MIĘTĄ", "en": "WATERMELON MINT", "sweet": 3.0, "cool": 2.0},
-    {"id": "jablko", "pl": "PODWÓJNE JABŁKO", "en": "DOUBLE APPLE", "sweet": 4.0, "cool": 1.0},
-    {"id": "guma", "pl": "GUMA BALONOWA", "en": "BUBBLEGUM", "sweet": 5.0, "cool": 0.0},
-    {"id": "ogorek", "pl": "LODY Z OGÓRKA", "en": "CUCUMBER ICE CREAM", "sweet": 1.0, "cool": 5.0},
-    {"id": "mgla", "pl": "MGŁA NAD WISŁĄ", "en": "MIST OVER THE VISTULA", "sweet": 1.0, "cool": 4.0},
-    {"id": "zupa", "pl": "ZUPA POMIDOROWA", "en": "TOMATO SOUP", "sweet": 0.0, "cool": 0.0}
+    {
+      "id": "altsezon",
+      "pl": "ALTSEZON",
+      "en": "ALTSEASON",
+      "sweet": 3.0,
+      "cool": 2.0
+    },
+    {
+      "id": "stablecoin",
+      "pl": "STABLECOIN",
+      "en": "STABLECOIN",
+      "sweet": 4.0,
+      "cool": 1.0
+    },
+    {
+      "id": "chomik",
+      "pl": "CHOMIK",
+      "en": "HAMSTER",
+      "sweet": 5.0,
+      "cool": 0.0
+    },
+    {
+      "id": "likwidacja",
+      "pl": "LIKWIDACJA",
+      "en": "LIQUIDATION",
+      "sweet": 1.0,
+      "cool": 5.0
+    },
+    {
+      "id": "portfel",
+      "pl": "ZIMNY PORTFEL",
+      "en": "COLD WALLET",
+      "sweet": 1.0,
+      "cool": 4.0
+    },
+    {
+      "id": "rugpull",
+      "pl": "RUGPULL",
+      "en": "RUG PULL",
+      "sweet": 0.0,
+      "cool": 0.0
+    }
   ]
 }

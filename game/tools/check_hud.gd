@@ -116,10 +116,40 @@ func _check_quiet_driving() -> void:
 		problems.append("G16: an ambient bubble was dropped at 30 km/h")
 	hud.set_speed(40)
 	hud.ambient_toast("a", "a")
+	if hud._toast.text == "a":
+		problems.append("build 20 v3: a flavour toast showed in the new player's first driving seconds")
+	hud.messages.driven = hud.messages.NEW_PLAYER_S  # past the new-player quiet (messages.gd)
+	hud.ambient_toast("a", "a")
 	hud._toast_left = 0.0
 	hud.ambient_toast("b", "b")
 	if hud._toast.text != "a":
 		problems.append("G16: a second ambient toast within 20 s showed while driving")
+	# F's screenshot (10 Dec): the radio caption, the race prompt and the police panel at once. While
+	# the prompt or a person's panel is up the host waits and a radio caption is dropped; a station the
+	# player picked still shows; fast, the host waits.
+	hud.messages.driven = hud.messages.NEW_PLAYER_S
+	hud.speech = b
+	hud.set_speed(0)
+	if hud.host_wait():
+		problems.append("text: the host waits with nothing up at a standstill")
+	hud.set_speed(90)
+	if not hud.host_wait():
+		problems.append("text: the host does not wait at 90 km/h")
+	hud.set_speed(0)
+	hud.show_challenge("RACE · JANUSZ", Color.GOLD)
+	if not hud.host_wait() or not hud.text_busy():
+		problems.append("text: the host does not wait while the race prompt is up")
+	hud.ticker("87,3 KEBAB FM:  Test.", Color.WHITE, "")
+	if hud._wants.get(hud._ticker, false):
+		problems.append("text: a radio caption showed over the race prompt")
+	hud.radio_touched()
+	hud.ticker("87,3 KEBAB FM", Color.WHITE, "")
+	if not hud._wants.get(hud._ticker, false):
+		problems.append("text: the station the player picked did not show over the prompt")
+	hud.hide_challenge()
+	b.say(Vector3.ZERO, "Policja", "Stój!", "Stop!", 3.5, Color.WHITE, 2.6, Chatter.POLICE)
+	if b.panel_busy() and not hud.text_busy():
+		problems.append("text: a person's panel is up but text_busy is false")
 	hud.queue_free()
 	b.queue_free()
 
@@ -184,7 +214,7 @@ func _check_faces() -> void:
 	b.pt = 2.0
 	b.project = func(p: Vector3) -> Vector2: return Vector2(p.x, p.y)
 	root.add_child(b)
-	var cases := [["Ivan", Chatter.QUEST, true, true], ["Bogdan", Chatter.QUEST, true, true],
+	var cases := [["Darek", Chatter.QUEST, true, true], ["Claire", Chatter.QUEST, true, true], ["Stas", Chatter.QUEST, true, true],
 			["Strażnik Henio", Chatter.POLICE, true, true], ["Nawigacja", Chatter.QUEST, false, false],
 			["Kolka", Chatter.AMBIENT, false, false], ["", Chatter.QUEST, false, false]]
 	for c in cases:
@@ -415,9 +445,11 @@ func _check_screen(screen: Vector2i) -> int:
 							hud.Messages.QUEST_LINE)
 					_say(bubbles, "Ania", at.call(0.2, 0.86), "Szybciej, proszę!", "Faster, please!")
 				"kebab offer":
-					hud.show_card("ZAMÓWIENIE · KEBAB · 840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
-							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 840 m",
-							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Night pays ×1.5.")
+					# Discover jobs 4 (audit #1504): the longest the card gets: across the river, the notebook's
+					# "?" near the door and night, all on, Polish and English.
+					hud.show_card("ZAMÓWIENIE · KEBAB · 1840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Obok adresu jest coś do odkrycia: szukaj „?”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
+							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 1840 m",
+							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". Night pays ×1.5.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					hud.toast("Jedziemy! Kasia czeka", "Go! Kasia is waiting")
 					# PT-13: the GO counts down to the order's own start (jobs.gd _count_down).
@@ -524,23 +556,23 @@ func _check_screen(screen: Vector2i) -> int:
 							Color("#4fd8c4"), "From work. Club hoodie before her first match.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"choice card":
-					# F's playtest 2026-11-16: Halina's face, the title, the taunt and the reward (the longest the
+					# F's playtest 2026-11-16: Janusz's face, the title, the taunt and the reward (the longest the
 					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
 					# gold and taller, and the ✕ for "just drive".
-					hud.show_card("PANI HALINA MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
+					hud.show_card("JANUSZ MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
 							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Łuber · od 15 zł|Give a lift · from 15 zł",
 							"Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof"]), Color("#ffd23f"), false,
-							"Pani Halina is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
+							"Janusz is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
 					hud.own_card(_closer)
 					var face := Portraits.badge(72.0 * pt)
-					Portraits.set_badge(face, "Pani Halina", Color("#86d3b0"))
+					Portraits.set_badge(face, "Janusz z Paszatem", Color("#9ad84a"))
 					hud.set_card_art(face, true)
 					hud.set_card_lead(0)
 					hud.set_card_close(3)
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
-							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Ivan",
-							"\"Hey! Shisha tonight? Pick me up at 19. Dzielnica, we'll grab Bogdan from the court too. Calm, this time.\"", false, "Ivan")
+							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
+							"\"Bro, there's a tiemka. Bitcoin at 200 by summer. Hookah at Senatorek, my treat.\"", false, "Stas")
 			await process_frame
 			await process_frame
 			bubbles.layout()
@@ -869,8 +901,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		_quests_screen_done(fm, on_pick, on_rival, on_seen)
 		return
 	var tab_keys: Array = (fm.tabs as Array).map(func(t: Dictionary) -> String: return str(t["key"]))
-	if tab_keys != ["steps", "stories", "jobs", "rivals", "collection"] or str(scr.tab) != "steps":
-		problems.append("%s: the tabs are %s, open on %s (want steps, stories, jobs, rivals, collection; on steps)" % [where, tab_keys, scr.tab])
+	# First 10 minutes plan row 7 (2026-12-10): one directory, First steps last, opening on the friends.
+	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"] or str(scr.tab) != "stories":
+		problems.append("%s: the tabs are %s, open on %s (want stories, jobs, rivals, collection, steps; on stories)" % [where, tab_keys, scr.tab])
+	await _check_screen_layout(scr, where + " stories first", pt, safe)
+	fm.open_screen("steps")
+	await process_frame
 	await _check_screen_layout(scr, where + " steps", pt, safe)
 	# The picked row is in view once the list has settled (shots 2026-11-17: a tab with a wrapped head
 	# line opened scrolled past it).
@@ -950,7 +986,10 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	fm.open_screen("rivals")
 	await process_frame
 	await _check_screen_layout(scr, where + " rivals", pt, safe)
-	scr.select(2)
+	# RACES: the boat race's row first (the fixture's boat questline), then the Six: row 3 is rung 2.
+	if (scr.items() as Array).is_empty() or str(scr.items()[0]["id"]) != "race_boat":
+		problems.append("%s: RACES does not open with the boat race (%s)" % [where, (scr.items() as Array).map(func(x: Dictionary) -> String: return str(x["id"]))])
+	scr.select(3)
 	await process_frame
 	var race := scr.find_child("b_race", true, false) as Button
 	if race == null:
@@ -1001,9 +1040,9 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 			problems.append("%s: pad RB did not go to the next tab" % where)
 		fm.open_screen("rivals")
 		await process_frame
-		scr.select(0)
+		scr.select(1)
 		_pad_press(fm, JOY_BUTTON_DPAD_DOWN)
-		if scr.pick != 1:
+		if scr.pick != 2:
 			problems.append("%s: pad down did not pick the next row (%d)" % [where, scr.pick])
 		_pad_press(fm, JOY_BUTTON_A)
 		await process_frame
@@ -1050,12 +1089,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	fm.quit_what = []
 	f["now"] = {}
 	f["entries"] = e
-	# --quest-pick=N: item N's first button, as a tap would (step 0, the garage: pinned).
+	# --quest-pick=N: item N's first button, as a tap would (the friends' item 0, the NEW rave: pinned).
 	reopen.call()
 	fm.pick_item(0)
 	await process_frame
-	if str(fm.quest_pick.get("id", "")) != "garage":
-		problems.append("%s: pick_item(0) did not pin the garage (%s)" % [where, fm.quest_pick.get("id", "")])
+	if str(fm.quest_pick.get("id", "")) != "start_rave":
+		problems.append("%s: pick_item(0) did not pin the rave's start (%s)" % [where, fm.quest_pick.get("id", "")])
 	fm.quest_pick = {}
 	_quests_screen_done(fm, on_pick, on_rival, on_seen)
 	if not fm.visible:
@@ -1293,11 +1332,13 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		if verbose:
 			print("  %s: card %s, action %s" % [where, _pts(card, pt), _pts(rects["action"], pt)])
 		states += 1
-	# G13: the parts tab, with every cell's state (the TT to buy, short, owned; the nitro; a maxed part).
+	# G13: the parts tab, with every cell's state (the Mjata to buy, short, owned; the nitro; a maxed part;
+	# the TT, off sale since 2026-12-10, as a save that owns it sees it).
 	g.card.show_tab("parts")
 	w.zl = 12345
-	for pick in ["tt", "nitro", "tyres", "engine", "hatch", "tt", "tyres", "bolonez", "paszat", "mjata", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
-		if pick == "tt" and states == 9:
+	w.cars["tt"] = 20261201
+	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
+		if pick == "mjata" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:
 			w.tune = {"tyres": 3, "engine": 1}  # maxed
@@ -1423,6 +1464,11 @@ func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 	hud.panel_rects()
 	var safe: Rect2 = hud.safe_rect()
 	var box: Control = hud.get("_ticker")
+	# F 2026-12-10: one fixed slot. Alone on the screen the caption sits in the right-hand column
+	# (its right edge on the safe area's), not bottom left or in the middle.
+	if box.visible and absf(box.position.x + box.size.x - (safe.end.x - hud.EDGE * hud.pt)) > 2.0:
+		problems.append("%s: the ticker is not in the right-hand slot (right edge %.0f, want %.0f)" % [
+				tag, box.position.x + box.size.x, safe.end.x - hud.EDGE * hud.pt])
 	for k in 11:
 		hud.call("_slide_ticker", k / 10.0)
 		if box.visible and box.position.x < safe.position.x - 0.5:

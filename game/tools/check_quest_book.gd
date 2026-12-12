@@ -3,21 +3,23 @@ extends SceneTree
 ## out, no map, no game. Checks that:
 ## - every word key the builder and the screen use is in dialogue.json's "quest_book" group in both
 ##   languages (a missing one would show its key), and every "%" line takes its arguments;
-## - the tabs come in TABS' order; First steps only while some are left (with n/7); questlines,
-##   side jobs and rivals always (an empty one says why); the collection only after a find;
+## - the tabs come in TABS' order (plan row 7, 2026-12-10: story, friends, jobs, races, collection,
+##   First steps last; tests look tabs up by key); First steps only while some are left (with n/7);
+##   questlines, side jobs and races always (an empty one says why); the collection only after a find;
+##   ŁUBER's account sits on the side jobs' rides row, no tab of its own;
 ## - First steps: the ones left first, the nearest place first, done ones ticked at the bottom;
 ##   a step with a place offers SHOW ON MAP, which turns to STOP TRACKING when it is the pin;
 ## - questlines: a NEW one first, open ones by distance, one with no start only CALL; the NEW count
 ##   and the badge (`new_count`); the runs counted where the wallet counts them;
 ## - side jobs: one item per kind on offer (the nearest place), the count of jobs done, a request's
 ##   own START words; nothing but NOW while a quest runs;
-## - rivals: the six with their state, RACE only for one not locked, the final last;
+## - races: the friends' race questlines first (a gated one, the drift, locked with how to open it),
+##   the chair race, the six with their state, RACE only for one not locked, the final last;
 ## - a turned-down invite (`mark_invite`) marks only a questline of the list NEW, with the toast's
 ##   words naming it; an unknown id marks nothing and says nothing; `story_facts` opens each
 ##   questline by its hours and marks the NEW one;
-## - `find` and `first_tab`; every item has an icon key in ICONS, and every icon's file loads; the
-##   beta card's SHOWCASE tiles name icons and words;
-## - the chair race's row (PR 3b): only once its entry is offered (the invite), with its icon, NEW until
+## - `find` and `first_tab`; every item has an icon key in ICONS, and every icon's file loads;
+## - the chair race's row (PR 3b, under RACES since plan row 7): only once its entry is offered (the invite), with its icon, NEW until
 ##   looked at (the QUESTS count), the league, races and wins, the records, the after-hours medals and the
 ##   chairs open from chair_race.gd's facts, SHOW ON MAP to the staff door.
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
@@ -31,7 +33,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "empty", "busy",
 		"b_map", "b_notebook", "b_untrack", "b_phone", "b_start", "b_race", "b_race_any", "b_night", "b_back", "b_route",
-		"b_details", "b_show_quests", "b_show_drive", "show_title", "show_body", "show_body_open", "pad_map", "v_zl",
+		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",
 		"r_step", "r_step3", "r_step7", "v_step_done", "v_any", "v_hours", "v_closed", "hello_later", "call_night", "v_open", "v_times",
 		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_with",
@@ -40,9 +42,17 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"v_races", "v_records"]
+		"v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
+
+
+## The tab with key `key` from a tabs list ({} when it is not shown).
+static func _tab(tabs: Array, key: String) -> Dictionary:
+	for t: Dictionary in tabs:
+		if str(t["key"]) == key:
+			return t
+	return {"key": "", "items": [], "head": ["", ""], "badge": "", "new": 0}
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -79,8 +89,6 @@ func _words() -> void:
 		keys.append_array(["job_" + g, "job_%s_about" % g])
 	for id: String in FirstSteps.IDS:
 		keys.append("step_%s_about" % id)
-	for pair: Array in QuestBook.SHOWCASE:
-		keys.append(str(pair[1]))
 	for k: String in keys:
 		var w := QuestBook.words(k)
 		_expect(str(w[0]) != k and str(w[1]) != k and str(w[0]) != "" and str(w[1]) != "", "words for %s in both languages: %s" % [k, w])
@@ -118,33 +126,34 @@ func _facts() -> Dictionary:
 			"rivals": chips, "final": ["po sześciu", "locked"], "night": false, "districts": [], "total": 0}
 
 
-## The STORY tab (story PR 4): only with the `arc` fact, after First steps and before QUESTLINES; its
+## The STORY tab (story PR 4): only with the `arc` fact, first, before the friends (plan row 7); its
 ## rows in chapter order with n/6, gold and silver, the next one marked, the questline's buttons.
 func _arc(f: Dictionary) -> void:
-	var intro := {"tajny": 3, "qdone_padel": 1, "qgold_padel": 1, "qdone_boat": 1}
+	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
 	g["arc"] = QuestBook.StoryArc.rows(intro, {})
 	var tabs := QuestBook.tabs(g)
 	var keys := tabs.map(func(t: Dictionary) -> String: return str(t["key"]))
-	_expect(keys.slice(0, 3) == ["steps", "story", "stories"], "STORY sits between First steps and QUESTLINES: %s" % [keys])
-	var t: Dictionary = tabs[1]
+	_expect(keys.slice(0, 2) == ["story", "stories"] and keys.back() == "steps", "STORY first, then the friends, First steps last: %s" % [keys])
+	_expect(QuestBook.first_tab(tabs) == "story", "QUESTS opens on the story when it is on")
+	var t: Dictionary = _tab(tabs, "story")
 	var items: Array = t["items"]
-	_expect(t["badge"] == "3/6" and items.size() == 6, "STORY: 3/6 and six chapters (%s, %d)" % [t["badge"], items.size()])
-	if items.size() == 6:
+	_expect(t["badge"] == "3/7" and items.size() == 7, "STORY: 3/7 and seven chapters (%s, %d)" % [t["badge"], items.size()])
+	if items.size() == 7:
 		_expect(str(items[0]["id"]) == "arc_tajny" and str(items[0]["title"][0]).begins_with("1. "), "chapter 1 first, numbered: %s" % [items[0]["title"]])
-		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[5]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[5]["sub"]])
+		_expect(str(items[1]["sub"][1]).ends_with("✓ gold") and str(items[6]["sub"][1]).ends_with("✓ silver"), "gold and silver: %s / %s" % [items[1]["sub"], items[6]["sub"]])
 		_expect(bool(items[2]["new"]) and str(items[2]["sub"][1]).ends_with("next") and not bool(items[3]["new"]), "the first not done is next: %s" % [items[2]["sub"]])
-		_expect(not (items[5]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
-		_expect(str(items[5]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[5]["about"]])
+		_expect(not (items[6]["buttons"] as Array).is_empty(), "a chapter with a questline keeps its buttons")
+		_expect(str(items[6]["about"][1]).contains("gold"), "silver asks for gold once more: %s" % [items[6]["about"]])
 		_expect((items[0]["buttons"] as Array).is_empty(), "the opening done: no button")
 		_expect(not str(items[0]["about"][1]).contains(str(QuestBook.words("arc_again")[1])), "no 'call whenever you like' without a button: %s" % [items[0]["about"]])
-		var nap: Array = QuestBook.StoryArc.napkin("padel")
+		var nap: Array = QuestBook.StoryArc.napkin("tesla")
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
 	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.
 	var open_intro := {"tajny_owed": 1}
 	g["arc"] = QuestBook.StoryArc.rows(open_intro, {"syrenki": 1})
-	var first: Dictionary = (QuestBook.tabs(g)[1]["items"] as Array)[0]
+	var first: Dictionary = (_tab(QuestBook.tabs(g), "story")["items"] as Array)[0]
 	var b: Array = first["buttons"]
 	_expect(b.size() == 1 and str(b[0]["key"]) == "start" and str(b[0]["entry"].get("story", "")) == "tajny"
 			and str(b[0]["entry"].get("action", "")) == "story", "chapter 1 open: one phone button that rings Kebabulo (%s)" % [b])
@@ -154,8 +163,8 @@ func _arc(f: Dictionary) -> void:
 
 func _tabs(f: Dictionary) -> void:
 	var keys := QuestBook.tabs(f).map(func(t: Dictionary) -> String: return str(t["key"]))
-	_expect(keys == ["steps", "stories", "jobs", "rivals"], "the tabs in order, no collection before a find: %s" % [keys])
-	_expect(QuestBook.first_tab(QuestBook.tabs(f)) == "steps", "QUESTS opens on First steps while they last")
+	_expect(keys == ["stories", "jobs", "rivals", "steps"], "the tabs in order, First steps last, no collection before a find: %s" % [keys])
+	_expect(QuestBook.first_tab(QuestBook.tabs(f)) == "stories", "QUESTS opens on the friends, not on First steps")
 	var g := f.duplicate(true)
 	for s: Dictionary in g["steps"]:
 		s["done"] = true
@@ -171,8 +180,8 @@ func _tabs(f: Dictionary) -> void:
 	var empty := QuestBook.tabs({})
 	keys = empty.map(func(t: Dictionary) -> String: return str(t["key"]))
 	_expect(keys == QuestBook.ALWAYS, "with nothing known the three that always show: %s" % [keys])
-	_expect(str(empty[1]["head"][1]) != "", "an empty side jobs tab says why")
-	# F 2026-11-20: the taxi app's account is a tab of its own once main.gd hands the fact over.
+	_expect(str(_tab(empty, "jobs")["head"][1]) != "", "an empty side jobs tab says why")
+	# F 2026-11-20: the taxi app's account; plan row 7: on the side jobs' rides row, no tab of its own.
 	var h := f.duplicate(true)
 	var keep := {}
 	Rules.record(keep, 80, 2)
@@ -180,14 +189,21 @@ func _tabs(f: Dictionary) -> void:
 	h["taxi"] = Rules.account(keep, 2)
 	var with_taxi := QuestBook.tabs(h)
 	keys = with_taxi.map(func(t: Dictionary) -> String: return str(t["key"]))
-	_expect(keys == ["steps", "stories", "jobs", "taxi", "rivals"], "the taxi app's tab sits after the side jobs: %s" % [keys])
-	var taxi: Dictionary = with_taxi[3]["items"][0]
-	_expect(taxi["facts"].size() == 7 and str(taxi["facts"][0][1][0]) == "120 zł" and str(taxi["facts"][1][1][0]) == "60 zł" and str(taxi["facts"][2][1][1]).contains("4.87"),
-			"the account: earned 120 zł, average 60 zł, the new driver's 4.87: %s" % [taxi["facts"]])
+	_expect(keys == ["stories", "jobs", "rivals", "steps"], "no taxi tab of its own: %s" % [keys])
+	var at := QuestBook.find(with_taxi, "job_ride")
+	_expect(str(at[0]) == "jobs" and QuestBook.find(with_taxi, "taxi_account")[0] == "", "the account rides on the side jobs' rides row: %s" % [at])
+	if str(at[0]) == "jobs":
+		var acc: Array = (_tab(with_taxi, "jobs")["items"][int(at[1])]["facts"] as Array).slice(-7)
+		_expect(str(acc[0][1][0]) == "120 zł" and str(acc[1][1][0]) == "60 zł" and str(acc[2][1][1]).contains("4.87"),
+				"the account: earned 120 zł, average 60 zł, the new driver's 4.87: %s" % [acc])
+	# No rides row on offer (a quest running, the app closed): the account is a row of its own under side jobs.
+	h["entries"] = (h["entries"] as Array).filter(func(e: Dictionary) -> bool: return str(e["group"]) != "ride")
+	var alone := QuestBook.find(QuestBook.tabs(h), "taxi_account")
+	_expect(str(alone[0]) == "jobs", "without a rides row the account is its own side jobs row: %s" % [alone])
 
 
 func _steps(f: Dictionary) -> void:
-	var t: Dictionary = QuestBook.tabs(f)[0]
+	var t: Dictionary = _tab(QuestBook.tabs(f), "steps")
 	var items: Array = t["items"]
 	_expect(str(t["badge"]) == "1/7", "First steps n/7: %s" % t["badge"])
 	_expect(items.size() == 7 and str(items[0]["id"]) == "step_kebab" and str(items[1]["id"]) == "step_garage",
@@ -196,7 +212,7 @@ func _steps(f: Dictionary) -> void:
 	_expect(str(items[0]["buttons"][0]["key"]) == "map", "a step with a place: SHOW ON MAP")
 	var g := f.duplicate(true)
 	g["tracked"] = "k_near"
-	var tracked: Array = QuestBook.tabs(g)[0]["items"]
+	var tracked: Array = _tab(QuestBook.tabs(g), "steps")["items"]
 	_expect(str(tracked[0]["buttons"][0]["key"]) == "untrack", "the pin's step: STOP TRACKING")
 	var ride := -1
 	for i in items.size():
@@ -206,7 +222,7 @@ func _steps(f: Dictionary) -> void:
 
 
 func _stories(f: Dictionary) -> void:
-	var t: Dictionary = QuestBook.tabs(f)[1]
+	var t: Dictionary = _tab(QuestBook.tabs(f), "stories")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(ids == ["story_rave", "story_kino", "story_boat", "story_tesla"], "NEW first, then the nearest, no start last: %s" % [ids])
 	_expect(int(t["new"]) == 1 and QuestBook.new_count(f) == 1, "one NEW questline (tab %d, button %d)" % [int(t["new"]), QuestBook.new_count(f)])
@@ -221,11 +237,11 @@ func _stories(f: Dictionary) -> void:
 	_expect(QuestBook.find(QuestBook.tabs(f), "nope") == ["", -1], "find: none")
 	var g := f.duplicate(true)
 	g["friends"] = false
-	_expect(QuestBook.tabs(g)[1]["head"] == QuestBook.words("friends_wait"), "before the friends open the questlines say the friends call later")
+	_expect(_tab(QuestBook.tabs(g), "stories")["head"] == QuestBook.words("friends_wait"), "before the friends open the questlines say the friends call later")
 
 
 func _jobs(f: Dictionary) -> void:
-	var t: Dictionary = QuestBook.tabs(f)[2]
+	var t: Dictionary = _tab(QuestBook.tabs(f), "jobs")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(ids == ["job_kebab", "job_ride", "job_cassette", "job_garage"], "one per kind, in JOB_KINDS' order: %s" % [ids])
 	var kebab: Dictionary = t["items"][0]
@@ -242,19 +258,38 @@ func _jobs(f: Dictionary) -> void:
 	var g := f.duplicate(true)
 	g["entries"] = [now]
 	g["now"] = now
-	var busy: Dictionary = QuestBook.tabs(g)[2]
+	var busy: Dictionary = _tab(QuestBook.tabs(g), "jobs")
 	_expect((busy["items"] as Array).is_empty() and busy["head"] == QuestBook.words("busy"), "while a quest runs: no jobs, it says why")
 
 
 func _rivals(f: Dictionary) -> void:
-	var t: Dictionary = QuestBook.tabs(f)[3]
-	var items: Array = t["items"]
-	_expect(items.size() == Ladder.RUNGS.size() + 1 and str(items.back()["id"]) == "final", "the six and the final last (%d)" % items.size())
+	var t: Dictionary = _tab(QuestBook.tabs(f), "rivals")
+	var all: Array = t["items"]
+	_expect(all.size() == Ladder.RUNGS.size() + 2 and str(all[0]["id"]) == "race_boat" and str(all.back()["id"]) == "final",
+			"the boat race first, the six, the final last: %s" % [all.map(func(x: Dictionary) -> String: return str(x["id"]))])
+	_expect(not bool(all[0]["new"]) and str(all[0]["tab"]) == "rivals" and not (all[0]["buttons"] as Array).is_empty(),
+			"the boat race's RACES row: its friend's buttons, NEW counted once on the friend's row")
+	var items: Array = all.filter(func(x: Dictionary) -> bool: return str(x["id"]).begins_with("rival_") or str(x["id"]) == "final")
 	_expect(str(t["badge"]) == "1/%d" % Ladder.RUNGS.size(), "rivals won: %s" % t["badge"])
 	_expect(bool(items[0]["done"]) and str(items[0]["buttons"][0]["key"]) == "race", "a beaten rival can be raced again")
 	_expect((items[Ladder.RUNGS.size() - 1]["buttons"] as Array).is_empty(), "a locked rival: no RACE")
 	_expect(int(items[1]["buttons"][0]["entry"]["rung"]) == 1 and str(items[1]["buttons"][0]["entry"]["action"]) == Lines.RIVAL_CALL,
 			"RACE calls that rung out")
+	# The drift questline before the first night meet: not under FRIENDS, a locked RACES row that says how it opens.
+	var g := f.duplicate(true)
+	var defs := [{"id": "bokiem", "pl": "BOKIEM", "en": "Sideways", "who": ["Darek", "Darek"], "shown": func() -> bool: return false}]
+	var sf := QuestBook.story_facts(defs, [12.0, 3], {})
+	_expect(sf.size() == 1 and bool(sf[0].get("locked", false)), "story_facts keeps a gated questline, marked locked: %s" % [sf])
+	g["stories"] = (g["stories"] as Array) + sf
+	var tabs := QuestBook.tabs(g)
+	_expect(QuestBook.find(tabs, "story_bokiem")[0] == "", "a locked questline has no FRIENDS row")
+	var at := QuestBook.find(tabs, "race_bokiem")
+	_expect(str(at[0]) == "rivals", "the drift's locked RACES row: %s" % [at])
+	if str(at[0]) == "rivals":
+		var it: Dictionary = _tab(tabs, "rivals")["items"][int(at[1])]
+		_expect((it["buttons"] as Array).is_empty() and it["sub"] == QuestBook.words("v_rival_locked")
+				and it["about"] == QuestBook.words("unlock_bokiem") and str(it["about"][1]).contains("night meet"),
+				"locked: no button, says how it opens: %s" % [it["about"]])
 
 
 func _icons(f: Dictionary) -> void:
@@ -264,8 +299,6 @@ func _icons(f: Dictionary) -> void:
 	for t: Dictionary in QuestBook.tabs(g):
 		for it: Dictionary in t["items"]:
 			_expect(QuestBook.ICONS.has(str(it["icon"])), "%s has an icon name (%s)" % [it["id"], it["icon"]])
-	for pair: Array in QuestBook.SHOWCASE:
-		_expect(QuestBook.ICONS.has(str(pair[0])), "the beta tile %s has an icon name" % pair[0])
 	# Each named icon is a file in game/art/quest_icons (the Codex set, 2026-11-17) that loads.
 	for k: String in QuestBook.ICONS:
 		var tex := QuestBook.icon(k)
@@ -311,11 +344,11 @@ func _invites() -> void:
 			"story_facts: the rave's hours, no start for a def without one: %s" % [sf])
 
 
-## PR 3b: the chair race's row under SIDE JOBS (chair_race.gd `quest_entries` and `facts_of`).
+## PR 3b: the chair race's row, under RACES since plan row 7 (chair_race.gd `quest_entries` and `facts_of`).
 func _chairs(f: Dictionary) -> void:
 	var g := f.duplicate(true)
 	var ids := func(tabs: Array) -> Array:
-		return ((tabs[2] as Dictionary)["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
+		return (_tab(tabs, "rivals")["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(not "job_chairs" in ids.call(QuestBook.tabs(g)), "the chair race's row shows before its invite")
 	var door := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-2712.5, 237.6), Color.GOLD)
 	g["entries"] = (g["entries"] as Array) + [door]
@@ -324,10 +357,10 @@ func _chairs(f: Dictionary) -> void:
 			"skins": [3, 5], "new": true}
 	var base := QuestBook.new_count(f)
 	var tabs := QuestBook.tabs(g)
-	var t: Dictionary = tabs[2]
+	var t: Dictionary = _tab(tabs, "rivals")
 	var at := QuestBook.find(tabs, "job_chairs")
-	_expect(str(at[0]) == "jobs", "the chair race's row in SIDE JOBS once invited: %s" % [at])
-	if str(at[0]) != "jobs":
+	_expect(str(at[0]) == "rivals", "the chair race's row under RACES once invited, not under side jobs: %s" % [at])
+	if str(at[0]) != "rivals":
 		return
 	var it: Dictionary = t["items"][int(at[1])]
 	_expect(bool(it["new"]) and int(t["new"]) >= 1 and QuestBook.new_count(g) == base + 1, "the invite's NEW mark: item %s, tab %d, count %d (base %d)" % [it["new"], int(t["new"]), QuestBook.new_count(g), base])

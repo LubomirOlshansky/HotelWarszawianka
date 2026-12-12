@@ -17,6 +17,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const LoudCars := preload("res://scripts/loud_cars.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -233,8 +234,8 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 		var stops := _by_key(routes.get(row["id"], {}).get("stops", []), "name")
 		for stop: Dictionary in row["stops"]:
 			_kerb("Bar crawl / " + str(stop["name"]), stops.get(stop["name"], {}).get("at", {}))
-	var shisha := Shisha.find_kerbs(graph, origin)
-	for id: String in ["home", "court", "door"]:
+	var shisha := Shisha.find_kerbs(graph, origin, LoudCars.at(Shisha.SPOT_ST.x, Shisha.SPOT_ST.y))
+	for id: String in ["home", "door"]:
 		_kerb("Shisha / " + id, shisha.get(id, {}))
 	_pin("Mirek's garage", Garage.SPOT)
 	_pin("Tapczan", Tapczan.door())

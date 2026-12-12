@@ -10,7 +10,7 @@ extends RefCounted
 ## | reverse | "Hold BRAKE to reverse" round the brake | trying to drive in one spot for STALL_HINT s (car.gd `stalled`), before the tow offer at Car.STALL_TIME | the car moves |
 ## | minimap | "Tap the map: all of Warsaw" round the minimap | free driving after the first pay or MINIMAP_DRIVE_S s of it, the full map never opened; twice at most | the map opens |
 ## | heli | "Roof? Take the helicopter" round HELI | a rescue only the helicopter reaches, by car | the take-off |
-## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 3 (Bartek's TESŁO) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
+## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
 ##
@@ -163,7 +163,7 @@ func decide(f: Dictionary) -> String:
 	return ""
 
 
-## Story chapter 3 is the first one the helicopter must fly, and the HELI chip was hidden through
+## Story chapter 2 (TESŁO) is the first one the helicopter must fly, and the HELI chip was hidden through
 ## chapter 1 (fix-plan critique items 14 and 41): its chip is pointed at while Bartek's run waits
 ## for the helicopter on the ground (`tow_call`), or, in free driving, while his chapter is the
 ## story's next (`tesla_next`) and the player has never flown.

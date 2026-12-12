@@ -53,8 +53,14 @@ const NARROW_W := 384
 const NARROW_ZOOM := 0.88
 const NARROW_GY := 184.0
 const FAR := 0.17
-## After the match: the result stays this long (s) before it hands back.
+## After the match: the result stays this long (s, real time from the deciding point) before it
+## hands back. Real time, not the capped game clock (Astra hunt A26: at 8 fps the 0.05 s step cap
+## stretched the hold to ten seconds and the result looked frozen).
 const END_HOLD := 4.0
+## The ✕ during play gives the match up only on a second tap within this many seconds (build 20
+## plan T2): the first tap says what a second one does. After the deciding point one tap ends it,
+## with the result.
+const QUIT_CONFIRM_S := 3.0
 const INTRO_S := 2.0
 const RATE := 22050
 const MUSIC_RATE := 16000
@@ -62,6 +68,10 @@ const BPM := 120.0
 
 const US := Color("#ff7a2a")
 const US_DARK := Color("#d4501c")
+## Your own shirt (B20-35, F 2026-12-10: you and the friend wore the same orange; the only cue was a
+## faint gold ring): a bright lemon, with the gold TY / YOU ring under you all match.
+const YOU := Color("#ffe14a")
+const YOU_DARK := Color("#d9a91c")
 const THEM := Color("#27c4dc")
 const THEM_DARK := Color("#1784a8")
 const BALL := Color("#e4f23a")
@@ -80,10 +90,13 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 		"perfect", "early", "late", "yours", "rally", "racket", "strings", "smash", "whiff", "ooh",
 		"you", "hit", "lob", "games", "coach", "basia", "vs", "howto_title", "howto", "howto_go",
 		"howto_coach", "warm", "skip", "warm_clean", "warm_good", "warm_early", "warm_late", "warm_miss",
-		"warm_done", "prezes_warm"]
+		"warm_done", "prezes_warm", "quit_confirm", "title_hall", "hall_hello"]
 
 ## The match's end: games won by your pair and by the rivals, the sim's stats.
 signal done(games_us: int, games_them: int, stats: Dictionary)
+## enter's `on_game` ([ours, theirs]): told after each game that leaves the match open, so the owner
+## can keep the games for a cold resume (Astra hunt A14, trend_job.gd `_padel_game`).
+var _on_game: Callable
 
 var hud: CanvasLayer
 var radio: Node
@@ -96,6 +109,9 @@ var sim: PadelSim
 var partner := "Kuba"
 var rivals := ["Prezes", "Zbyszek"]
 var flew := false
+## The covered court (PALETY PADEL's membrane hall on the Błonia, landmarks/praga.gd `padel_blonia`):
+## the same match under a white membrane roof, a blue court, hall lamps instead of sky and floodlights.
+var indoor := false
 
 var W := MIN_W
 var _layer: CanvasLayer
@@ -104,7 +120,9 @@ var _canvas: Node2D
 var _tex: TextureRect
 var _pad: Control
 var _t := 0.0
+## The deciding point's real time (ms, Time.get_ticks_msec), -1 before it; the ✕'s first tap (ms).
 var _end_t := -1.0
+var _quit_arm := -100000.0
 var _cam_x := 0.0
 ## The court's scale and ground line for this screen's shape (_resize).
 var _zoom := 1.0
@@ -179,15 +197,21 @@ func enter(info: Dictionary) -> void:
 	rivals = info.get("rivals", ["Prezes", "Zbyszek"])
 	hour = float(info.get("hour", 12.0))
 	flew = bool(info.get("flew", false))
+	indoor = bool(info.get("indoor", false))
 	_rng.seed = int(info.get("seed", 1))
 	if _layer == null:
 		_build()
 	sim = PadelSim.new()
 	sim.auto_human = auto_play
-	_howto = not auto_play and (not _taught or bool(info.get("howto", false)))
+	_on_game = info.get("on_game", Callable())
+	var back: Array = info.get("games", [])  # Astra hunt A14: the games a closed app left
+	var resumed := back.size() == 2 and int(back[0]) + int(back[1]) > 0
+	_howto = not auto_play and not resumed and (not _taught or bool(info.get("howto", false)))
 	_howto_shown = _howto
 	sim.setup(int(info.get("seed", 1)), partner, rivals, _howto)
-	_palette = palette(hour)
+	if resumed:
+		sim.resume_at(back)
+	_palette = hall_palette(hour) if indoor else palette(hour)
 	_night = bool(_palette["night"])
 	_make_crowd()
 	_parts.clear()
@@ -197,12 +221,19 @@ func enter(info: Dictionary) -> void:
 	_rackets = 1
 	_warm_end_t = -100.0
 	_end_t = -1.0
+	_quit_arm = -100000.0
+	# Astra hunt A25: the view is reused, its cue stamps were the last match's clock.
+	_yours_t = -10.0
+	_tell = 0.0
+	_callout_t = 0.0
+	_sub_t = 0.0
 	_cam_x = 0.0
 	_touches.clear()
 	_stick_on = false
 	_pad_stick = Vector2.ZERO
 	inside = true
 	_layer.visible = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_resize()
 	Sfx.duck("padel")
 	Sfx.scene_hold("padel", true)  # fix 4: the engine, rotor, beds and horns fade out under the court
@@ -211,7 +242,7 @@ func enter(info: Dictionary) -> void:
 		_amb.play()
 	if not _howto:
 		_intro_lines()
-	elif flew:
+	elif flew and not indoor:
 		_say_sub(_line("basia"), 4.5)
 	set_process(true)
 	_log("city before: %d draw calls, %d objects in the frame" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
@@ -223,8 +254,10 @@ func enter(info: Dictionary) -> void:
 func _intro_lines() -> void:
 	var vs: Array = lines_of("vs")[0]
 	_say_sub(Lang.pick(vs[0], vs[1]) % [_you_name(), partner.to_upper(), String(rivals[0]).to_upper(), String(rivals[1]).to_upper()], INTRO_S)
-	_say(_line("title"), GOLD, INTRO_S)
-	if flew and not _howto_shown:
+	_say(_line("title_hall" if indoor else "title"), GOLD, INTRO_S)
+	if indoor:
+		_say_sub(_line("hall_hello"), 4.0)
+	elif flew and not _howto_shown:
 		_say_sub(_line("basia"), 4.5)
 
 
@@ -245,15 +278,40 @@ func _skip_warmup() -> void:
 ## ✕ or the end: hand back. Leaving before the end is not a loss (GDD §7, "✕ is never a loss";
 ## Astra critique #7: it was scored as a lost match, paid, and finished Kuba's chapter): the
 ## stats say `quit`, and trend_job.gd `arcade_done` pays nothing and leaves the chapter open.
+## Once a point has decided the match (`PadelSim.decided`) the ✕ hands back that result at once
+## (Astra hunt A02: it was a quit until GAME_PAUSE later). Before, the first tap only arms the
+## ✕ (QUIT_CONFIRM_S), so a thumb that slips on it does not end the match.
 func leave() -> void:
 	if not inside:
 		return
-	_finish(int(sim.games[0]), int(sim.games[1]), not sim.over())
+	if sim.decided() >= 0:
+		_settle()
+		return
+	var now := float(Time.get_ticks_msec())
+	if not auto_play and now - _quit_arm > QUIT_CONFIRM_S * 1000.0:
+		_quit_arm = now
+		_say_sub(_line("quit_confirm"), QUIT_CONFIRM_S)
+		_log("quit armed: a second ✕ within %.0f s gives the match up" % QUIT_CONFIRM_S)
+		return
+	_finish(int(sim.games[0]), int(sim.games[1]), true)
+
+
+## True while the ✕ waits for its second tap.
+func quit_armed() -> bool:
+	return float(Time.get_ticks_msec()) - _quit_arm <= QUIT_CONFIRM_S * 1000.0
+
+
+## The decided match hands back its final score (the game the deciding point won counted).
+func _settle() -> void:
+	var g := sim.final_games()
+	_finish(int(g[0]), int(g[1]))
 
 
 func _finish(g0: int, g1: int, quit := false) -> void:
 	inside = false
 	_layer.visible = false
+	# Astra hunt A21: the court's SubViewport rendered on (UPDATE_ALWAYS) under the city all session.
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
 	Sfx.release("padel")
 	Sfx.scene_hold("padel", false)
@@ -367,6 +425,18 @@ static func palette(h: float) -> Dictionary:
 			"hall": Color("#aab4bc"), "hall2": Color("#8e99a2"), "light": 1.0, "court": COURT}
 
 
+## The covered court's colours (PALETY PADEL's hall): the membrane's white by day, the hall lamps
+## after dark; the lawn keys are the hall's grey floor, the court is the club's blue. `night` stays
+## false (no stars, no floodlight pools: the lamps light the court evenly), `dark` says the windows
+## of the lower band show the night outside.
+static func hall_palette(h: float) -> Dictionary:
+	var dark := h >= 17.0 or h < 7.0
+	return {"night": false, "dark": dark, "sky": [Color("#dfe4ea"), Color("#eef1f4"), Color("#f7f8f9")], "sun": Color(0, 0, 0, 0),
+			"tree": Color("#9aa0a6"), "tree2": Color("#c9ced4"), "lawn": Color("#7d8288"), "lawn2": Color("#868b91"),
+			"hall": Color("#e6e9ec"), "hall2": Color("#b8bec5"), "light": 1.0, "court": Color("#2f63b8"),
+			"window": Color("#1a2640") if dark else Color("#b9d3ea")}
+
+
 func _make_crowd() -> void:
 	_crowd.clear()
 	var r := RandomNumberGenerator.new()
@@ -418,11 +488,12 @@ func _process(dt: float) -> void:
 	if log_on and int(_t / 10.0) != int((_t - dt) / 10.0):
 		_log("bench: %d draw calls, %d objects, %.0f fps" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), Engine.get_frames_per_second()])
-	if sim.over():
+	if sim.decided() >= 0:
+		var now := float(Time.get_ticks_msec())
 		if _end_t < 0.0:
-			_end_t = _t
-		elif _t - _end_t > END_HOLD:
-			_finish(int(sim.games[0]), int(sim.games[1]))
+			_end_t = now
+		elif now - _end_t > (PadelSim.GAME_PAUSE + END_HOLD) * 1000.0 and sim.over():
+			_settle()
 			return
 	_hit_glow = 1.0 if sim.can_hit(sim.players[0]) else maxf(_hit_glow - dt * 4.0, 0.0)
 	_hit_press = maxf(_hit_press - dt * 5.0, 0.0)
@@ -606,6 +677,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				_say_sub(_line("hint", int(_t / 6.0)), 3.0)
 		"game":
 			var team := int(d["team"])
+			var gs: Array = d["games"]
+			if _on_game.is_valid() and maxi(int(gs[0]), int(gs[1])) < 2:
+				_on_game.call(gs.duplicate())
 			_say(_line("game_us") if team == 0 else _line("game_them"), US if team == 0 else THEM, PadelSim.GAME_PAUSE)
 			if team == 0:
 				# Prezes changes racket after every game he loses, then blames the strings.
@@ -698,6 +772,9 @@ func _draw_scene() -> void:
 
 
 func _draw_sky() -> void:
+	if indoor:
+		_draw_hall_roof()
+		return
 	var sky: Array = _palette["sky"]
 	var bands := 9
 	for i in bands:
@@ -736,7 +813,80 @@ func _draw_sky() -> void:
 		_rect(x + 2, y + 4, w - 4, 1, cc.darkened(0.12))
 
 
+## Under the membrane: the white roof from inside, the grey portal trusses, the lamp rows.
+func _draw_hall_roof() -> void:
+	var sky: Array = _palette["sky"]
+	var bands := 9
+	for i in bands:
+		var k := float(i) / (bands - 1)
+		_rect(0, i * 11, W, 12, (sky[0] as Color).lerp(sky[2], k))
+	var px := _cam_x * 0.2
+	var truss := Color("#9aa0a6")
+	# The portal frames: a shallow gable every 64 px, with a tie beam and two diagonals.
+	for i in int(W / 64.0) + 3:
+		var x := -64.0 + i * 64.0 + fposmod(px, 64.0)
+		_rect(x, 0, 2, 98, truss)
+		_ln(Vector2(x, 30), Vector2(x + 32, 6), truss)
+		_ln(Vector2(x + 32, 6), Vector2(x + 64, 30), truss)
+	_rect(0, 30, W, 1, truss)
+	_rect(0, 6, W, 1, truss.lightened(0.2))
+	# Two rows of hall lamps along the roof, brighter after dark.
+	var dark := bool(_palette.get("dark", false))
+	for row: float in [16.0, 40.0]:
+		for i in int(W / 48.0) + 2:
+			var x := -24.0 + i * 48.0 + fposmod(px * 1.2, 48.0)
+			_rect(x, row, 14, 2, Color("#fffbe8"))
+			if dark:
+				_rect(x - 3, row + 2, 20, 1, Color(1, 0.98, 0.9, 0.35))
+
+
+## The far side of the hall: the next blue courts behind their glass, the hall's long wall (the
+## clear lower band with the outside in it, the white membrane above), the PALETY banner.
+func _draw_hall_far() -> void:
+	var px := _cam_x * 0.3
+	var wall: Color = _palette["hall"]
+	var win: Color = _palette["window"]
+	# The long wall: white membrane over the clear lower band, the frame legs.
+	_rect(0, 56, W, 24, wall)
+	_rect(0, 80, W, 18, win)
+	if not bool(_palette.get("dark", false)):
+		# Trees and the stadium's red-white ring beyond the clear band by day.
+		for i in 14:
+			var x := -20.0 + i * (W + 40.0) / 13.0 + px * 0.4
+			_canvas.draw_circle(Vector2(x, 92), 7.0, Color("#6f9a62"))
+		_rect(W * 0.55 + px * 0.4, 84, 90, 6, Color("#c8463c"))
+		_rect(W * 0.55 + px * 0.4, 82, 90, 2, Color("#eeeeee"))
+	_rect(0, 79, W, 1, Color("#9aa0a6"))
+	for i in int(W / 40.0) + 3:
+		var x := -40.0 + i * 40.0 + fposmod(px, 40.0)
+		_rect(x, 56, 2, 42, Color("#9aa0a6"))
+	# The club's banner on the membrane: PALETY with the red racket arc.
+	var bx := W * 0.5 + px - 40.0
+	_rect(bx, 60, 80, 14, Color("#1f1d3d"))
+	_text("PALETY", bx + 40, 63, Color("#f5f8ff"), 1, true, false)
+	_ln(Vector2(bx + 66, 72), Vector2(bx + 74, 62), Color("#d9312b"))
+	# The neighbouring court: blue turf and its dark glass behind ours.
+	_rect(0, 94, W, 4, Color("#2a58a4"))
+	# The hall's floor.
+	var lawn: Color = _palette["lawn"]
+	var lawn2: Color = _palette["lawn2"]
+	_rect(0, 98, W, H - 98, lawn)
+	for k in 6:
+		_rect(0, 100 + k * 16, W, 8, lawn2)
+	# Bunting along the top of the far fence, as at DESKA.
+	var a := _pr(0, PadelSim.WID, PadelSim.WALL_H + 0.3)
+	var b := _pr(PadelSim.LEN, PadelSim.WID, PadelSim.WALL_H + 0.3)
+	_ln(a, b, Color(0.1, 0.1, 0.1, 0.6))
+	for k in 24:
+		var q := a.lerp(b, (k + 0.5) / 24.0)
+		var bc := [US, THEM, LINE][k % 3] as Color
+		_poly([q, q + Vector2(4, 0), q + Vector2(2, 4 + sin(_t * 3.0 + k) * 0.7)], bc)
+
+
 func _draw_far() -> void:
+	if indoor:
+		_draw_hall_far()
+		return
 	var px := _cam_x * 0.3
 	var t1: Color = _palette["tree"]
 	var t2: Color = _palette["tree2"]
@@ -937,9 +1087,10 @@ func _draw_walls_far() -> void:
 		_ln(_pr(x, 0, 0), _pr(x, Wd, 0), FRAME)
 	if _flash_t > 0.0:
 		_canvas.draw_circle(_flash_p.round(), 3.0 + (1.0 - _flash_t) * 8.0, Color(1, 1, 1, 0.5 * _flash_t))
-	# The floodlights, swan-necked, beyond the far corners.
-	for x: float in [-1.0, L + 1.0]:
-		_floodlight(x, Wd + 0.7, x < 0.0)
+	# The floodlights, swan-necked, beyond the far corners (none under the hall's roof).
+	if not indoor:
+		for x: float in [-1.0, L + 1.0]:
+			_floodlight(x, Wd + 0.7, x < 0.0)
 
 
 func _mesh_panel(a: Vector3, b: Vector3, c: Color) -> void:
@@ -1059,9 +1210,14 @@ func _draw_player(pl: PadelSim.Player) -> void:
 	var x := roundf(body.x)
 	var y := roundf(body.y)
 	var us := pl.team == 0
-	var shirt := US if us else THEM
-	var shirt_d := US_DARK if us else THEM_DARK
+	var shirt := (YOU if pl.human else US) if us else THEM
+	var shirt_d := (YOU_DARK if pl.human else US_DARK) if us else THEM_DARK
 	var face := 1.0 if us else -1.0
+	# You: the gold ring on the ground under you, always (B20-35), drawn under the shadow and body.
+	if pl.human:
+		_canvas.draw_set_transform(foot.round(), 0.0, Vector2(1.0, 0.45))
+		_canvas.draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 18, Color(GOLD, 0.85), 1.5)
+		_canvas.draw_set_transform(Vector2.ZERO)
 	# The shadow.
 	_rect(foot.x - 4, foot.y - 1, 9, 2, Color(0, 0, 0, 0.4))
 	var skins := [Color("#f1c8a4"), Color("#e2b08a"), Color("#d9a984"), Color("#c48d68")]
@@ -1124,9 +1280,10 @@ func _draw_player(pl: PadelSim.Player) -> void:
 		var a := 1.0 - since / 0.15
 		var c := Color(shirt.lightened(0.5), 0.6 * a)
 		_canvas.draw_arc(sh.round(), 8.0, -1.8 if face > 0 else PI + 1.8, 0.9 if face > 0 else PI - 0.9, 8, c, 2.0)
-	# You: a small arrow and the word over your head; the ring under you when the ball's in reach.
+	# You: TY / YOU and a small arrow over your head; the green ring under you when the ball's in reach.
 	if pl.human:
-		var tag := Color(GOLD, 0.6 + 0.4 * sin(_t * 6.0))
+		var tag := Color(GOLD, 0.7 + 0.3 * sin(_t * 6.0))
+		_text(_you_name(), x, y - 31, tag, 1, true, true)
 		_rect(x - 1, y - 24, 3, 1, tag)
 		_rect(x, y - 23, 1, 1, tag)
 		if _hit_glow > 0.0:
@@ -1157,8 +1314,9 @@ func _draw_walls_near() -> void:
 	for x: float in [0.0, L]:
 		_ln(_pr(x, 0, 0), _pr(x, 0, 4.0), FRAME)
 		_ln(_pr(x, 0, 4.0), _pr(x, PadelSim.WID, 4.0), FRAME)
-	for x: float in [-1.0, L + 1.0]:
-		_floodlight(x, -0.9, x < 0.0)
+	if not indoor:
+		for x: float in [-1.0, L + 1.0]:
+			_floodlight(x, -0.9, x < 0.0)
 
 
 ## The foreground: the lawn's edge and maple leaves over the top corners (the deckchairs stand on
@@ -1167,6 +1325,8 @@ func _draw_front() -> void:
 	var px := _cam_x * 1.4
 	var lawn: Color = _palette["lawn"]
 	_rect(0, H - 6, W, 6, lawn.darkened(0.2))
+	if indoor:
+		return
 	# Leaves: dark maple silhouettes that sway.
 	var leaf := Color("#173a1a", 0.85) if not _night else Color("#050c08", 0.9)
 	for i in 7:
@@ -1183,6 +1343,8 @@ func _draw_front() -> void:
 
 ## The club's beige sling deckchairs with DESKA on the cloth, on the lawn by the court (F's photos).
 func _draw_chairs() -> void:
+	if indoor:
+		return
 	for spot: Vector3 in [Vector3(-2.6, 6.5, 1.0), Vector3(-2.4, 3.2, 1.0), Vector3(22.4, 3.5, -1.0)]:
 		var b := _pr(spot.x, spot.y, 0).round()
 		var s := spot.z
@@ -1375,7 +1537,10 @@ func _draw_pad() -> void:
 		_pad.draw_arc(sc, 30 * pt, 0, TAU, 32, Color(GOLD, 0.8), 2.0 * pt)
 		_label(font, _line("skip"), sc, 13 * pt)
 	var qc := _quit_c()
-	_pad.draw_circle(qc, 20 * pt, Color(0, 0, 0, 0.45))
+	var armed := quit_armed()
+	_pad.draw_circle(qc, 20 * pt, Color(0.8, 0.1, 0.1, 0.8) if armed else Color(0, 0, 0, 0.45))
+	if armed:
+		_pad.draw_arc(qc, 24 * pt, 0, TAU, 28, Color(1, 1, 1, 0.9), 2.0 * pt)
 	_label(font, "X", qc, 18 * pt)
 
 

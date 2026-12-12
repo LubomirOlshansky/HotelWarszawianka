@@ -253,7 +253,17 @@ const TOTAL := 43589
 ## At M36 (2, -1), 22 landmark faces replace 22 LoD2 faces. The new landmark guard
 ## also moves 8 nearby fence faces from soft to hard collision.
 ## 2026-12-07 (beaches open, #1376: -1311, the natural banks' shore walls): then-main 44609 - 1311 = 43298 in panels.
-const TOTAL_TYPED := 43298
+## 2026-12-10 (#1459, +60 in (0, 0): the Kruczkowskiego rail arches' abutments and middle pier, the
+## gate towers' and pavilions' stone piers): `--record` 43358.
+## 2026-12-10 (build 20 M5, #1462: -16): River Cafe on two hulls and the old kaskada site taken out;
+## then-main 43358 - 16 = 43342 in panels, `--record` on the merged head.
+## 2026-12-10 (#1472, -18: Nordic Park's landmark site in place of building 5418's typed panels,
+## and the deck tram crossings' nose kerbs dropped under the Poniatowski and Gdański viaducts):
+## 43342 - 18 = 43324, `--record` on the head merged with main.
+## 2026-12-11 Powiśle reel take 3: the south-east gate tower's passage (its pier and base
+## colliders split round the opening), the scanned gate's run under the deck dropped, 19 piers moved
+## off cycle paths: 43324 → 43279, `--record` on a fresh bake of the branch merged with main.
+const TOTAL_TYPED := 43279
 
 var problems: Array[String] = []
 var verbose := false

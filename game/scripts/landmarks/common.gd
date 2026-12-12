@@ -693,19 +693,17 @@ static func _pow_glyph_w(ch: String) -> int:
 	return (Neon.FONT[ch][0] as String).length() if Neon.FONT.has(ch) else PixelFont.char_width(ch)
 
 
-func _pow_festoon(p: Vector3, q: Vector3, sag: float, n: int) -> void:
+## Sagging string and its bulbs. The club can tag its bulbs for the reel's daylight switch.
+func _pow_festoon(p: Vector3, q: Vector3, sag: float, n: int, lamp_mode := M_LAMP) -> void:
 	var prev := p
 	for k in range(1, n + 1):
 		var t := float(k) / n
 		var at := p.lerp(q, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t)
 		_beam(prev, at, 0.03, POW_DARK, false)
-		var keep := _mode
-		_mode = M_LAMP
 		var col := BARGE_BULB if k % 2 == 0 else BARGE_BULB_2
 		var sq := PackedVector2Array([Vector2(at.x - 0.1, at.z - 0.1), Vector2(at.x + 0.1, at.z - 0.1),
 				Vector2(at.x + 0.1, at.z + 0.1), Vector2(at.x - 0.1, at.z + 0.1)])
-		_prism(sq, at.y - 0.22, at.y - 0.02, col, col, M_LAMP, M_LAMP)
-		_mode = keep
+		_prism(sq, at.y - 0.22, at.y - 0.02, col, col, lamp_mode, lamp_mode)
 		prev = at
 
 
@@ -1224,9 +1222,22 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	var floor_h: float = look["floor"]
 	var ground: float = look["ground"]
 	var first := y0 + 0.3 if bridged else g + (ground if ground > 0.0 else 0.6)
+	# `gate` [half width, height to the springing]: an arched gateway (brama) in the middle of the
+	# street face, the shop band either side of it and no window over its head (Wilcza 35's wing).
+	var gate: Array = look.get("gate", []) if not bridged else []
+	var gate_top := -INF
+	var mid := width * 0.5
+	if not gate.is_empty():
+		kit_gateway(mid, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
+		gate_top = g + float(gate[1]) + float(gate[0]) + 0.3
 	if not bridged and ground > 0.0 and width >= 8.0:
-		kit_shop_band(0.3, width - 0.3, g + 0.4, g + ground - 0.8, 3.3, PAL_GLASS_STEEL)
-		kit_ledge(0.45, width - 0.45, g + ground - 0.55, 0.3, wall.darkened(0.12), 0.1)
+		var spans: Array[Vector2] = [Vector2(0.3, width - 0.3)]
+		if not gate.is_empty():
+			spans = [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
+		for span in spans:
+			if span.y - span.x >= 1.5:
+				kit_shop_band(span.x, span.y, g + 0.4, g + ground - 0.8, 3.3, PAL_GLASS_STEEL)
+				kit_ledge(span.x + 0.15, span.y - 0.15, g + ground - 0.55, 0.3, wall.darkened(0.12), 0.1)
 	var widths := _mf_units(width - 0.8, float(look["unit_w"]), look["unit"])
 	var cols := kit_rhythm(0.4, width - 0.4, widths)
 	var floors := floori((top - 0.5 - first) / floor_h)
@@ -1260,7 +1271,8 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 							float(look.get("balc_d", 1.1)), wall)
 			if is_equal_approx(float(widths[c]), 1.5) and style != "windows":
 				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall)
-			elif style != "stacks":
+			elif style != "stacks" and not (not gate.is_empty() and absf(cols[c] - mid) < float(gate[0]) + 0.6 \
+					and y + float(win[2]) < gate_top):
 				kit_casement(cols[c], y + float(win[2]), float(win[1]), float(win[0]), look["frame"], PAL_GLASS_DARK, look["bars"], false)
 	kit_shade(0.0, width, top - 0.05, 0.4, wall)
 	return band

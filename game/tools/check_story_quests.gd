@@ -11,8 +11,28 @@ extends SceneTree
 const Story := preload("res://scripts/story_quests.gd")
 const Main := preload("res://scripts/main.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Activity := preload("res://scripts/activity.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+
+
+## A questline's run as story_quests sees it: busy, and how its last run ended.
+class FakeRun extends RefCounted:
+	var on := false
+	var end_how := "done"
+	func busy() -> bool:
+		return on
+
+
+## A chapter's activity for `play`: rings, offers (or has nothing to offer), starts.
+class FakeAct extends "res://scripts/activity.gd":
+	var offer := true
+	var begun := 0
+	func _offer_card() -> Dictionary:
+		return {"title": ["T", "T"], "body": ["B", "B"]} if offer else {}
+	func _begin() -> void:
+		begun += 1
 
 var _problems := 0
 
@@ -155,7 +175,7 @@ func _initialize() -> void:
 	jumped[0] = -1.0
 	car[0] = Vector3(12, 0, 0)
 	s.step()
-	_expect("jump: closed, still WCHODZĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0].begins_with("WCHODZĘ"))
+	_expect("jump: closed, still BIORĘ: %s" % [hud.button_words], s.talking() and hud.button_words.size() == 2 and hud.button_words[0] == Activity.OFFER_BUTTONS[0])
 	_expect("jump: the hello says the hour and the skip", Story._later_words(s.defs[0])[1] == "At 7:00? Say yes and the clock skips ahead.")
 	hud.card_pressed.emit(0)
 	_expect("jump: WCHODZĘ jumps the clock and starts it", met[0] == 3 and absf(jumped[0] - 7.05) < 0.001)
@@ -210,15 +230,18 @@ func _initialize() -> void:
 	s.add({"id": "padel", "pl": "Padel", "en": "Padel", "who": ["Kuba", "Kuba"], "hello": ["Siema", "Hi"],
 			"closed": ["Zamknięte", "Closed"], "at": Vector2(40, 60), "hours": Vector2(8, 22)})
 	var intro := {"tajny": 3}
-	var f: Dictionary = s.star_facts(intro, {}, false)
-	_expect("star: the next chapter is padel at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
-			and f["story_n"] == 2 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
-	intro["qdone_padel"] = 1
-	f = s.star_facts(intro, {}, true)
-	_expect("star: the TESŁO next has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
-			and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
+	var f: Dictionary = s.star_facts(intro, {}, true)
+	_expect("star: the TESŁO next (chapter 2) has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
+			and f["story_n"] == 2 and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
+	intro["qdone_tesla"] = 1
+	f = s.star_facts(intro, {}, false)
+	_expect("star: then padel (chapter 3) at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
+			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_restored_chairs(world, hud)
+	_play_now()
+	await _stale_greeting(world, hud)
 	if _problems == 0:
 		print("check_story_quests: OK")
 	quit(1 if _problems > 0 else 0)
@@ -318,7 +341,7 @@ func _owed() -> void:
 	s.wallet = w
 	var rang: Array[String] = []
 	var ok := [true]
-	for id: String in ["padel", "tesla", "meet", "smola", "boat", "kino"]:
+	for id: String in ["padel", "tesla", "chairs", "meet", "smola", "boat", "kino"]:
 		s.add({"id": id, "pl": id, "en": id, "who": ["X", "X"], "hello": ["", ""], "closed": ["", ""], "at": Vector2.INF,
 				"call": func() -> bool:
 					if ok[0]:
@@ -328,7 +351,7 @@ func _owed() -> void:
 	_expect("owed: nothing owed at a session's start", not s.owes())
 	w.intro["tajny"] = 3  # chapter 1 just finished
 	s.owed_tick(0.25, false, false)
-	_expect("owed: after Tajny klient, chapter 2's friend phones first", s.owes() and s.owed == "padel")
+	_expect("owed: after Tajny klient, chapter 2's friend phones first", s.owes() and s.owed == "tesla")
 	s.owed_tick(Story.OWED_CALL - 1.0, false, false)
 	_expect("owed: not before OWED_CALL s", rang.is_empty() and s.owes())
 	s.owed_tick(5.0, true, false)
@@ -338,18 +361,18 @@ func _owed() -> void:
 	free[0] = true
 	_expect("owed: busy, in the air or not free: the clock waits", rang.is_empty() and s.owes())
 	s.owed_tick(1.5, false, false)
-	_expect("owed: then Kuba's call rings and the others are free: %s" % [rang], rang == ["padel"] and not s.owes())
-	# Finish chapter 2, close before Bartek can call, then load the same saved facts.
-	w.intro["qdone_padel"] = 1
+	_expect("owed: then Bartek's call rings and the others are free: %s" % [rang], rang == ["tesla"] and not s.owes())
+	# Finish chapter 2, close before Kuba can call, then load the same saved facts.
+	w.intro["qdone_tesla"] = 1
 	s.owed_tick(0.25, false, false)
 	s._seen = -1
 	s.owed = ""
 	s.owed_tick(0.25, false, false)
-	_expect("Continue after chapter 2 still gives Bartek the first call", s.owed == "tesla")
-	w.intro.erase("qdone_padel")
+	_expect("Continue after chapter 2 still gives Kuba the first call", s.owed == "padel")
+	w.intro.erase("qdone_tesla")
 	s.owed_tick(0.25, false, false)
 	# Every later chapter the same way, at any hour; a refused call retries.
-	for pair: Array in [["padel", "tesla"], ["tesla", "meet"], ["meet", "smola"], ["smola", "boat"]]:
+	for pair: Array in [["tesla", "padel"], ["padel", "chairs"], ["chairs", "smola"], ["smola", "meet"], ["meet", "boat"]]:
 		rang.clear()
 		w.intro["qdone_" + str(pair[0])] = 1
 		ok[0] = false
@@ -362,10 +385,10 @@ func _owed() -> void:
 	rang.clear()
 	w.intro["qdone_boat"] = 1
 	s.owed_tick(0.25, false, false)
-	_expect("owed: all six done, nobody owed", not s.owes())
+	_expect("owed: all seven done, nobody owed", not s.owes())
 	w.intro.erase("qdone_boat")
 	w.intro.erase("qdone_smola")
-	s._seen = 3
+	s._seen = 4
 	s.owed_tick(0.25, false, false)
 	_expect("owed: smola next is owed", s.owed == "smola")
 	w.intro["qdone_smola"] = 1
@@ -387,7 +410,7 @@ func _owed() -> void:
 	main.wallet = bank
 	main.stories = s
 	s.wallet = bank
-	main._story_mark("padel", false)
+	main._story_mark("tesla", false)
 	var loaded := Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
@@ -395,14 +418,15 @@ func _owed() -> void:
 	s._seen = -1
 	s.owed = ""
 	s.owed_tick(0.25, false, false)
-	_expect("chapter 2 writes Bartek's priority in the same save as its result",
-			loaded.intro.has("qdone_padel") and s.owed == "tesla")
+	_expect("chapter 2 writes Kuba's priority in the same save as its result",
+			loaded.intro.has("qdone_tesla") and s.owed == "padel")
 	s.owed_tick(Story.OWED_CALL, false, false)
 	loaded.free()
 	loaded = Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
-	_expect("the call clears its saved priority when it rings", not loaded.intro.has(Wallet.OWED_CHAPTER_KEY))
+	_expect("the call clears its saved priority when it rings",
+			not loaded.intro.has(Wallet.OWED_CHAPTER_ID_KEY))
 	main.free()
 	bank.free()
 	loaded.free()
@@ -411,3 +435,162 @@ func _owed() -> void:
 	hud.free()
 	world.free()
 	w.free()
+
+
+## Load a six-chapter handoff and ring Aga through the same chair activity used by the game.
+func _restored_chairs(world: Node3D, hud: CanvasLayer) -> void:
+	const PATH := "user://check_story_quests_chairs.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	for id: String in ["tajny", "tesla", "padel", "smola"]:
+		cfg.set_value("intro", "qdone_" + id, 1)
+	cfg.set_value("intro", Wallet.OWED_CHAPTER_KEY, 5)
+	cfg.save(PATH)
+	var w := Wallet.new()
+	w.path = PATH
+	w.load_save()
+	var chairs := ChairRace.new()
+	chairs.wallet = w
+	chairs.hud = hud
+	world.add_child(chairs)
+	var s := Story.new()
+	s.wallet = w
+	s.add_own([chairs])
+	s.owed_tick(0.0, false, false)
+	_expect("the restored six-chapter handoff owes Aga's call", s.owed == "chairs")
+	chairs._idle_tick(Story.OWED_CALL)
+	_expect("the chairs' own idle tick leaves the owed ring to the story director", chairs.idle())
+	s.owed_tick(Story.OWED_CALL + 0.1, false, false)
+	_expect("Aga rings on the restored handoff", chairs.phase == Activity.Phase.RING and hud.card_is(chairs) and not s.owes())
+	if hud.card_is(chairs):
+		hud.hide_card()
+	s.free()
+	chairs.free()
+	w.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## Build 20 plan T2 (Astra hunt A13, A19, F's B20-37): the handoff's GRAJ (and CO DALEJ's) starts the
+## chapter at once: no phone card, no offer card, at the chapter's story hour; PÓŹNIEJ keeps the next
+## friend owed but phones OWED_LATER s later, not OWED_CALL; a call with nothing to offer keeps it owed.
+func _play_now() -> void:
+	var s := Story.new()
+	var hud := Fakes.Hud.new()
+	s.hud = hud
+	root.add_child(hud)
+	root.add_child(s)
+	var world := Node3D.new()
+	root.add_child(world)
+	s.setup(world)
+	s.set_process(false)
+	var w := Wallet.new()
+	w.persistent = false
+	root.add_child(w)
+	s.wallet = w
+	var act := FakeAct.new()
+	act.hud = hud
+	root.add_child(act)
+	act.setup(world)
+	act.set_process(false)
+	var jumps: Array = []
+	s.skip_to = func(h: float) -> bool:
+		jumps.append(h)
+		return true
+	s.add({"id": "tesla", "pl": "TESŁO", "en": "TESŁO", "who": ["Bartek", "Bartek"], "hello": ["", ""], "closed": ["", ""],
+			"at": Vector2.INF, "call": act.ring, "busy": act.busy, "idle": act.idle})
+	w.intro["tajny"] = 3
+	s.chapter_finished()
+	_expect("play: Bartek is owed right after Tajny klient", s.owed == "tesla")
+	hud.card = ""
+	_expect("play: GRAJ starts the chapter", s.play("tesla"))
+	_expect("play: no phone card, the run is on, begun once (%s, %d, %d)" % [hud.card, act.phase, act.begun],
+			not hud.card.contains("DZWONI") and act.phase == FakeAct.Phase.RUN and act.begun == 1)
+	_expect("play: at the chapter's hour (%s)" % [jumps], jumps == [14.0])
+	_expect("play: no longer owed", not s.owes())
+	act._end(0.0)
+	act.offer = false
+	s.chapter_finished()
+	_expect("play: nothing to offer: false, still owed, idle again", not s.play("tesla") and s.owed == "tesla" and act.phase == FakeAct.Phase.IDLE)
+	s._owed_in = Story.OWED_CALL
+	_expect("play: PÓŹNIEJ", s.play("tesla", false))
+	_expect("play: PÓŹNIEJ keeps Bartek owed, %.0f s off" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
+	# Astra hunt A19: the owed call rings (the debt is paid on the ring), the player answers, and the
+	# offer finds no spot from here (Bartek's tow): no chapter began, so Bartek is owed again.
+	s._owed_in = 0.0
+	s.owed_tick(0.1, false, false)
+	_expect("owed call: Bartek rings and the debt is paid on the ring (%s, %d)" % [s.owed, act.phase],
+			s.owed == "" and act.phase == FakeAct.Phase.RING)
+	act.card_pressed(0)
+	_expect("owed call: answered with nothing to offer, Bartek owed again %.0f s off (%s, %d)" % [s._owed_in, s.owed, act.phase],
+			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE
+			and w.intro.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla")
+	act.offer = true
+	s._owed_in = 0.0
+	s.owed_tick(0.1, false, false)
+	act.card_pressed(1)
+	_expect("owed call: a refusal by the player still releases the debt (%s)" % s.owed, s.owed == "" and act.phase == FakeAct.Phase.IDLE)
+	act.free()
+	s.free()
+	hud.free()
+	world.free()
+	w.free()
+
+
+## B20-31 (F 2026-12-08: drop a mission, take another, drop it: the dialogues hang and the mission
+## can't be picked up again) and Astra hunt A17: the friend's card goes when the car leaves the ring
+## or another card covers it, and then nothing of it can start the questline; a run the player dropped
+## re-arms on a fresh entry into the ring (a finished one still needs REARM_R: no replay by accident).
+func _stale_greeting(world: Node3D, hud: Node) -> void:
+	var s := Story.new()
+	s.hud = hud
+	world.add_child(s)
+	await process_frame
+	s.setup(world)
+	s.set_process(false)
+	var car := [Vector3(5, 0, 0), 0.0, false]
+	var met := [0]
+	var run := FakeRun.new()
+	s.vehicle = func() -> Array: return car
+	s.clock = func() -> Array: return [12.0, 3]
+	s.add({"id": "rave", "pl": "Rave", "en": "Rave", "who": ["Mati", "Mati"], "hello": ["Siema", "Hi"],
+			"at": Vector2.ZERO, "busy": run.busy,
+			"meet": func() -> bool:
+				met[0] += 1
+				run.on = true
+				return true})
+	s.step()
+	_expect("stale: Mati walks up", s.talking() and hud.card_is(s))
+	car[0] = Vector3(Story.GREET_R + Story.LEAVE_M + 5.0, 0, 0)
+	s.step()
+	_expect("stale: driving out of the ring takes the card down", not s.talking() and hud.card == "")
+	hud.card_pressed.emit(0)
+	_expect("stale: a tap after leaving starts nothing", met[0] == 0)
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: back into the ring, Mati walks up again", s.talking())
+	hud.show_side_card("📞 KTOŚ DZWONI", "x", PackedStringArray(["A", "B"]), Color.WHITE)  # another card over it, nobody's
+	s._process(0.1)
+	_expect("stale: a card over the greeting withdraws it", not s.talking())
+	hud.card_pressed.emit(0)
+	_expect("stale: the other card's button does not start the questline", met[0] == 0)
+	hud.hide_card()
+	car[0] = Vector3(Story.GREET_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: a fresh entry greets again", s.talking())
+	hud.card_pressed.emit(0)
+	_expect("stale: WCHODZĘ starts the run", met[0] == 1 and run.on)
+	s.step()
+	run.end_how = "quit"  # dropped with the ✕ while still by the start
+	run.on = false
+	s.step()
+	_expect("stale: no walk-up right after the drop, inside the ring", not s.talking())
+	car[0] = Vector3(Story.GREET_R + 10.0, 0, 0)
+	s.step()
+	car[0] = Vector3(5, 0, 0)
+	s.step()
+	_expect("stale: dropped, a fresh entry into the ring offers it again (not 80 m away)", s.talking())
+	hud.card_pressed.emit(1)
+	s.queue_free()

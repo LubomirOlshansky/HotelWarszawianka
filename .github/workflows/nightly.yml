@@ -119,7 +119,7 @@ jobs:
       # The same key as verify.yml's map-setup: keep the two lists equal.
       - name: The derived map files' cache key
         id: key
-        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/object_palette.json', 'game/data/house_types.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the derived map files
         id: derived

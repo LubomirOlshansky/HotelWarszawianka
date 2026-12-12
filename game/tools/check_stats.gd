@@ -18,6 +18,12 @@ extends SceneTree
 ##             end carries them (a key off the list, a position, never does); a worker that holds
 ##             the main thread (sector_streamer.gd `_join_worker`, `stuck_ms` shortened here) writes
 ##             `hang` into the checkpoint at once, and a wait that ends says `stall` and clears it
+##   build 20 T5: fps_sample carries the window's longest frame and its hitches (real frame times)
+##             and the heat, and a level or vehicle change starts a new window; quality_change says
+##             why (live_down / live_up / resume / player / auto); a level Auto took on the way back
+##             from the background is a quality_change (hunt B-21); the heli's outings: takeoff,
+##             landing with district, roof or ground and seconds, and a flight that ended without a
+##             landing (hunt B-28, A4)
 ## No map, no network. Exits 1 on a problem.
 ##
 ##   godot --headless --path game --script res://tools/check_stats.gd
@@ -46,6 +52,8 @@ func _initialize() -> void:
 	_device()
 	_signals()
 	_crumbs()
+	_heli()
+	_opening()
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -229,13 +237,33 @@ func _log() -> void:
 				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
+		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
+	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
+	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
+			func(e: Dictionary) -> int: return int(e["props"]["minute"]))
+	_expect(playing == [2, 5, 10], "still_playing minutes: %s" % [playing])
 	# The level drawn changes (Auto's step on resume): one quality_change, from → to, by Auto.
+	s._fps_sent = 0  # the window runs again (it stops once every sample is sent)
 	level[0] = "Low"
 	s._second()
 	s._second()
 	var changes := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
 	_expect(changes.size() == 1 and changes[0]["props"]["from"] == "high" and changes[0]["props"]["to"] == "low"
-			and changes[0]["props"]["choice"] == "auto", "quality_change: %s" % [changes])
+			and changes[0]["props"]["choice"] == "auto" and changes[0]["props"].get("why") == "auto", "quality_change: %s" % [changes])
+	_expect(s._fps.size() == 2, "a new level starts a new fps window (two seconds since) (%d seconds in it)" % s._fps.size())
+	# Build 20 T5: a hitch in the window is named by its real frame time.
+	s._process(0.25)
+	s._tick = PlayStats.TICK
+	s._process(0.0)
+	_expect(s._worst.back() >= 249 and s._hitch.back() == 1, "a 250 ms frame is the second's worst and one hitch (%s, %s)" % [s._worst, s._hitch])
+	s.change_why = "live_down"
+	level[0] = "Medium"
+	s._second()
+	level[0] = "Low"
+	s._second()
+	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 3 and changes[1]["props"].get("why") == "live_down" and changes[2]["props"].get("why") == "auto",
+			"quality_change's why: the live step's once, then Auto's (%s)" % [changes])
 	# Fix 3e: the quality_tier super property follows the level drawn (it was the launch's only).
 	_expect(s._supers.get("quality_tier") == "low", "quality_tier after a change to Low: %s" % s._supers.get("quality_tier"))
 	level[0] = "High"
@@ -257,7 +285,14 @@ func _log() -> void:
 	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
 	_expect(ends.size() == 2 and is_equal_approx(float(ends[1]["props"]["minutes_played"]), 3.0),
 			"the resumed stretch's minutes_played: %s, wanted 3.0 (not the whole launch)" % [ends.back()["props"] if not ends.is_empty() else {}])
+	# Hunt B-21: Auto takes a level on the way back from the background (quality_keep.gd `resumed`,
+	# before play_stats.resume): it is a quality_change, not the new stretch's starting point.
+	level[0] = "Medium"
 	s.resume()
+	s._second()
+	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
+	_expect(changes.size() == 4 and changes[3]["props"]["from"] == "low" and changes[3]["props"]["to"] == "medium",
+			"a level taken on the resume is a quality_change (%s)" % [changes.back() if not changes.is_empty() else {}])
 	s.set_enabled(false)
 	_expect(_names(s).back() == "stats_off", "turning off did not say stats_off")
 	var n := s.tracked.size()
@@ -399,7 +434,7 @@ func _chapters() -> void:
 	a.run_story = "padel"
 	s._on_run_started(a)
 	var st := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_start")
-	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 2 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
+	_expect(st.size() == 1 and int(st[0]["props"]["n"]) == 3 and not bool(st[0]["props"]["replay"]), "chapter_start: %s" % [st])
 	wallet.intro["qdone_padel"] = 1  # what finish() writes before the director hears the end
 	a.ended_story = "padel"
 	a.ended_result = Activity.Result.GOLD
@@ -409,6 +444,25 @@ func _chapters() -> void:
 	a.ended_result = Activity.Result.NONE
 	s._on_run_ended(a, "done", 10.0)
 	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "chapter_done").size() == 1, "a run with no result logged chapter_done")
+	# leg_end: the drive between two activities (a short hop under 3 s is not a leg).
+	s._leg_reset("trend job")
+	s._leg_s = 95.0
+	s._leg_m = 1800.0
+	s._leg_fly = 20.0
+	var b := Activity.new()
+	b.tag = "next job"
+	s._on_run_started(b)
+	var lg := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+	_expect(lg.size() == 1 and lg[0]["props"]["from"] == "trend_job" and lg[0]["props"]["to"] == "next_job"
+			and int(lg[0]["props"]["seconds"]) == 95 and absf(float(lg[0]["props"]["km"]) - 1.8) < 0.01
+			and int(lg[0]["props"]["fly_s"]) == 20, "leg_end: %s" % [lg])
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a second start with no leg between logged leg_end")
+	s._on_run_ended(b, "done", 5.0)
+	s._leg_s = 1.0
+	s._on_run_started(b)
+	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a 1 s hop logged leg_end")
+	b.free()
 	a.free()
 	wallet.free()
 	s.pause()
@@ -482,5 +536,73 @@ func _enable_while_playing() -> void:
 	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
 	_expect(_names(s).count("session_start") == 1 and _names(s).has("fps_sample")
 			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
-			"A25 opting in after entering the city emits no session start or summary")
+			"A25 opting in after entering the city emits no session start or summary (%s)" % [_names(s)])
+	s.free()
+
+
+class FakeHeli:
+	extends Node3D
+	signal landed
+	var above_ground := 0.0
+
+
+## Hunt B-28 / A4: takeoff, a landing with where and how long, and a flight that ended another way.
+func _heli() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	var heli := FakeHeli.new()
+	root.add_child(heli)
+	var flying := [false]
+	s.watch({"heli": heli, "is_flying": func() -> bool: return flying[0]})
+	s.begin()
+	s._play = 100.0
+	s._second()
+	flying[0] = true
+	s._second()
+	s._play = 160.0
+	heli.above_ground = 25.0
+	heli.landed.emit()
+	flying[0] = false
+	s._second()
+	flying[0] = true
+	s._play = 200.0
+	s._second()
+	s._play = 230.0
+	flying[0] = false
+	s._second()
+	var ups := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_takeoff")
+	var lands := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_landed")
+	var ends := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "heli_end")
+	_expect(ups.size() == 2, "two takeoffs: %d" % ups.size())
+	_expect(lands.size() == 1 and lands[0]["props"].get("spot") == "roof" and int(lands[0]["props"].get("seconds", -1)) == 60,
+			"the landing: on a roof after 60 s (%s)" % [lands])
+	_expect(ends.size() == 1 and ends[0]["props"].get("how") == "no_landing" and int(ends[0]["props"].get("seconds", -1)) == 30,
+			"a flight that ended without a landing is heli_end, 30 s (%s)" % [ends])
+	s.pause()  # ends in order: no checkpoint left for the next run to read as a lost session
+	s.free()
+	heli.free()
+
+
+## Plan row 10: the launch's opening goes on every event (`opening`), read from the guide at the
+## title's tap; a resume keeps it.
+class Opening extends RefCounted:
+	var path := "first_win"
+
+	func opening_path() -> String:
+		return path
+
+
+func _opening() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {"platform": "Linux"})
+	var g := Opening.new()
+	s._first10 = g
+	s.begin()
+	_expect(s._supers.get("opening") == "first_win", "opening at a fresh launch: %s" % s._supers.get("opening"))
+	g.path = "none"
+	s.pause()
+	s.begin(true)
+	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
 	s.free()

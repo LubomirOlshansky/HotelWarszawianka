@@ -441,8 +441,7 @@ func _offer_card() -> Dictionary:
 		body_en += " Then a kebab at Kemal's!"
 	var n := _group_name()
 	_log("offer: pickup at %d,%d, clock %s" % [roundi(pickup["at"].x), roundi(pickup["at"].z), t])
-	return {"title": [String(n[0]), String(n[1])], "body": [body_pl, body_en], "face": String(n[1]),
-			"buttons": ["JEDZIEMY!|LET'S GO", "NIE DZIŚ|NOT TONIGHT"]}
+	return {"title": [String(n[0]), String(n[1])], "body": [body_pl, body_en], "face": String(n[1])}
 
 
 ## A kerb for the group to wait at, PICK_FROM..PICK_TO m from the player (wider if none).

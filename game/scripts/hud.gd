@@ -248,10 +248,11 @@ var _vehicle_button: Button
 ## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
 ## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
 var _phone_button: Button
+## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
+var phone_badge := 0
 var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
-var _zoom_in_down_ms := -1
 var _radio_button: Button
 ## Beta radio (2026-11-02): DALEJ · NEXT under RADIO while the station has more than one song
 ## (the hold on RADIO and Shift+R stay); set_radio_skip shows it.
@@ -409,19 +410,6 @@ var _taps := {}
 ## The status panel's picture row: a kebab's steam or the słoiki run's jars.
 var _status_icons: Control
 var _icons := {}
-## How long the "+" zoom chip has been held down (s; 0 when not): the shisha night's hidden start.
-## The + / = key down or up (main.gd): held like the on-screen "+".
-func zoom_in_key(down: bool) -> void:
-	if down and _zoom_in_down_ms < 0:
-		_zoom_in_down_ms = Time.get_ticks_msec()
-	elif not down:
-		_zoom_in_down_ms = -1
-
-
-func zoom_in_held_s() -> float:
-	return 0.0 if _zoom_in_down_ms < 0 else float(Time.get_ticks_msec() - _zoom_in_down_ms) / 1000.0
-
-
 ## The map marker registry (map_markers.gd, TD-13): the street jobs' places and the round-up's
 ## pins (JOB), the notebook's "?" marks (PLACE), the garage (SERVICE) and the final's start (MAIN,
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
@@ -754,8 +742,6 @@ func _ready() -> void:
 	_zoom_in_button = _chip(self, "+", "", Color(0, 0, 0, 0))
 	_zoom_in_button.name = "zoom_in"
 	_zoom_in_button.pressed.connect(func(): zoom_pressed.emit(-1))
-	_zoom_in_button.button_down.connect(func(): _zoom_in_down_ms = Time.get_ticks_msec())
-	_zoom_in_button.button_up.connect(func(): _zoom_in_down_ms = -1)
 	for zb: Button in [_zoom_out_button, _zoom_in_button]:
 		_set_chip(zb, zb.get_child(0).get_child(0).text, "", 44.0)
 
@@ -1201,7 +1187,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _col_y), DOWN],
 				[beside, DOWN], [top, DOWN], [bottom, UP], [beside_low, UP]]
 	if c == _ticker:
-		return [[Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
+		# F 2026-12-10: the caption jumped between the bottom left, the middle and the top as other
+		# panels took its room. One fixed slot, the right-hand column under the top row (it flows
+		# down under what stands there, never sideways); the old spots stay as fallbacks.
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
 	return []
 
 
@@ -1747,12 +1736,39 @@ func _build_ticker() -> void:
 ## Shows a line on the now-playing ticker for a few seconds: the radio's station changes, and
 ## the radio host's lines with an English subtitle (held longer and wrapped to a readable width).
 func ticker(text: String, colour: Color, subtitle := "") -> void:
+	_ticker_line(text, colour, subtitle, Messages.RADIO)
+
+
+## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
+## a friend). F's screenshot at 89 km/h (10 Dec): the radio ticker, the race prompt and the police
+## panel all covered the road at once. While this is true (or the car is fast) the host waits
+## (dialogue.host_context, main.gd) and a radio caption that still comes is dropped.
+func text_busy() -> bool:
+	var panel: bool = speech != null and speech.has_method("panel_busy") and bool(speech.call("panel_busy"))
+	return bool(_wants.get(_challenge, false)) or panel
+
+
+## The host's due line waits: a text block is up, or the car is fast (Chatter.MUTE_KMH), as with the
+## city's own chatter.
+func host_wait() -> bool:
+	return text_busy() or _kmh > Chatter.MUTE_KMH
+
+
+## KEBAB FM's "what is on in the city now" (dialogue.gd city_line): INFO, so it shows during a quest
+## (the first hour is all quests, build 20 plan v3) and waits out a chase (dialogue.gd holds it).
+func ticker_city(text: String, colour: Color) -> void:
+	_ticker_line(text, colour, "", Messages.INFO)
+
+
+func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) -> void:
 	if hush:
 		return
 	# The message director: the host's lines, the news and a new track keep quiet while a quest or
 	# a chase runs; a station the player picked just now still shows.
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
-	if _decide("ticker", Messages.ALERT if own else Messages.RADIO) != Messages.SHOW:
+	if not own and text_busy():
+		return
+	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
 		return
 	text = Lang.pick(text, subtitle)
 	subtitle = ""
@@ -1825,6 +1841,8 @@ func ambient_toast(text: String, gloss := "") -> void:
 	if _kmh > 10 and now - _ambient_toast_at < AMBIENT_TOAST_GAP:
 		return
 	if chatter != null and not chatter.toast_ok():
+		return
+	if messages.new_player_quiet():
 		return
 	_ambient_toast_at = now
 	toast(text, gloss, Messages.AMBIENT)
@@ -2144,6 +2162,16 @@ func hide_card() -> void:
 	_set_card_x(-1)
 
 
+## A key's press of the showing card's button `index` (M / K, the pad's A / X): the same path as a
+## tap, so a call answered by key counts as answered (messages.gd `call_closed`), not as a hidden
+## card's no (Codex review 2026-12-10). False with no card up.
+func press_card(index: int) -> bool:
+	if not card_showing():
+		return false
+	_press_card(index)
+	return true
+
+
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
 ## `index` (to the card's owner, as a tap on that button would). Call it right after `show_card`
 ## or `show_side_card` (and `own_card`); the next card shown, or `hide_card`, takes it away. The
@@ -2421,7 +2449,7 @@ func _set_call_width(w := 0.0) -> void:
 
 
 ## An incoming call in the phone view, in the right-hand column beside the car like the side
-## card: `who` the caller's name ("Ivan", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
+## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
 ## `about` what they are to you. The
 ## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
 ## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
@@ -3268,9 +3296,21 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 	var white := Color(1, 1, 1, colour.a)
 	match shape:
 		MapIcons.POI_KEBAB:
-			_tri_fan(at, half + o, 0.0, TAU, Color(OUTLINE, colour.a))
-			_tri_fan(at, half, 0.0, TAU, colour)
-			_tri(at + Vector2(0, -half * 0.62), at + Vector2(half * 0.46, half * 0.56), at + Vector2(-half * 0.46, half * 0.56), white, white, white)
+			# F 2026-12-10: a döner on its spit, so the stand reads as a kebab: the white meat cone
+			# (wide on top), two slice lines across it in the disc's colour, the spit above and below.
+			var h := half * 1.2
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-h * 0.07, -h * 0.82), Vector2(h * 0.14, h * 1.62)), white)
+			var c0 := at + Vector2(-h * 0.5, -h * 0.5)
+			var c1 := at + Vector2(h * 0.5, -h * 0.5)
+			var c2 := at + Vector2(h * 0.2, h * 0.5)
+			var c3 := at + Vector2(-h * 0.2, h * 0.5)
+			_tri(c0, c1, c2, white, white, white)
+			_tri(c0, c2, c3, white, white, white)
+			if half >= 2.5 * pt:
+				_tri_rect(Rect2(at + Vector2(-h * 0.42, -h * 0.2), Vector2(h * 0.84, h * 0.09)), colour)
+				_tri_rect(Rect2(at + Vector2(-h * 0.32, h * 0.12), Vector2(h * 0.64, h * 0.09)), colour)
 		MapIcons.POI_STATION:
 			var out := Color(OUTLINE, colour.a)
 			var e := half * 1.3 + o * 1.4
@@ -3325,6 +3365,23 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_rect(Rect2(at + Vector2(-0.48 * h, -0.06 * h), Vector2(0.96 * h, 0.2 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.07 * h, 0.14 * h), Vector2(0.14 * h, 0.36 * h)), white)
 			_tri_rect(Rect2(at + Vector2(-0.5 * h, 0.5 * h), Vector2(1.0 * h, 0.12 * h)), white)
+		MapIcons.POI_WRENCH:
+			# A spanner on a disc in `colour` (Mirek's garage): a white handle from the lower left to
+			# the upper right, a round head there with its jaw cut out in the disc's colour.
+			var h := half * 1.25
+			_tri_fan(at, h + o, 0.0, TAU, Color(OUTLINE, colour.a))
+			_tri_fan(at, h, 0.0, TAU, colour)
+			var d := Vector2(0.7071, -0.7071)  # along the handle, up to the right
+			var n := Vector2(0.7071, 0.7071) * h * 0.12  # its half width
+			var p0 := at - d * h * 0.66
+			var p1 := at + d * h * 0.3
+			_tri_quad(p0 - n, p1 - n, p1 + n, p0 + n, [white, white, white, white])
+			_tri_fan(p0, h * 0.14, 0.0, TAU, white)
+			var head := at + d * h * 0.38
+			_tri_fan(head, h * 0.34, 0.0, TAU, white)
+			var jaw := head + d * h * 0.22
+			var m := Vector2(0.7071, 0.7071) * h * 0.1
+			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -3449,7 +3506,7 @@ func set_quest_focus(focus: bool) -> void:
 ## A card in the right-hand column under the top row, as wide as the room right of the car's
 ## spot allows (at most CARD_W points): the car stays in view (Łuber's request and result).
 ## The same card, recipe and point sizes; the next show_card() puts it back in the middle.
-## F 2026-11-10: `face` names who is talking (a quest offer: "Ivan"), and their portrait, or
+## F 2026-11-10: `face` names who is talking (a quest offer: "Stas"), and their portrait, or
 ## their initial on a disc, stands before the title (Portraits).
 func show_side_card(title: String, body: String, buttons: PackedStringArray, accent: Color, title_en := "",
 		body_en := "", stacked := false, face := "") -> void:
@@ -4970,6 +5027,22 @@ func _draw_phone() -> void:
 	_phone_button.draw_rect(body, ink, false, maxf(1.5, 1.6 * pt))
 	_phone_button.draw_rect(Rect2(body.position + Vector2(2.2, 3.0) * pt, Vector2(7.6, 11.0) * pt), Color(ink, 0.35))
 	_phone_button.draw_circle(c + Vector2(0, 8.0) * pt, 1.3 * pt, ink)
+	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
+		var bc := c + Vector2(13.0, -13.0) * pt
+		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var font := ThemeDB.fallback_font
+		var fs := _px(T_LABEL)
+		var txt := str(mini(phone_badge, 9))
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).
+func set_phone_badge(n: int) -> void:
+	if n == phone_badge:
+		return
+	phone_badge = n
+	_phone_button.queue_redraw()
 
 
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the
@@ -5717,8 +5790,11 @@ func _messages_tick(dt: float, covered := false) -> void:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
 	messages.tick(0.0 if covered else dt, context_now())
+	if _kmh > 3.0 and not covered:
+		messages.driven += dt
 	if chatter != null:
 		chatter.context = messages.context
+		chatter.new_player = messages.new_player_quiet()
 	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
 	# the same frame), so a change read from it alone was often missed and the host talked on.
 	var was := _ctx_seen

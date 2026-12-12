@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-antoniego.md
 archikatedra.md
 arkadia.md
 asp37.md
@@ -53,7 +52,6 @@ dzielnica19.md
 elektrownia.md
 elzbietanki.md
 eon41.md
-europejski.md
 faustyna_klasztor.md
 filharmonia.md
 flisac.md
@@ -78,7 +76,6 @@ kaplica_hoza.md
 kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
-karmelici.md
 karol.md
 karowa18a.md
 kaskada.md
@@ -133,7 +130,6 @@ pallotyni.md
 pallotyni_dom.md
 pasta.md
 patelnia.md
-pawilon_tanca.md
 pawilony.md
 piano_house.md
 piotr_pawel.md
@@ -159,7 +155,6 @@ pomnik_witosa.md
 poniatowski.md
 port_praski.md
 potocki.md
-powisle.md
 powstancow_ramp.md
 powszechny.md
 prezydencki.md
@@ -168,7 +163,6 @@ prosta32.md
 przystan.md
 pzu_jm.md
 q22.md
-reformaci_klasztor.md
 reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md

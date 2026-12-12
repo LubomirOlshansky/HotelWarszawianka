@@ -11,8 +11,8 @@ extends SceneTree
 ##      hold through the director; Spacer's `calls_off`, the guide's
 ##      `held`), the HUD's call gate, `ring_in`, `call_in`;
 ##   C. the ring: the WEZWANIE pill, the toast (with a pad too), waiting with no time limit;
-##   D. the call card: its words, the distance and the compass, the hospital, the time; ACCEPT,
-##      SKIP (the next call at once), LATER (the countdown at 90 s); refused while held;
+##   D. the call card: its words, the distance and the compass, the hospital, the time; the one
+##      answer BIORĘ / NIE TERAZ (the countdown at 90 s); refused while held;
 ##   E. under way by car: the pickup's beacon, the status line and every hint, holding still in
 ##      the ring, the person's line, the drop-off, the pay, the score and the card;
 ##   F. by helicopter: a roof only it reaches, the too-high and off-the-ring hints, the stop spot;
@@ -49,7 +49,8 @@ extends SceneTree
 ##   Q. one activity at a time (2026-11-15), on a real director with another activity of the kit and a third
 ##      that counts the director's notices: M and the HELI list's two rows offer no call while another runs
 ##      (`free_now`), one ✕ ends one thing, a failed rescue's TRY AGAIN ends the first run before the second
-##      starts (as many ends as starts), and the call card's life is the kit's (the pill still waits).
+##      starts (as many ends as starts), and the call card's life is the kit's, the ringing call's too (one offer slot), and a
+##      call nobody answered waits in the director's inbox.
 ## Words that no player can read (a place's English `text`, its `short`, the log lines) are not checked: the
 ## deliberate-break run lists them, each with its reason (the M0 report).
 ## Prints "check_rescue_play: OK (N facts; ...)" or one "  problem: ..." line per failed fact under
@@ -59,6 +60,10 @@ extends SceneTree
 const Missions := preload("res://scripts/missions.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const FullMap := preload("res://scripts/full_map.gd")
+const Main := preload("res://scripts/main.gd")
+const Tour := preload("res://scripts/tour.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Access := preload("res://scripts/access.gd")
@@ -73,6 +78,12 @@ const VIOLET := Color("#b48cff")
 ## Who needs rescuing: the grown-ups' and the children's first names, as the game words them.
 const NAMES: Array[String] = ["Ania", "Kuba", "Ola", "Tomek", "Zosia", "Bartek", "Magda", "Piotrek", "Ewa", "Marek"]
 const KIDS: Array[String] = ["Staś", "Zuzia", "Antek", "Hania"]
+
+## The quest list uses the game's wiring without loading the city.
+class QuestGame extends Main:
+	func _ready() -> void:
+		pass
+
 
 ## The rig's map: flat ground at 0 inside a 4 km square, with roofs over boxes.
 class RescueMap extends Fakes.FlatMap:
@@ -109,10 +120,14 @@ class RescueMessages extends RefCounted:
 ## entry with the two beacons as they stand then (`snap`).
 class RescueHud extends Fakes.Hud:
 	var record: Array[String] = []
+	var full_map: FullMap
 	## The world the two beacons stand in (child 0 the pickup's, child 1 the drop-off's).
 	var world: Node3D
 	## The message director the rescue line tells when a call rings (`hud.get("messages")`).
 	var messages := RescueMessages.new()
+
+	func cards_up() -> bool:
+		return super() or (full_map != null and full_map.is_open())
 
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		super.show_card(title, text, btn, a, bottom, te, be, s)
@@ -133,6 +148,19 @@ class RescueHud extends Fakes.Hud:
 	func toast(a: String, b := "", _priority := 2) -> void:
 		super.toast(a, b, _priority)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
+
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
+		super.show_call(who, about, a, be, f, btn)
+		messages.call_rang()  # hud.gd's show_call tells the message director itself
+		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
+
+	## Presses by key (M, K, the pad's A, X): hud.gd's `press_card` goes the way a tap does, so the
+	## message director hears an answer, not a hidden call's no (Codex review 2026-12-10).
+	var key_presses := 0
+
+	func press_card(i: int) -> bool:
+		key_presses += 1
+		return super.press_card(i)
 
 	func show_pill(pl: String, en := "", who := "call") -> void:
 		super.show_pill(pl, en, who)
@@ -356,6 +384,7 @@ func _run() -> void:
 		for line in trace:
 			print("  trace: " + line)
 	await _kit()
+	await _map_requests_and_rescue_keys()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)
@@ -364,6 +393,57 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The full map can request a rescue. After answering Dispatch, the offer holds the slot
+## against a QUESTS call. M cannot take a rescue card that another screen has replaced.
+func _map_requests_and_rescue_keys() -> void:
+	await _fresh()
+	var game := QuestGame.new()
+	game.hud = hud
+	game.missions = m
+	game.map = map
+	game.tod = preload("res://scripts/time_of_day.gd").new()
+	game.add_child(game.tod)
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.add_child(game.wallet)
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game._ctx.world = world
+	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
+	game._build_stories(world)
+	game._add(m, func() -> bool: return true)
+	var full := FullMap.new()
+	full.bounds = Rect2(-1000, -1000, 2000, 2000)
+	full.data = {"areas": [], "roads": []}
+	game.add_child(full)
+	hud.full_map = full
+	full.quest_picked.connect(game._on_quest_picked)
+	for id: String in ["call", "peacock"]:
+		m.quiet_start(60.0)
+		full.open(Vector2.ZERO, 0.0)
+		var entries: Array = game._quest_entries().filter(func(e: Dictionary) -> bool: return e["id"] == id)
+		_expect(not entries.is_empty(), "QUESTS lists %s while the full map is open" % id)
+		if not entries.is_empty():
+			full._on_acted("start", entries[0])
+			_expect(not full.is_open() and m.state == Missions.State.OFFER and m.call_needs_heli(),
+					"QUESTS closes the full map and opens the %s offer" % id)
+			if id == "peacock":
+				_expect(bool(m._mission.get("peacock", false)), "the peacock row requests Pan Paw")
+	m.quiet_start(60.0)
+	m.ring()
+	hud.press(0)
+	full.open(Vector2.ZERO, 0.0)
+	full._on_acted("start", {"id": "story_kino", "action": "story", "story": "kino"})
+	_expect(game.kino_tour.idle() and hud.card_is(m), "QUESTS cannot ring Wiktor over Dispatch's answered offer")
+	# Force a replacement to exercise the input guard independently of the QUESTS gate.
+	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
+	_expect(not game.activities.primary() and m.state == Missions.State.OFFER and not m.has_target(),
+			"M cannot take a hidden rescue offer")
+	_expect(not game.activities.secondary() and m.state == Missions.State.OFFER,
+			"K cannot decline a hidden rescue offer")
+	game.free()
 
 
 # --- P. the line on the kit (M1) ----------------------------------------------------------------------
@@ -391,8 +471,8 @@ func _kit() -> void:
 	m._t = pill_t
 	_expect(int(m.state) == Missions.State.RINGING and d.call_on_pill(other) and bool(other.call_waiting.call()),
 			"P ringing: the call waits on the context button for the other activities: %d" % int(m.state))
-	_expect(not d.busy() and d.may_start(other) and not d.rescue_busy(other),
-			"P ringing: nothing is on, another activity may start")
+	_expect(not d.busy() and not d.may_start(other) and not d.rescue_busy(other),
+			"P ringing: nothing is on, but the call holds the one offer slot: no other activity starts")
 	m.put_off()
 	_expect(int(m.state) == Missions.State.CLOSED and hud.pill == "" and not d.call_on_pill(other),
 			"P put_off (the questline friend walked up): the ringing call goes: %d %s" % [int(m.state), hud.pill])
@@ -509,8 +589,11 @@ func _one_at_a_time() -> void:
 			"Q 5 nobody answered the call card: it goes after the kit's %.0f s, no run ended: %d \"%s\"" % [life, int(m.state), hud.card])
 	_expect(m.call_in() > Missions.NEXT_CALL * 0.5 - 1.0 and m.call_in() <= Missions.NEXT_CALL * 0.5, "Q 5 the next call in half the wait, the kit's rule for a call nobody answered: %.1f" % m.call_in())
 	m.ring_in(0.05)
-	_ticks(life * 3.0)
-	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "WEZWANIE", "Q 5 the pill still waits with no time limit: %d" % int(m.state))
+	_ticks(life + 1.0)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.pill == "", "Q 5 the ringing call goes after the kit's life too: %d" % int(m.state))
+	var box: Array = d.inbox()
+	_expect(box.size() == 1 and str(box[0]["tag"]) == "rescue" and str(box[0]["who"]) == Missions.CALLER,
+			"Q 5 the call nobody answered waits in the phone's inbox: %s" % str(box))
 	other.free()
 	counter.free()
 
@@ -593,27 +676,42 @@ func _ring_facts() -> void:
 	var toasts := hud.toasts.size()
 	_ticks(0.5)
 	_expect(int(m.state) == Missions.State.RINGING, "C the call rings once the countdown passes zero and the gate is open: %d" % int(m.state))
-	_expect(hud.pill_word == "WEZWANIE" and hud.pill_en == "rescue call" and hud.pill == "call",
-			"C the pill: WEZWANIE / rescue call, as the call's: %s %s %s" % [hud.pill_word, hud.pill_en, hud.pill])
-	_expect(hud.toasts.size() == toasts + 1 and hud.toasts[-1] == "Wezwanie ratunkowe!"
-			and hud.toasts_en[-1] == "A rescue call came in: tap the button at the top.", "C the toast, without a pad: %s" % str(hud.toasts.slice(toasts)))
+	# One offer slot (F 2026-12-10): the call rings in the call card like every call, never on the button.
+	_expect(hud.pill == "" and hud.card.begins_with("📞 DYSPOZYTOR 112") and hud.side
+			and hud.button_words == PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]),
+			"C the call rings in the call card, ODBIERZ / ODRZUĆ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
+	_expect(hud.body == "Wezwanie ratunkowe. Ktoś czeka na pomoc." and hud.body_en == "A rescue call. Someone is waiting for help.", "C the dispatcher's words: %s" % hud.body)
+	_expect(hud.toasts.size() == toasts, "C no toast pointing at a button: %s" % str(hud.toasts.slice(toasts)))
 	_expect(hud.messages.calls == 1, "C the HUD's message director was told of the one call: %d" % hud.messages.calls)
 	_expect(not m.ring_in(10.0), "C ring_in refused while ringing")
 	_expect(m.can_request(), "C a request may be made while ringing")
-	_ticks(120.0)
-	_expect(int(m.state) == Missions.State.RINGING and hud.pill_word == "WEZWANIE", "C the pill waits with no time limit (2 min)")
-	_expect(hud.card == "", "C no card while ringing")
+	_ticks(m.card_life - 1.0)
+	_expect(int(m.state) == Missions.State.RINGING and hud.card.begins_with("📞"), "C the call rings for the kit's card life")
+	_ticks(1.5)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "" and hud.pill == "",
+			"C nobody answered: the call goes after the card's life, nothing left up: %d %s" % [int(m.state), hud.card])
+	_expect(m.call_in() > Missions.NEXT_CALL * 0.5 - 1.0 and m.call_in() <= Missions.NEXT_CALL * 0.5,
+			"C the next call in half the wait, as any call nobody answered: %.1f" % m.call_in())
+	# Codex review 2026-12-10: the call card is the one slot, so the call waits while another card is
+	# up (a friend's greeting at a quest marker), past the call gate's spacing.
+	hud.show_card("Kuba", "Siema!", PackedStringArray(["WCHODZĘ|IN"]), Color.WHITE)
+	m.ring_in(0.05)
+	_ticks(0.5)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "Kuba", "C the call waits while another card is up: %d %s" % [int(m.state), hud.card])
+	hud.hide_card()
+	_ticks(0.2)
+	_expect(int(m.state) == Missions.State.RINGING, "C rings again")
 
 
 # --- D. the call card ------------------------------------------------------------------------------
 
 func _offer_facts() -> void:
-	hud.pill_pressed.emit()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 1, "D the pill's tap offers call 1: %d %d" % [int(m.state), m.number])
+	hud.press(0)
+	_expect(int(m.state) == Missions.State.OFFER and m.number == 1, "D ODBIERZ on the call card offers call 1: %d %d" % [int(m.state), m.number])
 	_expect(hud.pill == "" and hud.pills_hidden > 0, "D the pill goes with the card")
 	_expect(hud.card.begins_with("WEZWANIE 1 · RATUNEK NA ULICY"), "D call 1 is a street rescue: %s" % hud.card)
 	_expect(hud.card_en == "Call 1 · street rescue", "D its English title: %s" % hud.card_en)
-	_expect(hud.button_words == PackedStringArray(["ACCEPT", "SKIP", "LATER"]), "D ACCEPT / SKIP / LATER: %s" % str(hud.button_words))
+	_expect(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "D the one answer BIORĘ / NIE TERAZ: %s" % str(hud.button_words))
 	_expect(hud.accent == AMBER, "D the card in the pickup's amber")
 	_expect(hud.body.contains("Ranny rowerzysta:") and hud.body.contains("Szpital: Szpital Testowy"),
 			"D the body: the cyclist and the nearest adults' hospital: %s" % hud.body)
@@ -622,13 +720,15 @@ func _offer_facts() -> void:
 	_expect(not m.has_target() and not _pickup().visible, "D no target, no beacon on the card")
 	var first := hud.body
 	hud.press(1)
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "" and is_equal_approx(m.call_in(), 90.0),
+			"D NIE TERAZ: closed, the next call in 90 s: %d %.1f" % [int(m.state), m.call_in()])
+	m.offer(2)
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 2 and hud.card.begins_with("WEZWANIE 2 · RATUNEK NA DACHU"),
-			"D SKIP: call 2 at once, a roof: %s" % hud.card)
+			"D call 2, a roof: %s" % hud.card)
 	_expect(hud.body.contains("Paw uciekł z Łazienek") and hud.body.contains("Zamek Ujazdowski"),
 			"D call 2 is the peacock (a roof call within its reach while it waits): %s" % hud.body)
-	hud.press(2)
-	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "" and is_equal_approx(m.call_in(), 90.0),
-			"D LATER: closed, the next call in 90 s: %d %.1f" % [int(m.state), m.call_in()])
+	hud.press(1)
+	_expect(int(m.state) == Missions.State.CLOSED, "D NIE TERAZ again")
 	_hold(true)
 	m.offer(3)
 	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "D no offer while held")
@@ -894,30 +994,37 @@ func _keys() -> void:
 	_key_m()
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 1, "J M while counting down: the next call's card")
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "J K on a card: SKIP")
+	_expect(int(m.state) == Missions.State.CLOSED, "J K on a card: NIE TERAZ (the one answer)")
 	_key_m()
-	_expect(int(m.state) == Missions.State.PICKUP, "J M on a card: ACCEPT")
+	var n: int = m.number
+	_expect(int(m.state) == Missions.State.OFFER, "J M with no card up: the next call's card")
+	_key_m()
+	_expect(int(m.state) == Missions.State.PICKUP, "J M on a card: BIORĘ")
 	m.secondary()
 	_key_m()
 	_expect(int(m.state) == Missions.State.PICKUP, "J the keys do nothing under way")
 	hud.abort_pressed.emit()
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 3, "J K on a failure's card: NEXT CALL")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 1, "J K on a failure's card: NEXT CALL")
 	_hold(true)
 	_key_m()
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 3, "J the keys do nothing while held")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 1, "J the keys do nothing while held")
 	_hold(false)
-	hud.press(2)
+	hud.press(1)
 	_ticks(90.5)
-	_expect(int(m.state) == Missions.State.RINGING, "J 90 s after LATER the next call rings")
+	_expect(int(m.state) == Missions.State.RINGING, "J 90 s after NIE TERAZ the next call rings")
+	var keyed := hud.key_presses
 	_key_m()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 4, "J M while ringing: the call's card")
+	_expect(int(m.state) == Missions.State.OFFER and m.number == n + 2, "J M while ringing: the call's card")
+	_expect(hud.key_presses == keyed + 1, "J M on the ringing call goes the way a tap does (hud.press_card: counted as answered)")
 	hud.pad_mode = true
-	hud.press(2)
+	hud.press(1)
 	m.ring_in(0.05)
 	_ticks(0.2)
-	_expect(hud.toasts[-1].begins_with("Wezwanie ratunkowe! ") and hud.toasts[-1].ends_with(": odbierz."), "J with a pad the toast names its button: %s" % hud.toasts[-1])
+	_expect(int(m.state) == Missions.State.RINGING and hud.card.begins_with("📞 DYSPOZYTOR 112"), "J with a pad the call rings in the call card (A answers it): %s" % hud.card)
+	m.secondary()
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "J K (the pad's X) while ringing turns the call down")
 
 
 # --- the labs' helpers -----------------------------------------------------------------------------------

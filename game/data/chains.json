@@ -1,0 +1,726 @@
+{
+ "_about": "The parody chain catalogue (living-city phase 2, 2026-12-10; ADR-0030's chain styles moved here from storefronts.gd). One row per invented chain the city's shops, cafés, banks, filling stations and parcel lockers wear: `name` the sign (Polish, uppercase, pixel font), `en` its English gloss, `kinds` the commerce poi kinds it may stand for (bake_street_pois.py COMMERCE_KINDS and convenience), `fascia` the sign board's colour, `interior` the shop window's look (0 cool, 1 warm, 2 warm with mannequins), `tube` the neon letters' colour, `about` what the joke is about (never a real name). The real brands that map to these ids live bake-side only, in tools/chain_aliases.json; baked pois carry the id as `c`. Every name passes brand_denylist.json and warsaw-tone (check_chain_fronts.gd). chain_fronts.json places hand-picked fronts by chain id (overrides).",
+ "chains": {
+  "rosomak": {
+   "name": "ROSOMAK",
+   "en": "Wolverine",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#cd223d",
+   "interior": 0,
+   "tube": "#fffaf5",
+   "about": "the drugstore on every high street"
+  },
+  "hej_bejbe": {
+   "name": "HEJ BEJBE",
+   "en": "Hey, Baby",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#db3286",
+   "interior": 1,
+   "tube": "#fff5e8",
+   "about": "the pink beauty drugstore"
+  },
+  "po_groszu": {
+   "name": "PO GROSZU",
+   "en": "A Penny Apiece",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2457bd",
+   "interior": 1,
+   "tube": "#ffc94a",
+   "about": "the everything-for-a-few-złoty variety shop"
+  },
+  "szafisko": {
+   "name": "SZAFISKO",
+   "en": "Big Wardrobe",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#25252b",
+   "interior": 2,
+   "tube": "#fffaf2",
+   "about": "the cheap fashion chain"
+  },
+  "frogs": {
+   "name": "FROGS",
+   "en": "Frogs",
+   "kinds": [
+    "convenience"
+   ],
+   "fascia": "#4fae3b",
+   "interior": 1,
+   "tube": "#fbf7ee",
+   "about": "the frog-green 24h corner shop (parodies.md 2)"
+  },
+  "krzyzowka": {
+   "name": "KRZYŻÓWKA",
+   "en": "Crossroads",
+   "kinds": [
+    "convenience",
+    "shop"
+   ],
+   "fascia": "#1d8a8a",
+   "interior": 0,
+   "tube": "#e8fbff",
+   "about": "the crossroads hypermarket and its express corner shops"
+  },
+  "kooperatywa": {
+   "name": "KOOPERATYWA",
+   "en": "The Co-op",
+   "kinds": [
+    "convenience",
+    "shop"
+   ],
+   "fascia": "#b8432f",
+   "interior": 1,
+   "tube": "#fff2dc",
+   "about": "the old co-op grocery, still there since the seventies"
+  },
+  "wieloryb": {
+   "name": "WIELORYB",
+   "en": "Whale",
+   "kinds": [
+    "convenience",
+    "shop"
+   ],
+   "fascia": "#2a4d7a",
+   "interior": 1,
+   "tube": "#e8f3ff",
+   "about": "the neighbourhood franchise grocery named after a sea monster, here a whale"
+  },
+  "szczyt": {
+   "name": "SZCZYT MARKET",
+   "en": "Peak Market",
+   "kinds": [
+    "convenience",
+    "shop"
+   ],
+   "fascia": "#0f5e3c",
+   "interior": 1,
+   "tube": "#e9ffe9",
+   "about": "the corner market that calls itself the top"
+  },
+  "peryferie": {
+   "name": "PERYFERIE",
+   "en": "Outskirts Deli",
+   "kinds": [
+    "convenience"
+   ],
+   "fascia": "#7d6a2a",
+   "interior": 1,
+   "tube": "#fff7d6",
+   "about": "the deli chain whose name promises the centre"
+  },
+  "margaretka": {
+   "name": "MARGARETKA",
+   "en": "Daisy",
+   "kinds": [
+    "convenience",
+    "shop"
+   ],
+   "fascia": "#e0a400",
+   "interior": 1,
+   "tube": "#fffbe6",
+   "about": "the daisy grocery"
+  },
+  "fasolka": {
+   "name": "FASOLKA",
+   "en": "Little Bean",
+   "kinds": [
+    "convenience"
+   ],
+   "fascia": "#3d7a2a",
+   "interior": 1,
+   "tube": "#f0ffe0",
+   "about": "the little-pea franchise corner shop"
+  },
+  "biedronix": {
+   "name": "BIEDRONIX",
+   "en": "Ladybugix",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#7a2bb8",
+   "interior": 0,
+   "tube": "#ffe14d",
+   "about": "the ladybird discount supermarket (F, 2026-12-10)"
+  },
+  "midl": {
+   "name": "MIDL",
+   "en": "Middle",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2f8f4e",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the German discounter with the weekly middle aisle"
+  },
+  "aldzia": {
+   "name": "ALDZIA",
+   "en": "Aldzia",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#d94f8c",
+   "interior": 0,
+   "tube": "#fff0f6",
+   "about": "the other German discounter, as a Polish nickname"
+  },
+  "kupland": {
+   "name": "KUPLAND",
+   "en": "Buyland",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#1e2f6e",
+   "interior": 0,
+   "tube": "#ffd54a",
+   "about": "the big-box supermarket land"
+  },
+  "auc": {
+   "name": "AUĆ",
+   "en": "Ouch",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#e66a1f",
+   "interior": 0,
+   "tube": "#fff4e0",
+   "about": "the hypermarket whose prices say ouch"
+  },
+  "dynia": {
+   "name": "DYNIA",
+   "en": "Pumpkin",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#a85a1c",
+   "interior": 0,
+   "tube": "#ffe9c9",
+   "about": "the small-town supermarket that came to the city"
+  },
+  "brutto": {
+   "name": "BRUTTO",
+   "en": "Gross",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2a5fb0",
+   "interior": 0,
+   "tube": "#fff36b",
+   "about": "the discounter that is net, here gross"
+  },
+  "sparing": {
+   "name": "SPARING",
+   "en": "Sparring",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#a01d2a",
+   "interior": 0,
+   "tube": "#f2fff2",
+   "about": "the green-and-red franchise supermarket, sparring"
+  },
+  "reakcja": {
+   "name": "REAKCJA",
+   "en": "Reaction",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2b4aa0",
+   "interior": 0,
+   "tube": "#ffeb3b",
+   "about": "the Dutch discount hall of everything"
+  },
+  "kiks": {
+   "name": "KIKS",
+   "en": "Blunder",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#c0262d",
+   "interior": 2,
+   "tube": "#ffffff",
+   "about": "the cheap clothes and stuff chain"
+  },
+  "latajacy_kot": {
+   "name": "LATAJĄCY KOT",
+   "en": "Flying Cat",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#202020",
+   "interior": 1,
+   "tube": "#ffb000",
+   "about": "the Danish design-trinkets shop"
+  },
+  "hiperfarma": {
+   "name": "HIPERFARMA",
+   "en": "Hyperpharma",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2b2b6e",
+   "interior": 0,
+   "tube": "#e0f0ff",
+   "about": "the big pharmacy-drugstore"
+  },
+  "zygzak": {
+   "name": "APTEKA ZYGZAK",
+   "en": "Zigzag Pharmacy",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#1d8a6a",
+   "interior": 0,
+   "tube": "#e6fff6",
+   "about": "the pharmacy chain"
+  },
+  "zdrowko": {
+   "name": "APTEKA ZDRÓWKO",
+   "en": "Cheers Pharmacy",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2a7fbf",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the pharmacy that takes care of your health"
+  },
+  "dr_min": {
+   "name": "DR MIN",
+   "en": "Dr Min",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#008f8f",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the pharmacy chain of the doctor of maximums, here minimums"
+  },
+  "blizniak": {
+   "name": "APTEKA BLIŹNIAK",
+   "en": "Twin Pharmacy",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#2a8f3a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the twins pharmacy"
+  },
+  "ksiezycowa": {
+   "name": "APTEKA KSIĘŻYCOWA",
+   "en": "Moon Pharmacy",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#334488",
+   "interior": 0,
+   "tube": "#fff3b0",
+   "about": "the sunny pharmacy, by night"
+  },
+  "cieplo_polecam": {
+   "name": "CIEPŁO POLECAM",
+   "en": "Warmly Recommended",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#b5521b",
+   "interior": 1,
+   "tube": "#fff0d0",
+   "about": "the hot-from-the-oven bakery chain"
+  },
+  "muzeum_wypiekow": {
+   "name": "MUZEUM WYPIEKÓW",
+   "en": "Museum of Bakes",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#6b3b1f",
+   "interior": 1,
+   "tube": "#ffe4c0",
+   "about": "the bakery gallery chain"
+  },
+  "kromka": {
+   "name": "KROMKA",
+   "en": "Slice",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#8a5a2b",
+   "interior": 1,
+   "tube": "#fff2d8",
+   "about": "the city bakery chain"
+  },
+  "pieczarki": {
+   "name": "PIECZARKI",
+   "en": "Mushrooms",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#5c4a2e",
+   "interior": 1,
+   "tube": "#fff0c8",
+   "about": "the little-mushrooms bakery"
+  },
+  "wincenty": {
+   "name": "WINCENTY",
+   "en": "Wincenty",
+   "kinds": [
+    "shop"
+   ],
+   "fascia": "#4a2a5c",
+   "interior": 1,
+   "tube": "#ffe8f0",
+   "about": "the patisserie with a French first name, Polished"
+  },
+  "nerwo": {
+   "name": "NERWO",
+   "en": "Nerve",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#1d6b3a",
+   "interior": 1,
+   "tube": "#59ff8c",
+   "about": "the green Italian-style café chain (gaulle-and-food-hype.md)"
+  },
+  "koszta": {
+   "name": "KOSZTA",
+   "en": "It Costs",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#7a1f2a",
+   "interior": 1,
+   "tube": "#f25a4d",
+   "about": "the red cup café chain (gaulle-and-food-hype.md)"
+  },
+  "gwiazdka": {
+   "name": "GWIAZDKA",
+   "en": "Little Star",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#1b4d3e",
+   "interior": 1,
+   "tube": "#e8fff4",
+   "about": "the coffee chain with a star and a long name on the cup"
+  },
+  "waczek": {
+   "name": "WACZEK",
+   "en": "Waczek",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#3a2a1a",
+   "interior": 1,
+   "tube": "#ffc71a",
+   "about": "the golden-arches burger chain (gaulle-and-food-hype.md)"
+  },
+  "skrzydlak": {
+   "name": "SKRZYDLAK",
+   "en": "Wingy",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#8a1a1a",
+   "interior": 1,
+   "tube": "#ffffff",
+   "about": "the fried-chicken bucket chain"
+  },
+  "burger_krolik": {
+   "name": "BURGER KRÓLIK",
+   "en": "Burger Bunny",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#2a4fa0",
+   "interior": 1,
+   "tube": "#ffb347",
+   "about": "the burger monarchy, demoted to a rabbit"
+  },
+  "tunel": {
+   "name": "TUNEL",
+   "en": "Tunnel",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#2d7a2d",
+   "interior": 1,
+   "tube": "#ffe14d",
+   "about": "the footlong sandwich chain named after the underground"
+  },
+  "pizza_buda": {
+   "name": "PIZZA BUDA",
+   "en": "Pizza Shack",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#8a1d1d",
+   "interior": 1,
+   "tube": "#ffefd0",
+   "about": "the pizza hut, as a shack"
+  },
+  "dominowka": {
+   "name": "DOMINÓWKA",
+   "en": "Domino Night",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#1d3f8a",
+   "interior": 1,
+   "tube": "#ffffff",
+   "about": "the pizza delivery chain"
+  },
+  "min_burger": {
+   "name": "MIN BURGER",
+   "en": "Min Burger",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#d64a1a",
+   "interior": 1,
+   "tube": "#fff6d6",
+   "about": "the Swedish burger chain of maximums, here minimums"
+  },
+  "zubr": {
+   "name": "ŻUBR",
+   "en": "Bison",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#5a3a1e",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the bison bank (F, 2026-11-21 and 2026-12-10)"
+  },
+  "membank": {
+   "name": "MEMBANK",
+   "en": "Meme Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#1e1e1e",
+   "interior": 0,
+   "tube": "#ff4fa0",
+   "about": "the app bank (F, 2026-12-10)"
+  },
+  "skarbonka": {
+   "name": "SKARBONKA",
+   "en": "Piggy Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#14305e",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the biggest state savings bank"
+  },
+  "stulecie": {
+   "name": "STULECIE BANK",
+   "en": "Century Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#7a1f5c",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the bank of the millennium, here only a century"
+  },
+  "lwiatko": {
+   "name": "LWIĄTKO BANK",
+   "en": "Lion Cub Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#ff7a00",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the orange lion bank, as a cub"
+  },
+  "tandem": {
+   "name": "TANDEM BANK",
+   "en": "Tandem Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#a01010",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the red flame bank on a bicycle for two"
+  },
+  "alibi": {
+   "name": "ALIBI BANK",
+   "en": "Alibi Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#5c1f1f",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the bank with an alibi"
+  },
+  "zweite": {
+   "name": "ZWEITE BANK",
+   "en": "Second Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#2a6db5",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the Austrian 'first' bank, here second"
+  },
+  "paryzanka": {
+   "name": "PARYŻANKA",
+   "en": "Parisienne Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#0f6b4a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the French bank"
+  },
+  "bank_rolnika": {
+   "name": "BANK ROLNIKA",
+   "en": "Farmer's Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#1a6b3a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the French farmers' credit bank"
+  },
+  "rowerobank": {
+   "name": "ROWEROBANK",
+   "en": "Bike Bank",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#3a2a6e",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the bank named after a bicycle"
+  },
+  "prowizjomat": {
+   "name": "PROWIZJOMAT",
+   "en": "Fee-o-Mat",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#55585e",
+   "interior": 0,
+   "tube": "#7dff7a",
+   "about": "the cash machine with the famous fee"
+  },
+  "kosmos_kasa": {
+   "name": "KOSMOS KASA",
+   "en": "Cosmos Cash",
+   "kinds": [
+    "money"
+   ],
+   "fascia": "#3a1f6e",
+   "interior": 0,
+   "tube": "#9ff0ff",
+   "about": "the other independent cash machine"
+  },
+  "orlatko": {
+   "name": "ORLĄTKO",
+   "en": "Eaglet",
+   "kinds": [
+    "fuel",
+    "locker"
+   ],
+   "fascia": "#e0601a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the national eagle filling station, as an eaglet"
+  },
+  "bez_paliwa": {
+   "name": "BEZ PALIWA",
+   "en": "Out of Fuel",
+   "kinds": [
+    "fuel"
+   ],
+   "fascia": "#2a7a2a",
+   "interior": 0,
+   "tube": "#f0ff60",
+   "about": "the green-yellow station whose initials say 'out of fuel'"
+  },
+  "muszla": {
+   "name": "MUSZLA",
+   "en": "Seashell",
+   "kinds": [
+    "fuel"
+   ],
+   "fascia": "#167a7a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the seashell station"
+  },
+  "koleczko": {
+   "name": "KÓŁECZKO",
+   "en": "Little Circle",
+   "kinds": [
+    "fuel"
+   ],
+   "fascia": "#6a2a8a",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the circle-letter station"
+  },
+  "skrytkomat": {
+   "name": "SKRYTKOMAT",
+   "en": "Lockomat",
+   "kinds": [
+    "locker"
+   ],
+   "fascia": "#3a7d44",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the parcel locker on every corner (street lines pack, #1475)"
+  },
+  "adagio_box": {
+   "name": "ADAGIO BOX",
+   "en": "Adagio Box",
+   "kinds": [
+    "locker"
+   ],
+   "fascia": "#e65c00",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the auction site's locker, played slowly"
+  },
+  "depesza": {
+   "name": "DEPESZA",
+   "en": "Dispatch",
+   "kinds": [
+    "locker"
+   ],
+   "fascia": "#b3001b",
+   "interior": 0,
+   "tube": "#ffffff",
+   "about": "the red courier's pickup locker"
+  },
+  "zolty_box": {
+   "name": "ŻÓŁTY BOX",
+   "en": "Yellow Box",
+   "kinds": [
+    "locker"
+   ],
+   "fascia": "#f2c300",
+   "interior": 0,
+   "tube": "#c8102e",
+   "about": "the yellow courier's 24/7 box"
+  }
+ }
+}
