@@ -343,6 +343,9 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 	var top := float(fit.get("top", GLASS_TOP))
 	if pavilion:
 		top = 3.6
+	if str(fit.get("model", "")) == "podium_canopy":
+		built.append_array(_podium_canopy(st, xf, w, fit, col, ink, word))
+		return built
 	var door_u := w * 0.5 - 1.6 if w > 4.0 else 0.0
 	if not dress:
 		# our own glazing, as tall as the host's ground floor allows (a pavilion's is 3.4 m)
@@ -413,21 +416,69 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 
 
 ## A lit sign box centred at c (frame of xf), w wide and h high, with the word as big as fits and,
-## when `mark`, the bug mark at its left end.
+## when `mark`, the chain's badge at its left end: a round plate taller than the box (it stands out
+## above and below it, F 2026-12-13: the logo must stand out and stick in the memory) with the bug.
+## FRONT_SCHEME (study only, env var) tries the colour schemes: purple (default), yellow, white.
 static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h: float, col: Color, ink: Color,
 		word: String, mark: bool) -> void:
+	var scheme := OS.get_environment("FRONT_SCHEME")
+	var face := col
+	var letters := ink
+	var badge := Color("#ffffff")
+	var bug_body := ink
+	var bug_dots := col
+	match scheme:
+		"yellow":
+			face = ink
+			letters = col
+			badge = col
+			bug_body = ink
+		"real":
+			# F 2026-12-13: "in reality it is a red logo and a yellow sign": yellow box, red word, a red
+			# bug on a white badge (our own pixel bug and name, so not the real mark)
+			face = Color("#ffd21f")
+			letters = Color("#d21f26")
+			badge = Color("#f7f5f0")
+			bug_body = Color("#d21f26")
+			bug_dots = Color("#2a2330")
+		"white":
+			face = Color("#f4f2ee")
+			letters = col
+			badge = col
+			bug_body = ink
+		_:
+			badge = Color("#f4f2ee")
+			bug_body = ink
 	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
 	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
-	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), col)
-	var mark_w := h * 0.9 if mark else 0.0
-	var room := w - 0.6 - mark_w
+	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face)
+	if scheme == "white":
+		_b(st, xf, c + Vector3(0, -h * 0.5 + 0.1, 0.25), Vector3(w - 0.12, 0.14, 0.02), col)
+	var bd := h * 1.45 if mark else 0.0
+	var room := w - 0.6 - bd
 	var px := minf(h * 0.72 / 7.0, room / float(PixelFont.width(word)))
 	var tw := PixelFont.width(word) * px
-	var x0 := -tw * 0.5 + mark_w * 0.5
+	var x0 := -tw * 0.5 + bd * 0.5
 	if mark:
-		_bug(st, xf, c + Vector3(x0 - mark_w * 0.55, 0, 0.26), h * 0.72, col, ink)
-	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, 0.265)
-	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, LIT_SIGN)
+		var bc := c + Vector3(-w * 0.5 + bd * 0.5 + 0.1, 0, 0.3)
+		# a round plate (three boxes make an octagon), rimmed in the dark frame colour
+		for sz in [Vector2(bd, bd * 0.42), Vector2(bd * 0.42, bd), Vector2(bd * 0.84, bd * 0.84)]:
+			_b(st, xf, bc + Vector3(0, 0, -0.03), Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), col.darkened(0.55))
+			_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge)
+		_bug2(st, xf, bc + Vector3(0, -bd * 0.04, 0.03), bd * 0.66, bug_body, bug_dots)
+		x0 = -w * 0.5 + bd + 0.3 + (w - bd - 0.4 - tw) * 0.5
+	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, c.z + 0.265)
+	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, letters, LIT_SIGN)
+
+
+## The bug on the badge: body in `body`, the parting line and four dots in `dots`, head on top.
+static func _bug2(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, body: Color, dots: Color) -> void:
+	_b(st, xf, c, Vector3(d * 0.7, d * 0.9, 0.02), body, LIT_SIGN)
+	_b(st, xf, c, Vector3(d * 0.9, d * 0.6, 0.02), body, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, d * 0.52, 0), Vector3(d * 0.42, d * 0.2, 0.02), dots, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, 0, 0.012), Vector3(d * 0.07, d * 0.86, 0.01), dots)
+	for p in [Vector2(-0.24, 0.16), Vector2(0.24, 0.16), Vector2(-0.26, -0.2), Vector2(0.26, -0.2)]:
+		_b(st, xf, c + Vector3(p.x * d, p.y * d, 0.012), Vector3(d * 0.18, d * 0.18, 0.01), dots)
 
 
 ## The chain's own bug mark (round, the tube colour, with a parting line and dots in the fascia
@@ -441,3 +492,53 @@ static func _bug(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Co
 	_b(st, xf, c + Vector3(0, 0, 0.012), Vector3(d * 0.06, d * 0.9, 0.01), col)
 	for p in [Vector2(-0.22, 0.18), Vector2(0.22, 0.18), Vector2(-0.24, -0.18), Vector2(0.24, -0.18)]:
 		_b(st, xf, c + Vector3(p.x * d, p.y * d, 0.012), Vector3(d * 0.16, d * 0.16, 0.01), col)
+
+
+## Niemcewicza 26 from street photos (F 2026-12-13: "the standalone Biedronkas can be modelled to
+## look like the real ones"): the white two-storey podium of a tower block, a flat white canopy
+## cantilevered over the pavement on thin steel posts, red round columns along the glass, green
+## framed glazing on both storeys, a brown tiled plinth at the end. The chain's sign box hangs on
+## the canopy's edge band, where the street sees it. `podium` [height, canopy out, red columns].
+static func _podium_canopy(st: SurfaceTool, xf: Transform3D, w: float, fit: Dictionary, col: Color, ink: Color,
+		word: String) -> Array[String]:
+	var pd: Array = fit.get("podium", [8.0, 3.0, 6])
+	var h := float(pd[0])
+	var out := float(pd[1])
+	var nred := int(pd[2])
+	var white := Color("#e9ebe6")
+	var green := Color("#6fae3a")
+	var glass := Color("#9fc4b4")
+	var red := Color("#c8262b")
+	var steel := Color("#c9ccd0")
+	# the podium mass, 6 m deep behind the wall, so the low map box under it is covered
+	_b(st, xf, Vector3(0, h * 0.5, -3.0), Vector3(w, h, 6.0), white)
+	# two storeys of green-framed glass, a white spandrel band between them
+	for row in [[0.3, 3.9], [4.6, 7.0]]:
+		var y0: float = row[0]
+		var y1: float = row[1]
+		_b(st, xf, Vector3(0, (y0 + y1) * 0.5, 0.03), Vector3(w - 3.0, y1 - y0, 0.04), glass, LIT_WINDOW)
+		var nm := maxi(2, roundi((w - 3.0) / 1.4))
+		for k in nm + 1:
+			_b(st, xf, Vector3(-w * 0.5 + 1.5 + (w - 3.0) * k / nm, (y0 + y1) * 0.5, 0.07), Vector3(0.1, y1 - y0, 0.06), green)
+		_b(st, xf, Vector3(0, y1, 0.07), Vector3(w - 3.0, 0.12, 0.06), green)
+	_b(st, xf, Vector3(0, 4.25, 0.05), Vector3(w - 3.0, 0.7, 0.1), white.darkened(0.05))
+	# fruit-and-veg foil low on the ground-floor glass
+	_b(st, xf, Vector3(0, 1.0, 0.05), Vector3(w - 3.4, 1.4, 0.01), Color("#8cc63f"))
+	# the brown tiled plinth wall at the end with its small window pair
+	_b(st, xf, Vector3(-w * 0.5 + 0.75, 2.2, 0.06), Vector3(1.5, 4.4, 0.12), Color("#8a6a4f"))
+	# red round columns (8 sided) along the glass
+	for k in nred:
+		var u := -w * 0.5 + 1.5 + (w - 3.0) * (k + 0.5) / nred
+		_b(st, xf, Vector3(u, 3.6, 0.45), Vector3(0.7, 7.2, 0.5), red)
+		_b(st, xf, Vector3(u, 3.6, 0.45), Vector3(0.5, 7.2, 0.7), red)
+	# the cantilevered canopy, its thick white edge band, the steel posts at the kerb side
+	_b(st, xf, Vector3(0, h - 0.3, out * 0.5), Vector3(w + 0.4, 0.3, out + 0.2), white)
+	_b(st, xf, Vector3(0, h - 0.55, out + 0.05), Vector3(w + 0.4, 1.1, 0.3), white.lightened(0.05))
+	var np := maxi(2, roundi(w / 3.0))
+	for k in np + 1:
+		var u := -w * 0.5 + w * k / np
+		_b(st, xf, Vector3(u, (h - 0.6) * 0.5, out - 0.4), Vector3(0.16, h - 0.6, 0.16), steel)
+	# the chain's sign box on the canopy's edge band
+	var sw := minf(w * 0.6, 12.0)
+	_sign_box(st, xf, Vector3(w * 0.5 - sw * 0.5 - 0.6, h - 0.6, out + 0.2), sw, 1.0, col, ink, word, true)
+	return ["podium %.0f m" % h, "two storeys of green-framed glass", "%d red columns" % nred, "canopy %.1f m on steel posts" % out, "sign on the canopy band"]

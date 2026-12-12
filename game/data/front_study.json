@@ -843,7 +843,13 @@
     "pavilion": true,
     "h": 4.3,
     "room": 2.0,
-    "parking": 7.9
+    "parking": 7.9,
+    "model": "podium_canopy",
+    "podium": [
+     8.0,
+     3.0,
+     6
+    ]
    },
    "v": [
     "biedronix"
@@ -858,7 +864,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "the white two-storey podium of a tower block: a flat white canopy on thin steel posts over the pavement, red round columns along green-framed glass on both storeys, fruit-and-veg foil, a brown tiled end wall; the real sign is small"
    },
    "drawn": {
     "kind": "wall",
