@@ -25,12 +25,25 @@ const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const Main := preload("res://scripts/main.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 
 
 var problems: Array[String] = []
 var verbose := false
+
+
+## Exercise Main's launch wiring with the same isolated road as the parser cases.
+class StartupMain extends Main:
+	var startup_ctx := GameCtx.new()
+
+	func _ready() -> void:
+		pass
+
+	func _build_ctx() -> GameCtx:
+		return startup_ctx
 
 
 func _initialize() -> void:
@@ -50,6 +63,7 @@ func _run() -> void:
 	_check_route_heading()
 	_check_hazard_lines()
 	_check_spots(g, digest)
+	await _check_startup(map)
 	await _check_traffic(map, digest)
 	await _check_timer(map, digest)
 	if problems.is_empty():
@@ -276,6 +290,103 @@ func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	cs.set_process(false)
 	root.add_child(cs)
 	return cs
+
+
+## Exercise the launch flags on a road that can place a scene at startup, with or without hush.
+func _check_startup(map: Node3D) -> void:
+	# The fixture builds these systems in isolation. Hold the same dependency in the city build.
+	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var build := source.get_slice("\nfunc _build_world(", 1).get_slice("\nfunc ", 0)
+	var guide_at := build.find("\n\t_build_first10()")
+	if guide_at < 0 or build.find("\n\t_build_crash_scenes()") <= guide_at:
+		problems.append("N01a city startup must initialise the guide before forcing crash placement")
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	await process_frame
+	var cs := _scenes(made[0], traffic, map)
+	var ctx := GameCtx.new()
+	ctx.traffic = traffic
+	ctx.graph = made[0]
+	ctx.map = map
+	ctx.dialogue = cs.dialogue
+	var start := Vector2(300.0, 1.6)
+	var game := StartupMain.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	for test: Array in [
+		["ordinary", "", true, true, false], ["repeatable test", "", false, false, false],
+		["disabled", "0", true, false, false], ["timer only", "on", false, true, false],
+		["now", "now", false, true, true], ["named", "taxi", false, true, true],
+		["coordinates", "400,1.6", false, true, true], ["named coordinates", "taxi,400,1.6", false, true, true],
+		["invalid coordinates", "taxi,400,where", false, true, false],
+		["trailing comma", "taxi,", false, true, false],
+		["overflow", "400,1e40", false, true, false],
+		["unknown kind", "unknown,400,1.6", false, true, false],
+		["hushed", "now", false, true, false],
+	]:
+		var flags := Main.DevFlags.new()
+		flags.m = game
+		var flag: String = test[1]
+		if not flag.is_empty():
+			flags.parse_with(PackedStringArray(["--crash=" + flag]))
+		flags._crash_auto = test[2]
+		ctx.flags = flags
+		cs.install(ctx)
+		cs.setup(5)
+		cs.hushed = func() -> bool: return test[0] == "hushed"
+		cs.test_flag(flags.crash_flag, start, Vector2.RIGHT)
+		if cs.enabled != test[3] or (not cs.scene.is_empty()) != test[4]:
+			problems.append("N01 %s launch: enabled %s, placed %s" % [test[0], cs.enabled, not cs.scene.is_empty()])
+		if test[4] and not cs.scene.is_empty():
+			if flag.begins_with("taxi") and cs.scene["kind"] != "taxi":
+				problems.append("N01 %s launch: requested taxi check, got %s" % [test[0], cs.scene["kind"]])
+			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.SPAN * 0.5 - 400.0) > 1.0:
+				problems.append("N01 %s launch: ignored requested position" % test[0])
+		cs.clear()
+	cs.queue_free()
+	game.startup_ctx = ctx
+	game.startup_ctx.flags = game.flags
+	game.flags.m = game
+	game.traffic = traffic
+	game.car = Main.Car.new()
+	game.add_child(game.car)
+	game.car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(start.x, 0.0, start.y))
+	game.police = Main.Police.new()
+	game.add_child(game.police)
+	ctx.police = game.police
+	ctx.car = game.car
+	game.police.phase = Main.Police.Phase.CHASE
+	game.flags.parse_with(PackedStringArray(["--crash=now"]))
+	game._build_crash_scenes()
+	if game.crash_scenes == null or not game.crash_scenes.scene.is_empty():
+		problems.append("N01 main startup: a forced scene ignored the active chase")
+	if game.crash_scenes != null:
+		game.crash_scenes.clear()
+		game.crash_scenes.queue_free()
+	if game.road_life != null:
+		game.road_life.queue_free()
+	game.police.phase = Main.Police.Phase.CALM
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	game.add_child(game.wallet)
+	game.flags.parse_with(PackedStringArray(["--first10", "--tajny=0", "--crash=now"]))
+	game._build_first10()
+	game._build_crash_scenes()
+	if not game.first10.guide or not game.crash_scenes.scene.is_empty():
+		problems.append("N01a a pending first10 guide did not prevent forced startup placement")
+	game.first10.begin()
+	if not game.first10.guide_on() or not game.crash_scenes.hushed.call() \
+			or game.road_life == null or not game.road_life.hushed.call():
+		problems.append("N01a the active guide did not hush crash scenes and road life")
+	game.first10.fired["done"] = game.first10.t
+	if game.first10.guide_on() or game.crash_scenes.hushed.call() \
+			or (game.road_life != null and game.road_life.hushed.call()):
+		problems.append("N01a the finished guide still hushed crash scenes and road life")
+	game.crash_scenes.clear()
+	game.queue_free()
+	traffic.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
 
 
 func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:

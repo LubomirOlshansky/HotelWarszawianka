@@ -266,7 +266,12 @@ var autopilot := false
 ## The Traffic level now (Settings can change it): the patrol count follows.
 var level_now: Callable
 
-var phase := Phase.CALM
+## A pull-over hold belongs to a single uninterrupted stretch of CHASE.
+var phase := Phase.CALM:
+	set(next):
+		if phase != next:
+			_still = 0.0
+		phase = next
 var level := 0
 var top_level := 0
 var strikes := 0
@@ -908,7 +913,6 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	chase_t = 0.0
 	gap_share = 0.0
 	_unseen = 0.0
-	_still = 0.0
 	_rewarded = false
 	_rise_wait = RAM_GAP if why == "ram" else 0.0
 	_level_at = clock
@@ -1012,7 +1016,7 @@ func _chase_frame(dt: float) -> void:
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
-		if speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		if nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1034,9 +1038,7 @@ func _chase_frame(dt: float) -> void:
 			if u.sees and u.dist < RESEEN:
 				close = true
 		if close:
-			phase = Phase.CHASE
-			_unseen = 0.0
-			_last_seen = p
+			_resume_chase(p)
 			_log("seen again (L%d)" % level)
 			return
 		_search_need = SEARCH_HIDDEN if _hidden(p) else SEARCH
@@ -1049,6 +1051,16 @@ func _chase_frame(dt: float) -> void:
 		if _b4_t >= 1.0:
 			_b4_t = 0.0
 			_b4()
+
+
+## Resume the same chase with a fresh sighting and no remaining search deadline.
+func _resume_chase(at: Vector3) -> void:
+	phase = Phase.CHASE
+	_search_t = 0.0
+	_search_need = SEARCH
+	_unseen = 0.0
+	_last_seen = at
+	gap_share = 0.0
 
 
 ## First-hour step 2 (the spec's "changing the car", GTA's respray): the car in Mirek's garage
@@ -1409,13 +1421,24 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 	if placed.is_empty():
 		_log("raid at %.0f, %.0f: no lane for a car" % [at.x, at.z])
 		return 0
+	if phase == Phase.LIZAK:
+		_lizak_done("raid")
 	_track_player()
 	if phase == Phase.CALM:
 		_start_chase(clampi(lvl, 1, 3), placed[0], "raid")
-	_raid_t = hold
-	raid_chase = true
+	elif phase == Phase.SEARCH:
+		_resume_chase(car.global_position)
+		level = clampi(lvl, 1, 3)
+		top_level = maxi(top_level, level)
+		_level_at = clock
+	if not chasing():
+		for u: Unit in placed:
+			traffic.remove(u.driver)
+		return 0
 	for u in placed:
 		_engage(u, "chaser")
+	_raid_t = hold
+	raid_chase = true
 	_log("raid at %.0f, %.0f: %d cars" % [at.x, at.z, placed.size()])
 	return placed.size()
 

@@ -301,14 +301,15 @@ func step(dt: float) -> void:
 
 # --- the ambulance ---------------------------------------------------------------------------
 
-## The player's road and heading now: {e, s, fwd} (the edge whose direction goes their way), or {}.
-func _player_road() -> Dictionary:
+## The player's road and heading now: {e, lane, s, fwd}, or {}. Spawns stay out of
+## tunnels, while an active encounter follows the player's actual road level.
+func _player_road(on_call := false) -> Dictionary:
 	if car == null:
 		return {}
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var b := car.global_transform.basis.z
 	var fwd := -Vector2(b.x, b.z).normalized()
-	var hit: Array = graph.snap(p, 8.0, fwd, true, false, true)
+	var hit: Array = graph.snap(p, 8.0, fwd, true, false, not on_call, false, car.global_position.y if on_call else INF)
 	if hit.is_empty():
 		return {}
 	var e: int = hit[0]
@@ -319,7 +320,7 @@ func _player_road() -> Dictionary:
 
 ## The lane the player's car is in now (the lane graph's index on their road), or -1.
 func _player_lane() -> int:
-	var road := _player_road()
+	var road := _player_road(true)
 	return int(road["lane"]) if not road.is_empty() else -1
 
 
@@ -387,7 +388,7 @@ func send(near: bool) -> bool:
 	traffic.race_to(d, int(goal["node"]), goal["dist"])
 	d.v = 10.0 if fire else 12.0
 	sent += 1
-	run = {"d": d, "fire": fire, "age": 0.0, "way_t": 0.0, "warned": false, "was_in_way": false, "thanked": false,
+	run = {"d": d, "fire": fire, "age": 0.0, "block_t": 0.0, "warned": false, "was_in_way": false, "thanked": false,
 			"blocked": false, "hit": false, "done": false, "linger": 0.0, "goal": goal["name"], "lane0": -1}
 	_log("%s %d from %d,%d (edge %d, %.0f m back) to %s, %.0f m by road" % [_what(), sent, roundi(at.x), roundi(at.y),
 			e, back, goal["name"], traffic.remaining(d)])
@@ -516,7 +517,9 @@ func _follow(dt: float, v: Array) -> void:
 			reached = there
 			_log("%s at %s (%.0f s)" % [_what(), run["goal"], run["age"]] if there else "%s gave up after %.0f s" % [_what(), run["age"]])
 		elif not bool(v[2]):
-			_rules(d, amb, me, v)
+			_rules(d, amb, me, v, dt)
+		else:
+			run["block_t"] = 0.0
 	else:
 		run["linger"] = float(run["linger"]) + dt
 	if (bool(run["done"]) or dist > FAR) and (not seen or float(run["linger"]) > LINGER):
@@ -527,24 +530,38 @@ func _follow(dt: float, v: Array) -> void:
 		sfx.ambulance_siren(Vector3.INF if bool(run["done"]) else d.pos + Vector3.UP * (2.6 if fire else 1.6), fire)
 
 
-## The player's part (road_rules.gd): the warning, giving way, blocking.
-func _rules(d, amb: Vector2, me: Vector2, v: Array) -> void:
+## Warn when the ambulance approaches and measure blocking only while the player can pull aside.
+func _rules(d: Traffic.Driver, amb: Vector2, me: Vector2, v: Array, dt: float) -> void:
 	var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 	var b := car.global_transform.basis.z
 	var pf := -Vector2(b.x, b.z).normalized()
 	var rel := Rules.relative(amb, fwd, me)
+	var road_y := graph.surface(d.edge, me)
+	if d.in_conn:
+		var t := clampf((d.cu + rel.x) / maxf(d.conn_len, 0.01), 0.0, 1.0)
+		road_y = lerpf(d.conn_y0, d.conn_y1, t)
+	if absf(car.global_position.y - road_y) > LaneGraph.ROAD_LEVEL_GAP:
+		run["block_t"] = 0.0
+		run["was_in_way"] = false
+		run["lane0"] = -1
+		return
 	var pv: float = float(v[3]) if v.size() > 3 else float(v[1]) / 3.6
 	var way := Rules.in_way(rel, fwd, pf)
+	var lanes := 0
+	if way and pv >= Rules.BLOCK_MOVING and not d.in_conn:
+		var road := _player_road(true)
+		if not road.is_empty():
+			lanes = graph.e_lanes[int(road["e"])]
+	var block_t := Rules.blocking_time(float(run["block_t"]), dt, way, pv, lanes)
+	run["block_t"] = block_t
 	if way:
 		if not bool(run["was_in_way"]):
 			run["lane0"] = _player_lane()
 		run["was_in_way"] = true
-		run["way_t"] = float(run["way_t"]) + TICK
 		if not bool(run["warned"]) and rel.x < BEHIND_TOAST:
 			run["warned"] = true
 			_toast(_tag("behind"), 0)
-		var lanes: int = graph.e_lanes[d.edge] if not d.in_conn else 1
-		if not bool(run["blocked"]) and not bool(run["thanked"]) and Rules.blocking(float(run["way_t"]), pv, lanes):
+		if not bool(run["blocked"]) and not bool(run["thanked"]) and block_t >= Rules.BLOCK_TIME:
 			run["blocked"] = true
 			blocked += 1
 			var took: int = wallet.lose_respect(Rules.BLOCK_LOSS, Rules.respect_floor(int(wallet.respect))) if wallet != null else 0
@@ -552,9 +569,8 @@ func _rules(d, amb: Vector2, me: Vector2, v: Array) -> void:
 			_shout(d, _crew("block"))
 			if sfx != null:
 				sfx.horn(d.pos)
-			_log("blocked the %s %.1f s at %.0f km/h: -%d respect" % [_what(), run["way_t"], pv * 3.6, took])
+			_log("blocked the %s %.1f s at %.0f km/h: -%d respect" % [_what(), block_t, pv * 3.6, took])
 	else:
-		run["way_t"] = 0.0
 		if bool(run["was_in_way"]) and not bool(run["thanked"]) and not bool(run["blocked"]) and not bool(run["hit"]) \
 				and rel.x < -Rules.PASSED and rel.y < 8.0:
 			if not Rules.gave_way(int(run["lane0"]), _player_lane(), pv):

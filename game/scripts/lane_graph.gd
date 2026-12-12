@@ -8,6 +8,8 @@ extends RefCounted
 ## Positions along an edge are metres along its centreline (s). A lane is the
 ## centreline shifted right by the lane's offset; Poland drives on the right.
 
+## Vertical separation beyond which road users are on different levels.
+const ROAD_LEVEL_GAP := 3.0
 const CELL := 64.0
 ## Heights along an edge are sampled this far apart (the terrain grid is 10 m).
 const HEIGHT_STEP := 8.0
@@ -581,9 +583,9 @@ func surface(e: int, p: Vector2) -> float:
 ## `ground_only` leaves out bridges; `no_tunnel` leaves out tunnel edges (GAMEPLAY_PLAN 0.1: a
 ## teleport or tow asked for on the street must not land on the tunnel's floor under it).
 ## `no_access` (PT-63) leaves out the access lanes (e_access): a meet's or a rave's door stays on
-## the town's roads.
+## the town's roads. A finite `height_at` selects lanes on the caller's level.
 func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, ground_only := false,
-		no_tunnel := false, no_access := false) -> Array:
+		no_tunnel := false, no_access := false, height_at := INF) -> Array:
 	var best: Array = []
 	var best_d := reach
 	var seen := {}
@@ -618,7 +620,7 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 					for lane in e_lanes[e]:
 						var q := point(e, s, lane_offset(e, lane), seek(e, s, i0 + k))
 						var d := q.distance_to(p)
-						if d < best_d:
+						if d < best_d and (height_at == INF or absf(height(e, s) - height_at) <= ROAD_LEVEL_GAP):
 							best_d = d
 							best = [e, lane, s]
 	return best

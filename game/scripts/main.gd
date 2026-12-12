@@ -1816,8 +1816,6 @@ func _build_world() -> void:
 	_build_old_tram(world)
 	await LoadYield.tick("_build_old_tram")
 	_build_campus_cart(world)
-	_build_crash_scenes()
-	await LoadYield.tick("_build_crash_scenes")
 	# The activity kit's director: everything that is not in the kit yet answers through this test
 	# (no job, ride, card or call; on the ground), and the director adds: no other activity of the
 	# kit. Set before the first activity joins, so none asks an empty test while the rest loads
@@ -1917,7 +1915,8 @@ func _build_world() -> void:
 	_build_wellness(world)
 	await LoadYield.tick("_build_wellness")
 	_build_first10()
-	await LoadYield.tick("_build_first10")
+	_build_crash_scenes()
+	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
@@ -3078,12 +3077,13 @@ func _build_crash_scenes() -> void:
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
+	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() \
+			or (activities.current() != null and activities.current().target_source() == "race")
 	add_child(crash_scenes)
 	crash_scenes.setup()
-	var f := -car.global_transform.basis.z
-	crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
-	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or (first10 != null \
-			and first10.guide) or (activities.current() != null and activities.current().target_source() == "race")
+	if first10 == null or not first10.guide:  # A scheduled guide owns the start before its clock begins.
+		var f := -car.global_basis.z
+		crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
 
 
