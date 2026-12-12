@@ -409,8 +409,28 @@ func _restore_defaults() -> bool:
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
+	ok = _check_night_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## In one visit a Colours change clears the DEV override. Its old button must work again.
+func _check_night_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.open(game._settings_state())
+	panel.changed.connect(game._on_setting)
+	panel.set_page("dev")
+	var n1: Button = panel._groups["night_look"][Grades.DEV_NIGHT.find("n1")]
+	n1.pressed.emit()
+	var ok: bool = game.tod.grade == "n1"
+	panel.set_page("picture")
+	panel._groups["grade"][Grades.SETTING.find("neon")].pressed.emit()
+	panel.set_page("dev")
+	ok = ok and game.tod.grade == "neon" and panel._chosen("night_look") == 0
+	n1.pressed.emit()
+	ok = ok and game.tod.grade == "n1" and n1.button_pressed
+	print("night picker N1 → Neon → N1: %s" % ("OK" if ok else "WRONG"))
 	return ok
 
 

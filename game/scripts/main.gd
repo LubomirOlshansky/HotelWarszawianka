@@ -2234,12 +2234,12 @@ func _apply_experimental() -> void:
 
 
 ## Loop G1: the quality's extras as they are now: the level's own, less what the governor took
-## (governor.gd: GPU, mirror-reflection steps and then the small things' sun shadows; CPU,
-## traffic and pedestrians), and in a wide view or flying no small things' shadows (the fixed
-## view rule, WIDE_VIEW). Never the pixel size, the shadow map, glow, landmarks, the ghost, the
-## river or the night lights.
+## (governor.gd: GPU, mirror-reflection steps and then the small things' sun shadows; CPU, traffic
+## and pedestrians), and in a wide view or flying no small things' shadows (the fixed view rule,
+## WIDE_VIEW). Never the pixel size, the shadow map, glow, landmarks, the ghost, river or night lights.
 func _apply_extras() -> void:
 	post_mat.set_shader_parameter("reflect_steps", ceili(int(Tiers.value(quality, "reflect")) * float(Governor.REFLECT[governor.gpu])))
+	post_mat.set_shader_parameter("reflect_refine", clampi(int(Tiers.value(quality, "reflect_refine")), 0, 3))
 	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
 	if int(cast) != _small_cast:

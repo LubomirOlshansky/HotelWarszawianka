@@ -1296,7 +1296,9 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 			var again: bool = _lit.get(key, -1) == i
 			_select(key, i)
 			if not again:
-				changed.emit(key, i))
+				changed.emit(key, i)
+				if key == "grade" and _groups.has("night_look"):
+					_select("night_look", 0))  # a Colours change clears the DEV night override
 		row.add_child(b)
 		buttons.append(b)
 	_groups[key] = buttons
