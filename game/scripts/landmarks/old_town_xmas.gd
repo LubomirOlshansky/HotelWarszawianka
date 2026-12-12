@@ -504,13 +504,17 @@ func _xz_letters() -> void:
 	_xz_row(c, "ARS", 0.45 + 7.4 * XZ_PIX, 0)
 	_xz_row(c, "W", 0.45 + 14.8 * XZ_PIX, 0)
 	_xm_star(c, 0.0, 0.0, 0.45 + 22.6 * XZ_PIX, 0.9, XM_GOLD)
-	# Christmas-bulb shapes either side (the reel): a coloured bulb on a gold cap.
+	# The dark steel frame behind the letters that holds the three rows and the star up (each row
+	# stood alone in the air before).
+	c.box(-0.12, 0.12, -0.05, 0.3, 0.35, 0.45 + 22.6 * XZ_PIX, Color("#2a2c30"), Color("#2a2c30"))
+	# Christmas-bulb shapes either side (the reel): a coloured bulb on a gold cap, each on a dark stem.
 	for sd: float in [-1.0, 1.0]:
 		for k in 2:
 			var cu := sd * (3.0 - 0.9 * float(k))
 			var cy := 2.2 + 2.6 * float(k)
 			var col: Color = XZ_LETTER_COLS[(k * 3 + int(sd > 0.0)) % XZ_LETTER_COLS.size()]
 			c.sphere(cu, 0.0, cy, 0.42, 8, 5, col, M_LAMP)
+			c.box(cu - 0.05, cu + 0.05, -0.05, 0.05, 0.35, cy - 0.38, Color("#2a2c30"), Color("#2a2c30"))
 			c.frustum(cu, 0.0, 0.25, cy + 0.32, 0.18, cy + 0.6, 6, XM_GOLD)
 	c.done()
 	_collide(PackedVector2Array([c.w(-4.2, -0.6), c.w(4.2, -0.6), c.w(4.2, 0.6), c.w(-4.2, 0.6)]))
@@ -564,15 +568,17 @@ func _xz_maze() -> void:
 		var t := -1.0 + 2.0 * float(i) / lat
 		var row: Array = []
 		for m in mer:
-			var b := TAU * float(m) / mer + 0.39 * float(i % 2)
+			var b := TAU * float(m) / mer
 			var rad := 0.72 * sqrt(maxf(0.0, 1.0 - t * t)) * (1.0 - 0.12 * t)
 			row.append(Vector3(cos(b) * rad, sin(b) * rad, egg_y + t * 0.95))
 		pts.append(row)
+	# meridians and rings meet only at their ends (two beams leaving one point side by side
+	# z-fight)
 	for i in lat:
 		for m in mer:
-			var p0: Vector3 = pts[i][m]
-			c.lbeam(p0, pts[i + 1][m], 0.07, XM_GOLD, M_LAMP)
-			c.lbeam(p0, pts[i + 1][(m + 1) % mer], 0.07, Color("#ffd98a"), M_LAMP)
+			c.lbeam(pts[i][m], pts[i + 1][m], 0.07, XM_GOLD, M_LAMP)
+			if i > 0:
+				c.lbeam(pts[i][m], pts[i][(m + 1) % mer], 0.06, Color("#ffd98a"), M_LAMP)
 	c.sphere(0.0, 0.0, egg_y, 0.42, 10, 6, Color("#ffe6a8"), M_LAMP)
 	c.done()
 	_collide(c.ring(0.0, 0.0, XZ_MAZE_HALF + 0.4, 16, 0.0))
@@ -657,17 +663,23 @@ func _xz_frame() -> void:
 	var y0 := 0.4
 	var y1 := 4.0
 	var rim := [Vector2(-hw, y0), Vector2(hw, y0), Vector2(hw, y1), Vector2(-hw, y1)]
-	c.poly(rim, 0.0, 0.22, Color("#dbe8ff"), true)
+	# the rim: top and bottom bars full width, the sides between them, so no two bars overlap at
+	# the corners (their faces z-fought there)
+	var rc := Color("#dbe8ff")
+	for y: float in [y0, y1]:
+		c.lbeam(Vector3(-hw - 0.11, 0.0, y), Vector3(hw + 0.11, 0.0, y), 0.22, rc, M_LAMP)
+	for sd: float in [-1.0, 1.0]:
+		c.lbeam(Vector3(sd * hw, 0.0, y0 + 0.13), Vector3(sd * hw, 0.0, y1 - 0.13), 0.22, rc, M_LAMP)
 	c.poly_bulbs(rim + [rim[0]], 0.0, 0.3, 0.08, Color("#f4f8ff"))
 	for k in 8:
 		var cu := -hw + 0.3 + float(k) * 0.62
-		c.panel(cu, 0.0, -PI * 0.5, [Vector2(-0.32, y0), Vector2(0.32, y0), Vector2(0.2, y0 + 0.55), Vector2(-0.1, y0 + 0.7)],
+		c.panel(cu, -0.04, -PI * 0.5, [Vector2(-0.32, y0), Vector2(0.32, y0), Vector2(0.2, y0 + 0.55), Vector2(-0.1, y0 + 0.7)],
 				Color("#2f6fff") if k % 2 == 0 else Color("#7ec8ff"), M_LAMP, true)
-	c.panel(hw - 0.4, 0.0, -PI * 0.5, [Vector2(-0.9, y1 - 0.2), Vector2(0.4, y1 + 0.7), Vector2(0.6, y1 - 0.6), Vector2(0.1, y1 - 1.3)],
+	c.panel(hw - 0.4, -0.04, -PI * 0.5, [Vector2(-0.9, y1 - 0.2), Vector2(0.4, y1 + 0.7), Vector2(0.6, y1 - 0.6), Vector2(0.1, y1 - 1.3)],
 			XZ_TEAL, M_LAMP, true)
 	XmKit.bulb_word(c, "WARS I SAWA", 0.0, -0.08, y0 + 0.75, 0.6, Color("#ffffff"), 0.05)
 	for sd: float in [-1.0, 1.0]:
-		c.box(sd * hw - 0.2, sd * hw + 0.2, -0.3, 0.3, 0.0, y0, Color("#26282e"))
+		c.box(sd * hw - 0.2, sd * hw + 0.2, -0.3, 0.3, 0.0, y0 - 0.03, Color("#26282e"))  # under the rim, not in its plane
 	c.done()
 
 
@@ -680,9 +692,10 @@ func _xz_book() -> void:
 	var lean := 0.6
 	for sd: float in [-1.0, 1.0]:
 
-		c.quad(c.p(0.0, 0.0, 0.5), c.p(sd * 1.8, -0.1, 0.55), c.p(sd * 1.8, lean, 2.9), c.p(0.0, lean - 0.1, 2.85),
+		# the pages rest on the stand (they hung 10 cm over it)
+		c.quad(c.p(0.0, 0.0, 0.42), c.p(sd * 1.8, -0.1, 0.44), c.p(sd * 1.8, lean, 2.9), c.p(0.0, lean - 0.1, 2.85),
 				Color("#fff0cc"), M_LAMP, Vector3.ZERO, true)
-		c.lbeam(Vector3(sd * 1.82, -0.1, 0.55), Vector3(sd * 1.82, lean, 2.9), 0.1, XM_GOLD, M_LAMP)
+		c.lbeam(Vector3(sd * 1.82, -0.1, 0.42), Vector3(sd * 1.82, lean, 2.9), 0.1, XM_GOLD, M_LAMP)
 	XmKit.bulb_word(c, "LEGENDY", 0.95, 0.2, 1.9, 0.38, Color("#b0322a"), 0.035)
 	c.done()
 
@@ -694,12 +707,12 @@ func _xz_sleigh() -> void:
 	c.noroof(true)
 	c.lbeam(Vector3(-1.6, -0.7, 0.15), Vector3(1.8, -0.7, 0.15), 0.12, Color("#cfd8ff"), M_LAMP)
 	c.lbeam(Vector3(-1.6, 0.7, 0.15), Vector3(1.8, 0.7, 0.15), 0.12, Color("#cfd8ff"), M_LAMP)
-	c.box(-1.5, 0.8, -0.75, 0.75, 0.35, 1.1, Color("#e3b34a"), Color("#c99a38"), M_LAMP)
+	c.box(-1.5, 0.8, -0.75, 0.75, 0.22, 1.1, Color("#e3b34a"), Color("#c99a38"), M_LAMP)  # on the runners
 	c.box(-1.5, -0.9, -0.75, 0.75, 1.1, 2.0, Color("#e3b34a"), Color("#f0c860"), M_LAMP)
 	c.poly([Vector2(0.8, 1.1), Vector2(1.5, 1.4), Vector2(1.9, 0.9), Vector2(1.6, 0.5)], -0.75, 0.1, Color("#ffd84a"))
 	c.poly([Vector2(0.8, 1.1), Vector2(1.5, 1.4), Vector2(1.9, 0.9), Vector2(1.6, 0.5)], 0.75, 0.1, Color("#ffd84a"))
 	for sd: float in [-0.6, 0.6]:
-		c.sphere(3.0, sd, 0.9, 0.6, 10, 6, Color("#f4f0e6"), M_LAMP)
+		c.sphere(3.0, sd, 0.75, 0.6, 10, 6, Color("#f4f0e6"), M_LAMP)  # sits on the paving
 		var neck := [Vector3(3.4, sd, 1.2), Vector3(3.7, sd, 1.9), Vector3(3.5, sd, 2.5), Vector3(3.8, sd, 2.7)]
 		for k in 3:
 			c.lbeam(neck[k], neck[k + 1], 0.16, Color("#f4f0e6"), M_LAMP)
