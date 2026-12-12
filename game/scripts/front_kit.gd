@@ -407,10 +407,10 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		_b(st, xf, Vector3(cu, cy + 0.45, 0.35), Vector3(0.08, 0.08, 0.7), frame)
 		var c := Vector3(cu, cy, 0.95)
 		_b(st, xf, c, Vector3(0.9, 0.9, 0.9), col)
-		_bug(st, xf, c + Vector3(0, 0, 0.46), 0.7, col, ink)
+		_butterfly(st, xf, c + Vector3(0, 0, 0.46), 0.75, ink, Color("#2a2330"))
 		for side in [-1.0, 1.0]:   # and on the two faces that look along the street
 			var sxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(cu, 0.0, 0.95))
-			_bug(st, sxf, Vector3(0, cy, 0.46), 0.7, col, ink)
+			_butterfly(st, sxf, Vector3(0, cy, 0.46), 0.75, ink, Color("#2a2330"))
 		built.append("cube sign")
 	return built
 
@@ -447,8 +447,12 @@ static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h:
 			badge = col
 			bug_body = ink
 		_:
-			badge = Color("#f4f2ee")
+			# the catalogue's own colours (BIEDRONIX: yellow box, red word, F 2026-12-13) on a white badge
+			face = col
+			letters = ink.lightened(0.15)   # a red word glows weakly at night: a lighter red holds up
+			badge = Color("#f7f5f0")
 			bug_body = ink
+			bug_dots = Color("#2a2330")
 	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
 	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
 	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face)
@@ -465,33 +469,10 @@ static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h:
 		for sz in [Vector2(bd, bd * 0.42), Vector2(bd * 0.42, bd), Vector2(bd * 0.84, bd * 0.84)]:
 			_b(st, xf, bc + Vector3(0, 0, -0.03), Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), col.darkened(0.55))
 			_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge)
-		_bug2(st, xf, bc + Vector3(0, -bd * 0.04, 0.03), bd * 0.66, bug_body, bug_dots)
+		_butterfly(st, xf, bc + Vector3(0, 0, 0.03), bd * 0.74, bug_body, bug_dots)
 		x0 = -w * 0.5 + bd + 0.3 + (w - bd - 0.4 - tw) * 0.5
 	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, c.z + 0.265)
 	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, letters, LIT_SIGN)
-
-
-## The bug on the badge: body in `body`, the parting line and four dots in `dots`, head on top.
-static func _bug2(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, body: Color, dots: Color) -> void:
-	_b(st, xf, c, Vector3(d * 0.7, d * 0.9, 0.02), body, LIT_SIGN)
-	_b(st, xf, c, Vector3(d * 0.9, d * 0.6, 0.02), body, LIT_SIGN)
-	_b(st, xf, c + Vector3(0, d * 0.52, 0), Vector3(d * 0.42, d * 0.2, 0.02), dots, LIT_SIGN)
-	_b(st, xf, c + Vector3(0, 0, 0.012), Vector3(d * 0.07, d * 0.86, 0.01), dots)
-	for p in [Vector2(-0.24, 0.16), Vector2(0.24, 0.16), Vector2(-0.26, -0.2), Vector2(0.26, -0.2)]:
-		_b(st, xf, c + Vector3(p.x * d, p.y * d, 0.012), Vector3(d * 0.18, d * 0.18, 0.01), dots)
-
-
-## The chain's own bug mark (round, the tube colour, with a parting line and dots in the fascia
-## colour: not the real ladybird, which is red with black dots), d across, facing +z at c.
-static func _bug(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color, ink: Color) -> void:
-	if d <= 0.0:
-		return
-	_b(st, xf, c, Vector3(d * 0.7, d, 0.02), ink, LIT_SIGN)
-	_b(st, xf, c, Vector3(d, d * 0.7, 0.02), ink, LIT_SIGN)
-	_b(st, xf, c + Vector3(0, d * 0.56, 0), Vector3(d * 0.4, d * 0.2, 0.02), ink.darkened(0.3), LIT_SIGN)
-	_b(st, xf, c + Vector3(0, 0, 0.012), Vector3(d * 0.06, d * 0.9, 0.01), col)
-	for p in [Vector2(-0.22, 0.18), Vector2(0.22, 0.18), Vector2(-0.24, -0.18), Vector2(0.24, -0.18)]:
-		_b(st, xf, c + Vector3(p.x * d, p.y * d, 0.012), Vector3(d * 0.16, d * 0.16, 0.01), col)
 
 
 ## Niemcewicza 26 from street photos (F 2026-12-13: "the standalone Biedronkas can be modelled to
@@ -542,3 +523,18 @@ static func _podium_canopy(st: SurfaceTool, xf: Transform3D, w: float, fit: Dict
 	var sw := minf(w * 0.6, 12.0)
 	_sign_box(st, xf, Vector3(w * 0.5 - sw * 0.5 - 0.6, h - 0.6, out + 0.2), sw, 1.0, col, ink, word, true)
 	return ["podium %.0f m" % h, "two storeys of green-framed glass", "%d red columns" % nred, "canopy %.1f m on steel posts" % out, "sign on the canopy band"]
+
+
+## The BIEDRONIX mark (F 2026-12-13: keep the name, not the ladybird, "some other animal, a
+## butterfly"): a butterfly in `wing` colour with `dark` body, antennae and wing spots, d across,
+## facing +z at c. Our own mark: nothing like the real chain's ladybird.
+static func _butterfly(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, wing: Color, dark: Color) -> void:
+	for side in [-1.0, 1.0]:
+		# upper wing (big, tipped up and out), lower wing (smaller, down)
+		_b(st, xf, c + Vector3(side * d * 0.25, d * 0.14, 0), Vector3(d * 0.4, d * 0.42, 0.02), wing, LIT_SIGN)
+		_b(st, xf, c + Vector3(side * d * 0.36, d * 0.3, 0), Vector3(d * 0.28, d * 0.26, 0.02), wing, LIT_SIGN)
+		_b(st, xf, c + Vector3(side * d * 0.2, -d * 0.2, 0), Vector3(d * 0.3, d * 0.3, 0.02), wing.darkened(0.15), LIT_SIGN)
+		_b(st, xf, c + Vector3(side * d * 0.3, d * 0.22, 0.012), Vector3(d * 0.1, d * 0.1, 0.01), Color("#f7f5f0"))
+		_b(st, xf, c + Vector3(side * d * 0.2, -d * 0.22, 0.012), Vector3(d * 0.07, d * 0.07, 0.01), dark)
+		_b(st, xf, c + Vector3(side * d * 0.08, d * 0.42, 0.01), Vector3(d * 0.03, d * 0.16, 0.01), dark)
+	_b(st, xf, c + Vector3(0, 0.0, 0.014), Vector3(d * 0.08, d * 0.62, 0.012), dark)

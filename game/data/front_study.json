@@ -720,7 +720,7 @@
    }
   },
   {
-   "spot": "BX_302722319",
+   "spot": "BI_302722319",
    "style": "biedronix",
    "a": [
     -1800.28,
@@ -753,7 +753,7 @@
     "photos": [
      "0.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "an office block with an arcade on Al. Jerozolimskie: the store is inside the arcade, the sign goes on the arcade's outer face"
    },
    "drawn": {
     "kind": "arcade",
@@ -778,7 +778,7 @@
    }
   },
   {
-   "spot": "BX_309749930",
+   "spot": "BI_309749930",
    "style": "biedronix",
    "a": [
     1246.15,
@@ -812,7 +812,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -824,7 +824,7 @@
    }
   },
   {
-   "spot": "BX_1282482320",
+   "spot": "BI_1282482320",
    "style": "biedronix",
    "a": [
     -2957.01,
@@ -862,7 +862,14 @@
     "type": "standalone (own low building)",
     "photos": [
      "0.jpg",
-     "1.jpg"
+     "1.jpg",
+     "m1124110521921006.jpg",
+     "m1823043748038209.jpg",
+     "m617503636386699.jpg",
+     "m866534875217437.jpg",
+     "sv-30.jpg",
+     "sv0.jpg",
+     "sv30.jpg"
     ],
     "real": "the white two-storey podium of a tower block: a flat white canopy on thin steel posts over the pavement, red round columns along green-framed glass on both storeys, fruit-and-veg foil, a brown tiled end wall; the real sign is small"
    },
@@ -876,7 +883,7 @@
    }
   },
   {
-   "spot": "BX_1550534775",
+   "spot": "BI_1550534775",
    "style": "biedronix",
    "a": [
     -1630.27,
@@ -909,7 +916,7 @@
     "photos": [
      "0.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -921,7 +928,7 @@
    }
   },
   {
-   "spot": "BX_1806708737",
+   "spot": "BI_1806708737",
    "style": "biedronix",
    "a": [
     -1414.46,
@@ -967,7 +974,7 @@
    }
   },
   {
-   "spot": "BX_2127505528",
+   "spot": "BI_2127505528",
    "style": "biedronix",
    "a": [
     -2471.8,
@@ -997,8 +1004,11 @@
     "host": "map building 10508 (commercial, 7.6 m, 1944 m2)",
     "faces": "Dzika (16 m)",
     "type": "standalone (own low building)",
-    "photos": [],
-    "real": "no usable street photo: standard front from the map"
+    "photos": [
+     "m210265833923873.jpg",
+     "m468357444499929.jpg"
+    ],
+    "real": "two far photos: a long low white building with a covered walkway along a parking street; generic standalone"
    },
    "drawn": {
     "kind": "wall",
@@ -1010,7 +1020,7 @@
    }
   },
   {
-   "spot": "BX_2548265062",
+   "spot": "BI_2548265062",
    "style": "biedronix",
    "a": [
     -1967.89,
@@ -1043,7 +1053,7 @@
     "photos": [
      "sv.jpg"
     ],
-    "real": "built-in, older style: big logo over a yellow band, posters in the glass"
+    "real": "built-in, older style: big logo over a yellow band, posters in the glass; the data said standalone, the photo shows it built into the block"
    },
    "drawn": {
     "kind": "wall",
@@ -1055,7 +1065,7 @@
    }
   },
   {
-   "spot": "BX_3031428106",
+   "spot": "BI_3031428106",
    "style": "biedronix",
    "a": [
     -1867.44,
@@ -1088,7 +1098,7 @@
     "photos": [
      "sv.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "none",
@@ -1100,7 +1110,7 @@
    }
   },
   {
-   "spot": "BX_3218845255",
+   "spot": "BI_3218845255",
    "style": "biedronix",
    "a": [
     -2059.27,
@@ -1134,7 +1144,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1146,7 +1156,7 @@
    }
   },
   {
-   "spot": "BX_3561370585",
+   "spot": "BI_3561370585",
    "style": "biedronix",
    "a": [
     -2869.33,
@@ -1209,7 +1219,7 @@
    }
   },
   {
-   "spot": "BX_4036101689",
+   "spot": "BI_4036101689",
    "style": "biedronix",
    "a": [
     823.31,
@@ -1276,7 +1286,7 @@
    }
   },
   {
-   "spot": "BX_4286855910",
+   "spot": "BI_4286855910",
    "style": "biedronix",
    "a": [
     -399.35,
@@ -1310,7 +1320,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1339,7 +1349,7 @@
    }
   },
   {
-   "spot": "BX_4574038921",
+   "spot": "BI_4574038921",
    "style": "biedronix",
    "a": [
     -2009.78,
@@ -1373,7 +1383,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1385,7 +1395,7 @@
    }
   },
   {
-   "spot": "BX_5922184787",
+   "spot": "BI_5922184787",
    "style": "biedronix",
    "a": [
     -2067.61,
@@ -1419,7 +1429,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1436,7 +1446,7 @@
    }
   },
   {
-   "spot": "BX_6486479573",
+   "spot": "BI_6486479573",
    "style": "biedronix",
    "a": [
     -458.56,
@@ -1467,9 +1477,13 @@
     "faces": "Bracka (8 m)",
     "type": "standalone (own low building)",
     "photos": [
-     "0.jpg"
+     "0.jpg",
+     "m2777228599307292.jpg",
+     "m335016664717691.jpg",
+     "m492566175191355.jpg",
+     "m792848028047701.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "Mapillary shows the Krucza corner but not the store; looks built into its block: generic standalone kept until a clear photo"
    },
    "drawn": {
     "kind": "bays",
@@ -1494,7 +1508,7 @@
    }
   },
   {
-   "spot": "BX_7819785204",
+   "spot": "BI_7819785204",
    "style": "biedronix",
    "a": [
     -2671.4,
@@ -1527,7 +1541,7 @@
     "photos": [
      "sv.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1539,7 +1553,7 @@
    }
   },
   {
-   "spot": "BX_8422188661",
+   "spot": "BI_8422188661",
    "style": "biedronix",
    "a": [
     -1994.02,
@@ -1584,7 +1598,7 @@
    }
   },
   {
-   "spot": "BX_8608090108",
+   "spot": "BI_8608090108",
    "style": "biedronix",
    "a": [
     -2058.81,
@@ -1630,7 +1644,7 @@
    }
   },
   {
-   "spot": "BX_8663445875",
+   "spot": "BI_8663445875",
    "style": "biedronix",
    "a": [
     1433.99,
@@ -1664,7 +1678,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
@@ -1676,7 +1690,7 @@
    }
   },
   {
-   "spot": "BX_9922747957",
+   "spot": "BI_9922747957",
    "style": "biedronix",
    "a": [
     907.93,
@@ -1722,7 +1736,7 @@
    }
   },
   {
-   "spot": "BX_10075459736",
+   "spot": "BI_10075459736",
    "style": "biedronix",
    "a": [
     291.39,
@@ -1753,7 +1767,7 @@
     "faces": "Wybrzeże Kościuszkowskie (28 m)",
     "type": "built into a ground floor",
     "photos": [],
-    "real": "no usable street photo: standard front from the map"
+    "real": "no usable street photo: standard front"
    },
    "drawn": {
     "kind": "wall",
@@ -1774,7 +1788,7 @@
    }
   },
   {
-   "spot": "BX_11230942670",
+   "spot": "BI_11230942670",
    "style": "biedronix",
    "a": [
     -2803.36,
@@ -1820,7 +1834,7 @@
    }
   },
   {
-   "spot": "BX_11747750326",
+   "spot": "BI_11747750326",
    "style": "biedronix",
    "a": [
     -2207.28,
@@ -1851,7 +1865,7 @@
     "faces": " (24 m)",
     "type": "built into a ground floor",
     "photos": [],
-    "real": "no usable street photo: standard front from the map"
+    "real": "no usable street photo: standard front"
    },
    "drawn": {
     "kind": "wall",
@@ -1863,7 +1877,7 @@
    }
   },
   {
-   "spot": "BX_13569866416",
+   "spot": "BI_13569866416",
    "style": "biedronix",
    "a": [
     -1614.25,
@@ -1897,7 +1911,7 @@
      "0.jpg",
      "1.jpg"
     ],
-    "real": "photo shows the street but not the shop clearly: standard front"
+    "real": "photos not read yet"
    },
    "drawn": {
     "kind": "wall",
