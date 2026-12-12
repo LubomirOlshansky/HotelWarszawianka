@@ -19,3 +19,12 @@ static func table() -> Dictionary:
 ## Fills lang.gd's Ukrainian from the file.
 static func install() -> void:
 	Lang.set_uk_table(table())
+
+
+## main.gd's --lang=: true for "uk" (the table read, --lang-missing heard), false for any other.
+static func from_flag(flag: String, args: PackedStringArray) -> bool:
+	if flag != Lang.UK:
+		return false
+	install()
+	Lang.log_missing = "--lang-missing" in args
+	return true
