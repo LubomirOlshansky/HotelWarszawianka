@@ -713,8 +713,11 @@ func _handoff(path: String) -> void:
 	m.dialogue = LaunchGame.Dialogue.new()
 	m.first10 = LaunchGame.First10.new()
 	m.first10.opening = path != "none"
-	m.flags.cinematic_flyin = m.first10.opening
-	m.flags.stats_flag = "log"
+	# The command line decides the flyover (dev_flags.gd owns every flag): a normal launch flies in,
+	# --notitle is a test run without it.
+	m.flags.m = m
+	m.flags.parse_with(PackedStringArray(["--stats=log"] + ([] if m.first10.opening else ["--notitle"])))
+	_expect(m.flags.cinematic_flyin == m.first10.opening, path + ": the command line set the flyover")
 	m.view = SubViewportContainer.new()
 	for node: Node in [m.tod, m.wallet, m.radio, m.dialogue, m.first10, m.view]:
 		m.add_child(node)
