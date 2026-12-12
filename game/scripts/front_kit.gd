@@ -317,3 +317,127 @@ static func _terrace(st: SurfaceTool, xf: Transform3D, w: float, depth: float, f
 	var edge := depth - 0.25
 	_b(st, xf, Vector3(0, 0.3, edge), Vector3(w - 0.4, 0.6, 0.4), Color("#5e6a52"))
 	_b(st, xf, Vector3(0, 0.72, edge), Vector3(w - 0.5, 0.26, 0.34), Color("#4f7a3c"))
+
+
+## A chain store's front (the BIEDRONIX pilot, F 2026-12-12: "some signs would be so small they
+## are not even noticeable ... the Biedronkas first, with a big sign; place all of them and build
+## the standalone ones"). Colours and word from the chain catalogue (`chain` id). Built-in
+## (`pavilion` false): the host's ground floor, or our own glazing where the host draws none, a
+## BIG lit sign box (1.2 m, letters ~0.13 m a pixel) with the chain's bug mark, and a lit cube sign
+## standing out at one end so it reads from the driving camera along the street. Standalone
+## (`pavilion` true, the store is its own low building of height `h`): a full glass front, an
+## entrance canopy, the sign band along the parapet, and, when `parking` m lie between the wall and
+## the road, a row of painted bays and a trolley shelter. `foil`: a colour band of window foil.
+static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: float, fit: Dictionary) -> Array[String]:
+	var Cat := load("res://scripts/chain_catalogue.gd")
+	var word: String = Cat.sign(chain)
+	var col: Color = Cat.fascia(chain)
+	col.a = 1.0
+	var ink: Color = Cat.tube(chain)
+	var frame := Color("#2b2d31")
+	var glass := Color("#e4ecef")
+	var built: Array[String] = []
+	var room := float(fit.get("room", 0.0))
+	var pavilion := bool(fit.get("pavilion", false))
+	var dress := bool(fit.get("dress", false))
+	var top := float(fit.get("top", GLASS_TOP))
+	if pavilion:
+		top = 3.6
+	var door_u := w * 0.5 - 1.6 if w > 4.0 else 0.0
+	if not dress:
+		# our own glazing, as tall as the host's ground floor allows (a pavilion's is 3.4 m)
+		var gh := top
+		for u in [-w * 0.5 + 0.11, w * 0.5 - 0.11]:
+			_b(st, xf, Vector3(u, gh * 0.5, 0.08), Vector3(0.22, gh, 0.16), frame)
+		_b(st, xf, Vector3(0, 0.12, 0.08), Vector3(w, 0.24, 0.16), frame.darkened(0.2))
+		_b(st, xf, Vector3(0, gh * 0.5 + 0.12, 0.03), Vector3(w - 0.3, gh - 0.3, 0.04), glass, LIT_WINDOW)
+		var n := maxi(1, roundi((w - 0.3) / 1.5))
+		for k in range(1, n):
+			_b(st, xf, Vector3(-w * 0.5 + 0.15 + (w - 0.3) * k / n, gh * 0.5, 0.07), Vector3(0.08, gh, 0.06), frame)
+		_b(st, xf, Vector3(0, gh, 0.08), Vector3(w, 0.14, 0.16), frame)
+		# the shelves seen through the glass: a dark band low, a warm band high
+		_b(st, xf, Vector3(0, 0.9, -0.2), Vector3(w - 0.4, 1.2, 0.1), Color("#3a3f46"))
+		_door(st, xf, door_u, frame, glass)
+		built.append_array(["glazing %.1f m" % gh, "door"])
+	if bool(fit.get("foil", false)):
+		_b(st, xf, Vector3(-door_u * 0.3, 1.5, 0.05), Vector3(maxf(1.0, w - 3.0), 1.6, 0.01), Color("#5fa83a"))
+		_b(st, xf, Vector3(-door_u * 0.3, 1.0, 0.055), Vector3(maxf(1.0, w - 3.4), 0.3, 0.01), Color("#e8c13a"))
+		built.append("fruit-and-veg foil")
+	if pavilion:
+		var h := maxf(float(fit.get("h", 5.0)), 4.6)
+		# entrance canopy over the door: a flat slab on two posts, its edge in the chain colour
+		var cw := minf(5.0, w * 0.5)
+		_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9, top + 0.1, 1.6), Vector3(cw, 0.25, 3.2), Color("#d9dbdc"))
+		_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9, top + 0.1, 3.21), Vector3(cw, 0.27, 0.04), col, LIT_WINDOW)
+		for e in [-cw * 0.5 + 0.15, cw * 0.5 - 0.15]:
+			_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9 + e, top * 0.5, 3.0), Vector3(0.14, top, 0.14), Color("#c9cbcd"))
+		built.append("entrance canopy")
+		# the sign band on the parapet: the whole front, the word as big as the band allows
+		var bh := clampf(h - top - 0.3, 1.0, 1.6)
+		var by := h - bh * 0.5 - 0.1
+		_sign_box(st, xf, Vector3(0, by, 0.0), w, bh, col, ink, word, true)
+		built.append("parapet sign band %.1f m" % bh)
+		var park := float(fit.get("parking", 0.0))
+		if park >= 9.0:
+			var bays := floori((w - 2.0) / 2.5)
+			var v0 := 3.5
+			for k in bays + 1:
+				var u := -w * 0.5 + 1.0 + k * 2.5
+				_b(st, xf, Vector3(u, 0.02, v0 + 2.5), Vector3(0.12, 0.02, 5.0), Color("#f2f2ee"))
+			_b(st, xf, Vector3(0, 0.02, v0 + 5.0), Vector3(bays * 2.5, 0.02, 0.12), Color("#f2f2ee"))
+			_b(st, xf, Vector3(0, 0.08, v0), Vector3(w - 1.0, 0.16, 0.25), Color("#a5a39d"))
+			# a trolley shelter next to the door
+			var tu := door_u - cw - 1.5
+			_b(st, xf, Vector3(tu, 2.1, 1.6), Vector3(3.0, 0.08, 1.6), Color("#c9cbcd"))
+			_b(st, xf, Vector3(tu, 1.05, 2.35), Vector3(3.0, 2.1, 0.04), Color("#b8c4c8"))
+			_b(st, xf, Vector3(tu, 0.5, 1.6), Vector3(2.6, 1.0, 1.0), Color("#8f9499"))
+			built.append("parking %d bays + trolleys" % bays)
+		return built
+	# built-in: the big sign box at the host's glass top, the bug mark at its left end
+	var sh := 1.2 if top <= 4.6 else 1.4
+	_sign_box(st, xf, Vector3(0, top + sh * 0.5 + 0.05, 0.0), w, sh, col, ink, word, w >= 5.0)
+	built.append("sign box %.1f m" % sh)
+	if room >= BLADE_OUT:
+		# the lit cube sign out from the wall at the far end from the door, seen down the street
+		var cu := (-w * 0.5 + 0.6) if door_u > 0.0 else (w * 0.5 - 0.6)
+		var cy := top + sh + 0.2
+		_b(st, xf, Vector3(cu, cy + 0.45, 0.35), Vector3(0.08, 0.08, 0.7), frame)
+		var c := Vector3(cu, cy, 0.95)
+		_b(st, xf, c, Vector3(0.9, 0.9, 0.9), col)
+		_bug(st, xf, c + Vector3(0, 0, 0.46), 0.7, col, ink)
+		for side in [-1.0, 1.0]:   # and on the two faces that look along the street
+			var sxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(cu, 0.0, 0.95))
+			_bug(st, sxf, Vector3(0, cy, 0.46), 0.7, col, ink)
+		built.append("cube sign")
+	return built
+
+
+## A lit sign box centred at c (frame of xf), w wide and h high, with the word as big as fits and,
+## when `mark`, the bug mark at its left end.
+static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h: float, col: Color, ink: Color,
+		word: String, mark: bool) -> void:
+	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
+	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
+	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), col)
+	var mark_w := h * 0.9 if mark else 0.0
+	var room := w - 0.6 - mark_w
+	var px := minf(h * 0.72 / 7.0, room / float(PixelFont.width(word)))
+	var tw := PixelFont.width(word) * px
+	var x0 := -tw * 0.5 + mark_w * 0.5
+	if mark:
+		_bug(st, xf, c + Vector3(x0 - mark_w * 0.55, 0, 0.26), h * 0.72, col, ink)
+	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, 0.265)
+	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, LIT_SIGN)
+
+
+## The chain's own bug mark (round, the tube colour, with a parting line and dots in the fascia
+## colour: not the real ladybird, which is red with black dots), d across, facing +z at c.
+static func _bug(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color, ink: Color) -> void:
+	if d <= 0.0:
+		return
+	_b(st, xf, c, Vector3(d * 0.7, d, 0.02), ink, LIT_SIGN)
+	_b(st, xf, c, Vector3(d, d * 0.7, 0.02), ink, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, d * 0.56, 0), Vector3(d * 0.4, d * 0.2, 0.02), ink.darkened(0.3), LIT_SIGN)
+	_b(st, xf, c + Vector3(0, 0, 0.012), Vector3(d * 0.06, d * 0.9, 0.01), col)
+	for p in [Vector2(-0.22, 0.18), Vector2(0.22, 0.18), Vector2(-0.24, -0.18), Vector2(0.24, -0.18)]:
+		_b(st, xf, c + Vector3(p.x * d, p.y * d, 0.012), Vector3(d * 0.16, d * 0.16, 0.01), col)
