@@ -37,6 +37,7 @@ render_mode cull_disabled, specular_disabled;
 global uniform float lights_on;
 global uniform float daylight;
 global uniform float wetness;
+global uniform float snow_cover;
 
 uniform sampler2D rows : filter_nearest, repeat_disable;
 // 1: the gaps are holes; 0: the row's colour blends toward the ground by `open` (tiers.gd).
@@ -111,6 +112,8 @@ void vertex() {
 	// W5: a hedge's (a closed leafy row without a leaf colour) top face LEAFY lower; not a stub's.
 	float hedge_top = closed * step(1.5, t6.r) * (1.0 - t7.a) * step(0.5, NORMAL.y) * (1.0 - broken.z);
 	VERTEX.y -= hedge_top * LEAFY / max(tall, 1e-3);
+	// Boar-reel snow test (promo only, F 11 Dec): hedges hidden while it snows (a green row read as summer).
+	VERTEX *= 1.0 - step(0.001, snow_cover) * closed * step(1.5, t6.r) * (1.0 - t7.a);
 	// A stub: the box squashed so its top stands STUB of the panel's height over the foot.
 	VERTEX.y *= mix(1.0, (STUB * (tall - SINK) + SINK) / max(tall, 1e-3), broken.z);
 	// W5: a gap: the box squashed to a point, nothing drawn.

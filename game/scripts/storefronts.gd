@@ -1,4 +1,5 @@
 extends Node3D
+const _TOD := preload("res://scripts/time_of_day.gd")  # boar-reel snow test: _TOD.winter
 ## Loop MW-2 (docs/design/parodies.md 2, 5, 6; docs/design/vision.md 3.0-3.2, 3.5, section 5 row 3):
 ## storefronts and parodies, built at runtime from the data both city paths have (the lane graph,
 ## the `address` and `kebab` pois, the notebook's places), never baked into the sector scenes.
@@ -1393,6 +1394,9 @@ func _build_cafe_fronts(key: Vector2i, root: Node3D) -> void:
 		if int(venues[i]["state"]) == 1 and venues[i].has("front"):
 			placed.append(venues[i]["front"])
 	if placed.is_empty() or root.get_node_or_null("CafeFronts") != null:
+		return
+	# Boar-reel snow test (promo only, F 11 Dec): no summer terraces under snow (--season=winter).
+	if _TOD.winter:
 		return
 	if _cafe_mesh == null:
 		_cafe_mesh = Props.cafe_front()
