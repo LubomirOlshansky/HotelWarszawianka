@@ -46,6 +46,7 @@ CURVE_STEP = 0.5    # maximum spacing using the cubic control polygon as a lengt
 CURVE_PAD = 0.01    # covers the sagitta between curve samples within the widened corridor
 FOOT_PARALLEL = math.cos(math.radians(20))
 CUTS_PATH = os.path.join(ROOT, "game/data/race_cuts.json")
+SURFACE_KEYS = ("paths", "ped_zones", "areas", "kerbs", "kerb_drops", "steps")
 POINTS = {  # list: (stride, radius m)
 	"trees3d": (6, 1.3), "lamps": (2, 0.35), "parked": (4, 2.5), "columns": (3, 0.9),
 	"shelters": (3, 2.2), "benches": (3, 1.0), "bins": (3, 0.5), "bikes": (3, 1.1),
@@ -170,32 +171,70 @@ def capsule_span(a, u, length, c, d, radius):
 	return spans
 
 
+def surface_rows(data, key):
+	for row in data.get(key, []):
+		if key == "kerb_drops":
+			if row["k"] == "raised":
+				yield row
+			continue
+		if key == "paths" and row["k"] not in ("foot", "zebra"):
+			continue
+		if key == "areas" and row["k"] != "plaza":
+			continue
+		if key in ("paths", "kerbs", "steps") and row.get("dk", -1) >= 0:
+			continue
+		if len(row["p"]) >= (6 if key in ("areas", "ped_zones") else 4):
+			yield row
+
+
+def fingerprint_rows(rows):
+	# Match check_race_cuts.gd. Fold row lengths and ordered values at 0.1 mm precision.
+	checksum = 0
+	for row in rows:
+		checksum = (checksum * 31 + len(row)) % 2147483647
+		for value in row:
+			checksum = (checksum * 31 + math.floor(value * 10000 + 0.5)) % 2147483647
+	return [len(rows), checksum]
+
+
+def source_fingerprint(data):
+	graph = data["graph"]
+	# Snapping, directed connectivity and lane geometry used by the Godot curve export.
+	edges = [[e["a"], e["b"], e.get("cf", 0), int(e["k"] == "service"),
+			  e["n"], e["lw"], e["o"], e["s0"], e["s1"]] + e["p"] for e in graph["edges"]]
+	result = {"nodes": fingerprint_rows([graph["nodes"], graph["scc"]]), "edges": fingerprint_rows(edges)}
+	for key in SURFACE_KEYS:
+		rows = []
+		for row in surface_rows(data, key):
+			if key == "kerb_drops":
+				rows.append([row["x"], row["z"]])
+			elif key == "paths":
+				rows.append([row["w"]] + row["p"])
+			else:
+				rows.append(row["p"])
+		result[key] = fingerprint_rows(rows)
+	return result
+
+
 class CutSurfaces:
 	def __init__(self, data):
 		self.feet, self.zones, self.steps, self.kerbs = (Grid() for _ in range(4))
-		for path in data["paths"]:
-			if path["k"] not in ("foot", "zebra") or path.get("dk", -1) >= 0:
-				continue
+		for path in surface_rows(data, "paths"):
 			half = path["w"] * 0.5
 			pts = ring(path["p"])
 			for c, d in zip(pts, pts[1:]):
 				if c != d:
 					add_bounds(self.feet, (c, d), half + HALF + CURVE_PAD, (c, d, half))
 		for key in ("ped_zones", "areas"):
-			for area in data[key]:
-				if key == "areas" and area["k"] != "plaza":
-					continue
+			for area in surface_rows(data, key):
 				poly = ring(area["p"])
-				if len(poly) >= 3:
-					add_bounds(self.zones, poly, HALF + CURVE_PAD, (key, poly))
+				add_bounds(self.zones, poly, HALF + CURVE_PAD, (key, poly))
 		for key, grid in (("kerbs", self.kerbs), ("steps", self.steps)):
-			for line in data.get(key, []):
-				if line.get("dk", -1) >= 0:
-					continue
+			for line in surface_rows(data, key):
 				pts = ring(line["p"])
 				for c, d in zip(pts, pts[1:]):
 					add_bounds(grid, (c, d), HALF + CURVE_PAD, (c, d))
-		self.raised = [(k["x"], k["z"]) for k in data.get("kerb_drops", []) if k["k"] == "raised"]
+		self.raised = [(k["x"], k["z"]) for k in surface_rows(data, "kerb_drops")]
 
 	def classify(self, curve, origin, direction):
 		points = ring(curve)
@@ -299,7 +338,8 @@ def classify(data, rows, out_path, map_path):
 		note = ("Legacy racer cuts [ax, az, bx, bz, metres saved, original id, [A→B, B→A]]. Each direction has footway spans in snapped chord metres or a rejection reason. "
 				"Rejected originals keep their reason in place of spans for the knowledge audit. "
 				"Run tools/race_cuts.py --classify.")
-		f.write('{"_note": ' + json.dumps(note) + ',\n"cuts": [\n')
+		f.write('{"_note": ' + json.dumps(note) + ',\n')
+		f.write('"source_fingerprint": ' + json.dumps(source_fingerprint(data)) + ',\n"cuts": [\n')
 		f.write(",\n".join(json.dumps(c) for c in cuts))
 		f.write('\n],\n"rejected": [\n')
 		f.write(",\n".join(json.dumps(c) for c in rejected))

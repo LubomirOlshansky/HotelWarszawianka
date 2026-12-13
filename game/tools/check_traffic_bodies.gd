@@ -26,6 +26,7 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 
 ## The player's car: Aura run B's stop (bug log PT-55), in the eastbound lane.
@@ -273,6 +274,7 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.set_physics_process(false)
 	await traffic.setup(g, map, cam, {})
 	traffic.spawning = false
+	await _check_walker_index(traffic, map, cam)
 	var car := Node3D.new()
 	traffic.add_child(car)
 	var group := WalkerIndex.Layer.PAVEMENT
@@ -375,6 +377,38 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.remove(rev)
 	traffic.queue_free()
 	await process_frame
+
+
+func _check_walker_index(traffic: Traffic, map: Node3D, cam: Camera3D) -> void:
+	var people := Pedestrians.new()
+	root.add_child(people)
+	people.set_process(false)
+	await people.setup(map, cam, traffic, {"paths": [{"k": "foot", "p": [0, 0, 20, 0], "w": 2.0}]})
+	people.limit = 1
+	people._alive[0] = 1
+	people._alive_count = 1
+	people._hi[0] = 20.0
+	people._s[0] = 5.0
+	people._pos[0] = Vector3(5.0, 0.0, 0.0)
+	people._dir[0] = 1.0
+	people._speed[0] = 1.0
+	people._process(0.25)
+	var index := traffic.walker_index
+	var a := Vector2(6.0, -2.0)
+	var b := Vector2(6.0, 2.0)
+	var hit := index.first_hit(a, b, 0.0, 0.0, 0.2)
+	var position := people._pos[0]
+	people._process(0.0)
+	if not is_finite(hit) or index.first_hit(a, b, 0.0, 0.0, 0.2) != hit or people._pos[0] != position:
+		problems.append("R0b: a zero-delta pedestrian frame changed the walker or its indexed prediction")
+	people.free()
+	var layer := WalkerIndex.Layer.PAVEMENT
+	for invalid: float in [NAN, INF]:
+		index.add(layer, Vector3(0.0, invalid, 0.0))
+		index.add(layer, Vector3.ZERO, Vector3(0.0, invalid, 0.0))
+	if not index.is_empty():
+		problems.append("R0b: the walker index accepted a non-finite position or velocity")
+	index.clear(layer)
 
 
 ## Place a walker at the point of the driven curve whose chord projection is in the baked span.

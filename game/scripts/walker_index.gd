@@ -39,7 +39,11 @@ func is_empty() -> bool:
 
 ## Publish a foot position and velocity in m/s. The linear prediction lasts one second.
 func add(layer: Layer, at: Vector3, velocity := Vector3.ZERO) -> void:
+	if not at.is_finite() or not velocity.is_finite():
+		return
 	var to := at + velocity * LOOK
+	if not to.is_finite():
+		return
 	var buckets := _layers[layer]
 	var id := buckets.walkers
 	buckets.walkers += 1

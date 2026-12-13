@@ -1,4 +1,5 @@
 {"_note": "Legacy racer cuts [ax, az, bx, bz, metres saved, original id, [A\u2192B, B\u2192A]]. Each direction has footway spans in snapped chord metres or a rejection reason. Rejected originals keep their reason in place of spans for the knowledge audit. Run tools/race_cuts.py --classify.",
+"source_fingerprint": {"nodes": [2, 465962196], "edges": [5259, 1236689752], "paths": [21054, 136289010], "ped_zones": [85, 1363954527], "areas": [113, 1413402985], "kerbs": [9310, 1819773548], "kerb_drops": [2, 504245291], "steps": [2428, 458873956]},
 "cuts": [
 [-3136.1, -1861.3, -3136.1, -1977.0, 1234, 0, [[], []]],
 [-3136.1, -459.3, -3099.2, -451.2, 208, 3, [[12.0921, 18.1915], "no driven variant"]],

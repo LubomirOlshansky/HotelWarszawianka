@@ -722,7 +722,8 @@ func _dive_walk(n: int, dt: float) -> void:
 
 func _process(dt: float) -> void:
 	# setup() awaits between the footways; _alive is sized only after them (PT-58).
-	if dt <= 0.0 or _first.is_empty() or _alive.size() < MAX:
+	# Keep the last walker publication on paused frames and divide only by a finite positive dt.
+	if not is_finite(dt) or dt <= 0.0 or _first.is_empty() or _alive.size() < MAX:
 		return
 	var t0 := Time.get_ticks_usec()
 	# Use the traffic's view of the ground (centre, axes, half size).

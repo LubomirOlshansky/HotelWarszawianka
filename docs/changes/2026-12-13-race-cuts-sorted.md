@@ -8,6 +8,7 @@
 - fixed: Drivers check approaching curves at staggered 10 Hz, when the trajectory changes and at commitment. The walker index reuses storage and tracks membership changes. Static crowd figures wait for committed corridors to clear. A racer blocked in a cut brakes each update, then backs out after a short wait if needed and checks walker clearance in reverse.
 - found: In a 600-frame headless fixture with eight Street Meet drivers approaching the same mapped crossing, clearance averaged 0.276 ms per frame and index updates averaged 0.134 ms. Combined p95 was 0.615 ms and the maximum was 1.881 ms. All eight committing together took 1.616 ms. Eight simultaneous refusals took 1.311 ms, and the largest later refresh slice took 2.201 ms. These are Linux headless timings.
 - found: The quick racebench passed, with all 44 race times matching the baseline. The clear-road matrix passed Route sense, Pack order and Ladder curve. All 67 comparable results matched the baseline for time, mean speed and cuts taken.
+- found: A Mac re-bake of race cuts with terrain is still owed. Classify mode carried forward the legacy terrain slope and step results. `tools/race_cuts.py --classify` reproduces `race_cuts.json` byte for byte.
 
 ## Roadmap
 

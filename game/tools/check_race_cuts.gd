@@ -4,6 +4,7 @@ extends SceneTree
 ##   committed map's lane graph, with at most MAX_MISSED of them unmatched (a centrum.json re-bake
 ##   that moves junctions: re-run tools/race_cuts.py --classify); each cut is MIN_LEN-MAX_LEN m between two
 ##   different junctions;
+## - the source fingerprint matches the map inputs used to classify the cuts.
 ## - knowledge (race_cuts.gd `knows`): none at 0, all at 1, about half at 0.5, the same every call;
 ##   the ladder's personalities: Słoik knows none, Zbyszek all, the share rises Janusz -> Zbyszek;
 ## - retained lane curves cross pavements in recorded spans, never following one for 12 m, and
@@ -73,13 +74,17 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
-	if "--classify-report" in OS.get_cmdline_user_args() or "--export-curves" in OS.get_cmdline_user_args():
+	var exporting := "--export-curves" in OS.get_cmdline_user_args()
+	if exporting or "--classify-report" in OS.get_cmdline_user_args():
 		var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_arg("--map=", "res://map/centrum.json")))
+		var path := _arg("--cuts=", RaceCuts.PATH)
+		if not exporting and not _check_source(map_data, JSON.parse_string(FileAccess.get_file_as_string(path))):
+			quit(1)
+			return
 		var map := FakeMap.new()
 		var graph := LaneGraph.new(map_data["graph"], map)
 		var cuts := RaceCuts.new()
-		var path := _arg("--cuts=", RaceCuts.PATH)
-		if "--export-curves" in OS.get_cmdline_user_args():
+		if exporting:
 			cuts.load_cuts(graph, path, true, RaceCuts.LINKS_PATH)
 			_export_curves(graph, cuts)
 		else:
@@ -107,6 +112,50 @@ func _arg(prefix: String, fallback: String) -> String:
 		if arg.begins_with(prefix):
 			return arg.trim_prefix(prefix)
 	return fallback
+
+
+## Match tools/race_cuts.py. Fold row lengths and ordered values at 0.1 mm precision.
+func _fingerprint_rows(rows: Array) -> Array:
+	var checksum := 0
+	for row: Array in rows:
+		checksum = (checksum * 31 + row.size()) % 2147483647
+		for value: float in row:
+			checksum = posmod(checksum * 31 + floori(value * 10000.0 + 0.5), 2147483647)
+	# Godot parses JSON numbers as floats, and array equality requires matching element types.
+	return [float(rows.size()), float(checksum)]
+
+
+func _source_fingerprint(data: Dictionary) -> Dictionary:
+	var graph: Dictionary = data["graph"]
+	var edges := []
+	for e: Dictionary in graph["edges"]:
+		edges.append([e["a"], e["b"], e.get("cf", 0), int(e["k"] == "service"),
+				e["n"], e["lw"], e["o"], e["s0"], e["s1"]] + e["p"])
+	var result := {"nodes": _fingerprint_rows([graph["nodes"], graph["scc"]]), "edges": _fingerprint_rows(edges)}
+	for key: String in ["paths", "ped_zones", "areas", "kerbs", "kerb_drops", "steps"]:
+		var rows := []
+		for row: Dictionary in data.get(key, []):
+			if key == "kerb_drops":
+				if row["k"] == "raised":
+					rows.append([row["x"], row["z"]])
+				continue
+			if key == "paths" and row["k"] not in ["foot", "zebra"]:
+				continue
+			if key == "areas" and row["k"] != "plaza":
+				continue
+			if key in ["paths", "kerbs", "steps"] and int(row.get("dk", -1)) >= 0:
+				continue
+			var points: Array = row["p"]
+			if points.size() >= (6 if key in ["areas", "ped_zones"] else 4):
+				rows.append([row["w"]] + points if key == "paths" else points)
+		result[key] = _fingerprint_rows(rows)
+	return result
+
+
+func _check_source(data: Dictionary, committed: Variant) -> bool:
+	var current: bool = committed is Dictionary and committed.get("source_fingerprint") == _source_fingerprint(data)
+	_expect(current, "race_cuts.json is stale: run tools/race_cuts.py --classify")
+	return current
 
 
 ## Export the game’s curves so the bake uses the same graph snapping, lane offsets and exits.
@@ -188,7 +237,7 @@ func _retention(graph: LaneGraph, cuts: RaceCuts, path: String, frozen := false)
 
 
 ## Sample the driven curves independently of the Python interval classifier.
-func _footways(data: Dictionary, graph: LaneGraph, cuts: RaceCuts) -> void:
+func _footways(data: Dictionary, graph: LaneGraph, cuts: RaceCuts, committed: Dictionary) -> void:
 	var grid := {}
 	for path: Dictionary in data["paths"]:
 		if path["k"] not in ["foot", "zebra"] or int(path.get("dk", -1)) >= 0:
@@ -208,7 +257,6 @@ func _footways(data: Dictionary, graph: LaneGraph, cuts: RaceCuts) -> void:
 					if not grid.has(key):
 						grid[key] = []
 					grid[key].append(segment)
-	var committed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RaceCuts.PATH))
 	var rows := {}
 	for cut: Array in committed["cuts"] + committed.get("rejected", []):
 		var id := int(cut[5])
@@ -316,6 +364,9 @@ func _map() -> void:
 	if not data is Dictionary or not (data as Dictionary).has("graph"):
 		_expect(false, "map/centrum.json has no lane graph")
 		return
+	var committed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RaceCuts.PATH))
+	if not _check_source(data, committed):
+		return
 	var map := FakeMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
@@ -324,7 +375,7 @@ func _map() -> void:
 	_retention(g, cuts, RaceCuts.PATH, true)
 	_check_span_union(g)
 	cuts.load_cuts(g)
-	_footways(data, g, cuts)
+	_footways(data, g, cuts, committed)
 	_expect(cuts.first_link >= MIN_CUTS, "only %d shortcuts snap to the graph (at least %d)" % [cuts.first_link, MIN_CUTS])
 	_expect(cuts.missed <= int(cuts.total * MAX_MISSED), "%d of %d shortcuts find no junction: re-run tools/race_cuts.py" % [cuts.missed, cuts.total])
 	for i in cuts.first_link:  # (the race links after them: check_race_links.gd)
