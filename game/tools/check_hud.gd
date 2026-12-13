@@ -446,6 +446,13 @@ func _check_minimap_route() -> void:
 	var kept: PackedInt32Array = Hud.mini_rim_pick(offs)
 	if kept != PackedInt32Array([0, 2]):
 		problems.append("minimap: rim dots %s (want the nearest two directions, a start 2° from a kept one merged)" % [kept])
+	hud.call("_tri_begin")
+	hud.mini_rim_dot(centre, Color.RED)
+	var dot := 0.0
+	for q in (hud.get("_tri_pts") as PackedVector2Array):
+		dot = maxf(dot, q.distance_to(centre))
+	if dot * 2.0 < 6.0 * pt - 0.5 or dot * 2.0 > 7.0 * pt + 0.5 or not Hud.ROUTE_OUTLINE in (hud.get("_tri_cols") as PackedColorArray):
+		problems.append("minimap: a rim dot is %.1f pt across or has no NAV_OUTLINE ring (want 6-7 pt, design system 6)" % (dot * 2.0 / pt))
 	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
 		problems.append("minimap: rim dots drawn with no start beyond the rim")
 	vp.queue_free()

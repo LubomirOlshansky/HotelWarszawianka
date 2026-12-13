@@ -3330,8 +3330,7 @@ func _paint_minimap_overlay() -> void:
 		offs.append(far_start[1])
 	for k in mini_rim_pick(offs):
 		var at := centre + (offs[k] as Vector2).normalized() * (_mini_radius - 4.0 * pt)
-		_tri_fan(at, 3.0 * pt, 0.0, TAU, OUTLINE)
-		_tri_fan(at, 2.2 * pt, 0.0, TAU, Access.tint((stories["colour"] as PackedColorArray)[int(outside[k][2])]))
+		mini_rim_dot(at, (stories["colour"] as PackedColorArray)[int(outside[k][2])])
 	_tri_fade(faded, fade)
 	if _scene_mark != Vector2.INF:
 		# A crash scene: an amber dot with a white ring, pulsing slowly (not the chasers' flicker).
@@ -3448,6 +3447,17 @@ func story_badge(at: Vector2, k: float, colour: Color) -> void:
 	var w := 1.5 * pt * k
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, -3.1 * pt * k), Vector2(w, 3.6 * pt * k)), Color.WHITE)
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, 1.4 * pt * k), Vector2(w, w)), Color.WHITE)
+
+
+## The edge rule's story rim dot (design system section 6): 7 pt across, a 1.5 pt NAV_OUTLINE ring,
+## the start's colour (Access.tint) paired with a small white "!" so it survives colour-safe mode;
+## no glow, no pulse.
+func mini_rim_dot(at: Vector2, colour: Color) -> void:
+	_tri_fan(at, 3.5 * pt, 0.0, TAU, UiKit.NAV_OUTLINE)
+	_tri_fan(at, 2.0 * pt, 0.0, TAU, Access.tint(colour))
+	var w := 0.7 * pt
+	_tri_rect(Rect2(at + Vector2(-w * 0.5, -1.5 * pt), Vector2(w, 1.8 * pt)), Color.WHITE)
+	_tri_rect(Rect2(at + Vector2(-w * 0.5, 0.75 * pt), Vector2(w, w)), Color.WHITE)
 
 
 ## G11: a place's mark at `at` (`half`: about half its width) in `colour`, by shape (MapIcons.POI_*), each
