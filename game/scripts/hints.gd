@@ -110,7 +110,7 @@ func words(id: String) -> String:
 func load_from(intro: Dictionary) -> void:
 	seen.clear()
 	did.clear()
-	skipped = intro.has("tips_off")
+	skipped = int(intro.get("tips_off", 0)) == 1  # 0 once turned back on in Pause
 	for id: String in IDS + MAP_IDS:
 		if intro.has(KEY + id):
 			seen[id] = int(intro[KEY + id])

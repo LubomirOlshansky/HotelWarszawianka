@@ -650,7 +650,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	if hud != null:
 		hud.card_pressed.connect(_on_card)
 		if "tips_off" in hud:  # a check's toy HUD has no cues
-			hud.tips_off = wallet != null and wallet.intro.has(TIPS_OFF_KEY)
+			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
 			hud.tips_skipped.connect(_on_tips_skipped)
 			if hud.get("settings_panel") != null:  # Pause → JAK GRAĆ?: tips on/off and replay
 				hud.settings_panel.tips_on = func() -> bool: return not hud.tips_off
@@ -911,11 +911,7 @@ func _on_panel(key: String, value: Variant) -> void:
 		return
 	var on := key == "tips_replay" or int(value) == 1
 	hud.tips_off = not on
-	if on:
-		wallet.intro.erase(TIPS_OFF_KEY)
-		wallet.save()
-	elif not wallet.intro.has(TIPS_OFF_KEY):
-		_keep(TIPS_OFF_KEY, 1)
+	_keep(TIPS_OFF_KEY, 0 if on else 1)
 	if key == "tips_replay":
 		hud.tips_replay = true
 	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
@@ -923,7 +919,7 @@ func _on_panel(key: String, value: Variant) -> void:
 
 ## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
 func _on_tips_skipped() -> void:
-	if wallet != null and not wallet.intro.has(TIPS_OFF_KEY):
+	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
 		_keep(TIPS_OFF_KEY, 1)
 	beat.emit("tips_off", "met", t)
 

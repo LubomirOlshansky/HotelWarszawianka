@@ -431,7 +431,8 @@ func _build() -> void:
 	general[1].add_child(about_row)
 	# Onboarding phase 2 (13 Dec): JAK GRAĆ? (`show_howto`) first in the About row (the first tab's
 	# columns and the head row are full on a 375 pt phone).
-	var howto := _word_button("JAK GRAĆ?", "HOW TO PLAY")
+	var hw := howto_word("title")
+	var howto := _word_button(hw[0], hw[1])
 	howto.name = "howto"
 	howto.pressed.connect(show_howto)
 	about_row.add_child(howto)
@@ -610,7 +611,7 @@ func set_tab(i: int) -> void:
 	var on_tips := _tab == TIPS_PAGE or _tab == HOWTO_PAGE
 	var on_dev := _tab == DEV_PAGE
 	_body.custom_minimum_size = notebook_page.custom_minimum_size if on_notes else _settings_size
-	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else ((Lang.pick("JAK GRAĆ?", "HOW TO PLAY") if _tab == HOWTO_PAGE else Lang.pick("PORADY", "TIPS")) if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
+	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else ((Lang.pick(howto_word("title")[0], howto_word("title")[1]) if _tab == HOWTO_PAGE else Lang.pick("PORADY", "TIPS")) if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
 	_title.add_theme_font_size_override("font_size", _px(T_NOTES if on_notes else T_HEAD))
 	_subtitle.text = _notes_count() if on_notes else (Lang.pick("licencje i autorzy", "credits and licences") if on_credits else "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()])
 	_subtitle_en.text = ""
@@ -971,31 +972,30 @@ func _howto_page(body: Control) -> void:
 ## The page's sections for the controls in use (static, for the check): [[heading pl, en], [line pl, en]...]...
 ## `scheme` settings.gd controls (1 Classic), `arrows` the pads (0 arrows, 1 slider), `follow` the
 ## camera turns with the car, `pad` a gamepad, `keys` a keyboard (no touch).
+## tips.json "howto" line `id` as [pl, en] (a pad's {rt}/{lt} named).
+static func howto_word(id: String) -> PackedStringArray:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
+	var p: Dictionary = ((d as Dictionary).get("howto", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	return PackedStringArray([Gamepad.fmt(str(p.get("pl", ""))), Gamepad.fmt(str(p.get("en", "")))])
+
+
 static func howto_sections(scheme: int, arrows: bool, follow: bool, pad: bool, keys: bool) -> Array:
-	var drive: Array = [["Jazda", "Driving"]]
+	var l := func(id: String) -> Array: return Array(howto_word(id))
+	var drive: Array = [l.call("h_drive")]
 	if pad:
-		drive.append([Gamepad.fmt("Lewa gałka skręca, {rt} to gaz, {lt} hamuje i cofa."), Gamepad.fmt("Left stick steers, {rt} is gas, {lt} brakes and reverses.")])
+		drive.append(l.call("pad"))
 	elif keys:
-		drive.append(["A i D skręcają, W to gaz, S hamuje i cofa.", "A and D steer, W is gas, S brakes and reverses."])
+		drive.append(l.call("keys"))
 	elif scheme != 1:
-		drive.append(["Połóż palec i wskaż, dokąd jechać. Puść, żeby zwolnić.", "Put a finger down and point the way. Let go to slow down."])
+		drive.append(l.call("point"))
 	else:
-		drive.append(["Przytrzymaj GAZ. Puść, żeby zwolnić.", "Hold GAS. Let go to slow down."])
-		drive.append(["Strzałki skręcają: przytrzymaj, żeby skręcić." if arrows else "Przesuń suwak, żeby skręcić. Puść, a auto jedzie prosto.",
-				"Hold an arrow to turn." if arrows else "Slide to steer. Let go and the car goes straight."])
-		drive.append(["HAMULEC hamuje. Trzymaj dalej, żeby cofnąć.", "BRAKE slows you. Keep holding to reverse."])
-	drive.append(["Kursy i budki łapią tylko wolne auto: zwolnij w kole.", "Stands and doors only catch a slow car: slow down in the ring."])
-	var cam: Array = [["Kamera", "Camera"],
-			["Kamera obraca się za autem. Zsuń palce, żeby oddalić.", "The camera turns with the car. Pinch to zoom out."] if follow
-			else ["Kamera stoi, północ u góry. Zsuń palce, żeby oddalić.", "The camera is fixed, north up. Pinch to zoom out."]]
-	var goal: Array = [["Cel", "Where to go"],
-			["Dotknij minimapy: cała Warszawa. TRASA prowadzi do celu.", "Tap the minimap: all of Warsaw. ROUTE leads you there."],
-			["ZADANIA na mapie: wszystko, co możesz zacząć.", "QUESTS on the map: everything you can start."],
-			["Telefon podpowiada, co dalej. HELI i telefon odblokuje pierwszy kurs.", "The phone suggests what next. Your first job unlocks HELI and the phone."]]
-	var fly: Array = [["Lot", "Flying"],
-			["HELI startuje. ▲ w górę, ▼ w dół. AUTO ląduje.", "HELI takes off. ▲ up, ▼ down. CAR lands."],
-			["Ląduj nad ulicą, z dala od dachów i wody.", "Land over a street, clear of roofs and water."]]
-	return [drive, cam, goal, fly]
+		drive.append(l.call("gas"))
+		drive.append(l.call("arrows" if arrows else "slider"))
+		drive.append(l.call("brake"))
+	drive.append(l.call("slow_ring"))
+	return [drive, [l.call("h_camera"), l.call("follow" if follow else "fixed")],
+			[l.call("h_goal"), l.call("minimap"), l.call("quests"), l.call("phone")],
+			[l.call("h_fly"), l.call("heli"), l.call("land")]]
 
 
 func _fill_howto() -> void:
@@ -1012,18 +1012,21 @@ func _fill_howto() -> void:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.custom_minimum_size.x = _howto.custom_minimum_size.x
 			_howto.add_child(l)
-	_heading(_howto, "Wskazówki", "Tips")
+	var hw := howto_word("h_tips")
+	_heading(_howto, hw[0], hw[1])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", _px(6))
 	_howto.add_child(row)
 	var on: bool = bool(tips_on.call()) if tips_on.is_valid() else true
-	var toggle := _word_button("WYŁĄCZ WSKAZÓWKI" if on else "WŁĄCZ WSKAZÓWKI", "TURN TIPS OFF" if on else "TURN TIPS ON")
+	var tw := howto_word("tips_off" if on else "tips_on")
+	var toggle := _word_button(tw[0], tw[1])
 	toggle.name = "tips_toggle"
 	toggle.pressed.connect(func():
 		changed.emit("tips", 0 if on else 1)
 		_fill_howto())
 	row.add_child(toggle)
-	var replay := _word_button("POWTÓRZ WSKAZÓWKI", "REPLAY TIPS")
+	var rw := howto_word("replay")
+	var replay := _word_button(rw[0], rw[1])
 	replay.name = "tips_replay"
 	replay.pressed.connect(func():
 		changed.emit("tips_replay", 1)
