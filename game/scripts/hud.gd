@@ -668,6 +668,8 @@ var _north := Vector2.UP
 ## The same settings instance as main.gd. _night is the minimap's material weight.
 var map_settings: Settings
 var _night := 0.0
+## The lamps' night (main.gd), used while no map look is chosen.
+var _clock_night := 0.0
 
 ## Loop 2e, the layout: the panels that come and go, in order of priority; which of them the
 ## game wants on screen; where each went; every rect on screen after the last layout (the fixed
@@ -3188,11 +3190,9 @@ func _minimap_mesh(data: Dictionary) -> ArrayMesh:
 	quad.call(Rect2(Vector2(mb.end.x, mb.position.y), Vector2(far.end.x - mb.end.x, mb.size.y)))
 	for o in outside:
 		quad.call(o.intersection(mb))
-	for a: Dictionary in data.get("landmarks", []) + data["areas"]:
+	for a in data["areas"]:
 		var colour: Color
-		match String(a.get("k", "building")):
-			"building":
-				colour = MapArt.BUILDING
+		match String(a["k"]):
 			"park", "grass", "pitch":
 				colour = Color("#a9cf7c")
 			"water":
@@ -3204,8 +3204,6 @@ func _minimap_mesh(data: Dictionary) -> ArrayMesh:
 		var flat: Array = a["p"]
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(Vector2(flat[i], flat[i + 1]) * s)
-		if colour == MapArt.BUILDING:
-			pts = MapArt.footprint(pts, 4.0 * s)
 		if pts.size() < 3:
 			continue
 		var ids := Geometry2D.triangulate_polygon(pts)
@@ -3677,15 +3675,33 @@ func bind_map_settings(settings: Settings) -> void:
 	set_map_night(settings.map_night)
 
 
-## Change the base art only. The route, pins and icons keep their overlay colours.
-func set_map_night(on: bool) -> void:
-	_night = 1.0 if on else 0.0
+## Change the base art only. The route, pins and icons keep their overlay colours. A player who
+## never touched the map's sun / moon switch (settings.gd `map_look_chosen` false) keeps the
+## minimap's old rule, night with the lamps (`set_clock_night`), and the light full map.
+func set_map_night(_on := false) -> void:
+	var chosen := map_settings != null and map_settings.map_look_chosen
+	var on := chosen and map_settings.map_night
+	_set_mini_night(on if chosen else _clock_night)
+	if full_map != null:
+		full_map.apply_look(on)
+
+
+## Loop 2e: the lamps (time_of_day.gd `lights_on`, 0 day, 1 night; main.gd every frame) darken the
+## minimap while the player has not chosen a map look.
+func set_clock_night(amount: float) -> void:
+	_clock_night = clampf(amount, 0.0, 1.0)
+	if map_settings == null or not map_settings.map_look_chosen:
+		_set_mini_night(_clock_night)
+
+
+func _set_mini_night(amount: float) -> void:
+	if is_equal_approx(amount, _night):
+		return
+	_night = amount
 	if _mini_clip != null:
 		_mini_clip.set_shader_parameter("night", _night)
 		_minimap.queue_redraw()
 		_mini_overlay.queue_redraw()
-	if full_map != null:
-		full_map.apply_look(on)
 
 
 func set_car_marker(at: Vector2, show: bool) -> void:
