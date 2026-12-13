@@ -460,8 +460,8 @@ func step() -> void:
 	var p: Vector3 = v[0]
 	var at := Vector2(p.x, p.z)
 	var flying := bool(v[2])
-	if greeting >= 0 and at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M:
-		_withdraw("the car left the ring")
+	if greeting >= 0 and (flying or at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M):
+		_withdraw("took off" if flying else "the car left the ring")  # code review 13 Dec: no walk-up offer in the air
 	for id: String in _greeted.keys():
 		var k := find(id)
 		if k < 0 or at.distance_to(defs[k]["at"]) > float(_greeted[id]):
@@ -631,6 +631,9 @@ func card_pressed(index: int) -> void:
 
 func _on_card(index: int) -> void:
 	if greeting < 0 or (hud.has_method("card_is") and not hud.card_is(self)):
+		return
+	if vehicle.is_valid() and bool(vehicle.call()[2]):  # took off between the card and the tap
+		_withdraw("took off")
 		return
 	var d := defs[greeting]
 	var c := _now()

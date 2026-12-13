@@ -1520,7 +1520,9 @@ func _check_nitro_restore() -> void:
 	c._nitro_tick(DT)
 	var running := c.nitro_on
 	c.nitro_fire()  # A second tap can still be queued when the result comes in.
+	var held := m.tuned()
 	m._restore_car()
+	_ok(held and not m.tuned(), "review 13 Dec: tuned() is true while the drag holds the car's tuning (MY CAR waits) and false after the restore")
 	var charge_restored := is_equal_approx(c.nitro_charge, 1.0)
 	c._nitro_tick(DT)
 	_ok(running and charge_restored and not c.nitro_on and is_equal_approx(c.nitro_charge, 1.0),

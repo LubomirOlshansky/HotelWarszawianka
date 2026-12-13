@@ -4789,11 +4789,20 @@ func _wire_full_map() -> void:
 	hud.full_map.notebook.connect(func(target: String) -> void:  # settings redesign step 2: from QUESTS
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
-	hud.full_map.my_car.connect(func() -> void: garage.open_card("parts", "mine"))  # G2: MOJE AUTO
+	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + id.trim_prefix("story_")):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
 	hud.full_map.can_teleport = _teleport_refusal
+
+
+## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
+## overwritten by the first car's saved multipliers when the drag ends).
+func _open_my_car() -> void:
+	if meet != null and meet.tuned():
+		hud.toast("Najpierw dokończ wyścig", "Finish the drag first")
+		return
+	garage.open_card("parts", "mine")
 
 
 ## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
