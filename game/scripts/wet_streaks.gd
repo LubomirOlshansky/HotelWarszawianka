@@ -199,16 +199,18 @@ func _rebuild(cam: Camera3D, focus: Vector3, fwd: Vector3, size: float, margin: 
 		var rec := recs[(key >> 16) & 0xFF]
 		var i := int(key & 0xFFFF) * STRIDE
 		var y := rec[i + 3] + 0.06
-		var h := maxf(rec[i + 1] - rec[i + 3], 0.5)
+		var height := rec[i + 1] - rec[i + 3]
+		var h := maxf(height, 0.5)
 		var foot := Vector3(rec[i], y, rec[i + 2])
 		bounds = bounds.expand(foot) if k > 0 else AABB(foot, Vector3.ZERO)
 		tallest = maxf(tallest, h)
 		feet[k] = Vector4(rec[i], y, rec[i + 2], h)
 		var o := k * 16
 		_buf[o] = 1.0; _buf[o + 1] = 0.0; _buf[o + 2] = 0.0; _buf[o + 3] = rec[i]
-		_buf[o + 4] = 0.0; _buf[o + 5] = 1.0; _buf[o + 6] = 0.0; _buf[o + 7] = y
+		# The shader tests the same lamp-head position as the halo, then lowers the card to the road.
+		_buf[o + 4] = 0.0; _buf[o + 5] = 1.0; _buf[o + 6] = 0.0; _buf[o + 7] = rec[i + 1]
 		_buf[o + 8] = 0.0; _buf[o + 9] = 0.0; _buf[o + 10] = 1.0; _buf[o + 11] = rec[i + 2]
-		_buf[o + 12] = rec[i + 4]; _buf[o + 13] = rec[i + 5]; _buf[o + 14] = rec[i + 6]; _buf[o + 15] = h
+		_buf[o + 12] = rec[i + 4]; _buf[o + 13] = rec[i + 5]; _buf[o + 14] = rec[i + 6]; _buf[o + 15] = height
 	multimesh.buffer = _buf
 	multimesh.visible_instance_count = n
 	shown = n

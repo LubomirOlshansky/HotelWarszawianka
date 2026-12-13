@@ -15,6 +15,7 @@ shader_type spatial;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 
+global uniform float rain;
 uniform float clouds = 0.18;
 // Crowns lean a little in the wind; parked cars use the same shader with sway = 0.
 uniform float sway = 1.0;
@@ -253,7 +254,7 @@ void fragment() {
 		// Volume without noise: the underside darker, the top lighter.
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
-	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
 	if (lights_on > 0.001) {
