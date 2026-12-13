@@ -2276,6 +2276,67 @@ func _check_strip(hud: CanvasLayer, tag: String) -> void:
 	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
 	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
 		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+	_check_strip_centre(hud, tag)
+
+
+## DEV „Czucie jazdy" centre (F 2026-12-13, feel_tune.gd TRIAL): Astra 6.3's case, centre → +60 pt →
+## centre → −60 pt → centre without lifting. Today a floating centre moves past 42 pt, so back at the
+## start the strip steers ~27 % the other way; with the trial a thumb landed on the strip steers zero
+## at its start, both hands, and a second finger beside it never takes it into a pinch; a floating thumb
+## gets STRIP_OVER pt before the centre moves. Step 0 keeps today's behaviour exactly.
+func _check_strip_centre(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var FT: GDScript = load("res://scripts/feel_tune.gd")
+	for step in [0, 1]:
+		FT.call("set_trial", step)
+		for lefty in [false, true]:
+			hud.release_all()
+			hud.set_left_handed(lefty)
+			hud.set_scheme(1)
+			hud.set_arrows_layout(false)
+			var o: Vector2 = hud.call("_strip_hint_centre")
+			_press(hud, 0, o, true)
+			var worst := 0.0
+			for dx: float in [60.0, 0.0, -60.0, 0.0]:
+				_slide(hud, 0, o + Vector2(dx * pt, 0.0))
+				if dx == 0.0:
+					worst = maxf(worst, absf((hud.get("stick") as Vector2).x))
+			var side := "left-handed" if lefty else "right-handed"
+			if step == 1 and worst > 0.01:
+				problems.append("%s centre trial (%s): back at the strip's start it steers %.2f, not straight" % [tag, side, worst])
+			if step == 0 and worst < 0.2:
+				problems.append("%s centre trial step 0 (%s): the game's strip changed (back at the start %.2f; today ~0.4)" % [tag, side, worst])
+			_slide(hud, 0, o + Vector2(120.0 * pt, 0.0))
+			var full: float = (hud.get("stick") as Vector2).x
+			var knob: Vector2 = hud.get("_stick_point")
+			if step == 1 and (absf(full - 1.0) > 0.001 or absf(knob.x - o.x - float(hud.STICK_R) * pt) > 0.01):
+				problems.append("%s centre trial (%s): past the end the stick %.2f / knob %.1f pt, not full at the strip's end" % [tag, side, full, (knob.x - o.x) / pt])
+			if step == 1:
+				# A second finger near the anchored thumb, which today would wait to become a pinch.
+				_slide(hud, 0, o)
+				_press(hud, 1, o + Vector2(0.0, -60.0 * pt), true)
+				_slide(hud, 1, o + Vector2(0.0, -160.0 * pt))
+				if int(hud.get("_stick_index")) != 0:
+					problems.append("%s centre trial (%s): a second finger took the strip thumb into a pinch" % [tag, side])
+				_press(hud, 1, o + Vector2(0.0, -160.0 * pt), false)
+			_press(hud, 0, o, false)
+			if step == 1:
+				# A floating thumb (off the hint): STRIP_OVER pt of overtravel before its centre follows.
+				var f := o + Vector2(0.0, -80.0 * pt)
+				_press(hud, 0, f, true)
+				var r := float(hud.STICK_R) * pt
+				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt, 0.0))
+				_slide(hud, 0, f)
+				var back: float = (hud.get("stick") as Vector2).x
+				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt + 20.0 * pt, 0.0))
+				_slide(hud, 0, f)
+				var moved: float = (hud.get("stick") as Vector2).x
+				if absf(back) > 0.01 or moved > -0.3 or moved < -0.7:
+					problems.append("%s centre trial (%s): floating thumb back %.2f (want 0) after the overtravel, %.2f (want ~-0.48) past it" % [tag, side, back, moved])
+				_press(hud, 0, f, false)
+	FT.call("set_trial", 0)
+	hud.set_left_handed(false)
+	hud.release_all()
 
 
 func _press(hud: CanvasLayer, i: int, at: Vector2, down: bool) -> void:

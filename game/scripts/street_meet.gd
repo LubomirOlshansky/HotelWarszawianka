@@ -941,8 +941,9 @@ func _car_node(kind: String, size_z: float) -> Node3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	var beams := MeshInstance3D.new()
-	beams.mesh = Models.headlight_pools(size_z * 0.5)
+	beams.mesh = Models.headlight_pools(size_z * 0.5, 0.6, 13.0, true, 0.42, null, true)
 	beams.material_override = Models.glow_material()
+	beams.set_instance_shader_parameter(&"soft_fan", true)
 	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(beams)
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -2821,22 +2822,20 @@ func _drag_end(won: bool, how: String) -> void:
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and _drag_valid:
-		# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
-		wallet.set_pending_meet_pot(pot)
-		# Bank gold and settle replays in the payout's save. A first loss may be rematched.
-		pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag", true, won or story_closed_now(run_story))
-		# The Bawarka (F 2026-11-27): gold gives Darek's car, a loss opens it at Mirek's.
-		var owned: Variant = wallet.get("cars")
-		var kept: Variant = wallet.get("keep")
-		var prize := Upgrades.meet_prize(owned, kept, won, int(Time.get_date_string_from_system().replace("-", ""))) \
-				if owned is Dictionary and kept is Dictionary else ""
+		# The pot, result and prize must survive together, even when there is no new record.
+		var prize: String = wallet.settle(func() -> String:
+			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
+			wallet.set_pending_meet_pot(pot)
+			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag", true, won or story_closed_now(run_story))
+			if won:
+				wallet.keep["wnrc_member"] = true
+				wallet.keep["wnrc_wins"] = int(wallet.keep.get("wnrc_wins", 0)) + 1
+				wallet.record("drag_402", drag_time)
+			return Upgrades.meet_prize(wallet.cars, wallet.keep, won, int(Time.get_date_string_from_system().replace("-", "")))
+		)
 		if prize != "":
 			var said := _w("bawarka_" + prize)
 			hud.toast(str(said[0]), str(said[1]))
-		if won:
-			wallet.keep["wnrc_member"] = true
-			wallet.keep["wnrc_wins"] = int(wallet.keep.get("wnrc_wins", 0)) + 1
-			wallet.record("drag_402", drag_time)
 	elif wallet != null and _pot_halved and pot > 0:
 		# A void rematch leaves the last real loss's payout available again on this card.
 		wallet.set_pending_meet_pot(pot)
@@ -2882,6 +2881,11 @@ func _drag_end(won: bool, how: String) -> void:
 	show_card([title, title_en], [body, body_en], buttons, RESULT_LIFE)
 	_line(DRAG_LINES["win" if won else ("false" if how == "false" else "lose")], 4.0)
 	_log("drag %s (%s): you %.2f s, reaction %s, Tadek %s" % ["won" if won else "lost", how, drag_time, react, tad])
+
+
+## The car carries the drag's borrowed tuning (staged, running or on the result card).
+func tuned() -> bool:
+	return _tuned
 
 
 func _restore_car() -> void:

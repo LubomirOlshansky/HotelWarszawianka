@@ -279,6 +279,7 @@ func _initialize() -> void:
 	_live_steps()
 	_verdict_samples()
 	_choice_changes()
+	_live_steps_kept()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -411,6 +412,30 @@ func _verdict_samples() -> void:
 	_play(m, keep, 100.0, 0.0)
 	_expect(keep._auto_done and m.settings.auto_drop == 0 and m.settings.auto_calm > 0,
 			"S3-60 hot struggles do not spoil a cool, calm verdict")
+
+
+## Code review 13 Dec: two live steps (High, Medium, Low) are remembered whole, and a mode switch starts a clean stretch.
+func _live_steps_kept() -> void:
+	_fresh()
+	var r := _launch(Tiers.HIGH)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 120.0, 12.0, 0.83)
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(m.quality == Tiers.LOW and int(m.settings.auto_drop) >= 2 and (_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.LOW,
+			"review 13 Dec: High to Low live, a struggle, and the next launch starts at Low (drop %d)" % int(m.settings.auto_drop))
+	_fresh()
+	r = _launch(Tiers.MEDIUM)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(keep.live_steps > 0, "review 13 Dec: the live step is counted before the switch")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m, false)
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m, false)
+	_expect(keep.live_steps == 0 and not keep._up_locked and not keep._stepped_up,
+			"review 13 Dec: a switch to manual and back clears the steps and the step-up lock")
 
 
 func _choice_changes() -> void:

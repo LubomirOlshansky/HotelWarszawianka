@@ -15,6 +15,7 @@ extends SceneTree
 ##     stays a wall to prove;
 ##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
 ##     stays where the thumb is on the screen, and turns to the heading after the release.
+## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
 const Heli := preload("res://scripts/heli.gd")
@@ -70,6 +71,7 @@ func _run() -> void:
 	await _push_into_wall()
 	await _no_lift()
 	_camera()
+	_check_searchlight()
 	if bad.is_empty():
 		print("check_heli_handling: OK")
 		quit(0)
@@ -77,6 +79,28 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_handling: " + b)
 		quit(1)
+
+
+## Count surface queries at night to keep the hidden beam from costing work each frame.
+func _check_searchlight() -> void:
+	var h := _heli()
+	var queries: Array[Vector2] = []
+	h.top_height = func(x: float, z: float, _r: float) -> float:
+		queries.append(Vector2(x, z))
+		return 0.0
+	h.add_nav_lights()
+	h.lights = 1.0
+	h.searchlight = false
+	h._update_lights(DT, 0.0, 0.0)
+	if not queries.is_empty() or h._search.visible or h._search_beam.visible:
+		bad.append("the disabled searchlight queried the surface or showed its beam")
+	if h._nav[0].emission_energy_multiplier <= 0.0 or h._beacon.emission_energy_multiplier <= 0.0:
+		bad.append("the navigation lights went out with the searchlight")
+	h.searchlight = true
+	h._update_lights(DT, 0.0, 0.0)
+	if queries.is_empty() or not h._search.visible or not h._search_beam.visible:
+		bad.append("the enabled searchlight must follow the surface and show its beam")
+	h.free()
 
 
 func _cruise(h: Heli, at: Vector3, speed: float) -> void:

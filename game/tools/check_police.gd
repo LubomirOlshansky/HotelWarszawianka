@@ -255,6 +255,7 @@ class FakeMap extends "res://scripts/map_builder.gd":
 class FakeCar extends CharacterBody3D:
 	var vel := Vector3.ZERO
 	var forward_speed := 0.0
+	var in_water := false  # as car.gd: Fotka (main._open_fotka) skips a submerged car
 	var max_speed := 30.0
 	var top_mult := 1.0
 	var throttle := 0.0
@@ -262,6 +263,13 @@ class FakeCar extends CharacterBody3D:
 	var braking := false
 	var parked := false
 	var target_dir := Vector3.ZERO
+
+	## As car.gd: the one teleport (main.gd moves the car through it).
+	func relocate(to: Transform3D) -> void:
+		vel = Vector3.ZERO
+		velocity = Vector3.ZERO
+		forward_speed = 0.0
+		global_transform = to
 
 
 class FakeHud extends CanvasLayer:

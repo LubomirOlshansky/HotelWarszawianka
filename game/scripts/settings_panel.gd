@@ -733,7 +733,7 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
-	var drive := _cells(_dev_sections[0], [2, 2, 2, 2])
+	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -754,6 +754,10 @@ func _dev_page(body: Control) -> Control:
 	_steps(drive[6], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
+	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	_heading(drive[8], "Czucie jazdy", "Driving feel")
+	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
 	var cam := _cells(_dev_sections[1], [2, 2])
 	_heading(cam[0], "Kamera za autem", "Camera follows the car")

@@ -200,9 +200,38 @@ func _vehicle_handoff(bad: Array[String]) -> void:
 	photo.close()
 	if game.flying or not hud._vehicle_locked or not is_equal_approx(car.position.x, -20.0):  # #1560: locked HELI stays shown, greyed
 		bad.append("a safe landing during Fotka must keep the car at the landing site and restore the chip's lock")
+	_fotka_water(game, bad)
 	grounded.free()
 	game.free()
 	rig.free()
+
+
+## The same tow must finish whether Fotka closes just before or just after it expires.
+func _fotka_water(game: Main, bad: Array[String]) -> void:
+	var car: Main.Car = game.car
+	var bank := Transform3D(Basis(Vector3.UP, 0.5), Vector3(80.0, 0.0, 5.0))
+	game.wallet = Main.Wallet.new()
+	for close_before_tow: bool in [true, false]:
+		car.relocate(bank)
+		game._water_frame(DT)
+		car.global_position = Vector3(110.0, -0.5, 5.0)
+		car.in_water = true
+		car.water_tow_wait = Main.TOW_DELAY
+		game._splash_at = game._clock
+		game._open_fotka()
+		game._water_frame(Main.TOW_DELAY - DT * 0.5)
+		if close_before_tow:
+			var remaining := car.water_tow_wait
+			game.fotka.close()
+			if not car.in_water or remaining <= 0.0 or car.water_tow_wait != remaining:
+				bad.append("closing Fotka before the tow expires changed the pending tow")
+		game._water_frame(DT)
+		if not close_before_tow:
+			game.fotka.close()
+		if car.in_water or car.water_tow_wait >= 0.0 or not car.global_transform.is_equal_approx(bank):
+			var when := "before" if close_before_tow else "after"
+			bad.append("closing Fotka %s tow expiry must leave the car on the bank after the tow" % when)
+	game.wallet.free()
 
 
 func _rescue_rows(game: Main) -> Array:
@@ -212,15 +241,19 @@ func _rescue_rows(game: Main) -> Array:
 
 class LandingMap extends "res://tools/fakes.gd".FlatMap:
 	const ROOF_EDGE := 6.0
+	const POND_EDGE := 100.0
 
 	func top_height(x: float, _z: float, _radius := 0.0) -> float:
 		return 8.0 if x >= ROOF_EDGE else 0.0
 
-	func in_water(_x: float, _z: float, _y: float) -> bool:
-		return false
+	func in_water(x: float, _z: float, _y: float) -> bool:
+		return x >= POND_EDGE
 
 	func drive_height(_x: float, _z: float, _y: float) -> float:
 		return 0.0
 
-	func shore_distance(_x: float, _z: float) -> float:
-		return -1.0
+	func shore_distance(x: float, _z: float) -> float:
+		return maxf(0.0, x - POND_EDGE)
+
+	func beach_spot(_from: Vector3, _at: Vector3) -> Array:
+		return []
