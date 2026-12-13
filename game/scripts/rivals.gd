@@ -982,7 +982,7 @@ func _route_tick(dt: float) -> void:
 					graph.distances_to(_finish["node"], INF, false, _planner.links(_finish["node"], _ends)), _ends)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race")
+		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race", _route.ids)
 
 
 func _route_off() -> void:

@@ -25,6 +25,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/u
 const Lang := preload("res://scripts/lang.gd")
 const Access := preload("res://scripts/access.gd")
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -33,6 +34,8 @@ var spent_usec := 0
 var project: Callable
 ## Loop 2e: pixels per point (the HUD's).
 var pt := 1.0
+## The HUD's message director holds incidental speech during a turn.
+var messages: Messages
 
 const TYPE_RATE := 42.0      # characters per second
 const FADE := 0.35
@@ -98,9 +101,18 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 		accent := UiKit.GOLD, height := 2.6, kind := Chatter.QUEST, key := "", small := false) -> bool:
 	if quiet_all:
 		return false
+	if typeof(anchor) == TYPE_OBJECT and not is_instance_valid(anchor):
+		return false
+	if anchor is Callable and not (anchor as Callable).is_valid():
+		return false
 	var replacing := is_talking(anchor)
 	_sense()
-	if not chatter.take(kind, count() - (1 if replacing else 0), key):
+	var other := count() - (1 if replacing else 0)
+	if kind >= Chatter.REACTION and messages != null and messages.nav_turn_waiting() and not panel_busy() \
+			and chatter.allows(kind, other, key):
+		return messages.hold_for_turn("bubble", Messages.AMBIENT,
+				[anchor, speaker, line, subtitle, seconds, accent, height, kind, key, small])
+	if not chatter.take(kind, other, key):
 		return false
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	line = Lang.pick(line, subtitle)  # one language (lang.gd)
@@ -237,6 +249,8 @@ func forget(speaker: String) -> void:
 
 
 func clear() -> void:
+	if messages != null:
+		messages.discard_channel("bubble")
 	while not _exposure_lines.is_empty():
 		_end_exposure_line(_exposure_lines.size() - 1)
 	_bubbles.clear()

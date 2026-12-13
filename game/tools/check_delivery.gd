@@ -171,11 +171,11 @@ func _check_routes(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 		var ring: Vector3 = pick["ring"]
 		var line := RouteLine.new(graph)
 		line.to_lane(int(pick["edge"]), float(pick["s"]), Vector2(ring.x, ring.z))
-		var out := PackedVector2Array()
 		var t0 := Time.get_ticks_usec()
-		line.walk(int(s["edge"]), float(s["s"]), out)
+		var out := line.from_lane(int(s["edge"]), float(s["s"]))
 		times.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-		out.append(Vector2(ring.x, ring.z))
+		_expect(not out.is_empty() and out[-1].distance_to(Vector2(ring.x, ring.z)) < 0.5,
+				"order %d: a connected route reaches the ring" % n)
 		var length := 0.0
 		var step := 0.0
 		for k in out.size() - 1:
@@ -268,14 +268,21 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	_expect(jobs.pointing() and jobs.target_position() == stands[i]["ring"] and jobs.stop_spot() == stands[i]["ring"],
 			"the pointer: pointing %s, target %s, stand ring %s" % [jobs.pointing(), jobs.target_position(), stands[i]["ring"]])
 	_expect(hud.route.size() >= 2 and hud.route_owner == "jobs", "NASTĘPNE drew no route (%d points, owner '%s')" % [hud.route.size(), hud.route_owner])
+	_expect(hud.route_ids.size() == hud.route.size() and not hud.route_ids.is_empty() and hud.route_ids[0] >= 0,
+			"NASTĘPNE publishes the lane ids with the delivery route")
 	var ring: Vector3 = stands[i]["ring"]
-	_expect(hud.route.size() >= 2 and hud.route[hud.route.size() - 1].distance_to(Vector2(ring.x, ring.z)) < 0.5, "the route doesn't end at the stand's ring")
+	if mine < INF:
+		_expect(hud.route.size() >= 2 and hud.route[-1].distance_to(Vector2(ring.x, ring.z)) < 0.5, "the route ends at the reachable stand's ring")
+	elif hud.route.size() >= 2:
+		var edge := hud.route_ids[-1] if hud.route_ids.size() == hud.route.size() else -1
+		_expect(edge >= 0 and hud.route[-1] == graph.point_at(edge, graph.e_len[edge]),
+				"the disconnected route ends at the last lane point instead of appending the stand's ring")
 	_expect(hud.toasts.size() == 1 and String(hud.toasts[0]).begins_with("Następne zamówienie"), "the toast: %s" % [hud.toasts])
 	# Another activity drew its own route since: the pointer's end leaves it alone.
 	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, Vector2.ONE]), Color.WHITE, "rides")
 	jobs.call("_route_off", true)
 	_expect(hud.route.size() == 2 and hud.route_owner == "rides", "the jobs route's end wiped the ride's route")
-	return "stand %d at %.0f m by road" % [i, mine]
+	return "stand %d at %.0f m by road" % [i, mine] if mine < INF else "stand %d with a partial road route" % i
 
 
 ## 5. The stands file against the map.

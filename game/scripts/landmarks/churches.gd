@@ -7924,32 +7924,21 @@ func _karm_group(cu: float, cv: float, y0: float, r: float, h: float, pedestal :
 ## plinth, square drum with round openings on front, outer side and back, projecting cornice,
 ## curved green copper Baroque bell cap and a compact gilt orb finial.
 func _karm_turret(cu: float, cv: float, y0: float, sd: float) -> void:
+	# Small corner lanterns (3D Tiles 2026-12-13: narrow, ~1.2 m, round openings, a low copper cap),
+	# not domes: the one big copper globe on the front is the church's crown.
 	var none := Color(0, 0, 0, 0)
-	_lbox(cu, cv, 1.95, 1.85, y0, y0 + 0.85, KARM_TRIM.darkened(0.04), M_STONE, KARM_TRIM)
-	_lbox(cu, cv, 1.75, 1.65, y0 + 0.85, y0 + 4.8, KARM_SAND, M_STONE, KARM_SAND)
-	# bold round lantern openings framed by trim rings on front (+v), outer side (sd * u), and back (-v)
-	var oy := y0 + 2.85
+	_lbox(cu, cv, 1.3, 1.25, y0, y0 + 0.5, KARM_TRIM.darkened(0.04), M_STONE, KARM_TRIM)
+	_lbox(cu, cv, 1.1, 1.05, y0 + 0.5, y0 + 2.9, KARM_SAND, M_STONE, KARM_SAND)
+	var oy := y0 + 1.8
 	var nb := Vector3(_b.x, 0.0, _b.y)
-	var na := Vector3(_a.x, 0.0, _a.y) * sd
-	var pf := _w(cu, cv + 1.65)
-	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.03, nb, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.07, nb, 0.74, 8, KP_DARK)
-	var pb := _w(cu, cv - 1.65)
-	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.03, -nb, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.07, -nb, 0.74, 8, KP_DARK)
-	var po := _w(cu + sd * 1.75, cv)
-	_disc(Vector3(po.x, oy, po.y) + na * 0.03, na, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(po.x, oy, po.y) + na * 0.07, na, 0.74, 8, KP_DARK)
-	# projecting cornice and curved green copper bell-dome cap
-	_lbox(cu, cv, 2.0, 1.9, y0 + 4.8, y0 + 5.35, KARM_TRIM.lightened(0.04), M_STONE, KARM_TRIM.lightened(0.06))
+	var pf := _w(cu, cv + 1.05)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.03, nb, 0.46, 8, KARM_TRIM)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.07, nb, 0.34, 8, KP_DARK)
+	_lbox(cu, cv, 1.25, 1.2, y0 + 2.9, y0 + 3.2, KARM_TRIM.lightened(0.04), M_STONE, KARM_TRIM.lightened(0.06))
 	var tc := _w(cu, cv)
-	_frustum(_circle(tc, 1.75, 8), y0 + 5.35, _circle(tc, 1.48, 8), y0 + 6.15, KARM_GLOBE, none)
-	_frustum(_circle(tc, 1.48, 8), y0 + 6.15, _circle(tc, 0.88, 8), y0 + 7.05, KARM_GLOBE, none)
-	_frustum(_circle(tc, 0.88, 8), y0 + 7.05, _circle(tc, 0.30, 8), y0 + 7.65, KARM_GLOBE, KARM_GLOBE)
-	# compact gilt orb and finial
-	_frustum(_circle(tc, 0.24, 6), y0 + 7.65, _circle(tc, 0.32, 6), y0 + 7.95, KP_GOLD, none)
-	_frustum(_circle(tc, 0.32, 6), y0 + 7.95, _circle(tc, 0.14, 6), y0 + 8.20, KP_GOLD, KP_GOLD)
-	_lbox(cu, cv, 0.10, 0.10, y0 + 8.20, y0 + 8.70, KP_GOLD, M_STONE, KP_GOLD)
+	_frustum(_circle(tc, 0.95, 8), y0 + 3.2, _circle(tc, 0.62, 8), y0 + 3.85, KARM_GLOBE, none)
+	_frustum(_circle(tc, 0.62, 8), y0 + 3.85, _circle(tc, 0.12, 8), y0 + 4.35, KARM_GLOBE, KARM_GLOBE)
+	_lbox(cu, cv, 0.08, 0.08, y0 + 4.35, y0 + 4.85, KP_GOLD, M_STONE, KP_GOLD)
 
 
 ## The church's iconic green copper globe/cupola on its pedestal and waisted drum, crowned by a

@@ -319,7 +319,7 @@ func _minimap(map: Node3D, data: Dictionary) -> String:
 	hud.setup_minimap(data, map.map_outline(), map.outside)
 	await process_frame
 	var mesh: ArrayMesh = hud.get("_mini_mesh")
-	var s: float = hud.get("_mini_scale")
+	var s: float = hud.get("_mini_base_scale")
 	var arrays := mesh.surface_get_arrays(0)
 	var verts: PackedVector2Array = arrays[Mesh.ARRAY_VERTEX]
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]

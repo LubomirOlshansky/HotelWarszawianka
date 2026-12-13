@@ -75,6 +75,7 @@ func clear() -> void:
 	_dist = PackedFloat32Array()
 	_ends = {}
 	points = PackedVector2Array()
+	ids = PackedInt32Array()
 
 
 func active() -> bool:
@@ -106,26 +107,28 @@ func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
 	if hit.is_empty():
 		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
 	if hit.is_empty():
-		# Off the roads (a plaza, the helicopter's landing): the straight line to the goal.
+		# Off the roads: leave the line at the car until there is a lane to follow.
 		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
 	return from_lane(int(hit[0]), float(hit[2]))
 
 
 ## The line from lane point (e, s) (e -1: none) after the points `lead` (the car's spot off the
 ## roads), to the goal; `ids` gets each point's edge.
-## `uturn`: walk's cost of turning back (a walk that loops is made again without it).
-func from_lane(e: int, s: float, lead := PackedVector2Array(), uturn := 0.0) -> PackedVector2Array:
+## `uturn`: walk's cost of turning back (a walk that loops is made again without it). A supplied
+## `clear_link` checks the tail from the actual endpoint. Without it only a completed walk can use
+## the caller's planned tail.
+func from_lane(e: int, s: float, lead := PackedVector2Array(), uturn := 0.0, clear_link := Callable()) -> PackedVector2Array:
 	var out := lead.duplicate()
 	ids = PackedInt32Array()
-	for k in lead.size():
-		ids.append(-1)
-	if e >= 0 and not walk(e, s, out, ids, uturn) and uturn > 0.0:
-		out = lead.duplicate()
-		ids = PackedInt32Array()
-		for k in lead.size():
-			ids.append(-1)
-		walk(e, s, out, ids)
-	if _tail != Vector2.INF:
+	ids.resize(lead.size())
+	ids.fill(-1)
+	var reached := e >= 0 and walk(e, s, out, ids, uturn)
+	if not reached and e >= 0 and uturn > 0.0:
+		out.resize(lead.size())
+		ids.resize(lead.size())
+		reached = walk(e, s, out, ids)
+	if _tail.is_finite() and not out.is_empty() and out[-1] != _tail \
+			and (bool(clear_link.call(out[-1], _tail)) if clear_link.is_valid() else reached):
 		out.append(_tail)
 		ids.append(-1)
 	return out

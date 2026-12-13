@@ -4467,7 +4467,7 @@ func _mark_zone(site: Dictionary) -> void:
 
 ## The far skyline's colour of each (sector_proxies.gd, through `tower_colour`).
 const PLAC_WALLS := {"metropolitan": "#8a979c", "wiktoria": "#d9d7d0", "europejski": "#e7ddc5",
-		"grob": "#ddd3bf", "bez_kantow": "#dccdac", "departament": "#dccfb2"}
+		"grob": "#ddd3bf", "bez_kantow": "#cfcbbf", "departament": "#dccfb2"}
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
