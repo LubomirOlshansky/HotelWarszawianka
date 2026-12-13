@@ -49,7 +49,7 @@
       <a class="wide" href="#quests">What you do</a>
       <a class="wide" href="/progress/">Progress</a>
       <a class="lang" href="/pl/" hreflang="pl" lang="pl" aria-label="Polska wersja">PL</a>
-      <a class="nav-beta" href="#beta">Beta soon</a>
+      <a class="nav-beta" href="#signup">Beta soon</a>
     </nav>
   </div>
 </header>
@@ -64,8 +64,29 @@
   <div class="hero-in wrap">
     <h1 id="title">Around<br>Warsaw</h1>
     <p class="hook">The real centre of Warsaw, one small car, and a kebab going cold.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="#beta">Open beta soon: get notified</a>
+    <div class="cta-form" id="signup">
+      <form class="notify hero-form" id="notify" action="/api/signup" method="POST" novalidate data-need="email">
+        <fieldset class="topics platform">
+          <legend class="vh">Your phone</legend>
+          <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>
+          <label><input type="radio" name="platform" value="Android"><span>Android</span></label>
+        </fieldset>
+        <label class="vh" for="n-email">Email</label>
+        <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="Your email" aria-describedby="n-email-err"><button class="btn btn-primary send" type="submit">Request a beta invite</button></div>
+        <p class="err" id="n-email-err" aria-live="polite"></p>
+        <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">
+        <input type="hidden" name="source" value="aroundwarsaw.app (en) beta notify">
+        <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <p class="status" role="status" aria-live="polite" data-ok="You&#x27;re on the list." data-fail="That didn&#x27;t go through. Try again in a moment." data-need-email="Add your email so I can write back." data-bad-email="That email doesn&#x27;t look right." data-sending="Sending…"></p>
+        <p class="small">One email with your invite, nothing else. <a href="/privacy/">Privacy</a>.</p>
+      </form>
+      <div class="shared" id="shared" hidden tabindex="-1" data-text="Someone made a game where you drive round the real centre of Warsaw delivering kebabs. The beta invite is here:" data-url="https://aroundwarsaw.app/?src=share" data-copied="Link copied.">
+        <p class="shared-t">You&#x27;re on the list!</p>
+        <p>I&#x27;ll email you when your beta invite is ready.</p>
+        <p class="shared-q">Know someone who drives in Warsaw?</p>
+        <div class="shared-b"><button class="btn btn-primary" type="button" data-share>Send them the game</button><button class="btn btn-ghost" type="button" data-copy>Copy link</button></div>
+        <p class="status ok" role="status" aria-live="polite"></p>
+      </div>
     </div>
   </div>
 
@@ -85,6 +106,16 @@
     <div class="chap-media"><img src="/img/game/palace-dusk-exp.webp" srcset="/img/game/palace-dusk-exp-960.webp 960w, /img/game/palace-dusk-exp.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="The Palace of Culture at dusk in the game, seen from above, with the white Museum of Modern Art, the glass domes of Złote Tarasy and the towers of Śródmieście" width="1920" height="884" loading="lazy" decoding="async"></div>
     <div class="chap-in wrap"><h3 id="h-centrum">Centrum</h3><p class="chap-line">The Palace, the Rotunda, Marszałkowska. Traffic included, as always.</p><p class="chap-where">Plac Defilad</p></div>
   </article>
+  <figure class="dn" id="seasons">
+    <div class="dn-stage">
+      <img src="/img/game/powisle-winter.webp" srcset="/img/game/powisle-winter-960.webp 960w, /img/game/powisle-winter.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="The same view of Powiśle in winter: snow on the roofs, bare white trees, the red train and the tram" width="1080" height="810" loading="lazy" decoding="async">
+      <div class="dn-day"><img src="/img/game/powisle-summer.webp" srcset="/img/game/powisle-summer-960.webp 960w, /img/game/powisle-summer.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Warszawa Powiśle station in summer in the game: the round pavilion, green trees, a red train on the viaduct and a yellow tram below" width="1080" height="810" loading="lazy" decoding="async"></div>
+      <span class="dn-tag dn-tag-l" aria-hidden="true">Summer</span><span class="dn-tag dn-tag-r" aria-hidden="true">Winter · preview</span>
+      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>
+      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="Season: drag to switch between summer and winter">
+    </div>
+    <figcaption class="wrap"><h3>Powiśle, summer and winter</h3><p>Same viaduct, same train, two seasons. Drag for the snow.</p></figcaption>
+  </figure>
   <article class="chap chap-right" id="stare-miasto" aria-labelledby="h-stare-miasto">
     <div class="chap-media"><img src="/img/game/plac-zamkowy-dusk.webp" srcset="/img/game/plac-zamkowy-dusk-960.webp 960w, /img/game/plac-zamkowy-dusk.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Plac Zamkowy at dusk in the game: the Royal Castle&#x27;s clock tower, Sigismund&#x27;s Column and people on the square, with the car among them" width="1920" height="884" loading="lazy" decoding="async"></div>
     <div class="chap-in wrap"><h3 id="h-stare-miasto">Stare Miasto</h3><p class="chap-line">Sigismund&#x27;s Column, the Castle, cobbles. Mind where you park: the city guards do.</p><p class="chap-where">Plac Zamkowy</p></div>
@@ -113,32 +144,36 @@
   <div class="wrap quests-grid">
     <div class="quests-head">
       <h2 id="quests-title">Things to do tonight.</h2>
-      <p class="lede">The game keeps a list. So will you.</p>
-      <figure class="quests-frame">
-        <img src="/img/game/quests-screen-new.webp" srcset="/img/game/quests-screen-new-960.webp 960w, /img/game/quests-screen-new.webp 1920w" sizes="(max-width: 900px) 100vw, 45vw" alt="The QUESTS screen in the game: First steps 0 of 7, with Deliver a kebab picked and its reward and distance" width="1920" height="884" loading="lazy" decoding="async">
-        <figcaption>The QUESTS screen: what to do next.</figcaption>
-      </figure>
+      <p class="lede">Not only kebabs. These are real lines from the game.</p>
     </div>
     <ul class="rows" aria-label="What the list holds">
-      <li class="row"><img src="/img/game/card-steps.webp" srcset="/img/game/card-steps-960.webp 960w, /img/game/card-steps.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A kebab errand offered in the game at night: a wrap for a student on the fourth floor, the lift&#x27;s been broken" width="1920" height="884" loading="lazy" decoding="async"><div><h3>First steps</h3><p>Seven small errands to learn the city. The first one is a kebab.</p></div></li>
-      <li class="row row-l"><img src="/img/game/story-smola-lit.webp" srcset="/img/game/story-smola-lit-960.webp 960w, /img/game/story-smola-lit.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Inside the Smoła club in the game: dancers under the lights, the DJ booth, a line from the DJ in a speech bubble" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Stories</h3><p>A night at the club, friends on the phone, the police who want a chat, passengers who need a lift.</p></div></li>
-      <li class="row row-r"><img src="/img/game/card-jobs.webp" srcset="/img/game/card-jobs-960.webp 960w, /img/game/card-jobs.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A kebab delivery in progress at night in the game: the order still 99% hot, 442 m to go" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Jobs</h3><p>Kebab at 3 a.m., rescue calls, escorts. Real addresses, short runs.</p></div></li>
-      <li class="row row-r"><img src="/img/game/card-rivals-start.webp" srcset="/img/game/card-rivals-start-960.webp 960w, /img/game/card-rivals-start.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="The start of a street race to the Palace at dusk in the game: the small orange car beside the purple rival, START! on screen, Seba z Pragi talking, 467 m to go" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Rivals</h3><p>Six street racers, and a boat race under four bridges with a jet ski in it.</p></div></li>
-      <li class="row"><img src="/img/game/card-collection.webp" srcset="/img/game/card-collection-960.webp 960w, /img/game/card-collection.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="The MY WARSAW notebook open in the game: the Night and Techno chapter with clubs and their opening hours" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Collection</h3><p>More than 70 real places, each with a true fact and a local joke.</p></div></li>
+      <li class="row row-r"><img src="/img/game/card-jobs.webp" srcset="/img/game/card-jobs-960.webp 960w, /img/game/card-jobs.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A ride in progress at night in the game, the passenger&#x27;s line in a speech bubble" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Ride with a stranger</h3><p class="quote">“I work in Mordor. Remote today. From a taxi.”</p><p>ŁUBER rides: two dozen passengers, each with a story.</p></div></li>
+      <li class="row row-full"><img src="/img/game/m-courier-race.webp" srcset="/img/game/m-courier-race-960.webp 960w, /img/game/m-courier-race.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A kebab delivery at night with a bike courier ahead, the heat bar and distance on screen" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Beat the bike courier</h3><p class="quote">“Race you to the door? I&#x27;ve got a bike, you&#x27;ve got traffic.”</p><p>Kebab deliveries against the clock, and against Pędzik.</p></div></li>
+      <li class="row row-r"><img src="/img/game/m-guard.webp" srcset="/img/game/m-guard-960.webp 960w, /img/game/m-guard.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A city guard stopping the car in a pedestrian zone in the game" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Meet the city guard</h3><p class="quote">“Sir, this is a promenade, not the Wisłostrada!”</p><p>Gentle police, a radar that freezes, chases with cones borrowed from the roadworks.</p></div></li>
+      <li class="row row-l"><img src="/img/game/story-smola-lit.webp" srcset="/img/game/story-smola-lit-960.webp 960w, /img/game/story-smola-lit.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Inside the Smoła club in the game: dancers under the lights and the DJ booth" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Get past the door at Smoła</h3><p class="quote">“You&#x27;re smiling. We don&#x27;t smile here. Next.”</p><p>Clubs, secret raves and a DJ game. Say little and stare into the distance.</p></div></li>
+      <li class="row row-l"><img src="/img/game/card-rivals-start.webp" srcset="/img/game/card-rivals-start-960.webp 960w, /img/game/card-rivals-start.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="A street race starting at dusk in the game, a rival&#x27;s line in a speech bubble" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Race to the Palace</h3><p class="quote">“Buddy, to the Palace. Last one there buys the kebab.”</p><p>Six street rivals, from Janusz z Paszatem to Mordor Mike.</p></div></li>
+      <li class="row row-r"><img src="/img/game/m-lezak.webp" srcset="/img/game/m-lezak-960.webp 960w, /img/game/m-lezak.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Collecting rental scooters at night in the game, the boot count on screen" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Round up the Leżaks</h3><p class="quote">“Ten Leżaks to round up. Rumour says one of them is standing.”</p><p>Night jobs, rescue calls and a helicopter when traffic gets too much.</p></div></li>
     </ul>
   </div>
 </section>
 
 <section class="grow" id="grow" aria-labelledby="grow-title">
   <div class="wrap grow-in">
-    <h2 id="grow-title">New every day.</h2>
-    <p class="lede">Around Warsaw started on 27 October 2026 and has changed every day since. This is the latest:</p>
-    <p class="grow-date">Last update: <time datetime="2026-12-10">10 December 2026</time></p>
-    <ul class="grow-list" lang="en">
-      <li>Rainy nights look properly wet: the street goes dark, water stands in the gutters and dips.</li>
-      <li>Rainy nights look moodier: the wet road is darker and shines mainly in its puddles, every car&#x27;s headlights spread softly on the wet asphalt.</li>
-      <li>On rainy nights every car&#x27;s rear lights now leave short red reflections on the wet road, not only yours.</li>
-    </ul>
+    <h2 id="grow-title">One person. One very big city.</h2>
+    <p class="lede">I&#x27;m building Around Warsaw alone, since 27 October 2026, and it changes every day.</p>
+  </div>
+  <figure class="dn" id="thennow">
+    <div class="dn-stage">
+      <img src="/img/game/now-junction.webp" srcset="/img/game/now-junction-960.webp 960w, /img/game/now-junction.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="The same junction now: trees, tram tracks, zebra crossings, shop signs and traffic" width="540" height="405" loading="lazy" decoding="async">
+      <div class="dn-day"><img src="/img/game/then-junction.webp" srcset="/img/game/then-junction-960.webp 960w, /img/game/then-junction.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="The junction as it looked in the game a month ago: plain roads and grey blocks" width="540" height="405" loading="lazy" decoding="async"></div>
+      <span class="dn-tag dn-tag-l" aria-hidden="true">A month ago</span><span class="dn-tag dn-tag-r" aria-hidden="true">Now</span>
+      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>
+      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="Then and now: drag to compare">
+    </div>
+    <figcaption class="wrap"><h3>The same junction, one month apart</h3><p>Trees, trams, crossings, shop fronts: added one day at a time.</p></figcaption>
+  </figure>
+  <div class="wrap grow-in">
+    <p class="grow-date">Last update: <time datetime="2026-12-13">13 December 2026</time></p>
     <p><a class="more" href="/progress/">See everything that changed<svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
   </div>
 </section>
@@ -149,29 +184,11 @@
   </div>
   <div class="wrap join-in">
     <h2 id="join-title">Want to help build it?</h2>
-    <p class="lede">Got ideas, or want to test it first? The open beta is coming soon. Leave your email and I&#x27;ll write once, the day it opens.</p>
+    <p class="lede">Join the beta and tell me what&#x27;s missing in your part of Warsaw.</p>
     <div class="plat soon-wrap">
-    <div class="plat-card soon" id="soon">
-        <h3>Open beta soon</h3>
-        <p>Be among the first to drive. One email, the day it opens.</p>
-        <form class="notify" id="notify" action="/api/signup" method="POST" novalidate data-need="email">
-          <fieldset class="topics platform">
-            <legend>Your phone</legend>
-            <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>
-            <label><input type="radio" name="platform" value="Android"><span>Android</span></label>
-          </fieldset>
-          <label for="n-email">Email</label>
-          <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" aria-describedby="n-email-err"><button class="btn btn-primary send" type="submit">Notify me</button></div>
-          <p class="err" id="n-email-err" aria-live="polite"></p>
-          <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">
-          <input type="hidden" name="source" value="aroundwarsaw.app (en) beta notify">
-          <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
-          <p class="status" role="status" aria-live="polite" data-ok="Got it. One email, the day the beta opens." data-fail="That didn&#x27;t go through. Try again in a moment." data-need-email="Add your email so I can write back." data-bad-email="That email doesn&#x27;t look right." data-sending="Sending…"></p>
-          <p class="small">Your email is used only to tell you when the beta opens, then deleted. <a href="/privacy/">Privacy</a>.</p>
-        </form>
-      </div>
+    <p><a class="btn btn-primary" href="#signup">Request a beta invite</a></p>
     </div>
-    <details class="write" open>
+    <details class="write">
       <summary>Got an idea to add, or something to fix? Tell me</summary>
       <form class="form" id="form" action="/api/feedback" method="POST" novalidate data-need="message">
         <fieldset class="topics">
@@ -237,8 +254,8 @@
 </footer>
 
 <div class="stk" hidden>
-  <p>Open beta soon</p>
-  <a class="btn btn-primary" href="#beta">Get notified</a>
+  <p>Open beta</p>
+  <a class="btn btn-primary" href="#signup">Request an invite</a>
 </div>
 </body>
 </html>

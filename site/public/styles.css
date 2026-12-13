@@ -332,6 +332,35 @@ html[data-os="android"] .stk-i { display: none; }
   .bar nav .lang { padding: 6px 8px; font-size: 14px; }
 }
 
+/* The beta sign-up in the hero: platform, email + button, one quiet line (F 2026-12-13: the email
+   box on the first screen). After a sign-up the form gives way to the share panel. */
+.cta-form { margin-top: 26px; scroll-margin-top: 90px; }
+.hero-form { gap: 10px; }
+.hero-form .topics { gap: 8px; }
+.hero-form .topics span { min-height: 44px; padding: 0 18px; background: rgba(11, 13, 36, 0.55); }
+.hero-form input[type="email"] { background: rgba(18, 21, 58, 0.92); min-height: 52px; }
+.hero-form .btn { min-height: 52px; font-size: 17px; }
+.hero-form .small { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+.hero-form .small a, .shared a { color: var(--sky); }
+.notify[hidden], .shared[hidden] { display: none; }
+.shared { display: grid; gap: 8px; padding: 22px; border: 1px solid rgba(191, 194, 234, 0.3); border-radius: 16px; background: rgba(11, 13, 36, 0.86); outline: none; }
+.shared p { margin: 0; color: var(--ink-2); }
+.shared .shared-t { font: 600 1.7rem/1.1 var(--display); color: var(--sodium); }
+.shared .shared-q { margin-top: 10px; color: var(--ink); font-weight: 700; }
+.shared-b { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.shared-b .btn { flex: 1 1 auto; }
+.row .quote { margin: 0 0 6px; color: var(--ink); font-weight: 700; font-size: 1.05em; }
+.grow .dn { margin-top: 28px; }
+.grow-date { margin-top: 0; }
+::selection { background: var(--cta); color: #fff; }
+@media (max-width: 700px) {
+  .hero-in h1 { font-size: 3.1rem; }
+  .hook { margin-top: 12px; font-size: 17px; }
+  .cta-form { margin-top: 18px; }
+  .hero-form .topics label { flex: 1 1 0; }
+  .hero-form .topics span { width: 100%; justify-content: center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .radio-roll p { overflow: hidden; text-overflow: ellipsis; animation: none; }

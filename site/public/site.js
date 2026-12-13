@@ -50,19 +50,39 @@
           if (!r.ok) throw 0;
           var s = subj.value; f.reset(); subj.value = s;
           say(st.dataset.ok, "ok");
+          if (f.id === "notify") shared(f);
         })
         .catch(function () { say(st.dataset.fail, "bad"); })
         .then(function () { send.disabled = false; });
     });
   });
 
+  // After a beta sign-up the form gives way to "send it to a friend": the phone's share sheet,
+  // or copy the link (?src=share, so the Worker can count sign-ups that came from a friend).
+  function shared(f) {
+    var p = $("#shared");
+    if (!p) return;
+    f.hidden = true; p.hidden = false; p.focus();
+    var note = $(".status", p), url = p.dataset.url, text = p.dataset.text;
+    $("[data-share]", p).addEventListener("click", function () {
+      if (navigator.share) navigator.share({ title: "Around Warsaw", text: text, url: url }).catch(function () {});
+      else copy();
+    });
+    $("[data-copy]", p).addEventListener("click", copy);
+    function copy() {
+      var done = function () { note.textContent = p.dataset.copied; };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () {});
+    }
+  }
+
   // Day/night: the range input moves the wipe (--p on the stage; the CSP forbids inline style).
-  var stage = $(".dn-stage"), range = stage && $(".dn-range", stage);
-  if (range) {
+  all(".dn-stage").forEach(function (stage) {
+    var range = $(".dn-range", stage);
+    if (!range) return;
     var move = function () { stage.style.setProperty("--p", range.value + "%"); };
     range.addEventListener("input", move);
     move();
-  }
+  });
 
   // Video: the hero loop (phone or desktop file) and the chapters' optional clips (desktop only).
   // Starts only without reduced motion, Save-Data or a 2g link; pauses off screen, in a hidden tab,
@@ -121,7 +141,7 @@
   });
 
   // Sticky bar (phones): after the hero is gone, until the join section is on screen.
-  var stk = $(".stk"), heroEl = $(".hero"), join = $("#beta");
+  var stk = $(".stk"), heroEl = $(".hero"), join = $("#beta");  // the bar hides while the hero form or the join section is on screen
   if (stk && heroEl && join && window.IntersectionObserver) {
     var seen = { h: true, j: false };
     var so = new IntersectionObserver(function (es) {

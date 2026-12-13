@@ -13,8 +13,10 @@
   "h": 884
  },
  "dn": {
-  "night": "narodowy-night-exp",
-  "day": "narodowy-day-exp",
+  "id": "daynight",
+  "keys": "dn",
+  "a": "narodowy-day-exp",
+  "b": "narodowy-night-exp",
   "w": 1920,
   "h": 884
  },
@@ -36,7 +38,8 @@
     "line": "Pałac, Rotunda, Marszałkowska. Korek w komplecie, jak zawsze.",
     "where": "Plac Defilad",
     "alt": "Pałac Kultury o zmierzchu w grze, z góry, z białym Muzeum Sztuki Nowoczesnej, kopułami Złotych Tarasów i wieżowcami Śródmieścia"
-   }
+   },
+   "slider": "seasons"
   },
   {
    "id": "stare-miasto",
@@ -63,7 +66,7 @@
    "w": 1920,
    "h": 884,
    "side": "left",
-   "slider": true,
+   "slider": "dn",
    "en": {
     "name": "Wisła",
     "line": "Fly it, sail it, or cross it at dawn. Drag to change the time; the rain is extra.",
@@ -98,93 +101,119 @@
   }
  ],
  "quests": {
-  "frame": {
-   "img": "quests-screen-new",
-   "w": 1920,
-   "h": 884
-  },
   "rows": [
    {
-    "id": "steps",
-    "img": "card-steps",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "First steps",
-     "line": "Seven small errands to learn the city. The first one is a kebab.",
-     "alt": "A kebab errand offered in the game at night: a wrap for a student on the fourth floor, the lift's been broken"
-    },
-    "pl": {
-     "name": "Pierwsze kroki",
-     "line": "Siedem małych zadań, żeby poznać miasto. Pierwsze: kebab.",
-     "alt": "Nocne zlecenie z kebabem w grze: wrap dla studenta z czwartego piętra, winda nie działa"
-    }
-   },
-   {
-    "id": "stories",
-    "img": "story-smola-lit",
-    "crop": "left",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "Stories",
-     "line": "A night at the club, friends on the phone, the police who want a chat, passengers who need a lift.",
-     "alt": "Inside the Smoła club in the game: dancers under the lights, the DJ booth, a line from the DJ in a speech bubble"
-    },
-    "pl": {
-     "name": "Historie",
-     "line": "Noc w klubie, znajomi na telefonie, policja, która chce pogadać, pasażerowie czekający na podwózkę.",
-     "alt": "Wnętrze klubu Smoła w grze: tancerze w światłach, konsola DJ-a i jego tekst w dymku"
-    }
-   },
-   {
-    "id": "jobs",
+    "id": "ride",
     "img": "card-jobs",
     "crop": "right",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Jobs",
-     "line": "Kebab at 3 a.m., rescue calls, escorts. Real addresses, short runs.",
-     "alt": "A kebab delivery in progress at night in the game: the order still 99% hot, 442 m to go"
+     "name": "Ride with a stranger",
+     "quote": "“I work in Mordor. Remote today. From a taxi.”",
+     "line": "ŁUBER rides: two dozen passengers, each with a story.",
+     "alt": "A ride in progress at night in the game, the passenger's line in a speech bubble"
     },
     "pl": {
-     "name": "Zlecenia",
-     "line": "Kebab o trzeciej, wezwania ratunkowe, eskorty. Prawdziwe adresy, krótkie trasy.",
-     "alt": "Dostawa kebaba nocą w grze: zamówienie gorące w 99%, zostało 442 m"
+     "name": "Kurs z nieznajomym",
+     "quote": "„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”",
+     "line": "Kursy ŁUBER: kilkudziesięciu pasażerów, każdy z historią.",
+     "alt": "Nocny kurs w grze, tekst pasażera w dymku"
     }
    },
    {
-    "id": "rivals",
-    "img": "card-rivals-start",
+    "id": "courier",
+    "img": "m-courier-race",
+    "crop": "none",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Beat the bike courier",
+     "quote": "“Race you to the door? I've got a bike, you've got traffic.”",
+     "line": "Kebab deliveries against the clock, and against Pędzik.",
+     "alt": "A kebab delivery at night with a bike courier ahead, the heat bar and distance on screen"
+    },
+    "pl": {
+     "name": "Wyprzedź kuriera",
+     "quote": "„Ścigamy się do drzwi? Ja mam rower, ty masz korki.”",
+     "line": "Kebaby na czas, i na wyścigi z Pędzikiem.",
+     "alt": "Nocna dostawa kebaba z kurierem rowerowym przed autem, pasek ciepła i dystans"
+    }
+   },
+   {
+    "id": "guard",
+    "img": "m-guard",
     "crop": "right",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Rivals",
-     "line": "Six street racers, and a boat race under four bridges with a jet ski in it.",
-     "alt": "The start of a street race to the Palace at dusk in the game: the small orange car beside the purple rival, START! on screen, Seba z Pragi talking, 467 m to go"
+     "name": "Meet the city guard",
+     "quote": "“Sir, this is a promenade, not the Wisłostrada!”",
+     "line": "Gentle police, a radar that freezes, chases with cones borrowed from the roadworks.",
+     "alt": "A city guard stopping the car in a pedestrian zone in the game"
     },
     "pl": {
-     "name": "Rywale",
-     "line": "Sześciu ulicznych rywali i wyścig łodzi pod czterema mostami, z jednym skuterem wodnym.",
-     "alt": "Start wyścigu ulicznego do Pałacu o zmierzchu w grze: małe pomarańczowe auto obok fioletowego rywala, napis START!, mówi Seba z Pragi, do mety 467 m"
+     "name": "Poznaj straż miejską",
+     "quote": "„Panie, tu jest deptak, a nie Wisłostrada!”",
+     "line": "Łagodna policja, suszarka, która się zawiesza, i blokady z pachołków od remontu.",
+     "alt": "Strażnik miejski zatrzymuje auto w strefie pieszej w grze"
     }
    },
    {
-    "id": "collection",
-    "img": "card-collection",
+    "id": "club",
+    "img": "story-smola-lit",
+    "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Collection",
-     "line": "More than 70 real places, each with a true fact and a local joke.",
-     "alt": "The MY WARSAW notebook open in the game: the Night and Techno chapter with clubs and their opening hours"
+     "name": "Get past the door at Smoła",
+     "quote": "“You're smiling. We don't smile here. Next.”",
+     "line": "Clubs, secret raves and a DJ game. Say little and stare into the distance.",
+     "alt": "Inside the Smoła club in the game: dancers under the lights and the DJ booth"
     },
     "pl": {
-     "name": "Kolekcja",
-     "line": "Ponad 70 prawdziwych miejsc, każde z prawdziwą ciekawostką i lokalnym żartem.",
-     "alt": "Zeszyt MOJA WARSZAWA otwarty w grze: rozdział Noc i techno z klubami i godzinami otwarcia"
+     "name": "Przejdź przez bramkę w Smole",
+     "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
+     "line": "Kluby, sekretne rave'y i gra w DJ-a. Mów mało i patrz w dal.",
+     "alt": "Wnętrze klubu Smoła w grze: tancerze w światłach i konsola DJ-a"
+    }
+   },
+   {
+    "id": "race",
+    "img": "card-rivals-start",
+    "crop": "left",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Race to the Palace",
+     "quote": "“Buddy, to the Palace. Last one there buys the kebab.”",
+     "line": "Six street rivals, from Janusz z Paszatem to Mordor Mike.",
+     "alt": "A street race starting at dusk in the game, a rival's line in a speech bubble"
+    },
+    "pl": {
+     "name": "Wyścig pod Pałac",
+     "quote": "„Ziomek, pod Pałac. Kto ostatni, ten stawia kebaba.”",
+     "line": "Sześciu rywali, od Janusza z Paszatem po Mordor Mike'a.",
+     "alt": "Start wyścigu o zmierzchu w grze, tekst rywala w dymku"
+    }
+   },
+   {
+    "id": "lezak",
+    "img": "m-lezak",
+    "crop": "right",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Round up the Leżaks",
+     "quote": "“Ten Leżaks to round up. Rumour says one of them is standing.”",
+     "line": "Night jobs, rescue calls and a helicopter when traffic gets too much.",
+     "alt": "Collecting rental scooters at night in the game, the boot count on screen"
+    },
+    "pl": {
+     "name": "Zbierz Leżaki",
+     "quote": "„Dziesięć Leżaków do zebrania. Podobno jeden stoi.”",
+     "line": "Nocne fuchy, wezwania i śmigłowiec, gdy korki to za dużo.",
+     "alt": "Zbieranie hulajnóg nocą w grze, licznik bagażnika na ekranie"
     }
    }
   ]
@@ -268,16 +297,16 @@
   "dn_alt_day": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
   "dn_alt_night": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
   "quests_title": "Things to do tonight.",
-  "quests_lede": "The game keeps a list. So will you.",
+  "quests_lede": "Not only kebabs. These are real lines from the game.",
   "quests_frame_alt": "The QUESTS screen in the game: First steps 0 of 7, with Deliver a kebab picked and its reward and distance",
   "quests_frame_cap": "The QUESTS screen: what to do next.",
   "quests_rows_label": "What the list holds",
-  "grow_title": "New every day.",
-  "grow_lede": "Around Warsaw started on 27 October 2026 and has changed every day since. This is the latest:",
+  "grow_title": "One person. One very big city.",
+  "grow_lede": "I'm building Around Warsaw alone, since 27 October 2026, and it changes every day.",
   "grow_label": "Last update:",
   "grow_more": "See everything that changed",
   "join_title": "Want to help build it?",
-  "join_lede": "Got ideas, or want to test it first? The open beta is coming soon. Leave your email and I'll write once, the day it opens.",
+  "join_lede": "Join the beta and tell me what's missing in your part of Warsaw.",
   "ios_title": "iPhone",
   "ios_text": "Opens in TestFlight, Apple's app for betas. Two taps.",
   "ios_btn": "Join on TestFlight",
@@ -290,7 +319,7 @@
   "and_btn_a": "Notify me",
   "and_btn_b": "Get the beta on Google Play",
   "n_email": "Email",
-  "n_ok": "Got it. One email, the day the beta opens.",
+  "n_ok": "You're on the list.",
   "feedback_summary": "Got an idea to add, or something to fix? Tell me",
   "f_topic": "What is it about?",
   "f_platform": "Your phone",
@@ -309,8 +338,8 @@
   "topic_default": "Idea: add",
   "author_title": "About the author",
   "author_facts": "Built in Godot from OpenStreetMap and GUGiK open data. Every brand in the game is a parody.",
-  "sticky_text": "Open beta soon",
-  "sticky_ios": "Get notified",
+  "sticky_text": "Open beta",
+  "sticky_ios": "Request an invite",
   "sticky_android_a": "Google Play: opening soon",
   "sticky_android_b": "Get it on Google Play",
   "foot_tag": "a fan game about Warsaw",
@@ -319,7 +348,35 @@
   "foot_support": "Support",
   "foot_note": "Map:",
   "foot_parody": "Every brand in the game is a parody.",
-  "and_privacy": "Your email is used only to tell you when the beta opens, then deleted. <a href=\"/privacy/\">Privacy</a>."
+  "and_privacy": "Your email is used only to tell you when the beta opens, then deleted. <a href=\"/privacy/\">Privacy</a>.",
+  "n_email_ph": "Your email",
+  "signup_btn": "Request a beta invite",
+  "signup_note": "One email with your invite, nothing else. <a href=\"/privacy/\">Privacy</a>.",
+  "share_title": "You're on the list!",
+  "share_line": "I'll email you when your beta invite is ready.",
+  "share_q": "Know someone who drives in Warsaw?",
+  "share_btn": "Send them the game",
+  "share_copy": "Copy link",
+  "share_copied": "Link copied.",
+  "share_text": "Someone made a game where you drive round the real centre of Warsaw delivering kebabs. The beta invite is here:",
+  "seasons_a": "Summer",
+  "seasons_b": "Winter · preview",
+  "seasons_label": "Season: drag to switch between summer and winter",
+  "seasons_title": "Powiśle, summer and winter",
+  "seasons_line": "Same viaduct, same train, two seasons. Drag for the snow.",
+  "seasons_alt_a": "Warszawa Powiśle station in summer in the game: the round pavilion, green trees, a red train on the viaduct and a yellow tram below",
+  "seasons_alt_b": "The same view of Powiśle in winter: snow on the roofs, bare white trees, the red train and the tram",
+  "dn_a": "Day",
+  "dn_b": "Night",
+  "dn_alt_a": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
+  "dn_alt_b": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
+  "tn_a": "A month ago",
+  "tn_b": "Now",
+  "tn_label": "Then and now: drag to compare",
+  "tn_title": "The same junction, one month apart",
+  "tn_line": "Trees, trams, crossings, shop fronts: added one day at a time.",
+  "tn_alt_a": "The junction as it looked in the game a month ago: plain roads and grey blocks",
+  "tn_alt_b": "The same junction now: trees, tram tracks, zebra crossings, shop signs and traffic"
  },
  "pl": {
   "lang": "pl",
@@ -360,16 +417,16 @@
   "dn_alt_day": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
   "dn_alt_night": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
   "quests_title": "Do zrobienia tej nocy.",
-  "quests_lede": "Gra prowadzi listę. Ty też zaczniesz.",
+  "quests_lede": "Nie tylko kebaby. To prawdziwe teksty z gry.",
   "quests_frame_alt": "Ekran ZADANIA w grze: Pierwsze kroki 0 z 7, wybrane Dostarcz kebab, z nagrodą i odległością",
   "quests_frame_cap": "Ekran ZADANIA: co dalej.",
   "quests_rows_label": "Co jest na liście",
-  "grow_title": "Nowe codziennie.",
-  "grow_lede": "Around Warsaw powstało 27 października 2026 i zmienia się codziennie. Oto najnowsze (po angielsku):",
+  "grow_title": "Jeden człowiek. Cała Warszawa.",
+  "grow_lede": "Robię Around Warsaw sam, od 27 października 2026, i zmienia się codziennie.",
   "grow_label": "Ostatnia zmiana:",
   "grow_more": "Zobacz wszystko, co się zmieniło",
   "join_title": "Chcesz pomóc go zrobić?",
-  "join_lede": "Masz pomysły albo chcesz przetestować jako pierwszy? Otwarta beta już wkrótce. Zostaw e-mail, a napiszę raz: w dniu otwarcia.",
+  "join_lede": "Dołącz do bety i napisz, czego brakuje w twojej okolicy.",
   "ios_title": "iPhone",
   "ios_text": "Otworzy się w TestFlight, aplikacji Apple do bet. Dwa dotknięcia.",
   "ios_btn": "Dołącz przez TestFlight",
@@ -382,7 +439,7 @@
   "and_btn_a": "Powiadom mnie",
   "and_btn_b": "Pobierz betę z Google Play",
   "n_email": "E-mail",
-  "n_ok": "Mam. Jeden e-mail, w dniu otwarcia bety.",
+  "n_ok": "Jesteś na liście.",
   "feedback_summary": "Masz pomysł, co dodać, albo co naprawić? Napisz",
   "f_topic": "W jakiej sprawie?",
   "f_platform": "Twój telefon",
@@ -401,8 +458,8 @@
   "topic_default": "Idea: add",
   "author_title": "O autorze",
   "author_facts": "Zrobione w Godot z otwartych danych OpenStreetMap i GUGiK. Każda marka w grze to parodia.",
-  "sticky_text": "Otwarta beta wkrótce",
-  "sticky_ios": "Daj znać",
+  "sticky_text": "Otwarta beta",
+  "sticky_ios": "Chcę zaproszenie",
   "sticky_android_a": "Google Play: wkrótce",
   "sticky_android_b": "Pobierz z Google Play",
   "foot_tag": "fanowska gra o Warszawie",
@@ -411,6 +468,50 @@
   "foot_support": "Pomoc",
   "foot_note": "Mapa:",
   "foot_parody": "Wszystkie marki w grze to parodie.",
-  "and_privacy": "E-mail posłuży tylko do tego, by dać znać o otwarciu bety, potem go usuwam. <a href=\"/privacy/\">Prywatność</a>."
+  "and_privacy": "E-mail posłuży tylko do tego, by dać znać o otwarciu bety, potem go usuwam. <a href=\"/privacy/\">Prywatność</a>.",
+  "n_email_ph": "Twój e-mail",
+  "signup_btn": "Chcę zaproszenie do bety",
+  "signup_note": "Jeden e-mail z zaproszeniem i nic więcej. <a href=\"/privacy/\">Prywatność</a>.",
+  "share_title": "Jesteś na liście!",
+  "share_line": "Napiszę, gdy zaproszenie do bety będzie gotowe.",
+  "share_q": "Znasz kogoś, kto jeździ po Warszawie?",
+  "share_btn": "Podeślij im grę",
+  "share_copy": "Kopiuj link",
+  "share_copied": "Link skopiowany.",
+  "share_text": "Ktoś zrobił grę, w której jeździsz po prawdziwym centrum Warszawy i rozwozisz kebaby. Zaproszenie do bety jest tutaj:",
+  "seasons_a": "Lato",
+  "seasons_b": "Zima · zapowiedź",
+  "seasons_label": "Pora roku: przeciągnij, żeby przełączyć lato i zimę",
+  "seasons_title": "Powiśle latem i zimą",
+  "seasons_line": "Ten sam wiadukt, ten sam pociąg, dwie pory roku. Przeciągnij po śnieg.",
+  "seasons_alt_a": "Stacja Warszawa Powiśle latem w grze: okrągły pawilon, zielone drzewa, czerwony pociąg na wiadukcie i żółty tramwaj pod nim",
+  "seasons_alt_b": "Ten sam widok Powiśla zimą: śnieg na dachach, białe drzewa, czerwony pociąg i tramwaj",
+  "dn_a": "Dzień",
+  "dn_b": "Noc",
+  "dn_alt_a": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
+  "dn_alt_b": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
+  "tn_a": "Miesiąc temu",
+  "tn_b": "Teraz",
+  "tn_label": "Kiedyś i teraz: przeciągnij, żeby porównać",
+  "tn_title": "To samo skrzyżowanie, miesiąc różnicy",
+  "tn_line": "Drzewa, tramwaje, przejścia, witryny: dzień po dniu.",
+  "tn_alt_a": "Skrzyżowanie w grze miesiąc temu: gołe jezdnie i szare bloki",
+  "tn_alt_b": "To samo skrzyżowanie teraz: drzewa, torowisko, zebry, szyldy i ruch"
+ },
+ "seasons": {
+  "id": "seasons",
+  "keys": "seasons",
+  "a": "powisle-summer",
+  "b": "powisle-winter",
+  "w": 1080,
+  "h": 810
+ },
+ "thennow": {
+  "id": "thennow",
+  "keys": "tn",
+  "a": "then-junction",
+  "b": "now-junction",
+  "w": 540,
+  "h": 405
  }
 }
