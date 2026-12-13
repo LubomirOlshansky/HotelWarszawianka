@@ -4446,7 +4446,7 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 		if await_drive_input:
 			await_drive_input = false
-			input_kind = "key" if event is InputEventKey else "pad" if event is InputEventJoypadMotion else "touch"
+			input_kind = "key" if event is InputEventKey else "pad" if (event is InputEventJoypadMotion or event is InputEventJoypadButton) else "touch"
 			first_drive_input.emit()
 
 
