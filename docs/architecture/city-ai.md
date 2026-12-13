@@ -162,6 +162,11 @@ by `lined(d)`; the police's search, escort and roadblocks on the old one; the ma
 locally). Every race change reports `tools/race_bench.sh` before and after (`check_race_bench`,
 `check_race_planner`, `check_race_line`).
 
+| Tool | Responsibility |
+| --- | --- |
+| `lane_driver.gd` | Shares sampled lane and connector routes and Point steering between `check_lane_drive.gd` and the real-car bench. The faster bots use `race_line.gd` for curvature and braking speeds based on the player car's limits. |
+| `real_car_bench.gd` | Graph-only race scenarios for `check_race_bench.gd`. Each process runs one fixed 60 Hz draw with a real `Car`, collision-enabled `Traffic` and the production race sessions. |
+
 ## 4. Police (`police.gd`, `police/`)
 
 The gentle police: warnings and jokes, never a fine. Read docs/design/police.md before a change.

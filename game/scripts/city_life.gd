@@ -1,8 +1,8 @@
 extends Node3D
 ## Loop MW-4 (docs/design/vision.md 3.4, 3.7, 4.7 and section 5's MW-4 row): everyday life and
 ## trends.
-##  - **Dog walkers** (06:30-09:00, 19:00-22:30; twice as many round Plac Zbawiciela and in
-##    Powiśle): a walker (a pedestrian guest) on a footway with a dog on the lead ahead, three
+##  - **Dog walkers** (06:30-14:30, fewer from 09:00-12:30, and 19:00-22:30; twice as many round
+##    Plac Zbawiciela and in Powiśle): a walker (a pedestrian guest) on a footway with a dog on the lead ahead, three
 ##    dogs (long and low, squat and flat-faced, big and fluffy); the dog stops at the trees by the
 ##    footway for 3-6 s while the walker waits. A horn within 15 m (the player has none yet: the AI
 ##    cars' horns, traffic.gd's held-up and bumped drivers) makes the dog bark (three sizes) and
@@ -12,8 +12,8 @@ extends Node3D
 ##    cream bikes with a grey basket, cargo bikes with a child; a row of parked Rowerilo bikes at
 ##    the dock (`rowerilo_dock`). A car parked on a cycle path for 3 s gets a bell and a `cyclists`
 ##    `lane` line (once per 45 s). A Rowerilo rider followed 400 m: E28.
-##  - **Runners**: singles on the boulevards and in the parks (06-08, 18-21); KOLKA on Wednesdays
-##    at 19:00 from Centrum Nauki Kopernik to Most Poniatowskiego and back (12-20 in pale yellow,
+##  - **Runners**: singles on the boulevards and in the parks (06-08, fewer at 11-14, 18-21); KOLKA
+##    on Wednesdays at 19:00 from Centrum Nauki Kopernik to Most Poniatowskiego and back (12-20 in pale yellow,
 ##    mint and white, a footway A* route); the Zając (the car beside the club, 9-14 km/h, 600 m:
 ##    the `runners` `zajac` cheer, E29's +40 respect once).
 ##  - **Hyrax** on Saturdays 09-17 on the stadium's forecourt: a cordon of barriers, a loop of
@@ -166,9 +166,8 @@ const DOGS_MAX := 16
 const DOG_BASE := 5
 const DOG_ZONE := 2.0
 const ZONE_R := 450.0
-## F's ask (2026-11-01, docs/design/packs.md): a lunchtime walk too (12:30-14:30), so the Day
-## look's afternoon has its walkers.
-const DOG_HOURS := [[6.5, 9.0], [12.5, 14.5], [19.0, 22.5]]
+## [from, to, weight]: the late-morning walk is quieter than the morning and lunchtime walks.
+const DOG_HOURS := [[6.5, 9.0, 1.0], [9.0, 12.5, 0.6], [12.5, 14.5, 1.0], [19.0, 22.5, 1.0]]
 const TREE_NEAR := 3.5
 const TREE_WAIT := Vector2(3.0, 6.0)
 const HORN_R := 15.0
@@ -259,7 +258,7 @@ const DOCK_N := Vector2i(6, 10)
 const SHIRTS := ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#2b2c2f", "#5aa9c9", "#9c2f3a"]
 
 ## Runners (vision 3.7).
-const RUN_HOURS := [[6.0, 8.0], [18.0, 21.0]]
+const RUN_HOURS := [[6.0, 8.0, 1.0], [11.0, 14.0, 0.5], [18.0, 21.0, 1.0]]
 const RUN_MAX := 6
 const RUN_ZONE_R := 300.0
 const KOLKA_DAY := 3
@@ -782,18 +781,28 @@ const BIKE_CAP := 24
 
 # --- the rules (static: check_city_life.gd) -------------------------------------------------
 
-## Inside any of the [from, to] windows (hours, may wrap midnight)?
+## Inside any window (hours, may wrap midnight)? The first two entries give [from, to).
 static func in_hours(windows: Array, hour: float) -> bool:
 	for w: Array in windows:
-		var a := float(w[0])
-		var b := float(w[1])
-		if (a <= b and hour >= a and hour < b) or (a > b and (hour >= a or hour < b)):
+		if _in_window(w, hour):
 			return true
 	return false
 
 
-## How many dog walkers by the view at `hour` (zone: the view in Powiśle or round Plac
-## Zbawiciela), `k` the amount.
+## The first matching [from, to, weight] window's weight, or zero outside the windows.
+static func hours_weight(windows: Array, hour: float) -> float:
+	for w: Array in windows:
+		if _in_window(w, hour):
+			return float(w[2])
+	return 0.0
+
+
+static func _in_window(window: Array, hour: float) -> bool:
+	var a := float(window[0])
+	var b := float(window[1])
+	return (hour >= a and hour < b) if a <= b else (hour >= a or hour < b)
+
+
 ## A dog walker's figure and dog scales, [walker, dog]: a big guy's broad frame and tiny dog, or
 ## the plain walker and the walkers' dog size.
 static func dog_scales(big: bool) -> Array:
@@ -802,10 +811,13 @@ static func dog_scales(big: bool) -> Array:
 	return [Vector3.ONE, Vector3.ONE * DOG_SCALE]
 
 
+## How many dog walkers by the view at `hour` (zone: the view in Powiśle or round Plac
+## Zbawiciela), `k` the amount.
 static func dog_count(hour: float, zone: bool, k := 1.0) -> int:
-	if not in_hours(DOG_HOURS, hour):
+	var weight := hours_weight(DOG_HOURS, hour)
+	if weight == 0.0:
 		return 0
-	return mini(roundi(DOG_BASE * (DOG_ZONE if zone else 1.0) * k), roundi(DOGS_MAX * maxf(k, 1.0)))
+	return mini(roundi(DOG_BASE * (DOG_ZONE if zone else 1.0) * k * weight), roundi(DOGS_MAX * maxf(k, 1.0)))
 
 
 ## A horn at `now`: a bark if the dog last barked BARK_GAP s ago; the walker's line if the last
@@ -915,9 +927,9 @@ static func kerb_road(lw: float, road_class: int, tunnel: int, length: float) ->
 
 
 static func runner_count(hour: float, near_zone: bool, k := 1.0) -> int:
-	if not near_zone or not in_hours(RUN_HOURS, hour):
+	if not near_zone:
 		return 0
-	return roundi(RUN_MAX * k)
+	return roundi(RUN_MAX * k * hours_weight(RUN_HOURS, hour))
 
 
 ## Kolka's scheduled phase at `hour` on `weekday`: "" (none), "gather", or "run".
@@ -3259,7 +3271,6 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_ped_mmi.visible = pn > 0
 	_write_scoots()
 	_write_scooters()
-	_write_scoots()
 	_write_guests(eye, car2, hyrax, infl, aport_near)
 
 
@@ -3328,14 +3339,15 @@ func _write_guests(eye: Vector2, car2: Vector2, hyrax: bool, infl: bool, aport: 
 	_hyrax_slot = -1
 	_arm_slot = -1
 	_blvd_slot = -1
-	if _shown & ARM_BIT and _arm_on:
-		var pose := armchair_pose()
-		_arm_slot = _g_n
-		_fig(pose[0], pose[1], ARM_SHIRT, 0.3)
+	# The incremental steps address dog walkers first, then runners.
 	for d in _dogs:
 		_fig(d.p3, d.yaw, d.shirt, d.tr, BIG_SCALE if d.big else Vector3.ONE)
 	for r in _runners:
 		_fig(r.p3, r.yaw, r.shirt, r.tr)
+	if _shown & ARM_BIT and _arm_on:
+		var pose := armchair_pose()
+		_arm_slot = _g_n
+		_fig(pose[0], pose[1], ARM_SHIRT, 0.3)
 	if _kolka_state != "":
 		_kolka_slot = _g_n
 		_kolka_figs(car2)
