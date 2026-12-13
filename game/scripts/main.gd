@@ -2538,7 +2538,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
 	# test the director gets here is "yes".
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)))  # the road route and arrow (TD-13)
+	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
 	rides = _install(Rides.new(), self) as Rides
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
@@ -5082,7 +5082,7 @@ func _settings_state() -> Dictionary:
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0}.merged(FeelTune.state(car))
 
 
@@ -5172,7 +5172,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			var night: String = Grades.DEV_NIGHT[clampi(int(value), 0, Grades.DEV_NIGHT.size() - 1)]
 			tod.set_grade(night if night != "" else Grades.SETTING[settings.grade])
 		"snow_road": weather.snow = 1.0 if int(value) == 1 else 0.0  # DEV „Śnieg na drodze" (F 2026-12-11), session only
-		"feel_speed", "feel_turn", "feel_nitro":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), session only
+		"feel_speed", "feel_turn", "feel_nitro", "feel_trial":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1) and „Czucie jazdy" (13 Dec), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
 		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
@@ -5249,9 +5249,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"zones":
 			settings.zone_cap = int(value) == 1
 			zone_cap_on = settings.zone_cap
-		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow":
-			# Accessibility (access.gd): all of it shows at once, text size included (the arrow: 0-2).
-			settings.set(key, clampi(int(value), 0, 2) if key == "arrow" else int(value) == 1)
+		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow", "nav_hints":
+			# Accessibility (access.gd): all of it shows at once, text size included.
+			settings.set(key, clampi(int(value), 0, 2) if key in ["arrow", "nav_hints"] else int(value) == 1)
 			Access.apply(settings)
 			hud.set_left_handed(Access.left_handed)
 			hud.apply_text_scale()
@@ -5865,7 +5865,7 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw))
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), heli.speed() if flying else car.vel.length())
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
@@ -5977,14 +5977,14 @@ func _update_tunnel_cut(pos: Vector3) -> bool:
 		var reach := clampf(cam.size * TUNNEL_CUT_SIZE, TUNNEL_CUT_MIN, TUNNEL_CUT_MAX)
 		chords = map.tunnel_cut_chords(pos.x, pos.z, pos.y, reach + TUNNEL_CUT_PAST, TUNNEL_CUT_CHORDS)
 		if not chords.is_empty():
-			for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+			for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 				m.set_shader_parameter("tunnel_cut", Vector4(pos.x, pos.z, reach, float(chords[2])))
 				m.set_shader_parameter("tunnel_view", -cam.global_transform.basis.z)
 				m.set_shader_parameter("tunnel_seg", chords[0])
 				m.set_shader_parameter("tunnel_reach", chords[1])
 	var on := not chords.is_empty()
 	if not on and _tunnel_cut_on:
-		for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+		for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 			m.set_shader_parameter("tunnel_cut", Vector4(0.0, 0.0, 0.0, -10000.0))
 	_tunnel_cut_on = on
 	return on
@@ -6183,11 +6183,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and _main_live()
-	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6254,7 +6254,7 @@ func _show_target() -> void:
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()))
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()), false, ap.y)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):
@@ -6270,7 +6270,7 @@ func _show_target() -> void:
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
 		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12)
-		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), "next job")
+		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), "next job", false, j.y)
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
@@ -6296,7 +6296,8 @@ func _show_target() -> void:
 			var on_q := cam.unproject_position(Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
 			var cq: Color = quest_pin["colour"]
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12)
-			_put_target(qp, cq, false, "track:%d" % tracking.generation, str(quest_pin["group"]) in Lines.MOVING)
+			var level: float = yq - 3.5 if cassette else map.terrain_height(qp.x, qp.y)
+			_put_target(qp, cq, false, "track:%d" % tracking.generation, str(quest_pin["group"]) in Lines.MOVING, level)
 			return
 	# Loop 3h slice 4: the guide's arrow (the first stand, the boulevard tape, Powiśle, the garage).
 	if first10 != null and first10.hint_shown():
@@ -6306,7 +6307,7 @@ func _show_target() -> void:
 		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12)
 		if mf > 12: first10.hint_presented()
-		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide")
+		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide", false, fp.y)
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge
 	# arrow to the next rival or the final's start; the minimap keeps its star (no side pin).
@@ -7037,6 +7038,7 @@ func _update_camera(dt: float) -> void:
 	# The look-ahead along the way it goes, and the dead zone's window (follow_camera.gd).
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
+	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
 	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
 			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)

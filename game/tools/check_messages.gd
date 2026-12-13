@@ -100,6 +100,9 @@ func _check_queue() -> void:
 	_expect(m.queued() == Messages.MAX_QUEUED, "the queue holds %d, not %d" % [m.queued(), Messages.MAX_QUEUED])
 	m.tick(Messages.TTL + 1.0, Messages.QUEST)
 	_expect(m.queued() == 0, "notes outlived TTL in the queue")
+	m.set_nav_turn_busy(true)
+	_expect(not m.hold_for_turn("ticker", Messages.RADIO, ["Caption"]) and m.queued() == 0,
+			"the turn queue admitted a radio caption the quest already suppresses")
 
 
 func _check_calls() -> void:
@@ -374,6 +377,46 @@ func _check_hud() -> void:
 		var rect: Rect2 = placed[0][2]
 		for r in ahead:
 			_expect(not rect.intersects(r), "the partner's bubble %s covers the road ahead %s" % [rect, r])
+	_check_turn_quiet(hud, b, mid)
 	print(hud.messages.summary())
 	print(b.chatter.summary())
 	vp.queue_free()
+
+
+## Both incidental channels use the director's queue. A live ticker keeps its reading clock.
+func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
+	hud.clear_all()
+	b.clear()
+	hud.set_speed(20)
+	hud._radio_touch_ms = -100000
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	_tick(hud, b, 6.0)
+	var anchor := Vector3(car.x, car.y - 60.0 * hud.pt, 0.0)
+	hud.set_target(car * 4.0, "600 m", Color.WHITE, true)
+	hud.ticker("On air", Color.WHITE)
+	hud._layout()
+	var reading: float = hud._ticker_left
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 1, 0, "", 0, 0.15, false, 45.0, car, true, Vector2.ZERO)
+	hud.ticker("Next track", Color.WHITE)
+	b.say_ambient(anchor, "Sąsiad", "Dzień dobry.")
+	_expect(hud._ticker_label.text == "On air" and hud._ticker_left == reading and b.count() == 0,
+			"an incidental line started before the turn or extended an existing caption")
+	_tick(hud, b, 1.0)
+	hud.set_guide(true, Vector2.RIGHT, true, 555.0, 1, 0, "", 0, 0.21, false, 0.0, car, true, Vector2.ZERO)
+	_tick(hud, b, 0.5)
+	_expect(hud._ticker_label.text == "On air" and hud._ticker_left < reading and b.count() == 0,
+			"an incidental line started when the cue faded before the turn was cleared")
+	hud.set_guide(true, Vector2.RIGHT, true, 546.0, 0, 0, "", 0, 0.1, false, -1.0, car, true)
+	_tick(hud, b, 0.3)
+	_expect(hud._ticker_label.text == "Next track" and b.is_talking(anchor),
+			"the queued caption or ambient bubble failed to start after the turn")
+
+	hud.set_guide(true, Vector2.RIGHT, true, 500.0, -1, 0, "", 0, 0.15, false, 55.0, car, true, Vector2.ONE)
+	hud.ticker_city("After six seconds", Color.WHITE)
+	var mission_anchor := anchor + Vector3(10.0, 0.0, 0.0)
+	_expect(b.say(mission_anchor, "Nawigacja", "Cel jest po lewej.") and b.is_talking(mission_anchor),
+			"the navigation hold delayed an important quest line")
+	_tick(hud, b, 5.9)
+	_expect(hud._ticker_label.text != "After six seconds", "the timer released a caption before six seconds")
+	_tick(hud, b, 0.2)
+	_expect(hud._ticker_label.text == "After six seconds", "a stalled turn held the radio past six seconds")

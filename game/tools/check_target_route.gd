@@ -18,6 +18,8 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -62,7 +64,7 @@ func _run() -> void:
 	_frames(tr, 5)
 	_expect(hud.route.is_empty() and tr.searches == 0, "no target: no route, no search")
 	# 2.
-	markers.set_target(goal, Color.ORANGE)
+	markers.set_target(goal, Color.ORANGE, "moving test target", true)
 	var t0 := Time.get_ticks_usec()
 	_frames(tr, 1)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
@@ -84,20 +86,31 @@ func _run() -> void:
 	_expect(tr.searches == 1, "300 frames on one goal: still one search (%d)" % tr.searches)
 	_expect(hud.routes_set - set_before >= 3 and hud.routes_set - set_before <= 6, "the line walked again about once a second (%d in 5 s)" % (hud.routes_set - set_before))
 	# 4.
-	markers.set_target(goal + Vector2(20, 0), Color.ORANGE)
+	markers.set_target(goal + Vector2(20, 0), Color.ORANGE, "moving test target", true)
 	_frames(tr, 240)
 	_expect(tr.searches == 1, "a goal moved %d m: no new search" % 20)
-	markers.set_target(goal + Vector2(0, 70), Color.ORANGE)
+	markers.set_target(goal + Vector2(0, 70), Color.ORANGE, "moving test target", true)
 	_frames(tr, 1)
 	var early := tr.searches
 	_frames(tr, 100)
 	_expect(early == 2 and tr.searches == 2, "a goal moved 70 m after 4 s: one search at once, then none (%d, %d)" % [early, tr.searches])
-	markers.set_target(goal + Vector2(0, 140), Color.ORANGE)
+	markers.set_target(goal + Vector2(0, 140), Color.ORANGE, "moving test target", true)
 	_frames(tr, 60)
 	_expect(tr.searches == 2, "moved again within REGOAL_S: no search yet (%d)" % tr.searches)
 	_frames(tr, 150)
 	_expect(tr.searches == 3, "after REGOAL_S: one more (%d)" % tr.searches)
+	var nearby := markers.target() + Vector2(2, 0)
+	var old_route := hud.route
+	markers.set_target(nearby, Color.BLUE, "different target just beside the last one")
+	_frames(tr, 1)
+	_expect(tr.searches == 4 and hud.route != old_route and hud.route_colour == Color.BLUE and hud.route[-1] == nearby,
+			"a different nearby target discards the old geometry and searches immediately")
 	# 5.
+	var activity_ids := hud.route_ids
+	hud.set_minimap_route(hud.route, Color.RED, "jobs", activity_ids)
+	_frames(tr, 1)
+	_expect(tr.shown_route() == hud.route and tr.shown_ids() == activity_ids and activity_ids.size() == hud.route.size(),
+			"an activity's points and lane ids reach the shared guide")
 	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs")
 	_frames(tr, 120)
 	_expect(hud.route_owner == "jobs" and hud.route.size() == 2, "a delivery's route wins (%s)" % hud.route_owner)
@@ -141,6 +154,9 @@ func _run() -> void:
 	var want := (other - hud.car_at).normalized()
 	_expect(tr.straight and tr.arrow_way.dot(want) > 0.999,
 			"C15: the guide arrow slews after a tow instead of snapping to its new heading")
+	_missed_turn(map)
+	_bridge_goal(data)
+	_interior_change(graph)
 	tr.free()
 	hud.queue_free()
 	map.queue_free()
@@ -159,3 +175,92 @@ func _run() -> void:
 func _frames(tr: Node, n: int) -> void:
 	for i in n:
 		tr.call("tick", 1.0 / 60.0)
+
+
+## A 20 m wrong turn is enough to show a provisional route, below the accepted-route threshold.
+func _missed_turn(map: Node3D) -> void:
+	var data := {"nodes": [0, 0, 100, 0, 100, 150, 200, 0, 200, 150, 100, 200], "scc": [1, 1, 1, 1, 1, 1],
+		"ctrl": [], "poles": [], "portals": [], "edges": []}
+	for ends: Vector2i in [Vector2i(0, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(3, 4), Vector2i(4, 2), Vector2i(2, 5)]:
+		var a := ends.x * 2
+		var b := ends.y * 2
+		var p: Array = data["nodes"]
+		(data["edges"] as Array).append({"a": ends.x, "b": ends.y, "p": [p[a], p[a + 1], p[b], p[b + 1]],
+				"k": "primary", "n": 1, "lw": 3.2, "o": 0.0, "v": 15.0, "s0": 0.0,
+				"s1": Vector2(p[a], p[a + 1]).distance_to(Vector2(p[b], p[b + 1]))})
+	var graph := LaneGraph.new(data, map)
+	var hud := Fakes.Hud.new()
+	var tr := TargetRoute.new(hud, graph)
+	hud.car_at = Vector2(90, 0)
+	hud.heading = Vector2.RIGHT
+	hud.markers.set_target(Vector2(100, 180), Color.ORANGE)
+	tr.tick(0.05)
+	var before := hud.route
+	for x in range(91, 124):
+		hud.car_at = Vector2(x, 0)
+		tr.tick(0.05)
+	_expect(tr.replans == 0 and hud.route != before and tr.shown_route() == hud.route and tr.shown_ids() == hud.route_ids,
+			"a missed turn publishes the provisional walk to the slot without accepting a reroute yet")
+	var slot := RouteTrack.new(graph)
+	slot.set_route(hud.route, hud.route_ids)
+	slot.project(hud.car_at)
+	_expect(tr.guide.x > hud.car_at.x and is_equal_approx(tr.road_m, slot.total() - slot.along),
+			"the arrow aims along the new road and the trip metres come from the slot's walk")
+	tr.free()
+	hud.free()
+
+
+## Beneath the Trasa and its bridge approaches, find a real lane crossing where the flat snap
+## would choose the deck over the ground road just beside it.
+func _bridge_goal(data: Dictionary) -> void:
+	var map := MapBuilder.new()
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	var graph := LaneGraph.new(data["graph"], map)
+	var at := Vector2.INF
+	var lower: Array = []
+	var level := 0.0
+	for crossing: Vector2 in [Vector2(847.4, 1330.5), Vector2(790.5, 1349.8), Vector2(1356.0, 1068.9), Vector2(822.4, -85.5)]:
+		for offset in range(-8, 9, 2):
+			var p := crossing + Vector2(offset, 0)
+			var flat := graph.snap(p, 15.0, Vector2.ZERO, true)
+			if flat.is_empty() or graph.e_dk[int(flat[0])] < 0:
+				continue
+			level = map.terrain_height(p.x, p.y)
+			lower = graph.snap(p, 15.0, Vector2.ZERO, true, false, false, false, level)
+			if not lower.is_empty() and graph.e_dk[int(lower[0])] < 0:
+				at = p
+				break
+		if at.is_finite():
+			break
+	_expect(at.is_finite(), "the Warsaw lane graph supplies a ground-road target that a flat snap puts on a bridge")
+	if at.is_finite():
+		var hud := Fakes.Hud.new()
+		var e := int(lower[0])
+		var s := maxf(0.0, float(lower[2]) - 12.0)
+		hud.car_at = graph.point_at(e, s)
+		hud.heading = graph.direction(e, s)
+		var tr := TargetRoute.new(hud, graph)
+		hud.markers.set_target(at, Color.ORANGE, "under a bridge", false, true, level)
+		tr.tick(0.05)
+		var goal_edge := tr._line._e
+		_expect(goal_edge >= 0 and graph.e_dk[goal_edge] < 0 \
+				and absf(graph.height(goal_edge, tr._line._s) - level) <= LaneGraph.ROAD_LEVEL_GAP,
+				"a target under the Warsaw bridge searches to the lower road at %s" % at)
+		tr.free()
+		hud.free()
+	map.free()
+
+
+## Identical ends and count can still describe a different road or lane.
+func _interior_change(graph: LaneGraph) -> void:
+	var track := RouteTrack.new(graph)
+	var route := PackedVector2Array([Vector2.ZERO, Vector2(50, 0), Vector2(100, 0)])
+	track.set_route(route, PackedInt32Array())
+	route[1] = Vector2(50, 50)
+	track.set_route(route, PackedInt32Array())
+	_expect(track.total() > 140.0 and track.turns.size() == 1, "changing only an interior point rebuilds distances and turns")
+	var ids := PackedInt32Array([0, 0, 0])
+	track.set_route(route, ids)
+	ids[1] = 1
+	track.set_route(route, ids)
+	_expect(track.ids == ids, "changing only the lane ids also rebuilds the track")
