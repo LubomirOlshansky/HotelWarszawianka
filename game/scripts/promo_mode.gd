@@ -987,6 +987,8 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "aleje":
+		preload("res://scripts/promo_reel_aleje.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
 	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
