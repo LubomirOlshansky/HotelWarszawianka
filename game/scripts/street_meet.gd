@@ -2882,6 +2882,11 @@ func _drag_end(won: bool, how: String) -> void:
 	_log("drag %s (%s): you %.2f s, reaction %s, Tadek %s" % ["won" if won else "lost", how, drag_time, react, tad])
 
 
+## The car carries the drag's borrowed tuning (staged, running or on the result card).
+func tuned() -> bool:
+	return _tuned
+
+
 func _restore_car() -> void:
 	if car == null:
 		return

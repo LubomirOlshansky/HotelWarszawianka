@@ -139,6 +139,11 @@ func _initialize() -> void:
 	car[1] = 10.0
 	s.step()
 	_expect("the friend walks up, in person (no phone): %s" % hud.card, s.talking() and hud.card.begins_with("👋") and hud.button_words.size() == 2)
+	# Code review 13 Dec: taking off with the greeting up withdraws it, and a tap that still lands answers nothing.
+	car[2] = true
+	s._on_card(0)
+	_expect("airborne: a greeting accepted after takeoff starts nothing", met[0] == 0 and not s.talking())
+	car[2] = false
 	var owner_act := Activity.new()
 	_expect("a greeting wrapped by main.gd still finds its activity (meet_owner, review 13 Dec)",
 			s._meet_owner({"meet": func() -> bool: return true, "meet_owner": owner_act}) == owner_act)

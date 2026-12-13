@@ -107,7 +107,9 @@ func _auto_verdict(m: Object) -> void:
 		# Quality audit (2026-12-04): a struggle resets the calm count at Low too, so a phone that
 		# struggles at Low can't climb back to Medium on the calm sessions around it.
 		if _auto_start_level > Tiers.LOW or live_steps > 0:
-			s.auto_drop = mini(int(s.auto_drop) + 1, 3)
+			# Code review 13 Dec: the steps taken live count too (High to Low is two, not one), so the next
+			# launch starts where this session ended.
+			s.auto_drop = mini(maxi(int(s.auto_drop) + 1, _base - int(m.quality)), 3)
 		s.auto_calm = 0
 	else:
 		s.auto_calm = int(s.auto_calm) + 1
@@ -158,6 +160,11 @@ func chosen(m: Object, save_now := true) -> void:
 	if (m.settings.quality == Tiers.AUTO) != (m.quality_choice == Tiers.AUTO):
 		_live_reset()
 		_auto_reset(int(m.auto_quality))
+		# Code review 13 Dec: a new Auto stretch starts clean, as after the background (`resumed`): the steps and the
+		# step-up lock of the stretch before the switch must not charge or hold this one.
+		live_steps = 0
+		_up_locked = false
+		_stepped_up = false
 	m.settings.quality = m.quality_choice
 	_arm(m)
 	if save_now:
