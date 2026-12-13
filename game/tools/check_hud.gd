@@ -333,10 +333,41 @@ func _check_locked_heli() -> void:
 		problems.append("a tap on a locked HELI took off")
 	if hud._toast_words != Hud.LOCKED_HELI:
 		problems.append("a tap on a locked HELI did not say the first job unlocks it")
+	hud.clear_all()
+	if not hud.refuse_locked() or hud._toast_words != Hud.LOCKED_HELI:
+		problems.append("refuse_locked() must refuse a locked HELI with the one locked toast")
+	# 13 Dec: the H key and the pad go through main.gd `_toggle_vehicle`; it must ask the chip's lock
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var at := main_src.find("func _toggle_vehicle(")
+	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
+	if body.find("hud.refuse_locked()") < 0:
+		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
 	hud.set_vehicle_shown(true)
+	if hud.refuse_locked():
+		problems.append("refuse_locked() refused an unlocked HELI")
 	hud._vehicle_button.pressed.emit()
 	if pressed[0] != 1 or not hud.vehicle_shown or hud._vehicle_button.modulate.a < 1.0 or not hud._phone_button.visible:
 		problems.append("an unlocked HELI must be a normal chip that takes off, with the phone shown")
+	hud.clear_all()
+	hud.queue_free()
+
+
+## 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts as the
+## guide's "finger met"; a key that does not drive (a menu, a toast, Skip) leaves it on screen.
+func _check_finger_drive_only() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.ghost_finger(true)
+	var ev := InputEventKey.new()
+	ev.pressed = true
+	ev.physical_keycode = KEY_ESCAPE
+	hud._input(ev)
+	if not hud.finger_shown() or hud.input_ms != 0:
+		problems.append("a key that does not drive took the ghost finger away (only a steer or gas may)")
+	ev.physical_keycode = KEY_A
+	hud._input(ev)
+	if hud.finger_shown() or hud.input_ms <= 0:
+		problems.append("a steer (A) did not take the ghost finger away or count as the first input")
 	hud.clear_all()
 	hud.queue_free()
 
@@ -351,6 +382,7 @@ func _run() -> void:
 	_check_offers_wait()
 	_check_toast_language()
 	_check_locked_heli()
+	_check_finger_drive_only()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -475,7 +507,7 @@ func _check_screen(screen: Vector2i) -> int:
 					# "?" near the door and night, all on, Polish and English.
 					hud.show_card("ZAMÓWIENIE · KEBAB · 1840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Obok adresu jest coś do odkrycia: szukaj „?”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
 							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 1840 m",
-							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". Night pays ×1.5.")
+							"For Kasia, Wspólna 47/49. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". It cools on the way: the hotter, the bigger the tip. Night pays ×1.5.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					hud.toast("Jedziemy! Kasia czeka", "Go! Kasia is waiting")
 					# PT-13: the GO counts down to the order's own start (jobs.gd _count_down).

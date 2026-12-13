@@ -113,10 +113,12 @@ const PASS_NEAR := 30.0
 const PASS_FAR := 70.0
 ## Engagement plan item 1 (2026-12-12): the guided stand takes the car only under jobs.gd
 ## FIRST_PULL_IN_SPEED (12 m/s), so a new driver who arrives fast just drives through it. Within
-## SLOW_NEAR m of the ring and over SLOW_SPEED m/s, one line says to lift off (`stand_slow`), at most
-## SLOW_TELLS times a launch and again only after the car has been PASS_FAR m away.
+## SLOW_NEAR m of the ring, closing on it, and over SLOW_SPEED m/s, one line says to lift off
+## (`stand_slow`), at most SLOW_TELLS times a launch and again only after the car has been PASS_FAR m
+## away. SLOW_SPEED sits under the catch speed (onboarding plan 13 Dec: at 13 m/s a car at 12-13 m/s was
+## refused with no word, and the line also spoke while driving away).
 const SLOW_NEAR := 45.0
-const SLOW_SPEED := 13.0
+const SLOW_SPEED := 11.5
 const SLOW_TELLS := 2
 ## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
 ## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
@@ -226,7 +228,6 @@ const LINES := {
 	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku i weź pierwsze zamówienie.", "Kebab stand ahead: slow down in the ring to take your first order."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
-	"heli_locked": ["Helikopter? Najpierw jedno wezwanie ratunkowe.", "The helicopter comes after your first rescue call."],
 	"tape": ["Na dachu BUW leży kaseta z muzyką. Leć po nią helikopterem.", "A mixtape lies on the BUW roof: fly the helicopter to it."],
 	"tape_ground": ["Na bulwarach czeka KASETA. Zwolnij przy niej.", "A KASETA waits on the boulevards: slow down by it."],
 	"powisle": ["Pod skarpą jest Powiśle. Zjedź w dół, do Wisły.", "Powiśle is below the escarpment: head down to the river."],
@@ -290,6 +291,7 @@ var _stand_near := false
 ## The lift-off line (SLOW_NEAR): told this launch, and armed again once the car is PASS_FAR m away.
 var _slow_told := 0
 var _slow_armed := true
+var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing or leaving
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -692,17 +694,6 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
-## The helicopter is still locked (the guide's heli beat hasn't come).
-func heli_locked() -> bool:
-	return false  # 2026-11-01 (F, beta): open from the start; the beat only toasts
-
-
-## The H key or HELI while locked: the toast that says why.
-func heli_refused() -> void:
-	if hud != null:
-		hud.toast(LINES["heli_locked"][0], LINES["heli_locked"][1])
-
-
 # --- the first win (F 2026-12-07, the "First 10 minutes" plan) -------------------------------------
 
 ## A save that gets the first win: no delivery paid yet and none of it saved (the plan: control, a first
@@ -804,7 +795,9 @@ func _slow_tick(f: Dictionary) -> void:
 	if d > PASS_FAR:
 		_slow_armed = true
 	var speed: float = (car.vel as Vector3).length()
-	if slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
+	var closing := d < _slow_last_d
+	_slow_last_d = d
+	if closing and slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
 		_slow_told += 1
 		_slow_armed = false
 		var l := FirstSteps.words("stand_slow")
