@@ -103,60 +103,41 @@
  "quests": {
   "rows": [
    {
-    "id": "chairs",
+    "id": "tajny",
+    "img": "palm-dawn",
+    "crop": "right",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Go undercover for a kebab",
+     "quote": "“Everyone knows me, nobody knows you. That's a compliment.”",
+     "line": "Help Kebabulo review the city's new kebab spots. Buy like a civilian, bring it to the Palm.",
+     "alt": "Tasting a kebab under the Palm on Rondo de Gaulle'a in the game"
+    },
+    "pl": {
+     "name": "Zostań tajnym klientem",
+     "quote": "„Mnie znają wszędzie, ciebie nikt. To komplement.”",
+     "line": "Pomóż Kebabulo ocenić nowe kebaby w mieście. Kup jak cywil i dawaj pod Palmę.",
+     "alt": "Degustacja kebaba pod Palmą na rondzie de Gaulle'a w grze"
+    }
+   },
+   {
+    "id": "race",
     "img": "card-rivals-start",
     "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Race office chairs",
-     "quote": "“Clients use the front door. Chairs come in this way.”",
-     "line": "An office chair Grand Prix on floor 45 of a glass tower.",
-     "alt": "An office chair race on a high floor of a glass tower in the game"
+     "name": "Race anyone, anywhere",
+     "quote": "“Buddy, to the Palace. Last one there buys the kebab.”",
+     "line": "Six street rivals, a boat race on the Vistula and an office-chair Grand Prix on floor 45.",
+     "alt": "A street race starting at dusk in the game, a rival's line in a speech bubble"
     },
     "pl": {
-     "name": "Ścigaj się na krzesłach",
-     "quote": "„Głównym wejściem wchodzą klienci. Krzesła wchodzą tędy.”",
-     "line": "Grand Prix biurowych krzeseł na 45. piętrze szklanego wieżowca.",
-     "alt": "Wyścig biurowych krzeseł na wysokim piętrze szklanego wieżowca w grze"
-    }
-   },
-   {
-    "id": "tow",
-    "img": "heli-palm",
-    "crop": "right",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "Airlift a dead TESŁO",
-     "quote": "“Gently. The glass roof alone costs as much as your car.”",
-     "line": "Its battery died on Plac Konstytucji. You have a helicopter and a rope.",
-     "alt": "A helicopter lifting a stranded electric car on a rope over the city in the game"
-    },
-    "pl": {
-     "name": "Podnieś rozładowane TESŁO",
-     "quote": "„Tylko delikatnie. Sama szyba w dachu kosztuje jak twój samochód.”",
-     "line": "Padła bateria na placu Konstytucji. Masz śmigłowiec i linę.",
-     "alt": "Śmigłowiec podnosi na linie rozładowany samochód elektryczny nad miastem w grze"
-    }
-   },
-   {
-    "id": "sloik",
-    "img": "m-courier-race",
-    "crop": "none",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "Get Mum's jars home",
-     "quote": "“Mind the pickles!”",
-     "line": "Every pothole counts. Mum will know if one cracks.",
-     "alt": "The small car carrying jars through night traffic in the game"
-    },
-    "pl": {
-     "name": "Dowieź słoiki od mamy",
-     "quote": "„Uwaga na ogórki!”",
-     "line": "Każda dziura się liczy. Mama się dowie, jak któryś pęknie.",
-     "alt": "Małe auto wiezie słoiki przez nocny ruch w grze"
+     "name": "Ścigaj się z każdym",
+     "quote": "„Mordo, pod Pałac. Kto ostatni, ten stawia kebaba.”",
+     "line": "Sześciu rywali, wyścig łodzi po Wiśle i Grand Prix biurowych krzeseł na 45. piętrze.",
+     "alt": "Start wyścigu o zmierzchu w grze, tekst rywala w dymku"
     }
    },
    {
@@ -168,52 +149,71 @@
     "en": {
      "name": "Lose the police",
      "quote": "“Control, requesting backup. And coffee.”",
-     "line": "Gentle police, a speed trap that freezes, cones borrowed from the roadworks.",
+     "line": "Chases, speed traps and roadblocks made of cones borrowed from the roadworks.",
      "alt": "A police chase at dusk in the game, lights flashing behind the small car"
     },
     "pl": {
      "name": "Zgub pościg",
      "quote": "„Centrala, prosimy o wsparcie. I o kawę.”",
-     "line": "Łagodna policja, suszarka, która się zawiesza, i pachołki od remontu.",
+     "line": "Pościgi, suszarki i blokady z pachołków pożyczonych od remontu.",
      "alt": "Pościg policyjny o zmierzchu w grze, koguty za małym autem"
     }
    },
    {
-    "id": "club",
+    "id": "padel",
+    "img": "hero-venue-night",
+    "crop": "right",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Play padel",
+     "quote": "“Booking is three weeks out. But I have the club hoodie.”",
+     "line": "Park, walk into the hall and play a real match.",
+     "alt": "A padel match inside a covered hall in the game"
+    },
+    "pl": {
+     "name": "Zagraj w padla",
+     "quote": "„Rezerwacja za trzy tygodnie. Ale mam bluzę klubową.”",
+     "line": "Parkujesz, wchodzisz do hali i grasz prawdziwy mecz.",
+     "alt": "Mecz padla w krytej hali w grze"
+    }
+   },
+   {
+    "id": "heli",
+    "img": "heli-palm",
+    "crop": "right",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Take the helicopter",
+     "quote": "“Gently. The glass roof alone costs as much as your car.”",
+     "line": "Fly over the traffic, rescue people from rooftops, airlift a dead TESŁO.",
+     "alt": "A helicopter carrying a stranded electric car on a rope over the city in the game"
+    },
+    "pl": {
+     "name": "Wsiądź do helikoptera",
+     "quote": "„Tylko delikatnie. Sama szyba w dachu kosztuje jak twój samochód.”",
+     "line": "Lecisz nad korkami, ratujesz ludzi z dachów, przewozisz rozładowane TESŁO.",
+     "alt": "Śmigłowiec niesie na linie rozładowany samochód elektryczny nad miastem w grze"
+    }
+   },
+   {
+    "id": "explore",
     "img": "story-smola-lit",
     "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Get into Smoła",
+     "name": "Explore the real Warsaw",
      "quote": "“You're smiling. We don't smile here. Next.”",
-     "line": "Say little and stare into the distance.",
-     "alt": "The door of the Smoła club at night in the game, a queue and the bouncer"
+     "line": "Clubs with picky doors, the river at night, your own street. If you live here, you can drive home.",
+     "alt": "The door of the Smoła club at night in the game"
     },
     "pl": {
-     "name": "Dostań się do Smoły",
+     "name": "Odkrywaj prawdziwą Warszawę",
      "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
-     "line": "Mów mało i patrz w dal.",
-     "alt": "Wejście do klubu Smoła nocą w grze, kolejka i selekcjoner"
-    }
-   },
-   {
-    "id": "tajny",
-    "img": "palm-dawn",
-    "crop": "right",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "Go undercover for a kebab",
-     "quote": "“There it is! Don't say a thing. I'm biting.”",
-     "line": "Taste-test the city's kebabs under the Palm. The verdict is yours.",
-     "alt": "Tasting a kebab under the Palm on Rondo de Gaulle'a in the game"
-    },
-    "pl": {
-     "name": "Zostań tajnym klientem",
-     "quote": "„Jest! Nie mów nic. Gryzę.”",
-     "line": "Testujesz kebaby pod Palmą. Werdykt należy do ciebie.",
-     "alt": "Degustacja kebaba pod Palmą na rondzie de Gaulle'a w grze"
+     "line": "Kluby z ostrą selekcją, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.",
+     "alt": "Wejście do klubu Smoła nocą w grze"
     }
    }
   ]
@@ -358,7 +358,7 @@
   "share_btn": "Share with friends",
   "share_copy": "Copy link",
   "share_copied": "Link copied.",
-  "share_text": "Someone made a game about Warsaw where you race office chairs and airlift a dead electric car across town. Want to try the beta?",
+  "share_text": "Someone made a game about Warsaw where you go undercover for a kebab, play padel and lose the police. Want to try the beta?",
   "seasons_a": "Summer",
   "seasons_b": "Winter · preview",
   "seasons_label": "Season: drag to switch between summer and winter",
@@ -481,7 +481,7 @@
   "share_btn": "Wyślij znajomym",
   "share_copy": "Kopiuj link",
   "share_copied": "Link skopiowany.",
-  "share_text": "Ktoś zrobił grę o Warszawie, w której ścigasz się na biurowych krzesłach i przewozisz elektryka helikopterem. Zapisujemy się do bety?",
+  "share_text": "Ktoś zrobił grę o Warszawie, w której jako tajny klient testujesz kebaby, grasz w padla i gubisz policję. Zapisujemy się do bety?",
   "seasons_a": "Lato",
   "seasons_b": "Zima · zapowiedź",
   "seasons_label": "Pora roku: przeciągnij, żeby przełączyć lato i zimę",

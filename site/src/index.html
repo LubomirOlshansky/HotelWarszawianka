@@ -45,8 +45,8 @@
   <div class="bar-in">
     <a class="brand" href="{{home}}" aria-label="{{brand_label}}"><img src="/favicon.svg" alt="" width="28" height="28">Around Warsaw</a>
     <nav aria-label="{{nav_label}}">
-      <a class="wide" href="#quests">{{nav_quests}}</a>
       <a class="wide" href="#city">{{nav_city}}</a>
+      <a class="wide" href="#quests">{{nav_quests}}</a>
       <a class="wide" href="/progress/">{{nav_progress}}</a>
       <a class="lang" href="{{other_home}}" hreflang="{{other_lang}}" lang="{{other_lang}}" aria-label="{{other_lang_label}}">{{other_lang_short}}</a>
       <a class="nav-beta" href="#signup">{{nav_beta}}</a>
@@ -71,18 +71,6 @@
 {{hero_button}}
 </section>
 
-<section class="quests" id="quests" aria-labelledby="quests-title">
-  <div class="wrap quests-grid">
-    <div class="quests-head">
-      <h2 id="quests-title">{{quests_title}}</h2>
-      <p class="lede">{{quests_lede}}</p>
-    </div>
-    <ul class="rows" aria-label="{{quests_rows_label}}">
-{{quests_rows}}
-    </ul>
-  </div>
-</section>
-
 <div class="radio" role="note" aria-label="{{radio_label}}">
   <button class="radio-tag" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-radio"/></svg>KEBAB FM <b>87,3</b><span class="vh">{{radio_pause}}</span></button>
   <div class="radio-roll"><p>{{radio_lines}}</p><p aria-hidden="true">{{radio_lines}}</p></div>
@@ -95,6 +83,18 @@
   </div>
 {{map}}
 {{chapters}}
+</section>
+
+<section class="quests" id="quests" aria-labelledby="quests-title">
+  <div class="wrap quests-grid">
+    <div class="quests-head">
+      <h2 id="quests-title">{{quests_title}}</h2>
+      <p class="lede">{{quests_lede}}</p>
+    </div>
+    <ul class="rows" aria-label="{{quests_rows_label}}">
+{{quests_rows}}
+    </ul>
+  </div>
 </section>
 
 <section class="grow" id="grow" aria-labelledby="grow-title">
