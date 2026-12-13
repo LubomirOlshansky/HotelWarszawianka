@@ -319,8 +319,7 @@ func _shop_end() -> void:
 	hide_status()
 	var pay := Vipkac.shop_pay(bags, left)
 	result = Result.GOLD if Vipkac.shop_result(bags, left) == 2 else Result.SILVER
-	if wallet != null:
-		pay_result(int(pay[0]), int(pay[1]), Vipkac.SHOP_ID)
+	pay_and_bank(int(pay[0]), int(pay[1]), Vipkac.SHOP_ID)
 	var late := left <= 0.0
 	var crumpled := Vipkac.BAGS - bags
 	var bag := _w("bags_smooth") if crumpled == 0 else _w("bags_crumpled", [crumpled])

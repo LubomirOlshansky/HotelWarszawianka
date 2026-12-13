@@ -46,6 +46,7 @@ const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 ## The garage loop: Warsztat u Mirka's paint card (garage.gd, garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
@@ -1367,7 +1368,26 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.dialogue = d
 	g.eggs_found = func() -> int: return 2
 	vp.add_child(g)
+	var pause := PauseReasons.new(self)
+	g.opened.connect(pause.hold.bind(PauseReasons.GARAGE))
+	g.closed.connect(pause.release.bind(PauseReasons.GARAGE))
 	g.open_card()
+	var map_taps := [false]
+	var map_pressed := func() -> void: map_taps[0] = true
+	hud.map_pressed.connect(map_pressed)
+	var screen := Vector2(vp.size)
+	var steer := Vector2(screen.x * (0.75 if hud.left_handed else 0.25), screen.y * 0.75)
+	var minimap: Vector2 = hud._minimap.get_global_rect().get_center()
+	_press(hud, 1, steer, true)
+	_slide(hud, 1, steer + Vector2(45, 0))
+	if hud.stick_active() or hud.stick != Vector2.ZERO or hud.arrows() != 0:
+		problems.append("%s garage card: a touch steered the car under the pause" % tag)
+	_press(hud, 1, steer, false)
+	_press(hud, 2, minimap, true)
+	_press(hud, 2, minimap, false)
+	if not map_taps[0]:  # the one gesture a modal pause lets through: the map opens over the card (check_pause B2)
+		problems.append("%s garage card: a minimap tap did not reach the map over the pause" % tag)
+	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
 	for pick in ["red", "pink", "black", "gold"]:
 		if pick == "black":

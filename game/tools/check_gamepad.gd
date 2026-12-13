@@ -45,6 +45,33 @@ const Garage := preload("res://scripts/garage.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Main := preload("res://scripts/main.gd")
+const Activity := preload("res://scripts/activity.gd")
+const ChairLobby := preload("res://scripts/chair_lobby.gd")
+const ChairMatch := preload("res://scripts/chair_match.gd")
+const Lounge := preload("res://scripts/lounge.gd")
+const Rave := preload("res://scripts/rave.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+class PadGame extends Main:
+	var drive_commands: Array[String] = []
+
+	func _ready() -> void:
+		set_process(false)
+
+	func _pad_command(what: String) -> void:
+		if what in ["zoom_in", "zoom_out", "flash", "radio"]:
+			drive_commands.append(what)
+		else:
+			super(what)
+
+
+class ResultActivity extends Activity:
+	var picked := -1
+
+	func _card_pressed(index: int) -> void:
+		picked = index
 
 var fails: Array[String] = []
 
@@ -446,7 +473,175 @@ func _ui() -> void:
 	else:
 		print("C-x1: the old feedback card was freed and compares equal to null")
 	panel.close()
+	await _venue_cards(hud)
+	_chairs()
+	await _lounge(hud)
 	_finish()
+
+
+## Gamepad events through Main to the showing card, and from there to its real owner.
+func _venue_cards(hud: CanvasLayer) -> void:
+	var game := PadGame.new()
+	game._started = true
+	game.hud = hud
+	root.add_child(game)
+	var activity := ResultActivity.new()
+	game.add_child(activity)
+	activity.hud = hud
+	activity.phase = Activity.Phase.RUN
+	game.activities.list.append(activity)
+	activity.show_card(["META", "FINISH"], ["", ""], PackedStringArray(["REMATCH", "QUIT"]))
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if activity.picked != 1 or hud.card_showing():
+		fails.append("S2-8 X must choose QUIT on a visible two-button result card")
+	activity.picked = -1
+	activity.show_card(["OK", "OK"], ["", ""], PackedStringArray(["OK"]))
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if activity.picked >= 0 or not hud.card_is(activity):
+		fails.append("S2-8 X must leave a single-button card alone")
+	activity.close_card()
+	var rave := Rave.new()
+	game.add_child(rave)
+	rave.set_process(false)
+	rave.hud = hud
+	rave.phase = Activity.Phase.RUN
+	rave.stage = Rave.Stage.DOOR
+	var question := [["Kto gra?", "Who is playing?"], [["Jeden", "One"], ["Dwa", "Two"], ["Trzy", "Three"]], 2]
+	rave.quiz = [question, question]
+	rave._ask()
+	await process_frame
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	if hud._card_pad_index != 2 or not game.drive_commands.is_empty():
+		fails.append("S3-48 the bouncer's modal must use two D-pad presses to select the third choice")
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if rave.quiz_right != 1 or rave.quiz_i != 1 or hud._card_pad_index != -1:
+		fails.append("S3-48 A must answer the highlighted choice and the new question must reset selection")
+	hud._card_pad_input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	hud.show_call("Check", "", Color.WHITE, "", "", PackedStringArray(["ANSWER"]))
+	hud.own_card(activity)
+	await process_frame
+	if hud.press_card_selection() or hud._card_pad_input(_press(JOY_BUTTON_DPAD_DOWN, true)) or hud.press_card_secondary():
+		fails.append("S3-48 a call replacing the bouncer card must take input only for its own button")
+	hud.hide_card()
+	rave.close_card()
+	var rescue := Main.Missions.new()
+	game.add_child(rescue)
+	rescue.set_process(false)
+	rescue.hud = hud
+	rescue.calls_held = func() -> bool: return false
+	rescue.map = Fakes.FlatMap.new()
+	rescue.add_child(rescue.map)
+	rescue._beacon = Node3D.new()
+	rescue.add_child(rescue._beacon)
+	rescue._pickup = Main.Missions.Beacon.new()
+	rescue._dropoff = Main.Missions.Beacon.new()
+	for beacon: Node3D in [rescue._pickup, rescue._dropoff]:
+		rescue.add_child(beacon)
+		beacon.setup(Color.WHITE, Color.BLACK)
+	rescue._mission = {"short": "Check", "pos": Vector3.ZERO, "heli": false,
+			"hospital": {"name": "Hospital", "pos": Vector3.RIGHT}}
+	game.activities.list.append(rescue)
+	rescue._finish("done")
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if rescue.state != Main.Missions.State.CLOSED or hud.card_showing():
+		fails.append("S3-49 X on rescue success must return to FREE ROAM")
+	rescue.accept()
+	rescue._time_left = 0.01
+	rescue.tick(0.02, Vector3.ZERO, 30.0, false)
+	await process_frame
+	if rescue.state != Main.Missions.State.RESULT or not hud.card_is(rescue):
+		fails.append("S3-48 the moving rescue must time out with its result card up")
+	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_button(button, true)
+		_button(button, false)
+	if game.drive_commands != ["zoom_in", "zoom_out", "flash", "radio"] or hud._card_pad_index != -1:
+		fails.append("S3-48 the rescue result must leave D-pad driving commands available")
+	_axis(JOY_AXIS_LEFT_X, -1.0)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	if rescue.state != Main.Missions.State.PICKUP or hud.card_showing():
+		fails.append("S3-48 a steering flick while moving must leave A on TRY AGAIN")
+	game.free()
+
+
+## A starts the chair race, the stick steers, X kicks and B leaves.
+func _chairs() -> void:
+	var lobby := ChairLobby.new()
+	var race := ChairMatch.new()
+	root.add_child(lobby)
+	root.add_child(race)
+	lobby.race_pressed.connect(func(league: String) -> void:
+		lobby.hide_all()
+		race.league = league
+		race.start(1))
+	lobby.show_lobby({"league": "staz", "open": PackedStringArray(["staz", "etat"])})
+	_button(JOY_BUTTON_DPAD_RIGHT, true)
+	_button(JOY_BUTTON_DPAD_RIGHT, false)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if not race.inside or race.league != "etat":
+		fails.append("S2-9 the pad must select an open league and start its race")
+	else:
+		_axis(JOY_AXIS_LEFT_X, 0.8)
+		_button(JOY_BUTTON_X, true)
+		race._feed()
+		if race.sim.in_steer[0] <= 0.0 or not race.sim.in_kick[0]:
+			fails.append("S2-9 the chair must read the stick and X during the race")
+		_button(JOY_BUTTON_X, false)
+		race._feed()
+		if race.sim.in_kick[0]:
+			fails.append("S2-9 releasing X must release the kick")
+		_axis(JOY_AXIS_LEFT_X, 0.0)
+		_button(JOY_BUTTON_B, true)
+		_button(JOY_BUTTON_B, false)
+		if race.inside:
+			fails.append("S2-9 B must leave the chair race")
+	lobby.free()
+	race.free()
+
+
+## The lounge uses the same buttons for pad focus, timing the coal and holding a draw.
+func _lounge(hud: CanvasLayer) -> void:
+	var lounge := Lounge.new()
+	lounge.hud = hud
+	root.add_child(lounge)
+	lounge.enter(lounge, {})
+	lounge.set_process(false)
+	lounge._ask_door(0)
+	await process_frame
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if lounge.door_q != 1:
+		fails.append("S3-50 A must answer the lounge's door question")
+	lounge._set_step(Lounge.Step.COAL)
+	await process_frame
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if lounge.step_now != Lounge.Step.DRAW:
+		fails.append("S3-50 A must tap the lounge's coal button")
+	_button(JOY_BUTTON_A, true)
+	if not lounge._holding:
+		fails.append("S3-50 holding A must start drawing smoke")
+	_button(JOY_BUTTON_A, false)
+	if lounge._holding or lounge.step_now != Lounge.Step.RESULT:
+		fails.append("S3-50 releasing A must finish the draw and show the result")
+	await process_frame
+	_button(JOY_BUTTON_B, true)
+	_button(JOY_BUTTON_B, false)
+	if lounge.inside:
+		fails.append("S3-50 B must leave the lounge")
+	lounge.free()
 
 
 ## P15: the pad's A presses the context button (hud.gd `press_pill`, main.gd `_primary`).

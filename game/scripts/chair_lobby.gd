@@ -33,6 +33,7 @@ const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const Art := preload("res://scripts/chair_art.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 
 enum Screen { NONE, LOBBY, LIFT, BYE, SKINS }
 
@@ -202,6 +203,28 @@ func _bye() -> void:
 
 func _input(event: InputEvent) -> void:
 	if screen == Screen.NONE:
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		var command := Gamepad.command(event)
+		var back := Gamepad.closes(event)
+		match screen:
+			Screen.LOBBY:
+				if command == "primary":
+					press_race()
+				elif back:
+					press_leave()
+				elif command in ["flash", "radio"]:
+					var leagues: PackedStringArray = state.get("open", PackedStringArray())
+					if not leagues.is_empty():
+						var i := leagues.find(str(state.get("league", "")))
+						pick(leagues[wrapi(i + (-1 if command == "flash" else 1), 0, leagues.size())])
+			Screen.SKINS:
+				if back or command == "primary":
+					show_skins(false)
+			Screen.BYE:
+				if back or command == "primary":
+					_bye()
 		return
 	var at := Vector2.INF
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:

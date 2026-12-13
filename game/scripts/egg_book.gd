@@ -578,25 +578,27 @@ func record(id: String, date := 0) -> bool:
 		return false
 	var e := eggs[by_id[id]]
 	var day := date if date > 0 else today()
-	wallet.find_egg(id, day)
 	var r: Dictionary = e.get("reward", {})
-	var extra := PackedStringArray()
-	if int(r.get("respect", 0)) > 0 or int(r.get("zl", 0)) > 0:
-		wallet.pay(int(r.get("zl", 0)), int(r.get("respect", 0)))
-	var n := int(r.get("track", 0))
-	if n > 0 and radio != null:
-		var opened := n if radio.unlock_track(n, "egg %s" % id) else 0
-		if opened == 0:
-			# MW-6 default (Open Question): the egg's track was open already (E31's track 2 is
-			# free from the start), so the egg opens the lowest locked one instead.
-			var next: int = radio.next_locked()
-			if next > 0 and radio.unlock_track(next, "egg %s (track %d was open)" % [id, n]):
-				opened = next
-		extra.append("track %d" % opened if opened > 0 else "track %d (all open)" % n)
-	var then := str(r.get("then", ""))
-	if then != "" and tape != null:
-		tape.stamp(then, day)
-		extra.append("then card %s" % then)
+	var extra: PackedStringArray = wallet.settle(func() -> PackedStringArray:
+		wallet.find_egg(id, day)
+		var rewards := PackedStringArray()
+		if int(r.get("respect", 0)) > 0 or int(r.get("zl", 0)) > 0:
+			wallet.pay(int(r.get("zl", 0)), int(r.get("respect", 0)))
+		var n := int(r.get("track", 0))
+		if n > 0 and radio != null:
+			var opened := n if radio.unlock_track(n, "egg %s" % id) else 0
+			if opened == 0:
+				# If the egg's track is already open (E31's track 2 starts open), unlock the next one.
+				var next: int = radio.next_locked()
+				if next > 0 and radio.unlock_track(next, "egg %s (track %d was open)" % [id, n]):
+					opened = next
+			rewards.append("track %d" % opened if opened > 0 else "track %d (all open)" % n)
+		var then := str(r.get("then", ""))
+		if then != "" and tape != null:
+			tape.stamp(then, day)
+			rewards.append("then card %s" % then)
+		return rewards
+	)
 	if str(r.get("kadr", "")) != "":
 		extra.append("kadr %s open" % r["kadr"])
 	var name: Array = e["name"]

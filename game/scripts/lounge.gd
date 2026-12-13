@@ -42,6 +42,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 
 ## Where it stands: far past the map's edge, away from the club (9000, 9000).
 const PLACE := Vector3(-9000.0, 0.0, 9000.0)
@@ -258,6 +259,7 @@ var _buttons: HBoxContainer
 var _smoke_btn: Button
 var _terrace_btn: Button
 var _out_btn: Button
+var _pad_ui := false
 
 
 # --- the rules (static: check_shisha.gd runs them) --------------------------------------------
@@ -1325,6 +1327,7 @@ func enter(world: Node3D, v: Dictionary) -> void:
 	door_misses = 0
 	strength = int(v.get("strength", 3))
 	picked = []
+	_holding = false
 	hearts_now = Vector2i.ZERO
 	coal_pts = 0
 	ringed = false
@@ -1604,7 +1607,7 @@ func _process(dt: float) -> void:
 				_title.text = Lang.pick("SENATOREK · 38. piętro", "SENATOREK · 38th floor")
 				_queue("ring")
 				_queue("finale")
-			elif _step_t > SMOKE_S and _lines.is_empty():
+			elif _step_t > SMOKE_S and _lines.is_empty() and _line_t <= 0.0:
 				_finish(how)
 
 
@@ -2001,8 +2004,45 @@ func _pose_lights() -> void:
 
 # --- taps -------------------------------------------------------------------------------------
 
+## Give Godot's menu actions the live panel's buttons, including A held and released for DRAW.
+func _input(event: InputEvent) -> void:
+	if not inside:
+		return
+	if Gamepad.closes(event):
+		get_viewport().set_input_as_handled()
+		leave()
+		return
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed() and _pad_ui:
+		_pad_ui = false
+		Gamepad.focus_none(_ui)
+	var pad := Gamepad.command(event) != "" or (event is InputEventJoypadMotion and Gamepad.stick() != Vector2.ZERO)
+	if not pad:
+		return
+	if not _pad_ui:
+		_pad_ui = true
+		Gamepad.focus_all(_ui, hud.pt if hud != null else 1.0)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and _ui.is_ancestor_of(focused):
+		return
+	var first := _out_btn
+	if _choice_box.is_visible_in_tree():
+		first = _choice_btns[0]
+	elif _jar_box.is_visible_in_tree():
+		first = _jar_box.get_child(0) as Button
+	elif _act.is_visible_in_tree():
+		first = _act
+	elif _smoke_btn.is_visible_in_tree():
+		first = _smoke_btn
+	first.grab_focus()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not inside or cam == null:
+	if not inside:
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		return
+	if cam == null:
 		return
 	var at := Vector2.INF
 	if event is InputEventScreenTouch and event.pressed:
