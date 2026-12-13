@@ -770,6 +770,7 @@ class ToyRacer:
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var race_top := 0.0
+	var race_p := 0.0
 	var race_share := 1.0
 	var race_accel := 0.0
 	var race_brake := 0.0

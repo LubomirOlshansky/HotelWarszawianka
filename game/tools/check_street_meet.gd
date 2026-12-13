@@ -1093,12 +1093,13 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# session, with a plan, in the player's own car (its top, never over it).
 	var handed := true
 	var lamps := 0
-	var top: float = _car.max_speed * _car.top_mult
+	# (The pack's class top: the hatch's on the shared speed curve, pull_curve.gd TOP.)
+	var top: float = _car.max_speed * _car.top_mult * preload("res://scripts/pull_curve.gd").TOP
 	for r in m._racers:
 		var d: Driver = r["d"]
 		var club := Meet.Ladder.club(int(r["glow"]))
 		handed = handed and d != null and d.persistent and not d.parked and d.racing and d.plan != null and is_equal_approx(d.race_top, top) \
-				and d.race_share == float(club["share"]) and d.race_accel == float(club["race_accel"]) and d.race_lat == float(club["lat"]) \
+				and d.race_share == float(club["share"]) and is_equal_approx(d.race_accel, preload("res://scripts/pull_curve.gd").racer_pull(float(club["race_accel"]), float(club["share"]), top)) and d.race_lat == float(club["lat"]) \
 				and d.race_brake == float(club["brake"]) and d.race_block == float(club["block"]) \
 				and d.speed_factor == Meet.Ladder.CLUB_PACE.x and d.accel_factor == Meet.Ladder.CLUB_PACE.y and d.cuts is Dictionary and not (d.cuts as Dictionary).is_empty()
 		if r.get("lamps") is Node3D and (r["lamps"] as Node3D).get_node_or_null("brake") != null:

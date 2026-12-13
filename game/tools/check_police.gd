@@ -688,7 +688,9 @@ func _machine() -> void:
 	# street, one of the chase's session's racers.
 	var racer_accel: float = u.driver.race_accel if u.driver != null else -1.0
 	var police_racer: Dictionary = preload("res://scripts/ladder.gd").POLICE
-	var armed: bool = u.driver != null and absf(racer_accel - float(police_racer["race_accel"])) < 0.01 \
+	# On the shared speed curve (pull_curve.gd, RaceSession.arm_racer): the profile's pull converted.
+	var police_pull: float = preload("res://scripts/pull_curve.gd").racer_pull(float(police_racer["race_accel"]), float(police_racer["share"]), u.driver.race_top) if u.driver != null else -2.0
+	var armed: bool = u.driver != null and absf(racer_accel - police_pull) < 0.01 \
 			and absf(u.driver.race_lat - float(police_racer["lat"])) < 0.01 and absf(u.driver.race_brake - float(police_racer["brake"])) < 0.01
 	var raced: bool = u.driver != null and u.driver.plan != null and p.chase_route.session.racer_of(u.driver) != null
 	_case("chase racer mode", armed and raced, "race_accel %.1f m/s², lat %.1f, brake %.1f, a plan %s, in the chase's session %s" % [

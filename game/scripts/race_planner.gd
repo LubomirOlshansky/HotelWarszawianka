@@ -34,6 +34,7 @@ extends RefCounted
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## A racer keeps the way on it has chosen for its street unless another is this much quicker (s).
 const SWITCH_GAIN := 3.0
@@ -41,6 +42,14 @@ const SWITCH_GAIN := 3.0
 ## pulls a x (1 - (v / v0)^4), which loses about a third more time on the way up to speed than a
 ## steady pull (0.75: fitted on the race bench's clear races, `clock` in its lines).
 const PULL := 0.75
+## The same on the shared speed curve (pull_curve.gd: the pull fades with the car's top, not the
+## road's speed, so a corner exit at half the top pulls about half): refitted on check_race_planner's
+## driven races (2026-12-13), against the racer's pull on the old scale (PullCurve.old_scale).
+const CURVE_PULL := 0.6
+## On the curve the last of a street's speed comes slowly (the pull fades towards the car's top):
+## the clock counts a street at v × (1 - CURVE_TAIL × (v / top)^PullCurve.P), so a racer near its
+## car's top loses the most (fitted with CURVE_PULL on check_race_planner's driven races).
+const CURVE_TAIL := 0.1
 ## A light run on red: within Traffic.RACE_RED_LOOK m of the line the racer holds
 ## Traffic.RACE_RED_SLOW of its speed (at least RED_FLOOR m/s), and about RED_SHARE of the lights
 ## it meets show red.
@@ -205,7 +214,13 @@ func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0
 	p.finish = finish
 	p.top = top
 	p.share = float(stats.get("share", 1.0))
-	p.accel = maxf(float(stats.get("race_accel", 10.0)) * PULL, 0.5)
+	# On the shared speed curve (pull_curve.gd, RaceSession.arm_racer) unless a town car's own pull.
+	var pull := float(stats.get("race_accel", 10.0)) * PULL
+	if not bool(stats.get("own_pull", false)):
+		pull = PullCurve.old_scale(pull / PULL, float(stats.get("share", 1.0)), top) * CURVE_PULL
+	p.accel = maxf(pull, 0.5)
+	if not bool(stats.get("own_pull", false)):
+		p.tail = CURVE_TAIL
 	p.brake = maxf(float(stats.get("brake", 0.0)), 0.0)
 	if p.brake <= 0.0:
 		p.brake = Traffic.RACE_DECEL * 0.7
@@ -328,6 +343,8 @@ class Plan:
 	## The driver's private metres need the same reopened roads as the time search.
 	signal roads_reopened(plan: Plan)
 
+	## The shared speed curve's slow last stretch to a street's speed (CURVE_TAIL; 0: the old pull).
+	var tail := 0.0
 	var planner
 	var graph: LaneGraph
 	var finish := -1
@@ -440,6 +457,8 @@ class Plan:
 		var v := _speed[f]
 		if v <= 0.0:
 			v = maxf(minf(top, Traffic.RACE_CLASS_TOP[graph.e_class[f]]) * share, 1.0)
+			if tail > 0.0:
+				v *= 1.0 - tail * pow(minf(v / maxf(top, 0.1), 1.0), PullCurve.P)
 			_speed[f] = v
 			# Each light on the way: run on red about half the time, a little slower.
 			var slow := maxf(RED_FLOOR, v * Traffic.RACE_RED_SLOW)

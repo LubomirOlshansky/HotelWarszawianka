@@ -2114,6 +2114,8 @@ func _pack_top() -> float:
 
 
 func _player_top() -> float:
+	if car != null and car.has_method("cruise_top"):
+		return float(car.cruise_top())
 	if car != null and "max_speed" in car and "top_mult" in car:
 		return float(car.max_speed) * float(car.top_mult)
 	return 30.0

@@ -634,7 +634,7 @@ func chase_top() -> float:
 	var share := Unit.TIRED_SHARE if chasing() and chase_t >= TIRE_AT else Unit.CHASE_SHARE
 	if car == null or not ("top_mult" in car and "max_speed" in car):
 		return Unit.CHASE_TOP * share / Unit.CHASE_SHARE
-	return float(car.max_speed) * float(car.top_mult) * share
+	return (float(car.cruise_top()) if car.has_method("cruise_top") else float(car.max_speed) * float(car.top_mult)) * share
 
 
 func chasing() -> bool:

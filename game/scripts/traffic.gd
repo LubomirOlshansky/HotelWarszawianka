@@ -37,6 +37,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
@@ -653,6 +654,10 @@ class Driver:
 	## the bends), and a pass over the centre line under way (s left, its offset).
 	var race_top := 0.0
 	var race_accel := 0.0
+	## The shared speed curve's exponent (pull_curve.gd, set by race_session.gd `arm_racer`): the
+	## racer pulls race_accel × (1 - (v / its car's top)^race_p) like the player's car; 0 the old
+	## racer pull (crazy drivers, the fire engine, test ghosts): × (1 - (v / v0)^4) towards its target.
+	var race_p := 0.0
 	var race_lat := 7.0
 	var race_brake := 0.0
 	var race_share := 1.0
@@ -1743,6 +1748,7 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 	if not d.persistent:
 		d.race_top = 0.0
 		d.race_accel = 0.0
+		d.race_p = 0.0
 		d.race_brake = 0.0
 		d.race_share = 1.0
 		d.race_effort = 1.0
@@ -3316,6 +3322,10 @@ func _drive(d: Driver, dt: float) -> void:
 	var ratio := minf(d.v / maxf(v0, 0.1), 2.0)
 	var amax := d.race_accel * d.race_boost if racer else ACCEL * d.accel_factor
 	var a := amax * (1.0 - ratio * ratio * ratio * ratio)
+	if racer and d.race_p > 0.0 and d.race_top > 0.0 and ratio < 1.0:
+		# The player's own curve (pull_curve.gd) up to the speed it wants: the pull fades with the
+		# car's top (a catch-up boost lifts that top too), not with this road's speed.
+		a = PullCurve.pull(amax, d.race_p, d.v, d.race_top * d.race_boost)
 	if gap < INF:
 		var head := RACE_HEADWAY if racer else HEADWAY * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
 		var comfy := sqrt(amax * RACE_DECEL) if racer else sqrt(ACCEL * DECEL)
@@ -4317,7 +4327,10 @@ func _pass_plan(d: Driver, tight: bool) -> bool:
 			break
 		if t >= PASS_MOST:
 			return false
-		v = minf(v + d.race_accel * (1.0 - pow(minf(v / maxf(top, 0.1), 1.0), 4.0)) * PASS_STEP, top)
+		# (The racer's own pull: on the shared curve, pull_curve.gd, when armed on it.)
+		var pull := PullCurve.pull(d.race_accel, d.race_p, v, d.race_top * d.race_boost) if d.race_p > 0.0 and d.race_top > 0.0 \
+				else d.race_accel * (1.0 - pow(minf(v / maxf(top, 0.1), 1.0), 4.0))
+		v = minf(v + pull * PASS_STEP, top)
 		if d.line != null and lx + x < d.line.xl[d.line.xl.size() - 1]:
 			li = d.line.seek(lx + x, li)
 			v = minf(v, maxf(d.line.speed(lx + x, li), 1.0))
