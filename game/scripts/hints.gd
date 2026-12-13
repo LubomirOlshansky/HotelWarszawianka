@@ -208,8 +208,13 @@ func done_now(f: Dictionary) -> bool:
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	_since += dt
-	if hud != null and bool(hud.get("tips_off")):
-		skipped = true
+	if hud != null and "tips_off" in hud:
+		skipped = bool(hud.tips_off)  # SKIP TIPS or Pause → JAK GRAĆ? (both ways)
+		if bool(hud.tips_replay):
+			hud.tips_replay = false
+			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
+			did.erase("map")
+			dirty = true
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):

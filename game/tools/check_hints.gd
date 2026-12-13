@@ -122,6 +122,17 @@ func _decide() -> void:
 	h.load_from({"tips_off": 1})
 	_expect(h.tick(0.2, _free({"stalled": 5.0}), null) == "" and h.decide_map({"has_book": true, "has_story": true}) == "",
 			"no hint and no map coach mark after SKIP TIPS")
+	# Pause → JAK GRAĆ? (13 Dec): tips back on lets hints come again; POWTÓRZ WSKAZÓWKI shows a seen one once more.
+	var th := TipsHud.new()
+	th.tips_off = false
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not h.skipped, "tips back on: hints come again")
+	h.tick(0.2, _free(), th)
+	h.tick(0.2, _free({"stalled": 5.0}), th)
+	_expect(h.current == "", "a seen hint does not come twice")
+	h.tick(0.2, _free(), th)
+	th.tips_replay = true
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not th.tips_replay, "POWTÓRZ WSKAZÓWKI: the seen hint once more, the ask cleared")
+	th.free()
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"stalled": Hints.STALL_HINT - 0.5}), null) == "", "no reverse hint before %.0f s" % Hints.STALL_HINT)
@@ -485,3 +496,13 @@ static func _tap(at: Vector2) -> InputEventScreenTouch:
 	e.pressed = true
 	e.position = at
 	return e
+
+
+## The two fields hints.gd reads from hud.gd's tips (13 Dec), and the spotlight calls it makes.
+class TipsHud extends Object:
+	var tips_off := false
+	var tips_replay := false
+	func spotlight(_t: String, _w: String, _l := 7.0) -> void:
+		pass
+	func spotlight_off() -> void:
+		pass

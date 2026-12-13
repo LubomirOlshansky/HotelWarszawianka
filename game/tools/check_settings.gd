@@ -281,6 +281,7 @@ func _initialize() -> void:
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
+	ok = await _check_howto() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -472,6 +473,54 @@ func _check_retap() -> bool:
 	print("segment re-tap: %s (asked %s, lit quality %d, stats counted %d of 3 with one repeat)" % ["OK" if good else "WRONG",
 			asked, panel._chosen("quality"), counted])
 	stats.free()
+	vp.queue_free()
+	await process_frame
+	return good
+
+
+## Onboarding phase 2 (13 Dec, P3): JAK GRAĆ? opens from the first tab, its sections fit the controls
+## in use (Classic's GAS, arrows vs slider, Point's finger, keys, the pad) in both languages, and its
+## tips buttons ask "tips" off / on and "tips_replay" (first10.gd acts on them).
+func _check_howto() -> bool:
+	var good := true
+	for c: Array in [[1, true, true, false, false, "GAS"], [1, false, true, false, false, "Slide"], [0, false, true, false, false, "finger"],
+			[1, true, false, false, true, "W is gas"], [1, true, false, true, false, "Left stick"]]:
+		var secs: Array = SettingsPanel.howto_sections(c[0], c[1], c[2], c[3], c[4])
+		var all := ""
+		for sec: Array in secs:
+			for line: Array in sec:
+				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
+				all += str(line[1]) + " "
+		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	panel.open({"controls": 1, "follow": true, "pads": 1})
+	await process_frame
+	var on := [true]
+	panel.tips_on = func() -> bool: return on[0]
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append([k, v]))
+	panel.set_page("general")
+	await process_frame
+	var b: Button = panel.find_child("howto", true, false)
+	good = good and b != null and b.is_visible_in_tree()
+	if b != null:
+		b.pressed.emit()
+	await process_frame
+	good = good and panel.page() == "howto"
+	var toggle: Button = panel.find_child("tips_toggle", true, false)
+	if toggle != null:
+		toggle.pressed.emit()
+	var replay: Button = panel.find_child("tips_replay", true, false)
+	if replay != null:
+		replay.pressed.emit()
+	good = good and asked == [["tips", 0], ["tips_replay", 1]]
+	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
 	vp.queue_free()
 	await process_frame
 	return good

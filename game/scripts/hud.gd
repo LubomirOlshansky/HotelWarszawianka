@@ -585,6 +585,8 @@ var _spot_words := ""
 ## "tips_off", first10.gd keeps it); no cue, hint or ghost finger shows then.
 var _coach_id := ""
 var tips_off := false
+## Pause → POWTÓRZ WSKAZÓWKI: hints.gd shows its hints again (it clears this once it has).
+var tips_replay := false
 signal tips_skipped
 var _spot_t := 0.0
 var _spot_life := 0.0
