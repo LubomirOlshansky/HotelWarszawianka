@@ -135,3 +135,8 @@ Ukrainian letter. Read it with `UiKit.font_for(weight)` and measure text only wi
 titles and the big speed number, never for numbers inside text (its 5 reads as S).
 `tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
 filter.
+
+The ticket is drawn by `UiKit.draw_ticket(ci, size, pt, rail, fill)` from the card's own draw
+callback. The title screen (title.gd `_draw_card`) is the first user: the reel logo, a tip card
+with the topic's picture (tips.json `kind`, `icon`), and one bar that fills while the city loads
+and turns into the gold button.

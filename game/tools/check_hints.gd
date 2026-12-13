@@ -21,6 +21,7 @@ const Messages := preload("res://scripts/messages.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Title := preload("res://scripts/title.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
@@ -319,6 +320,30 @@ func _title() -> void:
 			var corner := Rect2(nb.position, nb.size)
 			_expect(not words.intersects(corner), "%s: the tip \"%s\" runs under NOWA GRA" % [tag, l.text])
 			_expect(l.get_theme_font_size("font_size") >= 10, "%s: the tip \"%s\" at %d px" % [tag, l.text, l.get_theme_font_size("font_size")])
+		# Design system v2 (13 Dec): every tip has its topic and a picture that loads, its words at
+		# T_META or more inside the card; the card, the bar and NOWA GRA keep apart and on screen; the
+		# bar is a 44 pt target or more; a tap on the card shows the next tip and never starts the game.
+		var pt: float = t.get("_pt")
+		for i in t.tips.size():
+			var tip: Dictionary = t.tips[i]
+			var icon := str(tip.get("icon", ""))
+			_expect((tip.get("kind", []) as Array).size() == 2 and icon != "" and ResourceLoader.exists("res://art/%s.png" % icon),
+					"%s: tip %d has a topic and a picture (%s)" % [tag, i, icon])
+			t.next_tip()
+			var lt := t.get("_tip") as Label
+			_expect(lt.get_theme_font_size("font_size") >= UiKit.px(UiKit.T_META, pt), "%s: the tip \"%s\" under 14 pt" % [tag, lt.text])
+		var card := (t.get("_card") as Control).get_global_rect()
+		var bar := (t.get("_go") as Control).get_global_rect()
+		var view := Rect2(Vector2.ZERO, Vector2(screen))
+		_expect(view.encloses(card) and view.encloses(bar) and not card.intersects(bar), "%s: card %s and bar %s apart, on screen" % [tag, card, bar])
+		_expect(bar.size.y >= UiKit.HIT_MIN * pt - 0.5, "%s: the bar is %.0f pt tall" % [tag, bar.size.y / pt])
+		var before: String = t.tip_text()
+		t._input(_tap(card.get_center()))
+		_expect(t.tip_text() != before and not t.queued, "%s: a tap on the card shows the next tip and keeps no start" % tag)
+		t._input(_tap(bar.get_center()))
+		_expect(t.queued, "%s: a tap while it loads is kept" % tag)
+		t._input(_tap(bar.get_center()))
+		_expect(not t.queued, "%s: a second tap on the bar takes it back" % tag)
 		# Done tags last.
 		t.set_done(PackedStringArray(["flown", "raced"]))
 		var order: Array = t.tips
@@ -449,3 +474,11 @@ func _dev() -> void:
 			_expect(p2.dev_on and p2._groups["quality"][SettingsPanel.QUALITY.size() - 1].visible, "DEV: asked for before the build, DEV is on")
 		early.queue_free()
 		await process_frame
+
+
+## A finger down at `at`.
+static func _tap(at: Vector2) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.pressed = true
+	e.position = at
+	return e

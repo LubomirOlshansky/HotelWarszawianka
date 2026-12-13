@@ -141,6 +141,22 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
+## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
+## offer, call and reward cards only). Call it from the card's own draw callback.
+static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD) -> void:
+	var cut := CUT * pt
+	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(size.x, 0), size, Vector2(0, size.y), Vector2(0, cut)])
+	ci.draw_colored_polygon(poly, fill)
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE, maxf(pt * 0.75, 1.0), true)
+	if rail:
+		var r := RAIL * pt
+		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
+				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
 ## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
 ## to pixels), as drawn, so a layout never measures one string or font and draws another (UI-F19).
 static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:

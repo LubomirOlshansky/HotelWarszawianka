@@ -46,7 +46,7 @@ BASELINE = {
     "notebook_page.gd": 0,
     "fotka.gd": 0,
     "bubbles.gd": 0,
-    "title.gd": 17,
+    "title.gd": 5,
     "club.gd": 110,
     "police/police_balloon.gd": 25,
     "first10.gd": 4,
