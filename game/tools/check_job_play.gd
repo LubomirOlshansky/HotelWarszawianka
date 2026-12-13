@@ -2075,7 +2075,11 @@ func _s_j_names() -> void:
 	_ok(_stage() == 1 and q._order["door"] == pick["door"], "J: after a closed ticket, driving back into the stand offers the guided order again")
 	_sync()
 	r.hud.vehicle_shown = false  # a fresh save: HELI locked until this pay
+	# first10.gd `_on_job_paid` opens HELI inside the pay, before the receipt is written (Codex 13 Dec #1).
+	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
+	q.wallet.job_paid.connect(opens)
 	_deliver()
+	q.wallet.job_paid.disconnect(opens)
 	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI and the phone unlocked") and r.hud.body.ends_with("HELI i telefon dostępne"),
 			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
 	r.hud.vehicle_shown = true

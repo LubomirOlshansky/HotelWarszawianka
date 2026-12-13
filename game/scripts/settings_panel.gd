@@ -66,7 +66,7 @@ const TABS := [["GRA", "game"], ["OBRAZ", "picture"], ["DŹWIĘK", "sound"], ["D
 const PAGES := ["game", "picture", "sound", "access", "general", "dev", "notebook", "credits", "tips", "advanced", "howto"]
 ## The tab that stays lit on a page without a tab of its own (credits and tips under OGÓLNE,
 ## OBRAZ → ZAAWANSOWANE under OBRAZ).
-const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture", "howto": "game"}
+const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture", "howto": "general"}
 ## The names before step 3 (old --settings-tab values, saved shot lists): JAZDA and ŚWIAT are GRA now.
 const PAGE_ALIAS := {"driving": "game", "world": "game"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
@@ -996,9 +996,9 @@ static func howto_sections(scheme: int, arrows: bool, follow: bool, pad: bool, k
 	var l := func(id: String) -> Array: return Array(howto_word(id))
 	var drive: Array = [l.call("h_drive")]
 	if pad:
-		drive.append(l.call("pad"))
+		drive.append(l.call("pad" if scheme == 1 else "pad_point"))  # Point/Fixed: the stick aims and drives
 	elif keys:
-		drive.append(l.call("keys"))
+		drive.append(l.call("keys" if scheme == 1 else "keys_point"))
 	elif scheme != 1:
 		drive.append(l.call("point"))
 	else:

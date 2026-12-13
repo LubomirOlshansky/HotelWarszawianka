@@ -39,6 +39,8 @@
 		"lift_point": {"pl": "Puść palec przy budce", "en": "Lift your finger by the stand"},
 		"lift_key": {"pl": "Puść W przy budce", "en": "Let go of W by the stand"},
 		"lift_pad": {"pl": "Puść {rt} przy budce", "en": "Let go of {rt} by the stand"},
+		"lift_pad_point": {"pl": "Puść gałkę przy budce", "en": "Let go of the stick by the stand"},
+		"lift_key_point": {"pl": "Puść klawisze przy budce", "en": "Let go of the keys by the stand"},
 		"brake_stand": {"pl": "Hamuj przy budce", "en": "Brake by the stand"},
 		"door_lift": {"pl": "Zwolnij przed drzwiami", "en": "Slow down for the door"},
 		"door_brake": {"pl": "Hamuj w kole", "en": "Brake in the ring"},
@@ -46,6 +48,8 @@
 		"welcome_point": {"pl": "Witaj! Połóż palec i wskaż drogę", "en": "Welcome back! Point the way"},
 		"welcome_key": {"pl": "Witaj z powrotem! W to gaz", "en": "Welcome back! W is gas"},
 		"welcome_pad": {"pl": "Witaj z powrotem! {rt} to gaz", "en": "Welcome back! {rt} is gas"},
+		"welcome_pad_point": {"pl": "Witaj! Gałką wskaż drogę", "en": "Welcome back! Point the stick"},
+		"welcome_key_point": {"pl": "Witaj! Klawiszami wskaż drogę", "en": "Welcome back! Point with the keys"},
 		"welcome_help": {"pl": "Pomoc: pauza → Ogólne → JAK GRAĆ?", "en": "Help: Pause → General → HOW TO PLAY"}
 	},
 	"howto": {
@@ -54,6 +58,8 @@
 		"h_drive": {"pl": "Jazda", "en": "Driving"},
 		"pad": {"pl": "Lewa gałka skręca, {rt} to gaz, {lt} hamuje i cofa.", "en": "Left stick steers, {rt} is gas, {lt} brakes and reverses."},
 		"keys": {"pl": "A i D skręcają, W to gaz, S hamuje i cofa.", "en": "A and D steer, W is gas, S brakes and reverses."},
+		"pad_point": {"pl": "Lewa gałka wskazuje drogę i nadaje gaz. Puść, żeby zwolnić.", "en": "Point the left stick the way to go. Let go to slow down."},
+		"keys_point": {"pl": "WASD lub strzałki wskazują drogę. Puść, żeby zwolnić.", "en": "WASD or the arrows point the way. Let go to slow down."},
 		"point": {"pl": "Połóż palec i wskaż, dokąd jechać. Puść, żeby zwolnić.", "en": "Put a finger down and point the way. Let go to slow down."},
 		"gas": {"pl": "Przytrzymaj GAZ. Puść, żeby zwolnić.", "en": "Hold GAS. Let go to slow down."},
 		"arrows": {"pl": "Strzałki skręcają: przytrzymaj, żeby skręcić.", "en": "Hold an arrow to turn."},

@@ -170,6 +170,9 @@ var session := {}
 ## [session] key: unix time of the last write (`away_seconds`).
 const SEEN_AT := "seen_at"
 var _away := -1
+## True once play began this launch (first10.gd `begin` → `played`): only then does a save move
+## SEEN_AT, so a launch that never left the title keeps the welcome-back gap.
+var _stamp_live := false
 ## The district the vehicle is in now (districts.gd sets it; not saved).
 var district := ""
 ## False with --nosave: nothing is read or written.
@@ -476,6 +479,11 @@ func away_seconds() -> int:
 	return _away
 
 
+## Play began this launch: saves stamp SEEN_AT from now on (`_stamp_live`).
+func played() -> void:
+	_stamp_live = true
+
+
 ## Pure: the gap from a saved stamp to now (-1 when unknown or in the future).
 static func away_from(seen_at: int, now: int) -> int:
 	return now - seen_at if seen_at > 0 and now >= seen_at else -1
@@ -550,7 +558,8 @@ func settle(fn: Callable) -> Variant:
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
 func _save_config() -> ConfigFile:
-	session[SEEN_AT] = int(Time.get_unix_time_from_system())  # the last time this save was in play
+	if _stamp_live:
+		session[SEEN_AT] = int(Time.get_unix_time_from_system())  # the last time this save was in play
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "sealed", true)  # TD-8: the file's first line; `[end]` below must follow
 	cfg.set_value("save", "version", VERSION)

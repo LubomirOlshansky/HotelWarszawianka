@@ -1466,7 +1466,10 @@ func stuck_s() -> float:
 ## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
 func drop_quiet(reason: String) -> void:
 	attempt.emit("drop", {"reason": reason})
-	close_offer("refused", "drive_off" if reason == "drove_off" else choice_source())
+	if reason == "expired":
+		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
+	else:
+		close_offer("refused", "drive_off" if reason == "drove_off" else choice_source())
 	var i := int(_order.get("stand", -1))
 	courier.cancel()
 	hide_status()
@@ -1532,6 +1535,8 @@ func _kebab_result() -> void:
 	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
+	# The pay opens HELI at once (first10.gd `_on_job_paid`): ask the receipt's unlock line before it.
+	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -1566,8 +1571,8 @@ func _kebab_result() -> void:
 	show_card(head,
 			["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else
-			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0),
-			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1)],
+			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0, was_locked),
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1, was_locked)],
 			result_buttons(first), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
@@ -1575,8 +1580,8 @@ func _kebab_result() -> void:
 
 ## Onboarding phase 2: the first receipt says what it opened when HELI is still locked (first10.gd
 ## unlocks it on this pay and leaves its own toast out), so the unlock is read once, on the receipt.
-func _unlock_line(lang: int) -> String:
-	if hud == null or not ("vehicle_shown" in hud) or bool(hud.vehicle_shown):
+func _unlock_line(lang: int, was_locked: bool) -> String:
+	if not was_locked:
 		return ""
 	unlock_told = true
 	return "\n" + str(FirstSteps.words("first_unlock")[lang])

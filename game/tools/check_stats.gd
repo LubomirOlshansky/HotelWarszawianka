@@ -110,6 +110,10 @@ func _list() -> void:
 		_expect(PlayStats.clean(row[0], row[1].merged({"position": Vector2.ZERO})).get("props") == row[1],
 				"attempt schema " + row[0])
 	_expect(PlayStats.clean("offer_decision", {"decision": "invented"}).is_empty(), "unknown decision escaped")
+	# Codex review 13 Dec #12/#13: the guided flag survives the whitelist; an unanswered first ticket is "expired".
+	for ev: String in PlayStats.ATTEMPT_ROWS:
+		_expect(PlayStats.EVENTS[ev].get("guided") == TYPE_BOOL, "attempt row %s drops guided" % ev)
+	_expect(not PlayStats.clean("first_drop", {"activity": "kebab", "run": 1, "reason": "expired"}).is_empty(), "first_drop expired dropped")
 	_expect(PlayStats.clean("not_an_event", {"a": 1}).is_empty(), "an event off the list was kept")
 	var e := PlayStats.clean("activity_end", {"activity": "Bar Crawl", "job": 1, "how": "done", "duration_s": 61.7,
 			"t_play_s": 12.2, "name": "Jan Kowalski"})

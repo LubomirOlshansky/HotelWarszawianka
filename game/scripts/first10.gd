@@ -715,6 +715,8 @@ func begin() -> void:
 			and not first_win and not guide
 	if _welcome:
 		beat.emit("welcome_back", "armed", float(wallet.away_seconds()) / 86400.0)  # at: days away
+	if wallet != null and wallet.has_method("played"):
+		wallet.played()  # from now on saves stamp seen_at (a title-only launch keeps the old one)
 
 
 func _process(dt: float) -> void:
@@ -868,14 +870,18 @@ static func stand_cue(d: float, speed: float, closing: bool, ordered: bool, deli
 func lift_words(cue: String) -> String:
 	if cue == "brake_stand":
 		return Hints.words_of("brake_stand")
-	var id := "lift_gas"
-	if hud.pad_mode:
-		return Gamepad.fmt(Hints.words_of("lift_pad"))
-	if hud.touch_off:
-		id = "lift_key"
-	elif int(hud.scheme) != DriveControls.CLASSIC:
-		id = "lift_point"
-	return Hints.words_of(id)
+	return Gamepad.fmt(Hints.words_of(input_id("lift", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))))
+
+
+## The cue's words id for the controls in use (pure): `prefix` + _gas (Classic touch), _point (Point or
+## Fixed touch), _key / _pad (Classic), _key_point / _pad_point (Point or Fixed: the keys and the stick aim).
+static func input_id(prefix: String, scheme: int, pad: bool, keys: bool) -> String:
+	var point := scheme != DriveControls.CLASSIC
+	if pad:
+		return prefix + ("_pad_point" if point else "_pad")
+	if keys:
+		return prefix + ("_key_point" if point else "_key")
+	return prefix + ("_point" if point else "_gas")
 
 
 ## The guided order's door (onboarding phase 2): the same cue as the stand's, with the door's own
@@ -910,9 +916,11 @@ func _door_tick() -> void:
 ## The door's cue (pure, for check_first10.gd): "door_brake" within BRAKE_NEAR m over DOOR_BRAKE_OVER,
 ## "door_lift" closing inside SLOW_NEAR over DOOR_LIFT_OVER, "" otherwise. `up` keeps a cue while still fast.
 static func door_cue(d: float, speed: float, closing: bool, up: bool) -> String:
-	if d >= SLOW_NEAR or speed <= DOOR_LIFT_OVER or not (closing or up):
+	if d >= SLOW_NEAR or not (closing or up):
 		return ""
-	return "door_brake" if d < BRAKE_NEAR and speed > DOOR_BRAKE_OVER else "door_lift"
+	if d < BRAKE_NEAR and speed > DOOR_BRAKE_OVER:
+		return "door_brake"
+	return "door_lift" if speed > DOOR_LIFT_OVER else ""
 
 
 ## Pause → JAK GRAĆ? (settings_panel.gd): "tips" 0 off / 1 on (as SKIP TIPS, or back on), "tips_replay"
@@ -922,6 +930,9 @@ func _on_panel(key: String, value: Variant) -> void:
 		return
 	var on := key == "tips_replay" or int(value) == 1
 	hud.tips_off = not on
+	if not on:
+		hud.spotlight_off()  # as SKIP TIPS: what teaches now goes at once
+		hud.ghost_finger(false)
 	_keep(TIPS_OFF_KEY, 0 if on else 1)
 	if key == "tips_replay":
 		hud.tips_replay = true
@@ -937,13 +948,7 @@ func _welcome_tick(f: Dictionary) -> void:
 		"drop":
 			_welcome = false
 		"show":
-			var id := "welcome_gas"
-			if hud.pad_mode:
-				id = "welcome_pad"
-			elif hud.touch_off:
-				id = "welcome_key"
-			elif int(hud.scheme) != DriveControls.CLASSIC:
-				id = "welcome_point"
+			var id := input_id("welcome", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))
 			if hud.coach("welcome", Gamepad.fmt(Hints.words_of(id)), hud.gas_target(), 6.0):
 				_welcome = false
 				var help := _hint_pair("welcome_help")
@@ -1106,6 +1111,8 @@ func tick() -> void:
 		_follow_up(f)
 	if first_win_waits():
 		_first_win_tick(f)
+	elif jobs != null and jobs.has_method("first_on") and bool(jobs.first_on()):
+		_door_tick()  # a guided order re-offered after its ticket ran out (the first win ended skipped)
 	if _welcome:
 		_welcome_tick(f)
 	if _routed and rivals != null and rivals.called_out != rivals.index_of(CHOICE_WHO):

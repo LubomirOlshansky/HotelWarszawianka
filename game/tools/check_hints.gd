@@ -132,13 +132,31 @@ func _decide() -> void:
 	h.tick(0.2, _free(), th)
 	th.tips_replay = true
 	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not th.tips_replay, "POWTÓRZ WSKAZÓWKI: the seen hint once more, the ask cleared")
+	# Codex review 13 Dec #7: a replay holds after a relaunch, though the hint has not come again yet.
+	var kept := {"hint_reverse": 1, "hint_map": 1}
+	var hr := Hints.new()
+	hr.load_from(kept)
+	th.tips_replay = true
+	hr.tick(0.2, _free(), th)
+	hr.save_to(kept)
+	hr = Hints.new()
+	hr.load_from(kept)
+	_expect(int(hr.seen.get("reverse", 0)) == 0 and not hr.did.has("map") and not Hints.done_tags(FakeIntro.new(kept)).has("map"),
+			"a replay is saved: its counters back to 0 after a relaunch (%s)" % [kept])
 	th.free()
 	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
 	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
-	_expect(h.current == "" and h.did.has("phone"), "the phone hint goes when the phone opens, and is done for good")
+	_expect(h.current == "" and h.did.has("phoned"), "the phone hint goes when the phone opens, and is done for good")
+	var ph := {}
+	var hp := Hints.new()
+	hp.tick(0.2, _free({"declined": true, "phone_shown": true}), null)
+	hp.save_to(ph)
+	hp = Hints.new()
+	hp.load_from(ph)
+	_expect(not hp.did.has("phoned") and int(hp.seen.get("phone", 0)) == 1, "the phone hint seen is not the phone opened (%s)" % [ph])
 	h._since = Hints.GAP
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
@@ -514,3 +532,10 @@ class TipsHud extends Object:
 		pass
 	func spotlight_off() -> void:
 		pass
+
+
+## A wallet's intro alone, for `Hints.done_tags`.
+class FakeIntro extends RefCounted:
+	var intro: Dictionary
+	func _init(d: Dictionary) -> void:
+		intro = d

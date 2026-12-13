@@ -4592,7 +4592,8 @@ func _row_bottom() -> float:
 
 func _input(event: InputEvent) -> void:
 	var size := get_viewport().get_visible_rect().size
-	if _coach_id != "" and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed() \
+	if _coach_id != "" and visible and not away and not get_tree().paused and event.is_pressed() \
+			and (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) \
 			and skip_tips_rect().grow(4.0 * pt).has_point(event.position):
 		skip_tips()  # SKIP TIPS on a teaching cue (13 Dec); the touch drives nothing
 		get_viewport().set_input_as_handled()
@@ -5314,6 +5315,12 @@ func open_phone(model: Dictionary) -> void:
 
 func phone_open() -> bool:
 	return phone_hub != null and phone_hub.is_open()
+
+
+## The phone was opened at any time this run (hints.gd's phone hint: opening pauses the game, so a
+## sample of `phone_open` can miss a short look).
+func phone_was_opened() -> bool:
+	return phone_hub != null and phone_hub.opened
 
 
 func _draw_pad() -> void:

@@ -49,6 +49,7 @@ extends SceneTree
 
 const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
@@ -1133,7 +1134,8 @@ func _first_success() -> void:
 	_expect(First10.stand_cue(10.0, catch + 2.0, false, false, false, true) == "brake_stand", "a cue up stays while still too fast")
 	_expect(First10.stand_cue(10.0, catch + 2.0, true, true, false, true) == "" and First10.stand_cue(10.0, catch + 2.0, true, false, true, true) == "",
 			"the order on or a delivery ended: the cue goes")
-	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand", "door_lift", "door_brake", "welcome_gas", "welcome_point", "welcome_key", "welcome_pad"]:
+	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand", "door_lift", "door_brake", "welcome_gas", "welcome_point", "welcome_key", "welcome_pad",
+			"lift_pad_point", "lift_key_point", "welcome_pad_point", "welcome_key_point"]:
 		var cw: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/tips.json")) as Dictionary)["hints"].get(id, {})
 		_expect(str(cw.get("pl", "")) != "" and str(cw.get("en", "")) != "" and str(cw.get("pl", "")).split(" ").size() <= 8 \
 				and str(cw.get("en", "")).length() <= 42, "stand cue %s: both languages, 8 words, 42 chars" % id)
@@ -1323,6 +1325,11 @@ func _first_win_v2() -> void:
 	_expect(Jobs.FIRST_ORDER_WAIT >= 12.0 and Jobs.FIRST_ORDER_COUNT <= 5, "the first ticket gives time to read and counts only its last seconds")
 	_expect(First10.door_cue(First10.SLOW_NEAR - 5.0, First10.DOOR_LIFT_OVER + 2.0, true, false) == "door_lift", "the door: closing fast, slow down")
 	_expect(First10.door_cue(First10.BRAKE_NEAR - 5.0, First10.DOOR_LIFT_OVER + 2.0, true, false) == "door_brake", "the door: near and fast, brake")
+	_expect(First10.door_cue(First10.BRAKE_NEAR - 5.0, (First10.DOOR_BRAKE_OVER + First10.DOOR_LIFT_OVER) * 0.5, true, false) == "door_brake",
+			"the door: near between the brake and lift speeds still says brake")
+	_expect(First10.input_id("lift", DriveControls.CLASSIC, true, false) == "lift_pad" and First10.input_id("lift", 0, true, false) == "lift_pad_point"
+			and First10.input_id("welcome", 0, false, true) == "welcome_key_point" and First10.input_id("welcome", DriveControls.CLASSIC, false, false) == "welcome_gas",
+			"cue words follow the scheme as well as the input (Point/Fixed: the stick and keys aim)")
 	_expect(First10.door_cue(10.0, Jobs.ARRIVE_SPEED - 1.0, true, true) == "" and First10.door_cue(30.0, 14.0, false, false) == "",
 			"the door: slow enough or leaving, no cue")
 	_expect(First10.DOOR_LIFT_OVER > Jobs.ARRIVE_SPEED and First10.DOOR_BRAKE_OVER > Jobs.ARRIVE_SPEED, "the door's cues sit over its stop speed")

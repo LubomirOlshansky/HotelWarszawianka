@@ -31,7 +31,7 @@ const FILE := "res://data/tips.json"
 const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
-const DID := ["map", "flown", "phone"]
+const DID := ["map", "flown", "phoned"]
 ## The full map's coach marks, in the order they show (save keys "hint_map_quests" and so on).
 const MAP_IDS := ["map_quests", "map_pin", "map_hold"]
 ## Driving this long (s) in free driving also brings the minimap hint, pay or not (a player who
@@ -85,6 +85,8 @@ var coach := ""
 var skipped := false
 var coach_for := 0.0
 var _replayed := {}
+## Counters a replay cleared, written as 0 at the next `save_to` (id -> 0).
+var _cleared := {}
 var _was_fast := false
 static var _words := _load_words()
 
@@ -119,16 +121,20 @@ func load_from(intro: Dictionary) -> void:
 		if intro.has(KEY + id):
 			seen[id] = int(intro[KEY + id])
 	for id: String in DID:
-		if intro.has(KEY + id):
+		if int(intro.get(KEY + id, 0)) == 1:  # 0: cleared by a replay
 			did[id] = 1
 
 
 ## Writes it back (wallet.gd saves the section).
 func save_to(intro: Dictionary) -> void:
+	var out := _cleared.duplicate()  # a replay's counters go back to 0 in the save too
 	for id: String in seen:
-		intro[KEY + id] = int(seen[id])
+		out[id] = int(seen[id])
 	for id: String in did:
-		intro[KEY + id] = 1
+		out[id] = 1
+	for id: String in out:
+		intro[KEY + id] = int(out[id])
+	_cleared.clear()
 	dirty = false
 
 
@@ -167,7 +173,7 @@ func decide(f: Dictionary) -> String:
 	# Onboarding phase 2 (13 Dec, plan P5): a call turned down or rung out, the phone on screen and
 	# never opened: once, in a free moment, point at it (never "call him back").
 	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
-			and not did.has("phone") and _left("phone"):
+			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
 	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
@@ -207,7 +213,7 @@ func done_now(f: Dictionary) -> bool:
 		"minimap":
 			return did.has("map")
 		"phone":
-			return did.has("phone")
+			return did.has("phoned")
 		"heli":
 			return flying or not bool(f.get("heli_call", false))
 		"tesla":
@@ -232,6 +238,9 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 		skipped = bool(hud.tips_off)  # SKIP TIPS or Pause → JAK GRAĆ? (both ways)
 		if bool(hud.tips_replay):
 			hud.tips_replay = false
+			for id: String in seen:
+				_cleared[id] = 0
+			_cleared["map"] = 0
 			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
 			did.erase("map")
 			dirty = true
@@ -244,9 +253,9 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if hud != null and hud.has_method("phone_open") and not f.has("phone_shown"):
 		# P5: the phone's facts come from the HUD itself (no new line in main.gd's facts).
 		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
-		f["phone_open"] = hud.phone_open()
+		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
 		f["declined"] = int(hud.messages.declines) > 0
-	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phone", "phone_open"]]:
+	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1
 			dirty = true
@@ -257,6 +266,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			current = ""
 			if hud != null:
 				hud.spotlight_off()
+	if hud != null and hud.has_method("coach_up") and str(hud.coach_up()) != "":
+		return ""  # a first-minute cue on a real control (first10.gd) keeps its spotlight
 	var id := decide(f)
 	if id == "":
 		return ""
@@ -350,8 +361,8 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 	var ladder: Variant = wallet.get("ladder")
 	if ladder is Dictionary and not (ladder as Dictionary).is_empty():
 		out.append("raced")
-	if intro.has(KEY + "map"):
+	if int(intro.get(KEY + "map", 0)) == 1:
 		out.append("map")
-	if intro.has(KEY + "flown"):
+	if int(intro.get(KEY + "flown", 0)) == 1:
 		out.append("flown")
 	return out

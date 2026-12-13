@@ -82,16 +82,16 @@ const MOVING_M := 1.0
 
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
-	"offer_decision": {"activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
+	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
 			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
-	"run_commit": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
+	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"run_bank": {"activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
+	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"handoff": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	"control_ready": {"fresh_save": TYPE_BOOL},
 	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
@@ -408,7 +408,7 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 		return {}
 	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
 		return {}
-	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off"]:
+	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off", "expired"]:
 		return {}
 	if event == "run_bank" and props.get("outcome") not in ["done", "won", "lost"]:
 		return {}
