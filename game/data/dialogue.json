@@ -8084,6 +8084,11 @@
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
+    ["MAPA", "MAP", {"only": "tab_map"}],
+    ["WSZYSTKO", "ALL", {"only": "chip_all"}],
+    ["WĄTKI", "STORIES", {"only": "chip_story"}],
+    ["Jasna mapa", "Light map", {"only": "map_light"}],
+    ["Nocna mapa", "Night map", {"only": "map_night"}],
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
     ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["ZNAJOMI", "FRIENDS", {"only": "tab_stories"}],
