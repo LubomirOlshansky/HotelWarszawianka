@@ -665,118 +665,196 @@ func _snow_corner() -> void:
 	_mi(st.commit(), Vector3.ZERO)
 
 
-func _skid_car() -> void:
-	var m := Models.player_meshes(Models.fin(Color("#f2e6c4"), Models.HERO, 0.0),
-			Models.fin(Color("#b5382f"), Models.HERO, 0.0), "player_kadilak", false)
-	_car = Node3D.new()
-	add_child(_car)
+# --- the story: the Kadilak loses grip on the roundabout, bumps a car, the police move off ---------
+
+const DRIVE_V := 8.0   ## m/s, the Kadilak's steady drive on the ring
+const HIT_V := 4.5     ## m/s, what is left of it at the bump
+const T_DRIFT := 9.6   ## the rear starts to swing out
+const T_HIT := 11.4    ## the bump
+const T_SIREN := 11.7  ## the police lights come on
+const T_GO := 12.1     ## the police car pulls out
+
+var _path := PackedVector2Array()  ## the Kadilak's centre, ending where it bumps
+var _other: Node3D
+var _police: Node3D
+var _pol_a := Vector2.ZERO
+var _pol_b := Vector2.ZERO
+var _lamps: Array[MeshInstance3D] = []
+var _halos: Array[MeshInstance3D] = []
+var _burst: CPUParticles3D
+var _car_u := 0.0
+var _gang_base := {}
+var _car_log := false
+var _last2 := Vector2.ZERO
+var _last_t := 0.0
+
+
+func _body(mesh: Mesh, repaint := Color(0, 0, 0, 0)) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var m := mesh
+	if repaint.a > 0.0:
+		var out := ArrayMesh.new()
+		for sf in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(sf)
+			var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+			for i in cols.size():
+				if cols[i].r > 0.97 and cols[i].g > 0.97 and cols[i].b > 0.97:
+					cols[i] = repaint
+			arr[Mesh.ARRAY_COLOR] = cols
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		m = out
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.45
 	var mi := MeshInstance3D.new()
-	mi.mesh = m[0]
+	mi.mesh = m
 	mi.material_override = mat
-	_car.add_child(mi)
-	_setup_path()
-	_spray = CPUParticles3D.new()
-	_spray.amount = 60
-	_spray.lifetime = 0.9
-	_spray.emitting = false
-	_spray.direction = Vector3(0, 1, 0)
-	_spray.spread = 60.0
-	_spray.initial_velocity_min = 1.0
-	_spray.initial_velocity_max = 3.5
-	_spray.gravity = Vector3(0, -6, 0)
+	root.add_child(mi)
+	return root
+
+
+func _puffs(amount: int, size: float, col: Color, speed: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 0.8
+	p.emitting = false
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 75.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -7, 0)
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.14, 0.14, 0.14)
+	bm.size = Vector3(size, size, size)
 	var pm := StandardMaterial3D.new()
 	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.albedo_color = Color.WHITE
+	pm.albedo_color = col
 	bm.material = pm
-	_spray.mesh = bm
+	p.mesh = bm
+	return p
+
+
+func _world2(q: Vector2) -> Vector2:
+	var w := at_px(q.x, q.y)
+	return Vector2(w.x, w.z)
+
+
+func _skid_car() -> void:
+	# Screen points of the hero frame, so the whole story happens where the camera sees it.
+	_path = PackedVector2Array()
+	for q: Vector2 in [Vector2(985, 1418), Vector2(830, 1474), Vector2(690, 1496), Vector2(570, 1478), Vector2(505, 1452)]:
+		_path.append(_world2(q))
+	_pol_a = _world2(Vector2(160, 1268))
+	_pol_b = _world2(Vector2(335, 1368))
+	print("PWPATH ", _path, " police ", _pol_a, " -> ", _pol_b)
+	_car = _body(Models.player_meshes(Models.fin(Color("#f2e6c4"), Models.HERO, 0.0),
+			Models.fin(Color("#b5382f"), Models.HERO, 0.0), "player_kadilak", false)[0])
+	_spray = _puffs(60, 0.14, Color.WHITE, 3.5)
 	_car.add_child(_spray)
-	_spray.position = Vector3(0, 0.3, 0.8)
+	_spray.position = Vector3(0, 0.3, 1.8)
+	_other = _body(Models.player_meshes(Models.fin(Color("#e0a526"), Models.HERO, 0.0),
+			Models.fin(Color("#2a2d33"), Models.HERO, 0.0), "player", false)[0])
+	_police = _body(Models._police(0).mesh(), Models.POLICE_SILVER)
+	# The light bar: big unshaded red and blue lamps and their glow on the snow, so it reads by day.
+	for side: float in [-1.0, 1.0]:
+		var col := Color("#ff2a2a") if side < 0.0 else Color("#2a6bff")
+		for halo in [false, true]:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.95, 0.55, 0.8) if not halo else Vector3(5.4, 0.04, 5.4)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = col if not halo else Color(col, 0.5)
+			if halo:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bm.material = mat
+			var mi := MeshInstance3D.new()
+			mi.mesh = bm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = Vector3(side * 0.5, 1.85, -0.05) if not halo else Vector3(side * 2.0, 0.1, 0.0)
+			mi.visible = false
+			_police.add_child(mi)
+			(_halos if halo else _lamps).append(mi)
+	_burst = _puffs(40, 0.22, Color("#fff2b0"), 6.0)
+	_burst.one_shot = true
+	_burst.explosiveness = 1.0
+	add_child(_burst)
 
 
-## The car slides sideways on the ice and softly taps the kerb: heading along A to B, the tail
-## swings round to ~70 degrees, the speed drains, a small rock when the kerb stops it.
+## The point `d` metres along the route (before its start: straight back), and the way there.
+func _along(d: float) -> Array:
+	var k := 0
+	var left := d
+	while k < _path.size() - 2 and left > _path[k].distance_to(_path[k + 1]):
+		left -= _path[k].distance_to(_path[k + 1])
+		k += 1
+	var dir := (_path[k + 1] - _path[k]).normalized()
+	var next := dir
+	var seg := _path[k].distance_to(_path[k + 1])
+	if k < _path.size() - 2:
+		next = dir.slerp((_path[k + 2] - _path[k + 1]).normalized(), clampf(left / seg, 0.0, 1.0))
+	return [_path[k] + dir * left, next]
+
+
+func _place(n: Node3D, p2: Vector2, way: Vector2, turn := 0.0, hop := 0.0) -> void:
+	n.position = Vector3(p2.x, ground(p2).y + hop, p2.y)
+	n.rotation = Vector3(0, atan2(-way.x, -way.y) + turn, 0)
+
+
 func _skid(t: float) -> void:
-	var u := clampf((t - skid_t0) / skid_dur, 0.0, 1.0)
-	var dist := _p0.distance_to(_p1)
-	# The slide's exponent makes its first speed equal the drive's, so nothing jumps or stops; its
-	# first tangent is the drive's (a Bezier curve), so the nose doesn't snap either.
-	var ease_p := DRIVE_V * skid_dur / dist
-	var bend := _p0 + _in_dir * dist * 0.5
-	var pos2: Vector2
-	var tan := _in_dir
-	if t < skid_t0:
-		# Driving in from the first frame, back along the route's points.
-		var back := DRIVE_V * (skid_t0 - t)
-		var k := _route_in.size() - 1
-		while k > 1 and back > _route_in[k].distance_to(_route_in[k - 1]):
-			back -= _route_in[k].distance_to(_route_in[k - 1])
-			k -= 1
-		tan = (_route_in[k] - _route_in[k - 1]).normalized()
-		pos2 = _route_in[k] - tan * back
-	else:
-		var w0 := 1.0 - pow(1.0 - u, ease_p)
-		pos2 = _p0.lerp(bend, w0).lerp(bend.lerp(_p1, w0), w0)
-		tan = (bend - _p0).lerp(_p1 - bend, w0).normalized()
-	if u > 0.9:
-		var w := u - 0.9
-		pos2 += _kn * 0.35 * maxf(sin(w * 40.0), 0.0) * exp(-30.0 * w)  # the kerb nudges it back
-	var pos := Vector3(pos2.x, ground(pos2).y, pos2.y)
-	# Grip goes: two quick fishtails (the steering fighting it), then the rear swings right round.
-	var wag := deg_to_rad(16.0) * sin(u * 34.0) * smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.12, 0.3, u))
-	var swing := deg_to_rad(96.0) * smoothstep(0.12, 0.62, u) - deg_to_rad(8.0) * smoothstep(0.7, 1.0, u)
-	var heading := atan2(-tan.x, -tan.y)
-	_car.position = pos
-	_car.rotation = Vector3(0, heading + (wag + swing) * _slip_sign, 0)
-	if u > 0.9:
-		_car.rotation.z = 0.06 * exp(-20.0 * (u - 0.9)) * sin((u - 0.9) * 90.0)
-	_spray.emitting = u > 0.02 and u < 0.93
-	_car_u = u
+	var length := 0.0
+	for k in _path.size() - 1:
+		length += _path[k].distance_to(_path[k + 1])
+	# Distance still to go to the bump: steady, then the grip goes and it slows, never stopping.
+	var slow := T_HIT - T_DRIFT
+	var to_go := 0.0
+	if t < T_DRIFT:
+		to_go = DRIVE_V * (T_DRIFT - t) + (DRIVE_V + HIT_V) * 0.5 * slow
+	elif t < T_HIT:
+		var r := T_HIT - t
+		to_go = HIT_V * r + (DRIVE_V - HIT_V) * r * r / (2.0 * slow)
+	var w := clampf((t - T_HIT) / 0.9, 0.0, 1.0)
+	var ease_w := 1.0 - (1.0 - w) * (1.0 - w)
+	var here := _along(length - to_go)
+	var dir: Vector2 = here[1]
+	var p2: Vector2 = here[0]
+	var end_dir := (_path[_path.size() - 1] - _path[_path.size() - 2]).normalized()
+	if t >= T_HIT:
+		p2 += end_dir * HIT_V * 0.9 * 0.3 * ease_w  # the last of the slide
+		dir = end_dir
+	# The rear swings out gently, then the bump stops the swing with a little rebound.
+	var slip := deg_to_rad(52.0) * smoothstep(T_DRIFT, T_HIT, t)
+	slip += deg_to_rad(9.0) * sin((t - T_DRIFT) * 7.0) * smoothstep(T_DRIFT, T_DRIFT + 0.3, t) * (1.0 - smoothstep(T_DRIFT + 0.5, T_HIT, t))
+	slip -= deg_to_rad(10.0) * ease_w
+	_place(_car, p2, dir, slip)
+	# The other car creeps ahead in the lane and gets a soft shove.
+	var hit_at := _path[_path.size() - 1] + end_dir * 3.4
+	var op := hit_at - end_dir * 1.4 * maxf(T_HIT - t, 0.0) + end_dir * 1.5 * ease_w
+	_place(_other, op, end_dir, deg_to_rad(-24.0) * ease_w, 0.18 * sin(PI * clampf((t - T_HIT) / 0.3, 0.0, 1.0)))
+	_spray.emitting = t > T_DRIFT + 0.1 and t < T_HIT + 0.2
+	if t >= T_HIT and _last_t < T_HIT:
+		var mid := _path[_path.size() - 1] + end_dir * 2.2
+		_burst.position = Vector3(mid.x, ground(mid).y + 0.9, mid.y)
+		_burst.emitting = true
+	# The police: lights first, then it pulls out.
+	var go := smoothstep(T_GO, T_GO + 2.3, t)
+	_place(_police, _pol_a.lerp(_pol_b, go), (_pol_b - _pol_a).normalized())
+	if t >= T_SIREN:
+		var red := int(t * 6.0) % 2 == 0
+		for i in _lamps.size():
+			_lamps[i].visible = true
+			_lamps[i].scale = Vector3.ONE * (1.25 if (i == 0) == red else 0.7)
+			_halos[i].visible = (i == 0) == red
+	_car_u = clampf((t - T_DRIFT) / (T_HIT + 0.9 - T_DRIFT), 0.0, 1.0)
 	if _car_log and _frame % 6 == 0:
-		var v := pos2.distance_to(_last2) / maxf(_t - _last_t, 0.001) if _last_t > 0.0 else 0.0
-		print("PWCAR t=%.2f u=%.2f pos=(%.2f, %.2f) v=%.1f yaw=%.0f px=%s" % [t, u, pos2.x, pos2.y, v,
-				rad_to_deg(_car.rotation.y), str(_cam.unproject_position(pos).round()) if _cam != null else "?"])
-		_last2 = pos2
-		_last_t = _t
+		var v := p2.distance_to(_last2) / maxf(t - _last_t, 0.001) if _last_t > 0.0 else 0.0
+		print("PWCAR t=%.2f pos=(%.2f, %.2f) v=%.1f yaw=%.0f px=%s police=%s" % [t, p2.x, p2.y, v,
+				rad_to_deg(_car.rotation.y), str(_cam.unproject_position(_car.position).round()),
+				str(_cam.unproject_position(_police.position).round())])
+		_last2 = p2
+	_last_t = t
 
 
-## The car drives in from the frame's right on the south carriageway, loses grip and slides into the
-## palm island's kerb (the bed outline, eggs.gd PALM_BEDS; its outward normal `_kn`). The route's
-## points are screen points of the hero frame, so the whole drive is where the camera sees it.
-func _setup_path() -> void:
-	_route_in = PackedVector2Array()
-	for q: Vector2 in [Vector2(1250, 1350), Vector2(960, 1430), Vector2(720, 1497)]:
-		var w := at_px(q.x, q.y)
-		_route_in.append(Vector2(w.x, w.z))
-	_p0 = _route_in[_route_in.size() - 1]
-	_in_dir = (_p0 - _route_in[_route_in.size() - 2]).normalized()
-	_p1 = Vector2(-214.5, 231.2)
-	_tw = (_p1 - _p0).normalized()
-	_kn = Vector2(0.0, -1.0)
-	_car_a = Vector3(_p0.x, 0, _p0.y)
-	print("PWPATH ", _route_in, " p1=", _p1)
-
-
-var _route_in := PackedVector2Array()
-var _in_dir := Vector2.ZERO
-const DRIVE_V := 13.0
-var _p1 := Vector2.ZERO
-var _car_log := false
-var _last2 := Vector2.ZERO
-var _last_t := 0.0
-var _slip_sign := 1.0
-var _kn := Vector2.ZERO
-var _tw := Vector2.ZERO
-var _p0 := Vector2.ZERO
-var _car_u := 0.0
-var _gang_base := {}
-
-
-## The scoot gang brakes and swerves away while the car slides by.
 func _gang_dodge() -> void:
 	if _life == null:
 		for n in get_parent().get_children():
