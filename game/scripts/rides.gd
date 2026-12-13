@@ -391,8 +391,7 @@ func stop_spot() -> Vector3:
 
 ## Keyboard: M accepts a request or closes the result card, K skips a request.
 func primary() -> bool:
-	if phase == Phase.OFFER:
-		card_pressed(0)
+	if _press_own(0):
 		return true
 	if stage == Stage.RESULT and _result_in <= 0.0:
 		finish()
@@ -1085,7 +1084,7 @@ func _pickup_tick(dt: float) -> void:
 	if to_rider < 25.0:
 		hint = ["Stań przy pasażerze", "Pull up by the passenger"]
 	elif _ride["offset"] and (to_pin < 40.0 or to_rider < 70.0):
-		hint = ["Pinezka swoje, pasażer swoje: szukaj „!”", "The pin is here, the passenger isn't: look for the !"]
+		hint = ["Stań przy „!” obok pasażera", "Stop beside the rider marked !"]
 	var target := target_position()
 	_show_pickup_route(target)
 	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target)),

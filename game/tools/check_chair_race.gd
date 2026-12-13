@@ -103,6 +103,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Messages := preload("res://scripts/messages.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
@@ -266,6 +267,23 @@ func _touch_suspend() -> void:
 	match_view._press(2, steer.get_center())
 	if match_view._steer_finger != 2 or match_view._fingers.has(1):
 		_fail("D11 the old finger still owned chair steering after resume without a release")
+	match_view.start(1)
+	for key: Key in [KEY_A, KEY_SPACE, KEY_E]:
+		var down := InputEventKey.new()
+		down.keycode = key
+		down.pressed = true
+		match_view._input(down)
+	match_view._feed()
+	if match_view.sim.in_steer[0] == 0.0 or not match_view.sim.in_kick[0] or not match_view.sim.in_item[0]:
+		_fail("S4-6 fixture: the keys did not take steering, kick and item")
+	match_view.leave()
+	if match_view._key_l or match_view._key_kick or match_view._key_item:
+		_fail("S4-6: closing a race kept keyboard controls held")
+	match_view.start(1)
+	match_view._feed()
+	if match_view.sim.in_steer[0] != 0.0 or match_view.sim.in_kick[0] or match_view.sim.in_item[0]:
+		_fail("S4-6: a new race inherited held controls")
+	match_view.leave()
 	viewport.free()
 
 
@@ -1833,6 +1851,7 @@ func _c11() -> void:
 ## same race run to its end gives, in 95 % of ETAT races (the decent script). Printed: the largest miss and
 ## how many winners' runners-up were not in after the run-on.
 func _gp() -> void:
+	_run_on_result()
 	var n := 0
 	var good := 0
 	var worst := 0.0
@@ -1864,6 +1883,36 @@ func _gp() -> void:
 	print("chair_race: GP the card's gap within 0.2 s of the race run to its end in %.0f %% of %d (95 wanted); largest miss %.2f s; %d winners' runners-up not in after %.1f s" % [share, n, worst, late, most])
 	if n == 0 or share < 95.0:
 		_fail("GP: the card's gap is within 0.2 s in %.0f %% of %d races, want 95" % [share, n])
+
+
+## Silent run-on still delivers the terminal result when the last chair finishes or grace expires.
+func _run_on_result() -> void:
+	for grace in [false, true]:
+		var view := Match.new()
+		var results: Array[Dictionary] = []
+		view.finished.connect(func(r: Dictionary) -> void: results.append(r))
+		var s := Sim.new(1, {"chairs": 3, "items": false, "hazards": false, "to_end": true})
+		view.sim = s
+		s.phase = Sim.RACE
+		s.race_t = 30.0
+		s.finished_n = 2
+		s.finish_t[1] = 29.0
+		s.place[1] = 1
+		s.finish_t[0] = s.race_t
+		s.place[0] = 2
+		s.end_at = s.race_t + (Sim.DT if grace else s.finish_grace)
+		if not grace:
+			s.idx[2] = 0
+			s.pos[2] = s.cx[0]
+			s.dist[2] = s.length * s.laps - s.ds * 0.5
+			s.laps_done[2] = s.laps - 1
+		Match.run_on(s, 3.0)
+		view._drain()
+		if s.phase != Sim.DONE or (s.finish_t[2] < 0.0) != grace:
+			_fail("S2-6 fixture: the race did not end by %s" % ("grace expiry" if grace else "the final chair"))
+		if results.size() != 1 or not bool(results[0].get("finished", false)) or int(results[0].get("place", 0)) != 2:
+			_fail("S2-6: run-on missed the player's finish or delivered it twice (grace %s)" % grace)
+		view.free()
 
 
 ## One GP race: [the true gap, the card's gap, whether the card's was measured]; [] when there is no truth
@@ -2170,6 +2219,8 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	var lobby: Node = v.get("lobby")
 	if not v.phase == v.Phase.RUN or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or car.process_mode != Node.PROCESS_MODE_DISABLED:
 		_fail("K visit: GO IN did not open the lobby with the HUD, the car and the city aside")
+	if not v.inside() or v.race_view.inside:
+		_fail("S3-42: the lobby did not count as inside before the race")
 	var guard := str(lobby.state.get("line", ""))
 	if guard == "" or not str(lobby.state.get("race", "")).contains("20"):
 		_fail("K visit: the lobby's guard line '%s' or RACE · 20 zł '%s'" % [guard, lobby.state.get("race", "")])
@@ -2253,6 +2304,8 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	if not str(lobby.state.get("race", "")).contains(Lang.pick(str(Sim.ui("race_free")[0]), str(Sim.ui("race_free")[1]))):
 		_fail("K visit: broke, RACE reads '%s'" % lobby.state.get("race", ""))
 	lobby.press_race()
+	if not v.inside():
+		_fail("S3-42: the lift did not count as inside")
 	if wallet.money != 5:
 		_fail("K visit: broke, the fund took %d zł" % (5 - wallet.money))
 	lobby._process(1.3)
@@ -2604,9 +2657,55 @@ func _after_visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	lobby.tap(Vector2.ZERO)
 	print("chair_race: K after hours: lap %.2f s, medal %d in STAŻ paid %d zł, the ghost %d bytes kept, loaded again, the chair %s" % [
 			lap, medal, paid, ChairRace.ghost_of(wallet, "tour").size(), m.skin])
+	_after_settlement(v)
 	v.free()
 	wallet.queue_free()
 	ctx.dialogue.queue_free()
+
+
+class SettlementWallet extends Wallet:
+	var writes: Array[ConfigFile] = []
+
+	func _write_config(cfg: ConfigFile) -> void:
+		writes.append(cfg)
+
+
+## A quick lap on quit can earn a medal, but only a finish completes the chapter.
+## Each new medal and its payout appear together at the wallet's write boundary.
+func _after_settlement(visit: ChairRace) -> void:
+	var wallet := SettlementWallet.new()
+	visit.wallet = wallet
+	visit._picked = "staz"
+	visit.run_story = ChairRace.STORY_ID
+	var chapter_key := "qdone_" + ChairRace.STORY_ID
+	visit.story_finished = func(id: String) -> void:
+		wallet.intro["qdone_" + id] = 1
+		wallet.save()
+	var times := ChairRace.medal_times(visit._picked)
+	var medal_key := "chair_medal_" + visit._picked
+	var pays: Array = Sim.table()["after_hours"]["medal_pay"]
+	for finished: bool in [false, true]:
+		wallet.writes.clear()
+		var lap := float(times[2 if finished else 0])
+		var medal := ChairRace.medal_of(visit._picked, lap)
+		var zl := wallet.zl
+		var respect := wallet.respect
+		for i in range(int(wallet.keep.get(medal_key, 0)), medal):
+			zl += int(pays[i][0])
+			respect += int(pays[i][1])
+		visit._after_finished({"finished": finished, "best_lap": lap})
+		if wallet.intro.has(chapter_key) != finished:
+			_fail("S2-7: the chapter's completion did not follow the race's finish flag")
+		if wallet.writes.size() != 1:
+			_fail("S3-3: settling a new medal took %d wallet writes" % wallet.writes.size())
+			continue
+		var written := wallet.writes[0]
+		if int(written.get_value("keep", medal_key, 0)) != medal \
+				or int(written.get_value("wallet", "zl", 0)) != zl \
+				or int(written.get_value("wallet", "respect", 0)) != respect \
+				or written.has_section_key("intro", chapter_key) != finished:
+			_fail("S3-3: the write must include the new medal, payout and any chapter credit")
+	wallet.free()
 
 
 ## K's invite: the mark hidden before it, the office's pong game starts it, a hidden HUD holds it, the COTAM

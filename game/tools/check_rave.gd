@@ -716,6 +716,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_frames(1.6)
 	_ok(_is(Rave.Stage.PICKUP), "stopped a metre outside the ring is not at Mati's")
 	_park()
+	_frames(Rave.TICK)
+	_ok(c._hold_t > 0.0, "stopping in the ring starts the hold before take-off")
+	c.vehicle = func() -> Array: return [_pos + Vector3(0.0, 4.0, 0.0), 0.0, true]
+	_frames(Rave.HOLD * 2.0)
+	_ok(_is(Rave.Stage.PICKUP) and is_zero_approx(c._hold_t), "hovering over Mati resets the stop hold and leaves him at the kerb")
+	c.vehicle = func() -> Array: return [_pos, _kmh, false]
 	_frames(1.2)
 	_ok(_is(Rave.Stage.MEET) and _radio.station == 3 and _calls._held(), "stopped in the ring: Mati is in, the radio on MORDOR FM, the calls still held")
 

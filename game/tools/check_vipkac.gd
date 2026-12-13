@@ -27,11 +27,14 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Vipkac := preload("res://scripts/vipkac.gd")
 const Shop := preload("res://scripts/vipkac_shop.gd")
 const Drop := preload("res://scripts/vipkac_drop.gd")
 
 const DT := 0.1
+const SCRATCH := "user://check_vipkac_settlement.cfg"
 
 
 ## crowds.gd's `hold_queue` as the drop calls it: what is held now, and every call.
@@ -71,7 +74,7 @@ var _closed := {}
 var _finished: Array[String] = []
 var _gold: Array[String] = []
 var _hud: Fakes.Hud
-var _wallet: Fakes.Wallet
+var _wallet: Wallet
 var _dialogue: Fakes.Dialogue
 var _car: Fakes.Car
 var _crowds: FakeCrowds
@@ -98,6 +101,9 @@ func _go() -> void:
 	_drop_clock_and_quit()
 	_wiring()
 	_faces()
+	_wallet.free()
+	if FileAccess.file_exists(SCRATCH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	if _fails.is_empty():
 		print("check_vipkac: OK")
 		quit(0)
@@ -194,12 +200,13 @@ func _make() -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
 	_hud = Fakes.Hud.new()
-	_wallet = Fakes.Wallet.new()
+	_wallet = Wallet.new()
+	_wallet.path = SCRATCH
 	_dialogue = Fakes.Dialogue.new()
 	_car = Fakes.Car.new()
 	_crowds = FakeCrowds.new()
 	_map = Fakes.FlatMap.new()
-	for n: Node in [_hud, _wallet, _dialogue, _car, _crowds, _map]:
+	for n: Node in [_hud, _dialogue, _car, _crowds, _map]:
 		_world.add_child(n)
 	_director = Activities.new()
 	_director.world_free = func() -> bool: return true
@@ -234,9 +241,26 @@ func _join(a: Activity) -> Activity:
 	a.story_finished = func(id: String) -> void:
 		_finished.append(id)
 		_closed[id] = true
-	a.story_gold = func(id: String) -> void: _gold.append(id)
+		if QuestBook.mark_result(_wallet.intro, id, false):
+			_wallet.save()
+	a.story_gold = func(id: String) -> void:
+		_gold.append(id)
+		if QuestBook.mark_result(_wallet.intro, id, true):
+			_wallet.save()
 	a.invites[(a.call("story_def") as Dictionary)["id"]] = ["x", "x"]
 	return a
+
+
+## Reload while the receipt is still up, as if the app were closed on it.
+func _saved_receipt(id: String, before: int) -> void:
+	var back := Wallet.new()
+	back.path = SCRATCH
+	back.load_save()
+	_expect(_hud.card != "" and back.zl == _wallet.zl and back.respect == _wallet.respect
+			and QuestBook.is_done(back.intro, id) and QuestBook.StoryArc.is_gold(id, back.intro),
+			"%s: the receipt's pay and gold result are both on disk" % id)
+	_expect(_wallet.write_count() == before + 1, "%s: pay and result write together" % id)
+	back.free()
 
 
 func _run(a: Activity, seconds: float) -> void:
@@ -311,12 +335,16 @@ func _shop_run() -> void:
 	_expect(is_equal_approx(left, s.left), "shop: the clock stands while the swap card is up")
 	_hud.press(0)
 	_expect(s.leg == 2 and Vector2(s.target_position().x, s.target_position().z).distance_to(Vipkac.SZERATON) < 0.1, "shop: then the Szeraton")
-	var money := _wallet.money
+	var money := _wallet.zl
+	var writes := _wallet.write_count()
 	_park(s)
 	_run(s, 1.4)
-	_expect(s.stage == Shop.Stage.DONE and _wallet.money > money and not s.has_target(), "shop: the Szeraton pays, the target goes")
+	_expect(s.stage == Shop.Stage.DONE and _wallet.zl > money and not s.has_target(), "shop: the Szeraton pays, the target goes")
 	_expect(s.result == Activity.Result.GOLD and not bool(s.last.get("late", true)), "shop: on time with 4 bags is GOLD")
+	_saved_receipt(Vipkac.SHOP_ID, writes)
+	writes = _wallet.write_count()
 	_hud.press(0)
+	_expect(_wallet.write_count() == writes, "shop: closing the receipt does not write again")
 	_expect(s.phase == Activity.Phase.IDLE and _hud.status == "" and _finished.has(Vipkac.SHOP_ID) and _gold.has(Vipkac.SHOP_ID),
 			"shop: the result card closes the run, finished GOLD")
 	_expect(not _director.busy(), "shop: the director is free after it")
@@ -401,10 +429,14 @@ func _drop_run() -> void:
 		order.append(d.picked[-1])
 	_run(d, 0.2)
 	_expect(Vector2(d.target_position().x, d.target_position().z).distance_to(Vipkac.DOOR) < 0.1, "drop: with the committee in, to the queue at Vipkac")
+	var writes := _wallet.write_count()
 	_park(d)
 	_run(d, 1.4)
 	_expect(d.stage == Drop.Stage.DONE and int(d.last.get("sitters", 0)) == 3 and d.result == Activity.Result.GOLD, "drop: three sitters in time is GOLD")
+	_saved_receipt(Vipkac.DROP_ID, writes)
+	writes = _wallet.write_count()
 	_hud.press(0)
+	_expect(_wallet.write_count() == writes, "drop: closing the receipt does not write again")
 	_expect(d.phase == Activity.Phase.IDLE and _finished.has(Vipkac.DROP_ID) and _gold.has(Vipkac.DROP_ID), "drop: finished GOLD")
 	_expect(not _crowds.held.has(Vipkac.QUEUE_ID), "drop: the queue goes with the run")
 	_closed.erase(Vipkac.DROP_ID)

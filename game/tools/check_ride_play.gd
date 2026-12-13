@@ -1461,7 +1461,7 @@ func _d_pickup() -> void:
 	_ok(q.target_position() == opin, "71 m from the passenger (and far from the pin) the arrow is on the pin")
 	_at(_v2(oboard) + away_dir * 60.0, 9.0)
 	_secs(3.0 / 60.0)
-	_ok(hud.status == "Pinezka swoje, pasażer swoje: szukaj „!”" and hud.hint_en == "The pin is here, the passenger isn't: look for the !",
+	_ok(hud.status == "Stań przy „!” obok pasażera" and hud.hint_en == "Stop beside the rider marked !",
 			"the hint for a passenger away from the pin: %s" % hud.status)
 	_by(oboard, 20.0, 9.0)
 	_secs(3.0 / 60.0)
@@ -3639,7 +3639,7 @@ func _p_pickup() -> void:
 
 ## The hints, the metres and the target on the way to a passenger who waits away from the pin, and at it.
 func _p_hints() -> void:
-	var pin_hint := "Pinezka swoje, pasażer swoje: szukaj „!”"
+	var pin_hint := "Stań przy „!” obok pasażera"
 	var go_hint := "Jedź do pinezki (turkusowe światło)"
 	var pull_hint := "Stań przy pasażerze"
 	_rig()

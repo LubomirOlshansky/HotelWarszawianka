@@ -218,12 +218,17 @@ func choose(id: String) -> String:
 	var r := rule_now(id)
 	match r:
 		"buy":
-			var p := find(id)
-			if not wallet.spend(int(p["price"])):
+			var price := int(find(id)["price"])
+			var bought: bool = wallet.settle(func() -> bool:
+				if not wallet.spend(price):
+					return false
+				wallet.paints[id] = today()
+				_put_on(id)
+				return true
+			)
+			if not bought:
 				return "short"
-			wallet.paints[id] = today()
-			_put_on(id)
-			print("garage: bought %s for %d zł -> %d zł left" % [id, int(p["price"]), wallet.zl])
+			print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
 		"switch":
 			if id != DEFAULT and not wallet.paints.has(id):
 				wallet.paints[id] = today()  # the gold paint, opened by the eggs
@@ -334,25 +339,31 @@ func choose_item(id: String) -> String:
 	var r := item_rule_now(id)
 	if r == "buy":
 		var price := Upgrades.price(id, wallet.tune)
-		if not wallet.spend(price):
+		var bought: bool = wallet.settle(func() -> bool:
+			if not wallet.spend(price):
+				return false
+			match Upgrades.kind(id):
+				"car":
+					wallet.cars[id] = today()
+					wallet.car = id
+				"nitro":
+					wallet.nitro = true
+				"look":
+					wallet.tune[id] = 1
+				"part":
+					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
+			wallet.save()
+			return true
+		)
+		if not bought:
 			return "short"
-		match Upgrades.kind(id):
-			"car":
-				wallet.cars[id] = today()
-				wallet.car = id
-			"nitro":
-				wallet.nitro = true
-			"look":
-				wallet.tune[id] = 1
-			"part":
-				wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
 		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
 	elif r == "switch":
 		wallet.car = id
 		print("garage: switched to the %s (owned, free)" % id)
+		wallet.save()
 	else:
 		return r
-	wallet.save()
 	apply_car()
 	upgraded.emit(id)
 	return r
