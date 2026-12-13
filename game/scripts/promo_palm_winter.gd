@@ -12,8 +12,8 @@ const PALM := Vector2(-213.9, 238.5)
 const SNOW := Color("#eef3f8")
 const SNOW_SHADE := Color("#d3dde8")
 ## The skid starts this many seconds after the scene starts (--pw-skid=S moves it).
-var skid_t0 := 11.0
-var skid_dur := 3.0
+var skid_t0 := 9.6
+var skid_dur := 3.4
 var skid_freeze := -1.0
 
 var _eggs: Node
@@ -39,6 +39,8 @@ func setup(_flags: Object, trams: Object, traffic: Object, eggs: Node, life: Obj
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pw-skid="):
 			skid_t0 = float(a.trim_prefix("--pw-skid="))
+		elif a == "--pw-log":
+			_car_log = true
 		elif a.begins_with("--pw-freeze="):
 			skid_freeze = float(a.trim_prefix("--pw-freeze="))
 	_lit_mat = StandardMaterial3D.new()
@@ -420,33 +422,72 @@ func _skid_car() -> void:
 ## swings round to ~70 degrees, the speed drains, a small rock when the kerb stops it.
 func _skid(t: float) -> void:
 	var u := clampf((t - skid_t0) / skid_dur, 0.0, 1.0)
-	var along := 1.0 - pow(1.0 - u, 2.2)
-	var pos2 := _p0.lerp(_p1, along)
+	var dist := _p0.distance_to(_p1)
+	# The slide's exponent makes its first speed equal the drive's, so nothing jumps or stops; its
+	# first tangent is the drive's (a Bezier curve), so the nose doesn't snap either.
+	var ease_p := DRIVE_V * skid_dur / dist
+	var bend := _p0 + _in_dir * dist * 0.5
+	var pos2: Vector2
+	var tan := _in_dir
+	if t < skid_t0:
+		# Driving in from the first frame, back along the route's points.
+		var back := DRIVE_V * (skid_t0 - t)
+		var k := _route_in.size() - 1
+		while k > 1 and back > _route_in[k].distance_to(_route_in[k - 1]):
+			back -= _route_in[k].distance_to(_route_in[k - 1])
+			k -= 1
+		tan = (_route_in[k] - _route_in[k - 1]).normalized()
+		pos2 = _route_in[k] - tan * back
+	else:
+		var w0 := 1.0 - pow(1.0 - u, ease_p)
+		pos2 = _p0.lerp(bend, w0).lerp(bend.lerp(_p1, w0), w0)
+		tan = (bend - _p0).lerp(_p1 - bend, w0).normalized()
 	if u > 0.9:
 		var w := u - 0.9
 		pos2 += _kn * 0.35 * maxf(sin(w * 40.0), 0.0) * exp(-30.0 * w)  # the kerb nudges it back
 	var pos := Vector3(pos2.x, ground(pos2).y, pos2.y)
-	var slip := deg_to_rad(72.0) * _slip_sign * (1.0 - exp(-5.0 * u)) * (1.0 + 0.08 * sin(u * 9.0))
-	var heading := atan2(-_tw.x, -_tw.y)
+	# Grip goes: two quick fishtails (the steering fighting it), then the rear swings right round.
+	var wag := deg_to_rad(16.0) * sin(u * 34.0) * smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.12, 0.3, u))
+	var swing := deg_to_rad(96.0) * smoothstep(0.12, 0.62, u) - deg_to_rad(8.0) * smoothstep(0.7, 1.0, u)
+	var heading := atan2(-tan.x, -tan.y)
 	_car.position = pos
-	_car.rotation = Vector3(0, heading + slip, 0)
+	_car.rotation = Vector3(0, heading + (wag + swing) * _slip_sign, 0)
 	if u > 0.9:
 		_car.rotation.z = 0.06 * exp(-20.0 * (u - 0.9)) * sin((u - 0.9) * 90.0)
 	_spray.emitting = u > 0.02 and u < 0.93
 	_car_u = u
+	if _car_log and _frame % 6 == 0:
+		var v := pos2.distance_to(_last2) / maxf(_t - _last_t, 0.001) if _last_t > 0.0 else 0.0
+		print("PWCAR t=%.2f u=%.2f pos=(%.2f, %.2f) v=%.1f yaw=%.0f px=%s" % [t, u, pos2.x, pos2.y, v,
+				rad_to_deg(_car.rotation.y), str(_cam.unproject_position(pos).round()) if _cam != null else "?"])
+		_last2 = pos2
+		_last_t = _t
 
 
-## The car comes east along the island's south side and slides into its kerb (the bed outline,
-## eggs.gd PALM_BEDS), the kerb's outward normal `_kn`.
+## The car drives in from the frame's right on the south carriageway, loses grip and slides into the
+## palm island's kerb (the bed outline, eggs.gd PALM_BEDS; its outward normal `_kn`). The route's
+## points are screen points of the hero frame, so the whole drive is where the camera sees it.
 func _setup_path() -> void:
-	_p0 = Vector2(-240.0, 226.5)
+	_route_in = PackedVector2Array()
+	for q: Vector2 in [Vector2(1250, 1350), Vector2(960, 1430), Vector2(720, 1497)]:
+		var w := at_px(q.x, q.y)
+		_route_in.append(Vector2(w.x, w.z))
+	_p0 = _route_in[_route_in.size() - 1]
+	_in_dir = (_p0 - _route_in[_route_in.size() - 2]).normalized()
 	_p1 = Vector2(-214.5, 231.2)
 	_tw = (_p1 - _p0).normalized()
 	_kn = Vector2(0.0, -1.0)
 	_car_a = Vector3(_p0.x, 0, _p0.y)
+	print("PWPATH ", _route_in, " p1=", _p1)
 
 
+var _route_in := PackedVector2Array()
+var _in_dir := Vector2.ZERO
+const DRIVE_V := 13.0
 var _p1 := Vector2.ZERO
+var _car_log := false
+var _last2 := Vector2.ZERO
+var _last_t := 0.0
 var _slip_sign := 1.0
 var _kn := Vector2.ZERO
 var _tw := Vector2.ZERO
@@ -530,8 +571,19 @@ var _runners: Array = []
 
 
 func _dads() -> void:
-	_dad(Color("#2f5fa8"), Color("#e8c020"), Color("#d8353c"), at_w(-166.0, 242.6), at_w(-181.7, 261.5), 8.0, 3.7, 0.0)
-	_dad(Color("#2a8a56"), Color("#c8262b"), Color("#f08a24"), at_w(-163.8, 244.4), at_w(-179.5, 263.3), 8.9, 3.7, 0.0)
+	# Screen points of the hero frame: from the pavement by the upper-left entrance down the left
+	# plaza, never on a carriageway; both inside the middle 80 % of the width.
+	_dad(Color("#2f5fa8"), Color("#e8c020"), Color("#d8353c"), _route([Vector2(170, 400), Vector2(130, 520), Vector2(128, 690), Vector2(190, 790), Vector2(330, 870)]), 5.6, 3.7)
+	_dad(Color("#2a8a56"), Color("#c8262b"), Color("#f08a24"), _route([Vector2(300, 450), Vector2(215, 470), Vector2(135, 545), Vector2(135, 680), Vector2(200, 780), Vector2(330, 850)]), 7.4, 3.7)
+
+
+func _route(px: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q: Vector2 in px:
+		var w := at_px(q.x, q.y)
+		out.append(Vector2(w.x, w.z))
+	print("PWROUTE ", out)
+	return out
 
 
 func _limb(parent: Node3D, at: Vector3, size: Vector3, col: Color) -> MeshInstance3D:
@@ -548,7 +600,7 @@ func _limb(parent: Node3D, at: Vector3, size: Vector3, col: Color) -> MeshInstan
 	return piv as MeshInstance3D if false else mi
 
 
-func _dad(coat: Color, hat: Color, kid_coat: Color, a: Vector3, b: Vector3, t0: float, v: float, _x: float) -> void:
+func _dad(coat: Color, hat: Color, kid_coat: Color, route: PackedVector2Array, t0: float, v: float) -> void:
 	var root := Node3D.new()
 	add_child(root)
 	var st := SurfaceTool.new()
@@ -601,24 +653,27 @@ func _dad(coat: Color, hat: Color, kid_coat: Color, a: Vector3, b: Vector3, t0: 
 		arms.append(ap)
 	_breath(root, Vector3(0, 1.75, 0.45))
 	root.visible = false
-	_runners.append({"root": root, "legs": legs, "arms": arms, "a": a, "b": b, "t0": t0, "v": v})
+	_runners.append({"root": root, "legs": legs, "arms": arms, "route": route, "t0": t0, "v": v})
 
 
 func _run_step() -> void:
 	for r: Dictionary in _runners:
-		var a: Vector3 = r["a"]
-		var b: Vector3 = r["b"]
-		var dist := a.distance_to(b)
-		var u: float = (_t - float(r["t0"])) * float(r["v"]) / dist
+		var route: PackedVector2Array = r["route"]
+		var left: float = (_t - float(r["t0"])) * float(r["v"])
 		var root := r["root"] as Node3D
-		root.visible = u >= 0.0 and u <= 1.0
+		var k := 0
+		while k < route.size() - 2 and left > route[k].distance_to(route[k + 1]):
+			left -= route[k].distance_to(route[k + 1])
+			k += 1
+		var seg := route[k].distance_to(route[k + 1])
+		root.visible = left >= 0.0 and left <= seg
 		if not root.visible:
 			continue
-		var p2 := Vector2(a.x, a.z).lerp(Vector2(b.x, b.z), u)
+		var p2 := route[k].lerp(route[k + 1], left / seg)
+		var dir := route[k + 1] - route[k]
 		var gy := ground(p2).y
 		var ph: float = _t * 9.0
 		root.position = Vector3(p2.x, gy + 0.06 * absf(sin(ph)), p2.y)
-		var dir := Vector2(b.x - a.x, b.z - a.z)
 		root.rotation.y = atan2(dir.x, dir.y)
 		var legs: Array = r["legs"]
 		var arms: Array = r["arms"]
