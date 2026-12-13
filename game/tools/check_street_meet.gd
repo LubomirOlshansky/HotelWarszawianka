@@ -44,6 +44,7 @@ const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
+const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
@@ -289,17 +290,32 @@ class PlayCar extends CharacterBody3D:
 	var steer := 0.0
 	var target_dir := Vector3.FORWARD
 
+	## As car.gd: the one teleport (a helicopter landing puts the car down through it).
+	func relocate(to: Transform3D) -> void:
+		vel = Vector3.ZERO
+		velocity = Vector3.ZERO
+		forward_speed = 0.0
+		global_transform = to
+		reset_physics_interpolation()
 
-## Keep the pending pot in the meet fixture so the check can reload it with the real wallet.
-class MeetWallet extends Fakes.Wallet:
-	func set_pending_meet_pot(amount: int) -> void:
-		if amount > 0:
-			keep[RealWallet.MEET_POT_KEY] = amount
-		else:
-			clear_pending_meet_pot()
 
-	func clear_pending_meet_pot() -> bool:
-		return keep.erase(RealWallet.MEET_POT_KEY)
+## Use the real wallet for the drag settlement, with the existing checks' payment labels.
+class MeetWallet extends RealWallet:
+	var kinds: Array[String] = []
+	var file_writes := 0
+
+	func _init() -> void:
+		persistent = false
+		path = "user://check_street_meet_%d.cfg" % OS.get_process_id()
+
+	func pay(amount: int, gain := 0, kind := "") -> void:
+		kinds.append(kind)
+		super(amount, gain, kind)
+
+	func _write_config(cfg: ConfigFile) -> void:
+		super(cfg)
+		if save_error == OK:
+			file_writes += 1
 
 
 class PlayHud extends Fakes.Hud:
@@ -313,7 +329,7 @@ var verbose := false
 var _m: Meet
 var _hud: Fakes.Hud
 var _bubbles: Fakes.Bubbles
-var _wallet: Fakes.Wallet
+var _wallet: MeetWallet
 var _calls: Fakes.Calls
 var _traffic: PlayTraffic
 var _police: PlayPolice
@@ -1160,7 +1176,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	ahead1.left = 5.0
 	_frames(0.6)
 	_ok(_hud.badge == "3/9", "two ahead: the badge 3/9 (%s)" % _hud.badge)
-	var money: int = _wallet.money
+	var money: int = _wallet.zl
 	var respect: int = _wallet.respect
 	var pot0: int = m.pot
 	_hud.toasts.clear()
@@ -1175,7 +1191,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_crowd_dice(dice)
 	_ok(m._rng.state == dice.state, "the dice: meet 2 draws its crowd's places and no cars")
 	var pay: Array = Meet.place_pay(3)
-	_ok(m.place == 3 and m.last_pay == pay and _wallet.money == money and m.pot == pot0 + int(pay[0]) and _wallet.respect == respect + int(pay[1]) and "meet_race" in _wallet.kinds, "third place: the money into the pot, the respect paid (the night's pot %d zł)" % m.pot)
+	_ok(m.place == 3 and m.last_pay == pay and _wallet.zl == money and m.pot == pot0 + int(pay[0]) and _wallet.respect == respect + int(pay[1]) and "meet_race" in _wallet.kinds, "third place: the money into the pot, the respect paid (the night's pot %d zł)" % m.pot)
 	_ok(_toast("3. MIEJSCE") and not m.has_target() and _hud.status == "", "the toast, no target, no status line")
 	_ok(m.meet_i == 1 and m._tandem and m._drifting and m._skajlajner.visible and m._scene.visible, "meet 2 is up with the tandem and Tadek's car")
 	var parked := true
@@ -1260,15 +1276,29 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 				and is_equal_approx(_car.top_mult, Meet.DRAG_TOP * float(Meet.GEARS[k + 1])) and _car.top_mult > top_before
 	_ok(gears_ok, "three perfect shifts: the pill, the gear, a burst, the car's tune with the gear")
 	_hud.pad_mode = false
-	money = _wallet.money
+	money = _wallet.zl
 	respect = _wallet.respect
 	var pot_win: int = m.pot
 
 	# 8. The ends: the win.
+	_wallet.persistent = true
+	var writes := _wallet.write_count()
+	var file_writes := _wallet.file_writes
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 30.0, 1.0), "across 402 m")
 	_ok(m.drag_won and _hud.card == "RESPEKT!" and _hud.buttons == 1 and m.drag_time > 0.0, "before Tadek: RESPEKT!, one button (%.2f s)" % m.drag_time)
-	_ok(_wallet.money == money + pot_win * 2 and _wallet.respect == respect + int(Meet.DRAG_PAY[1]) and "meet_drag" in _wallet.kinds and m.pot == 0, "a win pays the pot doubled (%d × 2 zł)" % pot_win)
+	_ok(_wallet.zl == money + pot_win * 2 and _wallet.respect == respect + int(Meet.DRAG_PAY[1]) and "meet_drag" in _wallet.kinds and m.pot == 0, "a win pays the pot doubled (%d × 2 zł)" % pot_win)
 	_ok(bool(_wallet.keep.get("wnrc_member", false)) and int(_wallet.keep.get("wnrc_wins", 0)) == 1 and is_equal_approx(float(_wallet.best.get("drag_402", -1.0)), snappedf(m.drag_time, 0.1)), "the club card kept, the record (snapped to 0.1 s, as wallet.gd keeps it)")
+	_ok(_wallet.write_count() == writes + 1, "the drag win is one save write")
+	_ok(_wallet.file_writes == file_writes + 1, "the drag win writes the save file exactly once")
+	var bank := RealWallet.new()
+	bank.path = _wallet.path
+	bank.load_save()
+	_ok(bank.zl == money + pot_win * 2 and bank.respect == _wallet.respect and not bank.keep.has(RealWallet.MEET_POT_KEY)
+			and bank.cars.has(Upgrades.MEET_CAR) and bank.keep.get(BAWARKA_OPEN, false)
+			and bank.keep.get("wnrc_member", false) and bank.keep.get("wnrc_wins", 0) == 1
+			and bank.best_time("drag_402") == _wallet.best_time("drag_402"), "the win reloads with pay, prize, club card and record before OK")
+	bank.free()
+	_wallet.persistent = false
 	_tune("the win")
 	_ok(not _police.drag_active, "S3-33: the drag result releases police controls")
 	_ok(not m._tacho.visible and not m._tree.visible and not _hud.hush and _hud.pill == "", "the tacho, tree, pill and quiet screen down")
@@ -1303,25 +1333,27 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_until(_in.bind(Meet.Stage.LINE), 3.0) and _hud.pill == "", "stopping on the line stages the run")
 	var tadek_wins := int(_wallet.keep.get("wnrc_wins", 0))
 	m.pot = 100
-	money = _wallet.money
+	money = _wallet.zl
 	respect = _wallet.respect
+	_wallet.cars.erase(Upgrades.MEET_CAR)
+	_wallet.keep.erase(BAWARKA_OPEN)
+	_wallet.persistent = true
+	writes = _wallet.write_count()
+	file_writes = _wallet.file_writes
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 45.0, 1.0), "gas and no shifts reach the end")
 	_ok(not m.drag_won and _hud.card == "TADEK WYGRAŁ" and _hud.buttons == 2, "after Tadek: TADEK WYGRAŁ, two buttons")
-	_ok(_wallet.money == money + int(Meet.DRAG_LOSE[0]) and _wallet.respect == respect + int(Meet.DRAG_LOSE[1]) and int(_wallet.keep.get("wnrc_wins", 0)) == tadek_wins, "DRAG_LOSE paid, no new win")
-	var bank := RealWallet.new()
-	var pot_path := "/tmp/check_street_meet_pot_%d.cfg" % OS.get_process_id()
-	bank.path = pot_path
-	bank.set_pending_meet_pot(int(_wallet.keep.get(RealWallet.MEET_POT_KEY, 0)))
-	bank.zl = _wallet.money
-	bank.save()
-	bank.free()
+	_ok(_wallet.zl == money + int(Meet.DRAG_LOSE[0]) and _wallet.respect == respect + int(Meet.DRAG_LOSE[1]) and int(_wallet.keep.get("wnrc_wins", 0)) == tadek_wins, "DRAG_LOSE paid, no new win")
+	_ok(_wallet.write_count() == writes + 1, "the drag loss is one save write")
+	_ok(_wallet.file_writes == file_writes + 1, "the drag loss writes the save file exactly once")
 	for launch in 2:
 		bank = RealWallet.new()
-		bank.path = pot_path
+		bank.path = _wallet.path
 		bank.load_save()
 		_ok(bank.zl == money + 50, "closing on a lost drag's card banks the 50 zł halved pot once (launch %d)" % (launch + 1))
+		_ok(bank.keep.get(BAWARKA_OPEN, false) and not bank.cars.has(Upgrades.MEET_CAR), "the loss reloads with the Bawarka for sale")
 		bank.free()
-	DirAccess.remove_absolute(pot_path)
+	_wallet.persistent = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_wallet.path))
 	_tune("the loss")
 	placed0 = _placed
 	_hud.press(0)
@@ -1329,12 +1361,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			and is_equal_approx(_car.top_mult, Meet.DRAG_TOP * float(Meet.GEARS[0])), "REWANŻ: the car back on the line, the tree, the loan, first gear")
 	var dir: Vector2 = m.strip["dir"]
 	var right: Vector2 = m.strip["right"]
-	money = _wallet.money
+	money = _wallet.zl
 	respect = _wallet.respect
 	_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
 	_frames(0.1)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "FALSTART" and m._tree.visible and m._tree.red and _hud.buttons == 2, "a false start: FALSTART, the tree still up")
-	_ok(_wallet.money == money and _wallet.respect == respect, "a false start pays nothing (no respect to farm with REWANŻ)")
+	_ok(_wallet.zl == money and _wallet.respect == respect, "a false start pays nothing (no respect to farm with REWANŻ)")
 	_tune("the false start")
 	_hud.press(0)
 	await _real(2.1)
@@ -1354,8 +1386,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var half_pot: int = m.pot
 	_hud.press(1)
 	_clean("KONIEC")
-	_ok(m.ended_result == Activity.Result.SILVER and finished == ["meet"] and _wallet.money == money + half_pot and m.pot == 0,
-			"KONIEC after an off-strip rematch keeps the earlier silver and pays the real loss's halved pot (got %d of %d)" % [_wallet.money - money, half_pot])
+	_ok(m.ended_result == Activity.Result.SILVER and finished == ["meet"] and _wallet.zl == money + half_pot and m.pot == 0,
+			"KONIEC after an off-strip rematch keeps the earlier silver and pays the real loss's halved pot (got %d of %d)" % [_wallet.zl - money, half_pot])
 	_ok(_calls._held(), "the rescue calls held before the night stay held")
 
 	# Night 3: the spin, the nitro, the card nobody presses.
@@ -1449,7 +1481,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		for expired: bool in [false, true]:
 			_jump("stage")
 			m.pot = 100
-			money = _wallet.money
+			money = _wallet.zl
 			var jobs := _wallet.kinds.count("meet_drag")
 			if how == "false":
 				_car.global_position += Vector3(dir.x, 0.0, dir.y) * 2.0
@@ -1465,7 +1497,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 				_hud.press(1)
 			_ok(m.idle() and m.ended_result == Activity.Result.NONE and finished.is_empty(),
 					"%s after %s leaves Darek's chapter open" % ["expiry" if expired else "KONIEC", how])
-			_ok(_wallet.money == money and _wallet.kinds.count("meet_drag") == jobs and m.pot == 100,
+			_ok(_wallet.zl == money and _wallet.kinds.count("meet_drag") == jobs and m.pot == 100,
 					"%s after %s pays nothing and leaves the pot untouched" % ["expiry" if expired else "KONIEC", how])
 	_ok(_hud.broadcast == 0, "no press went unowned in the whole play")
 	_check_takeoff()
