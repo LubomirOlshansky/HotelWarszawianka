@@ -217,6 +217,7 @@ var _tabs: PanelContainer
 var _map_tab: Button
 var _coll_btn: Button
 var _chips: Array[Button] = []
+var _chip_bar: PanelContainer
 var _hold_hint: Label
 var _look_btn: Button
 ## The chip on: "" everything, "story" the questlines (and the main line), "job" the side jobs.
@@ -338,18 +339,8 @@ func _build() -> void:
 	_next.visible = false
 	_next.pressed.connect(_next_tapped)
 	add_child(_next)
-	_tabs = PanelContainer.new()
-	_tabs.name = "tabs"
-	var pill := _box(0.94)
-	pill.set_corner_radius_all(_px(TAB_H * 0.5 + 4.0))
-	pill.content_margin_left = 4.0 * pt
-	pill.content_margin_right = 4.0 * pt
-	pill.content_margin_top = 4.0 * pt
-	pill.content_margin_bottom = 4.0 * pt
-	_tabs.add_theme_stylebox_override("panel", pill)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(2))
-	_tabs.add_child(row)
+	_tabs = _pill("tabs")
+	var row := _tabs.get_child(0) as HBoxContainer
 	var mw: Array = QuestBook.words("tab_map")
 	_map_tab = _tab_button(Lang.pick(str(mw[0]), str(mw[1])), true)
 	_map_tab.name = "tab_map"
@@ -365,7 +356,10 @@ func _build() -> void:
 	_coll_btn.pressed.connect(func() -> void: open_screen("collection"))
 	row.add_child(_coll_btn)
 	add_child(_tabs)
-	# The filter chips (the legend's marks on them): everything, the questlines, the side jobs.
+	# The filter chips (the legend's marks on them): everything, the questlines, the side jobs, in
+	# one dark pill like the tabs (they read on the light map too).
+	_chip_bar = _pill("chips")
+	add_child(_chip_bar)
 	for pick: Array in [["", "chip_all"], ["story", "chip_story"], ["job", "tab_jobs"]]:
 		var w: Array = QuestBook.words(str(pick[1]))
 		var chip := _tab_button(Lang.pick(str(w[0]), str(w[1])), str(pick[0]) == filter)
@@ -373,15 +367,18 @@ func _build() -> void:
 		chip.set_meta("filter", str(pick[0]))
 		chip.custom_minimum_size.y = CHIP_H * pt
 		if str(pick[0]) != "":
-			chip.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+				var sb := chip.get_theme_stylebox(st)
+				if sb != null:
+					sb.content_margin_left += 22.0 * pt
 			var mark := Control.new()
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			mark.set_meta("kind", str(pick[0]))
 			mark.draw.connect(_chip_mark.bind(mark))
 			chip.add_child(mark)
-			chip.custom_minimum_size.x = chip.get_combined_minimum_size().x + 22.0 * pt
+			chip.custom_minimum_size.x = 0.0
 		chip.pressed.connect(set_filter.bind(str(pick[0])))
-		add_child(chip)
+		_chip_bar.get_child(0).add_child(chip)
 		_chips.append(chip)
 	var hw: Array = QuestBook.words("legend_hold_pad" if Gamepad.in_use() else "legend_hold")
 	if Gamepad.in_use():
@@ -656,6 +653,21 @@ func _gold_button(text: String) -> Button:
 	return b
 
 
+## A dark pill holding a row of tabs or chips (the kit's card, round ends).
+func _pill(name_: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = name_
+	var pill := _box(0.94)
+	pill.set_corner_radius_all(_px(TAB_H * 0.5 + 4.0))
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		pill.set_content_margin(side, 4.0 * pt)
+	p.add_theme_stylebox_override("panel", pill)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", _px(2))
+	p.add_child(row)
+	return p
+
+
 ## A tab or a chip: SELECTED when on, SECONDARY otherwise (the kit's), 44 pt tall.
 func _tab_button(text: String, on: bool) -> Button:
 	var b := Button.new()
@@ -685,6 +697,11 @@ func set_filter(kind: String) -> void:
 	for c: Button in _chips:
 		UiKit.style_button(c, UiKit.Kind.SELECTED if str(c.get_meta("filter")) == kind else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
 		c.add_theme_font_override("font", UiKit.font_for(600))
+		if str(c.get_meta("filter")) != "":
+			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+				var sb := c.get_theme_stylebox(st)
+				if sb != null:
+					sb.content_margin_left += 22.0 * pt
 	if _overlay != null:
 		_overlay.queue_redraw()
 
@@ -798,13 +815,11 @@ func _fit() -> void:
 	_badge.size = _badge.custom_minimum_size
 	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x * 0.6, -_badge.size.y * 0.25)
 	# The chips bottom left, the hold hint over them.
-	var cx := s.position.x + m
-	for c: Button in _chips:
-		c.size = c.custom_minimum_size
-		c.position = Vector2(cx, s.end.y - m - c.size.y)
-		cx += c.size.x + 6.0 * pt
+	_chip_bar.reset_size()
+	_chip_bar.size = _chip_bar.get_combined_minimum_size()
+	_chip_bar.position = Vector2(s.position.x + m, s.end.y - m - _chip_bar.size.y)
 	_hold_hint.size = _hold_hint.get_combined_minimum_size()
-	_hold_hint.position = Vector2(s.position.x + m + 4.0 * pt, s.end.y - m - CHIP_H * pt - 4.0 * pt - _hold_hint.size.y)
+	_hold_hint.position = Vector2(s.position.x + m + 6.0 * pt, _chip_bar.position.y - 4.0 * pt - _hold_hint.size.y)
 	if _next.visible:
 		var room := _tabs.position.x - m - (s.position.x + m)
 		# Its words' width (the button clips them, so its own minimum is none), at least a touch target.
@@ -854,7 +869,7 @@ func _fit() -> void:
 
 ## The chips' right edge (px), where the place card may start.
 func _chips_right() -> float:
-	return _chips[-1].position.x + _chips[-1].size.x if not _chips.is_empty() else 0.0
+	return _chip_bar.position.x + _chip_bar.size.x if _chip_bar != null else 0.0
 
 
 ## The map under the screen's centre and the zoom: the content's transform, the marks redrawn.
@@ -887,7 +902,7 @@ func rects() -> Dictionary:
 		return {}
 	var out := {"close": _close.get_global_rect(), "quests": _quests_btn.get_global_rect(), "clock": _clock_btn.get_global_rect(),
 			"my_car": _car_btn.get_global_rect(), "tabs": _tabs.get_global_rect(), "look": _look_btn.get_global_rect(),
-			"chips": Rect2(_chips[0].get_global_rect().position, Vector2(_chips_right() - _chips[0].position.x, _chips[0].size.y))}
+			"chips": _chip_bar.get_global_rect()}
 	if _picker.visible:
 		out["picker"] = _picker.get_global_rect()
 	if _next.visible:
@@ -1861,7 +1876,7 @@ func _input(event: InputEvent) -> void:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
 			# Astra bug hunt 2026-12-07 C07: MY CAR owns its touch, including a long press.
-			for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _car_btn, _next, _offer, _details] + _chips:
+			for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details]:
 				if b.visible and b.get_global_rect().has_point(t.position):
 					return  # the button takes it
 			_touches[t.index] = t.position
