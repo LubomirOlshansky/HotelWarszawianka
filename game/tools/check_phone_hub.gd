@@ -390,8 +390,11 @@ func _food_search() -> void:
 	rows = main._quest_entries()
 	_expect(not rows.is_empty() and rows[0]["action"] == Lines.NOW and rows[0]["at"] == Vector2(421.0, 0.0),
 			"QUESTS keeps the NOW row when NASTĘPNE's stand closes")
-	phone._next("garage", "garage")
+	# The phone gives NASTĘPNE priority. Pick the garage explicitly from QUESTS instead.
+	jobs.next_stand = 1
+	main._on_quest_picked(garage.quest_entry())
 	_expect(main.quest_pin.get("id") == "garage" and not jobs.pointing(), "the garage pin replaces the next-stand pointer")
+	main.quest_pin = {}
 	jobs.next_stand = 1
 	hub.open(Rules.model(phone.facts()))
 	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
@@ -412,20 +415,24 @@ func _food_search() -> void:
 			"a home tap tracks the displayed stand without taking an order")
 	main.quest_pin = {}
 	hub.open(Rules.model(phone.facts()))
-	jobs._stands[1].open = false
+	var stale := Rules.words("stale")[0] as String
+	hub.closed.connect(func() -> void: jobs._stands[1].open = false, CONNECT_ONE_SHOT)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts.size() == 1, "stale home pickup rejected without a substitute")
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale], "stale home pickup rejected without a substitute")
 	hub.open(Rules.model(phone.facts()))
 	phone._searched("glodno")
-	jobs._stands[2].cool = true
+	hub.closed.connect(func() -> void:
+		jobs._stands[2].cool = true
+		jobs._stands[1].open = true, CONNECT_ONE_SHOT)
 	(hub.find_child("take", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts.size() == 2, "app revalidates the exact stand after close")
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale], "app revalidates the exact stand after close")
+	jobs._stands[1].open = false
 	_expect(Rules.model(phone.facts()).next.is_empty(), "disconnected lane alone gives no home offer")
 	jobs._stands[1].open = true
 	hub.open(Rules.model(phone.facts()))
-	jobs.rescue_busy = func() -> bool: return true
+	hub.closed.connect(func() -> void: jobs.rescue_busy = func() -> bool: return true, CONNECT_ONE_SHOT)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts.size() == 3 and Rules.model(phone.facts()).next.is_empty(),
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale, stale] and Rules.model(phone.facts()).next.is_empty(),
 			"a rescue taking the slot blocks both a cached pickup and a new one")
 	hub.close()
 	garage.free()
