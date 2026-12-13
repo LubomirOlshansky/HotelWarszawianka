@@ -12,25 +12,25 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TURN_DEG := 40.0
 const TURN_ARM := 15.0
 const TURN_MERGE := 25.0
+const TURN_PAST := 8.0
 const UTURN_DEG := 150.0
 ## A roundabout's ring: route edges whose name starts with this (lower case).
 const RING := "rondo "
 
 var graph: LaneGraph
-## The polyline and each point's lane edge (empty: not known, another owner's route).
+## The polyline and each point's lane edge (empty when the owner has no lane ids).
 var pts := PackedVector2Array()
 var ids := PackedInt32Array()
 ## The distance along it at each point.
 var cum := PackedFloat32Array()
-## Its turns: {"at" (m along where it starts), "end" (where it ends), "side" (-1 left, +1 right, 0 a
-## U-turn or straight over a roundabout), "deg", "i" (the point after it), "exit" (a roundabout's
-## exit, 0 none), "street" (null until asked)}.
+## Its turns: {"at" and "end" (metres along), "junction" (map point), "side" (-1 left, +1 right,
+## 0 a U-turn), "deg", "i" (the last point on the turn), "exit" (0 outside a roundabout),
+## "street" (null until asked)}. A ring also keeps its exit edge and the edges counted toward it.
 var turns: Array[Dictionary] = []
 ## The car's spot: the segment, the metres along, the distance from the route.
 var seg := 0
 var along := 0.0
 var off_d := INF
-var _key := ""
 
 
 func _init(lane_graph: LaneGraph) -> void:
@@ -39,13 +39,16 @@ func _init(lane_graph: LaneGraph) -> void:
 
 ## Takes a polyline (and its edges); works it out again only when it changed.
 func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
-	var key := "%d %s %s" % [route.size(), route[0], route[route.size() - 1]]
-	if key == _key:
+	var route_ids := edges if edges.size() == route.size() else PackedInt32Array()
+	if (is_same(route, pts) or route == pts) and (is_same(route_ids, ids) or route_ids == ids):
 		return
-	_key = key
-	pts = route
-	ids = edges if edges.size() == route.size() else PackedInt32Array()
+	var previous := next_turn()
+	var ring: Dictionary = turns[previous] if previous >= 0 and int(turns[previous]["exit"]) > 0 else {}
+	pts = route.duplicate()
+	ids = route_ids.duplicate()
 	seg = 0
+	along = 0.0
+	off_d = INF
 	cum = PackedFloat32Array()
 	cum.resize(route.size())
 	var l := 0.0
@@ -54,6 +57,14 @@ func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
 			l += route[k - 1].distance_to(route[k])
 		cum[k] = l
 	_find_turns()
+	# A refreshed route can start inside the ring. Preserve the entry and count if it still
+	# follows that ring to the same exit.
+	if not ring.is_empty() and not turns.is_empty() and int(turns[0]["exit"]) > 0 \
+			and int(turns[0]["first"]) == 0 and turns[0]["exit_edge"] == ring["exit_edge"] \
+			and ids[0] in ring["ring_edges"]:
+		turns[0]["exit"] = ring["exit"]
+		turns[0]["junction"] = ring["junction"]
+		turns[0]["side"] = ring["side"]
 
 
 func total() -> float:
@@ -100,12 +111,38 @@ func point_along(d: float) -> Vector2:
 	return pts[k - 1].lerp(pts[k], 0.0 if s < 0.001 else (d - cum[k - 1]) / s)
 
 
-## The first turn not yet passed (5 m past its end), -1 none.
+## The first turn not yet passed (8 m past its end), -1 none.
 func next_turn() -> int:
 	for i in turns.size():
-		if float(turns[i]["end"]) + 5.0 > along:
+		if float(turns[i]["end"]) + TURN_PAST > along:
 			return i
 	return -1
+
+
+## Trim the displayed polyline at the car. Keep the active manoeuvre if its approach was trimmed
+## away, so refreshing the map line cannot cancel the hint before the manoeuvre is passed.
+func trim() -> void:
+	if seg == 0:
+		return
+	var start := seg
+	var offset := cum[start]
+	var next := next_turn()
+	var turn: Dictionary = turns[next].duplicate() if next >= 0 and float(turns[next]["at"]) - offset < TURN_ARM else {}
+	set_route(pts.slice(start), ids.slice(start))
+	if turn.is_empty():
+		return
+	turn["at"] = float(turn["at"]) - offset
+	turn["end"] = float(turn["end"]) - offset
+	turn["i"] = maxi(0, int(turn["i"]) - start)
+	turn["first"] = maxi(0, int(turn["first"]) - start)
+	if turn.has("look_at"):
+		turn["look_at"] = float(turn["look_at"]) - offset
+		turn["look_end"] = float(turn["look_end"]) - offset
+	if not turns.is_empty() and float(turns[0]["at"]) <= float(turn["end"]) + 1.0:
+		turns[0] = turn
+	else:
+		turn["trimmed"] = true
+		turns.push_front(turn)
 
 
 ## The street the route takes after turn `t`: its edge's name ("" unnamed), or, without edges (another
@@ -115,7 +152,7 @@ func street_of(t: Dictionary, past: float) -> String:
 		return str(t["street"])
 	var name_ := ""
 	if not ids.is_empty():
-		for k in range(int(t["i"]), pts.size()):
+		for k in range(int(t["i"]) + 1, pts.size()):
 			if ids[k] >= 0 and cum[k] > float(t["end"]) + 1.0:
 				name_ = graph.e_name[ids[k]]
 				break
@@ -132,16 +169,17 @@ func street_of(t: Dictionary, past: float) -> String:
 func _find_turns() -> void:
 	turns = []
 	var l := total()
-	var ring_from := -1
-	for k in range(1, pts.size() - 1):
+	var ring_from := 0 if not ids.is_empty() and _is_ring(ids[0]) else -1
+	for k in range(1, pts.size()):
 		if not ids.is_empty():
 			# A roundabout's ring (Rondo ...): one turn at its entry with the exit's number.
 			var on_ring := _is_ring(ids[k])
 			if on_ring and ring_from < 0:
-				ring_from = k
+				ring_from = maxi(0, k - 1)
 			elif not on_ring and ring_from >= 0:
-				turns.append(_ring_turn(ring_from, k))
+				turns.append(_ring_turn(ring_from, k - 1, ids[k]))
 				ring_from = -1
+				continue
 			if on_ring:
 				continue
 		if cum[k] < TURN_ARM or l - cum[k] < 1.0:
@@ -157,7 +195,8 @@ func _find_turns() -> void:
 			last["deg"] = _bend(int(last["first"]), k)
 			last["side"] = _side(float(last["deg"]))
 			continue
-		turns.append({"at": cum[k], "end": cum[k], "side": _side(deg), "deg": deg, "i": k, "first": k, "exit": 0, "street": null})
+		turns.append({"at": cum[k], "end": cum[k], "junction": pts[k], "side": _side(deg), "deg": deg,
+				"i": k, "first": k, "exit": 0, "street": null})
 
 
 ## The way in (TURN_ARM m before point `a`) against the way out (TURN_ARM m after point `b`), degrees.
@@ -175,14 +214,13 @@ static func _side(deg: float) -> int:
 
 
 func _is_ring(e: int) -> bool:
-	return e >= 0 and graph.e_name[e].to_lower().begins_with(RING)
+	return e >= 0 and not graph.e_name[e].is_empty() and graph.e_name[e].to_lower().begins_with(RING)
 
 
-## The ring from point `from` to `to` (the first point off it): its exits (the junctions where a road
-## leaves the ring) counted to the one the route takes.
-func _ring_turn(from: int, to: int) -> Dictionary:
+## Count the road exits between the entry and the junction where the route leaves the ring.
+func _ring_turn(from: int, to: int, exit_edge: int) -> Dictionary:
 	var ring := PackedInt32Array()
-	for k in range(from, to):
+	for k in range(from, to + 1):
 		if ids[k] >= 0 and _is_ring(ids[k]) and not ids[k] in ring:
 			ring.append(ids[k])
 	var exits := 1  # the one the route takes
@@ -192,4 +230,6 @@ func _ring_turn(from: int, to: int) -> Dictionary:
 				exits += 1
 				break
 	var deg := _bend(from, to)
-	return {"at": cum[from], "end": cum[to], "side": _side(deg), "deg": deg, "i": to, "first": from, "exit": exits, "street": null}
+	return {"at": cum[from], "end": cum[to], "junction": pts[from], "side": _side(deg), "deg": deg,
+			"look_at": cum[mini(from + 1, to)], "look_end": cum[to + 1],
+			"i": to, "first": from, "exit": exits, "exit_edge": exit_edge, "ring_edges": ring, "street": null}

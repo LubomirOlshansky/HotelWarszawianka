@@ -450,6 +450,7 @@ var _hint_side := 0
 var _hint_then := 0
 var _hint_street := ""
 var _hint_exit := 0
+var _hint_turn_m := -1.0
 var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
@@ -474,6 +475,7 @@ var _card_x_as := -1
 var _side_call := false
 ## Loop 2d-1: the Łuber app's route on the minimap (map coordinates), drawn dotted.
 var _mini_route := PackedVector2Array()
+var _mini_route_ids := PackedInt32Array()
 var _mini_route_colour := Color.WHITE
 var _mini_route_owner := ""
 var _mini_car := Vector2.ZERO
@@ -2887,8 +2889,9 @@ const GUIDE_QUIET_ALPHA := 0.55
 ## road route, the arrow points straight at the target), whether the car is on the route, the road
 ## metres left (-1: none), the turn hint (side -1/+1, 0 none; the second turn's side; the street, ""
 ## unnamed; the roundabout's exit, 0 none); `jump` turns the arrow at once (a new goal, a tow).
+## `turn_m` is the road distance to the hinted junction (-1: no hint).
 func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, then: int, street: String, exit: int,
-		dt: float, jump := false) -> void:
+		dt: float, jump := false, turn_m: float = -1.0) -> void:
 	var want := dir.angle()
 	if ok and (jump or not _guide_ok):
 		_guide_angle = want
@@ -2901,6 +2904,7 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	_hint_then = then if ok else 0
 	_hint_street = street if ok else ""
 	_hint_exit = exit if ok else 0
+	_hint_turn_m = turn_m if ok else -1.0
 	if _target_visible:
 		_overlay.queue_redraw()
 
@@ -3552,9 +3556,11 @@ func set_hush(on: bool) -> void:
 
 ## The app's route as a polyline in map coordinates (empty: none), drawn as dots on the minimap.
 ## Beta values (2026-11-04): `owner` names who drew it (route_line.gd's users: "jobs", "race"), so
-## clear_minimap_route(owner) never wipes a route another activity has drawn since.
-func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "") -> void:
+## clear_minimap_route(owner) never wipes a route another activity has drawn since. `ids` gives
+## the lane edge for each point when the caller knows it.
+func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "", ids := PackedInt32Array()) -> void:
 	_mini_route = points
+	_mini_route_ids = ids
 	_mini_route_colour = colour
 	_mini_route_owner = owner
 
@@ -3563,12 +3569,18 @@ func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "") -
 func clear_minimap_route(owner: String) -> void:
 	if _mini_route_owner == owner:
 		_mini_route = PackedVector2Array()
+		_mini_route_ids = PackedInt32Array()
 		_mini_route_owner = ""
 
 
 ## The minimap's route now (empty: none): the checks read it.
 func minimap_route() -> PackedVector2Array:
 	return _mini_route
+
+
+## The lane edges corresponding to the route points, or empty when unknown.
+func minimap_route_ids() -> PackedInt32Array:
+	return _mini_route_ids
 
 
 ## Who drew the route now ("" for Łuber's; target_route.gd steps aside for any other).

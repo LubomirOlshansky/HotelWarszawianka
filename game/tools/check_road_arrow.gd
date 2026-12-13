@@ -20,6 +20,8 @@ extends SceneTree
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
+const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 const DT := 1.0 / 20.0
@@ -37,6 +39,17 @@ const ONZ := Vector2(-1738, 111)
 const KEMAL := Vector2(-1642, 765)
 const PALM := Vector2(-214, 238)
 const DESKA := Vector2(1474, 985)
+
+class GuideHud extends Fakes.Hud:
+	var turn_m := -1.0
+	var trip_m := -1.0
+	var exit_hint := 0
+
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int,
+			_street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0) -> void:
+		turn_m = distance if ok else -1.0
+		trip_m = road_m if ok else -1.0
+		exit_hint = exit if ok else 0
 
 var problems: Array[String] = []
 var graph: LaneGraph
@@ -61,6 +74,11 @@ func _run() -> void:
 	root.add_child(map)
 	graph = LaneGraph.new(data["graph"], map)
 	_footprints(data["buildings"])
+	_hint_timing(6.0)
+	_hint_timing(20.0)
+	_hint_timing(40.0)
+	_roundabout_exit()
+	_blocked_tail()
 	rng.seed = 20261203
 	var runs := [["onz-kemal", ONZ, KEMAL, "follower"], ["onz-kemal", ONZ, KEMAL, "shortcut"], ["onz-kemal", ONZ, KEMAL, "stubborn"],
 			["palm-kemal", PALM, KEMAL, "follower"], ["palm-deska", PALM, DESKA, "follower"], ["palm-kemal", PALM, KEMAL, "shortcut"]]
@@ -78,6 +96,124 @@ func _run() -> void:
 			print("check_road_arrow: PROBLEM %s" % p)
 		print("check_road_arrow: FAIL (%d problems)" % problems.size())
 		quit(1)
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		problems.append(what)
+
+
+## The hint starts within one simulation step of its speed-scaled range, then reaches zero and
+## expires 8 m beyond the corner. The trip still has 200 m to go at that corner.
+func _hint_timing(speed: float) -> void:
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var bend := Vector2(120, -30)
+	var corner := Vector2(200, 0)
+	var goal := Vector2(200, 200)
+	var approach := bend.length() + bend.distance_to(corner)
+	hud.heading = bend.normalized()
+	hud.markers.set_target(goal, Color.ORANGE)
+	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, bend, corner, goal]), Color.RED, "jobs")
+	var first := -1.0
+	var first_straight := 0.0
+	var previous := INF
+	var decreasing := true
+	var s := 0.0
+	while s < approach:
+		hud.car_at = bend.normalized() * s if s < bend.length() else bend.move_toward(corner, s - bend.length())
+		tr.tick(DT)
+		if hud.turn_m >= 0.0:
+			if first < 0.0:
+				first = hud.turn_m
+				first_straight = hud.car_at.distance_to(corner)
+			decreasing = decreasing and hud.turn_m < previous
+			previous = hud.turn_m
+		s += speed * DT
+	var want := clampf(speed * TargetRoute.HINT_S, TargetRoute.HINT_MIN, TargetRoute.HINT_MAX)
+	_expect(absf(first - want) <= speed * DT + 1.0 and decreasing,
+			"at %.0f m/s the hint counts down from %.1f m (want %.0f m)" % [speed, first, want])
+	if speed >= TargetRoute.HINT_MAX / TargetRoute.HINT_S:
+		_expect(first > first_straight + 1.0, "the hint measures the bend in the approach as road distance")
+	hud.car_at = corner
+	tr.tick(DT)
+	_expect(absf(hud.turn_m) < 0.01 and is_equal_approx(hud.trip_m, 200.0) and tr.next_turn().get("at") == corner,
+			"the junction's turn metres reach zero while the trip still has road left")
+	hud.heading = Vector2.DOWN
+	for metres: float in [7.0, 9.0]:
+		hud.car_at = corner + Vector2(0, metres)
+		tr.tick(1.0)
+		_expect(hud.turn_m == (0.0 if metres == 7.0 else -1.0), "the hint expires 8 m beyond the junction (at %.0f m)" % metres)
+	tr.free()
+	hud.free()
+
+
+## An activity redraws its route from each new ring position. Once on the ring, each suffix
+## must keep the number of the exit announced at entry, even after passing earlier exits.
+func _roundabout_exit() -> void:
+	var from := graph.snap(ONZ, 80.0, Vector2.ZERO, true)
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	hud.car_at = graph.point_at(int(from[0]), float(from[2]))
+	hud.heading = graph.direction(int(from[0]), float(from[2]))
+	hud.markers.set_target(KEMAL, Color.ORANGE)
+	tr.line_clear = _clear
+	tr.tick(DT)
+	var route := tr.shown_route()
+	var ids := tr.shown_ids()
+	var track := RouteTrack.new(graph)
+	track.set_route(route, ids)
+	var first := track.next_turn()
+	_expect(first >= 0 and tr.next_turn().get("exit", 0) > 1, "Rondo ONZ has an original exit number greater than one")
+	if first >= 0:
+		var ring: Dictionary = track.turns[first]
+		var number := int(ring["exit"])
+		var entry: Vector2 = ring["junction"]
+		hud.set_minimap_route(route, Color.RED, "jobs", ids)
+		tr.tick(DT)
+		var stable := hud.exit_hint == number
+		for k in range(int(ring["first"]) + 1, int(ring["i"])):
+			if route[k].distance_to(route[k + 1]) < 0.01:
+				continue
+			hud.car_at = route[k]
+			hud.heading = (route[k + 1] - route[k]).normalized()
+			hud.set_minimap_route(route.slice(k), Color.RED, "jobs", ids.slice(k))
+			tr.tick(0.0)
+			var manoeuvre := tr.next_turn()
+			stable = stable and hud.exit_hint == number and manoeuvre.get("at") == entry and manoeuvre.get("dist_m") == 0.0
+		_expect(stable, "Rondo ONZ keeps the original entry and exit through the whole ring as the activity redraws its line")
+	tr.free()
+	hud.free()
+
+
+## Force a walk to end at the next node, with a real building between it and the selected tail.
+func _blocked_tail() -> void:
+	var hit := graph.snap(KEMAL, 40.0, Vector2.ZERO, true)
+	var e := int(hit[0])
+	var end := graph.point_at(e, graph.e_len[e])
+	var goal := Vector2.INF
+	for k in 36:
+		var p := end + Vector2.from_angle(TAU * float(k) / 36.0) * 35.0
+		if not _clear(end, p):
+			goal = p
+			break
+	_expect(goal.is_finite(), "the failed road walk fixture has a building blocking its final link")
+	var distances := PackedFloat32Array()
+	distances.resize(graph.node_pos.size())
+	distances.fill(INF)
+	var line := RouteLine.new(graph)
+	line.to_node((graph.e_b[e] + 1) % graph.node_pos.size(), goal, distances)
+	for clear: Callable in [Callable(), _clear]:
+		var route := line.from_lane(e, float(hit[2]), PackedVector2Array(), TargetRoute.UTURN_M, clear)
+		_expect(route[-1] == end and line.ids[-1] == e, "a failed walk stops at the last lane point when its tail is unchecked or blocked")
+	var checked := line.from_lane(e, float(hit[2]), PackedVector2Array(), 0.0,
+			func(_a: Vector2, _b: Vector2) -> bool: return true)
+	_expect(goal.is_finite() and checked[-1] == goal and line.ids[-1] == -1,
+			"a failed walk can append a tail after a clear-ray result")
+
+
+func _screen(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 ## One leg with one driver; its summary line (problems go to `problems`).

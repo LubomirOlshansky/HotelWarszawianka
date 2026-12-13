@@ -267,6 +267,7 @@ class Hud extends CanvasLayer:
 
 	## hud.gd's `set_minimap_route`: the line the minimap draws now, its colour, and how often it was set.
 	var route := PackedVector2Array()
+	var route_ids := PackedInt32Array()
 	var route_colour := Color.WHITE
 	var routes_set := 0
 
@@ -274,8 +275,9 @@ class Hud extends CanvasLayer:
 	var route_owner := ""
 	var routes_cleared := 0
 
-	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "") -> void:
+	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array()) -> void:
 		route = points
+		route_ids = ids
 		route_colour = colour
 		route_owner = who
 		routes_set += 1
@@ -285,6 +287,7 @@ class Hud extends CanvasLayer:
 		routes_cleared += 1
 		if who == route_owner:
 			route = PackedVector2Array()
+			route_ids = PackedInt32Array()
 			route_owner = ""
 
 	## hud.gd's route and car reads (target_route.gd): the route now, its owner, and where the car is
@@ -295,6 +298,9 @@ class Hud extends CanvasLayer:
 
 	func minimap_route() -> PackedVector2Array:
 		return route
+
+	func minimap_route_ids() -> PackedInt32Array:
+		return route_ids
 
 	func minimap_route_owner() -> String:
 		return route_owner
