@@ -491,6 +491,13 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
+## DEV „Czucie jazdy" centre (feel_tune.gd TRIAL, F 2026-12-13): a thumb that landed on the hinted
+## strip keeps the strip's centre until it lifts (`_strip_to`), and is never taken into a pinch; a
+## floating thumb runs STRIP_OVER pt past the end before the centre follows. Astra 6.3: 60 pt right
+## and back to the start used to leave the floating centre shifted, so "straight" steered 27 % left.
+const FeelTune := preload("res://scripts/feel_tune.gd")
+const STRIP_OVER := 14.0
+var _strip_anchor := false
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
 ## and the span between them when it came down.
 var _pinch_wait := -1
@@ -4150,6 +4157,15 @@ func _near_pedals(p: Vector2) -> bool:
 func _strip_to(p: Vector2) -> void:
 	var radius := STICK_R * pt
 	var dx := p.x - _stick_origin.x
+	if FeelTune.trial.has("centre"):
+		var over := 0.0 if _strip_anchor else STRIP_OVER * pt
+		if not _strip_anchor and absf(dx) > radius + over:
+			_stick_origin.x += signf(dx) * (absf(dx) - radius - over)
+			dx = p.x - _stick_origin.x
+		dx = clampf(dx, -radius, radius)
+		_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
+		stick = Vector2(dx / radius, 0.0)
+		return
 	if absf(dx) > radius:
 		_stick_origin.x += signf(dx) * (absf(dx) - radius)
 	_stick_point = Vector2(p.x, _stick_origin.y)
@@ -4207,6 +4223,7 @@ func hold_pedal(which: String) -> void:
 func release_all() -> void:
 	_drop_arrows()
 	_stick_index = -1
+	_strip_anchor = false
 	stick = Vector2.ZERO
 	_brake_index = -1
 	brake = false
@@ -4375,7 +4392,9 @@ func _input(event: InputEvent) -> void:
 				_stick_point = touch.position
 				stick = Vector2.ZERO
 				_stick_down_ms = Time.get_ticks_msec()
+				_strip_anchor = false
 				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
+					_strip_anchor = FeelTune.trial.has("centre")
 					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
 					# a thumb that lands on the hinted strip steers from the strip's own centre,
 					# so a touch on its arrow steers that way at once (before, the strip centred
@@ -4390,7 +4409,7 @@ func _input(event: InputEvent) -> void:
 				# take the steering thumb into a pinch at once (the player had to lift and touch again).
 				# Now the steering thumb turns into a pinch only once the two fingers really spread or
 				# close by PINCH_SPREAD (`_drag_pinch_wait`), and never for a finger near the pedals.
-				if _stick_index != -1 and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
+				if _stick_index != -1 and not _strip_anchor and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
 					_pinch_wait = touch.index
 					_pinch_wait_span = touch.position.distance_to(_stick_point)
 				_free_touches[touch.index] = touch.position
@@ -4402,6 +4421,7 @@ func _input(event: InputEvent) -> void:
 				_pinch_wait = -1
 			if touch.index == _stick_index:
 				_stick_index = -1
+				_strip_anchor = false
 				stick = Vector2.ZERO
 			if touch.index == _brake_index:
 				_brake_index = -1
