@@ -765,9 +765,14 @@ func distance_search(target: int, max_cost: float, portals: bool, extra_in: Dict
 
 ## Pop at most `budget` entries, including stale heap entries. A negative budget runs to completion.
 func distance_step(search: DistanceSearch, budget: int) -> bool:
+	# Take the arrays out of the search while this slice works on them: a packed array shared
+	# by two references is copied whole on its first write (~80 KB of dist every slice).
 	var dist := search.dist
 	var heap_d := search.heap_d
 	var heap_n := search.heap_n
+	search.dist = PackedFloat32Array()
+	search.heap_d = PackedFloat32Array()
+	search.heap_n = PackedInt32Array()
 	var shut := search.shut
 	var extra_in := search.extra_in
 	var closed := not shut.is_empty()
@@ -813,6 +818,8 @@ func distance_step(search: DistanceSearch, budget: int) -> bool:
 				dist[m] = nd
 				_heap_push(heap_d, heap_n, nd, m)
 	search.dist = dist
+	search.heap_d = heap_d
+	search.heap_n = heap_n
 	return true
 
 

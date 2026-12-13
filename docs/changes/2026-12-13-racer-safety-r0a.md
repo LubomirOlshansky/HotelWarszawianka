@@ -1,4 +1,4 @@
-- Rivals check the full length of wrong-way shortcuts and can back up past a dead end to find a usable junction. The race stays open for the player to finish. Police detour around recently blocked roads and can use them again once the block is forgotten.
+- Rivals check the full length of wrong-way shortcuts and can back up past a dead end to find a usable junction. The race stays open for the player to finish. Police detour around recently blocked roads and can use them again once the block is forgotten. Rivals at a map edge or roadworks barrier now hold and re-land out of view instead of teleporting.
 
 ## Backlog
 
