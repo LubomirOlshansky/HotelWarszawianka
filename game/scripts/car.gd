@@ -1982,14 +1982,25 @@ func _corner_slip(speed: float, dt: float) -> bool:
 	var side := 0.0
 	var reach := SLIP_REACH
 	var wide := false
+	var rub := 0.0
 	for k in get_slide_collision_count():
 		var hit := get_slide_collision(k)
 		var rel := hit.get_position() - global_position
 		var lat := rel.dot(right)
 		var n := hit.get_normal()
-		# Met nose on (within ~37°): a wall met at an angle is the glancing hit's to turn along.
-		if rel.dot(f) < half.y - 0.8 or Vector2(n.x, n.z).normalized().dot(Vector2(f.x, f.z)) > -0.8:
+		if rel.dot(f) < half.y - 0.8:
 			return false
+		# Met nose on (within ~37°): a wall met at an angle is the glancing hit's to turn along.
+		if Vector2(n.x, n.z).normalized().dot(Vector2(f.x, f.z)) > -0.8:
+			# PT-18 (2026-12-13): the same front corner rubbing along a rail while it meets the
+			# next piece's end, a step inward, nose on: the rub alone must not stop the slip off
+			# that end, or the car stops dead on it (12 to 1 m/s in a frame on Solec's ramp at
+			# 12 m/s, the 6 s curve's speed there). Only a corner's rub; the slip is still away
+			# from it and needs a nose-on touch on the same side.
+			if absf(lat) < half.x - SLIP_REACH or (rub != 0.0 and rub != -signf(lat)):
+				return false
+			rub = -signf(lat)
+			continue
 		if absf(lat) < half.x - SLIP_REACH:
 			# PT-44: further in than a corner: only a fixed thing's end, by up to SLIP_WIDE.
 			var other := hit.get_collider()
@@ -2003,10 +2014,15 @@ func _corner_slip(speed: float, dt: float) -> bool:
 		if side != 0.0 and s != side:
 			return false
 		side = s
+	if rub != 0.0:
+		if side == 0.0 and not wide:
+			return false
+		if side != 0.0 and side != rub:
+			return false
 	if wide:
 		reach = SLIP_WIDE
 		if side == 0.0:
-			side = 1.0
+			side = 1.0 if rub == 0.0 else rub
 	if side == 0.0:
 		return false
 	var need := 0.15
