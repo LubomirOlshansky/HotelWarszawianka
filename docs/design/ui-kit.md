@@ -107,10 +107,11 @@ font before any screen moves onto them. Each screen's own PR then swaps its lite
 | `POLICE_TEXT` | `#8fb0ff` | police words on a card |
 | `ON_ALERT` | `#1a1622` | text on an `ALERT` fill: dark ink, never white |
 | `RAIL` / `CUT` | 2 pt / 9 pt | the ticket: a pink to cyan rail on top and one clipped corner, only on mission, call, offer and reward cards |
-| `NAV_AMBER` | `#ffb83e` | the route (navigation only) |
-| `NAV_CASING` | `#211b29` | the route's casing and the street names' outline |
 | `NAV_TIP` | `#ffbf47` | the turn tip at a street entrance |
 | `NAV_CAR` | `#ff4f6d` | the car's arrow on the minimap |
+
+The route's `NAV_AMBER` `#ffb83e`, `NAV_OUTLINE` `#211b29` and `NAV_WHITE` come with the
+navigation PR (#1566), which owns them.
 
 Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 11 stays only for caps
 labels of one to three words. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything

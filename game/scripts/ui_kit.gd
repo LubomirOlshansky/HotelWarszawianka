@@ -99,11 +99,10 @@ const ON_ALERT := Color("#1a1622")
 ## offer or reward card, and one corner clipped by CUT pt. Never on a plain card or a button.
 const RAIL := 2.0
 const CUT := 9.0
-## Navigation only (the navigation thread, 13 Dec): the route and its casing, the turn tip, the car's
-## arrow. Its outlined street names are the one exception to "no words over the city without a band".
-const NAV_AMBER := Color("#ffb83e")
+## Navigation only: the turn tip and the car's arrow. The route's NAV_AMBER, NAV_OUTLINE and NAV_WHITE
+## come with the navigation thread's PR (#1566), which owns them. Its outlined street names are the
+## one exception to "no words over the city without a band".
 const NAV_TIP := Color("#ffbf47")
-const NAV_CASING := Color("#211b29")
 const NAV_CAR := Color("#ff4f6d")
 
 ## v2 type sizes (points). T_META is the floor for any reading text; T_LABEL (11) stays only for

@@ -63,8 +63,7 @@ TOKENS = ("CARD", "RAISED", "GLASS", "EDGE", "EDGE_STRONG", "INK", "SUB", "FAINT
           "GOLD_TINT", "ON_GOLD", "ALERT", "GO", "POLICE", "HEAT", "NEON_PINK", "NEON_CYAN",
           "T_BANNER", "T_CLOCK", "T_TITLE", "T_BODY", "T_SUB", "T_LABEL", "R_SMALL", "R_CARD",
           # design system v2 (13 Dec): docs/design/ui-kit.md section 6
-          "ALERT_TEXT", "POLICE_TEXT", "ON_ALERT", "RAIL", "CUT", "NAV_AMBER", "NAV_TIP", "NAV_CASING",
-          "NAV_CAR", "T_META", "T_NAME", "T_HINT", "T_SCREEN", "T_SPEED", "HIT_MIN", "BUTTON_H", "PRIMARY_H")
+          "ALERT_TEXT", "POLICE_TEXT", "ON_ALERT", "RAIL", "CUT", "NAV_TIP", "NAV_CAR", "T_META", "T_NAME", "T_HINT", "T_SCREEN", "T_SPEED", "HIT_MIN", "BUTTON_H", "PRIMARY_H")
 GAME = ROOT / "game"
 PRESETS = GAME / "export_presets.cfg"
 FONT_LOAD = re.compile(r'(?:load|preload)\(\s*"res://addons/[^"]*\.(?:ttf|otf|woff2?)"')
