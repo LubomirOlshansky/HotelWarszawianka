@@ -623,6 +623,7 @@ func _resume() -> void:
 	later.path = SCRATCH
 	later.load_save()
 	_expect(later.away_seconds() >= 80 * 3600, "a save before play began moved seen_at (%d s away)" % later.away_seconds())
+	later.free()
 	var spot := b.resume_spot()
 	_expect(is_equal_approx((spot[0] as Vector3).y, 31.2), "Continue remembers the parked car's height below a flyover")
 	_expect(spot.size() == 3 and (spot[0] as Vector3).is_equal_approx(Vector3(-680.0, 31.2, -1279.0)) and is_equal_approx(float(spot[1]), 0.5)
