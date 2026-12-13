@@ -574,14 +574,14 @@ func _run_tick(dt: float) -> void:
 	var ok := false
 	var hint := ["", ""]
 	if picking and _mission["heli"] and not flying:
-		hint = ["Tam dotrze tylko helikopter: HELI (H)", "Only the helicopter gets there: press HELI (H)"]
+		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
 		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
 				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
-			hint = ["Niżej: do 4 m nad nimi (▼ / F)", "Go down: within 4 m of them (▼ / F)"]
+			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
 	else:

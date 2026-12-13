@@ -6672,9 +6672,8 @@ func _toggle_vehicle() -> void:
 			return
 		if car.in_water:
 			return  # the tow is on its way
-		if first10 != null and first10.heli_locked():
-			first10.heli_refused()
-			return
+		if hud.refuse_locked():
+			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		_take_off(Heli.CRUISE)
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))

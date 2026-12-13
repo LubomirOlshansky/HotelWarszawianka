@@ -571,10 +571,10 @@ var touch_off := false
 var away := false
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 0:05): the ghost finger. first10.gd turns it on after 4 s
 ## without a touch or a key; it is drawn on the pad (no node of its own: +0 draw calls when off)
-## and goes at the first touch, click or key. `input_ms`: when the last touch, click or key came
-## (Time.get_ticks_msec; 0: none yet).
+## and goes at the first steer or gas (`_drive_input`). `input_ms`: when the last driving input came
+## (Time.get_ticks_msec; 0: none yet). A tap on a toast, a menu or Skip does not count (13 Dec).
 var input_ms := 0
-## Armed at the handoff to the driver. The guide's input_ms also counts menus and skip taps.
+## Armed at the handoff to the driver (play_stats.gd's first drive input).
 signal first_drive_input
 var await_drive_input := false
 var _finger := false
@@ -4305,11 +4305,6 @@ func _input(event: InputEvent) -> void:
 	if keys_mode and MacMode.is_touch(event):
 		# Mac step 1: a finger or a click takes over from the keyboard, on this very press.
 		set_keys_mode(false, _touch_base)
-	if (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey \
-			or event is InputEventJoypadButton) and event.is_pressed():
-		input_ms = maxi(1, Time.get_ticks_msec())  # loop 3h slice 4: the ghost finger goes
-		if _finger:
-			ghost_finger(false)
 	if away:
 		return
 	if not visible:
@@ -4503,9 +4498,15 @@ func _input(event: InputEvent) -> void:
 				_brake_index = drag.index
 				brake = true
 				_pad.queue_redraw()
-	if await_drive_input and not flying and _drive_input(event):
-		await_drive_input = false
-		first_drive_input.emit()
+	if not flying and _drive_input(event):
+		# 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts
+		# as the guide's "finger met"; a tap on a toast, a menu or Skip no longer does.
+		input_ms = maxi(1, Time.get_ticks_msec())
+		if _finger:
+			ghost_finger(false)
+		if await_drive_input:
+			await_drive_input = false
+			first_drive_input.emit()
 
 
 ## Only a steering or gas action accepted by the current scheme. A resting thumb can
@@ -4901,10 +4902,17 @@ func set_vehicle_shown(on: bool) -> void:
 
 ## HELI pressed: a locked chip only explains itself; an open one asks main.gd to take off or land.
 func _on_vehicle_pressed() -> void:
-	if _vehicle_locked:
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	if refuse_locked():
 		return
 	vehicle_pressed.emit()
+
+
+## True (and the one "locked" toast) while HELI is locked. The chip, the H key and the pad all ask
+## this (main.gd `_toggle_vehicle`), so no input takes off before the first paid job (13 Dec).
+func refuse_locked() -> bool:
+	if _vehicle_locked:
+		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	return _vehicle_locked
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.

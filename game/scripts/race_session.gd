@@ -32,6 +32,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## The finish's circle (m on the ground), the same line for both cars.
 const FINISH_RADIUS := 16.0
@@ -591,7 +592,19 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 	# Racer mode: the player's own car, and the skill that says how much of it this rival uses.
 	d.race_top = top
 	d.race_share = float(stats["share"])
-	d.race_accel = float(stats["race_accel"])
+	# One system (F 2026-12-13): the racer pulls on the player's own curve (pull_curve.gd), its
+	# ladder `race_accel` turned into the a0 that keeps its place against the player's car.
+	# Never a harder launch than the player's own car (the race bench's honest car: Mike's 13.5 was
+	# under the old car's 15; on the curve the top rungs would pass the hatch's A0 off the line).
+	# Crazy drivers (`own_pull`) are town cars and keep the old pull.
+	if bool(stats.get("own_pull", false)):
+		d.race_accel = float(stats["race_accel"])
+		if "race_p" in d:
+			d.race_p = 0.0
+	else:
+		d.race_accel = PullCurve.racer_pull(float(stats["race_accel"]), float(stats["share"]), top)
+		if "race_p" in d:
+			d.race_p = PullCurve.P
 	d.race_brake = float(stats["brake"])
 	d.race_lat = float(stats["lat"])
 	d.race_effort = 1.0
