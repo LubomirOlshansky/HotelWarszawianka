@@ -1,6 +1,7 @@
 - Rivals still take shortcuts through Warsaw. When a crossing is occupied, they take the road. If someone steps into a shortcut after entry, drivers brake and can back out if the crossing stays blocked.
 
 ## Backlog
+- found: any later re-bake that changes centrum.json edges, footways, pedestrian zones, plazas, kerbs or steps fails check_race_cuts as stale until `tools/race_cuts.py --classify` is re-run (intended; map-bake owners add that step, docs/architecture/pipelines.md)
 
 - fixed: R0b classifies every entry lane and exit with the Bézier the game drives. A direction is rejected if any variant fails. Of 600 legacy cuts, 474 have an approved direction and 126 are unavailable both ways. Of 1,200 directed entries, 731 are approved, including 470 with crossing spans. The bake rejects 39 for following a footway, 15 for pedestrian-zone incursions and four for mapped steps. A further 391 have no driven variant and 20 have unmatched endpoints. Ordinary kerbs remain traversable. The terrain file was unavailable, so the original slope and terrain step results were carried forward.
 - fixed: Crossing spans cover all approved variants and merge when multiple IDs snap to the same pair. Regression fixtures cover cuts 106, 152, 284 and 364. Frozen fingerprints from the unclassified data verify the original ownership of all six ladder rungs. Viable cuts before and after are Janusz 263 to 238, Słoik 0 to 0, Bartek 207 to 196, Seba 300 to 277, Zbyszek 512 to 474 and Mike 287 to 261.
