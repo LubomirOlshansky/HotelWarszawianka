@@ -45,7 +45,6 @@ vec3 night_ink(vec3 c) {
 
 vec4 map_colour(vec4 day) {
 	if (night == 0.0) { return day; }
-	if (day.a == 0.0) { return vec4(day.rgb, night); } // building footprints
 	return vec4(mix(day.rgb, night_ink(day.rgb), night), day.a);
 }
 """
@@ -70,8 +69,6 @@ const LAND := Color("#f4ead5")
 const LAND_NIGHT := Color("#1a1530")
 const OFF_MAP := Color("#1f2735")
 const OFF_MAP_NIGHT := Color("#0e0b19")
-## Named buildings are present in both the city and the phone index. Transparent on paper.
-const BUILDING := Color("#2a234100")
 const EDGE := Color("#fff8e8")
 const PARK := Color("#86cc69")
 const GRASS := Color("#a9da8a")
@@ -206,16 +203,6 @@ static func _pts(flat: Array) -> PackedVector2Array:
 	return out
 
 
-## Drop facade detail smaller than the map can show. Simplify the closed ring, then
-## remove the repeated endpoint before triangulating it with the other areas.
-static func footprint(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
-	if points.size() < 3:
-		return PackedVector2Array()
-	points.append(points[0])
-	var ring := NavigationServer2D.simplify_path(points, tolerance)
-	return ring.slice(0, -1)
-
-
 ## The land inside the map's outline.
 static func base(outline: PackedVector2Array) -> ArrayMesh:
 	var b := Buf.new()
@@ -281,11 +268,6 @@ static func streets(data: Dictionary, outside: Array[Rect2] = [], minor: Buf = n
 static func _streets(data: Dictionary, outside: Array[Rect2], minor: Buf) -> Buf:
 	var b := Buf.new()
 	var water: Array[PackedVector2Array] = []
-	# Under the side streets, so footprints disappear with them when zoomed out.
-	for landmark: Dictionary in data.get("landmarks", []):
-		var pts := footprint(_pts(landmark["p"]), 2.0)
-		if pts.size() >= 3 and not _outside(pts[0], outside):
-			minor.poly(pts, BUILDING)
 	for pass_k in ["grass", "park", "pitch", "plaza"]:
 		var col: Color = {"grass": GRASS, "park": PARK, "pitch": PITCH, "plaza": PLAZA}[pass_k]
 		for a in data.get("areas", []):

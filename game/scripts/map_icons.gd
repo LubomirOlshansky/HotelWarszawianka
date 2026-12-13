@@ -206,7 +206,7 @@ static func paint(hud, shape: String, colour: Color, tip: Vector2, r: float) -> 
 ## silhouette printed on the map itself, centred at `at` (`r` about the old badge's radius): no
 ## pin and no badge. Lighten the silhouette and reverse the halo on night streets.
 static func paint_quiet(hud: CanvasLayer, shape: String, colour: Color, at: Vector2, r: float, alpha := 0.9) -> void:
-	var night: bool = hud.map_settings != null and hud.map_settings.map_night
+	var night: bool = hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
 	var ink := Color(colour.lightened(0.45) if night else colour.darkened(0.35), alpha)
 	var halo := Color(1.0, 0.97, 0.9, 0.55 * alpha)
 	_disc(hud, at, r * 0.95, Color(DARK, 0.82 * alpha) if night else Color(halo, halo.a * 0.6))

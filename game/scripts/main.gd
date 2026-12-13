@@ -5844,6 +5844,7 @@ func _process(dt: float) -> void:
 	if minute != _clock_minute:
 		_clock_minute = minute
 		_set_palace_clock()
+	hud.set_clock_night(tod.lights_on)  # Loop 2e: the minimap's night with the lamps, until a look is chosen
 	if _phone_bench:
 		_phone_bench_frame()
 	if show_perf:

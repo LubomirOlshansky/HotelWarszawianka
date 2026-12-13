@@ -407,7 +407,9 @@ func _build() -> void:
 		night_look = on
 		look_toggled.emit(on)
 		if hud != null and hud.map_settings != null:
+			hud.map_settings.map_look_chosen = true
 			hud.map_settings.map_night = on
+			hud.set_map_night(on)  # the first choice may not change map_night (no signal)
 			hud.map_settings.save()
 		else:
 			apply_look(on)
@@ -480,7 +482,7 @@ func _build() -> void:
 	_screen.quit_quest.connect(_quit_tapped)
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
-	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_night
+	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
 	apply_look(night_look, false)
 
 

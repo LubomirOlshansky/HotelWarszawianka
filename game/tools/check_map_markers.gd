@@ -290,7 +290,14 @@ func _hud() -> void:
 	_expect(fm != null and is_same(fm.get("markers"), markers), "the full map reads the HUD's registry")
 	_expect(not settings.map_night, "a fresh map starts on paper")
 	_check_look(hud, false)
+	# Unchosen (audit 13 Dec): the lamps darken the minimap as before; the full map stays light.
+	hud.set_clock_night(1.0)
+	_expect(is_equal_approx(float(hud.get("_night")), 1.0) and not bool(fm.get("night_look")),
+			"no look chosen: the minimap follows the lamps, the full map stays light")
+	hud.set_clock_night(0.0)
+	_check_look(hud, false)
 	paused = true
+	settings.map_look_chosen = true
 	settings.map_night = true
 	await create_timer(0.35).timeout
 	_check_look(hud, true)
@@ -298,7 +305,9 @@ func _hud() -> void:
 	var loaded := Settings.new()
 	loaded.path = settings.path
 	loaded.load_file()
-	_expect(settings.last_save_ok and loaded.map_night, "night survives a settings round trip")
+	_expect(settings.last_save_ok and loaded.map_night and loaded.map_look_chosen, "night survives a settings round trip")
+	hud.set_clock_night(0.0)
+	_expect(is_equal_approx(float(hud.get("_night")), 1.0), "a chosen night look ignores the lamps")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	settings.map_night = false
 	await create_timer(0.35).timeout

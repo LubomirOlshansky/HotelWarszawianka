@@ -134,6 +134,9 @@ var map_night := false:
 		if map_night != on:
 			map_night = on
 			map_night_changed.emit(on)
+## Whether the player ever used the map's sun / moon switch; until then the minimap follows the
+## lamps (night at night) and the full map is light (audit 13 Dec).
+var map_look_chosen := false
 ## F's asks (2026-10-30): the pedestrian zones' 20 km/h cap (ped_zones.gd, loop 3d-1) and its
 ## pill, off by default (driving made easier); Settings → JAZDA turns it on. The guards stand in
 ## the zones either way, and the footway clamp is not part of it.
@@ -264,6 +267,7 @@ func load_file() -> void:
 		fps = FPS[0]
 	style = clampi(int(cfg.get_value("display", "style", style)), 0, 3)
 	grade = clampi(int(cfg.get_value("display", "grade", grade)), 0, Grades.SETTING.size() - 1)
+	map_look_chosen = bool(cfg.get_value("display", "map_look_chosen", false))
 	map_night = bool(cfg.get_value("display", "map_night", false))
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
 	pitch = float(cfg.get_value("display", "pitch", pitch))
@@ -349,6 +353,7 @@ func save() -> void:
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)
 	cfg.set_value("display", "map_night", map_night)
+	cfg.set_value("display", "map_look_chosen", map_look_chosen)
 	cfg.set_value("display", "view", view)
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
