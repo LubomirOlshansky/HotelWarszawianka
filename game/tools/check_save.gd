@@ -609,6 +609,10 @@ func _resume() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	# Onboarding phase 2 (13 Dec, P4): the save carries when it was last in play; read at load.
+	_expect(b.away_seconds() >= 0 and b.away_seconds() < 60, "a save written just now loads as just played (%d s away)" % b.away_seconds())
+	_expect(Wallet.away_from(1000, 1000 + 72 * 3600) == 72 * 3600 and Wallet.away_from(-1, 5) == -1 and Wallet.away_from(2000, 1000) == -1,
+			"away_from: the gap, unknown without a stamp, unknown for a clock that went back")
 	var spot := b.resume_spot()
 	_expect(is_equal_approx((spot[0] as Vector3).y, 31.2), "Continue remembers the parked car's height below a flyover")
 	_expect(spot.size() == 3 and (spot[0] as Vector3).is_equal_approx(Vector3(-680.0, 31.2, -1279.0)) and is_equal_approx(float(spot[1]), 0.5)

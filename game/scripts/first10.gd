@@ -112,6 +112,11 @@ const BRAKE_NEAR := 22.0
 ## in; over DOOR_BRAKE_OVER inside BRAKE_NEAR it takes the brake.
 const DOOR_LIFT_OVER := 9.0
 const DOOR_BRAKE_OVER := 8.0
+## Onboarding phase 2 (13 Dec, plan P4): back after WELCOME_AWAY_S (wallet.gd `away_seconds`), a car
+## left standing WELCOME_IDLE s with no drive input gets one cue on the throttle and a toast that
+## says where help is; a player who drives off at once sees nothing. Once a launch.
+const WELCOME_AWAY_S := 72 * 3600
+const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const STAND_AT := 10.0
@@ -310,6 +315,8 @@ var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing
 ## The guided door's cue: the last tick's distance, and told once this delivery.
 var _door_last_d := INF
 var _door_told := false
+## Back after a long gap (`welcome_due`): armed at `begin`, spent on the cue or on the first drive.
+var _welcome := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -704,6 +711,10 @@ func begin() -> void:
 	_input_base = int(hud.input_ms) if hud != null else 0
 	if opening and wallet != null and not wallet.intro.has(OPENED_KEY):
 		_keep(OPENED_KEY, _today())
+	_welcome = wallet != null and wallet.has_method("away_seconds") and int(wallet.away_seconds()) >= WELCOME_AWAY_S \
+			and not first_win and not guide
+	if _welcome:
+		beat.emit("welcome_back", "armed", float(wallet.away_seconds()) / 86400.0)  # at: days away
 
 
 func _process(dt: float) -> void:
@@ -917,6 +928,44 @@ func _on_panel(key: String, value: Variant) -> void:
 	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
 
 
+## Back after a long gap: the cue once the car has stood WELCOME_IDLE s untouched, or nothing once it drives.
+func _welcome_tick(f: Dictionary) -> void:
+	if hud == null or car == null or not hud.has_method("coach"):
+		return
+	var moved := bool(f.get("input", false)) or (car.vel as Vector3).length() > 1.0
+	match welcome_step(t, moved, bool(f.get("free", false)) and not bool(f.get("flying", false)), bool(hud.tips_off)):
+		"drop":
+			_welcome = false
+		"show":
+			var id := "welcome_gas"
+			if hud.pad_mode:
+				id = "welcome_pad"
+			elif hud.touch_off:
+				id = "welcome_key"
+			elif int(hud.scheme) != DriveControls.CLASSIC:
+				id = "welcome_point"
+			if hud.coach("welcome", Gamepad.fmt(Hints.words_of(id)), hud.gas_target(), 6.0):
+				_welcome = false
+				var help := _hint_pair("welcome_help")
+				hud.toast(str(help[0]), str(help[1]))
+				beat.emit("welcome_back", "fired", t)
+
+
+## What the welcome does this look (pure, for check_first10.gd): "drop" once the player drives or tips
+## are off, "show" after WELCOME_IDLE s standing free, "" while it waits.
+static func welcome_step(now: float, moved: bool, free: bool, tips_off: bool) -> String:
+	if moved or tips_off:
+		return "drop"
+	return "show" if now >= WELCOME_IDLE and free else ""
+
+
+## A tips.json hint as [pl, en] (a toast shows one language itself).
+static func _hint_pair(id: String) -> Array:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Hints.FILE))
+	var w: Dictionary = ((d as Dictionary).get("hints", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	return [str(w.get("pl", "")), str(w.get("en", ""))]
+
+
 ## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
 func _on_tips_skipped() -> void:
 	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
@@ -1057,6 +1106,8 @@ func tick() -> void:
 		_follow_up(f)
 	if first_win_waits():
 		_first_win_tick(f)
+	if _welcome:
+		_welcome_tick(f)
 	if _routed and rivals != null and rivals.called_out != rivals.index_of(CHOICE_WHO):
 		_routed = false
 		if rivals.racing() and rivals.rival == rivals.index_of(CHOICE_WHO):

@@ -1133,7 +1133,7 @@ func _first_success() -> void:
 	_expect(First10.stand_cue(10.0, catch + 2.0, false, false, false, true) == "brake_stand", "a cue up stays while still too fast")
 	_expect(First10.stand_cue(10.0, catch + 2.0, true, true, false, true) == "" and First10.stand_cue(10.0, catch + 2.0, true, false, true, true) == "",
 			"the order on or a delivery ended: the cue goes")
-	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand", "door_lift", "door_brake"]:
+	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand", "door_lift", "door_brake", "welcome_gas", "welcome_point", "welcome_key", "welcome_pad"]:
 		var cw: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/tips.json")) as Dictionary)["hints"].get(id, {})
 		_expect(str(cw.get("pl", "")) != "" and str(cw.get("en", "")) != "" and str(cw.get("pl", "")).split(" ").size() <= 8 \
 				and str(cw.get("en", "")).length() <= 42, "stand cue %s: both languages, 8 words, 42 chars" % id)
@@ -1315,6 +1315,12 @@ func _first_win_v2() -> void:
 	_expect(First10.door_cue(10.0, Jobs.ARRIVE_SPEED - 1.0, true, true) == "" and First10.door_cue(30.0, 14.0, false, false) == "",
 			"the door: slow enough or leaving, no cue")
 	_expect(First10.DOOR_LIFT_OVER > Jobs.ARRIVE_SPEED and First10.DOOR_BRAKE_OVER > Jobs.ARRIVE_SPEED, "the door's cues sit over its stop speed")
+	# P4 (13 Dec): back after 72 h, a car left standing gets one cue; a driver who sets off sees nothing.
+	_expect(First10.welcome_step(First10.WELCOME_IDLE - 0.5, false, true, false) == "" and First10.welcome_step(First10.WELCOME_IDLE, false, true, false) == "show",
+			"welcome: after WELCOME_IDLE s standing, not before")
+	_expect(First10.welcome_step(1.0, true, true, false) == "drop" and First10.welcome_step(9.0, false, true, true) == "drop"
+			and First10.welcome_step(9.0, false, false, false) == "", "welcome: driving or tips off drop it, a busy moment waits")
+	_expect(First10.WELCOME_AWAY_S == 72 * 3600, "welcome: three days away")
 	_expect(Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, true) and not Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, false),
 			"the first stand's pull-in is wider and faster than an ordinary one's")
 	# The first delivery's card.
