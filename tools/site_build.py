@@ -464,9 +464,19 @@ def landing(strings: dict, lang: str) -> str:
 
     # Things to do tonight: the funniest mission moments, one picture and one real line each.
     q = strings["quests"]
+    def row_media(r: dict) -> str:
+        """The row's picture, or its short silent loop when the clip files exist (poster = the picture;
+        F 2026-12-13: the Smoła row moves). site.js plays data-row loops on phones too."""
+        clip = r.get("clip")
+        src = video_sources([("desktop", f"/video/{clip}")], f"the {r['id']} row clip") if clip else ""
+        if src:
+            return (f'<video class="row-video" data-row muted playsinline loop preload="none" '
+                    f'poster="/img/game/{r["img"]}-960.webp" width="{r["w"]}" height="{r["h"]}" aria-label="{e(r[lang]["alt"])}">{src}</video>')
+        return pic(r["img"], r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
+
     values["quests_rows"] = "\n".join(
         f'      <li class="row{ROW_CROP.get(r.get("crop", ""), "")}">'
-        f'{pic(r["img"], r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")}'
+        f'{row_media(r)}'
         f'<div><h3>{e(r[lang]["name"])}</h3><p class="quote">{e(r[lang]["quote"])}</p><p>{e(r[lang]["line"])}</p></div></li>'
         for r in q["rows"])
 

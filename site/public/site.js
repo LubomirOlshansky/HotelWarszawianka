@@ -104,7 +104,7 @@
   var nc = navigator.connection || {};
   var calm = mq("(prefers-reduced-motion: reduce)") || nc.saveData || /2g/.test(nc.effectiveType || "");
   var phone = mq("(max-width: 700px)");
-  var vids = all("video").filter(function (v) { return v.hasAttribute("data-hero") || !phone; });
+  var vids = all("video").filter(function (v) { return v.hasAttribute("data-hero") || v.hasAttribute("data-row") || !phone; });
   var btn = $(".vctl"), held = false;
   function start(v) {
     if (!v.dataset.ready) {

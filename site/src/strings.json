@@ -122,6 +122,26 @@
     }
    },
    {
+    "id": "club",
+    "img": "story-smola-lit",
+    "clip": "row-smola",
+    "crop": "left",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Get into Smoła",
+     "quote": "“You're smiling. We don't smile here. Next.”",
+     "line": "Get past the door, then take over the decks. Black shades, techno till dawn, no photos.",
+     "alt": "Inside the Smoła club in the game: ravers dancing under the lights and the DJ booth"
+    },
+    "pl": {
+     "name": "Dostań się do Smoły",
+     "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
+     "line": "Przejdź przez bramkę i stań za deckami. Czarne okulary, techno do rana, zero zdjęć.",
+     "alt": "Wnętrze klubu Smoła w grze: raverzy tańczą w światłach, konsola DJ-a"
+    }
+   },
+   {
     "id": "race",
     "img": "card-rivals-start",
     "crop": "left",
@@ -199,21 +219,21 @@
    },
    {
     "id": "explore",
-    "img": "story-smola-lit",
+    "img": "card-jobs",
     "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
      "name": "Explore the real Warsaw",
-     "quote": "“You're smiling. We don't smile here. Next.”",
-     "line": "Clubs with picky doors, the river at night, your own street. If you live here, you can drive home.",
-     "alt": "The door of the Smoła club at night in the game"
+     "quote": "“I work in Mordor. Remote today. From a taxi.”",
+     "line": "ŁUBER passengers with stories, the river at night, your own street. If you live here, you can drive home.",
+     "alt": "A night ride across the centre in the game, the passenger's line in a speech bubble"
     },
     "pl": {
      "name": "Odkrywaj prawdziwą Warszawę",
-     "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
-     "line": "Kluby z ostrą selekcją, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.",
-     "alt": "Wejście do klubu Smoła nocą w grze"
+     "quote": "„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”",
+     "line": "Pasażerowie ŁUBERA z historiami, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.",
+     "alt": "Nocny kurs przez centrum w grze, tekst pasażera w dymku"
     }
    }
   ]
