@@ -111,7 +111,8 @@ const FIRST_PULL_IN_SPEED := 12.0
 const FIRST_ORDER_WAIT := 15.0
 const FIRST_ORDER_COUNT := 5
 ## The first receipt said "HELI and the phone unlocked" (`_unlock_line`): first10.gd then leaves its
-## own HELI toast out, whatever stage the order is in by its next look.
+## own HELI toast out, whatever stage the order is in by its next look. Never reset: it is said once a
+## launch, and a new game (NOWA GRA) reloads the scene, so the jobs node starts afresh.
 var unlock_told := false
 const PROGRESS_STEP := 5.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
