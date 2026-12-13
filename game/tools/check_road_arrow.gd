@@ -411,7 +411,7 @@ func _drive(leg: String, from: Vector2, goal: Vector2, mode: String) -> String:
 	if not arrived:
 		problems.append("%s: did not arrive in %.0f s (%.0f m left)" % [tag, MAX_S, car.distance_to(goal)])
 	if tr.arrow_flips > MAX_FLIPS:
-		problems.append("%s: %d arrow flips (at most %d): %s" % [tag, tr.arrow_flips, MAX_FLIPS, "; ".join(tr.flip_log)])
+		problems.append("%s: %d arrow flips (at most %d): %s" % [tag, tr.arrow_flips, MAX_FLIPS, "; ".join(_newest_first(tr.flip_log))])
 	if worst_gap > STALL_S:
 		problems.append("%s: no guide for %.1f s" % [tag, worst_gap])
 	if looped:
@@ -533,3 +533,10 @@ func _clear(a: Vector2, b: Vector2) -> bool:
 			if Geometry2D.is_point_in_polygon(b, poly):
 				return false
 	return true
+
+
+## The flips newest first, so a cut message still shows the one that crossed the limit.
+func _newest_first(log: PackedStringArray) -> PackedStringArray:
+	var out := log.duplicate()
+	out.reverse()
+	return out
