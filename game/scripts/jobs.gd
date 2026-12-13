@@ -241,6 +241,7 @@ var first_gone := false
 ## The guided first order went back quietly: "x" (the ✕), "not_now" or "stuck" (no closer for
 ## FIRST_STUCK s). For the guide and, later, the funnel log.
 signal first_dropped(reason: String)
+signal first_entered(offset: Vector2, speed: float, entered: bool)
 
 
 ## Wires the deliveries from the game (activity.gd `install`; main.gd's `_build_side_jobs` until TD-4
@@ -275,6 +276,7 @@ func joined(ctx: GameCtx) -> void:
 ## tod) and `map_data` before this.
 func setup(world: Node3D) -> void:
 	tag = "jobs"
+	commit_on_start = false
 	colour = KEBAB_COLOUR
 	rescue_calls = RescueCalls.RESTART  # an order puts off a rescue call and counts it again from its end (the director)
 	dark = Color("#2f6fb5")
@@ -805,7 +807,7 @@ func _run_tick(dt: float) -> void:
 		Stage.RESULT:
 			if _t > RESULT_LIFE or _flat(car.global_position, _result_at) > RESULT_OFF:
 				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > RESULT_LIFE else "drove off"))
-				finish()
+				_close_result()
 
 
 func _look_for_work() -> void:
@@ -1225,6 +1227,9 @@ func _begin_kebab(i: int, n: int) -> void:
 	start()
 	_order = o
 	_go_left = -1
+	if bool(o.get("first", false)):
+		var offset: Vector3 = car.global_position - _stands[i]["ring"]
+		first_entered.emit(Vector2(offset.x, offset.z), car.vel.length(), true)
 	_said_order = false
 	_claim()
 	var stand: Node3D = _stands[i]["node"]
@@ -1251,16 +1256,17 @@ func _begin_kebab(i: int, n: int) -> void:
 		show_card(["ZAMÓWIENIE · ROŻEN · %d m" % roundi(o["road"]), "Craft kebab · %d m" % roundi(o["road"])],
 				["Dla: %s.%s Rzemieślnik kroi ręcznie, z zakwasu: poczekaj %d s, a kebab pójdzie ×%s i wolniej stygnie. Albo weź zwykły.%s" % [
 				where, extra_pl, roundi(Zaglebie.CRAFT_WAIT), ("%.1f" % Zaglebie.CRAFT_PAY).replace(".", ","), night_pl],
-				"Hand-carved, on sourdough: wait %d s and it pays ×%.1f and cools slower. Or take a plain one.%s%s" % [
-				roundi(Zaglebie.CRAFT_WAIT), Zaglebie.CRAFT_PAY, extra, night]],
+				"For %s.%s Hand-carved, on sourdough: wait %d s and it pays ×%.1f and cools slower. Or take a plain one.%s" % [
+				where, extra, roundi(Zaglebie.CRAFT_WAIT), Zaglebie.CRAFT_PAY, night]],
 				PackedStringArray(["POCZEKAM", "ZWYKŁY"]))
 	else:
 		show_card(["ZAMÓWIENIE · KEBAB · %d m" % roundi(o["road"]), "Kebab order · %d m" % roundi(o["road"])],
 				["Dla: %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [where, extra_pl, night_pl,
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
 				if not zag.is_empty() and float(zag["pay"]) > 1.0 else ""],
-				"It cools on the way: the hotter, the bigger the tip.%s%s" % [extra, night]],
+				"For %s.%s It cools on the way: the hotter, the bigger the tip.%s" % [where, extra, night]],
 				PackedStringArray(OFFER_BUTTONS))
+	offer_step("order", "shown", "world")
 	print("kebab order %d: stand %d -> %s (%s), %d m by road%s" % [n, i, o["name"], o["customer"], roundi(o["road"]),
 			", across the river" if o["across"] else ""])
 	# The autopilot answers the craft kebab's card: it waits for the hand-carved one (--craft=plain: no).
@@ -1270,7 +1276,7 @@ func _begin_kebab(i: int, n: int) -> void:
 	courier.set_road(float(o["road"]))
 	courier.on_order(_stands[i]["at"], o["ring"], n, _night(), int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
 		if stage == Stage.ORDER and job == Job.KEBAB:
-			_go(), i)
+			_go("courier"), i)
 
 
 ## The order line follows the vendor's; the job goes when the player drives off,
@@ -1296,9 +1302,10 @@ func _order_tick() -> void:
 	_count_down(ceili(limit - _t), craft)
 	var first: bool = job == Job.KEBAB and bool(_order.get("first", false))
 	var reach := (FIRST_PULL_IN if first else PULL_IN) + 7.0
-	match order_step(first, _flat(car.global_position, at) > reach, _t > limit):
+	var far := _flat(car.global_position, at) > reach
+	match order_step(first, far, _t > limit):
 		"go":
-			_go()
+			_go("drive_off" if far else "auto")
 		"drop":
 			close_card()
 			drop_quiet("drove_off")
@@ -1316,7 +1323,17 @@ func _count_down(left: int, craft: bool) -> void:
 		hud.set_card_button(0, "BIORĘ · %d" % left, "TAKE · %d" % left)
 
 
-func _go() -> void:
+func attempt_name() -> String:
+	match job:
+		Job.KEBAB:
+			return "kebab"
+		Job.SLOIK:
+			return "sloik"
+	return tag
+
+
+func _go(source := "tap") -> void:
+	commit_run("auto" if autopilot else ("craft" if _craft_t > 0.0 else source))
 	_craft_t = 0.0
 	stage = Stage.DELIVER
 	_clock = 0.0
@@ -1406,11 +1423,11 @@ func _progress(d: float, dt: float) -> bool:
 		return true
 	if job == Job.KEBAB and _heat < COLD and _stuck >= COLD_STUCK:
 		print("jobs: the cold kebab for %s ended by itself (no closer for %.0f s)" % [_order["customer"], _stuck])
-		_abandon()
+		_abandon("failed")
 		return true
 	if job == Job.SLOIK and _stuck >= SLOIK_STUCK:
 		print("jobs: the słoiki run ended by itself (no closer for %.0f s)" % _stuck)
-		_abandon()
+		_abandon("failed")
 		return true
 	return false
 
@@ -1424,6 +1441,8 @@ func stuck_s() -> float:
 ## the stand keeps the short order for the next pull-in (`pinned`), and waits until the car has
 ## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
 func drop_quiet(reason: String) -> void:
+	attempt.emit("drop", {"reason": reason})
+	close_offer("refused", "drive_off" if reason == "drove_off" else choice_source())
 	var i := int(_order.get("stand", -1))
 	courier.cancel()
 	hide_status()
@@ -1456,9 +1475,7 @@ func heat_hint() -> Array:
 
 
 func _arrive() -> void:
-	stage = Stage.RESULT
-	_delivered = true
-	_result_shown()
+	_result_shown("done")
 	hide_status()
 	_remove_ghost()
 	# The passenger's chatter stops: the last word is at the door.
@@ -1476,7 +1493,10 @@ func _arrive() -> void:
 
 ## PT-16: where the result card came up (it goes by itself, see RESULT_LIFE; its clock is the
 ## kit's `_t`, which starts again with the card).
-func _result_shown() -> void:
+func _result_shown(how: String) -> void:
+	stage = Stage.RESULT
+	end_how = how
+	_delivered = how == "done"
 	_result_at = car.global_position
 
 
@@ -1488,7 +1508,7 @@ func _kebab_result() -> void:
 	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
-	wallet.pay(total, 10 if hot else 0, "kebab")
+	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
 	var race := courier.finish()
@@ -1612,6 +1632,7 @@ func _begin_sloik(n: int) -> void:
 			_order["customer"], JARS, _order["name"], _station["dest_pl"], roundi(_order["road"])],
 			"Back from home with %d of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % [JARS, _station["dest_en"]]],
 			PackedStringArray(OFFER_BUTTONS), 0.0, false, SLOIK_COLOUR)
+	offer_step("order", "shown", "world")
 	print("słoiki run %d: %s to %s, %d m by road" % [n, _order["customer"], _order["name"], roundi(_order["road"])])
 
 
@@ -1689,7 +1710,7 @@ func _sloik_result() -> void:
 	var intact := _jars
 	var group := "sloik_done" if intact >= 3 else "sloik_broken"
 	var pay := SLOIK_BASE + SLOIK_PER_JAR * intact
-	wallet.pay(pay, 30 if intact == JARS else 0, "sloik")
+	pay_result(pay, 30 if intact == JARS else 0, "sloik")
 	var best: float = wallet.best_time("sloik")
 	var record: bool = intact == JARS and wallet.record("sloik", _clock)
 	var l: Array = dialogue.say(_beacon, _order["customer"], group, "all" if intact == JARS else "some", 5.0,
@@ -1735,6 +1756,7 @@ func _card_pressed(index: int) -> void:
 				# The guided first order: back to the stand quietly, still the short one next time.
 				drop_quiet("not_now")
 			else:
+				close_offer("refused", choice_source())
 				# Not now: the place waits until the car has driven off.
 				if job == Job.KEBAB:
 					_stands[_order["stand"]]["cool"] = true
@@ -1744,12 +1766,15 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			# Beta values: the delivered kebab card's NASTĘPNE points at the nearest stand (not on the
-			# first delivery's card, which has none: `result_buttons`).
-			var next := index == 1 and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
-			finish()
-			if next:
-				point_next_stand()
+			_close_result(index == 1)
+
+
+## Both dismissals use the outcome that opened the card. A delivered kebab can point to the next stand.
+func _close_result(next: bool = false) -> void:
+	var point := next and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
+	finish(end_how)
+	if point:
+		point_next_stand()
 
 
 ## Loop jobs-2: key L or the ŚCIGAJ button takes the courier's challenge (false when there is none).
@@ -1782,11 +1807,9 @@ func _key(index: int) -> void:
 		_card_pressed(index)
 
 
-func _abandon() -> void:
-	stage = Stage.RESULT
-	_delivered = false
+func _abandon(how: String) -> void:
+	_result_shown(how)
 	hud.cue("fail")
-	_result_shown()
 	courier.cancel()
 	hide_status()
 	_beacon.visible = false
@@ -1810,11 +1833,13 @@ func _can_abort() -> bool:
 
 ## The ✕: the order is dropped, and its own card says so (the kit's limit on a run is not used);
 ## the guided first order goes back quietly instead (first hour, step 1).
-func drop(_by_player: bool) -> void:
+func drop(by_player: bool) -> void:
+	if stage == Stage.ORDER and not first_on():
+		close_offer("refused", choice_source())
 	if job == Job.KEBAB and bool(_order.get("first", false)):
 		drop_quiet("x")
 	else:
-		_abandon()
+		_abandon("quit" if by_player else "failed")
 
 
 ## The autopilot presses no card: an order goes by its count-down (4 s on a test run) and a

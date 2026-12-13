@@ -347,6 +347,7 @@ func _same_heights(map: Node3D) -> bool:
 ## searching where tools/bake_sectors.py SITE_NAMES / SITE_AREAS don't look fails here).
 func _same_sites(map: Node3D) -> bool:
 	var whole: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	map.trim_powisle_platforms(whole.get("platforms", []))
 	var full = Landmarks.new(map, whole)
 	var mine: Array = map.get("_marks").sites
 	var ok: bool = full.sites.size() == mine.size()

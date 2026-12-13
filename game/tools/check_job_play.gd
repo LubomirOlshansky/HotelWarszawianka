@@ -215,6 +215,17 @@ class Other extends Activity:
 		return depots
 
 
+## Keep the install's first-job marks in memory while checking the real stats handler.
+class ResultStats extends "res://scripts/play_stats.gd":
+	var marks := {}
+
+	func _first_time(mark: String) -> bool:
+		if marks.has(mark):
+			return false
+		marks[mark] = true
+		return true
+
+
 class Rig:
 	var q: Node
 	var full := true
@@ -308,6 +319,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
 	await _s_n_auto()
@@ -665,7 +677,7 @@ func _extras(o: Dictionary, night: bool) -> Array:
 func _plain_body(o: Dictionary, night: bool, zag_words := "") -> Array:
 	var x := _extras(o, night)
 	return ["Dla: %s, %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [o["customer"], o["name"], x[0], x[2], zag_words],
-			"It cools on the way: the hotter, the bigger the tip.%s%s" % [x[1], x[3]]]
+			"For %s, %s.%s It cools on the way: the hotter, the bigger the tip.%s" % [o["customer"], o["name"], x[1], x[3]]]
 
 
 # --- A. what setup builds -----------------------------------------------------------------------------
@@ -1378,12 +1390,16 @@ func _s_d_drive() -> void:
 	# the keys and the ✕ on the drive
 	_rig()
 	q = r.q
+	var stats := _result_stats()
 	_find(0, _plain_day(), "a plain order")
 	_press(0)
 	_drive_far(5)
 	_ok(not r.director.primary() and not r.director.secondary() and _stage() == 2, "D: both keys false on the drive")
 	r.hud.abort_pressed.emit()
-	_ok(_stage() == 3 and not bool(q._delivered) and r.hud.card == "KURS PRZERWANY" or r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "D: the ✕ on the drive drops the order")
+	_ok(_stage() == 3 and not bool(q._delivered) and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "D: the ✕ on the drive drops the order")
+	_by(r.car.global_position, Jobs.RESULT_OFF + 1.0, 10.0)
+	_f(2)
+	_unpaid_end(stats, "quit", "D: driving off from the dropped order")
 	# the route is walked again as the car moves
 	_rig()
 	q = r.q
@@ -1557,6 +1573,7 @@ func _s_e_results() -> void:
 	# dropped
 	_rig()
 	q = r.q
+	var stats := _result_stats()
 	_find(0, _plain_day(), "a plain order")
 	var oo := _ordr()
 	var money0: int = r.wallet.money
@@ -1568,6 +1585,7 @@ func _s_e_results() -> void:
 			and r.hud.body_en == "%s at %s will never know. The pigeons on Plac Defilad had a feast." % [oo["customer"], oo["name"]], "E: the dropped card's words")
 	_ok(not r.director.secondary(), "E: the K key on a dropped card: nothing")
 	_ok(r.director.primary() and _stage() == 0, "E: the M key closes it")
+	_unpaid_end(stats, "quit", "E: closing the dropped order with M")
 	_ok(not bool(_stand(int(oo["stand"]))["cool"]), "E: after a dropped order the stand is not cool")
 	_f()
 	_ok(_stage() == 1, "E: the car in its ring gets the next order")
@@ -1656,7 +1674,8 @@ func _s_f_zag() -> void:
 				and r.hud.button_words == PackedStringArray(["POCZEKAM", "ZWYKŁY"]), "F: the craft card's title and buttons")
 		_ok(r.hud.body == "Dla: %s, %s.%s Rzemieślnik kroi ręcznie, z zakwasu: poczekaj 6 s, a kebab pójdzie ×1,6 i wolniej stygnie. Albo weź zwykły.%s" \
 				% [o["customer"], o["name"], x[0], x[2]], "F: the craft card's body (%s)" % r.hud.body)
-		_ok(r.hud.body_en == "Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.", "F: the craft card's English")
+		_ok(r.hud.body_en == "For %s, %s.%s Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.%s" \
+				% [o["customer"], o["name"], x[1], x[3]], "F: the craft card's English names the customer and the door (%s)" % r.hud.body_en)
 		_f()
 		_ok(r.hud.button_words[1] == "ZWYKŁY · 14" and r.hud.button_words_en[1] == "PLAIN · 14" and r.hud.button_words[0] == "POCZEKAM", "F: the count-down is on the second button")
 		_f(90)
@@ -4446,6 +4465,70 @@ func _find_auto_plain() -> void:
 # --- O. first hour, step 1: the quiet drop and no order pending forever ------------------------------
 
 ## The guided first order from the first stand, GO pressed, the car in the ring; the reasons heard.
+func _result_stats() -> ResultStats:
+	var stats := ResultStats.new()
+	stats.state_path = ""
+	r.aside.add_child(stats)
+	stats.set_process(false)
+	stats.mode = ResultStats.Mode.LOG
+	stats.watch({"activities": r.director, "wallet": r.wallet})
+	return stats
+
+
+func _rows(stats: ResultStats, event: String) -> Array:
+	return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempts() -> void:
+	for source: String in ["tap", "auto", "drive_off", "craft"]:
+		_rig()
+		var stats := _result_stats()
+		r.q.pin_first(r.q.first_stand())
+		_ok(_rows(stats, "run_commit").is_empty(), "pin alone never commits")
+		r.q.pinned = -1
+		if source == "craft":
+			_find(0, func(o: Dictionary) -> bool: return o.get("craft", false), "craft order")
+		else:
+			_order_up()
+		var shown := _rows(stats, "offer_decision")
+		_ok(not shown.is_empty() and shown.back().decision == "shown" and _rows(stats, "run_commit").is_empty(),
+				"ORDER alone is a visible offer")
+		match source:
+			"tap": _press(0)
+			"auto": _f(550)
+			"drive_off": _drive_far(2)
+			"craft":
+				_press(0)
+				_ok(_rows(stats, "run_commit").is_empty(), "craft waits for GO")
+				_f(600)
+		var commits := _rows(stats, "run_commit")
+		_ok(commits.size() == 1 and commits[0].activity == "kebab" and commits[0].source == source and commits[0].deliberate == (source in ["tap", "craft"])
+				and commits[0].run == shown.back().run, source + " joins its order exactly once")
+		_drive_far(5)
+		_arrive_now()
+		var banks := _rows(stats, "run_bank")
+		_ok(_stage() == 3 and banks.size() == 1 and commits.size() == 1 and banks[0].run == commits[0].run
+				and banks[0].zl == r.wallet.payments[0][0], "a held receipt has its own result before dismissal")
+		_close_result()
+		_ok(_rows(stats, "run_bank") == banks, "closing cannot bank twice")
+	_rig()
+	var stats := _result_stats()
+	r.q.start_first(r.q.first_stand())
+	_press(1)
+	var drops := _rows(stats, "first_drop")
+	_ok(drops.size() == 1 and drops[0].reason == "not_now" and _rows(stats, "run_commit").is_empty()
+			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
+
+
+func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
+	_ok(_rows(stats, "run_bank").is_empty(), what + " cannot bank")
+	var ends := stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "activity_end")
+	_ok(_stage() == 0 and ends.size() == 1 and ends[0]["props"]["how"] == how,
+			"%s ends once as %s (%s)" % [what, how, ends])
+	_ok(r.wallet.payments.is_empty() and stats._runs == 0 and not stats.marks.has("job_done"),
+			"%s gives no pay, completed run or first-job end" % what)
+
+
 func _o_first(reasons: Array) -> Dictionary:
 	_rig()
 	var q: Node = r.q
@@ -4530,6 +4613,7 @@ func _s_o_ends() -> void:
 	# 4. An ordinary order left behind: on while hot, ends with its own red card once cold and no
 	# closer for 60 s (the wait counts from GO).
 	_rig()
+	var stats := _result_stats()
 	var o := _order_up()
 	var fair := float(o["fair"])
 	_press(0)
@@ -4542,6 +4626,7 @@ func _s_o_ends() -> void:
 			"O: the cold kebab no closer for 60 s ends with its own card (stage %d, %s)" % [_stage(), r.hud.card])
 	_f(roundi(Jobs.RESULT_LIFE * 60.0) + 10)
 	_ok(_stage() == 0, "O: and its card goes by itself, nothing left pending (stage %d)" % _stage())
+	_unpaid_end(stats, "failed", "O: the cold kebab card expires")
 	# A cold kebab still on its way keeps going.
 	_rig()
 	o = _order_up()
@@ -4554,6 +4639,7 @@ func _s_o_ends() -> void:
 	_ok(_stage() == 2 and float(r.q._heat) < Jobs.COLD, "O: a cold kebab still coming nearer is not dropped (stage %d, heat %.2f)" % [_stage(), float(r.q._heat)])
 	# 5. The słoiki run: no closer for 120 s ends it with its card; 119 s does not.
 	_rig()
+	stats = _result_stats()
 	r.q.start_sloik(0, _lone_station(0))
 	_sync()
 	_press(0)
@@ -4562,6 +4648,9 @@ func _s_o_ends() -> void:
 	_ok(_stage() == 2, "O: the słoiki run still on at %.0f s no closer" % (Jobs.SLOIK_STUCK - 1.0))
 	_o_park(300.0, 2.0)
 	_ok(_stage() == 3 and r.hud.card == "KURS PRZERWANY", "O: the słoiki run no closer for 120 s ends with its card (%s)" % r.hud.card)
+	_press(0)
+	_f()
+	_unpaid_end(stats, "failed", "O: dismissing the stalled jars card")
 	_notes.append("first order quiet by ✕, NOT NOW and 45 s; cold kebab ends at %.0f s, słoiki at %.0f s" % [end_at, Jobs.SLOIK_STUCK])
 
 

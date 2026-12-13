@@ -11,6 +11,7 @@ extends SceneTree
 ## - above MUTE_KMH: no bubble but quest and police; a quest line jumps the cap and makes room by
 ##   dropping an ambient bubble, never going over 2 on screen;
 ## - a card up: ambient waits, quest shows;
+## - a reaction at a fixed world point is laid out at that point alongside a moving speaker;
 ## - the setting: Mało, Średnio, Dużo give 8, 4 and 2.5 s between bubbles;
 ## - the ride's star toasts: ten bumps a quarter-second apart give one "−… ★ · stłuczki" toast, 3 s
 ##   after the last, and none when the ride ends first.
@@ -59,7 +60,11 @@ func _initialize() -> void:
 	bubbles.struggle = func() -> bool: return stuck
 	bubbles.kmh = func() -> float: return speed
 	bubbles.cards_up = func() -> bool: return card
-	root.add_child(bubbles)
+	# Give layout a fixed screen size even when the headless window is tiny.
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	viewport.add_child(bubbles)
 	dialogue = Dialogue.new()
 	dialogue.bubbles = bubbles
 	root.add_child(dialogue)
@@ -74,6 +79,7 @@ func _initialize() -> void:
 	_new_player()
 	_levels()
 	_ride_toasts()
+	_fixed_reaction()
 	_reading_time()
 	print(bubbles.chatter.summary())
 	print("check_chatter: %s" % ("OK" if _problems == 0 else "%d problems" % _problems))
@@ -90,6 +96,24 @@ func _reset(level := Chatter.DEFAULT_LEVEL) -> void:
 	peak = 0
 	news.clear()
 	_seen = 0
+
+
+## A street shout supplies its own height. Check the drawable layout and mixed anchor lookup.
+func _fixed_reaction() -> void:
+	_reset()
+	var at := Vector3(320.0, 4.0, 0.0)
+	var moving := func() -> Vector3: return Vector3(120.0, 4.0, 0.0)
+	bubbles.project = func(p: Vector3) -> Vector2: return Vector2(p.x, 300.0 - 10.0 * p.y)
+	dialogue.say_reaction(at, "", "walker_dive", "", 3.5, Color.WHITE, 2.0)
+	bubbles.say(moving, "", "Halo!", "Hey!")
+	var layout: Array = bubbles.layout()
+	_expect(bubbles.is_talking(at) and bubbles.is_talking(moving) and not bubbles.is_talking(Vector3.ZERO),
+			"fixed and moving speakers are looked up by their own anchors")
+	_expect(layout.size() == 2 and layout[0][1] == Vector2(320.0, 260.0) and (layout[0][2] as Rect2).has_area(),
+			"walker reaction lays out at the fixed point without adding height")
+	bubbles.hush(at)
+	_expect(not bubbles.is_talking(at) and bubbles.is_talking(moving), "hush removes only the fixed speaker")
+	bubbles.project = Callable()
 
 
 ## Everything that wants to talk round a player who keeps hitting things: a shout at each bump,

@@ -572,6 +572,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (game/data/small_buildings.json; small_buildings.gd draws it).
     import building_heights
     print("building_heights: " + building_heights.apply(out))
+    # Closed tower roofs (F, 2026-12-11): the Platinum Towers' cores up to their wall strips (tools/roof_parts.py).
+    import roof_parts
+    print("roof_parts: " + roof_parts.apply(out))
     # Main's road bugs (F, 2026-11-07, "main as base, small fixes"): lane lines and arrows out of the
     # junctions' mouths, zebras and cycle crossings run on to the kerbs (tools/road_fixes.py).
     import road_fixes
@@ -669,6 +672,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
+    # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
+    # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
+    import quay_water
+    print("quay_water: " + quay_water.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)

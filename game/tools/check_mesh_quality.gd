@@ -237,7 +237,7 @@ const BUDGET := {
 	"blekitny": 1850,  # 2026-11-15 photo pass (1521 tris): mirror glass, the glass barrel vault, the helipad box, the screen and the antennas
 	"bridge": 700,
 	"grzybowska77": 2000,
-	"buw": 13000,  # 2026-12-11 v4 pins: east-lawn planting and paths (shrubs, clipped bushes, small trees), low ivy by the rotunda (12639 tris); 2026-12-11 Wybrzeże front: louvred shaft towers, copper frames, ivy, eave (12209 tris); 2026-12-11 Boskajola enlarged (F: nine umbrella tables, Lipowa strip and the Wybrzeże corner): 11499 tris; 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
+	"buw": 14800,  # 2026-12-11 the corner rebuilt from F's Street View photos (concrete walls with framed windows and ivy, open steel-mesh dome, stone portal with steps, planters, two more umbrella tables): 14057 tris; 2026-12-11 v4 pins: east-lawn planting and paths (shrubs, clipped bushes, small trees), low ivy by the rotunda (12639 tris); 2026-12-11 Wybrzeże front: louvred shaft towers, copper frames, ivy, eave (12209 tris); 2026-12-11 Boskajola enlarged (F: nine umbrella tables, Lipowa strip and the Wybrzeże corner): 11499 tris; 2026-12-10 north-west roof planting (shrub clumps and small trees, F, the Pawilon reel): 10495 -> 11087 tris; 2026-11-29 3D Tiles refit (ribbed hall vaults, upper and lower gardens, the Collegium Iuridicum IV villa kept): 10495 tris; pass 5 was 10391
 	"dziennikarstwa": 1650,
 	"artes_liberales": 1350,
 	"central": 340,
@@ -524,6 +524,8 @@ const BUDGET := {
 	"wiecha": 3700,  # 2026-11-19 night life (lit displays, awnings, kebab hatch, bulbs); 2026-11-22 the cafés' own lit bays, words and bulb strings (3,042)
 	"niecala7": 13000,  # 2026-11-26 Rezydencja Opera, Niecała 7 (F): the whole block on its mapped outline, stacked round balconies, pergola; +0 draw calls. 8000 → 11500 the same day: F asked for the balconies of the photos F sent (dish bowls, posts, hoops, a stack on every arc edge), 10930 tris; 13000 for the ivy and the geranium boxes (F, 12478 tris)
 	"warsztat_mirka": 3600,  # 2026-11-24 Mirek's tuning workshop on Grzybowska (F): the hall with three doors, two lifts (a hatch, a stripped shell), two supercars, the Bawarka in its oil, a stripped car, tyres, the roof car, 2,981 tris; +0 draw calls
+	"rynek_swieta": 58000,  # 2026-12-12 the Rynek at Christmas 2026: rink, light net from two masts (hoops, sleeves) to gold-poled light trees with a bulb festoon, 24 stalls, light trees, 4 arches, folk-baubled tree, angel; measured 53,043 tris; +0 draw calls (one mesh)
+	"zamkowy_swieta": 13000,  # 2026-12-11 Plac Zamkowy's legends 2026: WARSZAWA letters, maze + golden fish, Golden Duck, Wars i Sawa frame, book, swan sleigh; 12 Dec the maze rebuilt from F's photo (~80 framed panels, lattice egg); ~11,300 tris
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
 	"orly": 1600,
 	"hotel_warszawa": 2300,

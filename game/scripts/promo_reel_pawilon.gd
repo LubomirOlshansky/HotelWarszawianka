@@ -92,6 +92,25 @@ const STROLLERS := [
 	[2, 1.2, 0.80, -0.4, "#f08a2c", 0.6],
 ]
 
+## People on the balconies of the white blocks behind (F 2026-12-11: "someone standing on the balconies of the
+## houses behind"): powisle3.gd wk_blocks_a's three blocks, their front (WK_A_FROM to WK_A_TO, u along it, v out
+## to the street), each floor's slab top at ground + 3.8 + 3.3 k, its balcony run WK_RUNS (the second block mirrored).
+const BAL_FROM := Vector2(255.3, -822.6)
+const BAL_TO := Vector2(176.1, -925.3)
+const BAL_BLOCKS := [[0.0, 34.8], [51.6, 82.1], [98.9, 129.7]]
+const BAL_RUNS := [[0.0, 1.0, 1.7], [0.0, 0.72, 2.0], [0.24, 1.0, 2.0], [0.0, 0.8, 1.9]]
+## [block, floor 0..3, place in its balcony run 0..1, pose 0 standing at the rail / 1 leaning on it / 2 looking at a
+## phone, shirt, trousers 0..1]; the pairs stand a stride apart.
+const BAL_PEOPLE := [
+	[2, 1, 0.22, 0, "#e8e8e4", 0.3], [2, 1, 0.30, 0, "#d8362f", 0.7], [2, 2, 0.62, 1, "#2f6fd0", 0.2],
+	[2, 3, 0.45, 2, "#f2c230", 0.5], [2, 0, 0.80, 0, "#8f4fb5", 0.4], [1, 2, 0.40, 0, "#35a85a", 0.6],
+	[1, 3, 0.22, 1, "#f08a2c", 0.3], [1, 1, 0.52, 0, "#e8e8e4", 0.8], [1, 1, 0.60, 0, "#2f6fd0", 0.4],
+	[0, 2, 0.70, 2, "#d8362f", 0.5], [0, 3, 0.45, 0, "#e8e8e4", 0.2],
+]
+## How far in from the glass rail they stand (m), and the lean's tilt (rad).
+const BAL_REACH := 0.45
+const BAL_LEAN := 0.22
+
 var _map: Node = null
 var _main: Node = null
 var _t := 0.0
@@ -106,6 +125,9 @@ var _parked: Array = []  ## [position Vector2, yaw, shape, paint Color]
 var _boat_line := Curve2D.new()
 var _garden: Array[Curve2D] = []
 var _walkers: MultiMesh
+var _bal: MultiMesh
+var _bal_at: Array[Vector3] = []  ## each balcony person's spot: x, floor-slab y, z
+var _bal_dir := Vector2.ZERO
 var _garden_y := 0.0
 var _garden_held := false
 var _boat: Node3D
@@ -150,6 +172,7 @@ func _build() -> void:
 	_lay_parked()
 	_build_boat()
 	_build_garden()
+	_build_balconies()
 	_place(0.0)
 
 
@@ -393,6 +416,76 @@ func _place_strollers(t: float) -> void:
 		_walkers.set_instance_custom_data(i, Color(col.r, col.g, col.b, float(sp[5])))
 
 
+## The balcony people: one more MultiMesh of the person mesh with a still material (no leg swing), spots fixed once
+## from the blocks' front and the ground under them, posed every frame with a small idle sway.
+func _build_balconies() -> void:
+	var a := (BAL_TO - BAL_FROM).normalized()
+	var b := Vector2(-a.y, a.x)
+	_bal_dir = b
+	var g := INF
+	for blk: Array in BAL_BLOCKS:
+		for u: float in [blk[0], blk[1]]:
+			for v: float in [0.0, -22.0]:
+				var q := BAL_FROM + a * u + b * v
+				var h := float(_map.call("terrain_height", q.x, q.y)) if _map != null and _map.has_method("terrain_height") else _ground(q)
+				g = minf(g, h)
+	if g == INF:
+		g = 0.0
+	for pp: Array in BAL_PEOPLE:
+		var blk: Array = BAL_BLOCKS[int(pp[0])]
+		var k := int(pp[1])
+		var run: Array = BAL_RUNS[k]
+		var f0: float = run[0]
+		var f1: float = run[1]
+		if int(pp[0]) == 1:
+			var keep := f0
+			f0 = 1.0 - f1
+			f1 = 1.0 - keep
+		var span: float = float(blk[1]) - float(blk[0]) - 1.6
+		var ua: float = float(blk[0]) + 0.8 + span * f0
+		var ub: float = float(blk[0]) + 0.8 + span * f1
+		var u := lerpf(ua, ub, float(pp[2]))
+		var v := float(run[2]) - BAL_REACH + (0.15 if int(pp[3]) == 1 else 0.0)
+		var q := BAL_FROM + a * u + b * v
+		_bal_at.append(Vector3(q.x, g + 3.8 + 3.3 * float(k), q.y))
+	_bal = MultiMesh.new()
+	_bal.transform_format = MultiMesh.TRANSFORM_3D
+	_bal.use_custom_data = true
+	InstanceBuffers.prepare(_bal)
+	_bal.mesh = Models.person_mesh()
+	_bal.instance_count = BAL_PEOPLE.size()
+	InstanceBuffers.whiten(_bal)
+	_bal.custom_aabb = AABB(Vector3(150.0, -40.0, -950.0), Vector3(120.0, 100.0, 140.0))
+	var mat := Models.material().duplicate() as ShaderMaterial
+	mat.set_shader_parameter("walk", 0.0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = _bal
+	mmi.material_override = mat
+	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(mmi)
+
+
+## Posed from the take's clock: facing the street (a phone reader a little aside), a leaner tipped forward over
+## the rail, each with a slow sway of its own.
+func _place_balconies(t: float) -> void:
+	for i in _bal_at.size():
+		var pp: Array = BAL_PEOPLE[i]
+		var at := _bal_at[i]
+		var pose := int(pp[3])
+		var sway := sin(t * 0.8 + float(i) * 1.9)
+		var yaw := atan2(-_bal_dir.x, -_bal_dir.y) + 0.07 * sway + (0.55 if pose == 2 else 0.0)
+		var tilt := 0.0
+		if pose == 1:
+			tilt = -BAL_LEAN
+		elif pose == 2:
+			tilt = -0.12
+		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt + 0.02 * sway)
+		var side := Vector2(-_bal_dir.y, _bal_dir.x) * (0.03 * sway)
+		var col := Color(pp[4])
+		_bal.set_instance_transform(i, Transform3D(basis, Vector3(at.x + side.x, at.y, at.z + side.y)))
+		_bal.set_instance_custom_data(i, Color(col.r, col.g, col.b, float(pp[5])))
+
+
 func _process(dt: float) -> void:
 	_hold_clock()
 	if _main != null and not bool(_main.get("_started")):
@@ -474,6 +567,7 @@ func _place(t: float) -> void:
 			_cars.set_instance_custom_data(n, Color(c.r, c.g, c.b, float(sl[3])))
 			n += 1
 	_place_strollers(t)
+	_place_balconies(t)
 	if _boat != null:
 		# A straight run along the river's line at the pavilion (no clamp at the line's ends: a clamped
 		# boat sat still at the line's start until its time came).

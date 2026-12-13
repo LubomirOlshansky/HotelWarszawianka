@@ -171,6 +171,11 @@ func say_reaction(anchor: Variant, speaker: String, group: String, tag := "", se
 	return say(anchor, speaker, group, tag, seconds, accent, height, prefer, Chatter.REACTION, key)
 
 
+## The check attaches only to a floating line the bubble owner actually accepted.
+func exposure_line(anchor: Variant, clock: Callable) -> Dictionary:
+	return bubbles.exposure_line(anchor, clock) if bubbles != null else {}
+
+
 # --- drivers' shouts ------------------------------------------------------------------
 
 ## The player's car hit an AI car (traffic.bumped_driver).

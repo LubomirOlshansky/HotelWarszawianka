@@ -417,6 +417,7 @@ func _map_requests_and_rescue_keys() -> void:
 	game._ctx.world = world
 	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
 	game._build_stories(world)
+	game.stories.vehicle = func() -> Array: return [PLAYER, 0.0, false, 0.0]  # no car in this fixture: the story resolver asks where the player is
 	game._add(m, func() -> bool: return true)
 	var full := FullMap.new()
 	full.bounds = Rect2(-1000, -1000, 2000, 2000)
@@ -568,8 +569,21 @@ func _one_at_a_time() -> void:
 	hud.press(2)
 	_expect(int(m.state) == Missions.State.CLOSED, "Q 3 the ✕ with one thing up is as before: FREE ROAM closes")
 	# 4. A failed rescue and TRY AGAIN: the director hears the first run end before the second starts.
+	var stats := preload("res://scripts/play_stats.gd").new()
+	stats.state_path = ""
+	stats.mode = stats.Mode.LOG
+	stats.watch({"activities": d, "wallet": wallet})
 	counter.starts = 0
 	counter.ends = 0
+	var flow: Array[String] = []
+	var cooldowns: Array[float] = []
+	d.run_started.connect(func(a: Activity) -> void:
+		if a == m:
+			flow.append("start"))
+	d.run_ended.connect(func(a: Activity, how: String, _seconds: float) -> void:
+		if a == m:
+			flow.append(how)
+			cooldowns.append(a._next_call - a._session))
 	m.offer(m.number + 1)
 	hud.press(0)
 	_expect(counter.starts == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.starts, counter.ends])
@@ -581,11 +595,14 @@ func _one_at_a_time() -> void:
 	hud.press(0)
 	_expect(int(m.state) == Missions.State.PICKUP and counter.starts == 2 and counter.ends == 1,
 			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start"], "Q 4 timeout emitted once before retry: %s" % [flow])
 	_expect(m.has_target() and d.current() == m, "Q 4 TRY AGAIN: the same rescue on again, the line the one that is on")
 	hud.abort_pressed.emit()
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.OFFER and counter.starts == 2 and counter.ends == 2,
 			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start", "quit"] and wallet.payments.is_empty(),
+			"Q 4 an abort ends once as quit before the next call, with no pay: %s" % [flow])
 	hud.press(0)
 	var at: Vector3 = m.target_position()
 	_hold_at(at)
@@ -594,6 +611,16 @@ func _one_at_a_time() -> void:
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.CLOSED and counter.starts == 3 and counter.ends == 3,
 			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
+	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
+			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
+	var starts := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
+	var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
+	_expect(starts.size() == 3 and starts[0].props.source == "tap" and starts[1].props.source == "retry"
+			and starts[1].props.deliberate and starts[1].props.run != starts[0].props.run
+			and banks.size() == 1 and banks[0].props.run == starts[2].props.run and banks[0].props.zl == wallet.money,
+			"Q 4 timeout, deliberate retry, quit and one paid rescue join the right attempts")
+	stats.free()
+	_expect(cooldowns == [0.0, 0.0, 0.0], "Q 4 closing a result keeps the kit cooldown at zero: %s" % [cooldowns])
 	# 5. The call card's life is the kit's (activity.gd `card_life`); the pill still waits.
 	m.offer(m.number + 1)
 	var life: float = other.card_life  # the kit's (the other's is the base class's own)
@@ -846,11 +873,11 @@ func _heli_run() -> void:
 	_expect(Rect2(450.0, 1600.0, 40.0, 40.0).has_point(Vector2(at.x, at.z)) and is_equal_approx(at.y, 25.0), "F the peacock on Zamek Ujazdowski's roof, 25 m up: %s" % at)
 	_expect(m.needs_heli() and m.stop_spot() == Vector3.INF and m.target_colour() == VIOLET, "F needs the helicopter, no stop spot, the HELI violet")
 	m.tick(DT, PLAYER, 0.0, false)
-	_expect(hud.status == "Tam dotrze tylko helikopter: HELI (H)" and hud.hint_en == "Only the helicopter gets there: press HELI (H)",
+	_expect(hud.status == "Wybierz HELI" and hud.hint_en == "Select HELI",
 			"F by car: only the helicopter gets there: %s" % hud.status)
 	_expect(hud.status_title == "ODBIÓR · paw na dachu: Zamek Ujazdowski", "F the status line: %s" % hud.status_title)
 	m.tick(DT, at + Vector3(0, 10, 0), 0.0, true)
-	_expect(hud.status == "Niżej: do 4 m nad nimi (▼ / F)", "F 10 m over them: go down: %s" % hud.status)
+	_expect(hud.status == "▼ Zejdź poniżej 4 m", "F 10 m over them: go down: %s" % hud.status)
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
@@ -1173,7 +1200,7 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(13, 2.5, 0), 0.0, false, "", false, "car at 13 m and 2.5 m above: no hold, no hint")
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
-	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "Niżej: do 4 m nad nimi (▼ / F)", false, "helicopter 4.0 m up: go down")
+	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
 	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
 	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")
@@ -1616,7 +1643,8 @@ func _rest() -> void:
 	# `ring_in` takes a line that has not started (IDLE) and closes it.
 	await _fresh()
 	_expect(m.ring_in(30.0) and int(m.state) == Missions.State.CLOSED and is_equal_approx(m.call_in(), 30.0), "N ring_in(30) on a line that has not started: closed, 30 s: %d %.1f" % [int(m.state), m.call_in()])
-	# K after a rescue: NEXT CALL.
+	# K (pad X) after a rescue: the success card's second button, FREE ROAM (Astra 6.3 hunt S3-49; it
+	# was NEXT CALL on both buttons).
 	await _fresh()
 	m.quiet_start(1.0)
 	m.offer(1)
@@ -1625,7 +1653,7 @@ func _rest() -> void:
 	_hold_at(DOOR)
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "N a rescue done: %d" % int(m.state))
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "N K on the success card: NEXT CALL: %d %d" % [int(m.state), m.number])
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "N K on the success card: FREE ROAM, closed: %d %s" % [int(m.state), hud.card])
 	# Spacer: no clock; the result card counts the time as 0:00 of the fair time.
 	await _fresh()
 	m.quiet_start(1.0)

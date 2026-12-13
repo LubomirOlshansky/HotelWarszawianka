@@ -55,6 +55,7 @@ extends Node3D
 ## more than ACTIVE_R m from the view's focus have no figures at all. The logic ticks at 2 Hz.
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -121,7 +122,7 @@ const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
 ## (landmarks river.gd `bulwar_bar_plans`: the seats the Phase C builders lay). The most each site
 ## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 258.
 ## `barge` ones are busier on a Friday and Saturday night. The sums go to check_crowds.gd.
-const BAR_MAX := {"palomka": 28, "boskajola": 24, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
+const BAR_MAX := {"palomka": 28, "boskajola": 30, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
 		"barka_kalmar": 26, "barka_barkas": 22, "plyta_0": 12, "plyta_1": 8, "plyta_2": 8}
 const BAR_BARGES := ["barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas"]
 ## The staff's shirts (a black apron and a white shirt) and what they carry nothing of.
@@ -3266,6 +3267,9 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 	if dialogue == null:
 		return
 	var l: Array = dialogue.say_ambient(anchor, speaker, group, tag, 4.0, accent, 2.2, prefer or tag != "")
+	if Exposure.active != null and not l.is_empty():
+		if (group == "club_door" and tag in ["reject", "car", "car_black"]) or (group == "schodki" and tag == "guitar"):
+			Exposure.active.record_line(&"crowds", StringName(group), tag, dialogue, anchor, false, tag)
 	if log_on and not l.is_empty():
 		print("night: line %s/%s: %s" % [group, tag, l[0]])
 
@@ -3318,23 +3322,27 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 
 # --- the dawn crowd ------------------------------------------------------------------------
 
+## Release the shared walk figures and their umbrellas when a walk ends or hands over.
+func _end_walk() -> void:
+	walk_mode = ""
+	walkers.clear()
+	_walk_mm.visible_instance_count = 0
+	_walk_mmi.visible = false
+	Models.rain_sync(_walk_umb, _walk_mmi, false)
+
+
 func _dawn(hour: float, weekday: int, live: bool, look: String, step: float, eye2: Vector2) -> void:
 	var on: bool = dawn_time(hour, weekday, live, look) and not (_route_in.get("to", []) as Array).is_empty()
 	if on != dawn_on:
 		dawn_on = on
+		if on or walk_mode == "dawn":
+			_end_walk()
 		if on:
-			walkers.clear()  # the office crowd or the students, if they were out
 			walk_mode = "dawn"
 			office_on = false
 			campus_on = false
-		elif walk_mode == "dawn":
-			walk_mode = ""
 		if log_on:
 			print("night: the dawn crowd %s" % ("comes out" if on else "goes home"))
-		if not on:
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 	if not on:
 		return
 	if routes.is_empty():
@@ -3377,14 +3385,10 @@ func _office(hour: float, weekday: int, rain: bool, step: float, eye2: Vector2) 
 	var on := has_ends and not dawn_on and count > 0 and _office_box.grow(OFFICE_NEAR).has_point(eye2)
 	if on != office_on:
 		office_on = on
+		if on or walk_mode == "office":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "office"
-		elif walk_mode == "office":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the office crowd %s" % ("comes out" if on else "goes home"))
 	if not on:
@@ -3424,14 +3428,10 @@ func _campus(hour: float, weekday: int, month: int, rain: bool, step: float, eye
 	var on := has_ends and not dawn_on and not office_on and count > 0 and _campus_box.grow(CAMPUS_NEAR).has_point(eye2)
 	if on != campus_on:
 		campus_on = on
+		if on or walk_mode == "campus":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "campus"
-		elif walk_mode == "campus":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the students %s" % ("come out" if on else "go in"))
 	if not on:

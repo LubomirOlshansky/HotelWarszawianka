@@ -45,6 +45,7 @@ const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 ## The garage loop: Warsztat u Mirka's paint card (garage.gd, garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
@@ -316,6 +317,62 @@ func _check_toast_language() -> void:
 	hud.queue_free()
 
 
+## F 2026-12-12: a locked HELI (fresh save, no paid job yet) stays on screen greyed, a tap only
+## explains how to unlock it (no take-off), and unlocking makes it a normal chip again.
+func _check_locked_heli() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var pressed := [0]
+	hud.vehicle_pressed.connect(func(): pressed[0] += 1)
+	hud.set_vehicle_shown(false)
+	if not hud._vehicle_button.visible or hud.vehicle_shown or hud._vehicle_button.modulate.a >= 1.0:
+		problems.append("a locked HELI must stay visible and greyed (F 2026-12-12)")
+	if hud._phone_button.visible:
+		problems.append("the phone stays hidden while HELI is locked")
+	hud._vehicle_button.pressed.emit()
+	if pressed[0] != 0:
+		problems.append("a tap on a locked HELI took off")
+	if hud._toast_words != Hud.LOCKED_HELI:
+		problems.append("a tap on a locked HELI did not say the first job unlocks it")
+	hud.clear_all()
+	if not hud.refuse_locked() or hud._toast_words != Hud.LOCKED_HELI:
+		problems.append("refuse_locked() must refuse a locked HELI with the one locked toast")
+	# 13 Dec: the H key and the pad go through main.gd `_toggle_vehicle`; it must ask the chip's lock
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var at := main_src.find("func _toggle_vehicle(")
+	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
+	if body.find("hud.refuse_locked()") < 0:
+		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
+	hud.set_vehicle_shown(true)
+	if hud.refuse_locked():
+		problems.append("refuse_locked() refused an unlocked HELI")
+	hud._vehicle_button.pressed.emit()
+	if pressed[0] != 1 or not hud.vehicle_shown or hud._vehicle_button.modulate.a < 1.0 or not hud._phone_button.visible:
+		problems.append("an unlocked HELI must be a normal chip that takes off, with the phone shown")
+	hud.clear_all()
+	hud.queue_free()
+
+
+## 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts as the
+## guide's "finger met"; a key that does not drive (a menu, a toast, Skip) leaves it on screen.
+func _check_finger_drive_only() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.ghost_finger(true)
+	var ev := InputEventKey.new()
+	ev.pressed = true
+	ev.physical_keycode = KEY_ESCAPE
+	hud._input(ev)
+	if not hud.finger_shown() or hud.input_ms != 0:
+		problems.append("a key that does not drive took the ghost finger away (only a steer or gas may)")
+	ev.physical_keycode = KEY_A
+	hud._input(ev)
+	if hud.finger_shown() or hud.input_ms <= 0:
+		problems.append("a steer (A) did not take the ghost finger away or count as the first input")
+	hud.clear_all()
+	hud.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -325,6 +382,8 @@ func _run() -> void:
 	_check_quiet_driving()
 	_check_offers_wait()
 	_check_toast_language()
+	_check_locked_heli()
+	_check_finger_drive_only()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -449,7 +508,7 @@ func _check_screen(screen: Vector2i) -> int:
 					# "?" near the door and night, all on, Polish and English.
 					hud.show_card("ZAMÓWIENIE · KEBAB · 1840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Obok adresu jest coś do odkrycia: szukaj „?”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
 							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 1840 m",
-							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". Night pays ×1.5.")
+							"For Kasia, Wspólna 47/49. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". It cools on the way: the hotter, the bigger the tip. Night pays ×1.5.")
 					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					hud.toast("Jedziemy! Kasia czeka", "Go! Kasia is waiting")
 					# PT-13: the GO counts down to the order's own start (jobs.gd _count_down).
@@ -1305,7 +1364,26 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.dialogue = d
 	g.eggs_found = func() -> int: return 2
 	vp.add_child(g)
+	var pause := PauseReasons.new(self)
+	g.opened.connect(pause.hold.bind(PauseReasons.GARAGE))
+	g.closed.connect(pause.release.bind(PauseReasons.GARAGE))
 	g.open_card()
+	var map_taps := [false]
+	var map_pressed := func() -> void: map_taps[0] = true
+	hud.map_pressed.connect(map_pressed)
+	var screen := Vector2(vp.size)
+	var steer := Vector2(screen.x * (0.75 if hud.left_handed else 0.25), screen.y * 0.75)
+	var minimap: Vector2 = hud._minimap.get_global_rect().get_center()
+	_press(hud, 1, steer, true)
+	_slide(hud, 1, steer + Vector2(45, 0))
+	if hud.stick_active() or hud.stick != Vector2.ZERO or hud.arrows() != 0:
+		problems.append("%s garage card: a touch steered the car under the pause" % tag)
+	_press(hud, 1, steer, false)
+	_press(hud, 2, minimap, true)
+	_press(hud, 2, minimap, false)
+	if not map_taps[0]:  # the one gesture a modal pause lets through: the map opens over the card (check_pause B2)
+		problems.append("%s garage card: a minimap tap did not reach the map over the pause" % tag)
+	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
 	for pick in ["red", "pink", "black", "gold"]:
 		if pick == "black":

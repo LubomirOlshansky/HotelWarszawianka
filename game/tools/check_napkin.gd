@@ -253,12 +253,19 @@ func _check_dawn(nap: Napkin, wallet: Wallet) -> void:
 	hud.card = ""
 	var before := int(wallet.respect)
 	nap.tick(far, 0.5)
-	if not (nap.dawn_up and hud.card_is(nap) and hud.card == str(nap.word("dawn_head")[0]) and hud.buttons == 1):
+	if not (nap.dawn_up and hud.card_is(nap) and hud.buttons == 1):
 		problems.append("all chapters done: the dawn card of ours, one button (%s, %d)" % [hud.card, hud.buttons])
+	var all_done := "%d/%d" % [ids.size(), ids.size()]
+	if not hud.card.ends_with(all_done) or not hud.card_en.ends_with(all_done):
+		problems.append("the dawn headings count all chapters in both languages: %s / %s" % [hud.card, hud.card_en])
 	if int(wallet.respect) != before + Napkin.DAWN_RESPECT or not wallet.intro.has(Napkin.DAWN_KEY):
 		problems.append("the dawn pays %d respect once and is saved (%d -> %d)" % [Napkin.DAWN_RESPECT, before, wallet.respect])
-	if str(nap.word("dawn_body", [Napkin.DAWN_RESPECT])[0]).contains("%"):
+	if hud.body.contains("%") or hud.body_en.contains("%"):
 		problems.append("the dawn's words keep a %% after formatting")
+	for chapter: Dictionary in StoryArc.chapters():
+		var friend: Array = chapter["friend"]
+		if not hud.body.contains(str(friend[0])) or not hud.body_en.contains(str(friend[1])):
+			problems.append("the dawn dedication is missing %s in one language" % [friend])
 	hud.press(0)
 	if nap.dawn_up or hud.card != "":
 		problems.append("the dawn card's button closes it (%s)" % hud.card)

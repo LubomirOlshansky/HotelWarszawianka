@@ -27,6 +27,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
 var _problems := 0
@@ -70,6 +71,7 @@ func _initialize() -> void:
 	await _view(m)
 	await _co_teraz_view()
 	await _co_teraz_facts()
+	await _ride_preview()
 	await _take_after_close()
 	await _food_search()
 	await _modal_input(m)
@@ -224,6 +226,48 @@ func _stub(base: String, body: String) -> Object:
 	return g.new()
 
 
+## A ride search opened from QUESTS can come up empty and leave the tracked place in place.
+func _ride_preview() -> void:
+	var game := Main.new()
+	var rig := Node.new()
+	root.add_child(rig)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	game.car = preload("res://scripts/car.gd").new()
+	game.rides = EmptyRideSearch.new()
+	game.rides.car = game.car
+	game.rides.free_now = func() -> bool: return true
+	game.hud = hud
+	game.wallet = preload("res://scripts/wallet.gd").new()
+	game.wallet.persistent = false
+	game._started = true
+	game._pause = PauseReasons.new(self)
+	for node: Node in [hud, game.car, game.wallet]:
+		rig.add_child(node)
+	game.phone = Phone.new(game)
+	game.phone.wire(hud)
+	var pin := Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat", "Garage", Vector2(200.0, 0.0), Color.WHITE)
+	game.quest_pin = pin
+	var rows := game._quest_entries().filter(func(e: Dictionary) -> bool: return e.get("action") == "ride")
+	_expect(not rows.is_empty(), "the available ride search is listed in QUESTS")
+	if not rows.is_empty():
+		game._on_quest_picked(rows[0])
+		await process_frame
+		_expect(hud.phone_open() and hud.phone_hub.app() == "luber", "QUESTS opens the phone's ŁUBER search")
+		if hud.phone_open() and hud.phone_hub.app() == "luber":
+			await hud.phone_hub.searched
+			hud.phone_hub.close()
+		_expect(game.quest_pin == pin and game.wallet.intro.has("track_garage"), "an empty ride preview and closing the phone keep the saved pin")
+	game.rides.free()
+	game.free()
+	rig.free()
+
+
+class EmptyRideSearch extends "res://scripts/rides.gd":
+	func peek() -> Dictionary:
+		return {}
+
+
 ## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though
 ## the phone closes first (its `closed` clears what was on offer). The old order gave "busy" both times.
 func _take_after_close() -> void:
@@ -250,8 +294,10 @@ func _take_after_close() -> void:
 	# ŁUBER: the passenger looked at is the one who gets in.
 	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
 	rides.set("peeked", {"n": 7, "name": "Ivan"})
+	main.set("quest_pin", {"id": "garage"})
 	phone._taken("luber")
 	_expect(int(rides.get("taken").get("n", -1)) == 7, "ŁUBER TAKE started no ride (the offer was wiped by the close)")
+	_expect((main.get("quest_pin") as Dictionary).is_empty(), "a taken ŁUBER ride keeps the old pin (S3-54: only a preview keeps it)")
 	_expect((hud.get("toasts") as Array).is_empty(), "ŁUBER TAKE said busy: %s" % [hud.get("toasts")])
 	_expect(not hub.is_open() and (rides.get("peeked") as Dictionary).is_empty(), "the phone closes and nothing stays peeked")
 	# GŁODNO: the place on offer is pinned.
@@ -318,8 +364,23 @@ func _food_search() -> void:
 	_expect(hub.is_open() and hub.app() == "" and phone._food.is_empty(), "GŁODNO NIE TERAZ dismisses the offer to phone home")
 	main.flying = false
 	jobs.next_stand = 1
-	_expect(main._quest_entries()[0]["group"] == "now", "NASTĘPNE keeps its Now row in QUESTS")
-	hub.show_home(Rules.model(phone.facts()))
+	var garage := preload("res://scripts/garage.gd").new()
+	garage.at = Vector3(200.0, 0.0, 0.0)
+	main.garage = garage
+	var rows := main._quest_entries()
+	var jobs_rows := QuestBook._jobs(rows, Vector2.ZERO, "", {})
+	_expect(main._quest_now().is_empty() and jobs_rows.any(func(e: Dictionary) -> bool: return e["id"] == "job_kebab" and e["at"] == Vector2(40.0, 0.0)),
+			"NASTĘPNE's stand appears as the kebab job in QUESTS")
+	_expect(jobs_rows.any(func(e: Dictionary) -> bool: return e["id"] == "job_garage"),
+			"the garage remains in QUESTS while NASTĘPNE points to a stand")
+	jobs.next_stand = 3
+	rows = main._quest_entries()
+	_expect(not rows.is_empty() and rows[0]["action"] == Lines.NOW and rows[0]["at"] == Vector2(421.0, 0.0),
+			"QUESTS keeps the NOW row when NASTĘPNE's stand closes")
+	phone._next("garage", "garage")
+	_expect(main.quest_pin.get("id") == "garage" and not jobs.pointing(), "the garage pin replaces the next-stand pointer")
+	jobs.next_stand = 1
+	hub.open(Rules.model(phone.facts()))
 	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
 	await hub.searched
 	offer = phone._food
@@ -329,6 +390,7 @@ func _food_search() -> void:
 		take.pressed.emit()
 	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
 	hub.close()
+	garage.free()
 	jobs.free()
 	main.free()
 	rig.free()
@@ -336,12 +398,14 @@ func _food_search() -> void:
 
 
 ## CO TERAZ?'s facts from the game (Codex review of PR 5): only a chapter a tap can start is suggested
-## (its questline is here and shown: Tajny klient has none; the first minutes' guide holds the friends),
+## (its questline is here and shown, and the first minutes' guide lets the friends through),
 ## and the garage row pins Mirek's even when the QUESTS list holds only the next stand.
 func _co_teraz_facts() -> void:
 	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
-	main.set("wallet", _stub("RefCounted", "var intro := {}\nvar jobs := {}"))
-	main.set("stories", _stub("RefCounted", "var ok := true\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false"))
+	var wallet := Main.Wallet.new()
+	wallet.persistent = false
+	main.set("wallet", wallet)
+	main.set("stories", _stub("RefCounted", "var ok := true\nvar played := []\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false\nfunc play(id: String) -> bool:\n\tplayed.append(id)\n\treturn true"))
 	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
 	main.set("garage", _stub("RefCounted", "func best_buy() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
 	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
@@ -361,6 +425,22 @@ func _co_teraz_facts() -> void:
 	phone._next("garage", "garage")
 	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
 			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
+	main.get("first10").set("wait", false)
+	wallet.intro = {"tajny_no": 2, "tajny_owed": 1}
+	_expect(phone._story_next(wallet).is_empty(), "no helicopter yet: do not promise Bartek")
+	wallet.jobs["race"] = 1
+	var next: Dictionary = Rules.model(phone.facts())["next"]
+	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
+	main.get("stories").set("ok", false)
+	phone._next("story", "tesla")
+	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	main.get("stories").set("ok", true)
+	phone._next("story", "tesla")
+	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
+			"Bartek plays once without changing the opening's checkpoint")
+	wallet.intro["qdone_tesla"] = 1
+	_expect(phone._story_next(wallet).is_empty(), "a completed tow is not suggested again")
+	wallet.free()
 	hub.queue_free()
 	main.queue_free()
 	hud.free()

@@ -126,6 +126,18 @@ the ground mesh carries it (36.6k -> 104k vertices, +370 KB), all along the Bell
 their whole boxes in 2 m sub-cells, and a 2 m walk on a diagonal fills a ~30 x 30 m box. The
 Patton quay steps add ~7k (the steps' own ground). The building meshes got lighter (the two
 barges gone). Kept on purpose: the lower quay walk is F's ask; shorter pieces would cut it.
+Later the same day (v7, F: the real quay is one wall straight into the river) the lower quay
+and its six rings are gone; nine river-floor rings (quay_water_0..8, sub 5, the drawn ground
+riverward of Bella's wall and the Patton steps laid flat at river level) took their place.
+A local bake measures s_0_-3 at 1662433 (+5.5 %, inside the ratchet, so not recorded), nodes
+and pieces unchanged: the rings add ~78k ground vertices (187.6k -> 266.0k in a runtime build
+of the sector with and without them), no draw calls.
+
+2026-12-12, Old Town Christmas 2026 (PR #1537): s_-2_-4 recorded in bytes only,
+3513671 -> 4358475 (+24 %, CI's prebuilt bake of the PR), nodes and pieces unchanged (no new
+draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k triangles) and the
+Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
+inside its check_mesh_quality budget.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)

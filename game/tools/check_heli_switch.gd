@@ -5,6 +5,9 @@ extends SceneTree
 ## cancelled landing still lets the helicopter climb away. Prints "check_heli_switch: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_switch.gd
 const Heli := preload("res://scripts/heli.gd")
+const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Missions := preload("res://scripts/missions.gd")
 const DT := 1.0 / 60.0
 const LIMIT_UP := 3.5
 const LIMIT_DOWN := 4.0
@@ -73,6 +76,7 @@ func _run() -> void:
 		r.free()
 	_map_jump(bad)
 	_notebook_height(bad)
+	_vehicle_handoff(bad)
 	if bad.is_empty():
 		print("check_heli_switch: OK")
 		quit(0)
@@ -111,3 +115,112 @@ func _notebook_height(bad: Array[String]) -> void:
 	if height == null or notebook.finds(5.0, 0.0, 0.0, true, float(height), 25.0, 25.0):
 		bad.append("A26 the notebook sees a helicopter over a tall roof as below 60 m")
 	h.free()
+
+
+## An approach starts over open ground but drifts over a low roof during descent.
+func _vehicle_handoff(bad: Array[String]) -> void:
+	var game := Main.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	var hud := Hud.new()
+	var heli := Heli.new()
+	var car := preload("res://scripts/car.gd").new()
+	var city := LandingMap.new()
+	var photo := preload("res://scripts/fotka.gd").new()
+	var missions := Missions.new()
+	game.car = car
+	game.heli = heli
+	game.map = city
+	game.hud = hud
+	game.fotka = photo
+	game.cam = Camera3D.new()
+	game.missions = missions
+	game._started = true
+	for node: Node in [hud, heli, car, city, photo, game.cam, missions]:
+		rig.add_child(node)
+	heli.ground_height = city.ground_height
+	heli.top_height = city.top_height
+	heli.landed.connect(game._on_heli_landed)
+	photo.closed.connect(game._on_fotka_closed)
+	missions.hud = hud
+	missions.places.hospitals.append({"pos": Vector3.ZERO})
+	missions.places.peacock = {"pos": Vector3(20.0, 20.0, 0.0)}
+	missions.free_now = func() -> bool: return true
+	missions.state = Missions.State.CLOSED
+	hud.set_vehicle_shown(false)
+	if not hud._vehicle_locked or missions.can_request() or _rescue_rows(game).size() > 0:
+		bad.append("locked HELI still allows a helicopter rescue request or QUESTS row")
+	hud.set_vehicle_shown(true)
+	var rescue_rows := _rescue_rows(game)
+	if not missions.can_request() or not rescue_rows.has("call") or not rescue_rows.has("peacock"):
+		bad.append("unlocked HELI should allow both helicopter rescue requests")
+	hud.set_vehicle_shown(false)
+	car.position = Vector3(-50.0, 0.0, 0.0)
+	game._open_fotka()
+	if game._fotka_car != car.global_transform:
+		bad.append("Fotka should keep the parked car's position on the ground")
+	heli.place(Vector3(0.0, Heli.CRUISE, 0.0), 0.0, Heli.CRUISE)
+	game._set_flying(true)
+	if game._fotka_car != Transform3D.IDENTITY:
+		bad.append("take-off kept a photo snapshot of the parked car")
+	photo.close()
+	hud.set_vehicle_shown(false)
+	if not hud._vehicle_button.visible or hud._vehicle_locked or hud._phone_button.visible:
+		bad.append("CAR must be shown and open in flight even when HELI is locked and the phone hidden")
+	if missions.can_request():
+		bad.append("the temporary CAR chip should leave heli-only rescue requests locked")
+	var grounded := preload("res://scripts/boat_race.gd").new()
+	grounded.phase = grounded.Phase.RUN
+	grounded.stage = grounded.Stage.RACE
+	game.activities.list.append(grounded)
+	heli.vel = Vector3(Heli.MAX_SPEED, 0.0, 0.0)
+	game._toggle_vehicle()
+	if not heli.landing:
+		bad.append("an activity's take-off restriction prevented a descent over open ground")
+	game._open_fotka()
+	if game._fotka_car != Transform3D.IDENTITY:
+		bad.append("Fotka in flight stored the parked car's position")
+	for i in 360:
+		heli._physics_process(DT)
+		if not heli.landing:
+			break
+	if not game.flying or heli.landing or heli.position.x < city.ROOF_EDGE or car.position.x != -50.0:
+		bad.append("drifting onto a roof during descent handed back the car")
+	var roof_y := heli.position.y
+	for i in 60:
+		heli._physics_process(DT)
+	if heli.position.y <= roof_y + 1.0:
+		bad.append("a rejected touchdown did not lift the helicopter clear")
+	heli.place(Vector3(-20.0, Heli.CRUISE, 0.0), 0.0, Heli.CRUISE)
+	game._toggle_vehicle()
+	for i in 360:
+		heli._physics_process(DT)
+		if not heli.landing:
+			break
+	photo.close()
+	if game.flying or not hud._vehicle_locked or not is_equal_approx(car.position.x, -20.0):  # #1560: locked HELI stays shown, greyed
+		bad.append("a safe landing during Fotka must keep the car at the landing site and restore the chip's lock")
+	grounded.free()
+	game.free()
+	rig.free()
+
+
+func _rescue_rows(game: Main) -> Array:
+	return game._quest_entries().filter(func(e: Dictionary) -> bool: return e["id"] in ["call", "peacock"]) \
+			.map(func(e: Dictionary) -> String: return e["id"])
+
+
+class LandingMap extends "res://tools/fakes.gd".FlatMap:
+	const ROOF_EDGE := 6.0
+
+	func top_height(x: float, _z: float, _radius := 0.0) -> float:
+		return 8.0 if x >= ROOF_EDGE else 0.0
+
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
+
+	func drive_height(_x: float, _z: float, _y: float) -> float:
+		return 0.0
+
+	func shore_distance(_x: float, _z: float) -> float:
+		return -1.0

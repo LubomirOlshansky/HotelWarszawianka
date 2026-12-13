@@ -5500,6 +5500,18 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
+`tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
+riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
+natural bank run and footway 6104 between, to the wall's foot along 247 m (`WALL`, the riverward edges of
+SUNKEN `pw_quay_low` and `bella_quay_top`): 244.5 m of `shore` run cut, one run along the wall marked `q`
+(map_builder.gd lays its collider, no granite edge; without it `_shore_under_decks` closed the open edge
+with a stone on the terrain's heights along the wall's line), two footway vertices dropped (6104's lower
+quay, 6102's stub to the gone barge), 6104 laid 1.2 m inside the tread, one scanned tree moved 0.6 m onto
+the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`water`, -23.13) replace
+the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
+behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
+
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
 the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
@@ -6127,6 +6139,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--heli-alt=M` | loop 3d-2b: start in the helicopter M metres over the ground, placed there at once (360 = its highest; the memory and far-level probes) |
 | `--mission=N` | start rescue call N at once (N = 1, 5, 9… streets, 2, 6… roofs, 3, 7… river, 4, 8… parks) |
 | `--autopilot` | testing aid: fly (or, ghosting through walls, drive) to each mission target, or to the target of the activity of the kit that is on (a tour's pickup and stops); in a race or a side job, drive the route; with `--rival`, tail the rival |
+| `--street-report[=FILE]` | S2a exposure census at quit, optionally with per-instance JSON in FILE. Samples physical actions against the HUD-inset camera projection and road level at up to 5 Hz. Dialogue follows the displayed bubble. An action qualifies after 0.6 cumulative readable seconds. Counts pedestrians and crowds at 2 Hz. Moving time uses car speed over 3 km/h. The report includes start and end settings, owner switches, scenario days and quiet gaps in moving, elapsed game and real wall time. |
+| `--street-sample` | Enables the report with `--game-clock --date=20261211 --barriers=20261211 --clock=11:00 --time=day --traffic=low --quality=high --crash=on --ambulance=on --wedding=on --elka=0.025 --soft --collide=mid`. Explicit flags can override these defaults. |
+| `--street-route=marszalkowska\|hoza\|powisle`, `--street-seed=N` | S2a's fixed road rig and optional seed for the global stream, crash scenes, taxi hails and emergency and wedding runs. The car is posed directly with physics and collision bypassed. The rig quits at 120 moving seconds. `tools/street_sample.sh` runs the prebuilt matrix with a frame cap and `--nosave`. This is a manual sample. Its `--headless` option uses a 960×540 virtual view for projection diagnostics. |
 | `--ghost-pace=X` | testing aid (street races, 2026-11-04): the autopilot's speed factor in a race (default 1.8, an average player; 2.4 a quick one; `racer`: a skilled player in traffic.gd's racer mode at the car's top), for the race-AI runs (`tools/race_ai.sh`) |
 | `--handling=cruise\|sport\|grounded` | Grounded handling (2026-11-08): drive this run in that profile (car.gd PROFILES), whatever Settings → Jazda says; `check_lane_drive.gd` takes it too. Since H1 (2026-11-22) cruise and sport are the „Charakter jazdy" slider's 0.35 and 1, grounded is Realnie at the slider's place |
 | `--collide=v1\|soft\|mid\|firm` | the city objects plan, step 6 (2026-11-14): the car's collision answer (`collide_rules.gd`). `v1` (the default, no flag) is today's answer bit for bit; `soft`, `mid`, `firm` the v2 answer: a hit turns the speed along the wall keeping 97 / 90 / 80 % at a graze (less the harder it is met), a head-on hit kicks the nose 35-50° to the freer side once, a T-boned traffic car slides off its line, a tram or bus answers as a wall, ghosting through traffic after 0.8 s in Cruise. Since 2026-11-14 also Settings → Świat → Zderzenia (Klasyka = v1, the default; Miękko, Średnio, Twardo), applied live; the flag sets the run's start over the setting. `check_lane_drive.gd` and `check_steering.gd` take it too |

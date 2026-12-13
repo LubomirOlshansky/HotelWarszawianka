@@ -55,8 +55,42 @@ const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
 
+## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
+class Launch:
+	var ordinal := 0
+	var run := 0
+	var stretch := 0
+	var stage := -1
+	var controlled := false
+	var input_pending := false
+	var foreground_ms := 0
+	var first_move_ms := -1
+	var moving_s := 0
+
+const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"]
+const SCHEMA := 2
+const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
+const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
+const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
+const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
+## One metre between the existing 1 Hz car samples rules out stationary physics jitter.
+const MOVING_M := 1.0
+
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
+	"offer_decision": {"activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
+			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
+	"run_commit": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
+			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
+	"run_bank": {"activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
+			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
+	"handoff": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
+			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
+	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
+	"control_ready": {"fresh_save": TYPE_BOOL},
+	"first_input": {"ms": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
@@ -185,6 +219,16 @@ var governor: Object
 ## The level drawn at the last second (`_second`), to see it change.
 var _quality_was := ""
 var load_ms := 0
+var _launch: Launch
+var _hud: Object
+var _pinned: Callable
+var _opening_pending := false
+var _fresh_save := false
+## Monotonic time includes reading paused screens. Only app backgrounding stops this clock.
+var _foreground_start := -1
+var _control_pos := Vector3.INF
+var _moving_start := 0
+var _leg_moving_start := 0
 
 var _sdk: Node
 var _setting_on := true
@@ -241,21 +285,27 @@ var _hang := ""
 ## The leg being driven (`leg_end`): open between one activity's end (or the session's start) and the
 ## next one's start; its source tag, play seconds, metres by car and seconds in the heli.
 var _leg_open := false
+var _leg_paused := false
 var _leg_from := "start"
 var _leg_s := 0.0
 var _leg_m := 0.0
 var _leg_fly := 0.0
 
 
+func _init(launch := Launch.new()) -> void:
+	name = "PlayStats"
+	_launch = launch
+
+
 ## The rule for this run (pure: check_stats tests it). `flag`: --stats= ("", "log", "send", "off").
 static func mode_for(debug: bool, persistent: bool, setting_on: bool, flag: String, has_key: bool) -> int:
-	if flag == "off":
+	if flag == "off" or not setting_on:
 		return Mode.OFF
 	if flag == "log":
 		return Mode.LOG
 	if flag == "send":
 		return Mode.SEND if has_key else Mode.LOG
-	if debug or not persistent or not setting_on or not has_key:
+	if debug or not persistent or not has_key:
 		return Mode.OFF
 	return Mode.SEND
 
@@ -342,17 +392,32 @@ static func platform_for(os_name: String, model: String) -> String:
 static func clean(event: String, props: Dictionary) -> Dictionary:
 	if not EVENTS.has(event):
 		return {}
+	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
+		return {}
+	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started"]:
+		return {}
+	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
+		return {}
+	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off"]:
+		return {}
+	if event == "run_bank" and props.get("outcome") not in ["done", "won", "lost"]:
+		return {}
+	if event == "launch_stage" and not props.get("stage") in STAGES:
+		return {}
 	var allowed: Dictionary = EVENTS[event]
 	var out := {}
 	for k: String in props:
-		if not allowed.has(k):
+		var kind: int = allowed.get(k, CLOCK.get(k, TYPE_NIL))
+		if kind == TYPE_NIL and event in DRIVE_ROWS:
+			kind = DRIVE.get(k, TYPE_NIL)
+		if kind == TYPE_NIL:
 			continue
 		var v: Variant = props[k]
-		match int(allowed[k]):
+		match kind:
 			TYPE_BOOL:
 				out[k] = bool(v)
 			TYPE_INT:
-				out[k] = int(v)
+				out[k] = clampi(int(v), 0, 2147483647) if k == "ms" or CLOCK.has(k) or event in ATTEMPT_ROWS else int(v)
 			TYPE_FLOAT:
 				out[k] = snappedf(float(v), 0.1)
 			TYPE_STRING:
@@ -392,6 +457,8 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 	_key = read_key()
 	_setting_on = setting_on
 	mode = mode_for(debug, persistent, setting_on, flag, not _key.is_empty())
+	if mode == Mode.LOG and state_path == STATE_PATH:
+		state_path = ""  # Debug logs must not advance the install's real launch counter.
 	_supers = {}
 	var model := OS.get_model_name()
 	var dn := device_name(model)
@@ -424,12 +491,12 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 		_supers["device_name"] = "mac_ios_app"
 	_supers["test_device"] = _test_device
 	if mode == Mode.SEND:
-		_start_sdk(flag == "send")
+		_start_sdk()
 	set_process(mode != Mode.OFF)
 	return _setting_on
 
 
-## Start the SDK. An explicit ON press or developer override can reverse a stored opt-out.
+## Start the SDK. Only an explicit ON press can reverse a stored opt-out.
 func _start_sdk(explicit_opt_in := false) -> void:
 	if _sdk != null or _key.is_empty():
 		return
@@ -475,6 +542,8 @@ func set_test_device(on: bool) -> void:
 
 
 func _before_send(event: Dictionary) -> Variant:
+	if mode != Mode.SEND:
+		return null  # No new SDK lifecycle events during the opt-out flush grace period.
 	var p: Dictionary = event.get("properties", {})
 	for k: String in STRIPPED:
 		p.erase(k)
@@ -491,6 +560,17 @@ func _before_send(event: Dictionary) -> Variant:
 func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
+	_hud = ctx.get("hud")
+	_pinned = ctx.get("pinned", Callable())
+	if _hud != null:
+		_hud.first_drive_input.connect(_on_drive_input)
+	var title: Object = ctx.get("title")
+	if title != null:
+		title.prompt_ready.connect(_on_prompt_ready)
+		title.dismissed.connect(_on_dismissed.bind(title))
+	if mode != Mode.OFF:
+		_count_launch()
+		_stage("boot_ready", int(ctx.get("boot_ms", -1)))
 	settings = ctx.get("settings")
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
@@ -510,6 +590,10 @@ func watch(ctx: Dictionary) -> void:
 		_streamer.worker_stuck.connect(_on_worker_stuck)
 	if activities != null and activities.has_signal("run_started"):
 		activities.run_started.connect(_on_run_started)
+		if activities.has_signal("attempt"):
+			activities.attempt.connect(_attempt)
+		if wallet != null and wallet.has_signal("race_paid"):
+			wallet.race_paid.connect(_race_paid)
 		activities.run_ended.connect(_on_run_ended)
 		if activities.has_signal("call_answered"):
 			activities.call_answered.connect(_on_call)
@@ -519,6 +603,11 @@ func watch(ctx: Dictionary) -> void:
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("stand_approach"):
+			first10.stand_approach.connect(func(facts: Dictionary) -> void:
+				facts["assist"] = settings != null and bool(settings.stop_assist)
+				track("stand_approach", facts))
+			first10.race_choice.connect(_race_choice)
 		first10.beat.connect(func(id: String, how: String, at: float) -> void:
 			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
 	var tajny: Object = ctx.get("tajny")  # the Tajny klient opening's beats ("tk_*"), in the guide's funnel
@@ -561,14 +650,81 @@ func watch(ctx: Dictionary) -> void:
 var _pending_note := ""
 
 
+## Boot already recorded its tick before any analytics code loaded. Missing stages (test
+## flags) are skipped. Never replay earlier stamps on a resume, opt-in or scene reload.
+func _stage(stage: String, ms: int, cap_hit := false) -> void:
+	var index := STAGES.find(stage)
+	if mode == Mode.OFF or _launch.controlled or ms < 0 or index <= _launch.stage:
+		return
+	_launch.stage = index
+	track("launch_stage", {"stage": stage, "ms": ms, "cap_hit": cap_hit})
+
+
+func _on_prompt_ready(ms: int, cap_hit: bool) -> void:
+	_stage("title_ready", ms, cap_hit)
+
+
+func _on_dismissed(title: Object) -> void:
+	_stage("title_dismissed", title.dismissed_ms)
+
+
+## Both playing the opening through and skipping it return control here.
+func opening_ended() -> void:
+	if not _opening_pending:
+		return
+	_opening_pending = false
+	var now := Time.get_ticks_msec()
+	_stage("opening_ended", now)
+	_control_ready(now)
+
+
+func _control_ready(now: int) -> void:
+	if mode == Mode.OFF or _ended:
+		return
+	_foreground_start = now
+	if is_instance_valid(car) and car.is_inside_tree() and not is_flying.call():
+		_control_pos = car.global_position
+	if not _launch.controlled:
+		_launch.controlled = true
+		_launch.input_pending = true
+		track("control_ready", {"fresh_save": _fresh_save})
+	if _hud != null:
+		_hud.await_drive_input = _launch.input_pending
+
+
+func _on_drive_input() -> void:
+	if mode == Mode.OFF or _ended or not _launch.input_pending:
+		return
+	_launch.input_pending = false
+	track("first_input", {"ms": _foreground_ms()})
+
+
+func _foreground_ms() -> int:
+	return _launch.foreground_ms + (Time.get_ticks_msec() - _foreground_start if _foreground_start >= 0 else 0)
+
+
+func _stop_clock() -> void:
+	_launch.foreground_ms = _foreground_ms()
+	_foreground_start = -1
+	_control_pos = Vector3.INF
+	if _hud != null:
+		_hud.await_drive_input = false
+
+
 ## The player is in the game (the title went, or there was none).
-func begin(resumed := false) -> void:
+func begin(resumed := false, opening := false) -> void:
 	# The guide may finish before a mid-drive opt-in. Remember the launch locally even when off.
 	if not resumed and not _in_game and _first10 != null and _first10.has_method("opening_path"):
 		_opening = str(_first10.call("opening_path"))
 	_in_game = true
 	if mode == Mode.OFF or not _ended:
 		return
+	var now := Time.get_ticks_msec()
+	_count_launch()
+	_launch.stretch += 1
+	_moving_start = _launch.moving_s
+	if not resumed:
+		_opening_pending = opening
 	_begun = true
 	_ended = false
 	_km = 0.0
@@ -577,6 +733,9 @@ func begin(resumed := false) -> void:
 	_last_pos = Vector3.INF
 	if not resumed:
 		_leg_reset("start")
+	elif _leg_paused:
+		_leg_reset("resume")
+	_leg_paused = false
 	_zl0 = int(wallet.zl) if wallet != null else 0
 	if not resumed:
 		_play = 0.0
@@ -585,12 +744,16 @@ func begin(resumed := false) -> void:
 		set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
 	var fresh: bool = wallet != null and wallet.has_method("has_progress") and not wallet.has_progress()
+	if not resumed:
+		_fresh_save = fresh
 	_recover()
 	# title_ms: engine start to the tap on "tap to drive" (a launch only; 0 after a resume).
 	track("session_start", {"fresh_save": fresh, "resumed": resumed, "zl": _zl0, "load_ms": load_ms,
 			"title_ms": 0 if resumed else Time.get_ticks_msec(), "quality": str(quality_now.call()),
 			"crashed_before": _crashed_before})
 	_crashed_before = false
+	if not _opening_pending and (not resumed or _launch.controlled):
+		_control_ready(now)
 	# Hunt B-21: a resume keeps the level from before the background, so a step Auto took on the way
 	# back (quality_keep.gd `resumed`) is a quality_change, not the new starting point.
 	if not resumed or _quality_was == "":
@@ -606,15 +769,23 @@ func begin(resumed := false) -> void:
 
 
 ## The app goes to the background or closes: the session's summary, then everything queued is sent.
-func pause() -> void:
-	if mode == Mode.OFF or not _begun or _ended:
+func pause(zl_before_reset: Variant = null) -> void:
+	if mode == Mode.OFF:
 		return
+	if not _begun:
+		flush()  # Leaving while the title is up still has boot and possibly title_ready.
+		return
+	if _ended:
+		return
+	_stop_clock()
 	_ended = true
+	_leg_paused = _leg_open
 	_leg_close("left", "", 10.0)
 	_drop_checkpoint()  # ended in order: the session_end below is queued on the disk
 	var minutes := _stretch() / 60.0
+	var zl := int(zl_before_reset) if zl_before_reset != null else (int(wallet.zl) if wallet != null else 0)
 	track("session_end", {"minutes_played": minutes, "km_driven": _km / 1000.0,
-			"zl_earned": (int(wallet.zl) - _zl0) if wallet != null else 0, "runs_done": _runs,
+			"zl_earned": zl - _zl0, "runs_done": _runs,
 			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0))), "how": "end"})
 	flush()
 
@@ -654,6 +825,10 @@ func _recover() -> void:
 				props[k] = (c as Dictionary)[k]
 	if str(d.get("hang", "")) != "":
 		props["hang"] = d["hang"]
+	if d.get("context") is Dictionary:
+		for k: String in d["context"]:
+			if CLOCK.has(k) or DRIVE.has(k):
+				props[k] = d["context"][k]
 	track("session_end", props)
 
 
@@ -663,7 +838,7 @@ func _write_checkpoint() -> void:
 	var f := FileAccess.open(CHECKPOINT_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"play": _stretch(), "km": _km, "runs": _runs,
+	f.store_string(JSON.stringify({"play": _stretch(), "km": _km, "runs": _runs, "context": _context("session_end"),
 			"zl": (int(wallet.zl) - _zl0) if wallet != null else 0,
 			"heli_pct": int(round(100.0 * _fly_s / maxf(_stretch(), 1.0))), "crumbs": crumbs(), "hang": _hang}))
 	f.close()
@@ -724,6 +899,13 @@ func set_enabled(on: bool, saved := true) -> void:
 		if mode == Mode.OFF:
 			return
 		track("stats_off", {})
+		_attempts.clear()
+		_handoff.clear()
+		_rival = null
+		_stop_clock()
+		_drop_checkpoint()  # A later opt-in must not report the discarded stretch as a crash.
+		_launch.input_pending = false
+		_opening_pending = false
 		mode = Mode.OFF
 		set_process(false)
 		if _sdk != null:
@@ -747,13 +929,30 @@ func set_enabled(on: bool, saved := true) -> void:
 	_ended = true
 	# Astra bug hunt 2026-12-07 A25: an opt-in can begin the first stats session mid-drive.
 	if _in_game:
+		_launch.controlled = true  # Start the clock now without replaying the handoff or arming input.
 		begin(true)
+
+
+## Measured only on events and checkpoints. Retain the previous launch's own context on recovery.
+func _context(event: String) -> Dictionary:
+	var fields := {"schema": SCHEMA, "launch": _launch.ordinal, "stretch": _launch.stretch,
+			"foreground_ms": _foreground_ms()}
+	if event in DRIVE_ROWS:
+		var base := _leg_moving_start if event == "leg_end" else _moving_start
+		fields["moving_s"] = _launch.moving_s if event == "still_playing" else _launch.moving_s - base
+		fields["first_move_ms"] = _launch.first_move_ms
+		fields["pin"] = _pinned.is_valid() and bool(_pinned.call())
+		fields["offer"] = (_hud != null and _hud.call_showing()) or (_activities != null \
+				and _activities.has_method("offering") and _activities.offering())
+	return fields
 
 
 ## One event, through the white list.
 func track(event: String, props: Dictionary) -> void:
 	if mode == Mode.OFF:
 		return
+	if _launch.ordinal > 0 and not (event == "session_end" and props.get("how") == "lost"):
+		props = props.merged(_context(event), true)
 	var e := clean(event, props)
 	if e.is_empty():
 		push_warning("play_stats.gd: '%s' is not on the white list" % event)
@@ -767,17 +966,42 @@ func track(event: String, props: Dictionary) -> void:
 		_sdk.capture(e["event"], e["props"])
 
 
-## The once-per-install funnel marks ("first_job" start / end), kept in a tiny file beside the SDK's.
+## The launch counter and first-job marks share the install's analytics file.
 const STATE_PATH := "user://play_stats_state.json"
+var state_path := STATE_PATH
+var _memory_state := {}
 
 
 func _state() -> Dictionary:
-	if not FileAccess.file_exists(STATE_PATH):
+	if state_path == "":
+		return _memory_state
+	if not FileAccess.file_exists(state_path):
 		return {}
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(STATE_PATH)) == OK and json.data is Dictionary:
+	if json.parse(FileAccess.get_file_as_string(state_path)) == OK and json.data is Dictionary:
 		return json.data
 	return {}
+
+
+func _save_state(d: Dictionary) -> void:
+	if state_path == "":
+		_memory_state = d
+		return
+	var f := FileAccess.open(state_path, FileAccess.WRITE)
+	if f == null:
+		push_warning("play_stats.gd: could not save analytics state")
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+
+
+func _count_launch() -> void:
+	if _launch.ordinal != 0:
+		return
+	var d := _state()
+	_launch.ordinal = clampi(int(d.get("launch", 0)), 0, 2147483646) + 1
+	d["launch"] = _launch.ordinal
+	_save_state(d)
 
 
 ## True the first time `mark` is asked for (and remembers it).
@@ -788,19 +1012,122 @@ func _first_time(mark: String) -> bool:
 	if d.has(mark):
 		return false
 	d[mark] = true
-	var f := FileAccess.open(STATE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	_save_state(d)
 	return true
 
 
+## A visible offer reserves its ordinal. A direct start allocates one at entry.
+## An unanswered card can therefore leave a gap between committed runs.
+var _attempts := {}
+var _handoff := {}
+var _rival: Object
+var _prize := {}
+
+
+func _new_attempt(a: Object) -> Dictionary:
+	_launch.run += 1
+	var activity := str(a.attempt_name()) if a.has_method("attempt_name") else str(a.tag)
+	var row := {"activity": activity, "run": _launch.run}
+	_attempts[a] = row
+	return row
+
+
+func _attempt(step: String, facts: Dictionary, a: Object) -> void:
+	if mode == Mode.OFF:
+		return
+	var row: Dictionary = _attempts.get(a, {})
+	var source := str(facts.get("source", ""))
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "craft", "courier"]
+	match step:
+		"offer":
+			var decision: String = facts.decision
+			# A blocked inbox request must leave the currently running attempt intact.
+			if row.has("committed"):
+				if decision == "blocked":
+					_launch.run += 1
+					track("offer_decision", facts.merged({"run": _launch.run, "activity": a.tag, "deliberate": deliberate}))
+				return
+			if row.is_empty():
+				row = _new_attempt(a)
+			facts["deliberate"] = deliberate and decision in ["accepted", "refused", "blocked"]
+			track("offer_decision", row.merged(facts))
+			if decision not in ["shown", "accepted"] or (facts.phase == "pin" and decision == "accepted"):
+				_attempts.erase(a)
+		"commit":
+			if row.is_empty():
+				row = _new_attempt(a)
+			if row.has("committed"):
+				return
+			row["committed"] = true
+			var chapter: String = facts.chapter
+			if StoryArc.number(chapter) > 0 and wallet != null and wallet.has_method("run_origin"):
+				if source == "restore":
+					row.merge(wallet.run_origin(chapter))
+				if not row.has("origin_run"):
+					wallet.set_run_origin(chapter, _launch.ordinal, row.run)
+			facts["deliberate"] = deliberate
+			if chapter == "":
+				facts.chapter = "none"
+			track("run_commit", row.merged(facts))
+			if source == "handoff" and _handoff.get("chapter") == chapter:
+				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
+				_handoff = {}
+		"bank":
+			if not row.has("committed") or row.has("banked"):
+				return
+			row["banked"] = true
+			facts.medal = result_name(facts.medal)
+			track("run_bank", row.merged(facts))
+		"handoff":
+			if row.is_empty() and _handoff.get("chapter") == facts.chapter:
+				row = _handoff
+			if row.is_empty():
+				return
+			if facts.action == "play":
+				_handoff = row.merged(facts)
+			elif facts.action == "blocked":
+				_handoff = {}
+			track("handoff", row.merged(facts, true))
+		"drop":
+			if not row.is_empty():
+				track("first_drop", row.merged(facts))
+
+
+## The countdown is abortable and race_over(false) includes quits. A saved prize
+## proves a win at the receipt. Only run_ended distinguishes a real loss from quit.
+func _race_choice(a: Object, decision: String, source: String) -> void:
+	if a != null and "tag" in a:
+		_attempt("offer", {"phase": "choice", "decision": decision, "source": source}, a)
+
+
+func _race_paid(zl: int, bonus: int) -> void:
+	if _rival != null:
+		_prize = {"zl": zl, "bonus": bonus}
+
+
+func _race_over(_who: String, won: bool) -> void:
+	if won and _rival != null and not _prize.is_empty():
+		_verified_race("won", _prize.zl, _prize.bonus)
+
+
+func _verified_race(outcome: String, zl: int, bonus: int) -> void:
+	_attempt("commit", {"chapter": "", "source": "verified"}, _rival)
+	_attempt("bank", {"outcome": outcome, "zl": zl, "bonus": bonus, "medal": 0}, _rival)
+
+
 func _on_run_started(a: Object) -> void:
+	if mode != Mode.OFF and a.has_signal("race_over"):
+		_rival = a
+		_prize = {}
+		if not a.race_over.is_connected(_race_over):
+			a.race_over.connect(_race_over)
 	_leg_close("started", str(a.get("tag")), 3.0)
 	if bool(a.get("is_job")) and _first_time("job_start"):
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
 	track("activity_start", {"activity": str(a.get("tag")), "job": bool(a.get("is_job")), "t_play_s": _play})
 	var id := str(a.get("run_story"))
+	if id == "" and a.has_method("stats_chapter"):  # the opening keeps its own save (tajny_klient.gd)
+		id = str(a.call("stats_chapter"))
 	var n := StoryArc.number(id)
 	if n > 0:
 		_chapter_replay = _chapter_done(id)
@@ -808,6 +1135,11 @@ func _on_run_started(a: Object) -> void:
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
+	if a == _rival:
+		if how == "lost":
+			_verified_race("lost", 0, 0)
+		_rival = null
+	_attempts.erase(a)
 	_leg_reset(str(a.get("tag")))
 	if bool(a.get("is_job")) and how == "done" and _first_time("job_done"):
 		track("first_job", {"stage": "end", "activity": str(a.get("tag")), "how": how, "t_play_s": _play})
@@ -817,6 +1149,9 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 			"duration_s": seconds, "t_play_s": _play})
 	var id := str(a.get("ended_story"))
 	var res := int(a.get("ended_result")) if a.get("ended_result") != null else 0
+	if id == "" and a.has_method("stats_chapter"):  # the opening: its result stays on the run
+		id = str(a.call("stats_chapter"))
+		res = int(a.get("result")) if a.get("result") != null else 0
 	var n := StoryArc.number(id)
 	if how == "done" and n > 0 and res > 0:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
@@ -827,6 +1162,7 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 ## A new leg starts, coming from `from`.
 func _leg_reset(from: String) -> void:
 	_leg_open = true
+	_leg_moving_start = _launch.moving_s
 	_leg_from = from
 	_leg_s = 0.0
 	_leg_m = 0.0
@@ -932,15 +1268,24 @@ func _second() -> void:
 			_leg_fly += TICK
 	if car != null and is_instance_valid(car) and not flying:
 		var p := car.global_position
+		var d := 0.0
 		if _last_pos != Vector3.INF:
-			var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
+			d = Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
 			if d < JUMP:
 				_km += d
 				if _leg_open:
 					_leg_m += d
+		# Start the first movement sample at control, even if the last km sample was mid-flight.
+		if _control_pos != Vector3.INF:
+			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
+		if _foreground_start >= 0 and d >= MOVING_M and d < JUMP:
+			if _launch.first_move_ms < 0:
+				_launch.first_move_ms = _foreground_ms()
+			_launch.moving_s += 1
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
+	_control_pos = Vector3.INF
 	var q := str(quality_now.call())
 	if q != _quality_was:
 		if _quality_was != "":

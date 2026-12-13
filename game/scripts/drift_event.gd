@@ -3,8 +3,8 @@ extends "res://scripts/drift_stadium.gd"
 ## not a story chapter; docs/design/drift-narodowy.md 0b.5 with critique-drift.md changes 7, 8 and 11).
 ## An activity of the kit by way of the stadium (drift_stadium.gd, the venue: its floor, cars, camera and
 ## practice), so one activity joins the director and the venue owner (venues.gd) with one line of main.gd.
-##   - The gate: Darek „Bawarka" calls only once the first night meet is done (wallet.gd `jobs` "meet_race"
-##     + "meet_drag" ≥ 1, read only; street_meet.gd is not edited), FIRST_CALL s after it opens, again
+##   - The gate: Darek „Bawarka" calls only once the first night meet is done (quest_book.gd's completion
+##     mark for "meet"), FIRST_CALL s after it opens, again
 ##     NEXT_CALL s after a no (pacing.json "bokiem"), through the kit's `_ring_turn` and the call gate; never
 ##     again once the quest is won (the kit's `story_closed`: the MISSIONS RULE). Until the gate opens the
 ##     questline is not on the map nor in QUESTS (story_quests.gd `shown`).
@@ -46,8 +46,6 @@ const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
 const FINAL_KEY := "bokiem_final"
-## The night meets that open the gate (wallet.gd `jobs`).
-const GATE_JOBS := ["meet_race", "meet_drag"]
 ## The warm-up ends early after a drift held this long (s) and one flick.
 const WARM_HOLD := 3.0
 ## Lena's tips come at most this often (s) and show this long.
@@ -212,16 +210,11 @@ func shown() -> bool:
 	return gate_open() or won()
 
 
-## The gate (0b.5, E1): the first night meet is done, read only from wallet.gd `jobs`.
+## A finished night meet opens the gate after the drag. Older Bokiem progress keeps it open.
 func gate_open() -> bool:
-	return force_gate or (wallet != null and gate_jobs(wallet.get("jobs") if wallet.get("jobs") is Dictionary else {}))
-
-
-static func gate_jobs(jobs: Dictionary) -> bool:
-	var n := 0
-	for k: String in GATE_JOBS:
-		n += int(jobs.get(k, 0))
-	return n >= 1
+	return force_gate or (wallet != null and (QuestBook.is_done(wallet.intro, "meet")
+			or wallet.keep.has(BEST_KEY) or wallet.keep.has(FINAL_KEY)
+			or wallet.intro.has(QuestBook.RUN_KEY + ID)))
 
 
 # --- the call ------------------------------------------------------------------------------------
@@ -282,6 +275,13 @@ func _refused(timed_out: bool) -> void:
 	hud.toast(w[0], w[1])
 	_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y)
 	_log("call %s: Darek calls again in %.0f s" % ["rang out" if timed_out else "turned down", _call_in])
+
+
+## The next call still comes on Darek's own clock when the offer is displaced.
+func withdraw() -> void:
+	if phase == Phase.OFFER:
+		_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y) * 0.5
+	super.withdraw()
 
 
 ## A rematch is due: qualified once, not won yet.
@@ -657,7 +657,7 @@ func _award() -> void:
 		var paints: Variant = wallet.get("paints")
 		if paints is Dictionary:
 			(paints as Dictionary)[PAINT_ID] = int(Time.get_date_string_from_system().replace("-", ""))
-		wallet.pay(PRIZE_ZL, PRIZE_RESPECT, ID)
+		pay_result(PRIZE_ZL, PRIZE_RESPECT, ID, "won")
 	if run_story != "" and story_finished.is_valid():
 		story_finished.call(run_story)
 	run_story = ""

@@ -90,14 +90,42 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
+	_approaches()
+	_retry_race()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
 	else:
 		print("check_first10: %d problem(s)" % _problems)
 		quit(1)
+
+
+func _approaches() -> void:
+	var g := First10.new()
+	var rows := []
+	g.stand_approach.connect(func(row: Dictionary) -> void: rows.append(row))
+	g.sample_stand(Vector2(23, 0), 17, false)
+	g.hint_word = "KEBAB"
+	g.hint_presented()
+	g.sample_stand(Vector2(9, 0), 14, false)
+	g.sample_stand(Vector2(-28, 0), 7, false)
+	g.sample_stand(Vector2(-71, 0), 6, false)
+	g.sample_stand(Vector2(-80, 0), 6, false)
+	_expect(rows == [{"outcome": "passed", "speed_band": "12_plus", "distance_band": "7_11", "seen": true}],
+			"one pass uses the closest sample and the presented cue")
+	g.sample_stand(Vector2(-20, 0), 10, false)
+	g.sample_stand(Vector2(-75, 0), 15, false)
+	g.sample_stand(Vector2(-5, 0), 2, true)
+	g.sample_stand(Vector2(-4, 0), 1, true)
+	g.sample_stand(Vector2(80, 0), 12, true)
+	g.sample_stand(Vector2(90, 0), 12, true)
+	g.sample_stand(Vector2(75, 0), 12, false)
+	_expect(rows.size() == 3 and rows[1].outcome == "turned" and not rows[1].seen and rows[2].outcome == "entered"
+			and rows[2].speed_band == "under_8", "turn-back, then one entry with no second pass on exit")
+	g.free()
 
 
 func _data() -> void:
@@ -742,6 +770,7 @@ class ToyRacer:
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var race_top := 0.0
+	var race_p := 0.0
 	var race_share := 1.0
 	var race_accel := 0.0
 	var race_brake := 0.0
@@ -1004,7 +1033,8 @@ func _words() -> void:
 			_expect(str(x).length() <= 110, "a card's body at most 110 characters: %s (%d)" % [x, str(x).length()])
 	# The choice card (F's playtest 2026-11-16): every key is in dialogue.json (a missing one reads as its own name),
 	# the numbers in the words are the game's (ladder stake and gain, Łuber's base fare, the route's km).
-	for k: String in ["choice_title", "choice_body", "choice_race", "choice_ride", "choice_fly", "next_rival", "next_waits", "tick_race"]:
+	for k: String in ["choice_title", "choice_body", "choice_race", "choice_ride", "choice_fly", "next_rival", "next_waits", "tick_race",
+			"choice_stopped", "route_title", "route_body", "route_button", "retry_body", "retry_button", "retry_exit"]:
 		var w: Array = FirstSteps.words(k)
 		_expect(w.size() == 2 and str(w[0]) != k and str(w[1]) != k and str(w[0]) != str(w[1]), "dialogue.json first_steps has %s in both languages: %s" % [k, w])
 	var cw := First10.choice_words(0.8)
@@ -1065,6 +1095,36 @@ func _powisle() -> void:
 		_summary.append("Powiśle arrow at %.0f, %.0f" % [at.x, at.z])
 	f.free()
 	d.free()
+
+
+## Engagement plan 2026-12-12: a won rival race is a first success (F's question 1: HELI and the phone
+## open with it), and a fast approach to the guided stand gets the lift-off line, at most twice.
+func _first_success() -> void:
+	var w := _fresh()
+	_expect(not Wallet.first_success(w), "a fresh save has no first success")
+	w.jobs["race"] = 1
+	_expect(Wallet.first_success(w) and w.jobs_done() == 0, "a won race is a first success, job totals unchanged")
+	var w2 := _fresh()
+	w2.jobs["kebab"] = 1
+	_expect(Wallet.first_success(w2), "a paid delivery is a first success")
+	_expect(Wallet.is_success_kind("race") and Wallet.is_success_kind("kebab") and not Wallet.is_success_kind("courier")
+			and not Wallet.is_success_kind("meet_drag"), "race and jobs open HELI, other NOT_JOBS payouts don't")
+	var fast := First10.SLOW_SPEED + 3.0
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, fast, true, 0, false, false), "fast near the stand: the lift-off line")
+	_expect(not First10.slow_due(First10.SLOW_NEAR + 5.0, fast, true, 0, false, false), "far from the stand: no line")
+	_expect(not First10.slow_due(First10.SLOW_NEAR - 5.0, First10.SLOW_SPEED - 3.0, true, 0, false, false), "slow enough: no line")
+	_expect(not First10.slow_due(10.0, fast, false, 0, false, false), "told this approach: not again until PASS_FAR")
+	_expect(not First10.slow_due(10.0, fast, true, First10.SLOW_TELLS, false, false), "at most SLOW_TELLS a launch")
+	_expect(not First10.slow_due(10.0, fast, true, 0, true, false) and not First10.slow_due(10.0, fast, true, 0, false, true),
+			"no line with the order on or after the first delivery")
+	_expect(First10.SLOW_SPEED < Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
+			"no speed is refused by the stand without the lift-off line (SLOW_SPEED under its catch speed), re-arms past PASS_FAR")
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, (First10.SLOW_SPEED + Jobs.FIRST_PULL_IN_SPEED) / 2.0 + 0.6, true, 0, false, false),
+			"a car just over the catch speed (12-13 m/s) near the stand hears the line")
+	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
+	w.free()
+	w2.free()
+	_summary.append("first success: race win counts, lift-off line")
 
 
 ## F 2026-12-07 (the "First 10 minutes" plan): on Tajny klient's fresh save the first kebab comes
@@ -1267,7 +1327,7 @@ func _first_win_v2() -> void:
 	var riv := Rivals.new()
 	g.rivals = riv
 	var tk := ToyTajny.new()
-	g.link_tajny(tk, func() -> Node: return null)
+	g.link_tajny(tk)
 	w.intro[First10.FIRST_WIN_KEY] = "paid"
 	_win_clock(g, 20.0)
 	_expect(riv.guide_hold, "after the first win, while Kebabulo is not answered: no rival's RACE prompt (B20-8)")
@@ -1280,8 +1340,88 @@ func _first_win_v2() -> void:
 	_summary.append("first win v2")
 
 
+## After a failed lane search the saved choice beat cannot consume the player's answer.
+func _retry_race() -> void:
+	var r := _win_rig()
+	var g: First10 = r.g
+	var hud: ToyHud = r.hud
+	var w: Wallet = r.w
+	w.intro[First10.FIRST_WIN_KEY] = 1
+	var riv := ToyRivals.new()
+	g.rivals = riv
+	var outcomes: Array[String] = []
+	var record := func(id: String, how: String, _t: float) -> void:
+		if id == "janusz":
+			outcomes.append(how)
+	g.beat.connect(record)
+	var tk := ToyTajny.new()
+	tk.declines = 1
+	tk.held = false
+	g.link_tajny(tk)  # reloaded between NO and the first offer
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect("ROUTE" in hud.button_words[0] and "ring" in hud.body_en, "with no staged rival offer a route")
+	hud.press(0)
+	_expect(hud.card_is(g) and hud.buttons == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
+			"no lane: retry and exit stay visible")
+	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
+			"no lane: save only the retry")
+	var pending := w.intro.duplicate()
+	_win_free(r)
+	tk.free()
+	for take in [true, false]:
+		w = _fresh()
+		w.intro = pending.duplicate()
+		hud = ToyHud.new()
+		g = First10.new()
+		g.wallet = w
+		g.hud = hud
+		g.rivals = riv
+		g.beat.connect(record)
+		g.setup(false)
+		g.begin()
+		_win_clock(g, First10.LATER_DELAY + 0.5)
+		_expect(hud.card_is(g) and hud.buttons == 2, "reload restores the retry after a saved choice beat")
+		if take:
+			riv.spot = Vector2(55, 48)
+			hud.press(0)
+			_expect(w.intro.get("choice_pick") == 1 and g.hint_at == Vector3(55, 0, 48) and outcomes.back() == "routed",
+					"success sets the arrow to the actual ring without claiming a start")
+			riv.called_out = -1
+			riv.started = true
+			g.tick()
+			g.tick()
+			_expect(outcomes == ["failed", "routed", "reached"] and not g.hint_shown(), "entering the ring is counted once")
+			riv.started = false
+		else:
+			hud.press(1)
+			_expect(w.intro.get("choice_pick") == 4 and outcomes.back() == "exit", "exit commits just drive")
+		g.tick()
+		_expect(w.intro.get("janusz_retry", 0) == 0 and not riv.guide_hold and not hud.cards_up(), "both answers release the slot")
+		g.free()
+		hud.free()
+		w.free()
+	r = _win_rig()
+	g = r.g
+	g.rivals = riv
+	riv.stage = true
+	g.beat.connect(record)
+	g.later_choice()
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect("START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
+	r.hud.press(0)
+	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
+	_win_free(r)
+	riv.free()
+
+
 ## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
 class ToyRivals extends Node:
+	var stage := false
+	var waiting := false
+	var started := false
+	var spot := Vector2.INF
+	var rival := 0
+	var called_out := -1
 	var guide_hold := false
 	var first_result := ""
 	var state := 0
@@ -1290,26 +1430,36 @@ class ToyRivals extends Node:
 	func raced() -> bool:
 		return false
 	func first_waiting() -> bool:
-		return false
+		return waiting
 	func first_stopped() -> bool:
-		return false
+		return waiting
+	func first_start() -> bool:
+		waiting = false
+		started = true
+		return true
+	func racing() -> bool:
+		return started
 	func call_first(_name := "", _prompt := true) -> bool:
-		return false
+		waiting = stage
+		return waiting
 	func first_route_m() -> float:
-		return -1.0
+		return 800.0 if waiting else -1.0
 	func first_decline() -> void:
-		pass
-	func call_out(_i: int) -> Vector2:
-		return Vector2.INF
+		waiting = false
+	func call_out(i: int) -> Vector2:
+		called_out = i if spot != Vector2.INF else -1
+		return spot
 	func index_of(_name: String) -> int:
 		return 0
 
 
 ## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).
 class ToyTajny extends Node:
+	var active := true
+	var saved := 0
+	var declines := 0
 	var held := true
 	var open_quests: Callable
-	var play_next: Callable
 	var wait_first: Callable
 	var on_later: Callable
 	func holds_opening() -> bool:

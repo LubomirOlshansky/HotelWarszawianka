@@ -29,9 +29,12 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 var _problems: Array[String] = []
@@ -48,12 +51,16 @@ func _initialize() -> void:
 	await process_frame
 	_consent()
 	_enable_while_playing()
+	_launch_state()
 	_log()
 	_device()
 	_signals()
+	_attempt_log()
 	_crumbs()
 	_heli()
 	_opening()
+	for path: String in ["none", "skip", "full"]:
+		_handoff(path)
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -79,13 +86,27 @@ func _mode() -> void:
 	_expect(PlayStats.mode_for(false, false, true, "", true) == OFF, "--nosave sent")
 	_expect(PlayStats.mode_for(false, true, false, "", true) == OFF, "the setting off sent")
 	_expect(PlayStats.mode_for(false, true, true, "", false) == OFF, "no token but not OFF")
-	_expect(PlayStats.mode_for(true, false, false, "log", false) == LOG, "--stats=log did not log")
+	_expect(PlayStats.mode_for(true, false, true, "log", false) == LOG, "--stats=log did not log")
+	for flag: String in ["log", "send"]:
+		_expect(PlayStats.mode_for(true, true, false, flag, true) == OFF, "debug override ignored opt-out")
 	_expect(PlayStats.mode_for(true, false, true, "send", false) == LOG, "--stats=send without a token did not fall back to log")
 	_expect(PlayStats.mode_for(true, false, true, "send", true) == SEND, "--stats=send with a token did not send")
 	_expect(PlayStats.mode_for(false, true, true, "off", true) == OFF, "--stats=off did not win")
 
 
 func _list() -> void:
+	for row: Array in [
+			["offer_decision", {"phase": "order", "decision": "accepted", "deliberate": true, "source": "tap"}],
+			["run_commit", {"chapter": "padel", "source": "restore", "deliberate": false, "origin_launch": 1, "origin_run": 2}],
+			["run_bank", {"outcome": "lost", "zl": 0, "bonus": 0, "medal": "silver", "origin_launch": 1, "origin_run": 2}],
+			["handoff", {"chapter": "chairs", "action": "started", "next_run": 5}],
+			["stand_approach", {"distance_band": "7_11", "speed_band": "12_plus", "assist": true, "seen": false, "outcome": "passed"}],
+			["first_drop", {"reason": "stuck"}]]:
+		if row[0] != "stand_approach":
+			row[1].merge({"activity": "probe", "run": 4})
+		_expect(PlayStats.clean(row[0], row[1].merged({"position": Vector2.ZERO})).get("props") == row[1],
+				"attempt schema " + row[0])
+	_expect(PlayStats.clean("offer_decision", {"decision": "invented"}).is_empty(), "unknown decision escaped")
 	_expect(PlayStats.clean("not_an_event", {"a": 1}).is_empty(), "an event off the list was kept")
 	var e := PlayStats.clean("activity_end", {"activity": "Bar Crawl", "job": 1, "how": "done", "duration_s": 61.7,
 			"t_play_s": 12.2, "name": "Jan Kowalski"})
@@ -100,8 +121,15 @@ func _list() -> void:
 	_expect(PlayStats.slug("Śródmieście") == "srodmiescie", "slug folds Polish letters: %s" % PlayStats.slug("Śródmieście"))
 	for bad in ["ola@example.com", "a sentence that is far too long to be a slug ever", "nazwa/ścieżka", ""]:
 		_expect(PlayStats.slug(bad) == "", "slug let '%s' through" % bad)
+	for outcome in ["failed", "routed", "reached", "started", "exit", "expired"]:
+		var data := {"beat": "janusz", "how": outcome, "t_play_s": 31}
+		_expect(PlayStats.clean("guide_beat", data).get("props") == data, "guide outcome lost: %s" % outcome)
 	var r := PlayStats.clean("radio", {"station": "who knows? (free text)"})
 	_expect(not (r["props"] as Dictionary).has("station"), "free text left as a station")
+	for row: Array in [["launch_stage", {"stage": "title_ready", "ms": 123, "cap_hit": true}],
+			["control_ready", {"fresh_save": true}], ["first_input", {"ms": 8}]]:
+		_expect(PlayStats.clean(row[0], row[1]).get("props") == row[1], "missing launch schema: %s" % [row])
+	_expect(PlayStats.clean("launch_stage", {"stage": "unknown"}).is_empty(), "unlisted launch stage accepted")
 
 
 func _key() -> void:
@@ -138,6 +166,11 @@ func _consent() -> void:
 	var opted_out: bool = s._sdk != null and s._sdk.is_initialized and s._sdk.is_opted_out
 	_expect(opted_out and s.mode == PlayStats.Mode.OFF and not s._setting_on,
 			"a stale stats ON setting does not opt the SDK back in on launch")
+	s.watch({"boot_ms": 1})
+	s.begin(false, true)
+	s.opening_ended()
+	s._on_drive_input()
+	_expect(s.tracked.is_empty() and s._launch.ordinal == 0, "SDK opt-out recorded a launch")
 	if opted_out:
 		var settings := Settings.new()
 		settings.path = dir.path_join("settings.cfg")
@@ -310,7 +343,9 @@ func _log() -> void:
 	t.begin()
 	var lost := t.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "session_end")
 	_expect(lost.size() == 1 and lost[0]["props"].get("how") == "lost" and float(lost[0]["props"].get("minutes_played", 0)) == 10.0, "a lost session was not recovered: %s" % [lost])
-	_expect(bool(t.tracked.back()["props"].get("crashed_before", false)), "session_start did not carry crashed_before")
+	var starts := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_start")
+	_expect(starts.size() == 1 and starts[0].props.crashed_before, "session_start did not carry crashed_before")
+	_expect(lost.size() == 1 and not lost[0].props.has("launch"), "legacy checkpoint acquired the new launch ordinal")
 	t.pause()
 	t.queue_free()
 	# The story funnel: the three new events pass the white list, with their props.
@@ -407,6 +442,101 @@ func _names(s: PlayStats) -> Array:
 	return s.tracked.map(func(e: Dictionary) -> String: return str(e["event"]))
 
 
+class TestRace extends Activity:
+	signal race_over(who: String, won: bool)
+
+
+func _events(s: PlayStats, event: String) -> Array:
+	return s.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempt_log() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	var hud := Fakes.Hud.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	var d := Activities.new()
+	d.wallet = w
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.mode = PlayStats.Mode.LOG
+	s.watch({"wallet": w, "activities": d})
+	var directions := preload("res://scripts/mirek_call.gd").new()
+	directions.hud = hud
+	directions.wallet = w
+	directions.setup(world)
+	d.add(directions)
+	directions.ring()
+	hud.press(0)
+	directions.finish()
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(),
+			"picking up garage directions never starts or banks an attempt")
+	var a := Activity.new()
+	a.hud = hud
+	a.wallet = w
+	a.setup(world)
+	d.add(a)
+	a.offer_step("pin", "shown", "phone")
+	a.offer_step("pin", "accepted", "phone")
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(), "a food pin is only a decision")
+	a.start()
+	w.pay(50)
+	w.pay(10, 1, "courier")
+	w.pay(0, 1, "meet_race")
+	w.pay(20, 0, "roundup")
+	a.result = Activity.Result.NONE
+	a.pay_and_bank(0, 0, "meet_drag", false, false)
+	_expect(_events(s, "run_bank").is_empty(), "unrelated payments never bank")
+	w.job_paid.connect(func(_kind: String) -> void: w.add_job_bonus(12, 0))
+	w.hold_save()
+	a.pay_result(70, 5, "kebab")
+	_expect(_events(s, "run_bank").is_empty(), "a held write is not yet a receipt")
+	w.release_save()
+	a._receipt(12, 70, "done", 0)
+	a.finish()
+	var banks := _events(s, "run_bank")
+	_expect(banks.size() == 1 and banks[0].zl == 70 and banks[0].bonus == 12, "one confirmed payment, separate bonus")
+	a.start()
+	w.persistent = true
+	w.path = "user://check_stats_missing_directory/save.cfg"
+	a.pay_result(20, 1, "kebab")
+	_expect(w.save_error != OK, "failed-write fixture")
+	w.persistent = false
+	w.save()
+	a.finish()
+	_expect(_events(s, "run_bank") == banks, "a failed write cannot bank on a later save or dismissal")
+	var race := TestRace.new()
+	race.hud = hud
+	race.setup(world)
+	d.add(race)
+	var starts := _events(s, "run_commit").size()
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("quit")
+	_expect(_events(s, "run_commit").size() == starts and _events(s, "run_bank") == banks, "countdown and quit are not a race")
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("lost")
+	banks = _events(s, "run_bank")
+	_expect(banks.size() == 2 and banks.back().outcome == "lost" and banks.back().zl == 0, "verified unpaid loss")
+	race.start()
+	w.pay(100, 10, "race")
+	_expect(_events(s, "run_bank") == banks, "a payment alone is not a verified race")
+	race.race_over.emit("test", true)
+	_expect(_events(s, "run_bank").size() == 3, "race win before dismissal")
+	race.finish("won")
+	_expect(_events(s, "run_commit").size() == starts + 2 and _events(s, "run_bank").size() == 3,
+			"each verified race joins once")
+	s.free()
+	directions.free()
+	race.free()
+	a.free()
+	world.free()
+	hud.free()
+	w.free()
+
+
 func _signals() -> void:
 	var d := Activities.new()
 	_expect(d.has_signal("run_started") and d.has_signal("run_ended"), "activities.gd has no run_started / run_ended")
@@ -419,6 +549,7 @@ func _signals() -> void:
 	_expect(d.has_signal("call_answered"), "activities.gd has no call_answered")
 	a.free()
 	_chapters()
+	_resumed_legs()
 
 
 ## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
@@ -469,6 +600,45 @@ func _chapters() -> void:
 	s.queue_free()
 
 
+func _resumed_legs() -> void:
+	var s := PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.begin()
+	var a := Activity.new()
+	a.tag = "rescue"
+	for before: int in [2, 12]:
+		s.tracked.clear()
+		for second in before:
+			s._process(1.0)
+		s.pause()
+		s.pause()
+		_expect(_names(s).count("leg_end") == (1 if before >= 10 else 0),
+				"a %d s free drive only logs left when it reaches 10 s" % before)
+		s.resume()
+		for second in 30:
+			s._process(1.0)
+		s._on_run_started(a)
+		var legs := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end")
+		var resumed := legs.filter(func(e: Dictionary) -> bool: return e["props"]["from"] == "resume")
+		_expect(resumed.size() == 1 and resumed[0]["props"]["how"] == "started"
+				and resumed[0]["props"]["to"] == a.tag and int(resumed[0]["props"]["seconds"]) == 30,
+				"30 s of driving after a %d s pre-pause leg: %s" % [before, legs])
+		# A run already under way at pause cannot open a free-drive leg during the run.
+		s.pause()
+		s.resume()
+		for second in 12:
+			s._process(1.0)
+		s.pause()
+		_expect(_names(s).count("leg_end") == legs.size(), "a mid-run resume logged a free leg")
+		s.resume()
+		_expect(not s._leg_open, "a second mid-run resume opened a free leg")
+		s._on_run_ended(a, "done", 30.0)
+	s.pause()
+	a.free()
+	s.free()
+
+
 class FakeWallet extends Node:
 	var intro := {}
 	var jobs := {}
@@ -500,8 +670,13 @@ func _documented() -> void:
 		if row == "":
 			_expect(false, "docs/STATS.md has no row for the event %s" % event)
 			continue
-		for prop: String in PlayStats.EVENTS[event]:
+		var fields: Dictionary = PlayStats.EVENTS[event].duplicate()
+		if event in PlayStats.DRIVE_ROWS:
+			fields.merge(PlayStats.DRIVE)
+		for prop: String in fields:
 			_expect(row.contains(prop), "docs/STATS.md's %s row doesn't name %s" % [event, prop])
+	for prop: String in PlayStats.CLOCK:
+		_expect(stats.contains("`%s`" % prop), "undocumented clock field " + prop)
 	var s: PlayStats = PlayStats.new()
 	s.setup(true, false, true, "log", {"lang": "pl", "quality_tier": "low", "controls": "pads", "test_device": false})
 	for k: String in s._supers:
@@ -524,15 +699,20 @@ func _enable_while_playing() -> void:
 		return
 	var s: PlayStats = release_toggle.new()
 	root.add_child(s)
+	s.state_path = ""
 	s.quality_now = func() -> String: return "High"
 	s._key = {"api_key": "phc_check"}
 	s._setting_on = false
+	s.watch({"boot_ms": 1})
+	s._on_prompt_ready(2, true)
 	var guide := Opening.new()
 	s._first10 = guide
 	s.begin()
 	guide.path = "none"
 	_expect(s.tracked.is_empty(), "A25 stats OFF emitted a session event")
 	s.set_enabled(true)
+	s._on_drive_input()
+	_expect(_names(s) == ["session_start"], "mid-drive opt-in replayed pre-consent milestones")
 	_expect(s._supers.get("opening") == "first_win", "mid-drive opt-in lost the launch opening")
 	for second in 120:
 		s._process(1.0)
@@ -542,6 +722,201 @@ func _enable_while_playing() -> void:
 			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
 			"A25 opting in after entering the city emits no session start or summary (%s)" % [_names(s)])
 	s.free()
+
+
+## Kill a resumed stretch, then recover it in a new process with the same analytics file.
+func _launch_state() -> void:
+	var path := "user://check_stats_launch.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"job_start": true}))
+	f.close()
+	var s := PlayStats.new()
+	s.state_path = path
+	s.watch({"boot_ms": 1})
+	s._on_drive_input()
+	_expect(s.tracked.is_empty() and not s._state().has("launch"), "before setup a launch was counted")
+	_expect(s._before_send({"event": "Application Opened"}) == null, "SDK lifecycle event before setup")
+	s.setup(true, false, true, "log", {})
+	var car := Node3D.new()
+	root.add_child(car)
+	s.watch({"boot_ms": 1, "car": car, "pinned": func() -> bool: return true})
+	s._on_prompt_ready(9, true)
+	_expect(s.tracked.size() == 2 and s.tracked[1].props.cap_hit and s.tracked[1].props.launch == 1,
+			"the capped prompt and launch number must arrive even without dismissal")
+	_expect(not s._first_time("job_start") and s._first_time("job_done"), "counter overwrote first-job marks")
+	s.begin(false, true)
+	s._second()
+	car.position.x += 4
+	s._second()
+	car.position.x += 4
+	s.opening_ended()
+	s._second()
+	_expect(s._launch.first_move_ms == -1, "pre-control movement attributed to the driver")
+	s.pause()
+	s.resume()
+	s._second()
+	car.position.x += 3
+	s._second()
+	car.position.x += 200
+	s._second()
+	s._write_checkpoint()
+	var saved: Dictionary = _checkpoint().get("context", {})
+	_expect(saved.get("launch") == 1 and saved.get("stretch") == 2 and saved.get("pin") == true
+			and saved.get("moving_s") == 1 and saved.get("first_move_ms", -1) >= 0,
+			"checkpoint clock, pin and movement: %s" % saved)
+	s.free()
+	car.free()
+	var t := PlayStats.new()
+	t.state_path = path
+	t.setup(true, false, true, "log", {})
+	t.watch({"boot_ms": 1})
+	t.begin()
+	var lost := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_end")
+	_expect(lost.size() == 1 and lost[0].props.launch == 1 and lost[0].props.stretch == 2
+			and lost[0].props.moving_s == 1 and lost[0].props.pin, "lost end attributed to the recovering launch")
+	t.pause()
+	var fresh := t.tracked.filter(func(e: Dictionary) -> bool: return e.props.get("how") != "lost")
+	_expect(fresh.all(func(e: Dictionary) -> bool: return e.props.launch == 2) and t._state().get("job_done") == true,
+			"counter did not advance once or lost a first-job mark")
+	var reload := PlayStats.new(t._launch)
+	reload.state_path = path
+	reload.setup(true, false, true, "log", {})
+	reload.watch({"boot_ms": 1})
+	reload.begin(false, true)
+	reload.opening_ended()
+	_expect(_names(reload) == ["session_start"] and reload._state().launch == 2, "scene reload duplicated the launch")
+	reload.pause()
+	reload.resume()
+	reload.set_enabled(false)
+	_expect(reload._before_send({"event": "Application Backgrounded"}) == null, "SDK lifecycle event after opt-out")
+	_expect(not FileAccess.file_exists(PlayStats.CHECKPOINT_PATH), "opt-out left a recoverable session")
+	var n := reload.tracked.size()
+	reload._on_drive_input()
+	reload._on_prompt_ready(5, false)
+	reload.opening_ended()
+	_expect(reload.tracked.size() == n, "pending input or stage recorded after opt-out")
+	reload.free()
+	t.free()
+
+
+## Real main.gd handoff with no city. Suppress only the delayed broadcast (it needs the world).
+class LaunchGame extends Main:
+	func _radio_greeting() -> void:
+		pass
+
+
+func _drive_key(key: Key) -> InputEventKey:
+	var press := InputEventKey.new()
+	press.physical_keycode = key
+	press.pressed = true
+	return press
+
+
+func _handoff(path: String) -> void:
+	var m := LaunchGame.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	m._pause = LaunchGame.PauseReasons.new(self)
+	m.tod = LaunchGame.TimeOfDay.new()
+	m.tod.mode = LaunchGame.TimeOfDay.NIGHT
+	m.wallet = LaunchGame.Wallet.new()
+	m.wallet.persistent = false
+	m.wallet.zl = 1 if path == "none" else 0
+	m.radio = LaunchGame.Radio.new()
+	m.dialogue = LaunchGame.Dialogue.new()
+	m.first10 = LaunchGame.First10.new()
+	m.first10.opening = path != "none"
+	# The command line decides the flyover (dev_flags.gd owns every flag): a normal launch flies in,
+	# --notitle is a test run without it.
+	m.flags.m = m
+	m.flags.parse_with(PackedStringArray(["--stats=log"] + ([] if m.first10.opening else ["--notitle"])))
+	_expect(m.flags.cinematic_flyin == m.first10.opening, path + ": the command line set the flyover")
+	m.view = SubViewportContainer.new()
+	for node: Node in [m.tod, m.wallet, m.radio, m.dialogue, m.first10, m.view]:
+		m.add_child(node)
+	m.hud = LaunchGame.Hud.new()
+	m.hud.scheme = LaunchGame.Hud.CLASSIC
+	m.title = LaunchGame.Title.new()
+	m.car = LaunchGame.Car.new()
+	m.cam = Camera3D.new()
+	m.moments = LaunchGame.CameraShots.new()
+	var title := m.title
+	for node: Node in [m.hud, title, m.car, m.cam, m.moments]:
+		world.add_child(node)
+	m.moments.setup(m.cam, world)
+	LaunchGame._stats_launch = PlayStats.Launch.new()
+	LaunchGame.Boot.title_ms = Time.get_ticks_msec()
+	m._build_play_stats()
+	var s := m.play_stats
+	title.dismissed.connect(m._on_title_dismissed)
+	m._title_wait_t = Time.get_ticks_msec()
+	m._title_frame()
+	m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s) == ["launch_stage", "launch_stage"], path + ": no input or session while waiting on title")
+	title.dismiss()
+	title.dismiss()
+	if path != "none":
+		s._process(1.0)
+		m.hud._input(_drive_key(KEY_A))
+		_expect(m._opening_on and not m.first10._running and not _names(s).has("control_ready")
+				and not _names(s).has("first_input") and s._foreground_ms() == 0, path + ": flyover is not control")
+		if path == "skip":
+			s.pause()
+			s.resume()
+			_expect(not _names(s).has("control_ready"), "background during opening granted control")
+		for frame in 4:
+			m.moments.frame(Transform3D.IDENTITY, 80.0, 0.2)
+		if path == "skip":
+			m.moments.skip()
+			_expect(not _names(s).has("control_ready"), "skip tap granted control before the return blend")
+		m.moments.frame(Transform3D.IDENTITY, 80.0, LaunchGame.CameraShots.OPEN_TIME)
+	var stages := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "launch_stage")
+	var expected := ["boot_ready", "title_ready", "title_dismissed"]
+	if path != "none":
+		expected.append("opening_ended")
+	_expect(stages.map(func(e: Dictionary) -> String: return e.props.stage) == expected, path + ": ordered stages %s" % [stages])
+	var last := LaunchGame.Boot.title_ms
+	for row: Dictionary in stages:
+		_expect(row.props.ms >= last and row.props.ms <= Time.get_ticks_msec() and not row.props.cap_hit,
+				path + ": bad process timestamp or cap " + str(row))
+		last = row.props.ms
+	var ready := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "control_ready")
+	_expect(m.first10._running and ready.size() == 1 and ready[0].props.fresh_save == (path != "none")
+			and _names(s).rfind("launch_stage") < _names(s).find("control_ready"), path + ": control and guide handoff")
+	s.opening_ended()  # duplicate or unrelated camera notification
+	_expect(_names(s).count("launch_stage") == expected.size(), path + ": duplicate camera end recorded")
+	s.pause()
+	var frozen := s._foreground_ms()
+	OS.delay_msec(3)
+	m.hud._input(_drive_key(KEY_W))
+	_expect(s._foreground_ms() == frozen, "time spent in background counted")
+	s.resume()
+	m.hud._input(_drive_key(KEY_M))
+	var pad := InputEventJoypadMotion.new()
+	pad.axis = JOY_AXIS_LEFT_X
+	pad.axis_value = 0.01
+	m.hud._input(pad)
+	_expect(not _names(s).has("first_input"), path + ": menu, stick noise or background input counted")
+	OS.delay_msec(3)
+	if path == "full":
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = true
+		touch.position = m.hud._gas_centre()
+		m.hud._input(touch)
+	elif path == "skip":
+		pad.axis_value = 0.9
+		m.hud._input(pad)
+	else:
+		m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s).back() == "first_input" and s.tracked.back().props.ms >= frozen + 3, path + ": first drive input")
+	m.hud._input(_drive_key(KEY_D))
+	s.pause()
+	s.resume()
+	m.hud._input(_drive_key(KEY_W))
+	_expect(_names(s).count("first_input") == 1 and _names(s).count("control_ready") == 1, path + ": duplicate input/control")
+	s.pause()
+	m.free()
+	world.free()
 
 
 class FakeHeli:

@@ -3525,9 +3525,11 @@ func _varso_canopy() -> void:
 	var bot: float = top - VARSO_CANOPY_EDGE
 	_prism(ring, bot, top, VARSO_CANOPY_C, VARSO_CANOPY_C.darkened(0.12), M_STONE, M_STONE)
 	_soffit(ring, bot, VARSO_CANOPY_UNDER)
+	const COLUMN_WIDTH := 0.2
 	for p: Vector2 in VARSO_COLUMNS:
 		var y: float = map.terrain_height(p.x, p.y)
-		_beam(Vector3(p.x, y, p.y), Vector3(p.x, bot, p.y), 0.2, VARSO_COLUMN, false)
+		_beam(Vector3(p.x, y, p.y), Vector3(p.x, bot, p.y), COLUMN_WIDTH, VARSO_COLUMN, false)
+		_collide_span(_square(p, COLUMN_WIDTH * 0.5), y, bot)
 
 
 ## A metro well's handrails (Street View: steel rails down both sides of every flight, one down the

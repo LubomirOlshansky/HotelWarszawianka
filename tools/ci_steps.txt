@@ -300,6 +300,7 @@ tiers                quick
 tour-run             local     slow
 tracker              quick
 trafficbodies        quick
+trafficlevels        smoke
 trafficsounds        quick
 trains               quick
 tramfleet            quick

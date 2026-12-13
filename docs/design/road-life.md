@@ -11,8 +11,7 @@ Plan with the fun/cost table and the critique: https://claude.ai/artifact/SrDXMW
   sight, blue lamps on, its own yelp (`ambulance_siren`), racing to a hospital at least 500 m away
   by the racers' driver (`traffic.race_to`). Traffic pulls over for it like for any light bar.
   It is the police pool's shape 2 (`police.ambulance_car`, role `ambulance`): +0 draw calls, and a
-  bump into it never starts a chase. Off screen within 130 m, a yellow disc with a red cross sits
-  at the screen edge. KEBAB FM reads it out.
+  bump into it never starts a chase. KEBAB FM reads it out.
 - **Respect** (F chose "−10, але чесно"):
   - in its way (0-40 m ahead, in its lane, going its way): toast KARETKA Z TYŁU;
   - let it pass by changing lane or slowing under 4 m/s: **+3**, KORYTARZ ŻYCIA!, the paramedic
@@ -65,7 +64,7 @@ Check: `game/tools/check_road_life.gd` (verify step `roadlife`, in CI).
 - **The fire engine** (built): 35 % of the runs behind the player are a red fire engine instead of
   the ambulance (the BUS family's third shape, `models.gd` BUS_FIRE: cab, white band, grey lockers,
   roof ladder, blue light bar; +0 draw calls), a little slower (16.5 m/s top), with its own slow
-  wail (`fire_siren`, tools/make_sfx.py) and edge mark (a red disc with a white flame), racing to
+  wail (`fire_siren`, tools/make_sfx.py), racing to
   a fire 500-1100 m ahead the way the player drives. Same respect rules as the ambulance (+3 for
   the corridor, −3 for blocking, −10 for a hit at fault, rung floor), a firefighter's lines and
   KEBAB FM's "fire"/"fire_hit". Done, its lights go off and it drives on as traffic.

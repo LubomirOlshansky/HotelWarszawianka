@@ -392,7 +392,7 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object) -> void:
+	func own_card(o: Object, _modal := false) -> void:
 		_owner = o
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).
@@ -648,6 +648,11 @@ class Wallet extends Node:
 	## Every payment as [amount, gain, kind], in step with `kinds` (a check that tells two payments of one delivery apart).
 	var payments: Array = []
 
+	func pay_run(amount: int, gain: int, kind: String, paid: bool, confirm: Callable, checkpoint: String) -> void:
+		if paid:
+			pay(amount, gain, kind)
+		confirm.call(0)
+
 	func pay(amount: int, gain := 0, kind := "") -> void:
 		money += amount
 		respect += gain
@@ -790,6 +795,13 @@ class BuilderMap extends Node3D:
 
 	static func sunk_level(sk: Dictionary, p: Vector2) -> float:
 		return (load("res://scripts/map_builder.gd") as GDScript).call("sunk_level", sk, p)
+
+	## map_builder.gd's: plan point (x, z) in a river floor ring (SUNKEN `water`).
+	func in_quay_water(x: float, z: float) -> bool:
+		for sk: Dictionary in _sunk:
+			if sk.get("water", false) and Geometry2D.is_point_in_polygon(Vector2(x, z), sk["ring"]):
+				return true
+		return false
 
 	func terrain_height(_x: float, _z: float) -> float:
 		return 0.0
