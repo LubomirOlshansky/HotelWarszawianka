@@ -1613,14 +1613,16 @@ func _place_coach() -> void:
 	if id != _coach_words_id:
 		_coach_words_id = id
 		var lbl := (_coach.get_child(0) as VBoxContainer).get_child(0) as Label
-		lbl.text = Hints.words_of(id) + (" ↓" if id == "map_quests" else "")
+		lbl.text = Hints.words_of(id) + (" →" if id == "map_quests" else "")
 	_coach.size = _coach.get_combined_minimum_size()
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
 	var m := 8.0 * pt
 	var at := Vector2(s.position.x + (s.size.x - _coach.size.x) * 0.5, s.end.y - m - _coach.size.y)
 	match id:
 		"map_quests":
-			at = Vector2(_quests_btn.position.x + _quests_btn.size.x - _coach.size.x, _quests_btn.position.y - m - _coach.size.y)
+			# Left of the corner stack, level with QUESTS: above it sits MOJE AUTO (UI-F05).
+			at = Vector2(_quests_btn.position.x - m - _coach.size.x,
+					_quests_btn.position.y + (_quests_btn.size.y - _coach.size.y) * 0.5)
 		"map_pin":
 			at.y = s.position.y + m + NEXT_H * pt + m
 	if _note.visible and id == "map_hold":

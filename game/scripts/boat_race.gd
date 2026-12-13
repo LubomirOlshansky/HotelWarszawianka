@@ -44,6 +44,7 @@ const BoatSpray := preload("res://scripts/boat_spray.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 
@@ -1576,7 +1577,7 @@ func _status() -> void:
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
 	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
 			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), ["1ST", "2ND", "3RD", "4TH"][place - 1], {}, true)
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), Lang.place_badge(place, boats.size()), {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):
@@ -1759,7 +1760,7 @@ func _streaks_tick(dt: float) -> void:
 	if k > 0 and stage == Stage.RACE and view != null:
 		var at := boats[k].global_position + Vector3.UP * 3.0
 		if not view.is_position_behind(at):
-			_streaks.set_tag(["1ST", "2ND", "3RD", "4TH"][clampi(place_now() - 2, 0, 3)], view.unproject_position(at))
+			_streaks.set_tag(Lang.place_badge(maxi(place_now() - 1, 1), boats.size()), view.unproject_position(at))
 			return
 	_streaks.set_tag("", Vector2.ZERO)
 

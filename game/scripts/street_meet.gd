@@ -2260,7 +2260,7 @@ func _t_race(dt: float, at: Vector3) -> void:
 	var p := _race.place_of(_player_left()) if _race != null else 1
 	var n := _racers.size() + 1
 	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
-			at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST", true)
+			at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
 	if Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)) <= ARRIVE_R:
 		_race_done(_race.place_of(0.0) if _race != null else 1)
 
