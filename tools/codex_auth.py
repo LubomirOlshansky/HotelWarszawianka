@@ -101,22 +101,26 @@ def newest(found: list[tuple[str, bytes, dict]]) -> tuple[str, bytes, dict] | No
     return best
 
 
-def _write(path: pathlib.Path, raw: bytes) -> None:
-    """Write in one step where the file system allows it (a temp file, then rename), mode 0600."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _write_private(path: pathlib.Path, raw: bytes) -> None:
+    """Write raw into path, created at mode 0600 (never readable by others, not even for a moment)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        path.parent.chmod(0o700)
-    except OSError:
-        pass
+        os.fchmod(fd, 0o600)  # an existing file keeps its old mode through O_CREAT
+        os.write(fd, raw)
+    finally:
+        os.close(fd)
+
+
+def _write(path: pathlib.Path, raw: bytes) -> None:
+    """Write in one step where the file system allows it (a temp file, then rename), mode 0600 throughout."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(raw)
-    tmp.chmod(0o600)
+    _write_private(tmp, raw)
     try:
         os.replace(tmp, path)
     except OSError:  # a network mount without rename: write in place, then drop the temp file
-        path.write_bytes(raw)
+        _write_private(path, raw)
         tmp.unlink(missing_ok=True)
-    path.chmod(0o600)
 
 
 def sync_in(shared: pathlib.Path | None, local: pathlib.Path = LOCAL) -> str:

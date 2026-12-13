@@ -5,3 +5,6 @@
 
 ## Roadmap
 - added: "One Codex launcher and sign-in for all threads (tools/codex_run.py, tools/codex_auth.py, skill codex)"
+
+## Decisions
+- none: tools and process only; the plan is F's 13 Dec approval in the project thread, not a global architecture record

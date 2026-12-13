@@ -94,7 +94,10 @@ with tempfile.TemporaryDirectory() as d:
     expect("older never overwrites", not ca.sync_out(shared, local) and b"NEWERSECRET" in shared.read_bytes())
     local.write_bytes(login("2026-12-12T10:00:00Z", "MINESECRET"))
     expect("refresh written back", ca.sync_out(shared, local) and b"MINESECRET" in shared.read_bytes())
-    expect("mode 0600", (local.stat().st_mode & 0o777) == 0o600)
+    expect("mode 0600", (local.stat().st_mode & 0o777) == 0o600 and (shared.stat().st_mode & 0o777) == 0o600)
+    shared.chmod(0o644)  # a copy left readable by an older writer is tightened on the next write
+    local.write_bytes(login("2026-12-13T10:00:00Z", "LATERSECRET"))
+    expect("rewrite tightens mode", ca.sync_out(shared, local) and (shared.stat().st_mode & 0o777) == 0o600)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         ca.main(["status", f"--shared={shared}"])
