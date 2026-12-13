@@ -581,7 +581,7 @@ const EUROPEJSKI_WALL := Color("#eeeae0")  # photo 29 (refs/krakowskie) and F's 
 const EUROPEJSKI_BASE := Color("#e4dfd2")
 const EUROPEJSKI_TRIM := Color("#f6f3ea")
 const EUROPEJSKI_SHADE := Color("#cfc8b8")
-const EUROPEJSKI_ROOF := Color("#262b2b")   # the louvres
+const EUROPEJSKI_ROOF := Color("#4a8776")   # the roof storey: weathered teal-green copper (3D Tiles 2026-12-13; it was near-black)
 const EUROPEJSKI_LEAD := Color("#8d918e")
 const EUROPEJSKI_ZINC := Color("#66746f")  # the roof storey's top (F's aerial: green-grey)
 const EUROPEJSKI_COURT := Color("#a39d92")  # the courtyard (F's aerial: pale, paved and glazed)
@@ -894,8 +894,8 @@ func _build_europejski(site: Dictionary) -> void:
 	# The roof storey: dark louvred glass set back behind the attic, its top curving in.
 	var louvre0 := _euro_ring(1.7)
 	var louvre1 := _euro_ring(3.0)
-	_mode = M_GLASS
-	_prism(louvre0, g + EURO_TOP, g + EURO_ROOF - 1.3, EUROPEJSKI_ROOF, none, M_GLASS)
+	_mode = M_STONE
+	_prism(louvre0, g + EURO_TOP, g + EURO_ROOF - 1.3, EUROPEJSKI_ROOF, none, M_STONE)
 	_mode = M_STONE
 	_frustum(louvre0, g + EURO_ROOF - 1.3, _euro_ring(2.2), g + EURO_ROOF - 0.5, EUROPEJSKI_ROOF.lightened(0.04))
 	_frustum(_euro_ring(2.2), g + EURO_ROOF - 0.5, louvre1, g + EURO_ROOF, EUROPEJSKI_ROOF.lightened(0.08))
@@ -3087,8 +3087,8 @@ const KRL_E_B := 25.9          # Dom bez Kantów's eave (LoD2's wings reach 22 t
 const KRL_PLASTER := Color("#e9e2cf")
 const KRL_PLASTER_BASE := Color("#e4ddcb")
 const KRL_STONE_A := Color("#d6c8a8")
-const KRL_ASHLAR := Color("#dac9a2")
-const KRL_STONE_B := Color("#cdbb94")
+const KRL_ASHLAR := Color("#cfcbbf")   # grey sandstone (3D Tiles 2026-12-13; it was warm #dac9a2)
+const KRL_STONE_B := Color("#bdb9ad")
 const KRL_GLASS := Color("#323a40")
 const KRL_FRAME := Color("#ece7da")
 const KRL_ROOF := Color("#6d7470")

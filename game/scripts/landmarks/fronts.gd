@@ -52,6 +52,13 @@ func _find_skins() -> void:
 				sites[-1]["skin"]["upper"] = {"over": float(t["upper"][0]), "wall": Color(t["upper"][1])}
 			if t.has("keep"):
 				sites[-1]["skin"]["keep"] = PackedVector2Array(t["keep"])
+			if t.has("roof_zones"):
+				# `roof_zones`: [{ring: [Vector2], roof: "#hex"}]: plan polygons whose roof faces take their
+				# own colour (the Archiwum UW's red tile wing inside Uruski's green LoD2 run)
+				var rz: Array = []
+				for z: Dictionary in t["roof_zones"]:
+					rz.append({"ring": PackedVector2Array(z["ring"]), "roof": Color(z["roof"])})
+				sites[-1]["skin"]["roof_zones"] = rz
 
 
 # --- Domy Towarowe Centrum (the Eastern Wall) ----------------------------------------------

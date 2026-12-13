@@ -69,19 +69,14 @@ func _initialize() -> void:
 		quit(0)
 		return
 	var g := b.graph
-	var ll: Array = Storefronts.HYPE[TajnyKlient.SITE]
-	var door := Notebook.project(b._data["origin"], float(ll[0]), float(ll[1]))
-	# Kemal's kerb (jobs.gd `_kerb` on the door's carriageway): the kerb lane's outer side, 2 m on.
-	var hit: Array = g.snap(door, 30.0, Vector2.ZERO, true, true)
-	if hit.is_empty():
-		_fail("no road at Kemal's door %s" % door)
+	var finish := race_kerb(g, b._data["origin"])
+	if finish.is_empty():
+		_fail("no road at Kemal's door")
 		_end(b, "")
 		return
-	var fe: int = hit[0]
-	var fs: float = hit[2]
-	var ring := g.point_at(fe, fs, g.lane_offset(fe, g.e_lanes[fe] - 1) + g.e_lw[fe] * 0.5 + 2.0)
-	if ring.distance_to(door) > door.distance_to(g.point_at(fe, fs, 0.0)) + 1.0:
-		ring = g.point_at(fe, fs, g.lane_offset(fe, 0) - g.e_lw[fe] * 0.5 - 2.0)  # the kerb is on the left
+	var fe: int = finish["edge"]
+	var fs: float = finish["s"]
+	var ring: Vector2 = finish["ring"]
 	var node: int = g.e_b[fe]
 	var at := TajnyKlient.race_finish(g, ring, fe, fs)
 
@@ -159,8 +154,24 @@ func _initialize() -> void:
 	_end(b, "; ".join(notes))
 
 
+## Kemal's kerb as jobs.gd places it, for the Kebabulo check and the real-car bench.
+static func race_kerb(g: LaneGraph, origin: Array) -> Dictionary:
+	var ll: Array = Storefronts.HYPE[TajnyKlient.SITE]
+	var door := Notebook.project(origin, float(ll[0]), float(ll[1]))
+	# Kemal's kerb (jobs.gd `_kerb` on the door's carriageway): the kerb lane's outer side, 2 m on.
+	var hit: Array = g.snap(door, 30.0, Vector2.ZERO, true, true)
+	if hit.is_empty():
+		return {}
+	var fe: int = hit[0]
+	var fs: float = hit[2]
+	var ring := g.point_at(fe, fs, g.lane_offset(fe, g.e_lanes[fe] - 1) + g.e_lw[fe] * 0.5 + 2.0)
+	if ring.distance_to(door) > door.distance_to(g.point_at(fe, fs, 0.0)) + 1.0:
+		ring = g.point_at(fe, fs, g.lane_offset(fe, 0) - g.e_lw[fe] * 0.5 - 2.0)  # the kerb is on the left
+	return {"edge": fe, "s": fs, "ring": ring}
+
+
 ## The Palm's kerb as tajny_klient.gd `_find_palm_kerb` picks it toward the race's first leg (`dist`).
-func _grid_to(g: LaneGraph, dist: PackedFloat32Array) -> Array:
+static func _grid_to(g: LaneGraph, dist: PackedFloat32Array) -> Array:
 	var grid := []
 	var best := INF
 	for reach: float in TajnyKlient.PALM_REACH:
