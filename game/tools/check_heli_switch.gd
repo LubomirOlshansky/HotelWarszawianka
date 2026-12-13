@@ -211,6 +211,10 @@ func _fotka_water(game: Main, bad: Array[String]) -> void:
 	var car: Main.Car = game.car
 	var bank := Transform3D(Basis(Vector3.UP, 0.5), Vector3(80.0, 0.0, 5.0))
 	game.wallet = Main.Wallet.new()
+	car._nitro_burn = 3.0  # review 13 Dec: a map jump ends the burn
+	car.relocate(bank)
+	if car._nitro_burn != 0.0:
+		bad.append("nitro keeps burning after a relocate")
 	for close_before_tow: bool in [true, false]:
 		car.relocate(bank)
 		game._water_frame(DT)

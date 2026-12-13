@@ -6709,7 +6709,8 @@ func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
 			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
 			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
 			if space.intersect_shape(query, 1).is_empty() \
-					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)):
+					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)) \
+					and (trams == null or not trams.overlaps_car_box(query.transform, box.size)):
 				return Vector3(x, y, z)
 		r += 4.0
 	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.
