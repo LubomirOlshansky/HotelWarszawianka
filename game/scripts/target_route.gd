@@ -95,6 +95,8 @@ const PINNED := 0.5
 const FLIP_DEG := 90.0
 const FLIP_S := 2.0
 const FLIP_CAR_DEG := 45.0
+## Where each counted flip happened (for the checks' messages; written only on a flip).
+var flip_log := PackedStringArray()
 ## The arrow's fastest turn on the map (rad/s): on the route, and off it (a re-plan's swing).
 const SLEW_ON := PI
 const SLEW_OFF := PI / 4.0
@@ -684,6 +686,7 @@ func _flips(car: Vector2) -> void:
 		if _clock - _flip_t[i] <= FLIP_S and absf(angle_difference(_flip_a[i], ang)) > deg_to_rad(FLIP_DEG) \
 				and absf(angle_difference(_flip_h[i], head)) < deg_to_rad(FLIP_CAR_DEG):
 			arrow_flips += 1
+			flip_log.append("%d,%d at %.1f s %.0f°>%.0f° %s" % [roundi(car.x), roundi(car.y), _clock, rad_to_deg(_flip_a[i]), rad_to_deg(ang), "straight" if straight else "road"])
 			print("target route: arrow flip %d at %d,%d (%.0f° to %.0f°, %.0f m off the route, %s)" % [arrow_flips, roundi(car.x), roundi(car.y),
 					rad_to_deg(_flip_a[i]), rad_to_deg(ang), _off_d, "straight" if straight else "on the road"])
 			_flip_t = PackedFloat32Array()
