@@ -407,6 +407,14 @@ func _build() -> void:
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
 	for b: Button in _groups["arrow"]:
 		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
+	_heading(access[2], "Wskazówki", "Hints")
+	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], ["Wyraźnie", "Clear"]])
+	for b: Button in _groups["nav_hints"]:
+		var word := b.get_child(0).get_child(0) as Label
+		var fs := _px(T_SUB)
+		word.add_theme_font_size_override("font_size", fs)
+		var width := ThemeDB.fallback_font.get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -734,7 +742,7 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
-	var drive := _cells(_dev_sections[0], [2, 2, 2, 2])
+	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -755,6 +763,10 @@ func _dev_page(body: Control) -> Control:
 	_steps(drive[6], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
+	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	_heading(drive[8], "Czucie jazdy", "Driving feel")
+	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
 	var cam := _cells(_dev_sections[1], [2, 2])
 	_heading(cam[0], "Kamera za autem", "Camera follows the car")

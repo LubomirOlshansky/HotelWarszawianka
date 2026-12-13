@@ -64,6 +64,11 @@ const HEAT := Color("#ffb020")    # timers and hot food
 ## The brand neon (the title's sunset, KEBAB FM, stars, portrait rings, photo mode's frame).
 const NEON_PINK := Color("#ff4fd8")
 const NEON_CYAN := Color("#5fd4ff")
+## Navigation (nav rethink 2026-12-13, Balanced look; nav-only tokens agreed with the design-system
+## thread): the route line and turn tip amber, its dark outline, the warm white of turn text.
+const NAV_AMBER := Color("#FFB83E")
+const NAV_OUTLINE := Color("#211B29")
+const NAV_WHITE := Color("#FBF7EE")
 
 # --- type, corners, spacing (points) ---
 

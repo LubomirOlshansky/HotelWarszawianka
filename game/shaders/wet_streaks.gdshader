@@ -13,6 +13,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/city_maps.gdshaderinc"
+#include "res://shaders/tunnel_cut.gdshaderinc"
 
 global uniform float wetness;
 global uniform float wet_streak_phase;
@@ -32,7 +33,9 @@ varying vec2 streak;
 
 void vertex() {
 	info = INSTANCE_CUSTOM;
-	vec3 base = MODEL_MATRIX[3].xyz;
+	vec3 lamp = MODEL_MATRIX[3].xyz;
+	vec3 base = lamp - vec3(0.0, info.a - 0.06, 0.0);
+	info.a = max(info.a, 0.5);
 	vec3 f = -INV_VIEW_MATRIX[2].xyz;
 	float horiz = length(f.xz);
 	vec2 dir = f.xz / max(horiz, 0.001);
@@ -45,6 +48,10 @@ void vertex() {
 	vec2 p = mirror - dir * along + side * (UV.x - 0.5) * w * 2.0;
 	streak = vec2(along, fract(dot(base.xz, vec2(0.1731, 0.3113))) * 61.0);
 	vec3 world = vec3(p.x, base.y, p.y);
+	// The halo's lamp head governs the whole reflection, wherever the mirror point lands.
+	if (tunnel_cut.z > 0.0) {
+		world = base + tunnel_hide(world - base, lamp);
+	}
 	wpos = world;
 	vec4 view = VIEW_MATRIX * vec4(world, 1.0);
 	view.z += lift;

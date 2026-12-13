@@ -32,6 +32,7 @@ shader_type spatial;
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
 
+global uniform float rain;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -140,7 +141,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = tint * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	ALBEDO = tint * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	vec3 em = vec3(0.0);

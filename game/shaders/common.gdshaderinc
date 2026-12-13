@@ -26,3 +26,12 @@ float cloud_shadow(vec2 xz, float time) {
 	float n = value_noise(p) * 0.65 + value_noise(p * 2.7 + 7.3) * 0.35;
 	return smoothstep(0.56, 0.74, n);
 }
+
+// Match the ground's rain fade and skip the noise when cloud shadows contribute nothing.
+float cloud_shade(vec2 xz, float time, float amount, float sun, float rain_amount) {
+	float weight = amount * sun * (1.0 - rain_amount);
+	if (weight <= 0.0) {
+		return 1.0;
+	}
+	return 1.0 - weight * cloud_shadow(xz, time);
+}

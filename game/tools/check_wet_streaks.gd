@@ -8,9 +8,11 @@ extends SceneTree
 ##   4. the culling box holds every shown card's mirror point (where the shader moves it) at the
 ##      camera's pitch of 10, 30 and 90 degrees, for any yaw;
 ##   5. the shader keeps the land mask and mirror formula; rain changes the dash speed smoothly.
+##   6. the streaks use the halo's tunnel test and receive the cut when it opens and closes.
 ## Prints `check_wet_streaks: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_wet_streaks.gd
 
+const Main := preload("res://scripts/main.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
 
@@ -112,6 +114,10 @@ func _run() -> void:
 		_fail("wet_streaks.gdshader: the mirror formula differs from the culling box's")
 	if not sh.contains("smoothstep(wet_onset, 0.7, wetness)"):
 		_fail("wet_streaks.gdshader: the wetness fade must use the draw gate's onset")
+	if not sh.contains('#include "res://shaders/tunnel_cut.gdshaderinc"') \
+			or not sh.contains("tunnel_hide(world - base, lamp)") \
+			or not is_equal_approx(ws._buf[7], 9.0):
+		_fail("wet streaks must use the shared tunnel cut at the lamp head")
 	# The dashes ride on the streak (its varying), never on world positions: the card slides with the
 	# camera, so a ground-fixed pattern pops in and out from frame to frame (2026-12-10 flicker).
 	var frag := sh.substr(sh.find("void fragment()"))
@@ -131,6 +137,7 @@ func _run() -> void:
 	_check_elevated_camera(cam)
 	_check_shallow_street(cam)
 	_check_rain_phase()
+	_check_tunnel_cut(cam)
 	cam.free()
 	if _fails.is_empty():
 		print("check_wet_streaks: OK")
@@ -139,6 +146,43 @@ func _run() -> void:
 		for f in _fails:
 			print("check_wet_streaks: FAIL ", f)
 		quit(1)
+
+
+## Run the game's cut update on a stand-in tunnel to exercise the actual material wiring.
+func _check_tunnel_cut(cam: Camera3D) -> void:
+	var game := Main.new()
+	var map := TunnelMap.new()
+	game.map = map
+	game.cam = cam
+	game.building_mat = ShaderMaterial.new()
+	var mat := game.wet_streaks.material_override as ShaderMaterial
+	var pos := Vector3(3.0, -7.0, 12.0)
+	if not game._update_tunnel_cut(pos):
+		_fail("the test tunnel did not open its cut")
+	var cut: Variant = mat.get_shader_parameter("tunnel_cut")
+	if cut is not Vector4 or cut.x != pos.x or cut.y != pos.z or cut.z <= 0.0 or cut.w != pos.y \
+			or mat.get_shader_parameter("tunnel_view") != -cam.global_transform.basis.z \
+			or mat.get_shader_parameter("tunnel_seg") != map.chords[0] \
+			or mat.get_shader_parameter("tunnel_reach") != map.chords[1]:
+		_fail("the tunnel cut's open uniforms did not reach the streak material")
+	map.chords.clear()
+	if game._update_tunnel_cut(pos) or mat.get_shader_parameter("tunnel_cut") != Vector4(0.0, 0.0, 0.0, -10000.0):
+		_fail("the streak material kept the cut after the tunnel closed")
+	game.free()
+	map.free()
+
+
+class TunnelMap extends Node3D:
+	var flat_material := ShaderMaterial.new()
+	var cut_materials: Array[ShaderMaterial] = []
+	var chords: Array = [
+		PackedVector4Array([Vector4(0.0, 0.0, 0.0, 25.0)]),
+		PackedVector2Array([Vector2(5.0, 5.0)]),
+		-7.0,
+	]
+
+	func tunnel_cut_chords(_x: float, _z: float, _y: float, _reach: float, _count: int) -> Array:
+		return chords
 
 
 ## The streamer registers a hidden sector, then announces it again after showing it.

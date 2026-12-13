@@ -207,6 +207,13 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
+## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
+## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
+## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
+## so each car's own wheel time stays its own.
+const TRIAL_LET := 2.0 / 3.0
+const TRIAL_EASE := 0.75
+var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
@@ -513,6 +520,8 @@ var _beams: Node3D
 var _flame: Node3D
 var _night_beams: MeshInstance3D
 var _spot: SpotLight3D
+## Last applied headlight level, so small clock steps accumulate before changing the lights.
+var _headlight_level := 0.0
 var _flash := 0.0
 ## The garage loop: the body's paint and stripes and their night glow (garage.gd PAINTS; the
 ## factory red by default), and the body's MeshInstance3D, whose mesh `set_paint` makes again.
@@ -524,10 +533,16 @@ var _body_mesh: MeshInstance3D
 ## 0..1, how far the city's lights are on (time_of_day.gd); the game sets it every frame.
 var lights := 0.0:
 	set(value):
-		var changed := (value > 0.001) != (lights > 0.001)
+		var night_changed := (value > 0.001) != (lights > 0.001)
 		lights = value
-		if changed and is_node_ready():
+		if not is_node_ready():
+			return
+		if night_changed:
 			_apply_lights()
+		# Apply the exact day and night energies even if the last clock step was smaller.
+		if absf(lights - _headlight_level) > 0.01 or (lights != _headlight_level
+				and (lights == 0.0 or lights == 1.0)):
+			_apply_headlight_level()
 
 
 func _ready() -> void:
@@ -554,7 +569,6 @@ func _ready() -> void:
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("#ffe6b8")
-	_spot.light_energy = 3.0
 	_spot.spot_range = 34.0
 	_spot.spot_angle = 34.0
 	_spot.spot_attenuation = 0.8
@@ -563,18 +577,29 @@ func _ready() -> void:
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_body.add_child(_spot)
 	_apply_lights()
+	_apply_headlight_level()
 
 
-## Lamps, cones and the spotlight follow the city's lights.
+## The tails and road-light mesh keep their existing night visibility.
 func _apply_lights() -> void:
-	var night := lights > 0.001
-	# Emission stays enabled and only its energy changes, so no shader variant has
-	# to compile when the lamps come on.
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if night or _beams.visible else 0.0
 	_apply_brake_lights()
-	_night_beams.visible = night and model != "bike"
-	_spot.visible = night
+	_night_beams.visible = lights > 0.001 and model != "bike"
+
+
+## Fade with the clock and hide the spotlight at zero to avoid a daytime light.
+func _apply_headlight_level() -> void:
+	_headlight_level = lights
+	_spot.light_energy = 3.0 * _headlight_level
+	_spot.visible = _headlight_level > 0.0
+	if not _beams.visible:
+		_apply_headlight_emission()
+
+
+## Keep the lamp shader variant warm and let a manual flash override the ordinary glow.
+func _apply_headlight_emission() -> void:
+	var energy := 4.0 if _beams.visible else 4.0 * _headlight_level
+	for m: StandardMaterial3D in _headlights:
+		m.emission_energy_multiplier = energy
 
 
 ## Tail emission and streak length follow the player's brakes on the existing meshes.
@@ -614,9 +639,9 @@ func _process(dt: float) -> void:
 		return
 	_flash -= dt
 	var on := _flash > 0.0 and (_flash > 0.38 or _flash < 0.2)
-	_beams.visible = on
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if on or lights > 0.001 else 0.0
+	if on != _beams.visible:
+		_beams.visible = on
+		_apply_headlight_emission()
 
 
 func _physics_process(dt: float) -> void:
@@ -800,7 +825,10 @@ func _step(dt: float) -> void:
 	if new_steer() and target_dir == Vector3.ZERO:
 		# The quicker wheel is the thumb's (strip, arrows); Point's aim keeps its own wheel time, which
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
-		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
+		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
+		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
+			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
 	if tipsy_pull != 0.0:

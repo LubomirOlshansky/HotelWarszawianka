@@ -194,6 +194,11 @@ const LEAD_TIME_FAST := 0.25
 const LEAD_MAX := 0.2
 const LEAD_TAU := 0.7
 const LEAD_RATE := 0.035
+## DEV „Czucie jazdy" ahead (feel_tune.gd TRIAL, F 2026-12-13): the Classic car's lead may grow this
+## fast instead (the launch outran LEAD_RATE: at 70-90 km/h 3-4 m more road ahead); main.gd sets
+## `lead_rate` each frame, LEAD_RATE for the helicopter and the other schemes.
+const TRIAL_LEAD_RATE := 0.065
+var lead_rate := LEAD_RATE
 const LEAD_KEEP := 0.5
 ## The dead zone's radius, a share of the view height (0.4 m at 80 m: ~7 px of 1320 lines).
 const DEAD_ZONE := 0.005
@@ -374,14 +379,14 @@ func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vect
 		# One length along the camera's forward (behind when reversing).
 		var now := lead.dot(forward)
 		var goal := want.dot(forward)
-		var step := clampf((goal - now) * (1.0 - exp(-dt / LEAD_TAU)), -LEAD_RATE * size * dt, LEAD_RATE * size * dt)
+		var step := clampf((goal - now) * (1.0 - exp(-dt / LEAD_TAU)), -lead_rate * size * dt, lead_rate * size * dt)
 		var keep_back := LEAD_KEEP * speed * dt * absf(dir.dot(forward))
 		if signf(now) == signf(dir.dot(forward)) and absf(now + step) < absf(now) - keep_back:
 			step = signf(now) * (absf(now) - keep_back) - now
 		lead = forward * clampf(now + step, -most, most)
 		return lead
 	var step := (want - lead) * (1.0 - exp(-dt / LEAD_TAU))
-	var next := lead + step.limit_length(LEAD_RATE * size * dt)
+	var next := lead + step.limit_length(lead_rate * size * dt)
 	# Braking: along the way the car goes, give back at most LEAD_KEEP of its speed.
 	var floor_along := lead.dot(dir) - LEAD_KEEP * speed * dt
 	var along := next.dot(dir)

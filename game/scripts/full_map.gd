@@ -50,6 +50,11 @@ const Lang := preload("res://scripts/lang.gd")
 const MapArt := preload("res://scripts/map_art.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+## The route by road (nav rethink 2026-12-13): line and outline widths (pt), and how near (m) its
+## first point must be to the car for the line to start at the car.
+const FULL_ROUTE_W := 4.0
+const FULL_ROUTE_EDGE := 7.0
+const ROUTE_JOIN_M := 30.0
 const MainLine := preload("res://scripts/main_line.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Access := preload("res://scripts/access.gd")
@@ -1313,7 +1318,9 @@ func _paint() -> void:
 		var inner_t := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
 		var road := _route_to(tp)
 		if road.size() >= 2:
-			_dotted_path(road, Rect2(Vector2.ZERO, _view()), tc)  # by road (target_route.gd, TD-13 step 4)
+			# By road (target_route.gd, TD-13 step 4): the minimap's solid amber line, wider.
+			hud.tri_stroke(road, FULL_ROUTE_EDGE * pt, hud.ROUTE_OUTLINE)
+			hud.tri_stroke(road, FULL_ROUTE_W * pt, hud.ROUTE_AMBER)
 		else:
 			_dotted(to_screen(car), tp.clamp(inner_t.position, inner_t.end), tc)
 		hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
@@ -1690,38 +1697,22 @@ func _say(lines: Array) -> void:
 	_fit()
 
 
-## A dotted line from `a` to `b` (px) in `colour`, a dark-rimmed square every 9 pt (the
-## active quest's way on the full map; into the overlay's batch).
 ## The HUD's road route (the activity's own or target_route.gd's) on the screen, from the car to the
 ## target at `tp` (empty: none, or it doesn't end near the target: the straight line then).
 func _route_to(tp: Vector2) -> PackedVector2Array:
 	var pts: PackedVector2Array = hud.minimap_route() if hud != null and hud.has_method("minimap_route") else PackedVector2Array()
 	if pts.size() < 2 or to_screen(pts[pts.size() - 1]).distance_to(tp) > 40.0 * pt:
 		return PackedVector2Array()
-	var out := PackedVector2Array([to_screen(car)])
+	# Nav rethink 2026-12-13 (Codex finding): join the car only when the route starts at it; a
+	# straight link across a block to a route on another road is not a way to drive.
+	var out := PackedVector2Array([to_screen(car)]) if car.distance_to(pts[0]) <= ROUTE_JOIN_M else PackedVector2Array()
 	for p in pts:
 		out.append(to_screen(p))
 	return out
 
 
-## Dots along a polyline (screen points), one every 9 pt across its joins, only those inside `view`.
-func _dotted_path(pts: PackedVector2Array, view: Rect2, colour: Color) -> void:
-	var gap := 9.0 * pt
-	var half := 1.8 * pt
-	var u := gap
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var len := a.distance_to(b)
-		while u < len:
-			var p := a.lerp(b, u / len)
-			if view.has_point(p):
-				hud._tri_rect(Rect2(p - Vector2.ONE * (half + 0.9 * pt), Vector2.ONE * (half + 0.9 * pt) * 2.0), hud.OUTLINE)
-				hud._tri_rect(Rect2(p - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
-			u += gap
-		u -= len
-
-
+## A dotted line from `a` to `b` (px) in `colour`, a dark-rimmed square every 9 pt (the
+## active quest's way on the full map; into the overlay's batch).
 func _dotted(a: Vector2, b: Vector2, colour: Color) -> void:
 	var len := a.distance_to(b)
 	var gap := 9.0 * pt
