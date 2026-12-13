@@ -459,8 +459,9 @@ def landing(strings: dict, lang: str) -> str:
             f'<p class="chap-where">{e(x["where"])}</p></div>\n  </article>')
         if c.get("slider"):
             chap.append(slider(strings[c["slider"]], t, values))
-    html_chap = "\n".join(chap)
-    values["chapters"] = html_chap
+    # The Palace from above opens the city, then the map, then the rest (F 2026-12-13).
+    values["chapter_first"] = chap[0]
+    values["chapters"] = "\n".join(chap[1:])
 
     # Things to do tonight: the funniest mission moments, one picture and one real line each.
     q = strings["quests"]
@@ -472,7 +473,8 @@ def landing(strings: dict, lang: str) -> str:
         if src:
             return (f'<video class="row-video" data-row muted playsinline loop preload="none" '
                     f'poster="/img/game/{r["img"]}-960.webp" width="{r["w"]}" height="{r["h"]}" aria-label="{e(r[lang]["alt"])}">{src}</video>')
-        return pic(r["img"], r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
+        img = r.get("img_" + lang, r["img"])  # HUD shots exist per language (F 2026-12-13: PL page, PL interface)
+        return pic(img, r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
 
     values["quests_rows"] = "\n".join(
         f'      <li class="row{ROW_CROP.get(r.get("crop", ""), "")}">'
