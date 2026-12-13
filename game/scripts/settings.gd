@@ -182,6 +182,9 @@ var auto_pour := false
 ## 1 Prosto (straight at the target, the arrow before), 2 Wył. (no edge arrow). Settings → DOSTĘP,
 ## key "arrow".
 var arrow := 0
+## Turn cue look (access.gd Hints): Cicho, Zwykle (default), Wyraźnie.
+const NAV_HINTS_BALANCED := 1
+var nav_hints := NAV_HINTS_BALANCED
 ## The weather (weather.gd modes, F 2026-12-05): 0 Zmienna · Showers (random short showers, the
 ## default), 1 Sucho · Dry, 2 Deszcz · Rain. Settings → GRA, key "weather".
 var weather := 0
@@ -205,7 +208,7 @@ func player_defaults() -> Dictionary:
 			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
-			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow}
+			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow, "nav_hints": nav_hints}
 
 
 func load_file() -> void:
@@ -296,6 +299,7 @@ func load_file() -> void:
 	left_handed = bool(cfg.get_value("access", "left_handed", left_handed))
 	auto_pour = bool(cfg.get_value("access", "auto_pour", auto_pour))
 	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
+	nav_hints = clampi(int(cfg.get_value("access", "nav_hints", NAV_HINTS_BALANCED)), 0, 2)
 	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 2)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
@@ -362,6 +366,7 @@ func save() -> void:
 	cfg.set_value("access", "left_handed", left_handed)
 	cfg.set_value("access", "auto_pour", auto_pour)
 	cfg.set_value("access", "arrow", arrow)
+	cfg.set_value("access", "nav_hints", nav_hints)
 	cfg.set_value("game", "weather", weather)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)

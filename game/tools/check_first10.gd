@@ -1066,6 +1066,7 @@ func _words() -> void:
 	var w := First10.end_words()
 	_expect(w.size() == 4 and First10.REPO in w[1], "the repo's name on the card (the shared line under the Polish)")
 	_expect("OpenStreetMap" in w[1] and "GUGiK" in w[1], "the credits on the card (the shared line)")
+	_expect(First10.REPO in w[3] and "OpenStreetMap" in w[3], "UI-F12: the credits and repo in the English body too")
 	var readme := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../README.md").simplify_path())
 	if readme != "":
 		_expect(("https://" + First10.REPO) in readme, "README names %s" % First10.REPO)
@@ -1117,8 +1118,10 @@ func _first_success() -> void:
 	_expect(not First10.slow_due(10.0, fast, true, First10.SLOW_TELLS, false, false), "at most SLOW_TELLS a launch")
 	_expect(not First10.slow_due(10.0, fast, true, 0, true, false) and not First10.slow_due(10.0, fast, true, 0, false, true),
 			"no line with the order on or after the first delivery")
-	_expect(First10.SLOW_SPEED >= Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
-			"the line speaks only above the stand's catch speed, and re-arms past PASS_FAR")
+	_expect(First10.SLOW_SPEED < Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
+			"no speed is refused by the stand without the lift-off line (SLOW_SPEED under its catch speed), re-arms past PASS_FAR")
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, (First10.SLOW_SPEED + Jobs.FIRST_PULL_IN_SPEED) / 2.0 + 0.6, true, 0, false, false),
+			"a car just over the catch speed (12-13 m/s) near the stand hears the line")
 	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
 	w.free()
 	w2.free()
@@ -1231,6 +1234,17 @@ func _first_win_runs() -> void:
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not g.fired.has("lure"), "no lure's toast over the win")
 	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
+	_win_free(r)
+	# 2b. Code review 13 Dec: a rival win is the first success too (it opens HELI), so the guide's win is "paid", not skipped.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	_win_clock(g, 20.0)
+	w.pay(120, 10, "race")
+	_win_clock(g, First10.LURE_LATEST + 14.0)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "a rival win is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_win_free(r)
 	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
 	r = _win_rig()

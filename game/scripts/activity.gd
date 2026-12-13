@@ -290,7 +290,7 @@ var _mark: Node3D
 var _target := Vector3.INF
 ## A card of the run is up and waits for a press.
 var _card_up := false
-## That card as it was shown: [title, body, buttons, stacked, tint, beside the road] (`_put_card`).
+## That card as it was shown: [title, body, buttons, stacked, tint, roadside, modal] (`_put_card`).
 var _card_args: Array = []
 ## That card closes by itself after this long (s) (`_card_expired`); 0: it waits for a press.
 var _card_life := 0.0
@@ -859,6 +859,12 @@ func set_aside() -> void:
 	_log("call set aside (another taken)")
 
 
+## Another caller took the slot after this call was answered. End the offer without a refusal.
+func withdraw() -> void:
+	if phase == Phase.OFFER:
+		_end(call_cool * 0.5)  # closes any tracked offer as displaced
+
+
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
 func meet() -> bool:
 	if phase != Phase.IDLE:
@@ -903,9 +909,10 @@ func start() -> void:
 ## stands while it is up (unless `cards_hold` is off). With `life` the card closes by itself after
 ## that many seconds (`_card_expired`: as if its first button were pressed, a result card nobody
 ## has to tap). `stacked`: its buttons one under the other. `tint`: the card's colour when it is
-## not the activity's (the boat race's ODPADASZ! is red).
-func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, stacked := false, tint := Color(0, 0, 0, 0)) -> void:
-	_card_args = [title, body, buttons, stacked, tint, false]
+## not the activity's (the boat race's ODPADASZ! is red). `modal` gives its choices the D-pad.
+func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, stacked := false,
+		tint := Color(0, 0, 0, 0), modal := false) -> void:
+	_card_args = [title, body, buttons, stacked, tint, false, modal]
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -915,7 +922,7 @@ func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.
 ## A card of the run beside the road, where an offer sits (hud.gd `show_side_card`): what a job
 ## says when it is done, with the street still in view. Otherwise as `show_card`.
 func show_side_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, tint := Color(0, 0, 0, 0), stacked := false) -> void:
-	_card_args = [title, body, buttons, stacked, tint, true]
+	_card_args = [title, body, buttons, stacked, tint, true, false]
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -936,7 +943,7 @@ func _put_card() -> void:
 		hud.show_side_card(str(title[0]), str(body[0]), _card_args[2], accent, str(title[1]), str(body[1]), _card_args[3])
 	else:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
-	_own_card()
+	_own_card(bool(_card_args[6]))
 	if _handoff_pending != "" and hud.card_is(self):
 		handoff_step(_handoff_pending, "shown")
 		_handoff_pending = ""
@@ -945,8 +952,8 @@ func _put_card() -> void:
 		card_face = ""
 
 
-func _own_card() -> void:
-	hud.own_card(self)
+func _own_card(modal := false) -> void:
+	hud.own_card(self, modal)
 
 
 ## Takes the card down if it is still this activity's (never somebody else's).
@@ -1078,13 +1085,13 @@ func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := t
 		wallet.release_save()
 
 
+## Records the chapter result and clears the run mark even when there is no result to record.
 func bank_result() -> void:
-	if run_story == "" or result == Result.NONE:
-		return
-	if story_finished.is_valid():
-		story_finished.call(run_story)
-	if result == Result.GOLD and story_gold.is_valid():
-		story_gold.call(run_story)
+	if run_story != "" and result != Result.NONE:
+		if story_finished.is_valid():
+			story_finished.call(run_story)
+		if result == Result.GOLD and story_gold.is_valid():
+			story_gold.call(run_story)
 	if _marked != "":
 		if story_mark.is_valid():
 			story_mark.call(_marked, false)
@@ -1171,6 +1178,12 @@ func _invite() -> Array:
 ## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
 func ring_again(_story: String) -> bool:
 	return ring()
+
+
+## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.
+func rings_for(story: String) -> bool:
+	var current := invite_id()
+	return current == "" or current == story
 
 
 ## On joining the director, seconds since a saved missed call rang out, or -1 with none to restore.
@@ -1270,8 +1283,10 @@ func primary() -> bool:
 	return _press_own(0)
 
 
-## The K key (the pad's X): the second button of a card of its own, as `primary`.
+## K / X answers an offer or call, or asks the HUD for the visible run card's second button.
 func secondary() -> bool:
+	if phase == Phase.RUN and hud != null and hud.card_is(self) and hud.has_method("press_card_secondary"):
+		return hud.press_card_secondary()
 	return _press_own(1)
 
 

@@ -31,6 +31,7 @@ var spent_usec := 0
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Chatter := preload("res://scripts/chatter.gd")
 const Access := preload("res://scripts/access.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")  # one language at a time: every pl/en pair below shows one
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
@@ -61,9 +62,36 @@ const EDGE := 10.0
 const GAP := 8.0
 const ROW_Y := 8.0
 const ROW_H := 44.0
-## The minimap: its diameter on screen and how far from the car its rim reaches (metres).
+## The minimap: its diameter on screen and the reach (metres, car to rim) its map mesh is built
+## at; the shown reach zooms with speed (nav rethink 2026-12-13, Balanced look): MINI_REACH_SLOW
+## below MINI_SLOW_KMH, out to MINI_REACH_FAST at MINI_FAST_KMH, eased over MINI_ZOOM_S.
 const MINI_D := 96.0
-const MINI_REACH := 360.0
+const MINI_REACH := 240.0
+const MINI_REACH_SLOW := 180.0
+const MINI_REACH_FAST := 300.0
+const MINI_SLOW_KMH := 35.0
+const MINI_FAST_KMH := 110.0
+const MINI_ZOOM_S := 1.2
+## The route on the maps: one solid amber line on a dark outline (width pt; the full map's wider),
+## the next junction's dot, and the other marks faded to MINI_DIM while a route is on.
+const ROUTE_AMBER := UiKit.NAV_AMBER
+const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
+const TURN_WHITE := UiKit.NAV_WHITE
+const TURN_OFFSET := 32.0
+const TURN_HIDE_M := 10.0
+const TURN_FADE_IN := 0.15
+const TURN_FADE_OUT := 0.20
+## The entrance label's maximum text width and its gap above the pointer, in points.
+const ENTRANCE_NAME_W := 140.0
+const ENTRANCE_GAP := 3.0
+const MINI_ROUTE_W := 3.0
+const MINI_ROUTE_EDGE := 5.0
+const MINI_DIM := 0.4
+const MINI_ROUTE_JOIN_M := 30.0
+## The rim (F 2026-12-13): at most this many story starts beyond the map, as dots, none closer
+## than MINI_RIM_MERGE_DEG to another (two in one direction read as one).
+const MINI_RIM_STORIES := 2
+const MINI_RIM_MERGE_DEG := 14.0
 ## Map north (the L-shaped map, 2026-10-31): the minimap's and the full map's ground off the map
 ## (past the bounds and over the corner left outside), a step darker than the card's paper so the
 ## map reads as an L. Its chroma is over 0.2, so MINI_CLIP's night palette darkens it as an area.
@@ -235,6 +263,8 @@ var _map_tap: Array = []
 ## Helicopter height pads: +1 held climbs, -1 sinks.
 var climb := 0.0
 var flying := false
+## Whether the opening has unlocked HELI and the phone.
+var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
 ## safe area in pixels.
 var pt := 1.0
@@ -419,8 +449,6 @@ var _icons := {}
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
 ## map read it.
 var markers := MapMarkers.new()
-## The garage loop: the garage's diamond (a SERVICE mark) is pinned to the rim up to this far.
-const GARAGE_REACH := 1500.0
 ## The questlines' starts are the registry's STORY layer (main.gd `_story_tick`), the main line's
 ## star its MapMarkers.MAIN_STAR (main.gd `_main_line_tick`).
 const STORY_REACH := 1500.0
@@ -444,16 +472,29 @@ var _target_colour := Color.WHITE
 ## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
 ## arrow points along the road route (the guide point's way on the screen, turned at most
 ## GUIDE_SLEW rad/s) instead of straight at the target; `_guide_quiet` (0..1) eases it smaller and
-## dimmer while the car is on the route; the metres are the road's; the turn hint (`_hint_*`: side,
-## the second turn's side, the street, the roundabout's exit) sits under them before a junction.
+## dimmer while the car is on the route. Near a lane, the floating cue takes over from the edge.
 var _guide_ok := false
 var _guide_angle := 0.0
 var _guide_quiet := 0.0
 var _guide_road_m := -1.0
+var _guide_on_road := false
+var _car_screen := Vector2.INF
+## Last visible cue, kept while its ink fades. The radio hold follows the manoeuvre independently.
+var _turn_alpha := 0.0
+var _cue_junction := Vector2.INF
 var _hint_side := 0
-var _hint_then := 0
 var _hint_street := ""
 var _hint_exit := 0
+var _hint_turn_m := 0
+var _turn_fallback := false
+## The entrance's projected point and ink, supplied only while the route can show it.
+var _entrance_screen := Vector2.INF
+var _entrance_street := ""
+var _entrance_alpha := 0.0
+var _entrance_font_size := 0
+var _entrance_name_room := 0.0
+var _entrance_name := ""
+var _entrance_name_width := 0.0
 var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
@@ -470,6 +511,8 @@ var pill_owner := "call"
 var _card_side := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
+var _card_pad_index := -1
+var _card_pad_modal := false
 ## First hour step 6: the ✕ in the card's top right corner (`set_card_close`), and the button it
 ## presses (-1: the card has no ✕).
 var _card_x: Button
@@ -478,6 +521,7 @@ var _card_x_as := -1
 var _side_call := false
 ## Loop 2d-1: the Łuber app's route on the minimap (map coordinates), drawn dotted.
 var _mini_route := PackedVector2Array()
+var _mini_route_ids := PackedInt32Array()
 var _mini_route_colour := Color.WHITE
 var _mini_route_owner := ""
 var _mini_car := Vector2.ZERO
@@ -487,6 +531,13 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
+## DEV „Czucie jazdy" centre (feel_tune.gd TRIAL, F 2026-12-13): a thumb that landed on the hinted
+## strip keeps the strip's centre until it lifts (`_strip_to`), and is never taken into a pinch; a
+## floating thumb runs STRIP_OVER pt past the end before the centre follows. Astra 6.3: 60 pt right
+## and back to the start used to leave the floating centre shifted, so "straight" steered 27 % left.
+const FeelTune := preload("res://scripts/feel_tune.gd")
+const STRIP_OVER := 14.0
+var _strip_anchor := false
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
 ## and the span between them when it came down.
 var _pinch_wait := -1
@@ -567,11 +618,16 @@ var touch_off := false
 var away := false
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 0:05): the ghost finger. first10.gd turns it on after 4 s
 ## without a touch or a key; it is drawn on the pad (no node of its own: +0 draw calls when off)
-## and goes at the first touch, click or key. `input_ms`: when the last touch, click or key came
-## (Time.get_ticks_msec; 0: none yet).
+## and goes at the first steer or gas (`_drive_input`). `input_ms`: when the last driving input came
+## (Time.get_ticks_msec; 0: none yet). A tap on a toast, a menu or Skip does not count (13 Dec).
 var input_ms := 0
-## Armed at the handoff to the driver. The guide's input_ms also counts menus and skip taps.
+## Armed at the handoff to the driver (play_stats.gd's first drive input).
 signal first_drive_input
+## Build 21 first-minutes stats: what the first drive input was ("touch", "key", "pad"), set just
+## before `first_drive_input`.
+var input_kind := ""
+## A locked HELI refused a press (chip, H key or pad): play_stats counts it as a `ui_tap`.
+signal heli_refused
 var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
@@ -609,8 +665,12 @@ var _mini_mesh: ArrayMesh
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
-## Minimap pixels per metre.
+## Minimap pixels per metre now (it zooms with speed) and at the mesh's MINI_REACH.
 var _mini_scale := 0.2
+var _mini_base_scale := 0.2
+var _mini_reach := MINI_REACH_SLOW
+## The next junction on the route (map xz; INF none), from target_route.gd.
+var _mini_turn := Vector2.INF
 var _car_dir := Vector2.UP
 var _north := Vector2.UP
 ## Loop 2e: 0 by day, 1 at night (the minimap's palette).
@@ -1770,8 +1830,19 @@ func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) 
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
 	if not own and text_busy():
 		return
-	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
+	priority = Messages.ALERT if own else priority
+	if messages.nav_turn_waiting():
+		messages.tick(0.0, context_now())
+		if messages.hold_for_turn("ticker", priority, [text, colour, subtitle]):
+			return
+	_show_ticker_line(text, colour, subtitle, priority)
+
+
+## Starts an admitted caption and its clock, including a caption released after a turn.
+func _show_ticker_line(text: String, colour: Color, subtitle: String, priority: int) -> void:
+	if hush or (priority != Messages.ALERT and text_busy()) or _decide("ticker", priority) != Messages.SHOW:
 		return
+	messages.discard_channel("ticker")
 	text = Lang.pick(text, subtitle)
 	subtitle = ""
 	colour = Access.tint(colour)  # colour-safe (access.gd)
@@ -2077,6 +2148,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	if messages.call_open() and (buttons.is_empty() or not buttons[0].begins_with("ODBIERZ")):
 		messages.call_closed(true)  # the caller's offer follows an answer (an autopilot's too)
 	_card_owner = null  # a new card is nobody's until its maker calls own_card
+	_card_pad_index = -1
 	_drop_card_art()  # ... and has no picture until its maker gives it one
 	_set_card_x(-1)  # ... and no ✕ until its maker asks for one (`set_card_close`)
 	_card_title_words = PackedStringArray([title, title_en])
@@ -2122,6 +2194,11 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 		b.name = "button%d" % i
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): _press_card(i))
+		if buttons.size() >= 3:
+			var ring := Gamepad.ring(pt)
+			b.draw.connect(func() -> void:
+				if _card_pad_index == i:
+					b.draw_style_box(ring, Rect2(Vector2.ZERO, b.size)))
 		if i == 0 and not stacked:
 			_make_primary(b)  # the card's main action is the one gold button (the kit)
 	_card.reset_size()
@@ -2159,6 +2236,7 @@ func hide_card() -> void:
 		messages.call_closed(false)
 		messages.card_seen()
 	_card_owner = null
+	_card_pad_index = -1
 	_show(_card, false)
 	_drop_card_art()
 	_set_card_x(-1)
@@ -2172,6 +2250,49 @@ func press_card(index: int) -> bool:
 		return false
 	_press_card(index)
 	return true
+
+
+## Answer the highlighted button on a multi-button card.
+func press_card_selection() -> bool:
+	return _card_pad_index >= 0 and _card_actionable() and press_card(_card_pad_index)
+
+
+## An unclaimed X answers button 1 if the visible card has an owner and a second button.
+func press_card_secondary() -> bool:
+	var buttons: BoxContainer = _call_buttons if _call_mode else _card_buttons
+	return _card_actionable() and is_instance_valid(_card_owner) and buttons.get_child_count() > 1 and press_card(1)
+
+
+func _card_actionable() -> bool:
+	return visible and not away and card_showing() and _card.is_visible_in_tree() and not get_tree().paused
+
+
+## A modal with three or more choices takes the D-pad. The left stick stays with the vehicle.
+func _card_pad_input(event: InputEvent) -> bool:
+	var step := 0
+	if event is InputEventJoypadButton:
+		if not _card_pad_modal or not is_instance_valid(_card_owner):
+			return false
+		match Gamepad.command(event):
+			"zoom_in", "flash":
+				step = -1
+			"zoom_out", "radio":
+				step = 1
+	elif event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch):
+		_highlight_card_button(-1)
+	if step == 0 or _call_mode or not _card_actionable() or _card_buttons.get_child_count() < 3:
+		return false
+	_highlight_card_button(wrapi(maxi(0, _card_pad_index) + step, 0, _card_buttons.get_child_count()))
+	return true
+
+
+func _highlight_card_button(index: int) -> void:
+	if _card_pad_index == index:
+		return
+	for i in [_card_pad_index, index]:
+		if i >= 0:
+			(_card_buttons.get_child(i) as Button).queue_redraw()
+	_card_pad_index = index
 
 
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
@@ -2305,8 +2426,9 @@ func _drop_card_art() -> void:
 ## and to nobody else. An activity of the kit (activity.gd) calls this right after it shows a
 ## card. A card nobody owns still emits `card_pressed` to every listener, as all cards did before
 ## the kit; the next card shown and `hide_card` clear the owner.
-func own_card(owner: Object) -> void:
+func own_card(owner: Object, modal := false) -> void:
 	_card_owner = owner
+	_card_pad_modal = modal
 
 
 ## True while the card showing is `owner`'s (nothing took it down or showed another in its place).
@@ -2460,6 +2582,7 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 		buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
+	_card_pad_index = -1
 	_set_card_x(-1)
 	messages.call_rang()  # the message director spaces the next call from this one
 	about = Lang.pick(about, about_en)
@@ -2610,7 +2733,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 		_status_icons.queue_redraw()
 	_status_badge.text = badge
 	_status_badge.visible = badge != ""
-	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if badge == "1ST" else ACCENT)
+	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if Lang.badge_place(badge) == 1 else ACCENT)
 	_status_title.text = title
 	_status_title.add_theme_color_override("font_color", accent)
 	_status_clock.text = clock + "   " + distance if clock != "" and distance != "" else clock + distance
@@ -2841,7 +2964,7 @@ func _frame(dt: float) -> void:
 func set_flying(on: bool) -> void:
 	flying = on
 	_drop_arrows()
-	_mark()
+	set_vehicle_shown(vehicle_shown)
 	_set_chip(_vehicle_button, "AUTO" if on else "HELI", "CAR" if on else "HELI")
 	brake = false
 	_brake_index = -1
@@ -2855,8 +2978,9 @@ func set_flying(on: bool) -> void:
 
 ## The speech bubbles (bubbles.gd): above the target pointer, below the panels. PT-10: the
 ## pointer used to draw over every bubble and the banner.
-func add_speech(b: Control) -> void:
+func add_speech(b: Bubbles) -> void:
 	speech = b
+	b.messages = messages
 	add_child(b)
 	move_child(b, 1)
 	move_child(_overlay, 1)
@@ -2891,8 +3015,11 @@ const GUIDE_QUIET_ALPHA := 0.55
 ## road route, the arrow points straight at the target), whether the car is on the route, the road
 ## metres left (-1: none), the turn hint (side -1/+1, 0 none; the second turn's side; the street, ""
 ## unnamed; the roundabout's exit, 0 none); `jump` turns the arrow at once (a new goal, a tow).
-func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, then: int, street: String, exit: int,
-		dt: float, jump := false) -> void:
+## `turn_m` is the road distance to the hinted junction (-1: no hint). `junction` stays set until
+## the route has cleared the turn, including when the hint itself has faded or the car is steering.
+func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, _then: int, street: String, exit: int,
+		dt: float, jump := false, turn_m: float = -1.0, car_screen := Vector2.INF,
+		near_lane := false, junction := Vector2.INF) -> void:
 	var want := dir.angle()
 	if ok and (jump or not _guide_ok):
 		_guide_angle = want
@@ -2901,12 +3028,49 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	_guide_ok = ok
 	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
 	_guide_road_m = road_m if ok else -1.0
-	_hint_side = side if ok else 0
-	_hint_then = then if ok else 0
-	_hint_street = street if ok else ""
-	_hint_exit = exit if ok else 0
-	if _target_visible:
+	_guide_on_road = on_route and near_lane
+	if car_screen.is_finite():
+		_car_screen = car_screen
+	var route_look := _road_arrow()
+	var hide_m := 0.0 if Access.nav_hints == Access.Hints.CLEAR else TURN_HIDE_M
+	var has_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
+			and turn_m >= 0.0 and (side != 0 or exit > 0)
+	var show_turn := has_turn and turn_m >= hide_m
+	_turn_fallback = has_turn and turn_m > 0.0 and not show_turn
+	var same_turn := not jump and _cue_junction == junction
+	_cue_junction = junction if route_look and _target_visible and (show_turn or same_turn) else Vector2.INF
+	messages.set_nav_turn_busy(_cue_junction.is_finite())
+	var was_showing := _turn_alpha > 0.0
+	# Clear's cue sits in the top row where the radio caption shows: a caption up when the cue
+	# starts fades out (new ones already wait for the turn, messages.gd `hold_for_turn`).
+	if show_turn and not was_showing and Access.nav_hints == Access.Hints.CLEAR:
+		ticker_out()
+	if jump or flying or Access.arrow != Access.ARROW_ROUTE:
+		_turn_alpha = 0.0
+	if has_turn:
+		_hint_side = side
+		_hint_street = street
+		_hint_exit = exit
+		_hint_turn_m = roundi(turn_m / 5.0) * 5
+	_turn_alpha = move_toward(_turn_alpha, 1.0 if show_turn else 0.0,
+			dt / (TURN_FADE_IN if show_turn else TURN_FADE_OUT))
+	if _target_visible or was_showing:
 		_overlay.queue_redraw()
+
+
+## Whether street guidance belongs in the current HUD view.
+func turn_entrance_enabled() -> bool:
+	return _road_arrow() and _target_visible and not full_map_open()
+
+
+## The camera supplies INF for an entrance it cannot see. Alpha follows the route's exit fade.
+func set_turn_entrance(screen: Vector2, street: String, alpha: float) -> void:
+	if street != _entrance_street:
+		_entrance_font_size = 0
+	_entrance_screen = screen
+	_entrance_street = street
+	_entrance_alpha = alpha
+	_overlay.queue_redraw()
 
 
 ## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
@@ -2939,7 +3103,8 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_map_outline = outline
 	_map_outside = outside
 	_mini_radius = MINI_D * 0.5 * pt
-	_mini_scale = _mini_radius / MINI_REACH
+	_mini_base_scale = _mini_radius / MINI_REACH
+	_mini_scale = _mini_radius / _mini_reach
 	_minimap = Control.new()
 	_minimap.name = "minimap"
 	_minimap.size = Vector2.ONE * _mini_radius * 2.0
@@ -2975,13 +3140,19 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_layout()
 
 
-func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float) -> void:
+## `speed` (m/s, -1 keep the zoom) eases the reach between MINI_REACH_SLOW and MINI_REACH_FAST.
+func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -1.0) -> void:
 	if _minimap == null:
 		return
+	if speed >= 0.0:
+		var want := mini_reach_for(speed)
+		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
+		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
+	_mini_content.scale = Vector2.ONE * (s / _mini_base_scale)
 	_mini_content.position = Vector2.ONE * _mini_radius - (car_xz * s).rotated(view_yaw)
 	# The clip is in screen pixels (the HUD layer is not moved or scaled).
 	_mini_clip.set_shader_parameter("centre", _minimap.global_position + Vector2.ONE * _mini_radius)
@@ -2998,7 +3169,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float) -> void:
 ## no park, street or tunnel triangle whose middle lies in a part left outside; the edge runs
 ## round the map's outline (an L since map north), not the bounds.
 func _minimap_mesh(data: Dictionary) -> ArrayMesh:
-	var s := _mini_scale
+	var s := _mini_base_scale
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var put := func(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
@@ -3123,6 +3294,24 @@ func _draw_minimap_overlay() -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
+## The edge rule's rim dots (F 2026-12-13): from map offsets of starts beyond the rim, nearest
+## first, the indexes drawn: at most MINI_RIM_STORIES, and none within MINI_RIM_MERGE_DEG of a
+## dot already kept (two starts in one direction read as one dot).
+static func mini_rim_pick(offsets: Array[Vector2]) -> PackedInt32Array:
+	var kept := PackedInt32Array()
+	var dirs: Array[Vector2] = []
+	var near := cos(deg_to_rad(MINI_RIM_MERGE_DEG))
+	for i in offsets.size():
+		if kept.size() >= MINI_RIM_STORIES:
+			break
+		var dir := offsets[i].normalized()
+		if dirs.any(func(d: Vector2) -> bool: return d.dot(dir) > near):
+			continue
+		dirs.append(dir)
+		kept.append(i)
+	return kept
+
+
 func _paint_minimap_overlay() -> void:
 	var centre := Vector2.ONE * _mini_radius
 	var o := _mini_overlay
@@ -3140,25 +3329,29 @@ func _paint_minimap_overlay() -> void:
 	var job_at: PackedVector2Array = jobs["at"]
 	var job_col: PackedColorArray = jobs["colour"]
 	var job_shape: PackedInt32Array = jobs["shape"]
+	# Nav rethink 2026-12-13: while a route is on, the places and services fade to MINI_DIM so the
+	# line, the target and the car read first (police, chasers and racers stay full).
+	var fade := MINI_DIM if _mini_route.size() >= 2 else 1.0
+	var faded := _tri_cols.size()
+	# Edge rule (F 2026-12-13): side-job places and services show only inside the map; the rim
+	# is for what the player heads to (the target, the main star, the nearest story starts).
+	var inner := _mini_radius - 5.0 * pt
 	for i in job_at.size():
-		if job_at[i].distance_to(_mini_car) > 700.0:
-			continue
 		var r := ((job_at[i] - _mini_car) * s).rotated(_mini_yaw)
-		var far := r.length() > _mini_radius - 5.0 * pt
-		r = r.limit_length(_mini_radius - 5.0 * pt)
-		var half := (2.0 if far else 3.2) * pt
-		poi_mark(centre + r, half, Color(job_col[i], blink), job_shape[i])
-	# The garage loop: the garage's diamond, pinned to the rim up to GARAGE_REACH m away.
+		if r.length() <= inner:
+			poi_mark(centre + r, 3.2 * pt, Color(job_col[i], blink), job_shape[i])
+	# The garage loop: the garage's diamond, inside the map only (the full map finds it further).
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.MINIMAP, ctx)
 	var service_at: PackedVector2Array = service["at"]
 	for i in service_at.size():
-		if service_at[i].distance_to(_mini_car) <= GARAGE_REACH:
-			var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
+		var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw)
+		if g.length() <= _mini_radius - 6.0 * pt:
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
 				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
+	_tri_fade(faded, fade)
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now (main_line.gd).
 	for i in _mini_dots.size():
 		# Rivals within the minimap's reach; the rest would crowd the rim.
@@ -3179,21 +3372,34 @@ func _paint_minimap_overlay() -> void:
 			_tri_rect(Rect2(at - Vector2(3.6, 2.6) * pt, Vector2(7.2, 5.2) * pt), Color.WHITE)
 			_tri_rect(Rect2(at - Vector2(2.8, 1.8) * pt, Vector2(4.0, 3.6) * pt), POLICE_BLUE)
 			_tri_rect(Rect2(at + Vector2(0.6, -0.4) * pt, Vector2(2.2, 4.0) * pt), POLICE_BLUE)
+	faded = _tri_cols.size()
 	# Loop MW-1: the notebook's undiscovered places, a gold "?" on a dark plate (never a name).
 	for q: Vector2 in markers.shown(MapMarkers.Layer.PLACE, MapMarkers.View.MINIMAP, ctx)["at"]:
 		var r := ((q - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() < _mini_radius - 6.0 * pt:
 			_tri_question(centre + r)
-	# The questlines' starts (story_quests.gd): a "!" badge in each one's colour, pinned to the rim
-	# up to STORY_REACH m away (the list is empty in quest focus).
+	# The questlines' starts (story_quests.gd): a "!" badge in each one's colour
+	# (the list is empty in quest focus).
 	var stories := markers.shown(MapMarkers.Layer.STORY, MapMarkers.View.MINIMAP, ctx)
 	var story_at: PackedVector2Array = stories["at"]
+	# Edge rule: a story start inside the map is its badge; beyond it, only while no route is on,
+	# the MINI_RIM_STORIES nearest within STORY_REACH as small dots on the rim, one per direction.
+	var outside: Array = []
 	for i in story_at.size():
-		if story_at[i].distance_to(_mini_car) > STORY_REACH:
-			continue
-		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 7.0 * pt)
-		var small := bool((stories["extra"][i] as Dictionary).get("small", false))
-		story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw)
+		if r.length() <= _mini_radius - 7.0 * pt:
+			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
+			story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+		elif _mini_route.size() < 2 and story_at[i].distance_to(_mini_car) <= STORY_REACH:
+			outside.append([story_at[i].distance_squared_to(_mini_car), r, i])
+	outside.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var offs: Array[Vector2] = []
+	for far_start: Array in outside:
+		offs.append(far_start[1])
+	for k in mini_rim_pick(offs):
+		var at := centre + (offs[k] as Vector2).normalized() * (_mini_radius - 4.0 * pt)
+		mini_rim_dot(at, (stories["colour"] as PackedColorArray)[int(outside[k][2])])
+	_tri_fade(faded, fade)
 	if _scene_mark != Vector2.INF:
 		# A crash scene: an amber dot with a white ring, pulsing slowly (not the chasers' flicker).
 		var r := ((_scene_mark - _mini_car) * s).rotated(_mini_yaw)
@@ -3225,10 +3431,13 @@ func _paint_minimap_overlay() -> void:
 		active_pin(centre + t, 1.15, Access.tint((targets["colour"] as PackedColorArray)[i]))  # colour-safe
 	var main_at := markers.where(MapMarkers.MAIN_STAR)
 	if main_at != Vector2.INF and MapMarkers.shows(MapMarkers.Layer.MAIN, MapMarkers.View.MINIMAP, ctx):
-		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance.
-		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 8.0 * pt)
-		main_star(centre + mr, 1.3, quest_focus)
-	player_mark(centre, _car_dir, 1.45)
+		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance; with a
+		# route on (edge rule, F 2026-12-13) only when the route leads to it, else inside only.
+		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw)
+		var leads := _mini_route.size() < 2 or _mini_route[_mini_route.size() - 1].distance_to(main_at) <= MINI_ROUTE_JOIN_M
+		if leads or mr.length() <= _mini_radius - 8.0 * pt:
+			main_star(centre + mr.limit_length(_mini_radius - 8.0 * pt), 1.3, quest_focus)
+	mini_player_mark(centre, _car_dir)
 	var rim := Color(0.17, 0.15, 0.13, 0.85).lerp(Color(1, 1, 1, 0.3), _night)
 	_tri_rim(centre, _mini_radius - 1.9 * pt, _mini_radius - 0.1 * pt, rim)
 	_tri_flush(o)
@@ -3256,6 +3465,23 @@ func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
 	var back := at - d * 4.6 * pt * k
 	_tri(tip, back + side * 4.8 * pt * k, notch, arrow, arrow, arrow)
 	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
+
+
+## The minimap's own player mark (nav rethink 2026-12-13, Balanced): a 14 pt disc with a 1.5 pt dark
+## rim, the 10 pt red arrow and a still cyan halo of 11 pt, so it no longer hides the first 100 m of
+## the route (the big breathing mark stays on the full map).
+func mini_player_mark(at: Vector2, dir: Vector2) -> void:
+	_tri_fan(at, 11.0 * pt, 0.0, TAU, Color(UiKit.NEON_CYAN, 0.10))
+	_tri_fan(at, 7.0 * pt, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 5.5 * pt, 0.0, TAU, Color.WHITE)
+	var d := dir.normalized()
+	var side := Vector2(-d.y, d.x)
+	var arrow := UiKit.ALERT
+	var tip := at + d * 5.6 * pt
+	var notch := at - d * 2.0 * pt
+	var back := at - d * 4.4 * pt
+	_tri(tip, back + side * 4.0 * pt, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
@@ -3289,6 +3515,17 @@ func story_badge(at: Vector2, k: float, colour: Color) -> void:
 	var w := 1.5 * pt * k
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, -3.1 * pt * k), Vector2(w, 3.6 * pt * k)), Color.WHITE)
 	_tri_rect(Rect2(at + Vector2(-w * 0.5, 1.4 * pt * k), Vector2(w, w)), Color.WHITE)
+
+
+## The edge rule's story rim dot (design system section 6): 7 pt across, a 1.5 pt NAV_OUTLINE ring,
+## the start's colour (Access.tint) paired with a small white "!" so it survives colour-safe mode;
+## no glow, no pulse.
+func mini_rim_dot(at: Vector2, colour: Color) -> void:
+	_tri_fan(at, 3.5 * pt, 0.0, TAU, UiKit.NAV_OUTLINE)
+	_tri_fan(at, 2.0 * pt, 0.0, TAU, Access.tint(colour))
+	var w := 0.7 * pt
+	_tri_rect(Rect2(at + Vector2(-w * 0.5, -1.5 * pt), Vector2(w, 1.8 * pt)), Color.WHITE)
+	_tri_rect(Rect2(at + Vector2(-w * 0.5, 0.75 * pt), Vector2(w, w)), Color.WHITE)
 
 
 ## G11: a place's mark at `at` (`half`: about half its width) in `colour`, by shape (MapIcons.POI_*), each
@@ -3556,9 +3793,11 @@ func set_hush(on: bool) -> void:
 
 ## The app's route as a polyline in map coordinates (empty: none), drawn as dots on the minimap.
 ## Beta values (2026-11-04): `owner` names who drew it (route_line.gd's users: "jobs", "race"), so
-## clear_minimap_route(owner) never wipes a route another activity has drawn since.
-func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "") -> void:
+## clear_minimap_route(owner) never wipes a route another activity has drawn since. `ids` gives
+## the lane edge for each point when the caller knows it.
+func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "", ids := PackedInt32Array()) -> void:
 	_mini_route = points
+	_mini_route_ids = ids
 	_mini_route_colour = colour
 	_mini_route_owner = owner
 
@@ -3567,12 +3806,18 @@ func set_minimap_route(points: PackedVector2Array, colour: Color, owner := "") -
 func clear_minimap_route(owner: String) -> void:
 	if _mini_route_owner == owner:
 		_mini_route = PackedVector2Array()
+		_mini_route_ids = PackedInt32Array()
 		_mini_route_owner = ""
 
 
 ## The minimap's route now (empty: none): the checks read it.
 func minimap_route() -> PackedVector2Array:
 	return _mini_route
+
+
+## The lane edges corresponding to the route points, or empty when unknown.
+func minimap_route_ids() -> PackedInt32Array:
+	return _mini_route_ids
 
 
 ## Who drew the route now ("" for Łuber's; target_route.gd steps aside for any other).
@@ -3589,29 +3834,113 @@ func minimap_heading() -> Vector2:
 	return _car_dir.rotated(-_mini_yaw)
 
 
-## A small square every 5 pt along the route, fixed to the map (they don't crawl as the car
-## moves), only on the stretches within the minimap's reach; into the overlay's one triangle
-## batch (loop 3g-1's _tri_*).
+## The route as one solid amber line on a dark outline (nav rethink 2026-12-13: the old squares
+## every 37.5 m read as a barcode), cut at the minimap's rim, and the next junction's dot unless it
+## sits under the car's mark; into the overlay's one triangle batch (loop 3g-1's _tri_*).
 func _paint_minimap_route(centre: Vector2, s: float) -> void:
-	var gap := 5.0 * pt / s
-	var reach := (_mini_radius - 4.0 * pt) / s
-	var half := 1.3 * pt
-	var at := 0.0
-	for i in _mini_route.size() - 1:
-		var a := _mini_route[i]
-		var b := _mini_route[i + 1]
-		var seg := a.distance_to(b)
-		if seg < 0.01:
-			continue
+	var limit := _mini_radius - 2.5 * pt
+	var reach := limit / s
+	var runs: Array[PackedVector2Array] = []
+	var run := PackedVector2Array()
+	# The line starts at the car when the route starts near it (its lane point ahead), never across
+	# a block (MINI_ROUTE_JOIN_M), so it doesn't float apart from the car's mark.
+	var route := _mini_route
+	if _mini_car.distance_to(route[0]) <= MINI_ROUTE_JOIN_M:
+		route = PackedVector2Array([_mini_car]) + route
+	for i in route.size() - 1:
+		var a := route[i]
+		var b := route[i + 1]
+		var cut := PackedVector2Array()
 		if Geometry2D.get_closest_point_to_segment(_mini_car, a, b).distance_to(_mini_car) <= reach:
-			var u := ceilf(at / gap) * gap
-			while u <= at + seg:
-				var r := ((a.lerp(b, (u - at) / seg) - _mini_car) * s).rotated(_mini_yaw)
-				if r.length() < _mini_radius - 4.0 * pt:
-					_tri_rect(Rect2(centre + r - Vector2.ONE * (half + 0.8 * pt), Vector2.ONE * (half + 0.8 * pt) * 2.0), OUTLINE)
-					_tri_rect(Rect2(centre + r - Vector2.ONE * half, Vector2.ONE * half * 2.0), _mini_route_colour)
-				u += gap
-		at += seg
+			cut = clip_to_circle(centre + ((a - _mini_car) * s).rotated(_mini_yaw),
+					centre + ((b - _mini_car) * s).rotated(_mini_yaw), centre, limit)
+		if cut.is_empty() or (not run.is_empty() and run[-1].distance_to(cut[0]) > 0.5):
+			if run.size() >= 2:
+				runs.append(run)
+			run = PackedVector2Array()
+		if not cut.is_empty():
+			if run.is_empty():
+				run.append(cut[0])
+			run.append(cut[1])
+	if run.size() >= 2:
+		runs.append(run)
+	for r in runs:
+		tri_stroke(r, MINI_ROUTE_EDGE * pt, ROUTE_OUTLINE)
+	for r in runs:
+		tri_stroke(r, MINI_ROUTE_W * pt, ROUTE_AMBER)
+	if _mini_turn.is_finite():
+		var t := ((_mini_turn - _mini_car) * s).rotated(_mini_yaw)
+		if t.length() > 11.0 * pt and t.length() < limit - 4.0 * pt:
+			_tri_fan(centre + t, 4.3 * pt, 0.0, TAU, ROUTE_OUTLINE)
+			_tri_fan(centre + t, 3.5 * pt, 0.0, TAU, Color.WHITE)
+			_tri_fan(centre + t, 2.0 * pt, 0.0, TAU, ROUTE_AMBER)
+
+
+## The minimap's reach (m, car to rim) the zoom eases toward at `speed` m/s.
+static func mini_reach_for(speed: float) -> float:
+	return lerpf(MINI_REACH_SLOW, MINI_REACH_FAST,
+			clampf((speed * 3.6 - MINI_SLOW_KMH) / (MINI_FAST_KMH - MINI_SLOW_KMH), 0.0, 1.0))
+
+
+## The next junction on the route for the minimap's dot (INF: none); target_route.gd sets it.
+func set_minimap_turn(at: Vector2) -> void:
+	_mini_turn = at
+
+
+## The part of segment a-b inside the circle (c, r): its two ends, or empty when it misses.
+static func clip_to_circle(a: Vector2, b: Vector2, c: Vector2, r: float) -> PackedVector2Array:
+	var d := b - a
+	var f := a - c
+	var qa := d.dot(d)
+	var qc := f.dot(f) - r * r
+	if qa < 1e-6:
+		return PackedVector2Array([a, b]) if qc <= 0.0 else PackedVector2Array()
+	var qb := 2.0 * f.dot(d)
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc <= 0.0:
+		return PackedVector2Array()
+	var root := sqrt(disc)
+	var lo := maxf(0.0, (-qb - root) / (2.0 * qa))
+	var hi := minf(1.0, (-qb + root) / (2.0 * qa))
+	if lo >= hi:
+		return PackedVector2Array()
+	return PackedVector2Array([a + d * lo, a + d * hi])
+
+
+## A solid polyline `w` px wide with round joins and ends (8-step discs), into the triangle batch.
+func tri_stroke(pts: PackedVector2Array, w: float, col: Color) -> void:
+	var h := w * 0.5
+	var n_pts := pts.size()
+	for k in n_pts:
+		var p := pts[k]
+		# A round cap at the ends and a round join only where the line bends (about 8 degrees or
+		# more): a straight run's points add no triangles.
+		var bend := k == 0 or k == n_pts - 1
+		if not bend:
+			var u := pts[k] - pts[k - 1]
+			var v := pts[k + 1] - pts[k]
+			bend = u.length_squared() < 1e-6 or v.length_squared() < 1e-6 or u.normalized().dot(v.normalized()) < 0.99
+		if bend:
+			for j in 8:
+				_tri(p, p + _unit[j * 3] * h, p + _unit[j * 3 + 3] * h, col, col, col)
+		if k + 1 < n_pts:
+			var q := pts[k + 1]
+			var seg := q - p
+			if seg.length_squared() < 1e-6:
+				continue
+			var n := seg.normalized().orthogonal() * h
+			_tri(p + n, q + n, q - n, col, col, col)
+			_tri(p + n, q - n, p - n, col, col, col)
+
+
+## Multiply the alpha of the batch's colours from index `from` on by `a` (1: nothing).
+func _tri_fade(from: int, a: float) -> void:
+	if a >= 1.0:
+		return
+	for k in range(from, _tri_cols.size()):
+		var c := _tri_cols[k]
+		c.a *= a
+		_tri_cols[k] = c
 
 
 # --- the wallet and the note card ------------------------------------------------------------
@@ -4089,6 +4418,15 @@ func _near_pedals(p: Vector2) -> bool:
 func _strip_to(p: Vector2) -> void:
 	var radius := STICK_R * pt
 	var dx := p.x - _stick_origin.x
+	if FeelTune.trial.has("centre"):
+		var over := 0.0 if _strip_anchor else STRIP_OVER * pt
+		if not _strip_anchor and absf(dx) > radius + over:
+			_stick_origin.x += signf(dx) * (absf(dx) - radius - over)
+			dx = p.x - _stick_origin.x
+		dx = clampf(dx, -radius, radius)
+		_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
+		stick = Vector2(dx / radius, 0.0)
+		return
 	if absf(dx) > radius:
 		_stick_origin.x += signf(dx) * (absf(dx) - radius)
 	_stick_point = Vector2(p.x, _stick_origin.y)
@@ -4146,6 +4484,7 @@ func hold_pedal(which: String) -> void:
 func release_all() -> void:
 	_drop_arrows()
 	_stick_index = -1
+	_strip_anchor = false
 	stick = Vector2.ZERO
 	_brake_index = -1
 	brake = false
@@ -4249,11 +4588,6 @@ func _input(event: InputEvent) -> void:
 	if keys_mode and MacMode.is_touch(event):
 		# Mac step 1: a finger or a click takes over from the keyboard, on this very press.
 		set_keys_mode(false, _touch_base)
-	if (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey \
-			or event is InputEventJoypadButton) and event.is_pressed():
-		input_ms = maxi(1, Time.get_ticks_msec())  # loop 3h slice 4: the ghost finger goes
-		if _finger:
-			ghost_finger(false)
 	if away:
 		return
 	if not visible:
@@ -4269,6 +4603,15 @@ func _input(event: InputEvent) -> void:
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
+	if get_tree().paused:
+		# A modal pause (the garage card): only the minimap tap reaches through, so the map opens over
+		# the card; no steer, pedal or landmark tap under it (Astra 6.3 hunt S3-58).
+		if event is InputEventScreenTouch:
+			_track_map_tap(event as InputEventScreenTouch)
+		return
+	if _card_pad_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -4310,7 +4653,9 @@ func _input(event: InputEvent) -> void:
 				_stick_point = touch.position
 				stick = Vector2.ZERO
 				_stick_down_ms = Time.get_ticks_msec()
+				_strip_anchor = false
 				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
+					_strip_anchor = FeelTune.trial.has("centre")
 					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
 					# a thumb that lands on the hinted strip steers from the strip's own centre,
 					# so a touch on its arrow steers that way at once (before, the strip centred
@@ -4325,7 +4670,7 @@ func _input(event: InputEvent) -> void:
 				# take the steering thumb into a pinch at once (the player had to lift and touch again).
 				# Now the steering thumb turns into a pinch only once the two fingers really spread or
 				# close by PINCH_SPREAD (`_drag_pinch_wait`), and never for a finger near the pedals.
-				if _stick_index != -1 and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
+				if _stick_index != -1 and not _strip_anchor and stick.length() < PINCH_STICK and not _near_pedals(touch.position):
 					_pinch_wait = touch.index
 					_pinch_wait_span = touch.position.distance_to(_stick_point)
 				_free_touches[touch.index] = touch.position
@@ -4337,6 +4682,7 @@ func _input(event: InputEvent) -> void:
 				_pinch_wait = -1
 			if touch.index == _stick_index:
 				_stick_index = -1
+				_strip_anchor = false
 				stick = Vector2.ZERO
 			if touch.index == _brake_index:
 				_brake_index = -1
@@ -4438,9 +4784,16 @@ func _input(event: InputEvent) -> void:
 				_brake_index = drag.index
 				brake = true
 				_pad.queue_redraw()
-	if await_drive_input and not flying and _drive_input(event):
-		await_drive_input = false
-		first_drive_input.emit()
+	if not flying and _drive_input(event):
+		# 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts
+		# as the guide's "finger met"; a tap on a toast, a menu or Skip no longer does.
+		input_ms = maxi(1, Time.get_ticks_msec())
+		if _finger:
+			ghost_finger(false)
+		if await_drive_input:
+			await_drive_input = false
+			input_kind = "key" if event is InputEventKey else "pad" if (event is InputEventJoypadMotion or event is InputEventJoypadButton) else "touch"
+			first_drive_input.emit()
 
 
 ## Only a steering or gas action accepted by the current scheme. A resting thumb can
@@ -4466,11 +4819,21 @@ func _drive_input(event: InputEvent) -> bool:
 	return finger == _gas_index or finger == _left_index or finger == _right_index
 
 
-## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
-## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
-## started never moved, so the car is not steered by it.
-func _track_tap(touch: InputEventScreenTouch) -> void:
-	# F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt).
+## Any held driving control can cancel a cinematic, regardless of the control scheme.
+func driver_input() -> bool:
+	if stick_active() or gas or brake or steer_left or steer_right or nitro_held or climb != 0.0:
+		return true
+	if Gamepad.stick() != Vector2.ZERO or Gamepad.gas() or Gamepad.brake() or Gamepad.nitro():
+		return true
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_SHIFT, KEY_F]:
+		if Input.is_physical_key_pressed(key):
+			return true
+	return false
+
+
+## F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt) opens the
+## full map. Its own function so a modal pause can let this one gesture through (`_input`).
+func _track_map_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed and _minimap != null and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
 		_map_tap = [touch.index, touch.position, Time.get_ticks_msec()]
 	elif not touch.pressed and not _map_tap.is_empty() and touch.index == int(_map_tap[0]):
@@ -4480,6 +4843,13 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 			map_pressed.emit()
 	elif touch.pressed:
 		_map_tap = []  # a second finger
+
+
+## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
+## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
+## started never moved, so the car is not steered by it.
+func _track_tap(touch: InputEventScreenTouch) -> void:
+	_track_map_tap(touch)
 	if touch.pressed:
 		var p := touch.position
 		var on_control := _over_panel(p) or p.y < _row_bottom() or (_minimap != null and _minimap.get_global_rect().has_point(p)) \
@@ -4796,31 +5166,41 @@ func _draw_spotlight() -> void:
 	_pad.draw_string(font, at, _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, fade))
 
 
+## Heli-only quests open when the player can switch to the helicopter.
+func vehicle_available(heli: bool) -> bool:
+	return not heli or vehicle_shown
+
+
 ## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a
 ## fresh save). F 2026-12-12: a locked HELI stays on screen, greyed, so players know it exists; a tap
-## says the first job unlocks it. The phone stays hidden until then.
+## says the first job unlocks it. The phone stays hidden until then. In flight the chip is always
+## open as CAR, so a player who got airborne before the unlock can always land (Astra 6.3 hunt S2-1).
 func set_vehicle_shown(on: bool) -> void:
-	if _vehicle_button.visible and _vehicle_locked == (not on) and _phone_button.visible == on:
+	vehicle_shown = on
+	var locked := not on and not flying
+	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
 	_vehicle_button.visible = true
-	_vehicle_locked = not on
-	_vehicle_button.modulate.a = 1.0 if on else LOCKED_ALPHA
+	_vehicle_locked = locked
+	_vehicle_button.modulate.a = LOCKED_ALPHA if locked else 1.0
 	_phone_button.visible = on  # F 2026-11-26: the phone comes with the helicopter, after the first quest
 	_mark()
 
 
-## True while HELI is unlocked (the first paid job has been done or the save is older).
-var vehicle_shown: bool:
-	get:
-		return not _vehicle_locked
-
-
 ## HELI pressed: a locked chip only explains itself; an open one asks main.gd to take off or land.
 func _on_vehicle_pressed() -> void:
-	if _vehicle_locked:
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	if refuse_locked():
 		return
 	vehicle_pressed.emit()
+
+
+## True (and the one "locked" toast) while HELI is locked. The chip, the H key and the pad all ask
+## this (main.gd `_toggle_vehicle`), so no input takes off before the first paid job (13 Dec).
+func refuse_locked() -> bool:
+	if _vehicle_locked:
+		heli_refused.emit()
+		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	return _vehicle_locked
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.
@@ -5105,15 +5485,26 @@ func set_phone_badge(n: int) -> void:
 func _draw_target() -> void:
 	if not _target_visible:
 		return
-	var o := _overlay
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if _entrance_alpha > 0.0:
+		var entrance := turn_entrance_layout()
+		_draw_turn_cue(float(entrance.get("alpha", 0.0)))
+		if not entrance.is_empty():
+			_draw_turn_entrance(entrance)
+	else:
+		_draw_turn_cue(0.0)
 	var inside := _target_inside()
 	if inside.size.x <= 0.0 or inside.size.y <= 0.0:
 		return  # no room to point (a headless run's tiny window)
+	var pin := inside.has_point(_target_at)
+	var e := {} if pin else edge_pointer()
+	if not pin and e.is_empty():
+		return
+	var o := _overlay
+	var font := ThemeDB.fallback_font
+	var fs := _px(T_BODY)
 	var outline := _px(2.5)
-	if inside.has_point(_target_at):
+	if pin:
+		var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var bob := sin(Time.get_ticks_msec() * 0.006) * 2.0 * pt
 		var m := _target_at - Vector2(0, 16.0 * pt + bob)
 		var at := m + Vector2(-w * 0.5, -15.0 * pt)
@@ -5126,9 +5517,6 @@ func _draw_target() -> void:
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-5.5, -9.5) * pt, m + Vector2(5.5, -9.5) * pt, m]), tint)
 		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
 		o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
-		return
-	var e := edge_pointer()
-	if e.is_empty():
 		return
 	var tip: Vector2 = e["tip"]
 	var dir: Vector2 = e["dir"]
@@ -5150,63 +5538,191 @@ func _draw_target() -> void:
 	var at := Vector2(label.position.x, label.get_center().y + fs * 0.35)
 	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
 	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
-	_draw_turn_hint(label, inside)
 
 
-## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
-## junction, the next street's name (a second turn close behind adds "potem →"; a roundabout "zjazd 2");
-## none for an unnamed road. Gone after the turn and while off the route (target_route.gd).
-func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
-	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
-		return
-	var o := _overlay
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_SUB)
-	var outline := _px(2.5)
-	var words := _hint_street
+## The cue's measured box and text runs, including the halo, in HUD pixels.
+func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
+	if not _target_visible or flying or Access.arrow != Access.ARROW_ROUTE:
+		return {}
+	var clear := Access.nav_hints == Access.Hints.CLEAR
+	var quiet := Access.nav_hints == Access.Hints.QUIET
+	if entrance_alpha < 0.0:
+		entrance_alpha = float(turn_entrance_layout().get("alpha", 0.0))
+	var hidden_entrance := _entrance_alpha > 0.0 and entrance_alpha == 0.0
+	var cue_alpha := 1.0 if hidden_entrance and _turn_fallback else _turn_alpha
+	if cue_alpha <= 0.0:
+		return {}
+	var max_box := Vector2(156.0, 24.0) if clear else Vector2(68.0, 20.0)
+	var outline := _px(2.0 if clear else 1.5)
+	var halo := _px(3.0) if not clear else outline
+	var glyph := (20.0 if clear else (16.0 if quiet else 17.0)) * pt
+	var gap := (5.0 if clear else 3.0) * pt
+	var words := ""
 	if _hint_exit > 0:
-		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit + ("  " + _hint_street if _hint_street != "" else "")
-	var then_word := Lang.pick("potem", "then") if _hint_then != 0 else ""
-	var g := float(fs) * 0.8  # a chevron's size
-	var gap := 4.0 * pt
-	# No first chevron: the edge arrow above already points into the turn (F 2026-12-03: "two arrows?").
-	var w := (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
-			+ font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var y := label.end.y + 4.0 * pt + fs
-	if y > inside.end.y:
-		y = label.position.y - 6.0 * pt
-	var x := clampf(label.get_center().x - w * 0.5, inside.position.x, maxf(inside.position.x, inside.end.x - w))
-	var mid := y - float(fs) * 0.35
-	if then_word != "":
-		o.draw_string_outline(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-		o.draw_string(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
-		x += font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap
-		x = _hint_chevron(Vector2(x, mid), g, _hint_then) + gap
-	if words != "":
-		o.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-		o.draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit
+	elif not quiet or hidden_entrance:
+		words = "%d m" % _hint_turn_m
+	var font := ThemeDB.fallback_font
+	var room := minf(max_box.x * pt, _safe.size.x) - glyph - halo * 2.0
+	var text_height := maxf(1.0, max_box.y * pt - halo * 2.0)
+	var fs := mini(_px((15.0 if clear else 14.0) * Access.text_scale), floori(text_height))
+	var ns := mini(_px(16.0 * Access.text_scale), floori(text_height))
+	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if not words.is_empty() else 0.0
+	while w + gap > room and fs > 1:
+		fs -= 1
+		w = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var name_ := " · " + _hint_street if clear and not _hint_street.is_empty() else ""
+	var name_room := room - (gap + w if w > 0.0 else 0.0)
+	var nw := font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x if not name_.is_empty() else 0.0
+	if nw > name_room:
+		var short := name_
+		while not short.is_empty() and nw > name_room:
+			short = short.left(-1).strip_edges(false, true)
+			name_ = short + "…"
+			nw = font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+		if short.length() < 4:
+			name_ = ""
+			nw = 0.0
+	var size := Vector2(glyph + halo * 2.0 + (gap + w if w > 0.0 else 0.0) + nw, max_box.y * pt)
+	if size.x > max_box.x * pt or size.x > _safe.size.x:
+		return {}
+	var centre := Vector2(_safe.get_center().x, _top_y + size.y * 0.5) if clear else _car_screen - Vector2(0.0, TURN_OFFSET * pt)
+	centre.x = clampf(centre.x, _safe.position.x + size.x * 0.5, _safe.end.x - size.x * 0.5)
+	var box := Rect2(centre - size * 0.5, size)
+	if not _safe.encloses(box):
+		return {}
+	var alpha := cue_alpha if clear else cue_alpha * (1.0 - 0.5 * entrance_alpha)
+	return {"box": box, "glyph": glyph, "gap": gap, "outline": outline, "halo": halo, "words": words,
+			"width": w, "font_size": fs, "street": name_, "street_size": ns, "alpha": alpha}
 
 
-## One drawn turn chevron (the font may have no arrows) at `left` (its left end's middle), `g` wide,
-## pointing left (-1) or right (+1); 0 draws a small dot (a roundabout's exit going straight on).
-## Returns where it ends.
-func _hint_chevron(left: Vector2, g: float, side: int) -> float:
-	var o := _overlay
-	var c := left + Vector2(g * 0.5, 0)
-	if side == 0:
-		o.draw_circle(c, g * 0.3, OUTLINE)
-		o.draw_circle(c, g * 0.2, _target_colour)
-		return left.x + g
-	var d := Vector2(float(side), 0)
-	var n := Vector2(0, 1)
-	var pts := PackedVector2Array([c + d * g * 0.5, c - d * g * 0.5 + n * g * 0.45, c - d * g * 0.5 - n * g * 0.45])
-	var cen := (pts[0] + pts[1] + pts[2]) / 3.0
-	var rim := PackedVector2Array()
-	for p in pts:
-		rim.append(cen + (p - cen) * 1.4)
-	o.draw_colored_polygon(rim, OUTLINE)
-	o.draw_colored_polygon(pts, _target_colour)
-	return left.x + g
+## Plateless elbow or roundabout ring in one triangle batch, with the text on the same baseline.
+func _draw_turn_cue(entrance_alpha: float) -> void:
+	var cue := turn_cue_layout(entrance_alpha)
+	if cue.is_empty():
+		return
+	var box: Rect2 = cue["box"]
+	var g: float = cue["glyph"]
+	var halo: int = cue["halo"]
+	var outline: int = cue["outline"]
+	var c := Vector2(box.position.x + halo + g * 0.5, box.get_center().y)
+	var alpha: float = cue["alpha"]
+	var dark := Color(ROUTE_OUTLINE, alpha)
+	var amber := Color(ROUTE_AMBER, alpha)
+	var glow := Color(ROUTE_OUTLINE, 0.35 * alpha)
+	var stroke := 2.4 * pt
+	_tri_begin()
+	if _hint_exit > 0:
+		var r := g * 0.32
+		if halo > outline:
+			_tri_ring(c, maxf(0.0, r - stroke - halo), r + halo, 0.0, TAU, glow)
+		_tri_ring(c, maxf(0.0, r - stroke - outline), r + outline, 0.0, TAU, dark)
+		_tri_ring(c, r - stroke, r, 0.0, TAU, amber)
+	else:
+		var d := Vector2(float(_hint_side), 0.0)
+		var n := Vector2.DOWN
+		var tip := c + (d * 0.32 - n * 0.16) * g
+		var elbow := c + (-d * 0.32 - n * 0.16) * g
+		var stem := PackedVector2Array([elbow + n * g * 0.44, elbow, tip])
+		var head := PackedVector2Array([tip + (-d - n) * g * 0.18, tip, tip + (-d + n) * g * 0.18])
+		if halo > outline:
+			tri_stroke(stem, stroke + halo * 2.0, glow)
+			tri_stroke(head, stroke + halo * 2.0, glow)
+		tri_stroke(stem, stroke + outline * 2.0, dark)
+		tri_stroke(head, stroke + outline * 2.0, dark)
+		tri_stroke(stem, stroke, amber)
+		tri_stroke(head, stroke, amber)
+	_tri_flush(_overlay)
+	var words: String = cue["words"]
+	var fs: int = cue["font_size"]
+	var x := c.x + g * 0.5 + float(cue["gap"])
+	var baseline := c.y + fs * 0.35
+	_draw_turn_words(words, Vector2(x, baseline), fs, outline, halo, dark, glow)
+	_draw_turn_words(cue["street"], Vector2(x + float(cue["width"]), baseline),
+			cue["street_size"], outline, halo, dark, glow)
+
+
+## Thin dark keyline and softer outer edge for the words over bright roofs.
+func _draw_turn_words(words: String, at: Vector2, fs: int, outline: int, halo: int, dark: Color, glow: Color) -> void:
+	if words.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	if halo > outline:
+		_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, halo, glow)
+	_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, dark)
+	_overlay.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TURN_WHITE, dark.a))
+
+
+## Fit the horizontal label once per name and text scale. The layout uses its ink bounds
+## to keep the anchored tip and the entire name clear of panels and the player's car.
+func turn_entrance_layout() -> Dictionary:
+	if _entrance_alpha <= 0.0 or not _safe.has_point(_entrance_screen) or not turn_entrance_enabled():
+		return {}
+	var quiet := Access.nav_hints == Access.Hints.QUIET
+	var clear := Access.nav_hints == Access.Hints.CLEAR
+	var tip_size := (Vector2(20.0, 12.0) if quiet else (Vector2(24.0, 14.0) if clear else Vector2(10.0, 6.0))) * pt
+	var tip := _entrance_screen - Vector2(0.0, 5.0 * pt if quiet else 0.0)
+	var tip_top := tip - Vector2(0.0, tip_size.y)
+	var box := Rect2(tip_top - Vector2(tip_size.x * 0.5, 0.0), tip_size).expand(_entrance_screen)
+	var words := ""
+	var at := Vector2.ZERO
+	var outline := _px(1.5)
+	var halo := _px(3.0)
+	var fs := _px(15.0 * Access.text_scale)
+	if not quiet and not _entrance_street.is_empty():
+		var font := ThemeDB.fallback_font
+		var room := ENTRANCE_NAME_W * pt
+		if _entrance_font_size != fs or _entrance_name_room != room:
+			_entrance_font_size = fs
+			_entrance_name_room = room
+			_entrance_name = _entrance_street
+			_entrance_name_width = font.get_string_size(_entrance_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var prefix := _entrance_name
+			while _entrance_name_width > room and not prefix.is_empty():
+				prefix = prefix.left(-1).strip_edges(false, true)
+				_entrance_name = prefix + "…"
+				_entrance_name_width = font.get_string_size(_entrance_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		words = _entrance_name
+		at = tip_top - Vector2(_entrance_name_width * 0.5, ENTRANCE_GAP * pt + outline + font.get_descent(fs))
+		var text_box := Rect2(at - Vector2(0.0, font.get_ascent(fs)), Vector2(_entrance_name_width, font.get_height(fs)))
+		box = box.merge(text_box.grow(halo))
+	if not _safe.encloses(box) or box.position.y < _row_bottom():
+		return {}
+	for panel: Control in [_status, _pill]:
+		if panel.visible and panel.get_global_rect().intersects(box):
+			return {}
+	var car_box := Rect2(_car_screen - Vector2(12.5, 7.0) * pt, Vector2(25.0, 14.0) * pt)
+	if _car_screen.is_finite() and car_box.intersects(box):
+		return {}
+	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
+		return {}
+	for r: Rect2 in _blocks(false):
+		if r.intersects(box):
+			return {}
+	return {"box": box, "tip": tip, "tip_size": tip_size, "words": words, "at": at,
+			"outline": outline, "halo": halo, "font_size": fs, "outlined_tip": quiet or clear,
+			"alpha": _entrance_alpha * (0.95 if quiet else 1.0)}
+
+
+## A single downward tip in the HUD's triangle batch, with the cue's soft keyline on the name.
+func _draw_turn_entrance(marker: Dictionary) -> void:
+	var tip: Vector2 = marker["tip"]
+	var size: Vector2 = marker["tip_size"]
+	var alpha: float = marker["alpha"]
+	var dark := Color(ROUTE_OUTLINE, alpha)
+	var amber := Color(ROUTE_AMBER, alpha)
+	var left := tip - Vector2(size.x * 0.5, size.y)
+	var right := left + Vector2(size.x, 0.0)
+	_tri_begin()
+	if marker["outlined_tip"]:
+		_tri(left, right, tip, dark, dark, dark)
+		left += Vector2(3.0, 1.5) * pt
+		right += Vector2(-3.0, 1.5) * pt
+		tip.y -= 2.5 * pt
+	_tri(left, right, tip, amber, amber, amber)
+	_tri_flush(_overlay)
+	_draw_turn_words(marker["words"], marker["at"], marker["font_size"], marker["outline"],
+			marker["halo"], dark, Color(ROUTE_OUTLINE, 0.35 * alpha))
 
 
 ## The edge arrow's length (points).
@@ -5230,8 +5746,8 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
-	if Access.arrow == Access.ARROW_OFF:
-		return {}  # Settings → Kierunek: Wył. (the pointer over a target on screen stays)
+	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road):
+		return {}  # Route cues take over on the road. The on-screen target pin stays.
 	var centre := inside.get_center()
 	var d := _aim(centre) - centre
 	if d.length() < 1.0:
@@ -5822,11 +6338,15 @@ func _messages_tick(dt: float, covered := false) -> void:
 		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
 	if not covered:
 		var item := messages.next_ready()
-		if not item.is_empty() and String(item["channel"]) == "note":
+		if not item.is_empty():
 			var a: Array = item["args"]
-			_show_note_now(a[0], a[1], a[2])
-		elif not item.is_empty() and String(item["channel"]) == "find":
-			toast(item["args"][0], item["args"][1])
+			match String(item["channel"]):
+				"note": _show_note_now(a[0], a[1], a[2])
+				"find": toast(a[0], a[1])
+				"ticker": _show_ticker_line(a[0], a[1], a[2], item["priority"])
+				"bubble":
+					if is_instance_valid(speech):
+						speech.callv("say", a)
 		if _toast_left > 0.0:
 			_toast_age += dt
 		elif not _toast_wait.is_empty():

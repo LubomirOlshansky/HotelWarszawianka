@@ -473,12 +473,18 @@ func _check_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
+	var before: int = w.write_count()
 	g.choose("green")
-	g.choose("blue")
-	w.save()
+	_expect("green purchase writes once", w.write_count() - before, 1)
 	var back := _wallet(0)
 	back.persistent = true
 	back.path = SCRATCH
+	back.load_save()
+	_expect("green purchase reloads equipped and owned", back.paint == "green" and back.paints.has("green"), true)
+	_expect("green purchase reloads the debit", int(back.zl), 500 - int(Garage.find("green")["price"]))
+	before = w.write_count()
+	g.choose("blue")
+	_expect("blue purchase writes once", w.write_count() - before, 1)
 	back.load_save()
 	_expect("saved paint", str(back.paint), "blue")
 	_expect("saved owned", back.paints.keys().size(), 2)
@@ -790,12 +796,10 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	g.choose_item("mjata")
-	g.choose_item("nitro")
-	g.choose_item("tyres")
-	g.choose_item("tyres")
-	g.choose_item("engine")
-	w.save()
+	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine"]:
+		var before: int = w.write_count()
+		_expect("buy %s" % id, g.choose_item(id), "buy")
+		_expect("%s purchase writes once" % id, w.write_count() - before, 1)
 	var back := _wallet(0)
 	back.persistent = true
 	back.path = SCRATCH

@@ -406,6 +406,14 @@ func _build() -> void:
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
 	for b: Button in _groups["arrow"]:
 		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
+	_heading(access[2], "Wskazówki", "Hints")
+	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], ["Wyraźnie", "Clear"]])
+	for b: Button in _groups["nav_hints"]:
+		var word := b.get_child(0).get_child(0) as Label
+		var fs := _px(T_SUB)
+		word.add_theme_font_size_override("font_size", fs)
+		var width := ThemeDB.fallback_font.get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -498,7 +506,7 @@ func rebuild(state: Dictionary) -> void:
 	_stepbars.clear()
 	_tabs.clear()
 	_pages.clear()
-	_new_game_armed = false
+	_disarm_confirms()
 	_built = false
 	_build()
 	_built = true
@@ -583,7 +591,10 @@ func _tab_button(i: int) -> int:
 func set_tab(i: int) -> void:
 	# The pages past the tabs (credits, tips, DEV) can be asked for before the panel is built
 	# (--settings-tab=credits/tips/dev); `_build` shows the page asked for. Opening DEV by any road turns it on.
-	_tab = clampi(i, 0, PAGES.size() - 1)
+	var to := clampi(i, 0, PAGES.size() - 1)
+	if to != _tab:
+		_disarm_confirms()  # an armed reset never waits on a page the player has left (Astra round 2)
+	_tab = to
 	if _tab == DEV_PAGE:
 		dev_on = true
 	if not _built:
@@ -722,7 +733,7 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
-	var drive := _cells(_dev_sections[0], [2, 2, 2, 2])
+	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -743,6 +754,10 @@ func _dev_page(body: Control) -> Control:
 	_steps(drive[6], "feel_turn", FeelTune.options("feel_turn"), 200.0)
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
+	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
+	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	_heading(drive[8], "Czucie jazdy", "Driving feel")
+	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
 	var cam := _cells(_dev_sections[1], [2, 2])
 	_heading(cam[0], "Kamera za autem", "Camera follows the car")
@@ -1050,6 +1065,7 @@ func close() -> void:
 		return
 	if _feedback != null and _feedback.visible:
 		_feedback.close()
+	_disarm_confirms()
 	Gamepad.drop_focus(_card)
 	visible = false
 	closed.emit()
@@ -1178,17 +1194,21 @@ var _new_game_button: Button
 var _new_game_armed := false
 var _defaults_button: Button
 var _defaults_armed := false
+## Counts arms; a confirm timer only disarms the arm it was started for.
+var _confirm_gen := 0
 
 
 ## NOWA GRA in the settings: the first tap asks, the second (within 4 s) wipes the save.
 func _on_new_game_pressed() -> void:
 	if not _new_game_armed:
 		_new_game_armed = true
+		_confirm_gen += 1
 		_set_word_button(_new_game_button, "NA PEWNO?", "SURE? TAP AGAIN")
-		get_tree().create_timer(4.0).timeout.connect(_disarm_new_game)
+		get_tree().create_timer(4.0).timeout.connect(_disarm_new_game.bind(_confirm_gen))
 		return
-	_new_game_armed = false
-	close()
+	# UI-F03: the panel stays up until the scene reloads; if the save cannot be wiped,
+	# new_game_failed() writes why on a panel the player can still see.
+	_disarm_confirms()
 	changed.emit("new_game", 1)
 
 
@@ -1196,22 +1216,39 @@ func _on_new_game_pressed() -> void:
 func _on_defaults_pressed() -> void:
 	if not _defaults_armed:
 		_defaults_armed = true
+		_confirm_gen += 1
 		_set_word_button(_defaults_button, "NA PEWNO?", "SURE? TAP AGAIN")
-		get_tree().create_timer(4.0).timeout.connect(_disarm_defaults)
+		get_tree().create_timer(4.0).timeout.connect(_disarm_defaults.bind(_confirm_gen))
 		return
 	_disarm_defaults()
 	changed.emit("defaults", 1)
 
 
-func _disarm_defaults() -> void:
+## gen = the arm this timer belongs to; -1 disarms now. A timer from an older arm does nothing,
+## so close, re-open and re-arm never inherits a stale 4 s window (UI-F01/F02).
+func _disarm_defaults(gen: int = -1) -> void:
+	if gen >= 0 and gen != _confirm_gen:
+		return
 	_defaults_armed = false
-	_set_word_button(_defaults_button, "PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS")
+	if is_instance_valid(_defaults_button):
+		_set_word_button(_defaults_button, "PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS")
 
 
-func _disarm_new_game() -> void:
+func _disarm_new_game(gen: int = -1) -> void:
+	if gen >= 0 and gen != _confirm_gen:
+		return
 	if _new_game_armed:
 		_new_game_armed = false
-		_set_word_button(_new_game_button, "NOWA GRA", "NEW GAME")
+		if is_instance_valid(_new_game_button):
+			_set_word_button(_new_game_button, "NOWA GRA", "NEW GAME")
+
+
+## Both two-tap confirms go back to their first state: on close and on rebuild a destructive
+## button must never wait armed for a tap the player does not expect.
+func _disarm_confirms() -> void:
+	_confirm_gen += 1
+	_disarm_new_game()
+	_disarm_defaults()
 
 
 

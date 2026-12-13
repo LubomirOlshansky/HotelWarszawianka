@@ -113,10 +113,12 @@ const PASS_NEAR := 30.0
 const PASS_FAR := 70.0
 ## Engagement plan item 1 (2026-12-12): the guided stand takes the car only under jobs.gd
 ## FIRST_PULL_IN_SPEED (12 m/s), so a new driver who arrives fast just drives through it. Within
-## SLOW_NEAR m of the ring and over SLOW_SPEED m/s, one line says to lift off (`stand_slow`), at most
-## SLOW_TELLS times a launch and again only after the car has been PASS_FAR m away.
+## SLOW_NEAR m of the ring, closing on it, and over SLOW_SPEED m/s, one line says to lift off
+## (`stand_slow`), at most SLOW_TELLS times a launch and again only after the car has been PASS_FAR m
+## away. SLOW_SPEED sits under the catch speed (onboarding plan 13 Dec: at 13 m/s a car at 12-13 m/s was
+## refused with no word, and the line also spoke while driving away).
 const SLOW_NEAR := 45.0
-const SLOW_SPEED := 13.0
+const SLOW_SPEED := 11.5
 const SLOW_TELLS := 2
 ## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
 ## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
@@ -226,7 +228,6 @@ const LINES := {
 	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku i weź pierwsze zamówienie.", "Kebab stand ahead: slow down in the ring to take your first order."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
-	"heli_locked": ["Helikopter? Najpierw jedno wezwanie ratunkowe.", "The helicopter comes after your first rescue call."],
 	"tape": ["Na dachu BUW leży kaseta z muzyką. Leć po nią helikopterem.", "A mixtape lies on the BUW roof: fly the helicopter to it."],
 	"tape_ground": ["Na bulwarach czeka KASETA. Zwolnij przy niej.", "A KASETA waits on the boulevards: slow down by it."],
 	"powisle": ["Pod skarpą jest Powiśle. Zjedź w dół, do Wisły.", "Powiśle is below the escarpment: head down to the river."],
@@ -290,6 +291,7 @@ var _stand_near := false
 ## The lift-off line (SLOW_NEAR): told this launch, and armed again once the car is PASS_FAR m away.
 var _slow_told := 0
 var _slow_armed := true
+var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing or leaving
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -581,7 +583,7 @@ static func end_words() -> PackedStringArray:
 	return PackedStringArray([END_TITLE[0],
 			"%s %s\n%s · %s" % [END_BODY[0], END_FREE[0], END_CREDITS, REPO],
 			END_TITLE[1],
-			"%s %s" % [END_BODY[1], END_FREE[1]]])
+			"%s %s\n%s · %s" % [END_BODY[1], END_FREE[1], END_CREDITS, REPO]])  # UI-F12: the credits in both
 
 
 static func _today() -> int:
@@ -692,17 +694,6 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
-## The helicopter is still locked (the guide's heli beat hasn't come).
-func heli_locked() -> bool:
-	return false  # 2026-11-01 (F, beta): open from the start; the beat only toasts
-
-
-## The H key or HELI while locked: the toast that says why.
-func heli_refused() -> void:
-	if hud != null:
-		hud.toast(LINES["heli_locked"][0], LINES["heli_locked"][1])
-
-
 # --- the first win (F 2026-12-07, the "First 10 minutes" plan) -------------------------------------
 
 ## A save that gets the first win: no delivery paid yet and none of it saved (the plan: control, a first
@@ -804,7 +795,9 @@ func _slow_tick(f: Dictionary) -> void:
 	if d > PASS_FAR:
 		_slow_armed = true
 	var speed: float = (car.vel as Vector3).length()
-	if slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
+	var closing := d < _slow_last_d
+	_slow_last_d = d
+	if closing and slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
 		_slow_told += 1
 		_slow_armed = false
 		var l := FirstSteps.words("stand_slow")
@@ -1038,7 +1031,7 @@ func facts() -> Dictionary:
 	var orders: int = jobs.orders_started() if jobs != null else 0
 	var first_on: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
-	if _delivered_t < 0.0 and ((wallet != null and wallet.jobs_done() > 0) or gone) and not busy:
+	if _delivered_t < 0.0 and (Wallet.first_success(wallet) or gone) and not busy:
 		_delivered_t = t
 	if air:
 		_flown = true
@@ -1072,7 +1065,7 @@ func facts() -> Dictionary:
 		"powisle": districts != null and districts.is_discovered("powisle"),
 		"garage": garage != null and garage.is_shown(),
 		"earned": wallet != null and (wallet.jobs_done() > 0 or int(wallet.zl) > 0),
-		"paid": wallet != null and wallet.jobs_done() > 0,
+		"paid": Wallet.first_success(wallet),
 		"scripted": scripted,
 		"flying": air,
 		"want": _want,
@@ -1164,6 +1157,12 @@ func _on_police_end(how_: String) -> void:
 		_police_met = true
 
 
+func _save_beat(id: String) -> void:
+	if wallet != null:
+		wallet.intro[id] = _today()
+		wallet.save()
+
+
 func _trigger(id: String, way: String) -> void:
 	if fired.has(id):
 		return
@@ -1172,9 +1171,10 @@ func _trigger(id: String, way: String) -> void:
 	_want.erase(id)
 	if way == "fired" and (id in INTROS or id == "choice") and wallet != null:
 		_jobs_at_intro = wallet.jobs_done()
-	if wallet != null and id in BEATS + ["done", "lure", "kebab"]:
-		wallet.intro[id] = _today()
-		wallet.save()
+	# Code review 13 Dec: while Janusz is still rolling up the offer has not been shown; `_show_choice` saves the
+	# beat when the card is up, so a restart in between brings the offer back (link_tajny).
+	if id in BEATS + ["done", "lure", "kebab"] and not (id == "choice" and _choice_pending):
+		_save_beat(id)
 	var w: Vector2 = WINDOWS.get(id, Vector2(-1, -1))
 	print("first10: %s %s at %.1f s%s" % [id, way, t, " (window %.0f-%.0f s)" % [w.x, w.y] if w.x >= 0.0 else ""])
 	beat.emit(id, way, t)
@@ -1305,6 +1305,8 @@ func _end_guide() -> void:
 
 func _show_choice() -> void:
 	_choice_up = true
+	if wallet != null and not wallet.intro.has("choice"):
+		_save_beat("choice")  # the offer is on screen now: the save keeps it as seen
 	_choice_t = t
 	var km := -1.0
 	if _choice_halina and rivals != null and rivals.has_method("first_route_m"):
@@ -1317,7 +1319,7 @@ func _show_choice() -> void:
 		_choice_halina = false
 	var w := choice_words(km, _race_only, _choice_halina)
 	hud.show_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, false, w["title"][1], w["body"][1], true)
-	hud.own_card(self)
+	hud.own_card(self, true)
 	var face := Portraits.badge(CHOICE_FACE_PT * hud.pt)
 	Portraits.set_badge(face, CHOICE_WHO, Access.tint(CHOICE_FACE))
 	hud.set_card_art(face, true)

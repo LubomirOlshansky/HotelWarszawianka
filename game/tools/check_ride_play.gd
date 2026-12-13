@@ -1462,7 +1462,7 @@ func _d_pickup() -> void:
 	_ok(q.target_position() == opin, "71 m from the passenger (and far from the pin) the arrow is on the pin")
 	_at(_v2(oboard) + away_dir * 60.0, 9.0)
 	_secs(3.0 / 60.0)
-	_ok(hud.status == "Pinezka swoje, pasażer swoje: szukaj „!”" and hud.hint_en == "The pin is here, the passenger isn't: look for the !",
+	_ok(hud.status == "Stań przy „!” obok pasażera" and hud.hint_en == "Stop beside the rider marked !",
 			"the hint for a passenger away from the pin: %s" % hud.status)
 	_by(oboard, 20.0, 9.0)
 	_secs(3.0 / 60.0)
@@ -2009,6 +2009,8 @@ func _f_quirks() -> void:
 	_ok(_count_said("podwozka_gps:reroute") == 1 and dialogue.speakers.back() == "Nawigacja" and dialogue.hows.back() == [4.5, TEAL, 0.0, true],
 			"no recalculation 40 %% of the ETA in (%s)" % [dialogue.said.back()])
 	_ok(hud.routes_set > routes0 and hud.route[hud.route.size() - 1].is_equal_approx(door), "the minimap's route changed and still ends at the door")
+	_ok(hud.route_ids.size() == hud.route.size() and hud.route_ids[0] >= 0 and hud.route_ids[-1] == -1,
+			"the new route publishes lane ids along the road and uses -1 at the off-road door")
 	_ok(hud.route[0].distance_to(HOME) < 3.0 and _route_has(Vector2(1200.0, 1200.0)) and not _route_has(Vector2(800.0, 1200.0)),
 			"PT-76: the new line leads to the junction ahead")
 	_ok(q._legs.size() == 3 and q._legs[0]["node"] == _node(3, 4), "the autopilot takes the new exit via the next junction: %s" % [q._legs])
@@ -3638,7 +3640,7 @@ func _p_pickup() -> void:
 
 ## The hints, the metres and the target on the way to a passenger who waits away from the pin, and at it.
 func _p_hints() -> void:
-	var pin_hint := "Pinezka swoje, pasażer swoje: szukaj „!”"
+	var pin_hint := "Stań przy „!” obok pasażera"
 	var go_hint := "Jedź do pinezki (turkusowe światło)"
 	var pull_hint := "Stań przy pasażerze"
 	_rig()

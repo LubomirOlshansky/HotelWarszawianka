@@ -449,8 +449,8 @@ func _finale(i: int) -> void:
 	var s: Dictionary = stops[stop]
 	var amount := maxi(0, int(pay["base"]) - int(pay["bump"]) * bumps) + int(pay["shot"]) * shots_done.size()
 	var respect := maxi(0, int(pay["respect"]) - int(pay["respect_bump"]) * bumps)
-	if wallet != null:
-		pay_result(amount, respect, str(data.get("pay_kind", tag)))
+	result = Result.SILVER
+	pay_and_bank(amount, respect, str(data.get("pay_kind", tag)))
 	var of: int = shots.size() if str(data.get("shots_of", "stops")) == "shots" else stops.size()
 	var body: Array = []
 	for lang in 2:

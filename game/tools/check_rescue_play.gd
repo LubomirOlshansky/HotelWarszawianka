@@ -551,6 +551,11 @@ func _one_at_a_time() -> void:
 	m.request_peacock()
 	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "Q 2 the HELI list's call and peacock rows start nothing while another runs: %d \"%s\"" % [int(m.state), hud.card])
 	other.finish()
+	m.heli_open = func() -> bool: return false
+	_expect(not m.can_request(), "Q 2b HELI still locked: the list offers no heli-only rescue call (review 13 Dec S1)")
+	m.request_call(true)
+	_expect(int(m.state) == Missions.State.CLOSED, "Q 2b a locked HELI: request_call does nothing")
+	m.heli_open = func() -> bool: return true
 	_expect(m.can_request() and bool(m.free_now.call()), "Q 1-2 the other's run over: the line may start, the list offers its call again")
 	if not d.primary():
 		m.call_now()
@@ -873,11 +878,11 @@ func _heli_run() -> void:
 	_expect(Rect2(450.0, 1600.0, 40.0, 40.0).has_point(Vector2(at.x, at.z)) and is_equal_approx(at.y, 25.0), "F the peacock on Zamek Ujazdowski's roof, 25 m up: %s" % at)
 	_expect(m.needs_heli() and m.stop_spot() == Vector3.INF and m.target_colour() == VIOLET, "F needs the helicopter, no stop spot, the HELI violet")
 	m.tick(DT, PLAYER, 0.0, false)
-	_expect(hud.status == "Tam dotrze tylko helikopter: HELI (H)" and hud.hint_en == "Only the helicopter gets there: press HELI (H)",
+	_expect(hud.status == "Wybierz HELI" and hud.hint_en == "Select HELI",
 			"F by car: only the helicopter gets there: %s" % hud.status)
 	_expect(hud.status_title == "ODBIÓR · paw na dachu: Zamek Ujazdowski", "F the status line: %s" % hud.status_title)
 	m.tick(DT, at + Vector3(0, 10, 0), 0.0, true)
-	_expect(hud.status == "Niżej: do 4 m nad nimi (▼ / F)", "F 10 m over them: go down: %s" % hud.status)
+	_expect(hud.status == "▼ Zejdź poniżej 4 m", "F 10 m over them: go down: %s" % hud.status)
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
@@ -1200,7 +1205,7 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(13, 2.5, 0), 0.0, false, "", false, "car at 13 m and 2.5 m above: no hold, no hint")
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
-	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "Niżej: do 4 m nad nimi (▼ / F)", false, "helicopter 4.0 m up: go down")
+	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
 	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
 	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")
@@ -1643,7 +1648,8 @@ func _rest() -> void:
 	# `ring_in` takes a line that has not started (IDLE) and closes it.
 	await _fresh()
 	_expect(m.ring_in(30.0) and int(m.state) == Missions.State.CLOSED and is_equal_approx(m.call_in(), 30.0), "N ring_in(30) on a line that has not started: closed, 30 s: %d %.1f" % [int(m.state), m.call_in()])
-	# K after a rescue: NEXT CALL.
+	# K (pad X) after a rescue: the success card's second button, FREE ROAM (Astra 6.3 hunt S3-49; it
+	# was NEXT CALL on both buttons).
 	await _fresh()
 	m.quiet_start(1.0)
 	m.offer(1)
@@ -1652,7 +1658,7 @@ func _rest() -> void:
 	_hold_at(DOOR)
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "N a rescue done: %d" % int(m.state))
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "N K on the success card: NEXT CALL: %d %d" % [int(m.state), m.number])
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "N K on the success card: FREE ROAM, closed: %d %s" % [int(m.state), hud.card])
 	# Spacer: no clock; the result card counts the time as 0:00 of the fair time.
 	await _fresh()
 	m.quiet_start(1.0)

@@ -657,6 +657,22 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		if d.v <= 0.01:
 			problems.append("CH-01 %s: the racer still waited after the tram cleared" % mode)
 		traffic.remove(d)
+	# Code review 13 Dec: a stopped player across the rails, centre 2.8 m off the track but the 4 m box reaching
+	# 0.8 m from it (inside the tram's half width), stops the tram like a road car does.
+	trams.player_on_road = true
+	trams.player_yaw = PI * 0.5
+	var stops := {}
+	for off: float in [2.8, 4.5]:  # 4.5 m: the box clears the tram, nothing to stop for
+		tram.s = 998.2  # the nose ~3.4 m short of the crossing, going towards it
+		tram.v = 8.0
+		tram.sweep.clear()
+		trams._pose(tram)
+		trams.player_pos = Vector3(194.25 + off, 0.0, 1.6)
+		trams._move(tram, 1.0 / 60.0)
+		stops[off] = tram.v
+	if float(stops[2.8]) > 0.01 or float(stops[4.5]) < 0.5:
+		problems.append("review 13 Dec: tram vs a player across the rails (2.8 m off: v %.2f, 4.5 m off: v %.2f)" % [stops[2.8], stops[4.5]])
+	trams.player_on_road = false
 	traffic.trams = null
 	trams.queue_free()
 

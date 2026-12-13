@@ -95,6 +95,9 @@ var map: Node3D
 var traffic: Node3D
 var player_pos := Vector3.ZERO
 var player_on_road := true
+## The player's heading (car yaw) and box (width, length), for the same swept test the road cars get.
+var player_yaw := 0.0
+var player_size := Vector2(1.8, 4.0)
 var trams: Array[Tram] = []
 ## How long the last update took, for --bench.
 var last_usec := 0
@@ -493,6 +496,11 @@ func _move(tram: Tram, dt: float) -> void:
 				continue
 			var df := Vector2(-sin(d.yaw), -cos(d.yaw))
 			crossing_gap = minf(crossing_gap, sweep_gap(tram, d.pos, df, d.size.x, d.length) - STOP_SHORT)
+	if player_on_road:
+		# Code review 13 Dec: the player's whole box meets the sweep, not only a 2.6 m band round the centre
+		# (a car stopped across the rails with its centre 2.8 m off was run into by the tram's nose).
+		var pf := Vector2(-sin(player_yaw), -cos(player_yaw))
+		crossing_gap = minf(crossing_gap, sweep_gap(tram, player_pos, pf, player_size.x, player_size.y) - STOP_SHORT)
 	gap = minf(gap, crossing_gap)
 	if player_on_road:
 		var rel := Vector2(player_pos.x, player_pos.z) - here
