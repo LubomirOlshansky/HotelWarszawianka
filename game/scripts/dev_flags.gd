@@ -1257,6 +1257,7 @@ func parse_with(args: PackedStringArray) -> void:
 			if season == "winter":
 				look = Vector4(1, 1, 0, 0.6)
 				TimeOfDay.winter = true
+				winter_clothes()
 			RenderingServer.global_shader_parameter_set("tree_season", look)
 		elif arg.begins_with("--people="):
 			people = int(arg.trim_prefix("--people="))
@@ -1581,6 +1582,14 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	if not snowy:
 		season = "summer"
 		RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
+
+
+## Winter take (palm winter reel, F 2026-12-13): the walkers' shirts become dark coats, a mustard one,
+## a cream one, a red one (crowds.gd COATS), so nobody strolls through the snow in summer colours.
+func winter_clothes() -> void:
+	var coats: Array = preload("res://scripts/crowds.gd").COATS.duplicate()
+	preload("res://scripts/crowds.gd").BRIGHT = coats
+	preload("res://scripts/city_life.gd").SHIRTS = coats
 
 
 func parse_stream() -> void:

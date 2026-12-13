@@ -1011,8 +1011,11 @@ func _dp_topiary(u: float, v: float, y: float) -> void:
 	_lbox(u, v, 0.5, 0.5, y, y + 0.8, DOM_GRANITE, M_STONE, DOM_SHADE)
 	_lbox(u, v, 0.04, 0.04, y + 0.8, y + 2.0, DOM_DOOR, M_STONE)
 	var c := _w(u, v)
-	_frustum(_circle(c, 0.15, 6), y + 1.85, _circle(c, 0.62, 6), y + 2.3, DOM_LEAF)
-	_frustum(_circle(c, 0.62, 6), y + 2.3, _circle(c, 0.18, 6), y + 2.85, DOM_LEAF.lightened(0.08), DOM_LEAF.lightened(0.12))
+	var leaf: Color = DOM_LEAF
+	if preload("res://scripts/time_of_day.gd").winter:
+		leaf = Color("#dfe7eb")  # snow-heavy clipped crowns in the palm winter reel
+	_frustum(_circle(c, 0.15, 6), y + 1.85, _circle(c, 0.62, 6), y + 2.3, leaf)
+	_frustum(_circle(c, 0.62, 6), y + 2.3, _circle(c, 0.18, 6), y + 2.85, leaf.lightened(0.08), leaf.lightened(0.12))
 
 
 ## The front's ground floor from F's photos (2026-11-19: the front from the plaza, the terrace at
