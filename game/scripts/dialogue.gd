@@ -45,6 +45,7 @@ var city_lines := 0
 var spent_usec := 0
 
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const CityNow := preload("res://scripts/city_now.gd")
 const PATH := "res://data/dialogue.json"
 const SHOUT_GAP := 9.0          # seconds between two drivers' shouts
@@ -281,7 +282,7 @@ func _speak(group: String) -> void:
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
-		radio.announce(l[0], l[1], city)
+		radio.announce(l[0], l[1], Messages.INFO if city else Messages.RADIO)
 
 
 ## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read

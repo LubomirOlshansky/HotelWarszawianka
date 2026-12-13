@@ -48,6 +48,7 @@ const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Notebook := preload("res://scripts/notebook.gd")
+const Messages := preload("res://scripts/messages.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 const HOST := "LEKTI"
@@ -930,12 +931,12 @@ func tease() -> bool:
 		var mordor := int(radio.station) == _mordor
 		var l: Array = dialogue.line("rave_lekti" if mordor else "rave_rumour")
 		if not l.is_empty():
-			radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password))
-			heard = mordor
 			on = true
 			if mordor:
-				_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
-	_log("tease: %s, password %s, %s; Mati rings in %.0f s" % ["LEKTI on MORDOR FM" if heard else ("the rumour" if on else "radio off"),
+				_broadcast_password(l)
+			else:
+				radio.announce(l[0], l[1])
+	_log("tease: %s, password %s, %s; Mati rings in %.0f s" % ["LEKTI on MORDOR FM" if on and radio.station == _mordor else ("the rumour" if on else "radio off"),
 			password, spots[quest_spot]["id"], call_in])
 	return on
 
@@ -1143,10 +1144,21 @@ func _air_password() -> void:
 	var l: Array = dialogue.line("rave_lekti")
 	if l.is_empty():
 		return
-	radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password))
+	_broadcast_password(l)
+
+
+## Both the teaser and boarding teach the word visually, including with the voice bus muted.
+func _broadcast_password(l: Array) -> void:
+	radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password),
+			Messages.QUEST_LINE, _password_shown.bind(password))
 	_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
-	heard = true
-	_log("LEKTI on air at boarding: password %s" % password)
+
+
+## A late caption cannot confirm a different night's password.
+func _password_shown(word: String) -> void:
+	if password == word:
+		heard = true
+		_log("LEKTI shown: password %s" % word)
 
 
 ## Mati in: the radio to MORDOR FM, the meeting point between here and the rave.
@@ -1204,7 +1216,7 @@ func _door() -> void:
 	stage = Stage.DOOR
 	clear_target()
 	hide_status()
-	quiz = door_quiz(password if kind == "rave" else "", _rng)
+	quiz = door_quiz(password if kind == "rave" and heard else "", _rng)
 	quiz_i = 0
 	quiz_right = 0
 	_ask()

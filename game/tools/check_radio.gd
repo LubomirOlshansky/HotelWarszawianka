@@ -540,16 +540,16 @@ func _host_run(radio: Node, si: int, look: Array, seconds: float) -> Array:
 	d.radio = radio
 	var heard: Array = []
 	var now := [0.0]
-	var take := func(text: String, _c: Color, _s: String) -> void:
+	var take := func(text: String, _c: Color, _priority: int, _shown: Callable) -> void:
 		heard.append([now[0], text.get_slice(":  ", 1)])
-	radio.ticker.connect(take)
+	radio.announcement.connect(take)
 	d.on_station_changed(si, radio.stations[si])
 	var t := 0.0
 	while t < seconds:
 		t += 0.5
 		now[0] = t
 		d._frame(0.5)
-	radio.ticker.disconnect(take)
+	radio.announcement.disconnect(take)
 	d.free()
 	return heard
 

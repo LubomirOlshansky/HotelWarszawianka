@@ -165,9 +165,89 @@ func _check_calls() -> void:
 func _tick(hud: CanvasLayer, b: Control, seconds: float) -> void:
 	var t := 0.0
 	while t < seconds - 0.001:
+		if hud._dirty:
+			hud._layout()  # normally deferred between frames
 		hud._frame(0.1)
 		b._frame(0.1)
 		t += 0.1
+
+
+## Waiting toasts keep their rank, but still have to qualify when space opens.
+func _check_toasts(hud: Hud, b: Bubbles) -> void:
+	hud.clear_all()
+	hud.toast("Alert", "", Messages.ALERT)
+	var hold := hud._toast_left
+	hud.toast("Info")
+	_tick(hud, b, Messages.TOAST_GLANCE + 0.2)
+	hud.toast("Later info")
+	_expect(hud._toast.text == "Alert" and hud._toast_left >= hold - Messages.TOAST_GLANCE - 0.3,
+			"an INFO toast shortened an alert, before or after the glance")
+	_tick(hud, b, hud._toast_left + 0.2)
+	_expect(hud._toast.text == "Info" and hud._toast_box.visible, "a waiting INFO toast did not resume")
+	for context: int in [Messages.CHASE, Messages.FOCUS]:
+		hud.clear_all()
+		hud.toast("Alert", "", Messages.ALERT)
+		hud.toast("Flavour", "", Messages.AMBIENT)
+		_expect(not hud._toast_wait.is_empty(), "flavour never reached the queue")
+		if context == Messages.CHASE:
+			hud.set_koguty(1, 1)
+		hud.set_hush(context == Messages.FOCUS)
+		_tick(hud, b, hold + 0.3)
+		_expect(hud.messages.context == context and hud._toast.text != "Flavour" and hud._toast_wait.is_empty(),
+				"a queued flavour toast survived in " + Messages.CONTEXT_NAMES[context])
+		hud.set_hush(false)
+	hud.clear_all()
+	hud.toast("Alert", "", Messages.ALERT)
+	hud.toast("Stale")
+	hud.messages.tick(Messages.TOAST_TTL + 0.1, Messages.FREE)
+	hud.dismiss_toast("Alert")
+	_tick(hud, b, 0.2)
+	_expect(hud._toast.text != "Stale" and hud._toast_wait.is_empty(), "an expired toast replayed")
+
+
+## Three discoveries in a quest need three uninterrupted reading windows after the settle.
+func _check_notes(hud: Hud, b: Bubbles) -> void:
+	hud.clear_all()
+	hud.show_status("Quest", "", "", "", 0.0, Color.WHITE)
+	for title: String in ["District", "Egg", "Tape"]:
+		hud.show_note(title, "Found", Color.WHITE)
+	hud.hide_status()
+	_tick(hud, b, Messages.SETTLE + 0.5)
+	for title: String in ["District", "Egg", "Tape"]:
+		_expect(hud._note_title.text == title and hud._note.visible, "missing deferred note " + title)
+		_tick(hud, b, hud._note_left - 0.3)
+		_expect(hud._note_title.text == title and hud._note.visible, "a waiting note overwrote " + title)
+		_tick(hud, b, 0.6)
+	_expect(hud.messages.queued() == 0 and not hud._note.visible, "finished notes did not drain")
+
+	hud.show_status("Quest", "", "", "", 0.0, Color.WHITE)
+	hud.show_note("Egg 1/3", "First", Color.WHITE, Messages.INFO, "Eggs", "Palm")
+	_tick(hud, b, Messages.DISCOVERY_WINDOW - 0.3)
+	hud.show_note("Egg 2/3", "Second", Color.WHITE, Messages.INFO, "Eggs", "Pigeons")
+	_tick(hud, b, Messages.DISCOVERY_WINDOW + 0.2)
+	hud.show_note("Egg 3/3", "Third", Color.WHITE, Messages.INFO, "Eggs", "Lift")
+	hud.hide_status()
+	_tick(hud, b, Messages.SETTLE + 0.5)
+	_expect("Palm" in hud._note_body.text and "Pigeons" in hud._note_body.text and not "Lift" in hud._note_body.text,
+			"a burst did not keep both discovery names or took a later find too")
+	_tick(hud, b, hud._note_left + 0.4)
+	_expect(hud._note_body.text == "Third" and hud.messages.queued() == 0, "a later find was lost or the burst replayed")
+	hud.clear_all()
+	hud.show_note("Tape", "A", Color.WHITE)
+	hud.show_note("Tape", "B", Color.WHITE)
+	_expect("A" in hud._note_body.text and "B" in hud._note_body.text and hud.messages.queued() == 0,
+			"live discoveries of the same kind did not combine")
+	hud.clear_all()
+	hud.show_status("Quest", "", "", "", 0.0, Color.WHITE)
+	hud.show_note("District", "Old town", Color.WHITE)
+	hud.hide_status()
+	_tick(hud, b, 0.2)
+	hud.show_note("District", "New town", Color.WHITE)
+	_expect(not hud._wants.get(hud._note, false), "a discovery bypassed its waiting group during the settle")
+	_tick(hud, b, Messages.SETTLE + 0.3)
+	_expect("Old town" in hud._note_body.text and "New town" in hud._note_body.text,
+			"the settle split a single burst into separate notes")
+	hud.clear_all()
 
 
 func _check_hud() -> void:
@@ -193,7 +273,7 @@ func _check_hud() -> void:
 	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
 	_tick(hud, b, 0.2)
 	hud.find_toast("New entry")
-	_tick(hud, b, hud.TOAST_GLANCE + 0.2)
+	_tick(hud, b, Messages.TOAST_GLANCE + 0.2)
 	_expect(hud.messages.context == Messages.QUEST and hud.messages.queued() == 0 and hud._toast.text == "New entry",
 			"C17: the shopper's progress badge deferred a notebook find")
 	hud.clear_all()
@@ -210,7 +290,7 @@ func _check_hud() -> void:
 	_tick(hud, b, 0.2)
 	hud.ticker("87,3 KEBAB FM:  Dowcip.", Color("#ff5fc8"), "")
 	_expect(not hud._wants.get(hud._ticker, false), "a host joke showed in a quest")
-	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	hud.announcement("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"), Messages.INFO)
 	_expect(hud._wants.get(hud._ticker, false), "the host's what's-on line was dropped in a quest")
 	hud.clear_all()
 
@@ -225,7 +305,7 @@ func _check_hud() -> void:
 	_expect(hud.messages.context == Messages.CHASE, "the night race with the police isn't a chase (%s)" % Messages.CONTEXT_NAMES[hud.messages.context])
 	hud.ticker("87,3 KEBAB FM:  Aleje Jerozolimskie: stłuczka.", Color("#ff5fc8"), "Aleje Jerozolimskie: a fender bender.")
 	_expect(not hud._wants.get(hud._ticker, false), "the radio's news showed in the chase")
-	hud.ticker_city("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"))
+	hud.announcement("87,3 KEBAB FM:  Dziś kawowa rejwa na Chmielnej.", Color("#ff5fc8"), Messages.INFO)
 	_expect(not hud._wants.get(hud._ticker, false), "the host's what's-on line showed in the chase (dialogue.gd holds it)")
 	hud.show_note("COTAM · WNRC", "📍 Parking pod Narodowym. Kto pierwszy, ten lepszy.", Color("#38f6ff"), Messages.QUEST_LINE)
 	_expect(hud._wants.get(hud._note, false), "the COTAM pin (the quest's own message) waited in the chase")
@@ -297,13 +377,21 @@ func _check_hud() -> void:
 	hud.toast("Pierwszy", "First")
 	hud.toast("Drugi", "Second")
 	_expect(hud._toast.text == "Pierwszy", "the second toast wiped the first at once")
-	_tick(hud, b, hud.TOAST_GLANCE + 1.0)
+	_tick(hud, b, Messages.TOAST_GLANCE + 1.0)
 	_expect(hud._toast.text == "Drugi" and hud._wants.get(hud._toast_box, false), "the waiting toast never came")
+	_check_toasts(hud, b)
+	_check_notes(hud, b)
 
 	# QUESTS can cover a reward just as it comes in, with another toast and a find waiting.
 	hud.clear_all()
 	hud.toast("Paused reward")
 	hud.toast("Waiting reward")
+	hud.show_note("Paused note", "Body", Color.WHITE)
+	hud.ticker("Paused track", Color.WHITE)
+	_tick(hud, b, 0.4)
+	_expect(hud._note.visible and hud._ticker.visible and hud._toast_box.visible, "paused test needs all three panels visible")
+	var note_time: float = hud._note_left
+	var ticker_time: float = hud._ticker_left
 	var reading: float = hud._toast_left
 	var age: float = hud._toast_age
 	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
@@ -314,10 +402,14 @@ func _check_hud() -> void:
 	_tick(hud, b, Messages.TTL + 1.0)
 	_expect(hud._toast.text == "Paused reward" and hud._toast_left == reading and hud._toast_age == age,
 			"C11: QUESTS consumes the reward toast's reading time")
+	_expect(hud._note_left == note_time and hud._ticker_left == ticker_time, "QUESTS consumed note or ticker reading time")
 	_expect(hud._toast_wait.size() == 1 and hud.messages.queued() == 1,
 			"C11: QUESTS drains the waiting toast or the deferred find")
 	hud.full_map.close()
 	paused = false
+	_tick(hud, b, 0.3)
+	_expect(hud._note_left < note_time and hud._ticker_left < ticker_time and hud._toast_left < reading,
+			"reading clocks did not resume after QUESTS")
 	_tick(hud, b, reading + Messages.FLUSH_GAP + 3.0)
 	_expect(hud._toast_wait.is_empty() and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
 
@@ -412,7 +504,7 @@ func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
 			"the queued caption or ambient bubble failed to start after the turn")
 
 	hud.set_guide(true, Vector2.RIGHT, true, 500.0, -1, 0, "", 0, 0.15, false, 55.0, car, true, Vector2.ONE)
-	hud.ticker_city("After six seconds", Color.WHITE)
+	hud.announcement("After six seconds", Color.WHITE, Messages.INFO)
 	var mission_anchor := anchor + Vector3(10.0, 0.0, 0.0)
 	_expect(b.say(mission_anchor, "Nawigacja", "Cel jest po lewej.") and b.is_talking(mission_anchor),
 			"the navigation hold delayed an important quest line")

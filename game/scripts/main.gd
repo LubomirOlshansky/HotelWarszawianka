@@ -1659,7 +1659,7 @@ func _build_world() -> void:
 	radio.track_changed.connect(func(_i: Dictionary, _t: Dictionary, _n: bool): hud.set_radio_skip(radio.can_skip()))
 	radio.track_unlocked.connect(func(_n: int, _t: Dictionary, _w: String): hud.set_radio_skip(radio.can_skip()))
 	_on_station_changed(radio.station, radio.stations[radio.station] if radio.station >= 0 else {})
-	radio.ticker.connect(hud.ticker); radio.city_ticker.connect(hud.ticker_city)
+	radio.connect_hud(hud)
 	hud.set_radio_name(radio.label())
 	hud.visible = not flags.hide_hud and title == null  # the loading bar: not over the title between the build's steps
 	hud.rotate_pressed.connect(func(d: int):

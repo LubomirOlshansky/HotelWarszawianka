@@ -386,7 +386,7 @@ class Hud extends CanvasLayer:
 	func hide_banner() -> void:
 		banner = ""
 
-	func show_note(title: String, text: String, _a: Color, _priority := 2) -> void:  # Messages.INFO, as hud.gd
+	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "") -> void:
 		notes.append(title + ": " + text)
 		note_titles.append(title)
 		note_texts.append(text)
@@ -936,9 +936,11 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "", _city := false) -> void:
+	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable()) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
+		if on_shown.is_valid():
+			on_shown.call()
 
 	func station_index(key: String) -> int:
 		return int(stations.get(key, -1))

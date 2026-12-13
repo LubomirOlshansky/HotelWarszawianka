@@ -48,6 +48,7 @@ const Access := preload("res://scripts/access.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
 const Talk := preload("res://scripts/police/police_talk.gd")
 const Balloon := preload("res://scripts/police/police_balloon.gd")
@@ -1911,14 +1912,22 @@ func _on_station(_index: int, _station: Dictionary) -> void:
 	var l: Array = dialogue.line("radio_host", "traps", true)
 	if l.is_empty():
 		return
-	_traps_announced = clock
 	var pl := PackedStringArray()
 	var en := PackedStringArray()
 	for t in traps:
-		t["known"] = true
 		pl.append(t["radio"][0])
 		en.append(t["radio"][1])
-	radio.announce(String(l[0]).replace("{pl}", _list(pl, " i ")), String(l[1]).replace("{en}", _list(en, " and ")))
+	radio.announce(String(l[0]).replace("{pl}", _list(pl, " i ")), String(l[1]).replace("{en}", _list(en, " and ")),
+			Messages.RADIO, _report_shown.bind(traps))
+
+
+## A rejected or still hidden broadcast has taught the player nothing about today's traps.
+func _report_shown(reported: Array) -> void:
+	if not is_same(traps, reported):
+		return
+	_traps_announced = clock
+	for t in reported:
+		t["known"] = true
 
 
 static func _list(items: PackedStringArray, last: String) -> String:

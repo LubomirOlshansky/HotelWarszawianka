@@ -37,8 +37,9 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## offer (free roam, settled, spaced, past the quiet time), `call_ok` adds the call gap to it.
 ##
 ## The queue holds deferred notes until the context lets them through (in arrival order within a
-## priority, the highest first), one every FLUSH_GAP s, each for at most TTL s; past MAX_QUEUED the
-## oldest lowest one goes. Pure state on its own clock: game/tools/check_messages.gd drives it.
+## priority, the highest first), when the card is free and at least FLUSH_GAP s apart. After TTL s
+## a waiting line expires. Past MAX_QUEUED the oldest lowest one goes. Pure state on its own
+## clock: game/tools/check_messages.gd drives it.
 ## A short turn hold also uses this queue for radio and incidental speech.
 
 enum {FREE, QUEST, CHASE, FOCUS}
@@ -65,6 +66,13 @@ const DEFERS := ["note", "find"]
 const FLUSH_GAP := 2.0
 const TTL := 240.0
 const MAX_QUEUED := 6
+const TOAST_GLANCE := 1.6
+const TOAST_WAIT_MAX := 2
+const TOAST_TTL := 12.0
+const NOTE_HOLD := 5.5
+const DISCOVERY_WINDOW := 5.0
+## A busy channel can stay in the queue for many frames. Reuse the empty result while waiting.
+const NOTHING_READY := {}
 const NAV_TURN_MAX := 6.0
 const TURN_CHANNELS := ["ticker", "bubble"]
 ## After a quest or a chase ends, a moment of calm before the queue speaks (the result card first).
@@ -111,6 +119,46 @@ var declines := 0
 var calls := 0
 
 
+## The original card for a single find, or a compact list of names for a burst of discoveries.
+## Keep the arrival time even after release so time spent waiting cannot start a new burst.
+class Note:
+	var title: String
+	var body: String
+	var colour: Color
+	var priority: int
+	var at: float
+	var group: String
+	var entries: PackedStringArray
+
+	func _init(head: String, words: String, tint: Color, rank: int, now: float, kind: String, entry: String) -> void:
+		title = head
+		body = words
+		colour = tint
+		priority = rank
+		at = now
+		group = kind if kind != "" else title
+		entries = PackedStringArray([entry if entry != "" else body])
+
+	func combine(other: Note) -> bool:
+		if priority != INFO or other.priority != INFO or group != other.group or other.at - at > DISCOVERY_WINDOW:
+			return false
+		if not entries.has(other.entries[0]):
+			entries.append(other.entries[0])
+			title = group
+			body = "\n".join(entries)
+		return true
+
+
+## Check the queue even during the settle, when new finds could otherwise bypass their group.
+func combine_waiting(note: Note) -> bool:
+	for q in _queue:
+		if q["channel"] == "note" and q["args"][0] is Note:
+			var waiting: Note = q["args"][0]
+			if waiting.combine(note):
+				return true
+	return false
+
+
 ## Works out the context from what runs now: a scripted moment (`focus`), a race, a police chase
 ## or a countdown (`chase`), a job, a ride or a questline (`quest`).
 static func context_of(quest: bool, chase: bool, focus: bool) -> int:
@@ -139,14 +187,20 @@ func nav_turn_waiting() -> bool:
 
 ## Hold a line in the existing director queue. Keep the latest radio caption if the station
 ## or track changes again before the turn ends.
-func hold_for_turn(channel: String, priority: int, args: Array) -> bool:
+func hold_for_turn(channel: String, priority: int, args: Array, report := false) -> bool:
 	if not nav_turn_waiting():
 		return false
+	var key := "turn-bubble"
 	if channel == "ticker":
-		if priority < int(SHOW_FROM[channel][context]):
+		if not admits(channel, priority):
 			return false
+		# A station change can send a report and a caption in the same frame.
+		for q in _queue:
+			if q["key"] == "turn-report" and not report:
+				return true
 		discard_channel(channel)
-	defer(channel, priority, args, "turn-bubble" if channel == "bubble" else "")
+		key = "turn-report" if report else ""
+	defer(channel, priority, args, key)
 	return true
 
 
@@ -169,10 +223,16 @@ func tick(dt: float, now_context: int) -> void:
 			_queue.remove_at(i)
 
 
-## SHOW, DEFER or DROP a line on `channel` at `priority` now. Counts the outcome.
-func decide(channel: String, priority: int) -> int:
-	var rule: Array = SHOW_FROM.get(channel, [AMBIENT, AMBIENT, AMBIENT, AMBIENT])
-	var out := SHOW if priority >= int(rule[context]) else (DEFER if channel in DEFERS else DROP)
+## Check the current rule without counting a waiting line as another display.
+func admits(channel: String, priority: int) -> bool:
+	return not SHOW_FROM.has(channel) or priority >= int(SHOW_FROM[channel][context])
+
+
+## Context decides first. A line that qualifies but needs an occupied slot waits its turn.
+func decide(channel: String, priority: int, occupied := false) -> int:
+	var out := SHOW if admits(channel, priority) else (DEFER if channel in DEFERS else DROP)
+	if out == SHOW and occupied:
+		out = DEFER
 	match out:
 		SHOW:
 			shown[channel] = int(shown.get(channel, 0)) + 1
@@ -201,9 +261,9 @@ func defer(channel: String, priority: int, args: Array, key := "") -> void:
 ## The next waiting line the context lets through now (and takes it off the queue), or {}: the
 ## highest priority first, then the oldest. Notes and finds use FLUSH_GAP and SETTLE. Lines
 ## held for a turn return to their normal display rules as soon as the hold ends.
-func next_ready() -> Dictionary:
+func next_ready(note_busy := false) -> Dictionary:
 	if _queue.is_empty():
-		return {}
+		return NOTHING_READY
 	var settled := context != FREE or clock - _calm_since >= SETTLE
 	var spaced_out := clock - _flushed_at >= FLUSH_GAP
 	var best := -1
@@ -214,15 +274,14 @@ func next_ready() -> Dictionary:
 			if nav_turn_waiting():
 				continue
 		else:
-			if not settled or not spaced_out:
+			if not settled or not spaced_out or (channel == "note" and note_busy):
 				continue
-			var rule: Array = SHOW_FROM[channel]
-			if int(q["priority"]) < int(rule[context]):
+			if not admits(channel, q["priority"]):
 				continue
 		if best < 0 or int(q["priority"]) > int(_queue[best]["priority"]):
 			best = i
 	if best < 0:
-		return {}
+		return NOTHING_READY
 	var out := _queue[best]
 	_queue.remove_at(best)
 	if not String(out["channel"]) in TURN_CHANNELS:

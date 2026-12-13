@@ -112,26 +112,30 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 			and chatter.allows(kind, other, key):
 		return messages.hold_for_turn("bubble", Messages.AMBIENT,
 				[anchor, speaker, line, subtitle, seconds, accent, height, kind, key, small])
-	if not chatter.take(kind, other, key):
+	if not chatter.allows(kind, other, key):
+		chatter.dropped[kind] += 1
 		return false
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	line = Lang.pick(line, subtitle)  # one language (lang.gd)
 	subtitle = ""
 	if kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker):
-		return _queue_line(speaker, line, seconds, accent, kind)  # a person: the fixed panel
+		if not _queue_line(speaker, line, seconds, accent, kind):
+			chatter.dropped[kind] += 1
+			return false
+		chatter.admitted(kind, key)
+		return true
 	if panel_busy():
+		chatter.dropped[kind] += 1
 		return false  # one voice at a time: a thing or ambient line is dropped while a person talks
 	hush(anchor)
 	_make_room()
 	var typing := line.length() / TYPE_RATE
 	var b := {"anchor": anchor, "speaker": speaker, "line": line, "sub": subtitle, "age": 0.0,
 			"life": typing + maxf(seconds, Chatter.read_time(line + subtitle)), "typing": typing, "accent": accent, "height": height, "kind": kind,
-			"face": kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker), "small": small}
-	if b["face"]:
-		b["tex"] = Portraits.face(speaker)
-		b["letter"] = Portraits.initial(speaker)
+			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": small}
 	b["wide"] = _measure(b, WIDTH)
 	_bubbles.append(b)
+	chatter.admitted(kind, key)
 	queue_redraw()
 	return true
 
@@ -366,10 +370,11 @@ func _frame(dt: float) -> void:
 	_panel_step(dt)
 	if _bubbles.is_empty() and _tags.is_empty():
 		return
-	if chatter.context >= 2:
+	if chatter.context >= Messages.CHASE:
 		# A chase began (messages.gd): the city's chatter already up goes, one voice stays.
 		for i in range(_bubbles.size() - 1, -1, -1):
-			if int(_bubbles[i].get("kind", Chatter.QUEST)) >= Chatter.REACTION or _bubbles.size() > chatter.max_on_screen():
+			var keep_hit := chatter.context == Messages.CHASE and bool(_bubbles[i]["chase_reaction"])
+			if (not keep_hit and int(_bubbles[i]["kind"]) >= Chatter.REACTION) or _bubbles.size() > chatter.max_on_screen():
 				_drop_bubble(i)
 	for i in range(_bubbles.size() - 1, -1, -1):
 		var b := _bubbles[i]

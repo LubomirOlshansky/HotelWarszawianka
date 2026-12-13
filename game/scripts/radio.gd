@@ -21,14 +21,14 @@ extends Node
 ## FM otherwise. --radio-log prints the tunes, tracks, host lines, unlocks and air changes.
 
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 signal station_changed(index: int, station: Dictionary)
-## A line for the now-playing ticker: a station change, a new track, or a host's line with
-## its English subtitle (held longer).
+## Only station and track feedback can inherit a player's radio press.
 signal ticker(text: String, colour: Color, subtitle: String)
-## The host's line about what is on in the city now: shown in a quest too (hud.gd ticker_city).
-signal city_ticker(text: String, colour: Color)
+## A broadcast keeps its own priority. The HUD acknowledges delivery after placement.
+signal announcement(text: String, colour: Color, priority: int, on_shown: Callable)
 ## A track has started on the tuned station. `natural` is true when the last one ran out on
 ## its own (not a tune or a skip): dialogue.gd's host may speak between the two.
 signal track_changed(info: Dictionary, track: Dictionary, natural: bool)
@@ -500,9 +500,15 @@ func label() -> String:
 	return stations[station]["name"] if station >= 0 else "OFF"
 
 
+## Keep station feedback and announcements separate all the way to the display.
+func connect_hud(hud: CanvasLayer) -> void:
+	ticker.connect(hud.ticker)
+	announcement.connect(hud.announcement)
+
+
 ## Puts a line on the ticker in the current station's colour, with an optional
 ## English subtitle: the radio host between the tracks (dialogue.gd).
-func announce(text: String, subtitle := "", city := false) -> void:
+func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown := Callable()) -> void:
 	var info: Dictionary = stations[station] if station >= 0 else {}
 	if log_on:
 		var gap := "first" if _last_host_s < 0.0 else "+%.1f s" % (_play_s - _last_host_s)
@@ -510,10 +516,7 @@ func announce(text: String, subtitle := "", city := false) -> void:
 		_log("host (%s, %s): %s" % [gap, info.get("name", "off"), text])
 	var head := "%s %s:  " % [info["freq"], info["name"]] if station >= 0 else ""
 	var colour: Color = info["colour"] if station >= 0 else Color("#c9c4d8")
-	if city:
-		city_ticker.emit(head + Lang.pick(text, subtitle), colour)
-	else:
-		ticker.emit(head + Lang.pick(text, subtitle), colour, "")
+	announcement.emit(head + Lang.pick(text, subtitle), colour, priority, on_shown)
 
 
 # --- loop MW-5: PÓŁNOC FM, the clock and the locked tracks --------------------------------
