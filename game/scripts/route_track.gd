@@ -13,6 +13,8 @@ const TURN_DEG := 40.0
 const TURN_ARM := 15.0
 const TURN_MERGE := 25.0
 const TURN_PAST := 8.0
+## Metres into the chosen road from its junction.
+const ENTRANCE_M := 5.0
 const UTURN_DEG := 150.0
 ## A roundabout's ring: route edges whose name starts with this (lower case).
 const RING := "rondo "
@@ -128,6 +130,8 @@ func trim() -> void:
 	var offset := cum[start]
 	var next := next_turn()
 	var turn: Dictionary = turns[next].duplicate() if next >= 0 and float(turns[next]["at"]) - offset < TURN_ARM else {}
+	if not turn.is_empty() and offset > float(turn["at"]):
+		entrance_of(turn)
 	set_route(pts.slice(start), ids.slice(start))
 	if turn.is_empty():
 		return
@@ -135,6 +139,8 @@ func trim() -> void:
 	turn["end"] = float(turn["end"]) - offset
 	turn["i"] = maxi(0, int(turn["i"]) - start)
 	turn["first"] = maxi(0, int(turn["first"]) - start)
+	if turn.has("entrance_start"):
+		turn["entrance_start"] = float(turn["entrance_start"]) - offset
 	if turn.has("look_at"):
 		turn["look_at"] = float(turn["look_at"]) - offset
 		turn["look_end"] = float(turn["look_end"]) - offset
@@ -164,6 +170,40 @@ func street_of(t: Dictionary, past: float) -> String:
 			name_ = graph.e_name[int(hit[0])]
 	t["street"] = name_
 	return name_
+
+
+## The entrance follows the shown polyline onto the outgoing edge (the exit edge for a ring).
+## Cache even an unknown entrance so only a changed route needs another lane lookup.
+func entrance_of(t: Dictionary) -> Vector3:
+	if t.has("entrance"):
+		return t["entrance"]
+	t["entrance"] = Vector3.INF
+	var last := int(t["i"])
+	if ids.is_empty() or last + 1 >= pts.size():
+		return Vector3.INF
+	var edge := ids[last + 1]
+	if edge < 0 or (int(t["exit"]) > 0 and edge != int(t["exit_edge"])):
+		return Vector3.INF
+	# The bend detector can extend a turn into its outgoing edge. Measure the entrance
+	# from the start of that part of the road, or from the ring's exit junction.
+	var start := last
+	while start > int(t["first"]) and ids[start] == edge:
+		start -= 1
+	var d := minf(cum[start] + ENTRANCE_M, total())
+	var k := cum.bsearch(d)
+	while k > start and ids[k] != edge:
+		k -= 1
+	d = minf(d, cum[k])
+	if d - cum[start] < 4.0:
+		return Vector3.INF
+	var p := point_along(d)
+	var s := graph.project(edge, p)
+	if graph.point_at(edge, s).distance_squared_to(p) > 0.0004:
+		return Vector3.INF
+	t["entrance"] = Vector3(p.x, graph.height(edge, s), p.y)
+	t["entrance_start"] = cum[start]
+	t["entrance_street"] = graph.e_name[edge]
+	return t["entrance"]
 
 
 func _find_turns() -> void:

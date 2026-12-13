@@ -59,6 +59,9 @@ const BACK_DEG := 100.0
 const HINT_S := 5.0
 const HINT_MIN := 55.0
 const HINT_MAX := 150.0
+## Road metres to the turn (the exit for a ring) and seconds to fade after clearing it.
+const ENTRANCE_RANGE := 40.0
+const ENTRANCE_FADE_S := 0.20
 ## On the route: within this (m) of it and heading along it (the quiet look).
 const ON_ROUTE_M := 12.0
 ## A car this far (m) from the line and moving across its way has missed the turn: off the route.
@@ -113,6 +116,12 @@ var searches := 0
 ## arrow, the checks read `guide_point`).
 var vehicle: Callable
 var project: Callable
+## The camera's visible projection for an entrance, INF behind the view or hidden by the city.
+var project_entrance: Callable
+var _entrance_ray: PhysicsRayQueryParameters3D
+var _entrance := Vector3.INF
+var _entrance_street := ""
+var _entrance_fade := 0.0
 ## Whether the straight line between two map points is clear (no building, wall or fence on it);
 ## the physics ray `_ray_clear` by default, a check sets the buildings' footprints.
 var line_clear: Callable
@@ -174,11 +183,16 @@ var _clear_t := 0.0
 var _clear_ok := false
 
 
-func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(), to_screen := Callable()) -> void:
+func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(),
+		to_screen := Callable(), camera: Camera3D = null) -> void:
 	hud = the_hud
 	graph = lane_graph
 	vehicle = vehicle_at
 	project = to_screen
+	if camera != null:
+		project_entrance = _visible_entrance.bind(camera)
+		_entrance_ray = PhysicsRayQueryParameters3D.new()
+		_entrance_ray.collision_mask = 1
 	line_clear = _ray_clear
 	name = "target_route"
 	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
@@ -401,14 +415,15 @@ func shown_ids() -> PackedInt32Array:
 
 
 ## The next manoeuvre on the shown route, independent of hint visibility. Distance is measured
-## along the road and stays at zero from entry to exit for a roundabout. Empty when there is none.
+## along the road and stays at zero from entry to exit for a roundabout. The entrance is on
+## the outgoing road at lane height (INF when unknown). Empty when there is no manoeuvre.
 func next_turn() -> Dictionary:
 	if _next < 0:
 		return {}
 	var t: Dictionary = _shown.turns[_next]
 	return {"at": t["junction"], "dist_m": maxf(0.0, float(t["at"]) - _shown.along),
 			"side": t["side"], "then": _following_side(_shown, _next), "street": _shown.street_of(t, PAST_TURN),
-			"exit": t["exit"]}
+			"exit": t["exit"], "entrance": _shown.entrance_of(t)}
 
 
 ## The point that tells the HUD where to point: the route's guide point, or none (INF) when there is
@@ -488,12 +503,74 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 		_off_d = INF
 		_clear_t = 0.0
 	# The minimap's next-junction dot (nav rethink 2026-12-13), from the one shared route.
-	hud.set_minimap_turn(next_turn().get("at", Vector2.INF) if _shown != null else Vector2.INF)
+	hud.set_minimap_turn(_shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF)
 	_turn_arrow(car, at, dt)
 	_flips(car)
 	_to_hud(car, at, dt)
+	if project_entrance.is_valid():
+		_entrance_tick(dt)
 	_arrow_jump = false
 	_jumped = false
+
+
+## Project only the nearby entrance or the one fading after the 8 m hold. A route change or
+## jump drops the old point, and a second close turn waits for the first marker's fade.
+func _entrance_tick(dt: float) -> void:
+	var had_entrance := _entrance.is_finite()
+	var near := false
+	if _next >= 0 and _shown.off_d <= ON_ROUTE_M:
+		var t: Dictionary = _shown.turns[_next]
+		var approach := float(t["end"] if int(t["exit"]) > 0 else t["at"])
+		near = approach - _shown.along <= ENTRANCE_RANGE and (int(t["side"]) != 0 or int(t["exit"]) > 0)
+	if not near and not had_entrance:
+		return
+	if _arrow_jump or _shown == null or _shown.off_d > ON_ROUTE_M or not hud.turn_entrance_enabled():
+		_entrance = Vector3.INF
+		_entrance_fade = 0.0
+	else:
+		var nearby := Vector3.INF
+		var street := ""
+		var passed := false
+		if near:
+			var t: Dictionary = _shown.turns[_next]
+			nearby = _shown.entrance_of(t)
+			passed = _shown.along >= float(t.get("entrance_start", t["end"])) + RouteTrack.TURN_PAST
+			if passed:
+				nearby = Vector3.INF
+			street = t.get("entrance_street", "")
+		if had_entrance and nearby != _entrance and _entrance_fade == 0.0:
+			var past := (_next if _next >= 0 else _shown.turns.size()) - 1
+			if passed:
+				past = _next
+			if past >= 0 and _shown.turns[past].get("entrance", Vector3.INF) == _entrance:
+				_entrance_fade = ENTRANCE_FADE_S
+		if _entrance_fade > 0.0:
+			_entrance_fade = maxf(0.0, _entrance_fade - dt)
+			if _entrance_fade == 0.0:
+				_entrance = Vector3.INF
+		else:
+			_entrance = nearby
+			_entrance_street = street
+	if _entrance.is_finite():
+		var screen: Vector2 = project_entrance.call(_entrance)
+		var alpha := _entrance_fade / ENTRANCE_FADE_S if _entrance_fade > 0.0 else 1.0
+		hud.set_turn_entrance(screen, _entrance_street, alpha)
+	elif had_entrance:
+		hud.set_turn_entrance(Vector2.INF, "", 0.0)
+
+
+## Use main's HUD projection and check the camera's sightline just above the lane surface.
+## The lift keeps the road collider out of the test for the roof or deck covering it.
+func _visible_entrance(at: Vector3, camera: Camera3D) -> Vector2:
+	if camera.is_position_behind(at):
+		return Vector2.INF
+	var screen: Vector2 = project.call(at)
+	if not (hud.safe_rect() as Rect2).has_point(screen):
+		return Vector2.INF
+	_entrance_ray.to = at + Vector3.UP * 0.35
+	_entrance_ray.from = camera.project_ray_origin(camera.unproject_position(_entrance_ray.to))
+	var space := camera.get_world_3d().direct_space_state
+	return screen if space.intersect_ray(_entrance_ray).is_empty() else Vector2.INF
 
 
 ## A missed turn can be apparent before the car is fully off the line.

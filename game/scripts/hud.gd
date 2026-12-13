@@ -74,13 +74,16 @@ const MINI_FAST_KMH := 110.0
 const MINI_ZOOM_S := 1.2
 ## The route on the maps: one solid amber line on a dark outline (width pt; the full map's wider),
 ## the next junction's dot, and the other marks faded to MINI_DIM while a route is on.
-const ROUTE_AMBER := Color("#FFB83E")
-const ROUTE_OUTLINE := Color("#211B29")
-const TURN_WHITE := Color("#FBF7EE")
+const ROUTE_AMBER := UiKit.NAV_AMBER
+const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
+const TURN_WHITE := UiKit.NAV_WHITE
 const TURN_OFFSET := 32.0
 const TURN_HIDE_M := 10.0
 const TURN_FADE_IN := 0.15
 const TURN_FADE_OUT := 0.20
+## The entrance label's maximum text width and its gap above the pointer, in points.
+const ENTRANCE_NAME_W := 140.0
+const ENTRANCE_GAP := 3.0
 const MINI_ROUTE_W := 3.0
 const MINI_ROUTE_EDGE := 5.0
 const MINI_DIM := 0.4
@@ -479,6 +482,15 @@ var _hint_side := 0
 var _hint_street := ""
 var _hint_exit := 0
 var _hint_turn_m := 0
+var _turn_fallback := false
+## The entrance's projected point and ink, supplied only while the route can show it.
+var _entrance_screen := Vector2.INF
+var _entrance_street := ""
+var _entrance_alpha := 0.0
+var _entrance_font_size := 0
+var _entrance_name_room := 0.0
+var _entrance_name := ""
+var _entrance_name_width := 0.0
 var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
@@ -2950,8 +2962,11 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	if car_screen.is_finite():
 		_car_screen = car_screen
 	var route_look := _road_arrow()
-	var show_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
-			and turn_m >= TURN_HIDE_M and (side != 0 or exit > 0)
+	var hide_m := 0.0 if Access.nav_hints == Access.Hints.CLEAR else TURN_HIDE_M
+	var has_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
+			and turn_m >= 0.0 and (side != 0 or exit > 0)
+	var show_turn := has_turn and turn_m >= hide_m
+	_turn_fallback = has_turn and turn_m > 0.0 and not show_turn
 	var same_turn := not jump and _cue_junction == junction
 	_cue_junction = junction if route_look and _target_visible and (show_turn or same_turn) else Vector2.INF
 	messages.set_nav_turn_busy(_cue_junction.is_finite())
@@ -2962,7 +2977,7 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		ticker_out()
 	if jump or flying or Access.arrow != Access.ARROW_ROUTE:
 		_turn_alpha = 0.0
-	if show_turn:
+	if has_turn:
 		_hint_side = side
 		_hint_street = street
 		_hint_exit = exit
@@ -2971,6 +2986,21 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 			dt / (TURN_FADE_IN if show_turn else TURN_FADE_OUT))
 	if _target_visible or was_showing:
 		_overlay.queue_redraw()
+
+
+## Whether street guidance belongs in the current HUD view.
+func turn_entrance_enabled() -> bool:
+	return _road_arrow() and _target_visible and not full_map_open()
+
+
+## The camera supplies INF for an entrance it cannot see. Alpha follows the route's exit fade.
+func set_turn_entrance(screen: Vector2, street: String, alpha: float) -> void:
+	if street != _entrance_street:
+		_entrance_font_size = 0
+	_entrance_screen = screen
+	_entrance_street = street
+	_entrance_alpha = alpha
+	_overlay.queue_redraw()
 
 
 ## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
@@ -5292,7 +5322,13 @@ func set_phone_badge(n: int) -> void:
 func _draw_target() -> void:
 	if not _target_visible:
 		return
-	_draw_turn_cue()
+	if _entrance_alpha > 0.0:
+		var entrance := turn_entrance_layout()
+		_draw_turn_cue(float(entrance.get("alpha", 0.0)))
+		if not entrance.is_empty():
+			_draw_turn_entrance(entrance)
+	else:
+		_draw_turn_cue(0.0)
 	var inside := _target_inside()
 	if inside.size.x <= 0.0 or inside.size.y <= 0.0:
 		return  # no room to point (a headless run's tiny window)
@@ -5342,11 +5378,17 @@ func _draw_target() -> void:
 
 
 ## The cue's measured box and text runs, including the halo, in HUD pixels.
-func turn_cue_layout() -> Dictionary:
-	if _turn_alpha <= 0.0 or not _target_visible or flying or Access.arrow != Access.ARROW_ROUTE:
+func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
+	if not _target_visible or flying or Access.arrow != Access.ARROW_ROUTE:
 		return {}
 	var clear := Access.nav_hints == Access.Hints.CLEAR
 	var quiet := Access.nav_hints == Access.Hints.QUIET
+	if entrance_alpha < 0.0:
+		entrance_alpha = float(turn_entrance_layout().get("alpha", 0.0))
+	var hidden_entrance := _entrance_alpha > 0.0 and entrance_alpha == 0.0
+	var cue_alpha := 1.0 if hidden_entrance and _turn_fallback else _turn_alpha
+	if cue_alpha <= 0.0:
+		return {}
 	var max_box := Vector2(156.0, 24.0) if clear else Vector2(68.0, 20.0)
 	var outline := _px(2.0 if clear else 1.5)
 	var halo := _px(3.0) if not clear else outline
@@ -5355,7 +5397,7 @@ func turn_cue_layout() -> Dictionary:
 	var words := ""
 	if _hint_exit > 0:
 		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit
-	elif not quiet:
+	elif not quiet or hidden_entrance:
 		words = "%d m" % _hint_turn_m
 	var font := ThemeDB.fallback_font
 	var room := minf(max_box.x * pt, _safe.size.x) - glyph - halo * 2.0
@@ -5386,13 +5428,14 @@ func turn_cue_layout() -> Dictionary:
 	var box := Rect2(centre - size * 0.5, size)
 	if not _safe.encloses(box):
 		return {}
+	var alpha := cue_alpha if clear else cue_alpha * (1.0 - 0.5 * entrance_alpha)
 	return {"box": box, "glyph": glyph, "gap": gap, "outline": outline, "halo": halo, "words": words,
-			"width": w, "font_size": fs, "street": name_, "street_size": ns}
+			"width": w, "font_size": fs, "street": name_, "street_size": ns, "alpha": alpha}
 
 
 ## Plateless elbow or roundabout ring in one triangle batch, with the text on the same baseline.
-func _draw_turn_cue() -> void:
-	var cue := turn_cue_layout()
+func _draw_turn_cue(entrance_alpha: float) -> void:
+	var cue := turn_cue_layout(entrance_alpha)
 	if cue.is_empty():
 		return
 	var box: Rect2 = cue["box"]
@@ -5400,9 +5443,10 @@ func _draw_turn_cue() -> void:
 	var halo: int = cue["halo"]
 	var outline: int = cue["outline"]
 	var c := Vector2(box.position.x + halo + g * 0.5, box.get_center().y)
-	var dark := Color(ROUTE_OUTLINE, _turn_alpha)
-	var amber := Color(ROUTE_AMBER, _turn_alpha)
-	var glow := Color(ROUTE_OUTLINE, 0.35 * _turn_alpha)
+	var alpha: float = cue["alpha"]
+	var dark := Color(ROUTE_OUTLINE, alpha)
+	var amber := Color(ROUTE_AMBER, alpha)
+	var glow := Color(ROUTE_OUTLINE, 0.35 * alpha)
 	var stroke := 2.4 * pt
 	_tri_begin()
 	if _hint_exit > 0:
@@ -5443,7 +5487,79 @@ func _draw_turn_words(words: String, at: Vector2, fs: int, outline: int, halo: i
 	if halo > outline:
 		_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, halo, glow)
 	_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, dark)
-	_overlay.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TURN_WHITE, _turn_alpha))
+	_overlay.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TURN_WHITE, dark.a))
+
+
+## Fit the horizontal label once per name and text scale. The layout uses its ink bounds
+## to keep the anchored tip and the entire name clear of panels and the player's car.
+func turn_entrance_layout() -> Dictionary:
+	if _entrance_alpha <= 0.0 or not _safe.has_point(_entrance_screen) or not turn_entrance_enabled():
+		return {}
+	var quiet := Access.nav_hints == Access.Hints.QUIET
+	var clear := Access.nav_hints == Access.Hints.CLEAR
+	var tip_size := (Vector2(20.0, 12.0) if quiet else (Vector2(24.0, 14.0) if clear else Vector2(10.0, 6.0))) * pt
+	var tip := _entrance_screen - Vector2(0.0, 5.0 * pt if quiet else 0.0)
+	var tip_top := tip - Vector2(0.0, tip_size.y)
+	var box := Rect2(tip_top - Vector2(tip_size.x * 0.5, 0.0), tip_size).expand(_entrance_screen)
+	var words := ""
+	var at := Vector2.ZERO
+	var outline := _px(1.5)
+	var halo := _px(3.0)
+	var fs := _px(15.0 * Access.text_scale)
+	if not quiet and not _entrance_street.is_empty():
+		var font := ThemeDB.fallback_font
+		var room := ENTRANCE_NAME_W * pt
+		if _entrance_font_size != fs or _entrance_name_room != room:
+			_entrance_font_size = fs
+			_entrance_name_room = room
+			_entrance_name = _entrance_street
+			_entrance_name_width = font.get_string_size(_entrance_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var prefix := _entrance_name
+			while _entrance_name_width > room and not prefix.is_empty():
+				prefix = prefix.left(-1).strip_edges(false, true)
+				_entrance_name = prefix + "…"
+				_entrance_name_width = font.get_string_size(_entrance_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		words = _entrance_name
+		at = tip_top - Vector2(_entrance_name_width * 0.5, ENTRANCE_GAP * pt + outline + font.get_descent(fs))
+		var text_box := Rect2(at - Vector2(0.0, font.get_ascent(fs)), Vector2(_entrance_name_width, font.get_height(fs)))
+		box = box.merge(text_box.grow(halo))
+	if not _safe.encloses(box) or box.position.y < _row_bottom():
+		return {}
+	for panel: Control in [_status, _pill]:
+		if panel.visible and panel.get_global_rect().intersects(box):
+			return {}
+	var car_box := Rect2(_car_screen - Vector2(12.5, 7.0) * pt, Vector2(25.0, 14.0) * pt)
+	if _car_screen.is_finite() and car_box.intersects(box):
+		return {}
+	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
+		return {}
+	for r: Rect2 in _blocks(false):
+		if r.intersects(box):
+			return {}
+	return {"box": box, "tip": tip, "tip_size": tip_size, "words": words, "at": at,
+			"outline": outline, "halo": halo, "font_size": fs, "outlined_tip": quiet or clear,
+			"alpha": _entrance_alpha * (0.95 if quiet else 1.0)}
+
+
+## A single downward tip in the HUD's triangle batch, with the cue's soft keyline on the name.
+func _draw_turn_entrance(marker: Dictionary) -> void:
+	var tip: Vector2 = marker["tip"]
+	var size: Vector2 = marker["tip_size"]
+	var alpha: float = marker["alpha"]
+	var dark := Color(ROUTE_OUTLINE, alpha)
+	var amber := Color(ROUTE_AMBER, alpha)
+	var left := tip - Vector2(size.x * 0.5, size.y)
+	var right := left + Vector2(size.x, 0.0)
+	_tri_begin()
+	if marker["outlined_tip"]:
+		_tri(left, right, tip, dark, dark, dark)
+		left += Vector2(3.0, 1.5) * pt
+		right += Vector2(-3.0, 1.5) * pt
+		tip.y -= 2.5 * pt
+	_tri(left, right, tip, amber, amber, amber)
+	_tri_flush(_overlay)
+	_draw_turn_words(marker["words"], marker["at"], marker["font_size"], marker["outline"],
+			marker["halo"], dark, Color(ROUTE_OUTLINE, 0.35 * alpha))
 
 
 ## The edge arrow's length (points).

@@ -40,6 +40,12 @@ const KEMAL := Vector2(-1642, 765)
 const PALM := Vector2(-214, 238)
 const DESKA := Vector2(1474, 985)
 
+## A shallow slope lets the entrance check distinguish lane height from a flat marker.
+class RoadMap extends Fakes.FlatMap:
+	func terrain_height(x: float, _z: float) -> float:
+		return 4.0 + x * 0.001
+
+
 class GuideHud extends Fakes.Hud:
 	var turn_m := -1.0
 	var trip_m := -1.0
@@ -62,6 +68,7 @@ var graph: LaneGraph
 var shapes: Array[PackedVector2Array] = []
 var cells := {}
 var rng := RandomNumberGenerator.new()
+var _entrance_sides := {}
 
 
 func _initialize() -> void:
@@ -74,7 +81,7 @@ func _run() -> void:
 		print("check_road_arrow: FAIL (no map/centrum.json)")
 		quit(1)
 		return
-	var map := Fakes.FlatMap.new()
+	var map := RoadMap.new()
 	map.roof_level = -INF
 	root.add_child(map)
 	graph = LaneGraph.new(data["graph"], map)
@@ -91,6 +98,7 @@ func _run() -> void:
 	var lines: Array[String] = []
 	for r: Array in runs:
 		lines.append(_drive(r[0], r[1], r[2], r[3]))
+	_expect(_entrance_sides.has(-1) and _entrance_sides.has(1), "onz-kemal supplies both a road-backed left and right turn")
 	for l in lines:
 		print("check_road_arrow: " + l)
 	map.queue_free()
@@ -177,6 +185,8 @@ func _roundabout_exit() -> void:
 		var ring: Dictionary = track.turns[first]
 		var number := int(ring["exit"])
 		var entry: Vector2 = ring["junction"]
+		var entrance: Vector3 = tr.next_turn().get("entrance", Vector3.INF)
+		_check_entrance(track, ring, entrance, "onz-kemal roundabout exit")
 		hud.set_minimap_route(route, Color.RED, "jobs", ids)
 		tr.tick(DT)
 		var stable := hud.exit_hint == number
@@ -189,10 +199,27 @@ func _roundabout_exit() -> void:
 			tr.tick(0.0)
 			var manoeuvre := tr.next_turn()
 			stable = stable and hud.exit_hint == number and manoeuvre.get("at") == entry and manoeuvre.get("dist_m") == 0.0
-			stable = stable and hud.junction == entry
+			stable = stable and hud.junction == entry and manoeuvre.get("entrance") == entrance
 		_expect(stable, "Rondo ONZ keeps the original entry and exit through the whole ring as the activity redraws its line")
 	tr.free()
 	hud.free()
+
+
+## The world point is on the turn's next lane edge, at that edge's road height, and 4–6 m
+## down the route from the junction where the car enters the selected street.
+func _check_entrance(track: RouteTrack, turn: Dictionary, at: Vector3, label: String) -> void:
+	_expect(at.is_finite(), label + " has a cached entrance")
+	if not at.is_finite():
+		return
+	var k := int(turn["i"])
+	var edge := int(turn.get("exit_edge", track.ids[k + 1]))
+	var p := Vector2(at.x, at.z)
+	var s := graph.project(edge, p)
+	_expect(p.distance_to(graph.point_at(edge, s)) < 0.02 and is_equal_approx(at.y, graph.height(edge, s)),
+			label + " is on the outgoing lane edge at road height")
+	var junction := track.pts[k] if int(turn["exit"]) > 0 else turn["junction"] as Vector2
+	var past := s - graph.project(edge, junction)
+	_expect(past >= 4.0 and past <= 6.0, label + " is 4–6 m inside the outgoing road (%.2f m)" % past)
 
 
 ## A route can contain an open-ground link. Being on that line does not put the car on a lane.
@@ -297,6 +324,11 @@ func _drive(leg: String, from: Vector2, goal: Vector2, mode: String) -> String:
 		if tr.hint_side != 0 or tr.hint_exit != 0:
 			if not tr.on_route:
 				hint_off_route += 1
+			if leg == "onz-kemal" and tr.hint_exit == 0 and not tr.hint_street.is_empty() and not _entrance_sides.has(tr.hint_side):
+				var track: RouteTrack = tr._shown
+				var label := "onz-kemal left turn" if tr.hint_side < 0 else "onz-kemal right turn"
+				_check_entrance(track, track.turns[tr._next], tr.next_turn().get("entrance", Vector3.INF), label)
+				_entrance_sides[tr.hint_side] = true
 			var key := "%s %s" % ["→" if tr.hint_side > 0 else ("←" if tr.hint_side < 0 else "o%d" % tr.hint_exit), tr.hint_street]
 			if not hints.has(key):
 				hints[key] = roundi(car.distance_to(graph.point_at(e, s)))

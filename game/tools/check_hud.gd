@@ -43,6 +43,8 @@ const MainLine := preload("res://scripts/main_line.gd")
 const Hints := preload("res://scripts/hints.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 ## The garage loop: Warsztat u Mirka's paint card (garage.gd, garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -471,6 +473,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_ticker_slide(hud, tag)
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_turn_cue(hud, tag)
+	_check_turn_entrance(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
 	_check_strip(hud, tag)
@@ -1742,6 +1745,102 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	hud.set_target(hud._target_inside().get_center(), "40 m", Color.WHITE, true)
 	if not hud.edge_pointer().is_empty():
 		problems.append("%s: the on-screen pin was treated as an edge target" % tag)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
+
+
+## Drive the route's entrance gate into the actual HUD layout. The lane-backed world point
+## is already cached here, as covered for real Warsaw turns in check_road_arrow.
+func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var safe: Rect2 = hud.safe_rect()
+	var car := safe.get_center() + Vector2(28.0, 13.0) * pt
+	var at := car + Vector2(90.0, 45.0) * pt
+	var screen := [at]
+	var projections: Array[Vector3] = []
+	var tr := TargetRoute.new(hud)
+	var track := RouteTrack.new(null)
+	track.set_route(PackedVector2Array([Vector2.ZERO, Vector2(80, 0), Vector2(80, 80)]), PackedInt32Array())
+	var turn: Dictionary = track.turns[0]
+	var end := float(turn["end"])
+	turn["entrance"] = Vector3(80.0, 0.0, 5.0)
+	turn["entrance_street"] = "Żelazna"
+	tr._shown = track
+	tr._next = 0
+	track.off_d = 0.0
+	tr.project_entrance = func(p: Vector3) -> Vector2:
+		projections.append(p)
+		return screen[0]
+	hud.set_target(Vector2(safe.end.x * 2.0, car.y), "600 m", Color.WHITE, true)
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 41.0, car, true, Vector2.ZERO)
+	track.along = end - 40.01
+	tr._entrance_tick(0.016)
+	if not hud.turn_entrance_layout().is_empty() or not projections.is_empty():
+		problems.append("%s: the entrance projected or drew beyond 40 road metres" % tag)
+	track.along = end - 40.0
+	tr._entrance_tick(0.016)
+	var marker: Dictionary = hud.turn_entrance_layout()
+	if marker.get("words") != "Żelazna" or marker.get("tip") != at \
+			or marker.get("tip_size") != Vector2(10.0, 6.0) * pt or marker.get("alpha") != 1.0:
+		problems.append("%s: Balanced did not show the name and 10 × 6 pt tip at the entrance" % tag)
+	var cue: Dictionary = hud.turn_cue_layout()
+	if float(cue.get("alpha", 1.0)) >= 1.0:
+		problems.append("%s: both the car cue and street name were at full alpha" % tag)
+	screen[0] = Vector2.INF
+	tr._entrance_tick(0.016)
+	if not hud.turn_entrance_layout().is_empty() or cue.is_empty() or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: a hidden entrance drew a marker or weakened the distance cue" % tag)
+	track.along = end - 9.0
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.20, false, 9.0, car, true, Vector2.ZERO)
+	tr._entrance_tick(0.016)
+	if hud.turn_cue_layout().get("words") != "10 m" or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: a hidden entrance lost the distance cue in the last 10 m" % tag)
+	track.along = end - 30.0
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 30.0, car, true, Vector2.ZERO)
+	for blocked: Vector2 in [Vector2(safe.end.x + pt, at.y), car, Vector2(safe.get_center().x, 8.0 * pt),
+			hud._minimap.get_global_rect().get_center()]:
+		screen[0] = blocked
+		tr._entrance_tick(0.016)
+		if not hud.turn_entrance_layout().is_empty():
+			problems.append("%s: the entrance drew outside the safe area, on the car or over a HUD panel" % tag)
+	screen[0] = at
+	tr._entrance_tick(0.016)
+	Access.nav_hints = Access.Hints.QUIET
+	marker = hud.turn_entrance_layout()
+	if marker.get("words") != "" or marker.get("tip_size") != Vector2(20.0, 12.0) * pt \
+			or marker.get("tip") != at - Vector2(0.0, 5.0) * pt:
+		problems.append("%s: Quiet did not draw just the outlined tip above the entrance" % tag)
+	Access.nav_hints = Access.Hints.CLEAR
+	marker = hud.turn_entrance_layout()
+	if marker.get("words") != "Żelazna" or marker.get("tip_size") != Vector2(24.0, 14.0) * pt \
+			or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: Clear lost its name, larger tip or top cue" % tag)
+	Access.nav_hints = Access.Hints.BALANCED
+	turn["entrance_street"] = ""
+	tr._entrance_tick(0.016)
+	if hud.turn_entrance_layout().get("words") != "":
+		problems.append("%s: an unnamed road did not show just the tip" % tag)
+	turn["entrance_street"] = "Aleja Żołnierzy Polski Walczącej"
+	tr._entrance_tick(0.016)
+	marker = hud.turn_entrance_layout()
+	if not String(marker.get("words", "")).ends_with("…") or hud._entrance_name_width > 140.0 * pt:
+		problems.append("%s: a long entrance name did not fit with an ellipsis" % tag)
+	turn["entrance_start"] = end
+	turn["end"] = end + 6.0  # A compound bend may extend past the outgoing street's junction.
+	track.along = end + 7.99
+	tr._entrance_tick(0.016)
+	if hud.turn_entrance_layout().get("alpha") != 1.0:
+		problems.append("%s: the entrance faded before the car cleared 8 m" % tag)
+	track.along = end + 8.0
+	tr._next = track.next_turn()
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 0, 0, "", 0, 0.10, false, -1.0, car, true)
+	tr._entrance_tick(0.10)
+	if not is_equal_approx(float(hud.turn_entrance_layout().get("alpha", 0.0)), 0.5):
+		problems.append("%s: the entrance was not halfway through its 200 ms exit fade" % tag)
+	tr._entrance_tick(0.10)
+	if not hud.turn_entrance_layout().is_empty():
+		problems.append("%s: the entrance stayed after its 200 ms exit fade" % tag)
+	tr.free()
 	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
 
