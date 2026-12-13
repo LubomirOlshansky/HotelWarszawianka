@@ -298,12 +298,12 @@ func _map_jump(graph: LaneGraph) -> void:
 	bus.in_conn = true
 	b._start_race(bus)
 	game.car.in_water = true
-	game._tow_wait = Main.TOW_DELAY
+	game.car.water_tow_wait = Main.TOW_DELAY
 	game._teleport_from_map(b._palm)
 	b._race_tick(Vector2(game.car.global_position.x, game.car.global_position.z), false)
 	if wallets.respect != 0 or bus.persistent or not b.race.is_empty():
 		problems.append("B-15 jumping to the Palm awards the night-bus race (+%d respect)" % wallets.respect)
-	if game.car.in_water or game._tow_wait >= 0.0:
+	if game.car.in_water or game.car.water_tow_wait >= 0.0:
 		problems.append("B-16 a successful map jump leaves the car sunk or the water tow armed")
 	for node: Node in [b.traffic, b, book, wallets, game.car, game.map, game]:
 		node.free()

@@ -622,8 +622,8 @@ func _call_card() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	return {"title": ["SZYMEK: „ŚCIGAMY SIĘ?”", "Szymek: \"Race you?\""],
-			"body": ["„Słuchaj, %s! Pan Zdzisiek wyciągnął Złotą Rybkę, Kamil swój skuter. Płyniemy z Portu Czerniakowskiego pod Śląsko-Dąbrowski, przez kółka. Trzy pudła i odpadasz. Wchodzisz?”" % NAME,
-			"\"Listen, the %s! Pan Zdzisiek got the Złota Rybka out, Kamil his jet ski. We go from Port Czerniakowski down to Śląsko-Dąbrowski, through the rings. Three misses and you're out. You in?\"" % NAME], "face": "Szymek"}
+			"body": ["„%s! Z Portu Czerniakowskiego przez kółka. Trzy pudła i odpadasz. Złote dają dopalacz.”" % NAME,
+			"\"%s! From Port Czerniakowski, steer through the rings. Three misses and you're out. Gold rings give a boost.\"" % NAME], "face": "Szymek"}
 
 
 ## Szymek met in person at the pontoon (story_quests.gd: he walks up, the player said WCHODZĘ):

@@ -103,6 +103,7 @@ var _car_plan := 0.0
 var _car_try := 0.0
 var _free_slots: Array[int] = []
 var _sorry_at := -1.0
+var _clamp_left := -1
 
 
 func setup(p: Node) -> void:
@@ -347,7 +348,7 @@ func _spawn_car(p: Vector2) -> void:
 # --- the talk ----------------------------------------------------------------------------------
 
 func _talk_frame(dt: float) -> void:
-	if police.car.vel.length() >= TALK_SPEED or not police.calm() or police.flying or clamp != "" or police._rescue_on():
+	if police.car.vel.length() >= TALK_SPEED or not police.calm() or police.flying or clamp != "" or police._rescue_on() or police.drag_active:
 		_talk_t = 0.0
 		_talk_guard = null
 		return
@@ -381,6 +382,11 @@ func talk_done(g) -> void:
 # --- the clamp ---------------------------------------------------------------------------------
 
 func _clamp_frame(dt: float) -> void:
+	if police._rescue_on() or police.drag_active:
+		if clamp != "":
+			_clamp_end()
+		park_t = 0.0
+		return
 	var p := _car2()
 	var speed: float = police.car.vel.length()
 	if _park_at != Vector2.INF and p.distance_to(_park_at) > CLAMP_MOVE:
@@ -452,6 +458,7 @@ func _clamp_on() -> void:
 	clamp_t = 0.0
 	police.sfx_cue("clank")
 	_box(true)
+	_clamp_left = -1
 	_clamp_card(ceili(CLAMP_ON))
 	police.hud.show_panel(police._balloon, true)
 	police.hud.set_pedals_hidden(true)
@@ -461,8 +468,15 @@ func _clamp_on() -> void:
 
 
 func _clamp_card(left: int) -> void:
-	police._balloon.show_line(SPEAKER, "BLOKADA NA KOLE · ZDEJMUJĘ ZA 0:%02d" % left, "WHEEL CLAMP ON · OFF IN 0:%02d" % left,
-			[["Przepraszam", "Sorry", ""]])
+	if left == _clamp_left:
+		return
+	var polish := "BLOKADA NA KOLE · ZDEJMUJĘ ZA 0:%02d" % left
+	var english := "WHEEL CLAMP ON · OFF IN 0:%02d" % left
+	if _clamp_left < 0:
+		police._balloon.show_line(SPEAKER, polish, english, [["Przepraszam", "Sorry", ""]])
+	else:
+		police._balloon.set_line_text(polish, english)
+	_clamp_left = left
 
 
 ## The card's tap or its button: the clamp comes off at once.

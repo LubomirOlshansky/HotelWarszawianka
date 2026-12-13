@@ -49,6 +49,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const Districts := preload("res://scripts/districts.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
@@ -817,7 +818,7 @@ func start_race(i: int, finish := {}) -> void:
 	_beacon.recolour(RACE_COLOUR)
 	rival = i
 	# Loop 3h slice 4: the rival who rolled up for the guided first race races to the Palm.
-	first_race = i == _caller
+	first_race = finish.is_empty() and i == _caller
 	_caller = -1
 	var d = _drivers[i]
 	if first_race or from_out:
@@ -828,7 +829,7 @@ func start_race(i: int, finish := {}) -> void:
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
 	_start_node = graph.e_a[d.edge]
 	_finish = _first_finish() if first_race else finish
-	if not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
+	if first_race and not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
 	if _finish.is_empty():
 		_finish = _pick_finish(d)
@@ -1046,6 +1047,8 @@ func _speeds(d) -> void:
 ## the rival's own plan (its seconds to the finish from where it is) when it has one.
 func _finish_margin(won: bool) -> float:
 	if final_on:
+		if won and _racer.leg == final_route.legs.size() - 1 and _race_session.arrived(_racer):
+			return 0.0  # Seba also arrived on the player's finish frame.
 		return time_gap(_rival_left if won else _player_left, _v_rival if won else _v_player)
 	var goal := Vector2(_finish["pos"].x, _finish["pos"].z)
 	if won:
@@ -1428,8 +1431,9 @@ func _finish_race(won: bool, why: String) -> void:
 	var who: String = r["name"]
 	print("race %s: %s to %s in %.1f s" % ["won" if won else "lost", who, _finish["name"], _race_time])
 	# An easier rematch (ladder.gd `ease_of`): a race driven to its end counts, one given up does not.
-	if ladder != null and why == "":
-		ladder.note_result(Ladder.rung_of(who), won)
+	var rung := Ladder.rung_of(who)
+	if not won and ladder != null and why == "":
+		ladder.note_result(rung, false)
 	if first_race:
 		# Loop 3h slice 4: the guided first race is over (first10.gd's race beat).
 		first_race = false
@@ -1441,7 +1445,7 @@ func _finish_race(won: bool, why: String) -> void:
 		var bonus_pl := ""
 		var bonus_en := ""
 		# R1: a car above the race's class is paid less (a third a class, ladder.gd over_pay).
-		var share := over_pay(Ladder.rung_of(who))
+		var share := over_pay(rung)
 		if share < 1.0:
 			stake = roundi(stake * share)
 			var cut := roundi((1.0 - share) * 100.0)
@@ -1453,26 +1457,15 @@ func _finish_race(won: bool, why: String) -> void:
 			bonus_pl += " · +20 % ZA UCIECZKĘ"
 			bonus_en += " · +20 % FOR THE ESCAPE"
 			print("race: +20 %% for the escape: %d → %d zł" % [base, stake])
-		var record := ""
+		# An old destination record has no known start (Astra B-24).
+		var key := "race:%d:%s" % [_start_node, _finish["name"]]
 		var legacy := -1.0
-		var gain := Ladder.WIN_GAIN
-		if wallet != null:
-			# Astra bug hunt 2026-12-07 B-24: an old destination record has no known start.
-			var key := "race:%d:%s" % [_start_node, _finish["name"]]
-			var best: float = wallet.best_time(key)
-			if best <= 0.0:
-				legacy = wallet.best_time("race:%s" % _finish["name"])
-			if wallet.record(key, _race_time):
-				record = " · new best!" if best > 0.0 else ""
-			else:
-				record = " · best %s" % _clock(best)
-		# Loop 3h slice 3: the ladder's rung beaten (the first time, when it was open). The designer
-		# pass: only that first win gives the full respect; a rematch gives Ladder.REMATCH_GAIN.
-		var rung := Ladder.rung_of(who)
-		var first_win := ladder != null and wallet != null and ladder.win(rung, Districts.today())
-		gain = Ladder.race_gain(rung, first_win or ladder == null)
-		if wallet != null:
-			wallet.pay(stake, gain, "race")
+		if wallet != null and wallet.best_time(key) <= 0.0:
+			legacy = wallet.best_time("race:%s" % _finish["name"])
+		var settlement := _settle_win(rung, stake, key, why == "")
+		var first_win: bool = settlement.first
+		var gain: int = settlement.gain
+		var record: String = settlement.record
 		var prog_pl := ""
 		var prog_en := ""
 		var buttons := PackedStringArray(["OK"])
@@ -1552,6 +1545,27 @@ func _card_pressed(index: int) -> void:
 		night_now.call()
 
 
+## Bank the record, ladder win and its pay together. A rematch pays the smaller respect gain.
+func _settle_win(rung: int, stake: int, key: String, finished: bool) -> Dictionary:
+	if wallet == null:
+		return {"first": false, "gain": Ladder.race_gain(rung, ladder == null), "record": ""}
+	return wallet.settle(func() -> Dictionary:
+		if ladder != null and finished:
+			ladder.note_result(rung, true)
+		var best: float = wallet.best_time(key)
+		var record := ""
+		if wallet.record(key, _race_time):
+			if best > 0.0:
+				record = " · new best!"
+		else:
+			record = " · best %s" % _clock(best)
+		var first := ladder != null and ladder.win(rung, Districts.today())
+		var gain := Ladder.race_gain(rung, first or ladder == null)
+		wallet.pay(stake, gain, "race")
+		return {"first": first, "gain": gain, "record": record}
+	)
+
+
 ## The Six: the last race again: the rival back on its start, the car where it started, the same
 ## finish. False when there is nothing to race again or something else is on.
 func rematch() -> bool:
@@ -1566,9 +1580,7 @@ func rematch() -> bool:
 	if int(spot[0]) < 0:
 		return false
 	traffic.teleport(_drivers[i], int(spot[0]), int(spot[1]), float(spot[2]))
-	car.global_transform = _rematch["car"]
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+	car.relocate(_rematch["car"])
 	print("race: a rematch against %s, from the same start" % RIVALS[i]["name"])
 	start_race(i, _rematch["finish"])
 	return true
@@ -1665,7 +1677,7 @@ func over_pay(rung: int) -> float:
 func player_top() -> float:
 	if car == null or not ("top_mult" in car and "max_speed" in car):
 		return 30.0
-	return float(car.max_speed) * float(car.top_mult)
+	return float(car.cruise_top()) if car.has_method("cruise_top") else float(car.max_speed) * float(car.top_mult)
 
 
 ## 5 times a second in a race, after the session's `rank` set the rival's effort from the time gap
@@ -1796,6 +1808,7 @@ func _cruise(d) -> void:
 	d.accel_factor = 1.3
 	d.race_top = 0.0
 	d.race_accel = 0.0
+	d.race_p = 0.0
 	d.race_brake = 0.0
 	d.race_share = 1.0
 	d.race_effort = 1.0
@@ -2041,7 +2054,7 @@ func first_start() -> bool:
 	var i := _caller
 	traffic.stop_racing(_drivers[i])
 	_quiet_call = false
-	start_race(i, _first_finish())
+	start_race(i)
 	return true
 
 
@@ -2415,6 +2428,23 @@ func _legs_log() -> void:
 
 func _track_final(dt: float) -> void:
 	var d = _drivers[_seba]
+	# Check the player first every frame, as in a street race. A tie goes to the player.
+	var at := car.global_position
+	if not flying:
+		if _cp < final_route.checkpoints.size():
+			if final_route.passed(_cp, at):
+				print("trzy mosty: checkpoint %d/%d %s at %.1f s" % [_cp + 1, final_route.checkpoints.size(), final_route.checkpoints[_cp]["pl"], _race_time])
+				_cp += 1
+				Access.buzz(40, 0.5)
+				hud.cue("checkpoint")
+				hud.toast("MOST %d/3 · %s" % [_cp, final_route.checkpoints[_cp - 1]["pl"]], "bridge %d/3 · %s" % [_cp, final_route.checkpoints[_cp - 1]["en"]])
+				if _cp < final_route.checkpoints.size():
+					_beacon.place(final_target(), TrzyMosty.CHECK_RADIUS - 6.0)
+				else:
+					_beacon.place(final_target(), RaceSession.FINISH_RADIUS - 4.0)
+		elif RaceSession.home_at(graph, at, final_route.finish["pos"], _ends):
+			_finish_race(true, "")
+			return
 	# Seba (the session) and the ghost move on to their next leg on reaching each target.
 	var was := _racer.leg
 	_race_session.advance(_race_time)
@@ -2428,24 +2458,8 @@ func _track_final(dt: float) -> void:
 		traffic.race_to(_ghost, final_route.legs[_ghost_leg], _distances(final_route.legs[_ghost_leg]))
 	_rank_timer -= dt
 	if _rank_timer <= 0.0:
-		# 5 Hz: the checkpoint, the finish and who is in front.
+		# 5 Hz: who is in front.
 		_rank_timer = 0.2
-		var at := car.global_position
-		if _cp < final_route.checkpoints.size():
-			if not flying and final_route.passed(_cp, at):
-				print("trzy mosty: checkpoint %d/%d %s at %.1f s" % [_cp + 1, final_route.checkpoints.size(), final_route.checkpoints[_cp]["pl"], _race_time])
-				_cp += 1
-				Access.buzz(40, 0.5)
-				hud.cue("checkpoint")
-				hud.toast("MOST %d/3 · %s" % [_cp, final_route.checkpoints[_cp - 1]["pl"]], "bridge %d/3 · %s" % [_cp, final_route.checkpoints[_cp - 1]["en"]])
-				if _cp < final_route.checkpoints.size():
-					_beacon.place(final_target(), TrzyMosty.CHECK_RADIUS - 6.0)
-				else:
-					_beacon.place(final_target(), RaceSession.FINISH_RADIUS - 4.0)
-		else:
-			if not flying and RaceSession.home_at(graph, at, final_route.finish["pos"], _ends):
-				_finish_race(true, "")
-				return
 		var j := mini(2 * _cp + 1, final_route.legs.size() - 1)
 		var goal: Vector3 = final_target()
 		_player_left = _remaining_by(_race_session.distances(_racer, j), goal, _final_ends(j)) + _racer.after[j]
@@ -2501,24 +2515,17 @@ func _finish_final(won: bool, why: String) -> void:
 	var line: Array = FINAL_LINES["lose" if won else "win"]
 	_say(_seba, line[0], line[1], 5.0)
 	print("trzy mosty %s: %s in %.1f s, %d/3 bridges" % ["won" if won else "lost", who, _race_time, _cp])
-	if ladder != null and why == "":
-		ladder.note_result(Ladder.FINAL, won)
+	if not won and ladder != null and why == "":
+		ladder.note_result(Ladder.FINAL, false)
 	if won:
-		var first := ladder != null and wallet != null and not ladder.final_won()
 		var stake := roundi(Ladder.FINAL_ZL * over_pay(Ladder.FINAL))
-		var gain := Ladder.race_gain(Ladder.FINAL, first or ladder == null)
 		if escape_bonus:
 			stake = roundi(stake * ESCAPE_BONUS)
-		var record := ""
-		if wallet != null:
-			var best: float = wallet.best_time("race:Trzy mosty")
-			if wallet.record("race:Trzy mosty", _race_time):
-				record = " · new best!" if best > 0.0 else ""
-			else:
-				record = " · best %s" % _clock(best)
-			wallet.pay(stake, gain, "race")
-			ladder.win(Ladder.FINAL, Districts.today())
-			_check_ladder()
+		var settlement := _settle_win(Ladder.FINAL, stake, "race:Trzy mosty", why == "")
+		var first: bool = settlement.first
+		var gain: int = settlement.gain
+		var record: String = settlement.record
+		_check_ladder()
 		var total := (" · wallet %s · respect %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var total_pl := (" · w portfelu %s · szacunek %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var record_pl := record.replace("new best!", "nowy rekord!").replace("best", "rekord")
@@ -2572,13 +2579,9 @@ func start_final_now(bridge := 0) -> bool:
 		_ghost_spot = [e, 0, s]
 		var q := graph.point_at(e, s, graph.lane_offset(e, 0))
 		var dir := graph.direction(e, s)
-		car.global_position = Vector3(q.x, graph.height(e, s), q.y)
-		car.rotation.y = atan2(-dir.x, -dir.y)
+		car.relocate(Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(q.x, graph.height(e, s), q.y)))
 	else:
-		car.global_position = final_route.start_pos
-		car.rotation.y = final_route.start_yaw
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+		car.relocate(Transform3D(Basis(Vector3.UP, final_route.start_yaw), final_route.start_pos))
 	start_final()
 	if e >= 0:
 		traffic.teleport(_drivers[_seba], e, mini(1, graph.e_lanes[e] - 1), s - 12.0)
@@ -2604,10 +2607,7 @@ func put_ahead(i: int, gap := 14.0) -> bool:
 	traffic.teleport(_drivers[i], e, lane, s + gap)
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 	var dir := graph.direction(e, s)
-	car.global_position = Vector3(q.x, graph.height(e, s), q.y)
-	car.rotation.y = atan2(-dir.x, -dir.y)
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(q.x, graph.height(e, s), q.y)))
 	return true
 
 
@@ -2643,7 +2643,8 @@ func _start_ghost() -> void:
 		# --ghost-pace=racer: a skilled player, racer mode at the car's own top on the roads.
 		_ghost.speed_factor = 1.8
 		_ghost.race_top = player_top()
-		_ghost.race_accel = 12.0
+		_ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, _ghost.race_top)
+		_ghost.race_p = PullCurve.P
 		_ghost.race_lat = 8.5
 	if final_on:
 		_prepare_final()
