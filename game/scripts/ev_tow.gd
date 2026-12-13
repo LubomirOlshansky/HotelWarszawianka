@@ -555,6 +555,10 @@ func story_ring() -> bool:
 	return super.ring()
 
 
+func rings_for(story: String) -> bool:
+	return story == STORY_ID or (story == "" and not _story_run())
+
+
 func ring_again(story: String) -> bool:
 	return story_ring() if story == STORY_ID else ring()
 

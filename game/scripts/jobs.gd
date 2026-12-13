@@ -1256,15 +1256,15 @@ func _begin_kebab(i: int, n: int) -> void:
 		show_card(["ZAMÓWIENIE · ROŻEN · %d m" % roundi(o["road"]), "Craft kebab · %d m" % roundi(o["road"])],
 				["Dla: %s.%s Rzemieślnik kroi ręcznie, z zakwasu: poczekaj %d s, a kebab pójdzie ×%s i wolniej stygnie. Albo weź zwykły.%s" % [
 				where, extra_pl, roundi(Zaglebie.CRAFT_WAIT), ("%.1f" % Zaglebie.CRAFT_PAY).replace(".", ","), night_pl],
-				"Hand-carved, on sourdough: wait %d s and it pays ×%.1f and cools slower. Or take a plain one.%s%s" % [
-				roundi(Zaglebie.CRAFT_WAIT), Zaglebie.CRAFT_PAY, extra, night]],
+				"For %s.%s Hand-carved, on sourdough: wait %d s and it pays ×%.1f and cools slower. Or take a plain one.%s" % [
+				where, extra, roundi(Zaglebie.CRAFT_WAIT), Zaglebie.CRAFT_PAY, night]],
 				PackedStringArray(["POCZEKAM", "ZWYKŁY"]))
 	else:
 		show_card(["ZAMÓWIENIE · KEBAB · %d m" % roundi(o["road"]), "Kebab order · %d m" % roundi(o["road"])],
 				["Dla: %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [where, extra_pl, night_pl,
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
 				if not zag.is_empty() and float(zag["pay"]) > 1.0 else ""],
-				"It cools on the way: the hotter, the bigger the tip.%s%s" % [extra, night]],
+				"For %s.%s It cools on the way: the hotter, the bigger the tip.%s" % [where, extra, night]],
 				PackedStringArray(OFFER_BUTTONS))
 	offer_step("order", "shown", "world")
 	print("kebab order %d: stand %d -> %s (%s), %d m by road%s" % [n, i, o["name"], o["customer"], roundi(o["road"]),

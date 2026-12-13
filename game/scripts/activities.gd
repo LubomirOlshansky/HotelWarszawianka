@@ -125,6 +125,8 @@ func add(a: Activity, world := Callable()) -> void:
 	a.attempt.connect(attempt.emit.bind(a))
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
+	if a.has_signal(&"direct_offer"):
+		a.connect(&"direct_offer", _take_offer_slot.bind(a))
 	a.on_call = func(choice: String) -> void:
 		_answered(a, choice)
 		call_answered.emit(a, choice)
@@ -469,20 +471,31 @@ func rescue_busy(a: Activity = null) -> bool:
 ## `a`'s phone rang (a call that came by itself or one the player asked for): it rang last.
 func _rang(a: Activity) -> void:
 	_last = a
-	for o in list:  # one offer slot: a call still ringing goes to the inbox (QUESTS' CALL rang another)
-		if o != a and o.phase == Activity.Phase.RING:
-			o.set_aside()
+	_take_offer_slot(a)
 	if not a.pill_call:
 		print("friend call: %s rings" % a.tag)  # the hands-off soak counts them (tools/verify.sh `calls-soak`)
 	if rang.is_valid():
 		rang.call(a)
 
 
+## Before a ring or a direct offer takes the slot, save missed calls and withdraw displaced offers.
+## A ring is already in Phase.RING when it calls this, so keep that one.
+func _take_offer_slot(keep: Activity) -> void:
+	for o in list:
+		if o == keep:
+			continue
+		match o.phase:
+			Activity.Phase.RING:
+				o.set_aside()
+			Activity.Phase.OFFER:
+				o.withdraw()
+
+
 ## `a`'s run has started: every other activity hears it, and a run that restarts the rescue calls puts
 ## them off.
 func _started(a: Activity) -> void:
 	run_started.emit(a)
-	_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+	_inbox = OfferSlot.inbox_drop(_inbox, a.tag, a.run_story)
 	for o in list:
 		if o != a:
 			o.other_started(a)
@@ -513,12 +526,13 @@ func _put_off() -> void:
 ## A call was answered (`choice`: "taken", "declined", "rang_out"): one that rang out goes to the phone's
 ## inbox (offer_slot.gd), one taken leaves it.
 func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
+	var story := a.invite_id()
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()), missed_age)
+				"kind": int(a.offer_kind()), "story": story}, float(now.call()), missed_age)
 	else:
-		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+		_inbox = OfferSlot.inbox_drop(_inbox, a.tag, story)
 
 
 ## The phone's inbox now: the offers that rang out in the last INBOX_LIFE s, oldest first.
@@ -529,10 +543,9 @@ func inbox() -> Array:
 
 ## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
-## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
-## the stored one again (`ring_again`).
+## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
+## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
+## `ring_again`, even if a different chapter is due from that caller now.
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -541,13 +554,13 @@ func take_from_inbox(tag: String) -> bool:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
-			if a.invite_id() != "" and a.invite_id() != story:
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
+			if not a.rings_for(story):
+				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return false
 			if start_blocker(a) == "":
 				a.intent = "inbox"
 				if a.ring_again(story):
-					_inbox = OfferSlot.inbox_drop(_inbox, tag)
+					_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 					return true
 				a.intent = ""
 			a.offer_step("inbox", "blocked", "inbox")

@@ -335,15 +335,18 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## TD-8: "" for a whole save, else what is missing. Half a file parses without an error, so the
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
-## were cut short. An unsealed file (every save before TD-8) cut after `[wallet]` cannot be told
-## from a whole one; the first save of this build seals it.
+## were cut short. A sealed file also needs both integer wallet values to be a good copy.
+## Older unsealed saves keep their original validation and are sealed on the next write.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
 	if cfg.has_section("save") and not cfg.has_section("wallet"):
 		return "cut short"
-	if _yes(cfg.get_value("save", "sealed", false)) and not _yes(cfg.get_value(END, "ok", false)):
-		return "cut short"
+	if _yes(cfg.get_value("save", "sealed", false)):
+		if not _yes(cfg.get_value(END, "ok", false)):
+			return "cut short"
+		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
+			return "invalid wallet"
 	return ""
 
 
@@ -517,6 +520,14 @@ func release_save() -> void:
 	if _held == 0 and _held_dirty:
 		_held_dirty = false
 		save()
+
+
+## Runs a synchronous settlement and returns its result. Any saves it requests write together.
+func settle(fn: Callable) -> Variant:
+	hold_save()
+	var result: Variant = fn.call()
+	release_save()
+	return result
 
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.

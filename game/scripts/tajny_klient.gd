@@ -657,6 +657,13 @@ func _refused(timed_out: bool) -> void:
 	hud.toast(l[0], l[1])
 
 
+## Kebabulo's own clock brings back a displaced offer without using up a missed-call retry.
+func withdraw() -> void:
+	if phase == Phase.OFFER and active and declines < NO_STOP:
+		_due = _drove + RETRY_MISSED
+	super.withdraw()
+
+
 func _ended() -> void:
 	if hud != null:
 		hud.withdraw("tajny-palm")

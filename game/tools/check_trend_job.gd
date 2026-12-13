@@ -36,6 +36,7 @@ const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -347,6 +348,7 @@ func _run() -> void:
 	_p_story_first()
 	_sec("Q. Kuba's chapter: which run is it, and the court left")
 	_q_padel_story()
+	_story_calls()
 	_padel_replay_resume()
 	for part: String in PARTS:
 		if not _marks.has(part):
@@ -359,6 +361,48 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The phone keeps Kuba's identity through a different job and routes pad A through the real HUD.
+func _story_calls() -> void:
+	_rig()
+	tj.invites = {"padel": Trend.PADEL_NAME, "kawa": ["Kawowy rajd", "Coffee run"]}
+	tj.flying = true
+	_ok(not tj.padel_ring() and not tj.kawa_ring() and tj.idle() and not hud.card_showing(),
+			"manual calls for Kuba and Zuzia stay available while flying")
+	tj.flying = false
+	_ok(tj.padel_ring() and _caller() == "Kuba", "Kuba can ring after landing")
+	_secs(tj.card_life + DT * 2)
+	_ok(tj.kawa_ring() and tj.primary() and tj.kawa_busy(), "Zuzia's offer can be taken after missing Kuba")
+	var missed := director.inbox()
+	_ok(not missed.is_empty() and str(missed.back()["story"]) == "padel", "taking Coffee Run keeps Kuba's missed call")
+	_abort()
+	_ok(tj.kawa_ring(), "Zuzia offers again")
+	_press(1)
+	_ok(tj.invite_id() == "", "a dismissed Coffee Run offer leaves no competing story on the idle activity")
+	_ok(tj.offer(0), "an unrelated roadside order uses TrendJob before the callback")
+	_press(1)
+	var real_hud := Hud.new()
+	world.add_child(real_hud)
+	tj.hud = real_hud
+	_ok(director.take_from_inbox(tj.tag) and real_hud.card_is(tj) and real_hud.messages.call_open(),
+			"calling back from the inbox rings Kuba again")
+	real_hud.messages.declines = 1
+	_ok(director.primary() and _is_phase(Activity.Phase.OFFER) and not real_hud.messages.call_open() and real_hud.messages.declines == 0,
+			"pad A answers Kuba without a decline or a longer delay before the next call")
+	_ok(tj.invite_id() == "padel" and tj.order.get("door_ring") == _terrain(GATE),
+			"Kuba's callback offers the DESKA match after the unrelated order")
+	real_hud.press_card(1)
+	_ok(tj.kawa_ring(), "Zuzia's invitation is available to save as a missed call")
+	director._answered(tj, "rang_out")
+	real_hud.press_card(1)
+	_hour(Trend.DESKI_HOURS[0] + 0.5)
+	tj._deski_at = tj._played
+	_ok(tj.invite_id() == "padel", "Kuba's DESKA call is due while Zuzia is in the inbox")
+	_ok(director.take_from_inbox(tj.tag) and _is_phase(Activity.Phase.OFFER) and tj.invite_id() == "kawa"
+			and real_hud.card_is(tj) and director.inbox().is_empty(),
+			"Zuzia's callback rebuilds the Coffee Run offer while Kuba is due")
+	real_hud.press_card(1)
 
 
 ## A completed chapter replay still gets back to the player after a long time in the air.
@@ -2255,6 +2299,7 @@ func _j_kawa() -> void:
 	heli = car.global_position + Vector3(0.0, 30.0, 0.0)
 	_frame()
 	flying = false
+	_frame()
 	_ok(_idle() and _toast("Rower nie lata. Rajd przerwany.", "Bikes don't fly. The run is off.") and car.models.size() == n_models + 1 and car.model == "hatch" and tj._parked == null \
 			and wallet.money == m and not calls._held(), "flying on the bike: idle, the words, the car again, the copy gone, no pay")
 	tj._played += 400.0
@@ -3478,6 +3523,7 @@ func _q_palety() -> void:
 		tj.handoff_sync = true
 		tj.enter_padel = func(_info: Dictionary) -> void: pass
 		var before := wallet.money
+		var deski_at := tj._deski_at
 		_ok(tj.palety_meet() and tj.run_story == "palety", "PALETY starts its own questline")
 		_ok(QuestBook.cut_short(wallet.intro, "padel") == pending, "PALETY leaves the DESKA run mark alone")
 		tj.arcade_done(2 if won else 0, 0 if won else 2, {})
@@ -3485,6 +3531,7 @@ func _q_palety() -> void:
 				"PALETY pays and banks its own result (won %s)" % won)
 		_ok(str(tj.order.get("next", "")) == "", "no story handoff on the PALETY result card")
 		_press(0)
+		_ok(tj._deski_at == deski_at, "a PALETY visit leaves Kuba's next call time alone")
 		_ok(QuestBook.cut_short(wallet.intro, "padel") == pending, "settling PALETY preserves a pending DESKA resume")
 		_ok(asked.is_empty() and not wallet.intro.has("qgold_padel") and QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == "padel",
 				"Kuba's chapter and medal stay open after PALETY")
@@ -3528,6 +3575,16 @@ func _q_courts() -> void:
 			"finishing PALETY preserves DESKA's own score and seed")
 	tj.arcade_done(1, 1, {"quit": true})
 	_ok(tj.palety_meet() and not court.has("games"), "finishing PALETY clears its score")
+	_rig({"padel_games": legacy, "palety_games": [0, 1, indoor_seed]})
+	tj.enter_padel = enter
+	_ok(tj.padel_ring(), "Kuba calls after a game checkpoint was saved")
+	_press(0)
+	_press(0)
+	_ok(tj.padel_busy() and _in_stage(Trend.Stage.DELIVER), "the resumed run is on the drive to DESKA")
+	_abort()
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY) and wallet.keep.has("palety_games"),
+			"cancelling the drive clears the DESKA checkpoint and preserves PALETY's")
+	_ok(tj.padel_meet() and not court.has("games"), "the next DESKA match starts with a fresh score")
 
 
 ## Build 20 plan T2 (F's B20-37): the padel result says what comes next and one GRAJ starts it;

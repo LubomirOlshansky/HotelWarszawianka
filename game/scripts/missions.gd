@@ -302,6 +302,8 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call())
 
@@ -414,12 +416,12 @@ func call_now() -> void:
 		offer(number + 1)
 
 
-## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
+## K / X skips a call or presses the result card's second button (FREE ROAM on success).
 func secondary() -> bool:
 	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
+		hud.press_card(1)
 	return true
 
 
@@ -572,14 +574,14 @@ func _run_tick(dt: float) -> void:
 	var ok := false
 	var hint := ["", ""]
 	if picking and _mission["heli"] and not flying:
-		hint = ["Tam dotrze tylko helikopter: HELI (H)", "Only the helicopter gets there: press HELI (H)"]
+		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
 		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
 				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
-			hint = ["Niżej: do 4 m nad nimi (▼ / F)", "Go down: within 4 m of them (▼ / F)"]
+			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
 	else:
@@ -758,6 +760,13 @@ func set_aside() -> void:
 	_hide_own_card()
 	_call_said("rang_out")
 	close()
+
+
+## The dispatcher's offer keeps its state and call clock in sync when displaced.
+func withdraw() -> void:
+	if state == State.OFFER:
+		close()
+		_call_in = NEXT_CALL * 0.5
 
 
 ## The guide's questions (first10.gd): the pill is up; the result card is up.
