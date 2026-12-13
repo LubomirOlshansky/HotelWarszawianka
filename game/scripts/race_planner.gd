@@ -363,6 +363,8 @@ class Plan:
 	## The shortcuts it knows ({node: [edge on, metres, ...]}) and the edges closed to it.
 	var cuts := {}
 	var shut := {}
+	## The chase session is still replacing the driver's shared metres with private ones.
+	var private_distances_pending := false
 	## The one-way streets it refuses to hop the wrong way ({edge: true}, `refuse`; RaceCuts.hop).
 	var no_hop := {}
 	var _memory: RoadMemory

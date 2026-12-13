@@ -579,12 +579,13 @@ func _expire_exits(r: Racer, p: RacePlanner.Plan) -> void:
 			r.d.edge_exits.erase(e)
 
 
-## Reuse the shared baseline when the last exclusion expires. Private searches use the
-## plan's exclusions in slices, while its immediate fallback already filters those roads.
+## Reuse the shared baseline when the last exclusion expires. Until the private search
+## completes, the driver can use the time plan or keep its way through the junction.
 func _queue_chase_distances(r: Racer, p: RacePlanner.Plan) -> void:
 	r.distance_search = null
 	if not p.shut.is_empty() or (r.knows_cuts and not p.no_hop.is_empty()):
 		r.distance_search = graph.distance_search(p.finish, max_cost, true, planner.links(p.finish, p.ends, r.cut_in, p.shut), p.shut)
+	p.private_distances_pending = r.distance_search != null
 
 
 ## Spend a single distance-search slice across the chase each frame.
@@ -595,6 +596,7 @@ func _chase_distances_step() -> void:
 			continue
 		if graph.distance_step(search, Traffic.PLAN_SLICE):
 			r.distance_search = null
+			r.d.plan.private_distances_pending = false
 			traffic.reroute(r.d, search.dist, true)
 		return
 

@@ -2575,9 +2575,8 @@ func _choose_way(d: Driver) -> void:
 		# A racer with a plan: the quickest way on for it (docs/design/race-ai.md 5). It holds the
 		# way it chose for this street unless another saves Plan.SWITCH_GAIN s, and a wrong turn
 		# once taken is taken. (Step 6b part 2: a police chaser's plan is made anew whenever the
-		# player's street moves on and searched a slice a frame; until it knows this street the
-		# chaser goes by the metres below, never the whole search in one frame. Step 6b part 3: a
-		# crazy driver's for each fare the same way.)
+		# player's street moves on and searched a slice a frame. Step 6b part 3: a crazy driver's
+		# for each fare the same way.)
 		if d.wrong_edge == e and d.next_edge >= 0 and not d.on_cut:
 			best = d.next_edge
 		else:
@@ -2610,6 +2609,18 @@ func _choose_way(d: Driver) -> void:
 		best = -1
 	if best >= 0:
 		pass
+	elif d.plan != null and d.plan.private_distances_pending:
+		# The shared metres can lead through a blocked road beyond this junction. Keep the
+		# current legal turn, or take the straightest open road if there is no turn to keep.
+		var least := INF
+		for f in outs:
+			if d.edge_exits.has(f) or d.plan.shut.has(f):
+				continue
+			var turn := -1.0 if f == d.next_edge and not d.on_cut else absf(here.angle_to(graph.direction(f, graph.e_s0[f])))
+			if turn < least:
+				least = turn
+				best = f
+		d.on_cut = false
 	elif not d.route.is_empty():
 		var best_d := INF
 		var second := -1

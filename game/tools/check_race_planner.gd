@@ -513,8 +513,13 @@ func _retarget_memory() -> void:
 			"one chaser's observations affected another")
 	_expect(first.route == baseline and other.route == baseline and private_dist != baseline,
 			"retarget did not send the shared baseline before the private search")
-	# Put both chasers at the junction that leads into the blocked road, with the fresh plans
-	# still unsettled. Exercise the metres fallback with shared distances and the far-goal fallback.
+	for i in 60:
+		chase.frame()
+	_expect(first.route == private_dist and other.route == baseline,
+			"the sliced search did not install private metres after the retarget")
+	# Restart the time plans so both chasers use the metres fallback at the blocked junction.
+	first.plan.restart()
+	other.plan.restart()
 	var approach := -1
 	for f in _graph.node_in[_graph.e_a[e]]:
 		if f != _graph.e_reverse[e] and _graph.e_shut[f] == INF and not first.plan.step(f, 0):
@@ -559,12 +564,8 @@ func _retarget_memory() -> void:
 			traffic._choose_next(d)
 		_expect(other.next_edge == e and first.next_edge in outs and first.next_edge != e,
 				"the nearest-goal fallback chose the blocked road or failed to find an alternative")
-		traffic.reroute(first, baseline)
+		traffic.reroute(first, private_dist)
 		traffic.reroute(other, baseline)
-	for i in 60:
-		chase.frame()
-	_expect(first.route == private_dist and other.route == baseline,
-			"the sliced search did not install private metres after the retarget")
 	if approach >= 0:
 		traffic._avoid_edge_exit(first)
 		for i in 60:
@@ -596,9 +597,41 @@ func _retarget_memory() -> void:
 	_expect(not first.plan.shut.has(e) and first.turns_back == 0 and first.away_debt == 0.0,
 			"a new chase on the same driver carried over road memory or recovery")
 	_graph.clock = clock
+	_retarget_before_junction(traffic)
 	traffic.free()
 	cam.free()
-	_notes.append("two police chasers, boundary exclusion, both fallback choices, sliced private metres and baseline restored on expiry")
+	_notes.append("chase exclusions, fallback choices, moving retarget, sliced private metres and baseline restored on expiry")
+
+
+## Lewartowskiego: the baseline sends the chaser down 778, which can only come back via 777.
+func _retarget_before_junction(traffic: Traffic) -> void:
+	const APPROACH := 780
+	const DETOUR := 2593
+	var chase := ChaseRoute.new()
+	chase.setup(_graph, traffic, _bench.planner)
+	_expect(_graph.e_b[APPROACH] == 900, "Lewartowskiego approach no longer leads to junction 900")
+	var d := traffic.add_police(APPROACH, 0, _graph.e_s1[APPROACH] - 0.1)
+	d.chase = true
+	chase.join(d, 30.0, Vector2.ONE)
+	chase.send(d, _graph.e_b[DETOUR])
+	d.plan.block(PackedInt32Array([779, APPROACH]))
+	chase.turned_back(d)
+	for i in 60:
+		chase.frame()
+	_expect(d.next_edge == DETOUR, "Lewartowskiego chaser did not have its previous way on")
+	d.v = 12.0
+	chase.send(d, 901)
+	var racer := chase.session.racer_of(d)
+	_expect(racer.distance_search != null and not d.plan.step(APPROACH, 0),
+			"Lewartowskiego retarget did not leave both searches pending")
+	traffic._drive(d, 1.0 / 60.0)
+	_expect(d.v > 0.0 and d.in_conn and d.next_edge == DETOUR,
+			"moving chaser did not keep its way into junction 900 while private metres were pending (edge %d)" % d.next_edge)
+	for i in 60:
+		chase.frame()
+	_expect(racer.distance_search == null and d.route == _graph.distances_to(901, ChaseRoute.MAX_COST, true, {}, {779: true, APPROACH: true}),
+			"Lewartowskiego retarget did not install the completed private metres")
+	traffic.remove(d)
 
 
 ## Step 6a, a racer's `dare` (ladder.gd; Traffic `_oncoming_clear`): with a car coming the other
