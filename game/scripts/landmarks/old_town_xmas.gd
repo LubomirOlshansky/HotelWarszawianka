@@ -187,7 +187,17 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 	hire.box(-2.0, 2.0, -1.0, 1.0, 0.0, 2.6, XM_BOARD, Color("#d9dcdf"))
 	hire.rect_panel(0.0, 1.05, PI * 0.5, 3.0, 1.0, 2.1, Color("#cf8d4c"), M_LAMP)  # 5 cm off the wall (2 cm z-fought)
 	hire.done()
-	_collide(_circle(o, XM_RINK_R + 0.15, 24))
+	_collide(PackedVector2Array([hire.w(-2.0, -1.0), hire.w(2.0, -1.0), hire.w(2.0, 1.0), hire.w(-2.0, 1.0)]))
+	# Code review 13 Dec: the boards, not the whole disc: the way in stays open (the old disc closed it with an
+	# invisible wall). Each board a 0.6 m slab (thin ones let a car tunnel through), then the fountain.
+	for k in n:
+		if k == n / 2 - 1 or k == n / 2:
+			continue
+		var a0 := TAU * float(k) / n
+		var a1 := TAU * float(k + 1) / n
+		_collide(PackedVector2Array([o + c.dir(a0) * (XM_RINK_R - 0.45), o + c.dir(a1) * (XM_RINK_R - 0.45),
+				o + c.dir(a1) * (XM_RINK_R + 0.15), o + c.dir(a0) * (XM_RINK_R + 0.15)]))
+	_collide(_circle(o, XM_RIM_OUT + 0.2, 16))
 
 
 ## The anchor points of the canopy, local (u, v, height): eight over the backs of every stall group

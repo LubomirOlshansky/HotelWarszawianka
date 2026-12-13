@@ -1103,6 +1103,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and _handoff.get("chapter") == chapter:
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rebank":
+			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
+			row.erase("banked")
 		"bank":
 			if not row.has("committed") or row.has("banked"):
 				return

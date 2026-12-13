@@ -2938,8 +2938,10 @@ func _card_pressed(i: int) -> void:
 		if not _stage():
 			_card_up = true
 			_put_card()
-		elif wallet != null:
-			_restake_pot()
+		else:
+			attempt.emit("rebank", {})  # code review 13 Dec: the rematch's result banks too, not only the first loss
+			if wallet != null:
+				_restake_pot()
 	else:
 		_pay_pot()
 		finish()
