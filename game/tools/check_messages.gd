@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_reading()
 	_check_history()
 	_check_requests()
+	_check_identity()
 	_check_queue()
 	_check_calls()
 	await _check_hud()
@@ -281,6 +282,38 @@ func _check_requests() -> void:
 	_expect(m.queued() == 2, "a later discovery joined an old group")
 	m.withdraw("last")
 	_expect(m.queued() == 1, "withdraw failed to remove just one pending message")
+
+
+## Requests are Dictionaries, which Array.has/erase compare by value: a copy with the same words (or a
+## second line built from the same data) must never stand for, retire or charge the live one.
+func _check_identity() -> void:
+	var m := Messages.new()
+	m.tick(Messages.CALL_SETTLE, Messages.FREE, 0.0)
+	m.request({"id": "one", "channel": "panel", "priority": Messages.QUEST_LINE, "text_pl": "Same", "text_en": "Same"})
+	_expect(m._active.size() == 1, "the stopped panel line was not shown")
+	if m._active.size() != 1:
+		return
+	var live: Dictionary = m._active[0]
+	var twin: Dictionary = live.duplicate(true)
+	m.displayed(twin)
+	_expect(not live.seen and m.spent == 0, "a copy of a line marked the live one seen")
+	m.complete(twin)
+	_expect(m._active.size() == 1 and is_same(m._active[0], live), "a copy of a line retired the live one")
+	var queued := {"channel": "toast", "priority": Messages.INFO, "text_pl": "Twin", "text_en": "Twin"}
+	var other := {"channel": "toast", "priority": Messages.INFO, "text_pl": "Twin", "text_en": "Twin"}
+	m._queue.append(queued)
+	m._queue.append(other)
+	m._remove(other)
+	_expect(m._queue.size() == 1 and is_same(m._queue[0], queued), "removing a line took its twin from the queue")
+	m._queue.clear()
+	m.complete(live)
+	_expect(m._active.is_empty(), "the live line never completed")
+	# Reversing: a negative speed is the same attention as its size, and the fast path must hold.
+	var r := Messages.new()
+	r.tick(Messages.CALL_SETTLE, Messages.FREE, 30.0)
+	var state := r.attention
+	r.tick(0.1, Messages.FREE, -30.0)
+	_expect(r.attention == state and r._kmh == 30.0, "reversing changed the reading state")
 
 
 func _check_calls() -> void:

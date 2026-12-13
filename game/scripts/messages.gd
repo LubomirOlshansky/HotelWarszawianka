@@ -297,11 +297,13 @@ func nav_turn_waiting() -> bool:
 ## A frame only advances scalars. Visit the queue on expiry or an actual change of eligibility.
 func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 	clock += dt
-	if speed_kmh == _kmh and now_context == context and clock < _attention_due and clock < _expires_at:
+	# Reversing passes a negative speed; `_kmh` keeps its size, so compare sizes or every frame in reverse
+	# takes the full path.
+	var speed := absf(speed_kmh)
+	if speed == _kmh and now_context == context and clock < _attention_due and clock < _expires_at:
 		return
 	if clock >= _expires_at:
 		_expire()
-	var speed := absf(speed_kmh)
 	if speed >= STOP_KMH:
 		_slow_since = INF
 	elif _kmh >= STOP_KMH:
@@ -641,6 +643,21 @@ func _rule(q: Dictionary) -> int:
 	return SHOW
 
 
+## Requests are Dictionaries, and Array.has/erase/find compare them by value: two lines with the same
+## words under different ids would match each other. Every lookup by a request goes through these two.
+static func _index_same(list: Array, q: Dictionary) -> int:
+	for i in list.size():
+		if is_same(list[i], q):
+			return i
+	return -1
+
+
+static func _erase_same(list: Array, q: Dictionary) -> void:
+	var i := _index_same(list, q)
+	if i >= 0:
+		list.remove_at(i)
+
+
 static func _related(a: Dictionary, b: Dictionary) -> bool:
 	return (a.objective_id != "" and a.objective_id == b.get("objective_id")) \
 			or (a.coalesce_key != "" and a.coalesce_key == b.get("coalesce_key")) \
@@ -655,7 +672,7 @@ func _enqueue(q: Dictionary) -> int:
 		for old in _queue:
 			if old.channel in SPEECH:
 				_missed(old)
-				_queue.erase(old)
+				_erase_same(_queue, old)
 				break
 	if _queue.size() > MAX_QUEUED:
 		var low := -1
@@ -761,7 +778,7 @@ func _start(q: Dictionary) -> void:
 
 ## Called on the first placed, uncovered, non-transparent frame, never on admission.
 func displayed(q: Dictionary) -> void:
-	if q.is_empty() or q.seen or not _active.has(q):
+	if q.is_empty() or q.seen or _index_same(_active, q) < 0:
 		return
 	q.seen = true
 	_record(q, true)
@@ -775,7 +792,7 @@ func displayed(q: Dictionary) -> void:
 
 
 func _retire(q: Dictionary, gap := true) -> void:
-	_active.erase(q)
+	_erase_same(_active, q)
 	_retry_at = -INF
 	if not q.seen:
 		_reserved -= int(q.cost)
@@ -787,7 +804,7 @@ func _retire(q: Dictionary, gap := true) -> void:
 
 ## Renderers report completion after their own visible time, including fades.
 func complete(q: Dictionary) -> void:
-	if not q.is_empty() and _active.has(q):
+	if not q.is_empty() and _index_same(_active, q) >= 0:
 		_missed(q)
 		_retire(q)
 
@@ -796,7 +813,7 @@ func _remove(q: Dictionary) -> void:
 	if q.has("moving"):
 		_retire(q, false)
 	else:
-		_queue.erase(q)
+		_erase_same(_queue, q)
 
 
 ## End an individual line or a whole stage, including dialogue already in the portrait panel.
