@@ -16,3 +16,6 @@
 - found: fixture poles and halos can disagree at a tunnel cut edge (pole foot vs lamp head)
 - found: SSR side colour taps are still not depth-checked (needs 2 extra depth reads per hit; bench first)
 - found: tools/night_readability.py (N3) compares night shots before/after; the next night-look PR (N1 revised, grass at night, N2 roofs) must pass it
+
+## Decisions
+- none: fixes and tuning inside existing owners (night.gdshaderinc pools, weather.gd post rain, Models.headlight_pools); visible default change: Low and Medium's daylight rain veil rises to High's 0.18 (it had scaled with streak density 0.4/0.7), so daytime rain looks greyer on those tiers (phone row 22zzrainveil1)
