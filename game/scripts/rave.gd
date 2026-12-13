@@ -823,7 +823,8 @@ func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vect
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if not flying and Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0

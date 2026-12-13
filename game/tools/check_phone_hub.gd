@@ -27,6 +27,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
 var _problems := 0
@@ -70,6 +71,7 @@ func _initialize() -> void:
 	await _view(m)
 	await _co_teraz_view()
 	await _co_teraz_facts()
+	await _ride_preview()
 	await _take_after_close()
 	await _food_search()
 	await _modal_input(m)
@@ -224,6 +226,48 @@ func _stub(base: String, body: String) -> Object:
 	return g.new()
 
 
+## A ride search opened from QUESTS can come up empty and leave the tracked place in place.
+func _ride_preview() -> void:
+	var game := Main.new()
+	var rig := Node.new()
+	root.add_child(rig)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	game.car = preload("res://scripts/car.gd").new()
+	game.rides = EmptyRideSearch.new()
+	game.rides.car = game.car
+	game.rides.free_now = func() -> bool: return true
+	game.hud = hud
+	game.wallet = preload("res://scripts/wallet.gd").new()
+	game.wallet.persistent = false
+	game._started = true
+	game._pause = PauseReasons.new(self)
+	for node: Node in [hud, game.car, game.wallet]:
+		rig.add_child(node)
+	game.phone = Phone.new(game)
+	game.phone.wire(hud)
+	var pin := Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat", "Garage", Vector2(200.0, 0.0), Color.WHITE)
+	game.quest_pin = pin
+	var rows := game._quest_entries().filter(func(e: Dictionary) -> bool: return e.get("action") == "ride")
+	_expect(not rows.is_empty(), "the available ride search is listed in QUESTS")
+	if not rows.is_empty():
+		game._on_quest_picked(rows[0])
+		await process_frame
+		_expect(hud.phone_open() and hud.phone_hub.app() == "luber", "QUESTS opens the phone's ŁUBER search")
+		if hud.phone_open() and hud.phone_hub.app() == "luber":
+			await hud.phone_hub.searched
+			hud.phone_hub.close()
+		_expect(game.quest_pin == pin and game.wallet.intro.has("track_garage"), "an empty ride preview and closing the phone keep the saved pin")
+	game.rides.free()
+	game.free()
+	rig.free()
+
+
+class EmptyRideSearch extends "res://scripts/rides.gd":
+	func peek() -> Dictionary:
+		return {}
+
+
 ## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though
 ## the phone closes first (its `closed` clears what was on offer). The old order gave "busy" both times.
 func _take_after_close() -> void:
@@ -318,8 +362,19 @@ func _food_search() -> void:
 	_expect(hub.is_open() and hub.app() == "" and phone._food.is_empty(), "GŁODNO NIE TERAZ dismisses the offer to phone home")
 	main.flying = false
 	jobs.next_stand = 1
-	_expect(main._quest_entries()[0]["group"] == "now", "NASTĘPNE keeps its Now row in QUESTS")
-	hub.show_home(Rules.model(phone.facts()))
+	var garage := preload("res://scripts/garage.gd").new()
+	garage.at = Vector3(200.0, 0.0, 0.0)
+	main.garage = garage
+	var rows := main._quest_entries()
+	var jobs_rows := QuestBook._jobs(rows, Vector2.ZERO, "", {})
+	_expect(main._quest_now().is_empty() and jobs_rows.any(func(e: Dictionary) -> bool: return e["id"] == "job_kebab" and e["at"] == Vector2(40.0, 0.0)),
+			"NASTĘPNE's stand appears as the kebab job in QUESTS")
+	_expect(jobs_rows.any(func(e: Dictionary) -> bool: return e["id"] == "job_garage"),
+			"the garage remains in QUESTS while NASTĘPNE points to a stand")
+	phone._next("garage", "garage")
+	_expect(main.quest_pin.get("id") == "garage" and not jobs.pointing(), "the garage pin replaces the next-stand pointer")
+	jobs.next_stand = 1
+	hub.open(Rules.model(phone.facts()))
 	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
 	await hub.searched
 	offer = phone._food
@@ -329,6 +384,7 @@ func _food_search() -> void:
 		take.pressed.emit()
 	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
 	hub.close()
+	garage.free()
 	jobs.free()
 	main.free()
 	rig.free()

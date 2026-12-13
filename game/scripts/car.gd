@@ -1431,8 +1431,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 	vel += nudge
 
 
-## Stopped, with nothing of the last contact kept (no pin, no wall, no bounce): a car the game
-## has just moved (the water's tow, the pause card's unstuck button, 2026-11-01).
+## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
 	_body.position.y = 0.0
 	_bounce = 0.0
@@ -1441,6 +1440,10 @@ func reset_motion() -> void:
 	vel = Vector3.ZERO
 	velocity = Vector3.ZERO
 	forward_speed = 0.0
+	_nitro_burn = 0.0
+	nitro_queued = 0.0
+	nitro_on = false
+	_nitro_was = nitro_hold
 	steer_now = 0.0
 	yaw_rate = 0.0
 	swing = 0.0

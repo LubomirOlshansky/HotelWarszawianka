@@ -224,6 +224,7 @@ func _finish() -> bool:
 	if not on or probe.weighty:
 		_problems.append("set_handling does not switch the weight on and off")
 	probe.free()
+	_activity_landings()
 	if _problems.is_empty():
 		print("check_grounded: OK")
 		quit(0)
@@ -233,3 +234,53 @@ func _finish() -> bool:
 		print("check_grounded: %d PROBLEM(S)" % _problems.size())
 		quit(1)
 	return true
+
+
+## Every activity that restricts take-off still lets the helicopter descend over open ground.
+func _activity_landings() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	game.car = Car.new()
+	game.heli = preload("res://scripts/heli.gd").new()
+	game.hud = preload("res://scripts/hud.gd").new()
+	game.map = preload("res://tools/check_heli_switch.gd").LandingMap.new()
+	var dialogue := preload("res://scripts/dialogue.gd").new()
+	for node: Node in [game.car, game.heli, game.hud, game.map, dialogue]:
+		rig.add_child(node)
+	var tajny := preload("res://scripts/tajny_klient.gd").new()
+	tajny.dialogue_node = dialogue
+	var shop := preload("res://scripts/vipkac_shop.gd").new()
+	shop.dialogue = dialogue
+	var drop := preload("res://scripts/vipkac_drop.gd").new()
+	drop.dialogue = dialogue
+	var kino := preload("res://scripts/tour.gd").new("kino")
+	kino.configure(kino.load_data("kino"))
+	var dekalog := preload("res://scripts/tour.gd").new("dekalog")
+	dekalog.configure(dekalog.load_data("dekalog"))
+	var rivals := preload("res://scripts/rivals.gd").new()
+	rivals.state = rivals.State.RACE
+	var boat := preload("res://scripts/boat_race.gd").new()
+	boat.stage = boat.Stage.RACE
+	var stadium := preload("res://scripts/drift_stadium.gd").new()
+	var drift := preload("res://scripts/drift_event.gd").new()
+	drift._inside = true
+	var tapczan := preload("res://scripts/tapczan.gd").new()
+	for activity: Node in [tajny, shop, drop, kino, dekalog, rivals, boat, stadium, drift, tapczan]:
+		var script_name: String = activity.get_script().resource_path.get_file()
+		activity.phase = activity.Phase.RUN
+		game.activities.list.assign([activity])
+		if game.activities.grounded().is_empty():
+			_problems.append("%s did not exercise an active take-off restriction" % script_name)
+		game._set_flying(false)
+		game._toggle_vehicle()
+		if game.flying:
+			_problems.append("%s allowed take-off during a grounded run" % script_name)
+		game.heli.place(Vector3(0.0, 45.0, 0.0), 0.0, 45.0)
+		game._set_flying(true)
+		game._toggle_vehicle()
+		if not game.heli.landing:
+			_problems.append("%s refused landing during a grounded run" % script_name)
+		activity.free()
+	game.free()
+	rig.free()

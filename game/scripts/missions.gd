@@ -302,6 +302,8 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call())
 

@@ -235,6 +235,8 @@ var _map_tap: Array = []
 ## Helicopter height pads: +1 held climbs, -1 sinks.
 var climb := 0.0
 var flying := false
+## Whether the opening has unlocked HELI and the phone.
+var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
 ## safe area in pixels.
 var pt := 1.0
@@ -2841,7 +2843,7 @@ func _frame(dt: float) -> void:
 func set_flying(on: bool) -> void:
 	flying = on
 	_drop_arrows()
-	_mark()
+	set_vehicle_shown(vehicle_shown)
 	_set_chip(_vehicle_button, "AUTO" if on else "HELI", "CAR" if on else "HELI")
 	brake = false
 	_brake_index = -1
@@ -4796,23 +4798,25 @@ func _draw_spotlight() -> void:
 	_pad.draw_string(font, at, _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, fade))
 
 
+## Heli-only quests open when the player can switch to the helicopter.
+func vehicle_available(heli: bool) -> bool:
+	return not heli or vehicle_shown
+
+
 ## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a
 ## fresh save). F 2026-12-12: a locked HELI stays on screen, greyed, so players know it exists; a tap
-## says the first job unlocks it. The phone stays hidden until then.
+## says the first job unlocks it. The phone stays hidden until then. In flight the chip is always
+## open as CAR, so a player who got airborne before the unlock can always land (Astra 6.3 hunt S2-1).
 func set_vehicle_shown(on: bool) -> void:
-	if _vehicle_button.visible and _vehicle_locked == (not on) and _phone_button.visible == on:
+	vehicle_shown = on
+	var locked := not on and not flying
+	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
 	_vehicle_button.visible = true
-	_vehicle_locked = not on
-	_vehicle_button.modulate.a = 1.0 if on else LOCKED_ALPHA
+	_vehicle_locked = locked
+	_vehicle_button.modulate.a = LOCKED_ALPHA if locked else 1.0
 	_phone_button.visible = on  # F 2026-11-26: the phone comes with the helicopter, after the first quest
 	_mark()
-
-
-## True while HELI is unlocked (the first paid job has been done or the save is older).
-var vehicle_shown: bool:
-	get:
-		return not _vehicle_locked
 
 
 ## HELI pressed: a locked chip only explains itself; an open one asks main.gd to take off or land.

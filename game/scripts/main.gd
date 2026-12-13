@@ -551,6 +551,8 @@ var rides: Rides
 var quest_pin: Dictionary = {}:
 	set(v):
 		quest_pin = v
+		if not v.is_empty() and jobs != null:
+			jobs.clear_next_stand()
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -4418,7 +4420,7 @@ func _open_fotka() -> void:
 	car.forward_speed = 0.0
 	fotka.safe = hud.safe_rect()
 	fotka.pt = hud.pt
-	_fotka_car = car.global_transform
+	_fotka_car = car.global_transform if not flying else Transform3D.IDENTITY
 	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
 
 
@@ -4840,14 +4842,7 @@ func _wire_full_map() -> void:
 	hud.full_map.can_teleport = _teleport_refusal
 
 
-## G12 part 2: what the ZADANIA card lists now (quest_lines.gd entries). AUTO: the kebab stands,
-## the słoiki stations and the Leżak depots (jobs.gd `offer_places`), Warsztat u Mirka, and "ask for
-## a ride" (Łuber's rule). HELI: the cassettes on the roofs not taken, and "a rescue call" (one
-## only the helicopter reaches). Nothing while a race, a job or a rescue is on.
-## G12c: AUTO also lists the open "Na czasie" slots, Kebabulo's van (Mlask) and the Friday drop
-## (trend_job.gd `offer_places`), and the ladder's next rival where they cruise now (or Seba's start
-## for "Trzy mosty" at night); HELI the peacock's roof call while Pan Paw is still up there. While a
-## race, a job, a ride or a rescue is on, its one row ("Teraz · ...") leads the vehicle's tab.
+## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
 func _quest_entries() -> Array:
 	var out: Array = []
 	var now := _quest_now()
@@ -4855,11 +4850,15 @@ func _quest_entries() -> Array:
 		return [now]
 	if (rivals != null and rivals.busy()) or (missions != null and missions.has_target()):
 		return out
+	var next: Vector3 = jobs.target_position() if jobs != null and jobs.pointing() else Vector3.INF
+	var stand := Vector2(next.x, next.z)
 	var places: Array = jobs.offer_places() if jobs != null else []
 	if trend_job != null and (jobs == null or not activities.job_on()) and (rides == null or not rides.busy()):
 		places.append_array(trend_job.offer_places())
 	for p: Dictionary in places:
-		out.append(Lines.place_entry(p))
+		# QUESTS shows one place per job kind. Use NASTĘPNE's stand for the kebab row.
+		if next == Vector3.INF or p["group"] != "kebab" or p["at"] == stand:
+			out.append(Lines.place_entry(p))
 	if jobs != null and activities.job_on():
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -4894,7 +4893,7 @@ func _quest_entries() -> Array:
 	if stories != null:
 		var c: Array = stories.clock.call()
 		out.append_array(StoryQuests.entries(stories.defs, float(c[0]), int(c[1])))  # the WĄTKI tab
-	if cassettes != null and cassettes.ready_ok:
+	if cassettes != null and cassettes.ready_ok and hud.vehicle_available(true):
 		for c: Dictionary in cassettes.entries:
 			var at: Vector3 = c.get("pos", Vector3.INF)
 			if at == Vector3.INF or cassettes.is_taken(str(c["id"])):
@@ -4933,7 +4932,7 @@ func _quest_now() -> Dictionary:
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.roundup.target_position()
 		colour = jobs.roundup.target_colour()
-	elif jobs != null and (jobs.has_target() or jobs.pointing()):
+	elif jobs != null and jobs.has_target():
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.target_position()
 		colour = jobs.target_colour()
@@ -4994,9 +4993,7 @@ func _quit_quest() -> void:
 func _on_quest_picked(e: Dictionary) -> void:
 	match str(e.get("action", "")):
 		"ride":
-			# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app (look, TAKE or SKIP);
-			# opened once the map has closed (full_map.gd emits before it closes).
-			quest_pin = {}
+			# Open ŁUBER's preview once the map has closed.
 			(func() -> void: phone.open_app("luber")).call_deferred()
 		"call":
 			missions.request_call(true)
@@ -6652,30 +6649,26 @@ func _follow(d) -> void:
 func _toggle_vehicle() -> void:
 	if _phone_bench:
 		return
-	# Inside the club, the lounge or the padel hall the HUD is hidden, but H and the pad's vehicle
-	# button still came here: the helicopter rose over the parked car and the player left the room
-	# in the air.
+	# Keyboard and pad input can still reach here when a venue hides the HUD.
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
 	if flying and ev_tow != null and ev_tow.carrying():
 		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME)
 		return
-	var grounded := activities.grounded()  # the activity that is on keeps the player on the ground
-	if not grounded.is_empty():
-		hud.toast(str(grounded[0]), str(grounded[1]))
-		return
-	# The DESKA padel call says "drive or fly" (trend_job.gd's arrival from the air, its FLY_RESPECT):
-	# the one job the helicopter may take.
-	var fly_job := trend_job != null and trend_job.padel_busy()
-	if jobs != null and activities.job_on() and not flying and not fly_job:
-		hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
-		return
-	if not flying and car.in_water:
-		return  # loop 10a: the tow is on its way
-	if not flying and first10 != null and first10.heli_locked():
-		first10.heli_refused()  # loop 3h slice 4: the helicopter comes with the first rescue
-		return
 	if not flying:
+		var grounded := activities.grounded()
+		if not grounded.is_empty():
+			hud.toast(str(grounded[0]), str(grounded[1]))
+			return
+		# DESKA is the one job that can be done from the air.
+		if jobs != null and activities.job_on() and (trend_job == null or not trend_job.padel_busy()):
+			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
+			return
+		if car.in_water:
+			return  # the tow is on its way
+		if first10 != null and first10.heli_locked():
+			first10.heli_refused()
+			return
 		_take_off(Heli.CRUISE)
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
@@ -6715,9 +6708,14 @@ func _take_off(height: float) -> void:
 	_set_flying(true)
 
 
-## Touched down: the car comes back on a free spot next to the helicopter.
+## Recheck the place after the descent's drift before bringing the car back.
 func _on_heli_landed() -> void:
 	var p: Vector3 = heli.global_position
+	var why := _landing_problem(p)
+	if not why.is_empty():
+		heli.place(p, heli.rotation.y, maxf(Heli.CRUISE, p.y - map.ground_height(p.x, p.z) + Heli.LIFT_CLEAR))
+		hud.toast(why[0], why[1])
+		return
 	var spot := _free_car_spot(p, heli.rotation.y)
 	car.global_position = spot
 	car.rotation.y = heli.rotation.y
@@ -6729,6 +6727,7 @@ func _on_heli_landed() -> void:
 
 func _set_flying(on: bool) -> void:
 	flying = on
+	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on
 	heli.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	heli.input_dir = Vector3.ZERO
