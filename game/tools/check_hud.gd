@@ -83,6 +83,29 @@ func _initialize() -> void:
 	_run()
 
 
+## Design system v2 phase 1: the UI font loads from the game's own folder (a phone build leaves
+## addons/autopilot out), each weight is its own face, Polish and Ukrainian letters have their own
+## glyphs, and measure_text agrees with the font a Label draws with.
+func _check_kit_font() -> void:
+	var seen := {}
+	for w: int in [400, 500, 600]:
+		var f := UiKit.font_for(w)
+		if not (f is FontFile) or not (f as FontFile).resource_path.begins_with(UiKit.FONT_DIR):
+			problems.append("UiKit.font_for(%d) is not the game's UI font (%s)" % [w, f.resource_path if f != null else "null"])
+			continue
+		seen[f.resource_path] = true
+		for ch in "ąĘłŻśїЄґ":
+			if not (f as FontFile).has_char(ch.unicode_at(0)):
+				problems.append("UiKit.font_for(%d) has no %s" % [w, ch])
+	if seen.size() != 3:
+		problems.append("UiKit.font_for gave %d faces for 3 weights" % seen.size())
+	var words := "ZAŁÓŻ · Їжак"
+	var a := UiKit.measure_text(words, UiKit.T_META, 3.0)
+	var b := UiKit.font_for().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_META, 3.0))
+	if not a.is_equal_approx(b) or a.x <= 0.0:
+		problems.append("UiKit.measure_text %s differs from the drawn size %s" % [a, b])
+
+
 ## Perf thread (2026-11-20): an Android phone's points come from its density (dpi / 160), not
 ## Godot's capped screen scale (the Samsung A56's 1.8 made the HUD 40 % smaller than an iPhone's).
 func _check_android_points() -> void:
@@ -347,6 +370,7 @@ func _run() -> void:
 	var states := 0
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
 	_check_offers_wait()

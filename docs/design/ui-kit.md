@@ -93,3 +93,45 @@ is 12, and a touch target is at least 44 pt.
 
 F decided on 2026-11-19 that the plates over the full map use the dark card too, the legend
 included, so there is no paper variant.
+
+## 6. Design system v2, "Night ticket" (F 2026-12-13)
+
+The plan, mock-ups and two Astra critique rounds are on F's plan page (the interface plan
+artifact) and in the project files under `ui-redesign/`. In short: hierarchy first, then text
+size, then behaviour, then identity. The November colours stay. Phase 1 adds these tokens and the
+font before any screen moves onto them. Each screen's own PR then swaps its literals and sizes.
+
+| Token | Value | Job |
+| --- | --- | --- |
+| `ALERT_TEXT` | `#ff8094` | alert words on a card (the saturated `ALERT` stays for fills and icons) |
+| `POLICE_TEXT` | `#8fb0ff` | police words on a card |
+| `ON_ALERT` | `#1a1622` | text on an `ALERT` fill: dark ink, never white |
+| `RAIL` / `CUT` | 2 pt / 9 pt | the ticket: a pink to cyan rail on top and one clipped corner, only on mission, call, offer and reward cards |
+| `NAV_AMBER` | `#ffb83e` | the route (navigation only) |
+| `NAV_CASING` | `#211b29` | the route's casing and the street names' outline |
+| `NAV_TIP` | `#ffbf47` | the turn tip at a street entrance |
+| `NAV_CAR` | `#ff4f6d` | the car's arrow on the minimap |
+
+Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 11 stays only for caps
+labels of one to three words. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
+read while driving, `T_SCREEN` 20 for screen titles and `T_SPEED` 26 for the speed.
+
+Geometry in points: `HIT_MIN` 44 is the smallest hit area, a button is `BUTTON_H` 48 and the one
+main action is `PRIMARY_H` 52.
+
+Colour rules in v2:
+
+- Solid gold is the one primary action in the current decision. A gold outline or tint marks the
+  selected object, row or tab. Titles, money, prices and distances are ink.
+- Amber with the dark casing is navigation only.
+- A meaning colour always comes with a symbol: ! alert, ✓ done, ◆ police, ⏱ heat.
+- Text never sits on glass over the city. Navigation's outlined street names are the one
+  exception (F rejected a plate, 13 Dec).
+
+The UI font is IBM Plex Sans (OFL) in `game/fonts/ui/` with its licence. It has every Polish and
+Ukrainian letter. Read it with `UiKit.font_for(weight)` and measure text only with
+`UiKit.measure_text`, so a layout measures what it draws. It must stay out of `addons/`, because
+`addons/autopilot` is left out of every export. Pixelify Sans is planned only for short caps
+titles and the big speed number, never for numbers inside text (its 5 reads as S).
+`tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
+filter.
