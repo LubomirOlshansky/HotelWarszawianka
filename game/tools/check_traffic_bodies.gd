@@ -11,6 +11,7 @@ extends SceneTree
 ##   4. with the player off the road, no body has a layer.
 ## PT-66: an unpaused traffic node stays idle when setup yields before the pools exist.
 ## CH-02/CH-10: ending a race and reusing a pooled driver clear its transient avoidance.
+## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -19,6 +20,9 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const RacePlanner := preload("res://scripts/race_planner.gd")
+const RaceSession := preload("res://scripts/race_session.gd")
+const Ladder := preload("res://scripts/ladder.gd")
 
 ## The player's car: Aura run B's stop (bug log PT-55), in the eastbound lane.
 const AT := Vector2(419.0, 427.0)
@@ -144,6 +148,7 @@ func _run() -> void:
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
+	_check_edge_replacement(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
 	if ResourceLoader.exists("res://map/index.res"):
@@ -233,6 +238,343 @@ func _landing_spot(traffic: Traffic) -> void:
 	game.car.free()
 	game.map.free()
 	game.free()
+
+
+## Spokojna has a progress-neutral portal, and a shorter portal which would award progress.
+## Use the map's own distances and force stale visibility on the exact boundary step.
+func _check_edge_replacement(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	const OUT := 791
+	const IN := 792
+	const BACK := 4590
+	const ONWARD := 4591
+	const FINISH := 15
+	var links := g.e_portals[OUT]
+	var safe := -1
+	var gain := -1
+	for i in links:
+		if g.portal_to[i] == 790:
+			safe = i
+		elif g.portal_to[i] == 2226:
+			gain = i
+	if g.e_name[OUT] != "Spokojna" or g.e_reverse[OUT] != IN or safe < 0 or gain < 0:
+		problems.append("CH-07: the Spokojna portal fixture is missing")
+		return
+	var shut := g.e_shut[OUT]
+	var old_size := cam.size
+	cam.size = 20.0
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(g, map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	traffic.player_on_road = false
+	var planner := RacePlanner.new(g)
+	var route := g.distances_to(FINISH)
+	for mode in ["edge", "roadworks", "portal"]:
+		g.e_shut[OUT] = g.e_len[OUT] - 12.0 if mode != "edge" else INF
+		g.e_portals[OUT] = PackedInt32Array([safe]) if mode == "portal" else PackedInt32Array()
+		var car := Node3D.new()
+		traffic.add_child(car)
+		var boundary := minf(g.e_len[OUT], g.e_shut[OUT] - 1.0) - 2.1
+		var start := boundary + 1.25 if mode == "roadworks" else boundary - 0.001
+		var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.2), OUT, 0, start)
+		var scout := traffic.add_police(OUT, 0, g.e_len[OUT] * 0.5)
+		var plan := planner.plan(FINISH, RaceSession.race_stats_of(Ladder.DEFAULT_RACER), 30.0)
+		traffic.race_to(d, FINISH, route, plan)
+		d.next_edge = -1
+		d.next_reg = -1
+		d.v = 1.0
+		d.run_red = true
+		d.turns_back = 2
+		_edge_view(traffic, d.pos)
+		d.visible = false
+		_edge_tick(traffic, d)
+		if not d.visible or d.edge_wait < 0.0 or d.edge != OUT or d.s < start or absf(d.ls - d.s) > 0.01:
+			problems.append("CH-07 %s: crossing used stale visibility or rewound s (%.3f from %.3f)" % [mode, d.s, start])
+		var held := d.pos
+		var left := traffic.remaining(d)
+		_edge_tick(traffic, d, 0.2)
+		if d.v != 0.0 or d.pos.distance_to(held) > 0.1 or traffic.remaining(d) != left:
+			problems.append("CH-07 %s: visible hold moved or counted progress" % mode)
+		d.away_debt = 2.0
+		d.away_pace = 0.7
+		var order := traffic.drivers().duplicate()
+		if mode == "portal":
+			var f := g.portal_to[safe]
+			var s := maxf(g.e_s0[f], g.e_open[f] + d.length * 0.5)
+			var q := g.point_at(f, s, g.lane_offset(f, 0))
+			_edge_view(traffic, Vector3(q.x, g.height(f, s), q.y))
+			_edge_tick(traffic, d)
+			if d.edge != OUT or d.pos.distance_to(held) > 0.1:
+				problems.append("CH-07 portal: racer moved into a visible landing")
+			_edge_view(traffic, Vector3(9000.0, 0.0, 9000.0))
+			var blocker := traffic.add_police(f, 0, s)
+			_edge_tick(traffic, d, Traffic.EDGE_RETRY)
+			if d.edge != OUT:
+				problems.append("CH-07 portal: racer moved into an occupied landing")
+			traffic.remove(blocker)
+			_edge_tick(traffic, d)
+			if d.edge != OUT:
+				problems.append("CH-07 portal: blocked landing was retried on the next frame")
+			g.e_portals[OUT] = PackedInt32Array([gain])
+			_edge_tick(traffic, d, Traffic.EDGE_RETRY)
+			if d.edge != OUT or traffic.remaining(d) != left:
+				problems.append("CH-07 portal: a replacement gave the racer progress")
+			g.e_portals[OUT] = PackedInt32Array([safe])
+			d.finish_zone = Vector4(q.x, q.y, 5.0, 0.0)
+			_edge_tick(traffic, d, Traffic.EDGE_RETRY)
+			if d.edge != OUT or d.arrived:
+				problems.append("CH-07 portal: a replacement landed inside the finish circle")
+			d.finish_zone = Vector4.ZERO
+		_edge_view(traffic, Vector3(9000.0, 0.0, 9000.0))
+		for i in ceili(Traffic.EDGE_RETRY * 60.0) + 2:
+			_edge_tick(traffic, d)
+			if d.edge_wait < 0.0:
+				break
+		var to := g.portal_to[safe] if mode == "portal" else OUT
+		if d.edge != to or d.pos.distance_to(held) < 5.0 or d.visible or d.arrived or traffic.remaining(d) < left:
+			problems.append("CH-07 %s: no safe off-screen landing without progress" % mode)
+		if d.finish != FINISH or d.route != route or d.plan != plan or not d.run_red or d.turns_back != 2 				or d.away_debt != 2.0 or d.away_pace != 0.7 or traffic.drivers() != order:
+			problems.append("CH-07 %s: replacement lost race state or changed driver iteration order" % mode)
+		if mode != "portal" and d.edge_wait < 0.0:
+			# Revisit after the first rewind. It must stay put and then drive through the U-turn.
+			d.next_edge = -1
+			d.next_reg = -1
+			d.s = boundary
+			d.ls = d.s
+			traffic._place(d)
+			_edge_tick(traffic, d)
+			if d.s < boundary or d.edge_wait < 0.0:
+				problems.append("CH-07 %s: a repeated visit rewound the same edge again" % mode)
+			for i in 60 * 20:
+				_edge_tick(traffic, d)
+				if d.edge != OUT:
+					break
+			if d.edge != IN:
+				problems.append("CH-07 %s: a repeated visit did not complete a physical turnaround" % mode)
+		traffic.remove(scout)
+		traffic.remove(d)
+		car.free()
+	# A genuine finish at the boundary takes precedence over any recovery.
+	g.e_shut[OUT] = INF
+	g.e_portals[OUT] = PackedInt32Array()
+	var d := traffic.add_ghost(OUT, 0, g.e_s1[OUT] - 3.01)
+	var finish: int = g.e_b[OUT]
+	traffic.race_to(d, finish, g.distances_to(finish))
+	d.next_edge = -1
+	d.v = 4.0
+	_edge_tick(traffic, d)
+	if not d.arrived or not d.edge_visits.is_empty():
+		problems.append("CH-07: genuine boundary arrival lost to recovery")
+	var boundary := g.e_len[OUT] - d.length * 0.5
+	var at := g.point_at(OUT, boundary, g.lane_offset(OUT, 0))
+	traffic.teleport(d, OUT, 0, boundary)
+	var race := RaceSession.new()
+	race.setup(g, traffic, planner, null)
+	race.course(PackedInt32Array([FINISH]), at, 1.0)
+	var racer := race.add(d, "circle", Ladder.DEFAULT_RACER, Vector2.ONE, {"cuts": false, "plan": false})
+	race.start(racer)
+	d.next_edge = -1
+	_edge_tick(traffic, d)
+	race.advance(g.clock)
+	if not racer.home or not d.edge_visits.is_empty() or absf(d.s - boundary) > 0.1:
+		problems.append("CH-07: genuine circle arrival lost to recovery")
+	traffic.remove(d)
+	g.e_portals[OUT] = links
+	g.e_shut[OUT] = g.e_len[OUT] - 12.0
+	_check_portal_cycle(traffic, OUT, IN, FINISH)
+	_check_edge_race(traffic, planner, OUT, IN, BACK, ONWARD)
+	_check_edge_ghost(traffic, OUT, IN)
+	_check_blocked_uturn(traffic, OUT, IN)
+	g.e_shut[OUT] = shut
+	cam.size = old_size
+	traffic.free()
+	print("traffic bodies: CH-07 map edge and roadworks, real portal cycle, two-racer legs/ranking, followed ghosts and a blocked U-turn retry")
+
+
+## On the real graph Spokojna's portal can send a driver round the slip lanes back to its
+## departure. Let it make the full circuit, turn round and drive onto the rerouted road.
+func _check_portal_cycle(traffic: Traffic, out: int, inward: int, finish: int) -> void:
+	var g := traffic.graph
+	var car := Node3D.new()
+	traffic.add_child(car)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.2), out, 0, g.e_shut[out] - 3.1)
+	var baseline := g.distances_to(finish)
+	traffic.race_to(d, finish, baseline)
+	_edge_view(traffic, Vector3(9000.0, 0.0, 9000.0))
+	var pair := Vector2i(out, inward)
+	_edge_tick(traffic, d, 0.2)
+	if d.edge != inward or not d.edge_visits.has(pair):
+		problems.append("CH-07 cycle: the real first portal visit did not take place")
+	g.clock += 100.0  # The same objective still owns the pair after a long delay.
+	var returned := false
+	var turned := false
+	var detoured := false
+	for i in 60 * 180:
+		_edge_tick(traffic, d)
+		returned = returned or (d.edge == out and d.edge_wait >= 0.0)
+		turned = turned or (returned and d.back == Traffic.BACK_UTURN)
+		detoured = detoured or (turned and d.edge != out and d.edge != inward and d.next_edge >= 0 and traffic.remaining(d) < INF)
+		if returned and d.edge == inward and d.back == Traffic.BACK_NONE and not turned:
+			problems.append("CH-07 cycle: racer jumped through the same departure/landing pair again")
+			break
+		if detoured or d.arrived or d.edge_failed:
+			break
+	if not returned or not turned or not detoured or not d.edge_exits.has(out) or d.route == baseline:
+		problems.append("CH-07 cycle: racer did not return, reject the portal and physically take a reachable detour")
+	var next_goal: int = g.e_b[d.edge]
+	traffic.race_to(d, next_goal, g.distances_to(next_goal))
+	if not d.edge_visits.is_empty():
+		problems.append("CH-07 cycle: a new objective inherited the previous portal visits")
+	traffic.remove(d)
+	car.free()
+
+
+## Another racer keeps driving while the boundary driver waits and retries a blocked U-turn.
+## Both drive through two real legs and retain their earned order.
+func _check_edge_race(traffic: Traffic, planner: RacePlanner, out: int, inward: int, rear: int, onward: int) -> void:
+	var g := traffic.graph
+	var race := RaceSession.new()
+	race.setup(g, traffic, planner, null)
+	race.course(PackedInt32Array([g.e_a[out], g.e_b[onward]]))
+	traffic.turned_back.connect(race.turned_back)
+	var car := Node3D.new()
+	var peer := Node3D.new()
+	traffic.add_child(car)
+	traffic.add_child(peer)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.2), out, 0, g.e_shut[out] - 3.0)
+	var other := traffic.add_node_driver(peer, d.size, rear, 0, g.e_s0[rear])
+	var racer := race.add(d, "boundary", Ladder.DEFAULT_RACER, Vector2.ONE, {"cuts": false})
+	var leader := race.add(other, "leader", Ladder.DEFAULT_RACER, Vector2.ONE, {"cuts": false})
+	race.start(racer)
+	race.start(leader)
+	var blocker := traffic.add_police(inward, 0, g.e_len[out] - d.s)
+	var left := INF
+	var tried := false
+	var backed := false
+	var advanced := false
+	for i in 60 * 65:
+		_edge_view(traffic, d.pos)
+		_edge_tick(traffic, d)
+		traffic._drive(other, 1.0 / 60.0)
+		race.advance(i / 60.0)
+		race.rank(200.0)
+		if i == 30:
+			left = racer.left
+			if d.edge_wait < 0.0 or race.place_of(racer.left) <= race.place_of(leader.left):
+				problems.append("CH-07 race: the held racer gained a place over the leader")
+		if i == 90 and (racer.leg != 0 or racer.home or racer.left != left):
+			problems.append("CH-07 race: the boundary hold was credited with distance or a leg")
+		tried = tried or d.back != Traffic.BACK_NONE
+		if tried and blocker != null and d.back == Traffic.BACK_NONE:
+			traffic.remove(blocker)
+			blocker = null
+			_edge_tick(traffic, d)
+			if d.back != Traffic.BACK_NONE:
+				problems.append("CH-07 race: a failed U-turn retried without backoff")
+		backed = backed or d.back == Traffic.BACK_UTURN
+		advanced = advanced or (backed and racer.leg > 0)
+		if racer.home and leader.home:
+			break
+	if blocker != null:
+		traffic.remove(blocker)
+	if not tried or not backed or not advanced or not racer.home or not leader.home 			or leader.place >= racer.place or race.place_of(INF) <= racer.place or not d.edge_visits.is_empty():
+		problems.append("CH-07 race: physical retry, leg advance or finish order failed")
+	traffic.turned_back.disconnect(race.turned_back)
+	traffic.remove(other)
+	traffic.remove(d)
+	peer.free()
+	car.free()
+
+
+## The ghost remains in the view it drives, including with the player's car on its own footprint.
+## It must finish by driving, and also report a terminal failure when its only turn stays blocked.
+func _check_edge_ghost(traffic: Traffic, out: int, inward: int) -> void:
+	var g := traffic.graph
+	var finish: int = g.e_a[out]
+	for blocked in [false, true]:
+		var d := traffic.add_ghost(out, 0, g.e_shut[out] - 3.0)
+		traffic.race_to(d, finish, g.distances_to(finish))
+		var blocker := traffic.add_police(inward, 0, g.e_len[out] - d.s) if blocked else null
+		var turned := false
+		var continuous := true
+		for i in ceili((Traffic.EDGE_GIVE_UP + Traffic.EDGE_RETRY + 1.0) * 60.0):
+			var before := d.pos
+			_edge_view(traffic, before)
+			traffic.player_on_road = true
+			traffic.player_pos = before
+			_edge_tick(traffic, d)
+			turned = turned or d.back == Traffic.BACK_UTURN
+			continuous = continuous and d.pos.distance_to(before) < 1.0
+			if d.arrived or d.edge_failed:
+				break
+		if not continuous or not d.edge_visits.is_empty() or (blocked and (not d.edge_failed or d.arrived)) 				or (not blocked and (not turned or not d.arrived or d.edge_failed)):
+			problems.append("CH-07 ghost: camera-followed %s did not complete safely" % ("blocked turn" if blocked else "U-turn"))
+		if blocker != null:
+			traffic.remove(blocker)
+		traffic.remove(d)
+	traffic.player_on_road = false
+
+
+## A player enters the path after clearance. The driver waits, retreats and tries again.
+func _check_blocked_uturn(traffic: Traffic, out: int, inward: int) -> void:
+	var g := traffic.graph
+	var car := Node3D.new()
+	traffic.add_child(car)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.2), out, 0, g.e_shut[out] - 3.0)
+	var finish: int = g.e_a[out]
+	traffic.race_to(d, finish, g.distances_to(finish))
+	_edge_view(traffic, d.pos)
+	for i in 600:
+		_edge_tick(traffic, d)
+		if d.back == Traffic.BACK_UTURN and d.cu > 0.4:
+			break
+	if d.back != Traffic.BACK_UTURN or d.cu <= 0.4:
+		problems.append("CH-07 U-turn: driver never entered a clear turn")
+	else:
+		var p := LaneGraph.bezier(d.conn, 0.65)
+		var away := (p - d.conn[0]).normalized()
+		p += 2.0 * away
+		traffic.player_pos = Vector3(p.x, d.pos.y, p.y)
+		traffic.player_on_road = true
+		var stopped := d.cu
+		_edge_tick(traffic, d, 1.0)
+		if absf(d.cu - stopped) > 0.01 or d.v > 0.01:
+			problems.append("CH-07 U-turn: driver moved into the player's sweep")
+		var retreated := false
+		var backed_off := false
+		for i in 600:
+			_edge_tick(traffic, d)
+			retreated = retreated or (d.back == Traffic.BACK_UTURN_REVERSE and d.cu < stopped)
+			if d.back == Traffic.BACK_ROOM and d.back_wait < 0.0:
+				backed_off = true
+				break
+		if not retreated or not backed_off or d.edge != out:
+			problems.append("CH-07 U-turn: watchdog did not retreat and pause off the sweep")
+		traffic.player_on_road = false
+		var turned := false
+		for i in 1800:
+			_edge_tick(traffic, d)
+			turned = turned or d.edge == inward
+			if d.arrived:
+				break
+		if not turned or not d.arrived:
+			problems.append("CH-07 U-turn: driver never completed the retry after the player moved")
+	traffic.remove(d)
+	car.free()
+
+
+func _edge_tick(traffic: Traffic, d: Traffic.Driver, seconds := 1.0 / 60.0) -> void:
+	var frames := roundi(seconds * 60.0)
+	for i in frames:
+		traffic.graph.clock += 1.0 / 60.0
+		traffic._drive(d, 1.0 / 60.0)
+
+
+func _edge_view(traffic: Traffic, at: Vector3) -> void:
+	traffic.cam.global_position = at + Vector3(0.0, 80.0, 60.0)
+	traffic.cam.look_at(at)
+	traffic._update_view()
 
 
 ## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.

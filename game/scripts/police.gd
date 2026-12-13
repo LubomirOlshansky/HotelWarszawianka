@@ -272,6 +272,9 @@ var phase := Phase.CALM:
 	set(next):
 		if phase != next:
 			_still = 0.0
+			# Searching and reacquiring continue the same escape objective.
+			if next != Phase.SEARCH and (next != Phase.CHASE or phase != Phase.SEARCH):
+				_auto_edge_failed = false
 		phase = next
 var level := 0
 var top_level := 0
@@ -394,6 +397,7 @@ var _clubs := {}
 var _waypoints: Array[Vector2] = []
 var _waypoints_done := false
 var _follow_last := false
+var _auto_edge_failed := false
 
 
 func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
@@ -2424,6 +2428,7 @@ func _escort_tick() -> void:
 		_log("escort: none this time")
 		return
 	_escort = u
+	_auto_edge_failed = false
 	_escort_for = key
 	_escort_state = "lead"
 	_escort_said = false
@@ -2867,6 +2872,12 @@ func control_car(c: CharacterBody3D, _dt: float) -> bool:
 		return true
 	if flying:
 		_drop_ghost(c)
+		return false
+	if _ghost != null and _ghost.edge_failed:
+		_drop_ghost(c)
+		_auto_edge_failed = true
+		print("police: test autopilot stopped at a blocked map edge")
+	if _auto_edge_failed:
 		return false
 	var mode := ""
 	if auto == "follow" and _escort != null and _escort.driver != null:

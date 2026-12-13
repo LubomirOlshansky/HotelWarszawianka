@@ -135,6 +135,7 @@ class Ghost:
 	var yaw := 0.0
 	var v := 0.0
 	var arrived := false
+	var edge_failed := false
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var finish := -1
@@ -4415,6 +4416,20 @@ func _s_k_auto() -> void:
 	r.traffic.jam = false
 	r.hud.abort_pressed.emit()
 	_ok(r.traffic.ghosts.is_empty() and _stage() == 3, "K: the ✕ removes the ghost")
+	# A boundary failure ends the test attempt at its current position.
+	_rig(true, {}, {"autopilot": true})
+	q = r.q
+	_find_auto_plain()
+	r.traffic.jam = true
+	await _af(250)
+	var stalled: Ghost = q._ghost
+	_ok(stalled != null and _stage() == 2, "K: the boundary test starts on a ghost")
+	if stalled != null:
+		var at: Vector3 = r.car.global_position
+		stalled.edge_failed = true
+		_ok(q.drive_player() and q.end_how == "failed" and _stage() == 3 and r.traffic.ghosts.is_empty(),
+				"K: a blocked edge ends the attempt and drops the ghost")
+		_ok(not q.drive_player() and r.car.global_position == at, "K: the failed ghost never slides to the door")
 	# the craft shop on the autopilot, plain and not
 	_rig(true, {}, {"autopilot": true})
 	q = r.q

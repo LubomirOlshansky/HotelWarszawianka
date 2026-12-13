@@ -1969,6 +1969,13 @@ func drive_player() -> bool:
 		if _ghost == null:
 			_slide = true
 	if _ghost != null:
+		if _ghost.edge_failed:
+			print("jobs: test autopilot stopped at a blocked map edge")
+			if first_on():
+				drop_quiet("stuck")
+			else:
+				_abandon("failed")
+			return true
 		if _ghost.arrived or _flat(_ghost.pos, target) < 22.0:
 			_remove_ghost()
 			_slide = true

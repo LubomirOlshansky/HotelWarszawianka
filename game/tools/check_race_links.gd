@@ -17,6 +17,7 @@ extends SceneTree
 ##   street between its own two junctions (`RaceCuts.hop`) and no other link does; only Seba and
 ##   Mike (and Seba in the final) have them, every one; a plan never enters a hop from the street
 ##   it drives against, and a hop refused (`Plan.refuse`) is not chosen again;
+## - the longest proved hop checks the player's car along the whole connector on its own level;
 ## - the routing with every link never makes a junction further from a finish, and for every link
 ##   it is shorter than the road between its two junctions as a racer counts it (RaceCuts.cost).
 ##   godot --headless --path game --script res://tools/check_race_links.gd
@@ -190,16 +191,21 @@ func _map() -> void:
 	# Step 5b: a wrong-way hop drives against a one-way street between its own two junctions; no
 	# other link does.
 	var hops := 0
+	var longest := -1
 	for i in range(cuts.first_link, cuts.a.size()):
 		var h := RaceCuts.hop(cuts.a[i], cuts.b[i])
 		if cuts.kind[i] != "wrong":
 			_expect(h < 0, "link %d (%s) counts as a wrong-way hop" % [i, cuts.kind[i]])
 			continue
 		hops += 1
+		if longest < 0 or cuts.length[i] > cuts.length[longest]:
+			longest = i
 		_expect(h >= 0 and g.e_a[h] == cuts.b[i] and g.e_b[h] == cuts.a[i] and g.e_reverse[h] < 0,
 				"hop %d does not drive against a one-way street between its junctions" % i)
 		_expect(cuts.length[i] <= HOP_MOST, "hop %d is %.0f m long (at most %.0f)" % [i, cuts.length[i], HOP_MOST])
 	_expect(hops >= MIN_HOPS, "only %d proven wrong-way hops (at least %d)" % [hops, MIN_HOPS])
+	if longest >= 0:
+		_hop_player(g, map, cuts, longest)
 	# Who knows which: a racer never has a link under its `narrow` (a hop is a street: by `hops`).
 	for rung in Ladder.RUNGS.size():
 		var stats := Ladder.racer(rung)
@@ -274,3 +280,44 @@ func _map() -> void:
 	_summary["map"] = "%d links (%s; %d refused by the car), %d worth taking, curve within %.2f m of the points, at most %.1f %% longer" % [
 			n_links, ", ".join(kinds), refused, taken, worst_off, worst_long * 100.0]
 	map.free()
+
+
+## Use the real longest hop, its approach, and the same chained connector the racer drives.
+func _hop_player(g: LaneGraph, map: FakeMap, cuts: RaceCuts, link: int) -> void:
+	var hop := RaceCuts.hop(cuts.a[link], cuts.b[link])
+	var e := -1
+	for incoming: int in g.node_in[cuts.a[link]]:
+		if incoming != hop and g.e_tn[incoming] < 0:
+			e = incoming
+			break
+	if e < 0 or cuts.exits_ab[link].is_empty():
+		_expect(false, "the longest hop has no approach or exit")
+		return
+	var cam := Camera3D.new()
+	map.add_child(cam)
+	var traffic := Traffic.new()
+	map.add_child(traffic)
+	traffic.setup(g, map, cam, {})
+	var car := Node3D.new()
+	traffic.add_child(car)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.2), e, 0, g.e_s1[e] - 5.0)
+	traffic._cut_to(d, e, cuts.exits_ab[link][0])
+	var t := 100.0 / d.conn_len
+	_expect(t < 1.0 and RaceCuts.is_link(d.conn), "long hop fixture needs a chained curve over 100 m")
+	var q := LaneGraph.bezier(d.conn, t)
+	var y := lerpf(d.conn_y0, d.conn_y1, t)
+	traffic.player_pos = Vector3(q.x, y, q.y)
+	_expect(q.distance_to(d.conn[0]) > 30.0 and not traffic._hop_clear(d, hop), "player 100 m along the hop is missed")
+	traffic.player_pos.y += Traffic.BODY_LEVEL_GAP + 1.0
+	_expect(traffic._hop_clear(d, hop), "player on another level closes the hop")
+	# A sloping connector must use the car's level at the sample, even if its driver is lower.
+	d.conn_y1 += 10.0
+	traffic.player_pos.y = lerpf(d.conn_y0, d.conn_y1, t)
+	_expect(not traffic._hop_clear(d, hop), "a sloping hop is tested at the approach's height")
+	traffic.player_pos.x += 200.0
+	_expect(traffic._hop_clear(d, hop), "player off the hop closes it")
+	for end in [0.0, 1.0]:
+		q = LaneGraph.bezier(d.conn, end)
+		traffic.player_pos = Vector3(q.x, lerpf(d.conn_y0, d.conn_y1, end), q.y)
+		_expect(not traffic._hop_clear(d, hop), "player at hop endpoint %.0f is missed" % end)
+	_summary["hop_player"] = "%.1f m proved hop, player at 100 m, both ends and separate levels" % cuts.length[link]

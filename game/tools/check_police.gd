@@ -100,6 +100,7 @@ class FakeDriver extends RefCounted:
 	var route := PackedFloat32Array()
 	var finish := -1
 	var arrived := false
+	var edge_failed := false
 	var edge := 0
 	var lane := 0
 	var s := 0.0
@@ -1240,7 +1241,29 @@ func _chase_regressions() -> void:
 	await _chase_eligibility()
 	_scripted_ram()
 	_search_distance_log()
+	_autopilot_objective()
 	_world.free()
+
+
+## A failed test ghost stays stopped for this chase, then the next objective can use a new one.
+func _autopilot_objective() -> void:
+	_fresh()
+	p.auto = "hold"
+	p.phase = Police.Phase.CHASE
+	_case("autopilot ghost starts", p.control_car(car, DT) and p._ghost != null, "a hold objective gets a ghost")
+	if p._ghost == null:
+		return
+	var stalled = p._ghost
+	stalled.edge_failed = true
+	_case("autopilot ghost fails", not p.control_car(car, DT) and p._ghost == null and car.collision_mask != 0,
+			"the blocked test ghost is dropped and the car's collisions restored")
+	p.phase = Police.Phase.SEARCH
+	p.phase = Police.Phase.CHASE
+	_case("autopilot same objective", not p.control_car(car, DT), "reacquiring does not restart the failed objective")
+	p.phase = Police.Phase.CALM
+	p.phase = Police.Phase.CHASE
+	_case("autopilot new objective", p.control_car(car, DT) and p._ghost != null and p._ghost != stalled,
+			"a later chase gets a new ghost")
 
 
 ## Cross an actual red stop line during a rescue, then let a nearby patrol see the player.

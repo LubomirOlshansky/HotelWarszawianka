@@ -1993,6 +1993,10 @@ func drive_player() -> bool:
 			_leg += 1
 			_log("autopilot: leg %d of %d done at %d,%d" % [_leg, _legs.size(), roundi(at.x), roundi(at.y)])
 			return true
+		if _ghost.edge_failed:
+			_log("autopilot: road blocked on leg %d; cancelling the ride" % (_leg + 1))
+			_cancel(true)
+			return true
 		_stall = _stall + dt if _ghost.v < 0.5 else 0.0
 		if _stall > 4.0:
 			_stall = 0.0
