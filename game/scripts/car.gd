@@ -432,8 +432,9 @@ var water_at: Callable = func(_x: float, _z: float, _y: float) -> bool: return f
 var kerb_feel: Callable = func(_from: Vector2, _to: Vector2, _y: float) -> Vector2: return Vector2.ZERO
 var _last_xz := Vector2.INF
 var _bounce := 0.0
-## Loop 10a: in the water, waiting for the tow; how long it has been in.
+## Loop 10a: in the water, the seconds until the tow, and the time since the splash.
 var in_water := false
+var water_tow_wait := -1.0  # negative when no tow is pending
 var _sink := 0.0
 
 ## Height of the road surface under a point for a car at height y; set by the game
@@ -1419,11 +1420,25 @@ func drowned() -> float:
 	return clampf((_sink - FLOAT_S) / DROWN_S, 0.0, 1.0)
 
 
-## Loop 10a: the tow has put the car back on dry land (the game moves it first).
+## Clears the splash and stops the car on returning to dry land.
 func leave_water() -> void:
 	in_water = false
+	water_tow_wait = -1.0
 	_sink = 0.0
 	reset_motion()
+
+
+## An instant move to a new spot replaces any pending water tow.
+func relocate(to: Transform3D) -> void:
+	if in_water:
+		leave_water()
+	else:
+		water_tow_wait = -1.0
+		vel = Vector3.ZERO
+		velocity = Vector3.ZERO
+		forward_speed = 0.0
+	global_transform = to
+	reset_physics_interpolation()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).

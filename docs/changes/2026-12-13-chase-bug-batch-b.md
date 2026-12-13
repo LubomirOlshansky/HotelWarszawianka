@@ -1,0 +1,10 @@
+- Rival rematches keep the same finish and get you back on the road even if you went into the water. A tie in Trzy Mosty goes to you.
+
+## Backlog
+
+- fixed: S3-2, Darek's drag result could be saved without the Bawarka prize
+- fixed: S3-4, a rival's first win could be saved without its payout
+- fixed: S3-5, a crash could let the Trzy Mosty first-win bonus pay twice
+- fixed: S3-36, close finishes at Trzy Mosty favoured Seba
+- fixed: S3-38, a rematch could silently change the finish
+- fixed: S3-39, a rematch could leave the water tow pending
