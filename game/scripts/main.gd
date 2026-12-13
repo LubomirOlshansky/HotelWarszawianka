@@ -6672,8 +6672,8 @@ func _toggle_vehicle() -> void:
 		return
 	if not flying and car.in_water:
 		return  # loop 10a: the tow is on its way
-	if not flying and first10 != null and first10.heli_locked():
-		first10.heli_refused()  # loop 3h slice 4: the helicopter comes with the first rescue
+	if not flying and hud.refuse_locked():
+		# 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		return
 	if not flying:
 		_take_off(Heli.CRUISE)

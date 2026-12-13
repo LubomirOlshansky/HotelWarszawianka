@@ -326,6 +326,8 @@ func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
 			problems.append("story: dialogue.json ev_tow has %d %s lines, want 1" % [hit.size(), tag])
 		elif tag == "story_offer" and not (str(hit[0][0]).contains("Konstytucji") and str(hit[0][1]).contains("Leguminy")):
 			problems.append("story: the chapter's call does not name Plac Konstytucji and Stadion Leguminy")
+		elif (str(hit[0][0]) + str(hit[0][1])).to_lower().contains("padl") or (str(hit[0][0]) + str(hit[0][1])).to_lower().contains("padel"):
+			problems.append("story: ev_tow %s pitches padel (stale once that chapter is done; ev_tow.gd appends the real next one)" % tag)
 	# Story chapter 2 (F 2026-12-10): the car on Plac Konstytucji by MDM, the bay by Stadion Leguminy,
 	# and that bay a short hop from padel's gate (chapter 3 starts there), not across town.
 	var st := EvTow.story_spot(g)
