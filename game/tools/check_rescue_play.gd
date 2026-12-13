@@ -873,11 +873,11 @@ func _heli_run() -> void:
 	_expect(Rect2(450.0, 1600.0, 40.0, 40.0).has_point(Vector2(at.x, at.z)) and is_equal_approx(at.y, 25.0), "F the peacock on Zamek Ujazdowski's roof, 25 m up: %s" % at)
 	_expect(m.needs_heli() and m.stop_spot() == Vector3.INF and m.target_colour() == VIOLET, "F needs the helicopter, no stop spot, the HELI violet")
 	m.tick(DT, PLAYER, 0.0, false)
-	_expect(hud.status == "Tam dotrze tylko helikopter: HELI (H)" and hud.hint_en == "Only the helicopter gets there: press HELI (H)",
+	_expect(hud.status == "Wybierz HELI" and hud.hint_en == "Select HELI",
 			"F by car: only the helicopter gets there: %s" % hud.status)
 	_expect(hud.status_title == "ODBIÓR · paw na dachu: Zamek Ujazdowski", "F the status line: %s" % hud.status_title)
 	m.tick(DT, at + Vector3(0, 10, 0), 0.0, true)
-	_expect(hud.status == "Niżej: do 4 m nad nimi (▼ / F)", "F 10 m over them: go down: %s" % hud.status)
+	_expect(hud.status == "▼ Zejdź poniżej 4 m", "F 10 m over them: go down: %s" % hud.status)
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
@@ -1200,7 +1200,7 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(13, 2.5, 0), 0.0, false, "", false, "car at 13 m and 2.5 m above: no hold, no hint")
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
-	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "Niżej: do 4 m nad nimi (▼ / F)", false, "helicopter 4.0 m up: go down")
+	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
 	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
 	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")

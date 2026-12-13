@@ -24,6 +24,8 @@ extends SceneTree
 const Garage := preload("res://scripts/garage.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
+## The bottle's head start over 12 s of full gas from a stand (m), on the shared speed curve.
+const NITRO_AHEAD := 25.0
 const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
@@ -986,8 +988,12 @@ func _check_shop_car() -> void:
 	_expect("an old tap from a stop does not fire later", bool(car.get("nitro_on")), false)
 	car.set("nitro_hold", false)
 	car.call("_nitro_tick", 0.0)
-	# A run on the gas, 12 s: the TT is quicker than the hatch, the nitro quicker still.
+	# A run on the gas, 12 s: the TT is quicker than the hatch, the nitro quicker still. Since the 6 s
+	# speed curve (pull_curve.gd, 2026-12-13) a car is not at its top in 12 s and the bottle's head
+	# start fades into the curve, so the nitro is measured by the road it gains (ahead of the same
+	# car without it by NITRO_AHEAD m at the end) instead of a higher top.
 	var tops := {}
+	var ways := {}
 	for run in [["hatch", false], ["tt", false], ["hatch", true], ["tt", true]]:
 		g.choose_item(str(run[0]))
 		car.global_position = Vector3.ZERO
@@ -998,15 +1004,18 @@ func _check_shop_car() -> void:
 		car.set("target_dir", Vector3.ZERO)
 		car.set("nitro_hold", bool(run[1]))
 		var peak := 0.0
+		var way := 0.0
 		for i in 720:
 			car.call("_nitro_tick", 0.0)
 			car.call("_step", 1.0 / 60.0)
 			peak = maxf(peak, car.vel.length())
+			way += car.vel.length() / 60.0
 			if bool(run[1]) and i == 120:
 				car.set("nitro_hold", false)
 		tops["%s%s" % [run[0], "+nitro" if run[1] else ""]] = peak
-	if not (tops["tt"] > tops["hatch"] + 1.0 and tops["hatch+nitro"] > tops["hatch"] + 1.0 and tops["tt+nitro"] > tops["tt"] + 1.0):
-		problems.append("car: top speeds %s (want TT > hatch, nitro > none)" % [tops])
+		ways["%s%s" % [run[0], "+nitro" if run[1] else ""]] = way
+	if not (tops["tt"] > tops["hatch"] + 1.0 and ways["hatch+nitro"] > ways["hatch"] + NITRO_AHEAD and ways["tt+nitro"] > ways["tt"] + NITRO_AHEAD):
+		problems.append("car: top speeds %s, metres in 12 s %s (want TT > hatch, nitro %.0f m ahead)" % [tops, ways, NITRO_AHEAD])
 	g.free()
 	w.free()
 	car.free()
