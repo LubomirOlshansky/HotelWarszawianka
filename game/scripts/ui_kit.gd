@@ -99,11 +99,10 @@ const ON_ALERT := Color("#1a1622")
 ## offer or reward card, and one corner clipped by CUT pt. Never on a plain card or a button.
 const RAIL := 2.0
 const CUT := 9.0
-## Navigation only (the navigation thread, 13 Dec): the route and its casing, the turn tip, the car's
-## arrow. Its outlined street names are the one exception to "no words over the city without a band".
-const NAV_AMBER := Color("#ffb83e")
+## Navigation only: the turn tip and the car's arrow. The route's NAV_AMBER, NAV_OUTLINE and NAV_WHITE
+## come with the navigation thread's PR (#1566), which owns them. Its outlined street names are the
+## one exception to "no words over the city without a band".
 const NAV_TIP := Color("#ffbf47")
-const NAV_CASING := Color("#211b29")
 const NAV_CAR := Color("#ff4f6d")
 
 ## v2 type sizes (points). T_META is the floor for any reading text; T_LABEL (11) stays only for
@@ -139,6 +138,22 @@ static func font_for(weight := 500) -> Font:
 	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
 		f.fallbacks = [ThemeDB.fallback_font]
 	return f
+
+
+## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
+## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
+## offer, call and reward cards only). Call it from the card's own draw callback.
+static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD) -> void:
+	var cut := CUT * pt
+	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(size.x, 0), size, Vector2(0, size.y), Vector2(0, cut)])
+	ci.draw_colored_polygon(poly, fill)
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE, maxf(pt * 0.75, 1.0), true)
+	if rail:
+		var r := RAIL * pt
+		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
+				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
 
 
 ## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
