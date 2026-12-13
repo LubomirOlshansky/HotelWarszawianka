@@ -101,7 +101,7 @@ func show_line(speaker: String, polish: String, english: String, replies: Array)
 	var guard := speaker.begins_with("Strażnik")
 	_style.border_color = GUARD_MUSTARD if guard else POLICE_BLUE
 	_speaker.add_theme_color_override("font_color", NAME_MUSTARD if guard else NAME_BLUE)
-	_pl.text = Lang.pick(polish, english)
+	set_line_text(polish, english)
 	_en.text = ""
 	_en.visible = false
 	for c in _replies.get_children():
@@ -112,6 +112,11 @@ func show_line(speaker: String, polish: String, english: String, replies: Array)
 	_replies.visible = not replies.is_empty()
 	_portrait.queue_redraw()
 	reset_size()
+
+
+## Update a timed line without replacing its reply buttons.
+func set_line_text(polish: String, english: String) -> void:
+	_pl.text = Lang.pick(polish, english)
 
 
 func _reply_button(i: int, pl: String, en: String) -> Button:
