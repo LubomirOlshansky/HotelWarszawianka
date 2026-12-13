@@ -12335,6 +12335,7 @@ func _build_lod2(walls, marks) -> Array:
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
 	uv2 = facades[1]
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
 	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3])
 	col = typed[0]
 	uv2 = typed[1]
@@ -12557,6 +12558,8 @@ func _skin_run(skin: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Arra
 	# aerial photo reads them reddish) stay LoD2's, for the Old Town roofs pass's tiles, dormers and
 	# firewalls (_tenement_facades); its walls keep the photo front's plaster.
 	var tiles: bool = skin.get("tiles", false)
+	# `roof_zones`: plan polygons whose roof faces take their own colour (landmarks fronts.gd)
+	var roof_zones: Array = skin.get("roof_zones", [])
 	for t in range(t0, t1, 3):
 		var c: Color = skin["wall"]
 		var n := nrm[t]
@@ -12568,6 +12571,10 @@ func _skin_run(skin: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Arra
 			continue
 		if n.y >= steep:
 			c = skin["roof"]
+			for z: Dictionary in roof_zones:
+				if Geometry2D.is_point_in_polygon(Vector2(pos[t].x + pos[t + 1].x + pos[t + 2].x, pos[t].z + pos[t + 1].z + pos[t + 2].z) / 3.0, z["ring"]):
+					c = z["roof"]
+					break
 		elif not upper.is_empty() and (pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0 > foot + float(upper["over"]):
 			c = upper["wall"]
 		elif not pale.is_empty() and absf(n.y) < 0.3:
@@ -14271,6 +14278,47 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 	if not _in_sector:
 		print("roofs: %d parapet edges, %d chimneys, %d rooms, %d antennas, %d triangles (RF2-RF3)" % [RoofDress.parapets,
 				RoofDress.chimneys, RoofDress.rooms, RoofDress.antennas, RoofDress.triangles - before])
+
+
+## Single plain LoD2 houses repainted by plan (landmarks shared.gd PAINT_ZONES; F's Krakowskie above
+## check, 2026-12-13): their roof faces (steeper than 0.3 or flat) take the zone's roof colour, their
+## walls (probed a metre inside) its wall colour. A landmark's triangles (UV2.x >= 1), glass and
+## undersides are left alone. Load time only; the same on both city paths.
+func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+		uv2: PackedVector2Array, dropped: PackedByteArray) -> PackedColorArray:
+	var zones: Array = marks.paint_zones()
+	var boxes: Array[Rect2] = []
+	for z: Dictionary in zones:
+		var ring: Array = z["ring"]
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for q: Vector2 in ring:
+			box = box.expand(q)
+		boxes.append(box.grow(2.0))
+	var rings: Array[PackedVector2Array] = []
+	for z: Dictionary in zones:
+		rings.append(PackedVector2Array(z["ring"]))
+	for t in range(0, pos.size(), 3):
+		if dropped[t / 3] or uv2[t].x >= 1.0 or col[t].a < 0.9 or nrm[t].y < -0.3:
+			continue
+		var c := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
+		var at := Vector2(c.x, c.z)
+		for k in zones.size():
+			if not boxes[k].has_point(at):
+				continue
+			var z: Dictionary = zones[k]
+			if nrm[t].y >= 0.3:
+				if Geometry2D.is_point_in_polygon(at, rings[k]):
+					var paint := Color(str(z["roof"]))
+					for v in 3:
+						col[t + v] = paint
+			elif z.has("wall") and absf(nrm[t].y) < 0.3:
+				var probe := at - Vector2(nrm[t].x, nrm[t].z).normalized()
+				if Geometry2D.is_point_in_polygon(probe, rings[k]):
+					var paint := Color(str(z["wall"]))
+					for v in 3:
+						col[t + v] = paint
+			break
+	return col
 
 
 ## The historic districts: each LoD2 wall in them takes the colour and window seed of the

@@ -33,6 +33,7 @@ extends Control
 signal changed(key: String, value: Variant)
 signal closed
 
+const Dialogue := preload("res://scripts/dialogue.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
@@ -407,9 +408,9 @@ func _build() -> void:
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
 	for b: Button in _groups["arrow"]:
 		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
-	var nav_head := howto_word("nav_hints")  # words in tips.json "howto" (Polish literals band)
-	_heading(access[2], nav_head[0], nav_head[1])
-	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], Array(howto_word("nav_clear"))])
+	var hints: Array = Dialogue.words("settings", "nav_hints")
+	_heading(access[2], str(hints[0]), str(hints[1]))
+	_segments(access[2], "nav_hints", [Dialogue.words("settings", "nav_quiet"), Dialogue.words("settings", "nav_balanced"), Dialogue.words("settings", "nav_clear")])
 	for b: Button in _groups["nav_hints"]:
 		var word := b.get_child(0).get_child(0) as Label
 		var fs := _px(T_SUB)

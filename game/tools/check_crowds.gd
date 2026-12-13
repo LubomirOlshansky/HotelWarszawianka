@@ -379,8 +379,15 @@ func _check_sites(c: Crowds) -> void:
 	_expect(Crowds.BULWARY.size() >= 8 and Crowds.BULWARY.values().all(func(v: Array) -> bool: return int(v[1]) > 0 and float(v[2]) > 0.0),
 			"Bulwary: %d chill spots with people and a radius" % Crowds.BULWARY.size())
 	_expect(Crowds.stop_level(8.0, 2, false) == 1.0 and Crowds.stop_level(8.0, 7, false) < 0.5
-			and Crowds.stop_level(3.0, 2, false) == 0.0 and Crowds.stop_level(11.0, 2, true) > Crowds.stop_level(11.0, 2, false),
-			"Marszałkowska platforms: rush hour full, Sunday thin, night empty, rain fuller")
+			and Crowds.stop_level(3.0, 2, false) == 0.0, "Marszałkowska platforms: rush hour full, Sunday thin, night empty")
+	_expect(Crowds.stop_level(10.99, 5, false, true) == 0.4 and Crowds.stop_level(11.0, 5, false, true) == 0.5
+			and Crowds.stop_level(11.99, 5, false, true) == 0.5 and Crowds.stop_level(12.0, 5, false, true) == 0.4
+			and Crowds.stop_level(11.0, 5, false) == Crowds.curve_at("commute", 11.0),
+			"Marszałkowska platforms: half full on weekdays from 11:00 to noon")
+	_expect(is_equal_approx(Crowds.stop_level(11.0, 5, true, true), 0.5 * 1.2)
+			and is_equal_approx(Crowds.stop_level(11.0, 6, false, true), 0.35 * 0.6)
+			and is_equal_approx(Crowds.stop_level(11.0, 7, false, true), 0.35 * 0.4),
+			"Marszałkowska platforms at 11:00: rain fills the platform and weekend levels stay low")
 	var stops := 0
 	for ss: Dictionary in c.sites:
 		if ss["kind"] == "stop":
@@ -838,8 +845,15 @@ func _check_dawn(c: Crowds, _data: Dictionary) -> float:
 ## zebra crossings among them), its walkers on a Wednesday morning (the dawn crowd's MultiMesh,
 ## none at night, on a Sunday, or far from the rondo), and its lines.
 func _check_office(c: Crowds, data: Dictionary, dlg: Fakes.Dialogue) -> void:
-	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) > 0.5
+	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) == 0.8
 			and Crowds.office_level(17.0, 5, false) == 1.0, "office level at rush hours on a working day")
+	for row: Array in [[10.99, 0.0], [11.0, 0.25], [11.25, 0.25], [11.49, 0.25], [11.5, 0.4],
+			[11.99, 0.4], [12.0, 0.8], [13.49, 0.8], [13.5, 0.4], [13.99, 0.4], [14.0, 0.0]]:
+		_expect(Crowds.office_level(row[0], 5, false) == float(row[1]), "Friday office crowd at %.2f: want %.2f" % row)
+	_expect(Crowds.office_level(11.25, 6, false) == 0.0 and Crowds.office_level(11.25, 7, false) == 0.0,
+			"the office coffee break is weekdays only")
+	_expect(is_equal_approx(Crowds.office_level(11.25, 5, true), Crowds.office_level(11.25, 5, false) * 0.7),
+			"rain keeps 70%% of the office coffee break crowd")
 	_expect(Crowds.office_level(8.5, 6, false) == 0.0 and Crowds.office_level(8.5, 7, false) == 0.0, "no office crowd on a weekend")
 	_expect(Crowds.office_level(3.0, 3, false) == 0.0 and Crowds.office_level(22.0, 3, false) == 0.0, "no office crowd at night")
 	_expect(Crowds.office_level(8.5, 3, true) < Crowds.office_level(8.5, 3, false), "rain thins the office crowd")

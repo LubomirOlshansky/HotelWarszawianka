@@ -8947,5 +8947,11 @@
     ["Odjechał, zanim wyjąłem telefon. Szybki jest, gdy trzeba.", "Gone before I got my phone out. Fast when it counts.", {"only": "gone"}],
     ["Dziękuję! Chodnik odetchnął. Ja też.", "Thank you! The pavement can breathe. So can I.", {"only": "thanks"}],
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
+  ],
+  "settings": [
+    ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Cicho", "Quiet", {"only": "nav_quiet"}],
+    ["Zwykle", "Balanced", {"only": "nav_balanced"}],
+    ["Wyraźnie", "Clear", {"only": "nav_clear"}]
   ]
 }
