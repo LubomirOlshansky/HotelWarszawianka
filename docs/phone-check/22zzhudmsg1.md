@@ -1,0 +1,2 @@
+part: 2
+| 22zzhudmsg1 | Drive Marszałkowska at 30 and 60 km/h with the radio on, take a turn on a route, accept a kebab offer while moving, then stop for 3 s | captions are short and readable in one glance, nothing written covers the road ahead, the car or the turn cue, the offer sits beside the car (compact on a small phone), radio keeps quiet at the turn, the OMINIĘTE/MISSED chip appears at the stop and its list reads well | #1577 |
