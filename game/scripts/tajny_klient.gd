@@ -599,6 +599,7 @@ func _opening_resume() -> void:
 	resume_due = false
 	_due = INF
 	_beat("resumed", str(int(saved)))
+	intent = "restore"
 	start()
 	if hud != null and phase == Phase.RUN:  # "Back to it" only when the run really started
 		var l := w("resumed")
@@ -1579,7 +1580,7 @@ func _window_done(r: Dictionary) -> void:
 		wallet.keep[KEEP] = true
 		settle(wallet.intro, won)
 		saved = Saved.DONE
-		wallet.pay(PAY, RESPECT, "tajny")
+		pay_result(PAY, RESPECT, "tajny", "won" if won else "lost")
 	if crowds != null:
 		crowds.kemal_mlask()
 	_place_sticker()
@@ -1594,8 +1595,10 @@ func _window_done(r: Dictionary) -> void:
 	_next_id = StoryArc.next_id(intro, jobs)
 	var body := next_body(w("next_body"), w("next_free"), intro, jobs)
 	if _next_id != "" and (not handoff_ready.is_valid() or not handoff_ready.call(_next_id, self)):
+		handoff_step(_next_id, "blocked")
 		body = handoff_unavailable(_next_id)
 		_next_id = ""
+	_handoff_pending = _next_id
 	show_card(w("next_title"), body,
 			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
 
@@ -1657,12 +1660,13 @@ func _done(quests: bool) -> void:
 	active = false
 	if hud.has_method("set_vehicle_shown"):
 		hud.set_vehicle_shown(true)
+	handoff_step(_next_id, "play" if quests else "later")
 	var nid := _next_id if quests else ""
 	_next_id = ""
 	_beat("done", ("play_" + nid) if nid != "" else ("quests" if quests else "drive"))
 	finish()
 	if nid != "":
-		handoff_to.call_deferred(nid, true)
+		_send_handoff.call_deferred(nid, true)
 	elif quests and open_quests.is_valid():
 		open_quests.call()
 

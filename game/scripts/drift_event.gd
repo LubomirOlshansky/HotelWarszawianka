@@ -657,7 +657,7 @@ func _award() -> void:
 		var paints: Variant = wallet.get("paints")
 		if paints is Dictionary:
 			(paints as Dictionary)[PAINT_ID] = int(Time.get_date_string_from_system().replace("-", ""))
-		wallet.pay(PRIZE_ZL, PRIZE_RESPECT, ID)
+		pay_result(PRIZE_ZL, PRIZE_RESPECT, ID, "won")
 	if run_story != "" and story_finished.is_valid():
 		story_finished.call(run_story)
 	run_story = ""

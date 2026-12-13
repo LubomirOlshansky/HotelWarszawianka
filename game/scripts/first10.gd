@@ -233,6 +233,15 @@ const LINES := {
 }
 
 signal beat(id: String, how: String, at: float)
+signal stand_approach(facts: Dictionary)
+signal race_choice(owner: Object, decision: String, source: String)
+
+var _approach_from := Vector2.ZERO
+var _closest := INF
+var _closest_speed := 0.0
+var _cue_seen := false
+var _entered := false
+var _choice_source := "guide"
 ## A First steps tick (first_steps.gd): the step, how many are done now, and whether it was quiet
 ## (an old save's progress at the start: no reward).
 signal step_ticked(id: String, n: int, quiet: bool)
@@ -647,6 +656,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			_stand = jobs.first_stand()
 			if _stand >= 0:
 				jobs.pin_first(_stand)
+	if _stand >= 0 and jobs.has_signal("first_entered") and not jobs.first_entered.is_connected(sample_stand):
+		jobs.first_entered.connect(sample_stand)
 	# First steps: what an existing save already shows ticks quietly, with no reward.
 	if wallet != null:
 		var bought: bool = not wallet.cars.is_empty() or not wallet.tune.is_empty() or bool(wallet.nitro)
@@ -747,6 +758,39 @@ func _first_win_tick(f: Dictionary) -> void:
 	var result := first_win_result(f, fired)
 	if result != "":
 		_first_win_end(result)
+
+
+## Called only from the guide branch that actually presents the arrow.
+func hint_presented() -> void:
+	if hint_word == "KEBAB":
+		_cue_seen = true
+
+
+## Sample on the guide clock. Leaving on the approach side is a turn back.
+## The car has to leave the outer radius before another entry can count.
+func sample_stand(offset: Vector2, speed: float, entered: bool) -> void:
+	var d := offset.length()
+	if _entered:
+		if not entered and d > PASS_FAR:
+			_entered = false
+			_cue_seen = false
+		return
+	if d < PASS_NEAR or entered:
+		if _closest == INF:
+			_approach_from = offset
+		if d < _closest:
+			_closest = d
+			_closest_speed = speed
+	if _closest == INF or (not entered and d <= PASS_FAR):
+		return
+	var outcome := "turned" if _approach_from.dot(offset) > 0.0 else "passed"
+	stand_approach.emit({
+		"distance_band": "under_7" if _closest < 7 else ("7_11" if _closest < 11 else "11_30"),
+		"speed_band": "under_8" if _closest_speed < 8 else ("8_12" if _closest_speed < 12 else "12_plus"),
+		"seen": _cue_seen, "outcome": "entered" if entered else outcome})
+	_entered = entered
+	_closest = INF
+	_cue_seen = false
 
 
 ## The lift-off line on a fast approach to the guided stand (SLOW_NEAR). Pure rule in `slow_due`.
@@ -999,12 +1043,16 @@ func facts() -> Dictionary:
 	if air:
 		_flown = true
 	var passed := false
-	if first_win and _stand >= 0 and jobs != null and car != null and not first_on:
+	if _stand >= 0 and jobs != null and car != null and (first_win or guide or _closest != INF):
 		var ring: Vector3 = jobs.stand_ring(_stand)
 		if ring != Vector3.INF:
-			var d := Vector2(car.global_position.x - ring.x, car.global_position.z - ring.z).length()
-			_stand_near = _stand_near or d < PASS_NEAR
-			passed = _stand_near and d > PASS_FAR
+			var offset := Vector2(car.global_position.x - ring.x, car.global_position.z - ring.z)
+			if not air and not first_on and (_delivered_t < 0.0 or _closest != INF):
+				sample_stand(offset, (car.vel as Vector3).length() if "vel" in car else car.velocity.length(), false)
+			if first_win and not first_on:
+				var d := offset.length()
+				_stand_near = _stand_near or d < PASS_NEAR
+				passed = _stand_near and d > PASS_FAR
 	if rivals != null and (str(rivals.first_result) in ["won", "lost"] or rivals.raced()):
 		_raced = true
 	return {
@@ -1275,6 +1323,9 @@ func _show_choice() -> void:
 	hud.set_card_art(face, true)
 	hud.set_card_lead(0)
 	hud.set_card_close(choice_close(_race_only))
+	_choice_source = "guide"
+	if hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
 
 
 ## The choice card's words with the game's own numbers in them: {"title": [pl, en], "body": [pl, en],
@@ -1323,6 +1374,9 @@ func _show_retry() -> void:
 	hud.show_card(title[0], body[0], buttons, CHOICE_COLOUR, false, title[1], body[1], true)
 	hud.own_card(self)
 	hud.set_card_close(choice_close(true))
+	_choice_source = "retry"
+	if hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
 
 
 ## The choice card's ✕ (its index after the buttons): CHOICE_CLOSE, or 1 on the racer's offer alone
@@ -1358,11 +1412,15 @@ func _pick(index: int, why := "pressed") -> void:
 			rivals.first_decline()
 	_choice_halina = false
 	if index == 0 and not raced and not _race_ring():
+		race_choice.emit(rivals, "blocked", "tap")
 		if wallet != null:
 			_retry_later()
 		if hud != null and not hud.cards_up():
 			_show_retry()
 		return
+	var decision := "expired" if why == "unanswered" else ("accepted" if index == 0 else "refused")
+	var source := "retry" if _choice_source == "retry" else "tap"
+	race_choice.emit(rivals, decision, "timer" if why == "unanswered" else ("auto" if scripted else source))
 	if raced:
 		beat.emit("janusz", "started", t)
 	elif index == CHOICE_CLOSE:
