@@ -198,7 +198,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 
 **How they reach you:** the phone. Friends write on **COTAM** (a WhatsApp-style messenger parody) and call; rides come through **ŁUBER**; food through **GŁODNO**. One friend rings at a time. Kebabulo's car, the Porsza, is a grey 911-style coupe with no badges.
 
-**Portraits** are pixel art (PixelLab, Codex), one look across the cast. Kebabulo's on-screen name is Kebabulo everywhere; data ids stay `mrozulo`.
+**Portraits** are pixel art (made with Codex; PixelLab retired 2026-12-10), one look across the cast. Kebabulo's on-screen name is Kebabulo everywhere; data ids stay `mrozulo`.
 
 ## 9. Economy, garage and cars
 
