@@ -86,6 +86,29 @@ func _initialize() -> void:
 	_run()
 
 
+## Design system v2 phase 1: the UI font loads from the game's own folder (a phone build leaves
+## addons/autopilot out), each weight is its own face, Polish and Ukrainian letters have their own
+## glyphs, and measure_text agrees with the font a Label draws with.
+func _check_kit_font() -> void:
+	var seen := {}
+	for w: int in [400, 500, 600]:
+		var f := UiKit.font_for(w)
+		if not (f is FontFile) or not (f as FontFile).resource_path.begins_with(UiKit.FONT_DIR):
+			problems.append("UiKit.font_for(%d) is not the game's UI font (%s)" % [w, f.resource_path if f != null else "null"])
+			continue
+		seen[f.resource_path] = true
+		for ch in "ąĘłŻśїЄґ":
+			if not (f as FontFile).has_char(ch.unicode_at(0)):
+				problems.append("UiKit.font_for(%d) has no %s" % [w, ch])
+	if seen.size() != 3:
+		problems.append("UiKit.font_for gave %d faces for 3 weights" % seen.size())
+	var words := "ZAŁÓŻ · Їжак"
+	var a := UiKit.measure_text(words, UiKit.T_META, 3.0)
+	var b := UiKit.font_for().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_META, 3.0))
+	if not a.is_equal_approx(b) or a.x <= 0.0:
+		problems.append("UiKit.measure_text %s differs from the drawn size %s" % [a, b])
+
+
 ## Perf thread (2026-11-20): an Android phone's points come from its density (dpi / 160), not
 ## Godot's capped screen scale (the Samsung A56's 1.8 made the HUD 40 % smaller than an iPhone's).
 func _check_android_points() -> void:
@@ -381,6 +404,7 @@ func _run() -> void:
 	var states := 0
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
 	_check_offers_wait()
@@ -919,8 +943,28 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			problems.append("%s: no %s button" % [where, k])
 			continue
 		_check_touch(where + " " + k, rs[k], pt, safe)
-	if rs.has("quests") and (rs["quests"] as Rect2).size.y < 56.0 * pt - 0.5:
-		problems.append("%s: the QUESTS button is %.0f pt tall (want a big one, 56 pt or more)" % [where, (rs["quests"] as Rect2).size.y / pt])
+	# Design system v2 (13 Dec): ZADANIA is a tab in the MAPA / ZADANIA / KOLEKCJA bar on top (a
+	# 44 pt target inside it), the chips and the look switch are touch targets too.
+	for k in ["tabs", "look", "chips"]:
+		if not rs.has(k):
+			problems.append("%s: no %s" % [where, k])
+		else:
+			_check_touch(where + " " + k, rs[k], pt, safe)
+	if rs.has("quests") and rs.has("tabs") and not (rs["tabs"] as Rect2).grow(0.5).encloses(rs["quests"]):
+		problems.append("%s: ZADANIA is not in the tab bar" % where)
+	# The sun / moon switch flips the look and back (the saved setting is check_map_markers').
+	var look := fm.get("_look_btn") as Button
+	look.pressed.emit()
+	if not bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map on" % where)
+	look.pressed.emit()
+	if bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	# A chip filters: the side jobs' chip hides the questlines and back.
+	fm.call("set_filter", "job")
+	if str(fm.get("filter")) != "job":
+		problems.append("%s: the side jobs' chip did not filter" % where)
+	fm.call("set_filter", "")
 	if not rs.has("badge") or (fm.get("_badge") as Label).text != "1":
 		problems.append("%s: no NEW badge on QUESTS for the questline that invited (%s)" % [where, rs.has("badge")])
 	elif rs.has("quests") and not (rs["badge"] as Rect2).intersects(rs["quests"]):
@@ -928,7 +972,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
-			if "badge" in [keys[i], keys[j]]:
+			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and "quests" in [keys[i], keys[j]]):
 				continue
 			if (rs[keys[i]] as Rect2).intersects(rs[keys[j]]):
 				problems.append("%s: %s and %s overlap" % [where, keys[i], keys[j]])
@@ -2413,9 +2457,12 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		problems.append("%s: a tap on the \"?\" did not tell the teaser and offer TRACK (note %s, offer %s, \"%s\")" % [where, note.visible, rs2.has("offer"), text])
 	else:
 		_check_touch(where + " offer", rs2["offer"], pt, safe)
-		for k in ["note", "quests"]:
-			if (rs2["offer"] as Rect2).intersects(rs2[k]) or (rs2["note"] as Rect2).intersects(rs2["quests"]):
-				problems.append("%s: the TRACK offer or the note overlaps the %s" % [where, k])
+		# v2: the place card is a ticket with its buttons inside at its foot, clear of the tabs and MY CAR.
+		if not (rs2["note"] as Rect2).grow(0.5).encloses(rs2["offer"]):
+			problems.append("%s: the TRACK offer is not inside the place card" % where)
+		for k in ["tabs", "my_car", "chips"]:
+			if (rs2["note"] as Rect2).intersects(rs2[k]):
+				problems.append("%s: the place card overlaps the %s" % [where, k])
 		(fm.get("_offer") as Button).pressed.emit()
 		await process_frame
 		var nx := fm.get("_next") as Button
@@ -2449,11 +2496,17 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 	else:
 		for k in ["offer", "details"]:
 			_check_touch(where + " dot " + k, rs3[k], pt, safe)
-		var ks := ["note", "offer", "details", "quests", "close"]
+		# v2: ROUTE and DETAILS sit inside the place card (a ticket), apart; the card clear of the rest.
+		for k in ["offer", "details"]:
+			if not (rs3["note"] as Rect2).grow(0.5).encloses(rs3[k]):
+				problems.append("%s: the dot's %s is not inside its card" % [where, k])
+		var ks := ["note", "tabs", "close", "my_car", "chips"]
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
 				if (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
 					problems.append("%s: the dot's %s and %s overlap" % [where, ks[i], ks[j]])
+		if (rs3["offer"] as Rect2).intersects(rs3["details"]):
+			problems.append("%s: the dot's ROUTE and DETAILS overlap" % where)
 		_check_fonts(note, where + " dot", pt)
 		(fm.get("_details") as Button).pressed.emit()
 		await process_frame

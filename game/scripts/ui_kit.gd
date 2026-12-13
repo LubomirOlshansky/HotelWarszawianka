@@ -90,6 +90,84 @@ const TOUCH := 44.0
 ## The border's width (points); never under one pixel.
 const EDGE_W := 0.5
 
+# --- design system v2 "Night ticket" (docs/design/ui-kit.md section 6, F 2026-12-13) ---
+# Phase 1 foundation: the tokens and the font are here before any screen moves onto them, so each
+# screen's own PR only swaps its literals. Nothing below changes a screen until that screen's PR.
+
+## Words in the meaning colours: the saturated ALERT and POLICE stay for fills and icons, these
+## lighter ones read as text on CARD (4.5:1 and up).
+const ALERT_TEXT := Color("#ff8094")
+const POLICE_TEXT := Color("#8fb0ff")
+## Text and marks on an ALERT fill: dark ink (5.9:1), never white (3.0:1, Astra round 2).
+const ON_ALERT := Color("#1a1622")
+## The ticket's signature: a RAIL pt rail from NEON_PINK to NEON_CYAN on top of a mission, call,
+## offer or reward card, and one corner clipped by CUT pt. Never on a plain card or a button.
+const RAIL := 2.0
+const CUT := 9.0
+## Navigation only: the turn tip and the car's arrow. The route's NAV_AMBER, NAV_OUTLINE and NAV_WHITE
+## come with the navigation thread's PR (#1566), which owns them. Its outlined street names are the
+## one exception to "no words over the city without a band".
+const NAV_TIP := Color("#ffbf47")
+const NAV_CAR := Color("#ff4f6d")
+
+## v2 type sizes (points). T_META is the floor for any reading text; T_LABEL (11) stays only for
+## caps labels of one to three words. T_HINT is anything read while driving.
+const T_META := 14.0
+const T_NAME := 17.0
+const T_HINT := 18.0
+const T_SCREEN := 20.0
+const T_SPEED := 26.0
+
+## v2 geometry (points): the smallest hit area, a button, the one main action.
+const HIT_MIN := 44.0
+const BUTTON_H := 48.0
+const PRIMARY_H := 52.0
+
+## The UI font (IBM Plex Sans, OFL, game/fonts/ui with its licence; it has every Polish and
+## Ukrainian letter). Game-owned: addons/autopilot is left out of every export, so a UI font
+## there would vanish on the phone (Astra round 2). Weights: 400 Regular, 500 Medium, 600 SemiBold.
+const FONT_DIR := "res://fonts/ui/"
+const FONT_FILES := {400: "IBMPlexSans-Regular.ttf", 500: "IBMPlexSans-Medium.ttf", 600: "IBMPlexSans-SemiBold.ttf"}
+
+
+## The UI font at `weight` (400, 500 or 600; others take the nearest). The engine caches the load,
+## so every caller shares one FontFile. The engine's own font backs it for glyphs Plex lacks (★ ☀).
+static func font_for(weight := 500) -> Font:
+	var best := 500
+	for w: int in FONT_FILES:
+		if absi(w - weight) < absi(best - weight):
+			best = w
+	var f := load(FONT_DIR + str(FONT_FILES[best])) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
+## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
+## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
+## offer, call and reward cards only). Call it from the card's own draw callback.
+static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD) -> void:
+	var cut := CUT * pt
+	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(size.x, 0), size, Vector2(0, size.y), Vector2(0, cut)])
+	ci.draw_colored_polygon(poly, fill)
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE, maxf(pt * 0.75, 1.0), true)
+	if rail:
+		var r := RAIL * pt
+		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
+				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
+## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
+## to pixels), as drawn, so a layout never measures one string or font and draws another (UI-F19).
+static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:
+	var f := font if font != null else font_for()
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt))
+
+
 ## Button kinds.
 enum Kind { SECONDARY, PRIMARY, SELECTED, DANGER }
 

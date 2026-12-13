@@ -8084,6 +8084,11 @@
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
+    ["MAPA", "MAP", {"only": "tab_map"}],
+    ["WSZYSTKO", "ALL", {"only": "chip_all"}],
+    ["WĄTKI", "STORIES", {"only": "chip_story"}],
+    ["Jasna mapa", "Light map", {"only": "map_light"}],
+    ["Nocna mapa", "Night map", {"only": "map_night"}],
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
     ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["ZNAJOMI", "FRIENDS", {"only": "tab_stories"}],
@@ -8941,5 +8946,11 @@
     ["Odjechał, zanim wyjąłem telefon. Szybki jest, gdy trzeba.", "Gone before I got my phone out. Fast when it counts.", {"only": "gone"}],
     ["Dziękuję! Chodnik odetchnął. Ja też.", "Thank you! The pavement can breathe. So can I.", {"only": "thanks"}],
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
+  ],
+  "settings": [
+    ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Cicho", "Quiet", {"only": "nav_quiet"}],
+    ["Zwykle", "Balanced", {"only": "nav_balanced"}],
+    ["Wyraźnie", "Clear", {"only": "nav_clear"}]
   ]
 }

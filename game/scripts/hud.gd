@@ -35,6 +35,7 @@ const Bubbles := preload("res://scripts/bubbles.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")  # one language at a time: every pl/en pair below shows one
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
+const Settings := preload("res://scripts/settings.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A on the context button (2026-11-03)
 const FullMap := preload("res://scripts/full_map.gd")
@@ -92,9 +93,7 @@ const MINI_ROUTE_JOIN_M := 30.0
 ## than MINI_RIM_MERGE_DEG to another (two in one direction read as one).
 const MINI_RIM_STORIES := 2
 const MINI_RIM_MERGE_DEG := 14.0
-## Map north (the L-shaped map, 2026-10-31): the minimap's and the full map's ground off the map
-## (past the bounds and over the corner left outside), a step darker than the card's paper so the
-## map reads as an L. Its chroma is over 0.2, so MINI_CLIP's night palette darkens it as an area.
+## The minimap's paper outside the city's outline.
 const OFF_MAP := Color("#c8b48e")
 ## How far past the bounds the off-map ground is drawn (m): the full map at its widest zoom,
 ## centred on the map's edge, shows about 5.4 km past it on a 19.5:9 screen.
@@ -641,22 +640,15 @@ var _spot_life := 0.0
 ## Minimap: north-up data drawn once, then turned and moved so the camera's view is up.
 ## Loop 2b: every street, park and pond is built once into one 2D mesh, drawn with one call and
 ## cut to the circle by a small shader (it was 6,500 draw calls, the iPhone's 16 fps).
-## Loop 2e: at night (`night` 1) the map takes a night palette: the streets light on a dark
-## ground, parks and water dark, so the minimap is no longer the brightest thing on screen.
-const MINI_CLIP := """shader_type canvas_item;
+## The circle covers far fewer pixels than the city has vertices. Remap after clipping.
+const MINI_CLIP := MapArt.NIGHT_PALETTE + """
 uniform vec2 centre;
 uniform float radius;
-uniform float night = 0.0;
 void fragment() {
 	if (distance(FRAGCOORD.xy, centre) > radius) {
 		discard;
 	}
-	vec3 c = COLOR.rgb;
-	float l = dot(c, vec3(0.299, 0.587, 0.114));
-	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-	vec3 street = vec3(0.98 - l) * vec3(0.8, 0.8, 1.0);
-	vec3 area = c * 0.36 + vec3(0.02, 0.02, 0.05);
-	COLOR.rgb = mix(c, mix(street, area, smoothstep(0.08, 0.2, sat)), night);
+	COLOR = map_colour(COLOR);
 }
 """
 var _minimap: Control
@@ -673,8 +665,11 @@ var _mini_reach := MINI_REACH_SLOW
 var _mini_turn := Vector2.INF
 var _car_dir := Vector2.UP
 var _north := Vector2.UP
-## Loop 2e: 0 by day, 1 at night (the minimap's palette).
+## The same settings instance as main.gd. _night is the minimap's material weight.
+var map_settings: Settings
 var _night := 0.0
+## The lamps' night (main.gd), used while no map look is chosen.
+var _clock_night := 0.0
 
 ## Loop 2e, the layout: the panels that come and go, in order of priority; which of them the
 ## game wants on screen; where each went; every rect on screen after the last layout (the fixed
@@ -3110,7 +3105,7 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_minimap.size = Vector2.ONE * _mini_radius * 2.0
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap.draw.connect(func(): _minimap.draw_circle(Vector2.ONE * _mini_radius, _mini_radius,
-			Color(0.93, 0.9, 0.83, 0.94).lerp(CARD_BG, _night)))
+			Color(0.93, 0.9, 0.83, 0.94).lerp(MapArt.LAND_NIGHT, _night)))
 	add_child(_minimap)
 	var bb: Array = data.get("bounds", [0.0, 0.0, 0.0, 0.0])
 	_map_bounds = Rect2(Vector2(bb[0], bb[1]), Vector2(float(bb[2]) - float(bb[0]), float(bb[3]) - float(bb[1])))
@@ -3201,9 +3196,7 @@ func _minimap_mesh(data: Dictionary) -> ArrayMesh:
 			"park", "grass", "pitch":
 				colour = Color("#a9cf7c")
 			"water":
-				# The river's grey-green-blue (art bible: low chroma, never azure), a step
-				# lighter than ground.gdshader's DAY_WATER so it reads on the pale card (chroma kept
-				# over 0.2, or MINI_CLIP's night palette would take it for a street).
+				# A step lighter than ground.gdshader's DAY_WATER on the pale card.
 				colour = Color("#70a0ac")
 			_:
 				continue
@@ -3675,12 +3668,37 @@ func _tri_diamond(at: Vector2, r: float, colour: Color) -> void:
 		_tri(at + Vector2(0, -q), at + Vector2(0, q), at + Vector2(-q, 0), c, c, c)
 
 
-## Loop 2e: the minimap's day or night palette (time_of_day.gd's lights: 0 day, 1 night).
-func set_night(amount: float) -> void:
+## Bind once at startup. The full map is built lazily on its first open.
+func bind_map_settings(settings: Settings) -> void:
+	map_settings = settings
+	settings.map_night_changed.connect(set_map_night)
+	set_map_night(settings.map_night)
+
+
+## Change the base art only. The route, pins and icons keep their overlay colours. A player who
+## never touched the map's sun / moon switch (settings.gd `map_look_chosen` false) keeps the
+## minimap's old rule, night with the lamps (`set_clock_night`), and the light full map.
+func set_map_night(_on := false) -> void:
+	var chosen := map_settings != null and map_settings.map_look_chosen
+	var on := chosen and map_settings.map_night
+	_set_mini_night(on if chosen else _clock_night)
+	if full_map != null:
+		full_map.apply_look(on)
+
+
+## Loop 2e: the lamps (time_of_day.gd `lights_on`, 0 day, 1 night; main.gd every frame) darken the
+## minimap while the player has not chosen a map look.
+func set_clock_night(amount: float) -> void:
+	_clock_night = clampf(amount, 0.0, 1.0)
+	if map_settings == null or not map_settings.map_look_chosen:
+		_set_mini_night(_clock_night)
+
+
+func _set_mini_night(amount: float) -> void:
 	if is_equal_approx(amount, _night):
 		return
-	_night = clampf(amount, 0.0, 1.0)
-	if _minimap != null:
+	_night = amount
+	if _mini_clip != null:
 		_mini_clip.set_shader_parameter("night", _night)
 		_minimap.queue_redraw()
 		_mini_overlay.queue_redraw()
@@ -4534,7 +4552,6 @@ func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -
 		full_map.safe = _safe
 		add_child(full_map)
 	move_child(full_map, -1)
-	full_map.night = _night
 	full_map.scene_mark = _scene_mark
 	full_map.found = found
 	full_map.markers = markers
