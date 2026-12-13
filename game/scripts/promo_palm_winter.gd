@@ -31,7 +31,8 @@ var _spray: CPUParticles3D
 var _lit_mat: StandardMaterial3D
 
 
-func setup(_flags: Object, trams: Object, _traffic: Object, eggs: Node, life: Object = null) -> void:
+func setup(_flags: Object, trams: Object, traffic: Object, eggs: Node, life: Object = null) -> void:
+	_traffic = traffic
 	_eggs = eggs
 	_life = life
 	_trams = trams
@@ -45,6 +46,7 @@ func setup(_flags: Object, trams: Object, _traffic: Object, eggs: Node, life: Ob
 	_lit_mat.vertex_color_use_as_albedo = true
 	_festive_tram()
 	_frosted_palm()
+	get_tree().create_timer(_tram_t0, false).timeout.connect(_place_tram)
 
 
 func ground(p: Vector2) -> Vector3:
@@ -74,6 +76,8 @@ func _process(dt: float) -> void:
 	if _car != null:
 		_skid(_t if skid_freeze < 0.0 else skid_freeze)
 		_gang_dodge()
+	_run_step()
+	_taxis_winter()
 
 
 # --- meshes --------------------------------------------------------------------------------
@@ -143,68 +147,135 @@ func _frosted_palm() -> void:
 
 # --- the festive tram ----------------------------------------------------------------------
 
-## The east tram becomes today's yellow one dressed for Christmas: a string of fairy lights along both
-## roof edges and in swags between the doors, a ring round the windscreen, and WARSZAWA on its sides.
+## F's photos of the real 2026 Christmas tram (a Pesa Swing): coral-red body, a blue band along the
+## bottom with a white wave, WARSZAWA in big white letters across the first two cars, small gold and
+## white stars and trees on the doors, a light curtain (flat dots) along the upper edge. The yellow
+## newest-tram mesh is repainted red and the livery is flat decals flush with the body.
+const VIS_SIDE := 1.0
+var _tram_t0 := 5.4
+
+func _place_tram() -> void:
+	var tram = _trams.trams[1]
+	var west := Vector2(-0.937, 0.349)
+	var ok: bool = _trams.place_near(tram, Vector2(-214.0, 250.0), -11.0 * 4.8, west, 11.0)
+	print("PWTRAM placed west-bound: ", ok)
+
+
 func _festive_tram() -> void:
 	if _trams == null or _trams.trams.size() < 2:
 		return
-	var tram = _trams.trams[1]
-	if not "--pw-nodress" in OS.get_cmdline_user_args():
-		_trams._dress(tram, _trams._kind_look(Fleet.Kind.SMILE))
+	dress_festive(_trams, _trams.trams[1], _lit_mat)
+
+
+## Puts the Christmas livery on `tram` (any tram of `trams`): the newest-tram look repainted red, the
+## decals flush with the body, the light curtain in `lit_mat` (an unshaded vertex-colour material).
+static func dress_festive(trams: Object, tram: Object, lit_mat: Material) -> void:
+	trams._dress(tram, trams._kind_look(Fleet.Kind.SMILE))
 	for k in tram.n_cars:
 		var body: Node3D = tram.cars[k]
-		var box: AABB = (body.get_child(0) as MeshInstance3D).mesh.get_aabb()
+		var mi0 := body.get_child(0) as MeshInstance3D
+		mi0.mesh = _repaint(mi0.mesh)
+		var box: AABB = mi0.mesh.get_aabb()
+		var hw := box.size.x * 0.5 + 0.012
+		var top := _wall_top(mi0.mesh, hw)
+		var y0 := box.position.y
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 0
-		var hw := box.size.x * 0.5 + 0.03
-		var top := box.end.y
-		var z0 := box.position.z + 0.3
-		var z1 := box.end.z - 0.3
+		var gl := SurfaceTool.new()
+		gl.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z0 := box.position.z + 0.5
+		var z1 := box.end.z - 0.5
+		var len := z1 - z0
 		for side in [-1.0, 1.0]:
-			var z := z0
-			while z < z1:
-				_bulb(st, Vector3(side * hw, top - 0.32, z), n)
-				n += 1
-				z += 0.42
-			var spans := 5
-			for sp in spans:
-				var za := lerpf(z0, z1, float(sp) / spans)
-				var zb := lerpf(z0, z1, float(sp + 1) / spans)
-				for j in range(1, 8):
-					var u := j / 8.0
-					var y := top - 0.5 - 0.55 * sin(u * PI)
-					_bulb(st, Vector3(side * (hw + 0.02), y, lerpf(za, zb, u)), n, 0.13)
-					n += 1
-		var z2 := z0
-		while z2 < z1:
-			_bulb(st, Vector3(0, top + 0.12, z2), n)
-			n += 1
-			z2 += 0.5
-		if k == 0 or k == tram.n_cars - 1:
-			var zf := box.position.z - 0.03 if k == 0 else box.end.z + 0.03
-			for j in 16:
-				var a := TAU * j / 16.0
-				_bulb(st, Vector3(cos(a) * hw * 0.72, top - 1.25 + sin(a) * 0.55, zf), n, 0.13)
-				n += 1
+			var x: float = side * hw
+			# Blue band, black skirt under it.
+			Props.box(st, Vector3(x, y0 + 0.38, (z0 + z1) * 0.5), Vector3(0.02, 0.5, len), Color("#15171b"))
+			Props.box(st, Vector3(x, y0 + 0.8, (z0 + z1) * 0.5), Vector3(0.02, 0.42, len), Color("#2150b0"))
+			# The white wave over the band's top edge.
+			var zz := z0
+			while zz < z1:
+				Props.box(st, Vector3(x, y0 + 1.06 + 0.07 * sin(zz * 0.8), zz), Vector3(0.024, 0.07, 0.34), Color("#f4f6f8"))
+				zz += 0.3
+			# The big letters on cars 0 and 1; stars and trees on the doors of the rest.
+			var first_car_for_wars := 1 if side == VIS_SIDE else 0
+			if k <= 1:
+				var word := "WARS" if k == first_car_for_wars else "ZAWA"
+				_text(st, word, side, hw + 0.012, 0.0, 0.24, y0 + 0.85 + 3.5 * 0.24, 0.1, k)
+			if k == 2 or k == 1:
+				for j in 3:
+					var zc := lerpf(z0 + 1.2, z1 - 1.2, (j + 0.5) / 3.0) if k == 2 else z1 - 1.0 - j * 0.0
+					if k == 1 and j > 0:
+						continue
+					_star(st, Vector3(x, y0 + 1.6, zc), side, 0.16, Color("#e8c050"))
+					_tree(st, Vector3(x, y0 + 2.3, zc + 1.1 * side), side, Color("#e8c050"))
+			# The light curtain: flat blue-white dots along the upper edge, 1/5 body height.
+			var zl := z0 - 0.4
+			var row := 0
+			while zl < z1 + 0.4:
+				for r in 3:
+					var yy := top - 0.16 - r * 0.2 - (0.08 if (int(zl * 3.0) + r) % 2 == 0 else 0.0)
+					var c := Color("#e8f2ff") if (int(zl * 4.0) + r) % 3 != 0 else Color("#9fc4ff")
+					Props.box(gl, Vector3(x, yy, zl), Vector3(0.03, 0.09, 0.09), c)
+				zl += 0.28
+				row += 1
+		# Front: a blue star on top of the cab, the orange destination board.
+		if k == 0:
+			var zf := box.position.z - 0.02
+			Props.box(st, Vector3(0, top - 0.55, zf), Vector3(1.5, 0.3, 0.03), Color("#14161a"))
+			Props.box(gl, Vector3(0, top - 0.55, zf - 0.02), Vector3(1.3, 0.2, 0.03), Color("#ff9a18"))
+			_star_front(gl, Vector3(0, top - 1.35, zf - 0.02), 0.2, Color("#4a8cff"))
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		mi.material_override = _lit_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = Models.material()
 		body.add_child(mi)
-		if k < 3:
-			for side in [-1.0, 1.0]:
-				var panel := SurfaceTool.new()
-				panel.begin(Mesh.PRIMITIVE_TRIANGLES)
-				Props.box(panel, Vector3(0, 0, 0), Vector3(0.08, 1.0, 6.2), Color("#b01830"))
-				Props.box(panel, Vector3(side * 0.035, 0, 0), Vector3(0.02, 0.86, 6.0), Color("#fff4dc"))
-				var py := box.position.y + 1.05
-				_text(panel, "WARSZAWA", side, 0.055, 0.0, 0.1)
-				var pm := MeshInstance3D.new()
-				pm.mesh = panel.commit()
-				pm.material_override = Models.material()
-				pm.position = Vector3(side * (hw + 0.02), py, 0.0)
-				body.add_child(pm)
+		var mg := MeshInstance3D.new()
+		mg.mesh = gl.commit()
+		mg.material_override = lit_mat
+		mg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(mg)
+
+
+## The yellow of the newest tram's mesh made coral red, its grey roof whitish.
+static func _repaint(m: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for sf in m.get_surface_count():
+		var arr := m.surface_get_arrays(sf)
+		var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+		for i in cols.size():
+			var c := cols[i]
+			if c.s > 0.55 and c.h > 0.08 and c.h < 0.17:
+				cols[i] = Color("#ff5b57") * (c.v / 0.95)
+			elif c.s < 0.12 and c.v > 0.45 and c.v < 0.7:
+				cols[i] = Color("#d6dadd")
+		arr[Mesh.ARRAY_COLOR] = cols
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+static func _wall_top(m: Mesh, hw: float) -> float:
+	var top := 0.0
+	for sf in m.get_surface_count():
+		var v: PackedVector3Array = m.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
+		for p in v:
+			if absf(p.x) > hw - 0.05 and p.y > top:
+				top = p.y
+	return top
+
+
+static func _star(st: SurfaceTool, at: Vector3, side: float, r: float, col: Color) -> void:
+	for d in [Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3.ZERO]:
+		Props.box(st, at + Vector3(0, d.y * r, d.z * r), Vector3(0.026, r * 0.9, r * 0.9), col)
+
+
+static func _star_front(st: SurfaceTool, at: Vector3, r: float, col: Color) -> void:
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3.ZERO]:
+		Props.box(st, at + Vector3(d.x * r, d.y * r, 0), Vector3(r * 0.9, r * 0.9, 0.03), col)
+
+
+static func _tree(st: SurfaceTool, at: Vector3, side: float, col: Color) -> void:
+	for j in 3:
+		Props.box(st, at + Vector3(0, 0.34 - j * 0.2, 0), Vector3(0.026, 0.18, 0.2 + j * 0.2), col)
+	Props.box(st, at + Vector3(0, -0.4, 0), Vector3(0.026, 0.14, 0.08), Color("#8a5a2a"))
 
 
 const GLYPHS := {
@@ -218,22 +289,25 @@ const GLYPHS := {
 
 ## `text` in pixel blocks (size `px` m) on the tram's side `side`, centred on z = 0, centre height `y`,
 ## reading towards the tram's nose (-Z) on its right side and towards its tail on its left.
-func _text(st: SurfaceTool, text: String, side: float, x: float, y: float, px: float) -> void:
+static func _text(st: SurfaceTool, text: String, side: float, x: float, _unused: float, px: float, y: float, _w: float, car: int) -> void:
 	var step := 6.0 * px
 	var total := step * text.length() - px
-	var dir := -side  # the reading direction along Z seen from outside
+	var dir := -side
 	for i in text.length():
 		var g: Array = GLYPHS[text[i]]
+		var wave := 0.09 * sin(i * 1.1 + car * 2.0)
 		for r in 7:
 			for c in 5:
 				if g[r][c] == "1":
 					var along := -total * 0.5 + i * step + c * px
-					Props.box(st, Vector3(side * x, y + (3 - r) * px, dir * along), Vector3(0.03, px * 0.95, px * 0.95), Color("#b01830"))
+					Props.box(st, Vector3(side * x, y + wave + (3 - r) * px, dir * along), Vector3(0.026, px * 0.97, px * 0.97), Color("#ffffff"))
 
 
 # --- the scene: snowmen, builders, the skidding car -------------------------------------------
 
 func _scene() -> void:
+	_hide_summer(get_tree().root)
+	_dads()
 	_snow_corner()
 	_skid_car()
 
@@ -306,8 +380,8 @@ func _snow_corner() -> void:
 
 
 func _skid_car() -> void:
-	var m := Models.player_meshes(Models.fin(Color("#d8452c"), Models.HERO, 0.0),
-			Models.fin(Color("#f2f2f2"), Models.HERO, 0.0), "player", false)
+	var m := Models.player_meshes(Models.fin(Color("#f2e6c4"), Models.HERO, 0.0),
+			Models.fin(Color("#b5382f"), Models.HERO, 0.0), "player_kadilak", false)
 	_car = Node3D.new()
 	add_child(_car)
 	var mat := StandardMaterial3D.new()
@@ -343,13 +417,12 @@ func _skid_car() -> void:
 func _skid(t: float) -> void:
 	var u := clampf((t - skid_t0) / skid_dur, 0.0, 1.0)
 	var along := 1.0 - pow(1.0 - u, 2.2)
-	var near := lerpf(4.6, 1.9, smoothstep(0.25, 0.92, u))
-	var pos2 := _p0 + _tw * (_run * along) + _kn * near
+	var pos2 := _p0.lerp(_p1, along)
 	if u > 0.9:
 		var w := u - 0.9
 		pos2 += _kn * 0.35 * maxf(sin(w * 40.0), 0.0) * exp(-30.0 * w)  # the kerb nudges it back
 	var pos := Vector3(pos2.x, ground(pos2).y, pos2.y)
-	var slip := deg_to_rad(72.0) * (1.0 - exp(-5.0 * u)) * (1.0 + 0.08 * sin(u * 9.0))
+	var slip := deg_to_rad(72.0) * _slip_sign * (1.0 - exp(-5.0 * u)) * (1.0 + 0.08 * sin(u * 9.0))
 	var heading := atan2(-_tw.x, -_tw.y)
 	_car.position = pos
 	_car.rotation = Vector3(0, heading + slip, 0)
@@ -359,20 +432,20 @@ func _skid(t: float) -> void:
 	_car_u = u
 
 
-## Where the car is on the road: it comes west along the island's south kerb and slides in at its
-## curved end (the bed outline, eggs.gd PALM_BEDS), the kerb's outward normal `_kn`.
+## The car comes east along the island's south side and slides into its kerb (the bed outline,
+## eggs.gd PALM_BEDS), the kerb's outward normal `_kn`.
 func _setup_path() -> void:
-	var k := Vector2(-223.4, 235.1)
-	_kn = Vector2(-0.35, -0.94)
-	_tw = Vector2(-0.94, 0.35)
-	_run = 18.0
-	_p0 = k - _tw * _run + _kn * 0.0
+	_p0 = Vector2(-240.0, 226.5)
+	_p1 = Vector2(-214.5, 231.2)
+	_tw = (_p1 - _p0).normalized()
+	_kn = Vector2(0.0, -1.0)
 	_car_a = Vector3(_p0.x, 0, _p0.y)
 
 
+var _p1 := Vector2.ZERO
+var _slip_sign := 1.0
 var _kn := Vector2.ZERO
 var _tw := Vector2.ZERO
-var _run := 18.0
 var _p0 := Vector2.ZERO
 var _car_u := 0.0
 var _gang_base := {}
@@ -411,3 +484,155 @@ func _gang_dodge() -> void:
 
 
 var _away := 1.2
+
+
+# --- winter edits to the city ------------------------------------------------------------------
+
+## The summer terrace's loungers, the lawn's deckchairs and the parked taxis are gone; the palm island's
+## flowers (violet, gold, green) turn to dry straw and snow.
+func _hide_summer(n: Node) -> void:
+	var nm := String(n.name)
+	if nm in ["Lezaks", "LawnChairs", "InnerRoadTaxis"]:
+		(n as Node3D).visible = false
+	elif nm == "PalmGarden":
+		var mi := n as MeshInstance3D
+		mi.mesh = _dry(mi.mesh)
+	for c in n.get_children():
+		_hide_summer(c)
+
+
+func _dry(m: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for sf in m.get_surface_count():
+		var arr := m.surface_get_arrays(sf)
+		var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+		for i in cols.size():
+			var c := cols[i]
+			if c.b > c.g * 1.05 and c.b > c.r * 0.9:
+				cols[i] = Color("#a99f86")      # violet: dry stalks
+			elif c.r > c.g * 0.9 and c.g > c.b * 1.2:
+				cols[i] = Color("#c9bf9b")      # gold: straw
+			else:
+				cols[i] = Color("#cfd8de").lerp(Color("#7d8a72"), 0.25)  # green under frost
+		arr[Mesh.ARRAY_COLOR] = cols
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+# --- two dads running with sleds -----------------------------------------------------------------
+
+var _traffic: Object
+var _runners: Array = []
+
+
+func _dads() -> void:
+	_dad(Color("#2f5fa8"), Color("#e8c020"), Color("#d8353c"), at_w(-166.0, 242.6), at_w(-181.7, 261.5), 8.0, 3.7, 0.0)
+	_dad(Color("#2a8a56"), Color("#c8262b"), Color("#f08a24"), at_w(-163.8, 244.4), at_w(-179.5, 263.3), 8.9, 3.7, 0.0)
+
+
+func _limb(parent: Node3D, at: Vector3, size: Vector3, col: Color) -> MeshInstance3D:
+	var piv := Node3D.new()
+	piv.position = at
+	parent.add_child(piv)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props.box(st, Vector3(0, -size.y * 0.5, 0), size, col)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Models.material()
+	piv.add_child(mi)
+	return piv as MeshInstance3D if false else mi
+
+
+func _dad(coat: Color, hat: Color, kid_coat: Color, a: Vector3, b: Vector3, t0: float, v: float, _x: float) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Torso, head, beanie (forward is +Z).
+	var tb := Basis(Vector3.RIGHT, 0.25)
+	Props.obox(st, Vector3(0, 1.25, 0.1), tb, Vector3(0.5, 0.66, 0.3), coat)
+	Props.obox(st, Vector3(0, 1.8, 0.2), tb, Vector3(0.27, 0.27, 0.27), Color("#e2b48c"))
+	Props.obox(st, Vector3(0, 1.97, 0.2), tb, Vector3(0.31, 0.15, 0.31), hat)
+	# The sled behind him: wood, runners, a kid in a coat and a beanie.
+	var sl := Vector3(0, 0.0, -3.4)
+	Props.box(st, sl + Vector3(0, 0.22, 0), Vector3(0.6, 0.07, 1.2), Color("#8a5a2a"))
+	for r in [-0.25, 0.25]:
+		Props.box(st, sl + Vector3(r, 0.09, 0), Vector3(0.06, 0.1, 1.3), Color("#3a3a40"))
+	Props.box(st, sl + Vector3(0, 0.55, -0.05), Vector3(0.36, 0.5, 0.26), kid_coat)
+	Props.box(st, sl + Vector3(0, 0.95, 0.0), Vector3(0.24, 0.24, 0.24), Color("#e2b48c"))
+	Props.box(st, sl + Vector3(0, 1.1, 0.0), Vector3(0.27, 0.12, 0.27), hat)
+	for sd in [-1.0, 1.0]:
+		Props.beam(st, sl + Vector3(sd * 0.22, 0.6, 0.0), sl + Vector3(sd * 0.32, 0.95, 0.12), 0.1, 0.1, kid_coat.darkened(0.1))
+	# The rope from his hands to the sled's front.
+	Props.beam(st, Vector3(0.0, 1.0, 0.3), sl + Vector3(0, 0.28, 0.6), 0.03, 0.03, Color("#b8452c"))
+	var body := MeshInstance3D.new()
+	body.mesh = st.commit()
+	body.material_override = Models.material()
+	root.add_child(body)
+	var legs: Array[Node3D] = []
+	var arms: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var lp := Node3D.new()
+		lp.position = Vector3(side * 0.13, 0.9, 0.0)
+		root.add_child(lp)
+		var lst := SurfaceTool.new()
+		lst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Props.box(lst, Vector3(0, -0.45, 0), Vector3(0.18, 0.9, 0.22), Color("#2b3140"))
+		var lm := MeshInstance3D.new()
+		lm.mesh = lst.commit()
+		lm.material_override = Models.material()
+		lp.add_child(lm)
+		legs.append(lp)
+		var ap := Node3D.new()
+		ap.position = Vector3(side * 0.34, 1.5, 0.15)
+		root.add_child(ap)
+		var ast := SurfaceTool.new()
+		ast.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Props.box(ast, Vector3(0, -0.3, 0), Vector3(0.13, 0.6, 0.15), coat.darkened(0.1))
+		var am := MeshInstance3D.new()
+		am.mesh = ast.commit()
+		am.material_override = Models.material()
+		ap.add_child(am)
+		arms.append(ap)
+	root.visible = false
+	_runners.append({"root": root, "legs": legs, "arms": arms, "a": a, "b": b, "t0": t0, "v": v})
+
+
+func _run_step() -> void:
+	for r: Dictionary in _runners:
+		var a: Vector3 = r["a"]
+		var b: Vector3 = r["b"]
+		var dist := a.distance_to(b)
+		var u: float = (_t - float(r["t0"])) * float(r["v"]) / dist
+		var root := r["root"] as Node3D
+		root.visible = u >= 0.0 and u <= 1.0
+		if not root.visible:
+			continue
+		var p2 := Vector2(a.x, a.z).lerp(Vector2(b.x, b.z), u)
+		var gy := ground(p2).y
+		var ph: float = _t * 9.0
+		root.position = Vector3(p2.x, gy + 0.06 * absf(sin(ph)), p2.y)
+		var dir := Vector2(b.x - a.x, b.z - a.z)
+		root.rotation.y = atan2(dir.x, dir.y)
+		var legs: Array = r["legs"]
+		var arms: Array = r["arms"]
+		for i in 2:
+			var sg := 1.0 if i == 0 else -1.0
+			(legs[i] as Node3D).rotation.x = sg * 0.85 * sin(ph)
+			(arms[i] as Node3D).rotation.x = -0.9 + sg * 0.15 * sin(ph)
+
+
+# --- winter taxis ------------------------------------------------------------------------------------
+
+const TAXI_WINTER := ["#2b2f3a", "#7a1f2b", "#2f5b46", "#c9ced4", "#1f3f6e", "#5a4632"]
+
+
+## The city's white taxis repainted (graphite, burgundy, green, silver, navy, brown) as they spawn;
+## the roof sign stays so they still read as taxis. Traffic's kind 1 is TAXI.
+func _taxis_winter() -> void:
+	if _traffic == null or _frame % 6 != 0:
+		return
+	for d: Object in _traffic._active:
+		if d.kind == 1 and not d.ghost:
+			d.paint = Color(TAXI_WINTER[d.get_instance_id() % TAXI_WINTER.size()])

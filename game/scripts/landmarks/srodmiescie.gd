@@ -884,6 +884,8 @@ func _dp_ring_ledge(r: Rect2, proud: float, y0: float, y1: float, col: Color) ->
 
 ## A café table with two chairs at (u, v) on the floor y (absolute).
 func _dp_table(u: float, v: float, y: float) -> void:
+	if preload("res://scripts/time_of_day.gd").winter:
+		return  # palm winter reel (F 2026-12-13): no summer terrace furniture or guests in the snow
 	_lbox(u, v, 0.05, 0.05, y, y + 0.72, DOM_TABLE, M_STONE)
 	_lbox(u, v, 0.38, 0.38, y + 0.72, y + 0.77, DOM_TABLE, M_STONE)
 	for s: float in [-1.0, 1.0]:
