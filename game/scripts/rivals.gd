@@ -553,8 +553,9 @@ func setup(world: Node3D, data := {}) -> void:
 			body.add_child(spill)
 		# Headlights and tail lights on the road at night.
 		var beams := MeshInstance3D.new()
-		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5)
+		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5, 0.6, 13.0, true, 0.42, null, true)
 		beams.material_override = Models.glow_material()
+		beams.set_instance_shader_parameter(&"soft_fan", true)
 		beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beams.visible = false
 		beams.add_to_group("night_lights")

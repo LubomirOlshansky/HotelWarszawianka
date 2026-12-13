@@ -511,6 +511,8 @@ var _beams: Node3D
 var _flame: Node3D
 var _night_beams: MeshInstance3D
 var _spot: SpotLight3D
+## Last applied headlight level, so small clock steps accumulate before changing the lights.
+var _headlight_level := 0.0
 var _flash := 0.0
 ## The garage loop: the body's paint and stripes and their night glow (garage.gd PAINTS; the
 ## factory red by default), and the body's MeshInstance3D, whose mesh `set_paint` makes again.
@@ -522,10 +524,16 @@ var _body_mesh: MeshInstance3D
 ## 0..1, how far the city's lights are on (time_of_day.gd); the game sets it every frame.
 var lights := 0.0:
 	set(value):
-		var changed := (value > 0.001) != (lights > 0.001)
+		var night_changed := (value > 0.001) != (lights > 0.001)
 		lights = value
-		if changed and is_node_ready():
+		if not is_node_ready():
+			return
+		if night_changed:
 			_apply_lights()
+		# Apply the exact day and night energies even if the last clock step was smaller.
+		if absf(lights - _headlight_level) > 0.01 or (lights != _headlight_level
+				and (lights == 0.0 or lights == 1.0)):
+			_apply_headlight_level()
 
 
 func _ready() -> void:
@@ -552,7 +560,6 @@ func _ready() -> void:
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("#ffe6b8")
-	_spot.light_energy = 3.0
 	_spot.spot_range = 34.0
 	_spot.spot_angle = 34.0
 	_spot.spot_attenuation = 0.8
@@ -561,18 +568,29 @@ func _ready() -> void:
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_body.add_child(_spot)
 	_apply_lights()
+	_apply_headlight_level()
 
 
-## Lamps, cones and the spotlight follow the city's lights.
+## The tails and road-light mesh keep their existing night visibility.
 func _apply_lights() -> void:
-	var night := lights > 0.001
-	# Emission stays enabled and only its energy changes, so no shader variant has
-	# to compile when the lamps come on.
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if night or _beams.visible else 0.0
 	_apply_brake_lights()
-	_night_beams.visible = night and model != "bike"
-	_spot.visible = night
+	_night_beams.visible = lights > 0.001 and model != "bike"
+
+
+## Fade with the clock and hide the spotlight at zero to avoid a daytime light.
+func _apply_headlight_level() -> void:
+	_headlight_level = lights
+	_spot.light_energy = 3.0 * _headlight_level
+	_spot.visible = _headlight_level > 0.0
+	if not _beams.visible:
+		_apply_headlight_emission()
+
+
+## Keep the lamp shader variant warm and let a manual flash override the ordinary glow.
+func _apply_headlight_emission() -> void:
+	var energy := 4.0 if _beams.visible else 4.0 * _headlight_level
+	for m: StandardMaterial3D in _headlights:
+		m.emission_energy_multiplier = energy
 
 
 ## Tail emission and streak length follow the player's brakes on the existing meshes.
@@ -612,9 +630,9 @@ func _process(dt: float) -> void:
 		return
 	_flash -= dt
 	var on := _flash > 0.0 and (_flash > 0.38 or _flash < 0.2)
-	_beams.visible = on
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if on or lights > 0.001 else 0.0
+	if on != _beams.visible:
+		_beams.visible = on
+		_apply_headlight_emission()
 
 
 func _physics_process(dt: float) -> void:

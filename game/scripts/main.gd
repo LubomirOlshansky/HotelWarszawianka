@@ -6028,14 +6028,14 @@ func _update_tunnel_cut(pos: Vector3) -> bool:
 		var reach := clampf(cam.size * TUNNEL_CUT_SIZE, TUNNEL_CUT_MIN, TUNNEL_CUT_MAX)
 		chords = map.tunnel_cut_chords(pos.x, pos.z, pos.y, reach + TUNNEL_CUT_PAST, TUNNEL_CUT_CHORDS)
 		if not chords.is_empty():
-			for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+			for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 				m.set_shader_parameter("tunnel_cut", Vector4(pos.x, pos.z, reach, float(chords[2])))
 				m.set_shader_parameter("tunnel_view", -cam.global_transform.basis.z)
 				m.set_shader_parameter("tunnel_seg", chords[0])
 				m.set_shader_parameter("tunnel_reach", chords[1])
 	var on := not chords.is_empty()
 	if not on and _tunnel_cut_on:
-		for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+		for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 			m.set_shader_parameter("tunnel_cut", Vector4(0.0, 0.0, 0.0, -10000.0))
 	_tunnel_cut_on = on
 	return on
