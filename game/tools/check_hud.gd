@@ -26,6 +26,7 @@ extends SceneTree
 const Access := preload("res://scripts/access.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Chatter := preload("res://scripts/chatter.gd")
@@ -529,7 +530,7 @@ func _check_screen(screen: Vector2i) -> int:
 					_say(bubbles, "Kasia", at.call(0.55, 0.45), "Już jedziesz? Głodna jestem.", "On your way? I'm starving.")
 				"race":
 					hud.show_status("WYŚCIG · Seba z Pragi → Palma", "0:42", "620 m", "Seba z Pragi: 40 m za tobą", 0.0, Color("#b45cff"),
-							"1ST", {}, "Seba z Pragi is 40 m behind")
+							"1/2", {}, "Seba z Pragi is 40 m behind")
 					hud.show_banner("WYŚCIG DO PALMY", Color("#b45cff"))
 					_say(bubbles, "Seba z Pragi", at.call(0.5, 0.42), "Ej, kierowniku! Do Palmy!", "Hey, boss! To the Palm!")
 				"rival ahead":
@@ -1139,6 +1140,9 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		if not quits.is_empty() or not fm.visible:
 			problems.append("%s: one tap on QUIT already quit" % where)
 		qb = scr.find_child("quit_quest", true, false) as Button
+		# UI-F16: the armed QUIT stays the danger look; gold means "press this" (design system v2).
+		if qb != null and (qb.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.is_equal_approx(UiKit.GOLD):
+			problems.append("%s: the armed QUIT turned into the gold primary" % where)
 		if qb != null:
 			qb.pressed.emit()
 		await process_frame
@@ -2179,7 +2183,7 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_process", 0.016)
 	if fm.hints.coach != "map_quests":
 		problems.append("%s: the first mark is %s (want map_quests)" % [where, fm.hints.coach])
-	clear_of.call("QUESTS", ["quests", "next", "close"])
+	clear_of.call("QUESTS", ["quests", "my_car", "clock", "next", "close"])
 	for card: String in ["coach", "note"]:  # a tap goes through the map's cards (CI 2026-11-17: the ✕ under the mark)
 		var stack: Array[Node] = [fm.get_node_or_null(card)]
 		while not stack.is_empty():
@@ -2195,7 +2199,7 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_process", 0.016)
 	if fm.hints.coach != "map_pin":
 		problems.append("%s: after QUESTS the mark is %s (want map_pin)" % [where, fm.hints.coach])
-	clear_of.call("dot", ["quests", "next", "close"])
+	clear_of.call("dot", ["quests", "my_car", "clock", "next", "close"])
 	fm.centre = dot + Vector2(40.0, 40.0)
 	fm.call("_place")
 	for down in [true, false]:
@@ -2203,7 +2207,7 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_process", 0.016)
 	if fm.hints.coach != "map_hold":
 		problems.append("%s: a tapped dot did not bring the hold mark (%s)" % [where, fm.hints.coach])
-	clear_of.call("hold", ["quests", "next", "close", "note", "offer", "details"])
+	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details"])
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")
 	fm.call("_process", 0.016)

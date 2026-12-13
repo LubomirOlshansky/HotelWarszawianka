@@ -2280,7 +2280,7 @@ func _race_status() -> void:
 	var p := _race.place_of(_player_left()) if _race != null else 1
 	var n := _racers.size() + 1
 	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
-			_at, goal, PIN_COLOUR, "%d/%d" % [p, n] if p > 1 else "1ST", true)
+			_at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
 
 
 ## Arrived at meet 2 in place `p`: the pay, the new ring (racers who are there park in it; the rest

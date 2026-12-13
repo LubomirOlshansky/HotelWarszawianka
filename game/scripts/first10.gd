@@ -583,7 +583,7 @@ static func end_words() -> PackedStringArray:
 	return PackedStringArray([END_TITLE[0],
 			"%s %s\n%s · %s" % [END_BODY[0], END_FREE[0], END_CREDITS, REPO],
 			END_TITLE[1],
-			"%s %s" % [END_BODY[1], END_FREE[1]]])
+			"%s %s\n%s · %s" % [END_BODY[1], END_FREE[1], END_CREDITS, REPO]])  # UI-F12: the credits in both
 
 
 static func _today() -> int:

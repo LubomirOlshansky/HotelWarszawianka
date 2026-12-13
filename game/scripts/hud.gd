@@ -2671,7 +2671,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 		_status_icons.queue_redraw()
 	_status_badge.text = badge
 	_status_badge.visible = badge != ""
-	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if badge == "1ST" else ACCENT)
+	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if Lang.badge_place(badge) == 1 else ACCENT)
 	_status_title.text = title
 	_status_title.add_theme_color_override("font_color", accent)
 	_status_clock.text = clock + "   " + distance if clock != "" and distance != "" else clock + distance

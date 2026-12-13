@@ -1066,6 +1066,7 @@ func _words() -> void:
 	var w := First10.end_words()
 	_expect(w.size() == 4 and First10.REPO in w[1], "the repo's name on the card (the shared line under the Polish)")
 	_expect("OpenStreetMap" in w[1] and "GUGiK" in w[1], "the credits on the card (the shared line)")
+	_expect(First10.REPO in w[3] and "OpenStreetMap" in w[3], "UI-F12: the credits and repo in the English body too")
 	var readme := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../README.md").simplify_path())
 	if readme != "":
 		_expect(("https://" + First10.REPO) in readme, "README names %s" % First10.REPO)
