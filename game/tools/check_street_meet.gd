@@ -335,6 +335,15 @@ func _initialize() -> void:
 	_run()
 
 
+## The wallet fixtures' scratch saves (pot and rematch cases) go even when a case failed half way:
+## each case removes its own, and this sweep runs before either quit.
+func _clear_tmp() -> void:
+	for f in ["/tmp/check_street_meet_pot_%d.cfg", "/tmp/check_street_meet_rematch_%d.cfg"]:
+		var path: String = f % OS.get_process_id()
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
 func _run() -> void:
 	await process_frame
 	var digest := PackedStringArray()
@@ -353,6 +362,7 @@ func _run() -> void:
 	_check_clear(data, digest)
 	_check_drag_hud(digest)
 	await _play(g, data.get("origin", [52.234, 21.024]), digest)
+	_clear_tmp()
 	if problems.is_empty():
 		print("check_street_meet: OK (%s)" % " · ".join(digest))
 		quit(0)
