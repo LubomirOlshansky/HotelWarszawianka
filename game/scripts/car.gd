@@ -207,6 +207,13 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
+## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
+## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
+## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
+## so each car's own wheel time stays its own.
+const TRIAL_LET := 2.0 / 3.0
+const TRIAL_EASE := 0.75
+var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
@@ -799,7 +806,10 @@ func _step(dt: float) -> void:
 	if new_steer() and target_dir == Vector3.ZERO:
 		# The quicker wheel is the thumb's (strip, arrows); Point's aim keeps its own wheel time, which
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
-		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
+		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
+		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
+			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
 	if tipsy_pull != 0.0:

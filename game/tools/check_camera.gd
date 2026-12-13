@@ -140,7 +140,52 @@ func _init() -> void:
 
 	_saves()
 	_wiring()
+	_lead_trial()
 	_finish.call_deferred(size)
+
+
+## DEV „Czucie jazdy" ahead (F 2026-12-13, FollowCamera.TRIAL_LEAD_RATE): the stock hatch's launch on
+## the 6 s curve at the start view; the trial's look-ahead is ahead of today's from 70 km/h (Astra's
+## 3-4 m), never past LEAD_MAX, and braking hard from 90 km/h the view never slides back (focus
+## along the road never falls).
+func _lead_trial() -> void:
+	var PullCurve: GDScript = load("res://scripts/pull_curve.gd")
+	var size := float(FollowCamera.START_VIEW)
+	var top := 30.0 * float(PullCurve.TOP)
+	var fwd := Vector3(0, 0, -1)
+	var dt := 1.0 / 60.0
+	var at := {}
+	for rate: float in [FollowCamera.LEAD_RATE, FollowCamera.TRIAL_LEAD_RATE]:
+		var cam := FollowCamera.new()
+		cam.lead_rate = rate
+		var v := 0.0
+		var marks := {}
+		var most := 0.0
+		for k in 600:
+			v += float(PullCurve.pull(float(PullCurve.A0), float(PullCurve.P), v, top)) * dt
+			var lead: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			most = maxf(most, lead.length())
+			for kmh: int in [50, 70, 90]:
+				if not marks.has(kmh) and v * 3.6 >= kmh:
+					marks[kmh] = lead.dot(fwd)
+		_expect(most <= FollowCamera.LEAD_MAX * size + 0.001, "lead trial %.3f: look-ahead %.1f m stays inside LEAD_MAX" % [rate, most])
+		var pos := 0.0
+		var focus := pos + cam.lead.dot(fwd)
+		var back := 0.0
+		while v > 0.0:
+			v = maxf(v - 9.0 * dt, 0.0)
+			pos += v * dt
+			var lead2: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			var f2 := pos + lead2.dot(fwd)
+			back = maxf(back, focus - f2)
+			focus = maxf(focus, f2)
+		_expect(back <= 0.5, "lead trial %.3f: braking from top the view slides back %.2f m (at most 0.5)" % [rate, back])
+		at[rate] = marks
+	var game: Dictionary = at[FollowCamera.LEAD_RATE]
+	var trial: Dictionary = at[FollowCamera.TRIAL_LEAD_RATE]
+	print("check_camera: launch look-ahead at 50/70/90 km/h: game %.1f/%.1f/%.1f m, trial %.1f/%.1f/%.1f m" % [
+			game[50], game[70], game[90], trial[50], trial[70], trial[90]])
+	_expect(trial[70] >= game[70] + 1.0 and trial[90] >= game[90] + 1.0, "lead trial: more road ahead at 70 and 90 km/h than today")
 
 
 func _finish(size: float) -> void:
