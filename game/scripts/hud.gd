@@ -260,6 +260,10 @@ var _gear: Button
 var _speed: Label
 var _speed_text := ""
 var _vehicle_button: Button
+## F 2026-12-12: on a fresh save HELI shows greyed and locked until the first paid job; a tap says why.
+var _vehicle_locked := false
+const LOCKED_ALPHA := 0.45
+const LOCKED_HELI := ["Helikopter odblokujesz po pierwszym kursie", "Finish your first job to unlock the helicopter"]
 ## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
 ## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
 var _phone_button: Button
@@ -733,7 +737,7 @@ func _ready() -> void:
 	_skip_button.visible = false
 	add_child(_skip_button)
 	_vehicle_button = _chip(self, "HELI", "HELI")
-	_vehicle_button.pressed.connect(func(): vehicle_pressed.emit())
+	_vehicle_button.pressed.connect(_on_vehicle_pressed)
 	# A round 44 pt button like the gear's, right of it (the centre of the top row is the context
 	# button's, and the right is RADIO and HELI's: check_hud found no room for a chip there).
 	_phone_button = Button.new()
@@ -4938,14 +4942,31 @@ func _draw_spotlight() -> void:
 	_pad.draw_string(font, at, _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, fade))
 
 
-## Loop 3h slice 4: the HELI chip shown or hidden (first10.gd: the helicopter waits for the first
-## rescue on a fresh save).
+## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a
+## fresh save). F 2026-12-12: a locked HELI stays on screen, greyed, so players know it exists; a tap
+## says the first job unlocks it. The phone stays hidden until then.
 func set_vehicle_shown(on: bool) -> void:
-	if _vehicle_button.visible == on and _phone_button.visible == on:
+	if _vehicle_button.visible and _vehicle_locked == (not on) and _phone_button.visible == on:
 		return
-	_vehicle_button.visible = on
+	_vehicle_button.visible = true
+	_vehicle_locked = not on
+	_vehicle_button.modulate.a = 1.0 if on else LOCKED_ALPHA
 	_phone_button.visible = on  # F 2026-11-26: the phone comes with the helicopter, after the first quest
 	_mark()
+
+
+## True while HELI is unlocked (the first paid job has been done or the save is older).
+var vehicle_shown: bool:
+	get:
+		return not _vehicle_locked
+
+
+## HELI pressed: a locked chip only explains itself; an open one asks main.gd to take off or land.
+func _on_vehicle_pressed() -> void:
+	if _vehicle_locked:
+		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+		return
+	vehicle_pressed.emit()
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.

@@ -6356,6 +6356,7 @@ func _show_target() -> void:
 		var mf := roundi(Vector2(fp.x - at_f.x, fp.z - at_f.z).length())
 		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12)
+		if mf > 12: first10.hint_presented()
 		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide", false, fp.y)
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge

@@ -316,6 +316,31 @@ func _check_toast_language() -> void:
 	hud.queue_free()
 
 
+## F 2026-12-12: a locked HELI (fresh save, no paid job yet) stays on screen greyed, a tap only
+## explains how to unlock it (no take-off), and unlocking makes it a normal chip again.
+func _check_locked_heli() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var pressed := [0]
+	hud.vehicle_pressed.connect(func(): pressed[0] += 1)
+	hud.set_vehicle_shown(false)
+	if not hud._vehicle_button.visible or hud.vehicle_shown or hud._vehicle_button.modulate.a >= 1.0:
+		problems.append("a locked HELI must stay visible and greyed (F 2026-12-12)")
+	if hud._phone_button.visible:
+		problems.append("the phone stays hidden while HELI is locked")
+	hud._vehicle_button.pressed.emit()
+	if pressed[0] != 0:
+		problems.append("a tap on a locked HELI took off")
+	if hud._toast_words != Hud.LOCKED_HELI:
+		problems.append("a tap on a locked HELI did not say the first job unlocks it")
+	hud.set_vehicle_shown(true)
+	hud._vehicle_button.pressed.emit()
+	if pressed[0] != 1 or not hud.vehicle_shown or hud._vehicle_button.modulate.a < 1.0 or not hud._phone_button.visible:
+		problems.append("an unlocked HELI must be a normal chip that takes off, with the phone shown")
+	hud.clear_all()
+	hud.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -325,6 +350,7 @@ func _run() -> void:
 	_check_quiet_driving()
 	_check_offers_wait()
 	_check_toast_language()
+	_check_locked_heli()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()

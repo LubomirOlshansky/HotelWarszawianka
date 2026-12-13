@@ -9,6 +9,10 @@
 - added: the next junction's dot on the minimap (from target_route.gd's one shared route), hidden under the car's mark
 - guard: check_hud `_check_minimap_route` (reach grows 180..300 m, the line is cut at the rim, the junction dot shows at 60 m, the car mark stays within 11 pt)
 
+## Decisions
+
+- none: a look change inside hud.gd, the existing owner of the minimap drawing; no new owner, tier or budget
+
 ## Roadmap
 
 - added: "Navigation: Balanced minimap (solid route line, speed zoom, small car mark)"

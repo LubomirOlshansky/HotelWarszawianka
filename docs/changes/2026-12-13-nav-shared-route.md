@@ -10,6 +10,10 @@
 - found: the full map can prepend a straight link from the car to a route that starts on a different road
 - found: NASTĘPNE can select a stand across a disconnected street and label the straight-distance estimate as road distance
 
+## Decisions
+
+- none: a fix inside target_route.gd, the existing owner of the navigation route (TD-13); no new owner or pattern
+
 ## Roadmap
 
 - added: "Navigation: one road route for the map, arrow and turn hints"

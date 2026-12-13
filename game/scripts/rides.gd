@@ -668,10 +668,13 @@ func peek() -> Dictionary:
 func take_peeked(offer: Dictionary = {}) -> bool:
 	var r := offer if not offer.is_empty() else peeked
 	if r.is_empty() or not can_request():
+		offer_step("phone", "blocked", "phone")
 		return false
 	_ride = r
 	peeked = {}
 	hud.ticker_out()
+	intent = "phone"
+	offer_step("phone", "accepted", intent)
 	_log("offer %d taken from the phone" % _ride["n"])
 	start()
 	return true
@@ -1561,7 +1564,7 @@ func _arrive() -> void:
 	wallet.keep["podwozka_streak"] = int(pay["streak_after"])
 	Rules.record(wallet.keep, int(pay["total"]), int(pay["streak_after"]))  # the taxi app's account (earned ever)
 	var zl_before: int = wallet.zl
-	wallet.pay(int(pay["total"]), int(pay["respect"]), "podwozka")
+	pay_result(int(pay["total"]), int(pay["respect"]), "podwozka")
 	var mood := "police" if _rules.pulled_over else ("5" if final >= 5.0 else ("4" if final >= 4.0 else "low"))
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, false, true)
 	hud.set_minimap_route(PackedVector2Array(), COLOUR)

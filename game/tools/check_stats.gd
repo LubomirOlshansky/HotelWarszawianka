@@ -33,6 +33,8 @@ const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 var _problems: Array[String] = []
@@ -53,6 +55,7 @@ func _initialize() -> void:
 	_log()
 	_device()
 	_signals()
+	_attempt_log()
 	_crumbs()
 	_heli()
 	_opening()
@@ -92,6 +95,18 @@ func _mode() -> void:
 
 
 func _list() -> void:
+	for row: Array in [
+			["offer_decision", {"phase": "order", "decision": "accepted", "deliberate": true, "source": "tap"}],
+			["run_commit", {"chapter": "padel", "source": "restore", "deliberate": false, "origin_launch": 1, "origin_run": 2}],
+			["run_bank", {"outcome": "lost", "zl": 0, "bonus": 0, "medal": "silver", "origin_launch": 1, "origin_run": 2}],
+			["handoff", {"chapter": "chairs", "action": "started", "next_run": 5}],
+			["stand_approach", {"distance_band": "7_11", "speed_band": "12_plus", "assist": true, "seen": false, "outcome": "passed"}],
+			["first_drop", {"reason": "stuck"}]]:
+		if row[0] != "stand_approach":
+			row[1].merge({"activity": "probe", "run": 4})
+		_expect(PlayStats.clean(row[0], row[1].merged({"position": Vector2.ZERO})).get("props") == row[1],
+				"attempt schema " + row[0])
+	_expect(PlayStats.clean("offer_decision", {"decision": "invented"}).is_empty(), "unknown decision escaped")
 	_expect(PlayStats.clean("not_an_event", {"a": 1}).is_empty(), "an event off the list was kept")
 	var e := PlayStats.clean("activity_end", {"activity": "Bar Crawl", "job": 1, "how": "done", "duration_s": 61.7,
 			"t_play_s": 12.2, "name": "Jan Kowalski"})
@@ -425,6 +440,101 @@ class FakeDistricts extends Node:
 
 func _names(s: PlayStats) -> Array:
 	return s.tracked.map(func(e: Dictionary) -> String: return str(e["event"]))
+
+
+class TestRace extends Activity:
+	signal race_over(who: String, won: bool)
+
+
+func _events(s: PlayStats, event: String) -> Array:
+	return s.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempt_log() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	var hud := Fakes.Hud.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	var d := Activities.new()
+	d.wallet = w
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.mode = PlayStats.Mode.LOG
+	s.watch({"wallet": w, "activities": d})
+	var directions := preload("res://scripts/mirek_call.gd").new()
+	directions.hud = hud
+	directions.wallet = w
+	directions.setup(world)
+	d.add(directions)
+	directions.ring()
+	hud.press(0)
+	directions.finish()
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(),
+			"picking up garage directions never starts or banks an attempt")
+	var a := Activity.new()
+	a.hud = hud
+	a.wallet = w
+	a.setup(world)
+	d.add(a)
+	a.offer_step("pin", "shown", "phone")
+	a.offer_step("pin", "accepted", "phone")
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(), "a food pin is only a decision")
+	a.start()
+	w.pay(50)
+	w.pay(10, 1, "courier")
+	w.pay(0, 1, "meet_race")
+	w.pay(20, 0, "roundup")
+	a.result = Activity.Result.NONE
+	a.pay_and_bank(0, 0, "meet_drag", false, false)
+	_expect(_events(s, "run_bank").is_empty(), "unrelated payments never bank")
+	w.job_paid.connect(func(_kind: String) -> void: w.add_job_bonus(12, 0))
+	w.hold_save()
+	a.pay_result(70, 5, "kebab")
+	_expect(_events(s, "run_bank").is_empty(), "a held write is not yet a receipt")
+	w.release_save()
+	a._receipt(12, 70, "done", 0)
+	a.finish()
+	var banks := _events(s, "run_bank")
+	_expect(banks.size() == 1 and banks[0].zl == 70 and banks[0].bonus == 12, "one confirmed payment, separate bonus")
+	a.start()
+	w.persistent = true
+	w.path = "user://check_stats_missing_directory/save.cfg"
+	a.pay_result(20, 1, "kebab")
+	_expect(w.save_error != OK, "failed-write fixture")
+	w.persistent = false
+	w.save()
+	a.finish()
+	_expect(_events(s, "run_bank") == banks, "a failed write cannot bank on a later save or dismissal")
+	var race := TestRace.new()
+	race.hud = hud
+	race.setup(world)
+	d.add(race)
+	var starts := _events(s, "run_commit").size()
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("quit")
+	_expect(_events(s, "run_commit").size() == starts and _events(s, "run_bank") == banks, "countdown and quit are not a race")
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("lost")
+	banks = _events(s, "run_bank")
+	_expect(banks.size() == 2 and banks.back().outcome == "lost" and banks.back().zl == 0, "verified unpaid loss")
+	race.start()
+	w.pay(100, 10, "race")
+	_expect(_events(s, "run_bank") == banks, "a payment alone is not a verified race")
+	race.race_over.emit("test", true)
+	_expect(_events(s, "run_bank").size() == 3, "race win before dismissal")
+	race.finish("won")
+	_expect(_events(s, "run_commit").size() == starts + 2 and _events(s, "run_bank").size() == 3,
+			"each verified race joins once")
+	s.free()
+	directions.free()
+	race.free()
+	a.free()
+	world.free()
+	hud.free()
+	w.free()
 
 
 func _signals() -> void:

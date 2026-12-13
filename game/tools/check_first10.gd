@@ -93,6 +93,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
+	_approaches()
 	_retry_race()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
@@ -100,6 +101,31 @@ func _initialize() -> void:
 	else:
 		print("check_first10: %d problem(s)" % _problems)
 		quit(1)
+
+
+func _approaches() -> void:
+	var g := First10.new()
+	var rows := []
+	g.stand_approach.connect(func(row: Dictionary) -> void: rows.append(row))
+	g.sample_stand(Vector2(23, 0), 17, false)
+	g.hint_word = "KEBAB"
+	g.hint_presented()
+	g.sample_stand(Vector2(9, 0), 14, false)
+	g.sample_stand(Vector2(-28, 0), 7, false)
+	g.sample_stand(Vector2(-71, 0), 6, false)
+	g.sample_stand(Vector2(-80, 0), 6, false)
+	_expect(rows == [{"outcome": "passed", "speed_band": "12_plus", "distance_band": "7_11", "seen": true}],
+			"one pass uses the closest sample and the presented cue")
+	g.sample_stand(Vector2(-20, 0), 10, false)
+	g.sample_stand(Vector2(-75, 0), 15, false)
+	g.sample_stand(Vector2(-5, 0), 2, true)
+	g.sample_stand(Vector2(-4, 0), 1, true)
+	g.sample_stand(Vector2(80, 0), 12, true)
+	g.sample_stand(Vector2(90, 0), 12, true)
+	g.sample_stand(Vector2(75, 0), 12, false)
+	_expect(rows.size() == 3 and rows[1].outcome == "turned" and not rows[1].seen and rows[2].outcome == "entered"
+			and rows[2].speed_band == "under_8", "turn-back, then one entry with no second pass on exit")
+	g.free()
 
 
 func _data() -> void:

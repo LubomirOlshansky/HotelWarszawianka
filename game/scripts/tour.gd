@@ -450,7 +450,7 @@ func _finale(i: int) -> void:
 	var amount := maxi(0, int(pay["base"]) - int(pay["bump"]) * bumps) + int(pay["shot"]) * shots_done.size()
 	var respect := maxi(0, int(pay["respect"]) - int(pay["respect_bump"]) * bumps)
 	if wallet != null:
-		wallet.pay(amount, respect, str(data.get("pay_kind", tag)))
+		pay_result(amount, respect, str(data.get("pay_kind", tag)))
 	var of: int = shots.size() if str(data.get("shots_of", "stops")) == "shots" else stops.size()
 	var body: Array = []
 	for lang in 2:
