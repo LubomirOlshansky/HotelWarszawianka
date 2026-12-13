@@ -1202,7 +1202,7 @@ func facts() -> Dictionary:
 	var orders: int = jobs.orders_started() if jobs != null else 0
 	var first_on: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
-	if _delivered_t < 0.0 and ((wallet != null and wallet.jobs_done() > 0) or gone) and not busy:
+	if _delivered_t < 0.0 and (Wallet.first_success(wallet) or gone) and not busy:
 		_delivered_t = t
 	if air:
 		_flown = true
@@ -1236,7 +1236,7 @@ func facts() -> Dictionary:
 		"powisle": districts != null and districts.is_discovered("powisle"),
 		"garage": garage != null and garage.is_shown(),
 		"earned": wallet != null and (wallet.jobs_done() > 0 or int(wallet.zl) > 0),
-		"paid": wallet != null and wallet.jobs_done() > 0,
+		"paid": Wallet.first_success(wallet),
 		"scripted": scripted,
 		"flying": air,
 		"want": _want,
@@ -1328,6 +1328,12 @@ func _on_police_end(how_: String) -> void:
 		_police_met = true
 
 
+func _save_beat(id: String) -> void:
+	if wallet != null:
+		wallet.intro[id] = _today()
+		wallet.save()
+
+
 func _trigger(id: String, way: String) -> void:
 	if fired.has(id):
 		return
@@ -1336,9 +1342,10 @@ func _trigger(id: String, way: String) -> void:
 	_want.erase(id)
 	if way == "fired" and (id in INTROS or id == "choice") and wallet != null:
 		_jobs_at_intro = wallet.jobs_done()
-	if wallet != null and id in BEATS + ["done", "lure", "kebab"]:
-		wallet.intro[id] = _today()
-		wallet.save()
+	# Code review 13 Dec: while Janusz is still rolling up the offer has not been shown; `_show_choice` saves the
+	# beat when the card is up, so a restart in between brings the offer back (link_tajny).
+	if id in BEATS + ["done", "lure", "kebab"] and not (id == "choice" and _choice_pending):
+		_save_beat(id)
 	var w: Vector2 = WINDOWS.get(id, Vector2(-1, -1))
 	print("first10: %s %s at %.1f s%s" % [id, way, t, " (window %.0f-%.0f s)" % [w.x, w.y] if w.x >= 0.0 else ""])
 	beat.emit(id, way, t)
@@ -1469,6 +1476,8 @@ func _end_guide() -> void:
 
 func _show_choice() -> void:
 	_choice_up = true
+	if wallet != null and not wallet.intro.has("choice"):
+		_save_beat("choice")  # the offer is on screen now: the save keeps it as seen
 	_choice_t = t
 	var km := -1.0
 	if _choice_halina and rivals != null and rivals.has_method("first_route_m"):
@@ -1481,7 +1490,7 @@ func _show_choice() -> void:
 		_choice_halina = false
 	var w := choice_words(km, _race_only, _choice_halina)
 	hud.show_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, false, w["title"][1], w["body"][1], true)
-	hud.own_card(self)
+	hud.own_card(self, true)
 	var face := Portraits.badge(CHOICE_FACE_PT * hud.pt)
 	Portraits.set_badge(face, CHOICE_WHO, Access.tint(CHOICE_FACE))
 	hud.set_card_art(face, true)

@@ -52,6 +52,8 @@ const MEET_POT_KEY := "meet_pending_pot"
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
 const OWED_CHAPTER_ID_KEY := "qowed_id"
+## The handoff's PÓŹNIEJ on the owed chapter: restored as the longer delay after a restart (code review 13 Dec).
+const OWED_LATER_KEY := "qowed_later"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 2
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
@@ -339,15 +341,18 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## TD-8: "" for a whole save, else what is missing. Half a file parses without an error, so the
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
-## were cut short. An unsealed file (every save before TD-8) cut after `[wallet]` cannot be told
-## from a whole one; the first save of this build seals it.
+## were cut short. A sealed file also needs both integer wallet values to be a good copy.
+## Older unsealed saves keep their original validation and are sealed on the next write.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
 	if cfg.has_section("save") and not cfg.has_section("wallet"):
 		return "cut short"
-	if _yes(cfg.get_value("save", "sealed", false)) and not _yes(cfg.get_value(END, "ok", false)):
-		return "cut short"
+	if _yes(cfg.get_value("save", "sealed", false)):
+		if not _yes(cfg.get_value(END, "ok", false)):
+			return "cut short"
+		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
+			return "invalid wallet"
 	return ""
 
 
@@ -533,6 +538,14 @@ func release_save() -> void:
 	if _held == 0 and _held_dirty:
 		_held_dirty = false
 		save()
+
+
+## Runs a synchronous settlement and returns its result. Any saves it requests write together.
+func settle(fn: Callable) -> Variant:
+	hold_save()
+	var result: Variant = fn.call()
+	release_save()
+	return result
 
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
@@ -827,10 +840,18 @@ func add_job_bonus(amount: int, gain: int) -> void:
 ## Records the next friend's priority so it can be saved with the chapter result.
 func set_owed_chapter(id: String) -> void:
 	keep[OWED_CHAPTER_ID_KEY] = id
+	keep.erase(OWED_LATER_KEY)
+
+
+## The owed chapter was put off (PÓŹNIEJ): the longer delay survives a restart.
+func set_owed_later() -> void:
+	if keep.has(OWED_CHAPTER_ID_KEY):
+		keep[OWED_LATER_KEY] = true
 
 
 ## Clears the next friend's priority and reports whether the caller has a change to save.
 func clear_owed_chapter() -> bool:
+	keep.erase(OWED_LATER_KEY)
 	return keep.erase(OWED_CHAPTER_ID_KEY)
 
 

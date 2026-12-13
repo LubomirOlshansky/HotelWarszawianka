@@ -35,6 +35,9 @@ const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hints := preload("res://scripts/hints.gd")
+const Messages := preload("res://scripts/messages.gd")
+const HudScript := preload("res://scripts/hud.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 var _problems: Array[String] = []
@@ -506,6 +509,23 @@ func _attempt_log() -> void:
 	w.save()
 	a.finish()
 	_expect(_events(s, "run_bank") == banks, "a failed write cannot bank on a later save or dismissal")
+	# Code review 13 Dec: a rematch (the drag's REWANŻ) banks its own result after the first loss.
+	var s2 := PlayStats.new()
+	s2.state_path = ""
+	s2.mode = PlayStats.Mode.LOG
+	var rm := Activity.new()
+	rm.tag = "rematch fixture"
+	s2._attempt("commit", {"source": "tap", "chapter": ""}, rm)
+	var n0 := _events(s2, "run_bank").size()
+	var res := {"zl": 0, "bonus": 0, "outcome": "lost", "medal": Activity.Result.NONE}
+	s2._attempt("bank", res.duplicate(), rm)
+	s2._attempt("bank", res.duplicate(), rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 1, "one bank per run without a rematch")
+	s2._attempt("rebank", {}, rm)
+	s2._attempt("bank", {"zl": 90, "bonus": 0, "outcome": "won", "medal": Activity.Result.GOLD}, rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 2 and _events(s2, "run_bank")[-1].outcome == "won", "a rematch's win banks after a rebank")
+	rm.free()
+	s2.free()
 	var race := TestRace.new()
 	race.hud = hud
 	race.setup(world)
@@ -550,6 +570,47 @@ func _signals() -> void:
 	a.free()
 	_chapters()
 	_resumed_legs()
+	_first_minutes()
+
+
+## Build 21 first minutes: HUD presses (`ui_tap`, capped a button, a locked HELI press flagged,
+## none after UI_TAP_S of play) and the hints going up and down (`hint`).
+func _first_minutes() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	var hud := HudScript.new()
+	root.add_child(hud)
+	var hints := Hints.new()
+	s.watch({"hud": hud, "hints": hints})
+	hud.map_pressed.emit()
+	_expect(not _names(s).has("ui_tap"), "ui_tap before play began")
+	s.begin()
+	for i in PlayStats.UI_TAP_MAX + 2:
+		hud.map_pressed.emit()
+	hud.phone_pressed.emit()
+	hud._vehicle_locked = true
+	_expect(hud.refuse_locked(), "locked HELI did not refuse")
+	var taps := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "ui_tap").map(
+			func(e: Dictionary) -> Array: return [e.props.what, e.props.locked])
+	_expect(taps.count(["map", false]) == PlayStats.UI_TAP_MAX and taps.has(["phone", false]) and taps.has(["heli", true]),
+			"ui_tap rows %s" % [taps])
+	s._play = PlayStats.UI_TAP_S
+	hud.settings_pressed.emit()
+	_expect(not _names(s).slice(-1).has("ui_tap") or s.tracked.back().props.what != "settings", "ui_tap after the first minutes")
+	var f := {"context": Messages.FREE, "stalled": 2.0, "speed": 0.0}
+	hints.current = "reverse"
+	hints.changed.emit("reverse", "shown")
+	hints.up_for = Hints.LIFE
+	hints.tick(0.0, f, null)
+	var rows := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "hint").map(
+			func(e: Dictionary) -> String: return "%s:%s" % [e.props.id, e.props.how])
+	_expect(rows.slice(0, 2) == ["reverse:shown", "reverse:timeout"], "hint rows %s" % [rows])
+	_expect(PlayStats.clean("ui_tap", {"what": "map", "locked": true, "t_play_s": 3, "x": 1}).get("props")
+			== {"what": "map", "locked": true, "t_play_s": 3}, "ui_tap schema")
+	s.pause()
+	hud.free()
+	s.free()
 
 
 ## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
@@ -909,6 +970,8 @@ func _handoff(path: String) -> void:
 	else:
 		m.hud._input(_drive_key(KEY_W))
 	_expect(_names(s).back() == "first_input" and s.tracked.back().props.ms >= frozen + 3, path + ": first drive input")
+	_expect(s.tracked.back().props.get("kind") == {"full": "touch", "skip": "pad"}.get(path, "key"),
+			path + ": first input kind %s" % [s.tracked.back().props])
 	m.hud._input(_drive_key(KEY_D))
 	s.pause()
 	s.resume()

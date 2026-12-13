@@ -235,6 +235,8 @@ var _map_tap: Array = []
 ## Helicopter height pads: +1 held climbs, -1 sinks.
 var climb := 0.0
 var flying := false
+## Whether the opening has unlocked HELI and the phone.
+var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
 ## safe area in pixels.
 var pt := 1.0
@@ -470,6 +472,8 @@ var pill_owner := "call"
 var _card_side := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
+var _card_pad_index := -1
+var _card_pad_modal := false
 ## First hour step 6: the ✕ in the card's top right corner (`set_card_close`), and the button it
 ## presses (-1: the card has no ✕).
 var _card_x: Button
@@ -572,6 +576,11 @@ var away := false
 var input_ms := 0
 ## Armed at the handoff to the driver (play_stats.gd's first drive input).
 signal first_drive_input
+## Build 21 first-minutes stats: what the first drive input was ("touch", "key", "pad"), set just
+## before `first_drive_input`.
+var input_kind := ""
+## A locked HELI refused a press (chip, H key or pad): play_stats counts it as a `ui_tap`.
+signal heli_refused
 var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
@@ -2087,6 +2096,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	if messages.call_open() and (buttons.is_empty() or not buttons[0].begins_with("ODBIERZ")):
 		messages.call_closed(true)  # the caller's offer follows an answer (an autopilot's too)
 	_card_owner = null  # a new card is nobody's until its maker calls own_card
+	_card_pad_index = -1
 	_drop_card_art()  # ... and has no picture until its maker gives it one
 	_set_card_x(-1)  # ... and no ✕ until its maker asks for one (`set_card_close`)
 	_card_title_words = PackedStringArray([title, title_en])
@@ -2132,6 +2142,11 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 		b.name = "button%d" % i
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): _press_card(i))
+		if buttons.size() >= 3:
+			var ring := Gamepad.ring(pt)
+			b.draw.connect(func() -> void:
+				if _card_pad_index == i:
+					b.draw_style_box(ring, Rect2(Vector2.ZERO, b.size)))
 		if i == 0 and not stacked:
 			_make_primary(b)  # the card's main action is the one gold button (the kit)
 	_card.reset_size()
@@ -2169,6 +2184,7 @@ func hide_card() -> void:
 		messages.call_closed(false)
 		messages.card_seen()
 	_card_owner = null
+	_card_pad_index = -1
 	_show(_card, false)
 	_drop_card_art()
 	_set_card_x(-1)
@@ -2182,6 +2198,49 @@ func press_card(index: int) -> bool:
 		return false
 	_press_card(index)
 	return true
+
+
+## Answer the highlighted button on a multi-button card.
+func press_card_selection() -> bool:
+	return _card_pad_index >= 0 and _card_actionable() and press_card(_card_pad_index)
+
+
+## An unclaimed X answers button 1 if the visible card has an owner and a second button.
+func press_card_secondary() -> bool:
+	var buttons: BoxContainer = _call_buttons if _call_mode else _card_buttons
+	return _card_actionable() and is_instance_valid(_card_owner) and buttons.get_child_count() > 1 and press_card(1)
+
+
+func _card_actionable() -> bool:
+	return visible and not away and card_showing() and _card.is_visible_in_tree() and not get_tree().paused
+
+
+## A modal with three or more choices takes the D-pad. The left stick stays with the vehicle.
+func _card_pad_input(event: InputEvent) -> bool:
+	var step := 0
+	if event is InputEventJoypadButton:
+		if not _card_pad_modal or not is_instance_valid(_card_owner):
+			return false
+		match Gamepad.command(event):
+			"zoom_in", "flash":
+				step = -1
+			"zoom_out", "radio":
+				step = 1
+	elif event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch):
+		_highlight_card_button(-1)
+	if step == 0 or _call_mode or not _card_actionable() or _card_buttons.get_child_count() < 3:
+		return false
+	_highlight_card_button(wrapi(maxi(0, _card_pad_index) + step, 0, _card_buttons.get_child_count()))
+	return true
+
+
+func _highlight_card_button(index: int) -> void:
+	if _card_pad_index == index:
+		return
+	for i in [_card_pad_index, index]:
+		if i >= 0:
+			(_card_buttons.get_child(i) as Button).queue_redraw()
+	_card_pad_index = index
 
 
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
@@ -2315,8 +2374,9 @@ func _drop_card_art() -> void:
 ## and to nobody else. An activity of the kit (activity.gd) calls this right after it shows a
 ## card. A card nobody owns still emits `card_pressed` to every listener, as all cards did before
 ## the kit; the next card shown and `hide_card` clear the owner.
-func own_card(owner: Object) -> void:
+func own_card(owner: Object, modal := false) -> void:
 	_card_owner = owner
+	_card_pad_modal = modal
 
 
 ## True while the card showing is `owner`'s (nothing took it down or showed another in its place).
@@ -2470,6 +2530,7 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 		buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
+	_card_pad_index = -1
 	_set_card_x(-1)
 	messages.call_rang()  # the message director spaces the next call from this one
 	about = Lang.pick(about, about_en)
@@ -2851,7 +2912,7 @@ func _frame(dt: float) -> void:
 func set_flying(on: bool) -> void:
 	flying = on
 	_drop_arrows()
-	_mark()
+	set_vehicle_shown(vehicle_shown)
 	_set_chip(_vehicle_button, "AUTO" if on else "HELI", "CAR" if on else "HELI")
 	brake = false
 	_brake_index = -1
@@ -4279,6 +4340,15 @@ func _input(event: InputEvent) -> void:
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
+	if get_tree().paused:
+		# A modal pause (the garage card): only the minimap tap reaches through, so the map opens over
+		# the card; no steer, pedal or landmark tap under it (Astra 6.3 hunt S3-58).
+		if event is InputEventScreenTouch:
+			_track_map_tap(event as InputEventScreenTouch)
+		return
+	if _card_pad_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -4456,6 +4526,7 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 		if await_drive_input:
 			await_drive_input = false
+			input_kind = "key" if event is InputEventKey else "pad" if (event is InputEventJoypadMotion or event is InputEventJoypadButton) else "touch"
 			first_drive_input.emit()
 
 
@@ -4482,11 +4553,21 @@ func _drive_input(event: InputEvent) -> bool:
 	return finger == _gas_index or finger == _left_index or finger == _right_index
 
 
-## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
-## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
-## started never moved, so the car is not steered by it.
-func _track_tap(touch: InputEventScreenTouch) -> void:
-	# F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt).
+## Any held driving control can cancel a cinematic, regardless of the control scheme.
+func driver_input() -> bool:
+	if stick_active() or gas or brake or steer_left or steer_right or nitro_held or climb != 0.0:
+		return true
+	if Gamepad.stick() != Vector2.ZERO or Gamepad.gas() or Gamepad.brake() or Gamepad.nitro():
+		return true
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_SHIFT, KEY_F]:
+		if Input.is_physical_key_pressed(key):
+			return true
+	return false
+
+
+## F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt) opens the
+## full map. Its own function so a modal pause can let this one gesture through (`_input`).
+func _track_map_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed and _minimap != null and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
 		_map_tap = [touch.index, touch.position, Time.get_ticks_msec()]
 	elif not touch.pressed and not _map_tap.is_empty() and touch.index == int(_map_tap[0]):
@@ -4496,6 +4577,13 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 			map_pressed.emit()
 	elif touch.pressed:
 		_map_tap = []  # a second finger
+
+
+## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
+## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
+## started never moved, so the car is not steered by it.
+func _track_tap(touch: InputEventScreenTouch) -> void:
+	_track_map_tap(touch)
 	if touch.pressed:
 		var p := touch.position
 		var on_control := _over_panel(p) or p.y < _row_bottom() or (_minimap != null and _minimap.get_global_rect().has_point(p)) \
@@ -4894,23 +4982,25 @@ func _spot_font() -> Font:
 	return UiKit.font_for(500)
 
 
+## Heli-only quests open when the player can switch to the helicopter.
+func vehicle_available(heli: bool) -> bool:
+	return not heli or vehicle_shown
+
+
 ## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a
 ## fresh save). F 2026-12-12: a locked HELI stays on screen, greyed, so players know it exists; a tap
-## says the first job unlocks it. The phone stays hidden until then.
+## says the first job unlocks it. The phone stays hidden until then. In flight the chip is always
+## open as CAR, so a player who got airborne before the unlock can always land (Astra 6.3 hunt S2-1).
 func set_vehicle_shown(on: bool) -> void:
-	if _vehicle_button.visible and _vehicle_locked == (not on) and _phone_button.visible == on:
+	vehicle_shown = on
+	var locked := not on and not flying
+	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
 	_vehicle_button.visible = true
-	_vehicle_locked = not on
-	_vehicle_button.modulate.a = 1.0 if on else LOCKED_ALPHA
+	_vehicle_locked = locked
+	_vehicle_button.modulate.a = LOCKED_ALPHA if locked else 1.0
 	_phone_button.visible = on  # F 2026-11-26: the phone comes with the helicopter, after the first quest
 	_mark()
-
-
-## True while HELI is unlocked (the first paid job has been done or the save is older).
-var vehicle_shown: bool:
-	get:
-		return not _vehicle_locked
 
 
 ## HELI pressed: a locked chip only explains itself; an open one asks main.gd to take off or land.
@@ -4924,6 +5014,7 @@ func _on_vehicle_pressed() -> void:
 ## this (main.gd `_toggle_vehicle`), so no input takes off before the first paid job (13 Dec).
 func refuse_locked() -> bool:
 	if _vehicle_locked:
+		heli_refused.emit()
 		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
 	return _vehicle_locked
 

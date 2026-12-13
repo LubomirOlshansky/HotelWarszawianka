@@ -208,6 +208,11 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
+	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
+	var vehicle_locked := false
+	func refuse_locked() -> bool:
+		return vehicle_locked
+
 	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
 		toasts.append(a)
 		toasts_en.append(b)
@@ -394,7 +399,7 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object) -> void:
+	func own_card(o: Object, _modal := false) -> void:
 		_owner = o
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).

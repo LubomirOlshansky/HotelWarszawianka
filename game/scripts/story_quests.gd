@@ -82,6 +82,8 @@ const OWED_MAX := 300.0
 ## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
 ## instead of OWED_CALL, so "later" is not six seconds.
 const OWED_LATER := 60.0
+## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+const AIR_OK := ["padel"]
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
@@ -154,6 +156,10 @@ func add(def: Dictionary) -> int:
 	var d := {"at": Vector2.INF, "hours": Vector2(-1, -1), "days": [], "closed": ["", ""],
 			"hello": ["", ""], "who": ["", ""], "colour": COLOUR}
 	d.merge(def, true)
+	var meet: Callable = d.get("meet", Callable())
+	if meet.is_valid() and not d.has("meet_owner"):
+		d["meet_owner"] = meet.get_object()  # main.gd wraps `meet` later (the wrapper is Main's): keep the activity
+	d["air_ok"] = bool(d.get("air_ok", false)) or str(d.get("id", "")) in AIR_OK
 	defs.append(d)
 	# Its activity's result card can hand off to the next chapter (activity.gd `hand_off`): GRAJ / PÓŹNIEJ.
 	var call: Callable = d.get("call", Callable())
@@ -393,6 +399,7 @@ func _offer_empty(act: Object) -> void:
 		return
 	_owed_in = maxf(_owed_in, OWED_LATER)
 	_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
+	wallet.set_owed_later()
 	wallet.save()
 	_log("%s: the call had nothing to offer, owed again in %.0f s" % [nxt, _owed_in])
 
@@ -413,7 +420,11 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
 		if nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
-			_queue_owed(nxt)
+			var put_off: bool = wallet.keep.has(Wallet.OWED_LATER_KEY)
+			if _queue_owed(nxt) and put_off:  # PÓŹNIEJ before the restart: the longer delay again
+				_owed_in = OWED_LATER
+				_owed_left = OWED_LATER + OWED_MAX
+				wallet.set_owed_later()
 		if owed == "":
 			_clear_owed()
 	elif _seen >= 0 and n > _seen:
@@ -449,8 +460,8 @@ func step() -> void:
 	var p: Vector3 = v[0]
 	var at := Vector2(p.x, p.z)
 	var flying := bool(v[2])
-	if greeting >= 0 and at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M:
-		_withdraw("the car left the ring")
+	if greeting >= 0 and (flying or at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M):
+		_withdraw("took off" if flying else "the car left the ring")  # code review 13 Dec: no walk-up offer in the air
 	for id: String in _greeted.keys():
 		var k := find(id)
 		if k < 0 or at.distance_to(defs[k]["at"]) > float(_greeted[id]):
@@ -520,7 +531,13 @@ func _note_wait(id: String, why: String, at: Vector2, start: Vector2) -> void:
 	print("stories: %s: the friend waits, blocked by: %s" % [id, why])
 
 
+## The activity that owns a questline's greeting. main.gd wraps `meet` in its own lambda (the rescue call put
+## off first), whose object is Main, so the wiring stores the owner as `meet_owner` (code review 13 Dec: the
+## greeting's shown / accepted / refused events were lost to the wrapper).
 func _meet_owner(d: Dictionary) -> Activity:
+	var kept := d.get("meet_owner") as Activity
+	if kept != null:
+		return kept
 	var meet: Callable = d.get("meet", Callable())
 	return meet.get_object() as Activity if meet.is_valid() else null
 
@@ -615,6 +632,9 @@ func card_pressed(index: int) -> void:
 func _on_card(index: int) -> void:
 	if greeting < 0 or (hud.has_method("card_is") and not hud.card_is(self)):
 		return
+	if vehicle.is_valid() and bool(vehicle.call()[2]):  # took off between the card and the tap
+		_withdraw("took off")
+		return
 	var d := defs[greeting]
 	var c := _now()
 	var open := open_at(d, float(c[0]), int(c[1]))
@@ -647,6 +667,7 @@ func _on_card(index: int) -> void:
 ## CALL may put an unanswered ring aside. PLAY needs the slot free after the closing result.
 func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 	var call := Callable()
+	var air_ok := false  # a chapter that may start from the air (DESKA: the helicopter lands by the court)
 	if id == StoryArc.TAJNY_KEY:
 		call = _opening
 		if not call.is_valid() or not call.get_object().active:
@@ -656,13 +677,14 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		if i < 0 or not shown(defs[i]):
 			return Callable()
 		call = defs[i].get("call", Callable())
+		air_ok = bool(defs[i].get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
 		var ready: Callable = defs[i].get("ready", Callable())
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
-	if not call.is_valid() or talking() or (vehicle.is_valid() and bool(vehicle.call()[2])):
+	if not call.is_valid() or talking() or (not air_ok and vehicle.is_valid() and bool(vehicle.call()[2])):
 		return Callable()
 	var act := call.get_object() as Activity
 	if act != null and not act.idle():
@@ -723,6 +745,8 @@ func later(id: String) -> void:
 	if owed == id:
 		_owed_in = maxf(_owed_in, OWED_LATER)
 		_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
+		wallet.set_owed_later()
+		wallet.save()
 	_log("%s: later, its friend phones in %.0f s of free play" % [id, _owed_in])
 
 

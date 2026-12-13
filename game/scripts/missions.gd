@@ -89,6 +89,9 @@ var calls_off := false
 ## Loop 3h slice 4: the guided first 10 minutes (first10.gd) hold the first call until its beat
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
+## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
+## HELI unlock (main.gd wires `hud.vehicle_shown`); a locked HELI used to accept a roof call nobody could reach.
+var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
 var line_split := false
@@ -302,8 +305,10 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
-			and not places.hospitals.is_empty() and bool(free_now.call())
+			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
 
 
 ## G12 part 2: the ZADANIA list's rescue row: a call only the helicopter reaches (a roof or a sandbar,
@@ -414,12 +419,12 @@ func call_now() -> void:
 		offer(number + 1)
 
 
-## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
+## K / X skips a call or presses the result card's second button (FREE ROAM on success).
 func secondary() -> bool:
 	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
+		hud.press_card(1)
 	return true
 
 
@@ -758,6 +763,13 @@ func set_aside() -> void:
 	_hide_own_card()
 	_call_said("rang_out")
 	close()
+
+
+## The dispatcher's offer keeps its state and call clock in sync when displaced.
+func withdraw() -> void:
+	if state == State.OFFER:
+		close()
+		_call_in = NEXT_CALL * 0.5
 
 
 ## The guide's questions (first10.gd): the pill is up; the result card is up.

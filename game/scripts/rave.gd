@@ -823,7 +823,8 @@ func _status(title: String, hint: String, hint_en: String, at: Vector3, to: Vect
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool:
-	if Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if not flying and Vector2(at.x, at.z).distance_to(Vector2(to.x, to.z)) <= r and kmh < STOP_KMH:
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -1007,6 +1008,10 @@ func ring(k := "") -> bool:
 
 ## A missed call called back from the phone: the questline it rang for (its `kind` was cleared when
 ## the ring ended; Codex review of the one offer PR 5).
+func rings_for(story: String) -> bool:
+	return story in ["", "smola", "rave"]
+
+
 func ring_again(story: String) -> bool:
 	return ring("smola" if story == "smola" else "")
 
@@ -1220,7 +1225,7 @@ func _ask() -> void:
 	# to place on a 16:9 screen, and the door waited for ever).
 	# Only the question on the card: short enough for a 16:9 screen too.
 	show_card(["BRAMKARZ · SELEKCJA %d/%d" % [quiz_i + 1, quiz.size()], "BOUNCER · THE DOOR %d/%d" % [quiz_i + 1, quiz.size()]],
-			["„%s”" % q[0][0], "\"%s\"" % q[0][1]], buttons, DOOR_LIFE, true)
+			["„%s”" % q[0][0], "\"%s\"" % q[0][1]], buttons, DOOR_LIFE, true, Color.TRANSPARENT, true)
 	_log("door %d: %s" % [quiz_i + 1, q[0][1]])
 
 

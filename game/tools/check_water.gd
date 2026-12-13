@@ -577,12 +577,12 @@ func _check_game() -> int:
 	var game: Node = load("res://scripts/main.gd").new()
 	game.map = map
 	game.graph = graph
-	var car: CharacterBody3D = Car.new()
+	var car := Car.new()
 	root.add_child(car)
 	car.collision_layer = CAR_LAYER
 	car.global_position = Vector3(0.0, -500.0, 0.0)
 	game.car = car
-	var failures := 0
+	var failures := _check_recovery_nitro(car)
 	var b: Rect2 = map.bounds.grow(-10.0)
 	# a) Landing to give the car back: every 20 m over the map.
 	var refused := 0
@@ -736,6 +736,35 @@ func _check_game() -> int:
 	failures += wet_places.size()
 	game.free()
 	car.free()
+	return failures
+
+
+## A recovery stops both a live burn and a buffered press, with the remaining charge intact.
+static func _check_recovery_nitro(car: Car) -> int:
+	var failures := 0
+	car.nitro_owned = true
+	for recover: Callable in [car.reset_motion, car.leave_water]:
+		car.nitro_charge = 1.0
+		car.nitro_hold = true
+		car._nitro_tick(1.0 / 60.0)
+		car.nitro_fire()  # queue another burst while the first is still burning
+		var charge := car.nitro_charge
+		if not car.nitro_on or car.nitro_queued <= 0.0:
+			print("   %s nitro setup did not start a burn and queue another" % recover.get_method())
+			failures += 1
+		if recover == car.leave_water:
+			car.in_water = true
+		recover.call()
+		if car.nitro_on or car.nitro_queued > 0.0 or not is_equal_approx(car.nitro_charge, charge):
+			print("   %s kept nitro boost or discarded its charge" % recover.get_method())
+			failures += 1
+		car._nitro_tick(1.0 / 60.0)
+		if car.nitro_on or car.nitro_queued > 0.0:
+			print("   %s restarted nitro on the first step after recovery" % recover.get_method())
+			failures += 1
+		car.nitro_hold = false
+		car._nitro_tick(1.0 / 60.0)
+	car.nitro_owned = false
 	return failures
 
 

@@ -72,6 +72,7 @@ func _initialize() -> void:
 	_nosave()
 	_missing()
 	_damaged()
+	_settlement()
 	_settings()
 	_resume()
 	await process_frame  # the title's _ready runs inside the tree's first frame
@@ -899,6 +900,10 @@ func _damaged() -> void:
 		"cut at a line": [good.slice(0, text.left(line).to_utf8_buffer().size()), "cut short"],
 		"cut inside the first section": [good.slice(0, 10), "empty"],
 		"cut after the seal": ["[save]\n\nsealed=true\nversion=2\n".to_utf8_buffer(), "cut short"],
+		"sealed without zl": [text.replace("zl=900\n", "").to_utf8_buffer(), "invalid wallet"],
+		"sealed without respect": [text.replace("respect=30\n", "").to_utf8_buffer(), "invalid wallet"],
+		"sealed with fractional zl": [text.replace("zl=900\n", "zl=900.5\n").to_utf8_buffer(), "invalid wallet"],
+		"sealed with text respect": [text.replace("respect=30\n", "respect=\"30\"\n").to_utf8_buffer(), "invalid wallet"],
 		"plain text": ["this is not a save\nzl=5\n".to_utf8_buffer(), "not a save"],
 		"not text": [PackedByteArray([91, 115, 0, 255, 13, 7, 200, 1, 2, 3]), "not text"],
 	}
@@ -1004,6 +1009,28 @@ func _damaged() -> void:
 	_expect(kept.size() == Wallet.BAD_KEPT and last == "plain 2, plain 3, plain 4, ", "damaged files kept: %d (%s)" % [kept.size(), last])
 	probe.free()
 	_clean_bad()
+
+
+## A settlement keeps the old record on disk until all its changes are ready to write.
+func _settlement() -> void:
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.pay(100, 0)
+	var before := w.write_count()
+	var old := _bytes(SCRATCH)
+	var bought: bool = w.settle(func() -> bool:
+		var paid := w.spend(30)
+		w.keep_set("settled_purchase", true)
+		_expect(_bytes(SCRATCH) == old, "a settlement changed the disk before its callback returned")
+		return paid
+	)
+	_expect(bought and w.write_count() == before + 1, "a settlement returns its result and writes once")
+	var back := Wallet.new()
+	back.path = SCRATCH
+	back.load_save()
+	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
+	back.free()
+	w.free()
 
 
 func _clean() -> void:

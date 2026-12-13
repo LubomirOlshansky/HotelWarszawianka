@@ -1250,6 +1250,17 @@ func _first_win_runs() -> void:
 	_expect(not g.fired.has("lure"), "no lure's toast over the win")
 	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
 	_win_free(r)
+	# 2b. Code review 13 Dec: a rival win is the first success too (it opens HELI), so the guide's win is "paid", not skipped.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	_win_clock(g, 20.0)
+	w.pay(120, 10, "race")
+	_win_clock(g, First10.LURE_LATEST + 14.0)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "a rival win is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_win_free(r)
 	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
 	r = _win_rig()
 	g = r["g"]
