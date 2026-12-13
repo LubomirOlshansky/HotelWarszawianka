@@ -1304,13 +1304,13 @@ func _crash_note() -> void:
 func _on_new_game() -> void:
 	var zl_before_reset := wallet.zl
 	if not wallet.start_over():
-		if title != null:
-			title.new_game_failed()
+		if title != null: title.new_game_failed()
 		elif hud != null:
 			hud.settings_panel.new_game_failed()
 		return
 	_remember_on = false
 	if play_stats != null: play_stats.pause(zl_before_reset)
+	_keep.paused(self)
 	_new_game_pending = true
 	_pause.release_all()  # the scene reloads: nothing of this one keeps the next paused
 	get_tree().call_deferred("reload_current_scene")
@@ -2272,6 +2272,7 @@ func _clock_s() -> float:
 ## Loop G1: once a frame (in the game loop's own time): the fixed view rule and the governor (fed
 ## the last frame's time and CPU work from bench.gd), held where it should be.
 func _govern() -> void:
+	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is behind a pixel game
 	var wide := flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
 	if wide != _wide:
 		_wide = wide
@@ -2296,8 +2297,6 @@ func _govern() -> void:
 		print("governor status: %s · %.1f%% of refreshes missed in the last %.0f s · at %.1f s%s%s%s" % [governor.state(),
 				governor.late_share * 100.0, Governor.WINDOW, now - _stress_t0 / 1000.0, " · held" if governor.held else "",
 				" · stress on" if _stressing() else "", " · " + governor.tally() if governor.track else ""])
-
-
 
 
 ## Loop G1, --stress: inside the load's time window (seconds after the city is up).
@@ -3487,15 +3486,16 @@ func _on_lounge_done(how: String, score: int) -> void:
 ## the pub's pong_match.gd through GameCtx.city_drawn). Its SubViewport, not the root, draws the
 ## 3D; the update mode it had is put back.
 func set_city_drawn(on: bool) -> void:
-	if sv == null:
-		return
+	if sv == null: return
 	if not on and sv.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		_padel_sv_mode = sv.render_target_update_mode
 		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		view.visible = false
+		governor.held = true
 	elif on and not view.visible:
 		sv.render_target_update_mode = _padel_sv_mode
 		view.visible = true
+		governor.reset(_clock_s())
 
 
 ## Onto the court at WTS DESKA (padel_match.gd): the HUD aside, the vehicle waiting, the city's 3D
