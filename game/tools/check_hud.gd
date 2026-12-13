@@ -339,7 +339,7 @@ func _check_locked_heli() -> void:
 	if [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
 		problems.append("a tap on a locked HELI did not say the first job unlocks it")
 	hud.clear_all()
-	if not hud.refuse_locked() or hud._toast_words != Hud.LOCKED_HELI:
+	if not hud.refuse_locked() or [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
 		problems.append("refuse_locked() must refuse a locked HELI with the one locked toast")
 	# 13 Dec: the H key and the pad go through main.gd `_toggle_vehicle`; it must ask the chip's lock
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
