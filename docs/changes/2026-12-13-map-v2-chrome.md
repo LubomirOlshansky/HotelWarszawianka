@@ -1,5 +1,3 @@
-# 2026-12-13: the map screen in the new interface style (tabs, chips, place ticket, night look)
-
 - The full map has MAPA / ZADANIA / KOLEKCJA tabs on top, filter chips (everything, questlines, side jobs) instead of the legend box, the tapped place as a ticket card with its buttons inside, and a sun / moon switch for a night map look (saved; the minimap follows).
 
 ## Backlog
