@@ -1547,7 +1547,6 @@ class ToyHud extends Fakes.Hud:
 			art.free()
 	func set_card_lead(_i: int) -> void:
 		pass
-	var vehicle_shown := true
 	var finger := false
 	func ghost_finger(on: bool) -> void:
 		finger = on

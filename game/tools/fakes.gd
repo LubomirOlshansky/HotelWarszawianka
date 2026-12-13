@@ -53,6 +53,8 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
+	var vehicle_shown := true
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()

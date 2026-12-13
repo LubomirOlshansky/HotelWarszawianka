@@ -110,6 +110,9 @@ const FIRST_PULL_IN_SPEED := 12.0
 ## FIRST_ORDER_COUNT. A start the player chose is the first lesson that tapping does things.
 const FIRST_ORDER_WAIT := 15.0
 const FIRST_ORDER_COUNT := 5
+## The first receipt said "HELI and the phone unlocked" (`_unlock_line`): first10.gd then leaves its
+## own HELI toast out, whatever stage the order is in by its next look.
+var unlock_told := false
 const PROGRESS_STEP := 5.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
@@ -1574,6 +1577,7 @@ func _kebab_result() -> void:
 func _unlock_line(lang: int) -> String:
 	if hud == null or not ("vehicle_shown" in hud) or bool(hud.vehicle_shown):
 		return ""
+	unlock_told = true
 	return "\n" + str(FirstSteps.words("first_unlock")[lang])
 
 

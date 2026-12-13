@@ -2068,9 +2068,17 @@ func _s_j_names() -> void:
 			"J: NIE TERAZ counts the guided ticket's last seconds (%s)" % [r.hud.button_words])
 	_f(roundi((Jobs.FIRST_ORDER_COUNT + 0.5) * 60.0))
 	_ok(_stage() == 0 and int(q.pinned) == fs, "J: unanswered, the guided ticket closes to free driving and the stand keeps it (stage %d)" % _stage())
-	q.start_kebab(fs)
+	_at(FAR)
+	_f()
+	_at(Vector2(ring.x, ring.z))
+	_f()
+	_ok(_stage() == 1 and q._order["door"] == pick["door"], "J: after a closed ticket, driving back into the stand offers the guided order again")
 	_sync()
+	r.hud.vehicle_shown = false  # a fresh save: HELI locked until this pay
 	_deliver()
+	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI and the phone unlocked") and r.hud.body.ends_with("HELI i telefon dostępne"),
+			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
+	r.hud.vehicle_shown = true
 	_close_result()
 	q.start_kebab(fs)
 	_sync()

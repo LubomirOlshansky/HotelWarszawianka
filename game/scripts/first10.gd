@@ -948,7 +948,7 @@ func _first_win_end(result: String) -> void:
 		hud.ghost_finger(false)
 		if result == "paid":
 			hud.set_vehicle_shown(true)
-			if jobs == null or not jobs.first_on():  # the guided receipt says it (jobs.gd `_unlock_line`)
+			if jobs == null or not bool(jobs.get("unlock_told")):  # the guided receipt said it (jobs.gd `_unlock_line`)
 				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
