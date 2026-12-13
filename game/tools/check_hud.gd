@@ -145,7 +145,7 @@ func _check_quiet_driving() -> void:
 	if hud._wants.get(hud._ticker, false):
 		problems.append("text: a radio caption showed over the race prompt")
 	hud.radio_touched()
-	hud.ticker("87,3 KEBAB FM", Color.WHITE, "")
+	hud.track_caption("87,3 KEBAB FM", Color.WHITE, "")
 	if not hud._wants.get(hud._ticker, false):
 		problems.append("text: the station the player picked did not show over the prompt")
 	hud.hide_challenge()
@@ -241,8 +241,8 @@ func _check_faces() -> void:
 	b.say(Vector3(100, 300, 0), "Mati", "Pierwsza.", "Pierwsza.")
 	b.say(Vector3(110, 300, 0), "Mati", "Druga.", "Druga.")
 	b.say(Vector3(120, 300, 0), "Ivan", "Trzecia.", "Trzecia.")
-	if b.panel_line() != "Pierwsza." or b._queue.size() != 2:
-		problems.append("panel: lines must show one at a time and queue (now '%s', %d waiting)" % [b.panel_line(), b._queue.size()])
+	if b.panel_line() != "Pierwsza." or b.messages.queued("panel") != 2:
+		problems.append("panel: lines must show one at a time and queue (now '%s', %d waiting)" % [b.panel_line(), b.messages.queued("panel")])
 	if b.say(Vector3(1, 1, 0), "Palma", "Hej.", "Hej."):
 		problems.append("panel: a thing's caption showed while a person talked")
 	if Portraits.has_face("Palma") or Portraits.has_face("Barierka · Marszałkowska"):
@@ -308,7 +308,7 @@ func _check_toast_language() -> void:
 		Lang.set_code(Lang.EN if lang == Lang.PL else Lang.PL)
 		hud.dismiss_toast(Lang.pick("Jedź na spot", "Drive to the meet"))
 		hud.dismiss_toast(Lang.pick("Stary cel", "Old objective"))
-		if hud._toast_left != 0.0 or hud._toast_wait.size() != 1:
+		if hud._toast_left != 0.0 or hud.messages.queued("toast") != 1:
 			problems.append("PT-73: a stale active or queued toast survived a switch from %s" % lang)
 		hud._messages_tick(0.0)
 		if hud._toast.text != Lang.pick("Nowy cel", "New objective"):
@@ -333,7 +333,7 @@ func _check_locked_heli() -> void:
 	hud._vehicle_button.pressed.emit()
 	if pressed[0] != 0:
 		problems.append("a tap on a locked HELI took off")
-	if hud._toast_words != Hud.LOCKED_HELI:
+	if [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
 		problems.append("a tap on a locked HELI did not say the first job unlocks it")
 	hud.set_vehicle_shown(true)
 	hud._vehicle_button.pressed.emit()
@@ -542,7 +542,7 @@ func _check_screen(screen: Vector2i) -> int:
 					# The message director keeps the radio and an egg's note back during a quest; the worst
 					# case left is a station the player picked and a quest's own note (COTAM).
 					hud.radio_touched()
-					hud.ticker("87,3 KEBAB FM:  Jest trzecia w nocy, a Rondo Dmowskiego wciąż stoi. Szacunek.", Color("#ff5fc8"),
+					hud.track_caption("87,3 KEBAB FM:  Jest trzecia w nocy, a Rondo Dmowskiego wciąż stoi. Szacunek.", Color("#ff5fc8"),
 							"It's 3 a.m. and Rondo Dmowskiego is still jammed. Respect.")
 					hud.show_note("SEKRET 2/5 · EASTER EGG", "Gołębie na placu Defilad\nPigeons on Plac Defilad", Color("#ff4fd8"),
 							hud.Messages.QUEST_LINE)
@@ -553,7 +553,7 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_card("ZAMÓWIENIE · KEBAB · 1840 m", "Dla: Kasia, Wspólna 47/49. Za rzeką: „w sumie to centrum”. Obok adresu jest coś do odkrycia: szukaj „?”. Im cieplejszy dojedzie, tym większy napiwek. Nocą ×1,5.",
 							PackedStringArray(["GO!", "NOT NOW"]), Color("#ff9a3c"), true, "Kebab order · 1840 m",
 							"It cools on the way: the hotter, the bigger the tip. Across the river (\"basically the centre\"). Something to find near the door: look for the \"?\". Night pays ×1.5.")
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					hud.toast("Jedziemy! Kasia czeka", "Go! Kasia is waiting")
 					# PT-13: the GO counts down to the order's own start (jobs.gd _count_down).
 					hud.set_card_button(0, "JEDZIEMY! · 9", "GO! · 9")
@@ -567,7 +567,7 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 92%", "410 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"),
 							"", {"heat": 0.9}, "Head for the orange beacon")
 					hud.radio_touched()  # the player's own station: it shows in a quest or a chase
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 					# The case the user saw: the stand's bubble right where the ticker sits.
 					_say(bubbles, "Kebab 24h", at.call(0.1, 0.9), "KEBAB 24H: najlepszy w mieście!", "The best in town!")
 					_say(bubbles, "Kasia", at.call(0.55, 0.45), "Już jedziesz? Głodna jestem.", "On your way? I'm starving.")
@@ -586,12 +586,15 @@ func _check_screen(screen: Vector2i) -> int:
 							"You can see the Palace from everywhere. That's why we like it.")
 				# Landmark card fix: a note card with the radio ticker up and the car parked.
 				"note card":
+					# A long discovery waits at speed. Exercise placement once its reading window opens.
+					hud.set_speed(0)
+					hud._messages_tick(hud.Messages.STOP_TIME)
 					hud.show_note("SEKRET 2/5 · EASTER EGG", "Gołębie na placu Defilad\nPigeons on Plac Defilad", Color("#ff4fd8"))
 					hud.ticker("87,3 KEBAB FM:  Pałac widać z każdego miejsca. Dlatego go lubimy.", Color("#ff5fc8"),
 							"You can see the Palace from everywhere. That's why we like it.")
 				"tow toast":
 					hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				# Loop 3g-1: a koguty 2 chase (the pill and its gap bar, the koguty, a megaphone
 				# bubble, the edge rooster), the lizak's pill, and the pull-over card with two replies.
 				"police chase":
@@ -601,7 +604,7 @@ func _check_screen(screen: Vector2i) -> int:
 					_say(bubbles, "Policja", at.call(0.5, 0.72), "Proszę się zatrzymać! Albo chociaż zwolnić, będzie miło.",
 							"Please stop! Or at least slow down, that would be nice.")
 					hud.radio_touched()  # the player's own station: it shows in a quest or a chase
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"lizak":
 					hud.set_koguty(0, 3)
 					hud.police_pill("ZATRZYMAJ SIĘ PRZY POLICJANCIE", "PULL OVER BY THE OFFICER")
@@ -615,7 +618,7 @@ func _check_screen(screen: Vector2i) -> int:
 							"Consider yourself cautioned. Kacper, put it in the notebook. Neatly, not like last time.",
 							[["Przepraszam, już nie będę.", "Sorry, won't happen again."], ["Suszarka? Mam krótkie włosy.", "Hair dryer? But I've got short hair."]])
 					hud.show_panel(talk, true)
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				# Loop 2d-1: Łuber at its longest: the longest note, the MNOŻNIK for night and rain,
 				# the longest destination; the result with every star note and a streak.
 				"drag shift":
@@ -627,7 +630,7 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_side_card(offer[0], offer[1], PackedStringArray(["ACCEPT", "SKIP"]), Color("#4fd8c4"), offer[2], offer[3])
 					# No context button beside a request: the idle ŁUBER button went on 2026-12-03 (a ride is asked
 					# for in the phone's ŁUBER app).
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"ride":
 					hud.show_status("ŁUBER → Plac Trzech Krzyży", RideRules.stars_text(4.5), "1840 m",
 							"Cel to turkusowe światło. Kropki to pomysł aplikacji.", 0.4, Color("#4fd8c4"), "", {},
@@ -657,7 +660,7 @@ func _check_screen(screen: Vector2i) -> int:
 				"phone call":
 					hud.show_call("Darek „Bawarka”|Darek \"Bawarka\"", "Z pracy. Bluza klubowa przed pierwszym meczem.",
 							Color("#4fd8c4"), "From work. Club hoodie before her first match.")
-					hud.ticker("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"choice card":
 					# F's playtest 2026-11-16: Janusz's face, the title, the taunt and the reward (the longest the
 					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
@@ -1645,10 +1648,13 @@ func _check_road_clear(hud: CanvasLayer, bubbles: Control, screen: Vector2i, tag
 ## the screen edge cut its first words. Every step of its slide must stay inside the safe area.
 func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 	hud.clear_all()
+	hud._messages_tick(hud.Messages.STOP_TIME)
 	hud.ticker("KEBAB FM · Dzień dobry, Warszawo! Dobre popołudnie, Warszawo!", Color("#ff5fc8"), "")
 	hud.panel_rects()
 	var safe: Rect2 = hud.safe_rect()
 	var box: Control = hud.get("_ticker")
+	if not box.visible:
+		problems.append("%s PT-9: the long parked ticker was never placed" % tag)
 	# F 2026-12-10: one fixed slot. Alone on the screen the caption sits in the right-hand column
 	# (its right edge on the safe area's), not bottom left or in the middle.
 	if box.visible and absf(box.position.x + box.size.x - (safe.end.x - hud.EDGE * hud.pt)) > 2.0:

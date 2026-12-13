@@ -20,6 +20,9 @@ extends SceneTree
 ##   speaker is straight ahead stands off the road when there is room.
 ##   godot --headless --path game --script res://tools/check_messages.gd
 
+const Access := preload("res://scripts/access.gd")
+const Radio := preload("res://scripts/radio.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -42,6 +45,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_rules()
+	_check_reading()
+	_check_requests()
 	_check_queue()
 	_check_calls()
 	await _check_hud()
@@ -103,6 +108,122 @@ func _check_queue() -> void:
 	m.set_nav_turn_busy(true)
 	_expect(not m.hold_for_turn("ticker", Messages.RADIO, ["Caption"]) and m.queued() == 0,
 			"the turn queue admitted a radio caption the quest already suppresses")
+
+
+## Spend real captions across channels. Each entry ages out at its own minute boundary.
+func _check_reading() -> void:
+	var m := Messages.new()
+	m.tick(Messages.CALL_SETTLE, Messages.FREE, 40.0)
+	_expect(m.attention == Messages.FREE_DRIVE, "40 km/h should still be free driving")
+	var eight := "raz dwa trzy cztery pięć sześć siedem osiem"
+	var sample := {"channel": "toast", "priority": Messages.INFO, "text_pl": eight}
+	_expect(m.request({"channel": "toast", "priority": Messages.AMBIENT, "text_pl": eight + " więcej"}) == Messages.DROP
+			and m.queued() == 0, "a ninth moving word or blocked reaction slipped through")
+	for i in 4:
+		sample.channel = "toast" if i % 2 == 0 else "ticker"
+		if m.request(sample) != Messages.SHOW:
+			_expect(false, "free driving refused eight words at %d" % m.spent)
+			return
+		var item: Dictionary = m._active.back()
+		_expect(m.spent == i * 8, "reservation charged words before their first visible frame")
+		m.displayed(item)
+		m.displayed(item)
+		m.complete(item)
+		m.tick(1.0, Messages.FREE, 20.0)
+		if i == 1:
+			m.tick(0.0, Messages.QUEST, 20.0)
+			_expect(m.attention == Messages.QUEST_DRIVE and m.spent == 16 and m.request(sample) == Messages.DEFER,
+					"quest driving did not inherit the last 16 words")
+			m.discard_channel("ticker")
+			m.tick(0.0, Messages.FREE, 20.0)
+	_expect(m.spent == 32 and not m.call_ok() and m.request(sample) == Messages.DEFER,
+			"free driving exceeded 32 words or let a caller ring over budget")
+	m.tick(55.9, Messages.FREE, 20.0)
+	_expect(m.spent == 32 and m.queued() == 0, "the minute rolled early or stale radio survived")
+	m.tick(0.2, Messages.FREE, 20.0)
+	_expect(m.spent == 24 and m.call_ok(), "the rolling minute failed to release just the oldest charge")
+	m.tick(0.0, Messages.FREE, 41.0)
+	_expect(m.attention == Messages.FAST and not m.call_ok() and m.request(sample) != Messages.SHOW,
+			"fast driving admitted a caller or optional caption")
+	_expect(m.request({"channel": "toast", "priority": Messages.QUEST_LINE, "words": 20}) == Messages.SHOW,
+			"fast driving suppressed a necessary instruction")
+	m.clear()
+	m.tick(Messages.WINDOW, Messages.FREE, 20.0)
+	m.tick(1.9, Messages.FREE, 2.0)
+	var long_note := {"channel": "note", "priority": Messages.INFO, "words": 90}
+	_expect(m.attention == Messages.FREE_DRIVE and m.request(long_note) == Messages.DEFER,
+			"brief braking opened the stopped budget")
+	m.tick(0.2, Messages.FREE, 2.0)
+	var note := m.next_ready()
+	_expect(m.attention == Messages.STOPPED and not note.is_empty(), "a long note did not come through after two seconds stopped")
+	m.displayed(note)
+	_expect(m.spent == 90 and m.request(sample) != Messages.SHOW, "stopped reading exceeded its 90 words")
+	m.clear()
+	m.tick(Messages.WINDOW, Messages.FREE, 3.0)
+	_expect(m.spent == 0 and m.attention == Messages.FREE_DRIVE, "3 km/h remained stopped")
+	for context: int in [Messages.CHASE, Messages.FOCUS]:
+		m.tick(0.0, context, 0.0)
+		_expect(m.attention == Messages.QUIET and m.request(sample) != Messages.SHOW, "incidental reading in quiet")
+		_expect(m.request({"channel": "toast", "priority": Messages.ALERT}) == Messages.SHOW, "alert was held back")
+		m.clear()
+
+
+## The director owns one waiting list, including still-relevant tracks and objective instructions.
+func _check_requests() -> void:
+	var m := Messages.new()
+	m.tick(Messages.CALL_SETTLE, Messages.FREE, 20.0)
+	m.set_nav_turn_busy(true)
+	_expect(m.attention == Messages.QUIET and not m.call_ok() and m.request({"channel": "call"}) == Messages.DEFER,
+			"the turn hush let a call ring")
+	var track := {"channel": "ticker", "priority": Messages.RADIO, "coalesce_key": "track", "text_pl": "First"}
+	m.request(track)
+	track.text_pl = "Second"
+	m.request(track)
+	_expect(m.queued() == 1 and m.spent == 0 and m.next_ready().is_empty(), "multiple tracks queued or a hidden one charged")
+	m.set_nav_turn_busy(false)
+	var newest := m.next_ready()
+	_expect(newest.get("text_pl") == "Second" and m.call_ok(), "the latest track or call failed to resume")
+	m.displayed(newest)
+	m.complete(newest)
+	var toast := {"id": "later", "channel": "toast", "priority": Messages.INFO, "text_pl": "Next"}
+	_expect(m.request(toast) == Messages.DEFER, "unrelated captions had no gap")
+	m.tick(Messages.CAPTION_GAP - 0.1, Messages.FREE, 20.0)
+	_expect(m.next_ready().is_empty(), "caption gap was short")
+	m.tick(0.2, Messages.FREE, 20.0)
+	_expect(m.next_ready().get("id") == "later", "caption gap never opened")
+	m.withdraw("later")
+	_expect(m._active.is_empty() and m.spent == 1, "withdrawing a hidden reservation spent words")
+	m.tick(0.0, Messages.FREE, 60.0)
+	m.request({"channel": "ticker", "priority": Messages.RADIO, "text_pl": "Old news"})
+	m.request({"id": "brief", "channel": "toast", "priority": Messages.INFO, "expires": 1.0})
+	m.tick(1.0, Messages.FREE, 60.0)
+	_expect(m.queued() == 1, "an explicit expiry was ignored")
+	m.tick(9.0, Messages.FREE, 60.0)
+	_expect(m.queued() == 0, "radio news outlived ten seconds")
+	m.tick(0.0, Messages.FOCUS)
+	var objective := {"channel": "note", "priority": Messages.QUEST_LINE, "objective_id": "stage", "text_pl": "Old"}
+	m.request(objective)
+	objective.text_pl = "New"
+	m.request(objective)
+	m.tick(Messages.TTL + 1.0, Messages.FOCUS)
+	_expect(m.queued() == 1, "an objective expired or stacked up instead of being replaced")
+	m.tick(0.0, Messages.FREE)
+	_expect(m.next_ready().get("text_pl") == "New", "the obsolete instruction replayed")
+	for i in 4:
+		m.request({"channel": "panel", "text_pl": str(i), "objective_id": "stage", "priority": Messages.QUEST_LINE})
+	_expect(m.pending_dialogue() == 2, "more than two pending lines for a speaker")
+	m.withdraw("stage")
+	_expect(m.queued() == 0 and m._active.is_empty(), "stage withdrawal left its instruction or dialogue behind")
+	m.tick(0.0, Messages.QUEST)
+	for entry: String in ["A", "B"]:
+		m.request({"channel": "note", "coalesce_key": "places", "text_pl": entry})
+	_expect(m.queued() == 1 and "A" in m._queue[0].text_pl and "B" in m._queue[0].text_pl,
+			"coalescing lost a discovery")
+	m.tick(Messages.DISCOVERY_WINDOW + 0.1, Messages.QUEST)
+	m.request({"id": "last", "channel": "note", "coalesce_key": "places", "text_pl": "C"})
+	_expect(m.queued() == 2, "a later discovery joined an old group")
+	m.withdraw("last")
+	_expect(m.queued() == 1, "withdraw failed to remove just one pending message")
 
 
 func _check_calls() -> void:
@@ -188,12 +309,14 @@ func _check_toasts(hud: Hud, b: Bubbles) -> void:
 		hud.clear_all()
 		hud.toast("Alert", "", Messages.ALERT)
 		hud.toast("Flavour", "", Messages.AMBIENT)
-		_expect(not hud._toast_wait.is_empty(), "flavour never reached the queue")
+		_expect(hud.messages.queued("toast") == 0, "ambient flavour queued behind an alert")
+		hud.toast("News", "", Messages.RADIO)
+		_expect(hud.messages.queued("toast") == 1, "an eligible toast failed to wait for an alert")
 		if context == Messages.CHASE:
 			hud.set_koguty(1, 1)
 		hud.set_hush(context == Messages.FOCUS)
 		_tick(hud, b, hold + 0.3)
-		_expect(hud.messages.context == context and hud._toast.text != "Flavour" and hud._toast_wait.is_empty(),
+		_expect(hud.messages.context == context and hud._toast.text not in ["News", "Flavour"] and hud.messages.queued("toast") == 0,
 				"a queued flavour toast survived in " + Messages.CONTEXT_NAMES[context])
 		hud.set_hush(false)
 	hud.clear_all()
@@ -202,7 +325,7 @@ func _check_toasts(hud: Hud, b: Bubbles) -> void:
 	hud.messages.tick(Messages.TOAST_TTL + 0.1, Messages.FREE)
 	hud.dismiss_toast("Alert")
 	_tick(hud, b, 0.2)
-	_expect(hud._toast.text != "Stale" and hud._toast_wait.is_empty(), "an expired toast replayed")
+	_expect(hud._toast.text != "Stale" and hud.messages.queued("toast") == 0, "an expired toast replayed")
 
 
 ## Three discoveries in a quest need three uninterrupted reading windows after the settle.
@@ -324,7 +447,9 @@ func _check_hud() -> void:
 	_expect(b.count() == 1, "%d bubbles in the chase (one voice at a time)" % b.count())
 	_expect(not hud.call_ok(), "a friend's call may ring in the chase")
 	hud.radio_touched()
-	hud.ticker("87,3 KEBAB FM", Color("#ff5fc8"), "")
+	hud.ticker("Unrelated", Color.WHITE)
+	_expect(not hud._wants.get(hud._ticker, false), "a radio touch promoted an unrelated ticker")
+	hud.track_caption("87,3 KEBAB FM", Color("#ff5fc8"), "")
 	_expect(hud._wants.get(hud._ticker, false), "the station the player picked didn't show its caption in the chase")
 	# The chase and the race end: the egg comes after the settle.
 	hud.set_koguty(0, 0)
@@ -354,6 +479,15 @@ func _check_hud() -> void:
 			"a call taken away unanswered didn't count as a no (gap %.0f s)" % hud.messages.gap_now())
 	_tick(hud, b, hud.messages.gap_now() + 1.0)
 	var before: int = hud.messages.calls
+	hud.messages.set_nav_turn_busy(true)
+	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
+	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue started its ring timer in turn hush")
+	hud.messages.set_nav_turn_busy(false)
+	hud.set_speed(55)
+	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
+	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue rang at speed")
+	hud.set_speed(0)
+	_tick(hud, b, Messages.STOP_TIME + 0.1)
 	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
 	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue never rang once calls were allowed")
 	_expect(hud.messages.calls == before + 1 and not hud.call_ok(), "a rescue call didn't count as a call")
@@ -403,7 +537,7 @@ func _check_hud() -> void:
 	_expect(hud._toast.text == "Paused reward" and hud._toast_left == reading and hud._toast_age == age,
 			"C11: QUESTS consumes the reward toast's reading time")
 	_expect(hud._note_left == note_time and hud._ticker_left == ticker_time, "QUESTS consumed note or ticker reading time")
-	_expect(hud._toast_wait.size() == 1 and hud.messages.queued() == 1,
+	_expect(hud.messages.queued("toast") == 1 and hud.messages.queued("find") == 1,
 			"C11: QUESTS drains the waiting toast or the deferred find")
 	hud.full_map.close()
 	paused = false
@@ -411,7 +545,7 @@ func _check_hud() -> void:
 	_expect(hud._note_left < note_time and hud._ticker_left < ticker_time and hud._toast_left < reading,
 			"reading clocks did not resume after QUESTS")
 	_tick(hud, b, reading + Messages.FLUSH_GAP + 3.0)
-	_expect(hud._toast_wait.is_empty() and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
+	_expect(hud.messages.queued("toast") == 0 and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
 
 	# The compact quest card.
 	hud.clear_all()
@@ -474,12 +608,13 @@ func _check_hud() -> void:
 		for r in ahead:
 			_expect(not rect.intersects(r), "the partner's bubble %s covers the road ahead %s" % [rect, r])
 	_check_turn_quiet(hud, b, mid)
+	_check_delivery(hud, b)
 	print(hud.messages.summary())
 	print(b.chatter.summary())
 	vp.queue_free()
 
 
-## Both incidental channels use the director's queue. A live ticker keeps its reading clock.
+## A held track returns, a passing reaction does not. A live ticker keeps its reading clock.
 func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
 	hud.clear_all()
 	b.clear()
@@ -489,11 +624,11 @@ func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
 	_tick(hud, b, 6.0)
 	var anchor := Vector3(car.x, car.y - 60.0 * hud.pt, 0.0)
 	hud.set_target(car * 4.0, "600 m", Color.WHITE, true)
-	hud.ticker("On air", Color.WHITE)
+	hud.track_caption("On air", Color.WHITE)
 	hud._layout()
 	var reading: float = hud._ticker_left
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 1, 0, "", 0, 0.15, false, 45.0, car, true, Vector2.ZERO)
-	hud.ticker("Next track", Color.WHITE)
+	hud.track_caption("Next track", Color.WHITE)
 	b.say_ambient(anchor, "Sąsiad", "Dzień dobry.")
 	_expect(hud._ticker_label.text == "On air" and hud._ticker_left == reading and b.count() == 0,
 			"an incidental line started before the turn or extended an existing caption")
@@ -504,8 +639,8 @@ func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
 			"an incidental line started when the cue faded before the turn was cleared")
 	hud.set_guide(true, Vector2.RIGHT, true, 546.0, 0, 0, "", 0, 0.1, false, -1.0, car, true)
 	_tick(hud, b, 0.3)
-	_expect(hud._ticker_label.text == "Next track" and b.is_talking(anchor),
-			"the queued caption or ambient bubble failed to start after the turn")
+	_expect(hud._ticker_label.text == "Next track" and not b.is_talking(anchor),
+			"the held track failed to start or a stale ambient line replayed after the turn")
 
 	hud.set_guide(true, Vector2.RIGHT, true, 500.0, -1, 0, "", 0, 0.15, false, 55.0, car, true, Vector2.ONE)
 	hud.announcement("After six seconds", Color.WHITE, Messages.INFO)
@@ -516,3 +651,74 @@ func _check_turn_quiet(hud: CanvasLayer, b: Control, car: Vector2) -> void:
 	_expect(hud._ticker_label.text != "After six seconds", "the timer released a caption before six seconds")
 	_tick(hud, b, 0.2)
 	_expect(hud._ticker_label.text == "After six seconds", "a stalled turn held the radio past six seconds")
+
+
+## A real radio sends both its greeting and natural track changes through the director.
+func _check_delivery(hud: Hud, b: Bubbles) -> void:
+	hud.clear_all()
+	hud.messages.set_nav_turn_busy(false)
+	hud.set_speed(0)
+	hud._messages_tick(Messages.WINDOW + 1.0)
+	var radio := Radio.new()
+	var host := Dialogue.new()
+	hud.add_child(radio)
+	hud.add_child(host)
+	radio.connect_hud(hud)
+	host.radio = radio
+	radio.tune(radio.station_index("nocna_fm"), true)
+	hud.messages.driven = 0.0
+	hud.radio_touched()
+	host.greet(10.0, false, 6, 2)
+	_expect(hud._ticker_item.is_empty() and hud.messages.queued() == 0, "opening host bypassed new-driver quiet")
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	host.greet(10.0, false, 6, 2)
+	_expect(hud._ticker_item.get("host", false) and hud._ticker_priority == Messages.RADIO,
+			"a parked host did not request a normal radio caption")
+	hud.clear_all()
+	hud.set_speed(50)
+	radio.now_playing()
+	_expect(hud._ticker_item.is_empty(), "a startup track inherited a radio touch")
+	radio.next()
+	_expect(hud._ticker_priority == Messages.ALERT and not hud._ticker_item.is_empty(), "an actual station choice lost its priority")
+	hud.clear_all()
+	_withdraw_stage(hud, b)
+	host.free()
+	radio.free()
+
+	hud.clear_all()
+	hud.set_speed(20)
+	var scale := Access.text_scale
+	Access.text_scale = Access.LARGE_TEXT
+	hud.ticker("one two three", Color.WHITE)
+	_expect(is_equal_approx(hud._ticker_left, 2.5 * Access.LARGE_TEXT + Messages.TICKER_FADE), "ticker fade stole scaled reading time")
+	hud._frame(0.1)
+	_expect(hud.messages.spent == 0, "a ticker without placement consumed the reading budget")
+	hud._layout()
+	paused = true
+	hud._frame(1.0)
+	paused = false
+	_expect(hud.messages.spent == 0, "a covered caption spent words")
+	hud._frame(0.1)
+	hud._frame(0.1)
+	_expect(hud.messages.spent == 3, "visible caption was missed or charged twice")
+	hud.clear_all()
+	var long_line := "one two three four five six seven eight nine ten eleven twelve"
+	b.say(Vector3.ZERO, "Mati", long_line)
+	_expect(b._cur.get("typing", -1.0) == 0.0 and is_equal_approx(b._cur.get("life", 0.0),
+			(0.5 + 12.0 / 3.5) * Access.LARGE_TEXT + Messages.SPEECH_IN + Messages.SPEECH_OUT),
+			"moving speech typed itself out or lost fully readable time")
+	Access.text_scale = scale
+	hud.clear_all()
+
+
+## A real panel and toast must both leave, including the line behind the panel.
+func _withdraw_stage(hud: Hud, b: Bubbles) -> void:
+	hud.toast("First", "", Messages.QUEST_LINE, "run")
+	hud.toast("Updated", "", Messages.QUEST_LINE, "run")
+	for line: String in ["One", "Two"]:
+		b.say(Vector3.ZERO, "Mati", line, "", 4.0, Color.WHITE, 2.6, Chatter.QUEST, "", false, "run")
+	_tick(hud, b, 0.2)
+	_expect(hud._toast.text == "Updated" and hud._toast_box.visible and b.panel_line() == "One"
+			and hud.messages.queued("panel") == 1, "a stage's instruction or portrait line lost its identity")
+	hud.withdraw("run")
+	_expect(hud.messages.queued() == 0 and not b.panel_busy() and not hud._toast_box.visible, "withdraw left a stage on screen")

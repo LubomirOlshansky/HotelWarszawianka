@@ -368,7 +368,7 @@ class FakeRadio extends Node:
 	var station := 0
 	var duck_db := 0.0
 	var said: Array = []
-	func announce(text: String, sub := "", _priority := 1, on_shown := Callable()) -> void:
+	func announce(text: String, sub := "", _priority := 1, on_shown := Callable(), _host := false) -> void:
 		said.append([text, sub])
 		if on_shown.is_valid():
 			on_shown.call()
@@ -430,6 +430,8 @@ func _check_report() -> void:
 	patrol.traps = [trap]
 	station.connect_hud(screen)
 	station.station_changed.connect(patrol._on_station)
+	# The full report needs the stopped reading budget, even when the player chose the station.
+	screen._messages_tick(screen.Messages.STOP_TIME)
 	var before := patrol._traps_announced
 	screen.show_status("MATI", "", "100 m", "", 0.0, Color.WHITE)
 	screen.radio_touched()

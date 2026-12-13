@@ -282,7 +282,7 @@ func _speak(group: String) -> void:
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
-		radio.announce(l[0], l[1], Messages.INFO if city else Messages.RADIO)
+		radio.announce(l[0], l[1], Messages.INFO if city else Messages.RADIO, Callable(), true)
 
 
 ## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read
@@ -393,7 +393,7 @@ func greet(hour: float, rain: bool, month: int, day: int) -> void:
 		return
 	_host_t = 0.0
 	_host_next = _rng.randf_range(_gap().x, _gap().y)
-	radio.announce(l[0], l[1])
+	radio.announce(l[0], l[1], Messages.RADIO, Callable(), true)
 
 
 ## Loop MW-5: PÓŁNOC FM's ident, the `radio_polnoc` line that names the station ("86,0").

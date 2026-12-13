@@ -363,7 +363,7 @@ func _check_polnoc(problems: Array[String]) -> void:
 		problems.append("following the clock: night %d (want %d), day %d (want %d), after a pick %d stayed %d" % [
 				night_station, si, day_station, radio.station_index(Radio.DAY_DEFAULT), after_pick, radio.station])
 	# 5. the host through dialogue.gd: at night every 60-120 s (the ident first), by day never
-	var heard := _host_run(radio, si, ["Night", 1.5], 900.0)
+	var heard := _host_run(radio, si, ["Night", 1.5], 900.0, problems)
 	var gaps: Array = []
 	for k in range(1, heard.size()):
 		gaps.append(snappedf(float(heard[k][0]) - float(heard[k - 1][0]), 0.1))
@@ -373,7 +373,7 @@ func _check_polnoc(problems: Array[String]) -> void:
 	for g: float in gaps:
 		if g < 59.9 or g > 120.6:
 			problems.append("PÓŁNOC FM at night: a host gap of %.1f s (want 60-120)" % g)
-	var by_day := _host_run(radio, si, ["Day", 14.0], 600.0)
+	var by_day := _host_run(radio, si, ["Day", 14.0], 600.0, problems)
 	print("    PÓŁNOC FM host by day: %d lines in 600 s" % by_day.size())
 	if not by_day.is_empty():
 		problems.append("PÓŁNOC FM by day: the host spoke %d times (want silent)" % by_day.size())
@@ -528,7 +528,7 @@ func _wallet() -> Node:
 
 ## dialogue.gd's host on `radio` tuned to station `si` at `look` for `seconds` of play (2 Hz
 ## steps, a fixed seed): [[time, Polish line]] of what he said.
-func _host_run(radio: Node, si: int, look: Array, seconds: float) -> Array:
+func _host_run(radio: Node, si: int, look: Array, seconds: float, problems: Array[String]) -> Array:
 	radio.clock = func() -> Array: return look
 	radio.picked = true
 	radio.tune(si, true)
@@ -540,7 +540,9 @@ func _host_run(radio: Node, si: int, look: Array, seconds: float) -> Array:
 	d.radio = radio
 	var heard: Array = []
 	var now := [0.0]
-	var take := func(text: String, _c: Color, _priority: int, _shown: Callable) -> void:
+	var take := func(text: String, _c: Color, _priority: int, _shown: Callable, host: bool) -> void:
+		if not host:
+			problems.append("the scheduled host bypassed host admission")
 		heard.append([now[0], text.get_slice(":  ", 1)])
 	radio.announcement.connect(take)
 	d.on_station_changed(si, radio.stations[si])

@@ -1,5 +1,24 @@
 {
 	"_about": "When the game offers the next thing: every number that says when a call may ring or an offer may come, in seconds of play unless it says hours. [a, b] seconds means a random time between a and b; hours [from, to] may run past midnight (17 to 2). Each source keeps its own countdown and reads its numbers here (pacer.gd). How long a card stays up, distances, and the offers that come from driving past a place (deliveries, the round-up, rivals' challenges, friends met in person) have no clock and are not here. check_pacing.gd checks this file.",
+	"reading": {
+		"_note": "Optional words in the last minute, by attention state. Fast and quiet allow none. Burst is the most words in a moving caption.",
+		"stopped": 90,
+		"free": 32,
+		"quest": 16,
+		"fast": 0,
+		"quiet": 0,
+		"burst": 8
+	},
+	"expiry": {
+		"_note": "Seconds a caption may wait for a visible slot. An objective instruction lasts until replaced or withdrawn. Reactions never wait.",
+		"ticker": 10,
+		"toast": 12,
+		"note": 240,
+		"bubble": 6,
+		"panel": 20,
+		"coach": 7,
+		"call": 10
+	},
 	"calls": {
 		"_note": "Every friend's call: at least gap s after the last call of anyone ended (answered), decline_gap s after one the player turned down or let ring out, decline_max s after two or more no's in a row (an answer resets it), settle s into a calm spell (after a result, a chase or a quest), and quiet s after a run of any activity ended. Every card that comes by itself (a call, a ride request, a drive-past order, the guide's cards) also waits spacing s after the last card closed, and quiet s after a run ended. Whoever rang last lets a call that is due and waiting go first (variety). A call the player asked for does not wait. F 2026-11-19: a few calls in 10 s, one minute between calls too fast.",
 		"gap": 150,

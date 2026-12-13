@@ -206,12 +206,16 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
-	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
+	func toast(a: String, b := "", _priority := 2, _objective_id := "") -> void:  # 2 is Messages.INFO, hud.gd's default
 		toasts.append(a)
 		toasts_en.append(b)
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
+	var withdrawn: Array[String] = []
+
+	func withdraw(id: String) -> void:
+		withdrawn.append(id)
 
 	func dismiss_toast(_text: String, gloss := "") -> void:
 		dismissed_toasts.append(gloss)
@@ -386,7 +390,7 @@ class Hud extends CanvasLayer:
 	func hide_banner() -> void:
 		banner = ""
 
-	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "") -> void:
+	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "", _objective_id := "") -> void:
 		notes.append(title + ": " + text)
 		note_titles.append(title)
 		note_texts.append(text)
@@ -551,7 +555,7 @@ class Bubbles extends Control:
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
-	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false) -> bool:
+	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false, _objective_id := "") -> bool:
 		if ok:
 			smalls.append(small)
 			said.append(pl)
@@ -936,7 +940,7 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable()) -> void:
+	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable(), _host := false) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
 		if on_shown.is_valid():

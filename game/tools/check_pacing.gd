@@ -82,7 +82,10 @@ func _sane(d: Dictionary) -> void:
 			_numbers += 1
 			var v: Variant = src[k]
 			var w := "%s.%s" % [s, k]
-			if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+			if s == "reading":
+				_expect((v is float or v is int) and float(v) == floorf(v) and (float(v) >= 0.0 if k in ["fast", "quiet"] else float(v) > 0.0),
+						w + " must be a whole word allowance")
+			elif typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
 				_expect(float(v) > 0.0, w + " must be more than 0")
 			elif typeof(v) == TYPE_ARRAY and (v as Array).size() == 2 and _all_numbers(v):
 				var lo := float(v[0])

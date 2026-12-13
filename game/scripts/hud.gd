@@ -382,17 +382,14 @@ var _banner: Label
 var _overlay: Control
 ## The speech bubbles, once `add_speech` has them (the edge arrow keeps off their rects).
 var speech: Control
-## A short line (Polish, with its English gloss under it) at the bottom for 3 s.
+## The placed toast and its visible reading time.
 var _toast_box: PanelContainer
 var _toast: Label
 var _toast_gloss: Label
 var _toast_left := 0.0
 var _kmh := 0
-var _ambient_toast_at := -999.0
 ## Phase 0.2: the chatter budget (chatter.gd, bubbles.gd's); main.gd sets it. Null: no budget.
 var chatter: RefCounted
-## G16: ambient toasts (flavour, hints) come at most this often while the car is moving.
-const AMBIENT_TOAST_GAP := 20.0
 ## The performance overlay.
 var _perf: PanelContainer
 var _perf_label: Label
@@ -414,7 +411,7 @@ var _ticker_style: StyleBoxFlat
 var _ticker_left := 0.0
 var _ticker_hold := 4.5
 var _ticker_priority := Messages.RADIO
-var _ticker_protected := false
+var _ticker_item := {}
 var _ticker_on_shown: Callable
 var _ticker_sub: Label
 ## The wallet under the minimap; a payment shows as "+54 zł" in its place for a moment.
@@ -430,7 +427,8 @@ var _note_title: Label
 var _note_body: Label
 var _note_style: StyleBoxFlat
 var _note_left := 0.0
-var _active_note: Messages.Note
+var _note_item := {}
+var _note_hold := Messages.NOTE_HOLD
 ## v0.8: the landmark info card (same look as the note card), and the touches that may turn
 ## out to be taps: index -> [start position, start time in ms].
 var _info_card: PanelContainer
@@ -693,6 +691,8 @@ var _bottom_y := 0.0
 
 
 func _ready() -> void:
+	messages.started.connect(_render_message)
+	messages.ended.connect(_end_message)
 	_screen = get_viewport().get_visible_rect().size
 	var m := ScreenPoints.measure(_screen)
 	pt = m["pt"]
@@ -1416,7 +1416,6 @@ func clear_all() -> void:
 	for c in _floating:
 		_show(c, false)
 	_toast_left = 0.0
-	_toast_wait.clear()
 	messages.clear()
 	_ticker_left = 0.0
 	_ticker_on_shown = Callable()
@@ -1822,10 +1821,16 @@ func _build_ticker() -> void:
 	add_child(_ticker)
 
 
-## Only a track caption can be feedback for a press on the radio.
+## A generic ticker never inherits a radio touch. Only the radio's station/skip signal does.
 func ticker(text: String, colour: Color, subtitle := "") -> void:
-	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
-	_ticker_line(text, colour, subtitle, Messages.ALERT if own else Messages.RADIO, Callable())
+	_ticker_line(text, colour, subtitle, Messages.RADIO, Callable())
+
+
+func track_caption(text: String, colour: Color, subtitle := "", picked := true) -> void:
+	var own := picked and Time.get_ticks_msec() - _radio_touch_ms < Messages.RADIO_OWN_MS
+	if own:
+		_radio_touch_ms = -Messages.RADIO_OWN_MS
+	_ticker_line(text, colour, subtitle, Messages.ALERT if own else Messages.RADIO, Callable(), "track")
 
 
 ## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
@@ -1844,32 +1849,24 @@ func host_wait() -> bool:
 
 
 ## Broadcasts arrive with their own priority, even just after a station change.
-func announcement(text: String, colour: Color, priority: int, on_shown := Callable()) -> void:
-	_ticker_line(text, colour, "", priority, on_shown)
+func announcement(text: String, colour: Color, priority: int, on_shown := Callable(), host := false) -> void:
+	_ticker_line(text, colour, "", priority, on_shown, "", host)
 
 
-func _ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable) -> void:
-	if priority != Messages.QUEST_LINE and messages.nav_turn_waiting():
-		if hush or (priority < Messages.QUEST_LINE and text_busy()):
-			return
-		messages.tick(0.0, context_now())
-		if messages.hold_for_turn("ticker", priority, [text, colour, subtitle, on_shown], on_shown.is_valid()):
-			return
-	_show_ticker_line(text, colour, subtitle, priority, on_shown)
+func _ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable, key := "", host := false) -> void:
+	_sync_messages()
+	messages.request({"channel": "ticker", "priority": priority, "text_pl": text, "text_en": subtitle,
+			"coalesce_key": key, "host": host, "colour": colour, "on_shown": on_shown, "report": on_shown.is_valid()})
 
 
-## Starts an admitted caption and its clock, including a caption released after a turn.
-func _show_ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable) -> void:
-	if _ticker_left > 0.0 and _ticker_protected and priority != Messages.QUEST_LINE:
-		return
-	if hush or (priority < Messages.QUEST_LINE and text_busy()) or _decide("ticker", priority) != Messages.SHOW:
-		return
-	messages.discard_channel("ticker")
-	_ticker_priority = priority
-	_ticker_on_shown = on_shown
-	_ticker_protected = on_shown.is_valid()
-	text = Lang.pick(text, subtitle)
-	subtitle = ""
+## Newly placed words need their own first visible frame, including a report held at a turn.
+func _show_ticker_line(item: Dictionary) -> void:
+	_ticker_item = item
+	_ticker_priority = item.priority
+	_ticker_on_shown = item.get("on_shown", Callable())
+	var text := Lang.pick(item.text_pl, item.text_en)
+	var subtitle := ""
+	var colour: Color = item.get("colour", ACCENT)
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	var font := ThemeDB.fallback_font
 	var room := minf(TICKER_W * pt, _safe.size.x * 0.5)
@@ -1886,7 +1883,7 @@ func _show_ticker_line(text: String, colour: Color, subtitle: String, priority: 
 	_ticker_sub.visible = subtitle != ""
 	_ticker_style.border_color = colour
 	_ticker.reset_size()
-	_ticker_hold = maxf(4.5 if subtitle == "" else 9.0, Chatter.read_time(text + subtitle))
+	_ticker_hold = Messages.hold(item, maxf(4.5, Chatter.read_time(text)), Messages.TICKER_FADE)
 	_ticker_left = _ticker_hold
 	# A previous line's placement says nothing about whether the new words will fit.
 	_ticker.visible = false
@@ -1928,106 +1925,44 @@ func _build_toast() -> void:
 	add_child(_toast_box)
 
 
-## A short line at the bottom for 3 s. Loop 10a: with `gloss`, the Polish line sits above its
-## English gloss (smaller, the sub-text colour). Loop 2e: on a dark card, so it reads on any
-## street by day or night.
-## A toast for flavour or a hint, not a quest or danger line: while driving it is dropped if
-## another ambient toast came in the last AMBIENT_TOAST_GAP seconds (G16).
-## Phase 0.2: also dropped while the car struggles (and a few seconds after: chatter.gd quiet()).
+## Chatter knows whether the car is struggling. The director owns the gap and the reading budget.
 func ambient_toast(text: String, gloss := "") -> void:
-	if hush:
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if _kmh > 10 and now - _ambient_toast_at < AMBIENT_TOAST_GAP:
-		return
 	if chatter != null and not chatter.toast_ok():
 		return
-	if messages.new_player_quiet():
-		return
-	_ambient_toast_at = now
-	toast(text, gloss, Messages.AMBIENT)
+	_sync_messages()
+	messages.request({"channel": "toast", "priority": Messages.AMBIENT, "flavour": true,
+			"text_pl": text, "text_en": gloss})
 
 
 ## A find of the player's collections (notebook.gd's NEW ENTRY) as a toast: now in free roam and
 ## in a quest, after the finish in a race or a chase (messages.gd channel "find": it waits in the
 ## queue, not dropped).
 func find_toast(text: String, gloss := "") -> void:
-	match _decide("find", Messages.INFO):
-		Messages.SHOW:
-			toast(text, gloss)
-		Messages.DEFER:
-			messages.defer("find", Messages.INFO, [text, gloss], text)
+	_sync_messages()
+	messages.request({"channel": "find", "priority": Messages.INFO, "text_pl": text, "text_en": gloss,
+			"coalesce_key": "notebook"})
 
 
-## `priority` (messages.gd): a quest's toast is INFO; ALERT never waits behind another toast.
-func toast(text: String, gloss := "", priority := Messages.INFO) -> void:
-	if hush:
-		return  # PT-49: the first-10 guide's hints waited under the drag's rev counter
-	messages.tick(0.0, context_now())
-	if not messages.admits("toast", priority):
-		messages.decide("toast", priority)
-		return  # a flavour toast during a quest or a chase
-	var shown := Lang.pick(text, gloss)
-	# PT-20 (Autopilot run 20261103-152518): the same toast again while it is still up only
-	# keeps it up; it is not shown (and logged, and laid out) a second time.
-	if _toast_left > 0.0 and _toast_words == [text, gloss] and _toast.text == shown and bool(_wants.get(_toast_box, false)):
-		if priority >= _toast_priority:
-			_toast_priority = priority
-			_toast_left = Chatter.read_time(shown)
-		return
-	for i in _toast_wait.size():
-		if _toast_wait[i]["words"] == [text, gloss]:
-			priority = maxi(priority, _toast_wait[i]["priority"])
-			_toast_wait.remove_at(i)
-			break
-	# Only peers or more important messages may shorten a glance. An alert can interrupt now.
-	var occupied := priority < Messages.ALERT and _toast_left > 0.0 and (priority < _toast_priority or _toast_age < Messages.TOAST_GLANCE)
-	if messages.decide("toast", priority, occupied) == Messages.DEFER:
-		var slot := _toast_wait.size()
-		while slot > 0 and _toast_wait[slot - 1]["priority"] < priority:
-			slot -= 1
-		_toast_wait.insert(slot, {"words": [text, gloss], "priority": priority, "context": messages.context,
-				"expires": messages.clock + Messages.TOAST_TTL})
-		if _toast_wait.size() > Messages.TOAST_WAIT_MAX:
-			var low := _toast_wait.size() - 1
-			while low > 0 and _toast_wait[low - 1]["priority"] == _toast_wait[low]["priority"]:
-				low -= 1
-			_toast_wait.remove_at(low)  # oldest of the lowest, as in the director queue
-		if priority >= _toast_priority:
-			_toast_left = minf(_toast_left, Messages.TOAST_GLANCE - _toast_age + 0.6)
-		return
-	_toast_now(text, gloss, priority)
+## The original pair stays with the request so a language switch cannot strand an old direction.
+func toast(text: String, gloss := "", priority := Messages.INFO, objective_id := "") -> void:
+	_sync_messages()
+	messages.request({"id": "toast:" + text + "\n" + gloss, "channel": "toast", "priority": priority,
+			"text_pl": text, "text_en": gloss, "objective_id": objective_id})
 
 
-## Retire stale lines even while another toast is up. Keep arrival order within a priority.
-func _resume_toasts() -> void:
-	for i in range(_toast_wait.size() - 1, -1, -1):
-		var w := _toast_wait[i]
-		if messages.clock >= float(w["expires"]) or (messages.context != w["context"] and not messages.admits("toast", w["priority"])):
-			_toast_wait.remove_at(i)
-	if _toast_left <= 0.0 and not _toast_wait.is_empty():
-		var w: Dictionary = _toast_wait.pop_front()
-		if messages.decide("toast", w["priority"]) == Messages.SHOW:
-			_toast_now(w["words"][0], w["words"][1], w["priority"])
+## Activities retire the instruction and the dialogue of a completed stage together.
+func withdraw(id: String) -> void:
+	messages.withdraw(id)
 
 
-## PT-73: retire stale directions in either language, even after a language change.
 func dismiss_toast(text: String, gloss := "") -> void:
-	var keep := func(words: Array) -> bool:
-		return (text == "" or not words.has(text)) and (gloss == "" or not words.has(gloss))
-	for i in range(_toast_wait.size() - 1, -1, -1):
-		if not keep.call(_toast_wait[i]["words"]):
-			_toast_wait.remove_at(i)
-	if _toast_left > 0.0 and not keep.call(_toast_words):
-		_toast_left = 0.0
-		_show(_toast_box, false)
+	messages.dismiss_toast(text, gloss)
 
 
-func _toast_now(text: String, gloss: String, priority: int) -> void:
-	_toast_priority = priority
-	_toast_words = [text, gloss]
-	text = Lang.pick(text, gloss)
-	gloss = ""
+func _toast_now(item: Dictionary) -> void:
+	_toast_item = item
+	var text := Lang.pick(item.text_pl, item.text_en)
+	var gloss := ""
 	_toast_age = 0.0
 	# A long line wraps at TOAST_W points rather than running off a phone's screen.
 	var font := ThemeDB.fallback_font
@@ -2041,7 +1976,7 @@ func _toast_now(text: String, gloss: String, priority: int) -> void:
 	_toast.text = text
 	_toast_gloss.text = gloss
 	_toast_gloss.visible = gloss != ""
-	_toast_left = Chatter.read_time(text + gloss)
+	_toast_left = Messages.hold(item, Chatter.read_time(text), Messages.TOAST_FADE)
 	_toast_box.modulate.a = 1.0
 	_toast_box.reset_size()
 	_show(_toast_box, true)
@@ -2909,34 +2844,42 @@ func _frame(dt: float) -> void:
 		if _abort_armed <= 0.0:
 			_arm_abort(0.0)
 	if reading_dt > 0.0 and _toast_left > 0.0 and _toast_box.visible:
+		messages.displayed(_toast_item)
 		_toast_age += reading_dt
 		_toast_left -= reading_dt
-		_toast_box.modulate.a = clampf(_toast_left / 0.6, 0.0, 1.0)
+		_toast_box.modulate.a = clampf(_toast_left / Messages.TOAST_FADE, 0.0, 1.0)
 		if _toast_left <= 0.0:
-			_show(_toast_box, false)
+			messages.complete(_toast_item)
 	if reading_dt > 0.0 and _ticker_left > 0.0 and _ticker.visible:
 		# (A ticker waiting for room keeps its time.)
 		_ticker_left -= reading_dt
 		# Slide in over the first 0.3 s, out over the last 0.4 s.
 		var slide := maxf(clampf((_ticker_left - (_ticker_hold - 0.3)) / 0.3, 0.0, 1.0), clampf(1.0 - _ticker_left / 0.4, 0.0, 1.0))
-		_slide_ticker(slide * slide)
+		_slide_ticker(0.0 if _ticker_item.get("persistent", false) else slide * slide)
 		# Admission alone may leave a caption waiting for room, transparent or under a menu.
+		if _ticker.modulate.a > 0.0:
+			messages.displayed(_ticker_item)
 		if _ticker_on_shown.is_valid() and _ticker.modulate.a > 0.0:
 			var shown := _ticker_on_shown
 			_ticker_on_shown = Callable()
 			shown.call()
 		if _ticker_left <= 0.0:
-			_show(_ticker, false)
+			messages.complete(_ticker_item)
 	if _wallet_flash > 0.0:
 		_wallet_flash -= dt
 		if _wallet_flash <= 0.0:
 			_mark()  # back to the total: the wallet's width may change
 		_wallet.queue_redraw()
 	if reading_dt > 0.0 and _note_left > 0.0 and _note.visible:
-		_note_left -= reading_dt
-		_note.modulate.a = clampf(_note_left / 0.6, 0.0, 1.0) * clampf((Messages.NOTE_HOLD - _note_left) / 0.25, 0.0, 1.0)
+		if _note_item.get("persistent", false):
+			_note.modulate.a = 1.0
+		else:
+			_note_left -= reading_dt
+			_note.modulate.a = clampf(_note_left / 0.6, 0.0, 1.0) * clampf((_note_hold - _note_left) / 0.25, 0.0, 1.0)
+		if _note.modulate.a > 0.0:
+			messages.displayed(_note_item)
 		if _note_left <= 0.0:
-			_show(_note, false)
+			messages.complete(_note_item)
 	if _info_left > 0.0 and (_info_card.visible or not _wants.get(_info_card, false)):
 		_info_left -= dt
 		_info_card.modulate.a = clampf(_info_left / 0.6, 0.0, 1.0) * clampf((8.0 - _info_left) / 0.25, 0.0, 1.0)
@@ -2946,10 +2889,12 @@ func _frame(dt: float) -> void:
 		_finger_t += dt
 		_pad.queue_redraw()
 	if _spot != "":
-		_spot_t += dt
+		_spot_t += reading_dt
+		if reading_dt > 0.0:
+			messages.displayed(_spot_item)
 		_pad.queue_redraw()
 		if _spot_t >= _spot_life:
-			spotlight_off()
+			messages.complete(_spot_item)
 	if _pill.visible:
 		# The context button breathes so a call that came in is noticed.
 		_pill_t += dt
@@ -2992,6 +2937,7 @@ func set_flying(on: bool) -> void:
 func add_speech(b: Bubbles) -> void:
 	speech = b
 	b.messages = messages
+	b.sync_messages = _sync_messages
 	add_child(b)
 	move_child(b, 1)
 	move_child(_overlay, 1)
@@ -3766,9 +3712,7 @@ func _set_card_width(w: float) -> void:
 func ticker_out() -> void:
 	if _ticker_on_shown.is_valid():
 		# A report dismissed before its first visible frame cannot be confirmed by the fade.
-		_ticker_on_shown = Callable()
-		_ticker_left = 0.0
-		_show(_ticker, false)
+		messages.complete(_ticker_item)
 	elif _ticker_left > 0.4:
 		_ticker_left = 0.4
 
@@ -4062,28 +4006,21 @@ static func _money(amount: int) -> String:
 ## during a quest, a chase or a scripted moment a note waits in the queue and shows after it
 ## (`priority` messages.gd: INFO by default; a quest's own message, the COTAM pin, is QUEST_LINE).
 ## Discoveries with changing titles supply a common heading and a short name for the combined card.
-func show_note(title: String, body: String, colour: Color, priority := Messages.INFO, group := "", entry := "") -> void:
-	messages.tick(0.0, context_now())
+func show_note(title: String, body: String, colour: Color, priority := Messages.INFO, group := "", entry := "", objective_id := "") -> void:
+	_sync_messages()
 	var note := Messages.Note.new(title, body, colour, priority, messages.clock, group, entry)
-	if messages.combine_waiting(note):
-		return
-	var busy := _note_left > 0.0 and _active_note != null
-	if busy and messages.admits("note", priority) and _active_note.combine(note):
-		_show_note_now(_active_note)
-		return
-	var occupied := priority == Messages.INFO and (busy or _info_left > 0.0)
-	match messages.decide("note", priority, occupied):
-		Messages.DEFER:
-			messages.defer("note", priority, [note], title + body)
-		Messages.SHOW:
-			_show_note_now(note)
+	messages.request({"channel": "note", "priority": priority, "coalesce_key": note.group,
+			"text_pl": title + "\n" + body, "note": note, "objective_id": objective_id})
 
 
-func _show_note_now(note: Messages.Note) -> void:
-	if note != _active_note:
-		_active_note = note
+func _show_note_now(item: Dictionary) -> void:
+	_note_item = item
+	var note: Messages.Note = item.get("note")
+	if note == null:
+		note = Messages.Note.new("", Lang.pick(item.text_pl, item.text_en), ACCENT, item.priority, item.at, "", "")
+	if not item.has("credit"):
 		cue("step")
-		_note.modulate.a = 0.0
+	_note.modulate.a = 0.0
 	var colour := Access.tint(note.colour)  # colour-safe (access.gd)
 	_set_note_width()  # landmark card fix
 	_note_title.text = note.title
@@ -4093,7 +4030,8 @@ func _show_note_now(note: Messages.Note) -> void:
 	_show(_note, true)
 	_show(_info_card, false)
 	_info_left = 0.0
-	_note_left = Messages.NOTE_HOLD
+	_note_hold = Messages.hold(item, Messages.NOTE_HOLD, Messages.NOTE_FADE)
+	_note_left = _note_hold
 	_mark()
 
 
@@ -4107,8 +4045,7 @@ func show_info(title: String, polish: String, english: String) -> void:
 	_info_pl.text = polish
 	_info_en.text = english
 	_info_en.visible = english != ""
-	_show(_note, false)
-	_note_left = 0.0
+	messages.complete(_note_item)
 	_info_card.reset_size()
 	_show(_info_card, true)
 	_info_card.modulate.a = 0.0
@@ -5020,17 +4957,27 @@ func _draw_finger_classic() -> void:
 ## up pad), "brake", or "car" (the words over the car, no ring). One at a time: a new one takes the
 ## place of the last. Eight words at most (George Fan's rule, the spec's section 6).
 func spotlight(target: String, words: String, life := 7.0) -> void:
-	_spot = target
-	_spot_words = words
+	_sync_messages()
+	messages.request({"id": "spotlight", "channel": "coach", "priority": Messages.QUEST_LINE,
+			"target": target, "text_pl": words, "life": life})
+
+
+func _show_coach(item: Dictionary) -> void:
+	_spot = item.get("target", "car")
+	_spot_words = Lang.pick(item.text_pl, item.text_en)
 	_spot_t = 0.0
-	_spot_life = life
+	_spot_item = item
+	_spot_life = item.get("life", Messages.EXPIRY.coach)
 	_dirty = true  # its words take room from the bubbles, as the ghost finger's do
 	_pad.queue_redraw()
 
 
 func spotlight_off() -> void:
-	if _spot == "":
-		return
+	messages.withdraw("spotlight")
+
+
+func _end_coach() -> void:
+	_spot_item = Messages.NOTHING_READY
 	_spot = ""
 	_spot_words = ""
 	_dirty = true
@@ -6191,13 +6138,10 @@ var quest_on: Callable
 const QUEST_POLL := 4.0
 var _quest_now := false
 var _quest_poll := 0.0
-## When the player last pressed RADIO or its next key (ms): the caption that follows is theirs.
-var _radio_touch_ms := -100000
-const RADIO_OWN_MS := 3000
-## Both languages of the active toast and the waiting ones, so either can retire old directions.
-var _toast_words: Array[String] = []
-var _toast_wait: Array[Dictionary] = []
-var _toast_priority := Messages.AMBIENT
+## When the player last pressed RADIO or its next key (ms): only a station or skip can claim the press.
+var _radio_touch_ms := -Messages.RADIO_OWN_MS
+var _toast_item := {}
+var _spot_item := {}
 var _toast_age := 0.0
 ## The compact quest card: how long the hint stays (s) after its reading time, the shape of the
 ## hint now (its words without the numbers) and how long it has left.
@@ -6224,26 +6168,32 @@ const CTA_FLAG := 34.0
 ## A friend's call may ring now (messages.gd `call_ok`): no quest, no chase, settled, spaced, past the
 ## quiet time after a finish.
 func call_ok() -> bool:
-	messages.tick(0.0, context_now())
+	messages.tick(0.0, context_now(), _kmh)
 	return messages.call_ok()
+
+
+## The opening keeps its own retry times but still waits for a safe moment to ring.
+func call_attention_ok() -> bool:
+	messages.tick(0.0, context_now(), _kmh)
+	return messages.attention_ok()
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s
 ## back (`spaced`, F 2026-11-19): the ride app's requests and Bartek's
 ## calls, which do not ask `call_ok`, wait for it too (TD-3).
 func offers_quiet() -> bool:
-	messages.tick(0.0, context_now())
+	messages.tick(0.0, context_now(), _kmh)
 	return messages.quiet() or not messages.spaced()
 
 
 ## An offer that comes by itself may show now (messages.gd `offer_ok`): free roam, settled, OFFER_SPACING
 ## s after the last card, past the quiet time; no call gap (main.gd `_free_block`, the guide's cards).
 func offer_ok() -> bool:
-	messages.tick(0.0, context_now())
+	messages.tick(0.0, context_now(), _kmh)
 	return messages.offer_ok()
 
 
-## The player pressed RADIO (or its next key, or R): the caption that comes next shows even in a chase.
+## A radio press belongs to its station or skip caption, including during a chase.
 func radio_touched() -> void:
 	_radio_touch_ms = Time.get_ticks_msec()
 
@@ -6258,11 +6208,37 @@ func context_now() -> int:
 	return Messages.context_of(status or _quest_now, chase, hush)
 
 
-## The director's word on a line, with the context as it is this moment (a card shown in the same
-## frame counts at once).
-func _decide(channel: String, priority: int) -> int:
-	messages.tick(0.0, context_now())
-	return messages.decide(channel, priority)
+## A status or card can change between frames. Synchronise without advancing reading time.
+func _sync_messages() -> void:
+	messages.tick(0.0, context_now(), _kmh)
+	messages.set_busy(_info_left > 0.0, text_busy())
+
+
+## Both immediate and released lines arrive here once, with the director's original identity.
+func _render_message(item: Dictionary) -> void:
+	match item.slot:
+		"toast": _toast_now(item)
+		"note": _show_note_now(item)
+		"ticker": _show_ticker_line(item)
+		"coach": _show_coach(item)
+
+
+func _end_message(item: Dictionary) -> void:
+	match item.slot:
+		"toast":
+			_toast_left = 0.0
+			_toast_item = Messages.NOTHING_READY
+			_show(_toast_box, false)
+		"note":
+			_note_left = 0.0
+			_note_item = Messages.NOTHING_READY
+			_show(_note, false)
+		"ticker":
+			_ticker_left = 0.0
+			_ticker_item = Messages.NOTHING_READY
+			_ticker_on_shown = Callable()
+			_show(_ticker, false)
+		"coach": _end_coach()
 
 
 ## The message director's context as `_messages_tick` saw it last frame.
@@ -6276,31 +6252,21 @@ func _messages_tick(dt: float, covered := false) -> void:
 	if _quest_poll <= 0.0:
 		_quest_poll = 1.0 / QUEST_POLL
 		_quest_now = quest_on.is_valid() and bool(quest_on.call())
-	messages.tick(dt, context_now())
-	if _kmh > 3.0:
+	messages.tick(dt, context_now(), _kmh)
+	if _kmh > Messages.STOP_KMH:
 		messages.driven += dt
 	if chatter != null:
 		chatter.context = messages.context
 		chatter.new_player = messages.new_player_quiet()
-	# The context last frame, kept here: `_decide` moves messages.context too (a toast or a card in
+	# The context last frame, kept here: `_sync_messages` moves messages.context too (a toast or a card in
 	# the same frame), so a change read from it alone was often missed and the host talked on.
 	var was := _ctx_seen
 	_ctx_seen = messages.context
 	if messages.context > was and not messages.admits("ticker", _ticker_priority):
 		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
-	if not _toast_wait.is_empty():
-		_resume_toasts()
 	if messages.queued() > 0:
-		var item := messages.next_ready(_note_left > 0.0 or _info_left > 0.0)
-		if not item.is_empty():
-			var a: Array = item["args"]
-			match String(item["channel"]):
-				"note": _show_note_now(a[0])
-				"find": toast(a[0], a[1])
-				"ticker": _show_ticker_line(a[0], a[1], a[2], item["priority"], a[3])
-				"bubble":
-					if is_instance_valid(speech):
-						speech.callv("say", a)
+		messages.set_busy(_info_left > 0.0, text_busy())
+		messages.next_ready()
 	if _hint_left > 0.0 and bool(_wants.get(_status, false)):
 		_hint_left -= dt
 		if _hint_left <= 0.0 and _status_hint.visible:

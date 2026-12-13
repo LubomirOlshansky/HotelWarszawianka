@@ -4277,8 +4277,8 @@ func _on_station_changed(_index: int, info: Dictionary) -> void:
 
 ## Beta radio (2026-11-02): when the title goes, the host says good morning (or evening) to
 ## Warsaw with the weather and the temperature for the game's hour and month, 4 s after the
-## station's caption: as ticker text on a first start or a new game (with the opening line), and
-## on every later launch as her three voice clips plus the same text (greeting_clips.gd).
+## station's caption. The text follows the scheduled host's driving quiet through dialogue.greet.
+## On later launches the three voice clips can play even when there is no room for the words.
 func _radio_greeting() -> void:
 	# F (2026-11-02): only on the first start and after a new game (the same launches as the
 	# opening flyover: the first-10 guide is due), never on every launch.
