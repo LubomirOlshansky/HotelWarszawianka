@@ -58,6 +58,7 @@ enum Mode { OFF, LOG, SEND }
 ## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
 class Launch:
 	var ordinal := 0
+	var run := 0
 	var stretch := 0
 	var stage := -1
 	var controlled := false
@@ -70,12 +71,23 @@ const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"
 const SCHEMA := 2
 const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
 const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
+const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
 const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
 ## One metre between the existing 1 Hz car samples rules out stationary physics jitter.
 const MOVING_M := 1.0
 
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
+	"offer_decision": {"activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
+			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
+	"run_commit": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
+			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
+	"run_bank": {"activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
+			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
+	"handoff": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
+			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
+	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	"control_ready": {"fresh_save": TYPE_BOOL},
 	"first_input": {"ms": TYPE_INT},
@@ -380,6 +392,16 @@ static func platform_for(os_name: String, model: String) -> String:
 static func clean(event: String, props: Dictionary) -> Dictionary:
 	if not EVENTS.has(event):
 		return {}
+	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
+		return {}
+	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started"]:
+		return {}
+	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
+		return {}
+	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off"]:
+		return {}
+	if event == "run_bank" and props.get("outcome") not in ["done", "won", "lost"]:
+		return {}
 	if event == "launch_stage" and not props.get("stage") in STAGES:
 		return {}
 	var allowed: Dictionary = EVENTS[event]
@@ -395,7 +417,7 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 			TYPE_BOOL:
 				out[k] = bool(v)
 			TYPE_INT:
-				out[k] = clampi(int(v), 0, 2147483647) if k == "ms" or CLOCK.has(k) else int(v)
+				out[k] = clampi(int(v), 0, 2147483647) if k == "ms" or CLOCK.has(k) or event in ATTEMPT_ROWS else int(v)
 			TYPE_FLOAT:
 				out[k] = snappedf(float(v), 0.1)
 			TYPE_STRING:
@@ -568,6 +590,10 @@ func watch(ctx: Dictionary) -> void:
 		_streamer.worker_stuck.connect(_on_worker_stuck)
 	if activities != null and activities.has_signal("run_started"):
 		activities.run_started.connect(_on_run_started)
+		if activities.has_signal("attempt"):
+			activities.attempt.connect(_attempt)
+		if wallet != null and wallet.has_signal("race_paid"):
+			wallet.race_paid.connect(_race_paid)
 		activities.run_ended.connect(_on_run_ended)
 		if activities.has_signal("call_answered"):
 			activities.call_answered.connect(_on_call)
@@ -577,6 +603,11 @@ func watch(ctx: Dictionary) -> void:
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("stand_approach"):
+			first10.stand_approach.connect(func(facts: Dictionary) -> void:
+				facts["assist"] = settings != null and bool(settings.stop_assist)
+				track("stand_approach", facts))
+			first10.race_choice.connect(_race_choice)
 		first10.beat.connect(func(id: String, how: String, at: float) -> void:
 			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
 	var tajny: Object = ctx.get("tajny")  # the Tajny klient opening's beats ("tk_*"), in the guide's funnel
@@ -868,6 +899,9 @@ func set_enabled(on: bool, saved := true) -> void:
 		if mode == Mode.OFF:
 			return
 		track("stats_off", {})
+		_attempts.clear()
+		_handoff.clear()
+		_rival = null
 		_stop_clock()
 		_drop_checkpoint()  # A later opt-in must not report the discarded stretch as a crash.
 		_launch.input_pending = false
@@ -982,7 +1016,111 @@ func _first_time(mark: String) -> bool:
 	return true
 
 
+## A visible offer reserves its ordinal. A direct start allocates one at entry.
+## An unanswered card can therefore leave a gap between committed runs.
+var _attempts := {}
+var _handoff := {}
+var _rival: Object
+var _prize := {}
+
+
+func _new_attempt(a: Object) -> Dictionary:
+	_launch.run += 1
+	var activity := str(a.attempt_name()) if a.has_method("attempt_name") else str(a.tag)
+	var row := {"activity": activity, "run": _launch.run}
+	_attempts[a] = row
+	return row
+
+
+func _attempt(step: String, facts: Dictionary, a: Object) -> void:
+	if mode == Mode.OFF:
+		return
+	var row: Dictionary = _attempts.get(a, {})
+	var source := str(facts.get("source", ""))
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "craft", "courier"]
+	match step:
+		"offer":
+			var decision: String = facts.decision
+			# A blocked inbox request must leave the currently running attempt intact.
+			if row.has("committed"):
+				if decision == "blocked":
+					_launch.run += 1
+					track("offer_decision", facts.merged({"run": _launch.run, "activity": a.tag, "deliberate": deliberate}))
+				return
+			if row.is_empty():
+				row = _new_attempt(a)
+			facts["deliberate"] = deliberate and decision in ["accepted", "refused", "blocked"]
+			track("offer_decision", row.merged(facts))
+			if decision not in ["shown", "accepted"] or (facts.phase == "pin" and decision == "accepted"):
+				_attempts.erase(a)
+		"commit":
+			if row.is_empty():
+				row = _new_attempt(a)
+			if row.has("committed"):
+				return
+			row["committed"] = true
+			var chapter: String = facts.chapter
+			if StoryArc.number(chapter) > 0 and wallet != null and wallet.has_method("run_origin"):
+				if source == "restore":
+					row.merge(wallet.run_origin(chapter))
+				if not row.has("origin_run"):
+					wallet.set_run_origin(chapter, _launch.ordinal, row.run)
+			facts["deliberate"] = deliberate
+			if chapter == "":
+				facts.chapter = "none"
+			track("run_commit", row.merged(facts))
+			if source == "handoff" and _handoff.get("chapter") == chapter:
+				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
+				_handoff = {}
+		"bank":
+			if not row.has("committed") or row.has("banked"):
+				return
+			row["banked"] = true
+			facts.medal = result_name(facts.medal)
+			track("run_bank", row.merged(facts))
+		"handoff":
+			if row.is_empty() and _handoff.get("chapter") == facts.chapter:
+				row = _handoff
+			if row.is_empty():
+				return
+			if facts.action == "play":
+				_handoff = row.merged(facts)
+			elif facts.action == "blocked":
+				_handoff = {}
+			track("handoff", row.merged(facts, true))
+		"drop":
+			if not row.is_empty():
+				track("first_drop", row.merged(facts))
+
+
+## The countdown is abortable and race_over(false) includes quits. A saved prize
+## proves a win at the receipt. Only run_ended distinguishes a real loss from quit.
+func _race_choice(a: Object, decision: String, source: String) -> void:
+	if a != null and "tag" in a:
+		_attempt("offer", {"phase": "choice", "decision": decision, "source": source}, a)
+
+
+func _race_paid(zl: int, bonus: int) -> void:
+	if _rival != null:
+		_prize = {"zl": zl, "bonus": bonus}
+
+
+func _race_over(_who: String, won: bool) -> void:
+	if won and _rival != null and not _prize.is_empty():
+		_verified_race("won", _prize.zl, _prize.bonus)
+
+
+func _verified_race(outcome: String, zl: int, bonus: int) -> void:
+	_attempt("commit", {"chapter": "", "source": "verified"}, _rival)
+	_attempt("bank", {"outcome": outcome, "zl": zl, "bonus": bonus, "medal": 0}, _rival)
+
+
 func _on_run_started(a: Object) -> void:
+	if mode != Mode.OFF and a.has_signal("race_over"):
+		_rival = a
+		_prize = {}
+		if not a.race_over.is_connected(_race_over):
+			a.race_over.connect(_race_over)
 	_leg_close("started", str(a.get("tag")), 3.0)
 	if bool(a.get("is_job")) and _first_time("job_start"):
 		track("first_job", {"stage": "start", "activity": str(a.get("tag")), "t_play_s": _play})
@@ -997,6 +1135,11 @@ func _on_run_started(a: Object) -> void:
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
+	if a == _rival:
+		if how == "lost":
+			_verified_race("lost", 0, 0)
+		_rival = null
+	_attempts.erase(a)
 	_leg_reset(str(a.get("tag")))
 	if bool(a.get("is_job")) and how == "done" and _first_time("job_done"):
 		track("first_job", {"stage": "end", "activity": str(a.get("tag")), "how": how, "t_play_s": _play})

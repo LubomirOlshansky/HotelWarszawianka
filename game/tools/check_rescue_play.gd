@@ -417,6 +417,7 @@ func _map_requests_and_rescue_keys() -> void:
 	game._ctx.world = world
 	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
 	game._build_stories(world)
+	game.stories.vehicle = func() -> Array: return [PLAYER, 0.0, false, 0.0]  # no car in this fixture: the story resolver asks where the player is
 	game._add(m, func() -> bool: return true)
 	var full := FullMap.new()
 	full.bounds = Rect2(-1000, -1000, 2000, 2000)
@@ -568,6 +569,10 @@ func _one_at_a_time() -> void:
 	hud.press(2)
 	_expect(int(m.state) == Missions.State.CLOSED, "Q 3 the ✕ with one thing up is as before: FREE ROAM closes")
 	# 4. A failed rescue and TRY AGAIN: the director hears the first run end before the second starts.
+	var stats := preload("res://scripts/play_stats.gd").new()
+	stats.state_path = ""
+	stats.mode = stats.Mode.LOG
+	stats.watch({"activities": d, "wallet": wallet})
 	counter.starts = 0
 	counter.ends = 0
 	var flow: Array[String] = []
@@ -608,6 +613,13 @@ func _one_at_a_time() -> void:
 			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
 			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
+	var starts := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
+	var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
+	_expect(starts.size() == 3 and starts[0].props.source == "tap" and starts[1].props.source == "retry"
+			and starts[1].props.deliberate and starts[1].props.run != starts[0].props.run
+			and banks.size() == 1 and banks[0].props.run == starts[2].props.run and banks[0].props.zl == wallet.money,
+			"Q 4 timeout, deliberate retry, quit and one paid rescue join the right attempts")
+	stats.free()
 	_expect(cooldowns == [0.0, 0.0, 0.0], "Q 4 closing a result keeps the kit cooldown at zero: %s" % [cooldowns])
 	# 5. The call card's life is the kit's (activity.gd `card_life`); the pill still waits.
 	m.offer(m.number + 1)

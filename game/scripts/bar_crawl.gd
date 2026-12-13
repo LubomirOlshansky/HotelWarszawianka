@@ -626,7 +626,7 @@ func _result(made: bool, kebab := "", kp: Array = [0, 0]) -> void:
 	last_pay = {"zl": p[0], "respect": p[1], "done": done, "total": total, "mood": roundi(mood), "on_time": made,
 			"kebab_zl": int(kp[0])}
 	if wallet != null and p[0] > 0:
-		wallet.pay(p[0], p[1], "crawl")
+		pay_result(p[0], p[1], "crawl")
 	clear_target()
 	hide_status()
 	stage = Stage.RESULT

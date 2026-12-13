@@ -53,6 +53,7 @@ const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
+signal attempt(step: String, facts: Dictionary, a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
@@ -121,6 +122,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.my_turn = my_turn.bind(a)
 	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
+	a.attempt.connect(attempt.emit.bind(a))
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
 	a.on_call = func(choice: String) -> void:
@@ -137,6 +139,8 @@ func add(a: Activity, world := Callable()) -> void:
 ## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
 ## cut short by a closed app is called back next session ("Dokończymy?", fix-plan v2).
 func _story_mark(id: String, on: bool) -> void:
+	if not on and wallet != null and wallet.has_method("clear_run_origin"):
+		wallet.clear_run_origin(id)
 	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
 		wallet.save()
 
@@ -215,13 +219,15 @@ func may_start(a: Activity) -> bool:
 
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
-func start_blocker(a: Activity) -> String:
-	var blocker := slot_blocker(a)
+## A chapter preview ignores only the activity whose result is closing. A chapter the player
+## chose uses the player gate even for the tow (its automatic clock also waits for quiet).
+func start_blocker(a: Activity, closing: Activity = null, chapter := false) -> String:
+	var blocker := slot_blocker(closing if chapter else a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
-		var reason := str(player_world_block.call())
-		if reason != "" or not _own_world.has(a):
+		var reason := str(player_world_block.call(closing) if closing != null else player_world_block.call())
+		if chapter or reason != "" or not _own_world.has(a):
 			return reason
 	var world: Callable = _own_world.get(a, world_free)
 	return "" if world.call() else "world gate"
@@ -229,11 +235,8 @@ func start_blocker(a: Activity) -> String:
 
 ## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
 func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
-	var on := current()
-	if on != null and on != a:
-		return on
 	for o in list:
-		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
+		if o != a and (o.busy() or o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 
@@ -541,7 +544,11 @@ func take_from_inbox(tag: String) -> bool:
 			if a.invite_id() != "" and a.invite_id() != story:
 				_inbox = OfferSlot.inbox_drop(_inbox, tag)
 				return false
-			if start_blocker(a) == "" and a.ring_again(story):
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
-				return true
+			if start_blocker(a) == "":
+				a.intent = "inbox"
+				if a.ring_again(story):
+					_inbox = OfferSlot.inbox_drop(_inbox, tag)
+					return true
+				a.intent = ""
+			a.offer_step("inbox", "blocked", "inbox")
 	return false

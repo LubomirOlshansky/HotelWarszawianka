@@ -54,6 +54,9 @@ extends SceneTree
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Activities := preload("res://scripts/activities.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Stories := preload("res://scripts/story_quests.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Pacer := preload("res://scripts/pacer.gd")
@@ -227,6 +230,8 @@ func _go() -> void:
 	_map = SlopeMap.new()
 	_world.add_child(_map)
 	_phases()
+	_attempt_log()
+	_restart_log()
 	_clock()
 	_closed_story()
 	_story_results()
@@ -306,6 +311,121 @@ func _focus_wiring() -> void:
 
 
 # --- the base class --------------------------------------------------------------------------------
+
+func _rows(stats: PlayStats, event: String) -> Array:
+	return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempt_log() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	d.wallet = w
+	var stats := PlayStats.new()
+	stats.state_path = ""
+	stats.mode = PlayStats.Mode.LOG
+	stats.watch({"activities": d, "wallet": w})
+	var a := _probe(hud)
+	a.invites = {"padel": ["Padel", "Padel"]}
+	a.wallet = w
+	d.add(a)
+	a.ring()
+	hud.press(0)
+	_expect(_rows(stats, "run_commit").is_empty(), "picking up the ring is not a commitment")
+	hud.press(0)
+	var offers := _rows(stats, "offer_decision")
+	var commits := _rows(stats, "run_commit")
+	_expect(offers.size() == 4 and offers[0].decision == "shown" and offers[3].decision == "accepted"
+			and commits.size() == 1 and commits[0].run == offers[0].run and commits[0].deliberate, "ring through accepted offer")
+	a.drop(true)
+	_expect(_rows(stats, "run_bank").is_empty() and w.run_origin("padel").is_empty(), "quit clears the checkpoint without banking")
+	a.ring()
+	a.set_aside()
+	_expect(_rows(stats, "offer_decision").back().decision == "displaced", "set aside differs from timeout")
+	a.ring()
+	_run(a, a.card_life + 0.5)
+	_expect(_rows(stats, "offer_decision").back().decision == "expired", "unanswered call expires")
+	var stories := Stories.new()
+	stories.add({"id": "padel", "call": a.ring})
+	var b := _probe(hud, "second")
+	b.invites = {"chairs": ["Chairs", "Chairs"]}
+	b.wallet = w
+	d.add(b)
+	stories.add({"id": "chairs", "call": b.ring})
+	var count := _rows(stats, "offer_decision").size()
+	_expect(stories.play("padel"), "phone PLAY")
+	commits = _rows(stats, "run_commit")
+	_expect(commits.size() == 2 and commits.back().source == "phone" and commits.back().deliberate
+			and _rows(stats, "offer_decision").size() == count, "phone PLAY consumes one choice without phantom cards")
+	a.pay_and_bank(8, 1, "trend")
+	a.handoff_sync = true
+	var offer := a.handoff_offer("chairs")
+	a.show_card(["Test", "Test"], ["", ""], offer.buttons)
+	a.hand_off("chairs", true)
+	var steps := _rows(stats, "handoff")
+	_expect(steps.size() == 3 and steps[0].action == "shown" and steps[1].action == "play" and steps[2].action == "started"
+			and steps[2].next_run == _rows(stats, "run_commit").back().run, "handoff links the old and new run")
+	b.drop(true)
+	a.start()
+	_expect(_rows(stats, "run_commit").back().source == "world" and not _rows(stats, "run_commit").back().deliberate,
+			"the next world trigger cannot inherit a phone tap")
+	a.drop(true)
+	stories.free()
+	b.free()
+	stats.free()
+	w.free()
+	a.free()
+	hud.free()
+
+
+## Two fresh owners read the same on-disk chapter. The restore takes both
+## synthetic presses in one frame and therefore shows neither card.
+func _restart_log() -> void:
+	var hud := _hud()
+	for launch in [7, 8]:
+		var w := Wallet.new()
+		w.path = "user://check_activity_attempt.cfg"
+		var d := Activities.new()
+		d.wallet = w
+		var a := _probe(hud)
+		a.wallet = w
+		a.invites = {"padel": ["Padel", "Padel"]}
+		d.add(a)
+		var stats := PlayStats.new()
+		stats.mode = PlayStats.Mode.LOG
+		stats.state_path = ""
+		stats._launch.ordinal = launch
+		stats.watch({"activities": d, "wallet": w})
+		if launch == 7:
+			w.reset()
+			a.meet()
+			_expect(w.run_origin("padel") == {"origin_launch": 7, "origin_run": 1}, "origin joins the first checkpoint")
+		else:
+			w.load_save()
+			_run(a, Activity.RESUME_SETTLE + 1.5)
+			var commits := _rows(stats, "run_commit")
+			_expect(_rows(stats, "offer_decision").is_empty() and commits.size() == 1 and commits[0].source == "restore"
+					and not commits[0].deliberate and commits[0].origin_launch == 7 and commits[0].origin_run == 1,
+					"restart retains the old origin and logs only a restore")
+			a.result = Activity.Result.GOLD
+			a.pay_and_bank(50, 5, "trend")
+			var banks := _rows(stats, "run_bank")
+			_expect(banks.size() == 1 and banks[0].launch == 8 and banks[0].origin_launch == 7 and banks[0].origin_run == 1
+					and banks[0].medal == "gold", "restored result joins both attempts")
+			var readback := Wallet.new()
+			readback.path = w.path
+			readback.load_save()
+			_expect(not readback.keep.has("run_origin") and not QuestBook.cut_short(readback.intro, "padel"),
+					"closing the app on the receipt cannot restore a settled run")
+			readback.free()
+			a.finish()
+			_expect(_rows(stats, "run_bank") == banks, "closing the restored receipt adds nothing")
+		a.free()
+		stats.free()
+		w.free()
+	hud.free()
+
 
 func _phases() -> void:
 	var hud := _hud()
@@ -1143,6 +1263,16 @@ func _director() -> void:
 	hud.press(0)
 	_expect(d.targeted() == a and d.grounded() == ["Próba nie lata", "The probe doesn't fly"], "the first runs: its target, its word on the helicopter")
 	_expect(not d.may_start(b) and d.may_start(a), "the second may not start while the first is on")
+	_expect(d.start_blocker(b, a, true) == "" and d.start_blocker(b, null, true) == a.tag,
+			"PLAY preview ignores just the closing owner, dispatch waits for it to finish")
+	var other := _probe(hud, "third")
+	d.add(other)
+	other.phase = Activity.Phase.RUN
+	_expect(d.start_blocker(b, a, true) == other.tag, "the closing activity cannot mask a second busy owner")
+	other.phase = Activity.Phase.RING
+	_expect(d.start_blocker(b, a, true) == other.tag, "preview cannot take a competing ring")
+	d.list.erase(other)
+	other.free()
 	_hour = 12.0
 	_fly = false
 	_run(b, 30.0)

@@ -1318,7 +1318,7 @@ func _arrive_ml_kebab() -> void:
 		var want: String = str((want_s if roast == "wrong_sauce" else want_d)[i]) if not want_d.is_empty() and not want_s.is_empty() else "?"
 		line[i] = line[i].replace("{want}", want).replace("{got}", str(got_d[i]) if not got_d.is_empty() else "?")
 	var r := ml_pay(float(order["road"]), warm, true, g)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	var gw := grade_words(g)
 	order["stage"] = "done"
@@ -1374,7 +1374,7 @@ func _start_sticker() -> void:
 func _arrive_ml_sticker() -> void:
 	var on_time := _clock <= ML_STICKER
 	var r := ml_pay(float(order["road"]), bool(order["warm"]), on_time)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	if crowds != null and crowds.has_method("mrozulo_boost") and str(order["site"]) != "":
 		crowds.mrozulo_boost(str(order["site"]))
@@ -1479,7 +1479,7 @@ func _arrive_dz() -> void:
 	var r := dz_pay(float(order["road"]), warm)
 	dz_done = true
 	wallet.keep[DZ_KEEP] = true
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	if crowds != null and crowds.has_method("dzemini_mlask"):
 		crowds.dzemini_mlask()
@@ -1783,7 +1783,7 @@ func _arrive() -> void:
 		return
 	var on_time := _clock <= LIMIT
 	var r := pay(float(order["road"]), int(order["day"]), on_time)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	var line := ["", ""]
 	if bool(r["out"]):
@@ -1814,7 +1814,7 @@ func _arrive_cz() -> void:
 		_start_match()
 		return
 	var r := cz_pay(float(order["road"]), on_time)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	var line := ["Jesteśmy w czterech! Ściana nas nie zje.", "Four of us! The wall won't eat us."]
 	if not on_time:
@@ -2012,9 +2012,11 @@ func _end_match() -> void:
 	order["next"] = nid
 	var buttons := PackedStringArray(["OK"])
 	if nid != "":
-		var nl := handoff_line(nid)
+		var offer := handoff_offer(nid)
+		order["next"] = offer["id"]
+		var nl: Array = offer["line"]
 		body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
-		buttons = handoff_buttons(nid)
+		buttons = offer["buttons"]
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],
@@ -2024,7 +2026,7 @@ func _end_match() -> void:
 func _arrive_drop() -> void:
 	var on_time := _clock <= DROP_LIMIT
 	var r := drop_pay(float(order["road"]), on_time)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	var line := ["Jeszcze zimne i jeszcze pistacjowe. Zdjęcie zrobione, dziękuję!", "Still cold and still pistachio. Photo taken, thank you!"]
 	if not on_time:
@@ -2376,7 +2378,7 @@ func _kawa_finish() -> void:
 	_kawa_car_back()
 	var on_time := bool(order.get("on_time", false))
 	var r := CoffeeRun.pay(int(order["paid"]), on_time)
-	wallet.pay(int(r["zl"]), int(r["respect"]), "trend")
+	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	stage = Stage.RESULT
 	_t = 0.0

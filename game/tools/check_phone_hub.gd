@@ -336,12 +336,14 @@ func _food_search() -> void:
 
 
 ## CO TERAZ?'s facts from the game (Codex review of PR 5): only a chapter a tap can start is suggested
-## (its questline is here and shown: Tajny klient has none; the first minutes' guide holds the friends),
+## (its questline is here and shown, and the first minutes' guide lets the friends through),
 ## and the garage row pins Mirek's even when the QUESTS list holds only the next stand.
 func _co_teraz_facts() -> void:
 	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
-	main.set("wallet", _stub("RefCounted", "var intro := {}\nvar jobs := {}"))
-	main.set("stories", _stub("RefCounted", "var ok := true\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false"))
+	var wallet := Main.Wallet.new()
+	wallet.persistent = false
+	main.set("wallet", wallet)
+	main.set("stories", _stub("RefCounted", "var ok := true\nvar played := []\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false\nfunc play(id: String) -> bool:\n\tplayed.append(id)\n\treturn true"))
 	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
 	main.set("garage", _stub("RefCounted", "func best_buy() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
 	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
@@ -361,6 +363,22 @@ func _co_teraz_facts() -> void:
 	phone._next("garage", "garage")
 	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
 			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
+	main.get("first10").set("wait", false)
+	wallet.intro = {"tajny_no": 2, "tajny_owed": 1}
+	_expect(phone._story_next(wallet).is_empty(), "no helicopter yet: do not promise Bartek")
+	wallet.jobs["race"] = 1
+	var next: Dictionary = Rules.model(phone.facts())["next"]
+	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
+	main.get("stories").set("ok", false)
+	phone._next("story", "tesla")
+	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	main.get("stories").set("ok", true)
+	phone._next("story", "tesla")
+	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
+			"Bartek plays once without changing the opening's checkpoint")
+	wallet.intro["qdone_tesla"] = 1
+	_expect(phone._story_next(wallet).is_empty(), "a completed tow is not suggested again")
+	wallet.free()
 	hub.queue_free()
 	main.queue_free()
 	hud.free()

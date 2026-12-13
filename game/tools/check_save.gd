@@ -137,12 +137,20 @@ func _check_v1_values(w: Node, label: String) -> void:
 	_expect(w.paint == "teal" and w.paints == {"teal": 20261031}, "%s: garage %s %s" % [label, w.paint, w.paints])
 
 
+func _no_choices(w: Wallet, label: String) -> void:
+	_expect(w.run_origin("padel").is_empty() and not w.keep.has("run_origin"), label + ": no attempt origin")
+	_expect(w.intro.get("tajny_no", 0) == 0 and w.intro.get("janusz_retry", 0) == 0 and not w.intro.has("choice_pick"),
+			label + ": no refusals, retry or committed choice")
+
+
 func _old_save() -> void:
 	_v1_fixture().save(SCRATCH)
 	var before := FileAccess.get_file_as_string(SCRATCH)
 	var w := Wallet.new()
+	_no_choices(w, "defaults")
 	w.path = SCRATCH
 	w.load_save()
+	_no_choices(w, "older save")
 	_check_v1_values(w, "v1 loaded")
 	_expect(w.loaded_version == 1 and w.migrated_from == 1 and not w.newer, "v1: version %d, migrated from %d" % [
 			w.loaded_version, w.migrated_from])
@@ -176,9 +184,11 @@ func _round_trip() -> void:
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
+	w.set_run_origin("padel", 12, 7)
+	w.set_run_origin("chairs", 10, 9)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
-	w.intro = {"finger": 20261031, "end_seen": 20261031}  # loop 3h slice 4
+	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
 	w.napkin = {"plan_c": 20261126, "karowa": 20261127}  # the napkin (story-structure, 2026-11-26)
 	w.district = "powisle"
 	# Discover jobs PR 3: the visited map's bits, saved with the next save.
@@ -200,6 +210,8 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
+			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
 			"round trip of the v2 sections: %s %s %s" % [b.districts, b.district_jobs, b.syrenki])
 	_expect(b.zl == 1275 and b.respect == 88 and b.notes == w.notes and b.eggs == w.eggs and b.paints == w.paints
@@ -237,7 +249,10 @@ func _round_trip() -> void:
 	_expect(b.smashed("fence") == 2 and b.smashed("hedge") == 1 and b.smashed("wall") == 0,
 			"round trip of the smash counters (step 7): fence %d, hedge %d" % [b.smashed("fence"), b.smashed("hedge")])
 	_expect(b.pushed_cars() == 3, "round trip of the pushed cars' counter (step 8a): %d" % b.pushed_cars())
+	b.clear_run_origin("padel")
+	_expect(b.run_origin("padel").is_empty() and b.run_origin("chairs").origin_run == 9, "only the settled origin goes")
 	b.reset()
+	_no_choices(b, "reset")
 	_expect(b.districts.is_empty() and b.district_jobs.is_empty() and b.syrenki.is_empty() and b.intro.is_empty() and b.napkin.is_empty() and b.zl == 0, "reset() left %s" % b.summary())
 	_expect(b.smashed("fence") == 0, "reset() left the smash counters: %d" % b.smashed("fence"))
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
@@ -482,11 +497,16 @@ func _newer() -> void:
 	cfg.set_value("save", "version", Wallet.VERSION + 1)
 	cfg.set_value("wallet", "zl", 500)
 	cfg.set_value("next_thing", "x", 1)
+	cfg.set_value("intro", "tajny_no", 1)
+	cfg.set_value("intro", "janusz_retry", 1)
+	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
 	cfg.save(SCRATCH_NEW)
 	var before := FileAccess.get_file_as_string(SCRATCH_NEW)
 	var w := Wallet.new()
 	w.path = SCRATCH_NEW
 	w.load_save()
+	_expect(w.intro.get("tajny_no") == 1 and w.intro.get("janusz_retry") == 1, "newer save reads the pending choice")
+	_expect(w.run_origin("padel") == {"origin_launch": 4, "origin_run": 3}, "read-only origin")
 	_expect(w.newer and w.zl == 500, "a newer save: newer %s, %d zł" % [w.newer, w.zl])
 	var main: GDScript = load("res://scripts/main.gd")
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})

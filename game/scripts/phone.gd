@@ -13,6 +13,9 @@ extends RefCounted
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
+const EvTow := preload("res://scripts/ev_tow.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Feedback := preload("res://scripts/feedback.gd")
@@ -21,6 +24,7 @@ var m: Node
 var hud: CanvasLayer
 ## The food offer on screen (phone_rules.gd `food_offer`), taken by TAKE.
 var _food := {}
+var _offer_owner: Object
 ## COTAM's card (feedback.gd, the same one Settings opens), built on first use under the phone.
 var _feedback: Feedback
 
@@ -66,11 +70,17 @@ func _story_next(wallet: Variant) -> Dictionary:
 	if wallet == null or m.get("stories") == null or not ("intro" in wallet):
 		return {}
 	var nid := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if nid == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro):
+		# A suggestion only. Keep the opening's place in QUESTS and never lend a helicopter.
+		nid = EvTow.STORY_ID
+		if not Wallet.first_success(wallet) or StoryArc.is_done(nid, wallet.intro, wallet.jobs):
+			return {}
 	var c := StoryArc.chapter(nid)
 	var f10: Variant = m.get("first10")
 	if c.is_empty() or not bool(m.get("stories").playable(nid)) or (f10 != null and bool(f10.friends_wait())):
-		return {}  # only a chapter a tap can start now (Codex review of PR 5: Tajny klient, --meet=0, the guide's hold)
-	return {"id": nid, "title": c.get("title", ["", ""]), "friend": c.get("friend", ["", ""]),
+		return {}
+	var title: Array = Rules.words("next_tow") if nid == EvTow.STORY_ID else c["title"]
+	return {"id": nid, "title": title, "friend": c.get("friend", ["", ""]),
 			"n": StoryArc.number(nid), "of": StoryArc.ids().size()}
 
 
@@ -128,7 +138,15 @@ func close_if_open() -> bool:
 	return true
 
 
+func _phone_decision(decision: String) -> void:
+	if _offer_owner != null and _offer_owner.has_method("offer_step"):
+		_offer_owner.offer_step("pin" if _offer_owner is Jobs else "phone", decision, "phone")
+	if decision != "shown":
+		_offer_owner = null
+
+
 func _closed() -> void:
+	_phone_decision("displaced")
 	var pause := m.get("_pause") as PauseReasons
 	pause.release(PauseReasons.PHONE)
 	var rides: Variant = m.get("rides")
@@ -141,6 +159,7 @@ func _closed() -> void:
 
 
 func _home() -> void:
+	_phone_decision("displaced")
 	hud.phone_hub.show_home(Rules.model(facts()))
 
 
@@ -214,6 +233,9 @@ func _searched(key: String) -> void:
 		hub.show_none(key, title, colour)
 	else:
 		hub.show_offer(key, title, offer, colour)
+		if hub.visible:
+			_offer_owner = m.get("rides") if key == "luber" else m.get("jobs")
+			_phone_decision("shown")
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
@@ -224,6 +246,8 @@ func _taken(key: String) -> void:
 	print("phone: took %s" % key)
 	var rides: Variant = m.get("rides")
 	var ride: Dictionary = rides.peeked.duplicate() if rides != null else {}
+	var owner := _offer_owner
+	_offer_owner = null
 	var food := _food.duplicate()
 	hud.phone_hub.close()
 	match key:
@@ -232,6 +256,8 @@ func _taken(key: String) -> void:
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 		"glodno":
 			if not food.is_empty() and not busy():
+				if owner != null:
+					owner.offer_step("pin", "accepted", "phone")
 				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
 				# way (map_track.gd `order_on`), as a run does.
 				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
@@ -241,6 +267,8 @@ func _taken(key: String) -> void:
 					jobs.clear_next_stand()
 				m.set("quest_pin", order)
 			else:
+				if owner != null:
+					owner.offer_step("pin", "blocked", "phone")
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 
 
@@ -253,7 +281,7 @@ func _next(kind: String, id: String) -> void:
 	match kind:
 		"story":
 			var stories: Variant = m.get("stories")
-			ok = stories != null and not busy() and bool(stories.play(id))
+			ok = stories != null and not busy() and _story_next(m.get("wallet")).get("id") == id and bool(stories.play(id))
 		"garage":
 			var garage: Variant = m.get("garage")
 			var e: Dictionary = garage.quest_entry() if garage != null else {}
@@ -275,6 +303,7 @@ func _call_back(tag: String) -> void:
 
 ## SKIP: dismiss the food offer or look for the next passenger.
 func _skipped(key: String) -> void:
+	_phone_decision("refused")
 	print("phone: skipped %s" % key)
 	if key == "glodno":
 		_food = {}
