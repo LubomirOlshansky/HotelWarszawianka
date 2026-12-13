@@ -551,6 +551,11 @@ func _one_at_a_time() -> void:
 	m.request_peacock()
 	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "Q 2 the HELI list's call and peacock rows start nothing while another runs: %d \"%s\"" % [int(m.state), hud.card])
 	other.finish()
+	m.heli_open = func() -> bool: return false
+	_expect(not m.can_request(), "Q 2b HELI still locked: the list offers no heli-only rescue call (review 13 Dec S1)")
+	m.request_call(true)
+	_expect(int(m.state) == Missions.State.CLOSED, "Q 2b a locked HELI: request_call does nothing")
+	m.heli_open = func() -> bool: return true
 	_expect(m.can_request() and bool(m.free_now.call()), "Q 1-2 the other's run over: the line may start, the list offers its call again")
 	if not d.primary():
 		m.call_now()

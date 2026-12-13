@@ -2911,6 +2911,7 @@ func _card_pressed(i: int) -> void:
 	if i == 0 and not drag_won:
 		if wallet != null and wallet.clear_pending_meet_pot():
 			wallet.save()  # REWANŻ stakes the payout again.
+		attempt.emit("rebank", {})  # code review 13 Dec: the rematch's result banks too, not only the first loss
 		_stage()
 	else:
 		_pay_pot()

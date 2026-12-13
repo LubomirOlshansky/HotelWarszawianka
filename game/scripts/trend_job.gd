@@ -562,15 +562,21 @@ func flies_to_target() -> bool:
 	return flown or (phase == Phase.RUN and stage == Stage.DELIVER and _is_cz() and bool(order.get("call", false)))
 
 
+## Code review 13 Dec: M / A answer only a card of this job on screen. An offer another card has covered
+## (a QUESTS call over a roadside offer) used to take the key meant for the call.
+func _card_mine() -> bool:
+	return hud != null and hud.card_is(self)
+
+
 func primary() -> bool:
-	if phase == Phase.RING or phase == Phase.OFFER or (phase == Phase.RUN and stage == Stage.RESULT):
+	if ((phase == Phase.RING or phase == Phase.OFFER) and _card_mine()) or (phase == Phase.RUN and stage == Stage.RESULT):
 		card_pressed(0)
 		return true
 	return false
 
 
 func secondary() -> bool:
-	if phase == Phase.RING or phase == Phase.OFFER:
+	if (phase == Phase.RING or phase == Phase.OFFER) and _card_mine():
 		card_pressed(1)
 		return true
 	return false

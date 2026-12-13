@@ -1706,7 +1706,7 @@ func _build_world() -> void:
 	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
-	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
+	missions.dialogue = dialogue; missions.heli_open = func() -> bool: return hud.vehicle_shown  # the rescue line's lines (dialogue.gd is made after its install); the list's heli-only rows wait for the HELI unlock
 	hud.set_wallet(wallet.zl, wallet.respect)
 	wallet.changed.connect(hud.set_wallet)
 	wallet.changed.connect(func(_zl: int, _respect: int, gained: int) -> void:

@@ -506,6 +506,22 @@ func _attempt_log() -> void:
 	w.save()
 	a.finish()
 	_expect(_events(s, "run_bank") == banks, "a failed write cannot bank on a later save or dismissal")
+	# Code review 13 Dec: a rematch (the drag's REWANŻ) banks its own result after the first loss.
+	var s2 := PlayStats.new()
+	s2.state_path = ""
+	s2.mode = PlayStats.Mode.LOG
+	var rm := Activity.new()
+	rm.tag = "rematch fixture"
+	s2._attempt("commit", {"source": "tap", "chapter": ""}, rm)
+	var n0 := _events(s2, "run_bank").size()
+	var res := {"zl": 0, "bonus": 0, "outcome": "lost", "medal": Activity.Result.NONE}
+	s2._attempt("bank", res.duplicate(), rm)
+	s2._attempt("bank", res.duplicate(), rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 1, "one bank per run without a rematch")
+	s2._attempt("rebank", {}, rm)
+	s2._attempt("bank", {"zl": 90, "bonus": 0, "outcome": "won", "medal": Activity.Result.GOLD}, rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 2 and _events(s2, "run_bank")[-1].outcome == "won", "a rematch's win banks after a rebank")
+	rm.free()
 	var race := TestRace.new()
 	race.hud = hud
 	race.setup(world)

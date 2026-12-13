@@ -52,6 +52,8 @@ const MEET_POT_KEY := "meet_pending_pot"
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
 const OWED_CHAPTER_ID_KEY := "qowed_id"
+## The handoff's PÓŹNIEJ on the owed chapter: restored as the longer delay after a restart (code review 13 Dec).
+const OWED_LATER_KEY := "qowed_later"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 2
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
@@ -810,10 +812,18 @@ func add_job_bonus(amount: int, gain: int) -> void:
 ## Records the next friend's priority so it can be saved with the chapter result.
 func set_owed_chapter(id: String) -> void:
 	keep[OWED_CHAPTER_ID_KEY] = id
+	keep.erase(OWED_LATER_KEY)
+
+
+## The owed chapter was put off (PÓŹNIEJ): the longer delay survives a restart.
+func set_owed_later() -> void:
+	if keep.has(OWED_CHAPTER_ID_KEY):
+		keep[OWED_LATER_KEY] = true
 
 
 ## Clears the next friend's priority and reports whether the caller has a change to save.
 func clear_owed_chapter() -> bool:
+	keep.erase(OWED_LATER_KEY)
 	return keep.erase(OWED_CHAPTER_ID_KEY)
 
 
