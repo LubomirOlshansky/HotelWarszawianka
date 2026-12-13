@@ -27,9 +27,9 @@ const CAM := [
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
-## sweeps fast between the held looks (~1 s each change), so the shadows turn and the lamps and
+## sweeps fast from day to night (F 14 Dec: no sunset look; ~0.7 s through the dusk), so the shadows turn and the lamps and
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
-const HOURS := [[0.0, 15.5], [1.7, 15.8], [2.6, 19.6], [3.6, 19.95], [4.5, 23.6], [12.0, 23.7]]
+const HOURS := [[0.0, 15.5], [2.7, 15.8], [3.4, 23.6], [12.0, 23.7]]
 const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
