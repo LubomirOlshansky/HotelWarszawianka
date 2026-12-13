@@ -108,6 +108,10 @@ const FINGER_IDLE := 4.0
 const FIRST_FINGER_IDLE := 2.0
 ## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
 const BRAKE_NEAR := 22.0
+## The door (jobs.gd ARRIVE_SPEED 6 m/s in a 13 m ring): lifting off from over DOOR_LIFT_OVER coasts
+## in; over DOOR_BRAKE_OVER inside BRAKE_NEAR it takes the brake.
+const DOOR_LIFT_OVER := 9.0
+const DOOR_BRAKE_OVER := 8.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const STAND_AT := 10.0
@@ -303,6 +307,9 @@ var _stand_near := false
 var _slow_told := 0
 var _slow_armed := true
 var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing or leaving
+## The guided door's cue: the last tick's distance, and told once this delivery.
+var _door_last_d := INF
+var _door_told := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -753,6 +760,7 @@ static func first_win_result(f: Dictionary, done: Dictionary) -> String:
 
 func _first_win_tick(f: Dictionary) -> void:
 	_slow_tick(f)
+	_door_tick()
 	for id in met(f):
 		if id in ["finger", "stand", "order"] and not fired.has(id):
 			_trigger(id, "met")
@@ -856,6 +864,43 @@ func lift_words(cue: String) -> String:
 	return Hints.words_of(id)
 
 
+## The guided order's door (onboarding phase 2): the same cue as the stand's, with the door's own
+## numbers (jobs.gd ARRIVE m ring, ARRIVE_SPEED): "slow down" on the throttle while closing fast,
+## BRAKE inside BRAKE_NEAR still over DOOR_BRAKE_OVER. Once per delivery; gone once slow or arrived.
+func _door_tick() -> void:
+	if jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
+		return
+	var up: String = hud.coach_up()
+	var on: bool = jobs.first_on() and int(jobs.stage) == Jobs.Stage.DELIVER
+	var at: Vector3 = jobs.target_position() if on else Vector3.INF
+	if at == Vector3.INF:
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		_door_last_d = INF
+		return
+	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
+	var closing := d < _door_last_d
+	_door_last_d = d
+	var cue := door_cue(d, (car.vel as Vector3).length(), closing, up in ["door_lift", "door_brake"])
+	if cue == "":
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		return
+	if up == "" and _door_told:
+		return
+	if hud.coach(cue, Hints.words_of(cue), "brake" if cue == "door_brake" else hud.gas_target(), 4.0) and up == "":
+		_door_told = true
+		beat.emit("door_slow", "fired", t)
+
+
+## The door's cue (pure, for check_first10.gd): "door_brake" within BRAKE_NEAR m over DOOR_BRAKE_OVER,
+## "door_lift" closing inside SLOW_NEAR over DOOR_LIFT_OVER, "" otherwise. `up` keeps a cue while still fast.
+static func door_cue(d: float, speed: float, closing: bool, up: bool) -> String:
+	if d >= SLOW_NEAR or speed <= DOOR_LIFT_OVER or not (closing or up):
+		return ""
+	return "door_brake" if d < BRAKE_NEAR and speed > DOOR_BRAKE_OVER else "door_lift"
+
+
 ## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
 func _on_tips_skipped() -> void:
 	if wallet != null and not wallet.intro.has(TIPS_OFF_KEY):
@@ -903,7 +948,8 @@ func _first_win_end(result: String) -> void:
 		hud.ghost_finger(false)
 		if result == "paid":
 			hud.set_vehicle_shown(true)
-			hud.toast(LINES["heli"][0], LINES["heli"][1])
+			if jobs == null or not jobs.first_on():  # the guided receipt says it (jobs.gd `_unlock_line`)
+				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
 

@@ -2058,6 +2058,18 @@ func _s_j_names() -> void:
 	q.start_kebab(fs)
 	_sync()
 	_ok(q._order["door"] == pick["door"] and int(q.pinned) == -1, "J: the next order there is the guided one again")
+	# Onboarding phase 2 (13 Dec): the guided ticket asks. Parked, it never starts by the clock;
+	# NIE TERAZ counts its last seconds; unanswered, it closes to free driving and the stand keeps it.
+	_f(roundi((Jobs.FIRST_ORDER_WAIT - Jobs.FIRST_ORDER_COUNT - 1.0) * 60.0))
+	_ok(_stage() == 1 and not r.hud.button_words[0].contains("·") and not r.hud.button_words[1].contains("·"),
+			"J: the guided ticket waits for BIORĘ with no count (%s)" % [r.hud.button_words])
+	_f(120)
+	_ok(_stage() == 1 and r.hud.button_words[1].begins_with("NIE TERAZ · ") and r.hud.button_words_en[1].begins_with("NOT NOW · "),
+			"J: NIE TERAZ counts the guided ticket's last seconds (%s)" % [r.hud.button_words])
+	_f(roundi((Jobs.FIRST_ORDER_COUNT + 0.5) * 60.0))
+	_ok(_stage() == 0 and int(q.pinned) == fs, "J: unanswered, the guided ticket closes to free driving and the stand keeps it (stage %d)" % _stage())
+	q.start_kebab(fs)
+	_sync()
 	_deliver()
 	_close_result()
 	q.start_kebab(fs)

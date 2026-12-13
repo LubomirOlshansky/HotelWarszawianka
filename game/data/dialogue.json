@@ -7970,6 +7970,7 @@
     ["PIERWSZY KEBAB DOWIEZIONY!", "First kebab delivered!", {"only": "first_delivered"}],
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
+    ["HELI i telefon dostępne", "HELI and the phone unlocked", {"only": "first_unlock"}],
     ["Ktoś szuka podwózki. Nowe: zlecenie w aplikacji.", "Someone needs a lift. New: a request in the app.", {"only": "intro_ride"}],
     ["Pierwsze kroki: jeszcze %d. Złota strzałka pokazuje drogę.", "First steps: %d to go. The gold arrow shows the way.", {"only": "what_next"}],
     ["✓ Pierwsze kroki %d/%d: %s  +%d zł", "✓ First steps %d/%d: %s  +%d zł", {"only": "tick"}],

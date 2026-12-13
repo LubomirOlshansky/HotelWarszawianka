@@ -1,5 +1,6 @@
 - New players get short tips right on the real buttons at the first kebab stand: let go of gas, then brake if still too fast. A SKIP TIPS button turns all tips off for players who know the game.
 - The steering hint comes after 2 seconds on a fresh start instead of 4.
+- The very first kebab order now waits for you to press TAKE instead of starting by itself, and the delivery door gets the same slow-down and brake tips. The first receipt says that HELI and the phone are now unlocked.
 
 ## Backlog
 - fixed: the stand's lift-off line was a toast far from the controls and taught nothing about braking (onboarding plan 13 Dec, phase 2 P1)

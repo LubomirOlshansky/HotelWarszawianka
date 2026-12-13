@@ -1,0 +1,2 @@
+part: 1
+| 22zzcues1 | Fresh install on A56 and iPhone 11: drive at the first stand fast (Classic and Point), then again with Calm on; tap SKIP TIPS on a cue, restart the app | "Let go" sits on GAS (Classic) or over the car (Point), BRAKE lights near the stand when still too fast, the cue goes once slow; SKIP TIPS neither steers nor brakes; Calm shows a steady outline; after restart no tips, hints or ghost finger | #1575 |

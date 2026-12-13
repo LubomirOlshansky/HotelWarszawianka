@@ -1133,7 +1133,7 @@ func _first_success() -> void:
 	_expect(First10.stand_cue(10.0, catch + 2.0, false, false, false, true) == "brake_stand", "a cue up stays while still too fast")
 	_expect(First10.stand_cue(10.0, catch + 2.0, true, true, false, true) == "" and First10.stand_cue(10.0, catch + 2.0, true, false, true, true) == "",
 			"the order on or a delivery ended: the cue goes")
-	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand"]:
+	for id: String in ["lift_gas", "lift_point", "lift_key", "lift_pad", "brake_stand", "door_lift", "door_brake"]:
 		var cw: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/tips.json")) as Dictionary)["hints"].get(id, {})
 		_expect(str(cw.get("pl", "")) != "" and str(cw.get("en", "")) != "" and str(cw.get("pl", "")).split(" ").size() <= 8 \
 				and str(cw.get("en", "")).length() <= 42, "stand cue %s: both languages, 8 words, 42 chars" % id)
@@ -1306,6 +1306,15 @@ func _first_win_v2() -> void:
 			"driving off the guided order lets it go (A09); an ordinary order is taken (PT-13)")
 	_expect(Jobs.order_step(true, false, true) == "go" and Jobs.order_step(true, false, false) == "",
 			"parked through the countdown takes it; before that it waits")
+	# Onboarding phase 2 (13 Dec): the first ticket asks; unanswered it closes to free driving.
+	_expect(Jobs.order_step(true, false, true, true) == "drop" and Jobs.order_step(true, false, false, true) == "",
+			"the asking first ticket is never started by the clock: it closes after FIRST_ORDER_WAIT")
+	_expect(Jobs.FIRST_ORDER_WAIT >= 12.0 and Jobs.FIRST_ORDER_COUNT <= 5, "the first ticket gives time to read and counts only its last seconds")
+	_expect(First10.door_cue(First10.SLOW_NEAR - 5.0, First10.DOOR_LIFT_OVER + 2.0, true, false) == "door_lift", "the door: closing fast, slow down")
+	_expect(First10.door_cue(First10.BRAKE_NEAR - 5.0, First10.DOOR_LIFT_OVER + 2.0, true, false) == "door_brake", "the door: near and fast, brake")
+	_expect(First10.door_cue(10.0, Jobs.ARRIVE_SPEED - 1.0, true, true) == "" and First10.door_cue(30.0, 14.0, false, false) == "",
+			"the door: slow enough or leaving, no cue")
+	_expect(First10.DOOR_LIFT_OVER > Jobs.ARRIVE_SPEED and First10.DOOR_BRAKE_OVER > Jobs.ARRIVE_SPEED, "the door's cues sit over its stop speed")
 	_expect(Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, true) and not Jobs.pulls_in(Jobs.FIRST_PULL_IN - 1.0, Jobs.FIRST_PULL_IN_SPEED - 1.0, false),
 			"the first stand's pull-in is wider and faster than an ordinary one's")
 	# The first delivery's card.

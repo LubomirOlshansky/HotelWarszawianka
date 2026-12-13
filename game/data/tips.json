@@ -35,6 +35,8 @@
 		"lift_point": {"pl": "Puść palec przy budce", "en": "Lift your finger by the stand"},
 		"lift_key": {"pl": "Puść W przy budce", "en": "Let go of W by the stand"},
 		"lift_pad": {"pl": "Puść {rt} przy budce", "en": "Let go of {rt} by the stand"},
-		"brake_stand": {"pl": "Hamuj przy budce", "en": "Brake by the stand"}
+		"brake_stand": {"pl": "Hamuj przy budce", "en": "Brake by the stand"},
+		"door_lift": {"pl": "Zwolnij przed drzwiami", "en": "Slow down for the door"},
+		"door_brake": {"pl": "Hamuj w kole", "en": "Brake in the ring"}
 	}
 }
