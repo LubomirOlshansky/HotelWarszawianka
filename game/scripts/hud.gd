@@ -509,6 +509,9 @@ var _mini_dot_colours := PackedColorArray()
 var pill_owner := "call"
 ## Loop 2d-1: the card stands in the right-hand column beside the car (show_side_card).
 var _card_side := false
+## HUD messages PR 2: the card's own widths (card, body, English body, the narrow one, then the bodies' visibility when they were folded) while it stands narrowed
+## beside a moving car (`_force_card`); empty otherwise.
+var _card_wide: Array[float] = []
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
 ## First hour step 6: the ✕ in the card's top right corner (`set_card_close`), and the button it
@@ -1038,6 +1041,8 @@ func _layout() -> void:
 		_perf_compact = false
 		_perf_label.text = _perf_lines()
 	_layout_fixed()
+	if not _card_wide.is_empty():
+		_card_back_wide()  # a moving car's narrowed card (`_force_card`) tries its own width first
 	for c: Control in _fit_scale:
 		_scale_text(c, Access.text_scale)  # full size again: it shrinks below only if it must
 	_fit_scale.clear()
@@ -1146,6 +1151,35 @@ func _widen_call() -> int:
 ## back when the card goes), then any spot clear of the controls, the car's included, and at the very
 ## last its own spot over whatever is there. Always placed: returns 0.
 func _force_card() -> int:
+	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode:
+		# HUD messages PR 2 (critique S2 "cards cover the car"): moving, a centred card with no clear
+		# spot narrows to the side card's width and stands beside the car, as a ride's card does;
+		# it is the full width again at the next layout (`_card_narrow`).
+		_card_wide = [_card.custom_minimum_size.x, _card_body.custom_minimum_size.x, _card_body_en.custom_minimum_size.x]
+		_set_card_width(side_card_width())
+		_card_wide.append(_card.custom_minimum_size.x)
+		var ns := _card.get_combined_minimum_size()
+		var side_spots := [[Vector2(_safe.end.x - EDGE * pt - ns.x, _top_y), DOWN], [Vector2(_col_right, _top_y), DOWN]]
+		if _place(_card, ns, side_spots) >= 0:
+			return 0
+		if _placed.has(_status):
+			# The quest's status line gives the card its place beside the car (it is back when the card goes).
+			_taken.erase(_placed[_status])
+			_placed.erase(_status)
+			_status.visible = false
+			if _place(_card, ns, side_spots) >= 0:
+				return 0
+		# Still no room (a small phone, large text): the compact invitation, its title and buttons;
+		# the words come back when the car stops (critique: "compact while moving, full when stopped").
+		_card_wide.append_array([float(_card_body.visible), float(_card_body_en.visible)])
+		_card_body.visible = false
+		_card_body_en.visible = false
+		_card.reset_size()
+		ns = _card.get_combined_minimum_size()
+		side_spots = [[Vector2(_safe.end.x - EDGE * pt - ns.x, _top_y), DOWN], [Vector2(_col_right, _top_y), DOWN]]
+		if _place(_card, ns, side_spots) >= 0:
+			return 0
+		_card_back_wide()
 	_forced.append(String(_card.name))
 	var s := _card.get_combined_minimum_size()
 	if _placed.has(_status):
@@ -1166,7 +1200,7 @@ func _force_card() -> int:
 	cands.append_array([[Vector2(cx, _top_y), DOWN], [Vector2(_col_right, _top_y), DOWN],
 			[Vector2(_safe.end.x - EDGE * pt - s.x, _bounds.end.y - s.y), UP]])
 	var side := _card_side
-	_card_side = false  # the car's spot may be covered now
+	_card_side = false  # the car's spot may be covered now (standing still only: `_place`)
 	var k := _place(_card, s, cands)
 	_card_side = side
 	if k >= 0:
@@ -1232,13 +1266,15 @@ func _spots(c: Control, s: Vector2) -> Array:
 	if c == _note or c == _info_card:
 		# Landmark card fix: the right-hand column under the top row first (beside the car, as
 		# the status panel and the ride's side card stand); the old spots stay as fallbacks.
+		# HUD messages PR 2: never the top centre, which is the navigation's and the message line's.
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _col_y), DOWN],
-				[beside, DOWN], [top, DOWN], [bottom, UP], [beside_low, UP]]
+				[beside, DOWN], [bottom, UP], [beside_low, UP]]
 	if c == _ticker:
 		# F 2026-12-10: the caption jumped between the bottom left, the middle and the top as other
 		# panels took its room. One fixed slot, the right-hand column under the top row (it flows
 		# down under what stands there, never sideways); the old spots stay as fallbacks.
-		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [top, DOWN], [beside, DOWN]]
+		# HUD messages PR 2: never the top centre (the navigation's and the message line's).
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN], [Vector2(col, _bottom_y - s.y), UP], [bottom, UP], [beside_low, UP], [beside, DOWN]]
 	return []
 
 
@@ -1254,7 +1290,9 @@ func _place(c: Control, s: Vector2, cands: Array) -> int:
 		var talk: Rect2 = speech.dialogue_rect()
 		if talk.has_area():
 			taken.append(talk)  # a person's line stands in the dialogue panel: nothing is placed over it
-	if c == _card and _card_side:
+	if c == _card and (_card_side or _kmh >= KEEP_CLEAR_KMH):
+		# HUD messages PR 2 (critique S2 "cards cover the car"): a moving car's box stays clear of
+		# any card, even a forced one; the card takes a spot over a panel instead (`_force_card`).
 		taken.append(car_zone())
 	for k in cands.size():
 		var r := Rect2(cands[k][0], s)
@@ -1448,6 +1486,8 @@ func named_rects() -> Dictionary:
 ## The speed (and the helicopter's height) beside the gear.
 ## `back`: the car is backing up (the controls plan PR 2: HAMULEC then reads WSTECZ · REVERSE).
 func set_speed(kmh: int, metres := -1, back := false) -> void:
+	if _card.visible and (kmh >= KEEP_CLEAR_KMH) != (_kmh >= KEEP_CLEAR_KMH):
+		_mark()  # HUD messages PR 2: a card may cover the car's box only standing still
 	_kmh = kmh
 	if back != reversing:
 		reversing = back
@@ -3697,6 +3737,23 @@ func side_card_width() -> float:
 	return clampf((_safe.end.x - car_zone().end.x) / pt - 2.0 * EDGE, 200.0, CARD_W)
 
 
+## The card at its own widths again after `_force_card` narrowed it.
+func _card_back_wide() -> void:
+	if _card_wide.size() > 4:
+		_card_body.visible = _card_wide[4] > 0.5
+		_card_body_en.visible = _card_wide[5] > 0.5
+	if not is_equal_approx(_card.custom_minimum_size.x, _card_wide[3]):
+		_card_wide.clear()  # a new card set its own widths since
+		return
+	_card.custom_minimum_size.x = _card_wide[0]
+	_card_body.custom_minimum_size.x = _card_wide[1]
+	_card_body_en.custom_minimum_size.x = _card_wide[2]
+	_card_wide.clear()
+	for l: Label in [_card_body, _card_body_en]:
+		l.update_minimum_size()
+	_card.reset_size()
+
+
 func _set_card_width(w: float) -> void:
 	_card.custom_minimum_size.x = w * pt
 	_wrap(_card_body, w - 20.0)
@@ -5548,7 +5605,7 @@ func _draw_turn_words(words: String, at: Vector2, fs: int, outline: int, halo: i
 
 ## Fit the horizontal label once per name and text scale. The layout uses its ink bounds
 ## to keep the anchored tip and the entire name clear of panels and the player's car.
-func turn_entrance_layout() -> Dictionary:
+func turn_entrance_layout(reserve := false) -> Dictionary:
 	if _entrance_alpha <= 0.0 or not _safe.has_point(_entrance_screen) or not turn_entrance_enabled():
 		return {}
 	var quiet := Access.nav_hints == Access.Hints.QUIET
@@ -5589,7 +5646,7 @@ func turn_entrance_layout() -> Dictionary:
 		return {}
 	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
 		return {}
-	for r: Rect2 in _blocks(false):
+	for r: Rect2 in _blocks(false, not reserve):
 		if r.intersects(box):
 			return {}
 	return {"box": box, "tip": tip, "tip_size": tip_size, "words": words, "at": at,
@@ -5665,12 +5722,12 @@ func _edge_label_centre(tip: Vector2, dir: Vector2, w: float, h: float, a: float
 
 ## PT-10: the rects the target pointer keeps clear of: the speech bubbles and the floating
 ## panels on screen (only the banner, with `banner_only`, for the pointer over the target).
-func _blocks(banner_only: bool) -> Array[Rect2]:
+func _blocks(banner_only: bool, with_speech := true) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for c: Control in _placed:
 		if c.visible and c != _status and (not banner_only or c == _banner):
 			out.append(_placed[c])
-	if speech != null and "rects" in speech:
+	if with_speech and speech != null and "rects" in speech:
 		# A bubble's tail reaches past its card (bubbles.gd TAIL).
 		for r: Rect2 in speech.rects:
 			out.append(r.grow(10.0 * pt))
@@ -6151,6 +6208,8 @@ var _digits := RegEx.create_from_string("[0-9]+([.,:][0-9]+)*")
 ## The road ahead stays clear of bubbles from this speed (km/h); the boxes along it (points).
 const KEEP_CLEAR_KMH := 12.0
 const KEEP_CLEAR_HALF := 46.0
+## HUD messages PR 2: the gap (pt) round the turn cue and the entrance name that text keeps.
+const NAV_GAP := 6.0
 ## The isometric view squashes the map's up and down this much on screen.
 const VIEW_SQUASH := 0.62
 ## The challenge button (the call to action): its age (the pop and the breath) and colour.
@@ -6259,21 +6318,51 @@ func _hint_shape(hint: String) -> String:
 	return _digits.sub(hint, "#", true)
 
 
-## The road ahead of the car on screen, as three boxes from the car's spot along its heading (the
+## HUD messages PR 2 (F 2026-12-13, Astra critique S2 "navigation loses to speech"): the
+## navigation's own boxes, the turn cue by the car and the street name at the turn's entrance,
+## grown by a small gap. Nothing written may stand on them, stopped or moving. The entrance box is
+## taken without the bubbles' rects (`reserve`), so a bubble from last frame can't hide the name
+## and keep its spot. Empty with no cue showing.
+func nav_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var cue: Rect2 = turn_cue_layout().get("box", Rect2())
+	if cue.has_area():
+		out.append(cue.grow(NAV_GAP * pt))
+	var entrance: Rect2 = turn_entrance_layout(true).get("box", Rect2())
+	if entrance.has_area():
+		out.append(entrance.grow(NAV_GAP * pt))
+	return out
+
+
+## HUD messages PR 2: what even a quest line never covers while the car moves: the navigation
+## and the car's own box. (The road ahead is kept clear of every line but a quest line with
+## nowhere else to stand: bubbles.gd.)
+func hard_clear_rects() -> Array[Rect2]:
+	var out := nav_rects()
+	if _kmh >= KEEP_CLEAR_KMH:
+		out.append(car_zone())
+	return out
+
+
+## The road ahead of the car on screen, as overlapping boxes from the car's spot along its heading (the
 ## minimap's car arrow, squashed as the view is), reaching further the faster it goes; the speech
 ## bubbles keep off them when they can (bubbles.gd). Empty below KEEP_CLEAR_KMH.
 func keep_clear_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = []
+	var out := nav_rects()
 	if _kmh < KEEP_CLEAR_KMH:
 		return out
+	out.append(car_zone())  # HUD messages PR 2: the car itself, not only the road ahead of it
 	var dir := Vector2(_car_dir.x, _car_dir.y * VIEW_SQUASH)
 	if dir.length() < 0.01:
 		return out
 	dir = dir.normalized()
 	var reach := minf(_screen.x, _screen.y) * clampf(0.25 + _kmh / 240.0, 0.25, 0.45)
 	var half := Vector2.ONE * KEEP_CLEAR_HALF * pt
-	for k in 3:
-		var p := car_zone().get_center() + dir * reach * float(k + 1) / 3.0
+	# HUD messages PR 2: enough boxes that they overlap, so no line slips into a gap on the road
+	# (on a tablet three boxes left 60 pt gaps between them).
+	var n := maxi(3, ceili(reach / (half.x * 1.6)))
+	for k in n:
+		var p := car_zone().get_center() + dir * reach * float(k + 1) / float(n)
 		out.append(Rect2(p - half, half * 2.0))
 	return out
 
