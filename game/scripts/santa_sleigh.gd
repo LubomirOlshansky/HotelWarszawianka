@@ -220,6 +220,11 @@ static func team_of(pairs: int) -> Array[Vector3]:
 	return out
 
 
+## Wing beat (Hz) and swing (rad); the reel slows them (F 13 Dec: calmer, organic flight).
+static var beat_hz := 3.0
+static var beat_amp := 0.69
+
+
 static func pose(rig: Dictionary, t: float) -> void:
 	var float_joint: Node3D = rig["float_joint"]
 	float_joint.position.y = 0.085 * sin(TAU * 0.85 * t)
@@ -228,8 +233,8 @@ static func pose(rig: Dictionary, t: float) -> void:
 		var s := -1.0 if side == 0 else 1.0
 		var team: Array = rig.get("team", BOARS)
 		for i in team.size():
-			var beat := TAU * 3.0 * t + 0.30 * float(i % 2) + 1.05 * float(i / 2)
-			var flap := 0.16 + 0.69 * sin(beat)
+			var beat := TAU * beat_hz * t + 0.30 * float(i % 2) + 1.05 * float(i / 2)
+			var flap := 0.16 + beat_amp * sin(beat)
 			var scs: Array = rig.get("scales", [])
 			var k: float = float(scs[i]) if i < scs.size() else 1.0
 			var pivot: Vector3 = team[i] + Vector3(0.265 * s, 0.86, 0.15) * k
