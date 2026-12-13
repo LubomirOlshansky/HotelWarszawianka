@@ -204,13 +204,13 @@ static func paint(hud, shape: String, colour: Color, tip: Vector2, r: float) -> 
 
 ## F (2026-11-07): "the landmarks shout; draw them on the map, quieter". A landmark as a small
 ## silhouette printed on the map itself, centred at `at` (`r` about the old badge's radius): no
-## pin and no badge, the shape in its category's colour darkened, on a soft cream halo so it reads
-## on the streets. The main star, the questline "!" badges and the jobs stay the loud marks.
-static func paint_quiet(hud, shape: String, colour: Color, at: Vector2, r: float, alpha := 0.9) -> void:
-	var ink := Color(colour.darkened(0.35), alpha)
+## pin and no badge. Lighten the silhouette and reverse the halo on night streets.
+static func paint_quiet(hud: CanvasLayer, shape: String, colour: Color, at: Vector2, r: float, alpha := 0.9) -> void:
+	var night: bool = hud.map_settings != null and hud.map_settings.map_night
+	var ink := Color(colour.lightened(0.45) if night else colour.darkened(0.35), alpha)
 	var halo := Color(1.0, 0.97, 0.9, 0.55 * alpha)
-	_disc(hud, at, r * 0.95, Color(halo, halo.a * 0.6))
-	var hole := Color(1.0, 0.97, 0.9, 0.85 * alpha)
+	_disc(hud, at, r * 0.95, Color(DARK, 0.82 * alpha) if night else Color(halo, halo.a * 0.6))
+	var hole := Color(DARK if night else halo, 0.85 * alpha)
 	_shape(hud, shape, at, r * 0.78, {"ink": ink, "dark": ink, "red": Color(RED, alpha), "green": Color(GREEN, alpha), "badge": hole})
 
 

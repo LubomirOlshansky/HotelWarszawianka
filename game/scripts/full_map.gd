@@ -1,7 +1,7 @@
 extends Control
 ## F's asks (2026-10-30; BACKLOG "From loop MW-1"): the full-screen map, opened by a tap on the
 ## minimap (hud.gd `map_pressed`; main.gd pauses the game under it, like the settings card). The
-## map (since 2026-10-31 its own game-map style, map_art.gd; one look day and night), north up and
+## map (paper or night, map_art.gd), north up and
 ## scaled to the screen: one finger pans, two pinch to zoom (the mouse wheel on a computer). On it
 ## the car's arrow, the mission target, the places found (gold dots) and the districts (districts.gd
 ## `view`, given by `set_districts` after open: the ones not discovered yet under a light fog, each
@@ -147,8 +147,9 @@ var hospitals := false
 ## The time of day (time_of_day.gd; main.gd sets it): its `local_clock` is the clock top right, the
 ## watch and the looks move it (`set_hour`, `set_mode`). Null in the checks: "--:--".
 var tod: Node
-## The minimap's night (kept for hud.gd; the full map has one look day and night).
-var night := 0.0
+## Current blend, so a second tap can reverse a fade from the colour on screen.
+var _look_mix := 0.0
+var _look_tween: Tween
 ## Loop 3h slice 1: districts.gd `view()` (names, label point, polygons, found, pct) and the total %.
 var districts: Array[Dictionary] = []
 var districts_total := 0
@@ -286,7 +287,6 @@ func _build() -> void:
 	_paper = ColorRect.new()
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_paper.color = MapArt.OFF_MAP
 	add_child(_paper)
 	_land = Node2D.new()
 	_land.draw.connect(func() -> void:
@@ -402,11 +402,15 @@ func _build() -> void:
 		ClockDial.draw_sun_or_moon(look_mark, look_mark.size * 0.5, 9.0 * pt, not night_look, pt))
 	_look_btn.add_child(look_mark)
 	_look_btn.pressed.connect(func() -> void:
+		# The saved setting (settings.gd `map_night`): hud.gd's `set_map_night` repaints both maps.
 		var on := not night_look
-		look_toggled.emit(on)
-		if has_method("apply_look"):
-			call("apply_look", on)
 		night_look = on
+		look_toggled.emit(on)
+		if hud != null and hud.map_settings != null:
+			hud.map_settings.map_night = on
+			hud.map_settings.save()
+		else:
+			apply_look(on)
 		look_mark.queue_redraw()
 		var lw: Array = QuestBook.words("map_night" if on else "map_light")
 		_say([str(lw[0]), str(lw[1])]))
@@ -476,6 +480,45 @@ func _build() -> void:
 	_screen.quit_quest.connect(_quit_tapped)
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
+	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_night
+	apply_look(night_look, false)
+
+
+## Recolour both mesh layers together, including while the map has paused the city.
+func apply_look(night: bool, animate := true) -> void:
+	if not _built:
+		return
+	if _look_tween != null:
+		_look_tween.kill()
+	var land := _land.material as ShaderMaterial
+	if land == null:
+		land = ShaderMaterial.new()
+		land.shader = Shader.new()
+		land.shader.code = MapArt.NIGHT_REMAP
+		_land.material = land
+	var paint := func(weight: float) -> void:
+		if (_look_mix >= 0.5) != (weight >= 0.5):
+			_overlay.queue_redraw()
+		_look_mix = weight
+		land.set_shader_parameter("night", weight)
+		_mat.set_shader_parameter("night", weight)
+		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
+	var target := 1.0 if night else 0.0
+	if animate and is_visible_in_tree():
+		_look_tween = create_tween()
+		_look_tween.tween_method(paint, _look_mix, target, 0.25)
+	else:
+		paint.call(target)
+
+
+## Flip ink and outline together so the names stay readable through the fade.
+func _place_ink(day := Color(0.16, 0.14, 0.2, 0.95)) -> Color:
+	return UiKit.INK if _look_mix >= 0.5 else day
+
+
+## The dark rim also separates the light ink from bright roads.
+func _place_outline(day := Color(1.0, 0.97, 0.9, 0.85)) -> Color:
+	return UiKit.CARD_SOLID if _look_mix >= 0.5 else day
 
 
 func _box(alpha: float) -> StyleBoxFlat:
@@ -1559,10 +1602,9 @@ func _paint() -> void:
 		if view.has_point(at):
 			var qw := font.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, qs).x
 			o.draw_string(font, at + Vector2(-qw * 0.5, qs * 0.36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, qs, UiKit.ON_GOLD)
-	# Loop 3h slice 1: each discovered district's name and per cent at its label: big, spaced
-	# capitals in its own tint's deep shade, a cream outline.
+	# Each discovered district's name and per cent at its label, in spaced capitals.
 	var fs := _px(T_TITLE)
-	var rim := Color(1.0, 0.98, 0.93, 0.95)
+	var rim := _place_outline(Color(1.0, 0.98, 0.93, 0.95))
 	# Far out the names step down a size; one that would run into a name already written is left
 	# out (it comes back as it zooms in).
 	if _view().y / ppm > NAMES_M:
@@ -1586,7 +1628,7 @@ func _paint() -> void:
 		if clash:
 			continue
 		taken.append(box)
-		var ink := MapArt.tint(i).darkened(0.62)
+		var ink := _place_ink(MapArt.tint(i).darkened(0.62))
 		for row: Array in [[name, -0.15, fs], ["%d%%" % dd["pct"], 1.0, _px(T_SUB)]]:
 			var text: String = row[0]
 			var size: int = row[2]
@@ -1646,9 +1688,8 @@ func _paint() -> void:
 		if clash:
 			continue
 		taken.append(box)
-		# Printed like a map's own labels: dark ink in a cream outline (quieter than the quests' names).
-		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(4), Color(1.0, 0.97, 0.9, 0.85))
-		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color(0.16, 0.14, 0.2, 0.95))
+		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(4), _place_outline())
+		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _place_ink())
 
 
 ## F (2026-11-19): a small legend bottom left, so the marks read at a glance and the hold to jump is

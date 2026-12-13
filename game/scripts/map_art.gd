@@ -13,17 +13,65 @@ extends RefCounted
 ## `prepare` does the heavy part (the triangulation, ~0.5 s on a computer) as plain arrays, so
 ## hud.gd runs it on a worker thread at start and the first open only makes the meshes.
 
-## The shader of the streets' mesh: a road vertex is moved sideways by its UV (points) × widen
-## (metres per point at this zoom, set by full_map.gd).
-const WIDEN := """shader_type canvas_item;
+## Both maps use flat, byte-packed vertex colours. The full map remaps each vertex, the
+## minimap only the pixels inside its clip. Districts keep a little of their paper tint.
+const NIGHT_PALETTE := """shader_type canvas_item;
+uniform float night : hint_range(0.0, 1.0) = 0.0;
+
+vec3 night_ink(vec3 c) {
+	ivec3 rgb = ivec3(round(c * 255.0));
+	int ink = (rgb.r << 16) | (rgb.g << 8) | rgb.b;
+	switch (ink) {
+		case 0xffb53b: case 0x5b5e64: return vec3(185, 168, 230) / 255.0; // main roads
+		case 0xffe07e: return vec3(165, 149, 208) / 255.0;
+		case 0xffffff: return vec3(118, 105, 157) / 255.0;
+		case 0xfbf7ef: case 0x8d8f94: return vec3(96, 85, 133) / 255.0; // minor
+		case 0xece5d6: return vec3(67, 57, 95) / 255.0;
+		case 0x3a3346: case 0x1d1a24: return vec3(15, 12, 29) / 255.0; // casings
+		case 0x7a7088: return vec3(101, 89, 121) / 255.0; // railway
+		case 0xb9ad9a: return vec3(79, 70, 105) / 255.0; // tunnels
+		case 0x86cc69: case 0xa9cf7c: return vec3(31, 59, 42) / 255.0; // park
+		case 0xa9da8a: return vec3(28, 50, 45) / 255.0; // grass
+		case 0x62b955: return vec3(34, 69, 52) / 255.0; // pitch
+		case 0xe9dec8: return vec3(36, 30, 56) / 255.0; // plaza
+		case 0x3aa0dc: case 0x70a0ac: return vec3(24, 48, 74) / 255.0; // water
+		case 0x2479b5: return vec3(42, 88, 125) / 255.0; // shore
+		case 0xfff8e8: case 0x6a503b: return vec3(138, 123, 176) / 255.0; // edge
+		case 0xc8b48e: return vec3(14, 11, 25) / 255.0; // outside
+		case 0xc9a24a: return c; // Palace dot
+	}
+	return (vec3(26, 21, 48) + (c * 255.0 - vec3(244, 234, 213)) * 0.16) / 255.0;
+}
+
+vec4 map_colour(vec4 day) {
+	if (night == 0.0) { return day; }
+	if (day.a == 0.0) { return vec4(day.rgb, night); } // building footprints
+	return vec4(mix(day.rgb, night_ink(day.rgb), night), day.a);
+}
+"""
+
+## Land and district washes.
+const NIGHT_REMAP := NIGHT_PALETTE + """
+void vertex() {
+	COLOR = map_colour(COLOR);
+}
+"""
+
+## The streets keep their zoom-dependent widths and palette in one pass.
+const WIDEN := NIGHT_PALETTE + """
 uniform float widen = 1.0;
 void vertex() {
 	VERTEX += UV * widen;
+	COLOR = map_colour(COLOR);
 }
 """
 
 const LAND := Color("#f4ead5")
+const LAND_NIGHT := Color("#1a1530")
 const OFF_MAP := Color("#1f2735")
+const OFF_MAP_NIGHT := Color("#0e0b19")
+## Named buildings are present in both the city and the phone index. Transparent on paper.
+const BUILDING := Color("#2a234100")
 const EDGE := Color("#fff8e8")
 const PARK := Color("#86cc69")
 const GRASS := Color("#a9da8a")
@@ -158,6 +206,16 @@ static func _pts(flat: Array) -> PackedVector2Array:
 	return out
 
 
+## Drop facade detail smaller than the map can show. Simplify the closed ring, then
+## remove the repeated endpoint before triangulating it with the other areas.
+static func footprint(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
+	if points.size() < 3:
+		return PackedVector2Array()
+	points.append(points[0])
+	var ring := NavigationServer2D.simplify_path(points, tolerance)
+	return ring.slice(0, -1)
+
+
 ## The land inside the map's outline.
 static func base(outline: PackedVector2Array) -> ArrayMesh:
 	var b := Buf.new()
@@ -223,6 +281,11 @@ static func streets(data: Dictionary, outside: Array[Rect2] = [], minor: Buf = n
 static func _streets(data: Dictionary, outside: Array[Rect2], minor: Buf) -> Buf:
 	var b := Buf.new()
 	var water: Array[PackedVector2Array] = []
+	# Under the side streets, so footprints disappear with them when zoomed out.
+	for landmark: Dictionary in data.get("landmarks", []):
+		var pts := footprint(_pts(landmark["p"]), 2.0)
+		if pts.size() >= 3 and not _outside(pts[0], outside):
+			minor.poly(pts, BUILDING)
 	for pass_k in ["grass", "park", "pitch", "plaza"]:
 		var col: Color = {"grass": GRASS, "park": PARK, "pitch": PITCH, "plaza": PLAZA}[pass_k]
 		for a in data.get("areas", []):

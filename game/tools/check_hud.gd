@@ -952,6 +952,19 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			_check_touch(where + " " + k, rs[k], pt, safe)
 	if rs.has("quests") and rs.has("tabs") and not (rs["tabs"] as Rect2).grow(0.5).encloses(rs["quests"]):
 		problems.append("%s: ZADANIA is not in the tab bar" % where)
+	# The sun / moon switch flips the look and back (the saved setting is check_map_markers').
+	var look := fm.get("_look_btn") as Button
+	look.pressed.emit()
+	if not bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map on" % where)
+	look.pressed.emit()
+	if bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	# A chip filters: the side jobs' chip hides the questlines and back.
+	fm.call("set_filter", "job")
+	if str(fm.get("filter")) != "job":
+		problems.append("%s: the side jobs' chip did not filter" % where)
+	fm.call("set_filter", "")
 	if not rs.has("badge") or (fm.get("_badge") as Label).text != "1":
 		problems.append("%s: no NEW badge on QUESTS for the questline that invited (%s)" % [where, rs.has("badge")])
 	elif rs.has("quests") and not (rs["badge"] as Rect2).intersects(rs["quests"]):
