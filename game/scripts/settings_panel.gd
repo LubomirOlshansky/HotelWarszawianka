@@ -407,8 +407,9 @@ func _build() -> void:
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
 	for b: Button in _groups["arrow"]:
 		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
-	_heading(access[2], "Wskazówki", "Hints")
-	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], ["Wyraźnie", "Clear"]])
+	var nav_head := howto_word("nav_hints")  # words in tips.json "howto" (Polish literals band)
+	_heading(access[2], nav_head[0], nav_head[1])
+	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], Array(howto_word("nav_clear"))])
 	for b: Button in _groups["nav_hints"]:
 		var word := b.get_child(0).get_child(0) as Label
 		var fs := _px(T_SUB)

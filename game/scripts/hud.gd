@@ -28,6 +28,8 @@ extends CanvasLayer
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
 
+## The hint words (tips.json "hints"), for SKIP TIPS.
+const HintWords := preload("res://scripts/hints.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Chatter := preload("res://scripts/chatter.gd")
 const Access := preload("res://scripts/access.gd")
@@ -5143,7 +5145,7 @@ func skip_tips_rect() -> Rect2:
 
 
 func _skip_tips_word() -> String:
-	return Lang.pick("POMIŃ WSKAZÓWKI", "SKIP TIPS")
+	return HintWords.words_of("skip_tips")
 
 
 ## The player tapped SKIP TIPS: no more cues, hints or finger (first10.gd saves it).

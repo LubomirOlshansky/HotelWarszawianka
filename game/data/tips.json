@@ -33,6 +33,7 @@
 		"map_pin": {"pl": "Dotknij kropki znajomego", "en": "Tap a friend's dot"},
 		"map_hold": {"pl": "Przytrzymaj mapę, by tam skoczyć", "en": "Hold the map to jump there"},
 		"track_offer": {"pl": "ŚLEDŹ", "en": "TRACK"},
+		"skip_tips": {"pl": "POMIŃ WSKAZÓWKI", "en": "SKIP TIPS"},
 		"phone": {"pl": "Telefon podpowie, co dalej", "en": "Tap the phone for ideas"},
 		"lift_gas": {"pl": "Puść GAZ przy budce", "en": "Let go of GAS by the stand"},
 		"lift_point": {"pl": "Puść palec przy budce", "en": "Lift your finger by the stand"},
@@ -48,6 +49,8 @@
 		"welcome_help": {"pl": "Pomoc: pauza → Ogólne → JAK GRAĆ?", "en": "Help: Pause → General → HOW TO PLAY"}
 	},
 	"howto": {
+		"nav_hints": {"pl": "Wskazówki", "en": "Hints"},
+		"nav_clear": {"pl": "Wyraźnie", "en": "Clear"},
 		"h_drive": {"pl": "Jazda", "en": "Driving"},
 		"pad": {"pl": "Lewa gałka skręca, {rt} to gaz, {lt} hamuje i cofa.", "en": "Left stick steers, {rt} is gas, {lt} brakes and reverses."},
 		"keys": {"pl": "A i D skręcają, W to gaz, S hamuje i cofa.", "en": "A and D steer, W is gas, S brakes and reverses."},
