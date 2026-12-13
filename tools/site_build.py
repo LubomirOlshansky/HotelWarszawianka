@@ -311,11 +311,35 @@ FORM_ACTIONS = {
 PHONE_43 = "(max-width: 700px) 163vw, 100vw"
 
 
+def webp_width(path: Path) -> int:
+    """The pixel width of a .webp file from its header (VP8, VP8L or VP8X), 0 if unreadable."""
+    try:
+        b = path.read_bytes()[:30]
+    except OSError:
+        return 0
+    if b[:4] != b"RIFF" or b[8:12] != b"WEBP":
+        return 0
+    kind = b[12:16]
+    if kind == b"VP8 ":
+        return int.from_bytes(b[26:28], "little") & 0x3FFF
+    if kind == b"VP8L":
+        return 1 + (int.from_bytes(b[21:23], "little") & 0x3FFF)
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(b[24:27], "little")
+    return 0
+
+
 def pic(name: str, w: int, h: int, alt: str, lazy: bool = True, sizes: str = "100vw") -> str:
-    """A <picture>: <name>-960.webp and <name>.webp (1920 px) as a width srcset, so a 3x phone
-    takes the 1920 file (the 960 one alone looked soft on F's iPhone, 2026-11-17)."""
+    """A <picture>: <name>-960.webp and <name>.webp as a width srcset, so a 3x phone takes the big
+    file (the 960 one alone looked soft on F's iPhone, 2026-11-17). The w descriptors are the
+    files' real widths (a 1080 px file claimed as 1920w made browsers pick the wrong one)."""
     load = ' loading="lazy" decoding="async"' if lazy else ""
-    return (f'<img src="/img/game/{name}.webp" srcset="/img/game/{name}-960.webp 960w, /img/game/{name}.webp 1920w" '
+    img = SITE / "public" / "img" / "game"
+    big, small = webp_width(img / f"{name}.webp") or 1920, webp_width(img / f"{name}-960.webp")
+    srcset = f"/img/game/{name}.webp {big}w"
+    if small and small < big:
+        srcset = f"/img/game/{name}-960.webp {small}w, " + srcset
+    return (f'<img src="/img/game/{name}.webp" srcset="{srcset}" '
             f'sizes="{sizes}" alt="{html.escape(alt)}" width="{w}" height="{h}"{load}>')
 
 
@@ -384,31 +408,41 @@ def landing(strings: dict, lang: str) -> str:
     # The join section further down only points back to it. After a sign-up site.js swaps the form
     # for the "send it to a friend" panel (data-share-*).
     values["form_action"] = FORM_ACTIONS[FORMS]["feedback"]
-    values["hero_ctas"] = (
-        f'      <form class="notify hero-form" id="notify" action="{FORM_ACTIONS[FORMS]["signup"]}" method="POST" novalidate data-need="email">\n'
+    def signup_form(sfx: str) -> str:
+        """The sign-up form and its share panel; sfx keeps the ids apart (hero "", join "-2")."""
+        return (
+        f'      <form class="notify hero-form" id="notify{sfx}" action="{FORM_ACTIONS[FORMS]["signup"]}" method="POST" novalidate data-need="email">\n'
         f'        <fieldset class="topics platform">\n          <legend class="vh">{values["f_platform"]}</legend>\n'
         f'          <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>\n'
         f'          <label><input type="radio" name="platform" value="Android"><span>Android</span></label>\n        </fieldset>\n'
-        f'        <label class="vh" for="n-email">{values["n_email"]}</label>\n'
-        f'        <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="{values["n_email_ph"]}" aria-describedby="n-email-err">'
+        f'        <label class="vh" for="n-email{sfx}">{values["n_email"]}</label>\n'
+        f'        <div class="notify-row"><input id="n-email{sfx}" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="{values["n_email_ph"]}" aria-describedby="n-email{sfx}-err">'
         f'<button class="btn btn-primary send" type="submit">{values["signup_btn"]}</button></div>\n'
-        f'        <p class="err" id="n-email-err" aria-live="polite"></p>\n'
+        f'        <p class="err" id="n-email{sfx}-err" aria-live="polite"></p>\n'
         f'        <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">\n'
-        f'        <input type="hidden" name="source" value="aroundwarsaw.app ({lang}) beta notify">\n'
-        f'        <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>\n'
+        f'        <input type="hidden" name="source" value="aroundwarsaw.app ({lang}) beta notify{" bottom" if sfx else ""}">\n'
+        f'        <div class="hp" aria-hidden="true"><label for="n-gotcha{sfx}">Leave empty</label><input id="n-gotcha{sfx}" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>\n'
         f'        <p class="status" role="status" aria-live="polite" data-ok="{values["n_ok"]}" data-fail="{values["f_fail"]}" '
         f'data-need-email="{values["f_need_email"]}" data-bad-email="{values["f_bad_email"]}" data-sending="{values["f_sending"]}"></p>\n'
         f'        <p class="small">{values["signup_note"]}</p>\n'
         f'      </form>\n'
-        f'      <div class="shared" id="shared" hidden tabindex="-1" data-text="{values["share_text"]}" data-url="https://aroundwarsaw.app{t["path"]}?src=share" data-copied="{values["share_copied"]}">\n'
-        f'        <p class="shared-t">{values["share_title"]}</p>\n        <p>{values["share_line"]}</p>\n'
+        f'      <div class="shared" id="shared{sfx}" hidden tabindex="-1" aria-labelledby="shared{sfx}-t" data-text="{values["share_text"]}" data-url="https://aroundwarsaw.app{t["path"]}?src=share" data-copied="{values["share_copied"]}" data-manual="{values["share_manual"]}">\n'
+        f'        <h3 class="shared-t" id="shared{sfx}-t">{values["share_title"]}</h3>\n        <p>{values["share_line"]}</p>\n'
         f'        <p class="shared-q">{values["share_q"]}</p>\n'
         f'        <div class="shared-b"><button class="btn btn-primary" type="button" data-share>{values["share_btn"]}</button>'
         f'<button class="btn btn-ghost" type="button" data-copy>{values["share_copy"]}</button></div>\n'
         f'        <p class="status ok" role="status" aria-live="polite"></p>\n      </div>')
+    values["hero_ctas"] = signup_form("")
+    values["join_form"] = signup_form("-2")
     values["sticky_buttons"] = f'  <a class="btn btn-primary" href="#signup">{values["sticky_ios"]}</a>'
-    values["android_card"] = f'    <p><a class="btn btn-primary" href="#signup">{values["signup_btn"]}</a></p>'
     values["qr_svg"] = ""
+
+    # The map: the whole playable box drawn from centrum.json, five pins, the counts (F 2026-12-13).
+    m = strings["map"]
+    pins = "".join(f'<span class="pin pin-{i}">{e(n)}</span>' for i, (n, x, y) in enumerate(m["pins"]))  # places in styles.css (the CSP has no inline styles)
+    stats = "".join(f'<li><b>{e(st[0])}</b><span>{e(st[1] if lang == "en" or len(st) < 3 else st[2])}</span></li>' for st in m["stats"])
+    values["map"] = (f'  <figure class="map wrap">\n    <div class="map-img">{pic(m["img"], m["w"], m["h"], t["map_alt"], sizes="(max-width: 700px) 100vw, 1180px")}{pins}</div>\n'
+                     f'    <ul class="stats">{stats}</ul>\n    <figcaption>{values["map_cap"]}</figcaption>\n  </figure>')
 
     # The city: four full-bleed chapters; Wisła carries the day/night slider under it.
     chap = []

@@ -12,7 +12,9 @@
     : /Android/.test(ua) ? "android" : "other";
 
   // The beta signup preselects the visitor's phone (iPhone is the default in the markup).
-  if (de.dataset.os === "android") { var ap = $("#notify input[name=platform][value=Android]"); if (ap) ap.checked = true; }
+  if (de.dataset.os === "android") all("form.notify input[name=platform][value=Android]").forEach(function (ap) { ap.checked = true; });
+  // A visitor who came from a friend's share link (?src=share): the sign-up says so (no cookie, no id).
+  var fromShare = /[?&]src=share(&|$)/.test(location.search);
 
   // Forms: #form (feedback) and #notify (the Android "tell me when" email), both to Formspree.
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -44,13 +46,14 @@
       send.disabled = true;
       say(st.dataset.sending);
       var fd = new FormData(f);
+      if (fromShare && fd.has("source")) fd.set("source", fd.get("source") + " share");
       try { fd.set("lang", navigator.language || ""); fd.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone || ""); } catch (_) { /* optional */ }
       fetch(f.action, { method: "POST", body: fd, headers: { Accept: "application/json" } })
         .then(function (r) {
           if (!r.ok) throw 0;
           var s = subj.value; f.reset(); subj.value = s;
           say(st.dataset.ok, "ok");
-          if (f.id === "notify") shared(f);
+          if (f.classList.contains("notify")) signedUp();
         })
         .catch(function () { say(st.dataset.fail, "bad"); })
         .then(function () { send.disabled = false; });
@@ -59,27 +62,38 @@
 
   // After a beta sign-up the form gives way to "send it to a friend": the phone's share sheet,
   // or copy the link (?src=share, so the Worker can count sign-ups that came from a friend).
-  function shared(f) {
-    var p = $("#shared");
-    if (!p) return;
-    f.hidden = true; p.hidden = false; p.focus();
+  // Both sign-up forms (hero and join) give way at once; the sticky bar goes (html[data-signed]).
+  function signedUp() {
+    de.dataset.signed = "1";
+    all("form.notify").forEach(function (f) { f.hidden = true; });
+    all(".shared").forEach(function (p) { p.hidden = false; });
+    var near = all(".shared").filter(function (p) { var r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })[0];
+    if (near) near.focus();
+  }
+  all(".shared").forEach(function (p) {
     var note = $(".status", p), url = p.dataset.url, text = p.dataset.text;
+    function manual() { note.textContent = p.dataset.manual + " " + url; }
+    function copy() {
+      if (!navigator.clipboard) { manual(); return; }
+      navigator.clipboard.writeText(url).then(function () { note.textContent = p.dataset.copied; }, manual);
+    }
     $("[data-share]", p).addEventListener("click", function () {
-      if (navigator.share) navigator.share({ title: "Around Warsaw", text: text, url: url }).catch(function () {});
-      else copy();
+      if (!navigator.share) { copy(); return; }
+      navigator.share({ title: "Around Warsaw", text: text, url: url }).catch(function (e) { if (!e || e.name !== "AbortError") copy(); });
     });
     $("[data-copy]", p).addEventListener("click", copy);
-    function copy() {
-      var done = function () { note.textContent = p.dataset.copied; };
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () {});
-    }
-  }
+  });
 
   // Day/night: the range input moves the wipe (--p on the stage; the CSP forbids inline style).
   all(".dn-stage").forEach(function (stage) {
     var range = $(".dn-range", stage);
     if (!range) return;
-    var move = function () { stage.style.setProperty("--p", range.value + "%"); };
+    var tl = $(".dn-tag-l", stage), tr = $(".dn-tag-r", stage);
+    var move = function () {
+      var v = +range.value;
+      stage.style.setProperty("--p", v + "%");
+      if (tl && tr) range.setAttribute("aria-valuetext", tl.textContent + " " + v + "%, " + tr.textContent + " " + (100 - v) + "%");
+    };
     range.addEventListener("input", move);
     move();
   });
