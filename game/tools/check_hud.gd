@@ -25,6 +25,8 @@ extends SceneTree
 
 const Access := preload("res://scripts/access.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Messages := preload("res://scripts/messages.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
@@ -830,9 +832,119 @@ func _check_screen(screen: Vector2i) -> int:
 	count += await _check_full_map(hud, tag)
 	if screen == SCREENS[0]:
 		_check_radio_hold(hud)
+	count += await _check_history(hud, tag)
 	vp.queue_free()
 	await process_frame
 	return count
+
+
+## Both languages, a full ring and the game clock crossing Sunday midnight. Check the real
+## allocation after the containers settle, including the scroll viewport and the fixed close.
+func _check_history(hud: Hud, tag: String) -> int:
+	var lang := Lang.code
+	var safe := hud.safe_rect()
+	var pt := hud.pt
+	var chip := hud._missed_button
+	hud.clear_all()
+	hud.set_flying(false)
+	hud.set_radio_name("KEBAB FM")
+	hud.messages.mark_all_seen()
+	hud.set_speed(0)
+	hud._frame(Messages.STOP_TIME)
+	if hud.touch_targets().has("missed"):
+		problems.append(tag + " history chip with nothing missed")
+	var pl := "Ostatni tramwaj odjeżdża spod Pałacu Kultury. ".repeat(5)
+	var en := "The last tram leaves from the Palace of Culture. ".repeat(5)
+	for large: bool in [false, true]:
+		var where := tag + (" history large left" if large else " history")
+		Access.text_scale = Access.LARGE_TEXT if large else 1.0
+		hud.apply_text_scale()
+		hud.set_left_handed(large)
+		Lang.set_code(Lang.PL)
+		hud.local_clock = func() -> Dictionary: return {"weekday": 7, "hour": 23.95}
+		hud.set_speed(60)
+		for i in Messages.HISTORY_LIMIT:
+			hud.announcement(pl + str(i), UiKit.INK, Messages.RADIO, Callable(), false, en + str(i), ["Skrót", "Short"])
+			hud._frame(Messages.EXPIRY.ticker)
+		if hud.messages.unseen != Messages.HISTORY_LIMIT or hud.touch_targets().has("missed"):
+			problems.append(where + " did not keep missed lines hidden while driving")
+		hud.set_radio_name("OFF")
+		hud.local_clock = func() -> Dictionary: return {"weekday": 1, "hour": 0.05}
+		Lang.set_code(Lang.PL if large else Lang.EN)
+		hud.set_speed(0)
+		hud._frame(Messages.STOP_TIME * 0.5)
+		if hud.touch_targets().has("missed"):
+			problems.append(where + " chip before STOPPED")
+		hud._frame(Messages.STOP_TIME)
+		var targets := hud.touch_targets()
+		var rect := chip.get_global_rect()
+		if not targets.has("missed") or chip.text != Lang.pick("OMINIĘTE 30", "MISSED 30"):
+			problems.append(where + " missing chip or wrong count")
+			continue
+		_check_touch(where + " chip", rect, pt, safe)
+		var reserved := false
+		for taken in hud.panel_rects():
+			if taken.is_equal_approx(rect):
+				reserved = true
+		if not reserved or rect.intersects(hud.car_zone()) or not hud._over_panel(rect.get_center()):
+			problems.append(where + " chip unreserved, over car or stealing steering")
+		for road in hud.keep_clear_rects():
+			if rect.intersects(road):
+				problems.append(where + " chip over navigation")
+		var fixed := hud.named_rects()
+		for key in fixed:
+			if key != "missed" and rect.intersects(fixed[key]):
+				problems.append(where + " chip overlaps " + str(key))
+		_history_tap(hud.get_viewport(), rect)
+		await process_frame
+		await process_frame
+		var panel := hud._history_panel
+		if panel == null or not panel.is_visible_in_tree():
+			problems.append(where + " chip did not open the panel")
+			continue
+		var card := panel.get_global_rect()
+		var close := panel.find_child("close", true, false) as Button
+		var scroll := panel.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer
+		if not safe.grow(0.5).encloses(card) or not card.encloses(scroll.get_global_rect()) or not card.encloses(close.get_global_rect()):
+			problems.append(where + " panel or controls outside safe bounds")
+		_check_touch(where + " close", close.get_global_rect(), pt, safe)
+		_check_touch(where + " list", scroll.get_global_rect(), pt, safe)
+		_history_tap(hud.get_viewport(), scroll.get_global_rect(), MOUSE_BUTTON_WHEEL_DOWN)
+		if scroll.get_global_rect().intersects(close.get_global_rect()) or scroll.scroll_vertical <= 0:
+			problems.append(where + " list cannot scroll independently of close")
+		var labels := scroll.find_children("*", "Label", true, false)
+		if labels.size() != Messages.HISTORY_LIMIT * 2 or labels[1].text != Lang.pick(pl, en) + "29" \
+				or "KEBAB FM" not in labels[0].text or Lang.pick("6 min temu", "6 min ago") not in labels[0].text:
+			problems.append(where + " wrong station, age, order or full translation")
+		for label: Label in labels:
+			var base := UiKit.T_HINT if label.text.begins_with(Lang.pick(pl, en)) else UiKit.T_META
+			if label.get_theme_font_size("font_size") < UiKit.px(base * Access.text_scale, pt) or label.size.x > scroll.size.x:
+				problems.append(where + " text too small or wider than the list")
+				break
+		if large:
+			hud.set_speed(20)
+			hud._frame(0.1)
+		else:
+			_history_tap(hud.get_viewport(), close.get_global_rect())
+		if hud._history_panel != null or hud.touch_targets().has("missed") or hud.messages.unseen != 0:
+			problems.append(where + " failed to close and clear missed count")
+		for i in hud.messages.history_size():
+			if not hud.messages.history_at(i).seen:
+				problems.append(where + " unseen entry after closing")
+				break
+		hud.set_radio_name("KEBAB FM")
+	Lang.set_code(lang)
+	Access.text_scale = 1.0
+	return 2
+
+
+func _history_tap(view: Viewport, rect: Rect2, button := MOUSE_BUTTON_LEFT) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = rect.get_center()
+		event.button_index = button
+		event.pressed = down
+		view.push_input(event, true)
 
 
 ## F's asks (2026-10-30; the minimal map 2026-11-17): the full-screen map open (a tap on the

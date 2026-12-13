@@ -46,6 +46,7 @@ func _run() -> void:
 	await process_frame
 	_check_rules()
 	_check_reading()
+	_check_history()
 	_check_requests()
 	_check_queue()
 	_check_calls()
@@ -166,6 +167,62 @@ func _check_reading() -> void:
 		_expect(m.attention == Messages.QUIET and m.request(sample) != Messages.SHOW, "incidental reading in quiet")
 		_expect(m.request({"channel": "toast", "priority": Messages.ALERT}) == Messages.SHOW, "alert was held back")
 		m.clear()
+
+
+## A reservation may still disappear. Keep the full pair once, when shown or finally missed.
+func _check_history() -> void:
+	var m := Messages.new()
+	m.tick(1.0, Messages.FREE, 60.0)
+	var radio := {"channel": "ticker", "priority": Messages.RADIO, "station": "KEBAB FM",
+			"short": ["Skrót", "Short"], "full_pl": "Cała audycja", "full_en": "Full broadcast"}
+	_expect(m.request(radio) == Messages.DEFER and m.history_size() == 0, "counted a pending broadcast as missed")
+	m.tick(Messages.EXPIRY.ticker, Messages.FREE, 60.0)
+	_expect(m.history_size() == 1 and m.unseen == 1, "budget expiry lost a broadcast")
+	if m.history_size() > 0:
+		var entry := m.history_at(0)
+		_expect(not entry.seen and entry.channel == "ticker" and entry.speaker == "KEBAB FM"
+				and entry.full_pl == radio.full_pl and entry.full_en == radio.full_en, "missed broadcast lost station or full words")
+	for i in Messages.MAX_QUEUED:
+		m.request({"channel": "toast", "text_pl": str(i)})
+	_expect(m.request(radio) == Messages.DROP and m.unseen == 2 and m.history_at(0).full_en == radio.full_en,
+			"budget queue overflow lost the dropped full caption")
+	m.clear()
+	m.tick(1.0, Messages.FREE, 20.0)
+	m.set_nav_turn_busy(true)
+	m.request({"channel": "toast", "text_pl": "Jeden", "expires": 1.0})
+	m.request({"channel": "toast", "text_pl": "Dwa", "id": "withdrawn"})
+	m.withdraw("withdrawn")
+	m.request(radio)
+	m.tick(1.0, Messages.FREE, 20.0)
+	m.set_nav_turn_busy(false)
+	var line := m.next_ready()
+	m.displayed(line)
+	m.displayed(line)
+	m.complete(line)
+	_expect(m.history_size() == 4 and m.unseen == 3 and m.history_at(0).seen and m.history_at(0).full_pl == radio.full_pl
+			and m.history_at(1).full_pl == "Jeden", "turn hold, withdrawal or repeat display counted incorrectly")
+	m.tick(Messages.STOP_TIME, Messages.FREE)
+	for request: Dictionary in [{"channel": "coach", "priority": Messages.QUEST_LINE, "text_pl": "Tap"},
+			{"channel": "bubble", "priority": Messages.AMBIENT, "text_pl": "Hey"}]:
+		_expect(m.request(request) == Messages.SHOW, "history exclusion fixture never showed")
+		var item: Dictionary = m._active.back()
+		m.displayed(item)
+		m.complete(item)
+	_expect(m.history_size() == 4, "coach or ambient reaction entered history")
+	for i in 35:
+		m.request({"channel": "panel", "speaker": "Mati", "priority": Messages.ALERT, "text_pl": str(i)})
+		var item: Dictionary = m._active.back()
+		m.displayed(item)
+		m.complete(item)
+	_expect(m.history_size() == 30 and m.unseen == 0 and m.history_at(0).speaker == "Mati", "history limit or unseen eviction failed")
+	for i in m.history_size():
+		_expect(m.history_at(i).full_pl == str(34 - i), "history out of order after wrap at %d" % i)
+	m.tick(Messages.WINDOW, Messages.FREE, 20.0)
+	for i in 3:
+		m.request({"channel": "toast", "text_pl": str(i), "words": Messages.BURST + 1, "expires": 1.0})
+	m.request({"channel": "note", "text_pl": "Only waiting for space", "occupied": true, "expires": 1.0})
+	m.tick(1.0, Messages.FREE, 20.0)
+	_expect(m.unseen == 3 and m.history_at(0).full_pl == "2", "burst losses out of order or placement-only expiry counted")
 
 
 ## The director owns one waiting list, including still-relevant tracks and objective instructions.

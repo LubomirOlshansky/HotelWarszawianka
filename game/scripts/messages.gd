@@ -45,6 +45,8 @@ const Chatter := preload("res://scripts/chatter.gd")
 
 signal started(item: Dictionary)
 signal ended(item: Dictionary)
+signal attention_changed
+signal unseen_changed
 
 enum {STOPPED, FREE_DRIVE, QUEST_DRIVE, FAST, QUIET}
 enum {FREE, QUEST, CHASE, FOCUS}
@@ -73,6 +75,7 @@ const DEFERS := ["note", "find"]
 
 const FLUSH_GAP := 2.0
 const MAX_QUEUED := 6
+const HISTORY_LIMIT := 30
 const MAX_DIALOGUE := 2
 const TOAST_GLANCE := 1.6
 const AMBIENT_TOAST_GAP := 20.0
@@ -118,6 +121,12 @@ static var DECLINE_MAX: float = Pacer.num("calls", "decline_max")
 
 var context := FREE
 var clock := 0.0
+## Only captions and their words survive here, never anchors, callbacks or renderer state.
+## The session ends with this director. Clearing the live queue leaves the log alone.
+var local_clock: Callable
+var _history: Array[Dictionary] = []
+var _write := 0
+var unseen := 0
 ## Seconds the player has really driven this session (hud.gd feeds it while the car moves), and the
 ## quiet that follows from it: build 20 plan v3 ("early texts unreadable while dodging"): the host,
 ## the city's chatter and flavour toasts keep quiet for NEW_PLAYER_S s of driving, so the first
@@ -200,6 +209,62 @@ func _init() -> void:
 		dropped[channel] = 0
 
 
+## Sample the same game clock as the phone only on events. Standalone directors use play time.
+func game_minute() -> int:
+	if not local_clock.is_valid():
+		return floori(clock / 60.0)
+	var now: Dictionary = local_clock.call()
+	return (int(now.get("weekday", 1)) - 1) * 1440 + floori(float(now.hour) * 60.0 + 0.000001)
+
+
+## The panel reads newest first. No ordering or copying on a driving frame.
+func history_size() -> int:
+	return _history.size()
+
+
+func history_at(index: int) -> Dictionary:
+	return _history[posmod(_write - 1 - index, HISTORY_LIMIT)]
+
+
+func mark_all_seen() -> void:
+	if unseen == 0:
+		return
+	for entry in _history:
+		entry.seen = true
+	unseen = 0
+	unseen_changed.emit()
+
+
+func _record(q: Dictionary, seen: bool) -> void:
+	if q.priority == AMBIENT or q.channel == "coach" or q.get("recorded", false):
+		return
+	var pl: String = q.get("full_pl", q.text_pl)
+	var en: String = q.get("full_en", q.text_en)
+	if pl.is_empty() and en.is_empty():
+		return
+	q.recorded = true
+	var entry := {"minute": game_minute(), "channel": q.channel, "speaker": q.get("speaker", q.get("station", "")),
+			"full_pl": pl, "full_en": en, "seen": seen}
+	var before := unseen
+	if _history.size() < HISTORY_LIMIT:
+		_history.append(entry)
+	else:
+		if not _history[_write].seen:
+			unseen -= 1
+		_history[_write] = entry
+	_write = (_write + 1) % HISTORY_LIMIT
+	if not seen:
+		unseen += 1
+	if before != unseen:
+		unseen_changed.emit()
+
+
+## Only a final loss counts. Withdrawals, context-only filtering and placement waits are silent.
+func _missed(q: Dictionary) -> void:
+	if not q.seen and q.get("held_for_reading", false):
+		_record(q, false)
+
+
 ## Works out the context from what runs now: a scripted moment (`focus`), a race, a police chase
 ## or a countdown (`chase`), a job, a ride or a questline (`quest`).
 static func context_of(quest: bool, chase: bool, focus: bool) -> int:
@@ -250,6 +315,7 @@ func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 		for i in range(_queue.size() - 1, -1, -1):
 			var q := _queue[i]
 			if q.channel not in DEFERS and not q.persistent and not admits(q.channel, q.priority):
+				_missed(q)
 				_queue.remove_at(i)
 	_update_attention()
 
@@ -272,6 +338,7 @@ func _update_attention() -> void:
 	if state == attention:
 		return
 	attention = state
+	attention_changed.emit()
 	_retry_at = -INF
 	# Leave an already readable ticker its time through a turn. An unplaced optional line
 	# must qualify again before it can first appear, including when pulling away from a stop.
@@ -280,13 +347,18 @@ func _update_attention() -> void:
 		# A ticker can have a slot but still be waiting for layout. Return
 		# its reservation before pricing the other version, even for a report.
 		var reselect: bool = not q.seen and q.channel == "ticker" and q.has("compact") and q.compact != (state != STOPPED)
+		var over_budget := not _fits(q, 0)
+		if not q.seen and over_budget:
+			q.held_for_reading = true
 		if not reselect and (not q.optional or (q.channel == "ticker" and nav_turn_waiting() and context < CHASE)):
 			continue
-		if reselect or not _fits(q, 0):
+		if reselect or over_budget:
 			_retire(q, false)
 			if not q.seen and q.priority > AMBIENT and admits(q.channel, q.priority):
 				q.erase("moving")
 				_enqueue(q)
+			else:
+				_missed(q)
 
 
 ## An automatic caller with its own spacing (the opening) still needs a free reading slot.
@@ -414,6 +486,7 @@ func _submit(q: Dictionary) -> int:
 		# A tune can emit both a report and a track before the first frame is drawn.
 		for i in range(_queue.size() - 1, -1, -1):
 			if _queue[i].coalesce_key == "track":
+				_missed(_queue[i])
 				_queue.remove_at(i)
 			elif _queue[i].report:
 				return DROP
@@ -473,6 +546,7 @@ func _combine(old: Dictionary, q: Dictionary) -> int:
 			or old.channel != q.channel or q.priority != INFO or old.priority != INFO or clock - old.at > DISCOVERY_WINDOW:
 		return NO_GROUP
 	var combined := old.duplicate()
+	combined.erase("recorded")
 	if q.has("note") and old.has("note"):
 		var n: Note = old.note
 		var copy := Note.new(n.title, n.body, n.colour, n.priority, n.at, n.group, n.body)
@@ -530,6 +604,7 @@ func _rule(q: Dictionary) -> int:
 	if q.channel == "ticker" and q.priority < QUEST_LINE and ticker_busy:
 		return DROP
 	if not _fits(q, _cost(q)):
+		q.held_for_reading = true
 		return DEFER
 	if q.channel == "note" and note_busy and q.priority < QUEST_LINE:
 		return DEFER
@@ -579,6 +654,7 @@ func _enqueue(q: Dictionary) -> int:
 	if q.channel in SPEECH and pending_dialogue() > MAX_DIALOGUE:
 		for old in _queue:
 			if old.channel in SPEECH:
+				_missed(old)
 				_queue.erase(old)
 				break
 	if _queue.size() > MAX_QUEUED:
@@ -588,6 +664,7 @@ func _enqueue(q: Dictionary) -> int:
 				low = i
 		if low >= 0:
 			var removed := _queue[low]
+			_missed(removed)
 			_queue.remove_at(low)
 			if is_same(removed, q):
 				return DROP
@@ -608,15 +685,20 @@ func _expire() -> void:
 		spent -= int(_charges.pop_front().words)
 		_retry_at = -INF
 	_expires_at = INF if _charges.is_empty() else _charges[0].until
-	for i in range(_queue.size() - 1, -1, -1):
-		if clock >= _queue[i].until:
-			_queue.remove_at(i)
+	# Expire a batch in arrival order so the latest line is newest in history too.
+	var pending := 0
+	while pending < _queue.size():
+		if clock >= _queue[pending].until:
+			_missed(_queue[pending])
+			_queue.remove_at(pending)
 		else:
-			_expires_at = minf(_expires_at, _queue[i].until)
+			_expires_at = minf(_expires_at, _queue[pending].until)
+			pending += 1
 	for i in range(_active.size() - 1, -1, -1):
 		var q := _active[i]
 		if not q.seen:
 			if clock >= q.until:
+				_missed(q)
 				_retire(q)
 			else:
 				_expires_at = minf(_expires_at, q.until)
@@ -664,6 +746,8 @@ func _start(q: Dictionary) -> void:
 				live.erase("moving")
 				live.seen = false
 				_enqueue(live)
+			else:
+				_missed(live)
 	q.moving = attention != STOPPED
 	if q.get("flavour", false):
 		_ambient_toast_at = clock
@@ -680,6 +764,7 @@ func displayed(q: Dictionary) -> void:
 	if q.is_empty() or q.seen or not _active.has(q):
 		return
 	q.seen = true
+	_record(q, true)
 	q.visible_at = clock
 	_retry_at = -INF
 	if q.cost > 0:
@@ -703,6 +788,7 @@ func _retire(q: Dictionary, gap := true) -> void:
 ## Renderers report completion after their own visible time, including fades.
 func complete(q: Dictionary) -> void:
 	if not q.is_empty() and _active.has(q):
+		_missed(q)
 		_retire(q)
 
 

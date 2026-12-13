@@ -282,6 +282,10 @@ var phone_hub: Control
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _radio_button: Button
+var _missed_button: Button
+var _history_shade: ColorRect
+var _history_panel: PanelContainer
+var _history_hid_speech := false
 ## Beta radio (2026-11-02): DALEJ · NEXT under RADIO while the station has more than one song
 ## (the hold on RADIO and Shift+R stay); set_radio_skip shows it.
 var _skip_button: Button
@@ -342,7 +346,10 @@ var _call_screen_box: PanelContainer
 var _call_screen: StyleBoxFlat
 var _call_clock: Label
 ## The game's clock ({"hour": float}, main.gd: time_of_day.gd `local_clock`) for the phone's own.
-var local_clock: Callable
+var local_clock: Callable:
+	set(value):
+		local_clock = value
+		messages.local_clock = value
 ## How wide the phone stands now (points, `_set_call_width`).
 var _call_w := CALL_W
 ## Its words in full (a phone with no room leaves the caller's own line out, `_fit_call`).
@@ -741,7 +748,17 @@ func _ready() -> void:
 	# Loop 2d-1: the context button is shared; only a rescue call's press is pill_pressed.
 	_pill.pressed.connect(_on_pill)
 	_pill.visible = false
-	_radio_button = _chip(self, Lang.pick("RADIO wył.", "RADIO off"), "")
+	_radio_button = _chip(self, _station_label(), "")
+	_missed_button = Button.new()
+	_missed_button.name = "missed"
+	_missed_button.focus_mode = Control.FOCUS_NONE
+	_missed_button.visible = false
+	_missed_button.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
+	UiKit.style_button(_missed_button, UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+	_missed_button.pressed.connect(_open_history)
+	add_child(_missed_button)
+	messages.attention_changed.connect(_history_changed)
+	messages.unseen_changed.connect(_history_changed)
 	_radio_button.button_down.connect(func():
 		_radio_down_ms = Time.get_ticks_msec()
 		_radio_skipped = false)
@@ -821,6 +838,8 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
+	if _history_panel != null:
+		_size_history()
 	if full_map != null:
 		full_map.safe = _safe
 	_mark()
@@ -1101,6 +1120,8 @@ func _layout() -> void:
 			# The ticker and the note and landmark cards wait for room (their clocks stop: see
 			# WAITS); anything else is a layout fault.
 			_unplaced.append(c.name)
+	if _wants.get(_missed_button, false):
+		_layout_missed()
 
 
 ## Large text (2026-11-02): a panel that must show (the status, the cards, the banner) and found
@@ -1286,6 +1307,10 @@ func _place(c: Control, s: Vector2, cands: Array) -> int:
 	# Loop 2d-1: the ride's side card stands beside the car, never over it (too wide for the room
 	# there at large text, it fits its text: `_fit_text`).
 	var taken := _taken.duplicate()
+	var bounds := _bounds
+	if c == _missed_button:
+		bounds = _safe
+		taken.append_array(keep_clear_rects())
 	if speech != null and speech.has_method("dialogue_rect"):
 		var talk: Rect2 = speech.dialogue_rect()
 		if talk.has_area():
@@ -1297,9 +1322,9 @@ func _place(c: Control, s: Vector2, cands: Array) -> int:
 	for k in cands.size():
 		var r := Rect2(cands[k][0], s)
 		var flow: int = cands[k][1]
-		r.position.x = clampf(r.position.x, _bounds.position.x, maxf(_bounds.end.x - s.x, _bounds.position.x))
+		r.position.x = clampf(r.position.x, bounds.position.x, maxf(bounds.end.x - s.x, bounds.position.x))
 		for i in 12:
-			if not _bounds.encloses(r):
+			if not bounds.encloses(r):
 				break
 			var hit := Rect2()
 			for t: Rect2 in taken:
@@ -1436,10 +1461,10 @@ func touch_targets() -> Dictionary:
 	if _dirty:
 		_layout()
 	var out := {}
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _challenge]:
+	for c: Control in [_gear, _pill, _radio_button, _missed_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _challenge]:
 		if c.is_visible_in_tree():
 			out[c.name] = c.get_global_rect()
-	for c: Control in [_card, _status, _bench_card] + _panel_spots.keys():
+	for c: Control in [_card, _status, _bench_card, _history_panel] + _panel_spots.keys():
 		if c != null and c.is_visible_in_tree():
 			for b in c.find_children("*", "Button", true, false):
 				if (b as Button).is_visible_in_tree():
@@ -1551,8 +1576,12 @@ func _draw_skip() -> void:
 
 func set_radio_name(station_name: String) -> void:
 	_radio_name = station_name
+	_set_chip(_radio_button, _station_label(), "")
+
+
+func _station_label() -> String:
 	# One line: the station (its own name is the same in both languages), or RADIO off.
-	_set_chip(_radio_button, Lang.pick("RADIO wył.", "RADIO off") if station_name == "OFF" else station_name, "")
+	return Lang.pick("RADIO wył.", "RADIO off") if _radio_name == "OFF" else _radio_name
 
 
 ## The station the radio button shows (renewed when the language changes).
@@ -1795,6 +1824,153 @@ func _fit_bench_card() -> void:
 	_bench_card.position = room.get_center() - need * k * 0.5
 
 
+# --- What did I miss? -------------------------------------------------------------------------
+
+## The chip gets the space left by the other controls. A change of count can change its width.
+func _history_changed() -> void:
+	if messages.attention != Messages.STOPPED:
+		_close_history()
+	var show_chip := messages.attention == Messages.STOPPED and messages.unseen > 0 and _history_panel == null
+	_show(_missed_button, show_chip)
+	if show_chip:
+		_mark()
+
+
+func _layout_missed() -> void:
+	_missed_button.text = Lang.pick("OMINIĘTE %d", "MISSED %d") % messages.unseen
+	var k := Access.text_scale
+	while true:
+		_missed_button.add_theme_font_size_override("font_size", _px(UiKit.T_META * k))
+		_missed_button.update_minimum_size()
+		var s := _missed_button.get_combined_minimum_size()
+		s.x += UiKit.PAD * pt
+		var y := maxf(_safe.position.y, _radio_button.position.y)
+		var right := Vector2(_radio_button.position.x - UiKit.GAP * pt - s.x, y)
+		var left := Vector2(_speed_rect().end.x + UiKit.GAP * pt, y)
+		var below := Vector2(_safe.end.x - EDGE * pt - s.x, _top_y)
+		var spots := [[left if left_handed else right, DOWN], [right if left_handed else left, DOWN], [below, DOWN]]
+		if _place(_missed_button, s, spots) >= 0:
+			_missed_button.show()
+			return
+		if k <= 1.0:
+			_missed_button.hide()
+			return
+		k = maxf(1.0, k - FIT_STEP)
+
+
+## Like Settings' credits, the words wrap inside one vertical scroll. The header stays in reach.
+## Keep the simulation running so a change of attention can dismiss the list.
+func _open_history() -> void:
+	_sync_messages()
+	if _history_panel != null or messages.attention != Messages.STOPPED or messages.unseen == 0:
+		return
+	release_all()
+	_history_hid_speech = speech != null and speech.visible
+	if _history_hid_speech:
+		speech.hide()
+	_history_shade = ColorRect.new()
+	_history_shade.color = UiKit.SCRIM
+	add_child(_history_shade)
+	_history_panel = PanelContainer.new()
+	_history_panel.name = "history"
+	_history_panel.add_theme_stylebox_override("panel", UiKit.card(pt))
+	_history_shade.add_child(_history_panel)
+	_history_changed()
+	_size_history()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", _px(UiKit.GAP))
+	_history_panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = Lang.pick("HISTORIA", "MESSAGE HISTORY")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left_handed else HORIZONTAL_ALIGNMENT_LEFT
+	UiKit.style_label(title, "title", pt, UiKit.T_TITLE * Access.text_scale)
+	header.add_child(title)
+	var close := Button.new()
+	close.name = "close"
+	close.text = Lang.pick("ZAMKNIJ", "CLOSE")
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(UiKit.BUTTON_H * 2.0, UiKit.BUTTON_H) * pt
+	UiKit.style_button(close, UiKit.Kind.PRIMARY, pt, UiKit.T_BODY * Access.text_scale)
+	close.pressed.connect(_close_history)
+	header.add_child(close)
+	if left_handed:
+		header.move_child(close, 0)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The whole viewport takes the swipe, without a narrow thumb as a separate target.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", _px(UiKit.GAP))
+	scroll.add_child(rows)
+	var headers: Array[Label] = []
+	for i in messages.history_size():
+		headers.append(_history_row(rows, messages.history_at(i)))
+	_history_times(headers)
+	# A game minute can pass in two seconds. Only the open panel samples the clock.
+	var timer := Timer.new()
+	timer.timeout.connect(_history_times.bind(headers))
+	_history_panel.add_child(timer)
+	timer.start(1.0)
+
+
+func _size_history() -> void:
+	_history_shade.size = _screen
+	var area := _safe.grow(-UiKit.PAD * pt)
+	_history_panel.size = area.size.min(Vector2(560.0, 480.0) * pt)
+	_history_panel.position = area.get_center() - _history_panel.size * 0.5
+
+
+func _history_row(rows: VBoxContainer, entry: Dictionary) -> Label:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", UiKit.row(pt))
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	rows.add_child(row)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", _px(UiKit.GAP * 0.5))
+	row.add_child(words)
+	var source: String = entry.speaker
+	if source.is_empty():
+		source = "RADIO" if entry.channel == "ticker" else "Info"
+	var meta := Label.new()
+	meta.set_meta("source", ("" if entry.seen else "• ") + source + "  ·  ")
+	meta.set_meta("minute", entry.minute)
+	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.style_label(meta, "sub", pt, UiKit.T_META * Access.text_scale)
+	words.add_child(meta)
+	var body := Label.new()
+	body.text = Lang.pick(entry.full_pl, entry.full_en)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.style_label(body, "body", pt, UiKit.T_HINT * Access.text_scale)
+	words.add_child(body)
+	return meta
+
+
+func _history_times(headers: Array[Label]) -> void:
+	var now := messages.game_minute()
+	var ago := Lang.pick("%d min temu", "%d min ago")
+	for header in headers:
+		var age := posmod(now - int(header.get_meta("minute")), 7 * 1440)
+		header.text = header.get_meta("source") + ago % age
+
+
+func _close_history() -> void:
+	if _history_panel == null:
+		return
+	_history_shade.hide()
+	_history_shade.queue_free()
+	_history_shade = null
+	_history_panel = null
+	if _history_hid_speech:
+		speech.show()
+	messages.mark_all_seen()
+
+
 # --- the radio ticker ------------------------------------------------------------------------
 
 ## The now-playing panel: bottom left, above the bottom edge, out of the way of the pedals.
@@ -1859,6 +2035,7 @@ func announcement(text: String, colour: Color, priority: int, on_shown := Callab
 func _ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable, key := "", host := false, short := []) -> void:
 	_sync_messages()
 	messages.request({"channel": "ticker", "priority": priority, "text_pl": text, "text_en": subtitle,
+			"station": _radio_name if _radio_name != "OFF" else "",
 			"full_pl": text, "full_en": subtitle, "short": short,
 			"coalesce_key": key, "host": host, "colour": colour, "on_shown": on_shown, "report": on_shown.is_valid()})
 
@@ -2146,6 +2323,7 @@ func _build_mission_panels() -> void:
 ## the title and text in Polish, `title_en` and `body_en` under them in English.
 func show_card(title: String, body: String, buttons: PackedStringArray, accent: Color, bottom := false,
 		title_en := "", body_en := "", stacked := false) -> void:
+	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	messages.card_seen()  # the next offer that comes by itself waits OFFER_SPACING (messages.gd)
 	if messages.call_open() and (buttons.is_empty() or not buttons[0].begins_with("ODBIERZ")):
@@ -2532,6 +2710,7 @@ func _set_call_width(w := 0.0) -> void:
 ## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
 func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
 		buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
+	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
 	_set_card_x(-1)
@@ -2824,7 +3003,7 @@ func _process(dt: float) -> void:
 func _frame(dt: float) -> void:
 	# The pause owner covers the HUD. All three reading clocks and their queues see the same time.
 	var covered := get_tree().paused or not visible
-	var reading_dt := 0.0 if covered else dt
+	var reading_dt := 0.0 if covered or _history_panel != null else dt
 	_messages_tick(reading_dt, covered)
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
@@ -3058,7 +3237,7 @@ func _aim(centre: Vector2) -> Vector2:
 
 ## Touches on the buttons and cards belong to them, not to the stick.
 func _over_panel(p: Vector2) -> bool:
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _card, _status, _challenge, _bench_card]:
+	for c: Control in [_gear, _pill, _radio_button, _missed_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _card, _status, _challenge, _bench_card]:
 		if c != null and c.visible and c.get_global_rect().has_point(p):
 			return true
 	return false
@@ -4442,6 +4621,7 @@ func release_all() -> void:
 
 
 func open_settings(state: Dictionary) -> void:
+	_close_history()
 	release_all()
 	# Above everything added to the HUD since (the minimap, the bubbles).
 	move_child(settings_panel, -1)
@@ -4455,6 +4635,7 @@ func settings_open() -> bool:
 ## F's asks (2026-10-30): the full-screen map on the car (map metres, its heading), with the
 ## notebook's places found (`found`); the "?" marks and the target are the minimap's. Main pauses.
 func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -> void:
+	_close_history()
 	if _minimap == null:
 		return
 	release_all()
@@ -4548,6 +4729,11 @@ func _input(event: InputEvent) -> void:
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
 	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
+	if _history_panel != null:
+		if Gamepad.closes(event) or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+			_close_history()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -5114,6 +5300,7 @@ func _on_vehicle_pressed() -> void:
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.
 func open_phone(model: Dictionary) -> void:
+	_close_history()
 	release_all()
 	move_child(phone_hub, -1)
 	phone_hub.pt = pt
