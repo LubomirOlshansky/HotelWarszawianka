@@ -29,7 +29,7 @@ const CAM := [
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
 ## sweeps fast between the held looks (~1 s each change), so the shadows turn and the lamps and
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
-const HOURS := [[0.0, 15.5], [1.7, 15.8], [2.7, 20.35], [3.7, 20.55], [4.7, 22.6], [12.0, 22.7]]
+const HOURS := [[0.0, 15.5], [1.7, 15.8], [2.6, 19.6], [3.6, 19.95], [4.5, 23.6], [12.0, 23.7]]
 const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
