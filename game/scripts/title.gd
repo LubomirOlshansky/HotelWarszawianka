@@ -62,6 +62,8 @@ var _aside: Label
 var queued := false
 ## The word over every tip card (tips.json `kicker`, [pl, en]).
 var _kicker: Array = ["", ""]
+## The bar's words after a tap while loading (tips.json "queued").
+var _queued_words: Array = ["", ""]
 ## The bar is the gold button now (ready, or the question's answer to come).
 var _gold := false
 var _logo: TextureRect
@@ -214,6 +216,7 @@ func _ready() -> void:
 	if d is Dictionary:
 		tips = (d as Dictionary).get("tips", [])
 		_kicker = (d as Dictionary).get("kicker", ["", ""])
+		_queued_words = (d as Dictionary).get("queued", ["", ""])
 	_new_btn = _make_button()
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
@@ -446,7 +449,7 @@ func _set_prompt() -> void:
 		_prompt.text = Lang.pick("DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE")
 		gold = true
 	elif queued:
-		_prompt.text = Lang.pick("✓ Ruszysz, gdy miasto będzie gotowe", "✓ You'll go when the city is ready")
+		_prompt.text = "✓ " + Lang.pick(str(_queued_words[0]), str(_queued_words[1]))
 		_aside.text = "%d%%" % roundi(_shown * 100.0)
 	else:
 		_prompt.text = Lang.pick("Budujemy Warszawę… %d%%", "Building Warsaw… %d%%") % roundi(_shown * 100.0)
