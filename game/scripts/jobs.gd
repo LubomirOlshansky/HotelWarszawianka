@@ -996,7 +996,7 @@ func _route_tick(dt: float) -> void:
 		return
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, target_colour(), "jobs")
+		hud.set_minimap_route(_route.points, target_colour(), "jobs", _route.ids)
 		_route_on = true
 
 
