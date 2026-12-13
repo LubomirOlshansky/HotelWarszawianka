@@ -385,12 +385,12 @@ html[data-os="android"] .stk-i { display: none; }
 .pin-2 { left: 7.8%; top: 66.0%; }
 .pin-3 { left: 66.9%; top: 61.2%; }
 .pin-4 { left: 86.6%; top: 48.2%; }
-.stats { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stats { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .stats li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--night-2); }
 .stats b { display: block; font: 700 clamp(1.5rem, 4vw, 2.4rem)/1.05 var(--body); color: var(--sodium); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .stats span { color: var(--ink-2); font-size: 14px; }
 .map figcaption { margin-top: 10px; color: var(--ink-3); font-size: 14px; }
-@media (max-width: 700px) { .map { padding: 0; } .map-img { border-radius: 0; border: 0; } .stats, .map figcaption { padding: 0 var(--gutter); } .stats { gap: 6px; } .stats li { padding: 10px; } .pin { font-size: 12px; padding: 2px 7px; } }
+@media (max-width: 700px) { .map { padding: 0; } .map-img { border-radius: 0; border: 0; } .stats, .map figcaption { padding: 0 var(--gutter); } .stats { gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats li { padding: 10px; } .pin { font-size: 12px; padding: 2px 7px; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
