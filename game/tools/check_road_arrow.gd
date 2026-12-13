@@ -93,6 +93,11 @@ func _run() -> void:
 	rng.seed = 20261203
 	var runs := [["onz-kemal", ONZ, KEMAL, "follower"], ["onz-kemal", ONZ, KEMAL, "shortcut"], ["onz-kemal", ONZ, KEMAL, "stubborn"],
 			["palm-kemal", PALM, KEMAL, "follower"], ["palm-deska", PALM, DESKA, "follower"], ["palm-kemal", PALM, KEMAL, "shortcut"]]
+	# Guard (13 Dec): the arrow's off-route slew over the flip window must stay under the flip
+	# threshold with its margin, or a calm wanted turn counts as a flip by float rounding (CI only).
+	var slew_deg := rad_to_deg(TargetRoute.SLEW_OFF * TargetRoute.FLIP_S)
+	_expect(slew_deg <= TargetRoute.FLIP_DEG + TargetRoute.FLIP_MARGIN_DEG * 0.5,
+			"the off-route slew (%.1f° in %.1f s) stays clear of the flip threshold" % [slew_deg, TargetRoute.FLIP_S])
 	var lines: Array[String] = []
 	for r: Array in runs:
 		lines.append(_drive(r[0], r[1], r[2], r[3]))

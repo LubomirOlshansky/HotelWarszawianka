@@ -9,6 +9,7 @@
 - found: the main story star can hide the marker the road guide needs during first-steps guidance in free driving
 - found: the full map can prepend a straight link from the car to a route that starts on a different road
 - found: NASTĘPNE can select a stand across a disconnected street and label the straight-distance estimate as road distance
+- fixed: the arrow-flip counter counted the calm off-route slew (45°/s for its 2 s window = exactly its 90° threshold) on some CPUs; a flip now beats the threshold by 1°, and check_road_arrow guards slew x window below it
 
 ## Decisions
 

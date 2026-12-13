@@ -95,6 +95,10 @@ const PINNED := 0.5
 const FLIP_DEG := 90.0
 const FLIP_S := 2.0
 const FLIP_CAR_DEG := 45.0
+## The off-route slew (SLEW_OFF for FLIP_S) turns the arrow exactly FLIP_DEG: that calm, wanted
+## turn sat on the counter's edge and counted on some CPUs (CI 13 Dec, -756,-194). A flip must beat
+## the threshold by this margin, so only a swing the slew limit cannot explain counts.
+const FLIP_MARGIN_DEG := 1.0
 ## Where each counted flip happened (for the checks' messages; written only on a flip).
 var flip_log := PackedStringArray()
 ## The arrow's fastest turn on the map (rad/s): on the route, and off it (a re-plan's swing).
@@ -683,7 +687,7 @@ func _flips(car: Vector2) -> void:
 	var ang := arrow_way.angle()
 	var head := _heading().angle()
 	for i in _flip_t.size():
-		if _clock - _flip_t[i] <= FLIP_S and absf(angle_difference(_flip_a[i], ang)) > deg_to_rad(FLIP_DEG) \
+		if _clock - _flip_t[i] <= FLIP_S and absf(angle_difference(_flip_a[i], ang)) > deg_to_rad(FLIP_DEG + FLIP_MARGIN_DEG) \
 				and absf(angle_difference(_flip_h[i], head)) < deg_to_rad(FLIP_CAR_DEG):
 			arrow_flips += 1
 			flip_log.append("%d,%d at %.1f s %.0f°>%.0f° %s" % [roundi(car.x), roundi(car.y), _clock, rad_to_deg(_flip_a[i]), rad_to_deg(ang), "straight" if straight else "road"])
