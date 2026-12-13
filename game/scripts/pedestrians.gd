@@ -8,6 +8,7 @@ const Models := preload("res://scripts/models.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 
 const MAX := 60
 ## Loop 3g-1: people who stand still at a spot (the speed traps' officers), in the same MultiMesh
@@ -32,6 +33,7 @@ var cam: Camera3D
 ## The weather (main.gd's Weather): in the rain everybody carries an umbrella (Models.umbrella_twin).
 var weather: Node
 var traffic: Node3D
+var _walker_index: WalkerIndex
 ## Quality (v0.9): at most this many people (High: MAX).
 var limit := MAX
 ## How long the last update took, for --bench.
@@ -166,6 +168,8 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	var has_islands := map != null and map.has_method("is_island_footway")
 	cam = camera
 	traffic = traffic_node
+	if traffic != null and "walker_index" in traffic:
+		_walker_index = traffic.walker_index
 	_rng.seed = 1611
 	var water: Array[PackedVector2Array] = []
 	for a in data.get("areas", []):
@@ -749,9 +753,16 @@ func _process(dt: float) -> void:
 		else:
 			_try_spawn(centre, right, ahead, half, not _filled)
 	_filled = true
+	var publish := _walker_index != null and is_visible_in_tree()
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
 	for n in MAX:
 		if _alive[n] == 1:
+			var before := _pos[n]
 			_walk(n, dt)
+			if publish and _alive[n] == 1:
+				var step := (_pos[n] - before) / dt
+				_walker_index.add(WalkerIndex.Layer.PAVEMENT, _pos[n], step.limit_length(4.0))
 	if _guests_new or _stops_new:
 		# The guests are the buffer's tail, then the stop figures: cut them off, append theirs
 		# (native copies).
@@ -766,6 +777,11 @@ func _process(dt: float) -> void:
 	InstanceBuffers.send(_mm.get_rid(), _buf)
 	Models.rain_sync(_umb, _mmi, weather != null and int(weather.get("state")) == 1, _buf)
 	last_usec = Time.get_ticks_usec() - t0
+
+
+func _exit_tree() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
 
 
 ## The ground under a walker at `s` along footway `i` (at `q`): the terrain, or the deck's

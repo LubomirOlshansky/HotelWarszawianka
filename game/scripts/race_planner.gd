@@ -351,6 +351,9 @@ class Plan:
 	## The one-way streets it will not hop the wrong way again this race ({edge: true}): one that
 	## was not empty when it came to it (`refuse`; RaceCuts.hop).
 	var no_hop := {}
+	## Ordered pairs of junctions whose legacy cut the racer found occupied.
+	var no_cut: Dictionary[Vector2i, bool] = {}
+	var cut_restart_pending := false
 	## The roads through the finish's circle (RacePlanner.ends: {edge: Vector2(the s it enters at,
 	## the s it leaves at)}; none: the finish is the junction alone).
 	var ends := {}
@@ -396,6 +399,7 @@ class Plan:
 
 	## Starts the search again from the finish (after `shut` changed).
 	func restart() -> void:
+		cut_restart_pending = false
 		searches += 1
 		settled = 0
 		if _thru.is_empty():
@@ -585,6 +589,8 @@ class Plan:
 	## metres with RaceCuts.GAIN m on top (what a shortcut must save to be worth taking).
 	func _cut_state(e: int, g: int) -> int:
 		var key := (e << 16) | g
+		if not no_cut.is_empty() and no_cut.has(Vector2i(graph.e_b[e], graph.e_a[g])):
+			return -1
 		var hop := RaceCuts.hop(graph.e_b[e], graph.e_a[g])
 		if hop >= 0 and (hop == e or no_hop.has(hop)):
 			# A wrong-way hop back along the street it came by, or one it found not empty: no way on.
@@ -664,6 +670,8 @@ class Plan:
 	## spreads a plan over the frames before a start, and a new one over a turn round). True when
 	## those ways are final.
 	func step(e: int, most: int) -> bool:
+		if cut_restart_pending:
+			return false
 		if _known(e):
 			return true
 		_reach(e, most)
@@ -673,6 +681,8 @@ class Plan:
 	## start nobody knows the street of): at most `most` states of whatever is left of the map.
 	## True when nothing is left.
 	func work(most: int) -> bool:
+		if cut_restart_pending:
+			return false
 		if not _heap_y.is_empty():
 			_reach(-1, most)
 		return _heap_y.is_empty()
@@ -713,6 +723,8 @@ class Plan:
 			var to: float = graph.e_s1[e] if _last[e] == 1 else ends[e].x
 			chosen_time = _street(maxf(to - s, 0.0), v, speed(e), speed(e))
 			return _straight_on(e)
+		if cut_restart_pending:
+			return -1
 		if not _known(e):
 			_reach(e)
 		var rest := maxf(graph.e_s1[e] - s, 0.0)
@@ -864,6 +876,12 @@ class Plan:
 		no_hop[hop] = true
 		restart()
 		return true
+
+	## Drop this direction of a cut and all routes that depended on it.
+	func refuse_cut(cut: Vector2i) -> void:
+		if not no_cut.has(cut):
+			no_cut[cut] = true
+			cut_restart_pending = true
 
 	## Closes `edges` to this racer (a street it found blocked) and plans again; false when they
 	## were closed already.

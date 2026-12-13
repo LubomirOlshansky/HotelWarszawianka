@@ -11,6 +11,8 @@ extends SceneTree
 ##   4. with the player off the road, no body has a layer.
 ## PT-66: an unpaused traffic node stays idle when setup yields before the pools exist.
 ## CH-02/CH-10: ending a race and reusing a pooled driver clear its transient avoidance.
+## R0b: walkers on a retained cut's footway span make planned and planless racers refuse it.
+## A clear crossing is taken, with braking for late entrants and clearance by level and direction.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -19,6 +21,12 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const RaceCuts := preload("res://scripts/race_cuts.gd")
+const RacePlanner := preload("res://scripts/race_planner.gd")
+const RaceSession := preload("res://scripts/race_session.gd")
+const Ladder := preload("res://scripts/ladder.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
+const Crowds := preload("res://scripts/crowds.gd")
 
 ## The player's car: Aura run B's stop (bug log PT-55), in the eastbound lane.
 const AT := Vector2(419.0, 427.0)
@@ -144,6 +152,7 @@ func _run() -> void:
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
+	await _check_cut_clearance(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
 	if ResourceLoader.exists("res://map/index.res"):
@@ -212,6 +221,323 @@ func _check_avoidance_reset(traffic: Traffic) -> void:
 	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
 		problems.append("CH-10: a reused driver kept its avoidance timers")
 	traffic.remove(reused)
+
+
+## Drive the same approach with and without a person. Use a retained central cut with an
+## interior crossing the time planner actually prefers, and a road alternative.
+func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	var cuts := RaceCuts.new()
+	cuts.load_cuts(g)
+	var planner := RacePlanner.new(g)
+	var profile := Ladder.racer(4)
+	var table: Dictionary = cuts.links(1.0, 0)[0]
+	var pair := Vector2i(-1, -1)
+	var edges := Vector2i(-1, -1)
+	var reverse_exit := -1
+	var crossing := 0.0
+	for i in cuts.first_link:
+		var a := cuts.a[i]
+		var b := cuts.b[i]
+		if g.node_pos[a].length() > 1500.0 or cuts.exits_ba[i].is_empty() or RaceCuts.footways(Vector2i(b, a)).is_empty():
+			continue
+		var spans := RaceCuts.footways(Vector2i(a, b))
+		for k in range(0, spans.size(), 2):
+			var s := (spans[k] + spans[k + 1]) * 0.5
+			if s >= 16.0 and s <= cuts.length[i] - 16.0:
+				crossing = s
+				break
+		if crossing == 0.0:
+			continue
+		for e: int in g.node_in[a]:
+			if g.e_s1[e] - g.e_s0[e] < 20.0 or g.e_tn[e] >= 0 or g.e_bridge[e] != 0:
+				continue
+			for f: int in cuts.exits_ab[i]:
+				var plan := planner.plan(g.e_b[f], profile, 30.0, table, 0.0)
+				if plan.choose(e, g.e_s1[e] - 6.0, 8.0) == f and plan.chosen_cut:
+					edges = Vector2i(e, f)
+					pair = Vector2i(a, b)
+					reverse_exit = cuts.exits_ba[i][0]
+					break
+			if pair.x >= 0:
+				break
+		if pair.x >= 0:
+			break
+		crossing = 0.0
+	if pair.x < 0:
+		problems.append("R0b: no viable mapped cut with an interior crossing for the runtime fixture")
+		return
+
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	var car := Node3D.new()
+	traffic.add_child(car)
+	var group := WalkerIndex.Layer.PAVEMENT
+	for planned: bool in [true, false]:
+		var race := RaceSession.new()
+		race.setup(g, traffic, planner, cuts)
+		race.course(PackedInt32Array([g.e_b[edges.y], g.e_b[edges.y]]))
+		var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, g.e_s1[edges.x] - 6.0)
+		d.v = 8.0
+		var r := race.add(d, "Crossing fixture", profile, Vector2.ONE, {"cuts_of": {"cuts": 1.0}, "plan": planned})
+		race.prepare()
+		race.start(r)
+		if not d.on_cut or d.next_edge != edges.y:
+			problems.append("R0b: the fixture's open cut was not chosen (planned %s)" % planned)
+			race.end()
+			traffic.remove(d)
+			continue
+		var at := _walker_on_cut(traffic, d, pair, crossing)
+		var before: PackedFloat32Array = d.route
+		var old_future := race.distances(r, 1)
+		var searches: int = d.plan.searches if planned else 0
+		traffic.walker_index.add(group, Vector3(at.x, 0.0, at.y))
+		traffic._drive(d, 1.0 / 60.0)
+		if d.on_cut or d.in_conn or d.next_edge not in g.node_out[pair.x] or d.cuts_taken != 0 or d.cuts_refused != 1:
+			problems.append("R0b: occupied cut was not refused for a road (planned %s)" % planned)
+		if d.no_cut.size() != 1 or not d.no_cut.has(pair) or (planned and d.plan.searches != searches):
+			problems.append("R0b: refusal did not record its exclusion immediately or restarted synchronously")
+		if not d.cut_pending or d.route != r.safe_dists[0]:
+			problems.append("R0b: refusal did not put the driver on the precomputed road route")
+		d.held = true
+		for frame in 360:
+			traffic._process(1.0 / 60.0)
+			if traffic._cut_refresh.is_empty():
+				break
+		if d.cut_pending or (planned and d.plan.searches != searches + 1):
+			problems.append("R0b: sliced plan did not complete")
+		var reverse_choices: PackedFloat32Array = d.cuts.get(pair.y, PackedFloat32Array())
+		if not float(reverse_exit) in reverse_choices:
+			problems.append("R0b: refusing the forward cut also removed its reverse direction")
+		if d.route[pair.x] <= before[pair.x] or race.distances(r, 1)[pair.x] <= old_future[pair.x] \
+				or d.cuts != r.table or not race.ready() or r.after.size() != race.legs.size():
+			problems.append("R0b: refusal left stale driver or future-leg distances")
+		race.end()
+		traffic.remove(d)
+		traffic.walker_index.clear(group)
+
+	var clear_race := RaceSession.new()
+	clear_race.setup(g, traffic, planner, cuts)
+	clear_race.course(PackedInt32Array([g.e_b[edges.y]]))
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, g.e_s1[edges.x] - 6.0)
+	d.v = 8.0
+	clear_race.start(clear_race.add(d, "Clear crossing", profile, Vector2.ONE, {"cuts_of": {"cuts": 1.0}}))
+	var at := _walker_on_cut(traffic, d, pair, crossing)
+	var away := (g.node_pos[pair.y] - g.node_pos[pair.x]).normalized().orthogonal()
+	traffic.walker_index.add(group, Vector3(at.x, 3.0, at.y))
+	if not traffic._cut_clear(d, pair):
+		problems.append("R0b: a walker 3 m above the cut blocked it")
+	traffic.walker_index.clear(group)
+	traffic.walker_index.add(group, Vector3(at.x + away.x * 3.0, 0.0, at.y + away.y * 3.0), Vector3(-away.x * 3.0, 0.0, -away.y * 3.0))
+	if traffic._cut_clear(d, pair):
+		problems.append("R0b: the next second of walker movement was missed")
+	traffic.walker_index.clear(group)
+	for f in 180:
+		traffic._drive(d, 1.0 / 60.0)
+		if d.in_conn and d.pos.distance_to(Vector3(at.x, 0.0, at.y)) < 8.0:
+			break
+	if not d.in_conn or not d.on_cut:
+		problems.append("R0b: the racer did not enter the cleared cut")
+	else:
+		traffic.walker_index.add(group, Vector3(at.x, 0.0, at.y))
+		var speed := d.v
+		for f in 32:
+			traffic._drive(d, 1.0 / 60.0)
+		if not d.in_conn or d.v >= speed or d.pos.distance_to(Vector3(at.x, 0.0, at.y)) < d.length * 0.5 or d.cuts_refused != 0:
+			problems.append("R0b: a late walker was driven through or caused a mid-cut replan")
+		traffic.walker_index.clear(group)
+		for f in 360:
+			traffic._drive(d, 1.0 / 60.0)
+			if d.edge == edges.y:
+				break
+		if d.edge != edges.y:
+			problems.append("R0b: a late walker cleared the cut but the racer stayed stopped")
+	clear_race.end()
+	traffic.remove(d)
+
+	_check_cut_retreat(traffic, planner, cuts, car, pair, edges)
+	if "--cut-pack-profile" in OS.get_cmdline_user_args():
+		_profile_cut_pack(traffic, planner, cuts, car, pair, edges, crossing)
+
+	var reverse := Vector2i(pair.y, pair.x)
+	var reverse_spans := RaceCuts.footways(reverse)
+	var rev_in := int(g.node_in[pair.y][0])
+	var rev := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), rev_in, 0, maxf(g.e_s0[rev_in], g.e_s1[rev_in] - 6.0))
+	traffic._cut_to(rev, rev_in, reverse_exit)
+	var rev_at := _walker_on_cut(traffic, rev, reverse, (reverse_spans[0] + reverse_spans[1]) * 0.5)
+	traffic.walker_index.add(group, Vector3(rev_at.x, 0.0, rev_at.y))
+	if traffic._cut_clear(rev, reverse):
+		problems.append("R0b: a walker was missed on the reverse curve")
+	traffic.walker_index.clear(group)
+	traffic.remove(rev)
+	traffic.queue_free()
+	await process_frame
+
+
+## Place a walker at the point of the driven curve whose chord projection is in the baked span.
+func _walker_on_cut(traffic: Traffic, d: Traffic.Driver, cut: Vector2i, metres: float) -> Vector2:
+	var g := traffic.graph
+	var origin := g.node_pos[cut.x]
+	var dir := origin.direction_to(g.node_pos[cut.y])
+	var best := Vector2.INF
+	var error := INF
+	for j in ceili(d.conn_len * 2.0):
+		var q := traffic._way_at(d, g.e_s1[d.edge] - d.s + j * 0.5)
+		var miss := absf((q - origin).dot(dir) - metres)
+		if miss < error:
+			best = q
+			error = miss
+	return best
+
+
+## A stationary occupant stays ahead. A second walker steps into the reverse path, then leaves.
+func _check_cut_retreat(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D, pair: Vector2i, edges: Vector2i) -> void:
+	var graph := traffic.graph
+	var race := RaceSession.new()
+	race.setup(graph, traffic, planner, cuts)
+	race.course(PackedInt32Array([graph.e_b[edges.y]]))
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, graph.e_s1[edges.x] - 6.0)
+	d.v = 8.0
+	race.start(race.add(d, "Stationary crossing", Ladder.racer(4), Vector2.ONE, {"cuts_of": {"cuts": 1.0}}))
+	for f in 180:
+		traffic._drive(d, 1.0 / 60.0)
+		if d.in_conn and d.cu >= 7.0:
+			break
+	if not d.on_cut or not d.in_conn or d.conn_len - d.cu < 8.0:
+		problems.append("R0b: the retreat fixture did not reach the cut")
+	else:
+		var point := traffic._cut_point(d, -d.cu, d.cu + 6.0)
+		var front := Vector3(point.x, 0.0, point.y)
+		var crowds := Crowds.new()
+		crowds._cut_corridor = traffic.cut_corridor_occupied
+		crowds._cells[Vector2i.ZERO] = {}
+		var site := {"n": 1, "kind": "chill", "id": "cut fixture", "cell": Vector2i.ZERO, "inst": [],
+				"slots": [{"p": point, "y": 0.0, "yaw": 0.0, "shirt": Color.WHITE}]}
+		crowds._place_site_figures(site, true)
+		if not site["cut_held"] or not site["inst"].is_empty() or traffic.cut_corridor_occupied(front + Vector3.UP * 3.0):
+			problems.append("R0b: static crowd placement ignored the committed corridor or its level")
+		var index := traffic.walker_index
+		index.add(WalkerIndex.Layer.CROWD_SITES, front)
+		for f in 360:
+			traffic._drive(d, 1.0 / 60.0)
+			if d.cut_reversing:
+				break
+		if not d.cut_reversing or d.pos.distance_to(front) < d.length * 0.5:
+			problems.append("R0b: the racer hit or failed to retreat from a stationary walker")
+		else:
+			var rear := traffic._reverse_point(d, 6.0)
+			var initial_gap := d.pos.distance_to(rear)
+			index.add(WalkerIndex.Layer.PAVEMENT, rear)
+			for f in 120:
+				traffic._drive(d, 1.0 / 60.0)
+			if initial_gap <= d.length * 0.5 or not d.in_conn or not d.cut_reversing or d.back_v > 0.1 or d.pos.distance_to(rear) < d.length * 0.5:
+				problems.append("R0b: reverse movement drove through a walker (conn %s, reversing %s, at %s rear %s, gap %.3f from %.3f, remaining %.3f)" % [d.in_conn, d.cut_reversing, d.pos, rear, d.pos.distance_to(rear), initial_gap, d.cu])
+			index.clear(WalkerIndex.Layer.PAVEMENT)
+			for f in 600:
+				race._refresh_cut_step()
+				traffic._drive(d, 1.0 / 60.0)
+				if not d.cut_reversing:
+					break
+			if d.cut_reversing or d.on_cut or d.next_edge not in graph.node_out[pair.x] or not d.no_cut.has(pair):
+				problems.append("R0b: the racer did not back onto the road with the cut excluded")
+			crowds._place_site_figures(site, true)
+			if site["cut_held"] or site["inst"].size() != 1:
+				problems.append("R0b: an abandoned cut still reserved its crowd slots")
+		index.clear(WalkerIndex.Layer.CROWD_SITES)
+		crowds.free()
+	race.end()
+	traffic.remove(d)
+
+
+## Eight Street Meet profiles on the same mapped crossing, with 60 Hz pavement, 15 Hz city life,
+## 10 Hz crowd walkers and a stationary crowd publication every 0.5 s. Time only the index and
+## approach clearance paths. Hold the approach positions fixed to keep the workload repeatable.
+func _profile_cut_pack(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D, pair: Vector2i, edges: Vector2i, crossing: float) -> void:
+	const FRAMES := 600
+	var g := traffic.graph
+	var race := RaceSession.new()
+	race.setup(g, traffic, planner, cuts)
+	race.course(PackedInt32Array([g.e_b[edges.y], g.e_b[edges.y]]))
+	race.round_robin = true
+	var pack: Array[Traffic.Driver] = []
+	for i in 8:
+		var lane := i % g.e_lanes[edges.x]
+		var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, lane, g.e_s1[edges.x] - 6.0)
+		d.v = 8.0
+		var profile := Ladder.club(i)
+		race.start(race.add(d, "Meet %d" % i, profile, Ladder.CLUB_PACE, {"top": 30.0, "cuts_of": profile}))
+		traffic._cut_to(d, edges.x, edges.y)
+		traffic._line_sync(d)
+		pack.append(d)
+	var point := _walker_on_cut(traffic, pack[0], pair, crossing)
+	var index := traffic.walker_index
+	var periods := [1, 6, 30, 4]
+	var counts := [60, 30, 32, 16]
+	var samples := PackedInt32Array()
+	var query_sum := 0
+	var index_sum := 0
+	var checks := 0
+	for frame in FRAMES:
+		g.clock += 1.0 / 60.0
+		var start := Time.get_ticks_usec()
+		for layer: int in periods.size():
+			if frame % periods[layer] != 0:
+				continue
+			index.clear(layer)
+			for i in counts[layer]:
+				var at := Vector3(point.x + i % 8, 0.0, point.y + 90.0 + i / 8)
+				index.add(layer, at, Vector3(1.0, 0.0, -1.0) if layer != WalkerIndex.Layer.CROWD_SITES else Vector3.ZERO)
+			index.add(layer, Vector3(point.x, 3.0, point.y))
+		var built := Time.get_ticks_usec()
+		for d in pack:
+			var previous := d.cut_check_slot
+			if not traffic._cut_look(d):
+				problems.append("R0b: the meet timing fixture refused a clear crossing")
+			checks += int(d.cut_check_slot != previous)
+		var done := Time.get_ticks_usec()
+		index_sum += built - start
+		query_sum += done - built
+		samples.append(done - start)
+	samples.sort()
+	var commit := Time.get_ticks_usec()
+	for d in pack:
+		traffic._cut_look(d, true)
+	var commit_cost := Time.get_ticks_usec() - commit
+	print("traffic bodies: R0b 8-car meet, %d frames, %d approach checks, %.1f µs/frame clearance + %.1f µs/frame index, p95 %d µs, max %d µs, all 8 committing %.0f µs" % [
+			FRAMES, checks, float(query_sum) / FRAMES, float(index_sum) / FRAMES, samples[ceili(FRAMES * 0.95) - 1], samples[-1], commit_cost])
+	if checks < 790 or checks > 820:
+		problems.append("R0b: the pack did not run its staggered 10 Hz checks")
+
+	var at := Vector3(point.x, 0.0, point.y)
+	index.add(WalkerIndex.Layer.PAVEMENT, at)
+	var start := Time.get_ticks_usec()
+	for d in pack:
+		traffic._cut_look(d, true)
+	var refusal_cost := Time.get_ticks_usec() - start
+	for d in pack:
+		if not d.cut_pending or d.on_cut or not d.plan.cut_restart_pending or d.next_edge not in g.node_out[pair.x]:
+			problems.append("R0b: a simultaneous refusal did not choose the road and defer its search")
+	var refresh_peak := 0
+	for frame in 1000:
+		start = Time.get_ticks_usec()
+		var done := race._refresh_cut_step()
+		refresh_peak = maxi(refresh_peak, Time.get_ticks_usec() - start)
+		if done:
+			break
+	for d in pack:
+		if d.cut_pending:
+			problems.append("R0b: a pack replan remained pending")
+	if race._filtered_distances.size() != 2:
+		problems.append("R0b: equivalent pack exclusions did not share distance searches across two legs")
+	print("traffic bodies: R0b 8 simultaneous refusals %d µs, most refresh work in one frame %d µs" % [refusal_cost, refresh_peak])
+	race.end()
+	for d in pack:
+		traffic.remove(d)
+	for layer: int in periods.size():
+		index.clear(layer)
 
 
 ## The landing search runs while moving traffic still has its collision layers disabled.

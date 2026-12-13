@@ -58,6 +58,7 @@ extends Node3D
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
@@ -680,6 +681,10 @@ var by_id := {}
 ## The dawn crowd: its routes (after the worker thread) and walkers.
 var routes: Array[Dictionary] = []
 var walkers: Array[Dictionary] = []
+var _walker_index: WalkerIndex
+var _cut_corridor: Callable
+var _site_index_dirty := false
+var _walkers_restarted := false
 var dawn_on := false
 ## The office crowd (2026-11-02): its routes, whether it is out, and which crowd the walkers are
 ## ("", "dawn" or "office"; `routes` stay the dawn's).
@@ -1285,6 +1290,11 @@ func _init(powisle_reel := false) -> void:
 ## footways near them from the map data (`paths`), the dawn crowd's destinations (`pois` kebab,
 ## `platforms`). Builds no figures: they come with the first tick near each crowd.
 func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
+	var traffic := on_screen.get_object()
+	if traffic != null and "walker_index" in traffic:
+		_walker_index = traffic.get("walker_index") as WalkerIndex
+		if traffic.has_method("cut_corridor_occupied"):
+			_cut_corridor = Callable(traffic, "cut_corridor_occupied")
 	_rng.seed = seed_value
 	var at := {}
 	for p: Dictionary in places:
@@ -2789,6 +2799,32 @@ func _figures(s: Dictionary) -> Array:
 	return out
 
 
+## Keep the slot open while a racer is committed to it. Retry it at the next site tick.
+func _place_site_figures(s: Dictionary, near: bool) -> void:
+	var figures := _figures(s) if near else []
+	s["cut_held"] = false
+	if _cut_corridor.is_valid():
+		for i in range(figures.size() - 1, -1, -1):
+			if _cut_corridor.call(figures[i][0]):
+				figures.remove_at(i)
+				s["cut_held"] = true
+	if figures != s["inst"]:
+		s["inst"] = figures
+		_site_index_dirty = true
+		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+
+
+func _publish_sites() -> void:
+	if not _site_index_dirty:
+		return
+	_site_index_dirty = false
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_SITES)
+		for s in sites:
+			for f: Array in s["inst"]:
+				_walker_index.add(WalkerIndex.Layer.CROWD_SITES, f[0])
+
+
 func _ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, map.deck_height(-1, p.x, p.y) if map != null else 0.0, p.y)
 
@@ -3051,10 +3087,9 @@ func tick(step: float) -> void:
 			s["active"] = near
 			s["dirty"] = true
 		_police_site(s, eye2)
-		if bool(s["dirty"]):
+		if bool(s["dirty"]) or bool(s.get("cut_held", false)):
 			s["dirty"] = false
-			s["inst"] = _figures(s) if near else []
-			(_cells[s["cell"]] as Dictionary)["dirty"] = true
+			_place_site_figures(s, near)
 			if kind == "steps":
 				_redraw_props(s, near)
 		if kind == "roof" and _ring != null:
@@ -3076,10 +3111,17 @@ func tick(step: float) -> void:
 			_meet_talk(s, step)
 		elif near and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
+	_publish_sites()
 	_redraw()
+	var previous_count := walkers.size()
+	var previous_mode := walk_mode
 	_dawn(hour, weekday, live, look, step, eye2)
 	_office(hour, weekday, rain, step, eye2)
 	_campus(hour, weekday, month if live else 0, rain, step, eye2)
+	if _walker_index != null and (walkers.size() != previous_count or walk_mode != previous_mode or _walkers_restarted):
+		_move_walkers()
+		_walk_t = 0.0
+	_walkers_restarted = false
 	levels = {"dawn": 1.0 if dawn_on and not walkers.is_empty() else 0.0,
 			"office": 1.0 if office_on and not walkers.is_empty() else 0.0, "police_club": 1.0 if police_on else 0.0,
 			"campus": 1.0 if campus_on and not walkers.is_empty() else 0.0,
@@ -3153,8 +3195,8 @@ func reject(s: Dictionary) -> void:
 	var gone := _rng.randf() < 0.5
 	if gone and int(s["n"]) > 0:
 		s["n"] = int(s["n"]) - 1
-		s["inst"] = _figures(s) if bool(s["active"]) else []
-		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		_place_site_figures(s, bool(s["active"]))
+		_publish_sites()
 	_say(_anchor(s, 0), "Bramka", "club_door", "reject", BUBBLE)
 	if log_on:
 		print("night: rejection at %s (%s; queue %d)" % [s["id"], "goes for a kebab" if gone else "back to the end", int(s["n"])])
@@ -3633,6 +3675,7 @@ func _walker_shirt() -> Color:
 
 
 func _restart(w: Dictionary) -> void:
+	_walkers_restarted = true
 	w["r"] = _rng.randi() % _walk_routes().size()
 	w["s"] = -_rng.randf_range(0.0, 3.0)
 	w["t"] = t
@@ -3660,6 +3703,8 @@ func walker_pos(i: int) -> Vector3:
 
 ## The walkers' figures, 10 times a second while the view is near their box.
 func _move_walkers() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var box_now := _office_box if walk_mode == "office" else (_campus_box if walk_mode == "campus" else _walk_box)
 	if not box_now.grow(ACTIVE_R).has_point(Vector2(eye.x, eye.z)):
@@ -3675,6 +3720,9 @@ func _move_walkers() -> void:
 		var r: Dictionary = _walk_routes()[int(w["r"])]
 		var k := int(w["k"])
 		var dir: Vector2 = (r["pts"][k + 1] - r["pts"][k]).normalized()
+		if _walker_index != null:
+			var velocity := Vector3(dir.x, 0.0, dir.y) * float(w["v"])
+			_walker_index.add(WalkerIndex.Layer.CROWD_WALKERS, p, velocity)
 		put(_walk_buf, i, p, atan2(-dir.x, -dir.y), STAND, w["shirt"], float(w["tr"]))
 		box = AABB(p, Vector3.ZERO) if i == 0 else box.expand(p)
 	_walk_mm.visible_instance_count = n
@@ -3885,6 +3933,9 @@ static func _pop(hf: PackedFloat32Array, hn: PackedInt32Array) -> int:
 
 
 func _exit_tree() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
+		_walker_index.clear(WalkerIndex.Layer.CROWD_SITES)
 	if _route_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_route_task)
 		_route_task = -1
