@@ -240,6 +240,9 @@ const CUSTOMERS := ["Ania z HR", "Tomek z IT", "Kasia z marketingu", "Paweł z f
 ## The run's stage (the kit's `phase` is RUN then); `order["stage"]` still names the step inside it.
 enum Stage { NONE, PICKUP, DELIVER, RESULT, COUNTER }
 
+## The director clears the offer slot before Zuzia's direct offer takes it.
+signal direct_offer
+
 var rivals: Node
 var jobs: Node
 var rides: Node
@@ -478,9 +481,11 @@ func offer_kind() -> OfferSlot.Kind:
 
 
 ## While idle with the padel chapter's call due and able to ring, its chapter is the one it invites to,
-## so the director orders it among the chapters (chapter 2 before 3) before it rings.
+## so the director orders it among the chapters before it rings. A dismissed order has no invite.
 func invite_id() -> String:
-	return "padel" if _deski_waits() else super()
+	if phase == Phase.IDLE:
+		return "padel" if _deski_waits() else ""
+	return super()
 
 
 func _deski_waits() -> bool:
@@ -562,24 +567,10 @@ func flies_to_target() -> bool:
 	return flown or (phase == Phase.RUN and stage == Stage.DELIVER and _is_cz() and bool(order.get("call", false)))
 
 
-## Code review 13 Dec: M / A answer only a card of this job on screen. An offer another card has covered
-## (a QUESTS call over a roadside offer) used to take the key meant for the call.
-func _card_mine() -> bool:
-	return hud != null and hud.card_is(self)
-
-
 func primary() -> bool:
-	if ((phase == Phase.RING or phase == Phase.OFFER) and _card_mine()) or (phase == Phase.RUN and stage == Stage.RESULT):
-		card_pressed(0)
-		return true
-	return false
-
-
-func secondary() -> bool:
-	if (phase == Phase.RING or phase == Phase.OFFER) and _card_mine():
-		card_pressed(1)
-		return true
-	return false
+	if phase == Phase.RUN and stage == Stage.RESULT and hud.card_is(self):
+		return hud.press_card(0)
+	return super()
 
 
 ## No offer or call opens while any card is on screen (a result or win card included), nor for
@@ -861,7 +852,8 @@ func offer_deski_call(force := false) -> bool:
 
 ## A padel match at either gate. Only DESKA belongs to Kuba's call.
 func _deski_order(who: String, hurt: String, gy: float, dist: float, seed: int, gate := DESKI_GATE, venue := "deski") -> void:
-	_deski_at = maxf(_deski_at, _played + DESKI_COOL)
+	if venue == "deski":
+		_deski_at = maxf(_deski_at, _played + DESKI_COOL)
 	order = {"kind": "czwarty", "call": venue == "deski", "stage": "ring", "slot": -1, "word": "PADEL", "day": 0, "ring": Vector3(gate.x, gy, gate.y),
 			"door_ring": Vector3(gate.x, gy, gate.y), "road": dist * 1.3, "venue": venue,
 			"name": "PALETY PADEL" if venue == "palety" else "WTS DESKA", "customer": who, "from": "", "hurt": hurt, "seed": seed}
@@ -894,6 +886,20 @@ func _invite() -> Array:
 
 func _call_card() -> Dictionary:
 	return _caller
+
+
+## Rebuild the missed call's order, since another job may have used the same activity since it rang.
+func rings_for(story: String) -> bool:
+	return story in ["", "padel", "kawa"]
+
+
+func ring_again(story: String) -> bool:
+	match story:
+		"", "padel":
+			return padel_ring()
+		"kawa":
+			return kawa_ring()
+	return false
 
 
 ## The request's card; for an answered DESKA call, what the friend wants (the old `_deski_offer`).
@@ -2074,7 +2080,7 @@ func _fail(words: Array, how := "failed") -> void:
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
 	_close_counter()
-	if str(order.get("stage", "")) == "arcade":
+	if _ran and _is_cz() and (bool(order.get("call", false)) or _at_palety()):
 		_forget_games(true)
 	stage = Stage.NONE
 	_met = false
@@ -2109,6 +2115,7 @@ func offer_kawa_call(force := false) -> bool:
 			if log_on:
 				print("trend job: coffee run: stop %d has no position" % i)
 			return false
+	direct_offer.emit()
 	var dock := _ring_at(CoffeeRun.DOCK)
 	order = {"kind": "kawa", "call": true, "slot": -1, "word": "KAWA", "day": 0, "stage": "dock", "i": 0,
 			"ring": dock, "door_ring": dock, "name": "ROWERILO", "customer": CoffeeRun.CALLER, "paid": 0, "road": 0.0,
@@ -2128,7 +2135,7 @@ func offer_kawa_call(force := false) -> bool:
 ## The quest map's hooks (main.gd `_build_stories`, story_quests.gd). Zuzia phones from the list:
 ## never over another job.
 func kawa_ring() -> bool:
-	return idle() and offer_kawa_call(true)
+	return not flying and idle() and offer_kawa_call(true)
 
 
 ## Zuzia met in person at the ROWERILO dock (she walks up, the player said WCHODZĘ): no call card,
@@ -2167,9 +2174,9 @@ const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła 
 const PADEL_LEFT := ["Mecz przerwany. Kuba zadzwoni jeszcze raz.", "Match abandoned. Kuba will call again."]
 
 
-## The quest map's call (the list's start): the DESKA call rings now. False unless idle.
+## The quest map's call (the list's start): the DESKA call rings now, from idle on the ground.
 func padel_ring() -> bool:
-	return idle() and offer_deski_call(true)
+	return not flying and idle() and offer_deski_call(true)
 
 
 ## Met in person at the gate (the friend walks up, the player said yes): no call, no drive,

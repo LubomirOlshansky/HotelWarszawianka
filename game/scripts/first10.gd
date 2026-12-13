@@ -1319,7 +1319,7 @@ func _show_choice() -> void:
 		_choice_halina = false
 	var w := choice_words(km, _race_only, _choice_halina)
 	hud.show_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, false, w["title"][1], w["body"][1], true)
-	hud.own_card(self)
+	hud.own_card(self, true)
 	var face := Portraits.badge(CHOICE_FACE_PT * hud.pt)
 	Portraits.set_badge(face, CHOICE_WHO, Access.tint(CHOICE_FACE))
 	hud.set_card_art(face, true)

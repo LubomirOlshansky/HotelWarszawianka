@@ -29,6 +29,14 @@ extends SceneTree
 
 const Rules := preload("res://scripts/ride_rules.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
+const Rides := preload("res://scripts/rides.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+## The request's input path without a passenger or a route to set up.
+class KeyRide extends Rides:
+	func _begin() -> void:
+		pass
 
 ## The groups and tags the ride code asks dialogue.gd for ("" = an untagged line).
 const NEEDED := {
@@ -53,12 +61,30 @@ func _initialize() -> void:
 	_cancel_and_rating()
 	_words()
 	_stories()
+	_request_key()
 	if _problems == 0:
 		print("check_rides: OK (%d checks: stars, pay, streak, cancel, rating, words, stories)" % _checks)
 		quit(0)
 	else:
 		print("check_rides: %d problems in %d checks" % [_problems, _checks])
 		quit(1)
+
+
+## A request can only take pad A while its own card is the one showing.
+func _request_key() -> void:
+	var hud := Fakes.Hud.new()
+	var ride := KeyRide.new()
+	ride.hud = hud
+	ride.phase = Rides.Phase.OFFER
+	hud.show_card("Story call", "", PackedStringArray(["Answer"]), Color.WHITE)
+	_expect("a hidden request leaves pad A for the displayed card", ride.primary(), false)
+	_expect("a hidden request never starts a ride", ride.phase, Rides.Phase.OFFER)
+	hud.show_side_card("ŁUBER", "", PackedStringArray(Rides.OFFER_BUTTONS), Color.WHITE)
+	hud.own_card(ride)
+	_expect("a displayed request takes pad A", ride.primary(), true)
+	_expect("pad A starts the ride on its request", ride.phase, Rides.Phase.RUN)
+	ride.free()
+	hud.free()
 
 
 func _expect(what: String, got, want) -> void:

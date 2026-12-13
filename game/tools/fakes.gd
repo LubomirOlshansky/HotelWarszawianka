@@ -392,7 +392,7 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object) -> void:
+	func own_card(o: Object, _modal := false) -> void:
 		_owner = o
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).

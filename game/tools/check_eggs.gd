@@ -19,7 +19,8 @@ extends SceneTree
 const EggBook := preload("res://scripts/egg_book.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Wallet := preload("res://scripts/wallet.gd")
-const Fakes := preload("res://tools/fakes.gd")
+const Radio := preload("res://scripts/radio.gd")
+const Tape := preload("res://scripts/tape.gd")
 const MAX_PL := 70
 const OLD_SPOTS := ["palma", "pigeons", "barriers", "patelnia", "syrenka"]
 const KINDS := ["stop", "pass", "hover", "land", "circle", "lap", "street", "between", "tape", "legacy", "waits", "event"]
@@ -304,37 +305,44 @@ func _check_triggers(book: EggBook) -> int:
 
 
 func _check_rewards(book: EggBook, wallet: Wallet) -> void:
-	var radio := Fakes.Radio.new()
-	radio.open = {1: true, 2: true}
-	var tape := Fakes.Tape.new()
+	var radio := Radio.new()
+	radio.wallet = wallet
+	var tape := Tape.new()
+	tape.wallet = wallet
 	root.add_child(radio)
 	root.add_child(tape)
 	book.radio = radio
 	book.tape = tape
 	var before := wallet.respect
+	var writes := wallet.write_count()
 	var e07: Dictionary = book.eggs[book.by_id["e07"]]
 	if not book.record("e07"):
 		problems.append("e07: the first find didn't record")
 	if wallet.respect - before != int(e07["reward"]["respect"]):
 		problems.append("e07: paid %d respect, want %d" % [wallet.respect - before, e07["reward"]["respect"]])
+	if wallet.write_count() != writes + 1:
+		problems.append("e07: the find and its reward must write together")
 	var mid := wallet.respect
-	if book.record("e07") or wallet.respect != mid:
-		problems.append("e07: the second find paid again")
+	writes = wallet.write_count()
+	if book.record("e07") or wallet.respect != mid or wallet.write_count() != writes:
+		problems.append("e07: the second find paid or wrote again")
 	if int(wallet.eggs.get("e07", 0)) < 20000101:
 		problems.append("e07: the save has no day for it (%s)" % wallet.eggs.get("e07"))
 	# E14: PÓŁNOC FM track 5 through the radio.
+	writes = wallet.write_count()
 	book.record("e14")
-	if radio.unlocks.is_empty() or int(radio.unlocks[0][0]) != 5:
-		problems.append("e14: didn't ask the radio for track 5 (%s)" % [radio.unlocks])
+	if not wallet.tracks.has(5) or wallet.write_count() != writes + 1:
+		problems.append("e14: finding the egg and opening track 5 must write together")
 	# E31: track 2 is free already, so the lowest locked one opens (track 3).
-	radio.unlocks.clear()
+	writes = wallet.write_count()
 	book.record("e31")
-	if radio.unlocks.size() != 2 or int(radio.unlocks[0][0]) != 2 or int(radio.unlocks[1][0]) != 3:
-		problems.append("e31: the radio calls %s (want track 2, then 3)" % [radio.unlocks])
+	if wallet.tracks.has(2) or not wallet.tracks.has(3) or wallet.write_count() != writes + 1:
+		problems.append("e31: the find and its fallback track 3 must write together")
 	# E38: the then card stamped.
+	writes = wallet.write_count()
 	book.record("e38")
-	if not "t_palac_2020" in tape.stamped:
-		problems.append("e38: its then card t_palac_2020 wasn't stamped (%s)" % [tape.stamped])
+	if not wallet.tapes.has("t_palac_2020") or wallet.write_count() != writes + 1:
+		problems.append("e38: the find and its then-card stamp must write together")
 	# The tape eggs: E36 at its card; E37 only with the roadworks on Świętokrzyska.
 	var s := want_state({})
 	book.tape_played("t_stadion_2010", s)
