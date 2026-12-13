@@ -441,6 +441,13 @@ func _check_minimap_route() -> void:
 		mark = maxf(mark, q.distance_to(centre))
 	if mark > 11.0 * pt + 0.5:
 		problems.append("minimap: the car's mark reaches %.1f pt (11 at most)" % (mark / pt))
+	# Edge rule (F 2026-12-13): beyond the rim at most MINI_RIM_STORIES dots, one per direction.
+	var offs: Array[Vector2] = [Vector2(0, -300), Vector2(10, -300), Vector2(300, 0), Vector2(-300, 0)]
+	var kept: PackedInt32Array = Hud.mini_rim_pick(offs)
+	if kept != PackedInt32Array([0, 2]):
+		problems.append("minimap: rim dots %s (want the nearest two directions, a start 2° from a kept one merged)" % [kept])
+	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
+		problems.append("minimap: rim dots drawn with no start beyond the rim")
 	vp.queue_free()
 
 

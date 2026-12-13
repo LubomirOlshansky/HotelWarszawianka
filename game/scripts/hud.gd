@@ -88,6 +88,10 @@ const MINI_ROUTE_W := 3.0
 const MINI_ROUTE_EDGE := 5.0
 const MINI_DIM := 0.4
 const MINI_ROUTE_JOIN_M := 30.0
+## The rim (F 2026-12-13): at most this many story starts beyond the map, as dots, none closer
+## than MINI_RIM_MERGE_DEG to another (two in one direction read as one).
+const MINI_RIM_STORIES := 2
+const MINI_RIM_MERGE_DEG := 14.0
 ## Map north (the L-shaped map, 2026-10-31): the minimap's and the full map's ground off the map
 ## (past the bounds and over the corner left outside), a step darker than the card's paper so the
 ## map reads as an L. Its chroma is over 0.2, so MINI_CLIP's night palette darkens it as an area.
@@ -443,8 +447,6 @@ var _icons := {}
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
 ## map read it.
 var markers := MapMarkers.new()
-## The garage loop: the garage's diamond (a SERVICE mark) is pinned to the rim up to this far.
-const GARAGE_REACH := 1500.0
 ## The questlines' starts are the registry's STORY layer (main.gd `_story_tick`), the main line's
 ## star its MapMarkers.MAIN_STAR (main.gd `_main_line_tick`).
 const STORY_REACH := 1500.0
@@ -3224,6 +3226,24 @@ func _draw_minimap_overlay() -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
+## The edge rule's rim dots (F 2026-12-13): from map offsets of starts beyond the rim, nearest
+## first, the indexes drawn: at most MINI_RIM_STORIES, and none within MINI_RIM_MERGE_DEG of a
+## dot already kept (two starts in one direction read as one dot).
+static func mini_rim_pick(offsets: Array[Vector2]) -> PackedInt32Array:
+	var kept := PackedInt32Array()
+	var dirs: Array[Vector2] = []
+	var near := cos(deg_to_rad(MINI_RIM_MERGE_DEG))
+	for i in offsets.size():
+		if kept.size() >= MINI_RIM_STORIES:
+			break
+		var dir := offsets[i].normalized()
+		if dirs.any(func(d: Vector2) -> bool: return d.dot(dir) > near):
+			continue
+		dirs.append(dir)
+		kept.append(i)
+	return kept
+
+
 func _paint_minimap_overlay() -> void:
 	var centre := Vector2.ONE * _mini_radius
 	var o := _mini_overlay
@@ -3245,20 +3265,19 @@ func _paint_minimap_overlay() -> void:
 	# line, the target and the car read first (police, chasers and racers stay full).
 	var fade := MINI_DIM if _mini_route.size() >= 2 else 1.0
 	var faded := _tri_cols.size()
+	# Edge rule (F 2026-12-13): side-job places and services show only inside the map; the rim
+	# is for what the player heads to (the target, the main star, the nearest story starts).
+	var inner := _mini_radius - 5.0 * pt
 	for i in job_at.size():
-		if job_at[i].distance_to(_mini_car) > 700.0:
-			continue
 		var r := ((job_at[i] - _mini_car) * s).rotated(_mini_yaw)
-		var far := r.length() > _mini_radius - 5.0 * pt
-		r = r.limit_length(_mini_radius - 5.0 * pt)
-		var half := (2.0 if far else 3.2) * pt
-		poi_mark(centre + r, half, Color(job_col[i], blink), job_shape[i])
-	# The garage loop: the garage's diamond, pinned to the rim up to GARAGE_REACH m away.
+		if r.length() <= inner:
+			poi_mark(centre + r, 3.2 * pt, Color(job_col[i], blink), job_shape[i])
+	# The garage loop: the garage's diamond, inside the map only (the full map finds it further).
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.MINIMAP, ctx)
 	var service_at: PackedVector2Array = service["at"]
 	for i in service_at.size():
-		if service_at[i].distance_to(_mini_car) <= GARAGE_REACH:
-			var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
+		var g := ((service_at[i] - _mini_car) * s).rotated(_mini_yaw)
+		if g.length() <= _mini_radius - 6.0 * pt:
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
 				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
@@ -3291,16 +3310,28 @@ func _paint_minimap_overlay() -> void:
 		var r := ((q - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() < _mini_radius - 6.0 * pt:
 			_tri_question(centre + r)
-	# The questlines' starts (story_quests.gd): a "!" badge in each one's colour, pinned to the rim
-	# up to STORY_REACH m away (the list is empty in quest focus).
+	# The questlines' starts (story_quests.gd): a "!" badge in each one's colour
+	# (the list is empty in quest focus).
 	var stories := markers.shown(MapMarkers.Layer.STORY, MapMarkers.View.MINIMAP, ctx)
 	var story_at: PackedVector2Array = stories["at"]
+	# Edge rule: a story start inside the map is its badge; beyond it, only while no route is on,
+	# the MINI_RIM_STORIES nearest within STORY_REACH as small dots on the rim, one per direction.
+	var outside: Array = []
 	for i in story_at.size():
-		if story_at[i].distance_to(_mini_car) > STORY_REACH:
-			continue
-		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 7.0 * pt)
-		var small := bool((stories["extra"][i] as Dictionary).get("small", false))
-		story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw)
+		if r.length() <= _mini_radius - 7.0 * pt:
+			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
+			story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+		elif _mini_route.size() < 2 and story_at[i].distance_to(_mini_car) <= STORY_REACH:
+			outside.append([story_at[i].distance_squared_to(_mini_car), r, i])
+	outside.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var offs: Array[Vector2] = []
+	for far_start: Array in outside:
+		offs.append(far_start[1])
+	for k in mini_rim_pick(offs):
+		var at := centre + (offs[k] as Vector2).normalized() * (_mini_radius - 4.0 * pt)
+		_tri_fan(at, 3.0 * pt, 0.0, TAU, OUTLINE)
+		_tri_fan(at, 2.2 * pt, 0.0, TAU, Access.tint((stories["colour"] as PackedColorArray)[int(outside[k][2])]))
 	_tri_fade(faded, fade)
 	if _scene_mark != Vector2.INF:
 		# A crash scene: an amber dot with a white ring, pulsing slowly (not the chasers' flicker).
@@ -3333,9 +3364,12 @@ func _paint_minimap_overlay() -> void:
 		active_pin(centre + t, 1.15, Access.tint((targets["colour"] as PackedColorArray)[i]))  # colour-safe
 	var main_at := markers.where(MapMarkers.MAIN_STAR)
 	if main_at != Vector2.INF and MapMarkers.shows(MapMarkers.Layer.MAIN, MapMarkers.View.MINIMAP, ctx):
-		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance.
-		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 8.0 * pt)
-		main_star(centre + mr, 1.3, quest_focus)
+		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance; with a
+		# route on (edge rule, F 2026-12-13) only when the route leads to it, else inside only.
+		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw)
+		var leads := _mini_route.size() < 2 or _mini_route[_mini_route.size() - 1].distance_to(main_at) <= MINI_ROUTE_JOIN_M
+		if leads or mr.length() <= _mini_radius - 8.0 * pt:
+			main_star(centre + mr.limit_length(_mini_radius - 8.0 * pt), 1.3, quest_focus)
 	mini_player_mark(centre, _car_dir)
 	var rim := Color(0.17, 0.15, 0.13, 0.85).lerp(Color(1, 1, 1, 0.3), _night)
 	_tri_rim(centre, _mini_radius - 1.9 * pt, _mini_radius - 0.1 * pt, rim)
