@@ -580,6 +580,12 @@ var _finger_t := 0.0
 ## how long it stays. Drawn on the pad like the ghost finger: no node of its own, nothing when off.
 var _spot := ""
 var _spot_words := ""
+## Onboarding phase 2 (13 Dec): the spotlight up now is a teaching cue (`coach`), id here ("" a plain
+## hint or none); such a plate carries SKIP TIPS. `tips_off`: the player skipped them (save [intro]
+## "tips_off", first10.gd keeps it); no cue, hint or ghost finger shows then.
+var _coach_id := ""
+var tips_off := false
+signal tips_skipped
 var _spot_t := 0.0
 var _spot_life := 0.0
 ## Minimap: north-up data drawn once, then turned and moved so the camera's view is up.
@@ -1013,6 +1019,8 @@ func _layout() -> void:
 		_taken.append(finger_hint_rect())
 	if _spot != "":
 		_taken.append(spotlight_label_rect())  # the same for a hint's words
+		if _coach_id != "":
+			_taken.append(skip_tips_rect())
 	var car_zone_added := false
 	for c in _floating:
 		if not car_zone_added and not c in [_status, _police_pill, _card, _challenge] and not _panel_spots.has(c):
@@ -4240,6 +4248,11 @@ func _row_bottom() -> float:
 
 func _input(event: InputEvent) -> void:
 	var size := get_viewport().get_visible_rect().size
+	if _coach_id != "" and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed() \
+			and skip_tips_rect().grow(4.0 * pt).has_point(event.position):
+		skip_tips()  # SKIP TIPS on a teaching cue (13 Dec); the touch drives nothing
+		get_viewport().set_input_as_handled()
+		return
 	if pad_mode and event is InputEventScreenTouch and event.is_pressed():
 		# The gamepad loop: a finger takes over from the pad, pedals and all, on this very touch.
 		pad_mode = false
@@ -4691,6 +4704,7 @@ func _draw_finger_classic() -> void:
 ## up pad), "brake", or "car" (the words over the car, no ring). One at a time: a new one takes the
 ## place of the last. Eight words at most (George Fan's rule, the spec's section 6).
 func spotlight(target: String, words: String, life := 7.0) -> void:
+	_coach_id = ""
 	_spot = target
 	_spot_words = words
 	_spot_t = 0.0
@@ -4704,8 +4718,69 @@ func spotlight_off() -> void:
 		return
 	_spot = ""
 	_spot_words = ""
+	_coach_id = ""
 	_dirty = true
 	_pad.queue_redraw()
+
+
+## Onboarding phase 2 (13 Dec): a teaching cue on a REAL control (`target` as `spotlight`, plus "gas"),
+## asked of the message director first like any line: nothing near a turn (nav's quiet, when it is
+## there) and only what messages.gd lets show. The HUD-messages thread swaps this gate for its shared
+## queue (request/withdraw) with the same call, so keep the body small. False: not shown.
+func coach(id: String, words: String, target: String, life := 6.0) -> bool:
+	if tips_off or (_spot != "" and _coach_id == ""):
+		return false  # skipped, or a hint of hints.gd is up and keeps its turn
+	if messages.has_method("nav_turn_waiting") and bool(messages.call("nav_turn_waiting")):
+		return false
+	if _coach_id != id and messages.decide("coach", Messages.INFO) != Messages.SHOW:
+		return false
+	if _coach_id == id and _spot_words == words and _spot == target:
+		return true  # already up: keep its clock
+	spotlight(target, words, life)
+	_coach_id = id
+	return true
+
+
+## Takes teaching cue `id` down ("" any): the player did the thing, or it no longer applies.
+func coach_off(id := "") -> void:
+	if _coach_id != "" and (id == "" or id == _coach_id):
+		spotlight_off()
+
+
+## The teaching cue up now ("" none).
+func coach_up() -> String:
+	return _coach_id
+
+
+## Where a cue about the throttle points: the GAS pedal when Classic draws one, else over the car
+## (Point drives with the finger itself; keys and the pad have no pedal on screen).
+func gas_target() -> String:
+	return "gas" if spotlight_target_rect("gas").has_area() else "car"
+
+
+## SKIP TIPS on a teaching cue's plate: beside the words, on the side with room.
+func skip_tips_rect() -> Rect2:
+	if _coach_id == "":
+		return Rect2()
+	var box := spotlight_label_rect()
+	var w := UiKit.measure_text(_skip_tips_word(), UiKit.T_META, pt).x + 20.0 * pt
+	var h := maxf(box.size.y, UiKit.HIT_MIN * pt)
+	var x := box.end.x + 6.0 * pt
+	if x + w > _safe.end.x - EDGE * pt:
+		x = box.position.x - 6.0 * pt - w
+	return Rect2(x, box.position.y + (box.size.y - h) * 0.5, w, h)
+
+
+func _skip_tips_word() -> String:
+	return Lang.pick("POMIŃ WSKAZÓWKI", "SKIP TIPS")
+
+
+## The player tapped SKIP TIPS: no more cues, hints or finger (first10.gd saves it).
+func skip_tips() -> void:
+	tips_off = true
+	spotlight_off()
+	ghost_finger(false)
+	tips_skipped.emit()
 
 
 ## What the spotlight points at now ("" when none is up).
@@ -4733,6 +4808,9 @@ func spotlight_target_rect(target := "") -> Rect2:
 			return disc.call(_climb_centre(1), PAD_R * pt) if flying and not touch_off else Rect2()
 		"brake":
 			return disc.call(_brake_centre(), _brake_r() * pt) if not flying and not touch_off else Rect2()
+		"gas":
+			var on := scheme == CLASSIC and not flying and not touch_off and not _pedals_hidden and not _gas_on_pill()
+			return disc.call(_gas_centre(), GAS_R * pt) if on else Rect2()
 		"car":
 			return car_zone()
 	return Rect2()
@@ -4741,8 +4819,8 @@ func spotlight_target_rect(target := "") -> Rect2:
 ## Where the spotlight's words go: beside the target on the side of the screen's middle (under a
 ## target in the top half, over one in the bottom half), centred on it, kept in the safe area.
 func spotlight_label_rect() -> Rect2:
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
+	var font := _spot_font()
+	var fs := _px(UiKit.T_HINT)
 	var w := font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 16.0 * pt
 	var h := fs * 1.5 + 8.0 * pt
 	var r := spotlight_target_rect()
@@ -4784,17 +4862,32 @@ func _draw_spotlight() -> void:
 	var r := spotlight_target_rect()
 	var pulse := 0.5 + 0.5 * sin(_spot_t * 5.0)
 	var fade := clampf(_spot_t / 0.25, 0.0, 1.0) * clampf((_spot_life - _spot_t) / 0.4, 0.0, 1.0)
+	if Access.calm:
+		pulse = 1.0  # calm: a steady outline, no breathing
+	# UI v2 (13 Dec): "look here" is a thin NEON_CYAN outline on the real control; gold stays for press.
 	if r.has_area() and _spot != "car":
 		var ring := _spot_ring(r) + 4.0 * pt * pulse
-		_pad.draw_arc(r.get_center(), ring, 0, TAU, 48, Color(ACCENT, (0.55 + 0.45 * pulse) * fade), 3.0 * pt)
-		_pad.draw_arc(r.get_center(), ring + 7.0 * pt * pulse, 0, TAU, 48, Color(ACCENT, 0.35 * (1.0 - pulse) * fade), 2.0 * pt)
+		_pad.draw_arc(r.get_center(), ring, 0, TAU, 48, Color(UiKit.NEON_CYAN, (0.55 + 0.45 * pulse) * fade), 2.0 * pt)
+		if not Access.calm:
+			_pad.draw_arc(r.get_center(), ring + 7.0 * pt * pulse, 0, TAU, 48, Color(UiKit.NEON_CYAN, 0.35 * (1.0 - pulse) * fade), 1.5 * pt)
 	var box := spotlight_label_rect()
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	_pad.draw_rect(box, Color(CARD_BG, 0.9 * fade))
-	_pad.draw_rect(Rect2(box.position, Vector2(3.0 * pt, box.size.y)), Color(ACCENT, fade))
+	var font := _spot_font()
+	var fs := _px(UiKit.T_HINT)
+	_pad.draw_rect(box, Color(UiKit.CARD, UiKit.CARD.a * fade))
+	_pad.draw_rect(Rect2(box.position, Vector2(2.0 * pt, box.size.y)), Color(UiKit.NEON_CYAN, fade))
 	var at := Vector2(box.position.x + 8.0 * pt, box.position.y + (box.size.y - fs) * 0.5 + font.get_ascent(fs))
 	_pad.draw_string(font, at, _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, fade))
+	var sk := skip_tips_rect()
+	if sk.has_area():
+		var ms := _px(UiKit.T_META)
+		var plate := Rect2(sk.position.x, box.position.y, sk.size.x, box.size.y)
+		_pad.draw_rect(plate, Color(UiKit.CARD, UiKit.CARD.a * 0.8 * fade))
+		var sa := Vector2(plate.position.x + 10.0 * pt, plate.position.y + (plate.size.y - ms) * 0.5 + font.get_ascent(ms))
+		_pad.draw_string(font, sa, _skip_tips_word(), HORIZONTAL_ALIGNMENT_LEFT, -1, ms, Color(INK, 0.8 * fade))
+
+
+func _spot_font() -> Font:
+	return UiKit.font_for(500)
 
 
 ## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a

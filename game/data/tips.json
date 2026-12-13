@@ -30,6 +30,11 @@
 		"map_quests": {"pl": "ZADANIA: wszystko, co możesz robić", "en": "QUESTS: everything you can do"},
 		"map_pin": {"pl": "Dotknij kropki znajomego", "en": "Tap a friend's dot"},
 		"map_hold": {"pl": "Przytrzymaj mapę, by tam skoczyć", "en": "Hold the map to jump there"},
-		"track_offer": {"pl": "ŚLEDŹ", "en": "TRACK"}
+		"track_offer": {"pl": "ŚLEDŹ", "en": "TRACK"},
+		"lift_gas": {"pl": "Puść GAZ przy budce", "en": "Let go of GAS by the stand"},
+		"lift_point": {"pl": "Puść palec przy budce", "en": "Lift your finger by the stand"},
+		"lift_key": {"pl": "Puść W przy budce", "en": "Let go of W by the stand"},
+		"lift_pad": {"pl": "Puść {rt} przy budce", "en": "Let go of {rt} by the stand"},
+		"brake_stand": {"pl": "Hamuj przy budce", "en": "Brake by the stand"}
 	}
 }

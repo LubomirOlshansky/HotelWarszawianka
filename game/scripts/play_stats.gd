@@ -1028,6 +1028,8 @@ func _new_attempt(a: Object) -> Dictionary:
 	_launch.run += 1
 	var activity := str(a.attempt_name()) if a.has_method("attempt_name") else str(a.tag)
 	var row := {"activity": activity, "run": _launch.run}
+	if a.has_method("first_on") and bool(a.call("first_on")):
+		row["guided"] = true  # onboarding phase 2: the first-win path's guided order, its own funnel
 	_attempts[a] = row
 	return row
 

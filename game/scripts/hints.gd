@@ -77,6 +77,8 @@ var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
 ## "?") has shown so far.
 var coach := ""
+## SKIP TIPS (onboarding phase 2, 13 Dec; save [intro] "tips_off", first10.gd): no hint or map coach mark.
+var skipped := false
 var coach_for := 0.0
 var _replayed := {}
 var _was_fast := false
@@ -108,6 +110,7 @@ func words(id: String) -> String:
 func load_from(intro: Dictionary) -> void:
 	seen.clear()
 	did.clear()
+	skipped = intro.has("tips_off")
 	for id: String in IDS + MAP_IDS:
 		if intro.has(KEY + id):
 			seen[id] = int(intro[KEY + id])
@@ -205,6 +208,10 @@ func done_now(f: Dictionary) -> bool:
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	_since += dt
+	if hud != null and bool(hud.get("tips_off")):
+		skipped = true
+	if skipped:
+		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
@@ -239,6 +246,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 ## up: no coach mark then), replay (every mark again, once each, whether seen or not).
 ## Pure but for `_replayed`. One at a time, in MAP_IDS' order.
 func decide_map(f: Dictionary) -> String:
+	if skipped:
+		return ""  # SKIP TIPS (13 Dec) retires the map's coach marks too
 	if coach != "" or bool(f.get("screen", false)):
 		return ""
 	var replay := bool(f.get("replay", false))

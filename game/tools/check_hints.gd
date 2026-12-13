@@ -116,6 +116,11 @@ func _decide() -> void:
 	h.tick(0.2, _free({"context": Messages.QUEST}), null)
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 8.0}), null) == "", "no stop hint the third time")
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 3.0}), null) == "", "no stop hint for a slow car")
+	# SKIP TIPS (onboarding phase 2, 13 Dec): a save that skipped them gets no hint and no map coach mark.
+	h = Hints.new()
+	h.load_from({"tips_off": 1})
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), null) == "" and h.decide_map({"has_book": true, "has_story": true}) == "",
+			"no hint and no map coach mark after SKIP TIPS")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"stalled": Hints.STALL_HINT - 0.5}), null) == "", "no reverse hint before %.0f s" % Hints.STALL_HINT)

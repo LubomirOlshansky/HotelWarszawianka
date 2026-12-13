@@ -24,6 +24,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_hud.gd [-- --verbose]
 
 const Access := preload("res://scripts/access.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -396,6 +397,50 @@ func _check_finger_drive_only() -> void:
 	hud.queue_free()
 
 
+## Onboarding phase 2 (13 Dec): a teaching cue sits on the real control, carries SKIP TIPS, keeps a
+## plain hint's turn, and SKIP TIPS retires every cue and the finger; the tap on it drives nothing.
+func _check_coach() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(DriveControls.CLASSIC)
+	if not hud.coach("lift", "Let go of GAS by the stand", hud.gas_target()) or hud.coach_up() != "lift":
+		problems.append("coach: a cue did not show")
+	if hud.gas_target() != "gas" or not hud.spotlight_target_rect("gas").has_area():
+		problems.append("coach: Classic's cue about the throttle must point at the real GAS pedal")
+	var sk: Rect2 = hud.skip_tips_rect()
+	if not sk.has_area() or sk.intersects(hud.spotlight_label_rect()) or sk.size.y < 44.0 * hud.pt - 0.5:
+		problems.append("coach: SKIP TIPS must sit beside the cue's words, at least 44 pt tall: %s" % sk)
+	if not hud.panel_rects().has(sk):
+		problems.append("coach: SKIP TIPS takes no room from the bubbles")
+	hud.coach_off("brake_stand")
+	if hud.coach_up() != "lift":
+		problems.append("coach: taking another cue down took this one")
+	hud.coach_off("lift")
+	if hud.coach_up() != "" or hud.spotlight_target() != "":
+		problems.append("coach: coach_off left it up")
+	hud.spotlight("minimap", "Tap the map", 7.0)
+	if hud.coach("lift", "Let go", "car") or hud.spotlight_target() != "minimap" or hud.skip_tips_rect().has_area():
+		problems.append("coach: a cue took a plain hint's place, or a plain hint carries SKIP TIPS")
+	hud.spotlight_off()
+	hud.set_scheme(0)
+	if hud.gas_target() != "car":
+		problems.append("coach: Point has no GAS pedal: the cue goes over the car")
+	hud.coach("lift", "Lift your finger by the stand", hud.gas_target())
+	hud.ghost_finger(true)
+	var skipped := [0]
+	hud.tips_skipped.connect(func(): skipped[0] += 1)
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = hud.skip_tips_rect().get_center()
+	hud._input(tap)
+	if skipped[0] != 1 or not hud.tips_off or hud.coach_up() != "" or hud.finger_shown() or hud.input_ms != 0:
+		problems.append("coach: SKIP TIPS must retire the cue and the finger, once, and drive nothing")
+	if hud.coach("lift", "Let go", "car"):
+		problems.append("coach: a cue showed after SKIP TIPS")
+	hud.clear_all()
+	hud.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -408,6 +453,7 @@ func _run() -> void:
 	_check_toast_language()
 	_check_locked_heli()
 	_check_finger_drive_only()
+	_check_coach()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()

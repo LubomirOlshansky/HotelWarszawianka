@@ -68,6 +68,10 @@ const Pacer := preload("res://scripts/pacer.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Access := preload("res://scripts/access.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const Hints := preload("res://scripts/hints.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 
 ## Five looks a second.
 const TICK := 0.2
@@ -99,6 +103,13 @@ const START := Vector2(-1068.2, -195.4)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
 const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
+## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
+## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
+const FIRST_FINGER_IDLE := 2.0
+## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
+const BRAKE_NEAR := 22.0
+## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
+const TIPS_OFF_KEY := "tips_off"
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
 ## stand's arrow goes with one toast ("lure", not a beat of 6.2: no window), and the free minute
@@ -631,6 +642,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			wallet.save()
 	if hud != null:
 		hud.card_pressed.connect(_on_card)
+		if "tips_off" in hud:  # a check's toy HUD has no cues
+			hud.tips_off = wallet != null and wallet.intro.has(TIPS_OFF_KEY)
+			hud.tips_skipped.connect(_on_tips_skipped)
 	if tape != null and tape.has_signal("played"):
 		tape.played.connect(_on_tape)
 	if missions != null and missions.has_signal("accepted"):
@@ -719,7 +733,7 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 	var out: Array[String] = []
 	var free: bool = f.get("free", false)
 	var open: bool = not f.get("ordered", false) and float(f.get("delivered_t", -1.0)) < 0.0
-	if not done.has("finger") and not f.get("input", false) and now >= FINGER_IDLE:
+	if not done.has("finger") and not f.get("input", false) and now >= FIRST_FINGER_IDLE:
 		out.append("finger")
 	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
 		out.append("stand")
@@ -784,9 +798,12 @@ func sample_stand(offset: Vector2, speed: float, entered: bool) -> void:
 	_cue_seen = false
 
 
-## The lift-off line on a fast approach to the guided stand (SLOW_NEAR). Pure rule in `slow_due`.
+## The lift-off cue on a fast approach to the guided stand (SLOW_NEAR). Pure rules in `slow_due` and
+## `stand_cue`. Onboarding phase 2 (13 Dec): no toast; a teaching cue on the REAL control (hud.gd
+## `coach`): "let go" on GAS (or over the car where the throttle is a finger, a key or a trigger), then
+## BRAKE once lifting is too late, gone the moment the car is slow enough, takes the order or leaves.
 func _slow_tick(f: Dictionary) -> void:
-	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car):
+	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
 		return
 	var ring: Vector3 = jobs.stand_ring(_stand)
 	if ring == Vector3.INF:
@@ -797,12 +814,53 @@ func _slow_tick(f: Dictionary) -> void:
 	var speed: float = (car.vel as Vector3).length()
 	var closing := d < _slow_last_d
 	_slow_last_d = d
-	if closing and slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
+	var ordered := bool(f.get("ordered", false))
+	var delivered := float(f.get("delivered_t", -1.0)) >= 0.0
+	var up: String = hud.coach_up()
+	var cue := stand_cue(d, speed, closing, ordered, delivered, up in ["lift", "brake_stand"])
+	if cue == "":
+		if up in ["lift", "brake_stand"]:
+			hud.coach_off(up)
+		return
+	if up == "" and not slow_due(d, speed, _slow_armed, _slow_told, ordered, delivered):
+		return  # a new approach: only SLOW_TELLS times a launch, re-armed past PASS_FAR
+	var shown: bool = hud.coach(cue, lift_words(cue), "brake" if cue == "brake_stand" else hud.gas_target(), 4.0)
+	if shown and up == "":
 		_slow_told += 1
 		_slow_armed = false
-		var l := FirstSteps.words("stand_slow")
-		hud.toast(str(l[0]), str(l[1]))
 		beat.emit("stand_slow", "fired", t)
+
+
+## The cue the stand's approach wants now (pure, for check_first10.gd): "brake_stand" within BRAKE_NEAR
+## m still over the catch speed, "lift" closing over SLOW_SPEED inside SLOW_NEAR, "" otherwise (slow
+## enough, leaving, the order on or a delivery ended). `up`: a stand cue is already showing, which
+## keeps it while the car is still too fast even if this tick's distance did not shrink.
+static func stand_cue(d: float, speed: float, closing: bool, ordered: bool, delivered: bool, up: bool) -> String:
+	if ordered or delivered or d >= SLOW_NEAR or speed <= SLOW_SPEED or not (closing or up):
+		return ""
+	return "brake_stand" if d < BRAKE_NEAR and speed > Jobs.FIRST_PULL_IN_SPEED else "lift"
+
+
+## The words of a stand cue for the input in use now (tips.json `hints`): the throttle is GAS on
+## Classic touch, the finger on Point, W on keys, the trigger on a pad.
+func lift_words(cue: String) -> String:
+	if cue == "brake_stand":
+		return Hints.words_of("brake_stand")
+	var id := "lift_gas"
+	if hud.pad_mode:
+		return Gamepad.fmt(Hints.words_of("lift_pad"))
+	if hud.touch_off:
+		id = "lift_key"
+	elif int(hud.scheme) != DriveControls.CLASSIC:
+		id = "lift_point"
+	return Hints.words_of(id)
+
+
+## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
+func _on_tips_skipped() -> void:
+	if wallet != null and not wallet.intro.has(TIPS_OFF_KEY):
+		_keep(TIPS_OFF_KEY, 1)
+	beat.emit("tips_off", "met", t)
 
 
 ## True when the lift-off line is due: near the guided stand, too fast to be taken, armed, not told
@@ -1179,7 +1237,7 @@ func _fire(id: String) -> void:
 	var ok := true
 	match id:
 		"finger":
-			if hud != null:
+			if hud != null and not bool(hud.get("tips_off")):
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:
