@@ -25,3 +25,7 @@ Tram closer to F's photo (all in `dress_festive`): WARSZAWA twice as tall and wa
 ## v5
 
 The Kadilak drives into the frame from the right at 13 m/s (in view from the start), then loses grip, fishtails and slides into the palm island's kerb, slowing to a stop (`--pw-log` prints its position and speed). The two dads with sleds run down the upper-left pavement. The tram is unchanged from v4 (its model now belongs to the Christmas tram reel thread).
+
+## v6
+
+The tram is the Christmas tram thread's rebuild (cherry-picked 5b1f2000: red five-section body, white swoosh, big WARSZAWA, icicle light curtain, blue windows, lit cab). The v5 car and dads are unchanged.
