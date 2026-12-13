@@ -15,10 +15,10 @@ extends SceneTree
 ##   7. the eggs E16 E18 E19 E20 E27 E28 E29 E30 on synthetic inputs, each only with its conditions,
 ##      each reward once;
 ##   8. the meshes (each dog ≤ 120 triangles), the car's clearance, and the real city: walkers at
-##      Plac Zbawiciela at 07:30, none at 11:00, the dock, Kolka's route, the tick's cost;
+##      Plac Zbawiciela at 07:30, none at 15:00, the dock, Kolka's route, the tick's cost;
 ##   9. loop jobs-2: the armchair man (E34): one day in three, there and back, his two ends on a
 ##      synthetic street; on the real map his way on Mokotowska, his guest and the chair near the
-##      view (none far), the car beside him counted; E34 an event egg, once.
+##      view (none far), incremental guest transforms, the car beside him counted; E34 an event egg, once.
 ## Prints "check_city_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_city_life.gd [-- --verbose]
 
@@ -52,8 +52,16 @@ var _summary := {}
 
 ## Stands in for pedestrians.gd where the guests are handed over.
 class FakeWalkers extends Node3D:
-	func take_guests(_buf: PackedFloat32Array) -> void:
-		pass
+	var guests := PackedFloat32Array()
+
+	func take_guests(buf: PackedFloat32Array) -> void:
+		guests = buf
+
+	func guest_transform(slot: int) -> Transform3D:
+		var i := slot * 16
+		return Transform3D(Vector3(guests[i], guests[i + 4], guests[i + 8]),
+				Vector3(guests[i + 1], guests[i + 5], guests[i + 9]), Vector3(guests[i + 2], guests[i + 6], guests[i + 10]),
+				Vector3(guests[i + 3], guests[i + 7], guests[i + 11]))
 
 
 func _initialize() -> void:
@@ -108,10 +116,17 @@ func _run() -> void:
 
 func _check_rules() -> void:
 	# [hour, zone, want walkers]
-	for row: Array in [[5.0, false, 0], [6.4, true, 0], [6.5, false, 5], [7.5, true, 10], [8.99, false, 5], [9.0, true, 0],
-			[13.0, true, 10], [14.5, true, 0], [18.9, false, 0], [19.0, false, 5], [22.4, true, 10], [22.5, true, 0], [2.0, true, 0]]:
+	for row: Array in [[5.0, false, 0], [6.49, true, 0], [6.5, false, 5], [7.5, true, 10], [8.99, false, 5], [9.0, true, 6],
+			[9.01, false, 3], [12.49, true, 6], [12.5, true, 10], [12.51, false, 5], [13.0, true, 10], [14.49, true, 10],
+			[14.5, true, 0], [18.99, false, 0], [19.0, false, 5], [22.49, true, 10], [22.5, true, 0], [2.0, true, 0]]:
 		var n := CityLife.dog_count(row[0], row[1])
 		_expect(n == int(row[2]), "dog walkers at %.2f (zone %s): %d (want %d)" % [row[0], row[1], n, row[2]])
+	for zone in [false, true]:
+		var n := CityLife.dog_count(11.0, zone)
+		_expect(n > 0 and n == roundi(0.6 * CityLife.dog_count(7.5, zone)), "11:00 dog walkers at 60%% (zone %s): %d" % [zone, n])
+	_expect(is_equal_approx(CityLife.hours_weight(CityLife.DOG_HOURS, 11.0), 0.6), "late-morning dog walker weight is 0.6")
+	_expect(CityLife.in_hours(CityLife.DOG_HOURS, 11.0) and not CityLife.in_hours(CityLife.DOG_HOURS, 15.0),
+			"in_hours accepts the weighted dog windows")
 	_expect(CityLife.dog_count(7.5, true, 0.5) == 5, "the Low tier halves the walkers: %d" % CityLife.dog_count(7.5, true, 0.5))
 	_expect(CityLife.dog_count(7.5, true, 2.0) <= CityLife.DOGS_MAX * 2 and CityLife.DOGS_MAX * 2 + 3 <= CityLife.DOG_CAP,
 			"--life=2: %d walkers, the cap %d (+3 for the barriers' and the ball's room)" % [CityLife.dog_count(7.5, true, 2.0), CityLife.DOG_CAP])
@@ -130,9 +145,12 @@ func _check_rules() -> void:
 	for i in 100:
 		kinds[CityLife.rider_kind(i / 100.0)] += 1
 	_expect(kinds[CityLife.ROWERILO] == 30 and kinds[CityLife.CARGO] == 15, "rider kinds %s (want 55/30/15)" % [kinds])
-	# Runners: by the boulevards and parks only, 06-08 and 18-21.
-	for row: Array in [[7.0, true, 6], [7.0, false, 0], [9.0, true, 0], [18.5, true, 6], [21.0, true, 0]]:
-		_expect(CityLife.runner_count(row[0], row[1]) == int(row[2]), "runners at %.1f (zone %s): %d" % [row[0], row[1], CityLife.runner_count(row[0], row[1])])
+	# Runners: by the boulevards and parks only, with a half-size midday window.
+	for row: Array in [[5.99, true, 0], [6.0, true, 6], [7.0, false, 0], [7.99, true, 6], [8.0, true, 0],
+			[10.99, true, 0], [11.0, true, 3], [11.0, false, 0], [13.99, true, 3], [14.0, true, 0],
+			[17.99, true, 0], [18.0, true, 6], [20.99, true, 6], [21.0, true, 0]]:
+		var n := CityLife.runner_count(row[0], row[1])
+		_expect(n == int(row[2]), "runners at %.2f (zone %s): %d (want %d)" % [row[0], row[1], n, row[2]])
 	# Kolka: Wednesdays, 18:45 gather, 19:00 run, 19:45 closes the start window.
 	for row: Array in [[18.5, 3, ""], [18.8, 3, "gather"], [19.2, 3, "run"], [19.75, 3, ""], [19.2, 4, ""], [19.2, 6, ""]]:
 		_expect(CityLife.kolka_phase(row[0], row[1]) == str(row[2]), "Kolka at %.2f day %d: '%s' (want '%s')" % [row[0], row[1], CityLife.kolka_phase(row[0], row[1]), row[2]])
@@ -674,19 +692,22 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		for k in 10:
 			life.call("_move", CityLife.MOVE_TICK)
 	var per_s := (Time.get_ticks_usec() - t0) / 10.0
-	# 11:00: the walkers go home (the ones off screen at once).
-	now = {"hour": 11.0, "weekday": 5}
+	# 15:00: the walkers go home (the ones off screen at once).
+	now = {"hour": 15.0, "weekday": 5}
 	var ftest := func(_p: Vector3, _h: float) -> bool: return false
 	life.on_screen = ftest
 	for i in 4:
 		life.tick(0.5)
 	var left: int = (life.get("_dogs") as Array).size()
-	_expect(left == 0, "walkers at 11:00: %d (want 0)" % left)
+	_expect(left == 0, "walkers at 15:00: %d (want 0)" % left)
 	# Loop jobs-2: the armchair man on Mokotowska (forced out), the view on him: his guest, the chair.
 	var arm: Dictionary = life.get("_arm")
 	_expect(not arm.is_empty() and float(arm.get("len", 0.0)) > 150.0, "the armchair man has no way on Mokotowska (%s)" % [arm.get("len", "none")])
 	var arm_note := "none"
 	if not arm.is_empty():
+		var fake := FakeWalkers.new()
+		life.add_child(fake)
+		life.walkers = fake
 		life.armchair_flag = true
 		now = {"hour": 11.0, "weekday": 2}
 		var pose: Array = life.armchair_pose()
@@ -708,6 +729,7 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		_expect(chair.visible and chair.global_position.distance_to(life.armchair_pose()[0]) < 0.5, "the chair isn't on the man's head")
 		_expect(int(life.get("_shown")) & CityLife.ARM_BIT != 0, "the armchair man isn't among the shown guests")
 		_expect(int(life.met_armchair) > met0, "the car beside the armchair man wasn't counted")
+		_check_armchair_guest_slots(life, fake)
 		# Not his day, not forced: gone.
 		life.armchair_flag = false
 		var off_day := 0
@@ -752,6 +774,38 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 			n_dogs, float(kolka.get("len", 0.0)), int((life.get("_docks") as Array)[0]["n"]) if not (life.get("_docks") as Array).is_empty() else 0, per_s]
 	life.queue_free()
 	dlg.queue_free()
+
+
+## Each moving guest keeps its full-write slot when the armchair man shares the buffer.
+func _check_armchair_guest_slots(life: CityLife, fake: FakeWalkers) -> void:
+	var dogs := life._dogs.size()
+	var movers := life._dogs + life._runners
+	_expect(dogs > 0 and not life._runners.is_empty() and life._arm_slot >= 0, "armchair slot test needs dog walkers, runners and the chair carrier")
+	if dogs == 0 or life._runners.is_empty() or life._arm_slot < 0:
+		return
+	life._write_all(Vector2(eye.x, eye.z), Vector2(veh[0].x, veh[0].z))
+	var first := 1 if life._arm_slot == 0 else 0
+	var previous: Array[Transform3D] = []
+	for i in movers.size():
+		previous.append(fake.guest_transform(first + i))
+	var full_writes := life.full_writes
+	for i in CityLife.OFF_EVERY * 2:
+		life.t += CityLife.MOVE_TICK
+		life._move(CityLife.MOVE_TICK)
+	_expect(life.full_writes == full_writes, "armchair slot test applies incremental updates")
+	var moved := [false, false]
+	for i in movers.size():
+		var m: CityLife.Mover = movers[i]
+		var scale := CityLife.BIG_SCALE if m.big else Vector3.ONE
+		var expected := Transform3D(Basis(Vector3.UP, m.yaw) * Basis.from_scale(scale), m.p3)
+		var actual := fake.guest_transform(first + i)
+		_expect(actual.is_equal_approx(expected), "incremental guest %d with the armchair man: %s (want %s)" % [i, actual, expected])
+		if not previous[i].origin.is_equal_approx(m.p3):
+			moved[int(i >= dogs)] = true
+	_expect(moved[0] and moved[1], "both dog walkers and runners moved during the incremental steps")
+	var arm_pose := life.armchair_pose()
+	var arm_transform := Transform3D(Basis(Vector3.UP, arm_pose[1]), arm_pose[0])
+	_expect(fake.guest_transform(life._arm_slot).is_equal_approx(arm_transform), "the armchair man keeps his own guest transform")
 
 
 ## Pace the club on its route, with the same ratio between game hours and real seconds as play.
