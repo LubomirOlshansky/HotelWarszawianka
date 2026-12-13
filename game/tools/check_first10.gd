@@ -770,6 +770,7 @@ class ToyRacer:
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var race_top := 0.0
+	var race_p := 0.0
 	var race_share := 1.0
 	var race_accel := 0.0
 	var race_brake := 0.0
@@ -1117,8 +1118,10 @@ func _first_success() -> void:
 	_expect(not First10.slow_due(10.0, fast, true, First10.SLOW_TELLS, false, false), "at most SLOW_TELLS a launch")
 	_expect(not First10.slow_due(10.0, fast, true, 0, true, false) and not First10.slow_due(10.0, fast, true, 0, false, true),
 			"no line with the order on or after the first delivery")
-	_expect(First10.SLOW_SPEED >= Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
-			"the line speaks only above the stand's catch speed, and re-arms past PASS_FAR")
+	_expect(First10.SLOW_SPEED < Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
+			"no speed is refused by the stand without the lift-off line (SLOW_SPEED under its catch speed), re-arms past PASS_FAR")
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, (First10.SLOW_SPEED + Jobs.FIRST_PULL_IN_SPEED) / 2.0 + 0.6, true, 0, false, false),
+			"a car just over the catch speed (12-13 m/s) near the stand hears the line")
 	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
 	w.free()
 	w2.free()

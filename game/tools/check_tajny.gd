@@ -280,6 +280,10 @@ func _words() -> void:
 	for t: String in ["roast_perfect", "roast_bumps", "roast_cold", "roast_dry", "roast_jacket", "roast_cam", "roast_fine"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (built by name)" % [Tajny.WORDS, t])
 	_expect(asked >= 25, "the script's lines were found (%d)" % asked)
+	# 13 Dec: the way-to-Kemal objective says the action the ring wants (stop in it), not banter
+	for l: Array in group:
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) == "st_shop":
+			_expect(str(l[0]).contains("kręgu") and str(l[1]).contains("ring"), "st_shop says to stop in Kemal's ring: %s" % str(l))
 	for phrase: String in ["Ale dobry", "nie za sucha", "z Berlina"]:
 		_expect(all.contains(phrase), "F's phrase \"%s\" is in the mission" % phrase)
 	_expect(not all.to_upper().contains("MUALA"), "never the trademark word")

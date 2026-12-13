@@ -1513,6 +1513,7 @@ func _p_breaks() -> void:
 	var body: Array = offer["body"]
 	_ok(body.size() == 2 and BoatRace.NAME in str(body[0]) and BoatRace.NAME in str(body[1]), "the offer names the race in both languages")
 	_ok("Trzy pudła i odpadasz" in str(body[0]) and "Three misses and you're out" in str(body[1]), "the offer says the rule (three misses) in both languages")
+	_ok("Złote dają dopalacz" in str(body[0]) and "Gold rings give a boost" in str(body[1]), "the offer says gold rings boost (13 Dec), in both languages")
 	_ok(not offer.has("buttons") and offer["face"] == "Szymek", "the offer takes the one answer (the kit's BIORĘ / NIE TERAZ), with Szymek's face")
 	# The person in the pontoon's ring wears the marina's navy (beacon.gd: the third box of the person).
 	_start_way()

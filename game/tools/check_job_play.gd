@@ -677,7 +677,7 @@ func _extras(o: Dictionary, night: bool) -> Array:
 func _plain_body(o: Dictionary, night: bool, zag_words := "") -> Array:
 	var x := _extras(o, night)
 	return ["Dla: %s, %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [o["customer"], o["name"], x[0], x[2], zag_words],
-			"It cools on the way: the hotter, the bigger the tip.%s%s" % [x[1], x[3]]]
+			"For %s, %s.%s It cools on the way: the hotter, the bigger the tip.%s" % [o["customer"], o["name"], x[1], x[3]]]
 
 
 # --- A. what setup builds -----------------------------------------------------------------------------
@@ -1674,7 +1674,8 @@ func _s_f_zag() -> void:
 				and r.hud.button_words == PackedStringArray(["POCZEKAM", "ZWYKŁY"]), "F: the craft card's title and buttons")
 		_ok(r.hud.body == "Dla: %s, %s.%s Rzemieślnik kroi ręcznie, z zakwasu: poczekaj 6 s, a kebab pójdzie ×1,6 i wolniej stygnie. Albo weź zwykły.%s" \
 				% [o["customer"], o["name"], x[0], x[2]], "F: the craft card's body (%s)" % r.hud.body)
-		_ok(r.hud.body_en == "Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.", "F: the craft card's English")
+		_ok(r.hud.body_en == "For %s, %s.%s Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.%s" \
+				% [o["customer"], o["name"], x[1], x[3]], "F: the craft card's English names the customer and the door (%s)" % r.hud.body_en)
 		_f()
 		_ok(r.hud.button_words[1] == "ZWYKŁY · 14" and r.hud.button_words_en[1] == "PLAIN · 14" and r.hud.button_words[0] == "POCZEKAM", "F: the count-down is on the second button")
 		_f(90)

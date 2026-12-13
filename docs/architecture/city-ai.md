@@ -81,7 +81,8 @@ Rivals are traffic Drivers with a personality. The race AI rebuild is four layer
 and a race object: RaceNav (where a car can go, with race links), RacePlanner (seconds to the
 finish per racer), RacePath (racing line and speed per metre), RaceDriver (overtakes, collisions,
 recovery), RacerProfile and RaceSession. Difficulty comes from each rival's skill plus a gap
-catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind); ADR-0039 and
+catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind; since 2026-12-13 every racer pulls on the
+player's own speed curve, `pull_curve.gd`); ADR-0039 and
 docs/design/chases-and-living-street.md move all chase and race help to bounded profiles in
 `game/data/chase_profiles.json`. All eight steps are built (race-ai.md section 8, 2026-11-14):
 

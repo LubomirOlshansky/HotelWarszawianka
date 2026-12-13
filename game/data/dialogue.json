@@ -5773,15 +5773,15 @@
   ],
   "ev_tow": [
     [
-      "„Siema! Moje {car} stanęło na Placu Konstytucji, pod samym MDM-em. Zero procent. Ludzie robią zdjęcia, jakby to był pomnik. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Stadionie Leguminy? Potem idziemy na padla, Kuba na Desce szuka czwartego.”",
-      "\"Hey! My {car} died on Plac Konstytucji, right under MDM. Zero percent. People are taking photos like it's a monument. Can you hook it on a rope under the helicopter and fly it to the charger by Stadion Leguminy? Then we're off to padel, Kuba at the Deck needs a fourth.\"",
+      "„Moje {car} ma 0%. Plac Konstytucji. Przenieś je helikopterem do ładowarki przy Stadionie Leguminy. Ludzie już robią zdjęcia.”",
+      "\"My {car} hit 0% on Plac Konstytucji. Fly it by helicopter to the Stadion Leguminy charger. People are taking photos.\"",
       {
         "only": "story_offer"
       }
     ],
     [
-      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Ładuje się, mamy godzinę. Kuba na Desce, tuż obok, szuka czwartego do padla. Ja kibicuję!”",
-      "{who} pays {zl} zł{bonus} and +{respect} respect. \"It's charging and we've got an hour. Kuba at the Deck, right next door, needs a fourth for padel. I'll cheer!\"",
+      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Już 3%. Do domu z górki!”",
+      "{who} pays {zl} zł{bonus} and +{respect} respect. \"Already at 3%. Downhill all the way home!\"",
       {
         "only": "story_done"
       }
@@ -8481,7 +8481,7 @@
     ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
     ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
-    ["Do KEBAB U KEMALA. Wyglądaj na głodnego.", "To KEBAB U KEMALA. Look hungry.", {"only": "st_shop"}],
+    ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],

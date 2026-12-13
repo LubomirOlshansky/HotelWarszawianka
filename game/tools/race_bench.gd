@@ -30,6 +30,7 @@ const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -55,8 +56,9 @@ const TIME_LIMIT := 420.0
 ## the most it pulls sideways (car.gd PROFILES, the default Cruise: turn_pull + turn_floor x speed,
 ## 19 m/s² at its top; the Grounded profile holds 12), measured over GRIP_WINDOW m of the way, and
 ## its brakes (`brake_decel`): a car that stops harder was stopped by something else.
-const PLAYER_TOP := 30.0
-const PLAYER_ACCEL := 15.0
+## Since 2026-12-13 the hatch on the shared speed curve (pull_curve.gd: 30 m/s × TOP, a0 off the line).
+const PLAYER_TOP := 30.0 * PullCurve.TOP
+const PLAYER_ACCEL := PullCurve.A0
 const PLAYER_GRIP := 19.0
 const GRIP_WINDOW := 8.0
 const PLAYER_BRAKE := 30.0
@@ -1926,7 +1928,8 @@ func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedF
 		# --ghost-pace=racer: a skilled player, racer mode at the car's own top on the roads.
 		ghost.speed_factor = 1.8
 		ghost.race_top = PLAYER_TOP
-		ghost.race_accel = 12.0
+		ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, PLAYER_TOP)
+		ghost.race_p = PullCurve.P
 		ghost.race_lat = 8.5
 	if kind == "follower":
 		ghost.cuts = table
