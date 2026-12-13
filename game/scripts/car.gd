@@ -41,6 +41,7 @@ const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## Hit something hard enough to notice, at `speed` m/s closing speed (traffic stops
 ## the car it was hit by; the słoiki run breaks jars).
@@ -197,7 +198,7 @@ var _high_tune := 1.0
 ## page tries the new speed curve, steering and nitro on the phone before they become the game's.
 ## feel_tune.gd writes it (session only, never saved); {} is today's car exactly. Keys:
 ## `a0`, `p` the pull curve a = a0 × (1 - (v / top)^p) (m/s², the car's pull_mult on top), `top`
-## a multiplier on the top speed, `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
+## a multiplier on the top speed, `curve` false the old pull (`new_curve`), `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
 ## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
 var tune := {}
 ## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
@@ -838,7 +839,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * _tune_top() * maxf(NITRO_TOP, nitro_top_scale))
+	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -1246,9 +1247,11 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if tune.has("a0") and model != "bike" and _drag_free():
-		var reach := clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)
-		var a := float(tune["a0"]) * accel_mult * (1.0 - pow(reach, float(tune.get("p", 1.2)))) * (onset + (1.0 - onset) * gas)
+	if (tune.has("a0") or new_curve()) and model != "bike" and _drag_free():
+		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
+		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
+		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
+				* (onset + (1.0 - onset) * gas) * _high_rel(speed)
 		if nitro_on:
 			a = a * (1.0 if tune.get("nitro", false) and _drag_free() else nitro_accel_scale) + _nitro_kick(speed)
 		return minf(top, speed + maxf(a, 0.0) * dt)
@@ -1270,12 +1273,21 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	return float(tune.get("top", 1.0)) if _drag_free() else 1.0
+	if not _drag_free() or model == "bike":
+		return 1.0
+	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
 
 ## The drag (street_meet.gd) has its own bottle: `tune.nitro` stays out while it is set.
 func _drag_free() -> bool:
 	return drag_fade < 0.0
+
+
+## On the speed curve: the car's top-end pull over the knee against the stock hatch's (`high_mult`
+## over FEEL_PLAIN.high), 1 under it (see KNEE_SHARE).
+func _high_rel(speed: float) -> float:
+	var knee := KNEE_SHARE * max_speed * top_mult
+	return lerpf(1.0, high_mult / float(FEEL_PLAIN["high"]), smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
 
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
@@ -1561,11 +1573,22 @@ func _apply_handling() -> void:
 	engine_note = float(feel.get("note", 1.0))
 
 
+## The car's top speed without nitro (m/s): the model's, the engine's and the speed curve's
+## (pull_curve.gd TOP). What the police and the racers measure the player's car by.
+func cruise_top() -> float:
+	return max_speed * top_mult * _tune_top()
+
+
 ## G13: the car's top speed now (m/s): the model's and the engine's, with nitro on top.
 func top_speed() -> float:
 	if model == "bike":
 		return BIKE_TOP
-	return max_speed * top_mult * _tune_top() * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
+	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
+		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
+		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
+		# stage-3 nitro, check_car_balance), so on the curve the nitro adds about the design's +8 %.
+		return max_speed * top_mult * maxf(_tune_top(), nitro_top_scale)
+	return max_speed * top_mult * _tune_top() * (TUNE_NITRO_TOP if nitro_on else 1.0)
 
 
 ## Snow (see `snow`): the share of the sideways grip lost on full snow (rain loses 0.22), of the
@@ -1820,6 +1843,16 @@ const NEW_STEER := true
 
 func new_steer() -> bool:
 	return bool(tune.get("turn", NEW_STEER))
+
+
+## The speed curve F chose 2026-12-13 ("Steering + 6 s speed + rivals": pull_curve.gd, the same one
+## the racers drive): the default; the DEV row „Strojenie: 0-100" Stary (`tune.curve` false) drives
+## the old pull (knee, fade, the engine's high share) for comparison.
+const NEW_CURVE := true
+
+
+func new_curve() -> bool:
+	return bool(tune.get("curve", NEW_CURVE))
 
 
 func max_turn(v: float, gas := 0.0) -> float:
