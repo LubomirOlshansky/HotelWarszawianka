@@ -112,6 +112,9 @@ var prepared: Dictionary = {}
 var bounds := Rect2()
 ## Returns [] when a teleport is allowed now, else [pl, en] (why not). Set by main.gd.
 var can_teleport := Callable()
+## Why MY CAR is not available now ([pl, en]), or []: the map stays open and says it (code review 13 Dec: the
+## toast was hushed behind the closed map during a drag).
+var my_car_block := Callable()
 var pt := 1.0
 var safe := Rect2()
 
@@ -342,6 +345,10 @@ func _build() -> void:
 	UiKit.style_button(_car_btn, UiKit.Kind.SECONDARY, pt, T_SUB + 1.0)
 	_car_btn.add_theme_color_override("font_color", UiKit.NEON_CYAN)
 	_car_btn.pressed.connect(func() -> void:
+		var why: Array = my_car_block.call() if my_car_block.is_valid() else []
+		if not why.is_empty():
+			_say(why)
+			return
 		close()
 		my_car.emit())
 	add_child(_car_btn)

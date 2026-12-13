@@ -280,6 +280,7 @@ func _initialize() -> void:
 	_verdict_samples()
 	_choice_changes()
 	_live_steps_kept()
+	_auto_edges()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -436,6 +437,46 @@ func _live_steps_kept() -> void:
 	keep.chosen(m, false)
 	_expect(keep.live_steps == 0 and not keep._up_locked and not keep._stepped_up,
 			"review 13 Dec: a switch to manual and back clears the steps and the step-up lock")
+
+
+## Code review 13 Dec (final range): back to Auto starts from the saved level; a cool drop after the verdict is saved;
+## a drop taken while hot earns no saved step.
+func _auto_edges() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.LOW, "edges: the live drop reached Low")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m)
+	keep.rejoin(m)
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m)
+	_expect(m.quality == Tiers.MEDIUM, "edges: choosing Auto again applies the saved level (Medium), not the old live Low (%s)" % Tiers.NAMES[m.quality])
+	# A drop after the verdict.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 35.0, 12.0, 0.83)
+	var first := m.quality
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	var after_verdict := int(m.settings.auto_drop)
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(int(m.settings.auto_drop) > after_verdict,
+			"edges: a cool drop after the verdict is saved (first %s, drop %d then %d)" % [Tiers.NAMES[first], after_verdict, int(m.settings.auto_drop)])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.LOW, "edges: the next launch starts at Low")
+	# Drops taken while hot earn no saved step.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	Thermal.forced = Thermal.SEVERE
+	_live(m, keep, 120.0, 12.0, 0.83)
+	Thermal.forced = Thermal.NONE
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(int(m.settings.auto_drop) <= 1, "edges: hot drops are not credited to the saved depth (drop %d)" % int(m.settings.auto_drop))
 
 
 func _choice_changes() -> void:

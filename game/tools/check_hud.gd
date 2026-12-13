@@ -1300,6 +1300,19 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 		if fm.visible:
 			fm.close()
 		await process_frame
+	# Code review 13 Dec: MY CAR with a reason keeps the map open and says it; without one it closes and opens the car.
+	var opened := [0]
+	fm.my_car.connect(func() -> void: opened[0] += 1)
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	await process_frame
+	fm.my_car_block = func() -> Array: return ["Najpierw dokończ wyścig", "Finish the drag first"]
+	fm._car_btn.pressed.emit()
+	if not fm.visible or opened[0] != 0 or not fm._note.visible:
+		problems.append("%s MY CAR refused: the map must stay open with the note and no car card (open %s, opened %d)" % [where, fm.visible, opened[0]])
+	fm.my_car_block = Callable()
+	fm._car_btn.pressed.emit()
+	if fm.visible or opened[0] != 1:
+		problems.append("%s MY CAR allowed: the map closes and the car card is asked for" % where)
 	fm.teleport.disconnect(on_jump)
 	fm.can_teleport = Callable()
 	return 1
