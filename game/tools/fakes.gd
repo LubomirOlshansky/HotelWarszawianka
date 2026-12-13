@@ -648,6 +648,11 @@ class Wallet extends Node:
 	## Every payment as [amount, gain, kind], in step with `kinds` (a check that tells two payments of one delivery apart).
 	var payments: Array = []
 
+	func pay_run(amount: int, gain: int, kind: String, paid: bool, confirm: Callable, checkpoint: String) -> void:
+		if paid:
+			pay(amount, gain, kind)
+		confirm.call(0)
+
 	func pay(amount: int, gain := 0, kind := "") -> void:
 		money += amount
 		respect += gain

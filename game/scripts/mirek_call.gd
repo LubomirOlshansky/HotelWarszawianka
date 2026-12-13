@@ -27,6 +27,7 @@ var _wc := {}
 
 func _init(g: Garage = null) -> void:
 	garage = g
+	commit_on_start = false
 
 
 func install(ctx: GameCtx) -> bool:

@@ -158,6 +158,7 @@ func joined(ctx: GameCtx) -> void:
 
 func setup(world: Node3D) -> void:
 	tag = "roundup"
+	commit_on_start = false
 	colour = COLOUR
 	rescue_calls = RescueCalls.RESTART  # a round-up puts off a rescue call and counts it again from its end (the director)
 	dark = Color("#2f6fb5")
@@ -228,6 +229,7 @@ func _process(dt: float) -> void:
 	# as GO! for the autopilot. After the kit's frame, so nothing else of this frame runs once
 	# it is down.
 	if phase == Phase.RUN and stage == Stage.OFFER and _flat(car.global_position, depots[depot]["at"]) > DEPOT_R + 7.0:
+		intent = "drive_off"
 		card_pressed(0 if autopilot else 1)
 
 
@@ -337,6 +339,7 @@ func _begin() -> void:
 			["Bagażnik mieści %d. %d zł za sztukę, +%d zł za komplet w 6 min." % [BOOT, PER, BONUS],
 			"The boot holds %d. %d zł each, +%d zł for all of them within 6 min." % [BOOT, PER, BONUS]],
 			PackedStringArray(OFFER_BUTTONS), OFFER_LIFE)
+	offer_step("order", "shown", "world")
 	if dialogue != null:
 		dialogue.say(func() -> Vector3: return at, "Leżak", "lezak", "start", 4.5, PIN_COLOUR, 1.6, true)
 	print("roundup: offer at depot %d (%d,%d): %d Leżaks within %d m" % [depot, roundi(at.x), roundi(at.z), n, roundi(REACH)])
@@ -348,6 +351,7 @@ func _card_pressed(index: int) -> void:
 			if index == 0:
 				_go()
 			else:
+				close_offer("refused", choice_source())
 				finish("quit")  # NOT NOW: no run was played (Astra fix 1b)
 		Stage.RESULT:
 			finish()
@@ -355,10 +359,12 @@ func _card_pressed(index: int) -> void:
 
 ## A card nobody answered: the offer as NOT NOW, the result as OK.
 func _card_expired() -> void:
+	close_offer("expired", "timer")
 	finish("timeout" if stage == Stage.OFFER else "done")
 
 
 func _go() -> void:
+	commit_run(choice_source())
 	stage = Stage.COLLECT
 	secs = 0.0
 	_pins()
@@ -454,7 +460,7 @@ func _result() -> void:
 	var want := unloaded
 	var r := pay(unloaded, want, secs)
 	last_pay = r
-	wallet.pay(int(r["zl"]), int(r["respect"]), "roundup")
+	pay_result(int(r["zl"]), int(r["respect"]), "roundup")
 	done += 1
 	var l: Array = dialogue.line("lezak", "done", true) if dialogue != null else []
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""

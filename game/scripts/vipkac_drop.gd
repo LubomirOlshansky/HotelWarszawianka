@@ -231,9 +231,9 @@ func _doors(there: bool) -> void:
 	hide_status()
 	var n := picked.size() if there else 0
 	var pay := Vipkac.drop_pay(n)
-	if wallet != null:
-		wallet.pay(int(pay[0]), int(pay[1]), Vipkac.DROP_ID)
 	result = Result.GOLD if Vipkac.drop_result(n) == 2 else Result.SILVER
+	if wallet != null:
+		pay_result(int(pay[0]), int(pay[1]), Vipkac.DROP_ID)
 	var tier := Vipkac.drop_tier(n)
 	var body := _w(tier + "_body")
 	var paid := _w("pay_line", [pay[0], pay[1]])
