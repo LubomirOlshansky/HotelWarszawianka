@@ -305,6 +305,12 @@ class Hud extends CanvasLayer:
 	func minimap_route_owner() -> String:
 		return route_owner
 
+	## hud.gd's `set_minimap_turn`: the next junction's dot on the minimap.
+	var mini_turn := Vector2.INF
+
+	func set_minimap_turn(at: Vector2) -> void:
+		mini_turn = at
+
 	func minimap_car() -> Vector2:
 		return car_at
 

@@ -483,6 +483,8 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 	else:
 		_off_d = INF
 		_clear_t = 0.0
+	# The minimap's next-junction dot (nav rethink 2026-12-13), from the one shared route.
+	hud.set_minimap_turn(next_turn().get("at", Vector2.INF) if _shown != null else Vector2.INF)
 	_turn_arrow(car, at, dt)
 	_flips(car)
 	_to_hud(car, at, dt)

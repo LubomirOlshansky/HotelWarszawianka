@@ -61,9 +61,24 @@ const EDGE := 10.0
 const GAP := 8.0
 const ROW_Y := 8.0
 const ROW_H := 44.0
-## The minimap: its diameter on screen and how far from the car its rim reaches (metres).
+## The minimap: its diameter on screen and the reach (metres, car to rim) its map mesh is built
+## at; the shown reach zooms with speed (nav rethink 2026-12-13, Balanced look): MINI_REACH_SLOW
+## below MINI_SLOW_KMH, out to MINI_REACH_FAST at MINI_FAST_KMH, eased over MINI_ZOOM_S.
 const MINI_D := 96.0
-const MINI_REACH := 360.0
+const MINI_REACH := 240.0
+const MINI_REACH_SLOW := 180.0
+const MINI_REACH_FAST := 300.0
+const MINI_SLOW_KMH := 35.0
+const MINI_FAST_KMH := 110.0
+const MINI_ZOOM_S := 1.2
+## The route on the maps: one solid amber line on a dark outline (width pt; the full map's wider),
+## the next junction's dot, and the other marks faded to MINI_DIM while a route is on.
+const ROUTE_AMBER := Color("#FFB83E")
+const ROUTE_OUTLINE := Color("#211B29")
+const MINI_ROUTE_W := 3.0
+const MINI_ROUTE_EDGE := 5.0
+const MINI_DIM := 0.4
+const MINI_ROUTE_JOIN_M := 30.0
 ## Map north (the L-shaped map, 2026-10-31): the minimap's and the full map's ground off the map
 ## (past the bounds and over the corner left outside), a step darker than the card's paper so the
 ## map reads as an L. Its chroma is over 0.2, so MINI_CLIP's night palette darkens it as an area.
@@ -607,8 +622,12 @@ var _mini_mesh: ArrayMesh
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
-## Minimap pixels per metre.
+## Minimap pixels per metre now (it zooms with speed) and at the mesh's MINI_REACH.
 var _mini_scale := 0.2
+var _mini_base_scale := 0.2
+var _mini_reach := MINI_REACH_SLOW
+## The next junction on the route (map xz; INF none), from target_route.gd.
+var _mini_turn := Vector2.INF
 var _car_dir := Vector2.UP
 var _north := Vector2.UP
 ## Loop 2e: 0 by day, 1 at night (the minimap's palette).
@@ -2939,7 +2958,8 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_map_outline = outline
 	_map_outside = outside
 	_mini_radius = MINI_D * 0.5 * pt
-	_mini_scale = _mini_radius / MINI_REACH
+	_mini_base_scale = _mini_radius / MINI_REACH
+	_mini_scale = _mini_radius / _mini_reach
 	_minimap = Control.new()
 	_minimap.name = "minimap"
 	_minimap.size = Vector2.ONE * _mini_radius * 2.0
@@ -2975,13 +2995,19 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_layout()
 
 
-func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float) -> void:
+## `speed` (m/s, -1 keep the zoom) eases the reach between MINI_REACH_SLOW and MINI_REACH_FAST.
+func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -1.0) -> void:
 	if _minimap == null:
 		return
+	if speed >= 0.0:
+		var want := mini_reach_for(speed)
+		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
+		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
+	_mini_content.scale = Vector2.ONE * (s / _mini_base_scale)
 	_mini_content.position = Vector2.ONE * _mini_radius - (car_xz * s).rotated(view_yaw)
 	# The clip is in screen pixels (the HUD layer is not moved or scaled).
 	_mini_clip.set_shader_parameter("centre", _minimap.global_position + Vector2.ONE * _mini_radius)
@@ -2998,7 +3024,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float) -> void:
 ## no park, street or tunnel triangle whose middle lies in a part left outside; the edge runs
 ## round the map's outline (an L since map north), not the bounds.
 func _minimap_mesh(data: Dictionary) -> ArrayMesh:
-	var s := _mini_scale
+	var s := _mini_base_scale
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var put := func(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
@@ -3140,6 +3166,10 @@ func _paint_minimap_overlay() -> void:
 	var job_at: PackedVector2Array = jobs["at"]
 	var job_col: PackedColorArray = jobs["colour"]
 	var job_shape: PackedInt32Array = jobs["shape"]
+	# Nav rethink 2026-12-13: while a route is on, the places and services fade to MINI_DIM so the
+	# line, the target and the car read first (police, chasers and racers stay full).
+	var fade := MINI_DIM if _mini_route.size() >= 2 else 1.0
+	var faded := _tri_cols.size()
 	for i in job_at.size():
 		if job_at[i].distance_to(_mini_car) > 700.0:
 			continue
@@ -3159,6 +3189,7 @@ func _paint_minimap_overlay() -> void:
 				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
+	_tri_fade(faded, fade)
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now (main_line.gd).
 	for i in _mini_dots.size():
 		# Rivals within the minimap's reach; the rest would crowd the rim.
@@ -3179,6 +3210,7 @@ func _paint_minimap_overlay() -> void:
 			_tri_rect(Rect2(at - Vector2(3.6, 2.6) * pt, Vector2(7.2, 5.2) * pt), Color.WHITE)
 			_tri_rect(Rect2(at - Vector2(2.8, 1.8) * pt, Vector2(4.0, 3.6) * pt), POLICE_BLUE)
 			_tri_rect(Rect2(at + Vector2(0.6, -0.4) * pt, Vector2(2.2, 4.0) * pt), POLICE_BLUE)
+	faded = _tri_cols.size()
 	# Loop MW-1: the notebook's undiscovered places, a gold "?" on a dark plate (never a name).
 	for q: Vector2 in markers.shown(MapMarkers.Layer.PLACE, MapMarkers.View.MINIMAP, ctx)["at"]:
 		var r := ((q - _mini_car) * s).rotated(_mini_yaw)
@@ -3194,6 +3226,7 @@ func _paint_minimap_overlay() -> void:
 		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 7.0 * pt)
 		var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 		story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+	_tri_fade(faded, fade)
 	if _scene_mark != Vector2.INF:
 		# A crash scene: an amber dot with a white ring, pulsing slowly (not the chasers' flicker).
 		var r := ((_scene_mark - _mini_car) * s).rotated(_mini_yaw)
@@ -3228,7 +3261,7 @@ func _paint_minimap_overlay() -> void:
 		# The main line: a gold star in a pulsing ring, pinned to the rim at any distance.
 		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 8.0 * pt)
 		main_star(centre + mr, 1.3, quest_focus)
-	player_mark(centre, _car_dir, 1.45)
+	mini_player_mark(centre, _car_dir)
 	var rim := Color(0.17, 0.15, 0.13, 0.85).lerp(Color(1, 1, 1, 0.3), _night)
 	_tri_rim(centre, _mini_radius - 1.9 * pt, _mini_radius - 0.1 * pt, rim)
 	_tri_flush(o)
@@ -3256,6 +3289,23 @@ func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
 	var back := at - d * 4.6 * pt * k
 	_tri(tip, back + side * 4.8 * pt * k, notch, arrow, arrow, arrow)
 	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
+
+
+## The minimap's own player mark (nav rethink 2026-12-13, Balanced): a 14 pt disc with a 1.5 pt dark
+## rim, the 10 pt red arrow and a still cyan halo of 11 pt, so it no longer hides the first 100 m of
+## the route (the big breathing mark stays on the full map).
+func mini_player_mark(at: Vector2, dir: Vector2) -> void:
+	_tri_fan(at, 11.0 * pt, 0.0, TAU, Color(UiKit.NEON_CYAN, 0.10))
+	_tri_fan(at, 7.0 * pt, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 5.5 * pt, 0.0, TAU, Color.WHITE)
+	var d := dir.normalized()
+	var side := Vector2(-d.y, d.x)
+	var arrow := UiKit.ALERT
+	var tip := at + d * 5.6 * pt
+	var notch := at - d * 2.0 * pt
+	var back := at - d * 4.4 * pt
+	_tri(tip, back + side * 4.0 * pt, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
@@ -3597,29 +3647,113 @@ func minimap_heading() -> Vector2:
 	return _car_dir.rotated(-_mini_yaw)
 
 
-## A small square every 5 pt along the route, fixed to the map (they don't crawl as the car
-## moves), only on the stretches within the minimap's reach; into the overlay's one triangle
-## batch (loop 3g-1's _tri_*).
+## The route as one solid amber line on a dark outline (nav rethink 2026-12-13: the old squares
+## every 37.5 m read as a barcode), cut at the minimap's rim, and the next junction's dot unless it
+## sits under the car's mark; into the overlay's one triangle batch (loop 3g-1's _tri_*).
 func _paint_minimap_route(centre: Vector2, s: float) -> void:
-	var gap := 5.0 * pt / s
-	var reach := (_mini_radius - 4.0 * pt) / s
-	var half := 1.3 * pt
-	var at := 0.0
-	for i in _mini_route.size() - 1:
-		var a := _mini_route[i]
-		var b := _mini_route[i + 1]
-		var seg := a.distance_to(b)
-		if seg < 0.01:
-			continue
+	var limit := _mini_radius - 2.5 * pt
+	var reach := limit / s
+	var runs: Array[PackedVector2Array] = []
+	var run := PackedVector2Array()
+	# The line starts at the car when the route starts near it (its lane point ahead), never across
+	# a block (MINI_ROUTE_JOIN_M), so it doesn't float apart from the car's mark.
+	var route := _mini_route
+	if _mini_car.distance_to(route[0]) <= MINI_ROUTE_JOIN_M:
+		route = PackedVector2Array([_mini_car]) + route
+	for i in route.size() - 1:
+		var a := route[i]
+		var b := route[i + 1]
+		var cut := PackedVector2Array()
 		if Geometry2D.get_closest_point_to_segment(_mini_car, a, b).distance_to(_mini_car) <= reach:
-			var u := ceilf(at / gap) * gap
-			while u <= at + seg:
-				var r := ((a.lerp(b, (u - at) / seg) - _mini_car) * s).rotated(_mini_yaw)
-				if r.length() < _mini_radius - 4.0 * pt:
-					_tri_rect(Rect2(centre + r - Vector2.ONE * (half + 0.8 * pt), Vector2.ONE * (half + 0.8 * pt) * 2.0), OUTLINE)
-					_tri_rect(Rect2(centre + r - Vector2.ONE * half, Vector2.ONE * half * 2.0), _mini_route_colour)
-				u += gap
-		at += seg
+			cut = clip_to_circle(centre + ((a - _mini_car) * s).rotated(_mini_yaw),
+					centre + ((b - _mini_car) * s).rotated(_mini_yaw), centre, limit)
+		if cut.is_empty() or (not run.is_empty() and run[-1].distance_to(cut[0]) > 0.5):
+			if run.size() >= 2:
+				runs.append(run)
+			run = PackedVector2Array()
+		if not cut.is_empty():
+			if run.is_empty():
+				run.append(cut[0])
+			run.append(cut[1])
+	if run.size() >= 2:
+		runs.append(run)
+	for r in runs:
+		tri_stroke(r, MINI_ROUTE_EDGE * pt, ROUTE_OUTLINE)
+	for r in runs:
+		tri_stroke(r, MINI_ROUTE_W * pt, ROUTE_AMBER)
+	if _mini_turn.is_finite():
+		var t := ((_mini_turn - _mini_car) * s).rotated(_mini_yaw)
+		if t.length() > 11.0 * pt and t.length() < limit - 4.0 * pt:
+			_tri_fan(centre + t, 4.3 * pt, 0.0, TAU, ROUTE_OUTLINE)
+			_tri_fan(centre + t, 3.5 * pt, 0.0, TAU, Color.WHITE)
+			_tri_fan(centre + t, 2.0 * pt, 0.0, TAU, ROUTE_AMBER)
+
+
+## The minimap's reach (m, car to rim) the zoom eases toward at `speed` m/s.
+static func mini_reach_for(speed: float) -> float:
+	return lerpf(MINI_REACH_SLOW, MINI_REACH_FAST,
+			clampf((speed * 3.6 - MINI_SLOW_KMH) / (MINI_FAST_KMH - MINI_SLOW_KMH), 0.0, 1.0))
+
+
+## The next junction on the route for the minimap's dot (INF: none); target_route.gd sets it.
+func set_minimap_turn(at: Vector2) -> void:
+	_mini_turn = at
+
+
+## The part of segment a-b inside the circle (c, r): its two ends, or empty when it misses.
+static func clip_to_circle(a: Vector2, b: Vector2, c: Vector2, r: float) -> PackedVector2Array:
+	var d := b - a
+	var f := a - c
+	var qa := d.dot(d)
+	var qc := f.dot(f) - r * r
+	if qa < 1e-6:
+		return PackedVector2Array([a, b]) if qc <= 0.0 else PackedVector2Array()
+	var qb := 2.0 * f.dot(d)
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc <= 0.0:
+		return PackedVector2Array()
+	var root := sqrt(disc)
+	var lo := maxf(0.0, (-qb - root) / (2.0 * qa))
+	var hi := minf(1.0, (-qb + root) / (2.0 * qa))
+	if lo >= hi:
+		return PackedVector2Array()
+	return PackedVector2Array([a + d * lo, a + d * hi])
+
+
+## A solid polyline `w` px wide with round joins and ends (8-step discs), into the triangle batch.
+func tri_stroke(pts: PackedVector2Array, w: float, col: Color) -> void:
+	var h := w * 0.5
+	var n_pts := pts.size()
+	for k in n_pts:
+		var p := pts[k]
+		# A round cap at the ends and a round join only where the line bends (about 8 degrees or
+		# more): a straight run's points add no triangles.
+		var bend := k == 0 or k == n_pts - 1
+		if not bend:
+			var u := pts[k] - pts[k - 1]
+			var v := pts[k + 1] - pts[k]
+			bend = u.length_squared() < 1e-6 or v.length_squared() < 1e-6 or u.normalized().dot(v.normalized()) < 0.99
+		if bend:
+			for j in 8:
+				_tri(p, p + _unit[j * 3] * h, p + _unit[j * 3 + 3] * h, col, col, col)
+		if k + 1 < n_pts:
+			var q := pts[k + 1]
+			var seg := q - p
+			if seg.length_squared() < 1e-6:
+				continue
+			var n := seg.normalized().orthogonal() * h
+			_tri(p + n, q + n, q - n, col, col, col)
+			_tri(p + n, q - n, p - n, col, col, col)
+
+
+## Multiply the alpha of the batch's colours from index `from` on by `a` (1: nothing).
+func _tri_fade(from: int, a: float) -> void:
+	if a >= 1.0:
+		return
+	for k in range(from, _tri_cols.size()):
+		var c := _tri_cols[k]
+		c.a *= a
+		_tri_cols[k] = c
 
 
 # --- the wallet and the note card ------------------------------------------------------------

@@ -328,6 +328,7 @@ func _run() -> void:
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
+	await _check_minimap_route()
 	for w in _waits:
 		print("  waits for room: %s" % w)
 	# The x1.25 pass is a gate (2026-11-02): a panel that must show and has no room at the larger
@@ -342,6 +343,77 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
+
+
+## Nav rethink 2026-12-13 (Balanced look): the minimap's route is one solid line cut at the rim,
+## the reach zooms 180 m slow to 300 m fast, the car's mark stays small enough that a junction
+## 60 m ahead shows its dot even at the slow zoom.
+func _check_minimap_route() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud: CanvasLayer = Hud.new()
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
+			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	await process_frame
+	var pt: float = hud.pt
+	var last := 0.0
+	for kmh in [0, 20, 35, 60, 90, 110, 160]:
+		var reach: float = Hud.mini_reach_for(kmh / 3.6)
+		if reach < last - 0.01 or reach < Hud.MINI_REACH_SLOW - 0.01 or reach > Hud.MINI_REACH_FAST + 0.01:
+			problems.append("minimap: reach %.0f m at %d km/h (want %.0f..%.0f, growing with speed)" % [reach, kmh, Hud.MINI_REACH_SLOW, Hud.MINI_REACH_FAST])
+		last = reach
+	if not is_equal_approx(Hud.mini_reach_for(0.0), Hud.MINI_REACH_SLOW) or not is_equal_approx(Hud.mini_reach_for(200.0 / 3.6), Hud.MINI_REACH_FAST):
+		problems.append("minimap: the zoom's ends are not 180 m slow and 300 m fast")
+	var c := Vector2(100, 100)
+	var cut: PackedVector2Array = Hud.clip_to_circle(Vector2(0, 100), Vector2(200, 100), c, 50.0)
+	if cut.size() != 2 or not cut[0].is_equal_approx(Vector2(50, 100)) or not cut[1].is_equal_approx(Vector2(150, 100)):
+		problems.append("minimap: clip_to_circle cut a crossing segment to %s" % [cut])
+	if not Hud.clip_to_circle(Vector2(0, 0), Vector2(200, 0), c, 50.0).is_empty():
+		problems.append("minimap: clip_to_circle kept a segment that misses the circle")
+	if Hud.clip_to_circle(Vector2(90, 100), Vector2(110, 100), c, 50.0) != PackedVector2Array([Vector2(90, 100), Vector2(110, 100)]):
+		problems.append("minimap: clip_to_circle changed a segment inside the circle")
+	# A long straight route through the car at the slow zoom: drawn, and never past the rim.
+	hud.update_minimap(Vector2.ZERO, 0.0, 0.0, 0.0)
+	hud.set_minimap_route(PackedVector2Array([Vector2(0, 2000), Vector2(0, 0), Vector2(0, -60), Vector2(800, -60)]), Color.RED, "target")
+	var radius: float = hud.get("_mini_radius")
+	var centre := Vector2.ONE * radius
+	var s: float = hud.get("_mini_scale")
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	var line_pts: PackedVector2Array = hud.get("_tri_pts")
+	var line_n := line_pts.size()
+	var far := 0.0
+	for q in line_pts:
+		far = maxf(far, q.distance_to(centre))
+	if line_n == 0:
+		problems.append("minimap: the route drew nothing")
+	elif far > radius:
+		problems.append("minimap: the route reaches %.1f pt past the rim" % ((far - radius) / pt))
+	var cols: PackedColorArray = hud.get("_tri_cols")
+	if not Hud.ROUTE_AMBER in cols:
+		problems.append("minimap: the route is not the amber line")
+	# The junction 60 m ahead shows its dot outside the car's mark.
+	hud.set_minimap_turn(Vector2(0, -60))
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	if (hud.get("_tri_pts") as PackedVector2Array).size() <= line_n:
+		problems.append("minimap: a junction 60 m ahead has no dot at the slow zoom")
+	hud.set_minimap_turn(Vector2(0, -8))
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	if (hud.get("_tri_pts") as PackedVector2Array).size() != line_n:
+		problems.append("minimap: a junction under the car's mark still drew its dot")
+	hud.call("_tri_begin")
+	hud.mini_player_mark(centre, Vector2.UP)
+	var mark := 0.0
+	for q in (hud.get("_tri_pts") as PackedVector2Array):
+		mark = maxf(mark, q.distance_to(centre))
+	if mark > 11.0 * pt + 0.5:
+		problems.append("minimap: the car's mark reaches %.1f pt (11 at most)" % (mark / pt))
+	vp.queue_free()
 
 
 func _check_screen(screen: Vector2i) -> int:
