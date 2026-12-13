@@ -49,6 +49,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const Districts := preload("res://scripts/districts.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
@@ -1665,7 +1666,7 @@ func over_pay(rung: int) -> float:
 func player_top() -> float:
 	if car == null or not ("top_mult" in car and "max_speed" in car):
 		return 30.0
-	return float(car.max_speed) * float(car.top_mult)
+	return float(car.cruise_top()) if car.has_method("cruise_top") else float(car.max_speed) * float(car.top_mult)
 
 
 ## 5 times a second in a race, after the session's `rank` set the rival's effort from the time gap
@@ -1796,6 +1797,7 @@ func _cruise(d) -> void:
 	d.accel_factor = 1.3
 	d.race_top = 0.0
 	d.race_accel = 0.0
+	d.race_p = 0.0
 	d.race_brake = 0.0
 	d.race_share = 1.0
 	d.race_effort = 1.0
@@ -2643,7 +2645,8 @@ func _start_ghost() -> void:
 		# --ghost-pace=racer: a skilled player, racer mode at the car's own top on the roads.
 		_ghost.speed_factor = 1.8
 		_ghost.race_top = player_top()
-		_ghost.race_accel = 12.0
+		_ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, _ghost.race_top)
+		_ghost.race_p = PullCurve.P
 		_ghost.race_lat = 8.5
 	if final_on:
 		_prepare_final()

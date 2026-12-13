@@ -11,14 +11,15 @@ extends RefCounted
 static var _watched: Object = null
 ## The rows' keys (settings_panel.gd DEV page, main.gd `_on_setting`).
 const KEYS := ["feel_speed", "feel_turn", "feel_nitro"]
-## „0-100": today, then the stock hatch's 0-50 / 0-100 targets of 1.5 / 5.0 s (the first plan),
-## 1.8 / 6.0 s (the final design's default) and 2.4 / 7.8 s (Astra's), all to a 116 km/h top.
+## „0-100": the game's car (since F 2026-12-13 the shared 6 s curve, pull_curve.gd: 0-50 / 0-100
+## 1.8 / 6.0 s to a 116 km/h top), the old pull to compare (a0 -1: `tune.curve` false, 108 km/h),
+## then the stock hatch's 1.5 / 5.0 s (the first plan) and 2.4 / 7.8 s (Astra's), to 116 km/h.
 ## [label pl, label en, a0 (m/s²), p, top multiplier, 0-50 target s, 0-100 target s]; fitted on the
 ## real `_pull` at 120 Hz.
 const SPEED := [
-	["Teraz", "Today", 0.0, 0.0, 1.0, 0.0, 0.0],
+	["Gra 6 s", "Game 6 s", 0.0, 0.0, 1.0, 1.8, 6.0],
+	["Stary", "Old", -1.0, 0.0, 1.0, 0.0, 0.0],
 	["5 s", "5 s", 11.3, 1.2, 116.0 / 108.0, 1.5, 5.0],
-	["6 s", "6 s", 9.4, 1.2, 116.0 / 108.0, 1.8, 6.0],
 	["7,8 s", "7.8 s", 6.9, 1.3, 116.0 / 108.0, 2.4, 7.8],
 ]
 ## „Skręt": the new steering (the default since F 2026-12-12, car.gd NEW_STEER: TUNE_LAT, TUNE_STEER,
@@ -41,7 +42,9 @@ static func options(key: String) -> Array:
 static func tune_of(speed: int, turn: int, nitro: int) -> Dictionary:
 	var t := {}
 	var s: Array = SPEED[clampi(speed, 0, SPEED.size() - 1)]
-	if float(s[2]) > 0.0:
+	if float(s[2]) < 0.0:
+		t["curve"] = false
+	elif float(s[2]) > 0.0:
 		t["a0"] = float(s[2])
 		t["p"] = float(s[3])
 		t["top"] = float(s[4])
@@ -58,6 +61,8 @@ static func state(car: Object) -> Dictionary:
 	var speed := 0
 	for i in SPEED.size():
 		if float(SPEED[i][2]) > 0.0 and is_equal_approx(float(t.get("a0", 0.0)), float(SPEED[i][2])):
+			speed = i
+		elif float(SPEED[i][2]) < 0.0 and not bool(t.get("curve", true)):
 			speed = i
 	return {"feel_speed": speed, "feel_turn": 0 if bool(t.get("turn", true)) else 1, "feel_nitro": int(t.get("nitro", false))}
 
