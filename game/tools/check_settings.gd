@@ -28,6 +28,12 @@ const SCRATCH_OLD := "user://settings_check_old.cfg"
 
 func _initialize() -> void:
 	var ok := true
+	# TD-19: the nav hints row's words come from dialogue.json group "settings", never code.
+	for key in ["nav_hints", "nav_quiet", "nav_balanced", "nav_clear"]:
+		var w: Array = preload("res://scripts/dialogue.gd").words("settings", key)
+		if w.size() != 2 or str(w[0]) == key or str(w[1]) == key:
+			print("  settings: dialogue.json group settings has no words for %s" % key)
+			ok = false
 	var fresh := Settings.new()
 	fresh.path = "user://settings_check_missing.cfg"
 	fresh.load_file()

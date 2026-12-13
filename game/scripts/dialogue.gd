@@ -97,6 +97,20 @@ func _ready() -> void:
 	_host_next = host_first if host_first >= 0.0 else _rng.randf_range(_gap().x, _gap().y)
 
 
+## The fixed words of a UI group (TD-19: words out of code): the [Polish, English] pair whose
+## {"only": key} note is `key`, read once per group without a Dialogue node; [key, key] if missing.
+static var _fixed := {}
+static func words(group: String, key: String) -> Array:
+	if not _fixed.has(group):
+		var g := {}
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
+				g[str(l[2]["only"])] = [str(l[0]), str(l[1])]
+		_fixed[group] = g
+	return (_fixed[group] as Dictionary).get(key, [key, key])
+
+
 ## A line of `group` as [Polish, English] (plus its notes, if any), or [] if the
 ## group has none. Lines with {"only": ...} notes are left out unless `tag` is one
 ## of them; with `prefer`, a line made for `tag` is picked when there is one.
