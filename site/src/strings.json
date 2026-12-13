@@ -250,11 +250,11 @@
  },
  "author": {
   "en": [
-   "Hi, I'm Lubomir Olshansky. By day I build iOS and Kotlin Multiplatform apps at a bank in Poland, and I've lived in Warsaw for twelve years.",
+   "Hi, I'm Lubomir Olshansky. By day I build mobile apps at a bank. This game I make on my own, as a fan of the city I've lived in for twelve years.",
    "As a kid I dreamed of a game set in the city I live in. When I saw <a href=\"https://bedirhanyildirim.com/pixel-art-map-of-warsaw/\">Isometric Warsaw</a> and what generative AI makes possible, it finally looked doable. I want it to hold what living here is like, not just the map."
   ],
   "pl": [
-   "Cześć, jestem Lubomir Olshansky. Na co dzień tworzę aplikacje na iOS i w Kotlin Multiplatform w banku w Polsce, a w Warszawie mieszkam od dwunastu lat.",
+   "Cześć, jestem Lubomir Olshansky. Na co dzień robię aplikacje mobilne w banku. Tę grę robię sam, z miłości do miasta, w którym mieszkam od dwunastu lat.",
    "Jako dziecko marzyłem o grze w mieście, w którym mieszkam. Gdy zobaczyłem <a href=\"https://bedirhanyildirim.com/pixel-art-map-of-warsaw/\">Isometric Warsaw</a> i to, co daje generatywna AI, wreszcie wyglądało to na wykonalne. Chcę, żeby było w niej to, jak się tu żyje, a nie sama mapa."
   ]
  },
@@ -296,8 +296,8 @@
   "dn_night": "Night",
   "dn_alt_day": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
   "dn_alt_night": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
-  "quests_title": "Things to do tonight.",
-  "quests_lede": "Not only kebabs. These are real lines from the game.",
+  "quests_title": "A game about Warsaw, the way locals tell it.",
+  "quests_lede": "Mordor, jars from mum, the bouncer at Smoła: the city's own jokes, made into missions. Real lines from the game.",
   "quests_frame_alt": "The QUESTS screen in the game: First steps 0 of 7, with Deliver a kebab picked and its reward and distance",
   "quests_frame_cap": "The QUESTS screen: what to do next.",
   "quests_rows_label": "What the list holds",
@@ -416,8 +416,8 @@
   "dn_night": "Noc",
   "dn_alt_day": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
   "dn_alt_night": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
-  "quests_title": "Do zrobienia tej nocy.",
-  "quests_lede": "Nie tylko kebaby. To prawdziwe teksty z gry.",
+  "quests_title": "Gra o Warszawie, takiej, jaką znają miejscowi.",
+  "quests_lede": "Mordor, słoiki od mamy, bramka w Smole: miejskie żarty zamienione w misje. Prawdziwe teksty z gry.",
   "quests_frame_alt": "Ekran ZADANIA w grze: Pierwsze kroki 0 z 7, wybrane Dostarcz kebab, z nagrodą i odległością",
   "quests_frame_cap": "Ekran ZADANIA: co dalej.",
   "quests_rows_label": "Co jest na liście",

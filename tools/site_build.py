@@ -436,8 +436,14 @@ def landing(strings: dict, lang: str) -> str:
         f'<div><h3>{e(r[lang]["name"])}</h3><p class="quote">{e(r[lang]["quote"])}</p><p>{e(r[lang]["line"])}</p></div></li>'
         for r in q["rows"])
 
-    # One person, one big city: the then/now wipe.
-    values["thennow"] = slider(strings["thennow"], t, values)
+    # One person, one big city: then and now side by side (no slider: it reads at a glance, like the
+    # day1 -> day30 reel that brought the most sign-ups; F 2026-12-13).
+    tn = strings["thennow"]
+    values["thennow"] = (
+        f'  <figure class="tn wrap" id="thennow">\n    <div class="tn-pair">\n'
+        f'      <div class="tn-a">{pic(tn["a"], tn["w"], tn["h"], t["tn_alt_a"], sizes="(max-width: 700px) 50vw, 560px")}<span class="dn-tag">{values["tn_a"]}</span></div>\n'
+        f'      <div class="tn-b">{pic(tn["b"], tn["w"], tn["h"], t["tn_alt_b"], sizes="(max-width: 700px) 50vw, 560px")}<span class="dn-tag tn-now">{values["tn_b"]}</span></div>\n'
+        f'    </div>\n    <figcaption><h3>{values["tn_title"]}</h3><p>{values["tn_line"]}</p></figcaption>\n  </figure>')
 
     # New every day: the newest changelog day, three lines (the same source as /progress/).
     cl = changelog()

@@ -143,8 +143,8 @@
 <section class="quests" id="quests" aria-labelledby="quests-title">
   <div class="wrap quests-grid">
     <div class="quests-head">
-      <h2 id="quests-title">Do zrobienia tej nocy.</h2>
-      <p class="lede">Nie tylko kebaby. To prawdziwe teksty z gry.</p>
+      <h2 id="quests-title">Gra o Warszawie, takiej, jaką znają miejscowi.</h2>
+      <p class="lede">Mordor, słoiki od mamy, bramka w Smole: miejskie żarty zamienione w misje. Prawdziwe teksty z gry.</p>
     </div>
     <ul class="rows" aria-label="Co jest na liście">
       <li class="row row-r"><img src="/img/game/card-jobs.webp" srcset="/img/game/card-jobs-960.webp 960w, /img/game/card-jobs.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Nocny kurs w grze, tekst pasażera w dymku" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Kurs z nieznajomym</h3><p class="quote">„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”</p><p>Kursy ŁUBER: kilkudziesięciu pasażerów, każdy z historią.</p></div></li>
@@ -162,15 +162,12 @@
     <h2 id="grow-title">Jeden człowiek. Cała Warszawa.</h2>
     <p class="lede">Robię Around Warsaw sam, od 27 października 2026, i zmienia się codziennie.</p>
   </div>
-  <figure class="dn" id="thennow">
-    <div class="dn-stage">
-      <img src="/img/game/now-junction.webp" srcset="/img/game/now-junction-960.webp 960w, /img/game/now-junction.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="To samo skrzyżowanie teraz: drzewa, torowisko, zebry, szyldy i ruch" width="540" height="405" loading="lazy" decoding="async">
-      <div class="dn-day"><img src="/img/game/then-junction.webp" srcset="/img/game/then-junction-960.webp 960w, /img/game/then-junction.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Skrzyżowanie w grze miesiąc temu: gołe jezdnie i szare bloki" width="540" height="405" loading="lazy" decoding="async"></div>
-      <span class="dn-tag dn-tag-l" aria-hidden="true">Miesiąc temu</span><span class="dn-tag dn-tag-r" aria-hidden="true">Teraz</span>
-      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>
-      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="Kiedyś i teraz: przeciągnij, żeby porównać">
+  <figure class="tn wrap" id="thennow">
+    <div class="tn-pair">
+      <div class="tn-a"><img src="/img/game/then-junction.webp" srcset="/img/game/then-junction-960.webp 960w, /img/game/then-junction.webp 1920w" sizes="(max-width: 700px) 50vw, 560px" alt="Skrzyżowanie w grze miesiąc temu: gołe jezdnie i szare bloki" width="540" height="405" loading="lazy" decoding="async"><span class="dn-tag">Miesiąc temu</span></div>
+      <div class="tn-b"><img src="/img/game/now-junction.webp" srcset="/img/game/now-junction-960.webp 960w, /img/game/now-junction.webp 1920w" sizes="(max-width: 700px) 50vw, 560px" alt="To samo skrzyżowanie teraz: drzewa, torowisko, zebry, szyldy i ruch" width="540" height="405" loading="lazy" decoding="async"><span class="dn-tag tn-now">Teraz</span></div>
     </div>
-    <figcaption class="wrap"><h3>To samo skrzyżowanie, miesiąc różnicy</h3><p>Drzewa, tramwaje, przejścia, witryny: dzień po dniu.</p></figcaption>
+    <figcaption><h3>To samo skrzyżowanie, miesiąc różnicy</h3><p>Drzewa, tramwaje, przejścia, witryny: dzień po dniu.</p></figcaption>
   </figure>
   <div class="wrap grow-in">
     <p class="grow-date">Ostatnia zmiana: <time datetime="2026-12-13">13 grudnia 2026</time></p>
@@ -229,7 +226,7 @@
   <div class="wrap author-grid">
     <h2 id="author-title">O autorze</h2>
     <div class="author-text">
-      <p>Cześć, jestem Lubomir Olshansky. Na co dzień tworzę aplikacje na iOS i w Kotlin Multiplatform w banku w Polsce, a w Warszawie mieszkam od dwunastu lat.</p>
+      <p>Cześć, jestem Lubomir Olshansky. Na co dzień robię aplikacje mobilne w banku. Tę grę robię sam, z miłości do miasta, w którym mieszkam od dwunastu lat.</p>
       <p>Jako dziecko marzyłem o grze w mieście, w którym mieszkam. Gdy zobaczyłem <a href="https://bedirhanyildirim.com/pixel-art-map-of-warsaw/">Isometric Warsaw</a> i to, co daje generatywna AI, wreszcie wyglądało to na wykonalne. Chcę, żeby było w niej to, jak się tu żyje, a nie sama mapa.</p>
       <p class="facts">Zrobione w Godot z otwartych danych OpenStreetMap i GUGiK. Każda marka w grze to parodia.</p>
     </div>
