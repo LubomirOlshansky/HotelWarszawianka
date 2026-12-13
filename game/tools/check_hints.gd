@@ -320,15 +320,13 @@ func _title() -> void:
 			var corner := Rect2(nb.position, nb.size)
 			_expect(not words.intersects(corner), "%s: the tip \"%s\" runs under NOWA GRA" % [tag, l.text])
 			_expect(l.get_theme_font_size("font_size") >= 10, "%s: the tip \"%s\" at %d px" % [tag, l.text, l.get_theme_font_size("font_size")])
-		# Design system v2 (13 Dec): every tip has its topic and a picture that loads, its words at
+		# Design system v2 (13 Dec): every tip has its topic (F 13 Dec: no picture), its words at
 		# T_META or more inside the card; the card, the bar and NOWA GRA keep apart and on screen; the
 		# bar is a 44 pt target or more; a tap on the card shows the next tip and never starts the game.
 		var pt: float = t.get("_pt")
 		for i in t.tips.size():
 			var tip: Dictionary = t.tips[i]
-			var icon := str(tip.get("icon", ""))
-			_expect((tip.get("kind", []) as Array).size() == 2 and icon != "" and ResourceLoader.exists("res://art/%s.png" % icon),
-					"%s: tip %d has a topic and a picture (%s)" % [tag, i, icon])
+			_expect((tip.get("kind", []) as Array).size() == 2, "%s: tip %d has a topic" % [tag, i])
 			t.next_tip()
 			var lt := t.get("_tip") as Label
 			_expect(lt.get_theme_font_size("font_size") >= UiKit.px(UiKit.T_META, pt), "%s: the tip \"%s\" under 14 pt" % [tag, lt.text])

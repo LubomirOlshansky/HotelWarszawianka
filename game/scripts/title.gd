@@ -40,6 +40,11 @@ const TAGLINE_EN := "Drive, fly and discover the real Warsaw"
 ## hands `set_done` the tags this save has done, and those tips go last.
 const TIPS_FILE := "res://data/tips.json"
 const TIP_EVERY := 5.0
+## The tip's fade in and out (s).
+## The night ink of the poster: the neon words' rim, the haze under the tip, the ready ticket's glass.
+const NIGHT := Color("#14053a")
+const TIP_FADE_IN := 0.45
+const TIP_FADE_OUT := 0.3
 ## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
 const LOGO := "res://art/ui/logo_stacked.png"
 
@@ -50,7 +55,6 @@ const LOGO := "res://art/ui/logo_stacked.png"
 ## on the bar takes it back). Sizes in points (`_pt`, a point = the screen's height / 390).
 var _pt := 1.0
 var _card: Control
-var _tip_icon: TextureRect
 var _tip_kind: Label
 var _go: Control
 var _aside: Label
@@ -199,17 +203,9 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.draw.connect(_draw_card)
 	_root.add_child(_card)
-	_tip_icon = TextureRect.new()
-	_tip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_tip_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # pixel art
-	_tip_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(_tip_icon)
 	_tip_kind = _make_label(ui_bold)
-	_tip_kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_tip = _make_label(ui)
 	_tip.name = "tip"
-	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for l: Label in [_tip_kind, _tip]:
 		_root.remove_child(l)
@@ -272,7 +268,7 @@ func _layout() -> void:
 	var pt := maxf(h / 390.0, 0.5)
 	_pt = pt
 	_kpt = pt
-	var outline := Color("#14053a")
+	var outline := NIGHT
 
 	# The logo: 262 pt wide on the iPhone, never over a third of the height.
 	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
@@ -300,31 +296,30 @@ func _layout() -> void:
 	_new_btn.position = Vector2(_safe.end.x - nw, _go.position.y + (bh - _new_btn.size.y) * 0.5)
 	for l: Label in [_prompt, _line, _aside]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_constant_override("outline_size", 0)
+		_glow(l, UiKit.NEON_PINK, pt, 0.0)  # no box behind them now: the dark rim keeps them readable
 	_prompt.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_NAME, pt))
 	_line.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
 	_aside.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
 	_prompt_pl.size = Vector2.ZERO
 	_set_bar()
 
-	# The tip card over the bar: the picture, the topic, the tip in two lines at most.
-	var ch := 84.0 * pt
+	# The tip over the bar (F 13 Dec: no box, no picture): the topic in small neon caps, the tip in
+	# two lines at most, white with a dark rim and a pink glow, on a soft dark haze for contrast.
+	var ch := 66.0 * pt
 	_card.size = Vector2(go_w, ch)
-	_card.position = Vector2(_go.position.x, _go.position.y - 14.0 * pt - ch)
-	var pad := 12.0 * pt
-	var icon := ch - 2.0 * pad
-	_tip_icon.position = Vector2(pad, pad)
-	_tip_icon.size = Vector2(icon, icon)
-	var tx := pad * 2.0 + icon
-	var next_w := UiKit.HIT_MIN * pt  # the › on the right: the whole card takes the tap
-	_tip_w = go_w - tx - next_w
-	_tip_kind.add_theme_font_size_override("font_size", UiKit.px(12.0, pt))
+	_card.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - ch)
+	_card.set_meta("y0", _card.position.y)
+	_tip_w = go_w - 24.0 * pt
+	var ks := UiKit.px(12.0, pt)
+	_tip_kind.add_theme_font_size_override("font_size", ks)
 	_tip_kind.add_theme_color_override("font_color", UiKit.NEON_CYAN)
-	_tip_kind.position = Vector2(tx, pad - 2.0 * pt)
+	_glow(_tip_kind, UiKit.NEON_CYAN, pt, 0.28)
+	_tip_kind.position = Vector2(12.0 * pt, 2.0 * pt)
 	_tip_kind.size = Vector2(_tip_w, 16.0 * pt)
 	_tip.add_theme_color_override("font_color", UiKit.INK)
-	_tip.position = Vector2(tx, pad + 15.0 * pt)
-	_tip.size = Vector2(_tip_w, ch - pad - 15.0 * pt - 6.0 * pt)
+	_glow(_tip, UiKit.NEON_PINK, pt, 0.6)
+	_tip.position = Vector2(12.0 * pt, 20.0 * pt)
+	_tip.size = Vector2(_tip_w, ch - 20.0 * pt)
 	_tip.set_meta("ps", UiKit.px(16.0, pt))
 
 	# The question's TAK / NIE over the bar (in the card's place, the card hides while it is asked).
@@ -352,44 +347,63 @@ func _layout() -> void:
 	_palm.queue_redraw()
 
 
-## The ticket card: one clipped corner, the neon rail on top, the dots of the tips on the right.
+## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
+## sky, the shadow without offset is the glow around it in `glow`'s colour.
+func _glow(l: Label, glow: Color, pt: float, alpha: float) -> void:
+	l.add_theme_color_override("font_outline_color", NIGHT)
+	l.add_theme_constant_override("outline_size", maxi(2, int(3.0 * pt)))
+	l.add_theme_color_override("font_shadow_color", Color(glow, alpha))
+	l.add_theme_constant_override("shadow_outline_size", maxi(4, int(11.0 * pt)))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+
+
+## Under the tip: a soft dark haze, densest in the middle and gone at the edges (no box).
 func _draw_card() -> void:
-	var r := Rect2(Vector2.ZERO, _card.size)
-	UiKit.draw_ticket(_card, r.size, _pt)
-	var pad := 12.0 * _pt
-	_card.draw_rect(Rect2(_tip_icon.position - Vector2(3, 3) * _pt, _tip_icon.size + Vector2(6, 6) * _pt), UiKit.RAISED)
-	# The › (a tap anywhere on the card shows the next tip).
-	var f := UiKit.font_for(600)
-	var fs := UiKit.px(22.0, _pt)
-	_card.draw_string(f, Vector2(r.size.x - 30.0 * _pt, r.size.y * 0.5 + fs * 0.35), "›", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.SUB)
-	# The dots: where this tip is among them (at most seven shown).
-	var n := mini(tips.size(), 7)
-	if n > 1:
-		var on := _tip_i % n
-		var x := r.size.x - pad - 10.0 * _pt - float(n - 1) * 11.0 * _pt - 10.0 * _pt
-		for i in n:
-			var w := 16.0 * _pt if i == on else 6.0 * _pt
-			_card.draw_rect(Rect2(Vector2(x, pad), Vector2(w, 6.0 * _pt)), UiKit.NEON_CYAN if i == on else Color(1, 1, 1, 0.3))
-			x += w + 5.0 * _pt
+	var r := Rect2(Vector2.ZERO, _card.size).grow_individual(0.0, 4.0 * _pt, 0.0, 4.0 * _pt)
+	var dark := Color(NIGHT, 0.5)
+	var clear := Color(dark, 0.0)
+	var xs := [r.position.x, r.position.x + r.size.x * 0.22, r.position.x + r.size.x * 0.78, r.end.x]
+	var cs := [clear, dark, dark, clear]
+	for i in 3:
+		_card.draw_polygon(PackedVector2Array([Vector2(xs[i], r.position.y), Vector2(xs[i + 1], r.position.y),
+				Vector2(xs[i + 1], r.end.y), Vector2(xs[i], r.end.y)]), PackedColorArray([cs[i], cs[i + 1], cs[i + 1], cs[i]]))
 
 
-## The bar: a clipped plate that fills pink to cyan as the city builds, then the gold button.
+## The bar (F 13 Dec: no yellow block). Loading: a thin neon line under the words, pink to cyan,
+## with a glow and a bright head. Ready: an outlined neon ticket (dark glass, pink to cyan rim whose
+## glow breathes slowly), the words in white.
 func _draw_go() -> void:
 	var r := Rect2(Vector2.ZERO, _go.size)
-	var cut := 12.0 * _pt
-	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2(0, cut)])
 	if _gold:
-		_go.draw_colored_polygon(poly, UiKit.GOLD)
+		var cut := 12.0 * _pt
+		var poly := PackedVector2Array([Vector2(cut, 0), Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2(0, cut), Vector2(cut, 0)])
+		_go.draw_colored_polygon(poly.slice(0, 5), Color(NIGHT, 0.62))
+		var cols := PackedColorArray()
+		for v in poly:
+			cols.append(UiKit.NEON_PINK.lerp(UiKit.NEON_CYAN, v.x / maxf(r.size.x, 1.0)))
+		var breath := 0.5 + 0.5 * sin(_t * TAU / 2.6)
+		for pass_w: Array in [[9.0, 0.10 + 0.08 * breath], [5.0, 0.22 + 0.12 * breath]]:
+			var faint := PackedColorArray()
+			for c in cols:
+				faint.append(Color(c, float(pass_w[1])))
+			_go.draw_polyline_colors(poly, faint, float(pass_w[0]) * _pt, true)
+		_go.draw_polyline_colors(poly, cols, maxf(2.0 * _pt, 1.0), true)
 		return
-	_go.draw_colored_polygon(poly, Color(UiKit.CARD, 0.92))
-	var w := r.size.x * clampf(_shown, 0.0, 1.0)
-	if w > cut:
-		var a := Color(UiKit.NEON_PINK, 0.55)
-		var b := Color(UiKit.NEON_CYAN, 0.6).lerp(a, 1.0 - clampf(_shown, 0.0, 1.0))
-		_go.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(w, 0), Vector2(w, r.size.y), Vector2(0, r.size.y), Vector2(0, cut)]),
-				PackedColorArray([a, b, b, a, a]))
-	poly.append(poly[0])
-	_go.draw_polyline(poly, UiKit.EDGE_STRONG, maxf(_pt * 0.75, 1.0), true)
+	var y := r.size.y - 9.0 * _pt
+	var a := Vector2(0, y)
+	var e := Vector2(r.size.x, y)
+	_go.draw_line(a, e, Color(UiKit.INK, 0.16), maxf(2.0 * _pt, 1.0), true)
+	var f := clampf(_shown, 0.0, 1.0)
+	if f <= 0.0:
+		return
+	var head := Vector2(r.size.x * f, y)
+	var tip_c := UiKit.NEON_PINK.lerp(UiKit.NEON_CYAN, f)
+	for pass_w: Array in [[10.0, 0.12], [6.0, 0.25], [3.0, 1.0]]:
+		_go.draw_polyline_colors(PackedVector2Array([a, head]),
+				PackedColorArray([Color(UiKit.NEON_PINK, float(pass_w[1])), Color(tip_c, float(pass_w[1]))]), float(pass_w[0]) * _pt, true)
+	_go.draw_circle(head, 4.5 * _pt, Color(tip_c, 0.35))
+	_go.draw_circle(head, 2.2 * _pt, Color(UiKit.INK, 0.95))
 
 
 ## The words of the screen as it is now: the bar's (loading, the gold button, the question), the
@@ -449,8 +463,11 @@ func _set_prompt() -> void:
 func _place_bar_words(gold: bool) -> void:
 	var r := Rect2(_go.position, _go.size)
 	var pad := 18.0 * _pt
-	var ink := UiKit.ON_GOLD if gold else UiKit.INK
+	var ink := UiKit.INK
+	if not gold:
+		r.size.y -= 14.0 * _pt  # the words sit over the neon line
 	_prompt.add_theme_color_override("font_color", ink)
+	_prompt.add_theme_color_override("font_shadow_color", Color(UiKit.NEON_PINK, 0.45 if gold else 0.0))
 	_line.add_theme_color_override("font_color", Color(ink, 0.85))
 	_aside.add_theme_color_override("font_color", UiKit.SUB)
 	var aside_w := 0.0
@@ -529,13 +546,11 @@ func _set_tip() -> void:
 	var t: Dictionary = tips[_tip_i % tips.size()] if not tips.is_empty() else {}
 	var kind: Array = t.get("kind", _kicker)
 	_tip_kind.text = (Lang.pick(str(_kicker[0]), str(_kicker[1])) + " · " + Lang.pick(str(kind[0]), str(kind[1]))).to_upper()
-	var icon := str(t.get("icon", ""))
-	_tip_icon.texture = load("res://art/%s.png" % icon) as Texture2D if icon != "" else null
 	# A long tip on a narrow screen: two lines at 16 pt, else one size down, never under T_META.
 	var fs := int(_tip.get_meta("ps", 16))
 	var floor_px := UiKit.px(UiKit.T_META, _pt)
 	var font := _tip.get_theme_font("font")
-	while fs > floor_px and font.get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_LEFT, _tip_w, fs).y > _tip.size.y:
+	while fs > floor_px and font.get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_CENTER, _tip_w, fs).y > _tip.size.y:
 		fs -= 1
 	_tip.add_theme_font_size_override("font_size", fs)
 	_card.queue_redraw()
@@ -675,10 +690,9 @@ func set_ready(cap_hit := false) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if not ready_to_drive and not _gone:
-		_tip_t += dt
-		if _tip_t >= TIP_EVERY:
-			next_tip()
+	_tip_t += dt
+	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:
+		next_tip()
 	if not ready_to_drive:
 		# The bar eases towards the load's share (quick to catch up, never back): the reports'
 		# and the clock's (`_timed`), whichever is further.
@@ -690,7 +704,19 @@ func _process(dt: float) -> void:
 			_set_bar()
 			if roundi(_shown * 100.0) != pct:
 				_set_prompt()
-	# The gold button stands still (v2: the old pulse dropped to 45 % and lost to the joke under it).
+	# The tip fades in (rising a little) after each change and out just before the next.
+	var a := 1.0
+	if _tip_t < TIP_FADE_IN:
+		a = _tip_t / TIP_FADE_IN
+	elif not ready_to_drive and _tip_t > TIP_EVERY - TIP_FADE_OUT:
+		a = (TIP_EVERY - _tip_t) / TIP_FADE_OUT
+	a = clampf(a, 0.0, 1.0)
+	if _card != null and _card.has_meta("y0"):
+		_card.modulate.a = a
+		_card.position.y = float(_card.get_meta("y0")) + (1.0 - minf(_tip_t / TIP_FADE_IN, 1.0)) * 6.0 * _pt
+	# Ready: the rim's glow breathes slowly (2.6 s; the words themselves stand still).
+	if _gold:
+		_go.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
