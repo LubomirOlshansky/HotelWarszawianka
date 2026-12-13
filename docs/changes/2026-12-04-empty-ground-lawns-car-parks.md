@@ -8,6 +8,7 @@
 - fixed: path clearance moved 4,369 trees and removed 309 across the city. The smoke check also covers traced courtyard walks
 - fixed: the procedural courtyard lawn from grounds.bin is switched off (F: ragged and too bright); only traced, kerbed lawn beds are green
 - fixed (Astra 6.3 review, 13 Dec): the lot bake used an outline without the north-east rectangle (0 lots there, now 7); the traced Konopnickiej box paved over a mapped pitch (kept now, also in far proxies); car parks had no rain puddles or reflections (bake_water now rasterises them). Each has a regression check (check_lots, check_ground)
+- fixed: the first CI bake of #1343 failed because the cloud worktree baked lots against a stale LoD2 pack (3 Dec, not map pack 3). bake_lots.py and check_lots.py now refuse to run unless game/map matches tools/map_pack.json hash for hash
 - found: OSM has no surface tag on many lots (Konopnickiej was gravel in 2019, stays asphalt)
 - found: lawns need tracing per block from the orthophoto; only one block (x 44, z 585) is done
 

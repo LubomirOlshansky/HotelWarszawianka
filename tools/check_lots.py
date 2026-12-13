@@ -249,6 +249,10 @@ def dry_lots(lots):
 
 
 def check(raw, min_run):
+    import map_pack
+    if not map_pack.have_pack(map_pack.load_manifest()):
+        return ["game/map is not the map pack tools/map_pack.json names: lots.json can't be "
+                "compared with a bake on another LoD2 (python3 -I tools/map_pack.py fetch)"]
     city = read(MAP / "centrum.json")
     candidates = read(CANDIDATES)
     missed = missed_outlines(city, candidates)

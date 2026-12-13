@@ -1012,6 +1012,12 @@ def main():
     args = parser.parse_args()
     if args.min_run < 1:
         parser.error("--min-run must be positive")
+    # The lots read LoD2 footprints and terrain from the map pack; a stale pack bakes a
+    # lots.json that CI's fresh bake can't reproduce (2026-12-13, #1343). Check it first.
+    import map_pack
+    if not map_pack.have_pack(map_pack.load_manifest()):
+        sys.exit("bake_lots: game/map is not map pack %d (python3 -I tools/map_pack.py fetch)"
+                 % map_pack.load_manifest()["version"])
     city = read(MAP / "centrum.json")
     candidates, counts = from_osm(args.osm, city)
     kept, skips = select(candidates, city)
