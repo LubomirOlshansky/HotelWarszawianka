@@ -13,3 +13,7 @@ Clip: `tools/clip.sh palm-winter 1080x1920 7 --fps=30 --skip=8 -- --sectors=all 
 ## v2 (2026-12-13, F's notes)
 
 Clear sun with the snow kept (`--snow=0.8,0`, `--overcast=0`, 12:30). The skidding car is the Kadilak. The tram is rebuilt as the real 2026 red Swing Christmas livery (flat decals, `PromoPalmWinter.dress_festive(trams, tram, lit_mat)` is static and callable on any tram) and runs west-bound. Café tables and guests are skipped under `TimeOfDay.winter` (`_dp_table` in srodmiescie.gd; needs a runtime build, not `--prebuilt`), loungers, lawn deckchairs and parked taxis are hidden, the island's flower beds are dried, traffic taxis are repainted, two dads run pulling sleds with kids. Not done: reversing the traffic flow (lane graph is one-way per lane).
+
+## v3
+
+Walkers' shirts become dark coats under `--season=winter` (`DevFlags.winter_clothes`: crowds.gd `BRIGHT` and city_life.gd `SHIRTS` are now static vars), the topiary crowns and planters turn snowy, small breath puffs at the builders and the dads, sun at 11:40 so the tram and palm are less shaded. Not done: reversing traffic (one-way lanes), snow caps on benches and parked cars (none in frame), hats on crowd walkers.

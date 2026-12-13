@@ -1488,7 +1488,10 @@ static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color) -> void
 	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(1.2, 0.6, 0.62), stone)
 	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(0.62, 0.6, 1.2), stone)
 	obox(st, xf * Vector3(0, 0.3, 0), (xf.basis * turn).orthonormalized(), Vector3(1.05, 0.6, 1.05), stone)
-	_xbox(st, xf, Vector3(0, 0.66, 0), Vector3(0.95, 0.14, 0.95), Color("#4f7a3a"))
+	var winter: bool = preload("res://scripts/time_of_day.gd").winter
+	_xbox(st, xf, Vector3(0, 0.66, 0), Vector3(0.95, 0.14, 0.95), Color("#eef2f5") if winter else Color("#4f7a3a"))
+	if winter:
+		return  # a snow-filled planter: the summer flowers stay under it
 	for p: Vector3 in [Vector3(-0.25, 0, -0.2), Vector3(0.22, 0, -0.25), Vector3(0.0, 0, 0.05), Vector3(-0.22, 0, 0.27), Vector3(0.27, 0, 0.22)]:
 		_xbox(st, xf, p + Vector3(0, 0.82, 0), Vector3(0.2, 0.16, 0.2), flower)
 

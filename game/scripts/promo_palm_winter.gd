@@ -375,6 +375,8 @@ func _snow_corner() -> void:
 	_person(st, at_w(-161.6, 252.8), -2.4, Color("#2f6fb0"), Color("#e8c020"), 0.62, 0)
 	_person(st, at_w(-167.6, 252.6), 1.6, Color("#3a8a4a"), Color("#c8262b"), 1.0, 1)
 	_person(st, at_w(-158.6, 252.2), -1.0, Color("#e8a020"), Color("#2b3140"), 0.7, 0)
+	for bp: Vector3 in [at_w(-164.6, 250.4), at_w(-161.6, 252.8), at_w(-167.6, 252.6), at_w(-158.6, 252.2)]:
+		_breath(self, bp + Vector3(0, 1.6, 0))
 	_ball(st, at_w(-166.4, 253.0) + Vector3(0, 0.45, 0), 0.45, SNOW)
 	_mi(st.commit(), Vector3.ZERO)
 
@@ -595,6 +597,7 @@ func _dad(coat: Color, hat: Color, kid_coat: Color, a: Vector3, b: Vector3, t0: 
 		am.material_override = Models.material()
 		ap.add_child(am)
 		arms.append(ap)
+	_breath(root, Vector3(0, 1.75, 0.45))
 	root.visible = false
 	_runners.append({"root": root, "legs": legs, "arms": arms, "a": a, "b": b, "t0": t0, "v": v})
 
@@ -636,3 +639,30 @@ func _taxis_winter() -> void:
 	for d: Object in _traffic._active:
 		if d.kind == 1 and not d.ghost:
 			d.paint = Color(TAXI_WINTER[d.get_instance_id() % TAXI_WINTER.size()])
+
+
+# --- breath ----------------------------------------------------------------------------------------
+
+## A small slow puff of cold breath at `at` (world), parented to `parent` (local `at` when given).
+func _breath(parent: Node3D, at: Vector3) -> void:
+	var pf := CPUParticles3D.new()
+	pf.amount = 6
+	pf.lifetime = 1.4
+	pf.direction = Vector3(0, 0.3, 1)
+	pf.spread = 25.0
+	pf.initial_velocity_min = 0.15
+	pf.initial_velocity_max = 0.35
+	pf.gravity = Vector3(0, 0.2, 0)
+	pf.local_coords = false
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.22, 0.2, 0.22)
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.albedo_color = Color(1, 1, 1, 0.8)
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.material = pm
+	pf.mesh = bm
+	pf.scale_amount_min = 0.5
+	pf.scale_amount_max = 1.3
+	parent.add_child(pf)
+	pf.position = at

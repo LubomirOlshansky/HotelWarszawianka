@@ -256,7 +256,8 @@ const FOLLOW_M := 400.0
 const FOLLOW_R := 25.0
 const FOLLOW_KMH := 8.0
 const DOCK_N := Vector2i(6, 10)
-const SHIRTS := ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#2b2c2f", "#5aa9c9", "#9c2f3a"]
+## Static so a winter take (dev_flags.gd winter_clothes) can swap the summer shirts for coats.
+static var SHIRTS: Array = ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#2b2c2f", "#5aa9c9", "#9c2f3a"]
 
 ## Runners (vision 3.7).
 const RUN_HOURS := [[6.0, 8.0], [18.0, 21.0]]
