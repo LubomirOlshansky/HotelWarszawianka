@@ -133,6 +133,17 @@ var on_end: Callable
 var on_ring: Callable
 ## The call card's answer, with the choice: "taken", "declined" or "rang_out" (play_stats.gd `call`).
 var on_call: Callable
+
+## The director forwards facts. The stats listener alone assigns attempt numbers.
+signal attempt(step: String, facts: Dictionary)
+var intent := ""
+## Depot jobs wait for GO. A directions-only call never commits.
+var commit_on_start := true
+var _offered_phase := ""
+var _handoff_pending := ""
+var _expiring := false
+var _restoring := false
+
 ## 2026-11-17 (F's QUESTS screen): the questlines this activity starts, id -> [pl, en] name
 ## (main.gd `_build_stories` fills it from the story defs). The call card says which one the friend
 ## invites to ("Invites you: ...", `_invite`); empty for a plain side job.
@@ -169,6 +180,8 @@ var story_cut: Callable
 ## (id, now: bool): the handoff card's answer: GRAJ starts that chapter at once (now), PÓŹNIEJ has its
 ## friend phone later (story_quests.gd `add` sets its `play`). Unset: no handoff.
 var handoff_to: Callable
+## (id, closing activity) -> bool, before putting PLAY on a result.
+var handoff_ready: Callable
 ## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
 var handoff_sync := false
 ## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
@@ -277,7 +290,7 @@ var _mark: Node3D
 var _target := Vector3.INF
 ## A card of the run is up and waits for a press.
 var _card_up := false
-## That card as it was shown: [title, body, buttons, stacked, tint, beside the road] (`_put_card`).
+## That card as it was shown: [title, body, buttons, stacked, tint, roadside, modal] (`_put_card`).
 var _card_args: Array = []
 ## That card closes by itself after this long (s) (`_card_expired`); 0: it waits for a press.
 var _card_life := 0.0
@@ -416,7 +429,52 @@ func _ground(at: Vector2) -> float:
 	return map.ground_height(at.x, at.y) if map != null else 0.0
 
 
-# --- the frame ---------------------------------------------------------------------------------
+## A player source belongs only to the next offer or entry. A synthetic
+## checkpoint reply must never be mistaken for either a tap or a shown card.
+func choice_source() -> String:
+	if _restoring:
+		return "restore"
+	if autopilot:
+		return "auto"
+	return intent if intent != "" else "tap"
+
+
+func offer_step(at: String, decision: String, source: String) -> void:
+	if _restoring:
+		return
+	if decision == "shown":
+		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
+			return
+		_offered_phase = at
+	else:
+		_offered_phase = ""
+	attempt.emit("offer", {"phase": at, "decision": decision, "source": source})
+
+
+func close_offer(decision: String, source: String) -> void:
+	if _offered_phase != "":
+		offer_step(_offered_phase, decision, source)
+
+
+func attempt_name() -> String:
+	return tag
+
+
+func _attempt_chapter() -> String:
+	return str(call("stats_chapter")) if has_method("stats_chapter") else run_story
+
+
+func commit_run(source: String) -> void:
+	close_offer("accepted", source)
+	var chapter := _attempt_chapter()
+	attempt.emit("commit", {"source": source, "chapter": chapter})
+	intent = ""
+
+
+func handoff_step(nid: String, action: String) -> void:
+	if nid != "":
+		attempt.emit("handoff", {"chapter": nid, "action": action})
+
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -430,6 +488,7 @@ func _process(dt: float) -> void:
 				_idle_tick(dt)
 		Phase.RING, Phase.OFFER:
 			if _t > card_life:
+				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
 					_call_said("rang_out")
@@ -453,7 +512,9 @@ func _process(dt: float) -> void:
 				elif _card_life > 0.0 and _t > _card_life:
 					_card_up = false
 					_hide_own_card()
+					_expiring = true
 					_card_expired()
+					_expiring = false
 			if not held and phase == Phase.RUN:
 				_run_t += dt
 				if play_limit > 0.0 and _run_t > play_limit:
@@ -536,8 +597,10 @@ func _resume_tick(dt: float) -> void:
 	# its first button (`start`). So a resume marks, pays and starts exactly as a taken call does, all
 	# in this frame.
 	var own: Callable = resume_rings.get(_resume_id, Callable())
+	_restoring = true
 	var rang := bool(own.call()) if own.is_valid() else ring()
 	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
+		_restoring = false
 		if _resume_replay:
 			resume_due = true
 			_resume_free = 0.0
@@ -548,6 +611,7 @@ func _resume_tick(dt: float) -> void:
 	card_pressed(0)
 	if phase == Phase.OFFER:
 		card_pressed(0)
+	_restoring = false
 	if phase == Phase.RUN and hud != null:
 		var back := QuestBook.words("resumed")
 		hud.toast(str(back[0]), str(back[1]))
@@ -640,6 +704,7 @@ func ring() -> bool:
 		return true
 	_show_ring()
 	_log("call ringing")
+	offer_step("ring", "shown", intent if intent != "" else "call")
 	return true
 
 
@@ -653,6 +718,7 @@ func answer_now() -> bool:
 	_call_said("taken")
 	var c := _offer_card()
 	if c.is_empty():
+		offer_step("offer", "blocked", choice_source())
 		_end(call_cool)
 		_offer_was_empty()
 		return false
@@ -677,6 +743,19 @@ func handoff_id() -> String:
 	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
 
 
+## Keep the next chapter visible when it cannot start. OK only closes this result.
+func handoff_offer(nid: String) -> Dictionary:
+	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
+		handoff_step(nid, "blocked")
+		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+	_handoff_pending = nid
+	return {"id": nid, "line": handoff_line(nid), "buttons": handoff_buttons(nid)}
+
+
+static func handoff_unavailable(nid: String) -> Array:
+	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.chapter(nid)["title"]])
+
+
 ## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
 static func handoff_line(nid: String) -> Array:
 	var c := QuestBook.StoryArc.chapter(nid)
@@ -695,12 +774,23 @@ static func handoff_buttons(nid: String) -> PackedStringArray:
 
 ## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
 func hand_off(nid: String, now: bool) -> void:
+	if phase != Phase.RUN:
+		return
+	handoff_step(nid, "expired" if _expiring else ("play" if now else "later"))
 	finish("done")
+	if nid == "":
+		return
 	_log("handoff: %s %s" % [nid, "now" if now else "later"])
 	if handoff_sync:
-		handoff_to.call(nid, now)
+		_send_handoff(nid, now)
 	else:
-		handoff_to.call_deferred(nid, now)  # after the HUD is done with this card's press
+		_send_handoff.call_deferred(nid, now)  # after the HUD is done with this card's press
+
+
+func _send_handoff(nid: String, now: bool) -> void:
+	var ok: Variant = handoff_to.call(nid, now)
+	if ok is bool and not ok:
+		handoff_step(nid, "blocked")
 
 
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
@@ -740,6 +830,7 @@ func _night_line() -> Array:
 func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
+		offer_step("offer", "blocked", choice_source())
 		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
 		_offer_was_empty()
 		return
@@ -751,6 +842,7 @@ func _offer() -> void:
 			str(title[1]), str(body[1]), false, str(c.get("face", "")))
 	hud.cue("offer")
 	_own_card()
+	offer_step("offer", "shown", intent if intent != "" else "world")
 
 
 ## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
@@ -767,11 +859,19 @@ func set_aside() -> void:
 	_log("call set aside (another taken)")
 
 
+## Another caller took the slot after this call was answered. End the offer without a refusal.
+func withdraw() -> void:
+	if phase == Phase.OFFER:
+		_end(call_cool * 0.5)  # closes any tracked offer as displaced
+
+
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
 func meet() -> bool:
 	if phase != Phase.IDLE:
 		return false
 	_log(_met_words())
+	if intent == "":
+		intent = "meet"
 	start()
 	return true
 
@@ -787,6 +887,9 @@ func start() -> void:
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
+	if commit_on_start and not has_signal("race_over"):
+		var source := choice_source() if intent != "" or _restoring or _offered_phase != "" else "world"
+		commit_run("restore" if cut_short() else source)
 	if run_story != "" and story_mark.is_valid():
 		story_mark.call(run_story, true)
 		_marked = run_story
@@ -806,9 +909,10 @@ func start() -> void:
 ## stands while it is up (unless `cards_hold` is off). With `life` the card closes by itself after
 ## that many seconds (`_card_expired`: as if its first button were pressed, a result card nobody
 ## has to tap). `stacked`: its buttons one under the other. `tint`: the card's colour when it is
-## not the activity's (the boat race's ODPADASZ! is red).
-func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, stacked := false, tint := Color(0, 0, 0, 0)) -> void:
-	_card_args = [title, body, buttons, stacked, tint, false]
+## not the activity's (the boat race's ODPADASZ! is red). `modal` gives its choices the D-pad.
+func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, stacked := false,
+		tint := Color(0, 0, 0, 0), modal := false) -> void:
+	_card_args = [title, body, buttons, stacked, tint, false, modal]
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -818,7 +922,7 @@ func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.
 ## A card of the run beside the road, where an offer sits (hud.gd `show_side_card`): what a job
 ## says when it is done, with the street still in view. Otherwise as `show_card`.
 func show_side_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, tint := Color(0, 0, 0, 0), stacked := false) -> void:
-	_card_args = [title, body, buttons, stacked, tint, true]
+	_card_args = [title, body, buttons, stacked, tint, true, false]
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -839,14 +943,17 @@ func _put_card() -> void:
 		hud.show_side_card(str(title[0]), str(body[0]), _card_args[2], accent, str(title[1]), str(body[1]), _card_args[3])
 	else:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
-	_own_card()
+	_own_card(bool(_card_args[6]))
+	if _handoff_pending != "" and hud.card_is(self):
+		handoff_step(_handoff_pending, "shown")
+		_handoff_pending = ""
 	if card_face != "":
 		hud.set_card_face(card_face, accent)
 		card_face = ""
 
 
-func _own_card() -> void:
-	hud.own_card(self)
+func _own_card(modal := false) -> void:
+	hud.own_card(self, modal)
 
 
 ## Takes the card down if it is still this activity's (never somebody else's).
@@ -865,6 +972,10 @@ func close_card() -> void:
 
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
+	if phase == Phase.RING or phase == Phase.OFFER:
+		close_offer("accepted" if index == 0 else "refused", choice_source())
+		if index == 0 and intent == "":
+			intent = choice_source()
 	match phase:
 		Phase.RING:
 			_hide_own_card()
@@ -931,6 +1042,21 @@ func drop(by_player: bool) -> void:
 	_log("quit")
 
 
+## A terminal payment or verified unpaid result, never an advance or partial drop.
+func pay_result(zl: int, respect: int, kind: String, outcome := "done", paid := true) -> void:
+	var chapter := _attempt_chapter()
+	var medal := result if chapter != "" else Result.NONE
+	var receipt := _receipt.bind(zl if paid else 0, outcome, medal)
+	if wallet.has_method("pay_run"):
+		wallet.pay_run(zl, respect, kind, paid, receipt, chapter)
+	elif paid:
+		wallet.pay(zl, respect, kind)
+
+
+func _receipt(bonus: int, zl: int, outcome: String, medal: int) -> void:
+	attempt.emit("bank", {"zl": zl, "bonus": bonus, "outcome": outcome, "medal": medal})
+
+
 ## The run's result is in and paid: write it now (done, and gold) and drop the run mark, in the same
 ## frame as the payout's save. Called by an owner right after `wallet.pay` for the chapter's end,
 ## before its result card. Before, the mark and the result waited for the card to close (`finish`), so
@@ -943,21 +1069,29 @@ func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := t
 	var hold := wallet != null and wallet.has_method("hold_save")
 	if hold:
 		wallet.hold_save()
-	if wallet != null and pay_it:
-		wallet.pay(zl, respect, kind)
+	if wallet != null:
+		var competitive := kind in ["boat_race", "meet_drag", "chair_gp"] or run_story == "padel"
+		var verified := kind in ["meet_drag", "boat_race", "chair_gp"] and result != Result.NONE
+		if (bank and (pay_it or verified)) or (kind == "meet_drag" and verified):
+			var outcome := ("won" if result == Result.GOLD else "lost") if competitive else "done"
+			if kind == "rave" and result == Result.NONE:
+				outcome = "lost"
+			pay_result(zl, respect, kind, outcome, pay_it)
+		elif pay_it:
+			wallet.pay(zl, respect, kind)
 	if bank:
 		bank_result()
 	if hold:
 		wallet.release_save()
 
 
+## Records the chapter result and clears the run mark even when there is no result to record.
 func bank_result() -> void:
-	if run_story == "" or result == Result.NONE:
-		return
-	if story_finished.is_valid():
-		story_finished.call(run_story)
-	if result == Result.GOLD and story_gold.is_valid():
-		story_gold.call(run_story)
+	if run_story != "" and result != Result.NONE:
+		if story_finished.is_valid():
+			story_finished.call(run_story)
+		if result == Result.GOLD and story_gold.is_valid():
+			story_gold.call(run_story)
 	if _marked != "":
 		if story_mark.is_valid():
 			story_mark.call(_marked, false)
@@ -995,6 +1129,9 @@ func _call_said(choice: String) -> void:
 ## so a subclass can't leave a status line, a card or a beacon behind.
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
+	close_offer("displaced", "world")
+	intent = ""
+	_handoff_pending = ""
 	var ran := phase == Phase.RUN
 	if _marked != "":  # the run ended in the game, any way: no call back next session
 		if story_mark.is_valid():
@@ -1041,6 +1178,12 @@ func _invite() -> Array:
 ## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
 func ring_again(_story: String) -> bool:
 	return ring()
+
+
+## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.
+func rings_for(story: String) -> bool:
+	var current := invite_id()
+	return current == "" or current == story
 
 
 ## On joining the director, seconds since a saved missed call rang out, or -1 with none to restore.
@@ -1140,8 +1283,10 @@ func primary() -> bool:
 	return _press_own(0)
 
 
-## The K key (the pad's X): the second button of a card of its own, as `primary`.
+## K / X answers an offer or call, or asks the HUD for the visible run card's second button.
 func secondary() -> bool:
+	if phase == Phase.RUN and hud != null and hud.card_is(self) and hud.has_method("press_card_secondary"):
+		return hud.press_card_secondary()
 	return _press_own(1)
 
 

@@ -768,7 +768,7 @@ func _drop() -> void:
 	var p := pay_for(outcome, score)
 	last_pay = {"zl": p[0], "respect": p[1], "outcome": outcome, "score": score}
 	if wallet != null:
-		wallet.pay(p[0], p[1], "shisha")
+		pay_result(p[0], p[1], "shisha")
 	nights += 1
 	stage = Stage.RESULT
 	var pipe: Array = votes.get("name", ["Hodl", "Hodl"])

@@ -319,6 +319,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
 	await _s_n_auto()
@@ -676,7 +677,7 @@ func _extras(o: Dictionary, night: bool) -> Array:
 func _plain_body(o: Dictionary, night: bool, zag_words := "") -> Array:
 	var x := _extras(o, night)
 	return ["Dla: %s, %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [o["customer"], o["name"], x[0], x[2], zag_words],
-			"It cools on the way: the hotter, the bigger the tip.%s%s" % [x[1], x[3]]]
+			"For %s, %s.%s It cools on the way: the hotter, the bigger the tip.%s" % [o["customer"], o["name"], x[1], x[3]]]
 
 
 # --- A. what setup builds -----------------------------------------------------------------------------
@@ -1673,7 +1674,8 @@ func _s_f_zag() -> void:
 				and r.hud.button_words == PackedStringArray(["POCZEKAM", "ZWYKŁY"]), "F: the craft card's title and buttons")
 		_ok(r.hud.body == "Dla: %s, %s.%s Rzemieślnik kroi ręcznie, z zakwasu: poczekaj 6 s, a kebab pójdzie ×1,6 i wolniej stygnie. Albo weź zwykły.%s" \
 				% [o["customer"], o["name"], x[0], x[2]], "F: the craft card's body (%s)" % r.hud.body)
-		_ok(r.hud.body_en == "Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.", "F: the craft card's English")
+		_ok(r.hud.body_en == "For %s, %s.%s Hand-carved, on sourdough: wait 6 s and it pays ×1.6 and cools slower. Or take a plain one.%s" \
+				% [o["customer"], o["name"], x[1], x[3]], "F: the craft card's English names the customer and the door (%s)" % r.hud.body_en)
 		_f()
 		_ok(r.hud.button_words[1] == "ZWYKŁY · 14" and r.hud.button_words_en[1] == "PLAIN · 14" and r.hud.button_words[0] == "POCZEKAM", "F: the count-down is on the second button")
 		_f(90)
@@ -2536,7 +2538,7 @@ func _s_h_courier() -> void:
 	_by(ring, 250.0, 10.0)
 	_f(60)
 	var behind: bool = float(c._player_left) <= float(c._rider_left)
-	_ok(r.hud.badge == ("1ST" if behind else "2ND"), "H3: the badge (%s)" % r.hud.badge)
+	_ok(r.hud.badge == ("1/2" if behind else "2/2"), "H3: the badge (%s)" % r.hud.badge)
 	_ok(r.hud.status_chase, "H3: the race's status is a chase (the radio host and Mirek's ad wait; Codex review of PR 6)")
 	if behind:
 		_ok(r.hud.status.begins_with("Pędzik: ") and r.hud.status.ends_with(" m za tobą") and r.hud.hint_en.begins_with("The courier is ") \
@@ -2602,7 +2604,7 @@ func _s_h_courier() -> void:
 	_ok(_stage() == 2 and int(c.state) == 3, "H5: the button takes the challenge as L does")
 	_by(ring, 250.0, 0.0)
 	_f(360)
-	_ok(c.rider_first and r.hud.badge == "2ND" and r.hud.status == "Pędzik już pod drzwiami. Dowieź i tak" \
+	_ok(c.rider_first and r.hud.badge == "2/2" and r.hud.status == "Pędzik już pod drzwiami. Dowieź i tak" \
 			and r.hud.hint_en == "The courier is at the door. Deliver anyway", "H5: six seconds on the rider is at the door (%s)" % r.hud.status)
 	var pays1: int = r.wallet.payments.size()
 	var pedzik2: int = r.dialogue.said.size()
@@ -4465,6 +4467,7 @@ func _find_auto_plain() -> void:
 ## The guided first order from the first stand, GO pressed, the car in the ring; the reasons heard.
 func _result_stats() -> ResultStats:
 	var stats := ResultStats.new()
+	stats.state_path = ""
 	r.aside.add_child(stats)
 	stats.set_process(false)
 	stats.mode = ResultStats.Mode.LOG
@@ -4472,7 +4475,53 @@ func _result_stats() -> ResultStats:
 	return stats
 
 
+func _rows(stats: ResultStats, event: String) -> Array:
+	return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempts() -> void:
+	for source: String in ["tap", "auto", "drive_off", "craft"]:
+		_rig()
+		var stats := _result_stats()
+		r.q.pin_first(r.q.first_stand())
+		_ok(_rows(stats, "run_commit").is_empty(), "pin alone never commits")
+		r.q.pinned = -1
+		if source == "craft":
+			_find(0, func(o: Dictionary) -> bool: return o.get("craft", false), "craft order")
+		else:
+			_order_up()
+		var shown := _rows(stats, "offer_decision")
+		_ok(not shown.is_empty() and shown.back().decision == "shown" and _rows(stats, "run_commit").is_empty(),
+				"ORDER alone is a visible offer")
+		match source:
+			"tap": _press(0)
+			"auto": _f(550)
+			"drive_off": _drive_far(2)
+			"craft":
+				_press(0)
+				_ok(_rows(stats, "run_commit").is_empty(), "craft waits for GO")
+				_f(600)
+		var commits := _rows(stats, "run_commit")
+		_ok(commits.size() == 1 and commits[0].activity == "kebab" and commits[0].source == source and commits[0].deliberate == (source in ["tap", "craft"])
+				and commits[0].run == shown.back().run, source + " joins its order exactly once")
+		_drive_far(5)
+		_arrive_now()
+		var banks := _rows(stats, "run_bank")
+		_ok(_stage() == 3 and banks.size() == 1 and commits.size() == 1 and banks[0].run == commits[0].run
+				and banks[0].zl == r.wallet.payments[0][0], "a held receipt has its own result before dismissal")
+		_close_result()
+		_ok(_rows(stats, "run_bank") == banks, "closing cannot bank twice")
+	_rig()
+	var stats := _result_stats()
+	r.q.start_first(r.q.first_stand())
+	_press(1)
+	var drops := _rows(stats, "first_drop")
+	_ok(drops.size() == 1 and drops[0].reason == "not_now" and _rows(stats, "run_commit").is_empty()
+			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
+
+
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
+	_ok(_rows(stats, "run_bank").is_empty(), what + " cannot bank")
 	var ends := stats.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "activity_end")
 	_ok(_stage() == 0 and ends.size() == 1 and ends[0]["props"]["how"] == how,
 			"%s ends once as %s (%s)" % [what, how, ends])

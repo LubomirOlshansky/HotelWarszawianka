@@ -544,6 +544,8 @@ func _update_lights(dt: float, x: float, z: float) -> void:
 	_blink = fmod(_blink + dt, 1.2)
 	_beacon.emission_energy_multiplier = 5.0 if _blink < 0.5 else 0.0
 	_strobe.emission_energy_multiplier = 8.0 if fmod(_blink, 0.6) < 0.06 else 0.0
+	if not searchlight:
+		return
 	var ahead := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var px := x + ahead.x * 7.0
 	var pz := z + ahead.z * 7.0

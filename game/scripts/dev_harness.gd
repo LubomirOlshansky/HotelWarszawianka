@@ -186,7 +186,6 @@ func _egg_place() -> void:
 	var cp := m.car.global_position
 	if not m.flying and m.car.in_water and not m.map.in_water(cp.x, cp.z, cp.y):
 		m.car.leave_water()
-		m._tow_wait = -1.0
 	_rig_s = 0.0
 	m._rig_t = 0.0
 	print("egg: --egg=%s %s at %.0f, %.0f (%s)" % [id, kind, at.x, at.y, m.egg_book.describe_state(m._egg_state())])
@@ -1242,8 +1241,8 @@ func _stop_step() -> void:
 		return
 	_stop_busy = true
 	var s: Array = m.flags.stops[_stop_at]
-	m.car.global_position = Vector3(s[0], m.map.ground_height(s[0], s[1]), s[1])
-	m.car.vel = Vector3.ZERO
+	var at := Vector3(s[0], m.map.ground_height(s[0], s[1]), s[1])
+	m.car.relocate(Transform3D(m.car.global_basis, at))
 	m.cam_yaw = s[2]
 	m.cam_yaw_target = s[2]
 	m.camera_pitch = s[3]
@@ -1310,12 +1309,9 @@ func _next_spot() -> void:
 	if not m.flags._cams.is_empty():
 		m._apply_cam(_spot_i)
 	var p: Vector2 = sp[1]
-	m.car.global_position = Vector3(p.x, m.map.ground_height(p.x, p.y), p.y)
-	if sp[2] != INF:
-		m.car.rotation.y = -deg_to_rad(sp[2])
-	m.car.vel = Vector3.ZERO
-	m.car.forward_speed = 0.0
-	m.car.reset_physics_interpolation()
+	var at := Vector3(p.x, m.map.ground_height(p.x, p.y), p.y)
+	var basis := m.car.global_basis if sp[2] == INF else Basis(Vector3.UP, -deg_to_rad(sp[2]))
+	m.car.relocate(Transform3D(basis, at))
 	m.cam_focus = m.car.global_position
 	# The same view as the first spot (and as a single --at run): keep the camera's yaw, since
 	# _cut_camera turns a following camera behind the car.
@@ -1341,10 +1337,8 @@ func _quit_quietly() -> void:
 
 ## --spots: the car to a spot (x, z, heading in degrees), standing, the view on it.
 func _jump_to_spot(s: Vector3) -> void:
-	m.car.global_position = Vector3(s.x, m.map.ground_height(s.x, s.y), s.y)
-	m.car.rotation.y = -deg_to_rad(s.z)
-	m.car.vel = Vector3.ZERO
-	m.car.reset_physics_interpolation()
+	var at := Vector3(s.x, m.map.ground_height(s.x, s.y), s.y)
+	m.car.relocate(Transform3D(Basis(Vector3.UP, -deg_to_rad(s.z)), at))
 	m._cut_camera()
 	# The sectors round the spot in at once, colliders and all, as the whole city has them.
 	if m.streamer != null:

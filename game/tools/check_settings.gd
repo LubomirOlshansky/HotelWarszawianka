@@ -17,6 +17,7 @@ extends SceneTree
 
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Access := preload("res://scripts/access.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
@@ -36,7 +37,8 @@ func _initialize() -> void:
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
-			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1
+			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
+			and fresh.nav_hints == Access.Hints.BALANCED
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
 
@@ -118,6 +120,7 @@ func _initialize() -> void:
 	a.left_handed = true
 	a.auto_pour = true
 	a.arrow = 2  # the mission arrow off by choice (Trasa, the road route, is the default; 2026-12-03)
+	a.nav_hints = Access.Hints.CLEAR
 	a.lane_assist = true  # on by choice (off is the default since 2026-12-03, PT-81) survives the round trip
 	a.pads = Settings.PADS_ARROWS  # the arrows by choice (the slider is the default since 2026-11-14) survive
 	a.view = 40.0
@@ -129,7 +132,8 @@ func _initialize() -> void:
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 \
+			and b.nav_hints == Access.Hints.CLEAR
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()
 	bad.set_value("game", "rivals", 9)
@@ -174,6 +178,7 @@ func _initialize() -> void:
 	var cfg_pd := ConfigFile.new()
 	cfg_pd.set_value("controls", "pads", Settings.PADS_ARROWS)
 	cfg_pd.set_value("game", "lane_assist_default", 1)
+	cfg_pd.set_value("access", "arrow", Access.ARROW_DIRECTION)
 	cfg_pd.save(SCRATCH_OLD)
 	var pd := Settings.new()
 	pd.path = SCRATCH_OLD
@@ -181,6 +186,9 @@ func _initialize() -> void:
 	var pd_ok := pd.pads == Settings.PADS_SLIDER
 	print("a 2026-11-13 save's pads: %s (pads %d)" % ["OK" if pd_ok else "WRONG", pd.pads])
 	ok = ok and pd_ok
+	var hints_ok := pd.arrow == Access.ARROW_DIRECTION and pd.nav_hints == Access.Hints.BALANCED
+	print("older Direction setting loads with Balanced hints: %s" % ("OK" if hints_ok else "WRONG"))
+	ok = ok and hints_ok
 	# F (2026-11-07): a hand-edited angle that isn't one of the choices loads as the default.
 	var cfg_p := ConfigFile.new()
 	cfg_p.set_value("display", "pitch", 33.0)
@@ -280,6 +288,7 @@ func _initialize() -> void:
 	await process_frame
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
+	ok = await _check_confirms() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -384,6 +393,7 @@ func _restore_defaults() -> bool:
 	var settings := CountingSettings.new()
 	settings.quality = Tiers.LOW
 	settings.character = 1.0
+	settings.nav_hints = Access.Hints.QUIET
 	game.settings = settings
 	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
 	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
@@ -403,7 +413,8 @@ func _restore_defaults() -> bool:
 	game._on_setting("defaults", 1)
 	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
 			and not game.top_down and settings.camera_view == Settings.new().camera_view \
-			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
+			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
+			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
 	if not ok:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
@@ -474,6 +485,60 @@ func _check_retap() -> bool:
 	vp.queue_free()
 	await process_frame
 	return good
+
+
+## UI-F01/F02/F03 (13 Dec): the two-tap NOWA GRA and PRZYWRÓĆ DOMYŚLNE never stay armed past a
+## close or a rebuild (a language change), an old 4 s timer never disarms a newer arm, and a new
+## game that fails leaves the panel open with the reason and the button back to NOWA GRA.
+func _check_confirms() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	var state := {"controls": 1, "follow": true, "traffic": 1, "quality": 0, "auto": "High", "master": 1.0, "music": 1.0,
+			"effects": 1.0, "fps": 0, "weather": 0, "time": 0}
+	panel.open(state)
+	await process_frame
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append(k))
+	var ng: Button = panel._new_game_button
+	var df: Button = panel._defaults_button
+	var problems: Array[String] = []
+	ng.pressed.emit()
+	panel.close()
+	panel.open(state)
+	ng.pressed.emit()
+	if asked.has("new_game") or not panel._new_game_armed:
+		problems.append("NOWA GRA armed before a close still wiped on the first tap after it")
+	panel.close()
+	panel.open(state)
+	df.pressed.emit()
+	panel.rebuild(state)
+	await process_frame
+	if panel._defaults_armed:
+		problems.append("PRZYWRÓĆ DOMYŚLNE stays armed after a rebuild")
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel.set_tab(panel._tab + 1 if panel._tab == 0 else 0)
+	if panel._new_game_armed:
+		problems.append("NOWA GRA stays armed on another page")
+	panel.set_tab(0 if panel._tab != 0 else 1)
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel._disarm_new_game(panel._confirm_gen - 1)  # a stale timer from an older arm
+	if not panel._new_game_armed:
+		problems.append("an old arm's timer disarmed the new one")
+	ng.pressed.emit()
+	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
+	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
+		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
+	vp.queue_free()
+	await process_frame
+	return problems.is_empty()
 
 
 class CountingSettings extends Settings:

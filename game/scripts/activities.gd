@@ -53,6 +53,7 @@ const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
+signal attempt(step: String, facts: Dictionary, a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
@@ -121,8 +122,11 @@ func add(a: Activity, world := Callable()) -> void:
 	a.my_turn = my_turn.bind(a)
 	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
+	a.attempt.connect(attempt.emit.bind(a))
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
+	if a.has_signal(&"direct_offer"):
+		a.connect(&"direct_offer", _take_offer_slot.bind(a))
 	a.on_call = func(choice: String) -> void:
 		_answered(a, choice)
 		call_answered.emit(a, choice)
@@ -137,6 +141,8 @@ func add(a: Activity, world := Callable()) -> void:
 ## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
 ## cut short by a closed app is called back next session ("Dokończymy?", fix-plan v2).
 func _story_mark(id: String, on: bool) -> void:
+	if not on and wallet != null and wallet.has_method("clear_run_origin"):
+		wallet.clear_run_origin(id)
 	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
 		wallet.save()
 
@@ -215,13 +221,15 @@ func may_start(a: Activity) -> bool:
 
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
-func start_blocker(a: Activity) -> String:
-	var blocker := slot_blocker(a)
+## A chapter preview ignores only the activity whose result is closing. A chapter the player
+## chose uses the player gate even for the tow (its automatic clock also waits for quiet).
+func start_blocker(a: Activity, closing: Activity = null, chapter := false) -> String:
+	var blocker := slot_blocker(closing if chapter else a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
-		var reason := str(player_world_block.call())
-		if reason != "" or not _own_world.has(a):
+		var reason := str(player_world_block.call(closing) if closing != null else player_world_block.call())
+		if chapter or reason != "" or not _own_world.has(a):
 			return reason
 	var world: Callable = _own_world.get(a, world_free)
 	return "" if world.call() else "world gate"
@@ -229,11 +237,8 @@ func start_blocker(a: Activity) -> String:
 
 ## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
 func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
-	var on := current()
-	if on != null and on != a:
-		return on
 	for o in list:
-		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
+		if o != a and (o.busy() or o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 
@@ -466,20 +471,31 @@ func rescue_busy(a: Activity = null) -> bool:
 ## `a`'s phone rang (a call that came by itself or one the player asked for): it rang last.
 func _rang(a: Activity) -> void:
 	_last = a
-	for o in list:  # one offer slot: a call still ringing goes to the inbox (QUESTS' CALL rang another)
-		if o != a and o.phase == Activity.Phase.RING:
-			o.set_aside()
+	_take_offer_slot(a)
 	if not a.pill_call:
 		print("friend call: %s rings" % a.tag)  # the hands-off soak counts them (tools/verify.sh `calls-soak`)
 	if rang.is_valid():
 		rang.call(a)
 
 
+## Before a ring or a direct offer takes the slot, save missed calls and withdraw displaced offers.
+## A ring is already in Phase.RING when it calls this, so keep that one.
+func _take_offer_slot(keep: Activity) -> void:
+	for o in list:
+		if o == keep:
+			continue
+		match o.phase:
+			Activity.Phase.RING:
+				o.set_aside()
+			Activity.Phase.OFFER:
+				o.withdraw()
+
+
 ## `a`'s run has started: every other activity hears it, and a run that restarts the rescue calls puts
 ## them off.
 func _started(a: Activity) -> void:
 	run_started.emit(a)
-	_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+	_inbox = OfferSlot.inbox_drop(_inbox, a.tag, a.run_story)
 	for o in list:
 		if o != a:
 			o.other_started(a)
@@ -510,12 +526,13 @@ func _put_off() -> void:
 ## A call was answered (`choice`: "taken", "declined", "rang_out"): one that rang out goes to the phone's
 ## inbox (offer_slot.gd), one taken leaves it.
 func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
+	var story := a.invite_id()
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()), missed_age)
+				"kind": int(a.offer_kind()), "story": story}, float(now.call()), missed_age)
 	else:
-		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+		_inbox = OfferSlot.inbox_drop(_inbox, a.tag, story)
 
 
 ## The phone's inbox now: the offers that rang out in the last INBOX_LIFE s, oldest first.
@@ -526,10 +543,9 @@ func inbox() -> Array:
 
 ## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
-## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
-## the stored one again (`ring_again`).
+## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
+## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
+## `ring_again`, even if a different chapter is due from that caller now.
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -538,10 +554,14 @@ func take_from_inbox(tag: String) -> bool:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
-			if a.invite_id() != "" and a.invite_id() != story:
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
+			if not a.rings_for(story):
+				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return false
-			if start_blocker(a) == "" and a.ring_again(story):
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
-				return true
+			if start_blocker(a) == "":
+				a.intent = "inbox"
+				if a.ring_again(story):
+					_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
+					return true
+				a.intent = ""
+			a.offer_step("inbox", "blocked", "inbox")
 	return false

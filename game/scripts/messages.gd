@@ -39,6 +39,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## The queue holds deferred notes until the context lets them through (in arrival order within a
 ## priority, the highest first), one every FLUSH_GAP s, each for at most TTL s; past MAX_QUEUED the
 ## oldest lowest one goes. Pure state on its own clock: game/tools/check_messages.gd drives it.
+## A short turn hold also uses this queue for radio and incidental speech.
 
 enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
@@ -64,6 +65,8 @@ const DEFERS := ["note", "find"]
 const FLUSH_GAP := 2.0
 const TTL := 240.0
 const MAX_QUEUED := 6
+const NAV_TURN_MAX := 6.0
+const TURN_CHANNELS := ["ticker", "bubble"]
 ## After a quest or a chase ends, a moment of calm before the queue speaks (the result card first).
 const SETTLE := 3.0
 ## Incoming calls: at least this long between two (s), this long into a calm spell, and this long
@@ -91,6 +94,10 @@ var deferred := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
 var dropped := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
 
 var _queue: Array[Dictionary] = []
+## The road route sets this through the end of the manoeuvre. Its clock caps the quiet spell
+## when the player stops before the turn or takes a long roundabout.
+var nav_turn_busy := false
+var _nav_turn_at := -INF
 var _flushed_at := -INF
 var _calm_since := 0.0
 var _call_at := -INF
@@ -117,6 +124,37 @@ static func context_of(quest: bool, chase: bool, focus: bool) -> int:
 ## True until the player has driven NEW_PLAYER_S s this session.
 func new_player_quiet() -> bool:
 	return driven < NEW_PLAYER_S
+
+
+## One input for radio and incidental speech. Quest and police lines skip the hold.
+func set_nav_turn_busy(busy: bool) -> void:
+	if busy and not nav_turn_busy:
+		_nav_turn_at = clock
+	nav_turn_busy = busy
+
+
+func nav_turn_waiting() -> bool:
+	return nav_turn_busy and clock < _nav_turn_at + NAV_TURN_MAX
+
+
+## Hold a line in the existing director queue. Keep the latest radio caption if the station
+## or track changes again before the turn ends.
+func hold_for_turn(channel: String, priority: int, args: Array) -> bool:
+	if not nav_turn_waiting():
+		return false
+	if channel == "ticker":
+		if priority < int(SHOW_FROM[channel][context]):
+			return false
+		discard_channel(channel)
+	defer(channel, priority, args, "turn-bubble" if channel == "bubble" else "")
+	return true
+
+
+## A cleared display also drops its pending lines.
+func discard_channel(channel: String) -> void:
+	for i in range(_queue.size() - 1, -1, -1):
+		if _queue[i]["channel"] == channel:
+			_queue.remove_at(i)
 
 
 ## Moves the clock and sets the context (hud.gd, each frame).
@@ -161,25 +199,34 @@ func defer(channel: String, priority: int, args: Array, key := "") -> void:
 
 
 ## The next waiting line the context lets through now (and takes it off the queue), or {}: the
-## highest priority first, then the oldest; one every FLUSH_GAP s, SETTLE s into a calm spell.
+## highest priority first, then the oldest. Notes and finds use FLUSH_GAP and SETTLE. Lines
+## held for a turn return to their normal display rules as soon as the hold ends.
 func next_ready() -> Dictionary:
-	if _queue.is_empty() or clock - _flushed_at < FLUSH_GAP:
+	if _queue.is_empty():
 		return {}
-	if context == FREE and clock - _calm_since < SETTLE:
-		return {}
+	var settled := context != FREE or clock - _calm_since >= SETTLE
+	var spaced_out := clock - _flushed_at >= FLUSH_GAP
 	var best := -1
 	for i in _queue.size():
 		var q := _queue[i]
-		var rule: Array = SHOW_FROM.get(String(q["channel"]), [AMBIENT, AMBIENT, AMBIENT, AMBIENT])
-		if int(q["priority"]) < int(rule[context]):
-			continue
+		var channel := String(q["channel"])
+		if channel in TURN_CHANNELS:
+			if nav_turn_waiting():
+				continue
+		else:
+			if not settled or not spaced_out:
+				continue
+			var rule: Array = SHOW_FROM[channel]
+			if int(q["priority"]) < int(rule[context]):
+				continue
 		if best < 0 or int(q["priority"]) > int(_queue[best]["priority"]):
 			best = i
 	if best < 0:
 		return {}
-	_flushed_at = clock
 	var out := _queue[best]
 	_queue.remove_at(best)
+	if not String(out["channel"]) in TURN_CHANNELS:
+		_flushed_at = clock
 	return out
 
 

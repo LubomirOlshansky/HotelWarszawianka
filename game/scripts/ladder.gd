@@ -83,6 +83,7 @@ extends RefCounted
 ##   (`final_won`), for the end card of the next slice.
 
 const Lang := preload("res://scripts/lang.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## The rungs: id (the save's key), the rival's name as rivals.gd RIVALS has it, the short name for
 ## the locked prompt, the stake (zł, as RIVALS), the respect it needs, and the race pace.
@@ -246,17 +247,18 @@ const POLICE := {"share": 1.0, "race_accel": 7.0, "brake": 6.0, "lat": 12.0, "kn
 ## plan's speed). The lights' keys are unused (no race lights: town cars to the eye). `share`,
 ## `race_accel`, `brake` and `lat` are fitted on the race bench (its `crazy` races, old against new)
 ## so that on clear roads a crazy driver gets about town as fast as the old one (no plan, corners
-## as they are) and cuts in near the player as often.
+## as they are) and cuts in near the player as often. `own_pull`: they keep the old racer pull (town
+## cars that never race the player; RaceSession.arm_racer puts every other racer on pull_curve.gd).
 const CRAZY := [
 	{"share": 1.0, "race_accel": 3.2, "brake": 5.6, "lat": 10.0, "knows": 0.8, "caution": 0.1,
 		"cuts": 0.6, "yards": 0.5, "narrow": 3.0, "hops": 0.0, "mistake": 0.0, "wrong": 0, "block": 0.5, "phone": true,
-		"dare": 0.6, "indicate": 0.0, "flash": 0.0, "home": []},
+		"dare": 0.6, "indicate": 0.0, "flash": 0.0, "home": [], "own_pull": true},
 	{"share": 1.0, "race_accel": 3.0, "brake": 5.6, "lat": 9.0, "knows": 0.8, "caution": 0.1,
 		"cuts": 0.8, "yards": 0.8, "narrow": 3.0, "hops": 0.0, "mistake": 0.0, "wrong": 0, "block": 0.5, "phone": false,
-		"dare": 0.6, "indicate": 0.0, "flash": 0.0, "home": []},
+		"dare": 0.6, "indicate": 0.0, "flash": 0.0, "home": [], "own_pull": true},
 	{"share": 1.0, "race_accel": 4.0, "brake": 5.6, "lat": 12.0, "knows": 0.8, "caution": 0.0,
 		"cuts": 1.0, "yards": 1.0, "narrow": 3.0, "hops": 0.3, "mistake": 0.15, "wrong": 0, "block": 0.75, "phone": false,
-		"dare": 0.5, "indicate": 0.0, "flash": 0.0, "home": []},
+		"dare": 0.5, "indicate": 0.0, "flash": 0.0, "home": [], "own_pull": true},
 ]
 ## The club's cruise pace before the race (traffic.gd speed_factor, accel_factor; as the pack
 ## always drove away from a raid) and in it (Ladder.pace's meaning; racer mode drives by `CLUB`).
@@ -472,7 +474,8 @@ static func rival_class(race: int, player: int) -> int:
 
 ## The rivals' top speed (m/s) in a race of class `race` against a car of class `player`.
 static func class_top(race: int, player: int) -> float:
-	return float(CLASS_TOP[rival_class(race, player)])
+	# The classes' cars on the shared speed curve (pull_curve.gd: every top × TOP since 2026-12-13).
+	return float(CLASS_TOP[rival_class(race, player)]) * PullCurve.TOP
 
 
 ## The pay's share for a car `player` above a race of class `race`: a third less a class over, down

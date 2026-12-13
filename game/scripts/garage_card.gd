@@ -131,7 +131,7 @@ func _build() -> void:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
 	_title = hud._label(hud.T_TITLE, UiKit.GOLD)  # card titles are gold capitals (the kit)
-	_title.text = str(garage.NAME[0]).to_upper()
+	_title.text = Lang.pick(str(garage.NAME[0]), str(garage.NAME[1])).to_upper()
 	names.add_child(_title)
 	_title_en = hud._label(hud.T_LABEL, hud.SUB)
 	_title_en.text = "%s, %s" % [garage.STREET, garage.DISTRICT]
@@ -386,7 +386,7 @@ func open(start_tab := "paint", mode := "garage") -> void:
 		_build()
 	stage.set_mode(mode)
 	(_tab_buttons["tune"] as Button).visible = mode != "mine"
-	_title.text = Lang.pick("MOJE AUTO", "MY CAR") if mode == "mine" else str(garage.NAME[0]).to_upper()
+	_title.text = Lang.pick("MOJE AUTO", "MY CAR") if mode == "mine" else Lang.pick(str(garage.NAME[0]), str(garage.NAME[1])).to_upper()
 	picked = garage.current()
 	if mode == "mine" and not mine_shows(Upgrades.kind(picked_item), garage.item_rule_now(picked_item)):
 		picked_item = str(garage.shop_state()["car"])
@@ -651,7 +651,7 @@ func _refresh_parts() -> void:
 			if Upgrades.kind(picked_item) == "look":
 				_set_action("NA AUCIE", "%s is on the car" % name_en, false)
 			else:
-				_set_action("MASZ: NITRO", "Owned: the button is by the horn", false)
+				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
 			_set_action("POZIOM MAX", "%s is maxed" % name_en.to_lower(), false)
 		"switch":

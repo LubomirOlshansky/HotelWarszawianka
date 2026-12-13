@@ -206,6 +206,11 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
+	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
+	var vehicle_locked := false
+	func refuse_locked() -> bool:
+		return vehicle_locked
+
 	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
 		toasts.append(a)
 		toasts_en.append(b)
@@ -267,6 +272,7 @@ class Hud extends CanvasLayer:
 
 	## hud.gd's `set_minimap_route`: the line the minimap draws now, its colour, and how often it was set.
 	var route := PackedVector2Array()
+	var route_ids := PackedInt32Array()
 	var route_colour := Color.WHITE
 	var routes_set := 0
 
@@ -274,8 +280,9 @@ class Hud extends CanvasLayer:
 	var route_owner := ""
 	var routes_cleared := 0
 
-	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "") -> void:
+	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array()) -> void:
 		route = points
+		route_ids = ids
 		route_colour = colour
 		route_owner = who
 		routes_set += 1
@@ -285,6 +292,7 @@ class Hud extends CanvasLayer:
 		routes_cleared += 1
 		if who == route_owner:
 			route = PackedVector2Array()
+			route_ids = PackedInt32Array()
 			route_owner = ""
 
 	## hud.gd's route and car reads (target_route.gd): the route now, its owner, and where the car is
@@ -296,8 +304,17 @@ class Hud extends CanvasLayer:
 	func minimap_route() -> PackedVector2Array:
 		return route
 
+	func minimap_route_ids() -> PackedInt32Array:
+		return route_ids
+
 	func minimap_route_owner() -> String:
 		return route_owner
+
+	## hud.gd's `set_minimap_turn`: the next junction's dot on the minimap.
+	var mini_turn := Vector2.INF
+
+	func set_minimap_turn(at: Vector2) -> void:
+		mini_turn = at
 
 	func minimap_car() -> Vector2:
 		return car_at
@@ -392,7 +409,7 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object) -> void:
+	func own_card(o: Object, _modal := false) -> void:
 		_owner = o
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).
@@ -647,6 +664,11 @@ class Wallet extends Node:
 
 	## Every payment as [amount, gain, kind], in step with `kinds` (a check that tells two payments of one delivery apart).
 	var payments: Array = []
+
+	func pay_run(amount: int, gain: int, kind: String, paid: bool, confirm: Callable, checkpoint: String) -> void:
+		if paid:
+			pay(amount, gain, kind)
+		confirm.call(0)
 
 	func pay(amount: int, gain := 0, kind := "") -> void:
 		money += amount

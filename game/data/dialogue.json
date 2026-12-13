@@ -5773,15 +5773,15 @@
   ],
   "ev_tow": [
     [
-      "„Siema! Moje {car} stanęło na Placu Konstytucji, pod samym MDM-em. Zero procent. Ludzie robią zdjęcia, jakby to był pomnik. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Stadionie Leguminy? Potem idziemy na padla, Kuba na Desce szuka czwartego.”",
-      "\"Hey! My {car} died on Plac Konstytucji, right under MDM. Zero percent. People are taking photos like it's a monument. Can you hook it on a rope under the helicopter and fly it to the charger by Stadion Leguminy? Then we're off to padel, Kuba at the Deck needs a fourth.\"",
+      "„Moje {car} ma 0%. Plac Konstytucji. Przenieś je helikopterem do ładowarki przy Stadionie Leguminy. Ludzie już robią zdjęcia.”",
+      "\"My {car} hit 0% on Plac Konstytucji. Fly it by helicopter to the Stadion Leguminy charger. People are taking photos.\"",
       {
         "only": "story_offer"
       }
     ],
     [
-      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Ładuje się, mamy godzinę. Kuba na Desce, tuż obok, szuka czwartego do padla. Ja kibicuję!”",
-      "{who} pays {zl} zł{bonus} and +{respect} respect. \"It's charging and we've got an hour. Kuba at the Deck, right next door, needs a fourth for padel. I'll cheer!\"",
+      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Już 3%. Do domu z górki!”",
+      "{who} pays {zl} zł{bonus} and +{respect} respect. \"Already at 3%. Downhill all the way home!\"",
       {
         "only": "story_done"
       }
@@ -7949,6 +7949,13 @@
     ["JANUSZ MRUGA", "Janusz is flashing you", {"only": "choice_title"}],
     ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwsza z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
     ["ŚCIGAJ SIĘ · +%d zł", "START RACE · +%d zł", {"only": "choice_race"}],
+    ["„Start z miejsca. Do Palmy albo bliżej. Minutka!”\n%s km · %d zł + %d respektu.", "“Standing start. To the Palm or closer. About a minute!”\n%s km · %d zł + %d respect.", {"only": "choice_stopped"}],
+    ["JANUSZ Z PASZATEM", "Janusz and his Paszat", {"only": "route_title"}],
+    ["„Złap mnie w kole, tam startujemy!”\nOkoło minuty ścigania · %d zł + %d respektu.", "“Meet me in the ring. We start there!”\nAbout a minute of racing · %d zł + %d respect.", {"only": "route_body"}],
+    ["TRASA DO STARTU", "ROUTE TO START", {"only": "route_button"}],
+    ["„Tu nawet gołąb nie zaparkuje.” Brak miejsca na start. Szukamy dalej?", "“Even a pigeon couldn’t park here.” No room to start. Keep looking?", {"only": "retry_body"}],
+    ["SZUKAJ STARTU", "TRY AGAIN", {"only": "retry_button"}],
+    ["JEŻDŻĘ", "JUST DRIVE", {"only": "retry_exit"}],
     ["Łuber · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
     ["Lot · kaseta na dachu BUW", "Fly · a mixtape on the BUW roof", {"only": "choice_fly"}],
     ["NASTĘPNY: %s · %d zł", "Next: %s · %d zł", {"only": "next_rival"}],
@@ -8068,7 +8075,8 @@
     ["WRÓĆ", "BACK", {"only": "b_back"}],
     ["ZAMKNIJ", "CLOSE", {"only": "b_close"}],
     ["Dalej: %s", "Next: %s", {"only": "next_story"}],
-    ["%s dzwoni · rozdział %d/%d", "%s calls · chapter %d/%d", {"only": "next_story_sub"}],
+    ["%s · graj %d/%d", "%s · play %d/%d", {"only": "next_story_sub"}],
+    ["Holowanie śmigłowcem", "Helicopter tow", {"only": "next_tow"}],
     ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
@@ -8092,6 +8100,7 @@
     ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["Dalej %d/%d: %s · %s, %s", "Next %d/%d: %s · %s, %s", {"only": "handoff_line"}],
+    ["%s teraz nie ruszy. Spróbuj później w ZADANIACH.", "%s can’t start now. Try again later in QUESTS.", {"only": "handoff_unavailable"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
     ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
     ["autem", "by car", {"only": "how_car"}],
@@ -8464,13 +8473,15 @@
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
     ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
     ["Kebabulo: „Spoko, jeździj. Zadzwonię później. Kebab nie ucieknie. Chyba.”", "Kebabulo: \"All good, go drive. I'll ring later. The kebab won't run off. Probably.\"", {"only": "retry"}],
+    ["Kebabulo: „Sos poczeka. Odezwę się za minutę.”", "Kebabulo: “The sauce can wait. I’ll ring in a minute.”", {"only": "expired"}],
+    ["Kebabulo: „Już nie dzwonię. Jak zgłodniejesz, jestem w ZADANIACH.”", "Kebabulo: “I’ll stop calling. If you get hungry, find me in QUESTS.”", {"only": "calls_off"}],
     ["Kebabulo: „Nie odbierasz? Kierownica ważniejsza, szanuję. Dzwonię za minutę.”", "Kebabulo: \"Not picking up? Eyes on the road, respect. I'll ring in a minute.\"", {"only": "retry_missed"}],
     ["Wracamy do roboty: Kebabulo dalej czeka na swojego tajnego klienta.", "Back to it: Kebabulo is still waiting for his secret customer.", {"only": "resumed"}],
     ["Kebabulo: „Dobra, innym razem. Kemal poczeka. Mięso też.”", "Kebabulo: \"Fine, another time. Kemal will wait. So will the meat.\"", {"only": "quit"}],
     ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
     ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
-    ["Do KEBAB U KEMALA. Wyglądaj na głodnego.", "To KEBAB U KEMALA. Look hungry.", {"only": "st_shop"}],
+    ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],

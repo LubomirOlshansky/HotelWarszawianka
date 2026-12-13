@@ -85,8 +85,13 @@ func _init() -> void:
 		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
 	if not (ground.contains("lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness)") and ground.contains("pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)")):
 		_fail("ground.gdshader's lamp pools are banded again on some nights (ADR-0029, F 2026-12-10: smooth always)")
-	if not ground.contains("pool.a *= 1.0 - 0.6 * wetness;"):
-		_fail("ground.gdshader's wet pool dimming is gone (ADR-0029, ADR-0036)")
+	# The wet pool dims where a lamp streak replaces it (ADR-0029, ADR-0036), less where none can
+	# stand; the wet pool's edge keeps half the dry curve so the road between lamps stays readable
+	# (lighting review 2026-12-13: a plain `fall` edge kept ~8% of the dry pool).
+	if not ground.contains("pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;"):
+		_fail("ground.gdshader's wet pool dimming is gone or no longer depends on a streak standing there (ADR-0029, ADR-0036)")
+	if not night.contains("mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet)"):
+		_fail("night.gdshaderinc's wet pool edge fell back to the dark curve (lighting review 2026-12-13)")
 	_finish()
 
 

@@ -3327,23 +3327,27 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 
 # --- the dawn crowd ------------------------------------------------------------------------
 
+## Release the shared walk figures and their umbrellas when a walk ends or hands over.
+func _end_walk() -> void:
+	walk_mode = ""
+	walkers.clear()
+	_walk_mm.visible_instance_count = 0
+	_walk_mmi.visible = false
+	Models.rain_sync(_walk_umb, _walk_mmi, false)
+
+
 func _dawn(hour: float, weekday: int, live: bool, look: String, step: float, eye2: Vector2) -> void:
 	var on: bool = dawn_time(hour, weekday, live, look) and not (_route_in.get("to", []) as Array).is_empty()
 	if on != dawn_on:
 		dawn_on = on
+		if on or walk_mode == "dawn":
+			_end_walk()
 		if on:
-			walkers.clear()  # the office crowd or the students, if they were out
 			walk_mode = "dawn"
 			office_on = false
 			campus_on = false
-		elif walk_mode == "dawn":
-			walk_mode = ""
 		if log_on:
 			print("night: the dawn crowd %s" % ("comes out" if on else "goes home"))
-		if not on:
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 	if not on:
 		return
 	if routes.is_empty():
@@ -3386,14 +3390,10 @@ func _office(hour: float, weekday: int, rain: bool, step: float, eye2: Vector2) 
 	var on := has_ends and not dawn_on and count > 0 and _office_box.grow(OFFICE_NEAR).has_point(eye2)
 	if on != office_on:
 		office_on = on
+		if on or walk_mode == "office":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "office"
-		elif walk_mode == "office":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the office crowd %s" % ("comes out" if on else "goes home"))
 	if not on:
@@ -3433,14 +3433,10 @@ func _campus(hour: float, weekday: int, month: int, rain: bool, step: float, eye
 	var on := has_ends and not dawn_on and not office_on and count > 0 and _campus_box.grow(CAMPUS_NEAR).has_point(eye2)
 	if on != campus_on:
 		campus_on = on
+		if on or walk_mode == "campus":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "campus"
-		elif walk_mode == "campus":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the students %s" % ("come out" if on else "go in"))
 	if not on:

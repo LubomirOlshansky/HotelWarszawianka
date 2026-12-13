@@ -52,6 +52,9 @@ const STALL_HINT := 3.0
 const LAND_NEAR := 120.0
 ## At least this long (s) between two hints that are not urgent (the minimap's).
 const GAP := 20.0
+## Build 21 first-minutes stats (play_stats `hint`): a hint went up (`how` "shown") or came down
+## ("done", "timeout", "cut": `_end_how`).
+signal changed(id: String, how: String)
 ## How long a hint stays up at most (s).
 const LIFE := 7.0
 const KEY := "hint_"
@@ -172,6 +175,15 @@ func _wants_tesla(f: Dictionary, ctx: int) -> bool:
 			or (ctx == Messages.FREE and bool(f.get("tesla_next", false)) and not did.has("flown"))
 
 
+## How the hint up now ended, for the `hint` stat: "timeout" (up LIFE s), "cut" (a chase or a
+## focus took over) or "done" (the player did the thing, or its reason went).
+func _end_how(f: Dictionary) -> String:
+	if up_for >= LIFE:
+		return "timeout"
+	var ctx := int(f.get("context", Messages.FREE))
+	return "cut" if ctx == Messages.CHASE or ctx == Messages.FOCUS else "done"
+
+
 ## The hint up now is done with (the player did the thing, or a chase began).
 func done_now(f: Dictionary) -> bool:
 	var ctx := int(f.get("context", Messages.FREE))
@@ -216,6 +228,7 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if current != "":
 		up_for += dt
 		if done_now(f):
+			changed.emit(current, _end_how(f))
 			current = ""
 			if hud != null:
 				hud.spotlight_off()
@@ -223,6 +236,7 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if id == "":
 		return ""
 	current = id
+	changed.emit(id, "shown")
 	up_for = 0.0
 	_since = 0.0
 	seen[id] = int(seen.get(id, 0)) + 1

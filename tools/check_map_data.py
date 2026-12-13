@@ -255,6 +255,7 @@ def main() -> int:
     low_hard(data, report)
     barrier_gates(data, report)
     deck_refs(data, report)
+    roof_parts_check(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -364,6 +365,16 @@ def low_hard(data, report):
     report("OK" if not traps and kept == LOW_KEPT else "FAIL", "low hard",
            "%d lines (%.2f km) hard at 1.2 m or lower with no reason to be (want 0); %d kept hard on purpose "
            "(expected %d: tools/object_types.py --low-hard lists them)" % (len(traps), km, kept, LOW_KEPT))
+
+
+def roof_parts_check(data, report):
+    """tools/roof_parts.py: the Platinum Towers' cores stand at their wall strips' height (2026-12-11:
+    a core 3 m lower left the strips as loose fins over the glass bays)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import roof_parts
+    problems = roof_parts.check(data)
+    report("FAIL" if problems else "OK", "roof parts",
+           "; ".join(problems) if problems else "%d tower cores level with their strips" % len(roof_parts.CORES))
 
 
 def barrier_gates(data, report):

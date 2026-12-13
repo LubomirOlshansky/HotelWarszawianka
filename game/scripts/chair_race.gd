@@ -544,9 +544,9 @@ func stop_spot() -> Vector3:
 	return Vector3.INF
 
 
-## In the race (venues.gd: on foot, nothing else starts).
+## On foot during the visit (venues.gd), including the lobby, lift and goodbye.
 func inside() -> bool:
-	return phase == Phase.RUN and race_view != null and race_view.inside
+	return phase == Phase.RUN and ((race_view != null and race_view.inside) or (_visit and lobby != null and lobby.showing()))
 
 
 ## No camera of its own: the city is not drawn while it plays.
@@ -1103,6 +1103,9 @@ func _new_skins(before: PackedStringArray) -> Array:
 ## saved one (under the rev), the medals of the picked league paid once each, the medal slip.
 func _after_finished(r: Dictionary) -> void:
 	var before := skins_open(wallet)
+	var hold := wallet.has_method("hold_save")
+	if hold:
+		wallet.hold_save()
 	var lap := float(r.get("best_lap", INF))
 	var tr := str(r.get("track", "tour"))
 	var prev: float = wallet.call("best_time", ah_key(tr))
@@ -1116,7 +1119,9 @@ func _after_finished(r: Dictionary) -> void:
 		if prev >= 0.0:
 			var gain := prev - snappedf(lap, 0.01)
 			head = Lang.pick(str(w[0]) % ("%.2f" % gain).replace(".", ","), str(w[1]) % ("%.2f" % gain))
-	var had := int(_keep(wallet).get("chair_medal_" + _picked, 0))
+	var medal_key := "chair_medal_" + _picked
+	var keep := _keep(wallet)
+	var had := int(keep.get(medal_key, 0))
 	var got := medal_of(_picked, lap) if lap < INF else 0
 	var rows: Array = []
 	var lines: Array = []
@@ -1129,8 +1134,10 @@ func _after_finished(r: Dictionary) -> void:
 		zl += int(mp[0])
 		respect += int(mp[1])
 	if got > had:
-		wallet.call("keep_set", "chair_medal_" + _picked, got)
-	_bank_chapter(lap < INF, Result.GOLD if got >= MEDALS else Result.SILVER, zl, respect)
+		keep[medal_key] = got
+	_bank_chapter(bool(r.get("finished", false)), Result.GOLD if got >= MEDALS else Result.SILVER, zl, respect)
+	if hold:
+		wallet.release_save()
 	if got > had:
 		var rw := Sim.ui("slip_respect")
 		lines.append(Lang.pick(str(rw[0]), str(rw[1])) % respect)
@@ -1246,16 +1253,15 @@ func _bye_done() -> void:
 		finish()
 		return
 	_back_to_city()
-	var line := handoff_line(_handoff)
-	show_card(_sw("name"), [str(line[0]), str(line[1])], handoff_buttons(_handoff), HANDOFF_LIFE)
+	var offer := handoff_offer(_handoff)
+	_handoff = offer["id"]
+	show_card(_sw("name"), offer["line"], offer["buttons"], HANDOFF_LIFE)
 	_log("story: handoff to %s" % _handoff)
 
 
 func _card_pressed(index: int) -> void:
-	if _handoff != "":
-		hand_off(_handoff, index == 0)
+	hand_off(_handoff, index == 0)
 
 
 func _card_expired() -> void:
-	if _handoff != "":
-		hand_off(_handoff, false)
+	hand_off(_handoff, false)

@@ -276,6 +276,14 @@ launch curves together); C8a/b racing lines and per-driver proved shortcuts; C10
 and reinforcement from a side street; C11 police heat tuning; C12a/b bounded race assist and
 symmetric slipstream (F picks vs `race_legacy`); C15 crazy drivers and drift share it.
 
+**Skill before speed (F, 13 Dec).** Rivals should stay close because of how they drive, not because
+the rubber band pulls them: cleaner lines through corners (C8a), per-driver proved shortcuts and
+side streets they know (C8b), and the planner choosing the best route around jams and closures
+(C2/C3, route_ahead). So the order inside this phase is C4 (measure the real car) -> C8a/b (lines and
+shortcuts) -> C12 last: the catch-up is shrunk only as far as the smarter driving keeps the bench's
+gaps. Until then today's catch-up (up to x1.6) stays; with the 6 s curve the bounded +8 % cap let a
+good player win by 14-20 s, so F parked it (13 Dec). Done in C5: the shared pull curve (#1563).
+
 ### Phase 6: content at scale and closures (about 20-28 d)
 
 C13a-c races as data (`chase_courses.json`: schema, ladder migration, gated and pack races; one
@@ -303,8 +311,9 @@ planning budget per frame across police, races and quests. Caps by tier: reactin
 | --- | --- |
 | Order | The phases in section 5; the street and chase lanes in parallel inside a phase |
 | Shop fronts and lockers | Phase 6 |
-| Race rubber band | Bounded (3-7 s, +8 %) if the bench keeps pressure; `race_legacy` kept for comparison until F picks |
+| Race rubber band | Today's catch-up stays (F, 13 Dec: the +8 % cap is parked); rivals earn pace through lines, shortcuts and route choice first (C8), then C12 shrinks the catch-up as far as the C4 bench allows |
 | Police ramming | No |
+| Police readability (F, 13 Dec) | Target marker and police on the minimap first (P1-P2), then five stars, fines capped at 25 % of the wallet, half if you pull over (P3-P5, P7); the police helicopter later. Proposal: https://claude.ai/artifact/TcQ78b2WVeUsS4ctgAhjd1 |
 | Police car appearing ahead | Yes, a new reinforcement from a side street after a radio line |
 | AI off the road | Only proved links, never where people walk |
 | Wrong way | Seba and Mike as today; police briefly on a clear two-way oncoming lane |

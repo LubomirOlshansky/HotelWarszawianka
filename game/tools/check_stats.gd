@@ -33,6 +33,11 @@ const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Activity := preload("res://scripts/activity.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Hints := preload("res://scripts/hints.gd")
+const Messages := preload("res://scripts/messages.gd")
+const HudScript := preload("res://scripts/hud.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 var _problems: Array[String] = []
@@ -53,6 +58,7 @@ func _initialize() -> void:
 	_log()
 	_device()
 	_signals()
+	_attempt_log()
 	_crumbs()
 	_heli()
 	_opening()
@@ -92,6 +98,18 @@ func _mode() -> void:
 
 
 func _list() -> void:
+	for row: Array in [
+			["offer_decision", {"phase": "order", "decision": "accepted", "deliberate": true, "source": "tap"}],
+			["run_commit", {"chapter": "padel", "source": "restore", "deliberate": false, "origin_launch": 1, "origin_run": 2}],
+			["run_bank", {"outcome": "lost", "zl": 0, "bonus": 0, "medal": "silver", "origin_launch": 1, "origin_run": 2}],
+			["handoff", {"chapter": "chairs", "action": "started", "next_run": 5}],
+			["stand_approach", {"distance_band": "7_11", "speed_band": "12_plus", "assist": true, "seen": false, "outcome": "passed"}],
+			["first_drop", {"reason": "stuck"}]]:
+		if row[0] != "stand_approach":
+			row[1].merge({"activity": "probe", "run": 4})
+		_expect(PlayStats.clean(row[0], row[1].merged({"position": Vector2.ZERO})).get("props") == row[1],
+				"attempt schema " + row[0])
+	_expect(PlayStats.clean("offer_decision", {"decision": "invented"}).is_empty(), "unknown decision escaped")
 	_expect(PlayStats.clean("not_an_event", {"a": 1}).is_empty(), "an event off the list was kept")
 	var e := PlayStats.clean("activity_end", {"activity": "Bar Crawl", "job": 1, "how": "done", "duration_s": 61.7,
 			"t_play_s": 12.2, "name": "Jan Kowalski"})
@@ -106,6 +124,9 @@ func _list() -> void:
 	_expect(PlayStats.slug("Śródmieście") == "srodmiescie", "slug folds Polish letters: %s" % PlayStats.slug("Śródmieście"))
 	for bad in ["ola@example.com", "a sentence that is far too long to be a slug ever", "nazwa/ścieżka", ""]:
 		_expect(PlayStats.slug(bad) == "", "slug let '%s' through" % bad)
+	for outcome in ["failed", "routed", "reached", "started", "exit", "expired"]:
+		var data := {"beat": "janusz", "how": outcome, "t_play_s": 31}
+		_expect(PlayStats.clean("guide_beat", data).get("props") == data, "guide outcome lost: %s" % outcome)
 	var r := PlayStats.clean("radio", {"station": "who knows? (free text)"})
 	_expect(not (r["props"] as Dictionary).has("station"), "free text left as a station")
 	for row: Array in [["launch_stage", {"stage": "title_ready", "ms": 123, "cap_hit": true}],
@@ -424,6 +445,118 @@ func _names(s: PlayStats) -> Array:
 	return s.tracked.map(func(e: Dictionary) -> String: return str(e["event"]))
 
 
+class TestRace extends Activity:
+	signal race_over(who: String, won: bool)
+
+
+func _events(s: PlayStats, event: String) -> Array:
+	return s.tracked.filter(func(e: Dictionary) -> bool: return e.event == event).map(func(e: Dictionary) -> Dictionary: return e.props)
+
+
+func _attempt_log() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	var hud := Fakes.Hud.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	var d := Activities.new()
+	d.wallet = w
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.mode = PlayStats.Mode.LOG
+	s.watch({"wallet": w, "activities": d})
+	var directions := preload("res://scripts/mirek_call.gd").new()
+	directions.hud = hud
+	directions.wallet = w
+	directions.setup(world)
+	d.add(directions)
+	directions.ring()
+	hud.press(0)
+	directions.finish()
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(),
+			"picking up garage directions never starts or banks an attempt")
+	var a := Activity.new()
+	a.hud = hud
+	a.wallet = w
+	a.setup(world)
+	d.add(a)
+	a.offer_step("pin", "shown", "phone")
+	a.offer_step("pin", "accepted", "phone")
+	_expect(_events(s, "run_commit").is_empty() and _events(s, "run_bank").is_empty(), "a food pin is only a decision")
+	a.start()
+	w.pay(50)
+	w.pay(10, 1, "courier")
+	w.pay(0, 1, "meet_race")
+	w.pay(20, 0, "roundup")
+	a.result = Activity.Result.NONE
+	a.pay_and_bank(0, 0, "meet_drag", false, false)
+	_expect(_events(s, "run_bank").is_empty(), "unrelated payments never bank")
+	w.job_paid.connect(func(_kind: String) -> void: w.add_job_bonus(12, 0))
+	w.hold_save()
+	a.pay_result(70, 5, "kebab")
+	_expect(_events(s, "run_bank").is_empty(), "a held write is not yet a receipt")
+	w.release_save()
+	a._receipt(12, 70, "done", 0)
+	a.finish()
+	var banks := _events(s, "run_bank")
+	_expect(banks.size() == 1 and banks[0].zl == 70 and banks[0].bonus == 12, "one confirmed payment, separate bonus")
+	a.start()
+	w.persistent = true
+	w.path = "user://check_stats_missing_directory/save.cfg"
+	a.pay_result(20, 1, "kebab")
+	_expect(w.save_error != OK, "failed-write fixture")
+	w.persistent = false
+	w.save()
+	a.finish()
+	_expect(_events(s, "run_bank") == banks, "a failed write cannot bank on a later save or dismissal")
+	# Code review 13 Dec: a rematch (the drag's REWANŻ) banks its own result after the first loss.
+	var s2 := PlayStats.new()
+	s2.state_path = ""
+	s2.mode = PlayStats.Mode.LOG
+	var rm := Activity.new()
+	rm.tag = "rematch fixture"
+	s2._attempt("commit", {"source": "tap", "chapter": ""}, rm)
+	var n0 := _events(s2, "run_bank").size()
+	var res := {"zl": 0, "bonus": 0, "outcome": "lost", "medal": Activity.Result.NONE}
+	s2._attempt("bank", res.duplicate(), rm)
+	s2._attempt("bank", res.duplicate(), rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 1, "one bank per run without a rematch")
+	s2._attempt("rebank", {}, rm)
+	s2._attempt("bank", {"zl": 90, "bonus": 0, "outcome": "won", "medal": Activity.Result.GOLD}, rm)
+	_expect(_events(s2, "run_bank").size() == n0 + 2 and _events(s2, "run_bank")[-1].outcome == "won", "a rematch's win banks after a rebank")
+	rm.free()
+	s2.free()
+	var race := TestRace.new()
+	race.hud = hud
+	race.setup(world)
+	d.add(race)
+	var starts := _events(s, "run_commit").size()
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("quit")
+	_expect(_events(s, "run_commit").size() == starts and _events(s, "run_bank") == banks, "countdown and quit are not a race")
+	race.start()
+	race.race_over.emit("test", false)
+	race.finish("lost")
+	banks = _events(s, "run_bank")
+	_expect(banks.size() == 2 and banks.back().outcome == "lost" and banks.back().zl == 0, "verified unpaid loss")
+	race.start()
+	w.pay(100, 10, "race")
+	_expect(_events(s, "run_bank") == banks, "a payment alone is not a verified race")
+	race.race_over.emit("test", true)
+	_expect(_events(s, "run_bank").size() == 3, "race win before dismissal")
+	race.finish("won")
+	_expect(_events(s, "run_commit").size() == starts + 2 and _events(s, "run_bank").size() == 3,
+			"each verified race joins once")
+	s.free()
+	directions.free()
+	race.free()
+	a.free()
+	world.free()
+	hud.free()
+	w.free()
+
+
 func _signals() -> void:
 	var d := Activities.new()
 	_expect(d.has_signal("run_started") and d.has_signal("run_ended"), "activities.gd has no run_started / run_ended")
@@ -437,6 +570,47 @@ func _signals() -> void:
 	a.free()
 	_chapters()
 	_resumed_legs()
+	_first_minutes()
+
+
+## Build 21 first minutes: HUD presses (`ui_tap`, capped a button, a locked HELI press flagged,
+## none after UI_TAP_S of play) and the hints going up and down (`hint`).
+func _first_minutes() -> void:
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	var hud := HudScript.new()
+	root.add_child(hud)
+	var hints := Hints.new()
+	s.watch({"hud": hud, "hints": hints})
+	hud.map_pressed.emit()
+	_expect(not _names(s).has("ui_tap"), "ui_tap before play began")
+	s.begin()
+	for i in PlayStats.UI_TAP_MAX + 2:
+		hud.map_pressed.emit()
+	hud.phone_pressed.emit()
+	hud._vehicle_locked = true
+	_expect(hud.refuse_locked(), "locked HELI did not refuse")
+	var taps := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "ui_tap").map(
+			func(e: Dictionary) -> Array: return [e.props.what, e.props.locked])
+	_expect(taps.count(["map", false]) == PlayStats.UI_TAP_MAX and taps.has(["phone", false]) and taps.has(["heli", true]),
+			"ui_tap rows %s" % [taps])
+	s._play = PlayStats.UI_TAP_S
+	hud.settings_pressed.emit()
+	_expect(not _names(s).slice(-1).has("ui_tap") or s.tracked.back().props.what != "settings", "ui_tap after the first minutes")
+	var f := {"context": Messages.FREE, "stalled": 2.0, "speed": 0.0}
+	hints.current = "reverse"
+	hints.changed.emit("reverse", "shown")
+	hints.up_for = Hints.LIFE
+	hints.tick(0.0, f, null)
+	var rows := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "hint").map(
+			func(e: Dictionary) -> String: return "%s:%s" % [e.props.id, e.props.how])
+	_expect(rows.slice(0, 2) == ["reverse:shown", "reverse:timeout"], "hint rows %s" % [rows])
+	_expect(PlayStats.clean("ui_tap", {"what": "map", "locked": true, "t_play_s": 3, "x": 1}).get("props")
+			== {"what": "map", "locked": true, "t_play_s": 3}, "ui_tap schema")
+	s.pause()
+	hud.free()
+	s.free()
 
 
 ## chapter_start and chapter_done from a run of a chapter's questline (fake wallet with the save's facts).
@@ -796,6 +970,8 @@ func _handoff(path: String) -> void:
 	else:
 		m.hud._input(_drive_key(KEY_W))
 	_expect(_names(s).back() == "first_input" and s.tracked.back().props.ms >= frozen + 3, path + ": first drive input")
+	_expect(s.tracked.back().props.get("kind") == {"full": "touch", "skip": "pad"}.get(path, "key"),
+			path + ": first input kind %s" % [s.tracked.back().props])
 	m.hud._input(_drive_key(KEY_D))
 	s.pause()
 	s.resume()
