@@ -941,8 +941,9 @@ func _car_node(kind: String, size_z: float) -> Node3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	var beams := MeshInstance3D.new()
-	beams.mesh = Models.headlight_pools(size_z * 0.5)
+	beams.mesh = Models.headlight_pools(size_z * 0.5, 0.6, 13.0, true, 0.42, null, true)
 	beams.material_override = Models.glow_material()
+	beams.set_instance_shader_parameter(&"soft_fan", true)
 	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(beams)
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

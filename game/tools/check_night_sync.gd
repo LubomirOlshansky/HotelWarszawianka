@@ -33,7 +33,9 @@ extends SceneTree
 ##      `bool(...lights_on)`) to ask "is it night": none outside time_of_day.gd, whose `lit()` and
 ##      `is_night()` they call (audit PR 3); no file above PREDICATES (empty since PR 3).
 ##      Gameplay also uses `is_night()` in place of testing the clock's fixed Night mode.
-## Each rule's helper reads text only; `_selftest` feeds it broken text first and fails the check
+##   i. every glass roof's albedo fades with the clock's light level through sunset.
+##   j. buildings, actors and foliage fade their cloud shade in rain and skip it at night.
+## The clock rules' helpers read text only; `_selftest` feeds them broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
@@ -113,6 +115,8 @@ func _init() -> void:
 		if f != TOD_PATH:
 			game_scripts[f.trim_prefix("res://scripts/")] = FileAccess.get_file_as_string(f)
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
+	_check_glass_roof(shaders[BUILDING.get_file()])
+	_check_cloud_shade(shaders, incs)
 	for n in _notes:
 		print("  note: " + n)
 	if _fails.is_empty():
@@ -123,6 +127,33 @@ func _init() -> void:
 			print("  " + f)
 		print("check_night_sync: %d failed" % _fails.size())
 		quit(1)
+
+
+## Both roof albedo paths must blend with the live clock, or the glass jumps at sunset.
+func _check_glass_roof(shader: String) -> void:
+	var roof := RegEx.create_from_string("(?ms)^vec3 glass_roof\\([^{}]*\\)\\s*\\{(.*?)^\\}").search(_shader_code(shader))
+	var returns := RegEx.create_from_string("\\breturn\\s+([^;]+);")
+	var fade := RegEx.create_from_string(",\\s*lights_on\\s*(?:\\*|\\))")
+	if roof == null or returns.search(roof.get_string(1)) == null:
+		_fails.append("building.gdshader: cannot find glass roof albedo")
+		return
+	for line: RegExMatch in returns.search_all(roof.get_string(1)):
+		if fade.search(line.get_string(1)) == null:
+			_fails.append("building.gdshader: glass roof albedo must blend with lights_on")
+
+
+## Surfaces share the rain and daylight gates so only visible cloud shadows sample noise.
+func _check_cloud_shade(shaders: Dictionary, incs: Dictionary) -> void:
+	var call := RegEx.create_from_string("cloud_shade\\([^;]*,\\s*clouds\\s*,\\s*daylight\\s*,\\s*rain\\s*\\)")
+	for shader: String in ["building.gdshader", "actor.gdshader", "foliage.gdshader"]:
+		if call.search(_shader_code(shaders[shader])) == null:
+			_fails.append("%s: cloud shade must use daylight and rain" % shader)
+	var common := _shader_code(incs["res://shaders/common.gdshaderinc"])
+	var helper := common.substr(common.find("float cloud_shade("))
+	var gate := RegEx.create_from_string(
+		"(?s)amount \\* sun \\* \\(1\\.0 - rain_amount\\).*?if \\(weight <= 0\\.0\\)\\s*\\{\\s*return 1\\.0;\\s*\\}").search(helper)
+	if gate == null or helper.find("cloud_shadow(") < gate.get_end():
+		_fails.append("common.gdshaderinc: cloud shade must fade with rain and return before sampling when its weight is zero")
 
 
 ## a. Every call that sets one of the night globals outside `owner` ("file: name"), and every one of

@@ -66,6 +66,9 @@ uniform float stars = 0.0;
 uniform int reflect_steps = 10;
 uniform int reflect_refine = 3;
 uniform float rain = 0.0;
+// The quality tier's share of falling streaks (tiers.gd "rain"): thins the streaks only, never
+// the daylight veil (it scaled the veil too, so Low's rain looked a third as grey as High's).
+uniform float rain_density = 1.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
 global uniform float daylight;
@@ -232,7 +235,11 @@ void fragment() {
 					// not a pale copy of a concrete deck reading as a wake (loop 1).
 					hit = mix(hit, col * 0.62, water * (1.0 - lights_on));
 					// Fade towards the end of the march.
-					float fade = 1.0 - smoothstep(0.6, 1.0, t / span);
+					// and towards the screen's edges, where the mirrored thing leaves the picture and the
+					// side taps read the border's pixels (a hard cut-off line that popped in as the view
+					// turned, lighting review 2026-12-13).
+					vec2 edge = min(uv, 1.0 - uv);
+					float fade = (1.0 - smoothstep(0.6, 1.0, t / span)) * smoothstep(0.0, 0.04, min(edge.x, edge.y));
 					col = mix(col, hit, strength * fade);
 					break;
 				}
@@ -307,9 +314,9 @@ void fragment() {
 		// slow, many; near: long, fast, few), drifting with the view.
 		col = mix(col, vec3(luma) * 0.92 + 0.02, 0.18 * rain * daylight);
 		vec2 f = FRAGCOORD.xy;
-		float s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain, 1.0) * 0.45
-				+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain, 7.0) * 0.7
-				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain, 13.0);
+		float s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
+				+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7
+				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		vec3 drop = mix(vec3(0.42, 0.46, 0.62), vec3(0.78, 0.82, 0.88), daylight);
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
 	}

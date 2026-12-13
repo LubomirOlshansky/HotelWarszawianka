@@ -1,7 +1,7 @@
 extends Control
 ## F's asks (2026-10-30; BACKLOG "From loop MW-1"): the full-screen map, opened by a tap on the
 ## minimap (hud.gd `map_pressed`; main.gd pauses the game under it, like the settings card). The
-## map (since 2026-10-31 its own game-map style, map_art.gd; one look day and night), north up and
+## map (paper or night, map_art.gd), north up and
 ## scaled to the screen: one finger pans, two pinch to zoom (the mouse wheel on a computer). On it
 ## the car's arrow, the mission target, the places found (gold dots) and the districts (districts.gd
 ## `view`, given by `set_districts` after open: the ones not discovered yet under a light fog, each
@@ -50,6 +50,11 @@ const Lang := preload("res://scripts/lang.gd")
 const MapArt := preload("res://scripts/map_art.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+## The route by road (nav rethink 2026-12-13): line and outline widths (pt), and how near (m) its
+## first point must be to the car for the line to start at the car.
+const FULL_ROUTE_W := 4.0
+const FULL_ROUTE_EDGE := 7.0
+const ROUTE_JOIN_M := 30.0
 const MainLine := preload("res://scripts/main_line.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Access := preload("res://scripts/access.gd")
@@ -86,15 +91,15 @@ const TIME_PICKS := [[4, "Świt", "Dawn"], [0, "Dzień", "Day"], [1, "Zmierzch",
 ## Type sizes in points (hud.gd's).
 const T_TITLE := 17.0
 const T_SUB := 13.0
-## The QUESTS button (points) and the NEXT line's height and widest.
+## MOJE AUTO's width (points) and the NEXT line's height and widest.
 const QUESTS_W := 150.0
-const QUESTS_H := 60.0
 const NEXT_H := 44.0
 const NEXT_W := 330.0
 ## A questline's dot and name while something runs (quest focus): drawn this small and this faint.
 const FOCUS_DIM := 0.45
-## The legend's row height (points; F 2026-11-19).
-const LEGEND_ROW := 20.0
+## Design system v2 (13 Dec): the tab bar's and the filter chips' heights (points).
+const TAB_H := 44.0
+const CHIP_H := 44.0
 const NEW_RED := UiKit.ALERT
 
 ## Set by hud.gd before the first open.
@@ -142,8 +147,9 @@ var hospitals := false
 ## The time of day (time_of_day.gd; main.gd sets it): its `local_clock` is the clock top right, the
 ## watch and the looks move it (`set_hour`, `set_mode`). Null in the checks: "--:--".
 var tod: Node
-## The minimap's night (kept for hud.gd; the full map has one look day and night).
-var night := 0.0
+## Current blend, so a second tap can reverse a fade from the colour on screen.
+var _look_mix := 0.0
+var _look_tween: Tween
 ## Loop 3h slice 1: districts.gd `view()` (names, label point, polygons, found, pct) and the total %.
 var districts: Array[Dictionary] = []
 var districts_total := 0
@@ -205,6 +211,21 @@ var book: Dictionary = {}
 var tabs: Array = []
 var _screen: QuestsScreen
 var _quests_btn: Button
+## Design system v2 (13 Dec, the mock-up "map-before-after"): MAPA / ZADANIA / KOLEKCJA on top in
+## one pill (ZADANIA is `_quests_btn`, its badge on it), filter chips bottom left instead of the
+## legend card, the sun / moon look switch left of the clock.
+var _tabs: PanelContainer
+var _map_tab: Button
+var _coll_btn: Button
+var _chips: Array[Button] = []
+var _chip_bar: PanelContainer
+var _hold_hint: Label
+var _look_btn: Button
+## The chip on: "" everything, "story" the questlines (and the main line), "job" the side jobs.
+var filter := ""
+## The night look is on (the saved setting; `apply_look` paints it, `look_toggled` asks for it).
+var night_look := false
+signal look_toggled(on: bool)
 ## G2: the MOJE AUTO chip, over the QUESTS button.
 var _car_btn: Button
 var _badge: Label
@@ -266,7 +287,6 @@ func _build() -> void:
 	_paper = ColorRect.new()
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_paper.color = MapArt.OFF_MAP
 	add_child(_paper)
 	_land = Node2D.new()
 	_land.draw.connect(func() -> void:
@@ -319,21 +339,84 @@ func _build() -> void:
 	_next.visible = false
 	_next.pressed.connect(_next_tapped)
 	add_child(_next)
-	_quests_btn = Button.new()
-	_quests_btn.name = "quests"
-	_quests_btn.focus_mode = Control.FOCUS_NONE
+	_tabs = _pill("tabs")
+	var row := _tabs.get_child(0) as HBoxContainer
+	var mw: Array = QuestBook.words("tab_map")
+	_map_tab = _tab_button(Lang.pick(str(mw[0]), str(mw[1])), true)
+	_map_tab.name = "tab_map"
+	row.add_child(_map_tab)
 	var qw: Array = QuestBook.words("quests")
-	_quests_btn.text = Lang.pick(str(qw[0]), str(qw[1]))
-	_quests_btn.custom_minimum_size = Vector2(QUESTS_W, QUESTS_H) * pt
-	_quests_btn.add_theme_font_size_override("font_size", _px(T_TITLE + 3.0))
-	# The kit's PRIMARY button (docs/design/ui-kit.md), lifted off the map by a shadow.
-	UiKit.style_button(_quests_btn, UiKit.Kind.PRIMARY, pt, T_TITLE + 3.0)
-	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var sb := _quests_btn.get_theme_stylebox(st) as StyleBoxFlat
-		sb.shadow_color = Color(UiKit.CARD_SOLID, 0.45)
-		sb.shadow_size = _px(6)
+	_quests_btn = _tab_button(Lang.pick(str(qw[0]), str(qw[1])), false)
+	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void: open_screen())
-	add_child(_quests_btn)
+	row.add_child(_quests_btn)
+	var cw: Array = QuestBook.words("tab_collection")
+	_coll_btn = _tab_button(Lang.pick(str(cw[0]), str(cw[1])), false)
+	_coll_btn.name = "tab_collection"
+	_coll_btn.pressed.connect(func() -> void: open_screen("collection"))
+	row.add_child(_coll_btn)
+	add_child(_tabs)
+	# The filter chips (the legend's marks on them): everything, the questlines, the side jobs, in
+	# one dark pill like the tabs (they read on the light map too).
+	_chip_bar = _pill("chips")
+	add_child(_chip_bar)
+	for pick: Array in [["", "chip_all"], ["story", "chip_story"], ["job", "tab_jobs"]]:
+		var w: Array = QuestBook.words(str(pick[1]))
+		var chip := _tab_button(Lang.pick(str(w[0]), str(w[1])), str(pick[0]) == filter)
+		chip.name = "chip_" + (str(pick[0]) if str(pick[0]) != "" else "all")
+		chip.set_meta("filter", str(pick[0]))
+		chip.custom_minimum_size.y = CHIP_H * pt
+		if str(pick[0]) != "":
+			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+				var sb := chip.get_theme_stylebox(st)
+				if sb != null:
+					sb.content_margin_left += 22.0 * pt
+			var mark := Control.new()
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mark.set_meta("kind", str(pick[0]))
+			mark.draw.connect(_chip_mark.bind(mark))
+			chip.add_child(mark)
+			chip.custom_minimum_size.x = 0.0
+		chip.pressed.connect(set_filter.bind(str(pick[0])))
+		_chip_bar.get_child(0).add_child(chip)
+		_chips.append(chip)
+	var hw: Array = QuestBook.words("legend_hold_pad" if Gamepad.in_use() else "legend_hold")
+	if Gamepad.in_use():
+		hw = [Gamepad.fmt(str(hw[0])), Gamepad.fmt(str(hw[1]))]
+	_hold_hint = Label.new()
+	_hold_hint.name = "hold_hint"
+	_hold_hint.text = Lang.pick(str(hw[0]), str(hw[1]))
+	_hold_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.style_label(_hold_hint, "sub", pt)
+	_hold_hint.add_theme_color_override("font_outline_color", UiKit.CARD_SOLID)
+	_hold_hint.add_theme_constant_override("outline_size", _px(4))
+	add_child(_hold_hint)
+	_look_btn = _round_button("", UiKit.INK)
+	_look_btn.name = "map_look"
+	_look_btn.tooltip_text = ""
+	var look_mark := Control.new()
+	look_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	look_mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	look_mark.draw.connect(func() -> void:
+		# The look it switches TO: a moon on the light map, a sun on the night one.
+		ClockDial.draw_sun_or_moon(look_mark, look_mark.size * 0.5, 9.0 * pt, not night_look, pt))
+	_look_btn.add_child(look_mark)
+	_look_btn.pressed.connect(func() -> void:
+		# The saved setting (settings.gd `map_night`): hud.gd's `set_map_night` repaints both maps.
+		var on := not night_look
+		night_look = on
+		look_toggled.emit(on)
+		if hud != null and hud.map_settings != null:
+			hud.map_settings.map_look_chosen = true
+			hud.map_settings.map_night = on
+			hud.set_map_night(on)  # the first choice may not change map_night (no signal)
+			hud.map_settings.save()
+		else:
+			apply_look(on)
+		look_mark.queue_redraw()
+		var lw: Array = QuestBook.words("map_night" if on else "map_light")
+		_say([str(lw[0]), str(lw[1])]))
+	add_child(_look_btn)
 	_car_btn = Button.new()
 	_car_btn.name = "my_car"
 	_car_btn.focus_mode = Control.FOCUS_NONE
@@ -363,6 +446,16 @@ func _build() -> void:
 	_quests_btn.add_child(_badge)
 	_note = _card(["", ""], [T_SUB, T_SUB])
 	_note.name = "note"
+	# v2: the place card is a ticket (clipped corner, neon rail), drawn under its words.
+	var ticket := StyleBoxEmpty.new()
+	ticket.content_margin_left = 14.0 * pt
+	ticket.content_margin_right = 14.0 * pt
+	ticket.content_margin_top = 12.0 * pt
+	ticket.content_margin_bottom = 10.0 * pt
+	_note.add_theme_stylebox_override("panel", ticket)
+	_note.draw.connect(func() -> void: UiKit.draw_ticket(_note, _note.size, pt))
+	_note.grow_vertical = Control.GROW_DIRECTION_BEGIN  # a late, taller minimum grows it up, off MY CAR
+	_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_note.visible = false
 	add_child(_note)
 	_coach = _card([""], [T_SUB])
@@ -377,6 +470,7 @@ func _build() -> void:
 	var dw: Array = QuestBook.words("b_details")
 	_details = _gold_button(Lang.pick(str(dw[0]), str(dw[1])))
 	_details.name = "details"
+	UiKit.style_button(_details, UiKit.Kind.SECONDARY, pt, T_SUB + 1.0)  # v2: one gold per card
 	_details.pressed.connect(_details_tapped)
 	add_child(_details)
 	_screen = QuestsScreen.new()
@@ -388,6 +482,45 @@ func _build() -> void:
 	_screen.quit_quest.connect(_quit_tapped)
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
+	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
+	apply_look(night_look, false)
+
+
+## Recolour both mesh layers together, including while the map has paused the city.
+func apply_look(night: bool, animate := true) -> void:
+	if not _built:
+		return
+	if _look_tween != null:
+		_look_tween.kill()
+	var land := _land.material as ShaderMaterial
+	if land == null:
+		land = ShaderMaterial.new()
+		land.shader = Shader.new()
+		land.shader.code = MapArt.NIGHT_REMAP
+		_land.material = land
+	var paint := func(weight: float) -> void:
+		if (_look_mix >= 0.5) != (weight >= 0.5):
+			_overlay.queue_redraw()
+		_look_mix = weight
+		land.set_shader_parameter("night", weight)
+		_mat.set_shader_parameter("night", weight)
+		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
+	var target := 1.0 if night else 0.0
+	if animate and is_visible_in_tree():
+		_look_tween = create_tween()
+		_look_tween.tween_method(paint, _look_mix, target, 0.25)
+	else:
+		paint.call(target)
+
+
+## Flip ink and outline together so the names stay readable through the fade.
+func _place_ink(day := Color(0.16, 0.14, 0.2, 0.95)) -> Color:
+	return UiKit.INK if _look_mix >= 0.5 else day
+
+
+## The dark rim also separates the light ink from bright roads.
+func _place_outline(day := Color(1.0, 0.97, 0.9, 0.85)) -> Color:
+	return UiKit.CARD_SOLID if _look_mix >= 0.5 else day
 
 
 func _box(alpha: float) -> StyleBoxFlat:
@@ -565,6 +698,59 @@ func _gold_button(text: String) -> Button:
 	return b
 
 
+## A dark pill holding a row of tabs or chips (the kit's card, round ends).
+func _pill(name_: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = name_
+	var pill := _box(0.94)
+	pill.set_corner_radius_all(_px(TAB_H * 0.5 + 4.0))
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		pill.set_content_margin(side, 4.0 * pt)
+	p.add_theme_stylebox_override("panel", pill)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", _px(2))
+	p.add_child(row)
+	return p
+
+
+## A tab or a chip: SELECTED when on, SECONDARY otherwise (the kit's), 44 pt tall.
+func _tab_button(text: String, on: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0.0, TAB_H) * pt
+	UiKit.style_button(b, UiKit.Kind.SELECTED if on else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+	b.add_theme_font_override("font", UiKit.font_for(600))
+	b.custom_minimum_size.x = b.get_combined_minimum_size().x + 16.0 * pt
+	return b
+
+
+## A chip's mark, the legend's: the questline "!" disc, the side job's square.
+func _chip_mark(mark: Control) -> void:
+	var at := Vector2(16.0 * pt, mark.get_parent().size.y * 0.5) if mark.get_parent() is Control else Vector2.ZERO
+	if str(mark.get_meta("kind", "")) == "story":
+		mark.draw_circle(at, 6.0 * pt, Color("#e0527a"))
+		mark.draw_rect(Rect2(at + Vector2(-0.7, -3.4) * pt, Vector2(1.4, 4.0) * pt), UiKit.INK)
+		mark.draw_rect(Rect2(at + Vector2(-0.7, 1.4) * pt, Vector2(1.4, 1.4) * pt), UiKit.INK)
+	else:
+		mark.draw_rect(Rect2(at - Vector2(5.0, 5.0) * pt, Vector2(10.0, 10.0) * pt), Color("#ff8a3d"))
+
+
+## A chip pressed: show only that kind of mark ("" everything); the main line's star always shows.
+func set_filter(kind: String) -> void:
+	filter = kind
+	for c: Button in _chips:
+		UiKit.style_button(c, UiKit.Kind.SELECTED if str(c.get_meta("filter")) == kind else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+		c.add_theme_font_override("font", UiKit.font_for(600))
+		if str(c.get_meta("filter")) != "":
+			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+				var sb := c.get_theme_stylebox(st)
+				if sb != null:
+					sb.content_margin_left += 22.0 * pt
+	if _overlay != null:
+		_overlay.queue_redraw()
+
+
 ## Opens on the car, START_M across the screen's height.
 func open(at: Vector2, yaw: float) -> void:
 	if _built and _built_lang != Lang.code:
@@ -655,48 +841,80 @@ func _fit() -> void:
 	_clock_icon.size = Vector2(22.0 * pt, _clock_btn.size.y)
 	_clock_icon.queue_redraw()
 	_clock_btn.position = Vector2(_close.position.x - m - _clock_btn.size.x, _close.position.y)
+	_look_btn.size = _look_btn.custom_minimum_size
+	_look_btn.position = Vector2(_clock_btn.position.x - m - _look_btn.size.x, _close.position.y)
+	_look_btn.visible = not _picker.visible
+	# The tab bar: centred on the screen, or as far right as fits left of the look switch.
+	_tabs.reset_size()
+	_tabs.size = _tabs.get_combined_minimum_size()
+	var tx := s.position.x + (s.size.x - _tabs.size.x) * 0.5
+	tx = minf(tx, _look_btn.position.x - m - _tabs.size.x)
+	_tabs.position = Vector2(tx, _close.position.y + (_close.size.y - _tabs.size.y) * 0.5)
 	if _picker.visible:
 		_picker.reset_size()
 		_picker.size = _picker.get_combined_minimum_size()
 		_picker.position = Vector2(s.end.x - m - _picker.size.x, _close.position.y + _close.size.y + m)
-	_quests_btn.visible = not _picker.visible  # the time card owns the corner while it is open
-	_quests_btn.size = _quests_btn.custom_minimum_size
-	_quests_btn.position = s.end - Vector2(m, m) - _quests_btn.size
-	_car_btn.visible = _quests_btn.visible
+	_car_btn.visible = not _picker.visible  # the time card owns the corner while it is open
 	_car_btn.size = _car_btn.custom_minimum_size
-	_car_btn.position = _quests_btn.position - Vector2(0.0, m + _car_btn.size.y)
+	_car_btn.position = s.end - Vector2(m, m) - _car_btn.size
 	_badge.size = _badge.custom_minimum_size
-	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x * 0.7, -_badge.size.y * 0.3)
+	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x * 0.6, -_badge.size.y * 0.25)
+	# The chips bottom left, the hold hint over them.
+	_chip_bar.reset_size()
+	_chip_bar.size = _chip_bar.get_combined_minimum_size()
+	_chip_bar.position = Vector2(s.position.x + m, s.end.y - m - _chip_bar.size.y)
+	_hold_hint.size = _hold_hint.get_combined_minimum_size()
+	_hold_hint.position = Vector2(s.position.x + m + 6.0 * pt, _chip_bar.position.y - 4.0 * pt - _hold_hint.size.y)
 	if _next.visible:
-		var room := _clock_btn.position.x - m - (s.position.x + m)
+		var room := _tabs.position.x - m - (s.position.x + m)
 		# Its words' width (the button clips them, so its own minimum is none), at least a touch target.
 		var want := _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
 		_next.size = Vector2(clampf(want, NEXT_H * pt, maxf(NEXT_H * pt, minf(NEXT_W * pt, room))), NEXT_H * pt)
 		_next.position = s.position + Vector2(m, m)
 	if _note.visible:
-		var lg_w := _legend_rect(_legend_rows()).size.x + m
-		var room_w := _quests_btn.position.x - m - (s.position.x + m + lg_w)
+		# The place card (a ticket): bottom right over MY CAR, its buttons inside at its foot.
+		var room_w := minf(360.0 * pt, s.size.x - 2.0 * m - (_chips_right() - s.position.x) - m)
 		var nl := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nl.custom_minimum_size.x = 0.0
-		if nl.get_minimum_size().x > room_w - 24.0 * pt:
-			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # a long line wraps short of QUESTS
-			nl.custom_minimum_size.x = room_w - 24.0 * pt
+		if nl.get_minimum_size().x > room_w - 28.0 * pt:
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nl.custom_minimum_size.x = room_w - 28.0 * pt
+		var foot := 0.0
+		var bw := 0.0
+		for b: Button in [_offer, _details]:
+			if b.visible:
+				b.size = b.get_combined_minimum_size()
+				bw += b.size.x + m
+				foot = maxf(foot, b.size.y + m)
+		var box := _note.get_theme_stylebox("panel")
+		if box != null:
+			box.content_margin_bottom = 10.0 * pt + foot
+		# Its size from its words' own (the panel's minimum is only refreshed next frame).
+		var words := (_note.get_child(0) as VBoxContainer)
+		var inner := words.get_combined_minimum_size()
+		var mb := box.content_margin_bottom if box != null else 0.0
 		_note.reset_size()
-		_note.size = _note.get_combined_minimum_size()
-		_note.position = Vector2(s.position.x + m + lg_w + maxf(0.0, (room_w - _note.size.x) * 0.5), s.end.y - m - _note.size.y)
-	var bx := _note.position.x
+		_note.size = Vector2(maxf(inner.x + 28.0 * pt, bw + m), inner.y + 12.0 * pt + mb)
+		var ny := (_car_btn.position.y if _car_btn.visible else s.end.y) - m - _note.size.y
+		_note.position = Vector2(s.end.x - m - _note.size.x, ny)
+	var bx := _note.position.x + m + 4.0 * pt
 	for b: Button in [_offer, _details]:
 		if b.visible:
 			b.size = b.get_combined_minimum_size()
-			b.position = Vector2(bx, _note.position.y - m - b.size.y)
+			b.position = Vector2(bx, _note.position.y + _note.size.y - m - b.size.y)
 			bx += b.size.x + m
 	_screen.pt = pt
 	_screen.safe = s
 	_screen._fit()
 	_place_coach()
 	_place()
+
+
+## The chips' right edge (px), where the place card may start.
+func _chips_right() -> float:
+	return _chip_bar.position.x + _chip_bar.size.x if _chip_bar != null else 0.0
 
 
 ## The map under the screen's centre and the zoom: the content's transform, the marks redrawn.
@@ -728,7 +946,8 @@ func rects() -> Dictionary:
 	if not _built:
 		return {}
 	var out := {"close": _close.get_global_rect(), "quests": _quests_btn.get_global_rect(), "clock": _clock_btn.get_global_rect(),
-			"my_car": _car_btn.get_global_rect()}
+			"my_car": _car_btn.get_global_rect(), "tabs": _tabs.get_global_rect(), "look": _look_btn.get_global_rect(),
+			"chips": _chip_bar.get_global_rect()}
 	if _picker.visible:
 		out["picker"] = _picker.get_global_rect()
 	if _next.visible:
@@ -1268,6 +1487,8 @@ func _paint() -> void:
 	# F 2026-12-10: the kebab stands (only the open ones, jobs.gd) show at every zoom, smaller when
 	# zoomed out; the other street jobs only zoomed in.
 	for i in job_at.size():
+		if filter == "story":
+			break  # the questlines' chip
 		if not close_in and job_group[i] != "kebab":
 			continue
 		var at := to_screen(job_at[i])
@@ -1290,6 +1511,8 @@ func _paint() -> void:
 	var story_at: PackedVector2Array = stories["at"]
 	var story_k := FOCUS_DIM if focus else 1.0
 	for i in story_at.size():
+		if filter == "job":
+			break  # the side jobs' chip
 		var at := to_screen(story_at[i])
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
@@ -1313,7 +1536,9 @@ func _paint() -> void:
 		var inner_t := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
 		var road := _route_to(tp)
 		if road.size() >= 2:
-			_dotted_path(road, Rect2(Vector2.ZERO, _view()), tc)  # by road (target_route.gd, TD-13 step 4)
+			# By road (target_route.gd, TD-13 step 4): the minimap's solid amber line, wider.
+			hud.tri_stroke(road, FULL_ROUTE_EDGE * pt, hud.ROUTE_OUTLINE)
+			hud.tri_stroke(road, FULL_ROUTE_W * pt, hud.ROUTE_AMBER)
 		else:
 			_dotted(to_screen(car), tp.clamp(inner_t.position, inner_t.end), tc)
 		hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
@@ -1371,26 +1596,22 @@ func _paint() -> void:
 			hud._tri_quad(h + u * r0, h + u * r1, h + v * r1, h + v * r0, [col, col, col, col])
 		hud._tri_fan(h, 4.0 * pt, 0.0, TAU, hud.OUTLINE)
 		hud._tri_fan(h, 2.6 * pt, 0.0, TAU, GOLD)
-	var legend := _legend_rows()
-	_legend_marks(legend)
 	hud._tri_flush(o)
 	var font := ThemeDB.fallback_font
-	_legend_text(o, font, legend)
 	var qs := _px(T_SUB + 3.0)
 	for i in unknown_at.size():
 		var at := to_screen(unknown_at[i])
 		if view.has_point(at):
 			var qw := font.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, qs).x
 			o.draw_string(font, at + Vector2(-qw * 0.5, qs * 0.36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, qs, UiKit.ON_GOLD)
-	# Loop 3h slice 1: each discovered district's name and per cent at its label: big, spaced
-	# capitals in its own tint's deep shade, a cream outline.
+	# Each discovered district's name and per cent at its label, in spaced capitals.
 	var fs := _px(T_TITLE)
-	var rim := Color(1.0, 0.98, 0.93, 0.95)
+	var rim := _place_outline(Color(1.0, 0.98, 0.93, 0.95))
 	# Far out the names step down a size; one that would run into a name already written is left
 	# out (it comes back as it zooms in).
 	if _view().y / ppm > NAMES_M:
 		fs = _px(T_SUB + 1.0)
-	var taken: Array[Rect2] = [_legend_rect(legend).grow(4.0 * pt)]  # no name is printed under the legend card
+	var taken: Array[Rect2] = [Rect2(_hold_hint.position, Vector2(_chips_right() - _hold_hint.position.x, s_end_y() - _hold_hint.position.y)).grow(4.0 * pt)]  # no name under the chips
 	for i in districts.size():
 		var dd := districts[i]
 		if not dd["found"]:
@@ -1409,7 +1630,7 @@ func _paint() -> void:
 		if clash:
 			continue
 		taken.append(box)
-		var ink := MapArt.tint(i).darkened(0.62)
+		var ink := _place_ink(MapArt.tint(i).darkened(0.62))
 		for row: Array in [[name, -0.15, fs], ["%d%%" % dd["pct"], 1.0, _px(T_SUB)]]:
 			var text: String = row[0]
 			var size: int = row[2]
@@ -1469,79 +1690,16 @@ func _paint() -> void:
 		if clash:
 			continue
 		taken.append(box)
-		# Printed like a map's own labels: dark ink in a cream outline (quieter than the quests' names).
-		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(4), Color(1.0, 0.97, 0.9, 0.85))
-		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color(0.16, 0.14, 0.2, 0.95))
+		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(4), _place_outline())
+		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _place_ink())
 
 
 ## F (2026-11-19): a small legend bottom left, so the marks read at a glance and the hold to jump is
 ## said once, quietly: the main quest's star, a questline's "!", a side job's square, and the hold.
 ## Rows: {"words": [pl, en], "kind": "main"|"story"|"job"|"hold"}. Drawn in the batch (no node).
-func _legend_rows() -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	for pair: Array in [["main", "legend_main"], ["story", "legend_story"], ["job", "legend_job"]]:
-		rows.append({"kind": pair[0], "words": QuestBook.words(pair[1])})
-	var hw: Array = QuestBook.words("legend_hold_pad" if Gamepad.in_use() else "legend_hold")
-	if Gamepad.in_use():
-		hw = [Gamepad.fmt(str(hw[0])), Gamepad.fmt(str(hw[1]))]
-	rows.append({"kind": "hold", "words": hw})
-	return rows
-
-
-## The legend's box in px: bottom left of the safe area, as wide as its longest line.
-func _legend_rect(rows: Array[Dictionary]) -> Rect2:
-	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_SUB - 1.0)
-	var w := 0.0
-	for r in rows:
-		var t := Lang.pick(str(r["words"][0]), str(r["words"][1]))
-		w = maxf(w, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	var size := Vector2(w + 44.0 * pt, rows.size() * LEGEND_ROW * pt + 12.0 * pt)
-	var m := 8.0 * pt
-	return Rect2(Vector2(s.position.x + m, s.end.y - m - size.y), size)
-
-
-func _legend_marks(rows: Array[Dictionary]) -> void:
-	var box := _legend_rect(rows)
-	hud._tri_rect(box, UiKit.CARD)  # the dark card (F 2026-11-19: dark cards everywhere)
-	var edge := UiKit.EDGE
-	var ew := maxf(1.0, pt)
-	hud._tri_rect(Rect2(box.position, Vector2(box.size.x, ew)), edge)
-	hud._tri_rect(Rect2(box.position + Vector2(0, box.size.y - ew), Vector2(box.size.x, ew)), edge)
-	hud._tri_rect(Rect2(box.position, Vector2(ew, box.size.y)), edge)
-	hud._tri_rect(Rect2(box.position + Vector2(box.size.x - ew, 0), Vector2(ew, box.size.y)), edge)
-	for i in rows.size():
-		var at := box.position + Vector2(17.0 * pt, 6.0 * pt + (i + 0.5) * LEGEND_ROW * pt)
-		match str(rows[i]["kind"]):
-			"main":
-				hud.main_star(at, 1.0, true)
-			"story":
-				hud._tri_fan(at, 5.6 * pt, 0.0, TAU, hud.OUTLINE)
-				hud._tri_fan(at, 4.6 * pt, 0.0, TAU, Color(1, 1, 1, 0.97))
-				hud._tri_fan(at, 3.6 * pt, 0.0, TAU, Color("#e0527a"))
-				var w := 1.2 * pt
-				hud._tri_rect(Rect2(at + Vector2(-w * 0.5, -2.4 * pt), Vector2(w, 2.8 * pt)), Color.WHITE)
-				hud._tri_rect(Rect2(at + Vector2(-w * 0.5, 1.2 * pt), Vector2(w, w)), Color.WHITE)
-			"job":
-				hud.poi_mark(at, 4.6 * pt, Color("#ff8a3d"), MapIcons.POI_SQUARE)
-			"hold":
-				for j in 24:
-					var u := Vector2.from_angle(TAU * j / 24.0)
-					var v := Vector2.from_angle(TAU * (j + 1) / 24.0)
-					var col := Color(GOLD, 0.95 if j < 16 else 0.35)
-					hud._tri_quad(at + u * 4.4 * pt, at + u * 6.4 * pt, at + v * 6.4 * pt, at + v * 4.4 * pt, [col, col, col, col])
-				hud._tri_fan(at, 2.0 * pt, 0.0, TAU, GOLD)
-
-
-func _legend_text(o: Control, font: Font, rows: Array[Dictionary]) -> void:
-	var box := _legend_rect(rows)
-	var fs := _px(T_SUB - 1.0)
-	for i in rows.size():
-		var t := Lang.pick(str(rows[i]["words"][0]), str(rows[i]["words"][1]))
-		var y := box.position.y + 6.0 * pt + (i + 0.5) * LEGEND_ROW * pt + fs * 0.35
-		var col := UiKit.GOLD if str(rows[i]["kind"]) == "hold" else UiKit.INK
-		o.draw_string(font, Vector2(box.position.x + 32.0 * pt, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+## The safe area's foot (px).
+func s_end_y() -> float:
+	return (safe if safe.has_area() else Rect2(Vector2.ZERO, _view())).end.y
 
 
 ## The map point (m) under a screen point (px).
@@ -1613,16 +1771,16 @@ func _place_coach() -> void:
 	if id != _coach_words_id:
 		_coach_words_id = id
 		var lbl := (_coach.get_child(0) as VBoxContainer).get_child(0) as Label
-		lbl.text = Hints.words_of(id) + (" →" if id == "map_quests" else "")
+		lbl.text = Hints.words_of(id) + (" ↑" if id == "map_quests" else "")
 	_coach.size = _coach.get_combined_minimum_size()
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
 	var m := 8.0 * pt
 	var at := Vector2(s.position.x + (s.size.x - _coach.size.x) * 0.5, s.end.y - m - _coach.size.y)
 	match id:
 		"map_quests":
-			# Left of the corner stack, level with QUESTS: above it sits MOJE AUTO (UI-F05).
-			at = Vector2(_quests_btn.position.x - m - _coach.size.x,
-					_quests_btn.position.y + (_quests_btn.size.y - _coach.size.y) * 0.5)
+			# Under the ZADANIA tab, pointing up at it (v2: the tab bar is on top).
+			var qr := _quests_btn.get_global_rect()
+			at = Vector2(qr.get_center().x - _coach.size.x * 0.5, _tabs.position.y + _tabs.size.y + m)
 		"map_pin":
 			at.y = s.position.y + m + NEXT_H * pt + m
 	if _note.visible and id == "map_hold":
@@ -1690,38 +1848,22 @@ func _say(lines: Array) -> void:
 	_fit()
 
 
-## A dotted line from `a` to `b` (px) in `colour`, a dark-rimmed square every 9 pt (the
-## active quest's way on the full map; into the overlay's batch).
 ## The HUD's road route (the activity's own or target_route.gd's) on the screen, from the car to the
 ## target at `tp` (empty: none, or it doesn't end near the target: the straight line then).
 func _route_to(tp: Vector2) -> PackedVector2Array:
 	var pts: PackedVector2Array = hud.minimap_route() if hud != null and hud.has_method("minimap_route") else PackedVector2Array()
 	if pts.size() < 2 or to_screen(pts[pts.size() - 1]).distance_to(tp) > 40.0 * pt:
 		return PackedVector2Array()
-	var out := PackedVector2Array([to_screen(car)])
+	# Nav rethink 2026-12-13 (Codex finding): join the car only when the route starts at it; a
+	# straight link across a block to a route on another road is not a way to drive.
+	var out := PackedVector2Array([to_screen(car)]) if car.distance_to(pts[0]) <= ROUTE_JOIN_M else PackedVector2Array()
 	for p in pts:
 		out.append(to_screen(p))
 	return out
 
 
-## Dots along a polyline (screen points), one every 9 pt across its joins, only those inside `view`.
-func _dotted_path(pts: PackedVector2Array, view: Rect2, colour: Color) -> void:
-	var gap := 9.0 * pt
-	var half := 1.8 * pt
-	var u := gap
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var len := a.distance_to(b)
-		while u < len:
-			var p := a.lerp(b, u / len)
-			if view.has_point(p):
-				hud._tri_rect(Rect2(p - Vector2.ONE * (half + 0.9 * pt), Vector2.ONE * (half + 0.9 * pt) * 2.0), hud.OUTLINE)
-				hud._tri_rect(Rect2(p - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
-			u += gap
-		u -= len
-
-
+## A dotted line from `a` to `b` (px) in `colour`, a dark-rimmed square every 9 pt (the
+## active quest's way on the full map; into the overlay's batch).
 func _dotted(a: Vector2, b: Vector2, colour: Color) -> void:
 	var len := a.distance_to(b)
 	var gap := 9.0 * pt
@@ -1777,7 +1919,7 @@ func _input(event: InputEvent) -> void:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
 			# Astra bug hunt 2026-12-07 C07: MY CAR owns its touch, including a long press.
-			for b: Control in [_close, _clock_btn, _picker, _quests_btn, _car_btn, _next, _offer, _details]:
+			for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details]:
 				if b.visible and b.get_global_rect().has_point(t.position):
 					return  # the button takes it
 			_touches[t.index] = t.position

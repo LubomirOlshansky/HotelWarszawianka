@@ -1240,6 +1240,8 @@ func _h_final() -> void:
 	_eq(_rv._beacon._ring_radius, 14.0, "a bridge's ring is 14 m")
 	_eq(_rv._beacon._colour, GOLD, "the final's flag is gold")
 	_ok(_hud.routes_set > 0, "the final's way is on the minimap in the countdown")
+	_ok(_hud.route_ids.size() == _hud.route.size() and not _hud.route_ids.is_empty() and _hud.route_ids[0] >= 0,
+			"the final publishes the lane ids with the race route")
 	_eq(_rv.target_colour(), GOLD, "the target is gold")
 	_ok(_rv.main_target(false), "the final is the main line's")
 	_eq(_rv.stop_spot(), INF3, "no stop ring")

@@ -44,6 +44,8 @@ const MainLine := preload("res://scripts/main_line.gd")
 const Hints := preload("res://scripts/hints.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 ## The garage loop: Warsztat u Mirka's paint card (garage.gd, garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
@@ -82,6 +84,29 @@ var _fitted: Array[String] = []
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
+
+
+## Design system v2 phase 1: the UI font loads from the game's own folder (a phone build leaves
+## addons/autopilot out), each weight is its own face, Polish and Ukrainian letters have their own
+## glyphs, and measure_text agrees with the font a Label draws with.
+func _check_kit_font() -> void:
+	var seen := {}
+	for w: int in [400, 500, 600]:
+		var f := UiKit.font_for(w)
+		if not (f is FontFile) or not (f as FontFile).resource_path.begins_with(UiKit.FONT_DIR):
+			problems.append("UiKit.font_for(%d) is not the game's UI font (%s)" % [w, f.resource_path if f != null else "null"])
+			continue
+		seen[f.resource_path] = true
+		for ch in "ąĘłŻśїЄґ":
+			if not (f as FontFile).has_char(ch.unicode_at(0)):
+				problems.append("UiKit.font_for(%d) has no %s" % [w, ch])
+	if seen.size() != 3:
+		problems.append("UiKit.font_for gave %d faces for 3 weights" % seen.size())
+	var words := "ZAŁÓŻ · Їжак"
+	var a := UiKit.measure_text(words, UiKit.T_META, 3.0)
+	var b := UiKit.font_for().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_META, 3.0))
+	if not a.is_equal_approx(b) or a.x <= 0.0:
+		problems.append("UiKit.measure_text %s differs from the drawn size %s" % [a, b])
 
 
 ## Perf thread (2026-11-20): an Android phone's points come from its density (dpi / 160), not
@@ -379,6 +404,7 @@ func _run() -> void:
 	var states := 0
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
 	_check_offers_wait()
@@ -388,6 +414,7 @@ func _run() -> void:
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
+	await _check_minimap_route()
 	for w in _waits:
 		print("  waits for room: %s" % w)
 	# The x1.25 pass is a gate (2026-11-02): a panel that must show and has no room at the larger
@@ -402,6 +429,91 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
+
+
+## Nav rethink 2026-12-13 (Balanced look): the minimap's route is one solid line cut at the rim,
+## the reach zooms 180 m slow to 300 m fast, the car's mark stays small enough that a junction
+## 60 m ahead shows its dot even at the slow zoom.
+func _check_minimap_route() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud: CanvasLayer = Hud.new()
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
+			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	await process_frame
+	var pt: float = hud.pt
+	var last := 0.0
+	for kmh in [0, 20, 35, 60, 90, 110, 160]:
+		var reach: float = Hud.mini_reach_for(kmh / 3.6)
+		if reach < last - 0.01 or reach < Hud.MINI_REACH_SLOW - 0.01 or reach > Hud.MINI_REACH_FAST + 0.01:
+			problems.append("minimap: reach %.0f m at %d km/h (want %.0f..%.0f, growing with speed)" % [reach, kmh, Hud.MINI_REACH_SLOW, Hud.MINI_REACH_FAST])
+		last = reach
+	if not is_equal_approx(Hud.mini_reach_for(0.0), Hud.MINI_REACH_SLOW) or not is_equal_approx(Hud.mini_reach_for(200.0 / 3.6), Hud.MINI_REACH_FAST):
+		problems.append("minimap: the zoom's ends are not 180 m slow and 300 m fast")
+	var c := Vector2(100, 100)
+	var cut: PackedVector2Array = Hud.clip_to_circle(Vector2(0, 100), Vector2(200, 100), c, 50.0)
+	if cut.size() != 2 or not cut[0].is_equal_approx(Vector2(50, 100)) or not cut[1].is_equal_approx(Vector2(150, 100)):
+		problems.append("minimap: clip_to_circle cut a crossing segment to %s" % [cut])
+	if not Hud.clip_to_circle(Vector2(0, 0), Vector2(200, 0), c, 50.0).is_empty():
+		problems.append("minimap: clip_to_circle kept a segment that misses the circle")
+	if Hud.clip_to_circle(Vector2(90, 100), Vector2(110, 100), c, 50.0) != PackedVector2Array([Vector2(90, 100), Vector2(110, 100)]):
+		problems.append("minimap: clip_to_circle changed a segment inside the circle")
+	# A long straight route through the car at the slow zoom: drawn, and never past the rim.
+	hud.update_minimap(Vector2.ZERO, 0.0, 0.0, 0.0)
+	hud.set_minimap_route(PackedVector2Array([Vector2(0, 2000), Vector2(0, 0), Vector2(0, -60), Vector2(800, -60)]), Color.RED, "target")
+	var radius: float = hud.get("_mini_radius")
+	var centre := Vector2.ONE * radius
+	var s: float = hud.get("_mini_scale")
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	var line_pts: PackedVector2Array = hud.get("_tri_pts")
+	var line_n := line_pts.size()
+	var far := 0.0
+	for q in line_pts:
+		far = maxf(far, q.distance_to(centre))
+	if line_n == 0:
+		problems.append("minimap: the route drew nothing")
+	elif far > radius:
+		problems.append("minimap: the route reaches %.1f pt past the rim" % ((far - radius) / pt))
+	var cols: PackedColorArray = hud.get("_tri_cols")
+	if not Hud.ROUTE_AMBER in cols:
+		problems.append("minimap: the route is not the amber line")
+	# The junction 60 m ahead shows its dot outside the car's mark.
+	hud.set_minimap_turn(Vector2(0, -60))
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	if (hud.get("_tri_pts") as PackedVector2Array).size() <= line_n:
+		problems.append("minimap: a junction 60 m ahead has no dot at the slow zoom")
+	hud.set_minimap_turn(Vector2(0, -8))
+	hud.call("_tri_begin")
+	hud.call("_paint_minimap_route", centre, s)
+	if (hud.get("_tri_pts") as PackedVector2Array).size() != line_n:
+		problems.append("minimap: a junction under the car's mark still drew its dot")
+	hud.call("_tri_begin")
+	hud.mini_player_mark(centre, Vector2.UP)
+	var mark := 0.0
+	for q in (hud.get("_tri_pts") as PackedVector2Array):
+		mark = maxf(mark, q.distance_to(centre))
+	if mark > 11.0 * pt + 0.5:
+		problems.append("minimap: the car's mark reaches %.1f pt (11 at most)" % (mark / pt))
+	# Edge rule (F 2026-12-13): beyond the rim at most MINI_RIM_STORIES dots, one per direction.
+	var offs: Array[Vector2] = [Vector2(0, -300), Vector2(10, -300), Vector2(300, 0), Vector2(-300, 0)]
+	var kept: PackedInt32Array = Hud.mini_rim_pick(offs)
+	if kept != PackedInt32Array([0, 2]):
+		problems.append("minimap: rim dots %s (want the nearest two directions, a start 2° from a kept one merged)" % [kept])
+	hud.call("_tri_begin")
+	hud.mini_rim_dot(centre, Color.RED)
+	var dot := 0.0
+	for q in (hud.get("_tri_pts") as PackedVector2Array):
+		dot = maxf(dot, q.distance_to(centre))
+	if dot * 2.0 < 6.0 * pt - 0.5 or dot * 2.0 > 7.0 * pt + 0.5 or not Hud.ROUTE_OUTLINE in (hud.get("_tri_cols") as PackedColorArray):
+		problems.append("minimap: a rim dot is %.1f pt across or has no NAV_OUTLINE ring (want 6-7 pt, design system 6)" % (dot * 2.0 / pt))
+	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
+		problems.append("minimap: rim dots drawn with no start beyond the rim")
+	vp.queue_free()
 
 
 func _check_screen(screen: Vector2i) -> int:
@@ -432,6 +544,8 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_bubble_sweep(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
 	_check_target_pointer(hud, bubbles, screen, tag)
+	_check_turn_cue(hud, tag)
+	_check_turn_entrance(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
 	_check_strip(hud, tag)
@@ -829,8 +943,28 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			problems.append("%s: no %s button" % [where, k])
 			continue
 		_check_touch(where + " " + k, rs[k], pt, safe)
-	if rs.has("quests") and (rs["quests"] as Rect2).size.y < 56.0 * pt - 0.5:
-		problems.append("%s: the QUESTS button is %.0f pt tall (want a big one, 56 pt or more)" % [where, (rs["quests"] as Rect2).size.y / pt])
+	# Design system v2 (13 Dec): ZADANIA is a tab in the MAPA / ZADANIA / KOLEKCJA bar on top (a
+	# 44 pt target inside it), the chips and the look switch are touch targets too.
+	for k in ["tabs", "look", "chips"]:
+		if not rs.has(k):
+			problems.append("%s: no %s" % [where, k])
+		else:
+			_check_touch(where + " " + k, rs[k], pt, safe)
+	if rs.has("quests") and rs.has("tabs") and not (rs["tabs"] as Rect2).grow(0.5).encloses(rs["quests"]):
+		problems.append("%s: ZADANIA is not in the tab bar" % where)
+	# The sun / moon switch flips the look and back (the saved setting is check_map_markers').
+	var look := fm.get("_look_btn") as Button
+	look.pressed.emit()
+	if not bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map on" % where)
+	look.pressed.emit()
+	if bool(fm.get("night_look")):
+		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	# A chip filters: the side jobs' chip hides the questlines and back.
+	fm.call("set_filter", "job")
+	if str(fm.get("filter")) != "job":
+		problems.append("%s: the side jobs' chip did not filter" % where)
+	fm.call("set_filter", "")
 	if not rs.has("badge") or (fm.get("_badge") as Label).text != "1":
 		problems.append("%s: no NEW badge on QUESTS for the questline that invited (%s)" % [where, rs.has("badge")])
 	elif rs.has("quests") and not (rs["badge"] as Rect2).intersects(rs["quests"]):
@@ -838,7 +972,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
-			if "badge" in [keys[i], keys[j]]:
+			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and "quests" in [keys[i], keys[j]]):
 				continue
 			if (rs[keys[i]] as Rect2).intersects(rs[keys[j]]):
 				problems.append("%s: %s and %s overlap" % [where, keys[i], keys[j]])
@@ -1646,6 +1780,185 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 	hud.clear_all()
 
 
+## The actual cue layout stays above an off-centre car, in either language and at large text.
+func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var safe: Rect2 = hud.safe_rect()
+	var car := safe.get_center() + Vector2(28.0, 13.0) * pt
+	var car_box := Rect2(car - Vector2(12.5, 7.0) * pt, Vector2(25.0, 14.0) * pt)
+	var offscreen := Vector2(safe.end.x * 2.0, car.y)
+	var prev_lang := Lang.code
+	var prev_scale := Access.text_scale
+	var guide := func(metres: float, seconds: float, near_lane := true, exit := 0) -> void:
+		hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", exit,
+				seconds, false, metres, car, near_lane, Vector2.ZERO if metres >= 0.0 else Vector2.INF)
+	hud.set_target(offscreen, "600 m", Color.WHITE, true)
+	guide.call(-1.0, 0.15)
+	if not hud.turn_cue_layout().is_empty() or not hud.edge_pointer().is_empty():
+		problems.append("%s: Route showed a turn cue or edge arrow while cruising" % tag)
+	guide.call(46.0, 0.075)
+	var balanced: Dictionary = hud.turn_cue_layout()
+	var box: Rect2 = balanced.get("box", Rect2())
+	if balanced.get("words") != "45 m" or not is_equal_approx(float(hud._turn_alpha), 0.5) \
+			or not box.get_center().is_equal_approx(car - Vector2(0.0, 32.0) * pt) \
+			or box.size.x > 68.01 * pt or box.size.y > 20.01 * pt or box.intersects(car_box):
+		problems.append("%s: the Balanced turn cue's distance, fade or near-car box is wrong" % tag)
+	guide.call(44.0, 0.075)
+	if not is_equal_approx(float(hud._turn_alpha), 1.0):
+		problems.append("%s: turn cue did not finish fading in by 150 ms" % tag)
+	Access.nav_hints = Access.Hints.QUIET
+	if hud.turn_cue_layout().get("words") != "":
+		problems.append("%s: Quiet showed a junction distance" % tag)
+	guide.call(44.0, 0.01, true, 2)
+	for language: String in ["pl", "en"]:
+		Lang.code = language
+		var ring: Dictionary = hud.turn_cue_layout()
+		if ring.get("words") != Lang.pick("zjazd 2", "exit 2"):
+			problems.append("%s: Quiet lost the roundabout's exit number in %s" % [tag, language])
+	Access.nav_hints = Access.Hints.CLEAR
+	guide.call(-1.0, 0.5)  # the cue fades out, a radio caption is up
+	hud._ticker_left = 5.0
+	guide.call(45.0, 0.01)
+	if float(hud._ticker_left) > 0.41:
+		problems.append("%s: Clear's top cue started over a radio caption that stayed up" % tag)
+	guide.call(45.0, 0.2)  # fully in again for the checks below
+	var clear: Dictionary = hud.turn_cue_layout()
+	box = clear.get("box", Rect2())
+	if clear.get("street") != " · Żelazna" or clear.get("words") != "45 m" \
+			or not is_equal_approx(box.get_center().x, safe.get_center().x) \
+			or not is_equal_approx(box.position.y, float(hud._top_y)):
+		problems.append("%s: Clear missed the top-centre slot or the street name" % tag)
+	Access.text_scale = Access.LARGE_TEXT
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Aleja Żołnierzy Polski Walczącej",
+			0, 0.01, false, 150.0, car, true, Vector2.ZERO)
+	clear = hud.turn_cue_layout()
+	box = clear.get("box", Rect2())
+	if not String(clear.get("street", "")).ends_with("…") or box.size.x > 156.01 * pt or box.size.y > 24.01 * pt:
+		problems.append("%s: Clear with large text overflowed its box or lost the ellipsis" % tag)
+	Access.text_scale = prev_scale
+	Lang.code = prev_lang
+	Access.nav_hints = Access.Hints.BALANCED
+	guide.call(9.0, 0.10)
+	if not is_equal_approx(float(hud._turn_alpha), 0.5) or not hud.messages.nav_turn_busy:
+		problems.append("%s: last 10 m did not fade the cue while keeping the turn quiet" % tag)
+	guide.call(-1.0, 0.101)
+	if not hud.turn_cue_layout().is_empty() or hud.messages.nav_turn_busy:
+		problems.append("%s: the turn cue or hold survived the turn" % tag)
+	guide.call(-1.0, 0.01, false)
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared off road" % tag)
+	guide.call(-1.0, 0.01)
+	Access.arrow = Access.ARROW_DIRECTION
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared in Prosto" % tag)
+	Access.arrow = Access.ARROW_ROUTE
+	hud.flying = true
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared in the helicopter" % tag)
+	hud.flying = false
+	hud.set_target(hud._target_inside().get_center(), "40 m", Color.WHITE, true)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the on-screen pin was treated as an edge target" % tag)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
+
+
+## Drive the route's entrance gate into the actual HUD layout. The lane-backed world point
+## is already cached here, as covered for real Warsaw turns in check_road_arrow.
+func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var safe: Rect2 = hud.safe_rect()
+	var car := safe.get_center() + Vector2(28.0, 13.0) * pt
+	var at := car + Vector2(90.0, 45.0) * pt
+	var screen := [at]
+	var projections: Array[Vector3] = []
+	var tr := TargetRoute.new(hud)
+	var track := RouteTrack.new(null)
+	track.set_route(PackedVector2Array([Vector2.ZERO, Vector2(80, 0), Vector2(80, 80)]), PackedInt32Array())
+	var turn: Dictionary = track.turns[0]
+	var end := float(turn["end"])
+	turn["entrance"] = Vector3(80.0, 0.0, 5.0)
+	turn["entrance_street"] = "Żelazna"
+	tr._shown = track
+	tr._next = 0
+	track.off_d = 0.0
+	tr.project_entrance = func(p: Vector3) -> Vector2:
+		projections.append(p)
+		return screen[0]
+	hud.set_target(Vector2(safe.end.x * 2.0, car.y), "600 m", Color.WHITE, true)
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 41.0, car, true, Vector2.ZERO)
+	track.along = end - 40.01
+	tr._entrance_tick(0.016)
+	if not hud.turn_entrance_layout().is_empty() or not projections.is_empty():
+		problems.append("%s: the entrance projected or drew beyond 40 road metres" % tag)
+	track.along = end - 40.0
+	tr._entrance_tick(0.016)
+	var marker: Dictionary = hud.turn_entrance_layout()
+	if marker.get("words") != "Żelazna" or marker.get("tip") != at \
+			or marker.get("tip_size") != Vector2(10.0, 6.0) * pt or marker.get("alpha") != 1.0:
+		problems.append("%s: Balanced did not show the name and 10 × 6 pt tip at the entrance" % tag)
+	var cue: Dictionary = hud.turn_cue_layout()
+	if float(cue.get("alpha", 1.0)) >= 1.0:
+		problems.append("%s: both the car cue and street name were at full alpha" % tag)
+	screen[0] = Vector2.INF
+	tr._entrance_tick(0.016)
+	if not hud.turn_entrance_layout().is_empty() or cue.is_empty() or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: a hidden entrance drew a marker or weakened the distance cue" % tag)
+	track.along = end - 9.0
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.20, false, 9.0, car, true, Vector2.ZERO)
+	tr._entrance_tick(0.016)
+	if hud.turn_cue_layout().get("words") != "10 m" or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: a hidden entrance lost the distance cue in the last 10 m" % tag)
+	track.along = end - 30.0
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 30.0, car, true, Vector2.ZERO)
+	for blocked: Vector2 in [Vector2(safe.end.x + pt, at.y), car, Vector2(safe.get_center().x, 8.0 * pt),
+			hud._minimap.get_global_rect().get_center()]:
+		screen[0] = blocked
+		tr._entrance_tick(0.016)
+		if not hud.turn_entrance_layout().is_empty():
+			problems.append("%s: the entrance drew outside the safe area, on the car or over a HUD panel" % tag)
+	screen[0] = at
+	tr._entrance_tick(0.016)
+	Access.nav_hints = Access.Hints.QUIET
+	marker = hud.turn_entrance_layout()
+	if marker.get("words") != "" or marker.get("tip_size") != Vector2(20.0, 12.0) * pt \
+			or marker.get("tip") != at - Vector2(0.0, 5.0) * pt:
+		problems.append("%s: Quiet did not draw just the outlined tip above the entrance" % tag)
+	Access.nav_hints = Access.Hints.CLEAR
+	marker = hud.turn_entrance_layout()
+	if marker.get("words") != "Żelazna" or marker.get("tip_size") != Vector2(24.0, 14.0) * pt \
+			or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: Clear lost its name, larger tip or top cue" % tag)
+	Access.nav_hints = Access.Hints.BALANCED
+	turn["entrance_street"] = ""
+	tr._entrance_tick(0.016)
+	if hud.turn_entrance_layout().get("words") != "":
+		problems.append("%s: an unnamed road did not show just the tip" % tag)
+	turn["entrance_street"] = "Aleja Żołnierzy Polski Walczącej"
+	tr._entrance_tick(0.016)
+	marker = hud.turn_entrance_layout()
+	if not String(marker.get("words", "")).ends_with("…") or hud._entrance_name_width > 140.0 * pt:
+		problems.append("%s: a long entrance name did not fit with an ellipsis" % tag)
+	turn["entrance_start"] = end
+	turn["end"] = end + 6.0  # A compound bend may extend past the outgoing street's junction.
+	track.along = end + 7.99
+	tr._entrance_tick(0.016)
+	if hud.turn_entrance_layout().get("alpha") != 1.0:
+		problems.append("%s: the entrance faded before the car cleared 8 m" % tag)
+	track.along = end + 8.0
+	tr._next = track.next_turn()
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 0, 0, "", 0, 0.10, false, -1.0, car, true)
+	tr._entrance_tick(0.10)
+	if not is_equal_approx(float(hud.turn_entrance_layout().get("alpha", 0.0)), 0.5):
+		problems.append("%s: the entrance was not halfway through its 200 ms exit fade" % tag)
+	tr._entrance_tick(0.10)
+	if not hud.turn_entrance_layout().is_empty():
+		problems.append("%s: the entrance stayed after its 200 ms exit fade" % tag)
+	tr.free()
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
+
+
 ## PT-26 (2026-11-07, run 20261106-004005): the roadworks sign's bubble by the start covered the
 ## ghost finger's steering hint. With the finger on, a bubble whose speaker stands right under the
 ## hint (both schemes) keeps off it, and the hint's room goes when the finger does.
@@ -1807,6 +2120,67 @@ func _check_strip(hud: CanvasLayer, tag: String) -> void:
 	var r1: float = hud.strip_knob_r(float(hud.STRIP_KNOB_GROW))
 	if not is_equal_approx(r0, float(hud.STRIP_KNOB_REST)) or not is_equal_approx(r1, float(hud.STRIP_KNOB_HELD)) or r1 <= r0:
 		problems.append("%s strip: the knob does not grow from %.0f to %.0f pt (%.1f -> %.1f)" % [tag, float(hud.STRIP_KNOB_REST), float(hud.STRIP_KNOB_HELD), r0, r1])
+	_check_strip_centre(hud, tag)
+
+
+## DEV „Czucie jazdy" centre (F 2026-12-13, feel_tune.gd TRIAL): Astra 6.3's case, centre → +60 pt →
+## centre → −60 pt → centre without lifting. Today a floating centre moves past 42 pt, so back at the
+## start the strip steers ~27 % the other way; with the trial a thumb landed on the strip steers zero
+## at its start, both hands, and a second finger beside it never takes it into a pinch; a floating thumb
+## gets STRIP_OVER pt before the centre moves. Step 0 keeps today's behaviour exactly.
+func _check_strip_centre(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var FT: GDScript = load("res://scripts/feel_tune.gd")
+	for step in [0, 1]:
+		FT.call("set_trial", step)
+		for lefty in [false, true]:
+			hud.release_all()
+			hud.set_left_handed(lefty)
+			hud.set_scheme(1)
+			hud.set_arrows_layout(false)
+			var o: Vector2 = hud.call("_strip_hint_centre")
+			_press(hud, 0, o, true)
+			var worst := 0.0
+			for dx: float in [60.0, 0.0, -60.0, 0.0]:
+				_slide(hud, 0, o + Vector2(dx * pt, 0.0))
+				if dx == 0.0:
+					worst = maxf(worst, absf((hud.get("stick") as Vector2).x))
+			var side := "left-handed" if lefty else "right-handed"
+			if step == 1 and worst > 0.01:
+				problems.append("%s centre trial (%s): back at the strip's start it steers %.2f, not straight" % [tag, side, worst])
+			if step == 0 and worst < 0.2:
+				problems.append("%s centre trial step 0 (%s): the game's strip changed (back at the start %.2f; today ~0.4)" % [tag, side, worst])
+			_slide(hud, 0, o + Vector2(120.0 * pt, 0.0))
+			var full: float = (hud.get("stick") as Vector2).x
+			var knob: Vector2 = hud.get("_stick_point")
+			if step == 1 and (absf(full - 1.0) > 0.001 or absf(knob.x - o.x - float(hud.STICK_R) * pt) > 0.01):
+				problems.append("%s centre trial (%s): past the end the stick %.2f / knob %.1f pt, not full at the strip's end" % [tag, side, full, (knob.x - o.x) / pt])
+			if step == 1:
+				# A second finger near the anchored thumb, which today would wait to become a pinch.
+				_slide(hud, 0, o)
+				_press(hud, 1, o + Vector2(0.0, -60.0 * pt), true)
+				_slide(hud, 1, o + Vector2(0.0, -160.0 * pt))
+				if int(hud.get("_stick_index")) != 0:
+					problems.append("%s centre trial (%s): a second finger took the strip thumb into a pinch" % [tag, side])
+				_press(hud, 1, o + Vector2(0.0, -160.0 * pt), false)
+			_press(hud, 0, o, false)
+			if step == 1:
+				# A floating thumb (off the hint): STRIP_OVER pt of overtravel before its centre follows.
+				var f := o + Vector2(0.0, -80.0 * pt)
+				_press(hud, 0, f, true)
+				var r := float(hud.STICK_R) * pt
+				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt, 0.0))
+				_slide(hud, 0, f)
+				var back: float = (hud.get("stick") as Vector2).x
+				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt + 20.0 * pt, 0.0))
+				_slide(hud, 0, f)
+				var moved: float = (hud.get("stick") as Vector2).x
+				if absf(back) > 0.01 or moved > -0.3 or moved < -0.7:
+					problems.append("%s centre trial (%s): floating thumb back %.2f (want 0) after the overtravel, %.2f (want ~-0.48) past it" % [tag, side, back, moved])
+				_press(hud, 0, f, false)
+	FT.call("set_trial", 0)
+	hud.set_left_handed(false)
+	hud.release_all()
 
 
 func _press(hud: CanvasLayer, i: int, at: Vector2, down: bool) -> void:
@@ -2083,9 +2457,12 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		problems.append("%s: a tap on the \"?\" did not tell the teaser and offer TRACK (note %s, offer %s, \"%s\")" % [where, note.visible, rs2.has("offer"), text])
 	else:
 		_check_touch(where + " offer", rs2["offer"], pt, safe)
-		for k in ["note", "quests"]:
-			if (rs2["offer"] as Rect2).intersects(rs2[k]) or (rs2["note"] as Rect2).intersects(rs2["quests"]):
-				problems.append("%s: the TRACK offer or the note overlaps the %s" % [where, k])
+		# v2: the place card is a ticket with its buttons inside at its foot, clear of the tabs and MY CAR.
+		if not (rs2["note"] as Rect2).grow(0.5).encloses(rs2["offer"]):
+			problems.append("%s: the TRACK offer is not inside the place card" % where)
+		for k in ["tabs", "my_car", "chips"]:
+			if (rs2["note"] as Rect2).intersects(rs2[k]):
+				problems.append("%s: the place card overlaps the %s" % [where, k])
 		(fm.get("_offer") as Button).pressed.emit()
 		await process_frame
 		var nx := fm.get("_next") as Button
@@ -2119,11 +2496,17 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 	else:
 		for k in ["offer", "details"]:
 			_check_touch(where + " dot " + k, rs3[k], pt, safe)
-		var ks := ["note", "offer", "details", "quests", "close"]
+		# v2: ROUTE and DETAILS sit inside the place card (a ticket), apart; the card clear of the rest.
+		for k in ["offer", "details"]:
+			if not (rs3["note"] as Rect2).grow(0.5).encloses(rs3[k]):
+				problems.append("%s: the dot's %s is not inside its card" % [where, k])
+		var ks := ["note", "tabs", "close", "my_car", "chips"]
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
 				if (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
 					problems.append("%s: the dot's %s and %s overlap" % [where, ks[i], ks[j]])
+		if (rs3["offer"] as Rect2).intersects(rs3["details"]):
+			problems.append("%s: the dot's ROUTE and DETAILS overlap" % where)
 		_check_fonts(note, where + " dot", pt)
 		(fm.get("_details") as Button).pressed.emit()
 		await process_frame
