@@ -52,3 +52,7 @@
 - fixed: S4-25, pedestrians skip umbrella uploads in dry weather and sync the current transforms as rain starts
 - fixed: S4-6, closing or starting a chair race clears held keys and fingers
 - found: Astra 6.3 bug hunt 12 Dec rows not fixed here: 25 skipped by Opus triage, 34 handed to the engagement and chases threads (/mnt/project-files/astra-bughunt-2026-12-12/triage.md)
+
+## Decisions
+- none: Auto's hot-phone policy only stops counting seconds while the phone is hot toward the session's downgrade verdict (S3-60); the quality tiers and budgets are unchanged, so it is a fix inside quality_keep.gd, not a new tier rule.
+- none: a sealed save now also needs integer `zl` and `respect` before it may replace the backup (S4-1). Old sealed saves stay valid because the writer has always stored both as typed ints; unsealed pre-TD-8 saves keep their old validation.
