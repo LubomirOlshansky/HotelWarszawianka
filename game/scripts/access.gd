@@ -26,8 +26,10 @@ extends RefCounted
 ##   arrow          the mission arrow (F 2026-12-03): ARROW_ROUTE (the default) follows the road
 ##                  route (target_route.gd's guide point, hud.gd `set_guide`), ARROW_DIRECTION points
 ##                  straight at the target (the arrow before), ARROW_OFF shows no edge arrow.
+##   nav_hints      the turn cue's look in Route mode, Hints.BALANCED for new and old saves.
 
 const LARGE_TEXT := 1.25
+enum Hints {QUIET, BALANCED, CLEAR}
 
 static var text_scale := 1.0
 static var calm := false
@@ -40,6 +42,7 @@ const ARROW_ROUTE := 0
 const ARROW_DIRECTION := 1
 const ARROW_OFF := 2
 static var arrow := ARROW_ROUTE
+static var nav_hints := Hints.BALANCED
 
 
 ## Take the values from the saved settings (settings.gd).
@@ -52,6 +55,7 @@ static func apply(s: RefCounted) -> void:
 	left_handed = s.left_handed
 	auto_pour = s.auto_pour
 	arrow = clampi(int(s.arrow), ARROW_ROUTE, ARROW_OFF)
+	nav_hints = clampi(int(s.nav_hints), Hints.QUIET, Hints.CLEAR) as Hints
 
 
 ## The game's success green (missions DROPOFF_COLOUR, rivals WIN_COLOUR, the 1ST badge) and fail

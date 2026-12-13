@@ -5125,7 +5125,7 @@ func _settings_state() -> Dictionary:
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0}.merged(FeelTune.state(car))
 
 
@@ -5292,9 +5292,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"zones":
 			settings.zone_cap = int(value) == 1
 			zone_cap_on = settings.zone_cap
-		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow":
-			# Accessibility (access.gd): all of it shows at once, text size included (the arrow: 0-2).
-			settings.set(key, clampi(int(value), 0, 2) if key == "arrow" else int(value) == 1)
+		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow", "nav_hints":
+			# Accessibility (access.gd): all of it shows at once, text size included.
+			settings.set(key, clampi(int(value), 0, 2) if key in ["arrow", "nav_hints"] else int(value) == 1)
 			Access.apply(settings)
 			hud.set_left_handed(Access.left_handed)
 			hud.apply_text_scale()

@@ -44,12 +44,17 @@ class GuideHud extends Fakes.Hud:
 	var turn_m := -1.0
 	var trip_m := -1.0
 	var exit_hint := 0
+	var junction := Vector2.INF
+	var lane_near := false
 
 	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int,
-			_street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0) -> void:
+			_street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0,
+			_car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF) -> void:
 		turn_m = distance if ok else -1.0
 		trip_m = road_m if ok else -1.0
 		exit_hint = exit if ok else 0
+		junction = turn_at
+		lane_near = near_lane
 
 var problems: Array[String] = []
 var graph: LaneGraph
@@ -78,6 +83,7 @@ func _run() -> void:
 	_hint_timing(20.0)
 	_hint_timing(40.0)
 	_roundabout_exit()
+	_offroad_connector()
 	_blocked_tail()
 	rng.seed = 20261203
 	var runs := [["onz-kemal", ONZ, KEMAL, "follower"], ["onz-kemal", ONZ, KEMAL, "shortcut"], ["onz-kemal", ONZ, KEMAL, "stubborn"],
@@ -144,6 +150,8 @@ func _hint_timing(speed: float) -> void:
 		hud.car_at = corner + Vector2(0, metres)
 		tr.tick(1.0)
 		_expect(hud.turn_m == (0.0 if metres == 7.0 else -1.0), "the hint expires 8 m beyond the junction (at %.0f m)" % metres)
+		_expect(hud.junction == (corner if metres == 7.0 else Vector2.INF),
+				"the HUD gets the turn's junction until the car clears 8 m past it")
 	tr.free()
 	hud.free()
 
@@ -181,7 +189,24 @@ func _roundabout_exit() -> void:
 			tr.tick(0.0)
 			var manoeuvre := tr.next_turn()
 			stable = stable and hud.exit_hint == number and manoeuvre.get("at") == entry and manoeuvre.get("dist_m") == 0.0
+			stable = stable and hud.junction == entry
 		_expect(stable, "Rondo ONZ keeps the original entry and exit through the whole ring as the activity redraws its line")
+	tr.free()
+	hud.free()
+
+
+## A route can contain an open-ground link. Being on that line does not put the car on a lane.
+func _offroad_connector() -> void:
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var car := Vector2(-4200.0, -4200.0)
+	var goal := car + Vector2(100.0, 0.0)
+	hud.car_at = car
+	hud.heading = Vector2.RIGHT
+	hud.markers.set_target(goal, Color.WHITE)
+	hud.set_minimap_route(PackedVector2Array([car, goal]), Color.WHITE, "jobs", PackedInt32Array([-1, -1]))
+	tr.tick(DT)
+	_expect(tr.on_route and not hud.lane_near, "an open-ground route segment keeps the edge arrow")
 	tr.free()
 	hud.free()
 

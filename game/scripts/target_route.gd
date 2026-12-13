@@ -140,6 +140,10 @@ var _main: RouteTrack
 var _alt: RouteTrack
 var _shown: RouteTrack
 var _next := -1
+## The lane test for routes with no lane IDs and for connectors across open ground.
+var _lane_test_at := Vector3.INF
+var _lane_test_t := -INF
+var _lane_near := false
 var _off_t := 0.0
 var _plan_t := 0.0
 ## The car: last position, smoothed speed (m/s), its way of moving, vertical speed; a jump seen.
@@ -625,12 +629,32 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 		return
 	var ok := at.is_finite() and guide != Vector2.INF and project.is_valid() and arrow_way != Vector2.ZERO
 	var dir := Vector2.ZERO
+	var s0 := Vector2.INF
+	var near_lane := false
 	if ok:
 		var y := _car_y()
 		y = 0.0 if is_nan(y) else y
-		var s0: Vector2 = project.call(Vector3(car.x, y, car.y))
+		var car_world := Vector3(car.x, y, car.y)
+		s0 = project.call(car_world)
 		var s1: Vector2 = project.call(Vector3(car.x + arrow_way.x * 30.0, y, car.y + arrow_way.y * 30.0))
 		dir = (s1 - s0).normalized()
 		ok = dir != Vector2.ZERO
+		near_lane = on_route and _near_road(car_world)
+	var junction: Vector2 = _shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF
 	hud.set_guide(ok, dir, on_route, road_m, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
-			dt, _arrow_jump or at == Vector2.INF, turn_m)
+			dt, _arrow_jump or at == Vector2.INF, turn_m, s0, near_lane, junction)
+
+
+## A point on a lane-backed route segment is already within ON_ROUTE_M of the road.
+## For other segments, check the actual road so an open-ground connector keeps the edge arrow.
+func _near_road(car: Vector3) -> bool:
+	var ids := _shown.ids
+	var k := _shown.seg
+	if not ids.is_empty() and ids[k] >= 0 and ids[k + 1] >= 0:
+		return true
+	if _clock >= _lane_test_t or car.distance_squared_to(_lane_test_at) >= 25.0 or _arrow_jump:
+		_lane_test_t = _clock + FRESH_S
+		_lane_test_at = car
+		_lane_near = not graph.snap(Vector2(car.x, car.z), OFFROAD_M, Vector2.ZERO, false, false,
+				false, false, car.y if vehicle.is_valid() else INF).is_empty()
+	return _lane_near

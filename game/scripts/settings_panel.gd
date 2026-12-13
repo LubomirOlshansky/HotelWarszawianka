@@ -406,6 +406,14 @@ func _build() -> void:
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
 	for b: Button in _groups["arrow"]:
 		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
+	_heading(access[2], "Wskazówki", "Hints")
+	_segments(access[2], "nav_hints", [["Cicho", "Quiet"], ["Zwykle", "Balanced"], ["Wyraźnie", "Clear"]])
+	for b: Button in _groups["nav_hints"]:
+		var word := b.get_child(0).get_child(0) as Label
+		var fs := _px(T_SUB)
+		word.add_theme_font_size_override("font_size", fs)
+		var width := ThemeDB.fallback_font.get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)

@@ -31,6 +31,7 @@ var spent_usec := 0
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Chatter := preload("res://scripts/chatter.gd")
 const Access := preload("res://scripts/access.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")  # one language at a time: every pl/en pair below shows one
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
@@ -75,6 +76,11 @@ const MINI_ZOOM_S := 1.2
 ## the next junction's dot, and the other marks faded to MINI_DIM while a route is on.
 const ROUTE_AMBER := Color("#FFB83E")
 const ROUTE_OUTLINE := Color("#211B29")
+const TURN_WHITE := Color("#FBF7EE")
+const TURN_OFFSET := 32.0
+const TURN_HIDE_M := 10.0
+const TURN_FADE_IN := 0.15
+const TURN_FADE_OUT := 0.20
 const MINI_ROUTE_W := 3.0
 const MINI_ROUTE_EDGE := 5.0
 const MINI_DIM := 0.4
@@ -459,17 +465,20 @@ var _target_colour := Color.WHITE
 ## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
 ## arrow points along the road route (the guide point's way on the screen, turned at most
 ## GUIDE_SLEW rad/s) instead of straight at the target; `_guide_quiet` (0..1) eases it smaller and
-## dimmer while the car is on the route; the metres are the road's; the turn hint (`_hint_*`: side,
-## the second turn's side, the street, the roundabout's exit) sits under them before a junction.
+## dimmer while the car is on the route. Near a lane, the floating cue takes over from the edge.
 var _guide_ok := false
 var _guide_angle := 0.0
 var _guide_quiet := 0.0
 var _guide_road_m := -1.0
+var _guide_on_road := false
+var _car_screen := Vector2.INF
+## Last visible cue, kept while its ink fades. The radio hold follows the manoeuvre independently.
+var _turn_alpha := 0.0
+var _cue_junction := Vector2.INF
 var _hint_side := 0
-var _hint_then := 0
 var _hint_street := ""
 var _hint_exit := 0
-var _hint_turn_m := -1.0
+var _hint_turn_m := 0
 var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
@@ -1791,8 +1800,19 @@ func _ticker_line(text: String, colour: Color, subtitle: String, priority: int) 
 	var own := Time.get_ticks_msec() - _radio_touch_ms < RADIO_OWN_MS
 	if not own and text_busy():
 		return
-	if _decide("ticker", Messages.ALERT if own else priority) != Messages.SHOW:
+	priority = Messages.ALERT if own else priority
+	if messages.nav_turn_waiting():
+		messages.tick(0.0, context_now())
+		if messages.hold_for_turn("ticker", priority, [text, colour, subtitle]):
+			return
+	_show_ticker_line(text, colour, subtitle, priority)
+
+
+## Starts an admitted caption and its clock, including a caption released after a turn.
+func _show_ticker_line(text: String, colour: Color, subtitle: String, priority: int) -> void:
+	if hush or (priority != Messages.ALERT and text_busy()) or _decide("ticker", priority) != Messages.SHOW:
 		return
+	messages.discard_channel("ticker")
 	text = Lang.pick(text, subtitle)
 	subtitle = ""
 	colour = Access.tint(colour)  # colour-safe (access.gd)
@@ -2876,8 +2896,9 @@ func set_flying(on: bool) -> void:
 
 ## The speech bubbles (bubbles.gd): above the target pointer, below the panels. PT-10: the
 ## pointer used to draw over every bubble and the banner.
-func add_speech(b: Control) -> void:
+func add_speech(b: Bubbles) -> void:
 	speech = b
+	b.messages = messages
 	add_child(b)
 	move_child(b, 1)
 	move_child(_overlay, 1)
@@ -2912,9 +2933,11 @@ const GUIDE_QUIET_ALPHA := 0.55
 ## road route, the arrow points straight at the target), whether the car is on the route, the road
 ## metres left (-1: none), the turn hint (side -1/+1, 0 none; the second turn's side; the street, ""
 ## unnamed; the roundabout's exit, 0 none); `jump` turns the arrow at once (a new goal, a tow).
-## `turn_m` is the road distance to the hinted junction (-1: no hint).
-func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, then: int, street: String, exit: int,
-		dt: float, jump := false, turn_m: float = -1.0) -> void:
+## `turn_m` is the road distance to the hinted junction (-1: no hint). `junction` stays set until
+## the route has cleared the turn, including when the hint itself has faded or the car is steering.
+func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, _then: int, street: String, exit: int,
+		dt: float, jump := false, turn_m: float = -1.0, car_screen := Vector2.INF,
+		near_lane := false, junction := Vector2.INF) -> void:
 	var want := dir.angle()
 	if ok and (jump or not _guide_ok):
 		_guide_angle = want
@@ -2923,12 +2946,30 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	_guide_ok = ok
 	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
 	_guide_road_m = road_m if ok else -1.0
-	_hint_side = side if ok else 0
-	_hint_then = then if ok else 0
-	_hint_street = street if ok else ""
-	_hint_exit = exit if ok else 0
-	_hint_turn_m = turn_m if ok else -1.0
-	if _target_visible:
+	_guide_on_road = on_route and near_lane
+	if car_screen.is_finite():
+		_car_screen = car_screen
+	var route_look := _road_arrow()
+	var show_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
+			and turn_m >= TURN_HIDE_M and (side != 0 or exit > 0)
+	var same_turn := not jump and _cue_junction == junction
+	_cue_junction = junction if route_look and _target_visible and (show_turn or same_turn) else Vector2.INF
+	messages.set_nav_turn_busy(_cue_junction.is_finite())
+	var was_showing := _turn_alpha > 0.0
+	# Clear's cue sits in the top row where the radio caption shows: a caption up when the cue
+	# starts fades out (new ones already wait for the turn, messages.gd `hold_for_turn`).
+	if show_turn and not was_showing and Access.nav_hints == Access.Hints.CLEAR:
+		ticker_out()
+	if jump or flying or Access.arrow != Access.ARROW_ROUTE:
+		_turn_alpha = 0.0
+	if show_turn:
+		_hint_side = side
+		_hint_street = street
+		_hint_exit = exit
+		_hint_turn_m = roundi(turn_m / 5.0) * 5
+	_turn_alpha = move_toward(_turn_alpha, 1.0 if show_turn else 0.0,
+			dt / (TURN_FADE_IN if show_turn else TURN_FADE_OUT))
+	if _target_visible or was_showing:
 		_overlay.queue_redraw()
 
 
@@ -5251,15 +5292,20 @@ func set_phone_badge(n: int) -> void:
 func _draw_target() -> void:
 	if not _target_visible:
 		return
-	var o := _overlay
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	_draw_turn_cue()
 	var inside := _target_inside()
 	if inside.size.x <= 0.0 or inside.size.y <= 0.0:
 		return  # no room to point (a headless run's tiny window)
+	var pin := inside.has_point(_target_at)
+	var e := {} if pin else edge_pointer()
+	if not pin and e.is_empty():
+		return
+	var o := _overlay
+	var font := ThemeDB.fallback_font
+	var fs := _px(T_BODY)
 	var outline := _px(2.5)
-	if inside.has_point(_target_at):
+	if pin:
+		var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var bob := sin(Time.get_ticks_msec() * 0.006) * 2.0 * pt
 		var m := _target_at - Vector2(0, 16.0 * pt + bob)
 		var at := m + Vector2(-w * 0.5, -15.0 * pt)
@@ -5272,9 +5318,6 @@ func _draw_target() -> void:
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-5.5, -9.5) * pt, m + Vector2(5.5, -9.5) * pt, m]), tint)
 		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
 		o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
-		return
-	var e := edge_pointer()
-	if e.is_empty():
 		return
 	var tip: Vector2 = e["tip"]
 	var dir: Vector2 = e["dir"]
@@ -5296,63 +5339,111 @@ func _draw_target() -> void:
 	var at := Vector2(label.position.x, label.get_center().y + fs * 0.35)
 	o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
 	o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
-	_draw_turn_hint(label, inside)
 
 
-## The road arrow's turn hint (2026-12-03, Burnout Paradise's): under the metres, ~80 m before the
-## junction, the next street's name (a second turn close behind adds "potem →"; a roundabout "zjazd 2");
-## none for an unnamed road. Gone after the turn and while off the route (target_route.gd).
-func _draw_turn_hint(label: Rect2, inside: Rect2) -> void:
-	if not _road_arrow() or (_hint_side == 0 and _hint_exit == 0):
-		return
-	var o := _overlay
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_SUB)
-	var outline := _px(2.5)
-	var words := _hint_street
+## The cue's measured box and text runs, including the halo, in HUD pixels.
+func turn_cue_layout() -> Dictionary:
+	if _turn_alpha <= 0.0 or not _target_visible or flying or Access.arrow != Access.ARROW_ROUTE:
+		return {}
+	var clear := Access.nav_hints == Access.Hints.CLEAR
+	var quiet := Access.nav_hints == Access.Hints.QUIET
+	var max_box := Vector2(156.0, 24.0) if clear else Vector2(68.0, 20.0)
+	var outline := _px(2.0 if clear else 1.5)
+	var halo := _px(3.0) if not clear else outline
+	var glyph := (20.0 if clear else (16.0 if quiet else 17.0)) * pt
+	var gap := (5.0 if clear else 3.0) * pt
+	var words := ""
 	if _hint_exit > 0:
-		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit + ("  " + _hint_street if _hint_street != "" else "")
-	var then_word := Lang.pick("potem", "then") if _hint_then != 0 else ""
-	var g := float(fs) * 0.8  # a chevron's size
-	var gap := 4.0 * pt
-	# No first chevron: the edge arrow above already points into the turn (F 2026-12-03: "two arrows?").
-	var w := (font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap + g + gap if then_word != "" else 0.0) \
-			+ font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var y := label.end.y + 4.0 * pt + fs
-	if y > inside.end.y:
-		y = label.position.y - 6.0 * pt
-	var x := clampf(label.get_center().x - w * 0.5, inside.position.x, maxf(inside.position.x, inside.end.x - w))
-	var mid := y - float(fs) * 0.35
-	if then_word != "":
-		o.draw_string_outline(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-		o.draw_string(font, Vector2(x, y), then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
-		x += font.get_string_size(then_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + gap
-		x = _hint_chevron(Vector2(x, mid), g, _hint_then) + gap
-	if words != "":
-		o.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, OUTLINE)
-		o.draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit
+	elif not quiet:
+		words = "%d m" % _hint_turn_m
+	var font := ThemeDB.fallback_font
+	var room := minf(max_box.x * pt, _safe.size.x) - glyph - halo * 2.0
+	var text_height := maxf(1.0, max_box.y * pt - halo * 2.0)
+	var fs := mini(_px((15.0 if clear else 14.0) * Access.text_scale), floori(text_height))
+	var ns := mini(_px(16.0 * Access.text_scale), floori(text_height))
+	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if not words.is_empty() else 0.0
+	while w + gap > room and fs > 1:
+		fs -= 1
+		w = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var name_ := " · " + _hint_street if clear and not _hint_street.is_empty() else ""
+	var name_room := room - (gap + w if w > 0.0 else 0.0)
+	var nw := font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x if not name_.is_empty() else 0.0
+	if nw > name_room:
+		var short := name_
+		while not short.is_empty() and nw > name_room:
+			short = short.left(-1).strip_edges(false, true)
+			name_ = short + "…"
+			nw = font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+		if short.length() < 4:
+			name_ = ""
+			nw = 0.0
+	var size := Vector2(glyph + halo * 2.0 + (gap + w if w > 0.0 else 0.0) + nw, max_box.y * pt)
+	if size.x > max_box.x * pt or size.x > _safe.size.x:
+		return {}
+	var centre := Vector2(_safe.get_center().x, _top_y + size.y * 0.5) if clear else _car_screen - Vector2(0.0, TURN_OFFSET * pt)
+	centre.x = clampf(centre.x, _safe.position.x + size.x * 0.5, _safe.end.x - size.x * 0.5)
+	var box := Rect2(centre - size * 0.5, size)
+	if not _safe.encloses(box):
+		return {}
+	return {"box": box, "glyph": glyph, "gap": gap, "outline": outline, "halo": halo, "words": words,
+			"width": w, "font_size": fs, "street": name_, "street_size": ns}
 
 
-## One drawn turn chevron (the font may have no arrows) at `left` (its left end's middle), `g` wide,
-## pointing left (-1) or right (+1); 0 draws a small dot (a roundabout's exit going straight on).
-## Returns where it ends.
-func _hint_chevron(left: Vector2, g: float, side: int) -> float:
-	var o := _overlay
-	var c := left + Vector2(g * 0.5, 0)
-	if side == 0:
-		o.draw_circle(c, g * 0.3, OUTLINE)
-		o.draw_circle(c, g * 0.2, _target_colour)
-		return left.x + g
-	var d := Vector2(float(side), 0)
-	var n := Vector2(0, 1)
-	var pts := PackedVector2Array([c + d * g * 0.5, c - d * g * 0.5 + n * g * 0.45, c - d * g * 0.5 - n * g * 0.45])
-	var cen := (pts[0] + pts[1] + pts[2]) / 3.0
-	var rim := PackedVector2Array()
-	for p in pts:
-		rim.append(cen + (p - cen) * 1.4)
-	o.draw_colored_polygon(rim, OUTLINE)
-	o.draw_colored_polygon(pts, _target_colour)
-	return left.x + g
+## Plateless elbow or roundabout ring in one triangle batch, with the text on the same baseline.
+func _draw_turn_cue() -> void:
+	var cue := turn_cue_layout()
+	if cue.is_empty():
+		return
+	var box: Rect2 = cue["box"]
+	var g: float = cue["glyph"]
+	var halo: int = cue["halo"]
+	var outline: int = cue["outline"]
+	var c := Vector2(box.position.x + halo + g * 0.5, box.get_center().y)
+	var dark := Color(ROUTE_OUTLINE, _turn_alpha)
+	var amber := Color(ROUTE_AMBER, _turn_alpha)
+	var glow := Color(ROUTE_OUTLINE, 0.35 * _turn_alpha)
+	var stroke := 2.4 * pt
+	_tri_begin()
+	if _hint_exit > 0:
+		var r := g * 0.32
+		if halo > outline:
+			_tri_ring(c, maxf(0.0, r - stroke - halo), r + halo, 0.0, TAU, glow)
+		_tri_ring(c, maxf(0.0, r - stroke - outline), r + outline, 0.0, TAU, dark)
+		_tri_ring(c, r - stroke, r, 0.0, TAU, amber)
+	else:
+		var d := Vector2(float(_hint_side), 0.0)
+		var n := Vector2.DOWN
+		var tip := c + (d * 0.32 - n * 0.16) * g
+		var elbow := c + (-d * 0.32 - n * 0.16) * g
+		var stem := PackedVector2Array([elbow + n * g * 0.44, elbow, tip])
+		var head := PackedVector2Array([tip + (-d - n) * g * 0.18, tip, tip + (-d + n) * g * 0.18])
+		if halo > outline:
+			tri_stroke(stem, stroke + halo * 2.0, glow)
+			tri_stroke(head, stroke + halo * 2.0, glow)
+		tri_stroke(stem, stroke + outline * 2.0, dark)
+		tri_stroke(head, stroke + outline * 2.0, dark)
+		tri_stroke(stem, stroke, amber)
+		tri_stroke(head, stroke, amber)
+	_tri_flush(_overlay)
+	var words: String = cue["words"]
+	var fs: int = cue["font_size"]
+	var x := c.x + g * 0.5 + float(cue["gap"])
+	var baseline := c.y + fs * 0.35
+	_draw_turn_words(words, Vector2(x, baseline), fs, outline, halo, dark, glow)
+	_draw_turn_words(cue["street"], Vector2(x + float(cue["width"]), baseline),
+			cue["street_size"], outline, halo, dark, glow)
+
+
+## Thin dark keyline and softer outer edge for the words over bright roofs.
+func _draw_turn_words(words: String, at: Vector2, fs: int, outline: int, halo: int, dark: Color, glow: Color) -> void:
+	if words.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	if halo > outline:
+		_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, halo, glow)
+	_overlay.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, dark)
+	_overlay.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TURN_WHITE, _turn_alpha))
 
 
 ## The edge arrow's length (points).
@@ -5376,8 +5467,8 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
-	if Access.arrow == Access.ARROW_OFF:
-		return {}  # Settings → Kierunek: Wył. (the pointer over a target on screen stays)
+	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road):
+		return {}  # Route cues take over on the road. The on-screen target pin stays.
 	var centre := inside.get_center()
 	var d := _aim(centre) - centre
 	if d.length() < 1.0:
@@ -5968,11 +6059,15 @@ func _messages_tick(dt: float, covered := false) -> void:
 		ticker_out()  # the host was mid-line when the quest began, or the quest's race or chase
 	if not covered:
 		var item := messages.next_ready()
-		if not item.is_empty() and String(item["channel"]) == "note":
+		if not item.is_empty():
 			var a: Array = item["args"]
-			_show_note_now(a[0], a[1], a[2])
-		elif not item.is_empty() and String(item["channel"]) == "find":
-			toast(item["args"][0], item["args"][1])
+			match String(item["channel"]):
+				"note": _show_note_now(a[0], a[1], a[2])
+				"find": toast(a[0], a[1])
+				"ticker": _show_ticker_line(a[0], a[1], a[2], item["priority"])
+				"bubble":
+					if is_instance_valid(speech):
+						speech.callv("say", a)
 		if _toast_left > 0.0:
 			_toast_age += dt
 		elif not _toast_wait.is_empty():

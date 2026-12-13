@@ -470,6 +470,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_bubble_sweep(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
 	_check_target_pointer(hud, bubbles, screen, tag)
+	_check_turn_cue(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	_check_arrows(hud, tag)
 	_check_strip(hud, tag)
@@ -1660,6 +1661,89 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	bubbles.clear()
 	hud.clear_all()
+
+
+## The actual cue layout stays above an off-centre car, in either language and at large text.
+func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
+	var pt: float = hud.pt
+	var safe: Rect2 = hud.safe_rect()
+	var car := safe.get_center() + Vector2(28.0, 13.0) * pt
+	var car_box := Rect2(car - Vector2(12.5, 7.0) * pt, Vector2(25.0, 14.0) * pt)
+	var offscreen := Vector2(safe.end.x * 2.0, car.y)
+	var prev_lang := Lang.code
+	var prev_scale := Access.text_scale
+	var guide := func(metres: float, seconds: float, near_lane := true, exit := 0) -> void:
+		hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", exit,
+				seconds, false, metres, car, near_lane, Vector2.ZERO if metres >= 0.0 else Vector2.INF)
+	hud.set_target(offscreen, "600 m", Color.WHITE, true)
+	guide.call(-1.0, 0.15)
+	if not hud.turn_cue_layout().is_empty() or not hud.edge_pointer().is_empty():
+		problems.append("%s: Route showed a turn cue or edge arrow while cruising" % tag)
+	guide.call(46.0, 0.075)
+	var balanced: Dictionary = hud.turn_cue_layout()
+	var box: Rect2 = balanced.get("box", Rect2())
+	if balanced.get("words") != "45 m" or not is_equal_approx(float(hud._turn_alpha), 0.5) \
+			or not box.get_center().is_equal_approx(car - Vector2(0.0, 32.0) * pt) \
+			or box.size.x > 68.01 * pt or box.size.y > 20.01 * pt or box.intersects(car_box):
+		problems.append("%s: the Balanced turn cue's distance, fade or near-car box is wrong" % tag)
+	guide.call(44.0, 0.075)
+	if not is_equal_approx(float(hud._turn_alpha), 1.0):
+		problems.append("%s: turn cue did not finish fading in by 150 ms" % tag)
+	Access.nav_hints = Access.Hints.QUIET
+	if hud.turn_cue_layout().get("words") != "":
+		problems.append("%s: Quiet showed a junction distance" % tag)
+	guide.call(44.0, 0.01, true, 2)
+	for language: String in ["pl", "en"]:
+		Lang.code = language
+		var ring: Dictionary = hud.turn_cue_layout()
+		if ring.get("words") != Lang.pick("zjazd 2", "exit 2"):
+			problems.append("%s: Quiet lost the roundabout's exit number in %s" % [tag, language])
+	Access.nav_hints = Access.Hints.CLEAR
+	guide.call(-1.0, 0.5)  # the cue fades out, a radio caption is up
+	hud._ticker_left = 5.0
+	guide.call(45.0, 0.01)
+	if float(hud._ticker_left) > 0.41:
+		problems.append("%s: Clear's top cue started over a radio caption that stayed up" % tag)
+	guide.call(45.0, 0.2)  # fully in again for the checks below
+	var clear: Dictionary = hud.turn_cue_layout()
+	box = clear.get("box", Rect2())
+	if clear.get("street") != " · Żelazna" or clear.get("words") != "45 m" \
+			or not is_equal_approx(box.get_center().x, safe.get_center().x) \
+			or not is_equal_approx(box.position.y, float(hud._top_y)):
+		problems.append("%s: Clear missed the top-centre slot or the street name" % tag)
+	Access.text_scale = Access.LARGE_TEXT
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Aleja Żołnierzy Polski Walczącej",
+			0, 0.01, false, 150.0, car, true, Vector2.ZERO)
+	clear = hud.turn_cue_layout()
+	box = clear.get("box", Rect2())
+	if not String(clear.get("street", "")).ends_with("…") or box.size.x > 156.01 * pt or box.size.y > 24.01 * pt:
+		problems.append("%s: Clear with large text overflowed its box or lost the ellipsis" % tag)
+	Access.text_scale = prev_scale
+	Lang.code = prev_lang
+	Access.nav_hints = Access.Hints.BALANCED
+	guide.call(9.0, 0.10)
+	if not is_equal_approx(float(hud._turn_alpha), 0.5) or not hud.messages.nav_turn_busy:
+		problems.append("%s: last 10 m did not fade the cue while keeping the turn quiet" % tag)
+	guide.call(-1.0, 0.101)
+	if not hud.turn_cue_layout().is_empty() or hud.messages.nav_turn_busy:
+		problems.append("%s: the turn cue or hold survived the turn" % tag)
+	guide.call(-1.0, 0.01, false)
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared off road" % tag)
+	guide.call(-1.0, 0.01)
+	Access.arrow = Access.ARROW_DIRECTION
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared in Prosto" % tag)
+	Access.arrow = Access.ARROW_ROUTE
+	hud.flying = true
+	if hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow disappeared in the helicopter" % tag)
+	hud.flying = false
+	hud.set_target(hud._target_inside().get_center(), "40 m", Color.WHITE, true)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the on-screen pin was treated as an edge target" % tag)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
 
 
 ## PT-26 (2026-11-07, run 20261106-004005): the roadworks sign's bubble by the start covered the
