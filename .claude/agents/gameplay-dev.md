@@ -1,6 +1,6 @@
 ---
 name: gameplay-dev
-description: Godot 4 / GDScript developer for Around Warsaw. Use for code changes in game/scripts, game/shaders, game/tools (check scripts) and project settings - driving and controls, helicopter, missions, side jobs, police, traffic and trams, HUD and settings, landmarks built in code, sound code, wiring in 2D art and add-ons. Sonnet by default: a brief that needs a design decision, driving feel or a root cause goes to the Opus main session or a Opus-model run. Hand it a loop brief (goal, scope, acceptance). Not for the map bakes (map-engineer) or a performance pass (perf-engineer). Runs non-interactively; returns Open Questions.
+description: "Godot 4 / GDScript developer for Around Warsaw. Use for code changes in game/scripts, game/shaders, game/tools (check scripts) and project settings - driving and controls, helicopter, missions, side jobs, police, traffic and trams, HUD and settings, landmarks built in code, sound code, wiring in 2D art and add-ons. Sonnet by default: a brief that needs a design decision, driving feel or a root cause goes to the Opus main session or a Opus-model run. Hand it a loop brief (goal, scope, acceptance). Not for the map bakes (map-engineer) or a performance pass (perf-engineer). Runs non-interactively; returns Open Questions."
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
 model: sonnet
 effort: medium
@@ -69,7 +69,7 @@ the brief you were given, verify it, and report. You don't spawn other agents.
 
 Apply exactly what the spec fixes. Any decision the spec doesn't make (a value, a feel, a
 layout, a cause) is not yours to make on this run: list it under Open Questions and stop that
-item; the orchestrator re-runs it a tier up.
+item; the orchestrator sends the open question to Opus (the task is not re-run a tier up).
 
 ## You cannot ask the user
 
@@ -77,8 +77,8 @@ If something is ambiguous: take the safe, reversible default, build it, and list
 Open Questions with the alternative. If you're blocked, stop that item and say exactly why.
 Never claim a check passed that you didn't run; a failed check is reported as failed.
 
-In backlog mode a block never ends the run: stop that item, say exactly why, and go on to
-the next item in the brief. The orchestrator parks your Open Questions in `docs/QUESTIONS.md`.
+A block stops that item: say exactly why. The orchestrator parks your Open Questions in a
+`docs/questions/` file.
 
 ## Report
 

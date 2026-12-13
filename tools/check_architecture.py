@@ -371,11 +371,31 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     return problems
 
 
+def front_matter_problems(root: pathlib.Path) -> list[str]:
+    """Every skill and agent file starts with `---`, has `name:` and `description:`, and an unquoted
+    description has no `: ` and no leading quote (strict YAML rejects both)."""
+    out = []
+    base = root / ".claude"
+    for path in sorted(base.glob("skills/*/SKILL.md")) + sorted(base.glob("agents/*.md")):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        head = lines[1:lines.index("---", 1)] if lines[0] == "---" and "---" in lines[1:] else None
+        rel = path.relative_to(root).as_posix()
+        if head is None:
+            out.append(f"{rel} has no `---` front matter")
+            continue
+        desc = [l[12:].strip() for l in head if l.startswith("description:")]
+        if not any(l.startswith("name:") for l in head) or not desc:
+            out.append(f"{rel} needs `name:` and `description:` in its front matter")
+        elif desc[0][:1] in ("'", '"') and desc[0][-1:] != desc[0][:1] or (desc[0][:1] not in ("'", '"', ">", "|") and ": " in desc[0]):
+            out.append(f"{rel}: quote the description (a `: ` or a stray quote breaks YAML)")
+    return out
+
+
 def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
     """The problems, the warnings, the ratchets' counts and the number of scripts for the repo at `root`."""
     scripts_dir = root / "game" / "scripts"
     arch = root / "docs" / "architecture"
-    problems, warns = [], []
+    problems, warns = front_matter_problems(root), []
     named = set()
     for page in PAGES:
         path = arch / page
@@ -460,13 +480,19 @@ def selftest() -> int:
     import tempfile
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="check_architecture_"))
     try:
+        (tmp / ".claude" / "agents").mkdir(parents=True)
+        bad = tmp / ".claude" / "agents" / "x.md"
+        bad.write_text("---\nname: x\ndescription: Use for X: Y\n---\n", encoding="utf-8")
+        wrong = [] if front_matter_problems(tmp) else ["front matter: `Use for X: Y` was not caught"]
+        bad.write_text('---\nname: x\ndescription: "Use for X: Y"\n---\n', encoding="utf-8")
+        wrong += front_matter_problems(tmp)
         shutil.copytree(ROOT / "game" / "scripts", tmp / "game" / "scripts", ignore=shutil.ignore_patterns("*.uid"))
         shutil.copytree(ROOT / "docs" / "architecture", tmp / "docs" / "architecture")
         shutil.copy(ROOT / "game" / "project.godot", tmp / "game" / "project.godot")
         (tmp / WORKER_LIST).parent.mkdir(parents=True)
         shutil.copy(ROOT / WORKER_LIST, tmp / WORKER_LIST)
         problems, base_warns, base, _ = run(tmp)
-        failed = [f"the copy itself: {p}" for p in problems]
+        failed = wrong + [f"the copy itself: {p}" for p in problems]
         scripts = tmp / "game" / "scripts"
         landmark = sorted(p.relative_to(scripts).as_posix() for p in (scripts / "landmarks").glob("*.gd"))[0]
         place = sorted(p.relative_to(scripts).as_posix() for p in scripts.glob("*.gd")

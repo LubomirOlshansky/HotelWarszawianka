@@ -81,8 +81,8 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   "Performance budgets").
 - **Downloads are pre-approved** (free dev tools, data, Godot add-ons from official sources): name
   each in the PR with source, size and licence. Add-on rules and the installed list: docs/ADDONS.md.
-  A paid tool or service needs the user's yes. Never write the PixelLab key (or any key) into a
-  file; no project `.mcp.json`; up to 50 PixelLab generations per loop.
+  A paid tool or service needs the user's yes. Never write any key into a
+  file; no project `.mcp.json`. 2D images, icons and portraits are made with Codex image generation.
 - **Content.** Original art, music and writing. Real place names are fine; brands only as
   parodies; affectionate humour, never about real private people; on-screen text in Polish with
   English (warsaw-tone skill).
