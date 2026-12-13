@@ -86,6 +86,7 @@ const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Art := preload("res://scripts/chair_art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 
 ## The HUD's canvas (the words, the card, the touch zones: 216 rows, padel's and pong's) and the
 ## race's own world canvas over it (13.10 the look upgrade: WH rows, about 3 screen px a canvas px on a
@@ -243,6 +244,8 @@ var _key_item := false
 var _key_l := false
 var _key_r := false
 var _key_kick := false
+var _pad_kick := false
+var _pad_item := false
 # callouts
 var _call := ""
 var _call_t := 0.0
@@ -373,10 +376,7 @@ func start(seed_value := 0, again := false) -> void:
 	_result = {}
 	slip = {}
 	_call = ""
-	_fingers.clear()
-	_steer_finger = -1
-	_kick_finger = -1
-	_item_finger = -1
+	_release_controls()
 	frozen = false
 	_vp_mode(SubViewport.UPDATE_ALWAYS)
 	inside = true
@@ -414,7 +414,6 @@ func leave() -> void:
 		sim.abort()
 		_drain()
 		_log_race("quit")
-		finished.emit(_result_now(-1.0))
 	elif _done_t >= 0.0:
 		_log_race("back")
 	_close()
@@ -424,6 +423,7 @@ func _close() -> void:
 	Sfx.release("chairs")
 	inside = false
 	set_process(false)
+	_release_controls()
 	sim = null
 	_teardown()
 	_log("closed")
@@ -803,7 +803,7 @@ func _process(dt: float) -> void:
 		if frozen:
 			# The card holds still; only AGAIN's arming moves (on the native layer), then one redraw.
 			_card_t += dt
-			if not _armed and _card_t >= ARM_S and _fingers.is_empty() and not _key_kick:
+			if not _armed and _card_t >= ARM_S and _fingers.is_empty() and not _key_kick and not _pad_kick:
 				_armed = true
 				_canvas.queue_redraw()
 				_hud.queue_redraw()
@@ -848,6 +848,9 @@ static func run_on(s: Sim, most: float) -> void:
 	if s.phase != Sim.DONE:
 		s.end_at = s.race_t
 		s.tick()
+	elif keep:
+		# The silent ticks can end the race themselves. Deliver the result as a normal tick would.
+		s.events.append({"name": "over", "place": s.place[0], "time": s.finish_t[0]})
 
 
 ## The card's gap, measured (critique-2 item 14): [seconds, the other chair, true when that chair was in]
@@ -1071,9 +1074,12 @@ func _feed() -> void:
 			steer = signf(d.x) * clampf((a - SLIDE_DEAD) / (SLIDE_FULL - SLIDE_DEAD), 0.0, 1.0)
 	if _key_l != _key_r:
 		steer = -1.0 if _key_l else 1.0
+	var pad_steer := Gamepad.stick().x
+	if pad_steer != 0.0:
+		steer = pad_steer
 	sim.in_steer[0] = steer
-	sim.in_kick[0] = _kick_finger >= 0 or _key_kick
-	sim.in_item[0] = _item_finger >= 0 or _key_item
+	sim.in_kick[0] = _kick_finger >= 0 or _key_kick or _pad_kick
+	sim.in_item[0] = _item_finger >= 0 or _key_item or _pad_item
 
 
 func _drain() -> void:
@@ -1321,10 +1327,7 @@ func _again() -> void:
 func _notification(what: int) -> void:
 	# Astra bug hunt 2026-12-07 D11: the app switch may swallow a touch release.
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_fingers.clear()
-		_steer_finger = -1
-		_kick_finger = -1
-		_item_finger = -1
+		_release_controls()
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_paused = true
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
@@ -1334,10 +1337,39 @@ func _notification(what: int) -> void:
 
 # --- thumbs -------------------------------------------------------------------------------------
 
+## A released control cannot carry into a new match or survive a lost focus.
+func _release_controls() -> void:
+	_fingers.clear()
+	_steer_finger = -1
+	_kick_finger = -1
+	_item_finger = -1
+	_key_l = false
+	_key_r = false
+	_key_kick = false
+	_key_item = false
+	_pad_kick = false
+	_pad_item = false
+
+
 func _input(event: InputEvent) -> void:
 	if not inside or sim == null:
 		return
-	if event is InputEventScreenTouch:
+	if event is InputEventJoypadButton:
+		var command := Gamepad.command(event)
+		get_viewport().set_input_as_handled()
+		if Gamepad.closes(event):
+			leave()
+		elif command == "primary" and sim.phase == Sim.DONE and _armed:
+			_again()
+		elif event.button_index == JOY_BUTTON_A:
+			_pad_item = command == "primary" and sim.phase != Sim.DONE
+		elif event.button_index == JOY_BUTTON_X:
+			_pad_kick = command == "secondary"
+			if _pad_kick:
+				_tap_t = 0.0
+	elif event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			_press(e.index, e.position)

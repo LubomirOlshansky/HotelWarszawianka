@@ -472,6 +472,8 @@ var pill_owner := "call"
 var _card_side := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
+var _card_pad_index := -1
+var _card_pad_stick := false
 ## First hour step 6: the ✕ in the card's top right corner (`set_card_close`), and the button it
 ## presses (-1: the card has no ✕).
 var _card_x: Button
@@ -2079,6 +2081,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	if messages.call_open() and (buttons.is_empty() or not buttons[0].begins_with("ODBIERZ")):
 		messages.call_closed(true)  # the caller's offer follows an answer (an autopilot's too)
 	_card_owner = null  # a new card is nobody's until its maker calls own_card
+	_card_pad_index = -1
 	_drop_card_art()  # ... and has no picture until its maker gives it one
 	_set_card_x(-1)  # ... and no ✕ until its maker asks for one (`set_card_close`)
 	_card_title_words = PackedStringArray([title, title_en])
@@ -2124,6 +2127,11 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 		b.name = "button%d" % i
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): _press_card(i))
+		if buttons.size() >= 3:
+			var ring := Gamepad.ring(pt)
+			b.draw.connect(func() -> void:
+				if _card_pad_index == i:
+					b.draw_style_box(ring, Rect2(Vector2.ZERO, b.size)))
 		if i == 0 and not stacked:
 			_make_primary(b)  # the card's main action is the one gold button (the kit)
 	_card.reset_size()
@@ -2161,6 +2169,7 @@ func hide_card() -> void:
 		messages.call_closed(false)
 		messages.card_seen()
 	_card_owner = null
+	_card_pad_index = -1
 	_show(_card, false)
 	_drop_card_art()
 	_set_card_x(-1)
@@ -2174,6 +2183,55 @@ func press_card(index: int) -> bool:
 		return false
 	_press_card(index)
 	return true
+
+
+## Answer the highlighted button on a multi-button card.
+func press_card_selection() -> bool:
+	return _card_pad_index >= 0 and _card_actionable() and press_card(_card_pad_index)
+
+
+## An unclaimed X answers button 1 if the visible card has an owner and a second button.
+func press_card_secondary() -> bool:
+	var buttons: BoxContainer = _call_buttons if _call_mode else _card_buttons
+	return _card_actionable() and is_instance_valid(_card_owner) and buttons.get_child_count() > 1 and press_card(1)
+
+
+func _card_actionable() -> bool:
+	return visible and not away and card_showing() and _card.is_visible_in_tree() and not get_tree().paused
+
+
+## The card takes the D-pad and one step per left-stick flick while its choices are up.
+func _card_pad_input(event: InputEvent) -> bool:
+	var step := 0
+	var motion := event as InputEventJoypadMotion
+	if motion != null and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		var stick := Gamepad.stick()
+		if stick.length() < Gamepad.FLICK_REST:
+			_card_pad_stick = false
+		elif not _card_pad_stick and stick.length() >= Gamepad.FLICK:
+			_card_pad_stick = true
+			step = int(signf(stick.x if absf(stick.x) > absf(stick.y) else stick.y))
+	elif event is InputEventJoypadButton:
+		match Gamepad.command(event):
+			"zoom_in", "flash":
+				step = -1
+			"zoom_out", "radio":
+				step = 1
+	elif event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch):
+		_highlight_card_button(-1)
+	if step == 0 or _call_mode or not _card_actionable() or _card_buttons.get_child_count() < 3:
+		return false
+	_highlight_card_button(wrapi(maxi(0, _card_pad_index) + step, 0, _card_buttons.get_child_count()))
+	return true
+
+
+func _highlight_card_button(index: int) -> void:
+	if _card_pad_index == index:
+		return
+	for i in [_card_pad_index, index]:
+		if i >= 0:
+			(_card_buttons.get_child(i) as Button).queue_redraw()
+	_card_pad_index = index
 
 
 ## First hour step 6: a ✕ in the top right corner of the card showing now, which presses button
@@ -2462,6 +2520,7 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 		buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
+	_card_pad_index = -1
 	_set_card_x(-1)
 	messages.call_rang()  # the message director spaces the next call from this one
 	about = Lang.pick(about, about_en)
@@ -4269,8 +4328,11 @@ func _input(event: InputEvent) -> void:
 		if not lift:
 			return
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
-	if settings_open() or full_map_open() or phone_open():
+	if get_tree().paused or settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
+	if _card_pad_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -4466,6 +4528,18 @@ func _drive_input(event: InputEvent) -> bool:
 	if finger == _stick_index:
 		return absf(stick.x) > DriveControls.STEER_DEAD if scheme == CLASSIC else stick.length() > DriveControls.DEAD
 	return finger == _gas_index or finger == _left_index or finger == _right_index
+
+
+## Any held driving control can cancel a cinematic, regardless of the control scheme.
+func driver_input() -> bool:
+	if stick_active() or gas or brake or steer_left or steer_right or nitro_held or climb != 0.0:
+		return true
+	if Gamepad.stick() != Vector2.ZERO or Gamepad.gas() or Gamepad.brake() or Gamepad.nitro():
+		return true
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_SHIFT, KEY_F]:
+		if Input.is_physical_key_pressed(key):
+			return true
+	return false
 
 
 ## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals

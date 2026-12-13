@@ -6933,22 +6933,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_zoom_view(-1)
 
 
-## M / the pad's A: the mission card's first button (loop 2d-1: a Łuber request or result first).
-## The context button comes after the cards (a card on screen is what A answers first) and before
-## the rescue line's own A (which offers the next call): the pad had no way to press KASETA, START
-## KURS or POMOC DROGOWA (2026-11-03). The director asks each activity in turn (a ride, a
-## delivery, the round-up, a trend job).
+## M / A answers the card, then the context button, then asks the dispatcher for a call.
 func _primary() -> void:
-	if activities.primary() or hud.press_card(0):
-		return  # the kit's keys first, then cards outside it such as a friend's greeting
+	if (hud.has_method("press_card_selection") and hud.press_card_selection()) or activities.primary() or hud.press_card(0):
+		return
 	if not hud.press_pill():
 		missions.call_now()
 
 
 ## K / the pad's X: the mission card's second button.
 func _secondary() -> void:
-	if police == null or not police.secondary():
-		activities.secondary()
+	if (police == null or not police.secondary()) and not activities.secondary() and hud.has_method("press_card_secondary"):
+		hud.press_card_secondary()
 
 
 ## L / the D-pad's left: flash the lights (loop jobs-2: the courier's challenge first, only while
@@ -7420,13 +7416,14 @@ func _queue_look(from: Vector3, to: Vector3) -> void:
 	_look_queued = [from, to, Time.get_ticks_msec()]
 
 
-## Each frame: a queued look starts once its sectors are in (or the wait is over); a finger on the
-## stick or the pedals meanwhile cancels it, as it would have kept the camera on the car.
+## Driving cancels the queued look or skips a cinematic already in progress.
 func _look_frame() -> void:
 	if _look_queued.is_empty():
+		if flags._pass_kind == "" and moments != null and moments.playing() and hud.driver_input():
+			moments.skip()
 		return
 	var waited := Time.get_ticks_msec() - int(_look_queued[2])
-	if flags._pass_kind == "" and (hud.stick_active() or controls.held or hud.gas or hud.brake or _heli_held):
+	if flags._pass_kind == "" and hud.driver_input():
 		# Astra bug hunt 2026-12-07 D12: release the cancelled look's streaming priorities.
 		streamer.drop_expected(_look_requests)
 		_look_requests.clear()

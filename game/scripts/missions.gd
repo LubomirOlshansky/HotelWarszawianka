@@ -416,12 +416,12 @@ func call_now() -> void:
 		offer(number + 1)
 
 
-## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
+## K / X skips a call or presses the result card's second button (FREE ROAM on success).
 func secondary() -> bool:
 	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
+		hud.press_card(1)
 	return true
 
 

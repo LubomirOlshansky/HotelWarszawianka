@@ -1270,8 +1270,10 @@ func primary() -> bool:
 	return _press_own(0)
 
 
-## The K key (the pad's X): the second button of a card of its own, as `primary`.
+## K / X answers an offer or call, or asks the HUD for the visible run card's second button.
 func secondary() -> bool:
+	if phase == Phase.RUN and hud != null and hud.card_is(self) and hud.has_method("press_card_secondary"):
+		return hud.press_card_secondary()
 	return _press_own(1)
 
 
