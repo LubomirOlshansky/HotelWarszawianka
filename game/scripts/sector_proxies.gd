@@ -126,10 +126,12 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 			if ground_mix.y > 0.5:
 				col = col.lerp(MapBuilder.COL["road"], ground_mix.y)
 			var traced: bool = map.ground_detail_box.has_point(mid)
-			for pass_kind in (["plaza", "water"] if traced else ["plaza", "green", "water"]):
+			for pass_kind in ["plaza", "green", "water"]:
 				for a: Array in near:
 					var k: String = a[0]
 					var group := "plaza" if k == "plaza" else ("water" if k == "water" else "green")
+					if traced and group == "green" and map.traced_box_drops(k):
+						continue
 					if group == pass_kind and (a[2] as Rect2).has_point(mid) and Geometry2D.is_point_in_polygon(mid, a[1]):
 						col = MapBuilder.COL.get(k, col)
 			if traced and map.traced_bed_at(mid):

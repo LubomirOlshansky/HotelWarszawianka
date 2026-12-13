@@ -8932,7 +8932,7 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
-			if group == "green" and ground_detail_box.has_area():
+			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
 				for piece in _outside_ground_details(poly):
 					_fill_on_grid(st, piece, y, COL[k])
 			else:
@@ -9082,6 +9082,12 @@ func _outside_ground_details(poly: PackedVector2Array) -> Array[PackedVector2Arr
 		if strip.has_area():
 			out.append_array(Geometry2D.intersect_polygons(poly, _rect_polygon(strip)))
 	return out
+
+
+## The traced box replaces the patchy lawns with its beds, but keeps a pitch: a real mapped surface
+## (Astra review 2026-12-13: the Konopnickiej pitch was paved over). Far proxies ask the same.
+func traced_box_drops(kind: String) -> bool:
+	return kind != "pitch"
 
 
 ## A far proxy samples the same beds as the full-detail ground.

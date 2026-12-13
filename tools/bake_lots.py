@@ -22,9 +22,10 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bake_ground_mix import Grid, MAP, OSM, ROOT, paint, points
-from bake_osm import (CAR_COLOURS, PARKED_FILL, centroid, clip_polygon, inside, map_shape,
+from bake_osm import (CAR_COLOURS, PARKED_FILL, centroid, clip_polygon, inside,
                       point_in_poly, project, ring_area, stitch)
 from bake_roads import offset_line
+from map_shape import Shape
 from bake_sectors import BoxIndex, apply_lot_edits, grow
 from port_bridge import LOT as PORT_LOT
 
@@ -154,7 +155,9 @@ def has_parked_car(poly, rect, frame, neighbours):
 
 
 def from_osm(path, city):
-    rect = map_shape()
+    # The city's own outline (centrum.json bounds and outside), not bake_osm.map_shape(): that
+    # still leaves out the north-east rectangle grafted on 5 Dec (#1319), so its lots were dropped.
+    rect = Shape(city["bounds"], city.get("outside", []))
     neighbours = defaultdict(list)
     for car in parked_cars(city):
         x, z = car[:2]

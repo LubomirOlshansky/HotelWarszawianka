@@ -16,6 +16,9 @@ from bake_lots import (BAY_DEPTH, CANDIDATES, GRID_CLEARANCE, MAP, MIN_RUN, OUTP
                        parked_cars, polygon_hits, read, read_obstacles, row_paint, row_start,
                        select, trunk_index)
 from bake_sectors import lot_records
+from bake_lots import ROOT, has_parked_car, lot_frame
+from bake_osm import centroid, inside
+from map_shape import Shape
 
 MIN_ALIGNMENT = 0.90
 
@@ -207,9 +210,51 @@ def selftest():
     assert not failures and corrected["parked"] == moved[1]["cm"][0][1:] + [2]
 
 
+def missed_outlines(city, candidates):
+    """Large OSM car parks (ground_mix_parking.json) inside the city with a parked car that never
+    became a candidate. The lot bake once used an outline without the north-east rectangle, so
+    every car park there was dropped as "outside map" (Astra review, 2026-12-13)."""
+    rect = Shape(city["bounds"], city.get("outside", []))
+    near = defaultdict(list)
+    for car in parked_cars(city):
+        for i in range(int(car[0] - 0.7) - 1, int(car[0] + 0.7) + 2):
+            for j in range(int(car[1] - 0.7) - 1, int(car[1] + 0.7) + 2):
+                near[i, j].append(car)
+    # Relations become one candidate per outer ring (relation/<id>/<ring>).
+    known = {row[0] for row in candidates} | {row[0].rsplit("/", 1)[0] for row in candidates}
+    missed = []
+    for ident, rings in read(ROOT / "tools/ground_mix_parking.json"):
+        ring = [tuple(p) for p in rings[0]]
+        if ident in known or not inside(rect, *centroid(ring)):
+            continue
+        if has_parked_car(ring, rect, lot_frame(ring), near):
+            missed.append(ident)
+    return missed
+
+
+def dry_lots(lots):
+    """Lots whose centre water.bin does not call road or paving (B 128 or 64): they darken in
+    rain but would hold no puddles or reflections (bake_water.py, Astra review 2026-12-13)."""
+    import struct
+    blob = (MAP / "water.bin").read_bytes()
+    w, h, x0, z0, px = struct.unpack_from("<IIfff", blob)
+    dry = []
+    for lot in lots:
+        ring = list(zip(lot["p"][0::2], lot["p"][1::2]))
+        x, z = centroid(ring)
+        i, j = int((x - x0) / px), int((z - z0) / px)
+        if not (0 <= i < w and 0 <= j < h and blob[20 + 4 * (j * w + i) + 2] in (64, 128)):
+            dry.append(lot["id"])
+    return dry
+
+
 def check(raw, min_run):
     city = read(MAP / "centrum.json")
     candidates = read(CANDIDATES)
+    missed = missed_outlines(city, candidates)
+    if missed:
+        return [f"{len(missed)} car parks inside the city with parked cars are not lot candidates "
+                f"(first {missed[0]}): bake_lots.py must use the city's own outline"]
     if raw is not None:
         source, counts = from_osm(raw, city)
         print("lots before overlap: " + describe(counts, ("parking type", "under 60 m²", "outside map", "no surviving car")))
@@ -230,6 +275,9 @@ def check(raw, min_run):
     if bake != expected:
         return failures + [f"lots.json differs from the bake ({len(lots)} lots, expected {len(expected['lots'])})"]
 
+    dry = dry_lots(lots)
+    if len(dry) > len(lots) // 20:
+        failures.append(f"{len(dry)} of {len(lots)} lots are dry in water.bin (first {dry[0]}): re-run tools/bake_water.py")
     cars = parked_cars(corrected)
     aligned = total = 0
     lowest = 1.0
