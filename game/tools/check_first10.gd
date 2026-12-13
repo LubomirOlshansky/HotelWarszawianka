@@ -93,6 +93,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
+	_approaches()
 	_retry_race()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
@@ -100,6 +101,31 @@ func _initialize() -> void:
 	else:
 		print("check_first10: %d problem(s)" % _problems)
 		quit(1)
+
+
+func _approaches() -> void:
+	var g := First10.new()
+	var rows := []
+	g.stand_approach.connect(func(row: Dictionary) -> void: rows.append(row))
+	g.sample_stand(Vector2(23, 0), 17, false)
+	g.hint_word = "KEBAB"
+	g.hint_presented()
+	g.sample_stand(Vector2(9, 0), 14, false)
+	g.sample_stand(Vector2(-28, 0), 7, false)
+	g.sample_stand(Vector2(-71, 0), 6, false)
+	g.sample_stand(Vector2(-80, 0), 6, false)
+	_expect(rows == [{"outcome": "passed", "speed_band": "12_plus", "distance_band": "7_11", "seen": true}],
+			"one pass uses the closest sample and the presented cue")
+	g.sample_stand(Vector2(-20, 0), 10, false)
+	g.sample_stand(Vector2(-75, 0), 15, false)
+	g.sample_stand(Vector2(-5, 0), 2, true)
+	g.sample_stand(Vector2(-4, 0), 1, true)
+	g.sample_stand(Vector2(80, 0), 12, true)
+	g.sample_stand(Vector2(90, 0), 12, true)
+	g.sample_stand(Vector2(75, 0), 12, false)
+	_expect(rows.size() == 3 and rows[1].outcome == "turned" and not rows[1].seen and rows[2].outcome == "entered"
+			and rows[2].speed_band == "under_8", "turn-back, then one entry with no second pass on exit")
+	g.free()
 
 
 func _data() -> void:
@@ -744,6 +770,7 @@ class ToyRacer:
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var race_top := 0.0
+	var race_p := 0.0
 	var race_share := 1.0
 	var race_accel := 0.0
 	var race_brake := 0.0
@@ -1039,6 +1066,7 @@ func _words() -> void:
 	var w := First10.end_words()
 	_expect(w.size() == 4 and First10.REPO in w[1], "the repo's name on the card (the shared line under the Polish)")
 	_expect("OpenStreetMap" in w[1] and "GUGiK" in w[1], "the credits on the card (the shared line)")
+	_expect(First10.REPO in w[3] and "OpenStreetMap" in w[3], "UI-F12: the credits and repo in the English body too")
 	var readme := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../README.md").simplify_path())
 	if readme != "":
 		_expect(("https://" + First10.REPO) in readme, "README names %s" % First10.REPO)
@@ -1090,8 +1118,10 @@ func _first_success() -> void:
 	_expect(not First10.slow_due(10.0, fast, true, First10.SLOW_TELLS, false, false), "at most SLOW_TELLS a launch")
 	_expect(not First10.slow_due(10.0, fast, true, 0, true, false) and not First10.slow_due(10.0, fast, true, 0, false, true),
 			"no line with the order on or after the first delivery")
-	_expect(First10.SLOW_SPEED >= Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
-			"the line speaks only above the stand's catch speed, and re-arms past PASS_FAR")
+	_expect(First10.SLOW_SPEED < Jobs.FIRST_PULL_IN_SPEED and First10.SLOW_NEAR < First10.PASS_FAR,
+			"no speed is refused by the stand without the lift-off line (SLOW_SPEED under its catch speed), re-arms past PASS_FAR")
+	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, (First10.SLOW_SPEED + Jobs.FIRST_PULL_IN_SPEED) / 2.0 + 0.6, true, 0, false, false),
+			"a car just over the catch speed (12-13 m/s) near the stand hears the line")
 	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
 	w.free()
 	w2.free()
@@ -1204,6 +1234,17 @@ func _first_win_runs() -> void:
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not g.fired.has("lure"), "no lure's toast over the win")
 	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
+	_win_free(r)
+	# 2b. Code review 13 Dec: a rival win is the first success too (it opens HELI), so the guide's win is "paid", not skipped.
+	r = _win_rig()
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	_win_clock(g, 20.0)
+	w.pay(120, 10, "race")
+	_win_clock(g, First10.LURE_LATEST + 14.0)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "a rival win is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_win_free(r)
 	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
 	r = _win_rig()

@@ -117,6 +117,12 @@ expect("effort pinned", f'model_reasoning_effort="{run.EFFORT}"' in cmd)
 expect("hard rules", "--nosave" in run.HARD_RULES and "git" in run.HARD_RULES)
 expect("build not in this checkout", not run.is_worktree_elsewhere(ROOT))
 expect("two --pr refused", exits(lambda: cr.main(["--pr=1", "--pr=2", "--dry-run"])))
+# The refusals come from the option check itself, not from a fetch that happened to fail first.
+expect("option check: --only with --checkpoint", exits(lambda: cr.check_opts({"checkpoint": ["x"], "only": ["tools"]})))
+expect("option check: two --pr", exits(lambda: cr.check_opts({"pr": ["1", "2"]})))
+expect("option check: one --pr passes", not exits(lambda: cr.check_opts({"pr": ["1"]})))
+# The Android export plugin is a platform path (it sets Play's Vulkan requirements).
+expect("export plugin is reviewed", cr.areas_of(["game/addons/nw_android_export/plugin.gd"]) == ["platform"])
 if fails:
     print("check_codex_review: FAIL: " + ", ".join(fails))
     sys.exit(1)

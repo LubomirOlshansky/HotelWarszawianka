@@ -68,10 +68,10 @@ static func inbox_live(box: Array, now: float) -> Array:
 	return out
 
 
-## The inbox without `tag`'s entry (its activity rang again, started, or was taken from the inbox).
-static func inbox_drop(box: Array, tag: String) -> Array:
+## Drop the matching call. One activity can offer several chapters or a plain job.
+static func inbox_drop(box: Array, tag: String, story: String) -> Array:
 	var out: Array = []
 	for e: Dictionary in box:
-		if str(e.get("tag", "")) != tag:
+		if str(e.get("tag", "")) != tag or str(e.get("story", "")) != story:
 			out.append(e)
 	return out

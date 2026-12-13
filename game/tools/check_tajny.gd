@@ -280,6 +280,10 @@ func _words() -> void:
 	for t: String in ["roast_perfect", "roast_bumps", "roast_cold", "roast_dry", "roast_jacket", "roast_cam", "roast_fine"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (built by name)" % [Tajny.WORDS, t])
 	_expect(asked >= 25, "the script's lines were found (%d)" % asked)
+	# 13 Dec: the way-to-Kemal objective says the action the ring wants (stop in it), not banter
+	for l: Array in group:
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) == "st_shop":
+			_expect(str(l[0]).contains("kręgu") and str(l[1]).contains("ring"), "st_shop says to stop in Kemal's ring: %s" % str(l))
 	for phrase: String in ["Ale dobry", "nie za sucha", "z Berlina"]:
 		_expect(all.contains(phrase), "F's phrase \"%s\" is in the mission" % phrase)
 	_expect(not all.to_upper().contains("MUALA"), "never the trademark word")
@@ -749,7 +753,9 @@ func _settlement() -> void:
 	root.add_child(hud)
 	# Resume from the race, take the receipt and dismiss CO DALEJ through the real Activity kit.
 	for race_won: bool in [false, true]:
-		var w := SaveWallet.new()
+		var w := preload("res://scripts/wallet.gd").new()
+		w.path = "user://check_tajny_receipt.cfg"
+		w.set_run_origin("tajny", 3, 5)
 		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
 		w.intro[Tajny.WON_KEY] = int(race_won)
@@ -759,6 +765,8 @@ func _settlement() -> void:
 		director.wallet = w
 		director.add(t)
 		var stats := PlayStats.new()
+		stats.state_path = ""
+		stats._launch.ordinal = 4
 		stats.mode = PlayStats.Mode.LOG
 		stats.watch({"activities": director, "wallet": w})
 		var payouts: Array[String] = []
@@ -766,28 +774,37 @@ func _settlement() -> void:
 		t._load_run()
 		_expect(t.cp == Tajny.Cp.RACED and t.won == race_won and is_equal_approx(t.grade, 9.4),
 				"the race checkpoint restores the winner and grade")
-		t.start()
+		t.phase = Tajny.Phase.IDLE
+		t._free_t = Tajny.RESUME_SETTLE
+		t._opening_resume()
+		var commits := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
+		_expect(commits.size() == 1 and commits[0].props.source == "restore" and commits[0].props.origin_run == 5
+				and commits[0].props.origin_launch == 3 and not commits[0].props.deliberate, "one restored opening")
 		_expect(t.stage == Tajny.Stage.PAYOFF and t.step == "slap", "raced, then closed: resume at SZYBA")
 		_expect(not StoryArc.is_gold(StoryArc.TAJNY_KEY, w.intro) and w.zl == 0, "the receipt has yet to settle the race")
-		var prior_writes := w.saved.size()
+		var prior_writes := w.write_count()
 		t._window_ui._close()
-		var paid: Dictionary = w.saved.back() if not w.saved.is_empty() else {}
-		var saved_intro: Dictionary = paid.get("intro", {})
+		var reloaded := preload("res://scripts/wallet.gd").new()
+		reloaded.path = w.path
+		reloaded.load_save()
+		var saved_intro := reloaded.intro
 		var medal := "gold" if race_won else "silver"
-		_expect(w.saved.size() == prior_writes + 1 and int(paid.get("zl", 0)) == Tajny.PAY
+		_expect(w.write_count() == prior_writes + 1 and reloaded.zl == Tajny.PAY
 				and int(saved_intro.get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE
 				and StoryArc.is_gold(StoryArc.TAJNY_KEY, saved_intro) == race_won,
-				"one receipt write carries pay, DONE and %s: %s" % [medal, paid])
+				"one receipt write carries pay, DONE and %s: %s" % [medal, saved_intro])
+		var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
+		_expect(banks.size() == 1 and banks[0].props.medal == medal and banks[0].props.zl == Tajny.PAY
+				and banks[0].props.origin_run == 5 and not reloaded.keep.has("run_origin"), "opening bank on receipt")
 		_expect(t.step == "next" and hud.card_showing(), "CO DALEJ waits for a tap")
-		var reloaded := SaveWallet.new()
-		reloaded.intro = saved_intro.duplicate()
 		_expect(not Tajny.is_due(reloaded) and not Tajny.resumes(int(saved_intro.get(Tajny.STAGE_KEY, 0)))
 				and not saved_intro.has(Tajny.CP_KEY), "closing at the receipt keeps the result settled")
 		reloaded.free()
 		t._window_done({})
 		hud.press(1)
 		hud.press(1)
-		_expect(w.zl == Tajny.PAY and payouts == ["tajny"] and w.saved.size() == prior_writes + 1,
+		_expect(w.zl == Tajny.PAY and payouts == ["tajny"] and w.write_count() == prior_writes + 1
+				and stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank") == banks,
 				"one payout and progression signal even if the receipt or dismissal repeats")
 		var chapters := stats.tracked.filter(func(e: Dictionary) -> bool: return str(e["event"]).begins_with("chapter_"))
 		_expect(chapters.size() == 2 and chapters[0]["event"] == "chapter_start"

@@ -280,6 +280,7 @@ func _initialize() -> void:
 	await process_frame
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
+	ok = await _check_confirms() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -474,6 +475,60 @@ func _check_retap() -> bool:
 	vp.queue_free()
 	await process_frame
 	return good
+
+
+## UI-F01/F02/F03 (13 Dec): the two-tap NOWA GRA and PRZYWRÓĆ DOMYŚLNE never stay armed past a
+## close or a rebuild (a language change), an old 4 s timer never disarms a newer arm, and a new
+## game that fails leaves the panel open with the reason and the button back to NOWA GRA.
+func _check_confirms() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	var state := {"controls": 1, "follow": true, "traffic": 1, "quality": 0, "auto": "High", "master": 1.0, "music": 1.0,
+			"effects": 1.0, "fps": 0, "weather": 0, "time": 0}
+	panel.open(state)
+	await process_frame
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append(k))
+	var ng: Button = panel._new_game_button
+	var df: Button = panel._defaults_button
+	var problems: Array[String] = []
+	ng.pressed.emit()
+	panel.close()
+	panel.open(state)
+	ng.pressed.emit()
+	if asked.has("new_game") or not panel._new_game_armed:
+		problems.append("NOWA GRA armed before a close still wiped on the first tap after it")
+	panel.close()
+	panel.open(state)
+	df.pressed.emit()
+	panel.rebuild(state)
+	await process_frame
+	if panel._defaults_armed:
+		problems.append("PRZYWRÓĆ DOMYŚLNE stays armed after a rebuild")
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel.set_tab(panel._tab + 1 if panel._tab == 0 else 0)
+	if panel._new_game_armed:
+		problems.append("NOWA GRA stays armed on another page")
+	panel.set_tab(0 if panel._tab != 0 else 1)
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel._disarm_new_game(panel._confirm_gen - 1)  # a stale timer from an older arm
+	if not panel._new_game_armed:
+		problems.append("an old arm's timer disarmed the new one")
+	ng.pressed.emit()
+	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
+	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
+		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
+	vp.queue_free()
+	await process_frame
+	return problems.is_empty()
 
 
 class CountingSettings extends Settings:

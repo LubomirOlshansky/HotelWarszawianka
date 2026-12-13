@@ -388,8 +388,7 @@ func stop_spot() -> Vector3:
 
 ## Keyboard: M accepts a request or closes the result card, K skips a request.
 func primary() -> bool:
-	if phase == Phase.OFFER:
-		card_pressed(0)
+	if _press_own(0):
 		return true
 	if stage == Stage.RESULT and _result_in <= 0.0:
 		finish()
@@ -665,10 +664,13 @@ func peek() -> Dictionary:
 func take_peeked(offer: Dictionary = {}) -> bool:
 	var r := offer if not offer.is_empty() else peeked
 	if r.is_empty() or not can_request():
+		offer_step("phone", "blocked", "phone")
 		return false
 	_ride = r
 	peeked = {}
 	hud.ticker_out()
+	intent = "phone"
+	offer_step("phone", "accepted", intent)
 	_log("offer %d taken from the phone" % _ride["n"])
 	start()
 	return true
@@ -1073,7 +1075,7 @@ func _pickup_tick(dt: float) -> void:
 	if to_rider < 25.0:
 		hint = ["Stań przy pasażerze", "Pull up by the passenger"]
 	elif _ride["offset"] and (to_pin < 40.0 or to_rider < 70.0):
-		hint = ["Pinezka swoje, pasażer swoje: szukaj „!”", "The pin is here, the passenger isn't: look for the !"]
+		hint = ["Stań przy „!” obok pasażera", "Stop beside the rider marked !"]
 	var target := target_position()
 	_show_pickup_route(target)
 	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target)),
@@ -1542,7 +1544,7 @@ func _arrive() -> void:
 	wallet.keep["podwozka_streak"] = int(pay["streak_after"])
 	Rules.record(wallet.keep, int(pay["total"]), int(pay["streak_after"]))  # the taxi app's account (earned ever)
 	var zl_before: int = wallet.zl
-	wallet.pay(int(pay["total"]), int(pay["respect"]), "podwozka")
+	pay_result(int(pay["total"]), int(pay["respect"]), "podwozka")
 	var mood := "police" if _rules.pulled_over else ("5" if final >= 5.0 else ("4" if final >= 4.0 else "low"))
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, false, true)
 	hud.set_minimap_route(PackedVector2Array(), COLOUR)

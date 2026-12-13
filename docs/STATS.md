@@ -47,7 +47,9 @@ of git (CLAUDE.md: no keys in tracked files).
 | --- | --- | --- |
 | `launch_stage` | stage (`boot_ready`, `title_ready`, `title_dismissed`, then `opening_ended` only for the opening flight), ms (milliseconds from engine start, including waits), cap_hit (true only if the title offered play with sectors still pending at the wait limit) | where people leave before control. Subtract dismissal from opening end for elapsed flyover time, including a shortened flight after a skip |
 | `control_ready` | fresh_save (boolean from the initial session) | first chance to drive, once per launch at the guide clock's start, after any opening flight |
-| `first_input` | ms (foreground milliseconds since control_ready) | first steering or throttle action on touch, keyboard or gamepad. Menu choices and the skip tap do not count |
+| `first_input` | ms (foreground milliseconds since control_ready), kind (`touch`, `key`, `pad`; from build 21) | first steering or throttle action on touch, keyboard or gamepad. Menu choices and the skip tap do not count |
+| `ui_tap` | what (`map`, `phone`, `settings`, `heli`), locked (a HELI press refused before the first paid job, chip, H key or pad), t_play_s | which HUD buttons new players find (from build 21): only in the first 10 minutes of play of a run, at most 3 times a button |
+| `hint` | id (hints.gd: `stop`, `reverse`, `minimap`, `heli`, `tesla`, `climb`, `land`), how (`shown`, `done`, `timeout` after 7 s, `cut` by a chase or focus), t_play_s | whether the in-play tips are followed or ignored (from build 21) |
 | `session_start` | launch, stretch, first_move_ms, moving_s, pin, offer, fresh_save, resumed (back from the background; a focus loss alone, such as Control Center, no longer ends a session from 2026-11-23), zl, load_ms (a launch: milliseconds from the engine's start to the start's sectors in; 0 after a resume), title_ms (engine start to the tap on "tap to drive"; 0 after a resume), quality (graphics level), crashed_before (the last session never ended in order) | sessions, new vs returning, load time by phone, graphics level, crash rate |
 | `session_end` | launch, stretch, first_move_ms, moving_s, pin, offer, minutes_played (this stretch only: since the launch or the last return from the background, so a launch's stretches add up; from 2026-11-23), km_driven, zl_earned, runs_done, heli_pct, how (`end` in order; `lost`: the session was killed or crashed in the foreground, sent at the next launch from a checkpoint file written every 15 s). A `lost` end also carries the crash crumbs of its last checkpoint (from 2026-11-30, slugs only, never a position): activity (the run on), district, vehicle (car/heli/boat), sector (the camera's, `s_x_z`: a coarse map cell of 512 x 512 m, not a coordinate), worker (the sector the streamer was loading or building), venue (drift stadium and the like), and hang (`jump`/`quit`: the main thread was held by the streamer's worker for 30 s, written at once) | play time, what a session holds, where and why release builds crash or hang |
 | `stall` | why (jump/quit), sector, seconds, t_play_s | the main thread waited 30 s or more for the streamer's worker and then went on (from 2026-11-30) |
@@ -59,6 +61,12 @@ of git (CLAUDE.md: no keys in tracked files).
 | `still_playing` | first_move_ms, moving_s, pin, offer, minute (2, 5, 10: minutes of play this launch), t_play_s | who is still playing 2, 5 and 10 minutes after the title, without waiting for the next launch's `session_end` (from build 21) |
 | `activity_start` / `activity_end` | activity, job, how (jobs and rescues report `done`/`failed`/`quit`/`timeout` from build 22; other activities may say `ended`; a street race says won/lost/quit from 2026-11-23), duration_s, t_play_s | which jobs and quests are played and finished |
 | `leg_end` | first_move_ms, moving_s, pin, offer, from (the activity tag the leg began after, `start` for a session's first, `resume` for a free leg that reopens after backgrounding from build 22), to (the activity that began), how (`started`; `left` for a leg of at least 10 s when the app went away), seconds, km (by car), fly_s (seconds in the heli), t_play_s (from 2026-12-10) | how long the drives between places take, and how many are flown |
+| `offer_decision` | activity, run, phase (ring, offer, order, meet, phone, pin, inbox, choice or retry), decision (shown, accepted, refused, expired, displaced or blocked), deliberate, source | visible requests and their answers. Taking a call can open a separate offer on the same attempt. A phone food choice only pins a place. A garage directions call ends without a commitment |
+| `run_commit` | activity, run, chapter (id or none), source, deliberate, origin_launch, origin_run | actual starts. Food (kebab or sloik) and round-up start at GO. Automatic chapter restores have source restore |
+| `run_bank` | activity, run, outcome (done, won or lost), zl (whole złoty paid by the result), bonus (additional whole złoty from First Steps), medal (none, silver or gold), origin_launch, origin_run | first confirmed terminal result per attempt, including a verified unpaid loss. Receipt dismissal adds nothing |
+| `handoff` | activity, run, chapter (destination id), action (shown, play, later, expired, blocked or started), next_run (ordinal on started) | the closing attempt's next-chapter card through confirmed entry |
+| `stand_approach` | distance_band (under_7, 7_11, 11_30 metres), speed_band (under_8, 8_12, 12_plus m/s), assist (stop assist enabled), seen (guide arrow presented), outcome (entered, passed or turned) | closest sampled approach to the guided stand, once per pass. A return on the approach side counts as turned. Leaving the 70 m radius rearms it |
+| `first_drop` | activity, run, reason (not_now, drove_off, x or stuck) | the guided order returned to the stand before or after GO |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
 | `chase_end` | how, t_play_s | police chases |
 | `call` | id, activity, choice, t_play_s | each answer to a ringing call: taken, declined, rang_out (`id` the questline it invites to) |
@@ -81,6 +89,19 @@ it, including reading paused screens and excluding time in the background). A re
 uses the saved fields from the last checkpoint. Older checkpoints lack these fields. Opting
 in during play starts timing at opt-in and does not replay earlier milestones. The original `load_ms`, `title_ms`,
 `t_play_s` and play minutes keep their old clocks, including any flight after the title.
+
+Join offers, commitments and results by anonymous install, `launch` and `run`. The one-based
+run ordinal is reserved at the first offer or direct entry and continues across stretches
+and New Game. Refusals can leave gaps. Restores get a new run and also carry the original
+`origin_launch` and `origin_run` when the checkpoint has them. Wallet keeps the pair under
+`keep.run_origin` by checkpoint and clears it with settlement. Old saves can lack this pair.
+Sources distinguish a tap, craft choice, courier challenge, phone, inbox, QUESTS, meeting,
+retry or handoff from auto, drive_off, world and restore. Only explicit choices are deliberate.
+For another run chosen within ten minutes, look for a different deliberate commitment after
+a bank in the same launch with a foreground_ms difference of 0 to 600000 ms. Exclude restores
+of that same origin. Rivals lack a GO signal. Their verified starts are recorded late, with
+source verified and deliberate false, at a paid win or a confirmed loss on dismissal.
+A quit can also fire the rival loss signal. Chase ends remain separate.
 
 On session, leg and retention rows, `first_move_ms` is the launch's first observed car movement
 in foreground milliseconds from control (−1 until seen). `moving_s` counts one-second car

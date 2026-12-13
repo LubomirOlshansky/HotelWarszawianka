@@ -572,6 +572,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (game/data/small_buildings.json; small_buildings.gd draws it).
     import building_heights
     print("building_heights: " + building_heights.apply(out))
+    # Closed tower roofs (F, 2026-12-11): the Platinum Towers' cores up to their wall strips (tools/roof_parts.py).
+    import roof_parts
+    print("roof_parts: " + roof_parts.apply(out))
     # Main's road bugs (F, 2026-11-07, "main as base, small fixes"): lane lines and arrows out of the
     # junctions' mouths, zebras and cycle crossings run on to the kerbs (tools/road_fixes.py).
     import road_fixes

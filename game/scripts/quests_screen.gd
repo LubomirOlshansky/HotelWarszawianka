@@ -602,7 +602,8 @@ func _button(text: String, strong: bool, rim: Color, tab := false) -> Button:
 	b.add_theme_font_size_override("font_size", _px(T_SUB + 1.0))
 	# The kit's buttons: `strong` is the gold PRIMARY (a chosen tab, the main action), the quit
 	# button DANGER, the rest SECONDARY; a tab with NEW in it keeps a red edge.
-	var kind := (UiKit.Kind.SELECTED if tab else UiKit.Kind.PRIMARY) if strong else (UiKit.Kind.DANGER if rim == QUIT_COLOUR else UiKit.Kind.SECONDARY)
+	# UI-F16: the quit button is DANGER armed or not; an armed quit never turns into the gold "press me".
+	var kind := UiKit.Kind.DANGER if rim == QUIT_COLOUR else ((UiKit.Kind.SELECTED if tab else UiKit.Kind.PRIMARY) if strong else UiKit.Kind.SECONDARY)
 	UiKit.style_button(b, kind, pt, T_SUB + 1.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var sb := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat

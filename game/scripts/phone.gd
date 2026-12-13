@@ -24,6 +24,7 @@ var m: Node
 var hud: CanvasLayer
 ## The food offer on screen (phone_rules.gd `food_offer`), taken by TAKE.
 var _food := {}
+var _offer_owner: Object
 ## COTAM's card (feedback.gd, the same one Settings opens), built on first use under the phone.
 var _feedback: Feedback
 
@@ -137,7 +138,15 @@ func close_if_open() -> bool:
 	return true
 
 
+func _phone_decision(decision: String) -> void:
+	if _offer_owner != null and _offer_owner.has_method("offer_step"):
+		_offer_owner.offer_step("pin" if _offer_owner is Jobs else "phone", decision, "phone")
+	if decision != "shown":
+		_offer_owner = null
+
+
 func _closed() -> void:
+	_phone_decision("displaced")
 	var pause := m.get("_pause") as PauseReasons
 	pause.release(PauseReasons.PHONE)
 	var rides: Variant = m.get("rides")
@@ -150,6 +159,7 @@ func _closed() -> void:
 
 
 func _home() -> void:
+	_phone_decision("displaced")
 	hud.phone_hub.show_home(Rules.model(facts()))
 
 
@@ -223,6 +233,9 @@ func _searched(key: String) -> void:
 		hub.show_none(key, title, colour)
 	else:
 		hub.show_offer(key, title, offer, colour)
+		if hub.visible:
+			_offer_owner = m.get("rides") if key == "luber" else m.get("jobs")
+			_phone_decision("shown")
 
 
 ## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
@@ -233,14 +246,20 @@ func _taken(key: String) -> void:
 	print("phone: took %s" % key)
 	var rides: Variant = m.get("rides")
 	var ride: Dictionary = rides.peeked.duplicate() if rides != null else {}
+	var owner := _offer_owner
+	_offer_owner = null
 	var food := _food.duplicate()
 	hud.phone_hub.close()
 	match key:
 		"luber":
 			if rides == null or not rides.take_peeked(ride):
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+			else:
+				m.set("quest_pin", {})  # the passenger is the target now; a preview alone keeps the pin (S3-54)
 		"glodno":
 			if not food.is_empty() and not busy():
+				if owner != null:
+					owner.offer_step("pin", "accepted", "phone")
 				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
 				# way (map_track.gd `order_on`), as a run does.
 				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
@@ -250,6 +269,8 @@ func _taken(key: String) -> void:
 					jobs.clear_next_stand()
 				m.set("quest_pin", order)
 			else:
+				if owner != null:
+					owner.offer_step("pin", "blocked", "phone")
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
 
 
@@ -284,6 +305,7 @@ func _call_back(tag: String) -> void:
 
 ## SKIP: dismiss the food offer or look for the next passenger.
 func _skipped(key: String) -> void:
+	_phone_decision("refused")
 	print("phone: skipped %s" % key)
 	if key == "glodno":
 		_food = {}

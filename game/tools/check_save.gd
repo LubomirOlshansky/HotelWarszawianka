@@ -72,6 +72,7 @@ func _initialize() -> void:
 	_nosave()
 	_missing()
 	_damaged()
+	_settlement()
 	_settings()
 	_resume()
 	await process_frame  # the title's _ready runs inside the tree's first frame
@@ -138,6 +139,7 @@ func _check_v1_values(w: Node, label: String) -> void:
 
 
 func _no_choices(w: Wallet, label: String) -> void:
+	_expect(w.run_origin("padel").is_empty() and not w.keep.has("run_origin"), label + ": no attempt origin")
 	_expect(w.intro.get("tajny_no", 0) == 0 and w.intro.get("janusz_retry", 0) == 0 and not w.intro.has("choice_pick"),
 			label + ": no refusals, retry or committed choice")
 
@@ -183,6 +185,8 @@ func _round_trip() -> void:
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
+	w.set_run_origin("padel", 12, 7)
+	w.set_run_origin("chairs", 10, 9)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -207,6 +211,8 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
+			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
 			"round trip of the v2 sections: %s %s %s" % [b.districts, b.district_jobs, b.syrenki])
 	_expect(b.zl == 1275 and b.respect == 88 and b.notes == w.notes and b.eggs == w.eggs and b.paints == w.paints
@@ -244,6 +250,8 @@ func _round_trip() -> void:
 	_expect(b.smashed("fence") == 2 and b.smashed("hedge") == 1 and b.smashed("wall") == 0,
 			"round trip of the smash counters (step 7): fence %d, hedge %d" % [b.smashed("fence"), b.smashed("hedge")])
 	_expect(b.pushed_cars() == 3, "round trip of the pushed cars' counter (step 8a): %d" % b.pushed_cars())
+	b.clear_run_origin("padel")
+	_expect(b.run_origin("padel").is_empty() and b.run_origin("chairs").origin_run == 9, "only the settled origin goes")
 	b.reset()
 	_no_choices(b, "reset")
 	_expect(b.districts.is_empty() and b.district_jobs.is_empty() and b.syrenki.is_empty() and b.intro.is_empty() and b.napkin.is_empty() and b.zl == 0, "reset() left %s" % b.summary())
@@ -492,12 +500,14 @@ func _newer() -> void:
 	cfg.set_value("next_thing", "x", 1)
 	cfg.set_value("intro", "tajny_no", 1)
 	cfg.set_value("intro", "janusz_retry", 1)
+	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
 	cfg.save(SCRATCH_NEW)
 	var before := FileAccess.get_file_as_string(SCRATCH_NEW)
 	var w := Wallet.new()
 	w.path = SCRATCH_NEW
 	w.load_save()
 	_expect(w.intro.get("tajny_no") == 1 and w.intro.get("janusz_retry") == 1, "newer save reads the pending choice")
+	_expect(w.run_origin("padel") == {"origin_launch": 4, "origin_run": 3}, "read-only origin")
 	_expect(w.newer and w.zl == 500, "a newer save: newer %s, %d zł" % [w.newer, w.zl])
 	var main: GDScript = load("res://scripts/main.gd")
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})
@@ -886,6 +896,10 @@ func _damaged() -> void:
 		"cut at a line": [good.slice(0, text.left(line).to_utf8_buffer().size()), "cut short"],
 		"cut inside the first section": [good.slice(0, 10), "empty"],
 		"cut after the seal": ["[save]\n\nsealed=true\nversion=2\n".to_utf8_buffer(), "cut short"],
+		"sealed without zl": [text.replace("zl=900\n", "").to_utf8_buffer(), "invalid wallet"],
+		"sealed without respect": [text.replace("respect=30\n", "").to_utf8_buffer(), "invalid wallet"],
+		"sealed with fractional zl": [text.replace("zl=900\n", "zl=900.5\n").to_utf8_buffer(), "invalid wallet"],
+		"sealed with text respect": [text.replace("respect=30\n", "respect=\"30\"\n").to_utf8_buffer(), "invalid wallet"],
 		"plain text": ["this is not a save\nzl=5\n".to_utf8_buffer(), "not a save"],
 		"not text": [PackedByteArray([91, 115, 0, 255, 13, 7, 200, 1, 2, 3]), "not text"],
 	}
@@ -991,6 +1005,28 @@ func _damaged() -> void:
 	_expect(kept.size() == Wallet.BAD_KEPT and last == "plain 2, plain 3, plain 4, ", "damaged files kept: %d (%s)" % [kept.size(), last])
 	probe.free()
 	_clean_bad()
+
+
+## A settlement keeps the old record on disk until all its changes are ready to write.
+func _settlement() -> void:
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.pay(100, 0)
+	var before := w.write_count()
+	var old := _bytes(SCRATCH)
+	var bought: bool = w.settle(func() -> bool:
+		var paid := w.spend(30)
+		w.keep_set("settled_purchase", true)
+		_expect(_bytes(SCRATCH) == old, "a settlement changed the disk before its callback returned")
+		return paid
+	)
+	_expect(bought and w.write_count() == before + 1, "a settlement returns its result and writes once")
+	var back := Wallet.new()
+	back.path = SCRATCH
+	back.load_save()
+	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
+	back.free()
+	w.free()
 
 
 func _clean() -> void:

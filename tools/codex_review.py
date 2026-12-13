@@ -71,8 +71,8 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
         "missing or left behind (car falls through or sticks), worker-thread safety.",
     ),
     "platform": (
-        ("game/project.godot", "game/export_presets.cfg", "tools/export_", ".github/", "tools/ci_",
-         "tools/verify.sh"),
+        ("game/project.godot", "game/export_presets.cfg", "game/addons/nw_android_export", "tools/export_", ".github/",
+         "tools/ci_", "tools/verify.sh"),
         "Export and platform settings (iOS/Android), project settings that change every device, "
         "CI and gate rules that could skip a check or pass on failure.",
     ),
@@ -164,11 +164,21 @@ def accept(checkpoint: pathlib.Path) -> int:
     return 0
 
 
+def check_opts(opts: dict[str, list[str]]) -> None:
+    """Refuse a bad option combination before anything else (code review 13 Dec: a failed fetch made
+    the refusal tests pass for the wrong reason)."""
+    if "checkpoint" in opts and "only" in opts:
+        sys.exit("codex_review: --only cannot be used with --checkpoint (a part left out would be skipped for good)")
+    if "pr" in opts and len(opts["pr"]) != 1:
+        sys.exit("codex_review: one --pr per run (each PR is read in its own tree)")
+
+
 def main(argv: list[str]) -> int:
     opts: dict[str, list[str]] = {}
     for a in argv:
         key, _, val = a.lstrip("-").partition("=")
         opts.setdefault(key, []).append(val)
+    check_opts(opts)
     if "accept" in opts:
         if "checkpoint" not in opts:
             sys.exit("codex_review: --accept needs --checkpoint=FILE")
@@ -288,6 +298,9 @@ def main(argv: list[str]) -> int:
     if made_tree:
         git("worktree", "remove", "--force", str(tree))
     failed = [p for p, s in manifest["parts"].items() if s != "done"]
+    if unmatched and checkpoint is not None:
+        # A path no area reviewed must not slip past the checkpoint (code review 13 Dec: the Android export plugin).
+        failed.append("unmatched paths (add them to AREAS or QUIET)")
     if checkpoint is not None and not failed:
         write_checkpoint(checkpoint, target)
         print(f"codex_review: checkpoint {checkpoint} -> {target[:12]} (collected; verify and log the "

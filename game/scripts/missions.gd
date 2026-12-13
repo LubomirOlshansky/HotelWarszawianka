@@ -89,6 +89,9 @@ var calls_off := false
 ## Loop 3h slice 4: the guided first 10 minutes (first10.gd) hold the first call until its beat
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
+## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
+## HELI unlock (main.gd wires `hud.vehicle_shown`); a locked HELI used to accept a roof call nobody could reach.
+var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
 var line_split := false
@@ -197,6 +200,8 @@ func offer(n: int) -> void:
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
+	if intent != "auto":
+		offer_step("offer", "shown", intent if intent != "" else "world")
 
 
 const COMPASS_PL := ["na północ", "na północny wschód", "na wschód", "na południowy wschód", "na południe", "na południowy zachód", "na zachód", "na północny zachód"]
@@ -218,6 +223,7 @@ func start(n := -1) -> void:
 	if n < 0:
 		super.start()
 		return
+	intent = "auto"
 	offer(n)
 	print("rescue call %d: %s" % [n, _mission.get("short", "?")])
 	accept()
@@ -226,7 +232,11 @@ func start(n := -1) -> void:
 func accept() -> void:
 	if _mission.is_empty():
 		return
+	var retry := state == State.RESULT
 	_end_run()  # TRY AGAIN: the failed run ends before the same call starts again
+	if retry:
+		intent = "retry"
+		offer_step("retry", "accepted", choice_source())
 	start()
 
 
@@ -262,6 +272,8 @@ func board() -> void:
 ## Hides the card; the next call comes in NEXT_CALL seconds later (loop 2e: it was a RESCUE
 ## CALLS button waiting on screen).
 func close() -> void:
+	close_offer("displaced", "world")
+	intent = ""
 	_end_run()
 	state = State.CLOSED
 	_call_in = NEXT_CALL
@@ -293,8 +305,10 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
-			and not places.hospitals.is_empty() and bool(free_now.call())
+			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
 
 
 ## G12 part 2: the ZADANIA list's rescue row: a call only the helicopter reaches (a roof or a sandbar,
@@ -303,6 +317,7 @@ func request_call(heli := true) -> void:
 	if not can_request():
 		return
 	_want_heli = heli
+	intent = "quests"
 	offer(number + 1)
 	_want_heli = false
 
@@ -318,6 +333,7 @@ func request_peacock() -> void:
 	if not can_request() or not peacock_open():
 		return
 	_want_peacock = true
+	intent = "quests"
 	offer(number + 1)
 	_want_peacock = false
 
@@ -403,12 +419,12 @@ func call_now() -> void:
 		offer(number + 1)
 
 
-## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
+## K / X skips a call or presses the result card's second button (FREE ROAM on success).
 func secondary() -> bool:
 	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		hud.press_card(0 if state == State.RESULT and end_how == "done" else 1)
+		hud.press_card(1)
 	return true
 
 
@@ -431,6 +447,8 @@ func takes_abort() -> bool:
 ## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
 ## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
+	if state == State.RINGING or (state == State.OFFER and index != 0):
+		close_offer("accepted" if index == 0 else "refused", choice_source())
 	if state == State.RINGING:
 		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
 		_hide_own_card()
@@ -559,14 +577,14 @@ func _run_tick(dt: float) -> void:
 	var ok := false
 	var hint := ["", ""]
 	if picking and _mission["heli"] and not flying:
-		hint = ["Tam dotrze tylko helikopter: HELI (H)", "Only the helicopter gets there: press HELI (H)"]
+		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
 		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
 				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
-			hint = ["Niżej: do 4 m nad nimi (▼ / F)", "Go down: within 4 m of them (▼ / F)"]
+			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
 	else:
@@ -629,7 +647,7 @@ func _finish(how: String, why: Array = []) -> void:
 		total_score += score
 		var pay := roundi(score * 0.08)
 		if wallet != null:
-			wallet.pay(pay, 40, "rescue")
+			pay_result(pay, 40, "rescue")
 		# The patient stands with the hospital crew; the light goes out.
 		var at: Vector3 = _mission["hospital"]["pos"]
 		_dropoff.place(at, CAR_REACH + 2.0, false, true)
@@ -747,6 +765,13 @@ func set_aside() -> void:
 	close()
 
 
+## The dispatcher's offer keeps its state and call clock in sync when displaced.
+func withdraw() -> void:
+	if state == State.OFFER:
+		close()
+		_call_in = NEXT_CALL * 0.5
+
+
 ## The guide's questions (first10.gd): the pill is up; the result card is up.
 func ringing() -> bool:
 	return state == State.RINGING
@@ -758,6 +783,8 @@ func result_up() -> bool:
 
 ## The guide's replay takes the ringing call: the next call's card, accepted at once.
 func answer() -> void:
+	close_offer("accepted", "auto")
+	intent = "auto"
 	offer(number + 1)
 	accept()
 
