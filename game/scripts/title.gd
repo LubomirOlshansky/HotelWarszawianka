@@ -62,8 +62,8 @@ var _aside: Label
 var queued := false
 ## The word over every tip card (tips.json `kicker`, [pl, en]).
 var _kicker: Array = ["", ""]
-## The bar's words after a tap while loading (tips.json "queued").
-var _queued_words: Array = ["", ""]
+## The bar's words (tips.json "bar": loading, a tap kept while loading, ready), [pl, en] each.
+var _bar_words: Dictionary = {}
 ## The bar is the gold button now (ready, or the question's answer to come).
 var _gold := false
 var _logo: TextureRect
@@ -216,7 +216,7 @@ func _ready() -> void:
 	if d is Dictionary:
 		tips = (d as Dictionary).get("tips", [])
 		_kicker = (d as Dictionary).get("kicker", ["", ""])
-		_queued_words = (d as Dictionary).get("queued", ["", ""])
+		_bar_words = (d as Dictionary).get("bar", {})
 	_new_btn = _make_button()
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
@@ -446,13 +446,13 @@ func _set_prompt() -> void:
 	elif ready_to_drive and touch_off:
 		_prompt.text = ""  # desktop: --no-touch
 	elif ready_to_drive:
-		_prompt.text = Lang.pick("DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE")
+		_prompt.text = _word("tap")
 		gold = true
 	elif queued:
-		_prompt.text = "✓ " + Lang.pick(str(_queued_words[0]), str(_queued_words[1]))
+		_prompt.text = "✓ " + _word("queued")
 		_aside.text = "%d%%" % roundi(_shown * 100.0)
 	else:
-		_prompt.text = Lang.pick("Budujemy Warszawę… %d%%", "Building Warsaw… %d%%") % roundi(_shown * 100.0)
+		_prompt.text = _word("building") % roundi(_shown * 100.0)
 		_aside.text = Lang.pick("dotknij, ruszysz od razu", "tap to go at once") if not touch_off else ""
 	_go.visible = not (ready_to_drive and touch_off and not choosing and not auto_go)
 	_gold = gold
@@ -510,6 +510,12 @@ func _place_bar_words(gold: bool) -> void:
 		_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_line.position = Vector2(r.position.x, r.position.y - 26.0 * _pt)
 		_line.size = Vector2(r.size.x, 22.0 * _pt)
+
+
+## One of the bar's words in the game's language ("" when tips.json lacks it).
+func _word(key: String) -> String:
+	var w: Array = _bar_words.get(key, ["", ""])
+	return Lang.pick(str(w[0]), str(w[1]))
 
 
 ## The tip up now, in the game's language ("" when there are none or the question is asked).
