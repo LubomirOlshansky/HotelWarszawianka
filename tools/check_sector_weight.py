@@ -139,6 +139,12 @@ draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k tria
 Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
 inside its check_mesh_quality budget.
 
+2026-12-13, empty ground lots and lawns (PR #1343): 18 sectors recorded in bytes only, +3.0 MB
+in all (+11 to +18 % each; s_-3_-2 2115334 -> 2477749 and s_-3_3 780169 -> 918369 the largest),
+nodes and pieces unchanged or fewer (no new draw calls). The car parks' asphalt lies on the
+sector's ground grid and their bay lines join its existing marking mesh (tools/bake_lots.py),
+so only vertices grow. Measured by a local prebuilt bake on the merged main.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
