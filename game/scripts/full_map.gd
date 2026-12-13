@@ -348,7 +348,9 @@ func _build() -> void:
 	var qw: Array = QuestBook.words("quests")
 	_quests_btn = _tab_button(Lang.pick(str(qw[0]), str(qw[1])), false)
 	_quests_btn.name = "quests"
-	_quests_btn.pressed.connect(func() -> void: open_screen())
+	_quests_btn.pressed.connect(func() -> void:
+		# Never back on KOLEKCJA (that tab has its own button; review 13).
+		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
 	_coll_btn = _tab_button(Lang.pick(str(cw[0]), str(cw[1])), false)
@@ -415,6 +417,7 @@ func _build() -> void:
 			apply_look(on)
 		look_mark.queue_redraw()
 		var lw: Array = QuestBook.words("map_night" if on else "map_light")
+		_unselect()  # a message, never a place card with the last place's buttons (review 08)
 		_say([str(lw[0]), str(lw[1])]))
 	add_child(_look_btn)
 	_car_btn = Button.new()
@@ -434,7 +437,7 @@ func _build() -> void:
 	_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge.add_theme_font_size_override("font_size", _px(T_SUB + 1.0))
-	_badge.add_theme_color_override("font_color", UiKit.INK)
+	_badge.add_theme_color_override("font_color", UiKit.ON_ALERT)  # 5.6:1 on ALERT (review 25)
 	var bb := StyleBoxFlat.new()
 	bb.bg_color = NEW_RED
 	bb.set_corner_radius_all(_px(13))
@@ -505,6 +508,11 @@ func apply_look(night: bool, animate := true) -> void:
 		land.set_shader_parameter("night", weight)
 		_mat.set_shader_parameter("night", weight)
 		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
+	# The switch's own state and icon follow every caller, not only its press (review 26).
+	night_look = night
+	if _look_btn != null:
+		for c: Node in _look_btn.get_children():
+			(c as CanvasItem).queue_redraw()
 	var target := 1.0 if night else 0.0
 	if animate and is_visible_in_tree():
 		_look_tween = create_tween()
@@ -629,6 +637,9 @@ func _open_words() -> String:
 
 func _clock_tapped() -> void:
 	_picker.visible = not _picker.visible
+	if _picker.visible:
+		_unselect()  # the place card would sit over the dial (review 09)
+		_note.visible = false
 	_picker_open.text = _open_words()
 	_show_time()
 	print("full map: clock %s (%s)" % ["open" if _picker.visible else "closed", _clock_words()])
@@ -739,6 +750,9 @@ func _chip_mark(mark: Control) -> void:
 ## A chip pressed: show only that kind of mark ("" everything); the main line's star always shows.
 func set_filter(kind: String) -> void:
 	filter = kind
+	if kind == "job" and _story_sel != "":
+		_unselect()  # its dot is hidden: its card goes too (review 07)
+		_note.visible = false
 	for c: Button in _chips:
 		UiKit.style_button(c, UiKit.Kind.SELECTED if str(c.get_meta("filter")) == kind else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
 		c.add_theme_font_override("font", UiKit.font_for(600))
@@ -755,8 +769,12 @@ func set_filter(kind: String) -> void:
 func open(at: Vector2, yaw: float) -> void:
 	if _built and _built_lang != Lang.code:
 		# The language changed since the cards were made (Settings): make them again.
+		# Detached first, so no draw callback of the old tree reaches the new one; the chips' list
+		# is the new tree's alone (review 11: a language change left it holding freed buttons).
 		for c in get_children():
+			remove_child(c)
 			c.queue_free()
+		_chips.clear()
 		_built = false
 		_tint_key = -1
 	if not _built:
@@ -858,7 +876,8 @@ func _fit() -> void:
 	_car_btn.size = _car_btn.custom_minimum_size
 	_car_btn.position = s.end - Vector2(m, m) - _car_btn.size
 	_badge.size = _badge.custom_minimum_size
-	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x * 0.6, -_badge.size.y * 0.25)
+	# Inside ZADANIA's own box (review 12: it reached over KOLEKCJA and took its taps there).
+	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x - 2.0 * pt, -_badge.size.y * 0.25)
 	# The chips bottom left, the hold hint over them.
 	_chip_bar.reset_size()
 	_chip_bar.size = _chip_bar.get_combined_minimum_size()
@@ -1101,7 +1120,19 @@ func _main_at() -> Vector2:
 
 ## The questlines' starts the map shows now (the registry's STORY layer by the rule table).
 func _stories() -> Dictionary:
+	# The side jobs' chip hides the questlines everywhere: dots, names, taps, the coach (review 07).
+	if filter == "job":
+		return {"at": PackedVector2Array(), "colour": PackedColorArray(), "shape": PackedInt32Array(),
+				"group": PackedStringArray(), "extra": []}
 	return markers.shown(MapMarkers.Layer.STORY, MapMarkers.View.FULL_MAP, MapMarkers.context_of(focus, flying))
+
+
+## A questline's dot within a finger of `at` (px).
+func _story_near(at: Vector2) -> bool:
+	for p in (_stories()["at"] as PackedVector2Array):
+		if to_screen(p).distance_to(at) < 18.0 * pt:
+			return true
+	return false
 
 
 
@@ -1507,12 +1538,10 @@ func _paint() -> void:
 			hud._tri_fan(at, 3.2 * pt, 0.0, TAU, hud.SCENE_AMBER)
 	# The questlines' starts: the "!" badges, bigger than any street job's icon; F 2026-11-17: always
 	# on the full map, faint while something runs (quest focus).
-	var stories := markers.shown(MapMarkers.Layer.STORY, MapMarkers.View.FULL_MAP, ctx)
+	var stories := _stories()
 	var story_at: PackedVector2Array = stories["at"]
 	var story_k := FOCUS_DIM if focus else 1.0
 	for i in story_at.size():
-		if filter == "job":
-			break  # the side jobs' chip
 		var at := to_screen(story_at[i])
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
@@ -1766,12 +1795,17 @@ func _place_coach() -> void:
 	var id := hints.coach if hints != null else ""
 	_coach.visible = id != "" and _built and not _screen.visible and not _picker.visible
 	if not _coach.visible:
+		if _hold_hint != null:
+			_hold_hint.visible = true
 		return
 	# Astra bug hunt 2026-12-07 C26: the label only needs new words when the coach changes.
 	if id != _coach_words_id:
 		_coach_words_id = id
 		var lbl := (_coach.get_child(0) as VBoxContainer).get_child(0) as Label
-		lbl.text = Hints.words_of(id) + (" ↑" if id == "map_quests" else "")
+		# The arrow on its own centred line over the words, so it points at the card's middle, which
+		# sits under the tab's centre (review 15: trailing it after the words aimed it at KOLEKCJA).
+		lbl.text = ("↑\n" if id == "map_quests" else "") + Hints.words_of(id)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_coach.size = _coach.get_combined_minimum_size()
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
 	var m := 8.0 * pt
@@ -1783,6 +1817,11 @@ func _place_coach() -> void:
 			at = Vector2(qr.get_center().x - _coach.size.x * 0.5, _tabs.position.y + _tabs.size.y + m)
 		"map_pin":
 			at.y = s.position.y + m + NEXT_H * pt + m
+	# The hold coach stands over the chips and stands in for the standing hint (review 15: it sat
+	# on the chip bar), so the two never stack.
+	_hold_hint.visible = id != "map_hold"
+	if id == "map_hold":
+		at.y = _chip_bar.position.y - m - _coach.size.y
 	if _note.visible and id == "map_hold":
 		at.y = _note.position.y - m - _coach.size.y - (56.0 * pt if _offer.visible else 0.0)
 	at.x = clampf(at.x, s.position.x + m, maxf(s.position.x + m, s.end.x - m - _coach.size.x))
@@ -1919,17 +1958,24 @@ func _input(event: InputEvent) -> void:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
 			# Astra bug hunt 2026-12-07 C07: MY CAR owns its touch, including a long press.
-			for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details]:
-				if b.visible and b.get_global_rect().has_point(t.position):
-					return  # the button takes it
+			# The place card (a ticket) owns its whole box too (Astra UI review 13 Dec, 05: a hold on its
+			# words jumped the car); a second finger anywhere, even on a button, ends a hold (06).
+			if _over_ui(t.position):
+				if not _touches.is_empty():
+					_cancel_hold()
+				return  # the button takes it
 			_touches[t.index] = t.position
 			if _touches.size() == 1:
 				_tap_at = t.position
 				_tap_ms = Time.get_ticks_msec()
-				_start_hold(t.index, t.position)
+				# A press on a questline's dot is a tap on it, never the start of a jump (05).
+				if not _story_near(t.position):
+					_start_hold(t.index, t.position)
 			else:
 				_cancel_hold()  # a second finger: a pinch
 		else:
+			if not _touches.has(t.index):
+				return  # a release of a press a button took (06: it cleared another finger's tap)
 			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
 				if not _tap_story(t.position):
@@ -1959,10 +2005,20 @@ func _input(event: InputEvent) -> void:
 		_place()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var b := event as InputEventMouseButton
+		if _over_ui(b.position):
+			return  # a wheel over a card, chip or the time picker is that control's (review 29)
 		if b.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_at(1.15, b.position)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_at(1.0 / 1.15, b.position)
+
+
+## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
+func _over_ui(at: Vector2) -> bool:
+	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note]:
+		if b.visible and b.get_global_rect().has_point(at):
+			return true
+	return false
 
 
 ## Zooms by `ratio` keeping the map point under `at` (px) where it is.

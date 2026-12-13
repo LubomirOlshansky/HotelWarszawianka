@@ -719,6 +719,8 @@ func _process(dt: float) -> void:
 		a = _tip_t / TIP_FADE_IN
 	elif not ready_to_drive and _tip_t > TIP_EVERY - TIP_FADE_OUT:
 		a = (TIP_EVERY - _tip_t) / TIP_FADE_OUT
+	elif ready_to_drive and _card != null and _card.modulate.a < 1.0:
+		a = minf(_card.modulate.a + dt / TIP_FADE_IN, 1.0)  # ready mid fade-out: back up, no jump (review 27)
 	a = clampf(a, 0.0, 1.0)
 	if _card != null and _card.has_meta("y0"):
 		_card.modulate.a = a
@@ -734,6 +736,11 @@ func _input(event: InputEvent) -> void:
 	var go := false
 	var key := KEY_NONE
 	var at := Vector2.INF
+	# One press, one pick (Astra UI review 13 Dec, 02): the engine copies a touch into a mouse click
+	# on phones and a click into a touch on computers; the copy (DEVICE_ID_EMULATION) is dropped, or
+	# a tap on the bar queued and took the queue back at once and a tap on a tip skipped two.
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventKey:
 		go = (event as InputEventKey).pressed and not (event as InputEventKey).echo
 		key = (event as InputEventKey).keycode
@@ -741,7 +748,8 @@ func _input(event: InputEvent) -> void:
 		go = (event as InputEventScreenTouch).pressed
 		at = (event as InputEventScreenTouch).position
 	elif event is InputEventMouseButton:
-		go = (event as InputEventMouseButton).pressed
+		# Only the main button (review 01: a wheel step over TAK, OD NOWA wiped the career).
+		go = (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
 		at = (event as InputEventMouseButton).position
 	elif event is InputEventJoypadButton:
 		# The gamepad loop: A or Start is Enter, Y is NOWA GRA (N), B is NIE (Esc).
@@ -766,8 +774,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if not ready_to_drive:
 		if problem == "":
-			# Kept: the game goes once the city is in. A second tap on the bar takes it back.
-			queued = not queued if (queued and at != Vector2.INF and _go.get_global_rect().has_point(at)) else true
+			# Kept: the game goes once the city is in. A second tap on the bar, or Esc / B, takes it
+			# back; N / Y (NOWA GRA) waits for the choice and never queues KONTYNUUJ (review 03).
+			if key == KEY_ESCAPE:
+				queued = false
+			elif key == KEY_N:
+				return
+			else:
+				queued = not queued if (queued and at != Vector2.INF and _go.get_global_rect().has_point(at)) else true
 			_set_prompt()
 		return
 	if not can_resume or auto_go:
