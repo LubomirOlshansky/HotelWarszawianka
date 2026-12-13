@@ -579,7 +579,7 @@ func _a_win() -> void:
 	_ok(_dir.targeted() == _rv, "the race: the director's target is rivals")
 	_ok(_rv._beacon.visible, "the race: the beacon is up")
 	_ok(_hud.status != "" and _hud.status_title.begins_with("WYŚCIG · "), "the race: the status line is up")
-	_ok(_hud.badge == "1ST" or _hud.badge == "2ND", "the race: the status line carries the place (%s)" % _hud.badge)
+	_ok(_hud.badge == "1/2" or _hud.badge == "2/2", "the race: the status line carries the place (%s)" % _hud.badge)
 	_ok(_hud.count.contains(":") and _hud.count.contains("."), "the race: the status line carries the clock (%s)" % _hud.count)
 	_eq(_rv.grounded(), GROUNDED, "the race: grounded()")
 	_eq(_dir.grounded(), GROUNDED, "the race: the director refuses the helicopter the same")
@@ -1234,7 +1234,7 @@ func _h_final() -> void:
 	_eq(_rv.stop_spot(), INF3, "no stop ring")
 	_ok(_reach(4, 400), "the final's race")
 	_run_frames(30)
-	_ok(_hud.status_title == "MOST 1/3 · TRZY MOSTY" and (_hud.badge == "1ST" or _hud.badge == "2ND"), "the race's status line has the place (%s)" % _hud.badge)
+	_ok(_hud.status_title == "MOST 1/3 · TRZY MOSTY" and (_hud.badge == "1/2" or _hud.badge == "2/2"), "the race's status line has the place (%s)" % _hud.badge)
 	# The three bridges and the finish, by putting the car on each (Seba cannot be there in the time).
 	for k in cps.size():
 		var routes0 := _hud.routes_set
@@ -1417,11 +1417,11 @@ func _j_stages() -> void:
 	_car.global_position = fin + Vector3(50.0, 0.0, 0.0)
 	_run_frames(30)
 	_eq(int(_rv.state), 4, "50 m from the finish is not home")
-	_eq(_hud.badge, "1ST", "nearer the finish than the rival: first")
+	_eq(_hud.badge, "1/2", "nearer the finish than the rival: first")
 	_ok(_hud.status.contains("Janusz z Paszatem") and _hud.status.contains(" za tobą"), "first: the hint says how far behind she is (%s)" % _hud.status)
 	_car.global_position = fin + Vector3(6000.0, 0.0, 0.0)
 	_run_frames(30)
-	_eq(_hud.badge, "2ND", "farther than the rival: second")
+	_eq(_hud.badge, "2/2", "farther than the rival: second")
 	_ok(_hud.status.contains("Janusz z Paszatem") and _hud.status.contains(" przed tobą"), "second: the hint says she is ahead (%s)" % _hud.status)
 	# In the air the finish does not count; landed, it does.
 	_car.global_position = fin

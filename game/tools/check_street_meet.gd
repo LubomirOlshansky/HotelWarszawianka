@@ -1108,7 +1108,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(lamps == m._racers.size(), "every racer has its race lights (%d of %d)" % [lamps, m._racers.size()])
 	_ok(_traffic.count("unpark") == Meet.RING_CARS and _traffic.count("add_node_driver") == 2 and _traffic.count("race_to") == Meet.RING_CARS + 2, "pool cars unparked, Darek and Lena node drivers, race_to for all")
 	_frames(0.6)
-	_ok(_hud.badge == "1ST" and _hud.status_title.contains("WYŚCIG") and _hud.status == "Bądź pierwszy na miejscu", "nobody ahead: the badge 1ST")
+	_ok(_hud.badge.begins_with("1/") and _hud.status_title.contains("WYŚCIG") and _hud.status == "Bądź pierwszy na miejscu", "nobody ahead: the badge 1/n")
 	_ok(_hud.tint == Meet.PIN_COLOUR, "the race's status line is in the pin's colour")
 	# The race lasts longer than a raid's PIN_AFTER: the second raid must count its own time.
 	_frames(Meet.PIN_AFTER)

@@ -2538,7 +2538,7 @@ func _s_h_courier() -> void:
 	_by(ring, 250.0, 10.0)
 	_f(60)
 	var behind: bool = float(c._player_left) <= float(c._rider_left)
-	_ok(r.hud.badge == ("1ST" if behind else "2ND"), "H3: the badge (%s)" % r.hud.badge)
+	_ok(r.hud.badge == ("1/2" if behind else "2/2"), "H3: the badge (%s)" % r.hud.badge)
 	_ok(r.hud.status_chase, "H3: the race's status is a chase (the radio host and Mirek's ad wait; Codex review of PR 6)")
 	if behind:
 		_ok(r.hud.status.begins_with("Pędzik: ") and r.hud.status.ends_with(" m za tobą") and r.hud.hint_en.begins_with("The courier is ") \
@@ -2604,7 +2604,7 @@ func _s_h_courier() -> void:
 	_ok(_stage() == 2 and int(c.state) == 3, "H5: the button takes the challenge as L does")
 	_by(ring, 250.0, 0.0)
 	_f(360)
-	_ok(c.rider_first and r.hud.badge == "2ND" and r.hud.status == "Pędzik już pod drzwiami. Dowieź i tak" \
+	_ok(c.rider_first and r.hud.badge == "2/2" and r.hud.status == "Pędzik już pod drzwiami. Dowieź i tak" \
 			and r.hud.hint_en == "The courier is at the door. Deliver anyway", "H5: six seconds on the rider is at the door (%s)" % r.hud.status)
 	var pays1: int = r.wallet.payments.size()
 	var pedzik2: int = r.dialogue.said.size()

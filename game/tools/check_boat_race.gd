@@ -796,7 +796,7 @@ func _p_chain() -> void:
 	_ok(_r.target_position().is_equal_approx(Vector3(float(nr["x"]), -2.0, float(nr["z"]))), "the target is the next ring at the water's -2.0 m")
 	_ok(_r.target_colour() == BoatRace.RING_NEXT and not _r.target_arrow(), "the race target is RING_NEXT, no arrow")
 	_ok(_h.status_title == BoatRace.NAME and _h.tint == BoatRace.COLOUR, "the status line: NAME in COLOUR")
-	_ok(_h.badge == ["1ST", "2ND", "3RD", "4TH"][_r.place_now() - 1], "the badge is the place_now() (%s)" % _h.badge)
+	_ok(_h.badge.begins_with("%d/" % _r.place_now()), "the badge is the place_now() (%s)" % _h.badge)
 	_ok(_h.mini_dots == 3, "three rivals on the minimap")
 	# 6. Out.
 	var ok_out := _to_out()
