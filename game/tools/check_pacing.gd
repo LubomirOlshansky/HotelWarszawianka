@@ -37,6 +37,7 @@ func _go() -> void:
 		print("check_pacing: FAIL %s does not load" % Pacer.PATH)
 		quit(1)
 		return
+	_expect(d.has("lengths"), "missing lengths table")
 	_sane(d)
 	_asks()
 	_tours()
@@ -76,6 +77,9 @@ func _sane(d: Dictionary) -> void:
 			_fails.append("%s is not an object" % s)
 			continue
 		_expect(str((src as Dictionary).get("_note", "")) != "", "%s has no `_note`" % s)
+		if s == "lengths":
+			_lengths(src)
+			continue
 		for k: String in src:
 			if k.begins_with("_"):
 				continue
@@ -96,6 +100,22 @@ func _sane(d: Dictionary) -> void:
 					_expect(lo > 0.0 and lo <= hi, w + " is not a range [low, high] above 0")
 			else:
 				_fails.append(w + " is neither a number nor a pair of numbers")
+
+
+## Editorial limits are consumed by check_radio, not by runtime timers.
+func _lengths(src: Dictionary) -> void:
+	for key: String in ["turn_cue", "track_title", "caption", "ambient_reaction", "reward_toast",
+			"status_objective", "police_warning", "banner", "teaching_hint", "moving_offer",
+			"stopped_note", "stopped_decision_card"]:
+		var budget: Dictionary = src.get(key, {})
+		for unit: String in ["chars", "words", "lines"]:
+			var n: Variant = budget.get(unit)
+			_expect((n is float or n is int) and n > 0 and floorf(n) == n, "lengths.%s.%s needs a positive integer" % [key, unit])
+	var groups: Array = src.get("driving_groups", [])
+	_expect(not groups.is_empty() and src.get("enforced_groups") is Array and src.get("known_over") is Dictionary,
+			"lengths needs driving_groups, enforced_groups and known_over")
+	for group: String in src.get("enforced_groups", []):
+		_expect(group in groups, "lengths enforces an unchecked group " + group)
 
 
 func _all_numbers(a: Array) -> bool:
@@ -159,7 +179,7 @@ func _tours() -> void:
 ## Nothing in the file goes unasked.
 func _unused(d: Dictionary) -> void:
 	for s: String in d:
-		if s.begins_with("_") or typeof(d[s]) != TYPE_DICTIONARY:
+		if s == "lengths" or s.begins_with("_") or typeof(d[s]) != TYPE_DICTIONARY:
 			continue
 		for k: String in d[s]:
 			if not k.begins_with("_"):

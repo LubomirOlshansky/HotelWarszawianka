@@ -26,9 +26,9 @@ const Sfx := preload("res://scripts/sfx.gd")
 
 signal station_changed(index: int, station: Dictionary)
 ## Only station and track feedback can inherit a player's radio press.
-signal ticker(text: String, colour: Color, subtitle: String, picked: bool)
+signal ticker(text: String, colour: Color, subtitle: String, picked: bool, title: String, tuned: bool)
 ## A broadcast keeps its own priority. The HUD acknowledges delivery after placement.
-signal announcement(text: String, colour: Color, priority: int, on_shown: Callable, host: bool)
+signal announcement(text: String, colour: Color, priority: int, on_shown: Callable, host: bool, english: String, short: Array)
 ## Invalidate pending commentary before the new station's listeners submit their own reports.
 signal retuning
 ## A track has started on the tuned station. `natural` is true when the last one ran out on
@@ -293,9 +293,9 @@ func tune(index: int, quiet := false) -> void:
 	station_changed.emit(station, info)
 	if not quiet:
 		if station >= 0:
-			ticker.emit(caption(), info["colour"], caption_sub(), true)
+			_track_caption(true, true)
 		else:
-			ticker.emit("RADIO OFF", Color("#c9c4d8"), "", true)
+			ticker.emit("RADIO OFF", Color("#c9c4d8"), "", true, "", true)
 	if station >= 0 and not current_track().is_empty():
 		track_changed.emit(info, current_track(), false)
 
@@ -413,7 +413,7 @@ func _advance(natural: bool) -> void:
 	var info: Dictionary = stations[station]
 	if log_on:
 		_log("%s %s" % ["next" if natural else "skip", _track_note()])
-	ticker.emit(caption(), info["colour"], caption_sub(), not natural)
+	_track_caption(not natural)
 	track_changed.emit(info, current_track(), natural)
 
 
@@ -475,7 +475,11 @@ func caption() -> String:
 ## Puts the current station on the ticker (when the game starts).
 func now_playing() -> void:
 	if station >= 0:
-		ticker.emit(caption(), stations[station]["colour"], caption_sub(), false)
+		_track_caption(false)
+
+
+func _track_caption(manual: bool, tuned := false) -> void:
+	ticker.emit(caption(), stations[station]["colour"], caption_sub(), manual, current_track().get("title", ""), tuned)
 
 
 ## The next station, after the last one Off, then the first again. Loop MW-5: the player's
@@ -510,9 +514,15 @@ func connect_hud(hud: CanvasLayer) -> void:
 	announcement.connect(hud.announcement)
 
 
-## Puts a line on the ticker in the current station's colour, with an optional
-## English subtitle: the radio host between the tracks (dialogue.gd).
-func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown := Callable(), host := false) -> void:
+## While moving the caption has no station head: the ticker wears the station's colour, and the
+## head's words ("87,3 KEBAB FM:") pushed most short lines past the 8-word, 42-character budget.
+## (Kept as a function so the length check measures what the HUD shows.)
+static func moving_head(_info: Dictionary) -> String:
+	return ""
+
+
+## Preserve both languages while a broadcast waits for room.
+func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown := Callable(), host := false, short := []) -> void:
 	var info: Dictionary = stations[station] if station >= 0 else {}
 	if log_on:
 		var gap := "first" if _last_host_s < 0.0 else "+%.1f s" % (_play_s - _last_host_s)
@@ -520,7 +530,10 @@ func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown
 		_log("host (%s, %s): %s" % [gap, info.get("name", "off"), text])
 	var head := "%s %s:  " % [info["freq"], info["name"]] if station >= 0 else ""
 	var colour: Color = info["colour"] if station >= 0 else Color("#c9c4d8")
-	announcement.emit(head + Lang.pick(text, subtitle), colour, priority, on_shown, host)
+	var compact := moving_head(info)
+	var pair := [text, subtitle] if short.is_empty() else short
+	announcement.emit(head + text, colour, priority, on_shown, host, head + subtitle if subtitle != "" else "",
+			[compact + pair[0], compact + pair[1] if pair[1] != "" else ""])
 
 
 # --- loop MW-5: PÓŁNOC FM, the clock and the locked tracks --------------------------------

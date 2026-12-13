@@ -1917,7 +1917,7 @@ func _on_station(_index: int, _station: Dictionary) -> void:
 	for t in traps:
 		pl.append(t["radio"][0])
 		en.append(t["radio"][1])
-	radio.announce(String(l[0]).replace("{pl}", _list(pl, " i ")), String(l[1]).replace("{en}", _list(en, " and ")),
+	dialogue.broadcast(radio, l, {"{pl}": [_list(pl, " i "), ""], "{en}": ["", _list(en, " and ")]},
 			Messages.RADIO, _report_shown.bind(traps))
 
 

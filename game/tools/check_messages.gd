@@ -679,9 +679,12 @@ func _check_delivery(hud: Hud, b: Bubbles) -> void:
 	radio.now_playing()
 	_expect(hud._ticker_item.is_empty(), "a startup track inherited a radio touch")
 	radio.next()
-	_expect(hud._ticker_priority == Messages.ALERT and not hud._ticker_item.is_empty(), "an actual station choice lost its priority")
+	_expect(hud._ticker_priority == Messages.ALERT and hud._ticker_label.text == radio.caption(),
+			"a station choice lost its priority or its full label")
 	hud.clear_all()
 	_withdraw_stage(hud, b)
+	hud.clear_all()
+	_check_variants(hud, b, host, radio)
 	host.free()
 	radio.free()
 
@@ -722,3 +725,68 @@ func _withdraw_stage(hud: Hud, b: Bubbles) -> void:
 			and hud.messages.queued("panel") == 1, "a stage's instruction or portrait line lost its identity")
 	hud.withdraw("run")
 	_expect(hud.messages.queued() == 0 and not b.panel_busy() and not hud._toast_box.visible, "withdraw left a stage on screen")
+
+
+## Exercise both renderers, the actual tune signal and a change of attention
+## before admission. Voice lookup still receives the catalogue entry itself.
+func _check_variants(hud: Hud, b: Bubbles, host: Dialogue, radio: Radio) -> void:
+	var lang := Messages.Lang.code
+	var line := ["Pełna wiadomość z {street}.", "Full report from {street}.",
+			{"short": ["Uwaga, {street}!", "Watch {street}!"]}]
+	var fields := {"{street}": ["Hoża", "Hoża"]}
+	host.bubbles = b
+	host.lines["fixture"] = [["Długa pełna wypowiedź", "Long spoken line", {"short": ["Teraz", "Now"]}]]
+	radio.tune(radio.station_index("nocna_fm"), true)
+	hud.set_speed(20)
+	hud._messages_tick(Messages.WINDOW + 1.0)
+	Messages.Lang.code = "en"
+	host.broadcast(radio, line, fields)
+	var item := hud._ticker_item
+	_expect(hud._ticker_label.text == "Watch Hoża!" and item.get("words") == 2
+			and item.get("full_pl") == "87,3 KEBAB FM:  Pełna wiadomość z Hoża."
+			and item.get("full_en") == "87,3 KEBAB FM:  Full report from Hoża."
+			and item.get("colour") == radio.stations[radio.station].colour,
+			"moving broadcast grew a station head or lost its colour, word count or full translations")
+	hud.clear_all()
+	radio.now_playing()
+	_expect(hud._ticker_label.text == radio.current_track().title and hud._ticker_item.get("full_pl") == radio.caption(),
+			"automatic track did not show only the title and keep the full caption")
+	hud.clear_all()
+	hud.radio_touched()
+	radio.next_track()
+	_expect(hud._ticker_priority == Messages.ALERT and hud._ticker_label.text == radio.current_track().title,
+			"a moving skip lost the touch priority or showed the artist")
+	hud.clear_all()
+	radio.announce("Bez skrótu", "No short")
+	_expect(hud._ticker_label.text == "No short", "radio lost a line without a short")
+	hud.clear_all()
+	hud.set_speed(60)
+	var spoken := host.say(Vector3.ZERO, "Mati", "fixture")
+	_expect(is_same(spoken, host.lines.fixture[0]) and b.panel_line() == "Now"
+			and b._cur.item.full_pl == spoken[0] and b._cur.item.full_en == spoken[1],
+			"fast portrait text lost its short or changed the spoken line")
+	hud.clear_all()
+	host.broadcast(radio, line, fields)
+	_expect(hud.messages.queued("ticker") == 1, "fast optional radio did not wait")
+	Messages.Lang.code = "pl"
+	hud.set_speed(0)
+	hud._messages_tick(Messages.STOP_TIME)
+	_expect(hud._ticker_label.text == "87,3 KEBAB FM:  Pełna wiadomość z Hoża."
+			and hud._ticker_item.get("words") == 7, "a broadcast released at a stop kept its moving words or language")
+	# The line is admitted but layout has yet to place it. Pull away now.
+	hud.set_speed(20)
+	hud._messages_tick(0.1)
+	_expect(hud._ticker_label.text == "Uwaga, Hoża!" and hud._ticker_item.get("words") == 2,
+			"unplaced ticker kept a parked reservation after pulling away")
+	hud.clear_all()
+	hud.set_speed(0)
+	hud._messages_tick(Messages.STOP_TIME)
+	host.say(Vector3.ZERO, "Mati", "fixture")
+	_expect(b.panel_line() == "Długa pełna wypowiedź", "parked panel showed a short")
+	hud.clear_all()
+	hud.set_speed(20)
+	host.say(Vector3.ZERO, "Nawigacja", "fixture")
+	_expect(b._bubbles.size() == 1 and b._bubbles[0].line == "Teraz"
+			and b._bubbles[0].item.full_en == "Long spoken line", "moving bubble lost its short or history")
+	hud.clear_all()
+	Messages.Lang.code = lang

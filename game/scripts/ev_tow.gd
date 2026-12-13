@@ -1221,7 +1221,7 @@ func _announce(street: String) -> void:
 		return
 	var pl := street if street != "" else "Ulica bez nazwy"
 	var en := street if street != "" else "A street with no name"
-	radio.announce(String(l[0]).replace("{street}", pl), String(l[1]).replace("{street}", en))
+	dialogue.broadcast(radio, l, {"{street}": [pl, en]})
 
 
 func _log(text: String) -> void:

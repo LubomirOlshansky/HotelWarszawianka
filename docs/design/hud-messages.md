@@ -76,6 +76,26 @@ fades outside the reading interval. A gap separates unrelated captions. At a sto
 can use its separate rectangles together. Chatter still checks speed, collisions, repeated
 reactions and whether a card is up before speech requests a slot.
 
+### Driving captions
+
+In `dialogue.json`, a line can carry `"short": [pl, en]` in its third element. Both
+languages keep the placeholders of their respective full lines. `Dialogue.caption`
+fills both versions from the same selection, including a café street inside a city
+announcement. Speech returns the original line to its caller for voice playback.
+
+Ticker and speech requests keep `full_pl` and `full_en`. The director uses the short
+pair outside STOPPED, falling back to the full words. It counts the selected language
+before admission and checks again if a waiting line crosses a stop. Moving radio
+announcements include the frequency and a separator. A moving track change shows the
+title alone. A station choice keeps the full label and a skip keeps touch priority.
+
+`pacing.json` holds the editorial budgets under `lengths`. `check_radio` measures
+both languages of each driving group, including the radio head and real substitutions.
+It checks two lines at the ticker's normal width on a 667 pt phone using the 18 pt
+`T_HINT` size. Every overage prints. An enforced group needs a reason and per-language
+ceilings in `known_over` for any existing exception. Keys use one-based positions
+within the group. Remove exceptions as the copy comes within budget.
+
 ### Waiting and withdrawal
 
 `hud.messages.request` admits a caption now, queues it or drops it. Both immediate and
@@ -155,7 +175,8 @@ on, Łuber's GPS jokes (ambient now) keep quiet too.
   for necessary instructions and `Messages.ALERT` for immediate warnings.
 - Pass the same objective id to the instruction and its speech. Call `hud.withdraw(id)` on
   success, cancellation or a stage change.
-- Use `radio.announce` for a broadcast. Let `radio.gd` identify station changes.
+- Send a catalogue line through `dialogue.broadcast(radio, line, fields)`. Each field maps
+  a placeholder to a PL/EN pair. Use `radio.announce` directly for plain text.
 - Check `hud.call_ok()` before an automatic call rings.
 - Tune reading and expiry in `game/data/pacing.json`, scheduling in `messages.gd` and
   reaction eligibility in `chatter.gd`. Extend `game/tools/check_messages.gd` for new rules.

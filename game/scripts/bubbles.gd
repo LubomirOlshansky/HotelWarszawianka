@@ -105,7 +105,7 @@ func _px(points: float) -> int:
 ## the chatter budget (chatter.gd: QUEST by default, POLICE, REACTION, AMBIENT) and `key` narrows a
 ## reaction ("bump", "near_miss"). An accepted character line may wait for the panel.
 func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds := 4.0,
-		accent := UiKit.GOLD, height := 2.6, kind := Chatter.QUEST, key := "", small := false, objective_id := "") -> bool:
+		accent := UiKit.GOLD, height := 2.6, kind := Chatter.QUEST, key := "", small := false, objective_id := "", short := []) -> bool:
 	if quiet_all:
 		return false
 	if typeof(anchor) == TYPE_OBJECT and not is_instance_valid(anchor):
@@ -127,7 +127,7 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 	var verdict := messages.request({"channel": "panel" if person else "bubble", "priority": rank,
 			"text_pl": line, "text_en": subtitle, "speaker": speaker, "anchor": anchor, "seconds": seconds,
 			"accent": accent, "height": height, "kind": kind, "key": key, "small": small,
-			"objective_id": objective_id})
+			"objective_id": objective_id, "full_pl": line, "full_en": subtitle, "short": short})
 	if verdict == Messages.DROP:
 		chatter.dropped[kind] += 1
 	return verdict != Messages.DROP

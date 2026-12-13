@@ -145,6 +145,12 @@ func _check_muted_password() -> void:
 	_ok(screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
 			and _rv.password.to_lower() in screen._ticker_label.text.to_lower() and _rv.heard,
 			"muted boarding did not display and confirm this night's password")
+	var item := screen._ticker_item
+	_ok(item.moving and item.text_pl == item.short[0] and item.text_en == item.short[1]
+			and not item.text_pl.begins_with("108,8") and item.full_pl.begins_with("108,8 MORDOR FM")
+			and _rv.password in item.full_pl and _rv.password in item.full_en
+			and _rv.password in item.text_en and not "{pw}" in str(item.short),
+			"boarding lost LEKTI's short, the full invite or the password")
 	_hud.abort_pressed.emit()
 	screen.set_hush(true)
 	_ok(_rv.meet_in_person("rave") and not _rv.heard, "a blocked boarding line marked a fresh word heard")

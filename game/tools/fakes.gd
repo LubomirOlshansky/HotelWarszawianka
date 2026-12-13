@@ -524,6 +524,11 @@ class Dialogue extends Node:
 	func notes(l: Array) -> Dictionary:
 		return l[2] if l.size() > 2 and l[2] is Dictionary else {}
 
+	func broadcast(station: Node, l: Array, fields := {}, priority := 1, on_shown := Callable(), host := false) -> void:
+		var source := preload("res://scripts/dialogue.gd").new()
+		source.broadcast(station, l, fields, priority, on_shown, host)
+		source.free()
+
 	## dialogue.gd's ambient chatter (a bystander's line): remembered the same way, as an AMBIENT line.
 	func say_ambient(anchor: Variant, who: String, group: String, tag := "", s := 4.0, c := Color("#ffd23f"), h := 2.6, p := false) -> Array:
 		return say(anchor, who, group, tag, s, c, h, p, Chatter.AMBIENT)
@@ -555,7 +560,7 @@ class Bubbles extends Control:
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
-	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false, _objective_id := "") -> bool:
+	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false, _objective_id := "", _short := []) -> bool:
 		if ok:
 			smalls.append(small)
 			said.append(pl)
@@ -940,7 +945,7 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable(), _host := false) -> void:
+	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable(), _host := false, _short := []) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
 		if on_shown.is_valid():

@@ -277,9 +277,12 @@ func _update_attention() -> void:
 	# must qualify again before it can first appear, including when pulling away from a stop.
 	for i in range(_active.size() - 1, -1, -1):
 		var q := _active[i]
-		if not q.optional or (q.channel == "ticker" and nav_turn_waiting() and context < CHASE):
+		# A ticker can have a slot but still be waiting for layout. Return
+		# its reservation before pricing the other version, even for a report.
+		var reselect: bool = not q.seen and q.channel == "ticker" and q.has("compact") and q.compact != (state != STOPPED)
+		if not reselect and (not q.optional or (q.channel == "ticker" and nav_turn_waiting() and context < CHASE)):
 			continue
-		if not _fits(q, 0):
+		if reselect or not _fits(q, 0):
 			_retire(q, false)
 			if not q.seen and q.priority > AMBIENT and admits(q.channel, q.priority):
 				q.erase("moving")
@@ -303,10 +306,14 @@ static func word_count(text: String) -> int:
 	var total := 0
 	var inside := false
 	for i in text.length():
-		var letter := text.unicode_at(i) > 32
-		if letter and not inside:
-			total += 1
-		inside = letter
+		var code := text.unicode_at(i)
+		if code <= 32:
+			inside = false
+		elif not inside:
+			# The frequency is a word, its standalone middle dot is punctuation.
+			if code != 0xB7 or (i + 1 < text.length() and text.unicode_at(i + 1) > 32):
+				total += 1
+			inside = true
 	return total
 
 
@@ -388,6 +395,10 @@ func request(req: Dictionary) -> int:
 
 
 func _words(q: Dictionary) -> void:
+	if q.has("short") and not q.short.is_empty():
+		q.compact = attention != STOPPED
+		q.text_pl = q.short[0] if q.compact else q.full_pl
+		q.text_en = q.short[1] if q.compact else q.full_en
 	if not q.has("words") or q.has("language"):
 		q.words = word_count(Lang.pick(q.text_pl, q.text_en))
 		q.language = Lang.code
@@ -409,7 +420,8 @@ func _submit(q: Dictionary) -> int:
 	for list: Array[Dictionary] in [_queue, _active]:
 		for old: Dictionary in list:
 			if q.channel == "panel" and old.channel == "panel" and q.get("speaker") == old.get("speaker") \
-					and q.text_pl != "" and old.text_pl == q.text_pl and old.objective_id == q.objective_id:
+					and q.text_pl != "" and old.get("full_pl", old.text_pl) == q.get("full_pl", q.text_pl) \
+					and old.objective_id == q.objective_id:
 				return DROP
 			if q.persistent and old.persistent and q.objective_id == old.objective_id:
 				_remove(old)
@@ -505,6 +517,10 @@ func _fits(q: Dictionary, words: int) -> bool:
 ## One moving caption. At a stop the independent rectangles may be used together. A protected
 ## broadcast keeps its whole reading window even when tune emits a synchronous station label.
 func _rule(q: Dictionary) -> int:
+	# A queued caption may cross a stop or a language switch. Reprice it
+	# only on those changes, before testing the burst and minute limits.
+	if q.get("language", Lang.code) != Lang.code or (q.has("compact") and q.compact != (attention != STOPPED)):
+		_words(q)
 	if not admits(q.channel, q.priority):
 		return DEFER if q.channel in DEFERS or q.persistent else DROP
 	if q.get("flavour", false) and _kmh > AMBIENT_TOAST_KMH and clock - _ambient_toast_at < AMBIENT_TOAST_GAP:
@@ -622,8 +638,6 @@ func next_ready(busy := false) -> Dictionary:
 		if busy and q.channel == "note":
 			_retry_at = -INF
 			continue
-		if q.get("language", Lang.code) != Lang.code:
-			_words(q)
 		if _rule(q) == SHOW and (best < 0 or q.priority > _queue[best].priority):
 			best = i
 	if best < 0:

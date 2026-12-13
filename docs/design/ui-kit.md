@@ -44,7 +44,8 @@ kept their own copy of those colours, though, and the edges had drifted:
 | `NEON_PINK` | `#ff4fd8` | brand: KEBAB FM, stars and respect, portrait rings, the title's glow |
 | `NEON_CYAN` | `#5fd4ff` | brand: the title's lines, photo mode's frame, sliders |
 
-The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_TITLE` 17, `T_BODY` 15,
+The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_HINT` 18 for moving tickers,
+`T_TITLE` 17, `T_BODY` 15,
 `T_SUB` 13 and `T_LABEL` 11. These are hud.gd's scale from loop 2e, now named in the kit.
 
 There are three corner sizes: `R_SMALL` 6 for chips, tiles and rows, `R_CARD` 12 for cards and

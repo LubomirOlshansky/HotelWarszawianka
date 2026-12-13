@@ -935,7 +935,7 @@ func tease() -> bool:
 			if mordor:
 				_broadcast_password(l)
 			else:
-				radio.announce(l[0], l[1])
+				dialogue.broadcast(radio, l)
 	_log("tease: %s, password %s, %s; Mati rings in %.0f s" % ["LEKTI on MORDOR FM" if on and radio.station == _mordor else ("the rumour" if on else "radio off"),
 			password, spots[quest_spot]["id"], call_in])
 	return on
@@ -1149,7 +1149,7 @@ func _air_password() -> void:
 
 ## Both the teaser and boarding teach the word visually, including with the voice bus muted.
 func _broadcast_password(l: Array) -> void:
-	radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password),
+	dialogue.broadcast(radio, l, {"{pw}": [password, password]},
 			Messages.QUEST_LINE, _password_shown.bind(password))
 	_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
 

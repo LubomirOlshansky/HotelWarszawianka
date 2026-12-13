@@ -1826,11 +1826,13 @@ func ticker(text: String, colour: Color, subtitle := "") -> void:
 	_ticker_line(text, colour, subtitle, Messages.RADIO, Callable())
 
 
-func track_caption(text: String, colour: Color, subtitle := "", picked := true) -> void:
+func track_caption(text: String, colour: Color, subtitle := "", picked := true, title := "", tuned := false) -> void:
 	var own := picked and Time.get_ticks_msec() - _radio_touch_ms < Messages.RADIO_OWN_MS
 	if own:
 		_radio_touch_ms = -Messages.RADIO_OWN_MS
-	_ticker_line(text, colour, subtitle, Messages.ALERT if own else Messages.RADIO, Callable(), "track")
+	# A skip keeps the priority of the touch. Only a station choice needs the full label.
+	var short := [title, ""] if title != "" and not (own and tuned) else []
+	_ticker_line(text, colour, subtitle, Messages.ALERT if own else Messages.RADIO, Callable(), "track", false, short)
 
 
 ## Another text block that must stay readable is up: the race prompt, or a person's panel (police,
@@ -1849,14 +1851,21 @@ func host_wait() -> bool:
 
 
 ## Broadcasts arrive with their own priority, even just after a station change.
-func announcement(text: String, colour: Color, priority: int, on_shown := Callable(), host := false) -> void:
-	_ticker_line(text, colour, "", priority, on_shown, "", host)
+func announcement(text: String, colour: Color, priority: int, on_shown := Callable(), host := false,
+		english := "", short := []) -> void:
+	_ticker_line(text, colour, english, priority, on_shown, "", host, short)
 
 
-func _ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable, key := "", host := false) -> void:
+func _ticker_line(text: String, colour: Color, subtitle: String, priority: int, on_shown: Callable, key := "", host := false, short := []) -> void:
 	_sync_messages()
 	messages.request({"channel": "ticker", "priority": priority, "text_pl": text, "text_en": subtitle,
+			"full_pl": text, "full_en": subtitle, "short": short,
 			"coalesce_key": key, "host": host, "colour": colour, "on_shown": on_shown, "report": on_shown.is_valid()})
+
+
+## Text width in points before placement tries the narrow fallback.
+static func ticker_width(safe_width: float) -> float:
+	return minf(TICKER_W, safe_width * 0.5)
 
 
 ## Newly placed words need their own first visible frame, including a report held at a turn.
@@ -1869,8 +1878,11 @@ func _show_ticker_line(item: Dictionary) -> void:
 	var colour: Color = item.get("colour", ACCENT)
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	var font := ThemeDB.fallback_font
-	var room := minf(TICKER_W * pt, _safe.size.x * 0.5)
-	var long := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x > room \
+	var room := ticker_width(_safe.size.x / pt) * pt
+	var size := UiKit.T_HINT if item.moving else T_BODY
+	_ticker_label.set_meta("base_pt", size)
+	_ticker_label.add_theme_font_size_override("font_size", _px(size * Access.text_scale))
+	var long := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(size * Access.text_scale)).x > room \
 			or font.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_SUB)).x > room
 	for l: Label in [_ticker_label, _ticker_sub]:
 		if long:
