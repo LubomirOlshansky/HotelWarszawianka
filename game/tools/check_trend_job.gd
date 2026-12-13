@@ -999,6 +999,11 @@ func _c_request() -> void:
 	_ok(tj.secondary() and _idle(), "secondary() skips")
 	_ok(not tj.primary() and not tj.secondary(), "no key does anything while idle")
 	_req()
+	hud.hide_card()  # another card (a QUESTS call) covers the roadside offer: its keys are not this job's
+	_ok(_is_phase(Activity.Phase.OFFER) and not tj.primary() and not tj.secondary() and _is_phase(Activity.Phase.OFFER),
+			"a covered offer takes no key (review 13 Dec)")
+	_abort()
+	_req()
 	_ok(tj.primary() and _in_stage(Trend.Stage.PICKUP), "primary() takes the request: the pickup starts")
 	_ok(not tj.primary() and not tj.secondary(), "no key does anything on the way")
 	_abort()

@@ -122,6 +122,14 @@ func _initialize() -> void:
 				called[0] += 1
 				return true})
 	_expect("a def gets defaults", i == 0 and s.defs[0]["days"] == [] and s.defs[0]["colour"] == Story.COLOUR)
+	# Code review 13 Dec: a chapter that may start from the air (air_ok) resolves while flying; the others do not.
+	car[2] = true
+	var flies := s._resolve("boat", false).is_valid()
+	s.defs[0]["air_ok"] = true
+	var flies_ok := s._resolve("boat", false).is_valid()
+	s.defs[0].erase("air_ok")
+	car[2] = false
+	_expect("airborne: only an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
@@ -131,6 +139,10 @@ func _initialize() -> void:
 	car[1] = 10.0
 	s.step()
 	_expect("the friend walks up, in person (no phone): %s" % hud.card, s.talking() and hud.card.begins_with("👋") and hud.button_words.size() == 2)
+	var owner_act := Activity.new()
+	_expect("a greeting wrapped by main.gd still finds its activity (meet_owner, review 13 Dec)",
+			s._meet_owner({"meet": func() -> bool: return true, "meet_owner": owner_act}) == owner_act)
+	owner_act.free()
 	hud.card_pressed.emit(1)
 	_expect("NIE TERAZ starts nothing", met[0] == 0 and not s.talking())
 	s.step()
@@ -528,6 +540,13 @@ func _play_now() -> void:
 	s._owed_in = Story.OWED_CALL
 	_expect("play: PÓŹNIEJ", s.play("tesla", false))
 	_expect("play: PÓŹNIEJ keeps Bartek owed, %.0f s off" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
+	# Code review 13 Dec: PÓŹNIEJ survives a restart (a fresh Story reads the save: the longer delay, not OWED_CALL).
+	_expect("play: PÓŹNIEJ is saved with the owed chapter", w.keep.has(Wallet.OWED_LATER_KEY))
+	s.owed = ""
+	s._seen = -1
+	s._owed_in = 0.0
+	s.owed_tick(0.0, true, false)
+	_expect("play: after a restart PÓŹNIEJ still waits OWED_LATER (%.0f s)" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
 	# Astra hunt A19: the owed call rings (the debt is paid on the ring), the player answers, and the
 	# offer finds no spot from here (Bartek's tow): no chapter began, so Bartek is owed again.
 	s._owed_in = 0.0

@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 12 December 2026
+Last updated: 13 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -27,7 +27,7 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   first steer or accelerate. We also record time spent moving and whether a map pin or offer
   was active. We record offers shown, choices, runs started or resumed, results and in-game
   rewards. At the first stand we count approaches, speed and distance ranges, whether the
-  guide appeared and why an order was dropped. Other events include session starts and ends (with minutes played and kilometres
+  guide appeared and why an order was dropped. In the first minutes we also count which on-screen buttons you press (map, phone, menu, helicopter), whether you first drive by touch, keyboard or controller, and which tips appeared and whether you followed them. Other events include session starts and ends (with minutes played and kilometres
   driven), job and race starts and finishes, time between jobs, districts and secrets found,
   settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
@@ -80,7 +80,7 @@ można wyłączyć w Ustawieniach.
   oraz czas w ruchu. Zapisujemy też, czy na mapie była wybrana pinezka i czy na ekranie była
   propozycja. Zapisujemy wyświetlone propozycje, wybory, rozpoczęte i wznowione zadania,
   wyniki i nagrody w grze. Przy pierwszej budce liczymy podjazdy, zapisujemy przedziały
-  prędkości i odległości, wyświetlenie wskazówki oraz powód rezygnacji z zamówienia. Gra wysyła też informacje o grze, między innymi początek i koniec
+  prędkości i odległości, wyświetlenie wskazówki oraz powód rezygnacji z zamówienia. W pierwszych minutach liczymy też, które przyciski na ekranie naciskasz (mapa, telefon, menu, helikopter), czy pierwszy raz jedziesz dotykiem, klawiaturą czy padem oraz które wskazówki się pojawiły i czy z nich skorzystałeś. Gra wysyła też informacje o grze, między innymi początek i koniec
   sesji (z minutami gry i przejechanymi kilometrami), początek i koniec zlecenia lub wyścigu,
   czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
   identyfikator utworzony na telefonie, niepowiązany z Tobą ani z identyfikatorami urządzenia.

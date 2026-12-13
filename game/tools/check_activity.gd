@@ -995,8 +995,8 @@ func _refusals_and_looks() -> void:
 	_expect(hud.badge == "", "and the next line without one has none")
 	# The line's small pictures (the kebab's heat, the jars): none unless asked for.
 	_expect(hud.icons.is_empty(), "the status line has no pictures unless it is given some: %s" % [hud.icons])
-	a.status("Próba", "1/1", "5 m", ["jedź", "drive"], 0.5, Color.RED, "1ST", {"heat": 0.75})
-	_expect(hud.icons == {"heat": 0.75} and hud.badge == "1ST" and hud.tint == Color.RED and hud.status == "jedź" and hud.hint_en == "drive",
+	a.status("Próba", "1/1", "5 m", ["jedź", "drive"], 0.5, Color.RED, "1/1", {"heat": 0.75})
+	_expect(hud.icons == {"heat": 0.75} and hud.badge == "1/1" and hud.tint == Color.RED and hud.status == "jedź" and hud.hint_en == "drive",
 			"the status line's pictures reach the HUD, with its badge, its colour and both hints: %s" % [hud.icons])
 	a.status("Próba", "1/1", "5 m", ["jedź", "drive"], 0.5, Color(0, 0, 0, 0), "", {"jars": [5, 6], "shake": 0.25})
 	_expect(hud.icons == {"jars": [5, 6], "shake": 0.25} and hud.tint == a.colour, "the jars' picture too, in the activity's colour: %s" % [hud.icons])
