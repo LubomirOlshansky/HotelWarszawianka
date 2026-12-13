@@ -307,11 +307,6 @@ class PlayHud extends Fakes.Hud:
 		pass
 
 
-	## main.gd `_toggle_vehicle` asks the HUD whether HELI is locked (#1570); this fixture's HELI is open.
-	func refuse_locked() -> bool:
-		return false
-
-
 var problems: Array[String] = []
 var verbose := false
 ## The play's stand-ins and inputs.
