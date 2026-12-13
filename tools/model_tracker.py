@@ -748,6 +748,13 @@ def mass_tris(outline, y0, y1, wall, roof):
     return pos, cols, codes, uvs, tops
 
 
+def lod2_tail(path):
+    """How many of a dump's vertices are the site's LoD2 buildings (export_sites.gd's last u32; 0 in an older dump)."""
+    raw = open(path, 'rb').read()
+    n = struct.unpack_from('<I', raw, 0)[0]
+    return struct.unpack_from('<I', raw, 4 + n * 32)[0] if len(raw) >= 4 + n * 32 + 4 else 0
+
+
 def glb_from_bin(path, cx, cz, extra=None):
     """export_sites.gd's dump -> GLB bytes: welded, int16 positions (KHR_mesh_quantization), uint8
     colours (alpha < 0.75 = glass), float TEXCOORD_0 = the game's UV (metres along the wall and up) and
@@ -979,6 +986,9 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
     os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
     if not bins:
+        if os.environ.get('CI') and not os.path.exists(os.path.join(ROOT, 'game', 'map', 'lod2.bin')):
+            raise SystemExit('model_tracker: game/map/lod2.bin is missing (tools/map_pack.py fetch): the skins and '
+                             'photo fronts would ship without their buildings')
         bins = os.path.join(ROOT, 'build', 'models_bins')
         godot = os.environ.get('GODOT', 'godot')
         cmd = [godot, '--headless', '--path', os.path.join(ROOT, 'game'), '--script', 'res://tools/export_sites.gd',
@@ -1000,7 +1010,8 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         if not os.path.exists(p):
             continue
         extra = None
-        if s['key'] in fronts:
+        if s['key'] in fronts and not lod2_tail(p):
+            # A photo front with no LoD2 building in its dump (the city draws its OSM outline): a plain mass.
             d = fronts[s['key']]
             top_h = max((float(f.get('h', 0)) for f in d.get('fronts', [])), default=0.0)
             extra = lambda lo, hi, d=d, top_h=top_h: mass_tris(d['outline'], lo, max(hi - 0.6, lo + top_h - 0.6),
