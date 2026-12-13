@@ -53,9 +53,7 @@ class GuideHud extends Fakes.Hud:
 	var junction := Vector2.INF
 	var lane_near := false
 
-	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int,
-			_street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0,
-			_car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF) -> void:
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF) -> void:
 		turn_m = distance if ok else -1.0
 		trip_m = road_m if ok else -1.0
 		exit_hint = exit if ok else 0
@@ -108,7 +106,7 @@ func _run() -> void:
 	else:
 		for p in problems:
 			print("check_road_arrow: PROBLEM %s" % p)
-		print("check_road_arrow: FAIL (%d problems)" % problems.size())
+		print("check_road_arrow: FAIL (%d problems; first: %s)" % [problems.size(), problems[0]])
 		quit(1)
 
 
