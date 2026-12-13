@@ -393,8 +393,15 @@ func _story_calls() -> void:
 	_ok(tj.invite_id() == "padel" and tj.order.get("door_ring") == _terrain(GATE),
 			"Kuba's callback offers the DESKA match after the unrelated order")
 	real_hud.press_card(1)
-	_ok(tj.ring_again("kawa") and _is_phase(Activity.Phase.OFFER) and tj.invite_id() == "kawa",
-			"Zuzia's callback rebuilds the Coffee Run offer")
+	_ok(tj.kawa_ring(), "Zuzia's invitation is available to save as a missed call")
+	director._answered(tj, "rang_out")
+	real_hud.press_card(1)
+	_hour(Trend.DESKI_HOURS[0] + 0.5)
+	tj._deski_at = tj._played
+	_ok(tj.invite_id() == "padel", "Kuba's DESKA call is due while Zuzia is in the inbox")
+	_ok(director.take_from_inbox(tj.tag) and _is_phase(Activity.Phase.OFFER) and tj.invite_id() == "kawa"
+			and real_hud.card_is(tj) and director.inbox().is_empty(),
+			"Zuzia's callback rebuilds the Coffee Run offer while Kuba is due")
 	real_hud.press_card(1)
 
 

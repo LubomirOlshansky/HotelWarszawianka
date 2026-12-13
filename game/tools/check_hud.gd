@@ -1349,8 +1349,8 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	_press(hud, 1, steer, false)
 	_press(hud, 2, minimap, true)
 	_press(hud, 2, minimap, false)
-	if map_taps[0]:
-		problems.append("%s garage card: a tap reached the minimap under the pause" % tag)
+	if not map_taps[0]:  # the one gesture a modal pause lets through: the map opens over the card (check_pause B2)
+		problems.append("%s garage card: a minimap tap did not reach the map over the pause" % tag)
 	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
 	for pick in ["red", "pink", "black", "gold"]:

@@ -138,13 +138,13 @@ func _init() -> void:
 
 
 func _finish(size: float) -> void:
-	_cancel_look()
+	await _cancel_look()
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
 	quit(0 if _problems == 0 else 1)
 
 
-## A pedal pressed during a queued look releases the sector priorities that look requested.
+## A held pedal prevents a new look, cancels a queued look, and skips only a playing look.
 func _cancel_look() -> void:
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
@@ -179,10 +179,36 @@ func _cancel_look() -> void:
 		game.hud.gas = false
 	game.moments = Main.CameraShots.new()
 	game.add_child(game.moments)
-	game.moments.look_at_target(Vector3.ZERO, Vector3(1720, 0, 200), 0.0, 30.0, 100.0, 1.0)
-	game.moments._age = Main.CameraShots.SKIP_GRACE
+	game.car = Main.Car.new()
+	game.add_child(game.car)
+	game.cam = Camera3D.new()
+	game.add_child(game.cam)
+	var world := Node3D.new()
+	game.add_child(world)
+	game.moments.setup(game.cam, world)
+	await process_frame
+	game.flags.cinematic_look = true
+	var target := Vector3(1720, 0, 200)
+	game._new_target("job", target)
+	_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),
+			"S3-51 held pad gas prevents scheduling the look and its sector requests")
+	game.moments.opening(Vector3.ZERO, 0.0, -30.0)
+	for frame in 3:
+		game.moments.frame(Transform3D.IDENTITY, 100.0, 0.1)
 	game._look_frame()
-	_expect(not game.moments.playing(), "S3-51 pad gas skips a look that has entered the camera")
+	_expect(game.moments.moment == "opening" and not game.moments._skipped,
+			"held pad gas leaves the opening flyover playing past the skip grace")
+	game.moments.stop()
+	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._look_frame()
+	_expect(game.moments.moment == "fly-in" and not game.moments._skipped,
+			"held pad gas leaves the post-title fly-in playing past the skip grace")
+	game.moments.stop()
+	game.moments.look_at_target(Vector3.ZERO, target, 0.0, -30.0, 100.0, 1.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._look_frame()
+	_expect(game.moments._skipped, "S3-51 pad gas skips a look that has entered the camera")
 	var release := rt.duplicate() as InputEventJoypadMotion
 	release.axis_value = 0.0
 	Input.parse_input_event(release)

@@ -210,9 +210,11 @@ func shown() -> bool:
 	return gate_open() or won()
 
 
-## The first night meet's chapter result opens the gate after the drag.
+## A finished night meet opens the gate after the drag. Older Bokiem progress keeps it open.
 func gate_open() -> bool:
-	return force_gate or (wallet != null and QuestBook.is_done(wallet.intro, "meet"))
+	return force_gate or (wallet != null and (QuestBook.is_done(wallet.intro, "meet")
+			or wallet.keep.has(BEST_KEY) or wallet.keep.has(FINAL_KEY)
+			or wallet.intro.has(QuestBook.RUN_KEY + ID)))
 
 
 # --- the call ------------------------------------------------------------------------------------
@@ -273,6 +275,13 @@ func _refused(timed_out: bool) -> void:
 	hud.toast(w[0], w[1])
 	_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y)
 	_log("call %s: Darek calls again in %.0f s" % ["rang out" if timed_out else "turned down", _call_in])
+
+
+## The next call still comes on Darek's own clock when the offer is displaced.
+func withdraw() -> void:
+	if phase == Phase.OFFER:
+		_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y) * 0.5
+	super.withdraw()
 
 
 ## A rematch is due: qualified once, not won yet.

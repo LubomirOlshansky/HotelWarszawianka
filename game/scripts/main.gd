@@ -4843,6 +4843,7 @@ func _wire_full_map() -> void:
 
 
 ## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
+## F 2026-11-08: a quest in progress gets its Teraz row at the active target.
 func _quest_entries() -> Array:
 	var out: Array = []
 	var now := _quest_now()
@@ -4855,10 +4856,14 @@ func _quest_entries() -> Array:
 	var places: Array = jobs.offer_places() if jobs != null else []
 	if trend_job != null and (jobs == null or not activities.job_on()) and (rides == null or not rides.busy()):
 		places.append_array(trend_job.offer_places())
+	var next_listed := false
 	for p: Dictionary in places:
 		# QUESTS shows one place per job kind. Use NASTĘPNE's stand for the kebab row.
 		if next == Vector3.INF or p["group"] != "kebab" or p["at"] == stand:
 			out.append(Lines.place_entry(p))
+			next_listed = next_listed or (p["group"] == "kebab" and p["at"] == stand)
+	if next != Vector3.INF and not next_listed:
+		out.push_front(_quest_now(true))
 	if jobs != null and activities.job_on():
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -4906,7 +4911,7 @@ func _quest_entries() -> Array:
 
 ## G12c: the row for what is under way ({} when nothing is): a race, a job (Na czasie, Mlask,
 ## Limitka, Czwarty...), a ride, a side job or a rescue, on the vehicle's own tab, with its target.
-func _quest_now() -> Dictionary:
+func _quest_now(next_stand := false) -> Dictionary:
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
@@ -4932,7 +4937,7 @@ func _quest_now() -> Dictionary:
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.roundup.target_position()
 		colour = jobs.roundup.target_colour()
-	elif jobs != null and jobs.has_target():
+	elif jobs != null and (jobs.has_target() or next_stand):
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.target_position()
 		colour = jobs.target_colour()
@@ -4990,10 +4995,10 @@ func _quit_quest() -> void:
 
 ## G12 part 2: a row of the ZADANIA card: a request starts now (the map has closed: a ride's
 ## request, or a heli rescue call's card), a place becomes the quest pin ({}: the pin goes).
+## F 2026-12-03: one way to ask for a ride, through the phone's ŁUBER app.
 func _on_quest_picked(e: Dictionary) -> void:
 	match str(e.get("action", "")):
 		"ride":
-			# Open ŁUBER's preview once the map has closed.
 			(func() -> void: phone.open_app("luber")).call_deferred()
 		"call":
 			missions.request_call(true)
@@ -6390,7 +6395,7 @@ func _new_target(source: String, t: Vector3) -> void:
 		return
 	var p := _vehicle_position()
 	var speed: float = heli.speed() if flying else absf(car.forward_speed)
-	var busy: bool = hud.stick_active() or hud.arrows() != 0 or controls.held or hud.gas or hud.brake or _heli_held
+	var busy: bool = hud.driver_input() or controls.held or _heli_held
 	if speed > LOOK_SPEED or busy or Vector2(t.x - p.x, t.z - p.z).length() < CameraShots.NEAR:
 		return
 	var ground := Vector3(p.x, map.ground_height(p.x, p.z), p.z) if flying else p
@@ -6646,6 +6651,7 @@ func _follow(d) -> void:
 
 
 ## H or the HELI / CAR button: take off from the car, or land and take the car back.
+## F 2026-12-07: the first success unlocks the helicopter.
 func _toggle_vehicle() -> void:
 	if _phone_bench:
 		return
@@ -6934,6 +6940,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 ## M / A answers the card, then the context button, then asks the dispatcher for a call.
+## One offer at a time (F 2026-12-10), then A can reach KASETA, START KURS and POMOC DROGOWA.
 func _primary() -> void:
 	if (hud.has_method("press_card_selection") and hud.press_card_selection()) or activities.primary() or hud.press_card(0):
 		return
@@ -7416,10 +7423,10 @@ func _queue_look(from: Vector3, to: Vector3) -> void:
 	_look_queued = [from, to, Time.get_ticks_msec()]
 
 
-## Driving cancels the queued look or skips a cinematic already in progress.
+## Driving cancels the queued look or skips a look at a target already in progress.
 func _look_frame() -> void:
 	if _look_queued.is_empty():
-		if flags._pass_kind == "" and moments != null and moments.playing() and hud.driver_input():
+		if flags._pass_kind == "" and moments != null and moments.moment == "look" and hud.driver_input():
 			moments.skip()
 		return
 	var waited := Time.get_ticks_msec() - int(_look_queued[2])

@@ -254,6 +254,8 @@ func _taken(key: String) -> void:
 		"luber":
 			if rides == null or not rides.take_peeked(ride):
 				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+			else:
+				m.set("quest_pin", {})  # the passenger is the target now; a preview alone keeps the pin (S3-54)
 		"glodno":
 			if not food.is_empty() and not busy():
 				if owner != null:

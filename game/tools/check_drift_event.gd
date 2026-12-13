@@ -376,6 +376,14 @@ func _e1_gate() -> void:
 		ev._idle_tick(0.5)
 	_expect(not ev.gate_open() and not StoryQuests.shown(def) and ev.idle(),
 			"E1: quitting the meet after the race leaves Bokiem locked and Darek quiet")
+	for key: String in [DriftEvent.BEST_KEY, DriftEvent.FINAL_KEY]:
+		ev.wallet.keep[key] = 1
+		_expect(ev.gate_open() and StoryQuests.shown(def), "E1: an old save with %s still shows Bokiem" % key)
+		ev.wallet.keep.erase(key)
+	var run_key := QuestBook.RUN_KEY + DriftEvent.ID
+	ev.wallet.intro[run_key] = 1
+	_expect(ev.gate_open() and StoryQuests.shown(def), "E1: a saved Bokiem run mark keeps the gate open")
+	ev.wallet.intro.erase(run_key)
 	QuestBook.mark_done(ev.wallet.intro, "meet")
 	var t := 0.0
 	while ev.phase == Activity.Phase.IDLE and t < DriftEvent.FIRST_CALL.y + DriftEvent.RETRY + 1.0:

@@ -762,6 +762,13 @@ func set_aside() -> void:
 	close()
 
 
+## The dispatcher's offer keeps its state and call clock in sync when displaced.
+func withdraw() -> void:
+	if state == State.OFFER:
+		close()
+		_call_in = NEXT_CALL * 0.5
+
+
 ## The guide's questions (first10.gd): the pill is up; the result card is up.
 func ringing() -> bool:
 	return state == State.RINGING

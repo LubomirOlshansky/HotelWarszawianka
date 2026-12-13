@@ -889,6 +889,10 @@ func _call_card() -> Dictionary:
 
 
 ## Rebuild the missed call's order, since another job may have used the same activity since it rang.
+func rings_for(story: String) -> bool:
+	return story in ["", "padel", "kawa"]
+
+
 func ring_again(story: String) -> bool:
 	match story:
 		"", "padel":

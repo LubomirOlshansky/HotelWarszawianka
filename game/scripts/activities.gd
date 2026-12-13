@@ -126,7 +126,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
 	if a.has_signal(&"direct_offer"):
-		a.connect(&"direct_offer", _take_offer_slot)
+		a.connect(&"direct_offer", _take_offer_slot.bind(a))
 	a.on_call = func(choice: String) -> void:
 		_answered(a, choice)
 		call_answered.emit(a, choice)
@@ -480,7 +480,7 @@ func _rang(a: Activity) -> void:
 
 ## Before a ring or a direct offer takes the slot, save missed calls and withdraw displaced offers.
 ## A ring is already in Phase.RING when it calls this, so keep that one.
-func _take_offer_slot(keep: Activity = null) -> void:
+func _take_offer_slot(keep: Activity) -> void:
 	for o in list:
 		if o == keep:
 			continue
@@ -488,7 +488,7 @@ func _take_offer_slot(keep: Activity = null) -> void:
 			Activity.Phase.RING:
 				o.set_aside()
 			Activity.Phase.OFFER:
-				o.card_pressed(1)
+				o.withdraw()
 
 
 ## `a`'s run has started: every other activity hears it, and a run that restarts the rescue calls puts
@@ -543,10 +543,9 @@ func inbox() -> Array:
 
 ## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
-## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
-## the stored one again (`ring_again`).
+## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
+## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
+## `ring_again`, even if a different chapter is due from that caller now.
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -555,7 +554,7 @@ func take_from_inbox(tag: String) -> bool:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
-			if a.invite_id() != "" and a.invite_id() != story:
+			if not a.rings_for(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return false
 			if start_blocker(a) == "":

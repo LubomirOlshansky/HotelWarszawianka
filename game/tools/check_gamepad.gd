@@ -51,11 +51,20 @@ const ChairLobby := preload("res://scripts/chair_lobby.gd")
 const ChairMatch := preload("res://scripts/chair_match.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 const Rave := preload("res://scripts/rave.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 
 class PadGame extends Main:
+	var drive_commands: Array[String] = []
+
 	func _ready() -> void:
 		set_process(false)
+
+	func _pad_command(what: String) -> void:
+		if what in ["zoom_in", "zoom_out", "flash", "radio"]:
+			drive_commands.append(what)
+		else:
+			super(what)
 
 
 class ResultActivity extends Activity:
@@ -507,11 +516,10 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	await process_frame
 	_button(JOY_BUTTON_DPAD_DOWN, true)
 	_button(JOY_BUTTON_DPAD_DOWN, false)
-	_axis(JOY_AXIS_LEFT_Y, 1.0)
-	_axis(JOY_AXIS_LEFT_Y, 0.9)
-	_axis(JOY_AXIS_LEFT_Y, 0.0)
-	if hud._card_pad_index != 2:
-		fails.append("S3-48 D-pad and stick must highlight the third answer, one step per press or flick")
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	if hud._card_pad_index != 2 or not game.drive_commands.is_empty():
+		fails.append("S3-48 the bouncer's modal must use two D-pad presses to select the third choice")
 	_button(JOY_BUTTON_A, true)
 	_button(JOY_BUTTON_A, false)
 	if rave.quiz_right != 1 or rave.quiz_i != 1 or hud._card_pad_index != -1:
@@ -529,12 +537,17 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	rescue.set_process(false)
 	rescue.hud = hud
 	rescue.calls_held = func() -> bool: return false
+	rescue.map = Fakes.FlatMap.new()
+	rescue.add_child(rescue.map)
+	rescue._beacon = Node3D.new()
+	rescue.add_child(rescue._beacon)
 	rescue._pickup = Main.Missions.Beacon.new()
 	rescue._dropoff = Main.Missions.Beacon.new()
 	for beacon: Node3D in [rescue._pickup, rescue._dropoff]:
 		rescue.add_child(beacon)
 		beacon.setup(Color.WHITE, Color.BLACK)
-	rescue._mission = {"short": "Check", "pos": Vector3.ZERO, "hospital": {"name": "Hospital", "pos": Vector3.RIGHT}}
+	rescue._mission = {"short": "Check", "pos": Vector3.ZERO, "heli": false,
+			"hospital": {"name": "Hospital", "pos": Vector3.RIGHT}}
 	game.activities.list.append(rescue)
 	rescue._finish("done")
 	await process_frame
@@ -542,6 +555,23 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	_button(JOY_BUTTON_X, false)
 	if rescue.state != Main.Missions.State.CLOSED or hud.card_showing():
 		fails.append("S3-49 X on rescue success must return to FREE ROAM")
+	rescue.accept()
+	rescue._time_left = 0.01
+	rescue.tick(0.02, Vector3.ZERO, 30.0, false)
+	await process_frame
+	if rescue.state != Main.Missions.State.RESULT or not hud.card_is(rescue):
+		fails.append("S3-48 the moving rescue must time out with its result card up")
+	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_button(button, true)
+		_button(button, false)
+	if game.drive_commands != ["zoom_in", "zoom_out", "flash", "radio"] or hud._card_pad_index != -1:
+		fails.append("S3-48 the rescue result must leave D-pad driving commands available")
+	_axis(JOY_AXIS_LEFT_X, -1.0)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	if rescue.state != Main.Missions.State.PICKUP or hud.card_showing():
+		fails.append("S3-48 a steering flick while moving must leave A on TRY AGAIN")
 	game.free()
 
 

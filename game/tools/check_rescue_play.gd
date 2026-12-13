@@ -1643,7 +1643,8 @@ func _rest() -> void:
 	# `ring_in` takes a line that has not started (IDLE) and closes it.
 	await _fresh()
 	_expect(m.ring_in(30.0) and int(m.state) == Missions.State.CLOSED and is_equal_approx(m.call_in(), 30.0), "N ring_in(30) on a line that has not started: closed, 30 s: %d %.1f" % [int(m.state), m.call_in()])
-	# K after a rescue: NEXT CALL.
+	# K (pad X) after a rescue: the success card's second button, FREE ROAM (Astra 6.3 hunt S3-49; it
+	# was NEXT CALL on both buttons).
 	await _fresh()
 	m.quiet_start(1.0)
 	m.offer(1)
@@ -1652,7 +1653,7 @@ func _rest() -> void:
 	_hold_at(DOOR)
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "N a rescue done: %d" % int(m.state))
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "N K on the success card: NEXT CALL: %d %d" % [int(m.state), m.number])
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "N K on the success card: FREE ROAM, closed: %d %s" % [int(m.state), hud.card])
 	# Spacer: no clock; the result card counts the time as 0:00 of the fair time.
 	await _fresh()
 	m.quiet_start(1.0)

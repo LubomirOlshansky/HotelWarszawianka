@@ -473,7 +473,7 @@ var _card_side := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
 var _card_pad_index := -1
-var _card_pad_stick := false
+var _card_pad_modal := false
 ## First hour step 6: the ✕ in the card's top right corner (`set_card_close`), and the button it
 ## presses (-1: the card has no ✕).
 var _card_x: Button
@@ -2200,18 +2200,12 @@ func _card_actionable() -> bool:
 	return visible and not away and card_showing() and _card.is_visible_in_tree() and not get_tree().paused
 
 
-## The card takes the D-pad and one step per left-stick flick while its choices are up.
+## A modal with three or more choices takes the D-pad. The left stick stays with the vehicle.
 func _card_pad_input(event: InputEvent) -> bool:
 	var step := 0
-	var motion := event as InputEventJoypadMotion
-	if motion != null and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-		var stick := Gamepad.stick()
-		if stick.length() < Gamepad.FLICK_REST:
-			_card_pad_stick = false
-		elif not _card_pad_stick and stick.length() >= Gamepad.FLICK:
-			_card_pad_stick = true
-			step = int(signf(stick.x if absf(stick.x) > absf(stick.y) else stick.y))
-	elif event is InputEventJoypadButton:
+	if event is InputEventJoypadButton:
+		if not _card_pad_modal or not is_instance_valid(_card_owner):
+			return false
 		match Gamepad.command(event):
 			"zoom_in", "flash":
 				step = -1
@@ -2365,8 +2359,9 @@ func _drop_card_art() -> void:
 ## and to nobody else. An activity of the kit (activity.gd) calls this right after it shows a
 ## card. A card nobody owns still emits `card_pressed` to every listener, as all cards did before
 ## the kit; the next card shown and `hide_card` clear the owner.
-func own_card(owner: Object) -> void:
+func own_card(owner: Object, modal := false) -> void:
 	_card_owner = owner
+	_card_pad_modal = modal
 
 
 ## True while the card showing is `owner`'s (nothing took it down or showed another in its place).
@@ -4328,8 +4323,14 @@ func _input(event: InputEvent) -> void:
 		if not lift:
 			return
 	# Astra bug hunt 2026-12-07 C05: the phone scrim closes on press and owns the entire tap.
-	if get_tree().paused or settings_open() or full_map_open() or phone_open():
+	if settings_open() or full_map_open() or phone_open():
 		return  # the panel's buttons take every touch; nothing steers under it
+	if get_tree().paused:
+		# A modal pause (the garage card): only the minimap tap reaches through, so the map opens over
+		# the card; no steer, pedal or landmark tap under it (Astra 6.3 hunt S3-58).
+		if event is InputEventScreenTouch:
+			_track_map_tap(event as InputEventScreenTouch)
+		return
 	if _card_pad_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -4542,11 +4543,9 @@ func driver_input() -> bool:
 	return false
 
 
-## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
-## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
-## started never moved, so the car is not steered by it.
-func _track_tap(touch: InputEventScreenTouch) -> void:
-	# F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt).
+## F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt) opens the
+## full map. Its own function so a modal pause can let this one gesture through (`_input`).
+func _track_map_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed and _minimap != null and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
 		_map_tap = [touch.index, touch.position, Time.get_ticks_msec()]
 	elif not touch.pressed and not _map_tap.is_empty() and touch.index == int(_map_tap[0]):
@@ -4556,6 +4555,13 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 			map_pressed.emit()
 	elif touch.pressed:
 		_map_tap = []  # a second finger
+
+
+## A tap: one finger down and up again within 0.35 s and 10 pt, not on a control, the pedals
+## or the climb pads, and not part of a pinch. It goes out as `tapped`; the stick it may have
+## started never moved, so the car is not steered by it.
+func _track_tap(touch: InputEventScreenTouch) -> void:
+	_track_map_tap(touch)
 	if touch.pressed:
 		var p := touch.position
 		var on_control := _over_panel(p) or p.y < _row_bottom() or (_minimap != null and _minimap.get_global_rect().has_point(p)) \

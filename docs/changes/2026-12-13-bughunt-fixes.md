@@ -1,0 +1,54 @@
+- You can land the helicopter during a car-only outing, and opening Fotka during a descent keeps the car where you land. Looking for a Łuber ride keeps your waypoint, and the next kebab stand appears alongside other jobs in QUESTS.
+- Garage purchases, VIPKAC jobs, tours and City Life rewards now save their payments and progress together.
+- A paid Smoła rejection no longer resumes the drive after a restart.
+- A damaged wallet save can recover from the last good backup.
+- Play chair races and the lounge with a controller, choose more answers on cards, and keep driving when the camera starts to look ahead. Chair race rewards now settle with the result, and the lounge gives its last line time to read.
+- Missed calls stay available after another offer, and the controller answers the card you can see. Kuba's callback brings back the DESKA match, and Bokiem opens after your first full night meet.
+- Auto graphics remembers when a slow device needs Low, and umbrellas disappear with the crowd when a rainy walk ends.
+
+## Backlog
+- fixed: S2-1, CAR stays available in flight after leaving Bartek’s tow.
+- fixed: S2-10, helicopter rescue requests and QUESTS entries follow the HELI unlock.
+- fixed: S2-11, a struggling Auto session can save a downgrade after stepping down to Low live
+- fixed: S2-3, VIPKAC and sightseeing runs restrict take-off and allow a safe landing.
+- fixed: S2-6, chair races settle when the final chair finishes or grace expires during run-on
+- fixed: S2-7, chapter four requires a finished after-hours race
+- fixed: S2-8, controller X can quit from the boat race result
+- fixed: S2-9, the controller starts, steers, kicks and exits chair races
+- fixed: S3-14, cancelling a resumed DESKA drive clears that match's saved score
+- fixed: S3-17, starting a New Game clears Experimental's startup guard before the scene reloads
+- fixed: S3-21, Kuba and Zuzia wait until landing before they can be called
+- fixed: S3-22, a callback rebuilds the original DESKA or Coffee Run offer
+- fixed: S3-23, playing at PALETY leaves Kuba's call time alone
+- fixed: S3-24, a story call withdraws the displaced Łuber request and pad A follows the visible card
+- fixed: S3-25, a direct Coffee Run offer sends the interrupted dispatch call to the inbox
+- fixed: S3-26, taking Coffee Run keeps a missed invitation to padel
+- fixed: S3-28, answering Kuba with pad A counts as an answer for call pacing
+- fixed: S3-3, after-hours chair medals and payout share one wallet write
+- fixed: S3-30, Bokiem waits for the night meet's chapter result after the drag
+- fixed: S3-31, meeting Mati or the bouncer requires a fresh stop on the ground.
+- fixed: S3-35, water recovery and boat return clear queued and active nitro while keeping the charge.
+- fixed: S3-40, touchdown checks the current landing spot and climbs clear if it is unsafe.
+- fixed: S3-41, a vehicle switch discards Fotka’s parked-car snapshot.
+- fixed: S3-42, the chair visit blocks vehicle switching from the lobby through the goodbye
+- fixed: S3-48, directional pad input selects any bouncer answer and X reaches free driving on CO DALEJ
+- fixed: S3-49, controller X returns to free roam from a successful rescue
+- fixed: S3-50, the controller works through the lounge's choices, coal and smoke draw
+- fixed: S3-51, holding a driving control cancels the destination look
+- fixed: S3-54, previewing a Łuber ride preserves the saved waypoint.
+- fixed: S3-55, selecting a destination clears the previous NASTĘPNE pointer.
+- fixed: S3-56, the suggested stand appears as the kebab destination alongside other jobs.
+- fixed: S3-58, garage and other modal pauses block steering and minimap gestures
+- fixed: S3-59, the final lounge dialogue stays on screen for its full reading time
+- fixed: S3-6, garage purchases save the debit and the paint, car or upgrade together
+- fixed: S3-60, Auto builds its session verdict from cool play time
+- fixed: S3-61, the governor and Auto pause their sampling while a fullscreen minigame hides the city
+- fixed: S3-62, dawn, office and campus walk modes hide their people and umbrellas together
+- fixed: S3-8, VIPKAC jobs and tours save their results with the payout before showing the receipt
+- fixed: S3-9, settling a paid Smoła rejection clears the saved run mark
+- fixed: S4-1, sealed saves require both integer wallet values before they can replace the backup
+- fixed: S4-14, City Life finds and their rewards save together
+- fixed: S4-18, switching between Auto and manual quality clears Auto's live history and session tally
+- fixed: S4-25, pedestrians skip umbrella uploads in dry weather and sync the current transforms as rain starts
+- fixed: S4-6, closing or starting a chair race clears held keys and fingers
+- found: Astra 6.3 bug hunt 12 Dec rows not fixed here: 25 skipped by Opus triage, 34 handed to the engagement and chases threads (/mnt/project-files/astra-bughunt-2026-12-12/triage.md)

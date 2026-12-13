@@ -148,8 +148,8 @@ func _vehicle_handoff(bad: Array[String]) -> void:
 	missions.free_now = func() -> bool: return true
 	missions.state = Missions.State.CLOSED
 	hud.set_vehicle_shown(false)
-	if hud._vehicle_button.visible or missions.can_request() or _rescue_rows(game).size() > 0:
-		bad.append("hidden HELI still allows a helicopter rescue request or QUESTS row")
+	if not hud._vehicle_locked or missions.can_request() or _rescue_rows(game).size() > 0:
+		bad.append("locked HELI still allows a helicopter rescue request or QUESTS row")
 	hud.set_vehicle_shown(true)
 	var rescue_rows := _rescue_rows(game)
 	if not missions.can_request() or not rescue_rows.has("call") or not rescue_rows.has("peacock"):
@@ -165,8 +165,8 @@ func _vehicle_handoff(bad: Array[String]) -> void:
 		bad.append("take-off kept a photo snapshot of the parked car")
 	photo.close()
 	hud.set_vehicle_shown(false)
-	if not hud._vehicle_button.visible or hud._phone_button.visible:
-		bad.append("CAR must be visible in flight even when the opening hides HELI and the phone")
+	if not hud._vehicle_button.visible or hud._vehicle_locked or hud._phone_button.visible:
+		bad.append("CAR must be shown and open in flight even when HELI is locked and the phone hidden")
 	if missions.can_request():
 		bad.append("the temporary CAR chip should leave heli-only rescue requests locked")
 	var grounded := preload("res://scripts/boat_race.gd").new()
@@ -198,7 +198,7 @@ func _vehicle_handoff(bad: Array[String]) -> void:
 		if not heli.landing:
 			break
 	photo.close()
-	if game.flying or hud._vehicle_button.visible or not is_equal_approx(car.position.x, -20.0):
+	if game.flying or not hud._vehicle_locked or not is_equal_approx(car.position.x, -20.0):  # #1560: locked HELI stays shown, greyed
 		bad.append("a safe landing during Fotka must keep the car at the landing site and restore the chip's lock")
 	grounded.free()
 	game.free()

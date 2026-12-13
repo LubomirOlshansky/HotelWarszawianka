@@ -294,8 +294,10 @@ func _take_after_close() -> void:
 	# ŁUBER: the passenger looked at is the one who gets in.
 	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
 	rides.set("peeked", {"n": 7, "name": "Ivan"})
+	main.set("quest_pin", {"id": "garage"})
 	phone._taken("luber")
 	_expect(int(rides.get("taken").get("n", -1)) == 7, "ŁUBER TAKE started no ride (the offer was wiped by the close)")
+	_expect((main.get("quest_pin") as Dictionary).is_empty(), "a taken ŁUBER ride keeps the old pin (S3-54: only a preview keeps it)")
 	_expect((hud.get("toasts") as Array).is_empty(), "ŁUBER TAKE said busy: %s" % [hud.get("toasts")])
 	_expect(not hub.is_open() and (rides.get("peeked") as Dictionary).is_empty(), "the phone closes and nothing stays peeked")
 	# GŁODNO: the place on offer is pinned.
@@ -371,6 +373,10 @@ func _food_search() -> void:
 			"NASTĘPNE's stand appears as the kebab job in QUESTS")
 	_expect(jobs_rows.any(func(e: Dictionary) -> bool: return e["id"] == "job_garage"),
 			"the garage remains in QUESTS while NASTĘPNE points to a stand")
+	jobs.next_stand = 3
+	rows = main._quest_entries()
+	_expect(not rows.is_empty() and rows[0]["action"] == Lines.NOW and rows[0]["at"] == Vector2(421.0, 0.0),
+			"QUESTS keeps the NOW row when NASTĘPNE's stand closes")
 	phone._next("garage", "garage")
 	_expect(main.quest_pin.get("id") == "garage" and not jobs.pointing(), "the garage pin replaces the next-stand pointer")
 	jobs.next_stand = 1
