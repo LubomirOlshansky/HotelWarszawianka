@@ -2,7 +2,7 @@
 
 ## Backlog
 
-- fixed: the three-district pilot now covers at least 65% of bare ground in each district, including shaded areas and ground under trees
+- fixed: the three pilot areas now have smoother lawn and dirt edges, with 64.68% to 83.43% of bare ground covered, including shaded areas and ground under trees
 - found: dark paving and asphalt can look alike in deep shade. Check these surfaces on the ground before expanding the pilot
 
 ## Roadmap

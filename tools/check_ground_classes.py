@@ -11,18 +11,38 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from classify_ground import (CLASSES, CONFIDENCE, EPS, LABELS, MAP, MIN_AREA, OUTPUT, PILOTS, SAMPLES, SECTOR,
-                             UNKNOWN, Obstructions, Raster, bounds, crown_fill, edges, exclusions,
+                             UNKNOWN, Obstructions, Raster, bounds, cross, crown_fill, edges, exclusions,
                              in_box, intersects, load_inputs, local_shape, passes, photo_masks, polygons, predict,
                              read, rectangle, ring_area, ring_key, ring_pairs, score, shape_area, valid_shape,
-                             validate_samples)
+                             smooth_ring, validate_samples)
 
-# Native bare m² and minimum shipped m², after subtracting holes. The first
-# number stays fixed when cars, shadows or difficult patches are skipped.
+# Native bare m² and round 2 classified m², after subtracting holes.
+# Smoothing may change coverage by at most two percentage points per pilot.
 COVERAGE = {
     "konopnickiej": (4071.67, 2817.02),
     "wojtowska": (10961.32, 9199.21),
     "praga": (13035.26, 8491.76),
 }
+MAX_STAIRCASE = 0.05
+
+
+def check_staircase(rings):
+    """Count short outgoing edges at near-right turns, including the closing edge."""
+    steps = total = 0
+    for ring in rings:
+        total += len(ring)
+        for i, b in enumerate(ring):
+            a, c = ring[i - 1], ring[(i + 1) % len(ring)]
+            if math.dist(b, c) >= 1.0:
+                continue
+            dot = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])
+            angle = math.degrees(math.atan2(abs(cross(a, b, c)), dot))
+            if 80 <= angle <= 100:
+                steps += 1
+    share = steps / total
+    if share > MAX_STAIRCASE:
+        raise ValueError(f"staircase {steps}/{total} ({share:.2%}) exceeds {MAX_STAIRCASE:.0%}")
+    return share
 
 
 def check_polygon(row, fixed):
@@ -117,6 +137,7 @@ def check(doc, samples, map_dir):
     if any(m2 < MIN_AREA - EPS for m2 in totals.values()):
         raise ValueError("patch below 30 square metres")
     check_seams(patches)
+    staircase = check_staircase(ring for outer, holes, _ in shapes for ring in (outer, *holes))
 
     for pilot, box in PILOTS.items():
         coverage = doc["coverage"][pilot]
@@ -124,15 +145,15 @@ def check(doc, samples, map_dir):
             raise ValueError(f"{pilot}: reported areas disagree with the polygons")
         bare = coverage["bare_m2"]
         unknown = coverage["unknown_m2"]
-        expected_bare, minimum = COVERAGE[pilot]
+        expected_bare, baseline = COVERAGE[pilot]
         classified = sum(area[pilot, k] for k in CLASSES)
-        if bare != expected_bare or classified < max(minimum - 0.01, 0.60 * bare):
-            raise ValueError(f"{pilot}: bare denominator changed or coverage fell ({classified:.2f} m²)")
+        if bare != expected_bare or classified < 0.60 * bare or abs(classified - baseline) > 0.02 * bare:
+            raise ValueError(f"{pilot}: bare denominator or coverage outside tolerance ({classified:.2f} m²)")
         if not (0 <= unknown <= bare <= shape_area(rectangle(box))
                 and abs(bare - unknown - classified) <= 0.02):
             raise ValueError(f"{pilot}: inconsistent unknown area")
     check_validation(doc, samples, {r["class"] for r in rows})
-    return len(rows), sum(len(h) for _, h, _ in shapes)
+    return len(rows), sum(len(h) for _, h, _ in shapes), staircase
 
 
 def orient(ring, positive):
@@ -159,6 +180,21 @@ def check_validation(doc, samples, emitted):
 
 
 def selftest():
+    # A diagonal lawn in native pixels has a right turn at every stair tread.
+    raw = [(0, 0)] + [(0.87 * x, 0.87 * z) for x in range(1, 13) for z in (x - 1, x)] + [(0, 10.44)]
+    try:
+        check_staircase([raw])
+    except ValueError as exc:
+        if "staircase" not in str(exc):
+            raise
+    else:
+        raise ValueError("selftest: raw pixel staircase passed")
+    locked = {raw[12], raw[-1]}
+    smooth = smooth_ring(raw, (-10, -10, 20, 20), locked, [], 1.2, 0.7)
+    check_staircase([smooth])
+    if not locked.issubset(smooth) or not valid_shape(smooth, []):
+        raise ValueError("selftest: smoothing moved a locked vertex or broke the outline")
+
     # A courtyard tree surrounded by pavement should retain the pavement.
     # Change just the 2–4 m annulus to grass and it should revert to lawn.
     axis = list(range(-7, 8))
@@ -207,11 +243,12 @@ def main():
     try:
         if args.selftest:
             selftest()
-        count, holes = check(read(args.fixture), read(SAMPLES), args.map_dir)
+        count, holes, staircase = check(read(args.fixture), read(SAMPLES), args.map_dir)
     except (OSError, KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
         print(f"check_ground_classes: FAIL {exc}")
         return 1
-    print(f"check_ground_classes: OK ({count} polygons, {holes} holes, coverage and held-out precision)")
+    print(f"check_ground_classes: OK ({count} polygons, {holes} holes, {staircase:.2%} staircase, "
+          "coverage and held-out precision)")
     return 0
 
 

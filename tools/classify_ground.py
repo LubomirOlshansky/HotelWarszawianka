@@ -564,8 +564,8 @@ def on_border(p, box):
     return p[0] in (box[0], box[2]) or p[1] in (box[1], box[3])
 
 
-def simplify_ring(ring, tile, tolerance, blockers):
-    anchors = {i for i, p in enumerate(ring) if on_border(p, tile)}
+def simplify_ring(ring, tile, tolerance, blockers, locked=()):
+    anchors = {i for i, p in enumerate(ring) if on_border(p, tile) or p in locked}
     anchors.update((min(range(len(ring)), key=ring.__getitem__),
                     max(range(len(ring)), key=ring.__getitem__)))
     order = sorted(anchors)
@@ -608,11 +608,15 @@ def valid_shape(outer, holes):
     return expected > EPS and abs(sum(ring_area(p) for p in trapezoids(outer, holes)) - expected) < EPS
 
 
-def snap_ring(ring, tile, targets):
+def nearby_edges(ring, targets):
     x, z, u, v = bounds(ring)
-    targets = [(a, b) for a, b in targets
-               if min(a[0], b[0]) <= u + SNAP and max(a[0], b[0]) >= x - SNAP
-               and min(a[1], b[1]) <= v + SNAP and max(a[1], b[1]) >= z - SNAP]
+    return [(a, b) for a, b in targets
+            if min(a[0], b[0]) <= u + SNAP and max(a[0], b[0]) >= x - SNAP
+            and min(a[1], b[1]) <= v + SNAP and max(a[1], b[1]) >= z - SNAP]
+
+
+def snap_ring(ring, tile, targets):
+    targets = nearby_edges(ring, targets)
     result = []
     for p in ring:
         if on_border(p, tile):
@@ -664,6 +668,7 @@ def polygons(raster, name, fixed, uncertain, targets, allowed):
     protected = Obstructions(uncertain)
     taken = []
     output = []
+    totals = Counter()
     for i, (patch, kind, key, outer, holes) in enumerate(raw):
         sx, sz = (v * SECTOR for v in key)
         tile = (max(sx, box[0]), max(sz, box[1]), min(sx + SECTOR, box[2]), min(sz + SECTOR, box[3]))
@@ -689,13 +694,84 @@ def polygons(raster, name, fixed, uncertain, targets, allowed):
             chosen = candidate
             break
         taken.append((chosen, holes))
-        output.append({"pilot": name, "class": kind, "sector": list(key), "patch": patch,
-                       "p": flatten(chosen), "holes": [flatten(h) for h in holes]})
+        row = {"pilot": name, "class": kind, "sector": list(key), "patch": patch,
+               "p": flatten(chosen), "holes": [flatten(h) for h in holes]}
+        totals[patch] += shape_area(*ring_pairs(row, "holes"))
+        output.append((row, tile))
 
-    totals = Counter()
-    for row in output:
-        totals[row["patch"]] += shape_area(*ring_pairs(row, "holes"))
-    return [row for row in output if totals[row["patch"]] >= MIN_AREA - EPS]
+    kept = [(row, tile) for row, tile in output if totals[row["patch"]] >= MIN_AREA - EPS]
+    return smooth_patches(kept, totals, fixed, protected, targets)
+
+
+def chaikin(ring, locked, blockers, radius):
+    """Round free corners. Clip the swept triangle back to the last safe cut."""
+    result = []
+    for i, p in enumerate(ring):
+        if p in locked:
+            result.append(p)
+            continue
+        a, b = ring[i - 1], ring[(i + 1) % len(ring)]
+        # Bound the cut in metres even beside a long straight kerb.
+        ta = min(0.25, radius / math.dist(p, a))
+        tb = min(0.25, radius / math.dist(p, b))
+        for scale in (1.0, 0.5, 0.25, 0.125):
+            left = flat_point(tuple(x + (y - x) * ta * scale for x, y in zip(p, a)))
+            right = flat_point(tuple(x + (y - x) * tb * scale for x, y in zip(p, b)))
+            # Both ring orientations have material on the right. Only a
+            # concave cut adds area that could run into an exclusion.
+            if cross(left, p, right) < 0 and any(mask.hit((left, right, p)) for mask in blockers):
+                continue
+            result.extend((left, right))
+            break
+        else:
+            result.append(p)
+    return result
+
+
+def smooth_ring(ring, tile, locked, blockers, tolerance, radius):
+    if tolerance:
+        simpler = simplify_ring(ring, tile, tolerance, blockers, locked)
+        if len(simpler) >= 3:
+            ring = simpler
+    for _ in range(2):
+        ring = chaikin(ring, locked, blockers, radius)
+    # Discard nearly collinear subdivisions after cutting the corners.
+    simple = simplify_ring(ring, tile, radius * 0.2, blockers, locked)
+    return simple if len(simple) >= 3 else ring
+
+
+def smooth_patches(kept, totals, fixed, protected, targets):
+    """Smooth all rings while preserving snapped edges, sector cuts and patch ownership."""
+    shapes = [ring_pairs(row, "holes") for row, _ in kept]
+    for i, (row, tile) in enumerate(kept):
+        outer, holes = shapes[i]
+        box = bounds(outer)
+        # All cuts and shortcuts stay inside the original bounding box. Neighbours
+        # include earlier smoothed patches and the remaining unmodified outlines.
+        neighbours = Obstructions(("patch", p, h) for j, (p, h) in enumerate(shapes)
+                                  if j != i and intersects(box, bounds(p)))
+        blockers = fixed, protected, neighbours
+        targets_here = nearby_edges(outer, targets)
+        rings = [outer, *holes]
+        locked = {p for ring in rings for p in ring if on_border(p, tile)
+                  or any(math.dist(p, closest(p, a, b)) <= EPS for a, b in targets_here)}
+        patch = row["patch"]
+        area = shape_area(outer, holes)
+        # On narrow strips reduce the shortcut tolerance before reducing the
+        # corner radius. Never discard a patch just because rounding cost area.
+        for tolerance, radius in ((1.2, 0.7), (0.6, 0.7), (0, 0.7), (0, 0.35), (0, 0.175)):
+            shell, *inner = [smooth_ring(r, tile, locked, blockers, tolerance, radius) for r in rings]
+            delta = shape_area(shell, inner) - area
+            if abs(delta) > max(1.0, 0.025 * area) or totals[patch] + delta < MIN_AREA:
+                continue
+            if not valid_shape(shell, inner) or any(mask.overlap(shell, inner) for mask in blockers):
+                continue
+            shapes[i] = shell, inner
+            totals[patch] += delta
+            row["p"] = flatten(shell)
+            row["holes"] = [flatten(h) for h in inner]
+            break
+    return [row for row, _ in kept]
 
 
 def sample_block(sample):
