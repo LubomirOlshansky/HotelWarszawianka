@@ -26,7 +26,7 @@ var _heavy_s := 0.0
 var _heavy_said := false
 ## Perf thread (2026-11-23, PostHog: a Motorola edge 40 sat at 27 fps on Auto's High): Auto's level
 ## steps down one after a session that struggled (over STRUGGLE_SHARE of AUTO_TALLY seconds of
-## play with over HEAVY_SHARE of the refreshes missed, CPU or GPU alike), and back up one after
+## cool play with over HEAVY_SHARE of the refreshes missed, CPU or GPU alike), and back up one after
 ## DROP_CALM calm sessions; settings.gd `auto_drop` and `auto_calm`, read at the next launch.
 const AUTO_TALLY := 180.0
 const STRUGGLE_SHARE := 0.25
@@ -34,6 +34,7 @@ const DROP_CALM := 3
 var _auto_s := 0.0
 var _auto_heavy := 0.0
 var _auto_done := false
+var _auto_start_level := Tiers.LOW
 var _pending_s := -1.0
 ## The device's own level (auto_level's `base`), for `resumed`.
 var _base := -1
@@ -89,6 +90,7 @@ func launch(m: Object) -> void:
 func auto_level(m: Object, base: int) -> int:
 	_base = base
 	var level := maxi(Tiers.LOW, base - int(m.settings.auto_drop))
+	_auto_reset(level)
 	if level != base:
 		print("quality: Auto steps %s down to %s (%d struggling session%s ago, %d of %d calm since)" % [
 				Tiers.NAMES[base], Tiers.NAMES[level], m.settings.auto_drop, "" if m.settings.auto_drop == 1 else "s",
@@ -96,20 +98,15 @@ func auto_level(m: Object, base: int) -> int:
 	return level
 
 
-## The session's verdict on Auto's level, once AUTO_TALLY seconds are counted.
+## The session's verdict on Auto's level, once AUTO_TALLY cool seconds are counted.
 func _auto_verdict(m: Object) -> void:
 	_auto_done = true
 	var struggled := _auto_heavy > _auto_s * STRUGGLE_SHARE
 	var s: Object = m.settings
-	if struggled and Thermal.hot(heat):
-		# F 2026-12-10 (heat): a struggle on a hot phone does not make the next cool launch start lower.
-		print("quality: Auto at %s struggled while the phone was hot (%s) · not held against the next launch" % [
-				Tiers.NAMES[m.quality], Thermal.name_of(heat)])
-		return
 	if struggled:
 		# Quality audit (2026-12-04): a struggle resets the calm count at Low too, so a phone that
 		# struggles at Low can't climb back to Medium on the calm sessions around it.
-		if m.quality > Tiers.LOW:
+		if _auto_start_level > Tiers.LOW or live_steps > 0:
 			s.auto_drop = mini(int(s.auto_drop) + 1, 3)
 		s.auto_calm = 0
 	else:
@@ -146,10 +143,6 @@ func resumed(m: Object) -> void:
 		print("quality: back from the background, Auto takes %s (was %s)" % [Tiers.NAMES[level], Tiers.NAMES[m.auto_quality]])
 		m.auto_quality = level
 		m._set_quality(Tiers.AUTO)
-	# Astra bug hunt 2026-12-07 D07: each foreground session gets its own Auto verdict.
-	_auto_s = 0.0
-	_auto_heavy = 0.0
-	_auto_done = false
 
 
 ## Astra bug hunt 2026-12-07 D06: backgrounding cleanly is not an Experimental startup crash.
@@ -162,6 +155,9 @@ func paused(m: Object) -> void:
 ## The player picked a level (main.gd `_set_quality`, after the start): saved, Experimental too.
 ## Restore Defaults passes save_now false and saves all rows together (A27).
 func chosen(m: Object, save_now := true) -> void:
+	if (m.settings.quality == Tiers.AUTO) != (m.quality_choice == Tiers.AUTO):
+		_live_reset()
+		_auto_reset(int(m.auto_quality))
 	m.settings.quality = m.quality_choice
 	_arm(m)
 	if save_now:
@@ -200,7 +196,7 @@ func frame(m: Object, dt: float) -> void:
 	if m._wide or m.flying or m.title != null or m._opening_on:
 		return
 	if m.quality_choice == Tiers.AUTO:
-		if not _auto_done:
+		if not _auto_done and not Thermal.hot(heat):
 			_auto_s += dt
 			if float(m.governor.late_share) > HEAVY_SHARE:
 				_auto_heavy += dt
@@ -304,6 +300,14 @@ func _live_reset() -> void:
 	_sec_frames = 0
 	_live_settle = LIVE_SETTLE
 	_calm_up = 0.0
+
+
+## Each foreground session and each switch between Auto and manual gets a fresh verdict.
+func _auto_reset(level: int) -> void:
+	_auto_start_level = level
+	_auto_s = 0.0
+	_auto_heavy = 0.0
+	_auto_done = false
 
 
 func _arm(m: Object) -> void:
