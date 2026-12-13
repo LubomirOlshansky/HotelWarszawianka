@@ -359,9 +359,10 @@ var _friend_t := -1.0
 var _intro_next := false
 ## "What next?": free seconds counted, and the arrow is the one it showed.
 var _next_free := 0.0
-var _what_next := false
 ## The step the "what next?" arrow is up for ("" for none).
 var _what_next_id := ""
+var _what_next_seen := false
+var _hint_orders := 0
 
 
 # --- the rules (static: check_first10.gd tests them without the map) ---------------------------
@@ -755,6 +756,17 @@ func _first_win_tick(f: Dictionary) -> void:
 func hint_presented() -> void:
 	if hint_word == "KEBAB":
 		_cue_seen = true
+	if _what_next_id.is_empty() or _what_next_seen:
+		return
+	_what_next_seen = true
+	if _what_next_id == "kebab":
+		_hint_orders = jobs.orders_started()
+	var key := WHAT_NEXT_KEY + _what_next_id
+	_keep(key, int(wallet.intro.get(key, 0)) + 1)
+	if hud != null:
+		var words := FirstSteps.words("what_next")
+		var left := FirstSteps.left(wallet.intro).size()
+		hud.toast(words[0] % left, words[1] % left)
 
 
 ## Sample on the guide clock. Leaving on the approach side is a turn back.
@@ -831,6 +843,7 @@ func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
 	tajny.on_later = later_choice
+	tajny.automatic_offers_held = automatic_offers_held
 	_tajny = tajny
 	# A close during the short delay leaves a saved NO but no choice beat yet.
 	if tajny.active and tajny.declines == 1 and tajny.saved == 0 and not _retry_due and wallet != null and not wallet.intro.has("choice"):
@@ -840,7 +853,11 @@ func link_tajny(tajny: Node) -> void:
 ## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
 ## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
 func _first_win_end(result: String) -> void:
+	wallet.hold_save()
+	if _tajny != null:
+		_tajny.queue_win_call()
 	_keep(FIRST_WIN_KEY, result)
+	wallet.release_save()
 	if hud != null:
 		hud.ghost_finger(false)
 		if result == "paid":
@@ -943,9 +960,10 @@ func tick() -> void:
 			beat.emit("janusz", "reached", t)
 		if hint_word == "JANUSZ":
 			hint_at = Vector3.INF
-	if _retry_due and f["free"] and not f["flying"] and t >= _later_at and hud != null and not hud.cards_up():
+	var order_held := (_retry_due or _later_due or _choice_pending) and bool(automatic_offers_held.call())
+	if _retry_due and not order_held and f["free"] and not f["flying"] and t >= _later_at and hud != null and not hud.cards_up():
 		_show_retry()
-	if _later_due and not guide and f["free"] and not f["flying"] and t >= _later_at:
+	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
 		else:
@@ -960,17 +978,19 @@ func tick() -> void:
 	if _choice_pending and (t - _choice_wait_t > CHOICE_HALINA_WAIT or rivals == null or rivals.first_stopped() or not rivals.first_waiting()):
 		# Bug hunt 10 Dec (B): the card checked at the roll-up's start may have company 12 s on (a
 		# result, a call): the card waits for it (her hold keeps her behind the car meanwhile).
-		if hud == null or not hud.cards_up():
+		if not order_held and (hud == null or not hud.cards_up()):
 			_choice_pending = false
 			_show_choice()
 	if _choice_up and t - _choice_t > CHOICE_LIFE:
 		_pick(CHOICE_PICKS.size() - 1, "unanswered")
-	if hint_shown() and (t > hint_until or _hint_met(f)):
-		if _what_next and _hint_met(f) and wallet != null:
-			# Reached the place it pointed at: that step's "what next?" arrow is spent.
-			_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
-		hint_at = Vector3.INF
-		_what_next = false
+	if hint_shown():
+		var met_hint := _hint_met(f)
+		if t > hint_until or met_hint:
+			if met_hint and _what_next_seen:
+				_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
+			hint_at = Vector3.INF
+		elif _what_next_id == "race":
+			hint_at = _step_at("race")
 	_what_next_tick(f)
 	if _all_due and not _all_up and f["free"] and not f["rang"]:
 		_show_all_card()
@@ -1016,6 +1036,7 @@ func _hold_offers(on: bool) -> void:
 ## ride, not on the way to the pontoon; Autopilot 2026-11-09: the
 ## guide's kebab-stand note came up mid-race on a fresh save).
 var side_busy: Callable = func() -> bool: return false
+var automatic_offers_held: Callable = func() -> bool: return false
 
 
 ## What the director knows now (see `decide`).
@@ -1526,14 +1547,7 @@ func _what_next_tick(f: Dictionary) -> void:
 		return
 	var word: String = {"kebab": "KEBAB", "race": "JANUSZ", "garage": "MIREK"}[best_id]
 	_hint(best, word, WHAT_NEXT_SHOW)
-	_what_next = true
 	_what_next_id = best_id
-	_keep(WHAT_NEXT_KEY + best_id, int(wallet.intro.get(WHAT_NEXT_KEY + best_id, 0)) + 1)
-	if hud != null:
-		var next_words: Array = FirstSteps.words("what_next")
-		hud.toast(next_words[0] % left.size(), next_words[1] % left.size())
-	print("first10: what next: %s, %d steps left, shown %d/%d" % [word, left.size(),
-			int(wallet.intro[WHAT_NEXT_KEY + best_id]), WHAT_NEXT_MAX])
 
 
 ## The steps of `left` the "what next?" arrow may still point at: it has a place (kebab, race,
@@ -1557,7 +1571,7 @@ func _step_at(id: String) -> Vector3:
 					return jobs.stand_ring(i)
 		"race":
 			if rivals != null:
-				var p: Vector2 = rivals.rival_at("Janusz z Paszatem")
+				var p: Vector2 = rivals.rival_at(CHOICE_WHO)
 				if p != Vector2.INF:
 					return Vector3(p.x, map.ground_height(p.x, p.y) if map != null else 0.0, p.y)
 		"garage":
@@ -1572,6 +1586,8 @@ func _hint(at: Vector3, word: String, seconds: float) -> void:
 	hint_at = at
 	hint_word = word
 	hint_until = t + seconds
+	_what_next_id = ""
+	_what_next_seen = false
 
 
 ## Where the Powiśle arrow points: the district's label (districts.gd), or INF with no districts.
@@ -1588,6 +1604,9 @@ func powisle_at() -> Vector3:
 func _hint_met(f: Dictionary) -> bool:
 	match hint_word:
 		"KEBAB":
+			if _what_next_id == "kebab":
+				return _what_next_seen and jobs.orders_started() > _hint_orders \
+						and jobs.order_stand() == Vector2(hint_at.x, hint_at.z)
 			return engaged(f)
 		"KASETA":
 			return f["tape"]

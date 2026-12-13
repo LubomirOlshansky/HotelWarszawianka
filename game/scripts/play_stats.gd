@@ -156,7 +156,7 @@ const EVENTS := {
 	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
 			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
-	"garage": {"action": TYPE_STRING, "id": TYPE_STRING},
+	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -646,9 +646,11 @@ func watch(ctx: Dictionary) -> void:
 		napkin.ticked.connect(func(id: String) -> void: track("discover", {"kind": "napkin", "id": id, "t_play_s": _play}))
 	var garage: Object = ctx.get("garage")
 	if garage != null:
-		garage.opened.connect(func() -> void: track("garage", {"action": "visit"}))
-		garage.painted.connect(func(id: String) -> void: track("garage", {"action": "paint", "id": id}))
-		garage.upgraded.connect(func(id: String) -> void: track("garage", {"action": "upgrade", "id": id}))
+		garage.opened.connect(func() -> void:
+			var place: String = garage.mode
+			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
+		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
+			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D

@@ -58,6 +58,7 @@ func _initialize() -> void:
 	_log()
 	_device()
 	_signals()
+	_garage_actions()
 	_attempt_log()
 	_crumbs()
 	_heli()
@@ -676,6 +677,39 @@ func _chapters() -> void:
 	s.queue_free()
 
 
+func _garage_actions() -> void:
+	var s := PlayStats.new()
+	s.mode = PlayStats.Mode.LOG
+	var w := Main.Wallet.new()
+	w.persistent = false
+	w.zl = 5000
+	w.cars["tt"] = 1
+	var hud := Main.Hud.new()
+	root.add_child(hud)
+	var garage := Main.Garage.new()
+	garage.hud = hud
+	garage.wallet = w
+	s.watch({"garage": garage})
+	garage.open_card("parts", "mine")
+	var before := w.zl
+	_expect(garage.choose_item("tt") == "switch" and w.zl == before, "MY CAR switches to the owned car for free")
+	garage.close_card()
+	garage.open_card("parts")
+	_expect(garage.choose_item("nitro") == "buy" and w.zl < before, "the workshop sells an upgrade")
+	garage.close_card()
+	var events := _events(s, "garage")
+	_expect(events.map(func(e: Dictionary) -> String: return e.action) == ["open", "switch", "visit", "upgrade"],
+			"only the workshop open and paid purchase count as a visit and upgrade: %s" % [events])
+	if events.size() == 4:
+		_expect(events[0].mode == "mine" and events[1].mode == "mine" and events[1].id == "tt" and events[1].price == 0
+				and events[2].mode == "garage" and events[3].mode == "garage" and events[3].price == before - w.zl,
+				"garage stats carry the mode, chosen item and actual price: %s" % [events])
+	s.free()
+	garage.free()
+	hud.free()
+	w.free()
+
+
 func _resumed_legs() -> void:
 	var s := PlayStats.new()
 	root.add_child(s)
@@ -797,6 +831,15 @@ func _enable_while_playing() -> void:
 	_expect(_names(s).count("session_start") == 1 and _names(s).has("fps_sample")
 			and ends.size() == 1 and float(ends[0]["props"]["minutes_played"]) == 2.0,
 			"A25 opting in after entering the city emits no session start or summary (%s)" % [_names(s)])
+	s.resume()
+	_expect(FileAccess.file_exists(PlayStats.CHECKPOINT_PATH), "the next stretch has a checkpoint")
+	s.set_enabled(false)
+	s.tracked.clear()
+	s.set_enabled(true)
+	var restarted := _events(s, "session_start")
+	_expect(restarted.size() == 1 and not restarted[0].crashed_before and _events(s, "session_end").is_empty(),
+			"opting back in never reports the discarded stretch as a crash")
+	s.pause()
 	s.free()
 
 

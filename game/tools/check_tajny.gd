@@ -39,6 +39,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const First10 := preload("res://scripts/first10.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
@@ -50,7 +52,6 @@ const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Activities := preload("res://scripts/activities.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
-const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 ## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
@@ -111,6 +112,9 @@ class StopProbe extends "res://scripts/tajny_klient.gd":
 	func _to_palm(resumed: bool) -> void:
 		legs.append("palm_resumed" if resumed else "palm")
 
+	func _taste() -> void:
+		legs.append("taste")
+
 	func _payoff(player_first: bool) -> void:
 		legs.append("payoff_%s" % player_first)
 
@@ -129,30 +133,12 @@ class FakeWallet extends Node:
 		return jobs.size()
 
 
-## wallet.gd's saving: `pay` and `spend` save at once; each save keeps a copy of `intro` (what a
-## closed app would find next launch) and the money then.
-class SaveWallet extends FakeWallet:
-	signal job_paid(kind: String)
-
-	var keep := {}
-	var respect := 0
+## Capture each write at the real wallet's save boundary.
+class SaveWallet extends Wallet:
 	var saved: Array = []
 
-	func save() -> void:
-		saved.append({"intro": intro.duplicate(), "zl": zl})
-
-	func pay(amount: int, gain := 0, kind := "") -> void:
-		zl += amount
-		respect += gain
-		if kind != "":
-			jobs[kind] = int(jobs.get(kind, 0)) + 1
-			job_paid.emit(kind)
-		save()
-
-	func spend(amount: int) -> bool:
-		zl -= amount
-		save()
-		return true
+	func _write_config(_cfg: ConfigFile) -> void:
+		saved.append({"intro": intro.duplicate(), "zl": zl, "keep": keep.duplicate()})
 
 
 func _initialize() -> void:
@@ -301,12 +287,6 @@ func _resume() -> void:
 		t._idle_tick(0.5)
 	_expect(t.started == 1 and not t.resume_due and t.phase == Tajny.Phase.RUN, "then it resumes by itself, parked, with no call (started %d)" % t.started)
 	_expect(not t.holds_opening(), "resumed: the hold lets go")
-	# F's second case: no second advance. `_begin` pays only behind `pays_advance` of the stage before.
-	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
-	var re := RegEx.new()
-	re.compile("var first := pays_advance\\(saved\\)[\\s\\S]*?if first and wallet != null:\\s*wallet\\.pay\\(ADVANCE, 0\\)")
-	_expect(re.search(src) != null, "_begin pays the advance only at the first yes: keep `var first := pays_advance(saved)` before `_save` and `if first and wallet != null: wallet.pay(ADVANCE, 0)` in tajny_klient.gd `_begin`, or move this guard with them")
-	_expect(src.count("wallet.pay(ADVANCE") == 1, "the advance is paid in one place only")
 	t.free()
 	w.free()
 
@@ -558,9 +538,16 @@ func _quest_text() -> void:
 	var tajny := Tajny.new()
 	var dlg := Dialogue.new()
 	var fm := FullMap.new()
+	var hud := Fakes.Hud.new()
 	root.add_child(dlg)
 	tajny.dialogue_node = dlg
+	tajny.hud = hud
+	tajny._beacon = Node3D.new()
+	tajny.add_child(tajny._beacon)
 	m.tajny = tajny
+	m.hud = hud
+	m.activities.add(tajny)
+	hud.abort_pressed.connect(tajny.abort)
 	var facts := {"steps": [{"id": "kebab", "pl": "Dowieź kebab", "en": "Deliver a kebab", "done": false}]}
 	tajny.phase = Tajny.Phase.RUN
 	for sample: Array in [[Tajny.Stage.TO_PALM, Vector2(120.0, 300.0), "To the Palm while it's warm. Don't shake the bag."],
@@ -573,12 +560,15 @@ func _quest_text() -> void:
 		facts["now"] = row
 		fm.set_book(facts)
 		_expect(row.get("en", "") == "Now · " + objective, "QUESTS shows the current Tajny step")
+		_expect(m._quest_quit_name() == [tajny.quest_objective()[0], objective], "QUIT is available on the Tajny driving leg")
 		var words: Array = fm.next_info["words"]
 		_expect(str(words[1]).ends_with(objective) and fm.next_info["at"] == at, "NEXT points at the current Tajny step")
 	var tracked := Vector2(500.0, 500.0)
 	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
 	_expect(fm.next_info.get("tracked", false) and fm.next_info["at"] == tracked, "NEXT keeps the tracked place ahead of live Tajny")
-	tajny.phase = Tajny.Phase.IDLE
+	m._quit_quest()
+	_expect(tajny.idle() and not tajny.has_target() and m._quest_quit_name().is_empty(),
+			"the map's QUIT aborts the chapter and clears the objective")
 	facts["now"] = m._quest_now()
 	fm.set_book(facts)
 	_expect(facts["now"].is_empty() and fm.next_info["id"] == "step_kebab", "NEXT returns to First Steps after Tajny")
@@ -587,6 +577,7 @@ func _quest_text() -> void:
 	dlg.free()
 	tajny.free()
 	m.free()
+	hud.free()
 
 
 ## A retired toast can neither stay up nor come back from the queue during the race.
@@ -689,6 +680,9 @@ func _first_call() -> void:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	var w := SaveWallet.new()
+	var guide := First10.new()
+	guide.wallet = w
+	guide.first_win = true
 	var t := Tajny.new()
 	root.add_child(t)
 	t.set_process(false)
@@ -698,7 +692,9 @@ func _first_call() -> void:
 	t.active = true
 	t._beacon = Node3D.new()
 	t.add_child(t._beacon)
-	var director := Activities.new()
+	var order_held := [false]
+	var director := Activities.new(func() -> bool: return order_held[0])
+	guide.automatic_offers_held = director.automatic_offers_held
 	director.add(t)
 	var stats := PlayStats.new()
 	stats.mode = PlayStats.Mode.LOG
@@ -707,26 +703,33 @@ func _first_call() -> void:
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),
 				"opening card counts the chapters in both languages: %s" % [pair])
-	var first := [true]
 	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
 	var own_free := [true]  # nothing really in the way (no card, chase, run)
-	t.wait_first = func() -> bool: return first[0]
+	guide.link_tajny(t)
 	t.free_now = func() -> bool: return pacing_free[0]
-	t.first_call_ok = func() -> bool: return own_free[0]
+	director.player_world_block = func() -> String: return "" if own_free[0] else "card"
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
 	var later := [0]
 	t.on_later = func() -> void: later[0] += 1
 	_tick_tajny(t, 30.0)
 	_expect(t.phase == Tajny.Phase.IDLE, "no call while the first win runs")
-	first[0] = false  # the first delivery paid (first10.gd writes the first win)
+	guide._first_win_end("paid")
+	_expect(w.saved.size() == 1 and w.saved[0]["intro"].has(First10.FIRST_WIN_KEY)
+			and w.saved[0]["keep"].has(Tajny.WIN_CALL_KEY), "first win and pending call land in the same save")
+	var pending: Dictionary = w.saved.back()
 	_tick_tajny(t, Tajny.AFTER_WIN - 1.0)
 	_expect(t.phase == Tajny.Phase.IDLE, "not before AFTER_WIN s")
 	own_free[0] = false  # the result card still up
 	_tick_tajny(t, 3.0)
-	_expect(t.phase == Tajny.Phase.IDLE, "not over a card or a chase (first_call_ok)")
+	_expect(t.phase == Tajny.Phase.IDLE, "the first-win call waits for the start gate")
 	own_free[0] = true
+	order_held[0] = true
+	_tick_tajny(t, 1.0)
+	_expect(t.idle() and w.keep.has(Tajny.WIN_CALL_KEY), "a food order holds the due call")
+	order_held[0] = false
 	_tick_tajny(t, 1.0)
 	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
+	_expect(not w.keep.has(Tajny.WIN_CALL_KEY), "ringing consumes the saved follow-up")
 	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
 	# Let the actual ring time out, then let its single automatic retry time out too.
 	t._process(t.card_life + 0.1)
@@ -747,8 +750,10 @@ func _first_call() -> void:
 	t._process(t.card_life + 0.1)
 	_expect(t.idle() and director.inbox().is_empty() and t.declines == 0 and later[0] == 0,
 			"an expired offer neither counts nor enters the inbox")
+	w.keep_set(Tajny.WIN_CALL_KEY, true)
 	t._win_ring_at = t._played + 5.0
-	_expect(t.call_now() and t._win_ring_at == INF, "QUESTS consumes any pending first-win call")
+	_expect(t.call_now() and t._win_ring_at == INF and not w.keep.has(Tajny.WIN_CALL_KEY),
+			"calling from QUESTS consumes any pending first-win call")
 	hud.press(1)
 	_expect(t.declines == 1 and Tajny.answered_once(w) and later[0] == 1, "only the first explicit NO brings Janusz")
 	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "he promises the three-minute retry")
@@ -764,6 +769,9 @@ func _first_call() -> void:
 	stats.free()
 	hud.hide_card()
 	t.free()
+	guide.free()
+	_win_call_restore(hud, dlg, pending)
+	_early_no(hud, dlg)
 	# Relaunch once with one NO, then with two. Use setup so the actual saved clock runs.
 	var world := Node3D.new()
 	root.add_child(world)
@@ -796,6 +804,54 @@ func _first_call() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+func _win_call_restore(hud: CanvasLayer, dlg: Node, pending: Dictionary) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var w := SaveWallet.new()
+	w.intro = pending["intro"].duplicate()
+	w.keep = pending["keep"].duplicate()
+	var t := Tajny.new()
+	world.add_child(t)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.on = true
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	t.setup(world)
+	t.set_process(false)
+	var director := Activities.new()
+	director.add(t)
+	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
+	_expect(t.idle(), "after reopening, the follow-up still gives the player time")
+	_tick_tajny(t, 1.0)
+	_expect(t.phase == Tajny.Phase.RING and t._drove == 0.0 and not w.saved.back()["keep"].has(Tajny.WIN_CALL_KEY),
+			"the saved follow-up rings while parked after reopening and clears its mark")
+	hud.hide_card()
+	world.free()
+	w.free()
+
+
+func _early_no(hud: CanvasLayer, dlg: Node) -> void:
+	var w := SaveWallet.new()
+	var t := _tajny(w, hud, dlg)
+	t.phase = Tajny.Phase.IDLE
+	var guide := First10.new()
+	guide.wallet = w
+	guide.first_win = true
+	guide.link_tajny(t)
+	_expect(t.call_now(), "a manual call is available before the first win")
+	hud.press(1)
+	var retry := t._due
+	guide._first_win_end("paid")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
+	_expect(t.idle() and t.declines == 1 and t._due == retry and not w.keep.has(Tajny.WIN_CALL_KEY),
+			"a first win after an early NO keeps the original retry")
+	guide.free()
+	t.free()
+	w.free()
 
 
 ## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
@@ -947,14 +1003,42 @@ func _stops() -> void:
 		dlg._ready()
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
-	# The stop at Kemal's door is the way in: the stand, once, no WEJDŹ card before it.
+	# Ground-only stops, including the Palm's landmark radius. Kemal opens directly at the stop.
 	var w0 := SaveWallet.new()
 	var t := _probe(w0, hud, dlg)
+	var vehicle := [Vector3(0, 30, 0), 0.0, true]
+	t.vehicle = func() -> Array: return vehicle
+	t.phase = Tajny.Phase.IDLE
+	_expect(not t.call_now() and t.idle() and not hud.card_showing(), "QUESTS can't call Kebabulo from a helicopter")
+	t.phase = Tajny.Phase.RUN
+	t._begin()
+	_expect(w0.saved.size() == 1 and w0.saved[0]["zl"] == Tajny.ADVANCE
+			and w0.saved[0]["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.TAKEN,
+			"accepting the chapter saves TAKEN with the advance in one write")
+	t._begin()
+	_expect(w0.saved.size() == 1 and w0.zl == Tajny.ADVANCE, "resuming TAKEN does not pay the advance again")
 	t.stage = Tajny.Stage.TO_SHOP
-	t._counter()
+	t._shop_kerb = {"ring": Vector3.ZERO}
+	t._run_tick(Tajny.HOLD)
+	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
+	vehicle.assign([Vector3.ZERO, 0.0, false])
+	t._run_tick(Tajny.HOLD)
 	t._counter()
 	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER and not hud.card_showing(),
 			"the stop at Kemal's opens the stand once with no card first (stands %d, card %s)" % [t.stands, hud.card_showing()])
+	t._stand_done({"dish": 2, "price": 20})
+	_expect(w0.saved.size() == 2 and w0.saved.back()["zl"] == Tajny.ADVANCE - 20
+			and w0.saved.back()["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.BOUGHT
+			and w0.saved.back()["intro"].get(Tajny.DISH_KEY) == 2,
+			"buying at Kemal's saves the debit, checkpoint and order in one write")
+	t.stage = Tajny.Stage.TO_PALM
+	t._palm_kerb = {"ring": Vector3.ZERO}
+	vehicle.assign([Vector3(Tajny.PALM.x, 30, Tajny.PALM.y), 0.0, true])
+	t._run_tick(Tajny.HOLD)
+	_expect(not "taste" in t.legs, "hovering above the Palm does not start the tasting")
+	vehicle[2] = false
+	t._run_tick(Tajny.HOLD)
+	_expect(t.legs.back() == "taste", "a ground stop near the Palm counts as arrival")
 	t.queue_free()
 	# The livestream's card carries the race call; its button goes to the grid with TASTED saved first.
 	var t1 := Tajny.new()

@@ -95,6 +95,8 @@ func _initialize() -> void:
 	_first_win_v2()
 	_approaches()
 	_retry_race()
+	_order_holds_janusz()
+	_reminders()
 	if _problems == 0:
 		print("first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
@@ -1430,8 +1432,10 @@ func _retry_race() -> void:
 class ToyRivals extends Node:
 	var stage := false
 	var waiting := false
+	var stopped := true
 	var started := false
 	var spot := Vector2.INF
+	var moving_at := Vector2.INF
 	var rival := 0
 	var called_out := -1
 	var guide_hold := false
@@ -1444,7 +1448,7 @@ class ToyRivals extends Node:
 	func first_waiting() -> bool:
 		return waiting
 	func first_stopped() -> bool:
-		return waiting
+		return waiting and stopped
 	func first_start() -> bool:
 		waiting = false
 		started = true
@@ -1464,6 +1468,85 @@ class ToyRivals extends Node:
 	func index_of(_name: String) -> int:
 		return 0
 
+	func rival_at(_name: String) -> Vector2:
+		return moving_at
+
+
+func _order_holds_janusz() -> void:
+	var r := _win_rig()
+	var g: First10 = r.g
+	var hud: ToyHud = r.hud
+	var riv := ToyRivals.new()
+	riv.stage = true
+	riv.stopped = false
+	g.rivals = riv
+	var held := [true]
+	g.automatic_offers_held = func() -> bool: return held[0]
+	g.later_choice()
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect(not hud.cards_up() and not riv.waiting and g._later_due, "an accepted phone order keeps Janusz's invitation pending")
+	held[0] = false
+	g.tick()
+	_expect(riv.waiting and g._choice_pending, "Janusz can roll up after the order clears")
+	held[0] = true
+	riv.stopped = true
+	g.tick()
+	_expect(not hud.cards_up() and g._choice_pending, "a new food order also holds a staged invitation")
+	held[0] = false
+	g.tick()
+	_expect(hud.card_is(g), "the staged invitation appears once the order route clears")
+	_win_free(r)
+	riv.free()
+
+
+func _reminders() -> void:
+	var r := _win_rig()
+	var g: First10 = r.g
+	var w: Wallet = r.w
+	var jobs: Jobs = r.jobs
+	var hud: ToyHud = r.hud
+	var car := CharacterBody3D.new()
+	root.add_child(car)
+	g.car = car
+	w.intro[First10.FIRST_WIN_KEY] = 1
+	var kebab_key := First10.WHAT_NEXT_KEY + "kebab"
+	# An earlier declined order leaves the session counter high with no order in progress.
+	jobs._orders = 1
+	g._next_free = First10.WHAT_NEXT
+	g.tick()
+	_expect(g.hint_shown() and g.hint_word == "KEBAB" and not w.intro.has(kebab_key) and hud.toasts.is_empty(),
+			"a queued reminder has yet to use a display or send a toast")
+	g.t = g.hint_until + 0.1
+	g.tick()
+	_expect(not g.hint_shown() and not w.intro.has(kebab_key), "a covered reminder can expire without using a display")
+	g._next_free = First10.WHAT_NEXT
+	g.tick()
+	g.hint_presented()
+	g.hint_presented()
+	g.tick()
+	_expect(g.hint_shown() and w.intro.get(kebab_key, 0) == 1 and hud.toasts.size() == 1,
+			"one actual display counts once and earlier declined orders don't spend the reminder")
+	_offer(jobs, 0, false)
+	g.tick()
+	_expect(not g.hint_shown() and w.intro.get(kebab_key, 0) == First10.WHAT_NEXT_MAX,
+			"a new order at the pointed stand completes the reminder")
+	jobs.stage = Jobs.Stage.NONE
+	var riv := ToyRivals.new()
+	riv.moving_at = Vector2(80, 60)
+	g.rivals = riv
+	g._next_free = First10.WHAT_NEXT
+	g.tick()
+	_expect(g.hint_at == Vector3(80, 0, 60), "the Janusz reminder starts at the rival's current position")
+	riv.moving_at = Vector2(95, 85)
+	g.tick()
+	_expect(g.hint_at == Vector3(95, 0, 85), "the live reminder follows Janusz")
+	riv.moving_at = Vector2.INF
+	g.tick()
+	_expect(not g.hint_shown(), "the reminder clears when Janusz leaves the map")
+	_win_free(r)
+	riv.free()
+	car.free()
+
 
 ## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).
 class ToyTajny extends Node:
@@ -1474,6 +1557,7 @@ class ToyTajny extends Node:
 	var open_quests: Callable
 	var wait_first: Callable
 	var on_later: Callable
+	var automatic_offers_held: Callable
 	func holds_opening() -> bool:
 		return held
 

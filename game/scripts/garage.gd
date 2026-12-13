@@ -30,6 +30,8 @@ signal closed
 signal painted(id: String)
 ## G13: a car, the nitro or a part was bought (or a car switched to): its shop id.
 signal upgraded(id: String)
+## The action and actual charge for a shop selection.
+signal shop_action(action: String, id: String, price: int)
 
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
@@ -228,11 +230,13 @@ func choose(id: String) -> String:
 			)
 			if not bought:
 				return "short"
+			shop_action.emit("paint", id, price)
 			print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
 		"switch":
 			if id != DEFAULT and not wallet.paints.has(id):
 				wallet.paints[id] = today()  # the gold paint, opened by the eggs
 			_put_on(id)
+			shop_action.emit("paint", id, 0)
 			print("garage: switched to %s (owned, free)" % id)
 	return r
 
@@ -337,8 +341,9 @@ func item_rule_now(id: String) -> String:
 ## car. Returns the rule that applied ("buy", "switch") or why not.
 func choose_item(id: String) -> String:
 	var r := item_rule_now(id)
+	var price := 0
 	if r == "buy":
-		var price := Upgrades.price(id, wallet.tune)
+		price = Upgrades.price(id, wallet.tune)
 		var bought: bool = wallet.settle(func() -> bool:
 			if not wallet.spend(price):
 				return false
@@ -366,6 +371,7 @@ func choose_item(id: String) -> String:
 		return r
 	apply_car()
 	upgraded.emit(id)
+	shop_action.emit("upgrade" if r == "buy" else "switch", id, price)
 	return r
 
 
