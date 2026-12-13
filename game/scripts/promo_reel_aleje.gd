@@ -7,24 +7,30 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 
-const LENGTH := 14.0
+const LENGTH := 12.0
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
 ## the palm and out west on Jerozolimskie (south of the ring Dom Partii hides the car). [x, z].
 const LINE := [
-	[128.0, 122.0], [100.0, 131.0], [44.0, 150.0], [-12.0, 169.0], [-36.0, 177.0], [-86.0, 190.0],
+	[75.0, 139.5], [44.0, 150.0], [-12.0, 169.0], [-36.0, 177.0], [-86.0, 190.0],
 	[-114.0, 199.0], [-170.0, 218.0], [-189.0, 223.5], [-207.0, 225.5], [-218.0, 227.0],
 	[-228.0, 230.0], [-238.0, 236.5], [-245.0, 241.5], [-256.0, 248.0], [-266.0, 254.0],
-	[-277.0, 259.0], [-292.0, 266.0],
+	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
-const RUN := [[0.0, 0.0], [4.0, 150.0], [8.0, 290.0], [11.0, 372.0], [14.0, 440.0]]
+const RUN := [[0.0, 0.0], [4.0, 120.0], [8.0, 250.0], [10.0, 310.0], [12.0, 370.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
-	[7.0, -14.0, -40.0, 100.0],
-	[10.5, -16.0, -46.0, 104.0],
-	[14.0, -18.0, -48.0, 108.0],
+	[6.0, -14.0, -40.0, 100.0],
+	[9.0, -16.0, -46.0, 104.0],
+	[12.0, -18.0, -48.0, 108.0],
 ]
+## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
+## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
+## sweeps fast between the held looks (~1 s each change), so the shadows turn and the lamps and
+## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
+const HOURS := [[0.0, 15.5], [1.7, 15.8], [2.7, 20.35], [3.7, 20.55], [4.7, 22.6], [12.0, 22.7]]
+const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
 const LEAD := 10.0
@@ -32,6 +38,8 @@ const LEAD := 10.0
 var t := 0.0
 var _start := 2.0
 var _quit := false
+var _cycle := false
+var _base_utc := 0.0
 var _main: Node = null
 var _map: Node = null
 var _curve := Curve2D.new()
@@ -46,6 +54,7 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	if v.size() >= 2 and v[1].is_valid_float():
 		r._start = float(v[1])
 	r._quit = v.has("quit")
+	r._cycle = v.has("cycle")
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r._build()
@@ -101,6 +110,7 @@ func _process(dt: float) -> void:
 	var tl := clampf(t - _start, 0.0, LENGTH)
 	_place(tl)
 	_camera(tl)
+	_look(tl)
 
 
 static func _spline(ks: Array, x: float, c: int) -> float:
@@ -143,9 +153,54 @@ func _camera(tl: float) -> void:
 	var p0 := _curve.sample_baked(d0)
 	var p1 := _curve.sample_baked(minf(d0 + 3.0, _curve.get_baked_length()))
 	if p1.distance_to(p0) > 0.01:
-		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 10.0) / 4.0, 0.0, 1.0)
+		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 9.0) / 3.0, 0.3, 1.0)
 	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
 	_main.set("camera_pitch", _spline(CAM, tl, 2))
 	_main.set("base_size", _spline(CAM, tl, 3))
+
+
+## Linear in a key table's column `c` at `x`, eased inside each span.
+static func _keyed(ks: Array, x: float, c: int) -> float:
+	var i := 0
+	while i < ks.size() - 2 and x > float(ks[i + 1][0]):
+		i += 1
+	var k0: Array = ks[i]
+	var k1: Array = ks[i + 1]
+	var f := clampf((x - float(k0[0])) / maxf(float(k1[0]) - float(k0[0]), 0.001), 0.0, 1.0)
+	return lerpf(float(k0[c]), float(k1[c]), f * f * (3.0 - 2.0 * f))
+
+
+## The clock is frozen in every take (no drift between takes); the cycle take moves it and the
+## rain by the keys above. Needs --game-clock (and --wet-hold=0,0 so the weather stays ours).
+func _look(tl: float) -> void:
+	var tod: Node = _main.get("tod") if _main != null else null
+	if tod == null or not bool(tod.get("game_clock")):
+		return
+	tod.set("speed", 0.0)
+	tod.set("hold_speed", 0.0)
+	if not _cycle:
+		return
+	if _base_utc == 0.0:
+		var now := float(tod.call("now_utc"))
+		var off := float(tod.call("warsaw_offset", now))
+		_base_utc = floorf((now + off) / 86400.0) * 86400.0 - off
+	tod.set("_game_utc", _base_utc + _keyed(HOURS, tl, 1) * 3600.0)
+	tod.set("_wake_t", -1.0)
+	var look: Dictionary = tod.call("_live_look")
+	tod.set("_to", look)
+	tod.set("_t", 1.0)
+	tod.call("_apply", look)
+	tod.call("update_night_share")
+	var w: Node = _main.get("weather")
+	if w != null:
+		var a := _keyed(RAIN, tl, 1)
+		w.set("amount", a)
+		w.set("wet", _keyed(RAIN, tl, 2))
+		var st := 1 if a > 0.15 else 0
+		var flip := int(w.get("state")) != st
+		w.set("state", st)
+		w.call("_apply", true)
+		if flip:
+			w.emit_signal("changed", st)  # umbrellas, the rain bed and the rest that listen
