@@ -576,6 +576,11 @@ var away := false
 var input_ms := 0
 ## Armed at the handoff to the driver (play_stats.gd's first drive input).
 signal first_drive_input
+## Build 21 first-minutes stats: what the first drive input was ("touch", "key", "pad"), set just
+## before `first_drive_input`.
+var input_kind := ""
+## A locked HELI refused a press (chip, H key or pad): play_stats counts it as a `ui_tap`.
+signal heli_refused
 var await_drive_input := false
 var _finger := false
 var _finger_t := 0.0
@@ -4506,6 +4511,7 @@ func _input(event: InputEvent) -> void:
 			ghost_finger(false)
 		if await_drive_input:
 			await_drive_input = false
+			input_kind = "key" if event is InputEventKey else "pad" if (event is InputEventJoypadMotion or event is InputEventJoypadButton) else "touch"
 			first_drive_input.emit()
 
 
@@ -4911,6 +4917,7 @@ func _on_vehicle_pressed() -> void:
 ## this (main.gd `_toggle_vehicle`), so no input takes off before the first paid job (13 Dec).
 func refuse_locked() -> bool:
 	if _vehicle_locked:
+		heli_refused.emit()
 		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
 	return _vehicle_locked
 
