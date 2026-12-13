@@ -133,6 +133,14 @@ func _decide() -> void:
 	th.tips_replay = true
 	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not th.tips_replay, "POWTÓRZ WSKAZÓWKI: the seen hint once more, the ask cleared")
 	th.free()
+	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
+	h = Hints.new()
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
+	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
+	_expect(h.current == "" and h.did.has("phone"), "the phone hint goes when the phone opens, and is done for good")
+	h._since = Hints.GAP
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"stalled": Hints.STALL_HINT - 0.5}), null) == "", "no reverse hint before %.0f s" % Hints.STALL_HINT)

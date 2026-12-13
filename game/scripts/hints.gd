@@ -13,6 +13,7 @@ extends RefCounted
 ## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
+## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out (messages.gd `declines`), the phone on screen, never opened, free driving (onboarding P5, 13 Dec) | the phone opens |
 ##
 ## The full map's coach marks (map_quests, map_pin, map_hold; `decide_map`, `map_tick`) are the same
 ## rules inside the map: one at a time, once, each gone when the player does the thing (opens
@@ -27,10 +28,10 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
-const DID := ["map", "flown"]
+const DID := ["map", "flown", "phone"]
 ## The full map's coach marks, in the order they show (save keys "hint_map_quests" and so on).
 const MAP_IDS := ["map_quests", "map_pin", "map_hold"]
 ## Driving this long (s) in free driving also brings the minimap hint, pay or not (a player who
@@ -39,7 +40,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb", "phone": "phone"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -160,6 +161,11 @@ func decide(f: Dictionary) -> String:
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
+	# Onboarding phase 2 (13 Dec, plan P5): a call turned down or rung out, the phone on screen and
+	# never opened: once, in a free moment, point at it (never "call him back").
+	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and not did.has("phone") and _left("phone"):
+		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
 	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
 		return "minimap"
@@ -188,6 +194,8 @@ func done_now(f: Dictionary) -> bool:
 			return float(f.get("stalled", 0.0)) < 0.5 or flying
 		"minimap":
 			return did.has("map")
+		"phone":
+			return did.has("phone")
 		"heli":
 			return flying or not bool(f.get("heli_call", false))
 		"tesla":
@@ -221,7 +229,12 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 		_drive += dt
 	if not f.has("drive_s"):
 		f["drive_s"] = _drive
-	for pair: Array in [["map", "map_open"], ["flown", "flying"]]:
+	if hud != null and hud.has_method("phone_open") and not f.has("phone_shown"):
+		# P5: the phone's facts come from the HUD itself (no new line in main.gd's facts).
+		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
+		f["phone_open"] = hud.phone_open()
+		f["declined"] = int(hud.messages.declines) > 0
+	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phone", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1
 			dirty = true

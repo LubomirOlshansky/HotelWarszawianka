@@ -4806,6 +4806,8 @@ func spotlight_target_rect(target := "") -> Rect2:
 			return Rect2(_minimap.position, _minimap.size) if _minimap.visible else Rect2()
 		"heli":
 			return Rect2(_vehicle_button.position, _vehicle_button.size) if _vehicle_button.visible else Rect2()
+		"phone":
+			return Rect2(_phone_button.position, _phone_button.size) if _phone_button.visible else Rect2()
 		"climb":
 			return disc.call(_climb_centre(1), PAD_R * pt) if flying and not touch_off else Rect2()
 		"brake":
