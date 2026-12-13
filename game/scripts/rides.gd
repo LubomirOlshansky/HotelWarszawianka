@@ -388,8 +388,7 @@ func stop_spot() -> Vector3:
 
 ## Keyboard: M accepts a request or closes the result card, K skips a request.
 func primary() -> bool:
-	if phase == Phase.OFFER:
-		card_pressed(0)
+	if _press_own(0):
 		return true
 	if stage == Stage.RESULT and _result_in <= 0.0:
 		finish()

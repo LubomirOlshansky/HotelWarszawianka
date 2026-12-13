@@ -63,6 +63,9 @@ const Wallet := preload("res://scripts/wallet.gd")
 const SCRATCH_BANK := "user://check_activity_settlement.cfg"
 const Pacer := preload("res://scripts/pacer.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
+const TrendJob := preload("res://scripts/trend_job.gd")
+const Rides := preload("res://scripts/rides.gd")
+const CoffeeRun := preload("res://scripts/coffee_run.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -251,6 +254,7 @@ func _go() -> void:
 	_napkin_lines()
 	_pacer_rules()
 	_offer_slot()
+	_direct_offer_slot()
 	_real_hud()
 	_tour_data()
 	if FileAccess.file_exists(SCRATCH_BANK):
@@ -1662,6 +1666,12 @@ func _offer_slot() -> void:
 	var free_world := [true]
 	d.add(a)
 	d.add(b, func() -> bool: return free_world[0])  # its own test for the world, as the EV tow's
+	var ride := Rides.new()
+	ride.hud = hud
+	ride.offer_busy = false
+	ride._beacon = Node3D.new()
+	_world.add_child(ride._beacon)
+	d.add(ride)
 	d.add(c)
 	d.add(r)
 	# Kinds.
@@ -1758,6 +1768,16 @@ func _offer_slot() -> void:
 	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
 			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
 	hud.press(1)
+	# Łuber joins before the story caller. Its roadside offer can give way to a quest call.
+	var buttons := PackedStringArray(Activity.OFFER_BUTTONS)
+	hud.show_side_card("ŁUBER", "Ride request", buttons, Color.WHITE)
+	hud.own_card(ride)
+	ride.phase = Activity.Phase.OFFER
+	c.kind = "padel"
+	c.ring()
+	_expect(ride.idle() and not d.offering(c) and hud.card_is(c), "slot: a story ring withdraws the displaced Łuber offer")
+	_expect(d.primary() and c.phase == Activity.Phase.OFFER and ride.idle(), "slot: pad A answers the story, even with Łuber asked first")
+	hud.press(1)
 	# One answer to every offer (the one offer model, F 2026-12-10): no activity of the kit gives its own
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
 	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
@@ -1782,7 +1802,7 @@ func _offer_slot() -> void:
 	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
 	b.finish()
 	a.clear_target()
-	for n: Node in [a, b, c, r]:
+	for n: Node in [a, b, c, r, ride]:
 		n.free()
 
 
@@ -1802,6 +1822,36 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 		return false
 	b.pressed.emit()
 	return true
+
+
+## Zuzia shows her offer in one step. Dispatch must reach the inbox before the new card takes over.
+func _direct_offer_slot() -> void:
+	var hud := _hud()
+	var d := Activities.new()
+	var rescue := Fakes.Calls.new()
+	rescue.hud = hud
+	root.add_child(rescue)
+	rescue.setup(_world)
+	d.add(rescue)
+	var trend := TrendJob.new()
+	trend.hud = hud
+	trend.map = _map
+	root.add_child(trend)
+	trend.set_process(false)
+	trend.setup(_world)
+	d.add(trend)
+	rescue.ring()
+	for stop: Dictionary in CoffeeRun.STOPS:
+		if stop["door"] == Vector2.INF:
+			trend.places[str(stop["place"])] = Vector2.ZERO
+	_expect(trend.kawa_ring() and rescue.idle() and hud.card_is(trend) and trend.phase == Activity.Phase.OFFER,
+			"slot: the direct Coffee Run offer sets aside a ringing dispatch call")
+	var missed := d.inbox()
+	_expect(not missed.is_empty() and str(missed.back()["tag"]) == rescue.tag and int(missed.back()["kind"]) == OfferSlot.Kind.RESCUE,
+			"inbox: the set-aside dispatch call is available to call back")
+	hud.press(1)
+	trend.free()
+	rescue.free()
 
 
 func _real_hud() -> void:

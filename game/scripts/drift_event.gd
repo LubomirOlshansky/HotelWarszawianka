@@ -3,8 +3,8 @@ extends "res://scripts/drift_stadium.gd"
 ## not a story chapter; docs/design/drift-narodowy.md 0b.5 with critique-drift.md changes 7, 8 and 11).
 ## An activity of the kit by way of the stadium (drift_stadium.gd, the venue: its floor, cars, camera and
 ## practice), so one activity joins the director and the venue owner (venues.gd) with one line of main.gd.
-##   - The gate: Darek „Bawarka" calls only once the first night meet is done (wallet.gd `jobs` "meet_race"
-##     + "meet_drag" ≥ 1, read only; street_meet.gd is not edited), FIRST_CALL s after it opens, again
+##   - The gate: Darek „Bawarka" calls only once the first night meet is done (quest_book.gd's completion
+##     mark for "meet"), FIRST_CALL s after it opens, again
 ##     NEXT_CALL s after a no (pacing.json "bokiem"), through the kit's `_ring_turn` and the call gate; never
 ##     again once the quest is won (the kit's `story_closed`: the MISSIONS RULE). Until the gate opens the
 ##     questline is not on the map nor in QUESTS (story_quests.gd `shown`).
@@ -46,8 +46,6 @@ const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
 const FINAL_KEY := "bokiem_final"
-## The night meets that open the gate (wallet.gd `jobs`).
-const GATE_JOBS := ["meet_race", "meet_drag"]
 ## The warm-up ends early after a drift held this long (s) and one flick.
 const WARM_HOLD := 3.0
 ## Lena's tips come at most this often (s) and show this long.
@@ -212,16 +210,9 @@ func shown() -> bool:
 	return gate_open() or won()
 
 
-## The gate (0b.5, E1): the first night meet is done, read only from wallet.gd `jobs`.
+## The first night meet's chapter result opens the gate after the drag.
 func gate_open() -> bool:
-	return force_gate or (wallet != null and gate_jobs(wallet.get("jobs") if wallet.get("jobs") is Dictionary else {}))
-
-
-static func gate_jobs(jobs: Dictionary) -> bool:
-	var n := 0
-	for k: String in GATE_JOBS:
-		n += int(jobs.get(k, 0))
-	return n >= 1
+	return force_gate or (wallet != null and QuestBook.is_done(wallet.intro, "meet"))
 
 
 # --- the call ------------------------------------------------------------------------------------

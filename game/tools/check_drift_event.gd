@@ -15,7 +15,7 @@ extends SceneTree
 ##   clumsy and the shallow ones in at most CLUMSY_WINS, the deep one at least DEEP_WINS; T9 Hrabia is seeded (the same seed twice is the same run), never spins in the first
 ##   final and has his over-hold only in a fourth try; T10 the cut (drift_tracks.json "event" q_line) is
 ##   within Q_TOL of 55 % of the follower's median over Q_SEEDS seeds;
-## - E (the event): E1 no call and no QUESTS row before a night meet, a call within FIRST_CALL after one;
+## - E (the event): E1 locked until the first night meet's chapter is done, a call within FIRST_CALL after it;
 ##   E2 WCHODZĘ sets the gate's target, stopping in its ring calls the stadium's hook once; E3 short
 ##   qualifying runs and WYJDŹ pay 100 zł (once ever) and keep the quest open; a run over the cut goes to the final;
 ##   E4 a win pays 800 zł, 150 respect and the paint, closes the quest and saves on its card (and Darek
@@ -311,11 +311,11 @@ func _runs(run_no: int, kind: String, needle: float, seed0: int) -> Dictionary:
 # --- E: the event ----------------------------------------------------------------------------------
 
 ## An event as main.gd wires it, with stand-ins; `where` is the player's place and speed (the check moves it).
-func _event(where: Dictionary, jobs := {}) -> DriftEvent:
+func _event(where: Dictionary, intro := {}) -> DriftEvent:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	var w := EventWallet.new()
-	w.jobs = jobs
+	w.intro = intro
 	root.add_child(w)
 	var ev := DriftEvent.new()
 	ev.hud = hud
@@ -358,8 +358,6 @@ func _free(ev: DriftEvent) -> void:
 
 
 func _e1_gate() -> void:
-	_expect(not DriftEvent.gate_jobs({}) and DriftEvent.gate_jobs({"meet_race": 1}) and DriftEvent.gate_jobs({"meet_drag": 2})
-			and not DriftEvent.gate_jobs({"kebab": 9}), "E1: the gate is a night meet's race or drag")
 	var where := {"at": Vector3(0, 0, 0), "kmh": 0.0}
 	var ev := _event(where)
 	var def := ev.story_def()
@@ -372,7 +370,13 @@ func _e1_gate() -> void:
 	for k in 3600 * 2:
 		ev._idle_tick(0.5)
 	_expect(ev.phase == Activity.Phase.IDLE, "E1: Darek rang before the first night meet")
-	(ev.wallet as EventWallet).jobs = {"meet_race": 1}
+	# Quitting after the middle race leaves its wallet credit but no chapter result.
+	ev.wallet.jobs["meet_race"] = 1
+	for k in 3600 * 2:
+		ev._idle_tick(0.5)
+	_expect(not ev.gate_open() and not StoryQuests.shown(def) and ev.idle(),
+			"E1: quitting the meet after the race leaves Bokiem locked and Darek quiet")
+	QuestBook.mark_done(ev.wallet.intro, "meet")
 	var t := 0.0
 	while ev.phase == Activity.Phase.IDLE and t < DriftEvent.FIRST_CALL.y + DriftEvent.RETRY + 1.0:
 		ev._idle_tick(0.25)
@@ -392,7 +396,7 @@ func _e1_gate() -> void:
 
 func _e2_drive() -> void:
 	var where := {"at": Vector3(900, 0, -400), "kmh": 30.0}
-	var ev := _event(where, {"meet_race": 1})
+	var ev := _event(where, {"qdone_meet": 1})
 	var entered := [0]
 	ev.enter_hook = func() -> void: entered[0] += 1
 	ev.ring()
@@ -419,9 +423,9 @@ func _e2_drive() -> void:
 
 
 ## An event in the stadium (the real one) at the stage the quest's run has reached.
-func _inside(jobs := {"meet_race": 1}) -> DriftEvent:
+func _inside() -> DriftEvent:
 	var where := {"at": Vector3.ZERO, "kmh": 0.0}
-	var ev := _event(where, jobs)
+	var ev := _event(where, {"qdone_meet": 1})
 	where["at"] = Vector3(ev.gate.x, 0.0, ev.gate.y)
 	ev.ring()
 	ev.card_pressed(0)
@@ -519,7 +523,7 @@ func _e4_final() -> void:
 	_expect(DriftEvent.final_outcome(30000, 29800) == "draw" and DriftEvent.final_outcome(30000, 29600) == "won" and DriftEvent.final_outcome(29600, 30000) == "lost",
 			"E4: a draw within 1 %% (30000-29800 %s, 30000-29600 %s)" % [DriftEvent.final_outcome(30000, 29800), DriftEvent.final_outcome(30000, 29600)])
 	# After a reload: a won quest's name, invite and hello are the practice's (main.gd wires story_closed after story_def).
-	ev = _event({"at": Vector3.ZERO, "kmh": 0.0}, {"meet_race": 1})
+	ev = _event({"at": Vector3.ZERO, "kmh": 0.0}, {"qdone_meet": 1})
 	ev.story = ev.story_def()
 	QuestBook.mark_done((ev.wallet as EventWallet).intro, DriftEvent.ID)
 	ev._idle_tick(0.1)
@@ -528,7 +532,7 @@ func _e4_final() -> void:
 			"E4: a fresh event on a won wallet: %s, invite %s, hello %s" % [ev.story["pl"], ev.invites[DriftEvent.ID], ev.story["hello"]])
 	_free(ev)
 	# ...and a final lost before: the rematch's hello.
-	ev = _event({"at": Vector3.ZERO, "kmh": 0.0}, {"meet_race": 1})
+	ev = _event({"at": Vector3.ZERO, "kmh": 0.0}, {"qdone_meet": 1})
 	ev.story = ev.story_def()
 	ev.wallet.keep[DriftEvent.FINAL_KEY] = 1
 	ev._idle_tick(0.1)
@@ -577,7 +581,7 @@ func _e5_quit() -> void:
 	_free(ev)
 	# ✕ on the drive to the gate: Darek calls again later, not never.
 	var where := {"at": Vector3(900, 0, -400), "kmh": 30.0}
-	ev = _event(where, {"meet_race": 1})
+	ev = _event(where, {"qdone_meet": 1})
 	ev._idle_tick(0.1)
 	ev.ring()
 	ev.card_pressed(0)
@@ -603,7 +607,7 @@ func _is_line(pair: Variant, tag_: String) -> bool:
 
 func _e6_holds() -> void:
 	var where := {"at": Vector3.ZERO, "kmh": 0.0}
-	var ev := _event(where, {"meet_race": 1})
+	var ev := _event(where, {"qdone_meet": 1})
 	var pol := Police.new()
 	pol.chase = true
 	root.add_child(pol)
