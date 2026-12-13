@@ -1877,7 +1877,7 @@ for s in $want; do
 		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
 		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
-		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
+		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --quit-after 200000 --script res://tools/check_lane_drive.gd -- --nosave ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
 		stuckspots-prebuilt) skip_prebuilt stuckspots-prebuilt || check stuckspots-prebuilt '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd -- --prebuilt ;;
@@ -2118,12 +2118,13 @@ for s in $want; do
 		racelinks) check racelinks '^race_links:' --script res://tools/check_race_links.gd ;;
 		racelinks-drive) skip_prebuilt racelinks-drive || check racelinks-drive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --links --prebuilt ;;
 		raceline) check raceline '^race_line:' --script res://tools/check_race_line.gd ;;
-		racebench) check racebench '^check_race_bench:' --script res://tools/check_race_bench.gd ;;
+		racebench) check racebench '^check_race_bench:' --quit-after 200000 --script res://tools/check_race_bench.gd -- --nosave ;;
+		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
-		rivals) check rivals '^check_rivals:' --script res://tools/check_rivals.gd ;;
+		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
 		# Racer AI step 6a: a rival's lights and its own numbers; the result card's report and picture.
 		racesignals) check racesignals '^race_signals:' --script res://tools/check_race_signals.gd ;;
 		racereport) check racereport '^race_report:' --script res://tools/check_race_report.gd ;;

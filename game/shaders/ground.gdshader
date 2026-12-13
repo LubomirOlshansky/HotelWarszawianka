@@ -779,6 +779,8 @@ void fragment() {
 			}
 		}
 	}
+	// The surface's colour before the rain darkens it: what the lamp pools light (below).
+	vec3 lit_base = base;
 	// Rain: wet asphalt and paving darken, puddles lie darker still and mirror the sky.
 	// The painted car parks (22, 23) and the asphalt lots on bare ground (asp) wet like a road.
 	bool asphalt = any(bvec3(id == 6, id == 22, id == 23));
@@ -851,9 +853,14 @@ void fragment() {
 			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)
 					: lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness);
 			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
-			// pool dims a little and the streak below brightens.
-			pool.a *= 1.0 - 0.6 * wetness;
-			glow = pool_glow(base * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
+			// pool dims a little and the streak below brightens. Only where a streak can stand (road and
+			// paving out from under a deck, wet_streaks.gdshader's land mask) the full dimming; grass and the road
+			// under a viaduct got it with nothing to replace it (lighting review 2026-12-13), so less there.
+			bool streaked = all(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), !under_deck));
+			pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;
+			// The lamp lights the wet surface's own colour half as dark as the wet base: a wet road
+			// catches a lamp's light brighter than its dark albedo says (it was lit like near-black).
+			glow = pool_glow(mix(base, lit_base, 0.5) * shade * mix(1.0, ao, 0.6), pool, any(bvec3(id == 1, id == 5, id == 11)));
 		}
 		emit += glow * lights_on;
 	}

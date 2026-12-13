@@ -2008,6 +2008,8 @@ func _f_quirks() -> void:
 	_ok(_count_said("podwozka_gps:reroute") == 1 and dialogue.speakers.back() == "Nawigacja" and dialogue.hows.back() == [4.5, TEAL, 0.0, true],
 			"no recalculation 40 %% of the ETA in (%s)" % [dialogue.said.back()])
 	_ok(hud.routes_set > routes0 and hud.route[hud.route.size() - 1].is_equal_approx(door), "the minimap's route changed and still ends at the door")
+	_ok(hud.route_ids.size() == hud.route.size() and hud.route_ids[0] >= 0 and hud.route_ids[-1] == -1,
+			"the new route publishes lane ids along the road and uses -1 at the off-road door")
 	_ok(hud.route[0].distance_to(HOME) < 3.0 and _route_has(Vector2(1200.0, 1200.0)) and not _route_has(Vector2(800.0, 1200.0)),
 			"PT-76: the new line leads to the junction ahead")
 	_ok(q._legs.size() == 3 and q._legs[0]["node"] == _node(3, 4), "the autopilot takes the new exit via the next junction: %s" % [q._legs])

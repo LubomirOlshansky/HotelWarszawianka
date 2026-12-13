@@ -554,8 +554,9 @@ func setup(world: Node3D, data := {}) -> void:
 			body.add_child(spill)
 		# Headlights and tail lights on the road at night.
 		var beams := MeshInstance3D.new()
-		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5)
+		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5, 0.6, 13.0, true, 0.42, null, true)
 		beams.material_override = Models.glow_material()
+		beams.set_instance_shader_parameter(&"soft_fan", true)
 		beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beams.visible = false
 		beams.add_to_group("night_lights")
@@ -981,7 +982,7 @@ func _route_tick(dt: float) -> void:
 					graph.distances_to(_finish["node"], INF, false, _planner.links(_finish["node"], _ends)), _ends)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race")
+		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race", _route.ids)
 
 
 func _route_off() -> void:

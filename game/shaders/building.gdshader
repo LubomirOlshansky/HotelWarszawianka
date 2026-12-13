@@ -31,6 +31,7 @@ render_mode cull_disabled;
 
 // Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
+global uniform float rain;
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
 // The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
@@ -980,7 +981,7 @@ vec3 glass_roof(vec3 col, vec2 xz, vec2 uv, float param, out vec3 glow) {
 	float lit = step(0.001, lights_on);
 	if (unlit > 0.5) {
 		glow = lit * step(0.92, hash12(floor(d))) * (1.0 - bar) * vec3(0.5, 0.56, 0.62) * 0.3;
-		return c * mix(1.0, 0.5, lit);
+		return c * mix(1.0, 0.5, lights_on);
 	}
 	vec3 warm = mix(WARM_PALE, vec3(1.0, 0.85, 0.55), n) * (0.55 + 0.35 * hash12(floor(d)));
 	// Param 0.5 at night (F, 2026-11-13, his Varso photo): the whole wave glows warm gold from the
@@ -990,7 +991,7 @@ vec3 glass_roof(vec3 col, vec2 xz, vec2 uv, float param, out vec3 glow) {
 	vec3 pane_glow = gold * (0.2 + 0.5 * n);
 	vec3 wave_glow = mix(pane_glow, vec3(1.0, 0.84, 0.52) * 1.9, bar);
 	glow = lit * mix(warm * (1.0 - bar), wave_glow, panes);
-	return c * mix(1.0, mix(0.5, 0.45, panes), lit * (1.0 - bar));
+	return c * mix(1.0, mix(0.5, 0.45, panes), lights_on * (1.0 - bar));
 }
 
 // A clock hand at angle `a` (clockwise from twelve), `len` long and `w` wide (dial radii),
@@ -1430,7 +1431,7 @@ void fragment() {
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
 	}
-	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	float is_ice = float(mode == M_ICE);
 	ROUGHNESS = mix(0.95, 0.12, is_ice);
 	SPECULAR = mix(0.1, 0.75, is_ice);

@@ -20,10 +20,9 @@ extends Node
 ## LOOK_S seconds ahead (LOOK_MIN..LOOK_MAX m), pinned PAST_TURN m past the next turn so the edge
 ## arrow points into the turn, not across the corner; `hud.set_guide` gets its direction on the
 ## screen, whether the car is on the route, the road metres left and the turn hint (the side and
-## the next street's name, HINT_M before the turn). The edge cases (guidance-edge-cases.md):
-##   - re-plan hysteresis: the route on show changes only when the car has been OFF_M off it for
-##     OFF_S, or a walk from the car is shorter by BETTER_SHARE / BETTER_M (so it never flips
-##     between two near-equal ways); not while the car jumps, falls or stands pinned;
+## the next street's name, timed by speed before the turn). The edge cases (guidance-edge-cases.md):
+##   - re-plan hysteresis: all cues show a provisional walk after a missed turn. It replaces
+##     the accepted route after OFF_S beyond OFF_M, or when the walk saves BETTER_SHARE / BETTER_M;
 ##   - the car's lane is looked for ahead along its velocity (not its nose) and at its level (a
 ##     road under a bridge, a tunnel);
 ##   - off the roads: to the road entry that leads best toward the goal, or straight at the goal
@@ -56,9 +55,13 @@ const LOOK_MAX := 160.0
 ## BACK_DEG off the car's way (a turn that bends back).
 const PAST_TURN := 20.0
 const BACK_DEG := 100.0
-## The turn hint shows this far (m) before the turn; a second turn this close after it shows too
-## ("← potem →").
-const HINT_M := 80.0
+## The hint shows HINT_S seconds ahead, clamped to HINT_MIN..HINT_MAX road metres.
+const HINT_S := 5.0
+const HINT_MIN := 55.0
+const HINT_MAX := 150.0
+## Road metres to the turn (the exit for a ring) and seconds to fade after clearing it.
+const ENTRANCE_RANGE := 40.0
+const ENTRANCE_FADE_S := 0.20
 ## On the route: within this (m) of it and heading along it (the quiet look).
 const ON_ROUTE_M := 12.0
 ## A car this far (m) from the line and moving across its way has missed the turn: off the route.
@@ -92,6 +95,12 @@ const PINNED := 0.5
 const FLIP_DEG := 90.0
 const FLIP_S := 2.0
 const FLIP_CAR_DEG := 45.0
+## The off-route slew (SLEW_OFF for FLIP_S) turns the arrow exactly FLIP_DEG: that calm, wanted
+## turn sat on the counter's edge and counted on some CPUs (CI 13 Dec, -756,-194). A flip must beat
+## the threshold by this margin, so only a swing the slew limit cannot explain counts.
+const FLIP_MARGIN_DEG := 1.0
+## Where each counted flip happened (for the checks' messages; written only on a flip).
+var flip_log := PackedStringArray()
 ## The arrow's fastest turn on the map (rad/s): on the route, and off it (a re-plan's swing).
 const SLEW_ON := PI
 const SLEW_OFF := PI / 4.0
@@ -113,6 +122,12 @@ var searches := 0
 ## arrow, the checks read `guide_point`).
 var vehicle: Callable
 var project: Callable
+## The camera's visible projection for an entrance, INF behind the view or hidden by the city.
+var project_entrance: Callable
+var _entrance_ray: PhysicsRayQueryParameters3D
+var _entrance := Vector3.INF
+var _entrance_street := ""
+var _entrance_fade := 0.0
 ## Whether the straight line between two map points is clear (no building, wall or fence on it);
 ## the physics ray `_ray_clear` by default, a check sets the buildings' footprints.
 var line_clear: Callable
@@ -132,10 +147,18 @@ var hint_side := 0
 var hint_then := 0
 var hint_street := ""
 var hint_exit := 0
+var turn_m := -1.0
 var straight := false
-## The route on show (ours) and its points' edges; the off-route timer and the re-plan timer.
-var _shown := PackedVector2Array()
-var _shown_ids := PackedInt32Array()
+## The accepted route and the walk shown provisionally during a missed turn. The selected track
+## drives every cue and is published to the HUD slot.
+var _main: RouteTrack
+var _alt: RouteTrack
+var _shown: RouteTrack
+var _next := -1
+## The lane test for routes with no lane IDs and for connectors across open ground.
+var _lane_test_at := Vector3.INF
+var _lane_test_t := -INF
+var _lane_near := false
 var _off_t := 0.0
 var _plan_t := 0.0
 ## The car: last position, smoothed speed (m/s), its way of moving, vertical speed; a jump seen.
@@ -147,14 +170,11 @@ var _move_dir := Vector2.ZERO
 var _jumped := false
 ## Astra bug hunt 2026-12-07 C15: the guide and the HUD still need the jump after the line updates.
 var _arrow_jump := false
-## The slot's route as the arrow sees it (route_track.gd), the last walk from the car (ours, every
-## REFRESH s) and its view, and the car's distance from the route on show.
-var _main: RouteTrack
-var _fresh := PackedVector2Array()
-var _fresh_ids := PackedInt32Array()
-var _alt: RouteTrack
+## The car's distance from the accepted route, for the re-plan hysteresis.
 var _off_d := INF
 ## When the last walk was made (`_clock`), and how soon a car off the route may walk again (s).
+var _fresh := PackedVector2Array()
+var _fresh_ids := PackedInt32Array()
 var _fresh_at := -INF
 const FRESH_S := 0.25
 ## The arrow's recent ways for `arrow_flips`: times and angles.
@@ -169,11 +189,16 @@ var _clear_t := 0.0
 var _clear_ok := false
 
 
-func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(), to_screen := Callable()) -> void:
+func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(),
+		to_screen := Callable(), camera: Camera3D = null) -> void:
 	hud = the_hud
 	graph = lane_graph
 	vehicle = vehicle_at
 	project = to_screen
+	if camera != null:
+		project_entrance = _visible_entrance.bind(camera)
+		_entrance_ray = PhysicsRayQueryParameters3D.new()
+		_entrance_ray.collision_mask = 1
 	line_clear = _ray_clear
 	name = "target_route"
 	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
@@ -194,46 +219,55 @@ func tick(dt: float) -> void:
 	var markers: MapMarkers = hud.markers
 	var at := markers.target()
 	_car_tick(dt)
-	var other: bool = not (hud.minimap_route() as PackedVector2Array).is_empty() and hud.minimap_route_owner() != OWNER
-	if at == Vector2.INF or bool(hud.flying) or other:
+	var new_target := markers.target_generation != _measured_leg
+	if new_target:
 		_off()
+		_arrow_jump = true
+		_clear_t = 0.0
+	var other: bool = not (hud.minimap_route() as PackedVector2Array).is_empty() and hud.minimap_route_owner() != OWNER
+	var refreshed := false
+	if at == Vector2.INF or bool(hud.flying) or other:
+		if _goal.is_finite():
+			_off()
 	else:
 		_since += dt
 		if _goal == Vector2.INF or (at.distance_to(_goal) > REGOAL_M and _since >= REGOAL_S) or at.distance_to(_goal) > 400.0:
-			if not _search(at):
+			if not new_target:
 				_off()
-				_goal = at  # no road near: don't search again until it moves
+			_search(at, markers.target_height)
 		if _line.active():
-			_plan(dt, markers.target_colour())
-	_guide_tick(dt, at)
+			refreshed = _plan(dt)
+	_guide_tick(dt, at, markers.target_colour(), other, refreshed)
 	_measured_leg = markers.target_generation
 
 
-## The search to the goal's nearest lane point; false when no road is near it.
-func _search(at: Vector2) -> bool:
+## Search to the goal's lane on its own level. A goal without a lane stays cached until it moves.
+func _search(at: Vector2, height: float) -> void:
 	_goal = at
-	_since = 0.0
-	_shown = PackedVector2Array()
+	var hit := graph.snap(at, SNAP_M, Vector2.ZERO, true, false, false, false, height)
+	if hit.is_empty():
+		return
+	searches += 1
 	_jumped = true
 	_arrow_jump = true
-	var hit := graph.snap(at, SNAP_M, Vector2.ZERO, true)
-	if hit.is_empty():
-		return false
-	searches += 1
 	var t0 := Time.get_ticks_usec()
 	_line.to_lane(int(hit[0]), float(hit[2]), at)
 	print("target route: search %d to %d,%d in %.1f ms" % [searches, roundi(at.x), roundi(at.y), (Time.get_ticks_usec() - t0) / 1000.0])
-	return true
 
 
 func _off() -> void:
-	if _line != null and _line.active():
-		_line.clear()
+	_line.clear()
 	_goal = Vector2.INF
-	_shown = PackedVector2Array()
-	_shown_ids = PackedInt32Array()
+	_since = 0.0
+	_off_d = INF
+	_off_t = 0.0
+	_plan_t = 0.0
 	_fresh = PackedVector2Array()
-	if hud != null:
+	_fresh_ids = PackedInt32Array()
+	_fresh_at = -INF
+	_main.set_route(PackedVector2Array(), PackedInt32Array())
+	_alt.set_route(PackedVector2Array(), PackedInt32Array())
+	if hud.minimap_route_owner() == OWNER:
 		hud.clear_minimap_route(OWNER)
 
 
@@ -271,60 +305,64 @@ func _heading() -> Vector2:
 	return (hud.minimap_heading() as Vector2).normalized()
 
 
-## The re-plan (ours only): every REFRESH s a walk from the car (no search), shown when it is the
-## first, the car was moved, it has been off the route on show, or it is clearly shorter; else the
-## route on show is trimmed to the car and kept.
-func _plan(dt: float, colour: Color) -> void:
+## Walk from the car at most every REFRESH seconds. Keep the accepted route until the car has
+## been off it for long enough, or the new walk saves enough road distance.
+func _plan(dt: float) -> bool:
 	_off_t = _off_t + dt if _off_d > OFF_M else 0.0
 	_plan_t += dt
-	if not _shown.is_empty() and _plan_t < RouteLine.REFRESH and not _jumped:
-		return
+	if _plan_t < RouteLine.REFRESH and not _jumped:
+		return false
 	_plan_t = 0.0
-	var car: Vector2 = hud.minimap_car()
-	var frozen := absf(_vs) > AIR_VS or (_speed < PINNED and not _shown.is_empty() and _off_d < OFF_M)
-	if frozen and not _jumped:
-		_publish(_trimmed(), _shown_ids_trimmed(), colour)
-		return
-	var cand := _candidate(car)
-	var ids := _line.ids
-	_fresh = cand
-	_fresh_ids = ids
+	var frozen := absf(_vs) > AIR_VS or (_speed < PINNED and not _main.pts.is_empty() and _off_d < OFF_M)
+	if not frozen or _jumped:
+		_refresh_walk()
+		if _main.pts.size() < 2 or _jumped:
+			_main.set_route(_fresh, _fresh_ids)
+			_off_t = 0.0
+			return true
+		var left := _main.total() - _main.along
+		var better := maxf(BETTER_FLOOR, minf(BETTER_M, left * BETTER_SHARE))
+		var length := 0.0
+		for k in range(1, _fresh.size()):
+			length += _fresh[k - 1].distance_to(_fresh[k])
+		if _fresh.size() >= 2 and (_off_t > OFF_S or (_fresh[-1].distance_to(_goal) <= END_M and length < left - better)):
+			replans += 1
+			_off_t = 0.0
+			print("target route: re-plan %d (%.0f m off, %.0f m left, %.0f m new)" % [replans, _off_d, left, length])
+			_main.set_route(_fresh, _fresh_ids)
+			return true
+	_main.trim()
+	return true
+
+
+func _refresh_walk() -> void:
+	_fresh = _candidate(hud.minimap_car())
+	_fresh_ids = _line.ids
 	_fresh_at = _clock
-	if _shown.is_empty() or _jumped:
-		_jumped = false
-		_publish(cand, ids, colour)
-		return
-	var left := _left()
-	var better := maxf(BETTER_FLOOR, minf(BETTER_M, left * BETTER_SHARE))
-	if _off_t > OFF_S or _length(cand) < left - better:
-		replans += 1
-		_off_t = 0.0
-		print("target route: re-plan %d (%.0f m off, %.0f m left, %.0f m new)" % [replans, _off_d, left, _length(cand)])
-		_publish(cand, ids, colour)
-	else:
-		_publish(_trimmed(), _shown_ids_trimmed(), colour)
 
 
-func _publish(pts: PackedVector2Array, ids: PackedInt32Array, colour: Color) -> void:
-	_shown = pts
-	_shown_ids = ids
-	hud.set_minimap_route(pts, colour, OWNER)
+## Only build the provisional track's turn geometry when the car leaves the accepted route.
+func _project_walk(car: Vector2) -> void:
+	_alt.set_route(_fresh, _fresh_ids)
+	_fresh = _alt.pts
+	_fresh_ids = _alt.ids
+	_alt.project(car)
 
 
 ## The walk from the car now: from its lane (ahead along its way, at its level), or off the roads
-## to the best road entry or straight at a near goal over clear ground.
+## to a road entry or a nearby goal over clear ground.
 func _candidate(car: Vector2) -> PackedVector2Array:
 	var heading := _heading()
 	if graph.snap(car, OFFROAD_M, Vector2.ZERO, true).is_empty():
 		if car.distance_to(_goal) <= OPEN_M and line_clear.call(car, _goal):
-			return _line.from_lane(-1, 0.0, PackedVector2Array([car]))
+			return _line.from_lane(-1, 0.0, PackedVector2Array([car]), 0.0, line_clear)
 		var entry := _entry(car)
 		if not entry.is_empty():
-			return _line.from_lane(int(entry[0]), float(entry[2]), PackedVector2Array([car]), UTURN_M)
+			return _line.from_lane(int(entry[0]), float(entry[2]), PackedVector2Array([car]), UTURN_M, line_clear)
 	var hit := _snap_car(car, heading)
 	if hit.is_empty():
-		return _line.from_lane(-1, 0.0, PackedVector2Array([car]))
-	return _line.from_lane(int(hit[0]), float(hit[2]), PackedVector2Array(), UTURN_M)
+		return _line.from_lane(-1, 0.0)
+	return _line.from_lane(int(hit[0]), float(hit[2]), PackedVector2Array(), UTURN_M, line_clear)
 
 
 ## The car's lane point: ahead along its way first, then round it; one at the car's level (a road
@@ -350,7 +388,7 @@ func _snap_car(car: Vector2, heading: Vector2) -> Array:
 
 
 ## Off the roads: the lane point round the car that leads best to the goal (the way there over the
-## ground, weighed up, plus the road metres from it), in play, preferring one over clear ground.
+## ground, weighed up, plus the road metres from it), in play and over clear ground.
 func _entry(car: Vector2) -> Array:
 	var best: Array = []
 	var best_cost := INF
@@ -367,39 +405,31 @@ func _entry(car: Vector2) -> Array:
 			if left == INF:
 				continue
 			var cost := car.distance_to(q) * 1.5 + left
-			if cost < best_cost and not line_clear.call(car, q):
-				cost += 300.0
-			if cost < best_cost:
+			if cost < best_cost and line_clear.call(car, q):
 				best_cost = cost
 				best = hit
 	return best
 
 
-## The route on show from the car's spot on it (the part behind dropped).
-func _trimmed() -> PackedVector2Array:
-	if _shown.size() < 2 or _main.seg <= 0 or _main.pts != _shown:
-		return _shown
-	return _shown.slice(_main.seg)
+## The polyline shared by the map slot and the guide, and its lane edges where known.
+func shown_route() -> PackedVector2Array:
+	return _shown.pts if _shown != null else PackedVector2Array()
 
 
-func _shown_ids_trimmed() -> PackedInt32Array:
-	if _shown_ids.size() != _shown.size() or _main.seg <= 0 or _main.pts != _shown:
-		return _shown_ids
-	return _shown_ids.slice(_main.seg)
+func shown_ids() -> PackedInt32Array:
+	return _shown.ids if _shown != null else PackedInt32Array()
 
 
-static func _length(pts: PackedVector2Array) -> float:
-	var l := 0.0
-	for k in pts.size() - 1:
-		l += pts[k].distance_to(pts[k + 1])
-	return l
-
-
-## The metres left along the route on show from the car's spot on it.
-func _left() -> float:
-	if _main.pts != _shown or _shown.size() < 2:
-		return _length(_shown)
-	return _main.total() - _main.along
+## The next manoeuvre on the shown route, independent of hint visibility. Distance is measured
+## along the road and stays at zero from entry to exit for a roundabout. The entrance is on
+## the outgoing road at lane height (INF when unknown). Empty when there is no manoeuvre.
+func next_turn() -> Dictionary:
+	if _next < 0:
+		return {}
+	var t: Dictionary = _shown.turns[_next]
+	return {"at": t["junction"], "dist_m": maxf(0.0, float(t["at"]) - _shown.along),
+			"side": t["side"], "then": _following_side(_shown, _next), "street": _shown.street_of(t, PAST_TURN),
+			"exit": t["exit"], "entrance": _shown.entrance_of(t)}
 
 
 ## The point that tells the HUD where to point: the route's guide point, or none (INF) when there is
@@ -426,60 +456,132 @@ func leg() -> Dictionary:
 	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
 
 
-## The guide (every frame, no search): the car's spot on the slot's route, the guide point ahead,
-## the turn hint, on route or not; then the HUD. Off the route on show (ours) while a re-plan waits
-## for its hysteresis, the arrow already follows the last walk from the car (`_fresh`), so it never
-## points back at the old route and then forward again (no "wrong way", no swing).
-func _guide_tick(dt: float, at: Vector2) -> void:
+## Select the shared track before measuring the trip or deriving any cue.
+func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: bool) -> void:
 	_clock += dt
 	guide = Vector2.INF
 	on_route = false
 	road_m = -1.0
+	turn_m = -1.0
 	hint_side = 0
 	hint_then = 0
 	hint_street = ""
 	hint_exit = 0
 	straight = false
+	_next = -1
 	var car: Vector2 = hud.minimap_car()
-	var route: PackedVector2Array = hud.minimap_route()
-	if at != Vector2.INF and not bool(hud.flying) and route.size() >= 2 and route[route.size() - 1].distance_to(at) <= END_M:
-		var ours: bool = hud.minimap_route_owner() == OWNER
-		_main.set_route(route, _shown_ids if ours else PackedInt32Array())
-		_main.project(car)
-		_off_d = _main.off_d
-		var track := _main
-		# Off the route: too far from it, or past a turn the car did not take (still near the line,
-		# but going across the route's way: the arrow would point back at the junction just passed).
-		var leaving := _off_d > MISSED_M and _speed > 3.0 and _heading().dot(_main.way()) < 0.3
-		if ours and (_off_d > ON_ROUTE_M or leaving) and _line.active():
-			if _fresh.size() >= 2:
-				_alt.set_route(_fresh, _fresh_ids)
-				_alt.project(car)
-			var stale := _fresh.size() < 2 or _alt.off_d > ON_ROUTE_M or (_alt.off_d > MISSED_M and _heading().dot(_alt.way()) < 0.3)
-			if stale and _clock - _fresh_at >= FRESH_S:
-				# The last walk is from before the car left: walk again from where it is now.
-				_fresh = _candidate(car)
-				_fresh_ids = _line.ids
-				_fresh_at = _clock
-				_alt.set_route(_fresh, _fresh_ids)
-				_alt.project(car)
-			if _fresh.size() >= 2 and _fresh != route:
-				track = _alt
-		road_m = maxf(0.0, track.total() - track.along)
-		on_route = track == _main and _off_d <= ON_ROUTE_M and not leaving and _heading().dot(track.way()) > 0.5
+	var previous := _shown
+	_shown = null
+	if at.is_finite() and not bool(hud.flying):
+		if other:
+			var route: PackedVector2Array = hud.minimap_route()
+			if route.size() >= 2 and route[-1].distance_to(at) <= END_M:
+				_main.set_route(route, hud.minimap_route_ids())
+			else:
+				_main.set_route(PackedVector2Array(), PackedInt32Array())
+		if _main.pts.size() >= 2:
+			var heading := _heading()
+			_main.project(car)
+			_off_d = _main.off_d
+			var leaving := _leaving(_main, heading)
+			_shown = _main
+			if not other and (_off_d > ON_ROUTE_M or leaving):
+				_project_walk(car)
+				if (_alt.off_d > ON_ROUTE_M or _leaving(_alt, heading)) and _clock - _fresh_at >= FRESH_S:
+					_refresh_walk()
+					_project_walk(car)
+					refreshed = true
+				if _alt.pts.size() >= 2 and _alt.pts != _main.pts:
+					_shown = _alt
+			on_route = _shown == _main and _off_d <= ON_ROUTE_M and not leaving and heading.dot(_main.way()) > 0.5
+		if not other and (refreshed or previous != _shown):
+			hud.set_minimap_route(shown_route(), colour, OWNER, shown_ids())
+	if _shown != null:
+		if _shown.pts[-1].distance_to(at) <= END_M:
+			road_m = maxf(0.0, _shown.total() - _shown.along)
+		_next = _shown.next_turn()
 		if car.distance_to(at) <= FINAL_M and _clear_to(dt, car, at):
 			guide = at
 			straight = true
 		else:
-			_guide_on(track)
+			_guide_on(_shown)
 	else:
 		_off_d = INF
 		_clear_t = 0.0
+	# The minimap's next-junction dot (nav rethink 2026-12-13), from the one shared route.
+	hud.set_minimap_turn(_shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF)
 	_turn_arrow(car, at, dt)
 	_flips(car)
 	_to_hud(car, at, dt)
+	if project_entrance.is_valid():
+		_entrance_tick(dt)
 	_arrow_jump = false
 	_jumped = false
+
+
+## Project only the nearby entrance or the one fading after the 8 m hold. A route change or
+## jump drops the old point, and a second close turn waits for the first marker's fade.
+func _entrance_tick(dt: float) -> void:
+	var had_entrance := _entrance.is_finite()
+	var near := false
+	if _next >= 0 and _shown.off_d <= ON_ROUTE_M:
+		var t: Dictionary = _shown.turns[_next]
+		var approach := float(t["end"] if int(t["exit"]) > 0 else t["at"])
+		near = approach - _shown.along <= ENTRANCE_RANGE and (int(t["side"]) != 0 or int(t["exit"]) > 0)
+	if not near and not had_entrance:
+		return
+	if _arrow_jump or _shown == null or _shown.off_d > ON_ROUTE_M or not hud.turn_entrance_enabled():
+		_entrance = Vector3.INF
+		_entrance_fade = 0.0
+	else:
+		var nearby := Vector3.INF
+		var street := ""
+		var passed := false
+		if near:
+			var t: Dictionary = _shown.turns[_next]
+			nearby = _shown.entrance_of(t)
+			passed = _shown.along >= float(t.get("entrance_start", t["end"])) + RouteTrack.TURN_PAST
+			if passed:
+				nearby = Vector3.INF
+			street = t.get("entrance_street", "")
+		if had_entrance and nearby != _entrance and _entrance_fade == 0.0:
+			var past := (_next if _next >= 0 else _shown.turns.size()) - 1
+			if passed:
+				past = _next
+			if past >= 0 and _shown.turns[past].get("entrance", Vector3.INF) == _entrance:
+				_entrance_fade = ENTRANCE_FADE_S
+		if _entrance_fade > 0.0:
+			_entrance_fade = maxf(0.0, _entrance_fade - dt)
+			if _entrance_fade == 0.0:
+				_entrance = Vector3.INF
+		else:
+			_entrance = nearby
+			_entrance_street = street
+	if _entrance.is_finite():
+		var screen: Vector2 = project_entrance.call(_entrance)
+		var alpha := _entrance_fade / ENTRANCE_FADE_S if _entrance_fade > 0.0 else 1.0
+		hud.set_turn_entrance(screen, _entrance_street, alpha)
+	elif had_entrance:
+		hud.set_turn_entrance(Vector2.INF, "", 0.0)
+
+
+## Use main's HUD projection and check the camera's sightline just above the lane surface.
+## The lift keeps the road collider out of the test for the roof or deck covering it.
+func _visible_entrance(at: Vector3, camera: Camera3D) -> Vector2:
+	if camera.is_position_behind(at):
+		return Vector2.INF
+	var screen: Vector2 = project.call(at)
+	if not (hud.safe_rect() as Rect2).has_point(screen):
+		return Vector2.INF
+	_entrance_ray.to = at + Vector3.UP * 0.35
+	_entrance_ray.from = camera.project_ray_origin(camera.unproject_position(_entrance_ray.to))
+	var space := camera.get_world_3d().direct_space_state
+	return screen if space.intersect_ray(_entrance_ray).is_empty() else Vector2.INF
+
+
+## A missed turn can be apparent before the car is fully off the line.
+func _leaving(track: RouteTrack, heading: Vector2) -> bool:
+	return track.pts.size() >= 2 and track.off_d > MISSED_M and _speed > 3.0 and heading.dot(track.way()) < 0.3
 
 
 ## The arrow's way on the map (`arrow_way`), turned toward the guide point (else straight at the goal)
@@ -502,26 +604,37 @@ func _guide_on(track: RouteTrack) -> void:
 	var a := track.along
 	var look := clampf(_speed * LOOK_S, LOOK_MIN, LOOK_MAX)
 	var g := a + look
-	var next := track.next_turn()
-	if next >= 0:
-		var t: Dictionary = track.turns[next]
-		if float(t["at"]) < a + look:
-			g = minf(g, float(t["end"]) + PAST_TURN)
+	if _next >= 0:
+		var t: Dictionary = track.turns[_next]
+		var look_at := float(t.get("look_at", t["at"]))
+		if not bool(t.get("trimmed", false)) and look_at < a + look:
+			g = minf(g, float(t.get("look_end", t["end"])) + PAST_TURN)
 			# A turn that bends back (two turns at a dual carriageway, a slip road): past it the point
 			# lies behind the car, so the arrow points at the junction itself until the car is there.
 			var head := _heading()
 			var p := track.point_along(minf(g, track.total()))
-			if head != Vector2.ZERO and float(t["at"]) > a + 3.0 and absf(head.angle_to(p - car_at())) > deg_to_rad(BACK_DEG):
-				g = minf(g, float(t["at"]) + 3.0)
-		if on_route and float(t["at"]) - a <= HINT_M and (int(t["side"]) != 0 or int(t["exit"]) > 0):
+			if head != Vector2.ZERO and look_at > a + 3.0 and absf(head.angle_to(p - car_at())) > deg_to_rad(BACK_DEG):
+				g = minf(g, look_at + 3.0)
+		var d := maxf(0.0, float(t["at"]) - a)
+		if on_route and d <= _hint_range() and (int(t["side"]) != 0 or int(t["exit"]) > 0):
+			turn_m = d
 			hint_side = int(t["side"])
 			hint_exit = int(t["exit"])
 			hint_street = track.street_of(t, PAST_TURN)
-			if next + 1 < track.turns.size():
-				var t2: Dictionary = track.turns[next + 1]
-				if float(t2["at"]) - float(t["end"]) <= HINT_M:
-					hint_then = int(t2["side"])
+			hint_then = _following_side(track, _next)
 	guide = track.point_along(minf(g, track.total()))
+
+
+func _hint_range() -> float:
+	return clampf(_speed * HINT_S, HINT_MIN, HINT_MAX)
+
+
+func _following_side(track: RouteTrack, next: int) -> int:
+	if next + 1 < track.turns.size():
+		var following: Dictionary = track.turns[next + 1]
+		if float(following["at"]) - float(track.turns[next]["end"]) <= _hint_range():
+			return int(following["side"])
+	return 0
 
 
 ## The last stretch's line test, kept CLEAR_EVERY s.
@@ -574,9 +687,10 @@ func _flips(car: Vector2) -> void:
 	var ang := arrow_way.angle()
 	var head := _heading().angle()
 	for i in _flip_t.size():
-		if _clock - _flip_t[i] <= FLIP_S and absf(angle_difference(_flip_a[i], ang)) > deg_to_rad(FLIP_DEG) \
+		if _clock - _flip_t[i] <= FLIP_S and absf(angle_difference(_flip_a[i], ang)) > deg_to_rad(FLIP_DEG + FLIP_MARGIN_DEG) \
 				and absf(angle_difference(_flip_h[i], head)) < deg_to_rad(FLIP_CAR_DEG):
 			arrow_flips += 1
+			flip_log.append("%d,%d at %.1f s %.0f°>%.0f° %s" % [roundi(car.x), roundi(car.y), _clock, rad_to_deg(_flip_a[i]), rad_to_deg(ang), "straight" if straight else "road"])
 			print("target route: arrow flip %d at %d,%d (%.0f° to %.0f°, %.0f m off the route, %s)" % [arrow_flips, roundi(car.x), roundi(car.y),
 					rad_to_deg(_flip_a[i]), rad_to_deg(ang), _off_d, "straight" if straight else "on the road"])
 			_flip_t = PackedFloat32Array()
@@ -599,12 +713,32 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 		return
 	var ok := at.is_finite() and guide != Vector2.INF and project.is_valid() and arrow_way != Vector2.ZERO
 	var dir := Vector2.ZERO
+	var s0 := Vector2.INF
+	var near_lane := false
 	if ok:
 		var y := _car_y()
 		y = 0.0 if is_nan(y) else y
-		var s0: Vector2 = project.call(Vector3(car.x, y, car.y))
+		var car_world := Vector3(car.x, y, car.y)
+		s0 = project.call(car_world)
 		var s1: Vector2 = project.call(Vector3(car.x + arrow_way.x * 30.0, y, car.y + arrow_way.y * 30.0))
 		dir = (s1 - s0).normalized()
 		ok = dir != Vector2.ZERO
+		near_lane = on_route and _near_road(car_world)
+	var junction: Vector2 = _shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF
 	hud.set_guide(ok, dir, on_route, road_m, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
-			dt, _arrow_jump or at == Vector2.INF)
+			dt, _arrow_jump or at == Vector2.INF, turn_m, s0, near_lane, junction)
+
+
+## A point on a lane-backed route segment is already within ON_ROUTE_M of the road.
+## For other segments, check the actual road so an open-ground connector keeps the edge arrow.
+func _near_road(car: Vector3) -> bool:
+	var ids := _shown.ids
+	var k := _shown.seg
+	if not ids.is_empty() and ids[k] >= 0 and ids[k + 1] >= 0:
+		return true
+	if _clock >= _lane_test_t or car.distance_squared_to(_lane_test_at) >= 25.0 or _arrow_jump:
+		_lane_test_t = _clock + FRESH_S
+		_lane_test_at = car
+		_lane_near = not graph.snap(Vector2(car.x, car.z), OFFROAD_M, Vector2.ZERO, false, false,
+				false, false, car.y if vehicle.is_valid() else INF).is_empty()
+	return _lane_near

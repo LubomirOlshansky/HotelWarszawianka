@@ -66,6 +66,9 @@ func _game_clock() -> void:
 	var sun := DirectionalLight3D.new()
 	root.add_child(sun)
 	t.setup(env, sun, ShaderMaterial.new(), -50.0)
+	var fixed_day := t.local_clock()
+	_expect(t.look_hour(TimeOfDay.DAY) == 14.0 and int(fixed_day["weekday"]) == 5 and absf(float(fixed_day["hour"]) - 14.0) < 0.01,
+			"the fixed Day look starts on Friday at 14:00: %s" % [fixed_day])
 	t.start_clock(20261120)
 	var c := t.local_clock()
 	_expect(t.game_clock and t.mode == TimeOfDay.LIVE and int(c["weekday"]) == 5 and absf(float(c["hour"]) - t.look_hour(TimeOfDay.DAY)) < 0.01,

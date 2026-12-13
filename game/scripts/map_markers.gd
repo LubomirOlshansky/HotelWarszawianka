@@ -77,6 +77,7 @@ var _writes := {}
 var version := 0
 ## The navigation destination and its start generation, even while the main star stands for its pin.
 var destination := Vector2.INF
+var target_height := INF
 var target_generation := 0
 var _target_source := ""
 
@@ -123,11 +124,13 @@ func put_all(owner: String, marks: Array) -> void:
 	_changed(owner)
 
 
-## Publish the destination every frame. A moving target keeps its generation as its pin moves.
-func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true) -> void:
-	if xz.is_finite() and (not destination.is_finite() or source != _target_source or (not moving and xz != destination)):
+## Publish the destination and its road level (INF when unknown). A moving target keeps its generation.
+func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true, height: float = INF) -> void:
+	if xz.is_finite() and (not destination.is_finite() or source != _target_source \
+			or (not moving and (xz != destination or height != target_height))):
 		target_generation += 1
 	destination = xz
+	target_height = height
 	_target_source = source
 	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)
