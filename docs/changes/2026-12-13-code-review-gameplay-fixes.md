@@ -1,6 +1,7 @@
 - The helicopter rescue rows in QUESTS wait until HELI is unlocked, so a new player is no longer sent to a roof they cannot reach.
 - Bartek's tow now hands you on to DESKA even while you are still flying.
 - Closing the game while Janusz rolls up no longer loses her race offer, and PÓŹNIEJ on a chapter call keeps its full minute after a restart.
+- Old Town: the ice rink's way in is open again (no invisible wall) and its boards and the skate hire stop a car; the Powiśle club's glass annex stops a car; trams stop for a car standing across the rails.
 - A rival win counts as the first win for the guide, and a drag rematch win is recorded.
 
 ## Backlog

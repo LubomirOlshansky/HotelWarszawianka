@@ -6111,6 +6111,7 @@ func _feed_life(pos: Vector3) -> void:
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
 	trams.player_pos = ground
+	trams.player_yaw = car.rotation.y
 	trams.player_on_road = on_road
 	if trains != null:
 		trains.player_pos = ground

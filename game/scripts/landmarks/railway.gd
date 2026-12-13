@@ -1385,6 +1385,9 @@ func _pow_front(c: Vector2, g: float) -> void:
 	var nee := Vector2(-ne.y, ne.x)
 	var wing_p := c + ne * (POW_DRUM_R + 1.1)
 	_pow_box(wing_p, ne, 1.05, 1.15, g, g + 3.05, POW_GLASS.darkened(0.08), POW_DARK, M_PAVILION)
+	# Code review 13 Dec: the glazed wing stands outside the drum's collider, so it stops a car too.
+	_collide(PackedVector2Array([wing_p + ne * 1.15 + nee * 1.15, wing_p + ne * 1.15 - nee * 1.15,
+			wing_p - ne * 1.15 - nee * 1.15, wing_p - ne * 1.15 + nee * 1.15]))
 	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g, g + 0.35, POW_DARK, POW_DARK)
 	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g + 2.85, g + 3.08, POW_DARK, POW_DARK)
 	for s: float in [-1.0, 0.0, 1.0]:
