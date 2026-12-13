@@ -29,3 +29,7 @@ The Kadilak drives into the frame from the right at 13 m/s (in view from the sta
 ## v6
 
 The tram is the Christmas tram thread's rebuild (cherry-picked 5b1f2000: red five-section body, white swoosh, big WARSZAWA, icicle light curtain, blue windows, lit cab). The v5 car and dads are unchanged.
+
+## v7
+
+The skid is now a short story: the Kadilak drives steadily round the roundabout in view from the first frame, its rear swings out on the ice, it bumps a slower yellow car (no damage), then a police car at the frame's left turns on big red and blue lamps and pulls out towards them. Scripted in `promo_palm_winter.gd` from screen points of the hero camera (other cameras move the story); `--pw-log` prints the car's position.
