@@ -187,7 +187,8 @@ func _cancel_look() -> void:
 	game.add_child(world)
 	game.moments.setup(game.cam, world)
 	await process_frame
-	game.flags.cinematic_look = true
+	game.flags.m = game
+	game.flags.parse_with(PackedStringArray(["--cinematic=look"]))
 	var target := Vector3(1720, 0, 200)
 	game._new_target("job", target)
 	_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),

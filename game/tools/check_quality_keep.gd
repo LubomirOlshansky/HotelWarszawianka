@@ -166,7 +166,8 @@ func _city_sampling() -> void:
 	main.cam = Camera3D.new()
 	main.cam.size = 20.0
 	main._stats = Main.BenchStats.new()
-	main.flags._flag_governor = 1
+	main.flags.m = main
+	main.flags.parse_with(PackedStringArray(["--governor=on"]))
 	main.quality_choice = Tiers.AUTO
 	main.quality = main._keep.auto_level(main, Tiers.MEDIUM)
 	main.add_child(main.view)
