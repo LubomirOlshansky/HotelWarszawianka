@@ -522,6 +522,7 @@ func _attempt_log() -> void:
 	s2._attempt("bank", {"zl": 90, "bonus": 0, "outcome": "won", "medal": Activity.Result.GOLD}, rm)
 	_expect(_events(s2, "run_bank").size() == n0 + 2 and _events(s2, "run_bank")[-1].outcome == "won", "a rematch's win banks after a rebank")
 	rm.free()
+	s2.free()
 	var race := TestRace.new()
 	race.hud = hud
 	race.setup(world)
