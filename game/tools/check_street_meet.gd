@@ -39,10 +39,12 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Story := preload("res://scripts/story_quests.gd")
 const Market := preload("res://scripts/landmarks/jarmark.gd")
 const Car := preload("res://scripts/car.gd")
+const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
@@ -62,6 +64,18 @@ class FakeMap extends Node3D:
 ## arrow leads to the spot's own height, the kit's target sits on the ground).
 class PlayMap extends FakeMap:
 	func ground_height(_x: float, _z: float) -> float:
+		return 0.5
+
+	func top_height(_x: float, _z: float, _radius: float) -> float:
+		return 0.5
+
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
+
+	func shore_distance(_x: float, _z: float) -> float:
+		return 0.0
+
+	func drive_height(_x: float, _z: float, _near_y: float) -> float:
 		return 0.5
 
 
@@ -199,6 +213,8 @@ class PlayTraffic extends Node3D:
 class PlayPolice extends Node:
 	signal chase_ended(how: String)
 	var gentle := false
+	var drag_active := false
+	var flying := false
 	var chase := false
 	var traffic: PlayTraffic
 	## Every raid as [at, cars, level]; the cordon's patrol cars asked for and sent away; how
@@ -210,6 +226,8 @@ class PlayPolice extends Node:
 	var stood_down := 0
 
 	func raid(at: Vector3, n: int, lvl := 2, _hold := 15.0) -> int:
+		if flying:
+			return 0
 		raids.append([at, n, lvl])
 		return n
 
@@ -221,6 +239,9 @@ class PlayPolice extends Node:
 
 	func chasing() -> bool:
 		return chase
+
+	func can_stage_drag() -> bool:
+		return true
 
 	func scene_car(_e: int, _lane: int, _s: float, at: Vector3, yaw: float, _shape: int) -> Driver:
 		var d := traffic.make(at, yaw)
@@ -253,6 +274,7 @@ class PlayCar extends CharacterBody3D:
 	var high_mult := 0.75  # car.gd (car balance): the drag sets 1 and puts it back
 	var nitro_owned := false
 	var nitro_on := false
+	var nitro_queued := 0.0
 	var nitro_charge := 0.4
 	var nitro_accel_scale := 2.2
 	var nitro_top_scale := 1.3
@@ -261,6 +283,8 @@ class PlayCar extends CharacterBody3D:
 	var max_speed := 30.0
 	var accel := 15.0
 	var vel := Vector3.ZERO
+	var forward_speed := 0.0
+	var in_water := false
 	var throttle := 0.0
 	var steer := 0.0
 	var target_dir := Vector3.FORWARD
@@ -278,6 +302,11 @@ class MeetWallet extends Fakes.Wallet:
 		return keep.erase(RealWallet.MEET_POT_KEY)
 
 
+class PlayHud extends Fakes.Hud:
+	func set_flying(_on: bool) -> void:
+		pass
+
+
 var problems: Array[String] = []
 var verbose := false
 ## The play's stand-ins and inputs.
@@ -293,6 +322,7 @@ var _director: Activities
 var _other: Activity
 var _hour := 12.0
 var _world_free := true
+var _airborne := false
 ## How often the meet put the car back on the line, the checks made, the nights played.
 var _placed := 0
 var _plays := 0
@@ -313,6 +343,7 @@ func _run() -> void:
 	_check_rules(digest)
 	_check_drag(digest)
 	await _check_real_car(digest)
+	_check_nitro_restore()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := FakeMap.new()
 	root.add_child(map)
@@ -737,7 +768,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	root.add_child(world)
 	var map := PlayMap.new()
 	world.add_child(map)
-	_hud = Fakes.Hud.new()
+	_hud = PlayHud.new()
 	_bubbles = Fakes.Bubbles.new()
 	var talk := Fakes.Dialogue.new()
 	talk.bubbles = _bubbles
@@ -774,7 +805,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 
 
 func _vehicle() -> Array:
-	return [_car.global_position, _car.vel.length() * 3.6, false]
+	return [_car.global_position, _car.vel.length() * 3.6, _airborne]
 
 
 func _calendar() -> Dictionary:
@@ -1084,6 +1115,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 
 	# 5. The pin, the race.
 	_ok(_until(_in.bind(Meet.Stage.RACE), 10.0), "PIN_AFTER s after the sirens the race begins")
+	_ok(m.race_most_usec > 0, "the race timing peak includes work during the raid")
 	_ok(_hud.notes.size() == 1 and _hud.notes[0].begins_with("COTAM · WNRC"), "the COTAM note")
 	var goal: Vector3 = m.meets[1]["at"]
 	_ok(m.has_target() and m.target_position() == goal and m.target_colour() == Meet.PIN_COLOUR and _director.targeted() == m, "the race's target is meet 2's middle, in PIN_COLOUR")
@@ -1123,6 +1155,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.toasts.clear()
 	dice.state = m._rng.state
 	_park_at(goal)
+	m._step_t = 0.0
+	var peak_before_finish := m.race_most_usec
+	_frames(DT)
+	_ok(_in(Meet.Stage.MEET2), "S3-37: the first grounded finish frame settles before the next HUD tick")
+	_ok(m.race_most_usec >= peak_before_finish, "the race timing peak persists through the finish")
 	_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0), "inside ARRIVE_R: the race is done, meet 2")
 	_crowd_dice(dice)
 	_ok(m._rng.state == dice.state, "the dice: meet 2 draws its crowd's places and no cars")
@@ -1190,6 +1227,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not nitro_before and not _car.nitro_owned and _car.nitro_bottles == 1 and m.drag_night() == 1, "night 1: no bottle on the car")
 	_ok(is_equal_approx(_car.top_mult, Meet.DRAG_TOP * float(Meet.GEARS[0])), "the car's top held to first gear")
 	_ok(_hud.hush and _bubbles.cleared >= 1 and _bubbles.quiet_all and _police.gentle, "the quiet screen on, the bubbles cleared, the police gentle")
+	_ok(_police.drag_active, "S3-33: staging tells police that the drag owns the controls")
 	_ok(not on_strip.active and off_strip.active, "the traffic on the strip is cleared, the rest stays")
 	# Coast, then gas for the last 0.52 s: the revs land in the launch zone at green.
 	_driven(2.88, 0.0)
@@ -1221,6 +1259,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_wallet.money == money + pot_win * 2 and _wallet.respect == respect + int(Meet.DRAG_PAY[1]) and "meet_drag" in _wallet.kinds and m.pot == 0, "a win pays the pot doubled (%d × 2 zł)" % pot_win)
 	_ok(bool(_wallet.keep.get("wnrc_member", false)) and int(_wallet.keep.get("wnrc_wins", 0)) == 1 and is_equal_approx(float(_wallet.best.get("drag_402", -1.0)), snappedf(m.drag_time, 0.1)), "the club card kept, the record (snapped to 0.1 s, as wallet.gd keeps it)")
 	_tune("the win")
+	_ok(not _police.drag_active, "S3-33: the drag result releases police controls")
 	_ok(not m._tacho.visible and not m._tree.visible and not _hud.hush and _hud.pill == "", "the tacho, tree, pill and quiet screen down")
 	_hud.abort_pressed.emit()
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "RESPEKT!", "the ✕ does nothing on the result card")
@@ -1259,18 +1298,19 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not m.drag_won and _hud.card == "TADEK WYGRAŁ" and _hud.buttons == 2, "after Tadek: TADEK WYGRAŁ, two buttons")
 	_ok(_wallet.money == money + int(Meet.DRAG_LOSE[0]) and _wallet.respect == respect + int(Meet.DRAG_LOSE[1]) and int(_wallet.keep.get("wnrc_wins", 0)) == tadek_wins, "DRAG_LOSE paid, no new win")
 	var bank := RealWallet.new()
-	bank.path = "user://check_street_meet_pot.cfg"
+	var pot_path := "/tmp/check_street_meet_pot_%d.cfg" % OS.get_process_id()
+	bank.path = pot_path
 	bank.set_pending_meet_pot(int(_wallet.keep.get(RealWallet.MEET_POT_KEY, 0)))
 	bank.zl = _wallet.money
 	bank.save()
 	bank.free()
 	for launch in 2:
 		bank = RealWallet.new()
-		bank.path = "user://check_street_meet_pot.cfg"
+		bank.path = pot_path
 		bank.load_save()
 		_ok(bank.zl == money + 50, "closing on a lost drag's card banks the 50 zł halved pot once (launch %d)" % (launch + 1))
 		bank.free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check_street_meet_pot.cfg"))
+	DirAccess.remove_absolute(pot_path)
 	_tune("the loss")
 	placed0 = _placed
 	_hud.press(0)
@@ -1417,5 +1457,193 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			_ok(_wallet.money == money and _wallet.kinds.count("meet_drag") == jobs and m.pot == 100,
 					"%s after %s pays nothing and leaves the pot untouched" % ["expiry" if expired else "KONIEC", how])
 	_ok(_hud.broadcast == 0, "no press went unowned in the whole play")
+	_check_takeoff()
+	_check_airborne()
+	_check_lost_replay()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
+
+
+func _check_nitro_restore() -> void:
+	var m := Meet.new()
+	var c := Car.new()
+	m.car = c
+	m._tuned = true
+	m._nitro_was = true
+	m._nitro_charge_was = 1.0
+	c.nitro_owned = true
+	c.nitro_charge = 1.0
+	c.nitro_fire()
+	c._nitro_tick(DT)
+	var running := c.nitro_on
+	c.nitro_fire()  # A second tap can still be queued when the result comes in.
+	m._restore_car()
+	var charge_restored := is_equal_approx(c.nitro_charge, 1.0)
+	c._nitro_tick(DT)
+	_ok(running and charge_restored and not c.nitro_on and is_equal_approx(c.nitro_charge, 1.0),
+			"S3-34: neither a live burn nor a queued drag tap spends the road bottle")
+	c.free()
+	m.free()
+
+
+func _check_takeoff() -> void:
+	var m := _m
+	var game: Node = load("res://scripts/main.gd").new()
+	game.car = _car
+	game.hud = _hud
+	game.map = m.map
+	game.activities = _director
+	var heli := Heli.new()
+	game.heli = heli
+	var flight_map: PlayMap = m.map
+	heli.ground_height = flight_map.ground_height
+	heli.top_height = flight_map.top_height
+	m.get_parent().add_child(heli)
+	heli.landed.connect(game._on_heli_landed)
+	m.vehicle = func() -> Array: return [game._vehicle_position(), _car.vel.length() * 3.6, game.flying]
+	var finish: Vector3 = m.meets[1]["at"]
+	var finish_xz := Vector2(finish.x, finish.z)
+	var raids_before := _police.raids.size()
+	var respect_before := _wallet.respect
+	_jump("meet")
+	var start := Vector2(_car.global_position.x, _car.global_position.z)
+	heli.bounds = Rect2(start, Vector2.ZERO).expand(finish_xz).grow(100.0)
+	heli.auto_to = finish_xz
+	game._toggle_vehicle()
+	_ok(not game.flying, "S2-4: the vehicle action refuses takeoff as soon as the meet is armed")
+	if game.flying:
+		_police.flying = true
+		for i in roundi(2.0 / DT):
+			heli._step(DT)
+			_frames(DT)
+	_ok(_until(_in.bind(Meet.Stage.RAID), 45.0) and _police.raids.size() == raids_before + 1 and not m.raid_clean,
+			"S2-4: trying to leave by helicopter before the sirens cannot skip the raid or earn CLEAN")
+	if not game.flying:
+		game._toggle_vehicle()
+		_ok(not game.flying, "S2-4: the vehicle action refuses takeoff during the raid")
+	_ok(_until(_in.bind(Meet.Stage.RACE), 30.0), "S2-4 setup: the road race starts after the raid")
+	if not game.flying:
+		game._toggle_vehicle()
+		_ok(not game.flying, "S2-4: the vehicle action refuses takeoff during the road race")
+	var pot_before := m.pot
+	if not game.flying:
+		_hud.abort_pressed.emit()
+		game._toggle_vehicle()  # Free driving still allows the same flight after giving up the race.
+	_ok(game.flying, "S2-4 setup: the helicopter can take off in free play")
+	if game.flying:
+		for i in roundi(120.0 / DT):
+			heli._step(DT)
+			_frames(DT)
+			if Vector2(heli.global_position.x, heli.global_position.z).distance_to(finish_xz) < Meet.ARRIVE_R * 0.5:
+				break
+		_ok(heli.height_above > 20.0 and Vector2(heli.global_position.x, heli.global_position.z).distance_to(finish_xz) < Meet.ARRIVE_R,
+				"S2-4 setup: the helicopter flies above the finish")
+		game._toggle_vehicle()
+		_ok(heli.landing, "S2-4: the vehicle action still lets an airborne pilot land")
+		for i in roundi(10.0 / DT):
+			if not game.flying:
+				break
+			heli._step(DT)
+			_frames(DT)
+	var landed_at := Vector2(_car.global_position.x, _car.global_position.z)
+	_ok(not game.flying and landed_at.distance_to(finish_xz) < Meet.ARRIVE_R and not _in(Meet.Stage.MEET2)
+			and _wallet.respect == respect_before and m.pot == pot_before,
+			"S2-4: taking off, flying to the finish and landing inside it earns no race result or pay")
+	if m.under_way():
+		_hud.abort_pressed.emit()
+	m.vehicle = _vehicle
+	_police.flying = false
+	heli.free()
+	game.free()
+
+
+func _check_airborne() -> void:
+	var m := _m
+	_jump("race")
+	_ok(m.race_most_usec == 0, "a new race starts with a fresh timing peak")
+	_ok(not m.grounded().is_empty(), "S2-4: the road race keeps a driver in the car")
+	var pot_before := m.pot
+	var respect_before := _wallet.respect
+	_airborne = true
+	_park_at(m.target_position() + Vector3.UP * 40.0)
+	_frames(Meet.TICK * 2.0)
+	_ok(_in(Meet.Stage.RACE) and _wallet.respect == respect_before and m.pot == pot_before and m.grounded().is_empty(),
+			"S2-4: hovering over the finish gives no result or pay and the player can land")
+	_hud.abort_pressed.emit()
+	_airborne = false
+	_jump("meet2")
+	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 45.0), "S2-5 setup: the raid opens the route to the strip")
+	_airborne = true
+	_park_at(m.target_position() + Vector3.UP * 40.0)
+	_frames(3.0)
+	_ok(_in(Meet.Stage.TO_DRAG), "S2-5: a helicopter above the drag does not reach the watch spot")
+	_hud.abort_pressed.emit()
+	for manual: bool in [false, true]:
+		_airborne = false
+		_jump("drag")
+		_ok(_until(func() -> bool: return m._shows.is_empty(), 60.0), "S2-5 setup: the exhibition is over")
+		_airborne = true
+		_park_at(m.strip_at(0.0) + Vector3.UP * 40.0)
+		var placed_before := _placed
+		if manual:
+			_hud.context_pressed.emit("drag")
+		else:
+			_frames(3.0)
+		_ok(_in(Meet.Stage.WATCH) and _placed == placed_before,
+				"S2-5: %s requires landing" % ("START DRAG" if manual else "arrival at the line"))
+		_hud.abort_pressed.emit()
+	_airborne = false
+
+
+func _check_lost_replay() -> void:
+	var m := _m
+	var id := "meet"
+	var bank := RealWallet.new()
+	bank.path = "/tmp/check_street_meet_rematch_%d.cfg" % OS.get_process_id()
+	bank.intro[QuestBook.DONE_KEY + id] = true
+	_director.wallet = bank
+	m.wallet = bank
+	m.story_closed = func(chapter: String) -> bool: return QuestBook.is_done(_director.wallet.intro, chapter)
+	m.story_finished = Callable()
+	_jump("stage")
+	_ok(QuestBook.cut_short(bank.intro, id), "S3-10 setup: a replay in progress can resume")
+	m.pot = 100
+	m._drag_end(false, "line")
+	var saved := ConfigFile.new()
+	_ok(m.stage == Meet.Stage.RESULT and saved.load(bank.path) == OK
+			and not saved.has_section_key("intro", QuestBook.RUN_KEY + id)
+			and int(saved.get_value("keep", RealWallet.MEET_POT_KEY, 0)) == 50,
+			"S3-10: a completed replay loss keeps its owed pot and clears its resume mark with the card still up")
+	var writes := bank.write_count()
+	_airborne = true
+	_hud.press(0)
+	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "TADEK WYGRAŁ"
+			and int(bank.keep.get(RealWallet.MEET_POT_KEY, 0)) == 50 and bank.write_count() == writes,
+			"S2-5: an airborne rematch leaves the result card and its payout available")
+	_airborne = false
+	_hud.press(0)
+	saved.clear()
+	_ok(m.stage == Meet.Stage.LINE and m.pot == 50 and bank.write_count() == writes + 1
+			and saved.load(bank.path) == OK and not saved.has_section_key("keep", RealWallet.MEET_POT_KEY)
+			and int(saved.get_value("intro", QuestBook.RUN_KEY + id, 0)) == QuestBook.RUN_REPLAY,
+			"S3-10: accepting REMATCH re-stakes the pot and marks the replay in one save")
+	var reboot := RealWallet.new()
+	reboot.path = bank.path
+	reboot.load_save()  # Reload during the countdown, before the run ends or the app flushes.
+	_ok(QuestBook.cut_short(reboot.intro, id) and reboot.zl == bank.zl,
+			"S3-10: reloading the countdown save finds the replay and pays no re-staked pot")
+	_director.wallet = null  # Reset the fixture without changing the countdown save on disk.
+	_hud.abort_pressed.emit()
+	_director.wallet = reboot
+	m.wallet = reboot
+	m.resume_rings[id] = m.ring
+	m._resume_seen = false
+	m._session = 0.0
+	_ok(_until(_in.bind(Meet.Stage.TO_MEET), Activity.RESUME_SETTLE + 2.0),
+			"S3-10: the saved replay resumes through the normal chapter path")
+	_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	DirAccess.remove_absolute(bank.path)
+	reboot.free()
+	bank.free()
