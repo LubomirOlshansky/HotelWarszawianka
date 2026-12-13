@@ -97,8 +97,11 @@ func _check_moon_rain(problems: Array[String]) -> void:
 	for tier in Tiers.QUALITY.size():
 		weather.density = Tiers.value(tier, "rain")
 		weather.refresh()
-		if weather.amount != 1.0 or not is_equal_approx(weather.post.get_shader_parameter("rain"), weather.density):
+		if weather.amount != 1.0 or not is_equal_approx(weather.post.get_shader_parameter("rain_density"), weather.density):
 			problems.append("%s: full rain and falling streak density are out of sync" % Tiers.NAMES[tier])
+		# The daylight veil is the rain's, the same on every tier (lighting review 2026-12-13).
+		if not is_equal_approx(weather.post.get_shader_parameter("rain"), 1.0):
+			problems.append("%s: the rain veil must not scale with the tier's streak density" % Tiers.NAMES[tier])
 	weather.free()
 	if not FileAccess.get_file_as_string("res://scripts/weather.gd").contains('global_shader_parameter_set("rain", amount)') \
 			or not ground.contains("global uniform float rain;") or not ground.contains("moon_path * (1.0 - rain)"):

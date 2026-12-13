@@ -63,9 +63,10 @@ const PLAYER_GRIP := 19.0
 const GRIP_WINDOW := 8.0
 const PLAYER_BRAKE := 30.0
 ## The grid: a challenged rival stands START_AHEAD m in front of the car (rivals.gd `put_ahead`);
-## in the guided first race she has rolled up FIRST_BEHIND m behind it (`_first_call_tick`).
+## in the guided first race she lines up with the player (`grid_spot`).
 const START_AHEAD := 14.0
-const FIRST_BEHIND := 12.0
+## Start spacing used by the historical ghost matrices and their recorded marks.
+const GHOST_FIRST_BEHIND := 12.0
 ## The game's view (main.gd: yaw 45, FollowCamera's pitch and size): what "seen" means.
 const VIEW_YAW := 45.0
 const VIEW_BACK := 150.0
@@ -864,7 +865,7 @@ func racer_avoiding(name: String, node: int, shut: PackedInt32Array, ends := {})
 
 ## The grid of a race from ground point `p`: the car on the nearest lane (rivals.gd `put_ahead`),
 ## on the side of the road that leads to the finish (by `dist`), and the rival START_AHEAD m in
-## front of it, or in the guided first race (`first`) FIRST_BEHIND m behind it:
+## front of it, or on the guided first race’s grid (`first`):
 ## {car: [edge, lane, s], rival: [edge, lane, s]} or {}.
 func grid(p: Vector2, dist: PackedFloat32Array, first: bool) -> Dictionary:
 	var hit := graph.snap(p, 40.0, Vector2.ZERO, true)
@@ -880,8 +881,17 @@ func grid(p: Vector2, dist: PackedFloat32Array, first: bool) -> Dictionary:
 		lane = mini(lane, graph.e_lanes[e] - 1)
 	s = clampf(s, graph.e_s0[e] + 2.0, maxf(graph.e_s1[e] - START_AHEAD - 6.0, graph.e_s0[e] + 2.0))
 	if first:
-		return {"car": [e, lane, s], "rival": Rivals.lane_behind(graph, e, lane, s, FIRST_BEHIND)}
+		return {"car": [e, lane, s], "rival": Rivals.grid_spot(graph, e, lane, s)}
 	return {"car": [e, lane, s], "rival": [e, lane, s + START_AHEAD]}
+
+
+## The recorded ghost races use their original roll-up spacing for the first-race fixture.
+func _ghost_grid(p: Vector2, dist: PackedFloat32Array, first: bool) -> Dictionary:
+	var places := grid(p, dist, first)
+	if first and not places.is_empty():
+		var car: Array = places["car"]
+		places["rival"] = Rivals.lane_behind(graph, car[0], car[1], car[2], GHOST_FIRST_BEHIND)
+	return places
 
 
 ## Where the "blocked" situation's wall goes: the street of the rival's own route (`edges`, from
@@ -893,7 +903,7 @@ func plan_wall(spec: Dictionary, edges: PackedInt32Array) -> Dictionary:
 	var name := String(spec["rival"])
 	var fin := finish(String(spec.get("finish", FINISH)))
 	var dist := racer_to(name, fin["node"], fin["ends"])
-	var places := grid(spec["start"], dist, spec.get("tuning", "ladder") == "first")
+	var places := _ghost_grid(spec["start"], dist, spec.get("tuning", "ladder") == "first")
 	if places.is_empty():
 		return {}
 	var spot: Array = places["rival"]
@@ -994,7 +1004,7 @@ func race(spec: Dictionary) -> Dictionary:
 	var table: Dictionary = links_of(name)[0]
 	var dist := racer_to(name, fin["node"], fin["ends"])
 	var plain := roads_to(fin["node"])
-	var places := grid(spec["start"], dist, first)
+	var places := _ghost_grid(spec["start"], dist, first)
 	if places.is_empty():
 		error = "%s: no lane near %s" % [out["id"], spec["start"]]
 		out["error"] = error
@@ -1255,6 +1265,20 @@ func pack(spec: Dictionary) -> Array:
 	return rows
 
 
+## The two sites and the scatter grid used by the street-meet pack bench.
+func pack_course() -> Dictionary:
+	var meets := StreetMeet.find_meets(graph, null, _data["origin"])
+	if meets.size() < 2:
+		return {}
+	var door: Dictionary = meets[0]["door"]
+	var slots: Array = meets[0]["slots"]
+	var froms: Array[Vector3] = []
+	for k in Ladder.CLUB.size():
+		froms.append(meets[0]["at"] if k == Ladder.CLUB.size() - 1 else slots[k])
+	return {"door": door, "goal": meets[1]["at"], "node": graph.e_b[int(meets[1]["door"]["e"])],
+			"froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
+
+
 func _pack_race(spec: Dictionary) -> Array:
 	var wall0 := Time.get_ticks_msec()
 	error = ""
@@ -1263,14 +1287,14 @@ func _pack_race(spec: Dictionary) -> Array:
 	var kind := String(spec.get("player", "none"))
 	var solo := int(spec.get("solo", -1))
 	var tuning := "solo" if solo >= 0 else "pack"
-	var meets := StreetMeet.find_meets(graph, null, _data.get("origin", [52.234, 21.024]))
-	if meets.size() < 2:
+	var course := pack_course()
+	if course.is_empty():
 		error = "%s: the meets are not on this map" % race_id(spec)
 		return [{"id": race_id(spec), "error": error}]
-	var door: Dictionary = meets[0]["door"]
+	var door: Dictionary = course["door"]
 	var e0: int = door["e"]
-	var node: int = graph.e_b[int(meets[1]["door"]["e"])]
-	var goal: Vector3 = meets[1]["at"]
+	var node: int = course["node"]
+	var goal: Vector3 = course["goal"]
 	var plain := roads_to(node)
 	var lane0: int = graph.e_lanes[e0] - 1
 	var club := Ladder.CLUB.size()
@@ -1302,11 +1326,8 @@ func _pack_race(spec: Dictionary) -> Array:
 	session.course(PackedInt32Array([node]))
 	session.round_robin = true
 	session.home_within = StreetMeet.THERE_M
-	var slots: Array = meets[0]["slots"]
-	var froms: Array[Vector3] = []
-	for k in club:
-		froms.append(meets[0]["at"] if k == club - 1 else slots[k])
-	var scatter := StreetMeet.scatter_plan(graph, door, froms)
+	var froms: Array[Vector3] = course["froms"]
+	var scatter: Array = course["scatter"]
 	var outs: Array = []
 	var probes: Array = []
 	var spots := PackedFloat32Array()
@@ -1367,7 +1388,7 @@ func _pack_race(spec: Dictionary) -> Array:
 			traffic.player_vel = Vector3.ZERO
 		# The view: on the test player, else on the middle of the pack still racing (the door
 		# before anybody races).
-		var focus: Vector3 = ghost.pos if ghost != null else meets[0]["door"]["at"]
+		var focus: Vector3 = ghost.pos if ghost != null else door["at"]
 		if ghost == null:
 			var on: Array = session.racers.filter(func(o) -> bool: return o.started and not o.home)
 			if not on.is_empty():

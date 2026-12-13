@@ -3,7 +3,7 @@ extends Control
 ## `_boat_fx` sets them every frame of a race): LINES white lines rush in from the screen's
 ## edges towards its middle once the boat runs past 80 % of its top speed (alpha up to MAX_A at
 ## 120 %, NITRO_A while the nitro burns), drawn in one `_draw` of this one Control under the
-## HUD's panels; and one outlined Label over the boat just ahead ("2ND"), placed from the camera.
+## HUD's panels; and one outlined Label over the boat just ahead ("2/4", Lang.place_badge), placed from the camera.
 ## Hidden while there is nothing to draw: no cost off the water. View only.
 
 const LINES := 14

@@ -17,7 +17,7 @@ extends Node
 ##
 ## F 2026-11-19, the game clock (`start_clock`): one clock for the whole game, no Live and no
 ## fixed looks in a normal launch. It runs at pacing.json time.speed (30x: a game day in 48 real
-## minutes) from 14:00 on this week's Friday; the sun stands where it would over Warsaw on that
+## minutes) from 11:00 on this week's Friday; the sun stands where it would over Warsaw on that
 ## date (Live's machinery, so winter days are short and summer ones long), and the hour and a half
 ## round sunrise and sunset lasts time.golden times longer (2.5x, like GTA's golden hour), taken
 ## from midday and midnight (`solar_shift`). Between the full day and the blue hour a golden look
@@ -37,7 +37,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 
 ## Loop MW-3: DAWN (Świt) after LIVE, so the saved and the existing indices keep their meaning.
 enum { DAY, DUSK, NIGHT, LIVE, DAWN }
-## The Day look's hour, where a new game's clock starts.
+## The hour a new game's clock starts.
 const DAY_START_HOUR := 11.0
 const NAMES := ["Day", "Dusk", "Night", "Live", "Dawn"]
 const BLEND := 1.5
@@ -354,7 +354,7 @@ static func look_at(hour: float) -> String:
 ## is short). Without the game clock, the fixed looks' hours.
 func look_hour(m: int) -> float:
 	if not game_clock:
-		return float([11.0, 19.5, 1.5, 14.0, 5.75][m % NAMES.size()])
+		return float(look_clock(NAMES[m % NAMES.size()], 0.0)["hour"])
 	var st := sun_times()
 	var g := _band().y
 	match m:

@@ -348,8 +348,10 @@ func _apply(force := false) -> void:
 	RenderingServer.global_shader_parameter_set("rain", amount)
 	RenderingServer.global_shader_parameter_set("snow_cover", snow_cover)
 	if post != null:
-		# a light shower still shows its streaks (their density is a threshold, Low thins it further)
-		post.set_shader_parameter("rain", pow(amount, 0.6) * density)
+		# a light shower still shows its streaks (their density is a threshold, Low thins it further);
+		# the tier's density thins only the streaks, the daylight veil follows the rain alone
+		post.set_shader_parameter("rain", pow(amount, 0.6))
+		post.set_shader_parameter("rain_density", density)
 		post.set_shader_parameter("snowfall", snowfall * density)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)

@@ -60,7 +60,17 @@ const CASES := [
 	{"name": "90 degree corner 25 km/h", "kmh": 25.0, "steer": 1.0, "hold": 1.2, "dur": 3.0, "brake": false},
 	{"name": "full lock 50 km/h", "kmh": 50.0, "steer": 1.0, "hold": 2.0, "dur": 3.0, "brake": false},
 	{"name": "hard brake 90 km/h", "kmh": 90.0, "steer": 0.0, "hold": 0.0, "dur": 2.5, "brake": true},
+	# DEV „Czucie jazdy" release (F 2026-12-13, car.gd TRIAL_LET): a half-lock turn let go; `after` is
+	# the heading the car still turns once the thumb is off (judged in `_finish`).
+	{"name": "let go 50 km/h", "kmh": 50.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true},
+	{"name": "let go 50 km/h quick", "kmh": 50.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true, "quick": true},
+	{"name": "let go 20 km/h", "kmh": 20.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true},
+	{"name": "let go 20 km/h quick", "kmh": 20.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true, "quick": true},
 ]
+## The heading turned after letting go (deg), by profile/case, and the most the quick release may leave.
+var _after := {}
+var _let_yaw := 0.0
+const QUICK_AFTER := {"let go 50 km/h quick": 3.0, "let go 20 km/h quick": 5.0}
 
 
 func _initialize() -> void:
@@ -121,12 +131,17 @@ func _physics_process(dt: float) -> bool:
 	_frames += 1
 	_car.throttle = clampf(float(cs["kmh"]) * KMH / _car.max_speed, 0.0, 1.0)
 	_car.steer = float(cs["steer"]) if t < float(cs["hold"]) else 0.0
+	_car.quick_release = bool(cs.get("quick", false))
+	if cs.has("after") and absf(t - float(cs["hold"])) < dt * 0.5:
+		_let_yaw = _car.rotation.y
 	_car.braking = bool(cs["brake"]) and t > 0.3
 	if t > 0.3:
 		_max_slip = maxf(_max_slip, _car.slip)
 	if t < float(cs["dur"]):
 		return false
 	_results["%d/%s" % [_profile, cs["name"]]] = _max_slip
+	if cs.has("after"):
+		_after["%d/%s" % [_profile, cs["name"]]] = absf(rad_to_deg(wrapf(_car.rotation.y - _let_yaw, -PI, PI)))
 	print("  %s %-26s max slip %.2f m/s" % ["Cruise" if _profile == 0 else "Sport ", cs["name"], _max_slip])
 	_case += 1
 	if _case >= CASES.size():
@@ -252,6 +267,14 @@ func _finish() -> bool:
 			_problems.append("Cruise %s slides %.2f m/s (limit %.1f)" % [cs["name"], cr, CRUISE_SLIP])
 		if cr > sp + 0.01:
 			_problems.append("Cruise %s slides more than Sport (%.2f vs %.2f)" % [cs["name"], cr, sp])
+	for key: String in _after:
+		var name := key.substr(key.find("/") + 1)
+		if QUICK_AFTER.has(name):
+			var quick: float = _after[key]
+			var plain: float = _after[key.trim_suffix(" quick")]
+			print("  %s: turns %.1f° after letting go (today %.1f°)" % [key, quick, plain])
+			if quick > float(QUICK_AFTER[name]) or quick >= plain:
+				_problems.append("%s: the quick release still turns %.1f° after letting go (today %.1f°, limit %.0f°)" % [key, quick, plain, float(QUICK_AFTER[name])])
 	# H1: „Charakter jazdy" (car.gd set_character): the steering sharpens all along the slider; the
 	# default and everything left of SLIDE_FROM keep Cruise's grip (no slides); CRUISE_AT is Cruise
 	# exactly and the right end Sport exactly; a fresh car keeps gain 1.
@@ -312,6 +335,53 @@ func _finish() -> bool:
 			_problems.append("half the slider gives %.0f %% of the lock (aim 35 %%)" % (got * 100.0))
 		if k == 10 and absf(got - 1.0) > 0.001:
 			_problems.append("the full slider is not full lock (%.2f)" % got)
+	# DEV „Czucie jazdy" arrows (F 2026-12-13, drive_controls.gd ARROW_TRIAL): a tap starts at 26 %,
+	# 35 % at 80 ms, 70 % at 160 ms, full at 250 ms; a reversal right after a hold of more than 150 ms
+	# is full lock in 170 ms; a quick tap the other way after a short tap is not; the game's own ramp
+	# is untouched (35 % at once, full at 300 ms); quick_release only in Classic.
+	var FT: GDScript = load("res://scripts/feel_tune.gd")
+	var game_ramp := [Controls.arrow_share(0.0), Controls.arrow_share(Controls.ARROW_RAMP)]
+	if not is_equal_approx(game_ramp[0], Controls.ARROW_START) or not is_equal_approx(game_ramp[1], 1.0):
+		_problems.append("the game's arrow ramp changed (%s)" % [game_ramp])
+	for pair: Array in [[0.0, 0.26], [0.08, 0.35], [0.16, 0.7], [0.25, 1.0], [0.4, 1.0]]:
+		if absf(Controls.arrow_share(pair[0], true) - float(pair[1])) > 0.005:
+			_problems.append("arrows trial at %.2f s gives %.2f (want %.2f)" % [pair[0], Controls.arrow_share(pair[0], true), pair[1]])
+	FT.call("set_trial", 3)
+	var ac := Controls.new()
+	ac.scheme = Controls.CLASSIC
+	var acar := Car.new()
+	var fdt := 1.0 / 60.0
+	ac.arrows = 1
+	for k in 15:  # 250 ms held left
+		ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	ac.arrows = -1
+	var flip_at := -1.0
+	for k in 20:
+		ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+		if flip_at < 0.0 and acar.steer <= -0.999:
+			flip_at = (k + 1) * fdt
+	if flip_at < 0.0 or flip_at > Controls.ARROW_FLIP + 0.02:
+		_problems.append("arrows trial: full opposite lock after a hold took %.2f s (want <= %.2f)" % [flip_at, Controls.ARROW_FLIP])
+	ac.arrows = 0
+	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	ac.arrows = 1
+	for k in 3:  # a 50 ms tap
+		ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	ac.arrows = 0
+	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	ac.arrows = -1
+	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	if absf(acar.steer) > 0.3:
+		_problems.append("arrows trial: a tap back after a short tap jumped to %.2f (no flip after a tap)" % acar.steer)
+	FT.call("set_trial", 2)
+	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
+	var classic_quick: bool = acar.quick_release
+	ac.scheme = Controls.POINT
+	ac.drive(acar, Vector2(0.5, 0.0), true, {}, false, false, 0.0, fdt)
+	if not classic_quick or acar.quick_release:
+		_problems.append("release trial: quick_release is %s in Classic and %s in Point (want on / off)" % [classic_quick, acar.quick_release])
+	FT.call("set_trial", 0)
+	acar.free()
 	sc2.free()
 	var rv := _reverse_after(true)
 	if rv.x < 0.0:
