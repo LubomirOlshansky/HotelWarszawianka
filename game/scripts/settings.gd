@@ -14,6 +14,9 @@ extends RefCounted
 ## version 1 and loads as before (loop G1's High → Auto rule is that migration); the next save
 ## writes version 2. A file from a newer version is read and never overwritten.
 
+## Both maps follow this choice even while the game clock is paused.
+signal map_night_changed(on: bool)
+
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
@@ -125,6 +128,12 @@ var style := 0
 ## The colour look (grades.gd SETTING: 0 "warsaw", shown as Natural, the default; 1 Neon; 2 Classic, the picture
 ## before 2026-11-15). Settings → Obraz → Kolory, key "grade".
 var grade := 0
+## The map switch sets this and calls save(). Loading a file also updates any open maps.
+var map_night := false:
+	set(on):
+		if map_night != on:
+			map_night = on
+			map_night_changed.emit(on)
 ## F's asks (2026-10-30): the pedestrian zones' 20 km/h cap (ped_zones.gd, loop 3d-1) and its
 ## pill, off by default (driving made easier); Settings → JAZDA turns it on. The guards stand in
 ## the zones either way, and the footway clamp is not part of it.
@@ -255,6 +264,7 @@ func load_file() -> void:
 		fps = FPS[0]
 	style = clampi(int(cfg.get_value("display", "style", style)), 0, 3)
 	grade = clampi(int(cfg.get_value("display", "grade", grade)), 0, Grades.SETTING.size() - 1)
+	map_night = bool(cfg.get_value("display", "map_night", false))
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
 	pitch = float(cfg.get_value("display", "pitch", pitch))
 	if not pitch in FollowCamera.PITCHES and not pitch in FollowCamera.TEST_PITCHES:
@@ -338,6 +348,7 @@ func save() -> void:
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)
+	cfg.set_value("display", "map_night", map_night)
 	cfg.set_value("display", "view", view)
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)

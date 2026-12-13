@@ -39,7 +39,7 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # move to a named palette of that scene.
 BASELINE = {
     "hud.gd": 62,
-    "full_map.gd": 8,
+    "full_map.gd": 7,
     "quests_screen.gd": 1,
     "settings_panel.gd": 0,
     "garage_card.gd": 0,

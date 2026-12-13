@@ -1664,6 +1664,7 @@ func _build_world() -> void:
 			_rotate_camera(d))
 	hud.pinched.connect(_on_pinch)
 	await hud.setup_minimap(data, map.map_outline(), map.outside)  # map north: the L, not the box
+	hud.bind_map_settings(settings)
 	await LoadYield.tick("minimap")
 	hud.map_landmarks = map.landmark_info  # the full map's landmark icons (map_icons.gd)
 	hud.vehicle_pressed.connect(_toggle_vehicle)
@@ -4642,7 +4643,6 @@ func _open_full_map() -> void:
 		for place: Dictionary in notes.places:
 			if notes.is_found(str(place["id"])):
 				found.append(place["at"])
-	hud.set_night(tod.lights_on)  # its palette (the minimap's), even before the first frame
 	_main_t = 0.0
 	_main_line_tick(0.0)  # the main line's step as it is now (the map can open before the first look)
 	_story_key = ""
@@ -5844,8 +5844,6 @@ func _process(dt: float) -> void:
 	if minute != _clock_minute:
 		_clock_minute = minute
 		_set_palace_clock()
-	# Loop 2e: the minimap's night palette follows the lamps (dusk is half way).
-	hud.set_night(tod.lights_on)
 	if _phone_bench:
 		_phone_bench_frame()
 	if show_perf:
