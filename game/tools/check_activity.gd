@@ -59,6 +59,8 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Stories := preload("res://scripts/story_quests.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Tour := preload("res://scripts/tour.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const SCRATCH_BANK := "user://check_activity_settlement.cfg"
 const Pacer := preload("res://scripts/pacer.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -251,6 +253,8 @@ func _go() -> void:
 	_offer_slot()
 	_real_hud()
 	_tour_data()
+	if FileAccess.file_exists(SCRATCH_BANK):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_BANK))
 	if _fails.is_empty():
 		print("check_activity: OK")
 		quit(0)
@@ -574,10 +578,9 @@ func _resume() -> void:
 	# Astra hunt A03 (build 20): the pay, the medal, the run mark and the next friend's priority are
 	# ONE write. Before, `wallet.pay` saved, then each chapter write saved again: a crash between them
 	# loaded a paid wallet with the chapter still open (and resumable, so paid twice).
-	var w: Node = (load("res://scripts/wallet.gd") as GDScript).new()
+	var w := Wallet.new()
 	var mark_was: Callable = a.story_mark
-	w.persistent = false
-	root.add_child(w)
+	w.path = SCRATCH_BANK
 	a.wallet = w
 	a.story_finished = func(id: String) -> void:
 		QuestBook.mark_result(w.intro, id, false)
@@ -608,6 +611,21 @@ func _resume() -> void:
 	_expect(w.write_count() == before + 3, "a skipped release: the hold is dropped and the write lands next frame")
 	w.save()
 	_expect(w.write_count() == before + 4, "and saves write again at once")
+	a.finish()
+	w.intro.clear()
+	a.start()
+	_expect(QuestBook.cut_short(w.intro, "padel"), "a fresh run can resume before it is settled")
+	a.result = Activity.Result.NONE
+	before = w.write_count()
+	zl = w.zl
+	a.pay_and_bank(60, 0, "trend")
+	var back := Wallet.new()
+	back.path = SCRATCH_BANK
+	back.load_save()
+	_expect(w.write_count() == before + 1 and back.zl == zl + 60
+			and not back.intro.has(QuestBook.RUN_KEY + "padel") and not QuestBook.is_done(back.intro, "padel"),
+			"settling a NONE result saves the pay, drops the run mark and leaves the quest open")
+	back.free()
 	a.finish()
 	a.wallet = null
 	a.story_mark = mark_was
@@ -1977,9 +1995,10 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 	var w := "%s_tour.json: " % id
 	var hud := _hud()
 	var dlg := Fakes.Dialogue.new()
-	var wal := Fakes.Wallet.new()
+	var wal := Wallet.new()
+	wal.path = SCRATCH_BANK
 	var car := Fakes.Car.new()
-	for n: Node in [dlg, wal, car]:
+	for n: Node in [dlg, car]:
 		root.add_child(n)
 	var t := Tour.new()
 	t.configure(d)
@@ -1988,6 +2007,10 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 	t.wallet = wal
 	t.car = car
 	t.map = _map
+	t.invites[id] = d["name"]
+	t.story_finished = func(story: String) -> void:
+		if QuestBook.mark_result(wal.intro, story, false):
+			wal.save()
 	t.autopilot = true
 	t.vehicle = func() -> Array: return [_pos, _kmh, false, 0.0]
 	root.add_child(t)
@@ -1998,6 +2021,7 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 	var first := hud.shown
 	var not_own := 0
 	var steps := 0
+	var checked_receipt := false
 	while steps < 6000 and not (t.idle() and not t.last_result().is_empty()):
 		if t.has_target():
 			_pos = t.target_position()
@@ -2006,21 +2030,33 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 			not_own += 1
 		t._process(STEP)
 		steps += 1
+		if not checked_receipt and not t.last_result().is_empty():
+			checked_receipt = true
+			var back := Wallet.new()
+			back.path = SCRATCH_BANK
+			back.load_save()
+			_expect(t.phase == Activity.Phase.RUN and hud.card_is(t)
+					and back.zl == wal.zl and back.respect == wal.respect and QuestBook.is_done(back.intro, id),
+					w + "the pay and done mark reload before the receipt closes")
+			back.free()
 	var cards := hud.shown - first + 1
 	_expect(not_own == 0, w + "a card on the way was not the tour's own")
 	var stops: Array = d["stops"]
 	_expect(t.idle() and not t.last_result().is_empty(), w + "the tour does not reach its end by itself (stage %d, stop %d)" % [t.stage, t.stop])
 	if t.last_result().is_empty():
+		wal.free()
 		return
 	# The call, the offer, a card at each stop, and the end card after a question.
 	var want_cards := 2 + stops.size() + (1 if d.has("answers") else 0)
 	_expect(cards == want_cards, w + "%d cards on the way (want %d)" % [cards, want_cards])
-	_expect(wal.kinds == [str(d["pay_kind"])], w + "paid once, as `%s` (%s)" % [d["pay_kind"], wal.kinds])
+	_expect(wal.jobs == {str(d["pay_kind"]): 1} and wal.write_count() == 1,
+			w + "paid and banked together as `%s` (%s)" % [d["pay_kind"], wal.jobs])
 	var res: Dictionary = t.last_result()
 	var pay: Dictionary = d["pay"]
-	_expect(int(res["bumps"]) == 0 and wal.money == int(pay["base"]) + int(pay["shot"]) * int(res["shots"]),
-			w + "a tour with no hit pays the base and each shot (%d zł, %d shots)" % [wal.money, res["shots"]])
+	_expect(int(res["bumps"]) == 0 and wal.zl == int(pay["base"]) + int(pay["shot"]) * int(res["shots"]),
+			w + "a tour with no hit pays the base and each shot (%d zł, %d shots)" % [wal.zl, res["shots"]])
 	_expect(wal.respect == int(pay["respect"]), w + "and the whole respect (%d)" % wal.respect)
 	_expect(dlg.said.has("%s:hello" % d["lines"]), w + "the guest says hello getting in")
 	_expect(not t.has_target() and hud.status == "" and hud.card == "", w + "nothing left up at the end")
 	_expect(hud.broadcast == 0, w + "no press went to every listener")
+	wal.free()

@@ -1078,13 +1078,13 @@ func pay_and_bank(zl: int, respect: int, kind: String, pay_it := true, bank := t
 		wallet.release_save()
 
 
+## Records the chapter result and clears the run mark even when there is no result to record.
 func bank_result() -> void:
-	if run_story == "" or result == Result.NONE:
-		return
-	if story_finished.is_valid():
-		story_finished.call(run_story)
-	if result == Result.GOLD and story_gold.is_valid():
-		story_gold.call(run_story)
+	if run_story != "" and result != Result.NONE:
+		if story_finished.is_valid():
+			story_finished.call(run_story)
+		if result == Result.GOLD and story_gold.is_valid():
+			story_gold.call(run_story)
 	if _marked != "":
 		if story_mark.is_valid():
 			story_mark.call(_marked, false)
