@@ -21,3 +21,7 @@ Walkers' shirts become dark coats under `--season=winter` (`DevFlags.winter_clot
 ## v4
 
 Tram closer to F's photo (all in `dress_festive`): WARSZAWA twice as tall and wavier, starting on the front car, a thicker blue lower band, windows recoloured glowing blue, a denser five-row blue-white light band, gold and white star decals on every car and trees between the doors of the rear cars.
+
+## v5
+
+The Kadilak drives into the frame from the right at 13 m/s (in view from the start), then loses grip, fishtails and slides into the palm island's kerb, slowing to a stop (`--pw-log` prints its position and speed). The two dads with sleds run down the upper-left pavement. The tram is unchanged from v4 (its model now belongs to the Christmas tram reel thread).
