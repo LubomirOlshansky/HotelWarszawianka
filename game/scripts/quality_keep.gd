@@ -142,6 +142,8 @@ func resumed(m: Object) -> void:
 	live_steps = 0  # the earned level replaces the live steps of the stretch before the background
 	_up_locked = false
 	_stepped_up = false
+	_cool_steps = 0  # steps counted before the background are not credited to the next verdict
+	_struggled = false
 	_live_reset()
 	if level != int(m.auto_quality):
 		var stats: Object = m.get("play_stats")

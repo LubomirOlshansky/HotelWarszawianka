@@ -477,6 +477,15 @@ func _auto_edges() -> void:
 	Thermal.forced = Thermal.NONE
 	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
 	_expect(int(m.settings.auto_drop) <= 1, "edges: hot drops are not credited to the saved depth (drop %d)" % int(m.settings.auto_drop))
+	# Steps counted before the background are not credited after it.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(keep._cool_steps > 0, "edges: the live drop counted a cool step")
+	keep.resumed(m)
+	_expect(keep._cool_steps == 0 and not keep._struggled, "edges: resumed clears the counted cool steps")
 
 
 func _choice_changes() -> void:
