@@ -364,9 +364,13 @@ func _check_hud() -> void:
 	hud.set_speed(60)
 	hud.update_minimap(Vector2.ZERO, 0.0, 0.0)
 	var ahead: Array[Rect2] = hud.keep_clear_rects()
-	_expect(ahead.size() == 3, "%d boxes on the road ahead, not 3" % ahead.size())
-	for r in ahead:
-		_expect(r.get_center().y < mid.y, "a box on the road ahead isn't ahead of the car (%s)" % r)
+	# HUD messages PR 2: the car's own box, then the road ahead in boxes that overlap (no gap a
+	# line slips into).
+	_expect(ahead.size() >= 4 and ahead[0] == hud.car_zone(), "moving, the car's box isn't kept clear (%s)" % [ahead])
+	for i in range(1, ahead.size()):
+		_expect(ahead[i].get_center().y < mid.y, "a box on the road ahead isn't ahead of the car (%s)" % ahead[i])
+		if i > 1:
+			_expect(ahead[i].intersects(ahead[i - 1]), "a gap between road-ahead boxes %d and %d" % [i - 1, i])
 	b.chatter.context = 0
 	var ahead_at := Vector3(mid.x, mid.y - 140.0 * pt, 0.0)
 	# A floating caption (a non-person: a person's line is the fixed panel's, F 2026-11-16).

@@ -470,6 +470,7 @@ func _check_screen(screen: Vector2i) -> int:
 	var count := 0
 	var at := func(fx: float, fy: float) -> Vector2: return Vector2(screen.x * fx, screen.y * fy)
 	_check_bubble_sweep(hud, bubbles, screen, tag)
+	_check_road_clear(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_turn_cue(hud, tag)
@@ -1558,6 +1559,88 @@ func _check_bubble_sweep(hud: CanvasLayer, bubbles: Control, screen: Vector2i, t
 		problems.append("%s PT-6: the bubble sweep placed nothing" % tag)
 
 
+## HUD messages PR 2 (F 2026-12-13, Astra critique S2 "navigation loses to speech", "cards cover
+## the car"): moving, the city's chatter never stands on the road ahead, the car or the turn cue,
+## and a quest line, which may cover the road when nowhere else is free, never the car or the cue.
+## The radio caption and the note card never take the top centre (the navigation's and the message
+## line's). A card forced onto the screen keeps clear of a moving car.
+func _check_road_clear(hud: CanvasLayer, bubbles: Control, screen: Vector2i, tag: String) -> void:
+	hud.clear_all()
+	hud.set_speed(60)
+	hud.set("_car_dir", Vector2.UP)
+	var ahead: Array[Rect2] = []
+	ahead.assign(hud.keep_clear_rects())
+	var hard: Array[Rect2] = []
+	hard.assign(hud.hard_clear_rects())
+	if not hud.car_zone() in ahead or not hud.car_zone() in hard:
+		problems.append("%s HUD PR 2: moving, the car's box is not kept clear" % tag)
+	var placed := {Chatter.AMBIENT: 0, Chatter.QUEST: 0}
+	var bad := 0
+	for kind: int in placed:
+		for ix in 21:
+			for iy in 21:
+				bubbles.clear()
+				_say(bubbles, "Biegacz", Vector2(screen.x * (ix - 5) / 10.0, screen.y * (iy - 5) / 10.0),
+						"Lewa wolna! Lewa! No dobra, chodnik jest jeden.", "On your left! Fine, one pavement.")
+				for b: Dictionary in bubbles.get("_bubbles"):
+					b["kind"] = kind
+				for item in bubbles.layout():
+					placed[kind] += 1
+					var r: Rect2 = item[2]
+					for k: Rect2 in (ahead if kind == Chatter.AMBIENT else hard):
+						if r.intersects(k):
+							bad += 1
+							if bad <= 3:
+								problems.append("%s HUD PR 2: a %s bubble %s covers %s moving" % [tag,
+										"chatter" if kind == Chatter.AMBIENT else "quest", _pts(r, hud.pt), _pts(k, hud.pt)])
+	if placed[Chatter.AMBIENT] == 0 or placed[Chatter.QUEST] == 0:
+		problems.append("%s HUD PR 2: the moving sweep placed no bubble (%s)" % [tag, placed])
+	# A crowded HUD: everything taken but a strip over the road ahead. The chatter waits there; a
+	# quest line may stand on the road (nowhere else is free), not on the car.
+	var pt: float = hud.pt
+	var area: Rect2 = hud.bubble_area()
+	var car: Rect2 = hud.car_zone()
+	var strip := Rect2(car.get_center().x - 90.0 * pt, area.position.y, 180.0 * pt, car.position.y - area.position.y)
+	var taken: Array[Rect2] = []
+	taken.assign(hud.panel_rects())
+	var crowd: Array[Rect2] = [Rect2(area.position, Vector2(strip.position.x - area.position.x, area.size.y)),
+			Rect2(Vector2(strip.end.x, area.position.y), Vector2(area.end.x - strip.end.x, area.size.y)),
+			Rect2(Vector2(strip.position.x, strip.end.y), Vector2(strip.size.x, area.end.y - strip.end.y))]
+	hud.get("_taken").append_array(crowd)
+	for kind: int in [Chatter.AMBIENT, Chatter.QUEST]:
+		bubbles.clear()
+		_say(bubbles, "Biegacz", strip.get_center(), "Lewa wolna!", "On your left!")
+		for b: Dictionary in bubbles.get("_bubbles"):
+			b["kind"] = kind
+		var items: Array = bubbles.layout()
+		if kind == Chatter.AMBIENT and not items.is_empty():
+			problems.append("%s HUD PR 2: crowded, a chatter bubble %s stood on the road ahead" % [tag, _pts(items[0][2], pt)])
+		if kind == Chatter.QUEST:
+			if items.is_empty():
+				problems.append("%s HUD PR 2: crowded, a quest line found no room over the road" % tag)
+			elif (items[0][2] as Rect2).intersects(car):
+				problems.append("%s HUD PR 2: crowded, a quest line %s covers the moving car" % [tag, _pts(items[0][2], pt)])
+	hud.get("_taken").assign(taken)
+	bubbles.clear()
+	bubbles.layout()  # its rects (which the edge arrow keeps off) are empty again
+	var centre_x: float = hud.safe_rect().get_center().x
+	for c: Control in [hud.get("_ticker"), hud.get("_note")]:
+		var s: Vector2 = Vector2(200.0, 40.0) * hud.pt
+		for spot: Array in hud.call("_spots", c, s):
+			var at: Vector2 = spot[0]
+			if absf(at.x + s.x * 0.5 - centre_x) < 1.0 and is_equal_approx(at.y, float(hud.get("_top_y"))):
+				problems.append("%s HUD PR 2: the %s may take the top centre" % [tag, c.name])
+	# A big offer that finds no clear spot is forced on screen: never over a moving car.
+	hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie. Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę.”",
+			PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
+			"\"Bro, there's a tiemka. Bitcoin at 200 by summer. Hookah at Senatorek, my treat. Bro, there's a tiemka.\"", false, "Stas")
+	var rs: Dictionary = hud.named_rects()
+	if rs.has("card") and (rs["card"] as Rect2).intersects(hud.car_zone()):
+		problems.append("%s HUD PR 2: a forced card %s covers the moving car" % [tag, _pts(rs["card"], hud.pt)])
+	hud.clear_all()
+	hud.set_speed(0)
+
+
 ## PT-9 (2026-11-02, run 10 at 1266x585): the radio ticker slid in from off screen, so mid-slide
 ## the screen edge cut its first words. Every step of its slide must stay inside the safe area.
 func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
@@ -2157,7 +2240,8 @@ func _check_state(hud: CanvasLayer, bubbles: Control, where: String) -> void:
 	# The passing panels keep clear of the player's car (the middle of the screen); loop 2d-1: so
 	# does a Łuber card (the side card).
 	var keep_clear := ["ticker", "toast", "note", "info", "perf", "banner"]
-	if where.contains(" ride"):
+	# HUD messages PR 2 (critique S2 "cards cover the car"): any card, while the car moves.
+	if where.contains(" ride") or int(hud.get("_kmh")) >= hud.KEEP_CLEAR_KMH:
 		keep_clear.append("card")
 	for n in keep_clear:
 		if rects.has(n) and (rects[n] as Rect2).intersects(hud.car_zone()):

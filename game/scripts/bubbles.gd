@@ -422,6 +422,16 @@ func _hud_keep_clear() -> Array[Rect2]:
 	return out
 
 
+## What no bubble covers, a quest line included: the navigation and a moving car (hud.gd
+## `hard_clear_rects`, HUD messages PR 2).
+func _hud_hard_clear() -> Array[Rect2]:
+	var hud := get_parent()
+	var out: Array[Rect2] = []
+	if hud != null and hud.has_method("hard_clear_rects"):
+		out.assign(hud.hard_clear_rects())
+	return out
+
+
 ## Where bubbles may go: inside the safe area under the HUD's top row.
 func _area() -> Rect2:
 	var hud := get_parent()
@@ -444,17 +454,25 @@ func layout() -> Array:
 	var area := _area()
 	var placed := _hud_rects()
 	var ahead := _hud_keep_clear()
+	var hard := _hud_hard_clear()
 	for b in _bubbles:
 		var with_road: Array[Rect2] = placed.duplicate()
 		with_road.append_array(ahead)
-		var tries: Array = [with_road, placed] if not ahead.is_empty() else [placed]
+		# HUD messages PR 2 (critique S2 "navigation loses to speech"): the city's chatter never
+		# stands on the road ahead, the car or the turn cue; it waits (MAX_WAIT) and goes. Only a
+		# quest or police line, with nowhere else, may cover the road, and never the car or the cue.
+		var tries: Array = [with_road]
+		if not ahead.is_empty() and int(b.get("kind", Chatter.QUEST)) < Chatter.REACTION:
+			var with_hard: Array[Rect2] = placed.duplicate()
+			with_hard.append_array(hard)
+			tries.append(with_hard)
 		var p := _where(b["anchor"], b["height"])
 		if p == Vector3.INF:
 			continue
 		var at: Vector2 = project.call(p)
 		var m: Dictionary = b["wide"]
-		# The road ahead first (`ahead`), then without it: a bubble may cover the road only when
-		# the HUD leaves it nowhere else.
+		# The road ahead first (`ahead`), then (a quest line only) without it: such a bubble may
+		# cover the road only when the HUD leaves it nowhere else.
 		var found := [Rect2(), false]
 		for k in tries.size():
 			var avoid: Array[Rect2] = tries[k]
