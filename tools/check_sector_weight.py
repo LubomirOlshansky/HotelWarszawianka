@@ -144,6 +144,9 @@ in all (+11 to +18 % each; s_-3_-2 2115334 -> 2477749 and s_-3_3 780169 -> 91836
 nodes and pieces unchanged or fewer (no new draw calls). The car parks' asphalt lies on the
 sector's ground grid and their bay lines join its existing marking mesh (tools/bake_lots.py),
 so only vertices grow. Measured by a local prebuilt bake on the merged main.
+Then the whole record re-taken with --record (fd32b2ac + this, map pack 3 installed; the first
+local bake above had a stale LoD2 pack): the north-east sectors s_-3..3_-5/-6 grow 12-21 % in
+bytes now that their car parks get bays (nodes and pieces as recorded), the rest as recorded.
 
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
