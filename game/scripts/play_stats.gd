@@ -73,6 +73,10 @@ const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "fo
 const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
 const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
 const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
+## `ui_tap`: the buttons counted (hud.gd signal -> name), the play window and the cap a button.
+const UI_TAPS := {"map_pressed": "map", "phone_pressed": "phone", "settings_pressed": "settings", "vehicle_pressed": "heli"}
+const UI_TAP_S := 600.0
+const UI_TAP_MAX := 3
 ## One metre between the existing 1 Hz car samples rules out stationary physics jitter.
 const MOVING_M := 1.0
 
@@ -90,7 +94,13 @@ const EVENTS := {
 	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	"control_ready": {"fresh_save": TYPE_BOOL},
-	"first_input": {"ms": TYPE_INT},
+	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
+	## Build 21 first minutes (F 13 Dec): a HUD button pressed (`what` UI_TAPS' names; `locked` a
+	## HELI press refused before the first paid job), only in the first UI_TAP_S s of play of a run and
+	## at most UI_TAP_MAX times a button; and each hint (hints.gd) going up and down (`how` shown,
+	## done, timeout, cut).
+	"ui_tap": {"what": TYPE_STRING, "locked": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
@@ -564,6 +574,16 @@ func watch(ctx: Dictionary) -> void:
 	_pinned = ctx.get("pinned", Callable())
 	if _hud != null:
 		_hud.first_drive_input.connect(_on_drive_input)
+		for sig: String in UI_TAPS:
+			if _hud.has_signal(sig):
+				_hud.connect(sig, _ui_tap.bind(str(UI_TAPS[sig]), false))
+		if _hud.has_signal("heli_refused"):
+			_hud.heli_refused.connect(_ui_tap.bind("heli", true))
+	var hints: Object = ctx.get("hints")
+	if hints != null and hints.has_signal("changed"):
+		hints.changed.connect(func(id: String, how: String) -> void:
+			if _begun:
+				track("hint", {"id": id, "how": how, "t_play_s": int(_play)}))
 	var title: Object = ctx.get("title")
 	if title != null:
 		title.prompt_ready.connect(_on_prompt_ready)
@@ -696,7 +716,18 @@ func _on_drive_input() -> void:
 	if mode == Mode.OFF or _ended or not _launch.input_pending:
 		return
 	_launch.input_pending = false
-	track("first_input", {"ms": _foreground_ms()})
+	track("first_input", {"ms": _foreground_ms(), "kind": str(_hud.input_kind) if _hud != null and "input_kind" in _hud else ""})
+
+
+## `ui_tap`'s presses so far this run, by name.
+var _taps := {}
+
+
+func _ui_tap(what: String, locked: bool) -> void:
+	if not _begun or _play >= UI_TAP_S or int(_taps.get(what, 0)) >= UI_TAP_MAX:
+		return
+	_taps[what] = int(_taps.get(what, 0)) + 1
+	track("ui_tap", {"what": what, "locked": locked, "t_play_s": int(_play)})
 
 
 func _foreground_ms() -> int:
@@ -1072,6 +1103,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and _handoff.get("chapter") == chapter:
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rebank":
+			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
+			row.erase("banked")
 		"bank":
 			if not row.has("committed") or row.has("banked"):
 				return

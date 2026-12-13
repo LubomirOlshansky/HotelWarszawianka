@@ -36,6 +36,7 @@ extends SceneTree
 const Shisha := preload("res://scripts/shisha.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const Lounge := preload("res://scripts/lounge.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -85,6 +86,7 @@ func _run() -> void:
 	_check_lines(data, digest)
 	_check_votes(digest)
 	_check_game(data.get("jars", []), digest)
+	_check_smoke_lines(data)
 	_check_meshes(digest)
 	await _check_arrival(digest)
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
@@ -280,6 +282,32 @@ func _check_game(jars: Array, digest: PackedStringArray) -> void:
 		if not by.has(Lounge.first_jar(f)):
 			problems.append("first jar for %s" % f)
 	digest.append("perfect %s strong" % "+".join(best5))
+
+
+## The last smoke line still has a full reading interval when the scene's minimum time has passed.
+func _check_smoke_lines(data: Dictionary) -> void:
+	var room := Lounge.new()
+	root.add_child(room)
+	room.enter(room, {})
+	room.set_process(false)
+	room._arrive()
+	room._lines.clear()
+	room._set_step(Lounge.Step.RESULT)
+	room._start_smoke("smoke")
+	var final_line: Array = data["scenes"]["finale"].back()
+	var expected := Lang.pick(final_line[1], final_line[2])
+	const DT := 0.25
+	for i in 240:
+		room._process(DT)
+		if not room.inside or room._line.text == expected:
+			break
+	_ok(room.inside and room._talk.visible and room._line.text == expected, "SMOKE shows the final line before closing")
+	for i in range(roundi(Lounge.LINE_S / DT) - 1):
+		room._process(DT)
+	_ok(room.inside and room._talk.visible and room._line.text == expected, "SMOKE keeps the final line up for LINE_S")
+	room._process(DT)
+	_ok(not room.inside, "SMOKE closes once the final line has elapsed")
+	room.free()
 
 
 func hx_room() -> float:
