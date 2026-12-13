@@ -17,3 +17,7 @@ Clear sun with the snow kept (`--snow=0.8,0`, `--overcast=0`, 12:30). The skiddi
 ## v3
 
 Walkers' shirts become dark coats under `--season=winter` (`DevFlags.winter_clothes`: crowds.gd `BRIGHT` and city_life.gd `SHIRTS` are now static vars), the topiary crowns and planters turn snowy, small breath puffs at the builders and the dads, sun at 11:40 so the tram and palm are less shaded. Not done: reversing traffic (one-way lanes), snow caps on benches and parked cars (none in frame), hats on crowd walkers.
+
+## v4
+
+Tram closer to F's photo (all in `dress_festive`): WARSZAWA twice as tall and wavier, starting on the front car, a thicker blue lower band, windows recoloured glowing blue, a denser five-row blue-white light band, gold and white star decals on every car and trees between the doors of the rear cars.

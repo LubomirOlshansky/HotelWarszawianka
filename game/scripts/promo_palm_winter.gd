@@ -188,36 +188,36 @@ static func dress_festive(trams: Object, tram: Object, lit_mat: Material) -> voi
 		var len := z1 - z0
 		for side in [-1.0, 1.0]:
 			var x: float = side * hw
-			# Blue band, black skirt under it.
-			Props.box(st, Vector3(x, y0 + 0.38, (z0 + z1) * 0.5), Vector3(0.02, 0.5, len), Color("#15171b"))
-			Props.box(st, Vector3(x, y0 + 0.8, (z0 + z1) * 0.5), Vector3(0.02, 0.42, len), Color("#2150b0"))
+			# Thick blue band, black skirt under it.
+			Props.box(st, Vector3(x, y0 + 0.36, (z0 + z1) * 0.5), Vector3(0.02, 0.46, len), Color("#15171b"))
+			Props.box(st, Vector3(x, y0 + 0.94, (z0 + z1) * 0.5), Vector3(0.02, 0.7, len), Color("#1f4fc4"))
 			# The white wave over the band's top edge.
 			var zz := z0
 			while zz < z1:
-				Props.box(st, Vector3(x, y0 + 1.06 + 0.07 * sin(zz * 0.8), zz), Vector3(0.024, 0.07, 0.34), Color("#f4f6f8"))
+				Props.box(st, Vector3(x, y0 + 1.34 + 0.09 * sin(zz * 0.8), zz), Vector3(0.024, 0.09, 0.34), Color("#f4f6f8"))
 				zz += 0.3
-			# The big letters on cars 0 and 1; stars and trees on the doors of the rest.
+			# Huge letters across cars 0 and 1 (tall: from the band to mid-window); decals elsewhere.
 			var first_car_for_wars := 1 if side == VIS_SIDE else 0
 			if k <= 1:
 				var word := "WARS" if k == first_car_for_wars else "ZAWA"
-				_text(st, word, side, hw + 0.012, 0.0, 0.24, y0 + 0.85 + 3.5 * 0.24, 0.1, k)
-			if k == 2 or k == 1:
-				for j in 3:
-					var zc := lerpf(z0 + 1.2, z1 - 1.2, (j + 0.5) / 3.0) if k == 2 else z1 - 1.0 - j * 0.0
-					if k == 1 and j > 0:
-						continue
-					_star(st, Vector3(x, y0 + 1.6, zc), side, 0.16, Color("#e8c050"))
-					_tree(st, Vector3(x, y0 + 2.3, zc + 1.1 * side), side, Color("#e8c050"))
-			# The light curtain: flat blue-white dots along the upper edge, 1/5 body height.
+				_text(st, word, side, hw + 0.012, 0.0, 0.3, y0 + 0.8 + 3.5 * 0.3, 0.1, k)
+			var ndec := 3
+			for j in ndec:
+				var zc := lerpf(z0 + 1.0, z1 - 1.0, (j + 0.5) / float(ndec))
+				_star(st, Vector3(x, top - 1.05 - 0.2 * (j % 2), zc), side, 0.14, Color("#f1d36b") if j % 2 == 0 else Color("#ffffff"))
+				if k >= 2:
+					_tree(st, Vector3(x, y0 + 1.9, zc + 0.9 * side), side, Color("#e8c050"))
+			# The light curtain: a dense flat band of blue-white sparkle dots along the upper edge.
 			var zl := z0 - 0.4
-			var row := 0
 			while zl < z1 + 0.4:
-				for r in 3:
-					var yy := top - 0.16 - r * 0.2 - (0.08 if (int(zl * 3.0) + r) % 2 == 0 else 0.0)
-					var c := Color("#e8f2ff") if (int(zl * 4.0) + r) % 3 != 0 else Color("#9fc4ff")
-					Props.box(gl, Vector3(x, yy, zl), Vector3(0.03, 0.09, 0.09), c)
-				zl += 0.28
-				row += 1
+				for r in 5:
+					var h := int(zl * 7.0) * 31 + r * 17
+					if h % 5 == 0:
+						continue
+					var yy := top - 0.12 - r * 0.17 - (0.06 if h % 3 == 0 else 0.0)
+					var c := Color("#f2f8ff") if h % 4 != 0 else Color("#7fb0ff")
+					Props.box(gl, Vector3(x, yy, zl), Vector3(0.03, 0.1, 0.1), c)
+				zl += 0.2
 		# Front: a blue star on top of the cab, the orange destination board.
 		if k == 0:
 			var zf := box.position.z - 0.02
@@ -245,6 +245,8 @@ static func _repaint(m: Mesh) -> ArrayMesh:
 			var c := cols[i]
 			if c.s > 0.55 and c.h > 0.08 and c.h < 0.17:
 				cols[i] = Color("#ff5b57") * (c.v / 0.95)
+			elif c.b > c.r * 1.15 and c.b > c.g and c.v < 0.45 and c.v > 0.12:
+				cols[i] = Color("#2f6bff") if c.v > 0.28 else Color("#2552d6")  # the windows glow blue
 			elif c.s < 0.12 and c.v > 0.45 and c.v < 0.7:
 				cols[i] = Color("#d6dadd")
 		arr[Mesh.ARRAY_COLOR] = cols
@@ -295,7 +297,7 @@ static func _text(st: SurfaceTool, text: String, side: float, x: float, _unused:
 	var dir := -side
 	for i in text.length():
 		var g: Array = GLYPHS[text[i]]
-		var wave := 0.09 * sin(i * 1.1 + car * 2.0)
+		var wave := 0.14 * sin(i * 1.1 + car * 2.0)
 		for r in 7:
 			for c in 5:
 				if g[r][c] == "1":
