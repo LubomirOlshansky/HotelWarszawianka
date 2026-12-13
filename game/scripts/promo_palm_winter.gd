@@ -147,11 +147,6 @@ func _frosted_palm() -> void:
 
 # --- the festive tram ----------------------------------------------------------------------
 
-## F's photos of the real 2026 Christmas tram (a Pesa Swing): coral-red body, a blue band along the
-## bottom with a white wave, WARSZAWA in big white letters across the first two cars, small gold and
-## white stars and trees on the doors, a light curtain (flat dots) along the upper edge. The yellow
-## newest-tram mesh is repainted red and the livery is flat decals flush with the body.
-const VIS_SIDE := 1.0
 var _tram_t0 := 5.4
 
 func _place_tram() -> void:
@@ -167,142 +162,427 @@ func _festive_tram() -> void:
 	dress_festive(_trams, _trams.trams[1], _lit_mat)
 
 
-## Puts the Christmas livery on `tram` (any tram of `trams`): the newest-tram look repainted red, the
-## decals flush with the body, the light curtain in `lit_mat` (an unshaded vertex-colour material).
+## Keep the fleet rig, its turned rear cab and the two existing reel materials. The
+## light mesh inherits the car mesh's rotation and any shortening at the map edge.
 static func dress_festive(trams: Object, tram: Object, lit_mat: Material) -> void:
 	trams._dress(tram, trams._kind_look(Fleet.Kind.SMILE))
 	for k in tram.n_cars:
-		var body: Node3D = tram.cars[k]
-		var mi0 := body.get_child(0) as MeshInstance3D
-		mi0.mesh = _repaint(mi0.mesh)
-		var box: AABB = mi0.mesh.get_aabb()
-		var hw := box.size.x * 0.5 + 0.012
-		var top := _wall_top(mi0.mesh, hw)
-		var y0 := box.position.y
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var gl := SurfaceTool.new()
-		gl.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var z0 := box.position.z + 0.5
-		var z1 := box.end.z - 0.5
-		var len := z1 - z0
-		for side in [-1.0, 1.0]:
-			var x: float = side * hw
-			# Thick blue band, black skirt under it.
-			Props.box(st, Vector3(x, y0 + 0.36, (z0 + z1) * 0.5), Vector3(0.02, 0.46, len), Color("#15171b"))
-			Props.box(st, Vector3(x, y0 + 0.94, (z0 + z1) * 0.5), Vector3(0.02, 0.7, len), Color("#1f4fc4"))
-			# The white wave over the band's top edge.
-			var zz := z0
-			while zz < z1:
-				Props.box(st, Vector3(x, y0 + 1.34 + 0.09 * sin(zz * 0.8), zz), Vector3(0.024, 0.09, 0.34), Color("#f4f6f8"))
-				zz += 0.3
-			# Huge letters across cars 0 and 1 (tall: from the band to mid-window); decals elsewhere.
-			var first_car_for_wars := 1 if side == VIS_SIDE else 0
-			if k <= 1:
-				var word := "WARS" if k == first_car_for_wars else "ZAWA"
-				_text(st, word, side, hw + 0.012, 0.0, 0.3, y0 + 0.8 + 3.5 * 0.3, 0.1, k)
-			var ndec := 3
-			for j in ndec:
-				var zc := lerpf(z0 + 1.0, z1 - 1.0, (j + 0.5) / float(ndec))
-				_star(st, Vector3(x, top - 1.05 - 0.2 * (j % 2), zc), side, 0.14, Color("#f1d36b") if j % 2 == 0 else Color("#ffffff"))
-				if k >= 2:
-					_tree(st, Vector3(x, y0 + 1.9, zc + 0.9 * side), side, Color("#e8c050"))
-			# The light curtain: a dense flat band of blue-white sparkle dots along the upper edge.
-			var zl := z0 - 0.4
-			while zl < z1 + 0.4:
-				for r in 5:
-					var h := int(zl * 7.0) * 31 + r * 17
-					if h % 5 == 0:
-						continue
-					var yy := top - 0.12 - r * 0.17 - (0.06 if h % 3 == 0 else 0.0)
-					var c := Color("#f2f8ff") if h % 4 != 0 else Color("#7fb0ff")
-					Props.box(gl, Vector3(x, yy, zl), Vector3(0.03, 0.1, 0.1), c)
-				zl += 0.2
-		# Front: a blue star on top of the cab, the orange destination board.
-		if k == 0:
-			var zf := box.position.z - 0.02
-			Props.box(st, Vector3(0, top - 0.55, zf), Vector3(1.5, 0.3, 0.03), Color("#14161a"))
-			Props.box(gl, Vector3(0, top - 0.55, zf - 0.02), Vector3(1.3, 0.2, 0.03), Color("#ff9a18"))
-			_star_front(gl, Vector3(0, top - 1.35, zf - 0.02), 0.2, Color("#4a8cff"))
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = Models.material()
-		body.add_child(mi)
-		var mg := MeshInstance3D.new()
-		mg.mesh = gl.commit()
-		mg.material_override = lit_mat
-		mg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		body.add_child(mg)
+		var car := tram.cars[k].get_child(0) as MeshInstance3D
+		var wrap := ChristmasCar.new()
+		wrap.build(k)
+		car.mesh = wrap.body.mesh()
+		var lights := MeshInstance3D.new()
+		lights.mesh = wrap.lit.mesh()
+		lights.material_override = lit_mat
+		lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		car.add_child(lights)
 
 
-## The yellow of the newest tram's mesh made coral red, its grey roof whitish.
-static func _repaint(m: Mesh) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for sf in m.get_surface_count():
-		var arr := m.surface_get_arrays(sf)
-		var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
-		for i in cols.size():
-			var c := cols[i]
-			if c.s > 0.55 and c.h > 0.08 and c.h < 0.17:
-				cols[i] = Color("#ff5b57") * (c.v / 0.95)
-			elif c.b > c.r * 1.15 and c.b > c.g and c.v < 0.45 and c.v > 0.12:
-				cols[i] = Color("#2f6bff") if c.v > 0.28 else Color("#2552d6")  # the windows glow blue
-			elif c.s < 0.12 and c.v > 0.45 and c.v < 0.7:
-				cols[i] = Color("#d6dadd")
-		arr[Mesh.ARRAY_COLOR] = cols
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return out
+## The two ends are alike in local space, nose towards -Z. Distribute the five
+## window groups over the three SMILE pivots (11.2 m apart). The visible folds
+## are closer to the cabs than the rig's joints, leaving room for the long bays.
+class ChristmasCar:
+	const RED := Color("#e1282c")
+	const BLUE := Color("#2445ae")
+	const BLACK := Color("#10121a")
+	const GOLD := Color("#ffca53")
+	const WHITE := Color("#fffefa")
+	const END := 3.18
+	const MIDDLE := 7.54  # 11.2 - END - 0.48 m of pleats
+	const SILL := 1.35
+	const HEADER := 2.46
+	var body := Models.Shape.new()
+	var lit := Models.Shape.new()
+	var rng := RandomNumberGenerator.new()
 
+	## A little reflected light keeps the wrap legible at night. The actor shader
+	## treats its colours as sRGB, while the unshaded light material takes linear RGB.
+	func paint(c: Color) -> Array:
+		if c.v < 0.3:
+			return Models.fin(c)
+		return Models.fin(c, Models.HERO, 0.45 if c == RED else 0.62)
 
-static func _wall_top(m: Mesh, hw: float) -> float:
-	var top := 0.0
-	for sf in m.get_surface_count():
-		var v: PackedVector3Array = m.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
-		for p in v:
-			if absf(p.x) > hw - 0.05 and p.y > top:
-				top = p.y
-	return top
+	func build(part: int) -> void:
+		rng.seed = 3227 + part
+		if part == 1:
+			shell(-MIDDLE, -2.07)
+			shell(-1.61, 1.61)
+			shell(2.07, MIDDLE)
+			for direction: float in [-1.0, 1.0]:
+				folds(direction * 1.84, 0.46)
+			pantograph()
+		else:
+			shell(-3.55, END)
+			folds(END + 0.24, 0.48)
+			cab(part == 2)
+			# Keep the SMILE air conditioner low behind the curved edge.
+			body.box(Vector3(0, 3.475, 0.6), Vector3(1.28, 0.11, 2.22), Models.fin(Color("#615e64")))
+			for i in 9:
+				body.box(Vector3(0, 3.54, i * 0.12), Vector3(1.07, 0.025, 0.065), Models.fin(Color("#393942")))
+		body.box(Vector3(0, 0.19, 0), Vector3(2.05, 0.33, 2.7), Models.fin(BLACK))
+		for side: float in [-1.0, 1.0]:
+			# On each wall, local X reads left to right, Y is height, Z is
+			# the distance off the paint. The back cab turns with its parent.
+			plane(Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3(side * 1.2, 0, 0)))
+			if part == 1:
+				section(1, -MIDDLE, -2.07, side)
+				section(2, -1.61, 1.61, side)
+				section(3, 2.07, MIDDLE, side)
+			else:
+				section(0 if part == 0 else 4, -3.55, END, side)
+				cab_side(side)
 
+	func plane(t: Transform3D) -> void:
+		body.xform = t
+		lit.xform = t
 
-static func _star(st: SurfaceTool, at: Vector3, side: float, r: float, col: Color) -> void:
-	for d in [Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3.ZERO]:
-		Props.box(st, at + Vector3(0, d.y * r, d.z * r), Vector3(0.026, r * 0.9, r * 0.9), col)
+	## Shallow, rolled roof shoulders over a tall red fascia.
+	func shell(a: float, b: float) -> void:
+		var z := (a + b) * 0.5
+		body.box(Vector3(0, 0.24, z), Vector3(2.30, 0.18, b - a), Models.fin(BLACK))
+		body.box(Vector3(0, 1.75, z), Vector3(2.4, 2.90, b - a), paint(RED))
+		var roof := PackedVector2Array([Vector2(-1.2, 3.2), Vector2(-1.15, 3.34),
+			Vector2(-1.0, 3.42), Vector2(1.0, 3.42), Vector2(1.15, 3.34), Vector2(1.2, 3.2)])
+		for i in roof.size() - 1:
+			var l := roof[i]
+			var r := roof[i + 1]
+			body.quad(Vector3(l.x, l.y, a), Vector3(l.x, l.y, b), Vector3(r.x, r.y, b),
+					Vector3(r.x, r.y, a), paint(RED), Vector3.UP)
+		for end: float in [a, b]:
+			for i in range(1, roof.size() - 1):
+				body.tri(Vector3(-1.2, 3.2, end), Vector3(roof[i].x, roof[i].y, end),
+						Vector3(roof[i + 1].x, roof[i + 1].y, end), paint(RED), Vector3(0, 0, end - z))
 
+	func folds(z: float, width: float) -> void:
+		body.box(Vector3(0, 1.8, z), Vector3(2.18, 2.98, width + 0.18), paint(Color("#69686a")))
+		for i in 7:
+			var at := z + (i - 3) * width / 7
+			body.box(Vector3(0, 1.8, at), Vector3(2.27, 3.06, 0.045), paint(Color("#c6c3b9")))
 
-static func _star_front(st: SurfaceTool, at: Vector3, r: float, col: Color) -> void:
-	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3.ZERO]:
-		Props.box(st, at + Vector3(d.x * r, d.y * r, 0), Vector3(r * 0.9, r * 0.9, 0.03), col)
+	func pantograph() -> void:
+		var metal := Models.fin(Color("#343340"))
+		body.box(Vector3(0, 3.49, 0), Vector3(1.1, 0.14, 1.5), Models.fin(Color("#777783")))
+		# Contact wire at 5.6 m, tram origin 0.1 m above the deck.
+		var elbow := Vector3(0, 4.46, -0.90)
+		Fleet.OldTram._strut(body, Vector3(0, 3.54, 0.55), elbow, 0.099, metal)
+		for x: float in [-0.34, 0.34]:
+			Fleet.OldTram._strut(body, elbow + Vector3(x * 0.3, 0, 0), Vector3(x, 5.42, 0.51), 0.061, metal)
+			body.box(Vector3(0, 5.48, 0.51 + x * 0.3), Vector3(1.55, 0.045, 0.055), metal)
+			body.box(Vector3(x, 5.43, 0.51), Vector3(0.065, 0.075, 0.29), metal)
+		body.box(elbow, Vector3(0.32, 0.1, 0.1), metal)
 
+	## Flat artwork. All offsets are metres from the current face.
+	func panel(x: float, y: float, w: float, h: float, c: Color, d: float, light := false) -> void:
+		var mesh := lit if light else body
+		var finish := Models.fin(c.srgb_to_linear()) if light else paint(c)
+		mesh.quad(Vector3(x, y, d), Vector3(x + w, y, d), Vector3(x + w, y + h, d),
+				Vector3(x, y + h, d), finish, Vector3.BACK)
 
-static func _tree(st: SurfaceTool, at: Vector3, side: float, col: Color) -> void:
-	for j in 3:
-		Props.box(st, at + Vector3(0, 0.34 - j * 0.2, 0), Vector3(0.026, 0.18, 0.2 + j * 0.2), col)
-	Props.box(st, at + Vector3(0, -0.4, 0), Vector3(0.026, 0.14, 0.08), Color("#8a5a2a"))
+	## For a wash of light across glass or paint, shade the upper edge of
+	## the same two triangles. Both wall transforms keep the Y axis upright.
+	func wash(x: float, y: float, w: float, h: float, bottom: Color, top: Color, d: float, light := false) -> void:
+		var mesh := lit if light else body
+		panel(x, y, w, h, bottom, d, light)
+		for i in range(mesh.pos.size() - 6, mesh.pos.size()):
+			if mesh.pos[i].y > y + h * 0.5:
+				mesh.col[i] = top.srgb_to_linear() if light else top
 
+	func decal(points: PackedVector2Array, c: Color, d: float) -> void:
+		var indices := Geometry2D.triangulate_polygon(points)
+		for i in range(0, indices.size(), 3):
+			var a := points[indices[i]]
+			var b := points[indices[i + 1]]
+			var q := points[indices[i + 2]]
+			body.tri(Vector3(a.x, a.y, d), Vector3(b.x, b.y, d), Vector3(q.x, q.y, d), paint(c), Vector3.BACK)
 
-const GLYPHS := {
-	"W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
-	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-	"S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-	"Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
-}
+	func stroke(a: Vector2, b: Vector2, width: float, c: Color, d: float) -> void:
+		var t := (b - a).orthogonal().normalized() * width * 0.5
+		decal([a + t, b + t, b - t, a - t], c, d)
 
+	func star(x: float, y: float, r: float, c: Color, d: float, tips := 4) -> void:
+		var points := PackedVector2Array()
+		for i in tips * 2:
+			points.append(Vector2(x, y) + Vector2.DOWN.rotated(i * PI / tips) * r * (1.0 if i % 2 == 0 else 0.39))
+		decal(points, c, d)
 
-## `text` in pixel blocks (size `px` m) on the tram's side `side`, centred on z = 0, centre height `y`,
-## reading towards the tram's nose (-Z) on its right side and towards its tail on its left.
-static func _text(st: SurfaceTool, text: String, side: float, x: float, _unused: float, px: float, y: float, _w: float, car: int) -> void:
-	var step := 6.0 * px
-	var total := step * text.length() - px
-	var dir := -side
-	for i in text.length():
-		var g: Array = GLYPHS[text[i]]
-		var wave := 0.14 * sin(i * 1.1 + car * 2.0)
-		for r in 7:
-			for c in 5:
-				if g[r][c] == "1":
-					var along := -total * 0.5 + i * step + c * px
-					Props.box(st, Vector3(side * x, y + wave + (3 - r) * px, dir * along), Vector3(0.026, px * 0.97, px * 0.97), Color("#ffffff"))
+	func disc(x: float, y: float, r: float, c: Color, d: float, light := false) -> void:
+		var mesh := lit if light else body
+		var finish := Models.fin(c.srgb_to_linear()) if light else paint(c)
+		var p := Vector3(x, y, d)
+		for i in 12:
+			mesh.tri(p, p + Vector3.RIGHT.rotated(Vector3.BACK, i * TAU / 12) * r,
+					p + Vector3.RIGHT.rotated(Vector3.BACK, (i + 1) * TAU / 12) * r, finish, Vector3.BACK)
+
+	func sign_text(word: String, x: float, y: float, px: float, c: Color, d: float, light := false) -> void:
+		var half := Models.PixelFont.width(word) * 0.5
+		Models.PixelFont.each_pixel(word, 0, func(col: int, row: int) -> void:
+			panel(x + (col - half) * px, y + (5 - row) * px, px, px, c, d, light))
+
+	func section(id: int, z0: float, z1: float, side: float) -> void:
+		var a := -z1 if side > 0 else z0
+		var b := a + z1 - z0
+		var end := id == 0 or id == 4
+		var doors := side < 0 if id == 4 else side > 0
+		var mid := (a + b) * 0.5
+		band(a, b, id % 2 == 0)
+		if end:
+			# Narrow pane behind the driver, a broad pair over the bogie.
+			var near := side * 2.43
+			window_bay(near, 1.15 if doors else 0.71, doors)
+			window_bay(side * 0.39, 2.18, false)
+			window_bay(-side * 1.85, 2.04, false)
+		elif id == 2:
+			window_bay(mid, 2.72, false)
+		else:
+			for j in 4:
+				var door := doors and (j == 0 or j == 3)
+				window_bay(mid + (j - 1.5) * 1.285, 1.22, door)
+		if id == 0:
+			tree(side * 3.35, 0.70, 0.95)
+			star(side * 2.53, 1.07, 0.15, GOLD, 0.018, 5)
+			if side < 0:
+				word("WAR", -1.83, 4.94)
+			else:
+				word("ZAWA", -3.1, 5.14)
+		elif id == 1:
+			word("SZAWA" if side < 0 else "WARS", a + 0.065, b - a - 0.13)
+		elif id == 2:
+			tree(mid - 1.32, 0.68, 0.77)
+			star(mid + 1.14, 1.08, 0.17, GOLD, 0.018, 5)
+		elif id == 3:
+			carousel(mid)
+			house(mid + 1.18, 0.74)
+			tree(mid - 1.14, 0.74, 0.56)
+		else:
+			tree(side * 1.61, 0.68, 1.07)
+			tree(-side * 2.98, 0.74, 0.84)
+		if id >= 2:
+			for j in int((b - a) * 2):
+				var x := rng.randf_range(a + 0.07, b - 0.07)
+				panel(x, rng.randf_range(0.86, 1.28), 0.034, 0.034, GOLD, 0.018)
+		for j in int((b - a) * 3):
+			var x := rng.randf_range(a + 0.09, b - 0.09)
+			var y := rng.randf_range(2.54, 2.80)
+			if j % 4 == 0:
+				star(x, y, 0.085, GOLD if j % 8 == 0 else WHITE, 0.012)
+			else:
+				panel(x, y, 0.031, 0.031, GOLD, 0.01)
+		curtain(a, b)
+
+	func band(a: float, b: float, bogie: bool) -> void:
+		var count := ceili((b - a) * 5)
+		var prev := Vector2.ZERO
+		for j in count + 1:
+			var u := float(j) / count
+			var x := lerpf(a, b, u)
+			var y := 0.64 + 0.065 * sin(TAU * u)
+			if bogie:
+				y += 0.19 * pow(sin(PI * u), 6)
+			if j > 0:
+				decal([Vector2(prev.x, 0.30), Vector2(x, 0.30), Vector2(x, y), prev], BLUE, 0.004)
+				decal([prev, Vector2(x, y), Vector2(x, y + 0.048), prev + Vector2(0, 0.048)], WHITE, 0.005)
+			prev = Vector2(x, y)
+		if bogie:
+			for j in 16:
+				var p := Vector2((a + b) * 0.5, 0.3)
+				var scale := Vector2(1.42, 0.69)
+				stroke(p + Vector2.from_angle(j * PI / 16) * scale, p + Vector2.from_angle((j + 1) * PI / 16) * scale,
+						0.036, BLACK, 0.024)
+			for i in 3:
+				panel((a + b) * 0.5 - 0.74, 0.41 + 0.063 * i, 1.48, 0.019, Color("#142f83"), 0.014)
+
+	## Tinted glass, interior poles, seat backs, transoms and door stiles.
+	func window_bay(x: float, width: float, door: bool) -> void:
+		var bottom := 0.39 if door else SILL
+		var left := x - width * 0.5
+		panel(left, bottom, width, HEADER - bottom, BLACK, 0.007)
+		var panes := 2 if door or width > 1.7 else 1
+		var span := width / panes
+		for i in panes:
+			var u := left + span * i + 0.055
+			var w := span - 0.11
+			var y := bottom + 0.075
+			var h := HEADER - 0.13 - bottom
+			var blue := rng.randf() < 0.54
+			var tint := Color("#1923aa") if blue else Color("#263d63")
+			wash(u, y, w, h, Color("#16213b"), tint, 0.009, true)
+			wash(u, y + h - 0.21, w, 0.21, tint, Color("#3062fa") if blue else Color("#4a72a2"), 0.011, true)
+			panel(u, y + h - 0.045, w, 0.028, Color("#8ecaff"), 0.013, true)
+			var pole := u + w * rng.randf_range(0.46, 0.82)
+			panel(pole, y, 0.028, h, Color("#8aa1c5"), 0.014)
+			panel(u, y + h * 0.56, w, 0.038, BLACK, 0.016)
+			panel(u + 0.05, y + 0.01, w * 0.35, 0.18, Color("#141932"), 0.016)
+			if not door:
+				panel(u + 0.06, y + 0.17, w * 0.32, 0.032, Color("#536285"), 0.018)
+				panel(u + w * 0.51, y, w * 0.49, 0.32, Color("#375599") if blue else Color("#526073"), 0.012)
+				panel(u + w * 0.55, y, w * 0.44, 0.18, Color("#202944"), 0.015)
+		if door:
+			panel(x - 0.035, bottom, 0.07, HEADER - bottom, RED, 0.017)
+			panel(left, 0.33, width, 0.053, GOLD, 0.017)
+
+	## Vary both the string lengths and the light spacing. Keep every point
+	## above the glazing, stopping at each rubber joint.
+	const LED := [Color("#3877ff"), Color("#56b7ff"), Color("#baeaff"), Color.WHITE, Color.WHITE]
+
+	func curtain(a: float, b: float, corner := false) -> void:
+		if not corner:
+			wash(a, 2.82, b - a, 0.38, RED, Color("#7f85ea"), 0.007)
+		var x := a + 0.036
+		while x < b - 0.025:
+			var drops := rng.randi_range(3, 6 if corner else 7)
+			var y := 3.19 + rng.randf_range(-0.018, 0.018)
+			for i in drops:
+				var size := rng.randf_range(0.036, 0.061)
+				var u := clampf(x + rng.randf_range(-0.023, 0.023), a + 0.03, b - 0.03)
+				panel(u - size / 2, y - size / 2, size, size, LED[rng.randi() % LED.size()], 0.023, true)
+				y -= rng.randf_range(0.06, 0.092)
+			x += rng.randf_range(0.052, 0.088)
+
+	## Wide, solid signwriting. Coordinates run from the baseline to the sill.
+	const LETTERS := {
+		"W": [[0, 1, 0.22, 1, 0.33, 0.40, 0.43, 1, 0.57, 1, 0.67, 0.40, 0.78, 1, 1, 1, 0.78, 0,
+				0.59, 0, 0.5, 0.52, 0.41, 0, 0.22, 0]],
+		"A": [[0, 0, 0.37, 1, 0.63, 1, 1, 0, 0.74, 0, 0.50, 0.73, 0.26, 0], [0.23, 0.18, 0.77, 0.18, 0.7, 0.38, 0.3, 0.38]],
+		"R": [[0, 0, 0, 1, 0.64, 1, 0.84, 0.96, 0.97, 0.84, 1, 0.69, 0.95, 0.53, 0.79, 0.4,
+				0.65, 0.38, 0.25, 0.38, 0.25, 0.57, 0.60, 0.57, 0.71, 0.60, 0.74, 0.69, 0.71, 0.77, 0.60, 0.80, 0.25, 0.8, 0.25, 0],
+			[0.43, 0.41, 0.73, 0.41, 1, 0, 0.69, 0]],
+		"S": [[0.93, 0.94, 0.69, 1, 0.32, 1, 0.13, 0.94, 0.03, 0.81, 0.03, 0.65, 0.14, 0.53,
+				0.35, 0.45, 0.68, 0.35, 0.73, 0.29, 0.68, 0.22, 0.52, 0.19, 0.26, 0.21, 0.06, 0.29,
+				0, 0.08, 0.28, 0, 0.67, 0, 0.88, 0.065, 0.99, 0.20, 0.99, 0.38, 0.87, 0.5, 0.69, 0.57,
+				0.34, 0.66, 0.28, 0.72, 0.32, 0.79, 0.5, 0.81, 0.73, 0.78, 0.88, 0.73]],
+		"Z": [[0, 1, 1, 1, 1, 0.83, 0.39, 0.22, 1, 0.22, 1, 0, 0, 0, 0, 0.18, 0.61, 0.78, 0, 0.78]]
+	}
+
+	func word(text: String, start: float, width: float) -> void:
+		var units := float(text.length()) + (0.33 if text.contains("W") else 0.0)
+		var scale := (width - 0.065 * (text.length() - 1)) / units
+		for ch in text:
+			var w := scale * (1.33 if ch == "W" else 1.0)
+			for path: Array in LETTERS[ch]:
+				var points := PackedVector2Array()
+				for i in range(0, path.size(), 2):
+					points.append(Vector2(start + w * path[i], SILL - 0.97 + 0.96 * path[i + 1]))
+				decal(points, WHITE, 0.022)
+			start += w + 0.065
+
+	func tree(x: float, y: float, h: float) -> void:
+		panel(x - 0.018, y, 0.036, h, GOLD, 0.012)
+		for i in 4:
+			var r := (0.32 - 0.05 * i) * h
+			var p := Vector2(x, y + h * (0.12 + 0.2 * i))
+			for s: float in [-1.0, 1.0]:
+				decal([p, p + Vector2(s * r, 0.17 * h), p + Vector2(s * r * 0.8, 0.02 * h), p + Vector2(0, -0.09 * h)],
+					Color("#36ad82"), 0.014)
+				stroke(p, p + Vector2(s * r, 0.17 * h), 0.027, GOLD, 0.016)
+		star(x, y + h, 0.10, GOLD, 0.018, 5)
+
+	func carousel(x: float) -> void:
+		panel(x - 0.45, 0.72, 0.90, 0.08, GOLD, 0.012)
+		for i in 5:
+			var u := x - 0.5 + i * 0.2
+			panel(u + 0.08, 0.8, 0.035, 0.29, WHITE, 0.014)
+			decal([Vector2(u, 1.09), Vector2(u + 0.2, 1.09), Vector2(x, 1.36)], GOLD if i % 2 else WHITE, 0.014)
+			panel(u + 0.025, 0.86, 0.14, 0.08, Color("#54ae89") if i % 2 else GOLD, 0.016)
+		star(x, 1.39, 0.08, GOLD, 0.018)
+
+	func house(x: float, y: float) -> void:
+		panel(x - 0.21, y, 0.42, 0.35, Color("#ce8037"), 0.012)
+		for s: float in [-1.0, 1.0]:
+			stroke(Vector2(x + s * 0.27, y + 0.32), Vector2(x, y + 0.55), 0.07, WHITE, 0.016)
+			panel(x + s * 0.12 - 0.045, y + 0.16, 0.09, 0.12, GOLD, 0.016)
+		panel(x - 0.05, y, 0.1, 0.2, BLUE, 0.016)
+
+	## Cab cross sections from the flat centre of the screen around each
+	## rounded corner to the shoulder. Rake starts above the red lamp panel.
+	func nose_ring(y: float, inset: float) -> PackedVector3Array:
+		var z := -5.25 + 0.24 * maxf(0, y - 1.23) + inset
+		var ring := PackedVector3Array()
+		for p: Vector2 in [Vector2(0, 0), Vector2(0.82, 0), Vector2(0.98, 0.045),
+				Vector2(1.11, 0.17), Vector2(1.18, 0.36), Vector2(1.2, 0.57)]:
+			ring.append(Vector3(p.x * (1.2 - inset) / 1.2, y, z + p.y))
+		ring.append(Vector3(1.2 - inset, y, -3.55))
+		return ring
+
+	func cab(rear: bool) -> void:
+		var heights := [0.16, 0.30, 0.69, 0.73, 0.86, 1.23, 2.99, 3.2, 3.34, 3.42]
+		var inset := [0.10, 0.04, 0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.20]
+		var colors := [BLACK, BLACK, Color("#34313a"), BLACK, RED, BLACK, RED, RED, RED]
+		var lower := nose_ring(heights[0], inset[0])
+		for row in colors.size():
+			var upper := nose_ring(heights[row + 1], inset[row + 1])
+			for i in lower.size() - 1:
+				var finish := paint(colors[row])
+				for s: float in [-1.0, 1.0]:
+					var flip := Vector3(s, 1, 1)
+					body.quad_flat(lower[i] * flip, lower[i + 1] * flip, upper[i + 1] * flip, upper[i] * flip,
+							finish, Vector3(s, 0.2, -1))
+			lower = upper
+		for i in range(1, lower.size() - 1):
+			for s: float in [-1.0, 1.0]:
+				var flip := Vector3(s, 1, 1)
+				body.tri(lower[0], lower[i] * flip, lower[i + 1] * flip, paint(RED), Vector3.UP)
+		body.tri(lower[0], lower[-1], lower[-1] * Vector3(-1, 1, 1), paint(RED), Vector3.UP)
+		# Return the glass onto the curved corners, with a black windscreen pillar.
+		var sill := nose_ring(1.32, 0.0)
+		var head := nose_ring(2.72, 0.0)
+		for side: float in [-1.0, 1.0]:
+			for i in [3, 4]:
+				var offset := Vector3(0.009 * side, 0, -0.004)
+				var flip := Vector3(side, 1, 1)
+				body.quad(sill[i] * flip + offset, sill[i + 1] * flip + offset, head[i + 1] * flip + offset,
+						head[i] * flip + offset, paint(Color("#34465d")), Vector3(side, 0, -1))
+		plane(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -5.25)))
+		panel(-0.72, 0.72, 1.44, 0.026, Color("#474450"), 0.006)
+		panel(-0.58, 0.38, 1.16, 0.026, Color("#383746"), -0.033)
+		sign_text("3227", 0, 1.05, 0.023, GOLD, 0.008)
+		for s: float in [-1.0, 1.0]:
+			star(s * 0.53, 0.49, 0.04, WHITE, -0.031)
+			panel(s * 0.334, 0.86, 0.015, 0.37, Color("#972424"), 0.004)
+			for i in 3:
+				var x := s * (0.44 + 0.154 * i)
+				disc(x, 1.05, 0.077, BLACK, 0.008)
+				disc(x, 1.05, 0.056, Color("#8793a4"), 0.012)
+				disc(x, 1.05, 0.041, Color("#ff4b29") if rear else Color("#fff5d4"), 0.016, true)
+		var rake := Basis(Vector3.UP, PI)
+		rake.y = Vector3(0, 1, 0.24)
+		plane(Transform3D(rake, Vector3(0, 0, -5.25 - 1.23 * 0.24)))
+		panel(-0.77, 1.31, 1.54, 1.21, Color("#27364a"), 0.01)
+		decal([Vector2(-0.77, 1.58), Vector2(-0.77, 2.52), Vector2(0.30, 2.52), Vector2(-0.22, 1.58)], Color("#445469"), 0.015)
+		panel(-0.70, 1.50, 0.15, 0.96, Color("#778797"), 0.017)
+		panel(0.48, 1.50, 0.18, 0.96, Color("#192131"), 0.017)
+		panel(-0.72, 1.34, 1.44, 0.12, Color("#8196aa"), 0.017)
+		panel(-0.60, 1.46, 0.89, 0.075, Color("#5b7087"), 0.018)
+		stroke(Vector2(0.35, 1.61), Vector2(0.63, 2.44), 0.045, Color("#7e92a3"), 0.019)
+		for s: float in [-0.42, 0.36]:
+			stroke(Vector2(s - 0.18, 1.27), Vector2(s + 0.16, 2.05), 0.025, BLACK, 0.022)
+			stroke(Vector2(s + 0.15, 1.79), Vector2(s + 0.15, 2.32), 0.034, BLACK, 0.024)
+		panel(-0.74, 2.58, 1.48, 0.35, Color("#49291b"), 0.01)
+		sign_text("PRZEJAZD", 0, 2.84, 0.021, Color("#ffb42b"), 0.018, true)
+		sign_text("TECHNICZNY", 0, 2.67, 0.021, Color("#ffb42b"), 0.018, true)
+		for s: float in [-1.0, 1.0]:
+			star(s * 0.52, 3.09, 0.052, WHITE, 0.012)
+			star(s * 0.29, 3.18, 0.035, WHITE, 0.012)
+			for i in 4:
+				var x := s * (0.56 + i * 0.057)
+				stroke(Vector2(x, 3.17), Vector2(x - s * 0.025, 3.32), 0.025, Color("#702129"), 0.014)
+		star(0, 3.15, 0.155, WHITE, 0.012, 6)
+		star(0, 3.15, 0.123, BLUE, 0.017, 6)
+		plane(Transform3D.IDENTITY)
+
+	func cab_side(side: float) -> void:
+		var x := side * 3.55
+		decal([Vector2(x + side * 0.05, 1.32), Vector2(x + side * 1.02, 1.32),
+				Vector2(x + side * 0.68, 2.72), Vector2(x + side * 0.05, 2.72)], Color("#34465d"), 0.011)
+		panel(x + side * 0.08, 1.37, side * 0.53, 0.42, Color("#172032"), 0.014)
+		panel(x + side * 0.09, 1.82, side * 0.05, 0.84, Color("#91a0aa"), 0.014)
+		panel(x + side * 0.05, 2.39, side * 0.7, 0.044, BLACK, 0.016)
+		panel(x + side * 0.42, 1.79, side * 0.038, 0.60, BLACK, 0.016)
+		panel(x + side * 0.25, 0.63, side * 0.14, 0.055, Color("#8c8884"), 0.014)
+		disc(x + side * 0.45, 1.04, 0.136, WHITE, 0.01)
+		disc(x + side * 0.45, 1.04, 0.071, RED, 0.016)
+		sign_text("3227", x - side * 0.33, 2.61, 0.019, GOLD, 0.017)
+		star(x - side * 0.71, 2.60, 0.071, WHITE, 0.02)
+		curtain(minf(x, x + side * 0.53), maxf(x, x + side * 0.53), true)
 
 
 # --- the scene: snowmen, builders, the skidding car -------------------------------------------
