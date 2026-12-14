@@ -669,6 +669,7 @@ const PWT_WING_H := 6.2      # the wing's parapet over the walk (LoD2 10.1-10.8 
 const PWT_KIOSK := Vector2(142.4, 77.7)
 const PWT_KIOSK_R := 1.75    # its half width; walls to 3.6 m, the scroll gable to 5.4 m
 const PWT_NEON := Color(1.0, 0.3, 0.75)   # the club's sign on the south tower ("WIEŻYCZKA", a parody)
+const PWT_ARCH_WASH := Color("#73593b")
 
 
 func _find_powisle_towers() -> void:
@@ -1285,7 +1286,8 @@ func _pwt_tower(r: float, g: float, d: float, club: bool) -> void:
 		_arch_panel(face, along, out, 0.35, d + 10.4, d + 11.6, PT_DARK, 0.04, M_STONE)
 		if nv < 0.0 or nu != 0.0:
 			# The arched portals with their iron lattice, on the walk and through the tower.
-			_arch_panel(face, along, out, minf(1.0, r - 0.9), d, d + 3.3, PT_DARK, 0.04, M_STONE)
+			# Catch the rim of the existing arch in warm light behind the dark lattice.
+			_arch_panel(face, along, out, minf(1.0, r - 0.9), d, d + 3.3, PWT_ARCH_WASH, 0.04, M_LAMP)
 			_arch_panel(face + out * 0.01, along, out, minf(1.0, r - 0.9) - 0.12, d + 0.03, d + 3.25, Color("#55525a"), 0.06, M_STONE)
 	# Two iron lanterns on the walk face, either side of the portal, set against the wall.
 	for cu: float in [-1.0, 1.0]:

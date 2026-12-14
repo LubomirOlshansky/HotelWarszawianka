@@ -11230,6 +11230,40 @@ const PLATFORM_LINE := Color("#f0c419")
 const PLATFORM_TACTILE := Color("#d2cfc6")
 
 
+## Short cool fixtures on the platform lip outside the Powiśle tunnel. Use the edge left by
+## trim_powisle_platforms, which also follows the bank at the west end of the slab.
+func _powisle_platform_lights(st, poly: PackedVector2Array, top: float) -> void:
+	const STAIR := Vector2(179.0, 77.0)
+	var nearest := 7.0
+	var edge := PackedVector2Array()
+	var start := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var length := a.distance_to(b)
+		if length < 9.0:
+			continue
+		var p := Geometry2D.get_closest_point_to_segment(STAIR, a, b)
+		var distance := p.distance_to(STAIR)
+		if distance >= nearest:
+			continue
+		nearest = distance
+		edge = PackedVector2Array([a, b] if a.x < b.x else [b, a])
+		start = minf(p.distance_to(edge[0]), length - 8.0)
+	if edge.is_empty():
+		return
+	var inset := _inset_run(edge, poly, 0.24)
+	var axis := edge[0].direction_to(edge[1])
+	var keep := _uv2
+	_uv2 = Vector2(Landmarks.M_LAMP, -1.0)
+	for offset: float in [1.5, 4.15, 6.8]:
+		var p := inset[0] + axis * (start + offset)
+		var edge_y := maxf(top, terrain_height(p.x, p.y)) + 0.12
+		_strip(st, PackedVector2Array([p - axis * 0.8, p + axis * 0.8]),
+				0.24, edge_y, Landmarks.POW_CUT_LIGHT, false)
+	_uv2 = keep
+
+
 func _build_platforms(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	var roads := _platform_roads()
@@ -11255,6 +11289,8 @@ func _build_platforms(st) -> void:
 			var ring := poly.duplicate()
 			ring.append(poly[0])
 			_strip(st, ring, 0.35, top + 0.006, PLATFORM_EDGE, false)
+			if a.has("train_stop"):
+				_powisle_platform_lights(st, poly, top)
 			for inset: Array in [[-0.9, 0.14, PLATFORM_LINE], [-1.25, 0.4, PLATFORM_TACTILE]]:
 				for inner: PackedVector2Array in Geometry2D.offset_polygon(poly, float(inset[0]), Geometry2D.JOIN_MITER):
 					if Geometry2D.is_polygon_clockwise(inner):
