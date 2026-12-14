@@ -114,8 +114,10 @@ const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER
 ## 0..1 written to the shader global of the same name (and 0 in summer).
 var snow_cover := 0.0
+## project.godot's tree_season: today's golden trees (the look outside winter, unless --season=summer).
+const AUTUMN_TREES := Vector4(1.0, 0.5, 0.0, 0.0)
 ## The trees' look outside winter: what the run started with (project.godot or --season=summer).
-var _trees := Vector4(1.0, 0.5, 0.0, 0.0)
+var _trees := AUTUMN_TREES
 ## The tree_season last written (checks read it: headless runs cannot read a shader global back).
 var trees_now := Vector4(1.0, 0.5, 0.0, 0.0)
 
@@ -141,9 +143,9 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
-	var trees: Variant = RenderingServer.global_shader_parameter_get(&"tree_season")
-	if trees is Vector4:  # headless checks have no shader globals to read
-		_trees = trees
+	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
+	# renderer (reading a shader global back is editor-only: an error and null in a game)
+	_trees = Vector4.ZERO if str(flags.get("season")) == "summer" else AUTUMN_TREES
 	var s: int = clampi(int(settings.get("season")), 0, 1) if settings != null and settings.get("season") != null else SEASON_SUMMER
 	if str(flags.get("season")) == "winter":
 		s = SEASON_WINTER

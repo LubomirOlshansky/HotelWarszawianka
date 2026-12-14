@@ -312,6 +312,10 @@ func _season() -> void:
 	if cover.call() > 0.0 or w.snow > 0.0 or fall.call() > 0.0 or w.trees_now != base:
 		problems.append("back to Lato left snow behind or did not give the trees their look back")
 	w.free()
+	# reading a shader global back is editor-only (an error and null in the game, as in the fountain's
+	# check_fountain_show): the season keeps what it wrote itself
+	if FileAccess.get_file_as_string("res://scripts/weather.gd").contains("global_shader_parameter" + "_get"):
+		problems.append("weather.gd reads a shader global back (editor-only)")
 	var f := FakeFlags.new()
 	f.season = "winter"
 	var pinned := _make(f, FakeSettings.new())

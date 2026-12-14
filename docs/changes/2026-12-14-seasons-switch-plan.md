@@ -6,3 +6,6 @@
 
 ## Roadmap
 - added: "Seasons: the city follows the real date (summer café gardens, winter snow, Christmas Dec-Feb), with a setting to pin one"
+
+## Decisions
+- none: a player setting on existing owners (weather.gd, settings.gd); the seasons plan's calendar will need its own record
