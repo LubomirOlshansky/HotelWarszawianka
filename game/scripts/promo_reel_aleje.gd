@@ -9,6 +9,8 @@ const Models := preload("res://scripts/models.gd")
 
 ## 13 s (F 14 Dec 16:34, as in the plan doc): v5's 12 s stretched x13/12, the car a little slower.
 const LENGTH := 13.0
+## F 14 Dec: the 13 s story plays in 10 s of film (whole timeline 1.3x faster).
+const TS := 1.3
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
 ## the palm and out west on Jerozolimskie (south of the ring Dom Partii hides the car). [x, z].
 const LINE := [
@@ -133,9 +135,9 @@ func _process(dt: float) -> void:
 	t += dt
 	if was < _start and t >= _start:
 		print("reel: t 0 at frame %d" % Engine.get_frames_drawn())
-	if _quit and t >= _start + LENGTH + 0.2:
+	if _quit and t >= _start + LENGTH / TS + 0.2:
 		get_tree().quit()
-	var tl := clampf(t - _start, 0.0, LENGTH)
+	var tl := clampf((t - _start) * TS, 0.0, LENGTH)
 	_tram_step(tl)
 	_place(tl)
 	_camera(tl)
