@@ -57,6 +57,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 ## PT-102: the shisha lounge's own screen (its mix card and its bottom row).
 const Lounge := preload("res://scripts/lounge.gd")
+## PT-104: the drift event's own screen.
+const DriftUi := preload("res://scripts/drift_ui.gd")
 const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
@@ -287,6 +289,39 @@ func _check_text_fit(n: Node, where: String) -> void:
 		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ctl.get_theme_font_size("font_size")).x
 		if w > room + 1.0:
 			problems.append("%s: '%s' is %.0f px in a %.0f px box (%s)" % [where, text, w, room, ctl.name])
+
+
+## PT-104 (Autopilot 14 Dec, 1266x585): the drift's floating score over a car at the screen's top
+## stays off the top strip (score, TIME, WIDOK Z GÓRY, ✕) in qualifying and off the YOU · HRABIA bar
+## in the final, with its ×chain chip.
+func _check_drift_pile(hud: CanvasLayer, pt: float, tag: String) -> void:
+	var layer := CanvasLayer.new()
+	hud.get_viewport().add_child(layer)
+	var ui: Control = DriftUi.new()
+	layer.add_child(ui)
+	ui.build(pt)
+	for final in [false, true]:
+		ui.stage = "FINAŁ" if final else "KWALIFIKACJE"
+		ui.total = 12345
+		ui.best = 23456
+		ui.clock = 31.4
+		ui.pile = 98765
+		ui.chain = 4
+		ui.bar_on = final
+		ui.bar_you = 12000
+		ui.bar_him = 11000
+		var vp := hud.get_viewport().get_visible_rect().size
+		for at: Vector2 in [Vector2(0.3, 50.0), Vector2(0.5, 70.0), Vector2(0.75, 90.0), Vector2(0.5, 120.0)]:
+			ui.pile_at = Vector2(vp.x * at.x, at.y * pt)  # a car this far under the screen's top edge (pt)
+			await process_frame
+			await process_frame
+			var keep: Dictionary = ui.layout_rects()
+			for pr: Rect2 in ui.pile_rects():
+				for k in keep:
+					if pr.intersection(keep[k]).get_area() > pt * pt:
+						problems.append("%s drift %s: the floating score %s covers %s %s" % [tag, "final" if final else "qualifying", _pts(pr, pt), k, _pts(keep[k], pt)])
+	layer.queue_free()
+	await process_frame
 
 
 func _check_paint_tiles(g: Node, where: String) -> void:
@@ -1067,6 +1102,7 @@ func _check_screen(screen: Vector2i) -> int:
 	hud.set_touch_off(false)
 	await _check_long_card(hud, safe, pt, tag)
 	await _check_lounge(hud, safe, pt, tag)
+	await _check_drift_pile(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.
 	hud.clear_all()
 	bubbles.clear()
