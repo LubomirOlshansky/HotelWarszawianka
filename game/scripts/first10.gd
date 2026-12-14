@@ -20,7 +20,7 @@ extends Node
 ## | beat | when | what the director does |
 ## | --- | --- | --- |
 ## | finger | 0:05 | the ghost finger (hud.gd) after FINGER_IDLE s with no touch or key; it goes at the first one |
-## | stand | 0:10 | the edge arrow to the kebab stand by Świętokrzyska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
+## | stand | 0:10 | the edge arrow to the first kebab stand on Marszałkowska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
 ## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
 ## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
 ## | race | intro | Janusz z Paszatem rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
@@ -95,12 +95,13 @@ const WINDOWS := {
 	"ride": Vector2(100.0, 740.0), "powisle": Vector2(100.0, 740.0), "garage": Vector2(100.0, 760.0),
 }
 ## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
-## just past the Świętokrzyska crossing, facing north up the street to the first stand ~40 m ahead
-## (jobs.gd FIRST_STAND). Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand ~20 m in
-## front of the player as soon as they drive off"): it was ~350 m back, level with the Museum of Modern
-## Art, and most new players never reached the stand (A3). The map's spawn (centrum.json) faces south
-## with the stand behind it; the bench and the other test runs keep that one.
-const START := Vector2(-1068.2, -195.4)
+## between Złota and Sienkiewicza, facing north up the street, the first stand (jobs.gd FIRST_STAND)
+## ~35 m ahead on the right-hand pavement. Build 20 T1 (B20-4, F 2026-12-08: "the first kebab stand
+## ~20 m in front of the player") moved the START to (-1068.2, -195.4) beside the Świętokrzyska stand;
+## F 2026-12-14 (build 21 test): the start stays where it was, the STAND moves to it (kebab_stands.json
+## "marszalkowska_start"; check_first10 holds this spot). The map's spawn (centrum.json) faces south;
+## the bench and the other test runs keep that one.
+const START := Vector2(-961.6, 95.0)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
 const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
@@ -246,7 +247,7 @@ const END_BUTTON := "JEDŹ DALEJ|FREE ROAM"
 const END_COLOUR := Color("#ffd23f")
 ## The director's words, [Polish, English] (each at most 70 characters).
 const LINES := {
-	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku.", "Kebab stand ahead: slow down in the ring."],
+	"stand": ["Kebab przed tobą: zwolnij w kółku.", "Kebab stand ahead: slow down in the ring."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
 	"tape": ["Na dachu BUW leży kaseta z muzyką. Leć po nią helikopterem.", "A mixtape lies on the BUW roof: fly the helicopter to it."],

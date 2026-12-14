@@ -360,6 +360,17 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 		_expect(jobs.stand_open(i), "new stand %d is closed" % i)
 	_expect(jobs.open_count() >= MIN_OPEN, "only %d stands open (want %d)" % [jobs.open_count(), MIN_OPEN])
 	_expect(jobs.first_stand() >= 0, "the guided first order's stand (by %s) is closed" % [Jobs.FIRST_STAND])
+	# F 2026-12-14: the first stand comes to the new game's start (first10.gd START), not the start to
+	# the stand: on the real map its ring is on the road just ahead of the start, in the first view.
+	if jobs.first_stand() >= 0:
+		var ring := jobs.stand_ring(jobs.first_stand())
+		var f10 := load("res://scripts/first10.gd")
+		var h: float = deg_to_rad(f10.START_HEADING)
+		var to: Vector2 = Vector2(ring.x, ring.z) - (f10.START as Vector2)
+		var ahead := to.dot(Vector2(sin(h), -cos(h)))
+		var aside := absf(to.cross(Vector2(sin(h), -cos(h))))
+		_expect(ahead > 15.0 and ahead < 60.0 and aside < 8.0,
+				"the first stand's ring is %.0f m ahead and %.0f m aside of the start (want 15-60 m ahead, on the start's road)" % [ahead, aside])
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
 
 
@@ -515,7 +526,9 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		for start in [0, open.size() / 3, 2 * open.size() / 3]:
+		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
+		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
+		for start in range(0, open.size(), maxi(1, open.size() / 8)):
 			w.cells.clear()
 			var i: int = open[start]
 			for n in CHAIN:
