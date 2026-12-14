@@ -1388,6 +1388,43 @@ vec3 roof_surface(vec3 col, vec3 srgb, vec3 n, float sx) {
 	return col * mix(0.97, (1.0 - 0.18 * joints) * (0.93 + 0.12 * hash12(floor(xz * 7.0))), detail);
 }
 
+
+// REEL ONLY (never merged): the media facade (scripts/promo_reel_ticker.gd). Inside a rect the
+// walls get a regular window grid and the lit windows spell a scrolling dot-matrix text.
+// rect = xmin, zmin, xmax, zmax (xmax < xmin: off); at = origin x, z and the reading direction;
+// cell = window pitch, floor pitch, first row's floor height, scroll in cells; txt = mask width,
+// rows, gain, front side (+1 / -1).
+global uniform vec4 ticker_rect_a;
+global uniform vec4 ticker_at_a;
+global uniform vec4 ticker_cell_a;
+global uniform vec4 ticker_txt_a;
+global uniform sampler2D ticker_mask_a;
+global uniform vec4 ticker_rect_b;
+global uniform vec4 ticker_at_b;
+global uniform vec4 ticker_cell_b;
+global uniform vec4 ticker_txt_b;
+global uniform sampler2D ticker_mask_b;
+
+// x: this pixel's window lit (0/1), y: 1 inside a window, z: 1 where the media facade owns the wall.
+vec3 ticker_window(vec4 rect, vec4 at, vec4 cell, vec4 txt, sampler2D mask, vec3 wp, vec3 wn, float h, float top, out vec2 fxy) {
+	float on = step(rect.x, rect.z) * step(rect.x, wp.x) * step(wp.x, rect.z) * step(rect.y, wp.z) * step(wp.z, rect.w);
+	on *= step(abs(wn.y), 0.5) * step(cell.z, h) * step(h, top - 0.8);
+	float x = dot(wp.xz - at.xy, at.zw);
+	float side = dot(wn.xz, vec2(at.w, -at.z)) * txt.w;
+	x *= side < 0.0 ? -1.0 : 1.0;
+	float gx = x / cell.x;
+	float gy = (h - cell.z) / cell.y;
+	fxy = vec2(fract(gx), fract(gy));
+	int col_i = int(floor(gx));
+	int row_i = int(txt.y) - 1 - int(floor(gy));
+	int w = int(txt.x);
+	int idx = ((col_i + int(floor(cell.w))) % w + w) % w;
+	float in_rows = step(0.0, float(row_i)) * step(float(row_i), txt.y - 0.5);
+	float bit = texelFetch(mask, ivec2(idx, clamp(row_i, 0, int(txt.y) - 1)), 0).r;
+	float win = step(abs(fxy.x - 0.5), 0.36) * step(abs(fxy.y - 0.5), 0.34);
+	return vec3(step(0.5, bit) * in_rows * win, win, on);
+}
+
 void fragment() {
 	vec3 col = srgb_to_linear(COLOR.rgb);
 	vec3 glow = vec3(0.0);
@@ -1430,6 +1467,22 @@ void fragment() {
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
+	}
+	if (walls) {
+		vec2 tf = vec2(0.0);
+		vec3 tk = ticker_window(ticker_rect_a, ticker_at_a, ticker_cell_a, ticker_txt_a, ticker_mask_a, world_pos, wn, UV.y, style.y, tf);
+		if (tk.z < 0.5) {
+			tk = ticker_window(ticker_rect_b, ticker_at_b, ticker_cell_b, ticker_txt_b, ticker_mask_b, world_pos, wn, UV.y, style.y, tf);
+		}
+		if (tk.z > 0.5) {
+			vec3 wall = srgb_to_linear(COLOR.rgb) * 0.8;
+			float joint = step(0.46, abs(tf.x - 0.5)) * 0.12 + step(0.47, abs(tf.y - 0.5)) * 0.1;
+			wall *= 1.0 - joint;
+			vec3 glass = mix(srgb_to_linear(vec3(0.03, 0.04, 0.06)), srgb_to_linear(vec3(0.42, 0.52, 0.63)), daylight * 0.6);
+			col = mix(wall, glass, tk.y);
+			glow = vec3(1.0, 0.78, 0.42) * 2.6 * tk.x;
+			col = mix(col, vec3(1.0, 0.86, 0.6) * 0.5, tk.x);
+		}
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	float is_ice = float(mode == M_ICE);
