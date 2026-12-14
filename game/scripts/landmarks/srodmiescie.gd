@@ -738,8 +738,9 @@ func _gaulle_figure(y: float, h: float) -> void:
 ##   ones under the cornice; a long balcony with an iron railing over the front colonnade;
 ## - the courtyard: pale granite slabs with a dark key border, the wavy fountain round the mapped
 ##   pool (a granite rim lit underneath by a warm strip at night, five jets), planters;
-## - the roof signs (parodies): ŻUBR on a white board over the north-west tower (F, 2026-11-20),
-##   ROBUR (the oak in Latin) on the north-east tower, WISTULA in letters on the front body.
+## - terraced wing decks and recessed centre roofs, with mechanical clusters behind the coping.
+##   The parody boards are ŻUBR on the north-west tower, ROBUR on the north-east tower and
+##   WISTULA on the front body.
 ## The car drives through the colonnade into the courtyard (the piers, the lobbies, the wings and
 ## the fountain's rim collide). Frame: u east along the front from the north-west corner, v south
 ## into the block.
@@ -752,9 +753,9 @@ const DOM_BODY_V := [Vector2(2.0, 16.4), Vector2(74.2, 88.4)]  # the middle bodi
 const DOM_GF := 6.6                        # the ground floor (OSM min_height of the bodies)
 const DOM_STOREY := 3.8
 const DOM_WING_EAVE := 28.8                # five storeys and the attic
-const DOM_WING_TOP := 30.0                 # LoD2's 30 m roof
+const DOM_WING_TOP := 30.0                 # the wings' parapet crest and the boards' datum
 const DOM_BODY_EAVE := 25.0                # four storeys and the frieze
-const DOM_BODY_TOP := 26.0                 # a storey under the wings (the photos)
+const DOM_BODY_TOP := 26.0                 # the centre parapet crest, a storey under the wings
 const DOM_PIERS := [24.3, 33.3, 42.3, 51.2]  # the colonnade's square piers (u)
 const DOM_LOBBIES := [Vector2(25.0, 32.5), Vector2(43.0, 50.5)]  # the glass lobbies (u), OSM parts
 const DOM_FOUNTAIN_UV := Vector2(37.7, 45.2)  # the mapped pool's middle, its long axis along v
@@ -815,7 +816,7 @@ func _dp_cols(a: float, b: float, n: int, per: int, gap: float) -> Array:
 
 
 ## Panes on the local face p0→p1 (u, v) facing `out` (local): at `cols` (metres from p0), sills
-## `rows` over the ground, each w × h and `proud` out, each lit on its own at night (`_lit`).
+## `rows` over the ground, each w × h and `proud` out. The upper sills use cool office rows.
 ## Straight quads, not `_wall`s: there are some 1,700, and `_wall`'s coplanar cut is quadratic
 ## in a site's walls.
 func _dp_panes(p0: Vector2, p1: Vector2, out: Vector2, cols: Array, rows: Array, w: float, h: float, col: Color,
@@ -825,15 +826,24 @@ func _dp_panes(p0: Vector2, p1: Vector2, out: Vector2, cols: Array, rows: Array,
 	var o := (_a * out.x + _b * out.y).normalized()
 	var n := Vector3(o.x, 0.0, o.y)
 	var keep := _mode
+	var profile := _night
+	var offices := float(rows[0]) >= DOM_GF
+	if offices:
+		kit_night("office_rows", _night_top)  # Profile: office_rows above the warm arcade.
 	for t: float in cols:
 		var q0 := a + d * (t - w * 0.5) + o * proud
 		var q1 := a + d * (t + w * 0.5) + o * proud
 		for s: float in rows:
 			var y0 := _g + s
 			_mode = _lit(t + p0.x * 7.0 + p0.y * 3.0, y0)
+			if offices:
+				var pane := unpack_pane(_mode)
+				# Retain the shared floor ranks while fewer of them clear the evening threshold.
+				_mode = pack_pane(1, sqrt(pane.y), pane.z)
 			_quad(Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y0 + h, q1.y), Vector3(q0.x, y0 + h, q0.y), n, col,
 					Vector2(t, s), Vector2(t + w, s), Vector2(t + w, s + h), Vector2(t, s + h), s + h)
 	_mode = keep
+	_night = profile
 
 
 ## A pier `w` wide and `proud` out of the local face p0→p1 at t (metres from p0), from y0 to y1
@@ -1130,6 +1140,64 @@ func _dp_arcade(g: float, pave: float) -> void:
 		_dp_topiary(tu, -1.3, tt)
 
 
+## Wing shoulders lift the roofs behind the two ends while keeping the sign bases at 30 m.
+## The Nowy Świat wing carries the long duct, the escarpment wing has separated plant groups.
+func _dp_wing_roof(r: Rect2, g: float, west: bool) -> void:
+	var deck := g + DOM_WING_EAVE + 0.58
+	var shoulder := g + DOM_WING_TOP - 0.13
+	var u := r.get_center().x
+	kit_roof_parapet(r, g + DOM_WING_EAVE + 0.5, deck, g + DOM_WING_TOP,
+			DOM_STONE, PAL_PALE_CONCRETE)
+	_cap(_lrect(r), deck, DOM_ROOF.darkened(0.12))
+	for v: float in [DOM_WING * 0.5, DOM_DEPTH - DOM_WING * 0.5]:
+		_lbox(u, v, DOM_WING * 0.5 - 0.85, DOM_WING * 0.5 - 0.85,
+				deck, shoulder, PAL_ROOF_DARK, M_STONE, PAL_ROOF_PALE)
+
+	if west:
+		_lbox(u + 2.8, 43.0, 0.63, 23.0, deck, deck + 0.46, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+		for v: float in [18.4, 36.7, 52.3, 67.9]:
+			_lbox(u + 2.8, v, 1.15, 1.05, deck, deck + 0.82, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+		_lbox(u + 2.2, 9.6, 1.85, 2.15, shoulder, shoulder + 1.65, DOM_SHADE, M_STONE, PAL_ROOF_PALE)
+		_lbox(u - 2.7, 11.0, 1.4, 1.4, shoulder, shoulder + 0.92, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+		_lbox(u + 1.8, 81.1, 1.9, 2.0, shoulder, shoulder + 1.48, DOM_SHADE, M_STONE, PAL_ROOF_PALE)
+	else:
+		# The original ROBUR board stands on a curb that meets its existing datum.
+		_lbox(u, 1.2, 5.8, 0.22, shoulder, g + DOM_WING_TOP, PAL_GREY_STONE)
+		for v: float in [7.2, 80.8]:
+			_lbox(u - 2.0, v, 1.85, 2.0, shoulder, shoulder + 1.72, DOM_SHADE, M_STONE, PAL_ROOF_PALE)
+			_lbox(u + 2.3, v + 2.6, 1.35, 1.6, shoulder, shoulder + 1.05, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+			_lbox(u - 1.9, v + 4.0, 1.0, 0.75, shoulder, shoulder + 0.76, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+		for v: float in [19.3, 26.6, 64.5, 71.0]:
+			_lbox(u - 1.5, v, 0.62, 0.92, deck, deck + 0.72, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+
+
+## Most of the avenue bar's equipment lines the court half of the deck, behind WISTULA.
+## The rear deck stays open between the small service groups at its wing junctions.
+func _dp_body_roof(r: Rect2, g: float, avenue: bool) -> void:
+	var deck := g + DOM_BODY_EAVE + 0.53
+	kit_roof_parapet(r, g + DOM_BODY_EAVE + 0.45, deck, g + DOM_BODY_TOP,
+			DOM_STONE, PAL_PALE_CONCRETE)
+	_cap(_lrect(r), deck, DOM_ROOF.darkened(0.23))
+	if avenue:
+		# A low rail on three feet reaches the original WISTULA letter bases.
+		var rail_v := r.position.y + 0.96
+		for offset: float in [-4.2, 0.0, 4.2]:
+			_lbox(DOM_LEN * 0.5 + offset, rail_v, 0.11, 0.15,
+					deck, g + DOM_BODY_TOP - 0.1, PAL_ROOF_DARK)
+		_lbox(DOM_LEN * 0.5, rail_v, 5.4, 0.08, g + DOM_BODY_TOP - 0.1, g + DOM_BODY_TOP, PAL_ROOF_DARK)
+		_lbox(28.0, 11.9, 2.5, 2.0, deck, deck + 1.86, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+		_lbox(34.2, 12.7, 2.9, 1.7, deck, deck + 1.20, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+		_lbox(41.5, 12.2, 3.3, 2.2, deck, deck + 2.05, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+		_lbox(47.2, 13.1, 1.55, 1.55, deck, deck + 0.92, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+		_lbox(53.0, 11.8, 2.65, 2.15, deck, deck + 1.93, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+		for u: float in [19.5, 22.1, 57.5]:
+			_lbox(u, 10.6, 0.8, 1.05, deck, deck + 0.76, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+	else:
+		for u: float in [19.3, 55.2]:
+			_lbox(u, r.position.y + 5.5, 1.35, 1.45, deck, deck + 1.05, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+			_lbox(u + 2.8, r.position.y + 6.0, 0.58, 0.9, deck, deck + 0.58, PAL_GREY_STONE, M_STONE, PAL_PALE_CONCRETE)
+
+
 func _build_dom_partii(_site: Dictionary) -> void:
 	_o = DOM_NW
 	_a = DOM_A.normalized()
@@ -1216,11 +1284,7 @@ func _build_dom_partii(_site: Dictionary) -> void:
 			var y := DOM_GF + DOM_STOREY * k
 			_dp_ring_ledge(r, 0.22, y - 0.25, y, DOM_LEDGE)
 		_prism(_lrect(r, 0.6), g + DOM_WING_EAVE, g + DOM_WING_EAVE + 0.5, DOM_LEDGE, DOM_LEDGE, M_STONE, M_STONE)
-		_prism(_lrect(r), g + DOM_WING_EAVE + 0.5, g + DOM_WING_TOP, DOM_STONE, DOM_ROOF, M_STONE, M_STONE)
-		# Two lift houses on the roof.
-		var cu := r.position.x + DOM_WING * 0.5
-		for v: float in [24.0, 66.0]:
-			_lbox(cu, v, 2.2, 3.0, g + DOM_WING_TOP, g + DOM_WING_TOP + 2.6, DOM_SHADE, M_STONE, DOM_ROOF)
+		_dp_wing_roof(r, g, west)
 		_collide(_lrect(r))
 
 	# --- the middle bodies ----------------------------------------------------------------
@@ -1256,7 +1320,7 @@ func _build_dom_partii(_site: Dictionary) -> void:
 		# The mass over the colonnade, its cornice, parapet and roof.
 		_prism(_lrect(r), g + DOM_GF, g + DOM_BODY_EAVE, DOM_STONE, none, M_STONE)
 		_prism(_lrect(r, 0.6), g + DOM_BODY_EAVE, g + DOM_BODY_EAVE + 0.45, DOM_LEDGE, DOM_LEDGE, M_STONE, M_STONE)
-		_prism(_lrect(r), g + DOM_BODY_EAVE + 0.45, g + DOM_BODY_TOP, DOM_STONE, DOM_ROOF, M_STONE, M_STONE)
+		_dp_body_roof(r, g, i == 0)
 		# The glass lobbies, lit from inside at night.
 		for lb: Vector2 in DOM_LOBBIES:
 			var lr := Rect2(lb.x, bv.x + 1.6, lb.y - lb.x, bv.y - bv.x - 3.2)
@@ -3211,209 +3275,861 @@ func _build_pijana(site: Dictionary) -> void:
 	_collide(dk)
 
 
-# --- SOWA CLUB and CITY 25 (F's photos, 2026-11-06) ------------------------------------------
-
-## The neon glass pavilion on Al. Jerozolimskie 2-6, on the lawn between the 1950s block and the
-## street east of Rondo de Gaulle'a, from F's three photos (two at night, one by day): a white
-## two-storey box on the west end with the restaurant's roof sign (RESTAURANT / CITY 24 / GRILL&BAR
-## round a blue crescent), a glass box for the club east of it (a glass shop storey, an upper
-## storey of printed glass, a pink-and-white scalloped valance), pink tubes on every edge, a violet
-## band at the first floor, the club's name in red and white letters on the roof, and a terrace on
-## a plinth in front with a glass rail, beer banners and four umbrellas. Every name is a parody:
-## SOGO CLUB is SOWA CLUB (the night owls'), CITY 24 is CITY 25 (an hour more than the others),
-## the soda is PEPSZY ("lepszy"), the beer KACBERG (kac: the hangover). The 2026 street photos
-## (refs/sogo/) show a lawn there now: the game keeps the pavilion. Placed from the OpenStreetMap
-## outlines of the block (nos. 4, 6) and its glass ground-floor strip (no. 2): SOWA_O is the
-## strip's west front corner, u runs east along it, v out to the street.
-const SOWA_O := Vector2(19.0, 131.0)
-const SOWA_A := Vector2(0.933, -0.358)
-const SOWA_TOWER := Vector4(14.0, 1.0, 23.0, 10.0)    # u0, v0, u1, v1 of the restaurant's box
-const SOWA_BOX := Vector4(23.0, 0.5, 50.0, 10.0)      # the club's glass box
-const SOWA_DECK := Vector4(23.5, 10.0, 50.0, 13.8)    # the terrace (an advertising column stands at v 14.7)
-const SOWA_TOWER_H := 8.5
-const SOWA_LOW := 3.4          # the glass shop storey's top
-const SOWA_H := 7.6            # the glass box's top
-const SOWA_WHITE := Color("#eceae4")
-const SOWA_GLASS := Color("#4d5a68")
-const SOWA_PRINT := Color("#5a4560")   # the upper storey's printed glass
-const SOWA_FRAME := Color("#26252b")
-const SOWA_BOARD := Color("#1b1a2c")
-const SOWA_PLINTH := Color("#b9b2a2")
-const SOWA_MURAL := Color("#d48a3c")   # the printed banner on the terrace's front wall
-const SOWA_DECK_TOP := Color("#6e5d4c")
-const SOWA_RAIL := Color("#a9bcc6")
-const SOWA_BRELLA := Color("#1e3a34")
-const SOWA_VALANCE := [Color("#e0417f"), Color("#f2eeea")]
-const SOWA_PINK := Color(1.0, 0.22, 0.82)
-const SOWA_VIOLET := Color(0.55, 0.3, 1.0)
-const SOWA_LIT := M_PAVILION + 0.375   # the glass box lit pink from inside at night (building.gdshader)
-const SOWA_BLUE := Color(0.2, 0.55, 1.0)
-const SOWA_RED := Color(1.0, 0.16, 0.18)
-const SOWA_WHITE_T := Color(0.95, 0.95, 1.0)
-const SOWA_ORANGE := Color(1.0, 0.5, 0.12)
-const SOWA_GREEN := Color(0.25, 1.0, 0.45)
+# --- Aleje 2 and the two houses between the culture centre and No. 6 --------------------------
+# Local coordinates follow the avenue, with the west datum on the adjoining No. 6 parcel.
+const ALEJE2_STONE := Color("#b5aa94")
+const ALEJE2_PLASTER := Color("#dddcd1")
+const ALEJE2_GREY := Color("#9c9589")
+const ALEJE2_TRIM := Color("#e6e4db")
+const ALEJE2_FRAME := Color("#272b2f")
+const ALEJE2_GLASS := Color("#3d5265")
+const ALEJE2_ROOF := Color("#505257")
+const ALEJE2_BLUE_ROOF := Color("#647786")
+const ALEJE2_CLEAR := Color(0, 0, 0, 0)
+const ALEJE2_RECESS := 1.36
+const ALEJE4_LOGGIA := 1.42
+const ALEJE4_ENTRY := 1.23
+const ALEJE4A_GALLERY := 1.30
 
 
-func _sowa_frame() -> void:
-	_o = SOWA_O
-	_a = SOWA_A
-	_b = Vector2(-SOWA_A.y, SOWA_A.x)
+func _find_aleje2() -> void:
+	_aleje6_frame()
+	var slab := _outline_at(_w(126.0, 8.0))
+	var podium := _outline_at(_w(131.0, 16.5))
+	_add_site("aleje2", [slab, podium])
+	var white_front := _outline_at(_w(84.0, 9.0))
+	var white_back := _outline_at(_w(84.0, 3.5))
+	# The vertex means of the U-shaped OSM returns fall in their shallow rear notches.
+	_add_site("aleje4", [white_front, white_back, Geometry2D.convex_hull(white_back)])
+	var grey_front := _outline_at(_w(58.0, 9.0))
+	var grey_back := _outline_at(_w(58.0, 2.0))
+	_add_site("aleje4a", [grey_front, grey_back, Geometry2D.convex_hull(grey_back)])
 
 
-func _sowa_rect(r: Vector4) -> PackedVector2Array:
-	return _rect((r.x + r.z) * 0.5, (r.y + r.w) * 0.5, (r.z - r.x) * 0.5, (r.w - r.y) * 0.5)
+func _build_aleje2(_site: Dictionary) -> PackedVector2Array:
+	_aleje6_frame()
+	var podium := _lpoly([[98.19, 2.2], [141.6, 2.96], [141.6, -2.88], [162.16, -2.63],
+			[161.87, 18.74], [98.08, 17.56]])
+	var slab := _lpoly([[98.2, 2.21], [141.65, 2.98], [141.65, -2.85], [154.24, -2.7],
+			[153.99, 14.91], [98.1, 13.53]])
+	var floor := _ground_under(podium)
+	_g = floor
+	var roof := floor + 24.35
+	var deck := floor + 6.65
+	kit_front_out(slab[5], slab[4], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	var cols := kit_rhythm(0.36, _front_w - 0.28,
+			[1.12, 1, 1.08, 1, 1.12, 1, 1.1, 1, 1.08, 1, 1.08, 1, 1.08, -0.72])
+	var recesses: Array[Vector2] = [
+		Vector2(cols[5] - 1.60, cols[5] + 1.60), Vector2(cols[11] - 1.60, cols[11] + 1.60)]
+	var shaft := _aleje_front_recesses(slab, recesses, ALEJE2_RECESS)
+	_prism(podium, floor - 0.65, deck, ALEJE2_STONE.darkened(0.16), ALEJE2_ROOF, M_STONE, M_STONE)
+	_prism(shaft, deck, roof, ALEJE2_STONE, ALEJE2_ROOF, M_STONE, M_STONE)
+	_collide(podium)
+	kit_ledge_ring(slab, roof - 0.28, 0.28, ALEJE2_STONE.lightened(0.13), 0.21)
+	_aleje2_roof(roof)
+	_aleje2_slab_facades(slab, floor, roof, cols, recesses)
+	_aleje2_podium(podium, floor, deck)
+	_aleje2_smolna(slab, floor, roof)
+	return podium
+
+
+func _aleje2_roof(y: float) -> void:
+	_aleje6_frame()
+	for r: Rect2 in [Rect2(99.2, 3.05, 16.9, 9.15), Rect2(116.42, 3.32, 13.4, 9.12),
+			Rect2(130.25, 3.62, 10.4, 9.12), Rect2(142.35, -1.73, 10.67, 14.72)]:
+		var upper := r.position.x >= 142.0
+		_prism(_lrect(r), y, y + (1.88 if upper else 1.18), ALEJE2_ROOF.lightened(0.16),
+				ALEJE2_ROOF.darkened(0.10), M_STONE, M_STONE)
+	var stair := _lpoly([[145.0, 0.0], [151.95, 0.0], [151.95, 6.95], [149.95, 6.95],
+			[149.95, 9.05], [145.0, 9.05]])
+	_prism(stair, y + 1.88, y + 2.68, ALEJE2_STONE, ALEJE2_ROOF, M_STONE, M_STONE)
+	for flue: Vector2 in [Vector2(105.2, 5.8), Vector2(111.0, 8.5), Vector2(120.7, 5.8),
+			Vector2(127.2, 8.5), Vector2(135.9, 5.8), Vector2(147.0, 11.0)]:
+		kit_chimney(flue.x, flue.y, y + (1.88 if flue.x > 142.0 else 1.18),
+				0.55, ALEJE2_ROOF.lightened(0.22), 0.53)
+	for run: Vector3 in [Vector3(106.65, 11.29, 12.4), Vector3(131.41, 11.76, 11.5)]:
+		_aleje_house_dormer(run.x, run.y, run.z, y + 1.25, 8, ALEJE2_ROOF)
+	for u: float in [114.75, 118.7, 122.5]:
+		_aleje_house_dormer(u, 11.35, 1.70, y + 1.25, 1, ALEJE2_ROOF)
+
+
+## Return a body with its straight avenue edge indented at the given openings.
+func _aleje_front_recesses(block: PackedVector2Array, openings: Array[Vector2], depth: float) -> PackedVector2Array:
+	var west := block[-1]
+	var east := block[-2]
+	kit_front_out(west, east, Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	var ring := block.slice(0, block.size() - 1)
+	for i in range(openings.size() - 1, -1, -1):
+		var span := openings[i]
+		ring.append_array(PackedVector2Array([
+			_w(span.y, 0.0), _w(span.y, -depth), _w(span.x, -depth), _w(span.x, 0.0)]))
+	ring.append(west)
+	return ring
+
+
+## The reveal walls close the sides of a loggia. Its front needs only the slab and the open rail.
+func _aleje_loggia_rail(u: float, hw: float, y: float, lip: float, rail: Color, slab: Color) -> void:
+	var back := _face
+	var left := u - hw
+	var right := u + hw
+	kit_ledge(left, right, y - 0.15, 0.15, slab, lip - back)
+	var posts := roundi((right - left) / 0.46)
+	for i in posts + 1:
+		var x := lerpf(left + 0.03, right - 0.03, float(i) / posts)
+		_kquad(x - 0.024, x + 0.024, y, y + 0.98, lip, rail)
+	_kquad(left, right, y + 0.92, y + 0.99, lip + 0.03, rail)
+
+
+func _build_aleje4(_site: Dictionary) -> PackedVector2Array:
+	_aleje6_frame()
+	var block := _lpoly([[69.64, -5.48], [80.32, -5.05], [80.32, -0.04], [82.1, 1.36],
+			[85.65, 1.45], [87.51, 0.43], [87.83, -4.8], [98.19, -4.39], [98.2, 13.54],
+			[69.74, 13.36]])
+	var floor := _ground_under(block)
+	_g = floor
+	var eave := floor + 22.0
+	var rear_eave := floor + 12.65
+	var upper := _lpoly([[69.68, 2.20], [81.96, 2.29], [82.1, 1.36], [85.65, 1.45],
+			[85.83, 2.36], [98.19, 2.48], [98.2, 13.54], [69.74, 13.36]])
+	kit_front_out(block[9], block[8], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	var cols := kit_rhythm(0.28, _front_w - 0.28, [1.3, 1, 1.05, 1, 1.05, 1, 1.3])
+	var entry := _aleje_front_recesses(block, [Vector2(cols[3] - 1.24, cols[3] + 1.24)], ALEJE4_ENTRY)
+	var loggias: Array[Vector2] = [
+		Vector2(cols[0] - 1.83, cols[0] + 1.83), Vector2(cols[6] - 1.83, cols[6] + 1.83)]
+	var lower := _aleje_front_recesses(block, loggias, ALEJE4_LOGGIA)
+	var house := _aleje_front_recesses(upper, loggias, ALEJE4_LOGGIA)
+	_prism(entry, floor - 0.62, floor + 3.2, ALEJE2_PLASTER, ALEJE2_CLEAR, M_STONE)
+	# Cap the ground floor where the upper walls step back into the end loggias.
+	for span: Vector2 in loggias:
+		_cap(PackedVector2Array([_w(span.x, 0.0), _w(span.y, 0.0),
+				_w(span.y, -ALEJE4_LOGGIA), _w(span.x, -ALEJE4_LOGGIA)]),
+				floor + 3.2, ALEJE2_PLASTER.darkened(0.12))
+	_prism(lower, floor + 3.2, rear_eave, ALEJE2_PLASTER, ALEJE2_ROOF, M_STONE, M_STONE)
+	_prism(house, rear_eave, eave, ALEJE2_PLASTER, ALEJE2_ROOF, M_STONE, M_STONE)
+	_collide(entry)
+	kit_ledge_ring(upper, eave - 0.16, 0.16, ALEJE2_PLASTER.darkened(0.18), 0.1)
+	_aleje4_roof(eave, rear_eave)
+	_aleje4_smolna(block, upper, floor, rear_eave, eave)
+	_aleje4_south(block, floor, eave, cols)
+	return block
+
+
+func _aleje4_roof(y: float, rear_eave: float) -> void:
+	_aleje6_frame()
+	var roof := _lrect(Rect2(69.77, 2.2, 28.35, 11.21))
+	_frustum(roof, y, _lrect(Rect2(70.73, 5.0, 26.54, 4.65)), y + 2.48, ALEJE2_BLUE_ROOF,
+			ALEJE2_BLUE_ROOF.darkened(0.14))
+	for r: Rect2 in [Rect2(69.80, -5.04, 10.25, 7.24), Rect2(88.07, -4.39, 9.95, 6.69)]:
+		_frustum(_lrect(r), rear_eave, _lrect(r.grow(-1.22)), rear_eave + 1.32,
+				Color("#685e59"), ALEJE2_BLUE_ROOF.darkened(0.08))
+	var stair := _lrect(Rect2(82.2, 1.50, 3.36, 3.75))
+	_prism(stair, y, y + 1.1, ALEJE2_PLASTER, ALEJE2_CLEAR, M_STONE, M_STONE)
+	_hip(83.88, 3.375, 1.68, 1.875, y + 1.1, 1.89, ALEJE2_BLUE_ROOF)
+	for run: Vector3 in [Vector3(72.06, 3.9, 2), Vector3(83.81, 17.1, 10), Vector3(95.83, 3.8, 2)]:
+		_aleje_house_dormer(run.x, 11.53, run.y, y + 0.88, int(run.z), ALEJE2_BLUE_ROOF)
+
+
+func _build_aleje4a(_site: Dictionary) -> PackedVector2Array:
+	_aleje6_frame()
+	var block := _lpoly([[49.48, -5.94], [54.84, -5.78], [54.77, -1.87], [64.64, -1.78],
+			[64.64, -5.51], [69.64, -5.48], [69.74, 13.36], [49.60, 13.56]])
+	var floor := _ground_under(block)
+	_g = floor
+	var eave := floor + 21.15
+	var gallery_floor := floor + 17.87
+	kit_front_out(block[7], block[6], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	var cols := kit_rhythm(0.48, _front_w - 0.48, [1.25, 0.94, 0.95, 0.94, 1.25])
+	var gallery := Vector2(cols[1] - 1.50, cols[3] + 1.50)
+	var crown := _aleje_front_recesses(block, [gallery], ALEJE4A_GALLERY)
+	_prism(block, floor - 0.62, gallery_floor, ALEJE2_GREY, ALEJE2_ROOF, M_STONE, M_STONE)
+	_prism(crown, gallery_floor, eave, ALEJE2_GREY, ALEJE2_ROOF, M_STONE, M_STONE)
+	_collide(block)
+	kit_ledge_ring(block, eave - 0.24, 0.24, ALEJE2_GREY.darkened(0.26), 0.13)
+	_aleje4a_roof(eave)
+	_aleje4a_smolna(block, floor, eave)
+	_aleje4a_south(block, floor, eave, cols, gallery, gallery_floor)
+	return block
+
+
+func _aleje4a_roof(y: float) -> void:
+	_aleje6_frame()
+	_frustum(_lrect(Rect2(49.61, 3.08, 20.08, 10.43)), y,
+			_lrect(Rect2(50.65, 4.85, 17.8, 3.65)), y + 2.58, ALEJE2_ROOF, ALEJE2_ROOF.darkened(0.14))
+	_hip(52.19, -0.63, 2.45, 4.97, y, 1.55, ALEJE2_ROOF.darkened(0.08))
+	_hip(67.15, -0.52, 2.42, 4.62, y, 1.55, ALEJE2_ROOF.darkened(0.08))
+	_frustum(_lrect(Rect2(54.85, -1.75, 9.8, 4.65)), y,
+			_lrect(Rect2(55.58, -0.35, 8.43, 2.19)), y + 1.35, Color("#6f5555"), ALEJE2_ROOF)
+	for u: float in [52.4, 67.75]:
+		kit_chimney(u, 6.35, y + 2.58, 0.51, ALEJE2_GREY.darkened(0.29), 0.55)
+	for u: float in [51.72, 54.82, 57.92, 61.04, 64.19, 67.3]:
+		_aleje_house_dormer(u, 11.62, 1.27, y + 0.72, 1, ALEJE2_ROOF)
+
+
+func _aleje2_slab_facades(slab: PackedVector2Array, floor: float, roof: float, cols: Array[float],
+		recesses: Array[Vector2]) -> void:
+	var rows := [floor + 8.05, floor + 11.35, floor + 14.65, floor + 17.95, floor + 21.25]
+	kit_front_out(slab[5], slab[4], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	kit_flat(6.0, true)  # Profile: flats_warm
+	kit_night("flats_warm")
+	for span: Vector2 in [Vector2(0.12, recesses[0].x), Vector2(recesses[0].y, recesses[1].x),
+			Vector2(recesses[1].y, _front_w - 0.14)]:
+		kit_joints(span.x + 0.02, span.y - 0.02, floor + 6.88, roof - 0.33, 1.62, 0.82, ALEJE2_STONE)
+		kit_ledge(span.x, span.y, floor + 7.2, 0.115, ALEJE2_STONE.darkened(0.11), 0.09)
+		for y: float in [floor + 10.69, floor + 13.97, floor + 17.27, floor + 20.55]:
+			_kquad(span.x, span.y, y, y + 0.115, 0.09, ALEJE2_STONE.darkened(0.11))
+	for index in cols.size():
+		var u := cols[index]
+		if index in [5, 11]:
+			kit_face(-ALEJE2_RECESS)
+			kit_casements([u], rows, 2.14, 1.13, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS, false)
+			for y: float in rows:
+				var lip := -0.18 if y == rows[0] else 0.10
+				_aleje_loggia_rail(u, 1.57, y - 0.15, lip, ALEJE2_FRAME, ALEJE2_STONE.darkened(0.18))
+			_kbox(u - 1.62, u + 1.62, -ALEJE2_RECESS - 0.04, 0.12, roof - 0.48, roof - 0.05, ALEJE2_STONE)
+			continue
+		kit_face(0.04)
+		kit_casements([u], rows, 1.53, 1.20, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
+		if index in [1, 3, 7, 9]:
+			for y: float in rows.slice(1):
+				kit_balcony_run(u - 1.38, u + 1.38, y - 0.32, Rail.SCREEN, ALEJE2_FRAME,
+						ALEJE2_STONE.darkened(0.15), 0.83, ALEJE2_STONE)
+	kit_face(0.045)
+	kit_shade(0.08, _front_w - 0.08, roof - 0.38, 0.28, ALEJE2_STONE)
+
+	kit_front_out(slab[4], slab[3], ALEJE6_A)
+	kit_flat(6.0, true)
+	kit_night("flats_warm")
+	kit_joints(0.12, _front_w - 0.12, floor + 6.86, roof - 0.35, 1.55, 0.81, ALEJE2_STONE)
+	kit_face(0.04)
+	var east_cols := kit_rhythm(0.08, _front_w - 0.08, [-0.62, 1.02, 1.1, 1.05, 1, -0.38])
+	kit_casements(east_cols, rows, 1.52, 1.13, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
+	kit_face(0.0)
+	for y: float in [floor + 7.2, floor + 10.69, floor + 13.97, floor + 17.27, floor + 20.55]:
+		kit_ledge(0.06, _front_w - 0.06, y, 0.11, ALEJE2_STONE.darkened(0.12), 0.08)
+	kit_face(0.045)
+	kit_shade(0.08, _front_w - 0.08, roof - 0.38, 0.28, ALEJE2_STONE)
+
+
+func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> void:
+	var colours: Array[Color] = [Color("#b13b52"), Color("#c6924f"), Color("#50877a"), Color("#507eaf")]
+	var glass := Color("#131b23")
+	var frame := Color("#20242a")
+	var head := deck - 1.47
+	var south := Vector2(-ALEJE6_A.y, ALEJE6_A.x)
+	var out: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, -south, ALEJE6_A, south, -ALEJE6_A]
+	for face: int in [4, 3, 2, 5]:
+		if face == 2:
+			kit_front_out(podium[3], podium[3].lerp(podium[2], 0.37), out[face])
+		elif face == 5:
+			kit_front_out(podium[5], podium[5].lerp(podium[0], 0.26), out[face])
+		else:
+			kit_front_out(podium[face], podium[(face + 1) % podium.size()], out[face])
+		var bays := 16 if face == 4 else (6 if face == 3 else (2 if face == 2 else 1))
+		var foyer: Array[Vector2i] = []
+		for i in bays:
+			if face in [4, 3] and (i + face) % 3 == 0:
+				foyer.append(Vector2i(i, 0))
+		var plinth := maxf(floor + 0.21, _ground_under(PackedVector2Array([_w(0, 0), _w(_front_w, 0)])) + 0.12)
+		var transom := deck - 3.80
+		kit_curtain_grid(0.035, _front_w - 0.035, [plinth, transom, head],
+				bays, glass, frame, foyer, M_PAVILION, 0.44, 0.22)
+		kit_ledge(0.025, _front_w - 0.025, head, 1.43, ALEJE2_STONE, 0.12)
+		kit_ledge(0.03, _front_w - 0.03, deck - 0.04, 0.12, frame, 0.16)
+		if face in [4, 3]:
+			var bay := (_front_w - 0.07) / bays
+			var doors := [4, 10, 13] if face == 4 else [2]
+			for column: int in doors:
+				var u := 0.035 + (column + 0.5) * bay
+				var hw := bay * 0.37
+				var low := plinth + 0.14
+				kit_face(0.075)
+				var lit_leaves: Array[Vector2i] = []
+				if foyer.has(Vector2i(column, 0)):
+					lit_leaves.assign([Vector2i(0, 0), Vector2i(1, 0)])
+				kit_curtain_grid(u - hw, u + hw, [low, transom - 0.12], 2, glass, frame,
+						lit_leaves, M_PAVILION, 0.15, 0.20)
+				for x: float in [u - hw, u + hw]:
+					_kquad(x - 0.055, x + 0.055, low, transom - 0.12, 0.15, frame)
+				for x: float in [u - 0.22, u + 0.22]:
+					_kquad(x - 0.035, x + 0.035, low + 0.83, low + 1.18, 0.16, ALEJE2_TRIM.darkened(0.34))
+			# The rail follows the deck edge and turns the corner with the glazing.
+			var posts := ceili(_front_w / 2.35)
+			for y: float in [deck + 0.31, deck + 0.62, deck + 0.99]:
+				_kquad(0.04, _front_w - 0.04, y - 0.046, y, -0.18, frame)
+			for i in posts + 1:
+				var u := lerpf(0.08, _front_w - 0.08, float(i) / posts)
+				_kquad(u - 0.04, u + 0.04, deck, deck + 0.99, -0.215, frame)
+		if face in [4, 3, 2]:
+			var segments := 22 if face == 4 else (7 if face == 3 else 3)
+			var span := _front_w / float(segments)
+			kit_face(0.075)
+			for k in segments:
+				var x := k * span
+				kit_edge_line(Vector2(x + 0.03, head + 0.08),
+						Vector2(x + span - 0.03, head + 0.08), colours[(k + face) % colours.size()], 0.105)
+			kit_face(0.17)
+			if face in [4, 3]:
+				kit_letters("DOM CHMUR", _front_w * (0.57 if face == 4 else 0.49),
+						head + 0.26, 1.00, Color("#fff0d2"), M_LAMP)
+		kit_face(0.0)
+
+
+func _aleje2_smolna(slab: PackedVector2Array, floor: float, roof: float) -> void:
+	var north := Vector2(ALEJE6_A.y, -ALEJE6_A.x)
+	var rows := [floor + 1.78, floor + 5.08, floor + 8.37, floor + 11.67, floor + 14.97,
+			floor + 18.27, floor + 21.57]
+	kit_front_out(slab[1], slab[0], north)
+	kit_flat(6.0, true)
+	kit_night("flats_warm")
+	kit_joints(0.08, _front_w - 0.08, floor + 6.76, roof - 0.32, 4.15, 3.30, ALEJE2_STONE)
+	var group := kit_rhythm(0.24, _front_w - 0.24, [-0.55, 1.2, 1.16, 1.14, -0.72,
+			1.15, 1.15, 1.14, -0.8, 1.13, 1.2, 1.16, -0.36])
+	var piers := [group[2] + 2.32, group[5] + 2.32]
+	kit_panes(group, rows.slice(1), 1.8, 1.44, ALEJE2_GLASS, 0.095)
+	kit_panes([group[1], group[2], group[3], group[4], group[5], group[7], group[8]],
+			[rows[0]], 1.73, 1.25, ALEJE2_GLASS, 0.095)
+	for u: float in piers:
+		_kbox(u - 1.22, u + 1.22, -0.07, 0.69, floor - 0.3, roof - 0.40, ALEJE2_STONE)
+	kit_face(0.72)
+	kit_stair_strip(piers[1], floor + 4.2, roof - 0.85, 0.32, ALEJE2_TRIM,
+			Color("#d7e8ff"), 3.25, true)
+	for door: float in [group[0], piers[1], group[6]]:
+		var pier_entry := is_equal_approx(door, piers[1])
+		var face := 0.69 if pier_entry else 0.0
+		var hw := 1.42 if pier_entry else 1.60
+		var ground := _ground_under(PackedVector2Array([_w(door, 0.8), _w(door, 1.75)]))
+		var sill := ground + 0.94
+		kit_face(face)
+		kit_door(door, sill, 2.33, 0.68, ALEJE2_STONE.lightened(0.1), Color("#51443f"))
+		var lip := 1.15 if pier_entry else 0.94
+		var stone := ALEJE2_STONE.darkened(0.23)
+		_kbox(door - hw, door + hw, -0.04, lip, ground - 0.36, sill, stone)
+		# The flight occupies one end of the landing, leaving the basement grille exposed.
+		var step_left := door - hw
+		var step_right := step_left + (1.38 if pier_entry else 1.07)
+		for step in 3:
+			var tread := lip + 0.78 - 0.26 * step
+			_kbox(step_left, step_right, tread - 0.27, tread, ground - 0.16,
+					ground + 0.235 * (step + 1), stone)
+		var grille := Color("#24282a")
+		var left := step_right + 0.13
+		var right := door + hw - 0.22
+		_kquad(left, right, ground + 0.12, sill - 0.16, lip + 0.035, grille)
+		for division in 4:
+			var u := lerpf(left, right, float(division + 1) / 5.0)
+			_kquad(u - 0.018, u + 0.018, ground + 0.12, sill - 0.16, lip + 0.065, grille.lightened(0.15))
+		_collide(PackedVector2Array([_w(door - hw, 0.0), _w(door - hw, lip + 0.78),
+			_w(step_right, lip + 0.78), _w(step_right, lip),
+			_w(door + hw, lip), _w(door + hw, 0.0)]), false)
+	kit_face(0.0)
+	kit_ledge(0.05, _front_w - 0.05, floor + 3.75, 0.25, ALEJE2_STONE.darkened(0.2), 0.09)
+	for edge: int in [1, 2]:
+		kit_front_out(slab[edge], slab[edge + 1], -ALEJE6_A if edge == 1 else north)
+		kit_panes(kit_rhythm(0.15, _front_w - 0.15, [1, 1, -0.65]), rows.slice(2),
+				1.35, 1.43, ALEJE2_GLASS, 0.075)
+
+
+func _aleje4_south(block: PackedVector2Array, floor: float, eave: float, cols: Array[float]) -> void:
+	kit_front_out(block[9], block[8], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	kit_flat(6.0, true)  # Profile: flats_warm
+	kit_night("flats_warm")
+	var rail := Color("#42474b")
+	var rows := [floor + 4.05, floor + 7.13, floor + 10.21, floor + 13.29, floor + 16.37, floor + 19.45]
+	kit_face(-ALEJE4_LOGGIA)
+	for u: float in [cols.front(), cols.back()]:
+		kit_casements([u], rows, 2.26, 1.25, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS, false)
+		for y: float in rows:
+			_aleje_loggia_rail(u, 1.80, y - 0.18, 0.15, rail, ALEJE2_PLASTER.darkened(0.12))
+		_kbox(u - 1.86, u + 1.86, -ALEJE4_LOGGIA - 0.05, 0.08, eave - 0.34, eave - 0.04,
+				ALEJE2_PLASTER)
+	kit_face(0.0)
+	kit_casements(cols.slice(1, -1), rows, 1.56, 0.98, ALEJE2_TRIM, ALEJE2_GLASS, Bars.MULLION)
+	for u: float in cols.slice(1, -1):
+		kit_balcony_run(u - 1.14, u + 1.14, rows[0] - 0.17, Rail.PICKETS, rail, ALEJE2_PLASTER, 0.54)
+	kit_balcony_run(cols[2] - 1.33, cols[4] + 1.33, rows[-1] - 0.26, Rail.PICKETS,
+			rail, ALEJE2_PLASTER, 1.02, ALEJE2_PLASTER)
+	kit_casements([cols[0], cols[1], cols[2], cols[4], cols[5], cols[6]], [floor + 1.54], 1.49, 1.03,
+			ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
+	kit_shade(0.1, _front_w - 0.1, eave - 0.04, 0.18, ALEJE2_PLASTER)
+	kit_ledge(0.03, _front_w - 0.03, floor + 3.2, 0.27, ALEJE2_PLASTER.darkened(0.18), 0.13)
+	var entry := cols[3]
+	_g = _ground_under(PackedVector2Array([_w(entry, 0.75), _w(entry, -ALEJE4_ENTRY)]))
+	_kbox(entry - 1.24, entry + 1.24, -ALEJE4_ENTRY - 0.04, 0.04, floor + 2.88, floor + 3.16, rail)
+	kit_face(-ALEJE4_ENTRY)
+	kit_door(entry, _g + 0.10, 2.56, 0.92, rail, Color("#282d33"))
+	kit_lobby(entry - 0.63, entry + 0.63, 2.41, Color("#ffe2bd"))
+	_kquad(entry - 0.026, entry + 0.026, _g + 0.10, _g + 2.41, -ALEJE4_ENTRY + 0.15, rail)
+	kit_face(0.0)
+	kit_canopy(entry, _g + 2.80, 1.40, 1.12, rail, ALEJE2_PLASTER)
+
+
+func _aleje4_smolna(block: PackedVector2Array, upper: PackedVector2Array, floor: float,
+		rear_eave: float, eave: float) -> void:
+	var north := Vector2(ALEJE6_A.y, -ALEJE6_A.x)
+	var rows := [floor + 4.65, floor + 7.72, floor + 10.80]
+	for edge: int in [0, 1, 2, 4, 5, 6]:
+		var a := block[edge]
+		var b := block[edge + 1]
+		kit_front_out(a, b, _out(block, a, b))
+		kit_flat(6.0, true)
+		kit_night("flats_warm")
+		if edge == 0 or edge == 6:
+			kit_panes(kit_rhythm(0.72, _front_w - 0.72, [1.12, 1, 1.12]), rows, 1.76, 1.30,
+					ALEJE2_GLASS, 0.077)
+			var ground := _ground_under(PackedVector2Array([a, b]))
+			kit_curtain_grid(0.60, _front_w - 0.60, [ground + 0.24, ground + 2.25, ground + 2.98],
+					3 if edge == 0 else 2, Color("#283944"), ALEJE2_FRAME, [], M_PAVILION, 0.20, 0.13)
+			kit_ledge(0.16, _front_w - 0.16, ground + 3.03, 0.35, ALEJE2_GREY.lightened(0.12), 0.11)
+		elif edge in [1, 5]:
+			kit_panes([_front_w * 0.52], rows, 1.02, 1.28, ALEJE2_GLASS, 0.077)
+	for edge: int in [0, 4]:
+		kit_front_out(upper[edge], upper[edge + 1], north)
+		kit_flat(6.0, true)
+		kit_night("flats_warm")
+		kit_panes(kit_rhythm(0.66, _front_w - 0.66, [1.12, 1, 1.12]),
+				[floor + 14.04, floor + 17.12, floor + 20.2], 1.65, 1.29, ALEJE2_GLASS, 0.077)
+	kit_front_out(block[3], block[4], north)
+	kit_stair_strip(_front_w * 0.5, floor + 3.35, rear_eave, 0.40,
+			ALEJE2_TRIM, Color("#d7e8ff"), 3.05, true)
+	kit_stair_strip(_front_w * 0.5, rear_eave + 0.035, eave + 0.94, 0.40,
+			ALEJE2_TRIM, Color("#d7e8ff"), 3.05, true)
+	var ground := _ground_under(PackedVector2Array([block[3], block[4]]))
+	var gate := Color("#303136")
+	var mid := _front_w * 0.5
+	kit_gateway(mid, ground + 0.10, 2.68, 0.94, ALEJE2_PLASTER.darkened(0.16), false)
+	kit_face(0.09)
+	kit_curtain_grid(mid - 0.80, mid + 0.80, [ground + 0.28, ground + 2.56], 2,
+			Color("#272e33"), gate, [], M_PAVILION, 0.11, 0.19)
+	for k in range(-7, 8):
+		var u := mid + k * 0.15
+		_kquad(u - 0.023, u + 0.023, ground + 0.11, ground + 2.48, 0.23, gate)
+	for y: float in [ground + 0.18, ground + 1.13, ground + 2.43]:
+		_kquad(mid - 1.12, mid + 1.12, y, y + 0.065, 0.255, gate)
+
+
+func _aleje4a_south(block: PackedVector2Array, floor: float, eave: float, cols: Array[float],
+		gallery: Vector2, gallery_floor: float) -> void:
+	kit_front_out(block[7], block[6], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	kit_flat(6.0, true)  # Profile: flats_warm
+	kit_night("flats_warm")
+	var rows := [floor + 4.2, floor + 7.1, floor + 10.0, floor + 12.9, floor + 15.8, floor + 18.7]
+	var rail := Color("#4b4d4b")
+	kit_joints(0.1, _front_w - 0.1, floor + 3.51, gallery_floor - 0.10, 1.64, 0.74, ALEJE2_GREY)
+	kit_face(0.038)
+	kit_casements([cols[0], cols[4]], rows, 1.53, 1.24, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
+	kit_casements(cols.slice(1, 4), rows.slice(0, -1), 1.78, 0.91, ALEJE2_TRIM, ALEJE2_GLASS, Bars.MULLION, false)
+	for c: int in [1, 2, 3]:
+		for n in range(rows.size() - 1):
+			var u := cols[c]
+			kit_balcony_run(u - 1.19, u + 1.19, rows[n] - 0.32, Rail.SOLID if n % 3 == 1 else Rail.SCREEN,
+					rail, ALEJE2_GREY.darkened(0.19), 0.77, ALEJE2_GREY)
+	kit_face(-ALEJE4A_GALLERY)
+	kit_casements(cols.slice(1, 4), [gallery_floor + 0.38], 1.95, 0.91,
+			ALEJE2_TRIM, ALEJE2_GLASS, Bars.MULLION, false)
+	kit_balcony_run(gallery.x + 0.045, gallery.y - 0.045, gallery_floor + 0.075,
+			Rail.PICKETS, rail, ALEJE2_GREY.darkened(0.24), ALEJE4A_GALLERY - 0.13)
+	_kbox(gallery.x - 0.025, gallery.y + 0.025, -ALEJE4A_GALLERY - 0.035, 0.11,
+			eave - 0.31, eave - 0.035, ALEJE2_GREY.darkened(0.14))
+	kit_face(0.0)
+	kit_shade(0.08, _front_w - 0.08, eave - 0.24, 0.21, ALEJE2_GREY)
+	var g := _ground_under(PackedVector2Array([block[7], block[6]]))
+	kit_curtain_grid(0.18, _front_w - 0.18, [g + 0.32, g + 2.61], 7,
+			Color("#303840"), ALEJE2_FRAME, [], M_PAVILION, 0.32)
+	kit_ledge(0.04, _front_w - 0.04, g + 2.61, 0.67, ALEJE2_FRAME, 0.32)
+	_g = g
+	kit_lobby(cols[1] - 0.47, cols[1] + 0.47, 2.23, Color("#ffe2bd"))
+	kit_face(0.15)
+	kit_door(cols[3] + 0.28, g + 0.13, 2.37, 0.59, Color("#433c3c"), Color("#72473e"))
+
+
+func _aleje4a_smolna(block: PackedVector2Array, floor: float, eave: float) -> void:
+	var rows := [floor + 4.2, floor + 7.1, floor + 10.0, floor + 12.9, floor + 15.8, floor + 18.7]
+	for edge: int in 5:
+		var a := block[edge]
+		var b := block[edge + 1]
+		kit_front_out(a, b, _out(block, a, b))
+		kit_flat(6.0, true)
+		kit_night("flats_warm")
+		if edge in [1, 3]:
+			continue
+		var g := _ground_under(PackedVector2Array([a, b]))
+		if edge == 2:
+			kit_panes([_front_w * 0.23, _front_w * 0.75], rows, 1.65, 1.40, ALEJE2_GLASS)
+			kit_stair_strip(_front_w * 0.5, floor + 3.37, eave - 0.64, 0.37,
+					ALEJE2_TRIM, Color("#d7e8ff"), 2.90, true)
+			var u := _front_w * 0.5
+			kit_door(u, g + 0.35, 2.32, 0.61, ALEJE2_GREY.lightened(0.13), Color("#453b37"))
+			_kbox(u - 0.88, u + 0.88, -0.03, 0.48, g - 0.22, g + 0.35, ALEJE2_GREY.darkened(0.19))
+			_kbox(u - 0.88, u + 0.88, 0.45, 0.78, g - 0.15, g + 0.17, ALEJE2_GREY.darkened(0.19))
+		else:
+			kit_panes([_front_w * 0.48], rows, 1.84, 1.51, ALEJE2_GLASS)
+			for y: float in rows:
+				kit_balcony_run(_front_w * 0.13, _front_w * 0.86, y - 0.26, Rail.SCREEN,
+						Color("#4f5355"), ALEJE2_GREY.darkened(0.2), 0.76, ALEJE2_GREY)
+			var left := 0.12
+			var right := _front_w - 0.12
+			var front := 1.65
+			var shop_ground := _ground_under(PackedVector2Array([_w(left, front), _w(right, front)]))
+			var head := shop_ground + 3.13
+			_kbox(left, right, -0.05, front, shop_ground - 0.44, head, ALEJE2_GREY.darkened(0.15))
+			kit_face(front)
+			kit_curtain_grid(left + 0.19, right - 0.19, [shop_ground + 0.19, head - 0.25], 2,
+					Color("#28343d"), Color("#493d39"), [], M_PAVILION, 0.20)
+			kit_ledge(left - 0.06, right + 0.06, head - 0.26, 0.32, ALEJE2_GREY.darkened(0.30), 0.13)
+			_collide(PackedVector2Array([_w(left, 0.0), _w(left, front), _w(right, front), _w(right, 0.0)]),
+					false)
+
+
+func _aleje_house_dormer(u: float, v: float, width: float, y: float, panes: int, roof: Color) -> void:
+	_aleje6_frame()
+	var dormer := _rect(u, v, width * 0.5, 0.72)
+	_prism(dormer, y - 0.34, y + 0.97, roof.darkened(0.2), roof, M_STONE, M_STONE)
+	kit_front_out(dormer[3], dormer[2], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	kit_ribbon(0.20, _front_w - 0.20, y + 0.085, 0.67, (_front_w - 0.4) / panes,
+			ALEJE2_TRIM.darkened(0.1), ALEJE2_GLASS)
+
+
+# --- SOWA CLUB and the Aleje 6 end block ----------------------------------------------------
+# The OSM commercial ring encloses both sites. The seam follows the western LoD2 wall of No. 6.
+const ALEJE6_O := Vector2(-78.3, 150.6)
+const ALEJE6_A := Vector2(0.929, -0.370)
+const ALEJE6_SEAM := 36.85
+const SOWA_HALL := Rect2(0.0, 0.0, 23.0, 16.67)
+const SOWA_UPPER := Rect2(0.0, 6.4, 23.0, 10.27)
+const SOWA_REAR := Rect2(7.0, -5.4, 16.0, 5.4)
+const SOWA_LINK := Rect2(23.0, -5.4, ALEJE6_SEAM - 23.0, 22.7)
+const SOWA_ANNEX := Rect2(-6.6, 3.96, 6.6, 12.71)
+const SOWA_ENTRY := Rect2(-6.6, 3.96, 6.6, 5.7)
+const SOWA_STONE := Color("#a5a096")
+const SOWA_CREAM := Color("#d6d3c9")
+const SOWA_GREEN := Color("#526f61")
+const SOWA_REAR_ROOF := Color("#617970")
+const SOWA_DARK_ROOF := Color("#4b4d53")
+const SOWA_GLASS := Color("#4b687a")
+const SOWA_FRAME := Color("#21292e")
+const ALEJE6_WALL := Color("#d6d2c6")
+const ALEJE6_ROOF := Color("#535357")
+const ALEJE6_TOP := 26.3
+const ALEJE6_EAVE := 24.95
+const SOWA_PINK := Color("#ff38d1")
+const SOWA_VIOLET := Color("#634190")
+const SOWA_RED := Color("#ff4058")
+const SOWA_WHITE := Color("#edf4ff")
+const SOWA_LIT := M_PAVILION + 0.375
+const ALEJE6_FRAME := Color("#f2efe6")
+const ALEJE6_RAIL := Color("#51585d")
+const ALEJE6_GLASS := Color("#5f7181")
+
+
+func _aleje6_frame() -> void:
+	_o = ALEJE6_O
+	_a = ALEJE6_A.normalized()
+	_b = Vector2(-_a.y, _a.x)
 
 
 func _find_sowa() -> void:
-	_sowa_frame()
-	var all := Vector4(SOWA_TOWER.x - 3.0, SOWA_BOX.y, SOWA_DECK.z, SOWA_DECK.w)
-	_add_site("sowa", [_sowa_rect(all)])
+	var outline := _outline_at(Vector2(-55.2, 145.6))
+	if outline.is_empty():
+		return
+	var annex := _outline_at(Vector2(-77.55, 161.4))
+	_aleje6_frame()
+	var west := Geometry2D.intersect_polygons(outline, _lrect(Rect2(-10, -10, ALEJE6_SEAM + 10, 35)))
+	if not annex.is_empty():
+		west.append(annex)
+	_add_site("sowa", west)
+	_find_jerozolimskie6(outline)
 
 
-## A neon tube: a thin lit box in the local plan.
-func _sowa_tube(cu: float, cv: float, hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
-	_prism(_rect(cu, cv, hu, hv), y0, y1, col, col, M_LAMP, M_LAMP)
-
-
-## A sign word on the face at local v, its bottom middle at (u, y), facing the street.
-func _sowa_sign(word: String, u: float, v: float, y: float, k: float, col: Color) -> void:
-	var at := _w(u, v)
-	signs.append([word, Vector3(at.x, y, at.y), Vector3(_b.x, 0.0, _b.y), k, col])
-
-
-## A sign word on a face whose outward normal is `out` (in plan), its bottom middle at local (u, v).
-func _sowa_sign_out(word: String, u: float, v: float, y: float, k: float, col: Color, out: Vector2) -> void:
-	var at := _w(u, v)
-	signs.append([word, Vector3(at.x, y, at.y), Vector3(out.x, 0.0, out.y), k, col])
+func _find_jerozolimskie6(outline: PackedVector2Array) -> void:
+	var east := Geometry2D.intersect_polygons(outline, _lrect(Rect2(ALEJE6_SEAM, -10, 20, 35)))
+	_add_site("jerozolimskie6", east)
 
 
 func _build_sowa(_site: Dictionary) -> void:
-	_sowa_frame()
-	var none := Color(0, 0, 0, 0)
-	var all := _sowa_rect(Vector4(SOWA_TOWER.x, SOWA_BOX.y, SOWA_DECK.z, SOWA_DECK.w))
-	var g := _ground_under(all)
-	var top := g
-	for q in all:
-		top = maxf(top, map.terrain_height(q.x, q.y))
-	var f := top + 0.3           # the floor: on a plinth over the slope
+	_aleje6_frame()
+	var hall := _lrect(SOWA_HALL)
+	var upper := _lrect(SOWA_UPPER)
+	var rear := _lrect(SOWA_REAR)
+	var annex := _lrect(SOWA_ANNEX)
+	var entry := _lrect(SOWA_ENTRY)
+	var link := _lrect(SOWA_LINK)
+	var f := _ground_under(hall)
+	var a := _ground_under(annex)
+	var l := _ground_under(link)
+	_prism(hall, f - 0.55, f + 3.65, SOWA_STONE, SOWA_STONE, M_STONE, M_STONE)
+	_prism(hall, f + 3.65, f + 7.9, SOWA_CREAM, SOWA_REAR_ROOF, M_STONE, M_STONE)
+	_prism(rear, _ground_under(rear) - 0.55, f + 7.9, SOWA_CREAM, SOWA_REAR_ROOF, M_STONE, M_STONE)
+	_prism(upper, f + 7.9, f + 9.55, SOWA_CREAM, SOWA_GREEN, M_STONE, M_STONE)
+	_prism(annex, a - 0.55, a + 3.85, SOWA_CREAM, SOWA_DARK_ROOF, M_STONE, M_STONE)
+	_prism(entry, a + 3.85, a + 8.5, SOWA_CREAM, SOWA_CREAM.darkened(0.2), M_STONE, M_STONE)
+	# The dark retaining stone also keeps the existing curb lamp's wash below the glass.
+	_prism(link, l - 0.55, l + 2.8, Color("#827e73"), Color(0, 0, 0, 0), M_STONE, M_STONE)
+	_prism(link, l + 2.8, l + 5.45, SOWA_CREAM, SOWA_DARK_ROOF, M_STONE, M_STONE)
+	_lbox(29.9, 13.3, 6.9, 3.95, l + 5.45, l + 5.8, SOWA_STONE, M_STONE, SOWA_GREEN)
+	_collide(_lpoly([[ALEJE6_SEAM, -5.4], [7.0, -5.4], [7.0, 0.0], [0.0, 0.0], [0.0, 3.96],
+			[-6.6, 3.96], [-6.6, 16.67], [23.0, 16.67], [23.0, 17.3], [ALEJE6_SEAM, 17.3]]), false)
+	kit_ledge_ring(hall, f + 0.75, 0.22, SOWA_STONE.darkened(0.24), 0.045)
+	_sowa_hall(hall, upper, f)
+	_sowa_entrance(annex, a)
+	_sowa_link(link, l)
+	_sowa_roofs_and_plinth(f, l)
+
+
+func _build_jerozolimskie6(_site: Dictionary) -> void:
+	_aleje6_frame()
+	var block := _lpoly([[ALEJE6_SEAM, -1.7], [49.43, -1.7], [49.65, 13.62], [ALEJE6_SEAM, 13.62]])
+	var podium := _lpoly([[ALEJE6_SEAM, -5.4], [49.42, -5.9], [49.65, 17.38], [ALEJE6_SEAM, 17.3]])
+	var g := _ground_under(block)
+	var p := _ground_under(podium)
+	_prism(podium, p - 0.55, g + 3.2, ALEJE6_WALL, ALEJE6_ROOF, M_STONE, M_STONE)
+	_prism(block, g + 3.2, g + ALEJE6_EAVE, ALEJE6_WALL, Color.TRANSPARENT, M_STONE, M_STONE)
+	# Sample the grade halfway along each street wall. The west edge meets the link.
+	_collide(PackedVector2Array([podium[0], podium[0].lerp(podium[1], 0.5), podium[1],
+			podium[2], podium[2].lerp(podium[3], 0.5), podium[3]]), false)
+	_aleje6_facade(block, podium, g, p)
+	_aleje6_roof(block, g)
+
+
+func _sowa_hall(hall: PackedVector2Array, upper: PackedVector2Array, f: float) -> void:
+	var west := -ALEJE6_A
+	var south := Vector2(-ALEJE6_A.y, ALEJE6_A.x)
 	_g = f
+	kit_front_out(hall[2], hall[3], south)
+	kit_flat(0.0)  # Profile: glass_lantern, with explicitly selected bays below.
+	kit_night("glass_lantern")
+	var transom := f + 6.59
+	var cuts := [f + 3.76, transom, f + 9.42]
+	var mullions := Color("#13191d")
+	# Fourteen full bays, with a narrow final pane where the hall meets the link.
+	kit_curtain_grid(0.0, 22.28, cuts, 14, SOWA_GLASS, mullions,
+			[Vector2i(1, 0), Vector2i(2, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(6, 1),
+			Vector2i(10, 0), Vector2i(12, 0)], SOWA_LIT, 0.22, 0.24)
+	kit_curtain_grid(22.28, 23.0, cuts, 1, SOWA_GLASS, mullions, [], SOWA_LIT, 0.22, 0.24)
+	kit_curtain_grid(0.0, 23.0, [f + 2.1, f + 3.65], 13, SOWA_GLASS.darkened(0.3), SOWA_FRAME)
+	kit_shade(0.0, 23.0, f + 3.72, 0.07, SOWA_STONE)
+	kit_edge_line(Vector2(0, f + 9.48), Vector2(23, f + 9.48), SOWA_PINK, 0.19)
+	kit_edge_line(Vector2(0, transom), Vector2(23, transom), SOWA_VIOLET, 0.09)
+	# Stand the word above the west quarter, on an open rail above the roof.
+	_kbox(0.38, 5.73, -0.47, -0.35, f + 10.91, f + 11.02, SOWA_FRAME)
+	for u: float in [0.63, 3.05, 5.48]:
+		_kbox(u - 0.035, u + 0.035, -0.48, -0.36, f + 9.55, f + 11.68, SOWA_FRAME)
+	kit_face(-0.32)
+	kit_letters("SOWA", 3.05, f + 11.02, 1.61, SOWA_RED, M_LAMP, true)
+	kit_front_out(upper[0], upper[3], west)
+	kit_curtain_grid(0.0, _front_w, [f + 3.76, f + 6.15, f + 9.42], 7, SOWA_GLASS, SOWA_FRAME,
+			[Vector2i(1, 0), Vector2i(4, 0), Vector2i(5, 0)], SOWA_LIT)
+	kit_edge_line(Vector2(0, f + 9.48), Vector2(_front_w, f + 9.48), SOWA_PINK, 0.19)
+	_kbox(5.15, 9.8, -0.28, -0.17, f + 9.93, f + 10.04, SOWA_FRAME)
+	for u: float in [5.3, 9.65]:
+		_kbox(u - 0.035, u + 0.035, -0.28, -0.17, f + 9.55, f + 10.53, SOWA_FRAME)
+	kit_face(-0.14)
+	kit_letters("CLUB", 7.48, f + 10.05, 1.14, SOWA_WHITE, M_LAMP)
+	kit_front_out(upper[1], upper[2], ALEJE6_A)
+	kit_curtain_grid(0.0, _front_w, [f + 5.85, f + 7.4, f + 9.42], 6, SOWA_GLASS, SOWA_FRAME)
+
+
+func _sowa_entrance(annex: PackedVector2Array, a: float) -> void:
+	_g = a
+	kit_front_out(annex[0], annex[3], -ALEJE6_A)
+	kit_door(3.1, a + 0.1, 2.7, 1.15, SOWA_FRAME, SOWA_GLASS.darkened(0.32))
+	kit_canopy(3.1, a + 2.94, 2.44, 1.64, SOWA_CREAM, SOWA_CREAM)
+	# The short rail starts beyond the door swing on the lawn side of the approach.
+	var rail_ground := _ground_under(PackedVector2Array([_w(4.95, 1.28), _w(7.85, 1.28)]))
+	for u: float in [4.95, 6.4, 7.85]:
+		_kbox(u - 0.027, u + 0.027, 1.245, 1.315, rail_ground - 0.18, rail_ground + 0.86, SOWA_FRAME)
+	for y: float in [rail_ground + 0.42, rail_ground + 0.88]:
+		_kbox(4.89, 7.91, 1.25, 1.31, y - 0.03, y + 0.03, SOWA_FRAME)
+	kit_curtain_grid(5.76, _front_w, [a + 0.72, a + 1.86, a + 3.0], 5,
+			SOWA_GLASS.darkened(0.35), SOWA_FRAME)
+	kit_shade(5.76, _front_w, a + 3.18, 0.15, SOWA_STONE)
+	_kbox(0.35, 5.5, -0.25, -0.12, a + 8.74, a + 9.62, Color("#263441"))
+	for u: float in [0.53, 5.3]:
+		_kbox(u - 0.035, u + 0.035, -0.23, -0.15, a + 8.5, a + 9.55, SOWA_FRAME)
+	kit_face(-0.09)
+	kit_letters("CITY 25", 2.92, a + 8.93, 0.52, Color("#e7ae97"))
+	kit_front_out(annex[2], annex[3], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
+	kit_curtain_grid(0.0, _front_w, [a + 0.72, a + 1.86, a + 3.0], 4,
+			SOWA_GLASS.darkened(0.35), SOWA_FRAME)
+
+
+func _sowa_link(link: PackedVector2Array, l: float) -> void:
+	_g = l
+	var south := Vector2(-ALEJE6_A.y, ALEJE6_A.x)
+	kit_front_out(link[2], link[3], south)
+	kit_curtain_grid(0.0, _front_w, [l + 2.8, l + 5.3], 8, SOWA_GLASS.darkened(0.28), SOWA_FRAME)
+	kit_ledge(0.0, _front_w, l + 2.48, 0.23, SOWA_STONE, 0.15)
+	kit_front_out(link[0], link[1], -south)
+	var cols := kit_rhythm(1.0, 11.8, [1, 1, 1, -0.6, 1, 1, 1])
+	kit_casements(cols, [l + 2.65], 1.44, 0.53, SOWA_FRAME, SOWA_GLASS.darkened(0.22),
+			Bars.THIRDS, true, SOWA_STONE)
+	kit_door(12.65, l + 0.1, 2.09, 0.62, SOWA_STONE, Color("#77796b"))
+	kit_shade(0.0, _front_w, l + 5.42, 0.22, SOWA_CREAM)
+
+
+func _sowa_roofs_and_plinth(f: float, l: float) -> void:
+	_aleje6_frame()
+	var coping := Color("#a9ae9e")
+	# Low perimeter coping follows the two roof steps.
+	for r: Rect2 in [Rect2(0.18, 6.62, 22.64, 9.82), Rect2(7.3, -5.14, 15.47, 11.26)]:
+		var y := f + (9.55 if r.position.y > 0.0 else 7.9)
+		_lbox(r.get_center().x, r.position.y, r.size.x * 0.5, 0.13, y, y + 0.31, coping)
+		_lbox(r.get_center().x, r.end.y, r.size.x * 0.5, 0.13, y, y + 0.31, coping)
+		for u: float in [r.position.x, r.end.x]:
+			_lbox(u, r.get_center().y, 0.13, r.size.y * 0.5 - 0.13, y, y + 0.31, coping)
+	var duct_wall := Color("#aaa99b")
+	var duct_top := Color("#ced0c3")
+	var duct := _lpoly([[2.96, 8.0], [16.8, 8.0], [16.8, 15.85], [16.16, 15.85],
+			[16.16, 8.64], [3.6, 8.64], [3.6, 9.96], [2.96, 9.96]])
+	_prism(duct, f + 9.55, f + 10.08, duct_wall, duct_top, M_STONE, M_STONE)
+	var return_duct := _lpoly([[4.08, 10.04], [4.72, 10.04], [4.72, 11.52], [16.27, 11.52],
+			[16.27, 12.16], [4.08, 12.16]])
+	_prism(return_duct, f + 9.55, f + 9.95, duct_wall, duct_top, M_STONE, M_STONE)
+	_lbox(3.55, 9.92, 1.04, 0.79, f + 9.55, f + 10.33, SOWA_CREAM)
+	for u: float in [3.13, 3.93]:
+		for v: float in [9.58, 10.26]:
+			_lbox(u, v, 0.19, 0.18, f + 10.33, f + 10.56, SOWA_FRAME)
+	_lbox(16.48, 15.54, 0.69, 0.5, f + 9.55, f + 10.22, SOWA_CREAM)
+	for u: float in [16.13, 16.83]:
+		_lbox(u, 15.55, 0.15, 0.22, f + 10.22, f + 10.43, SOWA_FRAME)
+	_lbox(27.7, -2.3, 4.2, 1.4, l + 5.45, l + 5.64, Color("#586c77"))
+	_lbox(32.45, 13.6, 0.27, 3.2, l + 5.8, l + 5.98, coping)
+	_lbox(29.55, 16.85, 6.25, 0.12, l + 5.8, l + 6.0, coping)
+	var bed := _lpoly([[0.9, 16.67], [22.9, 16.67], [20.7, 19.8], [3.7, 20.4]])
+	var soil := _ground_under(bed)
+	_prism(bed, soil - 0.45, soil + 0.7, SOWA_STONE, Color("#47563b"), M_STONE, M_STONE)
+	_collide(PackedVector2Array([bed[1], bed[2], bed[3], bed[0]]), false)
+	var previous_mode := _mode
 	_mode = M_STONE
-	# The plinth under everything, its street face the terrace's printed banner.
-	_prism(_sowa_rect(Vector4(SOWA_TOWER.x, SOWA_BOX.y, SOWA_BOX.z, SOWA_BOX.w)), g - 0.4, f, SOWA_PLINTH, none, M_STONE)
-	_prism(_sowa_rect(SOWA_DECK), g - 0.4, f, SOWA_MURAL, SOWA_DECK_TOP, M_STONE, M_STONE)
-	# The restaurant's white box, its edges in pink tubes.
-	var t := SOWA_TOWER
-	_prism(_sowa_rect(t), f, f + SOWA_TOWER_H, SOWA_WHITE, SOWA_WHITE.darkened(0.15), M_STONE, M_STONE)
-	# F (2026-11-06): the restaurant's neon faces the Palm, west down Jerozolimskie: its door, the
-	# soda's panel, the menu words, the canopy and the roof sign are on the box's west face (local
-	# -u; a word on it reads towards the street, +v).
-	var west := Vector2(-SOWA_A.x, -SOWA_A.y)
-	var wu := t.x
-	var tv := (t.y + t.w) * 0.5
-	_lbox(wu - 0.02, tv + 1.6, 0.03, 1.6, f, f + 2.5, SOWA_GLASS.lightened(0.1), M_PAVILION)  # the door's glass
-	for v: float in [t.y, t.w]:
-		_sowa_tube(wu - 0.05, v, 0.06, 0.06, f + 0.3, f + SOWA_TOWER_H, SOWA_PINK)
-	_sowa_tube(wu - 0.05, tv, 0.06, (t.w - t.y) * 0.5, f + SOWA_TOWER_H - 0.12, f + SOWA_TOWER_H, SOWA_PINK)
-	_sowa_tube((t.x + t.z) * 0.5, t.w + 0.05, (t.z - t.x) * 0.5, 0.06, f + SOWA_TOWER_H - 0.12, f + SOWA_TOWER_H, SOWA_PINK)
-	# The soda's panel and the menu words on the west face.
-	_lbox(wu - 0.04, t.y + 2.4, 0.04, 1.3, f + 3.0, f + 5.4, SOWA_BOARD, M_STONE)
-	_sowa_tube(wu - 0.1, t.y + 2.4, 0.02, 0.45, f + 4.75, f + 5.05, SOWA_RED)
-	_sowa_tube(wu - 0.1, t.y + 2.4, 0.02, 0.45, f + 4.45, f + 4.75, SOWA_BLUE)
-	_sowa_sign_out("PEPSZY", wu - 0.08, t.y + 2.4, f + 3.3, 0.32, SOWA_BLUE, west)
-	_sowa_sign_out("STEKI", wu, t.y + 6.2, f + 6.6, 0.3, SOWA_ORANGE, west)
-	_sowa_sign_out("PIZZA", wu, t.y + 6.2, f + 5.7, 0.3, SOWA_RED, west)
-	_sowa_sign_out("BURGERY", wu, t.y + 6.2, f + 4.8, 0.3, SOWA_GREEN, west)
-	# The roof sign along the west edge: a dark board, RESTAURANT / CITY 25 / GRILL BAR and the
-	# blue crescent, facing the Palm.
-	var bu := t.x + 0.6
-	var bv := tv
-	_lbox(bu, bv, 0.12, 5.0, f + SOWA_TOWER_H, f + SOWA_TOWER_H + 4.2, SOWA_BOARD, M_STONE)
-	for y: float in [f + SOWA_TOWER_H + 0.05, f + SOWA_TOWER_H + 4.1]:
-		_sowa_tube(bu - 0.15, bv, 0.04, 5.0, y, y + 0.08, SOWA_PINK)
-	var k := 0.85
-	var lc := Neon.length_of("CITY") * k
-	var l25 := Neon.length_of("25") * k
-	var v0 := bv - (lc + 0.3 + l25) * 0.5 - 0.4
-	var face := bu - 0.13
-	_sowa_sign_out("RESTAURANT", face, bv - 0.6, f + SOWA_TOWER_H + 3.05, 0.42, SOWA_PINK, west)
-	_sowa_sign_out("CITY", face, v0 + lc * 0.5, f + SOWA_TOWER_H + 1.1, k, SOWA_WHITE_T, west)
-	_sowa_sign_out("25", face, v0 + lc + 0.3 + l25 * 0.5, f + SOWA_TOWER_H + 1.1, k, SOWA_ORANGE, west)
-	_sowa_sign_out("GRILL BAR", face, bv - 0.6, f + SOWA_TOWER_H + 0.2, 0.4, SOWA_PINK, west)
-	var cc := Vector2(bv + 2.4, f + SOWA_TOWER_H + 2.2)
-	for n in 15:
-		var ang := deg_to_rad(-70.0 + 150.0 * n / 14.0)
-		var cv := cc.x + cos(ang) * 2.1
-		var cy := cc.y + sin(ang) * 1.9
-		_sowa_tube(face - 0.1, cv, 0.05, 0.11, cy - 0.09, cy + 0.09, SOWA_BLUE)
-	# The entrance canopy over the west door: white, a pink tube on its edge, its name.
-	_lbox(wu - 1.4, tv + 1.6, 1.4, 2.2, f + 2.6, f + 3.0, SOWA_WHITE, M_STONE)
-	_sowa_tube(wu - 2.83, tv + 1.6, 0.04, 2.2, f + 2.6, f + 2.7, SOWA_PINK)
-	for v: float in [tv - 0.4, tv + 3.6]:
-		_lbox(wu - 2.7, v, 0.05, 0.05, g - 0.3, f + 2.6, SOWA_FRAME, M_STONE)
-	_sowa_sign_out("CITY 25", wu - 2.84, tv + 1.6, f + 2.62, 0.22, SOWA_PINK, west)
-	_sowa_sign("24H", (t.x + t.z) * 0.5, t.w, f + 5.6, 0.5, SOWA_RED)
-	# The club's glass box: the shop storey, the printed upper storey, the frames.
-	var bx := SOWA_BOX
-	var box := _sowa_rect(bx)
-	_prism(box, f, f + SOWA_LOW, SOWA_GLASS, none, SOWA_LIT)
-	_mullions(box, f, f + SOWA_LOW, 2.5, 0.05, SOWA_FRAME)
-	_prism(box, f + SOWA_LOW, f + SOWA_LOW + 0.3, SOWA_FRAME, none, M_STONE)
-	_prism(box, f + SOWA_LOW + 0.3, f + SOWA_H - 0.6, SOWA_PRINT, none, SOWA_LIT)
-	_mullions(box, f + SOWA_LOW + 0.3, f + SOWA_H - 0.6, 2.2, 0.05, SOWA_FRAME)
-	_prism(box, f + SOWA_H - 0.6, f + SOWA_H, SOWA_WHITE, SOWA_WHITE.darkened(0.25), M_STONE, M_STONE)
-	# The scalloped valance under the roof edge: pink and white stripes on the front and the sides.
+	_no_roof = true
+	for i in 16:
+		var u := 3.5 + float(i % 8) * 2.45 + (0.55 if i >= 8 else 0.0)
+		var v := 17.39 if i < 8 else 18.86
+		var crown := lerpf(1.22, 2.75, _hash01(u, v)) if i < 8 else lerpf(0.62, 1.65, _hash01(u, v))
+		var col := Color("#40532f").lerp(Color("#64794a"), _hash01(v, u))
+		var base := PackedVector2Array()
+		var middle := PackedVector2Array()
+		var top := PackedVector2Array()
+		for j in 7:
+			var angle := TAU * j / 7.0 + i * 0.5
+			var offset := Vector2(cos(angle) * 1.47, sin(angle) * 1.02)
+			base.append(_wl(Vector2(u, v) + offset * 0.68))
+			middle.append(_wl(Vector2(u, v) + offset))
+			top.append(_wl(Vector2(u + 0.1, v) + offset * 0.43))
+		_frustum(base, soil + 0.67, middle, soil + 0.7 + crown * 0.42, col.darkened(0.12))
+		_frustum(middle, soil + 0.7 + crown * 0.42, top, soil + 0.7 + crown, col, col.lightened(0.06))
+	_no_roof = false
+	_mode = previous_mode
+
+
+func _aleje6_facade(block: PackedVector2Array, podium: PackedVector2Array, g: float, p: float) -> void:
+	var south := Vector2(-ALEJE6_A.y, ALEJE6_A.x)
+	var rows := [g + 4.45, g + 7.7, g + 10.95, g + 14.2, g + 17.45, g + 20.7]
+	_g = g
+	kit_front_out(block[0], block[3], -ALEJE6_A)
+	kit_flat(0.0)  # Profile: office_rows
+	kit_night("office_rows")
+	kit_joints(0.0, _front_w, g + 3.25, g + 24.35, 1.12, 0.69, ALEJE6_WALL)
+	kit_face(0.045)
+	var cols := kit_rhythm(0.65, _front_w - 0.65, [1.15, 0.85, 1.15])
+	kit_casements([cols[0], cols[2]], rows, 1.55, 1.12, ALEJE6_FRAME, ALEJE6_GLASS, Bars.THIRDS)
+	for y: float in rows:
+		kit_loggia(cols[1], y - 0.52, 2.34, 0.77, Rail.SCREEN, ALEJE6_RAIL, ALEJE6_WALL, ALEJE6_GLASS)
+	kit_ledge(0, _front_w, g + 24.3, 0.3, ALEJE6_FRAME, 0.2)
+	kit_shade(0, _front_w, g + 24.3, 0.28, ALEJE6_WALL)
+	_kbox(0.24, _front_w - 0.24, -0.48, -0.11, g + 25.95, g + 27.85, ALEJE6_FRAME)
+	kit_face(-0.08)
+	kit_letters("JETLAG", _front_w / 2.0, g + 26.42, 1.03, Color("#365365"))
+	kit_front_out(block[3], block[2], south)
+	kit_night("office_rows")
+	kit_joints(0.0, _front_w, g + 3.25, g + 24.35, 1.25, 0.69, ALEJE6_WALL)
+	kit_face(0.045)
+	cols = kit_rhythm(0.35, _front_w - 0.3, [1, 1.25, 1.1])
+	kit_casements([cols[0], cols[1]], rows, 1.62, 0.95, ALEJE6_FRAME, ALEJE6_GLASS, Bars.MULLION)
+	for y: float in rows:
+		kit_loggia(cols[2], y - 0.55, 2.5, 1.27, Rail.SCREEN, ALEJE6_RAIL, ALEJE6_WALL,
+				ALEJE6_GLASS.darkened(0.62), 0.8)
+	kit_shade(0.08, _front_w - 0.08, g + ALEJE6_EAVE - 0.1, 0.35, ALEJE6_WALL)
+	kit_front_out(block[0], block[1], -south)
+	kit_night("office_rows")
+	kit_joints(0.0, _front_w, g + 3.25, g + 24.35, 1.25, 0.69, ALEJE6_WALL)
+	kit_face(0.045)
+	cols = kit_rhythm(0.25, _front_w - 0.15, [-0.65, 1.35, 1.15])
+	kit_casements([cols[1]], rows, 1.53, 1.04, ALEJE6_FRAME, ALEJE6_GLASS, Bars.THIRDS)
+	for y: float in rows:
+		kit_loggia(cols[0], y - 0.62, 2.65, 1.44, Rail.SCREEN, ALEJE6_RAIL, ALEJE6_WALL, ALEJE6_GLASS)
+		kit_balcony_run(cols[0] - 1.43, cols[0] + 1.43, y - 0.58, Rail.SCREEN,
+				ALEJE6_RAIL, ALEJE6_WALL, 0.61)
+	kit_front_out(podium[2], podium[3], south)
+	kit_curtain_grid(0.08, _front_w - 0.1, [p + 0.56, p + 2.98], 7, ALEJE6_GLASS.darkened(0.3), SOWA_FRAME)
+	kit_ledge(0.0, _front_w, p + 2.99, 0.42, SOWA_FRAME, 0.16)
+	for u: float in [0.22, 2.75, 5.55, 8.6, 11.65]:
+		_kbox(u - 0.17, u + 0.17, -0.10, 0.115, p + 0.15, p + 2.97, ALEJE6_FRAME)
+	kit_front_out(podium[0], podium[1], -south)
+	_g = p
+	var lobby := _front_w - 3.5
+	kit_wall(lobby - 1.16, lobby + 1.16, p + 0.05, p + 2.8, ALEJE6_RAIL)
+	for side: float in [-1.0, 1.0]:
+		var leaf := lobby + side * 0.55
+		kit_lobby(leaf - 0.51, leaf + 0.51, 2.75, Color("#8eabc6"))
+	kit_ledge(lobby - 1.46, lobby + 1.46, p + 2.83, 0.22, ALEJE6_WALL, 0.3)
+	kit_door(lobby + 2.1, p + 0.08, 2.09, 0.5, SOWA_STONE, Color("#77796b"))
+
+
+func _aleje6_roof(block: PackedVector2Array, g: float) -> void:
+	_aleje6_frame()
+	var y := g + ALEJE6_TOP
+	var deck := block.duplicate()
+	var shoulder_depth := 3.03
+	deck[2] = block[2].move_toward(block[1], shoulder_depth)
+	deck[3] = block[3].move_toward(block[0], shoulder_depth)
+	var eave := g + ALEJE6_EAVE
+	var rise := y - eave
+	var west := Vector3(-_a.x, 0.0, -_a.y)
+	var east := Vector3(_a.x, 0.0, _a.y)
+	var n := Vector3(_b.x * rise, shoulder_depth, _b.y * rise).normalized()
+	var keep := _mode
 	_mode = M_STONE
-	var cols: Array = SOWA_VALANCE
-	var nf := roundi((bx.z - bx.x) / 0.9)
-	for i in nf:
-		var cu := bx.x + (i + 0.5) * (bx.z - bx.x) / nf
-		_lbox(cu, bx.w + 0.18, (bx.z - bx.x) / nf * 0.5, 0.06, f + SOWA_H - 1.15, f + SOWA_H - 0.55, cols[i % 2], M_STONE)
-	var ns := roundi((bx.w - bx.y) / 0.9)
-	for i in ns:
-		var cv := bx.y + (i + 0.5) * (bx.w - bx.y) / ns
-		_lbox(bx.z + 0.18, cv, 0.06, (bx.w - bx.y) / ns * 0.5, f + SOWA_H - 1.15, f + SOWA_H - 0.55, cols[i % 2], M_STONE)
-	# The pink tubes: the roof edge, the floor line and every corner; the violet band.
-	var mu := (bx.x + bx.z) * 0.5
-	var hu := (bx.z - bx.x) * 0.5
-	var mv := (bx.y + bx.w) * 0.5
-	var hv := (bx.w - bx.y) * 0.5
-	for y: float in [f + SOWA_H - 0.1, f + 0.35]:
-		_sowa_tube(mu, bx.w + 0.26, hu + 0.26, 0.05, y, y + 0.12, SOWA_PINK)
-		_sowa_tube(bx.z + 0.26, mv, 0.05, hv + 0.26, y, y + 0.12, SOWA_PINK)
-	for c: Vector2 in [Vector2(bx.z + 0.26, bx.w + 0.26), Vector2(bx.x + 0.1, bx.w + 0.26), Vector2(bx.z + 0.26, bx.y + 0.1)]:
-		_sowa_tube(c.x, c.y, 0.06, 0.06, f + 0.35, f + SOWA_H, SOWA_PINK)
-	_sowa_tube(mu, bx.w + 0.2, hu, 0.05, f + SOWA_LOW + 0.12, f + SOWA_LOW + 0.22, SOWA_VIOLET)
-	_sowa_tube(bx.z + 0.2, mv, 0.05, hv, f + SOWA_LOW + 0.12, f + SOWA_LOW + 0.22, SOWA_VIOLET)
-	_sowa_sign("ZAPRASZAMY", mu, bx.w + 0.2, f + SOWA_LOW + 0.32, 0.36, SOWA_VIOLET)
-	_sowa_sign("24H", bx.z - 3.0, bx.w + 0.1, f + 4.6, 0.55, SOWA_RED)
-	# The club's name on the roof: red and white letters on a slim dark rail at the back.
-	var lw := Neon.length_of("SOWA")
-	var nu := mu + 4.0
-	_lbox(nu, bx.y + 1.0, lw + 0.6, 0.06, f + SOWA_H, f + SOWA_H + 0.25, SOWA_FRAME, M_STONE)
-	for u: float in [nu - lw, nu, nu + lw]:
-		_lbox(u, bx.y + 1.0, 0.06, 0.06, f + SOWA_H, f + SOWA_H + 1.8, SOWA_FRAME, M_STONE)
-	_sowa_sign("SOWA", nu - lw * 0.5 - 0.15, bx.y + 1.1, f + SOWA_H + 0.25, 1.0, SOWA_RED)
-	_sowa_sign("CLUB", nu + lw * 0.5 + 0.15, bx.y + 1.1, f + SOWA_H + 0.25, 1.0, SOWA_WHITE_T)
-	# The terrace: a glass rail with the beer's banners, a gap for the steps at the west end.
-	var d := SOWA_DECK
-	_lbox((d.x + 2.0 + d.z) * 0.5, d.w - 0.06, (d.z - d.x - 2.0) * 0.5, 0.04, f, f + 1.0, SOWA_RAIL, M_STONE)
-	_lbox(d.z - 0.06, (d.y + d.w) * 0.5, 0.04, (d.w - d.y) * 0.5, f, f + 1.0, SOWA_RAIL, M_STONE)
-	_lbox((d.x + 2.0 + d.z) * 0.5, d.w - 0.03, (d.z - d.x - 2.0) * 0.5, 0.05, f + 0.98, f + 1.06, SOWA_FRAME, M_STONE)
-	for u: float in [d.x + 6.5, d.x + 14.5]:
-		_lbox(u, d.w, 1.6, 0.03, f + 0.2, f + 0.85, Color("#1f6a3c"), M_STONE)
-		_sowa_sign("KACBERG", u, d.w, f + 0.3, 0.32, SOWA_GREEN)
-	# The steps down to the pavement in the rail's gap, one 0.45 m tread each.
-	for i in 4:
-		_lbox(d.x + 1.0, d.w + 0.2 + i * 0.45, 0.9, 0.24, g - 0.3, lerpf(f, g, (i + 1) / 5.0), SOWA_PLINTH, M_STONE)
-	_collide(_sowa_rect(Vector4(SOWA_TOWER.x, SOWA_BOX.y, SOWA_BOX.z, SOWA_BOX.w)))
-	_collide(_sowa_rect(Vector4(d.x + 2.0, d.y, d.z, d.w)))
-	# The umbrellas (each sets its own frame, so they come last).
-	var spots: Array[Vector2] = []
-	for i in 4:
-		spots.append(_w(d.x + 4.5 + i * 6.2, (d.y + d.w) * 0.5 + 0.2))
-	var yaw := atan2(SOWA_A.x, SOWA_A.y)
-	for p: Vector2 in spots:
-		_umbrella(p, yaw, f, SOWA_BRELLA)
+	for i: int in [0, 1, 3]:
+		var j := (i + 1) % deck.size()
+		_wall(deck[i], deck[j], eave, y, _out(deck, deck[i], deck[j]), ALEJE6_WALL)
+	_cap(deck, y, ALEJE6_ROOF)
+	var west_eave := Vector3(block[3].x, eave, block[3].y)
+	var east_eave := Vector3(block[2].x, eave, block[2].y)
+	var west_ridge := Vector3(deck[3].x, y, deck[3].y)
+	var east_ridge := Vector3(deck[2].x, y, deck[2].y)
+	_quad(west_eave, east_eave, east_ridge, west_ridge, n, ALEJE6_ROOF)
+	_tri(west_eave, Vector3(deck[3].x, eave, deck[3].y), west_ridge, west, ALEJE6_WALL,
+			Vector2(0.0, ALEJE6_EAVE), Vector2(shoulder_depth, ALEJE6_EAVE),
+			Vector2(shoulder_depth, ALEJE6_TOP), ALEJE6_TOP)
+	_tri(east_eave, Vector3(deck[2].x, eave, deck[2].y), east_ridge, east, ALEJE6_WALL,
+			Vector2(0.0, ALEJE6_EAVE), Vector2(shoulder_depth, ALEJE6_EAVE),
+			Vector2(shoulder_depth, ALEJE6_TOP), ALEJE6_TOP)
+	# Two low dark roof openings, set into pale rims on the south-facing slope.
+	for u: float in [42.6, 46.8]:
+		for rim: bool in [true, false]:
+			var half_width := 0.78 if rim else 0.64
+			var start := 0.62 if rim else 0.72
+			var end := 1.64 if rim else 1.52
+			var offset := 0.03 if rim else 0.06
+			var corners: Array[Vector3] = []
+			for p: Vector2 in [Vector2(u - half_width, start), Vector2(u + half_width, start),
+					Vector2(u + half_width, end), Vector2(u - half_width, end)]:
+				var q := _w(p.x, 13.62 - p.y)
+				corners.append(Vector3(q.x, eave + rise * p.y / shoulder_depth, q.y) + n * offset)
+			_quad(corners[0], corners[1], corners[2], corners[3], n,
+					Color("#a5a39b") if rim else Color("#30383e"))
+	_mode = keep
+	kit_ledge_ring(deck, y - 0.2, 0.2, ALEJE6_WALL, 0.08)
+	for r: Rect2 in [Rect2(37.1, -1.42, 12.18, 11.76), Rect2(40.6, 0.8, 6.15, 1.85),
+			Rect2(39.55, 9.08, 4.2, 1.56), Rect2(46.55, 6.15, 1.3, 1.1), Rect2(42.3, 4.02, 0.82, 0.89)]:
+		if r.size.x > 10.0:
+			for v: float in [r.position.y, r.end.y]:
+				_lbox(r.get_center().x, v, r.size.x * 0.5, 0.12, y, y + 0.48, ALEJE6_WALL)
+			for u: float in [r.position.x, r.end.x]:
+				_lbox(u, r.get_center().y, 0.12, r.size.y * 0.5 - 0.12, y, y + 0.48, ALEJE6_WALL)
+		else:
+			_lbox(r.get_center().x, r.get_center().y, r.size.x * 0.5, r.size.y * 0.5,
+					y, y + 0.37 + r.size.x * 0.1, Color("#79797a"))
 
 
 # --- Ministerstwo Finansów (the landmarks lane, 2026-11-01, spec docs/landmarks/specs/mf.md) -----
@@ -6029,12 +6745,13 @@ func _jr_street() -> void:
 
 ## A window on a wall's plane a→b: a white frame 4 cm proud, the glass 9 cm proud and 10 cm inside it
 ## (under 3 cm apart, _wall takes the two for one plane and cuts the glass away).
-func _framed(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, frame: Color, glass: Color, run := 0.0) -> void:
+func _framed(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, frame: Color, glass: Color,
+		run := 0.0, glass_mode := M_GLASS) -> void:
 	var keep := _mode
 	var e := (b - a).normalized()
 	_mode = M_STONE
 	_wall(a + out * 0.04, b + out * 0.04, y0, y1, out, frame, run)
-	_mode = M_GLASS
+	_mode = glass_mode
 	_wall(a + e * 0.1 + out * 0.09, b - e * 0.1 + out * 0.09, y0 + 0.1, y1 - 0.1, out, glass, run)
 	_mode = keep
 
@@ -6114,12 +6831,17 @@ func _build_mlotek(site: Dictionary) -> void:
 	_a = ML_A
 	_b = Vector2(-ML_A.y, ML_A.x)   # from the north side to the south side
 	_mode = M_STONE
-	# window_bands, stair_column: 19 storeys on both long faces.
+	# Profile: flats_warm. Paired strips share the light of one flat. Across the slab, each
+	# face has its own pattern. Use the shared pavilion's warm and closed glass modes.
 	for k in ML_FLOORS:
 		var y := g + ML_GROUND + ML_FLOOR * k + 0.85
-		for s: Vector2 in ML_STRIPS:
-			_framed(_w(s.x, ML_WID), _w(s.y, ML_WID), y, y + 1.5, _b, ML_FRAME, ML_GLASS, s.x + 4.5 * k)
-			_framed(_w(s.x, 0.0), _w(s.y, 0.0), y, y + 1.5, -_b, ML_FRAME, ML_GLASS, s.x + 13.5 * k)
+		for i in ML_STRIPS.size():
+			var s: Vector2 = ML_STRIPS[i]
+			var flat := floorf(i * 0.5)
+			var south := M_PAVILION if _hash01(k, flat + 4.0) < 0.43 else M_PAVILION + 0.96875
+			var north := M_PAVILION if _hash01(k, flat + 9.0) < 0.43 else M_PAVILION + 0.96875
+			_framed(_w(s.x, ML_WID), _w(s.y, ML_WID), y, y + 1.5, _b, ML_FRAME, ML_GLASS, s.x + 4.5 * k, south)
+			_framed(_w(s.x, 0.0), _w(s.y, 0.0), y, y + 1.5, -_b, ML_FRAME, ML_GLASS, s.x + 13.5 * k, north)
 	# shaft: the slab, narrower behind the west balconies, the end walls behind both stacks.
 	_lbox(19.25, ML_WID * 0.5, 13.75, ML_WID * 0.5, g - 0.8, g + ML_NECK, ML_WALL, M_STONE, ML_SOFFIT)
 	_lbox(4.15, ML_WID * 0.5, 1.35, 6.35, g - 0.8, g + ML_NOTCH, ML_WALL, M_STONE, ML_SOFFIT)
@@ -18354,3 +19076,672 @@ func _jer91_facade(house: PackedVector2Array, attic: PackedVector2Array, rear: P
 			elif ring == attic:
 				rows = [_g + 26.78]
 			kit_panes(kit_rhythm(0.6, width - 0.6, rhythm), rows, 1.18, 1.55, glass)
+
+# --- Nowy Świat 15/17 at Rondo de Gaulle'a -----------------------------------------------------
+
+const NS15_CORNER := Vector2(-257.9, 229.5)
+const NS15_ALEJE := Vector2(-0.939693, 0.342020)
+const NS15_WALL := Color("#ded2b9")
+const NS15_WING := Color("#c8b29e")
+const NS15_BASE := Color("#8e8172")
+const NS15_COPPER := Color("#7e9176")
+const NS15_FRAME := Color("#383532")
+const NS15_GLASS := Color("#4e595e")
+const NS15_HONEY := Color("#ffd088")
+const NS15_PLAN := [
+	[0.0, 0.0], [24.49, 0.0], [24.65, 16.35], [16.82, 16.35],
+	[16.69, 26.93], [2.62, 26.71], [1.18, 14.58], [0.27, 14.46],
+]
+const NS15_HOUSE_EAVE := 12.55
+const NS15_WING_EAVE := 11.45
+const NS15_HOUSE_RIDGE := 15.40
+const NS15_WING_RIDGE := 14.45
+
+
+func _find_nowy_swiat15() -> void:
+	# The map joins the green wings and connector in one unnamed retail outline.
+	for part: Dictionary in data["buildings"]:
+		if part.get("kind") != "retail":
+			continue
+		var raw := _pts(part["p"])
+		if not Geometry2D.is_point_in_polygon(Vector2(-272.0, 224.0), raw):
+			continue
+		# The hull also captures the box centre of the old L-shaped LoD2 mesh.
+		_add_site("nowy_swiat15", [raw, Geometry2D.convex_hull(raw)])
+		sites[-1]["raw"] = raw
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(3.2)
+		return
+
+
+func _ns15_frame() -> void:
+	_o = NS15_CORNER
+	_a = NS15_ALEJE
+	_b = Vector2(-_a.y, _a.x)
+
+
+func _build_nowy_swiat15(_site: Dictionary) -> void:
+	_ns15_frame()
+	var ring := _lpoly(NS15_PLAN)
+	var house_at := _w(12.0, 6.0)
+	var wing_at := _w(9.0, 21.0)
+	var house_g: float = map.terrain_height(house_at.x, house_at.y)
+	var wing_g: float = map.terrain_height(wing_at.x, wing_at.y)
+	var gh := house_g + NS15_HOUSE_EAVE
+	var gw := wing_g + NS15_WING_EAVE
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var wing := i >= 3 and i <= 6
+		_g = wing_g if wing else house_g
+		var out := _out(ring, a, b)
+		var belt := _g + (4.7 if i == 0 else 4.45)
+		_wall(a, b, _g - 0.65, belt, out, NS15_BASE)
+		_wall(a, b, belt, gw if wing else gh, out, NS15_WING if wing else NS15_WALL)
+	# The wide house's cornice follows both public faces and returns to the roof valley.
+	_g = house_g
+	var house := _lpoly([[0.0, 0.0], [24.49, 0.0], [24.65, 16.35], [0.27, 16.35]])
+	kit_cornice_ring(house, gh - 0.31, NS15_WALL.darkened(0.12), 0.31, 0.56)
+	_ns15_roof(house_g, wing_g)
+	# The connector belongs to this plot and stops at the next block's wall. Leave clear
+	# space below the soffit at street level.
+	var link := _lpoly([[24.55, 3.8], [32.03, 3.8], [32.03, 10.25], [24.60, 10.25]])
+	var middle := _centre(link)
+	_g = map.terrain_height(middle.x, middle.y)
+	_prism(link, _g + 3.4, _g + 6.75, Color("#a79783"), Color("#626764"), M_STONE, M_STONE)
+	_soffit(link, _g + 3.4, NS15_FRAME)
+	var link_w := kit_front_out(link[0], link[1], _out(link, link[0], link[1]))
+	kit_ledge(0.03, link_w - 0.03, _g + 3.40, 0.18, NS15_FRAME, 0.22)
+	kit_ledge(0.06, link_w - 0.06, _g + 6.49, 0.23, NS15_BASE, 0.27)
+	# The surviving mosaic beats sit over the opening; use abstract stone insets.
+	_kquad(0.37, link_w - 0.37, _g + 3.78, _g + 6.36, 0.03, Color("#715b55"))
+	for i in 7:
+		var x := 0.78 + i * 0.92
+		var tone := [Color("#ad886e"), Color("#502f2d"), Color("#b4a18d")][i % 3] as Color
+		_kquad(x, x + 0.68, _g + 4.12 + 0.25 * (i % 3), _g + 5.57 + 0.21 * (i % 2), 0.065, tone)
+	_collide_span(link, _g + 3.4, _g + 6.75)
+	_ns15_frame()
+	# Three shallow treads and the landing against the glazed front.
+	_g = house_g
+	for step in 3:
+		var front := -3.6 + 0.63 * step
+		_prism(_lrect(Rect2(0.23, front, 24.03, 0.63)), _g - 0.55, _g + 0.12 + 0.14 * step,
+				NS15_BASE, Color("#aaa08d"), M_STONE, M_STONE)
+	var landing := _lrect(Rect2(0.23, -1.71, 24.03, 1.71))
+	_prism(landing, _g - 0.55, _g + 0.52, NS15_BASE, Color("#b2aa9a"), M_STONE, M_STONE)
+	_collide_span(_lrect(Rect2(0.23, -3.6, 24.03, 3.6)), _g - 0.55, _g + 0.12)
+	_collide(ring)
+	_ns15_facades(ring, house_g, wing_g)
+
+
+## Roof slopes above both ranges. The lower ridge enters the back pitch of the high hip.
+func _ns15_roof(house_g: float, wing_g: float) -> void:
+	var heel := house_g + NS15_HOUSE_EAVE
+	var ridge := house_g + NS15_HOUSE_RIDGE
+	var a := Vector3(-0.56, heel, -0.56)
+	var b := Vector3(25.03, heel, -0.56)
+	var c := Vector3(25.21, heel, 16.91)
+	var d := Vector3(-0.29, heel, 16.91)
+	var east := Vector3(7.45, ridge, 7.8)
+	var west := Vector3(17.55, ridge, 7.8)
+	kit_seamed_pitch(a, b, east, west, NS15_COPPER)
+	kit_seamed_pitch(b, c, west, west, NS15_COPPER.darkened(0.06))
+	kit_seamed_pitch(c, d, west, east, NS15_COPPER.darkened(0.09))
+	kit_seamed_pitch(d, a, east, east, NS15_COPPER)
+	var low := wing_g + NS15_WING_EAVE
+	var high := wing_g + NS15_WING_RIDGE
+	var near_east := Vector3(0.62, low, 14.46)
+	var far_east := Vector3(2.02, low, 26.80)
+	var far_west := Vector3(17.13, low, 27.03)
+	var near_west := Vector3(17.21, low, 14.46)
+	var near_ridge := Vector3(8.65, high, 10.85)
+	var far_ridge := Vector3(9.70, high, 24.57)
+	kit_seamed_pitch(near_east, far_east, near_ridge, far_ridge, NS15_COPPER.lightened(0.04))
+	kit_seamed_pitch(far_east, far_west, far_ridge, far_ridge, NS15_COPPER)
+	kit_seamed_pitch(far_west, near_west, far_ridge, near_ridge, NS15_COPPER.darkened(0.07))
+	_ns15_roof_fittings(c, west, near_east, far_east, near_ridge)
+
+
+## Two street orders around the corner and the photographed courtyard opening.
+func _ns15_facades(ring: PackedVector2Array, house_g: float, wing_g: float) -> void:
+	var fronts := [
+		[ring[1], ring[0], [1, 1, 1, 1, 1, 1, 1], house_g, true, true],
+		[ring[0], ring[7], [1, 1, 1, 1], house_g, true, false],
+		[ring[6], ring[5], [1, 1, 1, 1], wing_g, false, false],
+	]
+	for f: Array in fronts:
+		_g = f[3]
+		var high: bool = f[4]
+		var south: bool = f[5]
+		var wide := kit_front(f[0], f[1])
+		kit_flat(0.0)  # Profile: public_dark
+		kit_night("public_dark")
+		var inset := 0.53 if high else 0.34
+		var axes := kit_rhythm(inset, wide - inset, f[2])
+		var stride: float = axes[1] - axes[0]
+		var stone := NS15_WALL if high else NS15_WING
+		var deck := _g + (5.03 if high else 4.72)
+		var top := _g + (NS15_HOUSE_EAVE if high else NS15_WING_EAVE)
+		var tall := 3.35 if high else 2.92
+		var hw := 0.90 if high else 0.83
+		var sills := [deck + 0.16]
+		kit_casements(axes, sills, tall, hw, NS15_FRAME, NS15_GLASS, Bars.CROSS, false, stone.darkened(0.26))
+		kit_casements(axes, [deck + (4.84 if high else 4.89)], 1.12 if south else 0.77, hw,
+				NS15_FRAME, NS15_GLASS, Bars.MULLION, false, stone.darkened(0.22))
+		kit_shade(0.09, wide - 0.09, top - 0.31, 0.25, stone)
+		if high:
+			kit_lesenes(0.18, wide - 0.18, deck + 0.15, top - 0.76, axes.size() + 1,
+					stone.lightened(0.14), 0.30)
+			kit_ledge(0.08, wide - 0.08, deck - 0.92, 0.65, NS15_BASE.lightened(0.22), 0.34)
+			kit_ledge(0.04, wide - 0.04, deck - 0.27, 0.095, NS15_FRAME, 0.45)
+			kit_balcony_run(0.085, wide - 0.085, deck, Rail.RAKED_WIRE, NS15_FRAME, stone.darkened(0.17), 0.48)
+			var pier_axes: Array[float] = []
+			for k in range(1, axes.size()):
+				pier_axes.append((axes[k - 1] + axes[k]) * 0.5)
+			kit_pier_slots(pier_axes, _g + (0.52 if south else 0.12), deck - 0.91, 0.63, 0.22,
+					NS15_BASE.lightened(0.12), false)
+			for k in axes.size():
+				var c: float = axes[k]
+				var sill := _g + (0.56 if south else 0.18)
+				var display := k % 3 != (2 if south else 1)
+				kit_display_window(c, sill, deck - 0.96, stride * 0.35, NS15_FRAME,
+						NS15_GLASS.lerp(NS15_HONEY, 0.12) if display else NS15_GLASS, display, k == 0 or k == 3)
+				if k % 2 == 0:
+					var p := _w(c, 0.061)
+					var direction := Vector3(_b.x, 0.0, _b.y)
+					_disc(Vector3(p.x, deck + 4.24, p.y), direction, 0.28, 10, stone.darkened(0.25))
+					p += _b * 0.039
+					_disc(Vector3(p.x, deck + 4.24, p.y), direction, 0.19, 8, stone.lightened(0.12))
+				else:
+					kit_ledge(c - hw, c + hw, deck + 3.99, 0.47, stone.darkened(0.22), 0.1)
+			if south:
+				# Incised fascia. The game's inscription follows the photographed spacing.
+				kit_face(0.34)
+				var captions := ["WARSZAWA", "PO", "ODBUDOWIE"]
+				var centres := [5.0, 12.4, 19.9]
+				for k in captions.size():
+					kit_letters(captions[k], centres[k], deck - 0.73, 0.34, NS15_BASE.darkened(0.27))
+		else:
+			kit_ledge(0.05, wide - 0.05, top - 0.23, 0.22, stone.darkened(0.12), 0.42)
+			kit_lesenes(0.07, wide - 0.07, top - 0.40, top - 0.24, 29, stone.darkened(0.28), 0.12)
+			kit_ledge(0.0, wide, deck - 0.28, 0.17, stone.darkened(0.14), 0.18)
+			kit_balcony_run(axes[1] - 0.82, axes[2] + 0.82, deck, Rail.IRON, NS15_FRAME,
+					stone.darkened(0.17), 0.88)
+			kit_joints(0.08, wide - 0.08, _g + 0.15, deck - 0.29, wide, 0.5, NS15_BASE)
+			var entrance := (axes[1] + axes[2]) * 0.5
+			kit_face(0.05)  # Lift the shop frames clear of the base course joints.
+			kit_display_window(axes[0], _g + 0.30, deck - 0.98, 0.99, NS15_FRAME, NS15_GLASS, true)
+			kit_display_window(entrance, _g + 0.10, deck - 0.91, 0.99, NS15_FRAME, NS15_GLASS, false, true)
+			kit_display_window(axes[3], _g + 0.30, deck - 0.98, 0.99, NS15_FRAME, NS15_GLASS, true)
+			kit_face(0.0)
+			var crest := _w(entrance, 0.06)
+			_disc(Vector3(crest.x, deck - 0.53, crest.y), Vector3(_b.x, 0.0, _b.y), 0.23, 10,
+					stone.lightened(0.2))
+		kit_ledge(0.02, wide - 0.02, _g - 0.12, 0.63 if south else 0.26, NS15_BASE.darkened(0.2), 0.12)
+	_g = house_g
+	kit_front_out(ring[2], ring[3], _out(ring, ring[2], ring[3]))
+	kit_night("public_dark")
+	kit_panes([4.5], [_g + 5.6], 3.15, 1.75, NS15_GLASS)
+
+
+## Roof glass and vents sit on the same planes as the copper.
+func _ns15_roof_fittings(eave: Vector3, ridge: Vector3, wing_eave: Vector3, wing_far: Vector3,
+		wing_ridge: Vector3) -> void:
+	var trim := NS15_COPPER.darkened(0.35)
+	var fall := Vector2(0.0, (ridge.y - eave.y) / (ridge.z - eave.z))
+	var court_light := Vector2(18.3, 13.45)
+	var court_y := eave.y + fall.y * (court_light.y - eave.z)
+	kit_pitch_rooflight(Vector3(court_light.x, court_y, court_light.y), Vector2(1.30, 1.55), fall, trim, NS15_GLASS)
+	for p: Vector2 in [Vector2(10.8, 2.6), Vector2(19.9, 3.8), Vector2(13.7, 2.1)]:
+		var y := eave.y + (ridge.y - eave.y) * (p.y + 0.56) / (ridge.z + 0.56)
+		kit_chimney(p.x, p.y, y - 0.33, 0.83, trim, 0.43)
+	for p: Vector2 in [Vector2(19.2, 14.6), Vector2(20.1, 14.7), Vector2(21.0, 14.8), Vector2(22.1, 15.0)]:
+		var y := eave.y + fall.y * (p.y - eave.z)
+		kit_chimney(p.x, p.y, y - 0.46, 1.22, NS15_COPPER.lightened(0.06), 0.57)
+
+	var n := (wing_far - wing_eave).cross(wing_ridge - wing_eave)
+	var slope := Vector2(-n.x, -n.z) / n.y
+	for p: Vector2 in [Vector2(5.2, 17.95), Vector2(5.4, 20.6), Vector2(6.15, 23.25)]:
+		var y := wing_eave.y + slope.dot(p - Vector2(wing_eave.x, wing_eave.z))
+		kit_pitch_rooflight(Vector3(p.x, y + 0.055, p.y), Vector2(1.42, 1.24), slope, trim, NS15_GLASS)
+	var west := Vector2(12.4, 20.55)
+	var west_slope := Vector2(-0.39, -0.005)
+	var west_y := wing_ridge.y + west_slope.dot(west - Vector2(wing_ridge.x, wing_ridge.z))
+	kit_pitch_rooflight(Vector3(west.x, west_y, west.y), Vector2(1.42, 1.33), west_slope, trim, NS15_GLASS)
+	var dormer := Vector2(3.38, 22.65)
+	var dormer_y := wing_eave.y + slope.dot(dormer - Vector2(wing_eave.x, wing_eave.z))
+	_g = wing_eave.y - NS15_WING_EAVE
+	kit_night("public_dark")
+	kit_dormer(_wl(dormer), -_a, dormer_y, NS15_COPPER, trim, NS15_GLASS)
+
+# --- Al. Jerozolimskie 28 --------------------------------------------------------------------
+
+# Plan from the south-east corner: u follows Aleje west, v reaches into the courtyard.
+const AJ28_ORIGIN := Vector2(-285.0, 248.24)
+const AJ28_AXIS := Vector2(-0.939693, 0.342020)
+const AJ28_PLAN := [
+	[0.0, 0.0], [45.98, 0.0], [45.98, 12.58], [35.26, 12.58], [35.26, 14.0],
+	[23.26, 14.0], [23.26, 12.60], [12.46, 12.60], [12.46, 16.92],
+	[13.62, 16.92], [13.62, 26.94], [0.0, 26.94],
+]
+const AJ28_ATTIC := Rect2(7.40, 1.45, 38.58, 10.94)
+const AJ28_WALL := Color("#a88b71")
+const AJ28_BASE := Color("#ccbda2")
+const AJ28_TRIM := Color("#96836d")
+const AJ28_FRAME := Color("#bcbdb3")
+const AJ28_GLASS := Color("#394650")
+const AJ28_COURT := Color("#9a9387")
+const AJ28_DECK := Color("#a48a73")
+const AJ28_REAR_ROOF := Color("#686d75")
+const AJ28_EAVE := 20.16
+const AJ28_ATTIC_EAVE := 23.5
+const AJ28_RIDGE := 26.13
+
+
+func _find_aleje28() -> void:
+	var raw := _outline_at(Vector2(-309.0, 247.0))
+	if raw.is_empty():
+		return
+	# LoD2 uses the centre of its box, which can sit in the notch of an L-shaped ring.
+	_add_site("aleje28", [raw, Geometry2D.convex_hull(raw)])
+	sites[-1]["raw"] = raw
+
+
+func _build_aleje28(_site: Dictionary) -> void:
+	_o = AJ28_ORIGIN
+	_a = AJ28_AXIS
+	_b = Vector2(-_a.y, _a.x)
+	var ring := _lpoly(AJ28_PLAN)
+	var attic := _lrect(AJ28_ATTIC)
+	var street := _w(23.0, 0.0)
+	var street_ground: float = map.terrain_height(street.x, street.y)
+	var eave := street_ground + AJ28_EAVE
+	var shop_head := street_ground + 4.75
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var mid := (a + b) * 0.5
+		var foot: float = minf(map.terrain_height(mid.x, mid.y),
+				minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))) - 0.75
+		var out := _out(ring, a, b)
+		var public_front := i == 0 or i == ring.size() - 1
+		_wall(a, b, foot, shop_head, out, AJ28_BASE if public_front else AJ28_COURT.darkened(0.12))
+		if i == ring.size() - 1:
+			_wall(a, b, shop_head, street_ground + 8.81, out, AJ28_BASE.darkened(0.08))
+			_wall(a, b, street_ground + 8.81, eave, out, AJ28_WALL.lightened(0.07))
+		else:
+			_wall(a, b, shop_head, eave, out, AJ28_WALL if i == 0 else AJ28_COURT)
+	_cap(ring, eave, AJ28_REAR_ROOF.darkened(0.15))
+	kit_ledge_ring(ring, eave - 0.24, 0.20, AJ28_TRIM.darkened(0.13), 0.36)
+	kit_ledge_ring(ring, eave + 0.28, 0.17, AJ28_BASE.darkened(0.06), 0.18)
+	_parapet(ring, eave, 0.28, AJ28_TRIM)
+	_collide(ring)
+	_aj28_roof(attic, street_ground)
+	_aj28_south(ring[1], ring[0], street_ground)
+	_aj28_east(ring[0], ring[-1], street_ground)
+	_aj28_court(ring, street_ground)
+	_aj28_attic_faces(attic, street_ground)
+
+
+## The return's flat deck wraps the east hip. The continuous ridge meets no. 30 at the west wall.
+func _aj28_roof(attic: PackedVector2Array, ground: float) -> void:
+	_g = ground
+	var top := ground + AJ28_ATTIC_EAVE
+	var peak := ground + AJ28_RIDGE
+	var deck := ground + AJ28_EAVE
+	_cap(_lrect(Rect2(0.22, 0.22, 7.11, 26.50)), deck + 0.045, AJ28_DECK)
+	_prism(attic, deck, top, AJ28_WALL, Color.TRANSPARENT, M_STONE)
+	var a := Vector3(AJ28_ATTIC.position.x - 0.16, top, AJ28_ATTIC.position.y - 0.16)
+	var b := Vector3(AJ28_ATTIC.end.x, top, a.z)
+	var c := Vector3(b.x, top, AJ28_ATTIC.end.y + 0.16)
+	var d := Vector3(a.x, top, c.z)
+	var east := Vector3(12.25, peak, 5.55)
+	var west := Vector3(b.x, peak, east.z)
+	var silver := Color("#a4a9ac")
+	kit_seamed_pitch(a, b, east, west, silver, 2.5)
+	kit_seamed_pitch(c, d, west, east, AJ28_REAR_ROOF, 1.65)
+	kit_seamed_pitch(d, a, east, east, silver.darkened(0.12), 2.5)
+	var p := _w(b.x, b.z)
+	var q := _w(c.x, c.z)
+	var r := _w(west.x, west.z)
+	var uv := Vector2(-1.0, -1.0)
+	_tri(Vector3(p.x, top, p.y), Vector3(q.x, top, q.y), Vector3(r.x, peak, r.y),
+			Vector3(_a.x, 0.0, _a.y), AJ28_COURT, uv, uv, uv, -1.0)
+	for stack: Vector3 in [Vector3(13.5, 10.4, 1.04), Vector3(17.7, 9.2, 0.95),
+			Vector3(24.85, 8.3, 1.22), Vector3(25.83, 8.1, 1.36), Vector3(26.8, 8.8, 0.97),
+			Vector3(31.3, 10.1, 0.93), Vector3(38.5, 9.65, 0.86), Vector3(43.15, 10.6, 0.9)]:
+		var y := lerpf(peak, top, (stack.y - west.z) / (c.z - west.z))
+		kit_chimney(stack.x, stack.y, y - 0.27, stack.z, AJ28_REAR_ROOF.lightened(0.24), 0.65)
+
+
+func _aj28_south(a: Vector2, b: Vector2, ground: float) -> void:
+	_g = ground
+	var width := kit_front(a, b)
+	kit_flat(0.0)  # Profile: office_rows
+	kit_night("office_rows")
+	var axes := kit_rhythm(0.48, width - 0.48, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var bays := axes.slice(0, 13)
+	var corner := axes.slice(13)
+	var pitch := axes[1] - axes[0]
+	var piers: Array[float] = []
+	for u: float in bays:
+		piers.append(u - pitch * 0.5)
+	var order_end: float = bays[-1] + pitch * 0.5
+	piers.append(order_end)
+	kit_pier_slots(piers, ground + 8.98, ground + 19.78, 0.41, 0.135,
+			AJ28_WALL.lightened(0.16), false)
+	kit_face(0.135)
+	for u in piers:
+		kit_lesenes(u - 0.135, u + 0.135, ground + 9.19, ground + 9.68, 1, AJ28_TRIM, 0.26)
+	kit_face(0.0)
+	kit_ledge(0.09, order_end + 0.17, ground + 8.81, 0.17, AJ28_TRIM, 0.12)
+	kit_casements(bays, [ground + 9.64, ground + 13.21, ground + 16.73], 1.93, 0.55,
+			AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	for u: float in bays:
+		kit_tenement_window(u, ground + 5.88, 2.17, 0.60, AJ28_FRAME, AJ28_TRIM.darkened(0.09),
+				Head.BRACKET_HOOD, AJ28_GLASS, Bars.NONE)
+	kit_joints(order_end + 0.25, width - 0.10, ground + 4.66, ground + 8.84, width, 0.58, AJ28_WALL)
+	kit_face(0.045)
+	for u: float in corner:
+		for y: float in [ground + 5.73, ground + 9.47]:
+			kit_tenement_window(u, y, 1.97, 0.54, AJ28_FRAME, AJ28_TRIM, Head.HOOD, AJ28_GLASS, Bars.NONE)
+	kit_casements(corner, [ground + 13.21, ground + 16.73], 1.85, 0.52,
+			AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	kit_face(0.0)
+	kit_shade(0.08, width - 0.08, ground + 19.9, 0.24, AJ28_WALL)
+	kit_ledge(0.04, width - 0.04, ground + 4.61, 0.23, AJ28_BASE.lightened(0.10), 0.23)
+	kit_ledge(0.05, width - 0.05, ground + 4.34, 0.14, AJ28_BASE.darkened(0.14), 0.09)
+	kit_joints(0.07, width - 0.09, ground + 0.47, ground + 4.30, width, 0.50, AJ28_BASE)
+	kit_shade(0.07, width - 0.09, ground + 0.55, 0.55, AJ28_BASE.darkened(0.10))
+	kit_face(0.045)
+	for u: float in [2.0, 5.4, 8.9, 12.5, 16.5, 19.8, 26.4, 33.1, 38.55]:
+		kit_display_window(u, ground + 0.62, ground + 3.81, 0.89, PAL_IRON, AJ28_GLASS)
+	kit_display_window(width - 2.94, ground + 0.20, ground + 3.65, 2.25, PAL_BRONZE, AJ28_GLASS, false, true)
+	kit_ledge(width - 5.39, width - 0.49, ground + 3.68, 0.20, AJ28_BASE, 0.15)
+	_aj28_portals([22.8, 29.55, 36.0])
+
+
+func _aj28_east(a: Vector2, b: Vector2, street_ground: float) -> void:
+	var width := kit_front(a, b)
+	var pavement := _w(6.0, 0.0)
+	_g = map.terrain_height(pavement.x, pavement.y)
+	kit_flat(0.0)  # Profile: office_rows
+	kit_night("office_rows")
+	var axes := kit_rhythm(0.40, width - 0.40, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var base := street_ground + 4.75
+	var belt := street_ground + 8.81
+	var russet := Color("#825c4e")
+	kit_ledge(0.04, width - 0.04, base - 0.02, 0.28, russet, 0.13)
+	kit_ledge(0.04, width - 0.04, belt - 0.16, 0.34, russet, 0.17)
+	kit_joints(0.09, width - 0.07, base + 0.28, belt - 0.14, 1.72, 0.58, AJ28_BASE)
+	kit_shade(0.08, width - 0.08, street_ground + 19.90, 0.24, AJ28_WALL)
+	kit_face(0.045)
+	kit_casements(axes, [street_ground + 5.92], 1.96, 0.51, AJ28_FRAME, AJ28_GLASS,
+			Bars.NONE, true, AJ28_TRIM)
+	kit_casements(axes, [street_ground + 9.61, street_ground + 13.15, street_ground + 16.71], 1.88,
+			0.51, AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	for i: int in [0, 2, 3]:
+		kit_display_window(axes[i], _g + 0.42, _g + 3.55, 0.88, PAL_BRONZE, AJ28_GLASS)
+	kit_panes(axes.slice(6), [_g + 0.86], 1.17, 2.02, AJ28_GLASS, 0.10)
+	_aj28_portals([axes[1]])
+
+
+## The amber transom is set into the dressed portal above the timber leaf.
+func _aj28_portals(positions: Array) -> void:
+	var portal := Color("#b28f6b")
+	for u: float in positions:
+		kit_face(0.075)
+		kit_gateway(u, _g + 0.06, 3.12, 0.65, portal, false)
+		kit_ledge(u - 1.01, u + 1.01, _g + 3.25, 0.19, portal.lightened(0.13), 0.24)
+		kit_lobby(u - 0.53, u + 0.53, 3.10, Color("#ffdcaa"))
+		kit_face(0.22)
+		kit_door(u, _g + 0.06, 2.22, 0.53, PAL_OAK, PAL_OAK)
+	kit_face(0.0)
+
+
+func _aj28_court(ring: PackedVector2Array, street_ground: float) -> void:
+	for i in range(2, ring.size() - 1):
+		var a := ring[i]
+		var b := ring[i + 1]
+		if a.distance_to(b) < 3.0:
+			continue
+		var centre := (a + b) * 0.5
+		_g = map.terrain_height(centre.x, centre.y)
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(0.0)  # Profile: office_rows
+		kit_night("office_rows")
+		var axes := _spread(0.36, width - 0.36, maxi(1, roundi(width / 3.0)))
+		if i == ring.size() - 2:
+			axes = kit_rhythm(0.40, width - 0.40, [1, 1, 1, 1])
+		kit_panes(axes, [street_ground + 5.78, street_ground + 9.53, street_ground + 13.11,
+				street_ground + 16.70], 1.09, 1.86, AJ28_GLASS)
+
+
+func _aj28_attic_faces(attic: PackedVector2Array, ground: float) -> void:
+	_g = ground
+	var width := kit_front(attic[1], attic[0])
+	for u: float in kit_rhythm(0.28, width - 0.28, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]):
+		kit_casement(u, ground + 20.83, 1.48, 0.43, AJ28_FRAME.darkened(0.18), AJ28_GLASS,
+				Bars.NONE, false, AJ28_TRIM, false)
+	width = kit_front(attic[0], attic[3])
+	kit_panes(kit_rhythm(0.38, width - 0.38, [1, 1, 1]), [ground + 20.84], 0.86, 1.47, AJ28_GLASS, 0.05, false)
+	width = kit_front(attic[3], attic[2])
+	kit_panes(_spread(0.30, width - 0.30, 13), [ground + 20.88], 1.00, 1.51, AJ28_GLASS, 0.05, false)
+
+
+
+# --- Pałac Branickich, Nowy Świat 18/20 -----------------------------------------------------
+
+const BRANICKI_NS_CORNER := Vector2(-227.2, 184.3)
+const BRANICKI_NS_SMOLNA := Vector2(-199.7, 174.4)
+const BRANICKI_NS_EAVE := 12.45
+const BRANICKI_NS_WALL := Color("#e9dbc2")
+const BRANICKI_NS_PEACH := Color("#c29974")
+const BRANICKI_NS_TRIM := Color("#bc9f7f")
+const BRANICKI_NS_PLINTH := Color("#a19e98")
+const BRANICKI_NS_FRAME := Color("#f5f3e9")
+const BRANICKI_NS_GLASS := Color("#667786")
+const BRANICKI_NS_ZINC := Color("#9ca7ad")
+const BRANICKI_NS_GATE_GLASS := Color("#e4c69e")
+
+
+## The built volumes stay on the named L and the two unnamed pavilion parcels.
+func _find_branicki_ns() -> void:
+	var main := _landmark_near("Pałac Branickich", Vector2(-221.0, 162.0), 35.0)
+	var south := _outline_at(Vector2(-246.62, 186.38))
+	var north := _outline_at(Vector2(-258.0, 155.0))
+	if main.size() < 3 or south.size() < 3 or north.size() < 3:
+		return
+	_add_site("branicki_ns", [main, Geometry2D.convex_hull(main), south, north, Geometry2D.convex_hull(north)])
+	# Pick only the built parcels. The replacement hull also covers the LoD2 bounds centre.
+	sites[-1]["pick_rings"] = [main, south, north]
+	# Include both gate links, the west-facing terrace and the roof overhangs in the bounds.
+	sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(0.65)
+
+
+## The surveyed corner and party lines establish the frame. Inside offsets simplify small ledges
+## in the map outline and leave the parking lane and the western yard open.
+func _build_branicki_ns(_site: Dictionary) -> void:
+	kit_front(BRANICKI_NS_CORNER, BRANICKI_NS_SMOLNA)
+	_mode = M_STONE
+	kit_flood(FLOOD_SOFT)
+	var main := _lpoly([[0.0, 0.0], [29.23, 0.0], [29.08, -13.73],
+			[12.97, -13.73], [12.60, -35.60], [-0.66, -35.60]])
+	var south_bounds := Rect2(-28.12, -9.65, 17.84, 9.38)
+	var north_bounds := Rect2(-28.92, -47.72, 17.86, 21.44)
+	var north_arm_bounds := Rect2(-11.06, -47.37, 7.46, 5.81)
+	var south := _lrect(south_bounds)
+	var north := _lrect(north_bounds)
+	var north_arm := _lrect(north_arm_bounds)
+	var gate_fronts := [_w(-10.3, -0.43), _w(-11.12, -35.05)]
+	var gate_ends := [_w(0.0, -0.43), _w(-0.64, -35.05)]
+
+	_g = _ground_under(main)
+	var main_g := _g
+	var eave := _g + BRANICKI_NS_EAVE
+	_prism(main, _g - 0.8, _g + 4.55, BRANICKI_NS_PEACH, Color.TRANSPARENT)
+	_prism(main, _g + 4.55, eave, BRANICKI_NS_WALL, Color.TRANSPARENT)
+	kit_ledge_ring(main, _g - 0.72, 1.30, BRANICKI_NS_PLINTH, 0.07)
+	kit_ledge_ring(main, _g + 4.49, 0.23, BRANICKI_NS_TRIM, 0.16)
+	kit_cornice_ring(main, eave - 0.20, BRANICKI_NS_TRIM, 0.22, 0.37)
+	var hip := _inset_ring(main, 6.09)
+	_slope(main, _inset_ring(main, -0.33), eave, hip, _g + 15.20, BRANICKI_NS_ZINC)
+	_cap(hip, _g + 15.20, BRANICKI_NS_ZINC)
+	for stack: Vector3 in [Vector3(6.5, -30.0, 15.0), Vector3(9.2, -9.0, 14.9), Vector3(24.2, -7.3, 14.8)]:
+		kit_chimney(stack.x, stack.y, _g + stack.z, 0.69, BRANICKI_NS_WALL, 0.78)
+	for cv: float in [-26.6, -22.4, -18.1, -14.7, -11.0]:
+		_lbox(9.94, cv, 0.59, 0.57, _g + 13.29, _g + 13.86,
+				BRANICKI_NS_ZINC.darkened(0.14), M_STONE, Color("#5a666c"))
+	_collide(main)
+
+	_branicki_ns_pavilion_mass(south, south_bounds, 7.50, 2.05, BRANICKI_NS_WALL)
+	_branicki_ns_pavilion_mass(north, north_bounds, 7.50, 2.28, Color("#b77965"))
+	_branicki_ns_pavilion_mass(north_arm, north_arm_bounds, 7.15, 1.42, BRANICKI_NS_WALL, false)
+
+	_g = main_g
+	_branicki_ns_main_face(main, 0, [1, 1, 1, 1, 1, 1, 1, 1])
+	_branicki_ns_main_face(main, 1, [1, 1])
+	_branicki_ns_main_face(main, 5, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], true)
+	for rear: Vector2i in [Vector2i(2, 4), Vector2i(3, 7)]:
+		var a := main[rear.x]
+		var b := main[rear.x + 1]
+		var span := kit_front_out(a, b, _out(main, a, b))
+		kit_night("public_dark", BRANICKI_NS_EAVE)
+		var bays := _spread(0.45, span - 0.45, rear.y)
+		kit_panes(bays, [_g + 1.52, _g + 5.76], 0.96, 2.14, BRANICKI_NS_GLASS, 0.05, false)
+		kit_panes(bays, [_g + 10.40], 0.82, 1.04, BRANICKI_NS_GLASS, 0.05, false)
+
+	_branicki_ns_pavilion_fronts(south, [5, 3, 5, 3], 7.50, false)
+	_branicki_ns_pavilion_fronts(north, [0, 4, 5, 5], 7.50, true)
+	_branicki_ns_pavilion_fronts(north_arm, [0, 1, 2, 0], 7.15, false)
+	_branicki_ns_gate(gate_fronts[0], gate_ends[0], true)
+	_branicki_ns_gate(gate_ends[1], gate_fronts[1], false)
+
+
+func _branicki_ns_pavilion_mass(ring: PackedVector2Array, bounds: Rect2, eave: float,
+		rise: float, upper: Color, detached := true) -> void:
+	_g = _ground_under(ring)
+	var centre := bounds.get_center()
+	var half := bounds.size * 0.5
+	_prism(ring, _g - 0.72, _g + 3.76, BRANICKI_NS_PEACH, Color.TRANSPARENT)
+	_prism(ring, _g + 3.76, _g + eave, upper, Color.TRANSPARENT)
+	if detached:
+		kit_ledge_ring(ring, _g - 0.68, 1.09, BRANICKI_NS_PLINTH, 0.06)
+		kit_ledge_ring(ring, _g + 3.68, 0.15, BRANICKI_NS_TRIM, 0.09)
+		kit_cornice_ring(ring, _g + eave - 0.19, BRANICKI_NS_TRIM, 0.19, 0.23)
+	_hip(centre.x, centre.y, half.x + 0.22, half.y + 0.22, _g + eave, rise, BRANICKI_NS_ZINC)
+	kit_chimney(centre.x - half.x * 0.34, centre.y, _g + eave + rise - 0.36, 0.58,
+			BRANICKI_NS_WALL, 0.62)
+	if bounds.size.x > 10.0:
+		kit_chimney(centre.x + half.x * 0.34, centre.y, _g + eave + rise - 0.36, 0.58,
+				BRANICKI_NS_WALL, 0.70)
+	_collide(ring)
+
+
+func _branicki_ns_main_face(ring: PackedVector2Array, edge: int, rhythm: Array, terrace := false) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	kit_flat(0.0) # Profile: public_dark
+	kit_night("public_dark", BRANICKI_NS_EAVE)
+	var bays := kit_rhythm(0.73, width - 0.73, rhythm)
+	var base_bays := bays.duplicate()
+	if terrace:
+		base_bays = bays.slice(0, 4) + bays.slice(7)
+	kit_casements(base_bays, [g + 1.05], 2.30, 0.69, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+			Bars.CROSS, true, Color.TRANSPARENT, [], false)
+	kit_casements(bays, [g + 10.35], 1.06, 0.58, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS, Bars.MULLION, false)
+	for u: float in bays:
+		kit_tenement_window(u, g + 5.66, 2.42, 0.71, BRANICKI_NS_FRAME, BRANICKI_NS_TRIM,
+				Head.HOOD, BRANICKI_NS_GLASS, Bars.CROSS)
+	for y: float in [1.07, 1.63, 2.19, 2.75, 3.31, 3.87, 4.43]:
+		kit_shade(0.055, width - 0.055, g + y, 0.035, BRANICKI_NS_PEACH)
+	kit_shade(0.05, width - 0.05, g + BRANICKI_NS_EAVE - 0.58, 0.15, BRANICKI_NS_WALL)
+	kit_lesenes(0.045, width - 0.045, g + 4.73, g + 11.68, 2, BRANICKI_NS_TRIM, 0.49)
+	for corner: float in [0.045, width - 0.535]:
+		for course in 12:
+			kit_shade(corner, corner + 0.49, g + 5.0 + 0.59 * course, 0.05, BRANICKI_NS_TRIM, 0.055)
+	if terrace:
+		_branicki_ns_terrace(bays[5])
+
+
+func _branicki_ns_pavilion_fronts(ring: PackedVector2Array, counts: Array, eave: float, red := false) -> void:
+	_g = _ground_under(ring)
+	for i in ring.size():
+		var count: int = counts[i]
+		if count == 0:
+			continue
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", eave)
+		var rhythm := [1.0]
+		rhythm.resize(count)
+		rhythm.fill(1.0)
+		var bays := kit_rhythm(0.39, width - 0.39, rhythm)
+		kit_casements(bays, [_g + 0.80], 1.91, 0.62, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+				Bars.CROSS, true, Color.TRANSPARENT, [], false)
+		kit_casements(bays, [_g + 4.48], 1.60, 0.60, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+				Bars.MULLION, false, Color.TRANSPARENT, [], false)
+		kit_shade(0.04, width - 0.04, _g + eave - 0.56, 0.14, BRANICKI_NS_TRIM)
+		if red:
+			kit_lesenes(0.05, width - 0.05, _g + 3.83, _g + eave - 0.74, count + 1, BRANICKI_NS_TRIM, 0.22)
+
+
+## A shallow terrace over three arches. The glazed door is on the wall behind them.
+func _branicki_ns_terrace(middle: float) -> void:
+	var g := _g
+	var deck := g + 4.53
+	var stone := BRANICKI_NS_TRIM
+	kit_lobby(middle - 0.77, middle + 0.77, 3.61, BRANICKI_NS_GATE_GLASS)
+	kit_face(3.03)
+	for k in range(-1, 2):
+		var u := middle + 3.1 * k
+		kit_open_portal(u, g - 0.12, g + 2.47, deck - 0.16, 1.19, 1.55, 0.73, stone)
+		_collide(_lrect(Rect2(u - 1.55, 2.30, 0.36, 0.73)))
+		_collide(_lrect(Rect2(u + 1.19, 2.30, 0.36, 0.73)))
+	for side: float in [-1.0, 1.0]:
+		var pier := middle + side * 4.43
+		var end := _lrect(Rect2(pier - 0.22, 0.0, 0.44, 2.30))
+		_prism(end, g - 0.12, g + 2.49, stone, stone)
+		_collide(end)
+	kit_face(0.0)
+	kit_balcony_run(middle - 4.76, middle + 4.76, deck, Rail.STONE_BALUSTERS,
+			BRANICKI_NS_WALL, stone, 3.23, BRANICKI_NS_PEACH)
+
+
+## Each gateway has a low wall on either hand and a taller archivolt. Pavilion bounds never
+## supply collision across the opening.
+func _branicki_ns_gate(a: Vector2, b: Vector2, south: bool) -> void:
+	var width := kit_front(a, b)
+	var centre := width * 0.51
+	var half_open := 1.62
+	var half_wall := 2.78
+	var depth := 1.06
+	_g = _ground_under(_lrect(Rect2(0.0, -depth, width, depth)))
+	var g := _g
+	var stone := BRANICKI_NS_PEACH
+	var trim := BRANICKI_NS_TRIM.lightened(0.13)
+	var top := g + 5.45
+	var left := centre - half_wall
+	var right := centre + half_wall
+	for wing: Vector2 in [Vector2(0.0, left), Vector2(right, width)]:
+		var wall := _lrect(Rect2(wing.x, -0.69, wing.y - wing.x, 0.65))
+		_prism(wall, g - 0.6, g + 2.90, stone, trim)
+		kit_ledge(wing.x, wing.y, g + 2.88, 0.23, trim, 0.12)
+		_collide(wall)
+	kit_open_portal(centre, g - 0.55, g + 3.13, top, half_open, half_wall, depth, stone, trim, south)
+	kit_ledge(left - 0.19, right + 0.19, top - 0.02, 0.25, trim, 0.22)
+	kit_shade(left, right, top - 0.10, 0.13, stone)
+	_collide(_lrect(Rect2(left, -depth, half_wall - half_open, depth)))
+	_collide(_lrect(Rect2(centre + half_open, -depth, half_wall - half_open, depth)))
+	if south:
+		# Slim panes recessed along the jambs leave the open centre visible from Smolna.
+		var jambs := [_w(centre - half_open + 0.50, -0.88), _w(centre + half_open - 0.50, -0.88)]
+		var mouths := [_w(centre - half_open - 0.03, -0.36), _w(centre + half_open + 0.03, -0.36)]
+		kit_front(mouths[0], jambs[0])
+		kit_crown_band(g + 2.06, g + 2.94, BRANICKI_NS_GATE_GLASS)
+		kit_front(jambs[1], mouths[1])
+		kit_crown_band(g + 2.06, g + 2.94, BRANICKI_NS_GATE_GLASS)

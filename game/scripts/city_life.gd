@@ -4441,7 +4441,7 @@ func _scoot_radio() -> void:
 	_seen_sc = false
 	_seen_mob = false
 	scoot_radio += 1
-	r.announce(String(l[0]), String(l[1]))
+	dialogue.broadcast(r, l)
 
 
 ## Every Kukuryźnik instance: the riders, the mob, then the gang (standing, phone in hand).

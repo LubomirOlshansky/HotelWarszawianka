@@ -155,6 +155,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"MARZYPOL", "PROSTO", "INTERBRUK",
 		# SOWA CLUB and CITY 25 (F's photos, 2026-11-06): the pavilion's parody names, its menu
 		# words, the soda's and the beer's parodies on its panel and terrace banners.
+		"DOM CHMUR",
 		"SOWA", "CLUB", "CITY", "25", "RESTAURANT", "GRILL BAR", "CITY 25", "PEPSZY", "STEKI", "BURGERY",
 		"ZAPRASZAMY", "24H", "KACBERG",
 		# Centrum LIM's podium from F's night photos (2026-11-06): parodies of the tenants' signs

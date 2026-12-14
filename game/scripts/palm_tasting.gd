@@ -20,8 +20,8 @@ extends RefCounted
 ##   FAN     a fan walks up and asks for a photo, Kebabulo asks if they subscribe to his channel, the
 ##           fan says since the Palm (a tap each; F 2026-11-26, 2026-12-03);
 ##   SELFIE  the flash and the snap (SELFIE_S, by itself);
-##   CARD    the RECENZJA card: the order, the grade, the badge, the game's name (held CARD_S, then
-##           a tap);
+##   CARD    the RECENZJA card: the order, the grade, the badge, the game's name, the owner's next
+##           step when it hands one in (`go`: Tajny's race call; held CARD_S, then a tap);
 ##   DONE    the owner takes it from here (the race call).
 ## Holding ✕ (SKIP_S) skips to the card, so a replay can get past it in a second.
 ##
@@ -84,13 +84,18 @@ var badge: Array = []
 var dish := "bun"
 ## The MLASK panel's caption under his face ([pl, en]; F's "…ALE DOBRY."), empty for none.
 var caption: Array = ["", ""]
+## The owner's next step on the RECENZJA card (P08 2026-12-12: Tajny's race call lives here, one place,
+## instead of a card after the livestream): the line ([pl, en], empty for the card's own screenshot
+## line) and its button ([pl, en], empty for DALEJ).
+var go: Array = []
+var go_btn: Array = []
 
 
 static var _words: Dictionary = {}
 
 
 ## `spec`: hello, verdict (an Array of [pl, en]), roast, grade, grade_label, cam, order, badge,
-## dish, caption.
+## dish, caption, go, go_btn.
 func _init(spec: Dictionary = {}) -> void:
 	hello = spec.get("hello", hello)
 	verdict = spec.get("verdict", verdict)
@@ -103,6 +108,8 @@ func _init(spec: Dictionary = {}) -> void:
 	badge = spec.get("badge", [])
 	dish = str(spec.get("dish", dish))
 	caption = spec.get("caption", caption)
+	go = spec.get("go", [])
+	go_btn = spec.get("go_btn", [])
 
 
 # --- the words ------------------------------------------------------------------------------------

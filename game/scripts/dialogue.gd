@@ -45,6 +45,7 @@ var city_lines := 0
 var spent_usec := 0
 
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const CityNow := preload("res://scripts/city_now.gd")
 const PATH := "res://data/dialogue.json"
 const SHOUT_GAP := 9.0          # seconds between two drivers' shouts
@@ -97,6 +98,20 @@ func _ready() -> void:
 	_host_next = host_first if host_first >= 0.0 else _rng.randf_range(_gap().x, _gap().y)
 
 
+## The fixed words of a UI group (TD-19: words out of code): the [Polish, English] pair whose
+## {"only": key} note is `key`, read once per group without a Dialogue node; [key, key] if missing.
+static var _fixed := {}
+static func words(group: String, key: String) -> Array:
+	if not _fixed.has(group):
+		var g := {}
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
+				g[str(l[2]["only"])] = [str(l[0]), str(l[1])]
+		_fixed[group] = g
+	return (_fixed[group] as Dictionary).get(key, [key, key])
+
+
 ## A line of `group` as [Polish, English] (plus its notes, if any), or [] if the
 ## group has none. Lines with {"only": ...} notes are left out unless `tag` is one
 ## of them; with `prefer`, a line made for `tag` is picked when there is one.
@@ -139,6 +154,30 @@ func notes(l: Array) -> Dictionary:
 	return l[2] if l.size() > 2 and l[2] is Dictionary else {}
 
 
+## Keep the catalogue entry intact for voice lookup and history. A replacement can
+## itself be a line (the café street), so both cuts use the same place or password.
+static func caption(l: Array, moving: bool, fields := {}) -> Array:
+	var pair := l
+	if moving and l.size() > 2 and l[2] is Dictionary:
+		var short: Variant = l[2].get("short")
+		if short is Array and short.size() == 2 and short[0] is String and short[1] is String:
+			pair = short
+	var out := [pair[0], pair[1]]
+	for token: String in fields:
+		var value := caption(fields[token], moving)
+		for k in 2:
+			out[k] = String(out[k]).replace(token, value[k])
+	return out
+
+
+## All host sources submit both cuts. The director can release a waiting line
+## on the other side of a stop, so the radio must not pick one at source.
+func broadcast(station: Node, l: Array, fields := {}, priority := Messages.RADIO,
+		on_shown := Callable(), host := false) -> void:
+	var full := caption(l, false, fields)
+	station.announce(full[0], full[1], priority, on_shown, host, caption(l, true, fields))
+
+
 ## Speaks a line of `group` over `anchor` (a Node3D or a Callable giving a world
 ## position); returns the line, or [] if there was none. Phase 0.2: `kind` is the line's class in
 ## the chatter budget (chatter.gd, QUEST by default); a line the budget drops is not used up and
@@ -153,7 +192,7 @@ func say(anchor: Variant, speaker: String, group: String, tag := "", seconds := 
 	var l := line(group, tag, prefer)
 	if l.is_empty() or bubbles == null:
 		return l
-	if not bubbles.say(anchor, speaker, l[0], l[1], seconds, accent, height, kind, key, small):
+	if not bubbles.say(anchor, speaker, l[0], l[1], seconds, accent, height, kind, key, small, "", caption(l, true)):
 		return []
 	return l
 
@@ -281,7 +320,7 @@ func _speak(group: String) -> void:
 	if l.is_empty():
 		l = line(group)
 	if not l.is_empty():
-		radio.announce(l[0], l[1], city)
+		broadcast(radio, l, {}, Messages.INFO if city else Messages.RADIO, Callable(), true)
 
 
 ## KEBAB FM (`nocna_fm`) is on: Mirek's ad runs there only, not on RONDO FM or MORDOR FM, which read
@@ -305,7 +344,7 @@ func city_facts() -> Array[Dictionary]:
 
 
 ## Wawa-life step 1: the host's line about one of `facts` (city_now.gd) he has not named lately, as
-## [Polish, English], or [] (all named, or no line for its tag). Remembers it.
+## a line with both the full and short versions filled, or [] if none is available.
 func city_line(facts: Array[Dictionary], roll: float) -> Array:
 	var f := CityNow.pick(facts, city_said, roll)
 	if f.is_empty():
@@ -321,8 +360,11 @@ func city_line(facts: Array[Dictionary], roll: float) -> Array:
 	if f.has("where"):
 		var w := line("radio_city_where", String(f["where"]), true)
 		if w.size() >= 2:
-			what = [String(w[0]), String(w[1])]
-	return [String(l[0]).replace("{what}", what[0]), String(l[1]).replace("{what}", what[1])]
+			what = w
+	var fields := {"{what}": what}
+	var full := caption(l, false, fields)
+	full.append({"short": caption(l, true, fields)})
+	return full
 
 
 ## Beta radio (2026-11-02): Warsaw's typical afternoon high by month (°C, Jan..Dec); the
@@ -392,7 +434,7 @@ func greet(hour: float, rain: bool, month: int, day: int) -> void:
 		return
 	_host_t = 0.0
 	_host_next = _rng.randf_range(_gap().x, _gap().y)
-	radio.announce(l[0], l[1])
+	radio.announce(l[0], l[1], Messages.RADIO, Callable(), true)
 
 
 ## Loop MW-5: PÓŁNOC FM's ident, the `radio_polnoc` line that names the station ("86,0").

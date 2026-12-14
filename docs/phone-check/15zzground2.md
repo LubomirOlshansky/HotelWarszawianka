@@ -1,0 +1,2 @@
+part: 5
+| 15zzground2 | Drive the courtyard by Marii Konopnickiej (44, 585) and its car park by day, at dusk and in rain; fly over it with the BENCH card open | The lawns sit behind low concrete kerbs in the park green with straight edges, pale paths lead to the doors, the driveway into the car park is clear; no lawn colour seams as tiles load; frame time on the A56 and iPhone holds | Empty ground: traced courtyard |

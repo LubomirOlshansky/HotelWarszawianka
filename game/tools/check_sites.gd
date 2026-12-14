@@ -29,6 +29,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		# The Aleje north front for the time-and-weather reel (2026-12-13).
+		"aleje2": 3350, "aleje4": 1750, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
 		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
 		# Frascati and Wiejska, from the pre-build site specs.
@@ -209,7 +211,7 @@ const BUDGET := {
 		"ibis_budget": 2200,
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
-		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 4600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
+		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
@@ -290,6 +292,7 @@ func _initialize() -> void:
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	var marks = Landmarks.new(map, data)
 	_check_zones(marks, data)
+	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
 	_check_skins(marks, data)
@@ -306,6 +309,24 @@ func _initialize() -> void:
 		quit(1)
 
 
+## The angled houses share party walls. Picking must follow the footprint across the join.
+func _check_aleje_pick_join(marks, map: Node3D) -> void:
+	marks.build(Recorder.new(), Rect2(-85, 85, 170, 87))
+	var roofs := {
+		Vector2(-62.6, 155.8): "sowa",
+		Vector2(-35.8, 140.2): "jerozolimskie6",
+		Vector2(-20.54, 132.43): "aleje4a",
+		Vector2(1.42, 123.83): "aleje4",
+		Vector2(42.57, 109.13): "aleje2",
+	}
+	for at: Vector2 in roofs:
+		var x := floori((at.x - map._roof_x0) / map.ROOF_CELL)
+		var z := floori((at.y - map._roof_z0) / map.ROOF_CELL)
+		var id: int = marks.pick_grid().decode_u16((z * map._roof_nx + x) * 2) - 1
+		if id < 0 or id >= marks.info.size() or marks.info[id]["key"] != roofs[at]:
+			problems.append("Aleje north front: the roof tap at %s belongs to %s" % [at, roofs[at]])
+
+
 func _centre(flat: Array) -> Vector2:
 	var c := Vector2.ZERO
 	for i in range(0, flat.size() - 1, 2):
@@ -314,6 +335,35 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	var aleje6_parts := {
+		Vector2(-55.2, 145.59): "sowa",  # OSM commercial ring
+		Vector2(-52.0, 146.65): "sowa",  # LoD2 podium run
+		Vector2(-77.55, 161.4): "sowa",  # lawn annex
+		Vector2(-35.85, 140.1): "jerozolimskie6",
+	}
+	for at: Vector2 in aleje6_parts:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != aleje6_parts[at]:
+			problems.append("Aleje 6: the mapped part at %s belongs to %s" % [at, aleje6_parts[at]])
+	var aleje_parts := {
+		Vector2(-20.54, 132.43): "aleje4a",  # LoD2 runs, west to east
+		Vector2(1.42, 123.83): "aleje4",
+		Vector2(42.57, 109.13): "aleje2",
+		Vector2(48.78, 109.65): "aleje2",
+		Vector2(-23.8, 126.6): "aleje4a",  # OSM's concave Smolna outlines
+		Vector2(-1.6, 120.1): "aleje4",
+	}
+	for at: Vector2 in aleje_parts:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != aleje_parts[at]:
+			problems.append("Aleje north front: the mapped part at %s belongs to %s" % [at, aleje_parts[at]])
+	if marks.replaces(Vector2(56.6, 134.2)):
+		problems.append("Aleje 6: the old venue point on the avenue is still claimed")
+	var pavilion: Dictionary = _host_at(marks, Vector2(-65.0, 152.0), {})
+	var end_block: Dictionary = _host_at(marks, Vector2(-35.85, 140.1), {})
+	for a: PackedVector2Array in pavilion.get("zone", []):
+		for b: PackedVector2Array in end_block.get("zone", []):
+			if not Geometry2D.intersect_polygons(a, b).is_empty():
+				problems.append("Aleje 6: pavilion and end block exclusion polygons overlap")
+
 	# The OSM vertex mean is in the open L. Both that mean and the LoD2 run's
 	# bounds centre must be replaced, while the white Al. 3 Maja tenement stays.
 	for at: Vector2 in [Vector2(490.93, -53.70), Vector2(482.10, -47.46)]:
@@ -1381,10 +1431,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("indigo: the adjoining run no longer belongs to Smolna 38")
 	if _host_at(marks, Vector2(-450.255, 240.437), {}).get("key") != "kiersnowska":
 		problems.append("brzozowski: the adjoining run no longer belongs to Bracka 18")
-	for key: String in ["pf_b6926", "blk_28513084"]:
-		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
-			problems.append("row 76: neighbouring site %s is missing" % key)
-	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_30620658", "pf_28126423"]):
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b6926"):
+		problems.append("row 76: neighbouring site pf_b6926 is missing")
+	for at: Vector2 in [Vector2(-219.35, 165.64), Vector2(-246.72, 186.37), Vector2(-257.99, 155.35),
+			Vector2(-251.08, 149.28)]:
+		if _host_at(marks, at, {}).get("key") != "branicki_ns" or marks.keeps_lod2_roof(at):
+			problems.append("branicki_ns: the mapped palace or pavilion does not belong to the model")
+	for at: Vector2 in [Vector2(-249.54, 138.96), Vector2(-246.0, 168.0)]:
+		if marks.replaces(at):
+			problems.append("branicki_ns: replacement overlaps No. 20 or the west courtyard")
+	if _host_at(marks, Vector2(-187.06, 143.34), {}).get("key") != "indigo":
+		problems.append("branicki_ns: the neighbouring Indigo run lost its owner")
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_30620658", "pf_28126423", "blk_28513084", "blk_28251553", "blk_28923906"]):
 		problems.append("row 76: a superseded street block or photo front is still registered")
 	# Row 80 replaces named OSM shells. LoD2 only has neighbouring runs at these three plots.
 	for pair: Array in [["metropoint", Vector2(-3039.60, 377.52)], ["pauza_ochota", Vector2(-2994.29, 1598.85)],
@@ -2448,6 +2507,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
+			marks.build(rec, Rect2(), key)
 		"frascati_3", "frascati_4", "frascati_6", "frascati_8_10", \
 				"frascati_8_10a", "frascati_12", "frascati_14", "nullo_13", \
 				"konopnickiej_3", "konopnickiej_5", "wiejska_12", "wiejska_12a", \
