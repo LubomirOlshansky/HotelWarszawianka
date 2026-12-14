@@ -8119,7 +8119,13 @@
     ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
-    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["★ GŁÓWNY WĄTEK", "★ MAIN STORY", {"only": "k_story"}],
+    ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
+    ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
+    ["KURS", "TRIP", {"only": "k_trip"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],

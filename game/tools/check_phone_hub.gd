@@ -129,7 +129,7 @@ func _co_teraz_view() -> void:
 			"missed": [{"tag": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion, one missed call
+	_buttons(hub, 4 + 1 + 3, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ + ZADANIA), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
