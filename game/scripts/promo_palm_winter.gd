@@ -22,6 +22,8 @@ var _t := 0.0
 var _dodge := {}
 var _trams: Object
 var _frame := 0
+## The camera size the scene's screen points were written for.
+const REF_SIZE := 96.0
 var _cam: Camera3D
 var _gy := 0.0
 var _car: Node3D
@@ -62,8 +64,12 @@ func at_w(x: float, z: float) -> Vector3:
 
 ## The ground point under screen pixel (sx, sy) of the reel's 1080-wide frame.
 func at_px(sx: float, sy: float) -> Vector3:
-	var o := _cam.project_ray_origin(Vector2(sx, sy))
-	var d := _cam.project_ray_normal(Vector2(sx, sy))
+	# The pixels are those of the frame the scene was staged in (--size=REF_SIZE); at another size the
+	# same ground points sit nearer to or further from the middle (orthographic camera).
+	var mid := Vector2(540, 960)
+	var px := mid + (Vector2(sx, sy) - mid) * (REF_SIZE / _cam.size)
+	var o := _cam.project_ray_origin(px)
+	var d := _cam.project_ray_normal(px)
 	var q := o + d * ((_gy - o.y) / d.y)
 	return Vector3(q.x, ground(Vector2(q.x, q.z)).y, q.z)
 
@@ -675,9 +681,9 @@ const DRIVE_V := 8.0   ## m/s, the Kadilak's steady drive on the ring
 const HIT_V := 4.5     ## m/s, what is left of it at the bump
 const T_DRIFT := 9.6   ## the rear starts to swing out
 const T_HIT := 11.4    ## the bump
-const POLICE_V := 10.0     ## m/s, steady from off the frame's left edge
+const POLICE_V := 14.0     ## m/s, steady from off the frame's left edge
 const POLICE_BRAKE := 1.2  ## s of braking before it stops short of the crash
-const T_STOP := 14.9       ## the police car stands still
+const T_STOP := 15.2       ## the police car stands still
 const T_BELL := 8.93       ## the tram rings at the rider (the sound mix uses it)
 const RIDER_V := 6.0       ## m/s, the courier on a moped coming to the tracks
 const T_BRAKE := 9.15      ## he brakes
@@ -758,7 +764,7 @@ func _skid_car() -> void:
 	for q: Vector2 in [Vector2(985, 1418), Vector2(830, 1474), Vector2(690, 1496), Vector2(570, 1478), Vector2(505, 1452)]:
 		_path.append(_world2(q))
 	# The police come along the ring's lane from beyond the left edge (the legal way there).
-	_pol_path = _screen_path([Vector2(-330, 985), Vector2(0, 1165), Vector2(150, 1248), Vector2(265, 1316), Vector2(318, 1348)])
+	_pol_path = _screen_path([Vector2(-700, 783), Vector2(-330, 985), Vector2(0, 1165), Vector2(150, 1248), Vector2(265, 1316), Vector2(318, 1348)])
 	_extra_cars()
 	_courier()
 	print("PWPATH ", _path, " police ", _pol_path)
@@ -918,11 +924,13 @@ func _extra_cars() -> void:
 	# On the upper roads, the legal way, each at one speed for the whole clip. `d0`: where it is
 	# along its path when the clip starts.
 	for c: Array in [
-			[[Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545)], 7.0, 9.0, "#1f3f6e"],
-			[[Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545)], 7.0, -22.0, "#7a1f2b"]]:
+			[[Vector2(-700, 302), Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545), Vector2(1600, 372)], 7.0, 9.0, "#1f3f6e"],
+			[[Vector2(-700, 302), Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545), Vector2(1600, 372)], 7.0, -22.0, "#7a1f2b"]]:
 		var node := _body(Models.player_meshes(Models.fin(Color(String(c[3])), Models.HERO, 0.0),
 				Models.fin(Color("#2a2d33"), Models.HERO, 0.0), "player", false)[0])
-		_extras.append({"node": node, "path": _screen_path(c[0]), "v": float(c[1]), "d0": float(c[2])})
+		var path := _screen_path(c[0])
+		# `d0` counts from the second point: the first only carries the car in from outside a wide frame.
+		_extras.append({"node": node, "path": path, "v": float(c[1]), "d0": float(c[2]) + path[0].distance_to(path[1])})
 
 
 func _traffic_step(t: float) -> void:

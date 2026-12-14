@@ -37,3 +37,7 @@ The skid is now a short story: the Kadilak drives steadily round the roundabout 
 ## v8
 
 The city's own cars and couriers are off (`--traffic=none`, no `--scoot-gang`): every car in the frame is scripted and keeps one speed until it brakes. The police car drives in from beyond the left edge along the ring's lane with smaller lamps. A courier on a motorbike comes to the crossing and stops while the tram rings and passes. The sled parents race on the upper plaza, clear of the roads, with a child running beside.
+
+## v9
+
+The camera is the first palm reel's distance: `--size=135` (was 96), same cam, yaw and pitch; the caption sits where the first reel had it. `at_px` scales the staged screen points from `REF_SIZE` so every actor keeps its ground position; the police route and the background cars start further out so they still drive in from off-frame (police 14 m/s, enters about 3.6 s).
