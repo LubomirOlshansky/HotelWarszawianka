@@ -118,6 +118,9 @@ const FIRST_ORDER_COUNT := 5
 ## launch, and a new game (NOWA GRA) reloads the scene, so the jobs node starts afresh.
 var unlock_told := false
 const PROGRESS_STEP := 5.0
+## PT-87 (14 Dec): progress is also the road distance left on the minimap's route, looked up this
+## often (s): a long one-way detour leads away from the door in a straight line but closer by road.
+const ROAD_SAMPLE := 1.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
 ## s ends with "Run abandoned". Before, an order left behind kept its status line up for ever and
@@ -248,6 +251,8 @@ var _delivered := false
 ## The drive's progress (first hour, step 1): the nearest the car has come to the door (m), and the
 ## seconds since it last came PROGRESS_STEP m nearer.
 var _best_d := INF
+var _best_r := INF  # the best road distance left to the door (PT-87), INF until the first sample
+var _road_t := 0.0
 var _stuck := 0.0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
@@ -1458,6 +1463,8 @@ func _go(source := "tap") -> void:
 	close_card()
 	var ring3: Vector3 = _order["ring"]
 	_best_d = INF
+	_best_r = INF
+	_road_t = 0.0
 	_stuck = 0.0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
@@ -1531,8 +1538,21 @@ func _deliver_tick(dt: float) -> void:
 ## end it brings (true: the order is gone). The guided first order goes back quietly after
 ## FIRST_STUCK s; a cold kebab ends with its card after COLD_STUCK s, a słoiki run after SLOIK_STUCK.
 func _progress(d: float, dt: float) -> bool:
-	if d < _best_d - PROGRESS_STEP or _best_d == INF:
+	var nearer := d < _best_d - PROGRESS_STEP or _best_d == INF
+	if nearer:
 		_best_d = d
+	# By road too (PT-87): closer along the route counts as progress even when the straight line grows.
+	_road_t += dt
+	if _road_t >= ROAD_SAMPLE and _route.active():
+		_road_t = 0.0
+		var r := _route.road_left(Vector2(car.global_position.x, car.global_position.z),
+				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)))
+		if r < INF and _best_r == INF:
+			_best_r = r  # the first sample is only the baseline, not progress
+		elif r < _best_r - PROGRESS_STEP:
+			_best_r = r
+			nearer = true
+	if nearer:
 		_stuck = 0.0
 		return false
 	_stuck += dt
