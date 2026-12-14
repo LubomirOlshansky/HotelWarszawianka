@@ -1543,7 +1543,9 @@ func _progress(d: float, dt: float) -> bool:
 		_best_d = d
 	# By road too (PT-87): closer along the route counts as progress even when the straight line grows.
 	_road_t += dt
-	if _road_t >= ROAD_SAMPLE and _route.active():
+	var door: Vector3 = _order["ring"]
+	# Only a line that ends at this order's door counts: the minimap's route may follow another target.
+	if _road_t >= ROAD_SAMPLE and _route.active() and _route.goal_tail().distance_to(Vector2(door.x, door.z)) < 1.0:
 		_road_t = 0.0
 		var r := _route.road_left(Vector2(car.global_position.x, car.global_position.z),
 				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)))

@@ -5,3 +5,6 @@
 
 ## Roadmap
 - ticked: "Side jobs: orders end only when the player truly gives up"
+
+## Decisions
+- none: a fix inside the delivery progress rule, no global architecture change

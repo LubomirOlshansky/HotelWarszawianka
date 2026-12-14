@@ -82,6 +82,12 @@ func active() -> bool:
 	return _node >= 0
 
 
+## Where the line ends (the ring it was asked for; INF: the lane point). Lets a caller check that the
+## line is for its own goal before it trusts `road_left`.
+func goal_tail() -> Vector2:
+	return _tail
+
+
 ## Walks the line again from the car every REFRESH s; true when `points` changed (send it to the hud).
 func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
 	if _node < 0:

@@ -191,6 +191,10 @@ class PlayTraffic extends Node3D:
 class RoadStub extends RouteLine:
 	var left := INF
 
+	## Aim the line at a place (the ring); road_left only counts for the order when this is its door.
+	func aim(at: Vector3) -> void:
+		_tail = Vector2(at.x, at.z)
+
 	func active() -> bool:
 		return true
 
@@ -4740,6 +4744,7 @@ func _s_o_ends() -> void:
 	var stub := RoadStub.new(r.q.graph)
 	r.q._route = stub
 	var door3: Vector3 = o["ring"]
+	stub.aim(door3)
 	var detour_s := ceili(cold_at + 150.0)
 	for k in detour_s:
 		_by(door3, 300.0 + 1.0 * k)  # farther in a straight line every second
@@ -4751,9 +4756,25 @@ func _s_o_ends() -> void:
 	_press(0)
 	stub = RoadStub.new(r.q.graph)
 	r.q._route = stub
+	stub.aim(o["ring"])
 	stub.left = 1400.0
 	_o_park(300.0, end_at + 3.0)
 	_ok(_stage() == 3 and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "O: PT-87 no closer by road either: still dropped (stage %d)" % _stage())
+	_press(0)
+	_f()
+	# The minimap's route follows ANOTHER target: its road distance shrinking is not this order's progress.
+	_rig()
+	o = _order_up()
+	_press(0)
+	stub = RoadStub.new(r.q.graph)
+	r.q._route = stub
+	var door4: Vector3 = o["ring"]
+	stub.aim(door4 + Vector3(500.0, 0.0, 0.0))
+	for k in ceili(end_at + 3.0):
+		_by(door4, 300.0 + 1.0 * k)
+		stub.left = 2200.0 - 8.0 * k
+		_f(60)
+	_ok(_stage() == 3 and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "O: PT-87 road progress to another target does not keep the order (stage %d)" % _stage())
 	_press(0)
 	_f()
 	# 5. The słoiki run: no closer for 120 s ends it with its card; 119 s does not.
