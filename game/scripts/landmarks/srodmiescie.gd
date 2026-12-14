@@ -3811,8 +3811,7 @@ const ALEJE6_WALL := Color("#d6d2c6")
 const ALEJE6_ROOF := Color("#535357")
 const ALEJE6_TOP := 26.3
 const ALEJE6_EAVE := 24.95
-const SOWA_PINK := Color("#ff38d1")
-const SOWA_VIOLET := Color("#634190")
+const SOWA_PINK := Color("#e23cf5")
 const SOWA_RED := Color("#ff4058")
 const SOWA_WHITE := Color("#edf4ff")
 const SOWA_LIT := M_PAVILION + 0.375
@@ -3898,6 +3897,7 @@ func _sowa_hall(hall: PackedVector2Array, upper: PackedVector2Array, f: float) -
 	kit_flat(0.0)  # Profile: glass_lantern, with explicitly selected bays below.
 	kit_night("glass_lantern")
 	var transom := f + 6.59
+	var sill := f + 3.76
 	var cuts := [f + 3.76, transom, f + 9.42]
 	var mullions := Color("#13191d")
 	# Fourteen full bays, with a narrow final pane where the hall meets the link.
@@ -3908,7 +3908,11 @@ func _sowa_hall(hall: PackedVector2Array, upper: PackedVector2Array, f: float) -
 	kit_curtain_grid(0.0, 23.0, [f + 2.1, f + 3.65], 13, SOWA_GLASS.darkened(0.3), SOWA_FRAME)
 	kit_shade(0.0, 23.0, f + 3.72, 0.07, SOWA_STONE)
 	kit_edge_line(Vector2(0, f + 9.48), Vector2(23, f + 9.48), SOWA_PINK, 0.19)
-	kit_edge_line(Vector2(0, transom), Vector2(23, transom), SOWA_VIOLET, 0.09)
+	# Night photo 2020-06-22: the neon frames the glazing as two rectangles (roof, sill and three posts).
+	kit_edge_line(Vector2(0, sill), Vector2(23, sill), SOWA_PINK, 0.14)
+	for u: float in [0.08, 11.14, 22.92]:
+		# The posts stop short of the two rails: lines crossing at one depth flicker.
+		kit_edge_line(Vector2(u, sill + 0.07), Vector2(u, f + 9.385), SOWA_PINK, 0.14)
 	# Stand the word above the west quarter, on an open rail above the roof.
 	_kbox(0.38, 5.73, -0.47, -0.35, f + 10.91, f + 11.02, SOWA_FRAME)
 	for u: float in [0.63, 3.05, 5.48]:
@@ -3958,6 +3962,8 @@ func _sowa_link(link: PackedVector2Array, l: float) -> void:
 	kit_front_out(link[2], link[3], south)
 	kit_curtain_grid(0.0, _front_w, [l + 2.8, l + 5.3], 8, SOWA_GLASS.darkened(0.28), SOWA_FRAME)
 	kit_ledge(0.0, _front_w, l + 2.48, 0.23, SOWA_STONE, 0.15)
+	for y: float in [l + 2.8, l + 5.3]:
+		kit_edge_line(Vector2(0, y), Vector2(_front_w, y), SOWA_PINK, 0.14)
 	kit_front_out(link[0], link[1], -south)
 	var cols := kit_rhythm(1.0, 11.8, [1, 1, 1, -0.6, 1, 1, 1])
 	kit_casements(cols, [l + 2.65], 1.44, 0.53, SOWA_FRAME, SOWA_GLASS.darkened(0.22),

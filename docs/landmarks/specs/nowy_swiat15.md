@@ -63,7 +63,7 @@ connector. Collide the full house perimeter, the stepped front and the connector
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
+Night check: refs/nowy_swiat15/night/nowy_swiat15_night_1.jpg 2019-02-20. Bright shop windows and scattered warm upper windows, no facade lights. night_2 (2026-07-07, the house empty) shows the base nearly dark. The game keeps a few honey panes.
 
 The local blue-hour Mapillary view `refs/ns1517/street/map_1015583121014786.jpg` shows a few
 interior lights and dark upper windows. The display colour follows curator J.

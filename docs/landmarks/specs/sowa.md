@@ -53,15 +53,14 @@ and its canopy. The 2026 references establish no branded furniture.
 
 ## Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: refs/sowa/night/sowa_night_1.jpg 2020-06-22. Dashcam dusk shot from the avenue (then SOGO): violet-magenta neon frames the glazing as two rectangles, two more lines run along the east link, and the word over the west end is red-orange.
 Family: neon and letters, screens and shop glass
 Profile: glass_lantern
 
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
 | letters | western quarter of south roof and west glass return | #FF4058 SOWA and #EDF4FF CLUB | dusk to dawn | kit_letters with M_LAMP |
-| edges | south and west eave | #FF38D1 | dusk to dawn | kit_edge_line |
-| edges | one south transom | #8C4DFF | dusk to dawn | kit_edge_line |
+| edges | south and west eave, sill, both end posts, middle post, two lines on the east link | #E23CF5 | dusk to dawn | kit_edge_line |
 | lobby | selected south and west vision panes | pink glass | dusk to dawn | kit_curtain_grid with M_PAVILION + 0.375 |
 
 CITY 25 reads as a small daytime panel. The club remains legible with intervening glass dark.

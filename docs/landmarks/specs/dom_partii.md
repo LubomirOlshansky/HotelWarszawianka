@@ -115,7 +115,7 @@ the courtyard. The terrace steps serve the avenue arcade.
 
 ## 10. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: refs/dom_partii/night/dom_partii_night_1.jpg 2019-02-20. Warm arcade glass with a string of small lights, rows of lit offices, and white roof light boxes at the ends.
 
 Family: office tower, neon and letters
 

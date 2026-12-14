@@ -60,7 +60,7 @@ Keep the existing entrance reference (-2.95, 276.7), interior reference (24, 251
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
+Night check: refs/muzeum/night/muzeum_night_1.jpg 2019-02-20. Warm amber wash up the west wing's piers. 2020-06-22 (night_2) shows it red and 2013 (night_3) blue with warm lamps at the pier feet, so the colour follows the occasion.
 
 Family: neon and letters, screens and shop glass
 
@@ -70,10 +70,11 @@ Profile: public_dark
 | --- | --- | --- | --- | --- |
 | Letters | West wing, reading from the palm | White `#F4F6F8` | All night | existing M_LAMP serif letters |
 | Lobby | Behind the main entrance piers | Warm amber | All night | `kit_lobby`, M_PAVILION |
+| Flood | Stone walls and piers | Soft warm #E7C9A4 | Dusk to dawn | `kit_flood(FLOOD_SOFT)` |
 
 Lower public panes follow the public_dark profile and add sparse amber slots along the courts.
 
-By day and in rain: Low sun warms the pale west piers and the glass ridges reflect the sky. In rain the warm lobby stays in the court and the white letters remain visible above the dark caps. The stone wash requires a night photo in the curator's score.
+By day and in rain: Low sun warms the pale west piers and the glass ridges reflect the sky. In rain the warm lobby stays in the court and the white letters remain visible above the dark caps. The stone wash is backed by the night photos above.
 
 ## 8. Detail level and budget
 
