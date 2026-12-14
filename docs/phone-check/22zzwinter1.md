@@ -1,0 +1,2 @@
+part: 5
+| 22zzwinter1 | Settings → GRA → Pora roku: Zima. Look at Marszałkowska, the Old Town and a park by day and at night, then drive 60 s along Aleje at 70-100 km/h; on the A56 and the Nothing also with the BENCH card, against the same drive in Lato | roofs, pavements and parks white, roads grey with slush, trees bare, light flakes falling; buildings and ground still drawn on Adreno (no missing roofs or ground); fps within 2 of Lato; back to Lato clears it all at once | #1605 |

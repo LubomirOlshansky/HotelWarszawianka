@@ -8,7 +8,11 @@ extends SceneTree
 ##   3. a hold (an activity) keeps a due shower from starting, and fades one that is on;
 ##   4. Clear and Rain never schedule one; the settings row keeps the mode;
 ##   5. the flags: a test run gets no showers, --showers=now starts one, --weather= forces,
-##      and --wet-hold keeps two independent values through weather changes.
+##      and --wet-hold keeps two independent values through weather changes;
+##   6. the season (Settings „Pora roku", F 2026-12-14): Lato has no snow anywhere; Zima covers the
+##      city, makes the road snowy, bares the trees, lets snow fall and turns a shower into thicker
+##      snow with no rain streaks; back to Lato clears all of it and gives the trees their look back;
+##      the row keeps the choice and --season=winter pins it.
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
@@ -26,11 +30,14 @@ class FakeFlags:
 	var weather_forced := false
 	var start_weather := 0
 	var wet_hold := Vector2.INF
+	var season := ""
+	var snow_road := -1.0
 
 
 class FakeSettings:
 	extends RefCounted
 	var weather := 0
+	var season := 0
 
 
 ## Counts requests to re-apply the time-of-day look.
@@ -47,6 +54,7 @@ func _initialize() -> void:
 	_modes()
 	_flags()
 	_drying_look()
+	_season()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -266,3 +274,54 @@ func _drying_look() -> void:
 		problems.append("D13 the final dry endpoint was not applied")
 	w.free()
 	look.free()
+
+
+func _season() -> void:
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	var s := FakeSettings.new()
+	var w := _make(null, s)
+	var base := w.trees_now
+	w.post = post
+	w.set_mode(Weather.M_RAIN)
+	for i in 100:
+		w._frame(DT)
+	var cover := func() -> float: return w.snow_cover
+	var fall := func() -> float: return float(post.get_shader_parameter("snowfall"))
+	var streaks := func() -> float: return float(post.get_shader_parameter("rain"))
+	if w.season != Weather.SEASON_SUMMER or w.snow > 0.0 or cover.call() > 0.0 or fall.call() > 0.0:
+		problems.append("a fresh settings file is not a snowless Lato")
+	if streaks.call() <= 0.0:
+		problems.append("Lato's rain shows no streaks")
+	w.set_season(Weather.SEASON_WINTER)
+	if s.season != Weather.SEASON_WINTER:
+		problems.append("the settings row did not keep Zima")
+	if cover.call() < 0.5 or w.snow < 1.0:
+		problems.append("Zima did not cover the city (%.2f) or snow the road (%.2f)" % [cover.call(), w.snow])
+	var trees: Vector4 = w.trees_now
+	if trees.y < 1.0 or trees.w <= 0.0:
+		problems.append("Zima left the trees in leaf or without snow (%s)" % trees)
+	if streaks.call() > 0.0 or fall.call() < 0.99:
+		problems.append("a shower in Zima still shows rain streaks or thin snow (rain %.2f, snowfall %.2f)" % [streaks.call(), fall.call()])
+	w.set_mode(Weather.M_CLEAR)
+	for i in 100:
+		w._frame(DT)
+	if fall.call() <= 0.0 or fall.call() >= 0.99:
+		problems.append("a dry Zima day has no light snowfall (%.2f)" % fall.call())
+	w.set_season(Weather.SEASON_SUMMER)
+	if cover.call() > 0.0 or w.snow > 0.0 or fall.call() > 0.0 or w.trees_now != base:
+		problems.append("back to Lato left snow behind or did not give the trees their look back")
+	w.free()
+	var f := FakeFlags.new()
+	f.season = "winter"
+	var pinned := _make(f, FakeSettings.new())
+	if pinned.season != Weather.SEASON_WINTER or pinned.snow < 1.0:
+		problems.append("--season=winter did not pin Zima")
+	pinned.free()
+	var g := FakeFlags.new()
+	g.season = "winter"
+	g.snow_road = 0.0
+	var dry := _make(g, FakeSettings.new())
+	if dry.snow > 0.0:
+		problems.append("--snow-road=0 did not keep the road dry in Zima (driving tests)")
+	dry.free()
