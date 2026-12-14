@@ -159,8 +159,15 @@ static func _spline(ks: Array, x: float, c: int) -> float:
 			+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * f * f * f)
 
 
+## F 14 Dec: "drives too fast" -> the car covers only CAR_K of RUN's way from its start
+## (~70 km/h on film instead of ~125); looks keep their times.
+const CAR_K := 0.6
+
+
 func _dist(tl: float) -> float:
-	return clampf(_spline(RUN, clampf(tl, 0.0, LENGTH), 1), 0.0, _curve.get_baked_length())
+	var r := _spline(RUN, clampf(tl, 0.0, LENGTH), 1)
+	r = RUN[0][1] + (r - RUN[0][1]) * CAR_K
+	return clampf(r, 0.0, _curve.get_baked_length())
 
 
 func _place(tl: float) -> void:
