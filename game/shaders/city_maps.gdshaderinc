@@ -82,7 +82,11 @@ vec4 city_surface_at(vec2 xz) {
 		float zc = 139.5 + (75.0 - xz.x) * 0.339;
 		if (abs(xz.y - zc) < 17.0) {
 			float n = reel_vnoise(xz * 0.16 + 5.1) * 0.65 + reel_vnoise(xz * 0.55 + 2.3) * 0.35;
-			s.g = max(s.g, smoothstep(0.52, 0.6, n) * 0.95 * reel_puddle);
+			// In front of SOGO (x -100..-30, its side of the road) the water lies wider, so the
+			// club's violet glass shows in it (F 14 Dec).
+			float sogo = step(-100.0, xz.x) * step(xz.x, -30.0) * step(xz.y, zc + 2.0);
+			float lo = mix(0.52, 0.36, sogo);
+			s.g = max(s.g, smoothstep(lo, lo + 0.08, n) * 0.95 * reel_puddle);
 		}
 	}
 	return s;
