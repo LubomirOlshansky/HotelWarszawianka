@@ -214,15 +214,18 @@ void fragment() {
 			vec3 r = vec3(fwd.x, -fwd.y, fwd.z);
 			vec3 r_view = (VIEW_MATRIX * vec4(r, 0.0)).xyz;
 			vec2 duv = (PROJECTION_MATRIX * vec4(r_view, 0.0)).xy * 0.5;
-			float span = 30.0;
-			float step_t = span / float(reflect_steps);
+			// Reel only (reel_puddle, F 14 Dec): reach twice as far so SOGO's glow, set back behind its
+			// lawn, still lands in the wet road in front.
+			int steps = reel_puddle > 0.0 ? 24 : reflect_steps;
+			float span = reel_puddle > 0.0 ? 60.0 : 30.0;
+			float step_t = span / float(steps);
 			float thickness = step_t * 0.6 + 2.0;
 			ivec2 bp = ivec2(FRAGCOORD.xy) % 4;
 			float jitter = (BAYER[bp.y * 4 + bp.x] + 0.5) / 16.0;
 			// Ripples bend the water's reflection sideways.
 			float wobble = water * (sin(world.z * 1.7 + TIME * 2.3) + sin(world.x * 2.3 - TIME * 1.7)) * 0.5 * px.x * 1.5;
 			for (int k = 0; k < 24; k++) {
-				if (k >= reflect_steps) {
+				if (k >= steps) {
 					break;
 				}
 				float t = step_t * (float(k) + jitter);

@@ -6,9 +6,10 @@ extends Node3D
 ## city is up) so takes in different looks match frame for frame. Videos only.
 
 const Models := preload("res://scripts/models.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 
 ## 13 s (F 14 Dec 16:34, as in the plan doc): v5's 12 s stretched x13/12, the car a little slower.
-const LENGTH := 10.0
+const LENGTH := 12.0
 ## F 14 Dec: the 13 s story plays in 10 s of film (whole timeline 1.3x faster).
 const TS := 1.0
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
@@ -22,15 +23,16 @@ const LINE := [
 ## Distance along the line (m) at reel time t (s): [t, d].
 ## F 14 Dec 12:56: the take starts where v4 did (car at x 75 at t 0; F's frame from v5's 0:01).
 ## F 14 Dec 18:09: t 0 = v6's 0:01 frame (27 m on; no car park in frame); the later keys stay.
-## F 14 Dec 22:51: ~78 km/h, start later; night at LUSTERKO, rain at SOGO, snow to the rondo.
-const RUN := [[0.0, 84.0], [5.0, 192.5], [10.0, 301.0], [11.0, 322.7]]
+## F 14 Dec 22:54: 12 s at ~70 km/h from 84 m: night at LUSTERKO, rain at SOGO and Smolna 23,
+## sunny snow, then clouds and snowfall to the rondo.
+const RUN := [[0.0, 84.0], [6.0, 200.4], [12.0, 317.0], [13.0, 336.4]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
-	[5.0, -14.0, -40.0, 100.0],
-	[7.4, -16.0, -46.0, 104.0],
-	[10.0, -18.0, -48.0, 108.0],
-	[11.0, -18.5, -48.5, 109.0],
+	[6.0, -14.0, -40.0, 100.0],
+	[7.6, -15.0, -43.0, 102.0],
+	[12.0, -18.0, -48.0, 108.0],
+	[13.0, -18.5, -48.5, 109.0],
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
@@ -38,14 +40,16 @@ const CAM := [
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 ## The cinematic dusk (plan doc A): golden light held, the sun going down through a deep blue hour,
 ## the night share climbing so the windows wake one by one, all done before LUSTERKO enters (~5 s).
-const HOURS := [[0.0, 15.6], [0.35, 15.9], [0.65, 18.7], [0.9, 19.25], [1.1, 19.95], [1.35, 21.0], [10.0, 22.6]]  # --date=20260915; night before LUSTERKO
+const HOURS := [[0.0, 15.6], [0.35, 15.9], [0.65, 18.7], [0.9, 19.25], [1.1, 19.95], [1.35, 21.0], [12.0, 22.6]]  # --date=20260915; night before LUSTERKO
 ## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
-const HOURS_NIGHT := [[0.0, 23.6], [10.0, 23.7]]
+const HOURS_NIGHT := [[0.0, 23.6], [12.0, 23.7]]
 ## A shower ramp as the car overtakes the tram; the road wets a beat after the rain.
-const RAIN := [[0.0, 0.0, 0.0], [2.5, 0.0, 0.0], [2.9, 0.75, 0.25], [3.6, 0.75, 1.0], [10.0, 0.75, 1.0]]
+const RAIN := [[0.0, 0.0, 0.0], [2.7, 0.0, 0.0], [3.1, 0.75, 0.25], [3.8, 0.75, 1.0], [12.0, 0.75, 1.0]]
 ## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
 ## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
-const SNOWFALL := [[0.0, 0.55], [8.6, 0.55], [9.6, 0.95], [10.0, 0.95]]
+const SNOWFALL := [[0.0, 0.0], [9.4, 0.0], [10.6, 0.7], [12.0, 0.95]]
+## F 14 Dec: when it snows the sun goes: sunny snow first, then the sky greys over as it starts.
+const OVERCAST := [[0.0, 0.0], [9.0, 0.0], [10.4, 0.75], [12.0, 0.85]]
 const SNOW_WHITE := Color(0.84, 0.87, 0.92)
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
@@ -61,7 +65,7 @@ var _beds_done := false
 var _queue_on := false
 ## The lit tram we overtake (plan doc): its middle is beside the car at TRAM_PASS s, rolling west at
 ## TRAM_V m/s; trams.gd's own night lights. Cycle take only.
-const TRAM_PASS := 3.4
+const TRAM_PASS := 3.6
 const TRAM_V := 11.0
 var _tram: Object = null
 var _base_utc := 0.0
@@ -192,7 +196,7 @@ func _camera(tl: float) -> void:
 	var p0 := _curve.sample_baked(d0)
 	var p1 := _curve.sample_baked(minf(d0 + 3.0, _curve.get_baked_length()))
 	if p1.distance_to(p0) > 0.01:
-		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 7.4) / 2.6, 0.3, 1.0)
+		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 7.6) / 4.4, 0.3, 1.0)
 	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
@@ -254,6 +258,10 @@ func _snow(tl: float) -> void:
 	var w: Node = _main.get("weather")
 	if w != null:
 		w.call("set_snow", float(w.get("snow_cover")), _keyed(SNOWFALL, tl, 1))
+	var tod: Node = _main.get("tod")
+	if tod != null:
+		TimeOfDay.overcast = _keyed(OVERCAST, tl, 1)
+		tod.call("_apply", tod.call("_live_look"))
 	if _beds_done:
 		return
 	var g := get_tree().root.find_child("PalmGarden", true, false) as MeshInstance3D
