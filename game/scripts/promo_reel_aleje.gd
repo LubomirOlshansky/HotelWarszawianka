@@ -18,15 +18,14 @@ const LINE := [
 	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0], [-348.0, 292.0], [-376.0, 305.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
-## F 14 Dec: the take starts one second LATER along the street than v4 (the place timeline runs
-## 1 s ahead; the looks keep their times).
-const RUN := [[0.0, 30.0], [3.0, 120.0], [7.0, 250.0], [9.0, 310.0], [11.0, 370.0], [12.0, 400.0], [13.0, 428.0]]
+## F 14 Dec 12:56: the take starts where v4 did (car at x 75 at t 0; F's frame from v5's 0:01).
+const RUN := [[0.0, 0.0], [4.0, 120.0], [8.0, 250.0], [10.0, 310.0], [12.0, 370.0], [13.0, 398.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
-	[5.0, -14.0, -40.0, 100.0],
-	[8.0, -16.0, -46.0, 104.0],
-	[11.0, -18.0, -48.0, 108.0],
+	[6.0, -14.0, -40.0, 100.0],
+	[9.0, -16.0, -46.0, 104.0],
+	[12.0, -18.0, -48.0, 108.0],
 	[13.0, -18.5, -48.5, 109.0],
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
@@ -34,6 +33,8 @@ const CAM := [
 ## sweeps fast from day to night (F 14 Dec: no sunset look; ~0.7 s through the dusk), so the shadows turn and the lamps and
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 const HOURS := [[0.0, 15.5], [2.7, 15.8], [3.4, 23.6], [12.0, 23.7]]
+## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
+const HOURS_NIGHT := [[0.0, 23.6], [13.0, 23.7]]
 const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
 ## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
 ## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
@@ -48,6 +49,7 @@ var _start := 2.0
 var _quit := false
 var _cycle := false
 var _winter := false
+var _night := false
 var _beds_done := false
 var _queue_on := false
 var _base_utc := 0.0
@@ -67,6 +69,7 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	r._quit = v.has("quit")
 	r._cycle = v.has("cycle")
 	r._winter = v.has("winter")
+	r._night = v.has("night")
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r._build()
@@ -165,7 +168,7 @@ func _camera(tl: float) -> void:
 	var p0 := _curve.sample_baked(d0)
 	var p1 := _curve.sample_baked(minf(d0 + 3.0, _curve.get_baked_length()))
 	if p1.distance_to(p0) > 0.01:
-		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 8.0) / 3.0, 0.3, 1.0)
+		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 9.0) / 3.0, 0.3, 1.0)
 	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
@@ -201,7 +204,7 @@ func _look(tl: float) -> void:
 		var now := float(tod.call("now_utc"))
 		var off := float(tod.call("warsaw_offset", now))
 		_base_utc = floorf((now + off) / 86400.0) * 86400.0 - off
-	tod.set("_game_utc", _base_utc + _keyed(HOURS, tl, 1) * 3600.0)
+	tod.set("_game_utc", _base_utc + _keyed(HOURS_NIGHT if _night else HOURS, tl, 1) * 3600.0)
 	tod.set("_wake_t", -1.0)
 	var look: Dictionary = tod.call("_live_look")
 	tod.set("_to", look)
