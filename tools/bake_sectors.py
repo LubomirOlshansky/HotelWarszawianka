@@ -737,6 +737,9 @@ def main(map_dir):
         lot_bake = json.load(fh)
     data["lots"] = lot_records(lot_bake)
     data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
+    if isinstance(lot_bake, dict):
+        # The global kerb-feel index and the sector mesh use the same driveway mouths.
+        data["lot_entries"] = lot_bake.get("lot_entries", [])
     # centrum.json is the unchanged source. File the corrected trunks and cars in
     # the sector at their final position, keeping each crown beside its trunk.
     apply_lot_edits(data, lot_bake)

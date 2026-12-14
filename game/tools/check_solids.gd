@@ -267,7 +267,9 @@ const TOTAL := 43589
 ## half): 43279 → 43191, `--record` on a fresh bake of the head merged with main (the same).
 ## 2026-12-11 take 5 (Gemini's rebuild of the four houses: deck loggias and the café arch as their own
 ## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
-const TOTAL_TYPED := 43199
+## 2026-12-14 empty ground PR 2 (car-park aisles): turn-in mouths cut the kerbs where a lot meets the
+## street, so those kerb colliders split or go: 43199 → 43183, `--record` on a fresh bake of the head.
+const TOTAL_TYPED := 43183
 
 var problems: Array[String] = []
 var verbose := false
