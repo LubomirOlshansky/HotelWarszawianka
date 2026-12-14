@@ -147,6 +147,7 @@ func _initialize() -> void:
 		if not seen.has(id):
 			problems.append("FRONT: pinned photo front %s was not checked (no LoD2 under it?)" % id)
 	print("check_front_bodies: %d replaced LoD2 runs, %d photo fronts over LoD2" % [runs, fronts])
+	map.free()   # a Node3D stand-in (fakes.gd BuilderMap), not in the tree
 	if problems.is_empty():
 		print("check_front_bodies: OK")
 		quit(0)
