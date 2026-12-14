@@ -161,6 +161,14 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
+    (35.0, 107.0, 38.0, 110.0),  # Aleje 2 apartment slab.
+    (55.0, 105.0, 58.0, 107.0),  # Aleje 2 culture-centre podium.
+    (-25.0, 125.0, -22.0, 128.0),  # Grey house, Smolna return.
+    (-19.0, 135.0, -17.0, 137.0),  # Grey house, avenue range.
+    (-3.0, 119.0, 0.0, 121.0),  # White house, Smolna returns.
+    (2.0, 128.0, 5.0, 130.0),  # White house, avenue range.
+    (-56.0, 145.0, -54.0, 147.0),  # SOWA and Aleje 6 share this commercial outline.
+    (-78.0, 161.0, -77.0, 162.0),  # SOWA west annex.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.

@@ -851,6 +851,23 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 	_mode = keep
 
 
+## Solid parapet and flat coping around a recessed rectangular deck. The outer face starts
+## at the cornice (base_y), the shaded inner face at the deck. 24 triangles.
+func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
+		stone: Color, coping: Color, thickness := 0.55) -> void:
+	var outer := _lrect(rect)
+	var inner := _lrect(rect, -thickness)
+	var keep := _mode
+	_mode = M_STONE
+	_prism(outer, base_y, top_y, stone, Color.TRANSPARENT)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck_y, top_y, -_out(inner, a, b), stone.darkened(0.28))
+	_strip(inner, outer, top_y, coping)
+	_mode = keep
+
+
 ## Tall window bays along a ring's walls: a pane `w` wide every `step` metres (the walls'
 ## piers between them), from h0 to h1 over the ground, 0.07 m proud of the wall, in the
 ## curtain-wall glass (M_GLASS: a transom every 4 m, some lit at night); none where a bay's
@@ -1043,6 +1060,7 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_b = Vector2(-_a.y, _a.x)
 	_face = 0.0
 	_flat = 0.0
+	_flat_warm = false
 	_night = ""
 	_night_top = 0.0
 	_front_w = from.distance_to(to)
@@ -1500,28 +1518,31 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 ## transom with a mullion under it; two mullions (three leaves); a 3 by 2 grid of small panes;
 ## diagonal leaded lozenges (diamond lattice).
 enum Bars { NONE, MULLION, CROSS, TEE, THIRDS, GRID, DIAMOND }
-## Lean balcony kinds of `kit_balcony_run`: a pale glass balustrade; a solid plaster or panel
-## parapet; a dark metal screen (bars read as one veil).
-enum Rail { GLASS, SOLID, SCREEN }
+## Lean balcony kinds: pale glass, solid panels, a dark screen, or open metal pickets.
+enum Rail { GLASS, SOLID, SCREEN, PICKETS }
 
 ## The reveal's shade: the darkness under a window's head and beside its jamb.
 const KIT_SHADE := Color("#1d2126")
 ## How wide a flat is for the night lights (`kit_flat`): 0 lights every window by itself.
 var _flat := 0.0
+var _flat_warm := false
 
 
 ## Says how wide one flat is along the current front (metres; 0 = every window by itself): the
 ## windows of one flat on one floor then share their night light, on or off together in one room
-## colour, as lived-in blocks really light up. Costs nothing. `kit_front` resets it to 0.
-func kit_flat(width: float) -> void:
+## colour, as lived-in blocks really light up. Warm flats can use the pale amber tone throughout.
+## Costs nothing. `kit_front` resets it.
+func kit_flat(width: float, warm_only := false) -> void:
 	_flat = maxf(width, 0.0)
+	_flat_warm = warm_only
 
 
 ## A pane's material at u, y on the current front, by flat when `kit_flat` is set.
 func _lit_flat(u: float, y: float) -> float:
 	if _flat <= 0.0:
 		return _lit(u, y)
-	return _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
+	var mode := _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
+	return pack_pane(0, unpack_pane(mode).y, 0.70) if _flat_warm else mode
 
 
 ## One flat quad on the current front from u0 to u1 and y0 to y1 (absolute), `v` metres out of
@@ -1626,7 +1647,7 @@ func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color) -> void:
 ## balustrade 1.05 high on the front and both ends: `GLASS` pale panels under a thin top rail,
 ## `SOLID` a plaster or panel parapet with a coping line, `SCREEN` a veil of dark bars. `rail` is
 ## the balustrade's colour (the glass tint, the parapet, the metal), `slab` the slab's edge. One
-## long run or one flat's own balcony, 20 triangles either way.
+## long run or one flat's own balcony, 20 triangles. `PICKETS` adds open bars at 0.25 m intervals.
 func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, slab: Color,
 		depth := 1.2, wall := Color(0, 0, 0, 0)) -> void:
 	var v0 := _face + 0.01
@@ -1635,6 +1656,20 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	if wall.a > 0.0:
 		kit_shade(u0, u1, y - 0.18, 0.45, wall)
 	var top := y + 1.05
+	if kind == Rail.PICKETS:
+		var n := maxi(2, roundi((u1 - u0) / 0.25))
+		for k in n + 1:
+			var u := lerpf(u0, u1, float(k) / n)
+			_kquad(u - 0.024, u + 0.024, y, top, vf, rail)
+		_kquad(u0 - 0.025, u1 + 0.025, top - 0.048, top + 0.016, vf + 0.03, rail)
+		for end: float in [u0, u1]:
+			var normal := -_a if end == u0 else _a
+			_wall(_w(end, v0), _w(end, vf), top - 0.048, top + 0.016, normal, rail)
+			var count := maxi(1, roundi(depth / 0.25))
+			for k in range(1, count):
+				var v := lerpf(v0, vf, float(k) / count)
+				_wall(_w(end, v - 0.024), _w(end, v + 0.024), y, top - 0.048, normal, rail)
+		return
 	var body := rail
 	if kind == Rail.GLASS:
 		body = rail.lerp(Color.WHITE, 0.25)
@@ -1692,9 +1727,9 @@ func _retail_glass(u: float, y: float) -> float:
 ## by chance at night, by flat after `kit_flat`), and a parapet 1.0 high across its front (`GLASS`,
 ## `SOLID` or `SCREEN` as `kit_balcony_run`). 10 triangles; nothing is cut into the wall.
 func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color, wall: Color,
-		glass := PAL_GLASS_DARK) -> void:
+		glass := PAL_GLASS_DARK, recess_shade := 0.42) -> void:
 	var f := _face
-	_kquad(u - hw, u + hw, y, y + h, f + 0.03, wall.darkened(0.42))
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, wall.darkened(recess_shade))
 	_kquad(u - hw * 0.62, u + hw * 0.62, y + 0.05, y + h - 0.35, f + 0.055, glass, _lit_flat(u, y))
 	_kquad(u - 0.03, u + 0.03, y + 0.05, y + h - 0.35, f + 0.08, wall.darkened(0.55))
 	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
@@ -1925,16 +1960,18 @@ func kit_joints(u0: float, u1: float, y0: float, y1: float, du: float, dy: float
 
 ## A staircase's glazing at u from y0 to y1 (absolute), 2 * `hw` wide: one frame strip in
 ## `frame` and a pane on every `floor` metres, each lit by its own chance (stairs stay lit when
-## the flats sleep). 2 triangles + 2 a floor: the mark of a block's entrance bay.
+## the flats sleep). The cool option uses the existing steady blue-white pavilion tone.
+## 2 triangles + 2 a floor: the mark of a block's entrance bay.
 func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
-		floor := 2.8) -> void:
+		floor := 2.8, cool := false) -> void:
 	var f := _face
 	_kquad(u - hw - 0.08, u + hw + 0.08, y0, y1, f + 0.03, frame)
 	var n := maxi(1, roundi((y1 - y0) / floor))
 	var step := (y1 - y0) / float(n)
 	for k in n:
 		var y := y0 + step * k
-		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, _lit(u + 3.1, y))
+		var mode := M_PAVILION + 0.5 if cool else _lit(u + 3.1, y)
+		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
 
 
 ## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a
@@ -1982,6 +2019,35 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)
 
 
+## Glazing divided by straight mullions and transoms. Each pair of successive y cuts
+## bounds a row, with panes indexed (column, row) from the bottom left. The frame is
+## one backing plane, revealed between the panes. Selected cells can take lit glass.
+func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
+		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11) -> void:
+	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
+	var bay := (u1 - u0) / bays
+	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
+	var previous_mode := _mode
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	# Sample within the vision glass of both pavilion modes. The backing plane
+	# already draws the frame, so no shader mullion should divide a real pane.
+	for row in cuts.size() - 1:
+		var bottom := float(cuts[row])
+		var top := float(cuts[row + 1])
+		var half_transom := clampf(transom * 0.5, 0.0, (top - bottom) * 0.45)
+		var y0 := bottom + half_transom
+		var y1 := top - half_transom
+		for column in bays:
+			var x := u0 + bay * column
+			var a := _w(x + half_mullion, _face + 0.055)
+			var b := _w(x + bay - half_mullion, _face + 0.055)
+			_mode = lit_mode if Vector2i(column, row) in lit_cells else M_PAVILION + 0.96875
+			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
+					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)
+	_mode = previous_mode
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -2008,13 +2074,25 @@ func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glas
 
 
 ## One line of the shared sign font, centred at u. Each rectangle merges adjacent
-## pixels into the facade mesh. The seven-row letter body is h metres tall.
-func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE) -> void:
+## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke.
+func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE,
+		heavy := false) -> void:
 	var pixel := h / 7.0
 	var left := u - float(PixelFont.width(text)) * pixel * 0.5
 	var top := y + h
+	var scale := 4 if heavy else 1
+	var cell := pixel / scale
 	for ch: String in text:
 		var pixels := PixelFont.pixels(ch)
+		if heavy:
+			# Union the expanded cells before making quads so touching strokes share a seam.
+			var expanded: Dictionary[Vector2i, bool] = {}
+			for p: Vector2i in pixels:
+				for dy in range(-1, scale + 1):
+					for dx in range(-1, scale + 1):
+						expanded[p * scale + Vector2i(dx, dy)] = true
+			pixels.assign(expanded.keys())
+			pixels.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 		while not pixels.is_empty():
 			var p := pixels[0]
 			var w := 1
@@ -2026,9 +2104,9 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 			for dy in rows:
 				for dx in w:
 					pixels.erase(p + Vector2i(dx, dy))
-			var y1 := top - float(p.y - PixelFont.BODY) * pixel
-			_kquad(left + p.x * pixel, left + (p.x + w) * pixel,
-					y1 - rows * pixel, y1, _face + 0.04, colour, mode)
+			var y1 := top - float(p.y - PixelFont.BODY * scale) * cell
+			_kquad(left + p.x * cell, left + (p.x + w) * cell,
+					y1 - rows * cell, y1, _face + 0.04, colour, mode)
 		left += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel
 
 
@@ -2170,6 +2248,7 @@ func kit_sampler() -> void:
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)
+	kit_balcony_run(cols[0] - 0.75, cols[0] + 0.75, g + 12.6, Rail.PICKETS, PAL_IRON, PAL_PALE_CONCRETE, 0.65)
 	kit_shade(0.0, mw, mtop, 0.5, plaster)
 	# the block's east side: a shop floor's glazing band between piers
 	kit_front(Vector2(x0 + 80.0, z0), Vector2(x0 + 80.0, z0 - 10.0))

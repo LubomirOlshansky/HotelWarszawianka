@@ -42,7 +42,6 @@ dekalog_estate.md
 dobra_tamka.md
 dom_chlopa.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_poselski.md
 dominikanie.md
 duch.md
