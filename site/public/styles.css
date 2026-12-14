@@ -244,7 +244,8 @@ html[data-os="android"] #ios .qr-box { display: none; }
 .foot-brand img { image-rendering: pixelated; border-radius: 5px; }
 .foot-brand span { font-family: var(--body); font-size: 14px; color: var(--ink-3); }
 .foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
-.foot ul a { color: var(--ink-2); }
+.foot ul a { color: var(--ink-2); display: inline-flex; align-items: center; min-height: 44px; }
+.foot-note a { display: inline-block; padding: 10px 0; }
 .foot-note { margin: 0; }
 .foot-note a { color: var(--ink-2); }
 
@@ -317,6 +318,8 @@ html[data-os="android"] .stk-i { display: none; }
   .row-l img, .row-l video { object-position: 0 50%; }
   .row-r img { object-position: 100% 50%; }
   .row-full img { aspect-ratio: auto; }
+  .row-pic { display: contents; }
+  .row-pic img { aspect-ratio: 4 / 5; object-position: 50% 50%; }
   .row p { margin-top: 12px; }
   .notify-row { flex-direction: column; }
   .notify .btn { width: 100%; }
@@ -490,3 +493,10 @@ html[data-os="ios"] #ios, html[data-os="android"] #android { border-color: var(-
 .faq-one { max-width: 760px; }
 .faq-one h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
 .beta-hero .hero-media img { object-position: 28% 50%; }
+
+/* The narrowest phones (320-360 px): "Get an invite" and the brand must share one bar row. */
+@media (max-width: 360px) {
+  .bar nav { gap: 6px; }
+  .bar nav .nav-beta { padding: 0 10px; font-size: 13px; }
+  .bar nav .lang { min-width: 40px; padding: 6px; }
+}
