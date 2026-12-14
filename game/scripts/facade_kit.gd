@@ -2401,7 +2401,7 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
 func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
 		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11,
-		all_lit := false) -> void:
+		all_lit := false, closed_mode := M_PAVILION + 0.96875) -> void:
 	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
 	var bay := (u1 - u0) / bays
 	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
@@ -2419,7 +2419,7 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 			var x := u0 + bay * column
 			var a := _w(x + half_mullion, _face + 0.055)
 			var b := _w(x + bay - half_mullion, _face + 0.055)
-			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else M_PAVILION + 0.96875
+			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
 					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)

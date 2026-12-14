@@ -3289,6 +3289,8 @@ const ALEJE2_CLEAR := Color(0, 0, 0, 0)
 const ALEJE2_RECESS := 1.36
 const ALEJE4_LOGGIA := 1.42
 const ALEJE4_ENTRY := 1.23
+const ALEJE4_PUB_HALF := 1.45
+const ALEJE4_PUB_GOLD := Color("#ffcf8c")
 const ALEJE4A_GALLERY := 1.30
 
 
@@ -3301,6 +3303,8 @@ func _find_aleje2() -> void:
 	var white_back := _outline_at(_w(84.0, 3.5))
 	# The vertex means of the U-shaped OSM returns fall in their shallow rear notches.
 	_add_site("aleje4", [white_front, white_back, Geometry2D.convex_hull(white_back)])
+	# The umbrellas and stair occupy the avenue terrace beyond the mapped wall.
+	sites[-1]["box"] = _box_of([white_front, white_back, _lrect(Rect2(69.7, 13.37, 15.0, 4.1))])
 	var grey_front := _outline_at(_w(58.0, 9.0))
 	var grey_back := _outline_at(_w(58.0, 2.0))
 	_add_site("aleje4a", [grey_front, grey_back, Geometry2D.convex_hull(grey_back)])
@@ -3393,7 +3397,9 @@ func _build_aleje4(_site: Dictionary) -> PackedVector2Array:
 			[85.83, 2.36], [98.19, 2.48], [98.2, 13.54], [69.74, 13.36]])
 	kit_front_out(block[9], block[8], Vector2(-ALEJE6_A.y, ALEJE6_A.x))
 	var cols := kit_rhythm(0.28, _front_w - 0.28, [1.3, 1, 1.05, 1, 1.05, 1, 1.3])
-	var entry := _aleje_front_recesses(block, [Vector2(cols[3] - 1.24, cols[3] + 1.24)], ALEJE4_ENTRY)
+	var entry := _aleje_front_recesses(block, [
+		Vector2(cols[2] - ALEJE4_PUB_HALF, cols[2] + ALEJE4_PUB_HALF),
+		Vector2(cols[3] - 1.24, cols[3] + 1.24)], ALEJE4_ENTRY)
 	var loggias: Array[Vector2] = [
 		Vector2(cols[0] - 1.83, cols[0] + 1.83), Vector2(cols[6] - 1.83, cols[6] + 1.83)]
 	var lower := _aleje_front_recesses(block, loggias, ALEJE4_LOGGIA)
@@ -3511,9 +3517,11 @@ func _aleje2_slab_facades(slab: PackedVector2Array, floor: float, roof: float, c
 
 
 func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> void:
-	var colours: Array[Color] = [Color("#b13b52"), Color("#c6924f"), Color("#50877a"), Color("#507eaf")]
-	var glass := Color("#131b23")
-	var frame := Color("#20242a")
+	var colours: Array[Color] = [Color("#3856a4"), Color("#50a792"), Color("#c34851"),
+			Color("#dc844b"), Color("#dbc16a")]
+	var glass := Color("#0c1014")
+	var frame := Color("#22272c")
+	var lit_leaf: Array[Vector2i] = [Vector2i.ZERO]
 	var head := deck - 1.47
 	var south := Vector2(-ALEJE6_A.y, ALEJE6_A.x)
 	var out: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, -south, ALEJE6_A, south, -ALEJE6_A]
@@ -3525,16 +3533,15 @@ func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> vo
 		else:
 			kit_front_out(podium[face], podium[(face + 1) % podium.size()], out[face])
 		var bays := 16 if face == 4 else (6 if face == 3 else (2 if face == 2 else 1))
-		var foyer: Array[Vector2i] = []
-		for i in bays:
-			if face in [4, 3] and (i + face) % 3 == 0:
-				foyer.append(Vector2i(i, 0))
 		var plinth := maxf(floor + 0.21, _ground_under(PackedVector2Array([_w(0, 0), _w(_front_w, 0)])) + 0.12)
 		var transom := deck - 3.80
-		kit_curtain_grid(0.035, _front_w - 0.035, [plinth, transom, head],
-				bays, glass, frame, foyer, M_PAVILION, 0.44, 0.22)
-		kit_ledge(0.025, _front_w - 0.025, head, 1.43, ALEJE2_STONE, 0.12)
-		kit_ledge(0.03, _front_w - 0.03, deck - 0.04, 0.12, frame, 0.16)
+		kit_curtain_grid(0.035, _front_w - 0.035, [plinth, transom],
+				bays, glass, frame, [], M_PAVILION, 0.44, 0.22, false, M_STONE)
+		kit_curtain_grid(0.035, _front_w - 0.035, [transom, head],
+				bays, glass, frame, [], M_PAVILION, 0.44, 0.22, false, M_STEEL)
+		# The podium prism already supplies the deck and closes the returns.
+		_kquad(0.025, _front_w - 0.025, head, deck - 0.04, 0.12, ALEJE2_STONE)
+		_kquad(0.03, _front_w - 0.03, deck - 0.04, deck + 0.08, 0.15, frame)
 		if face in [4, 3]:
 			var bay := (_front_w - 0.07) / bays
 			var doors := [4, 10, 13] if face == 4 else [2]
@@ -3543,15 +3550,21 @@ func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> vo
 				var hw := bay * 0.37
 				var low := plinth + 0.14
 				kit_face(0.075)
-				var lit_leaves: Array[Vector2i] = []
-				if foyer.has(Vector2i(column, 0)):
-					lit_leaves.assign([Vector2i(0, 0), Vector2i(1, 0)])
 				kit_curtain_grid(u - hw, u + hw, [low, transom - 0.12], 2, glass, frame,
-						lit_leaves, M_PAVILION, 0.15, 0.20)
-				for x: float in [u - hw, u + hw]:
-					_kquad(x - 0.055, x + 0.055, low, transom - 0.12, 0.15, frame)
-				for x: float in [u - 0.22, u + 0.22]:
-					_kquad(x - 0.035, x + 0.035, low + 0.83, low + 1.18, 0.16, ALEJE2_TRIM.darkened(0.34))
+						lit_leaf, M_PAVILION, 0.15, 0.20, false, M_STONE)
+				_kquad(u - 0.28, u + 0.28, low + 0.91, low + 0.99, 0.16, ALEJE2_TRIM.darkened(0.34))
+			if face == 4:
+				var foyer := 0.035 + 7.5 * bay
+				kit_face(0.055)
+				kit_curtain_grid(foyer - 0.76, foyer + 0.76, [plinth + 0.66, plinth + 1.94], 1,
+						glass, frame, lit_leaf)
+				var poster_bays: Array[int] = [0, 1, 2, 5, 6, 8, 11, 14]
+				for i in poster_bays.size():
+					var u := 0.035 + (poster_bays[i] + 0.5) * bay
+					_aleje2_exhibition_poster(u, plinth + 0.75, i, frame)
+				kit_face(0.105)
+				kit_letters("SPOKO", 0.035 + 3.5 * bay, plinth + 1.02, 0.66,
+						Color("#fff0d2"), M_LAMP)
 			# The rail follows the deck edge and turns the corner with the glazing.
 			var posts := ceili(_front_w / 2.35)
 			for y: float in [deck + 0.31, deck + 0.62, deck + 0.99]:
@@ -3560,7 +3573,7 @@ func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> vo
 				var u := lerpf(0.08, _front_w - 0.08, float(i) / posts)
 				_kquad(u - 0.04, u + 0.04, deck, deck + 0.99, -0.215, frame)
 		if face in [4, 3, 2]:
-			var segments := 22 if face == 4 else (7 if face == 3 else 3)
+			var segments := 18 if face == 4 else (5 if face == 3 else 2)
 			var span := _front_w / float(segments)
 			kit_face(0.075)
 			for k in segments:
@@ -3568,10 +3581,29 @@ func _aleje2_podium(podium: PackedVector2Array, floor: float, deck: float) -> vo
 				kit_edge_line(Vector2(x + 0.03, head + 0.08),
 						Vector2(x + span - 0.03, head + 0.08), colours[(k + face) % colours.size()], 0.105)
 			kit_face(0.17)
-			if face in [4, 3]:
-				kit_letters("DOM CHMUR", _front_w * (0.57 if face == 4 else 0.49),
-						head + 0.26, 1.00, Color("#fff0d2"), M_LAMP)
+			if face == 4:
+				kit_letters("DOM KULTURY ŚRÓDMIEŚCIE", _front_w * 0.56,
+						head + 0.29, 0.84, frame)
+			elif face == 3:
+				kit_letters("DKŚ", _front_w * 0.44, head + 0.29, 0.84, frame)
 		kit_face(0.0)
+
+
+## Pale paper in slim frames. The original geometric prints read at the driving zoom.
+func _aleje2_exhibition_poster(u: float, y: float, index: int, frame: Color) -> void:
+	var paper: Array[Color] = [Color("#e8dec7"), Color("#bbb8c4"), Color("#d7c3a6")]
+	var ink: Array[Color] = [Color("#547c87"), Color("#a5525c"), Color("#b67a43")]
+	var swatch := index % paper.size()
+	_kquad(u - 0.58, u + 0.58, y, y + 1.31, 0.085, frame)
+	_kquad(u - 0.51, u + 0.51, y + 0.07, y + 1.24, 0.11, paper[swatch])
+	var slant := -1.0 if index % 2 == 0 else 1.0
+	var left := _w(u - 0.40, 0.135)
+	var right := _w(u + 0.40, 0.135)
+	var peak := _w(u + slant * 0.22, 0.135)
+	var uv := Vector2(-1.0, -1.0)
+	_tri(Vector3(left.x, y + 0.23, left.y), Vector3(right.x, y + 0.38, right.y),
+			Vector3(peak.x, y + 1.12, peak.y), Vector3(_b.x, 0.0, _b.y), ink[swatch],
+			uv, uv, uv, -1.0, false)
 
 
 func _aleje2_smolna(slab: PackedVector2Array, floor: float, roof: float) -> void:
@@ -3648,19 +3680,168 @@ func _aleje4_south(block: PackedVector2Array, floor: float, eave: float, cols: A
 		kit_balcony_run(u - 1.14, u + 1.14, rows[0] - 0.17, Rail.PICKETS, rail, ALEJE2_PLASTER, 0.54)
 	kit_balcony_run(cols[2] - 1.33, cols[4] + 1.33, rows[-1] - 0.26, Rail.PICKETS,
 			rail, ALEJE2_PLASTER, 1.02, ALEJE2_PLASTER)
-	kit_casements([cols[0], cols[1], cols[2], cols[4], cols[5], cols[6]], [floor + 1.54], 1.49, 1.03,
+	kit_casements([cols[0], cols[1], cols[4], cols[5], cols[6]], [floor + 1.54], 1.49, 1.03,
 			ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
 	kit_shade(0.1, _front_w - 0.1, eave - 0.04, 0.18, ALEJE2_PLASTER)
 	kit_ledge(0.03, _front_w - 0.03, floor + 3.2, 0.27, ALEJE2_PLASTER.darkened(0.18), 0.13)
-	var entry := cols[3]
-	_g = _ground_under(PackedVector2Array([_w(entry, 0.75), _w(entry, -ALEJE4_ENTRY)]))
-	_kbox(entry - 1.24, entry + 1.24, -ALEJE4_ENTRY - 0.04, 0.04, floor + 2.88, floor + 3.16, rail)
+	_aleje4_lobby(cols[3], floor)
+	_aleje4_pub(cols[2], floor)
+	_aleje4_pub_terrace(cols[0], cols[1], cols[2])
+
+
+## The lobby transom is wider than its paired doors, with the address on the glass.
+func _aleje4_lobby(u: float, floor: float) -> void:
+	var ground := _ground_under(_rect(u, -0.45, 1.18, 0.70))
+	var frame := Color("#353d40")
+	var glass := Color("#7d888b")
+	var transom_base := floor + 1.97
+	var transom_top := floor + 2.65
+	var sign_y := floor + 2.24
 	kit_face(-ALEJE4_ENTRY)
-	kit_door(entry, _g + 0.10, 2.56, 0.92, rail, Color("#282d33"))
-	kit_lobby(entry - 0.63, entry + 0.63, 2.41, Color("#ffe2bd"))
-	_kquad(entry - 0.026, entry + 0.026, _g + 0.10, _g + 2.41, -ALEJE4_ENTRY + 0.15, rail)
+	kit_curtain_grid(u - 1.21, u + 1.21, [ground + 0.08, floor + 0.73, transom_base], 1,
+			glass, frame, [Vector2i(0, 1)], M_PAVILION, 0.13, 0.12)
+	kit_curtain_grid(u - 1.21, u + 1.21, [transom_base, transom_top], 1,
+			Color("#cfcdc3"), frame, [Vector2i.ZERO], M_PAVILION + 0.90625, 0.13, 0.12)
+	kit_curtain_grid(u - 1.21, u + 1.21, [transom_top, floor + 3.19], 1,
+			glass, frame, [Vector2i.ZERO], M_PAVILION, 0.13, 0.12)
+	_kquad(u - 0.036, u + 0.036, ground + 0.08, transom_base, -ALEJE4_ENTRY + 0.085, frame)
+	_kquad(u - 0.19, u + 0.19, floor + 1.03, floor + 1.08, -ALEJE4_ENTRY + 0.12, Color("#b5ac8f"))
+	kit_face(-ALEJE4_ENTRY + 0.052)
+	kit_letters("SMOLNA 11", u, sign_y, 0.26, Color("#49443e"))
 	kit_face(0.0)
-	kit_canopy(entry, _g + 2.80, 1.40, 1.12, rail, ALEJE2_PLASTER)
+
+
+## An awning of black slats above the pub recess, with the sign on its fascia.
+func _aleje4_pub(u: float, floor: float) -> void:
+	var grade := _ground_under(_rect(u, 0.35, ALEJE4_PUB_HALF, 1.50))
+	var roof_head := floor + 2.31
+	var dark := Color("#293139")
+	var span := ALEJE4_PUB_HALF + 0.14
+	_kquad(u - ALEJE4_PUB_HALF, u + ALEJE4_PUB_HALF, roof_head - 0.04, floor + 3.2,
+			0.0, ALEJE2_PLASTER)
+	kit_casement(u, roof_head + 0.13, 0.57, 1.04, ALEJE2_TRIM, ALEJE2_GLASS, Bars.THIRDS)
+	for slat in 6:
+		var back := 0.08 + slat * 0.18
+		var front := back + 0.18
+		var top := roof_head - slat * 0.06
+		_cap(_rect(u, (back + front) * 0.5, span, 0.09), top, dark.lightened(slat * 0.015))
+		_kquad(u - span, u + span, top - 0.06, top, front, dark.darkened(0.30))
+	var lip := 1.16
+	var sign_top := roof_head - 0.36
+	var sign_base := sign_top - 0.38
+	_kquad(u - span, u + span, sign_base, sign_top, lip, Color("#201d1a"))
+	for y: float in [sign_base + 0.023, sign_top - 0.023]:
+		_kquad(u - span + 0.026, u + span - 0.026, y - 0.014, y + 0.014, lip + 0.025, Color("#b48d57"))
+	kit_face(lip + 0.022)
+	kit_letters("SZMARAGD PUB", u, sign_base + 0.055, 0.267, ALEJE4_PUB_GOLD, M_LAMP)
+	kit_edge_line(Vector2(u - 0.19, sign_base - 0.055), Vector2(u + 0.19, sign_base - 0.055),
+			Color("#ffe2bc"), 0.052)
+	kit_face(-ALEJE4_ENTRY)
+	kit_door(u, grade + 0.10, sign_base - grade - 0.15, 0.83, Color("#302b24"), Color("#303638"))
+	kit_face(0.0)
+	_aleje4_pub_steps(u, grade)
+
+
+## The outer landing is raised locally so the descent stays visible above the shared pavement.
+func _aleje4_pub_steps(u: float, grade: float) -> void:
+	var half := ALEJE4_PUB_HALF - 0.06
+	var tread := Color("#6d6159")
+	var nose := Color("#9a8a7d")
+	var rise := 0.075
+	var bottom := -ALEJE4_ENTRY + 0.03
+	var v := bottom
+	for step in 5:
+		var length := 0.48 if step < 4 else 0.57
+		var y := grade + 0.10 + step * rise
+		_cap(_rect(u, v + 0.045, half, 0.045), y, nose)
+		var start := v + 0.09
+		var end := v + length
+		_cap(_rect(u, (start + end) * 0.5, half, (end - start) * 0.5), y, tread)
+		if step > 0:
+			_wall(_w(u + half, v), _w(u - half, v), y - rise, y, -_b, tread.darkened(0.30))
+		v += length
+	var near_left := _w(u - half, v + 1.15)
+	var near_right := _w(u + half, v + 1.15)
+	var a := Vector3(near_left.x, map.terrain_height(near_left.x, near_left.y) + 0.09, near_left.y)
+	var b := Vector3(near_right.x, map.terrain_height(near_right.x, near_right.y) + 0.09, near_right.y)
+	var c := _aleje4_point(u + half, v, grade + 0.10 + 4 * rise)
+	var d := _aleje4_point(u - half, v, grade + 0.10 + 4 * rise)
+	_quad(a, b, c, d, (b - a).cross(d - a).normalized(), Color("#746e67"))
+
+
+## One lean terrace assembly on the western half of the avenue facade.
+func _aleje4_pub_terrace(west: float, next: float, u: float) -> void:
+	var was_roof := _no_roof
+	_no_roof = true
+	var canvas := Color("#f2ece0")
+	for umbrella: float in [west + 0.23, next - 0.15]:
+		var v := 2.23
+		var ground := _ground_under(_rect(umbrella, v, 0.1, 0.1))
+		var ring := _rect(umbrella, v, 1.51, 1.45)
+		_beam(_aleje4_point(umbrella, v, ground), _aleje4_point(umbrella, v, ground + 2.63),
+				0.085, PAL_TIMBER, false)
+		_pyramid(ring, ground + 2.22, ground + 2.69, canvas)
+		for edge in ring.size():
+			var a := ring[edge]
+			var b := ring[(edge + 1) % ring.size()]
+			_wall(a, b, ground + 2.08, ground + 2.22, _out(ring, a, b), canvas.darkened(0.12))
+	var plant := u + 1.89
+	var planter := _rect(plant, 0.87, 0.43, 1.15)
+	var soil := _ground_under(planter) + 0.86
+	_prism(planter, soil - 1.03, soil, Color("#8a5140"), Color("#554338"), M_STONE, M_STONE)
+	for row in 5:
+		var y := soil - 0.13 - 0.14 * row
+		_kquad(plant - 0.43, plant + 0.43, y, y + 0.018, 2.044, Color("#bea692"))
+		_wall(_w(plant - 0.454, 2.02), _w(plant - 0.454, 0.05), y, y + 0.018, -_a,
+				Color("#b49d89"))
+		if row > 0:
+			var joint := plant + (0.10 if row % 2 == 0 else -0.10)
+			_kquad(joint - 0.009, joint + 0.009, y + 0.018, y + 0.14, 2.044, Color("#bea692"))
+	_collide_span(planter, soil - 1.03, soil)
+	var base := _circle(_w(plant, 0.82), 0.38, 7)
+	var crown := _circle(_w(plant - 0.10, 0.78), 0.71, 7)
+	var tip := _circle(_w(plant - 0.22, 0.74), 0.40, 7)
+	_frustum(base, soil, crown, soil + 0.62, Color("#385035"), Color.TRANSPARENT)
+	_frustum(crown, soil + 0.62, tip, soil + 1.40, Color("#516b44"), Color.TRANSPARENT)
+	_pyramid(tip, soil + 1.40, soil + 1.69, Color("#668258"))
+	for chair: float in [u + 1.94, u + 2.65]:
+		_aleje4_pub_chair(chair, 2.72)
+	var board := u - 1.91
+	var y := _ground_under(_rect(board, 2.06, 0.29, 0.22))
+	var top := y + 0.82
+	_two_sided(_aleje4_point(board - 0.30, 2.29, y), _aleje4_point(board + 0.30, 2.29, y),
+			_aleje4_point(board + 0.30, 2.07, top), _aleje4_point(board - 0.30, 2.07, top), PAL_OAK)
+	_two_sided(_aleje4_point(board - 0.26, 2.272, y + 0.12), _aleje4_point(board + 0.26, 2.272, y + 0.12),
+			_aleje4_point(board + 0.26, 2.103, top - 0.04), _aleje4_point(board - 0.26, 2.103, top - 0.04),
+			Color("#282c2b"))
+	for row in 3:
+		var line := top - 0.20 - row * 0.13
+		_kquad(board - 0.19, board + 0.17 - row * 0.035, line, line + 0.016, 2.166 + row * 0.035, canvas)
+	_no_roof = was_roof
+
+
+## Three stripes of canvas on an X-shaped timber frame.
+func _aleje4_pub_chair(u: float, v: float) -> void:
+	var y := _ground_under(_rect(u, v, 0.30, 0.49))
+	var wood := Color("#ac784c")
+	for side: float in [u - 0.31, u + 0.31]:
+		_two_sided(_aleje4_point(side, v + 0.44, y), _aleje4_point(side, v + 0.51, y),
+				_aleje4_point(side, v - 0.48, y + 0.94), _aleje4_point(side, v - 0.55, y + 0.88), wood)
+		_two_sided(_aleje4_point(side, v - 0.50, y), _aleje4_point(side, v - 0.42, y),
+				_aleje4_point(side, v + 0.44, y + 0.47), _aleje4_point(side, v + 0.41, y + 0.53), wood)
+	for stripe in 3:
+		var a := u - 0.27 + stripe * 0.18
+		var b := a + 0.18
+		var cloth := Color("#ece1c4") if stripe == 1 else Color("#6d2f35")
+		_two_sided(_aleje4_point(a, v + 0.41, y + 0.47), _aleje4_point(b, v + 0.41, y + 0.47),
+				_aleje4_point(b, v - 0.03, y + 0.28), _aleje4_point(a, v - 0.03, y + 0.28), cloth)
+		_two_sided(_aleje4_point(a, v - 0.03, y + 0.28), _aleje4_point(b, v - 0.03, y + 0.28),
+				_aleje4_point(b, v - 0.49, y + 0.87), _aleje4_point(a, v - 0.49, y + 0.87), cloth)
+
+
+func _aleje4_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
 
 
 func _aleje4_smolna(block: PackedVector2Array, upper: PackedVector2Array, floor: float,
