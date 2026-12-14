@@ -329,7 +329,8 @@ func _sn_tenement(key: String, lower: Color, gate_bay: int, gable_bay: int,
 	kit_cornice(0.54, width - 0.54, top - 0.10, trim, 0.23, 0.23)
 	if paired:
 		var ped_u := cols[gable_bay]
-		kit_pediment(ped_u, 4.68, top + 0.15, 1.62, trim, roof, 0.42, trim.darkened(0.15))
+		# Seated on the cornice (its top is at top + 0.13): no sky slit under the pediment.
+		kit_pediment(ped_u, 4.68, top + 0.11, 1.62, trim, roof, 0.42, trim.darkened(0.15))
 		kit_curved_balcony_run(ped_u, base + 12.76, 0.95, 0.90, SN_IRON, trim.darkened(0.10))
 		for bay in [gable_bay - 1, gable_bay, gable_bay + 1]:
 			var edge := cols[bay] - 1.37
@@ -394,12 +395,14 @@ func _build_smolna_30(site: Dictionary) -> void:
 	var width := _sn_face(street, Side.SOUTH, levels[0].x, look)
 	var sills := [2.08, 6.75, 11.11, 16.12]
 	var cols := kit_rhythm(0.75, width - 0.65, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1.23])
-	kit_ledge(0.03, width - 0.03, _g - 0.10, 1.16, Color("#79746e"), 0.027)
+	# The plinth stops either side of the Smolna door so the leaf is not buried in it.
+	kit_ledge(0.03, cols[1] - 1.09, _g - 0.10, 1.16, Color("#79746e"), 0.027)
+	kit_ledge(cols[1] + 1.09, width - 0.03, _g - 0.10, 1.16, Color("#79746e"), 0.027)
 	kit_casements(cols, _sn_rows(sills.slice(0, 3), _g), 2.65, 0.81, SN_FRAME, SN_GLASS,
 			Bars.CROSS, true, SN_CLEAR, [Vector2i(1, 0)], false)
 	kit_casements(cols, [_g + sills[3]], 1.37, 0.81, SN_FRAME, SN_GLASS,
 			Bars.CROSS, true, SN_CLEAR, [], false)
-	kit_door(cols[1], _g + 0.04, 3.18, 0.87, Color("#b9b2a7"), Color("#4e412f"))
+	kit_door(cols[1], _g - 0.06, 3.28, 0.87, Color("#b9b2a7"), Color("#4e412f"))
 	kit_casements(cols, [_g + 0.57], 0.38, 0.53, Color("#8b857b"), Color("#4c4a47"),
 			Bars.GRID, false, SN_CLEAR, [Vector2i(1, 0)], false)
 	kit_ledge(0.0, width, levels[0].y - 0.39, 0.19, look[1], 0.14)
@@ -649,7 +652,10 @@ func _build_smolna_12(site: Dictionary) -> void:
 				continue
 			var u := groups[group]
 			var half_width := 1.92 if group < 3 else 1.28
-			kit_ribbon(u - half_width, u + half_width, sill, 1.40,
+			var right := u + half_width
+			if j < 2:
+				right = minf(right, door - 1.58 - 0.12)  # stops short of the stair recess's jamb
+			kit_ribbon(u - half_width, right, sill, 1.40,
 					0.99, Color("#b9b4a4"), SN_GLASS)
 		kit_face(0.0)
 		if j > 1:
