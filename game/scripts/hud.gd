@@ -6115,6 +6115,12 @@ func _draw_turn_entrance(marker: Dictionary) -> void:
 			marker["halo"], dark, Color(ROUTE_OUTLINE, 0.35 * alpha))
 
 
+## A turn cue by the car or a street name at the turn is on screen. Between turns (F 2026-12-14: a
+## GŁODNO order taken far away showed nothing but the minimap's line) the edge arrow points the way.
+func _route_cue_up() -> bool:
+	return _turn_alpha > 0.0 or not turn_entrance_layout().is_empty()
+
+
 ## The edge arrow's length (points).
 const EDGE_ARROW := 13.5
 
@@ -6136,8 +6142,8 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
 		return {}
-	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road):
-		return {}  # Route cues take over on the road. The on-screen target pin stays.
+	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road and _route_cue_up()):
+		return {}  # A turn cue or street name takes over on the road. The on-screen target pin stays.
 	var centre := inside.get_center()
 	var d := _aim(centre) - centre
 	if d.length() < 1.0:
