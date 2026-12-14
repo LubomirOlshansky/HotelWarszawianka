@@ -7,7 +7,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## the line's channel, its priority and the game's context now.
 ##
 ## Contexts (hud.gd works out which one each frame):
-## - FREE: driving round the city. Everything shows; the radio host talks.
+## - FREE: driving round the city. The host may talk within the reading budget.
 ## - QUEST: a job, a ride, a rescue, a tour or a questline runs (the status card is up). The radio
 ##   host and the flavour toasts keep quiet; easter-egg notes wait in the queue.
 ## - CHASE: a race, a police chase or a countdown. Only the quest's own lines, one bubble at a
@@ -36,22 +36,33 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## OFFER_SPACING s after the last card of any kind closed (`spaced`). `offer_ok` is the gate for an
 ## offer (free roam, settled, spaced, past the quiet time), `call_ok` adds the call gap to it.
 ##
-## The queue holds deferred notes until the context lets them through (in arrival order within a
-## priority, the highest first), one every FLUSH_GAP s, each for at most TTL s; past MAX_QUEUED the
-## oldest lowest one goes. Pure state on its own clock: game/tools/check_messages.gd drives it.
-## A short turn hold also uses this queue for radio and incidental speech.
+## Requests reserve room but spend words only when the renderer confirms a visible frame.
+## Renderers keep their geometry and visible time. The director owns every pending line.
 
+const Access := preload("res://scripts/access.gd")
+const Lang := preload("res://scripts/lang.gd")
+const Chatter := preload("res://scripts/chatter.gd")
+
+signal started(item: Dictionary)
+signal ended(item: Dictionary)
+signal attention_changed
+signal unseen_changed
+
+enum {STOPPED, FREE_DRIVE, QUEST_DRIVE, FAST, QUIET}
 enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
-const CHANNELS := ["ticker", "toast", "note", "find"]
+const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
 
 ## The lowest priority each channel shows at once in each context; below it a line is deferred
 ## (`note`) or dropped (`ticker`, `toast`: a radio line or a flavour toast is stale a minute later).
 const SHOW_FROM := {
+	"panel": [AMBIENT, AMBIENT, QUEST_LINE, ALERT],
+	"bubble": [AMBIENT, AMBIENT, QUEST_LINE, ALERT],
+	"coach": [INFO, INFO, ALERT, ALERT],
 	"ticker": [AMBIENT, INFO, ALERT, ALERT],
 	"toast": [AMBIENT, RADIO, INFO, ALERT],
 	"note": [AMBIENT, QUEST_LINE, QUEST_LINE, ALERT],
@@ -63,10 +74,38 @@ const SHOW_FROM := {
 const DEFERS := ["note", "find"]
 
 const FLUSH_GAP := 2.0
-const TTL := 240.0
 const MAX_QUEUED := 6
+const HISTORY_LIMIT := 30
+const MAX_DIALOGUE := 2
+const TOAST_GLANCE := 1.6
+const AMBIENT_TOAST_GAP := 20.0
+const AMBIENT_TOAST_KMH := 10.0
+const TOAST_FADE := 0.6
+const SPEECH_IN := 0.12
+const SPEECH_OUT := 0.35
+const NOTE_FADE := 0.25 + 0.6
+const TICKER_FADE := 0.3 + 0.4
+const NOTE_HOLD := 5.5
+const DISCOVERY_WINDOW := 5.0
 const NAV_TURN_MAX := 6.0
-const TURN_CHANNELS := ["ticker", "bubble"]
+const STOP_KMH := 3.0
+const STOP_TIME := 2.0
+const WINDOW := 60.0
+const CAPTION_GAP := 0.8
+const RADIO_OWN_MS := 3000
+const NOTHING_READY := {}
+const NO_GROUP := -1
+const AUTOMATIC_CALL := {"channel": "call"}
+const SPEECH := ["panel", "bubble"]
+static var TTL: float = Pacer.num("expiry", "note")
+static var TOAST_TTL: float = Pacer.num("expiry", "toast")
+static var EXPIRY := {"note": TTL, "find": TTL, "toast": TOAST_TTL,
+		"ticker": Pacer.num("expiry", "ticker"), "panel": Pacer.num("expiry", "panel"),
+		"bubble": Pacer.num("expiry", "bubble"), "coach": Pacer.num("expiry", "coach"),
+		"call": Pacer.num("expiry", "call")}
+static var BUDGET := [Pacer.num("reading", "stopped"), Pacer.num("reading", "free"),
+		Pacer.num("reading", "quest"), Pacer.num("reading", "fast"), Pacer.num("reading", "quiet")]
+static var BURST: float = Pacer.num("reading", "burst")
 ## After a quest or a chase ends, a moment of calm before the queue speaks (the result card first).
 const SETTLE := 3.0
 ## Incoming calls: at least this long between two (s), this long into a calm spell, and this long
@@ -82,6 +121,12 @@ static var DECLINE_MAX: float = Pacer.num("calls", "decline_max")
 
 var context := FREE
 var clock := 0.0
+## Only captions and their words survive here, never anchors, callbacks or renderer state.
+## The session ends with this director. Clearing the live queue leaves the log alone.
+var local_clock: Callable
+var _history: Array[Dictionary] = []
+var _write := 0
+var unseen := 0
 ## Seconds the player has really driven this session (hud.gd feeds it while the car moves), and the
 ## quiet that follows from it: build 20 plan v3 ("early texts unreadable while dodging"): the host,
 ## the city's chatter and flavour toasts keep quiet for NEW_PLAYER_S s of driving, so the first
@@ -89,11 +134,27 @@ var clock := 0.0
 var driven := 0.0
 const NEW_PLAYER_S := 30.0
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
-var shown := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
-var deferred := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
-var dropped := {"ticker": 0, "toast": 0, "note": 0, "find": 0}
-
+var shown: Dictionary = {}
+var deferred: Dictionary = {}
+var dropped: Dictionary = {}
+var attention := FREE_DRIVE
+var _slow_since := 0.0
+var _attention_due := STOP_TIME
+var _kmh := 0.0
 var _queue: Array[Dictionary] = []
+var _active: Array[Dictionary] = []
+var _expires_at := INF
+var _retry_at := -INF
+var _ambient_toast_at := -INF
+var _gap_until := -INF
+var _previous := NOTHING_READY
+## A charge is one caption, time and word count. Only display events append to the ledger.
+var _charges: Array[Dictionary] = []
+var spent := 0
+var _reserved := 0
+var _serial := 0
+var note_busy := false
+var ticker_busy := false
 ## The road route sets this through the end of the manoeuvre. Its clock caps the quiet spell
 ## when the player stops before the turn or takes a long roundabout.
 var nav_turn_busy := false
@@ -111,6 +172,99 @@ var declines := 0
 var calls := 0
 
 
+## The original card for a single find, or a compact list of names for a burst of discoveries.
+## Keep the arrival time even after release so time spent waiting cannot start a new burst.
+class Note:
+	var title: String
+	var body: String
+	var colour: Color
+	var priority: int
+	var at: float
+	var group: String
+	var entries: PackedStringArray
+
+	func _init(head: String, words: String, tint: Color, rank: int, now: float, kind: String, entry: String) -> void:
+		title = head
+		body = words
+		colour = tint
+		priority = rank
+		at = now
+		group = kind if kind != "" else title
+		entries = PackedStringArray([entry if entry != "" else body])
+
+	func combine(other: Note) -> bool:
+		if priority != INFO or other.priority != INFO or group != other.group or other.at - at > DISCOVERY_WINDOW:
+			return false
+		if not entries.has(other.entries[0]):
+			entries.append(other.entries[0])
+			title = group
+			body = "\n".join(entries)
+		return true
+
+
+func _init() -> void:
+	for channel: String in CHANNELS:
+		shown[channel] = 0
+		deferred[channel] = 0
+		dropped[channel] = 0
+
+
+## Sample the same game clock as the phone only on events. Standalone directors use play time.
+func game_minute() -> int:
+	if not local_clock.is_valid():
+		return floori(clock / 60.0)
+	var now: Dictionary = local_clock.call()
+	return (int(now.get("weekday", 1)) - 1) * 1440 + floori(float(now.hour) * 60.0 + 0.000001)
+
+
+## The panel reads newest first. No ordering or copying on a driving frame.
+func history_size() -> int:
+	return _history.size()
+
+
+func history_at(index: int) -> Dictionary:
+	return _history[posmod(_write - 1 - index, HISTORY_LIMIT)]
+
+
+func mark_all_seen() -> void:
+	if unseen == 0:
+		return
+	for entry in _history:
+		entry.seen = true
+	unseen = 0
+	unseen_changed.emit()
+
+
+func _record(q: Dictionary, seen: bool) -> void:
+	if q.priority == AMBIENT or q.channel == "coach" or q.get("recorded", false):
+		return
+	var pl: String = q.get("full_pl", q.text_pl)
+	var en: String = q.get("full_en", q.text_en)
+	if pl.is_empty() and en.is_empty():
+		return
+	q.recorded = true
+	var entry := {"minute": game_minute(), "channel": q.channel, "speaker": q.get("speaker", q.get("station", "")),
+			"full_pl": pl, "full_en": en, "seen": seen}
+	var before := unseen
+	if _history.size() < HISTORY_LIMIT:
+		_history.append(entry)
+	else:
+		if not _history[_write].seen:
+			unseen -= 1
+		_history[_write] = entry
+	_write = (_write + 1) % HISTORY_LIMIT
+	if not seen:
+		unseen += 1
+	if before != unseen:
+		unseen_changed.emit()
+
+
+## Only a final loss counts. Withdrawals, context-only filtering and placement waits are silent.
+func _missed(q: Dictionary) -> void:
+	if not q.seen and q.get("held_for_reading", false):
+		_record(q, false)
+
+
 ## Works out the context from what runs now: a scripted moment (`focus`), a race, a police chase
 ## or a countdown (`chase`), a job, a ride or a questline (`quest`).
 static func context_of(quest: bool, chase: bool, focus: bool) -> int:
@@ -126,114 +280,576 @@ func new_player_quiet() -> bool:
 	return driven < NEW_PLAYER_S
 
 
-## One input for radio and incidental speech. Quest and police lines skip the hold.
+## The six second limit also releases the budget and the automatic call gate.
 func set_nav_turn_busy(busy: bool) -> void:
-	if busy and not nav_turn_busy:
+	if busy == nav_turn_busy:
+		return
+	if busy:
 		_nav_turn_at = clock
 	nav_turn_busy = busy
+	_update_attention()
 
 
 func nav_turn_waiting() -> bool:
 	return nav_turn_busy and clock < _nav_turn_at + NAV_TURN_MAX
 
 
-## Hold a line in the existing director queue. Keep the latest radio caption if the station
-## or track changes again before the turn ends.
-func hold_for_turn(channel: String, priority: int, args: Array) -> bool:
-	if not nav_turn_waiting():
-		return false
-	if channel == "ticker":
-		if priority < int(SHOW_FROM[channel][context]):
-			return false
-		discard_channel(channel)
-	defer(channel, priority, args, "turn-bubble" if channel == "bubble" else "")
-	return true
-
-
-## A cleared display also drops its pending lines.
-func discard_channel(channel: String) -> void:
-	for i in range(_queue.size() - 1, -1, -1):
-		if _queue[i]["channel"] == channel:
-			_queue.remove_at(i)
-
-
-## Moves the clock and sets the context (hud.gd, each frame).
-func tick(dt: float, now_context: int) -> void:
+## A frame only advances scalars. Visit the queue on expiry or an actual change of eligibility.
+func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 	clock += dt
+	# Reversing passes a negative speed; `_kmh` keeps its size, so compare sizes or every frame in reverse
+	# takes the full path.
+	var speed := absf(speed_kmh)
+	if speed == _kmh and now_context == context and clock < _attention_due and clock < _expires_at:
+		return
+	if clock >= _expires_at:
+		_expire()
+	if speed >= STOP_KMH:
+		_slow_since = INF
+	elif _kmh >= STOP_KMH:
+		_slow_since = clock - dt
+	_kmh = speed
 	if now_context != context:
 		context = now_context
+		_retry_at = -INF
 		if context == FREE:
 			_calm_since = clock
-	for i in range(_queue.size() - 1, -1, -1):
-		if clock - float(_queue[i]["at"]) > TTL:
-			_queue.remove_at(i)
+		for i in range(_queue.size() - 1, -1, -1):
+			var q := _queue[i]
+			if q.channel not in DEFERS and not q.persistent and not admits(q.channel, q.priority):
+				_missed(q)
+				_queue.remove_at(i)
+	_update_attention()
 
 
-## SHOW, DEFER or DROP a line on `channel` at `priority` now. Counts the outcome.
-func decide(channel: String, priority: int) -> int:
-	var rule: Array = SHOW_FROM.get(channel, [AMBIENT, AMBIENT, AMBIENT, AMBIENT])
-	var out := SHOW if priority >= int(rule[context]) else (DEFER if channel in DEFERS else DROP)
-	match out:
-		SHOW:
-			shown[channel] = int(shown.get(channel, 0)) + 1
-		DEFER:
-			deferred[channel] = int(deferred.get(channel, 0)) + 1
-		DROP:
-			dropped[channel] = int(dropped.get(channel, 0)) + 1
-	return out
+## A long stop inside a junction never overrides its live navigation hold.
+func _update_attention() -> void:
+	var state := QUEST_DRIVE if context == QUEST else FREE_DRIVE
+	_attention_due = INF
+	if context >= CHASE:
+		state = QUIET
+	elif nav_turn_waiting():
+		state = QUIET
+		_attention_due = _nav_turn_at + NAV_TURN_MAX
+	elif _kmh > Chatter.MUTE_KMH:
+		state = FAST
+	elif clock >= _slow_since + STOP_TIME:
+		state = STOPPED
+	else:
+		_attention_due = _slow_since + STOP_TIME
+	if state == attention:
+		return
+	attention = state
+	attention_changed.emit()
+	_retry_at = -INF
+	# Leave an already readable ticker its time through a turn. An unplaced optional line
+	# must qualify again before it can first appear, including when pulling away from a stop.
+	for i in range(_active.size() - 1, -1, -1):
+		var q := _active[i]
+		# A ticker can have a slot but still be waiting for layout. Return
+		# its reservation before pricing the other version, even for a report.
+		var reselect: bool = not q.seen and q.channel == "ticker" and q.has("compact") and q.compact != (state != STOPPED)
+		var over_budget := not _fits(q, 0)
+		if not q.seen and over_budget:
+			q.held_for_reading = true
+		if not reselect and (not q.optional or (q.channel == "ticker" and nav_turn_waiting() and context < CHASE)):
+			continue
+		if reselect or over_budget:
+			_retire(q, false)
+			if not q.seen and q.priority > AMBIENT and admits(q.channel, q.priority):
+				q.erase("moving")
+				_enqueue(q)
+			else:
+				_missed(q)
 
 
-## Holds a deferred line: `args` are what its show call takes again later.
+## An automatic caller with its own spacing (the opening) still needs a free reading slot.
+func attention_ok() -> bool:
+	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+
+
+## Occupancy changes wake a sleeping queue, including the end of a tapped landmark card.
+func set_busy(note: bool, ticker: bool) -> void:
+	if note_busy != note or ticker_busy != ticker:
+		note_busy = note
+		ticker_busy = ticker
+		_retry_at = -INF
+
+
+static func word_count(text: String) -> int:
+	var total := 0
+	var inside := false
+	for i in text.length():
+		var code := text.unicode_at(i)
+		if code <= 32:
+			inside = false
+		elif not inside:
+			# The frequency is a word, its standalone middle dot is punctuation.
+			if code != 0xB7 or (i + 1 < text.length() and text.unicode_at(i + 1) > 32):
+				total += 1
+			inside = true
+	return total
+
+
+## Fades and the parked typewriter are added by the renderer outside this reading interval.
+static func moving_time(words: int) -> float:
+	return maxf(2.5, 0.5 + words / 3.5) * Access.text_scale
+
+
+## Persistent instructions have no reading timeout. Their owner retires them on success.
+static func hold(q: Dictionary, parked: float, fades: float) -> float:
+	if q.persistent:
+		return INF
+	return moving_time(q.words) + fades if q.moving else parked
+
+
+func admits(channel: String, priority: int) -> bool:
+	return not SHOW_FROM.has(channel) or priority >= int(SHOW_FROM[channel][context])
+
+
+## Legacy query and explicit enqueue. A query never creates a phantom on-screen caption.
+func decide(channel: String, priority: int, occupied := false) -> int:
+	return request({"channel": channel, "priority": priority, "probe": true, "occupied": occupied,
+			"optional": channel != "toast" or priority != INFO})
+
+
 func defer(channel: String, priority: int, args: Array, key := "") -> void:
-	if key != "":
-		for q in _queue:
-			if String(q["key"]) == key:
-				return  # the same note is already waiting
-	_queue.append({"channel": channel, "priority": priority, "args": args, "at": clock, "key": key})
-	while _queue.size() > MAX_QUEUED:
-		var low := 0
+	request({"channel": channel, "priority": priority, "args": args, "id": key, "occupied": true,
+			"text_pl": str(args[0]) if not args.is_empty() else "", "text_en": str(args[1]) if args.size() > 1 else "", "legacy": true})
+
+
+func hold_for_turn(channel: String, priority: int, args: Array, report := false) -> bool:
+	if not nav_turn_waiting() or not admits(channel, priority) or priority >= QUEST_LINE:
+		return false
+	if channel != "ticker" or args.is_empty():
+		return false
+	return request({"channel": channel, "priority": priority, "args": args, "legacy": true,
+			"text_pl": args[0], "colour": args[1] if args.size() > 1 else Color.WHITE,
+			"text_en": args[2] if args.size() > 2 else "", "on_shown": args[3] if args.size() > 3 else Callable(),
+			"report": report, "coalesce_key": "" if report else "track"}) == DEFER
+
+
+## An id names one message. An objective names its persistent instruction and any number of
+## spoken lines. The latter share its withdrawal, never its replacement or infinite lifetime.
+func request(req: Dictionary) -> int:
+	var channel: String = req.get("channel", "")
+	if channel == "call":
+		return SHOW if attention_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
+	if not EXPIRY.has(channel):
+		push_warning("messages.gd: unknown caption channel " + channel)
+		return DROP
+	var rank: int = req.get("priority", INFO)
+	var q := req.duplicate()
+	_serial += 1
+	q.id = "caption-%d" % _serial if req.get("id", "") == "" else req.id
+	q.priority = rank
+	q.objective_id = req.get("objective_id", "")
+	q.persistent = rank == QUEST_LINE and q.objective_id != "" and channel not in SPEECH
+	q.optional = rank < QUEST_LINE and bool(req.get("optional", true))
+	q.coalesce_key = req.get("coalesce_key", "")
+	q.at = clock
+	q.until = INF if q.persistent else clock + float(req.get("expires", EXPIRY[channel]))
+	q.text_pl = req.get("text_pl", "")
+	q.text_en = req.get("text_en", "")
+	q.slot = "toast" if channel == "find" else channel
+	q.seen = false
+	q.report = req.get("report", false)
+	_words(q)
+	if req.get("probe", false):
+		var rule := _rule(q)
+		if rule == SHOW and req.occupied:
+			rule = DEFER
+		return DROP if rule == DEFER and rank == AMBIENT else rule
+	var result := _submit(q)
+	if result == DEFER:
+		deferred[channel] += 1
+	elif result == DROP:
+		dropped[channel] += 1
+	return result
+
+
+func _words(q: Dictionary) -> void:
+	if q.has("short") and not q.short.is_empty():
+		q.compact = attention != STOPPED
+		q.text_pl = q.short[0] if q.compact else q.full_pl
+		q.text_en = q.short[1] if q.compact else q.full_en
+	if not q.has("words") or q.has("language"):
+		q.words = word_count(Lang.pick(q.text_pl, q.text_en))
+		q.language = Lang.code
+	else:
+		q.words = maxi(0, int(q.words))
+
+
+## Resolve identities before testing occupancy. Replacement and coalescing can free the slot.
+func _submit(q: Dictionary) -> int:
+	if q.until <= clock:
+		return DROP
+	if q.coalesce_key == "track":
+		# A tune can emit both a report and a track before the first frame is drawn.
+		for i in range(_queue.size() - 1, -1, -1):
+			if _queue[i].coalesce_key == "track":
+				_missed(_queue[i])
+				_queue.remove_at(i)
+			elif _queue[i].report:
+				return DROP
+	for list: Array[Dictionary] in [_queue, _active]:
+		for old: Dictionary in list:
+			if q.channel == "panel" and old.channel == "panel" and q.get("speaker") == old.get("speaker") \
+					and q.text_pl != "" and old.get("full_pl", old.text_pl) == q.get("full_pl", q.text_pl) \
+					and old.objective_id == q.objective_id:
+				return DROP
+			if q.persistent and old.persistent and q.objective_id == old.objective_id:
+				_remove(old)
+				break
+			var merged := _combine(old, q)
+			if merged != NO_GROUP:
+				return merged
+			if q.id == old.id:
+				if q.slot == "toast" and q.priority == old.priority and q.text_pl == old.text_pl and q.text_en == old.text_en:
+					return SHOW if old.has("moving") else DEFER
+				if old.priority > q.priority:
+					return DROP
+				_remove(old)
+				break
+	var result := _rule(q)
+	if result == SHOW and (q.get("occupied", false) or _outranked(q)):
+		result = DEFER
+	if result == SHOW:
+		_start(q)
+	elif result == DEFER:
+		if q.priority == AMBIENT or q.channel == "coach":
+			return DROP
+		return _enqueue(q)
+	return result
+
+
+## Arrival between frames cannot jump an eligible earlier line of equal or higher priority.
+func _outranked(q: Dictionary) -> bool:
+	if q.priority == ALERT or q.report or clock < _retry_at:
+		return false
+	for old in _queue:
+		if old.priority < q.priority or (attention == STOPPED and old.slot != q.slot):
+			continue
+		if _due(old) <= clock and _rule(old) == SHOW:
+			return true
+	return false
+
+
+func _due(q: Dictionary) -> float:
+	if q.channel not in DEFERS or q.priority >= QUEST_LINE:
+		return -INF
+	var due := _flushed_at + FLUSH_GAP
+	return maxf(due, _calm_since + SETTLE) if context == FREE else due
+
+
+## Keep the original arrival time. Live updates spend only the additional words.
+func _combine(old: Dictionary, q: Dictionary) -> int:
+	if q.coalesce_key == "" or q.coalesce_key == "track" or old.coalesce_key != q.coalesce_key \
+			or old.channel != q.channel or q.priority != INFO or old.priority != INFO or clock - old.at > DISCOVERY_WINDOW:
+		return NO_GROUP
+	var combined := old.duplicate()
+	combined.erase("recorded")
+	if q.has("note") and old.has("note"):
+		var n: Note = old.note
+		var copy := Note.new(n.title, n.body, n.colour, n.priority, n.at, n.group, n.body)
+		copy.entries = n.entries.duplicate()
+		copy.combine(q.note)
+		combined.note = copy
+		combined.text_pl = copy.title + "\n" + copy.body
+	elif old.text_pl != q.text_pl or old.text_en != q.text_en:
+		if old.text_en != "" or q.text_en != "":
+			combined.text_en = (old.text_en if old.text_en != "" else old.text_pl) + "\n" + (q.text_en if q.text_en != "" else q.text_pl)
+		combined.text_pl += "\n" + q.text_pl
+	else:
+		return SHOW if old.has("moving") else DEFER
+	combined.words = word_count(Lang.pick(combined.text_pl, combined.text_en))
+	combined.language = Lang.code
+	if old.has("moving"):
+		combined.credit = old.words if old.seen else old.get("credit", 0)
+		combined.seen = false
+		_retire(old, false)
+		combined.erase("moving")
+		# A combined discovery can outgrow the moving burst. Keep one group until it fits.
+		if _rule(combined) == SHOW:
+			_start(combined)
+			return SHOW
+		return _enqueue(combined)
+	old.merge(combined, true)
+	_retry_at = -INF
+	return DEFER
+
+
+func _cost(q: Dictionary) -> int:
+	return maxi(0, int(q.words) - int(q.get("credit", 0))) if q.optional else 0
+
+
+func _fits(q: Dictionary, words: int) -> bool:
+	if not q.optional:
+		return true
+	var limit := int(BUDGET[attention])
+	return limit > 0 and (attention == STOPPED or q.words <= BURST) and spent + _reserved + words <= limit
+
+
+## One moving caption. At a stop the independent rectangles may be used together. A protected
+## broadcast keeps its whole reading window even when tune emits a synchronous station label.
+func _rule(q: Dictionary) -> int:
+	# A queued caption may cross a stop or a language switch. Reprice it
+	# only on those changes, before testing the burst and minute limits.
+	if q.get("language", Lang.code) != Lang.code or (q.has("compact") and q.compact != (attention != STOPPED)):
+		_words(q)
+	if not admits(q.channel, q.priority):
+		return DEFER if q.channel in DEFERS or q.persistent else DROP
+	if q.get("flavour", false) and _kmh > AMBIENT_TOAST_KMH and clock - _ambient_toast_at < AMBIENT_TOAST_GAP:
+		return DROP
+	if (q.get("host", false) or q.get("flavour", false)) and new_player_quiet():
+		return DROP
+	if q.channel == "ticker" and q.priority < QUEST_LINE and ticker_busy:
+		return DROP
+	if not _fits(q, _cost(q)):
+		q.held_for_reading = true
+		return DEFER
+	if q.channel == "note" and note_busy and q.priority < QUEST_LINE:
+		return DEFER
+	for live in _active:
+		if live.report and q.channel == "ticker" and q.coalesce_key == "track":
+			return DROP
+		if q.priority == ALERT:
+			continue
+		if q.channel == "bubble" and live.channel == "panel":
+			return DROP
+		if q.channel == "panel" and live.channel == "bubble":
+			continue
+		if live.slot == q.slot:
+			if q.channel == "bubble" and (attention == STOPPED or context == CHASE):
+				continue
+			if q.channel == "panel" and context == CHASE:
+				continue
+			if q.channel == "ticker" and (q.report or q.priority == QUEST_LINE or (q.coalesce_key == "track" and live.coalesce_key == "track")):
+				continue
+			if q.slot == "toast" and attention == STOPPED and live.seen and q.priority == live.priority and not live.persistent:
+				if clock >= live.visible_at + TOAST_GLANCE:
+					continue
+				_retry_at = minf(_retry_at, live.visible_at + TOAST_GLANCE)
+			if live.persistent and q.priority == QUEST_LINE and not q.persistent:
+				continue
+			if q.priority <= live.priority or live.priority == ALERT:
+				return DEFER
+		elif attention != STOPPED and not live.persistent and not q.persistent and q.channel != "coach":
+			if q.priority < QUEST_LINE or (live.priority >= QUEST_LINE and not q.report):
+				return DEFER
+	if attention != STOPPED and clock < _gap_until and q.priority != ALERT and not q.report and not _related(q, _previous):
+		_retry_at = minf(_retry_at, _gap_until)
+		return DEFER
+	return SHOW
+
+
+## Requests are Dictionaries, and Array.has/erase/find compare them by value: two lines with the same
+## words under different ids would match each other. Every lookup by a request goes through these two.
+static func _index_same(list: Array, q: Dictionary) -> int:
+	for i in list.size():
+		if is_same(list[i], q):
+			return i
+	return -1
+
+
+static func _erase_same(list: Array, q: Dictionary) -> void:
+	var i := _index_same(list, q)
+	if i >= 0:
+		list.remove_at(i)
+
+
+static func _related(a: Dictionary, b: Dictionary) -> bool:
+	return (a.objective_id != "" and a.objective_id == b.get("objective_id")) \
+			or (a.coalesce_key != "" and a.coalesce_key == b.get("coalesce_key")) \
+			or (a.has("speaker") and a.speaker != "" and a.speaker == b.get("speaker"))
+
+
+func _enqueue(q: Dictionary) -> int:
+	_queue.append(q)
+	_retry_at = -INF
+	_expires_at = minf(_expires_at, q.until)
+	if q.channel in SPEECH and pending_dialogue() > MAX_DIALOGUE:
+		for old in _queue:
+			if old.channel in SPEECH:
+				_missed(old)
+				_erase_same(_queue, old)
+				break
+	if _queue.size() > MAX_QUEUED:
+		var low := -1
 		for i in _queue.size():
-			if int(_queue[i]["priority"]) < int(_queue[low]["priority"]):
+			if not _queue[i].persistent and (low < 0 or _queue[i].priority < _queue[low].priority):
 				low = i
-		_queue.remove_at(low)
+		if low >= 0:
+			var removed := _queue[low]
+			_missed(removed)
+			_queue.remove_at(low)
+			if is_same(removed, q):
+				return DROP
+	return DEFER
 
 
-## The next waiting line the context lets through now (and takes it off the queue), or {}: the
-## highest priority first, then the oldest. Notes and finds use FLUSH_GAP and SETTLE. Lines
-## held for a turn return to their normal display rules as soon as the hold ends.
-func next_ready() -> Dictionary:
-	if _queue.is_empty():
-		return {}
-	var settled := context != FREE or clock - _calm_since >= SETTLE
-	var spaced_out := clock - _flushed_at >= FLUSH_GAP
+func pending_dialogue() -> int:
+	var total := 0
+	for q in _queue:
+		if q.channel in SPEECH:
+			total += 1
+	return total
+
+
+## The next deadline covers both waiting captions and the first charge to leave the minute.
+func _expire() -> void:
+	while not _charges.is_empty() and clock >= _charges[0].until:
+		spent -= int(_charges.pop_front().words)
+		_retry_at = -INF
+	_expires_at = INF if _charges.is_empty() else _charges[0].until
+	# Expire a batch in arrival order so the latest line is newest in history too.
+	var pending := 0
+	while pending < _queue.size():
+		if clock >= _queue[pending].until:
+			_missed(_queue[pending])
+			_queue.remove_at(pending)
+		else:
+			_expires_at = minf(_expires_at, _queue[pending].until)
+			pending += 1
+	for i in range(_active.size() - 1, -1, -1):
+		var q := _active[i]
+		if not q.seen:
+			if clock >= q.until:
+				_missed(q)
+				_retire(q)
+			else:
+				_expires_at = minf(_expires_at, q.until)
+
+
+## Highest eligible priority, oldest first. Sleep until a deadline, placement, state or budget
+## changes. No sorting, temporary collections or request reconstruction on a waiting frame.
+func next_ready(busy := false) -> Dictionary:
+	if _queue.is_empty() or clock < _retry_at:
+		return NOTHING_READY
+	_retry_at = INF
 	var best := -1
 	for i in _queue.size():
 		var q := _queue[i]
-		var channel := String(q["channel"])
-		if channel in TURN_CHANNELS:
-			if nav_turn_waiting():
-				continue
-		else:
-			if not settled or not spaced_out:
-				continue
-			var rule: Array = SHOW_FROM[channel]
-			if int(q["priority"]) < int(rule[context]):
-				continue
-		if best < 0 or int(q["priority"]) > int(_queue[best]["priority"]):
+		var due := _due(q)
+		if clock < due:
+			_retry_at = minf(_retry_at, due)
+			continue
+		if busy and q.channel == "note":
+			_retry_at = -INF
+			continue
+		if _rule(q) == SHOW and (best < 0 or q.priority > _queue[best].priority):
 			best = i
 	if best < 0:
-		return {}
+		return NOTHING_READY
 	var out := _queue[best]
 	_queue.remove_at(best)
-	if not String(out["channel"]) in TURN_CHANNELS:
+	_retry_at = -INF
+	if out.channel in DEFERS:
 		_flushed_at = clock
+	if not out.get("legacy", false) or started.has_connections():
+		_start(out)
 	return out
+
+
+func _start(q: Dictionary) -> void:
+	if q.channel == "panel" and context == CHASE:
+		discard_channel("panel")
+	for i in range(_active.size() - 1, -1, -1):
+		var live := _active[i]
+		if (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+				or (attention != STOPPED and live.optional and not q.optional):
+			_retire(live, false)
+			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
+				live.erase("moving")
+				live.seen = false
+				_enqueue(live)
+			else:
+				_missed(live)
+	q.moving = attention != STOPPED
+	if q.get("flavour", false):
+		_ambient_toast_at = clock
+	q.cost = _cost(q)
+	_reserved += int(q.cost)
+	_active.append(q)
+	_expires_at = minf(_expires_at, q.until)
+	shown[q.channel] += 1
+	started.emit(q)
+
+
+## Called on the first placed, uncovered, non-transparent frame, never on admission.
+func displayed(q: Dictionary) -> void:
+	if q.is_empty() or q.seen or _index_same(_active, q) < 0:
+		return
+	q.seen = true
+	_record(q, true)
+	q.visible_at = clock
+	_retry_at = -INF
+	if q.cost > 0:
+		_reserved -= int(q.cost)
+		spent += int(q.cost)
+		_charges.append({"until": clock + WINDOW, "words": q.cost})
+		_expires_at = minf(_expires_at, clock + WINDOW)
+
+
+func _retire(q: Dictionary, gap := true) -> void:
+	_erase_same(_active, q)
+	_retry_at = -INF
+	if not q.seen:
+		_reserved -= int(q.cost)
+	elif gap:
+		_gap_until = clock + CAPTION_GAP
+		_previous = q
+	ended.emit(q)
+
+
+## Renderers report completion after their own visible time, including fades.
+func complete(q: Dictionary) -> void:
+	if not q.is_empty() and _index_same(_active, q) >= 0:
+		_missed(q)
+		_retire(q)
+
+
+func _remove(q: Dictionary) -> void:
+	if q.has("moving"):
+		_retire(q, false)
+	else:
+		_erase_same(_queue, q)
+
+
+## End an individual line or a whole stage, including dialogue already in the portrait panel.
+func withdraw(id: String) -> void:
+	if id == "":
+		return
+	for list: Array[Dictionary] in [_queue, _active]:
+		for i in range(list.size() - 1, -1, -1):
+			var q: Dictionary = list[i]
+			if q.id == id or q.objective_id == id:
+				_remove(q)
+
+
+## PT-73 lets either language retire a direction even after a language switch.
+func dismiss_toast(text: String, gloss: String) -> void:
+	for list: Array[Dictionary] in [_queue, _active]:
+		for i in range(list.size() - 1, -1, -1):
+			var q: Dictionary = list[i]
+			if q.slot == "toast" and ((text != "" and text in [q.text_pl, q.text_en]) or (gloss != "" and gloss in [q.text_pl, q.text_en])):
+				_remove(q)
+
+
+func discard_channel(channel: String, active := false, speaker := "") -> void:
+	for list: Array[Dictionary] in [_queue, _active]:
+		if not active and is_same(list, _active):
+			break
+		for i in range(list.size() - 1, -1, -1):
+			var q: Dictionary = list[i]
+			if q.channel == channel and (speaker == "" or q.get("speaker") == speaker):
+				_remove(q)
 
 
 ## A friend's call may ring now (see the top: an offer may come, and the call gap since the last
 ## call ended has passed).
 func call_ok() -> bool:
-	return offer_ok() and clock - _call_at >= gap_now()
+	return request(AUTOMATIC_CALL) == SHOW
 
 
 ## An offer that comes by itself may show now: FREE, settled, spaced from the last card, past the
@@ -295,12 +911,22 @@ func quiet() -> bool:
 	return clock - _done_at < CALL_QUIET
 
 
-func queued() -> int:
-	return _queue.size()
+func queued(channel := "") -> int:
+	if channel == "":
+		return _queue.size()
+	var n := 0
+	for q in _queue:
+		if q.channel == channel:
+			n += 1
+	return n
 
 
 func clear() -> void:
 	_queue.clear()
+	while not _active.is_empty():
+		_retire(_active.back())
+	_gap_until = -INF
+	_previous = NOTHING_READY
 
 
 func summary() -> String:

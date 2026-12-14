@@ -211,12 +211,16 @@ class Hud extends CanvasLayer:
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
-	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
+	func toast(a: String, b := "", _priority := 2, _objective_id := "") -> void:  # 2 is Messages.INFO, hud.gd's default
 		toasts.append(a)
 		toasts_en.append(b)
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
+	var withdrawn: Array[String] = []
+
+	func withdraw(id: String) -> void:
+		withdrawn.append(id)
 
 	func dismiss_toast(_text: String, gloss := "") -> void:
 		dismissed_toasts.append(gloss)
@@ -391,7 +395,7 @@ class Hud extends CanvasLayer:
 	func hide_banner() -> void:
 		banner = ""
 
-	func show_note(title: String, text: String, _a: Color, _priority := 2) -> void:  # Messages.INFO, as hud.gd
+	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "", _objective_id := "") -> void:
 		notes.append(title + ": " + text)
 		note_titles.append(title)
 		note_texts.append(text)
@@ -525,6 +529,11 @@ class Dialogue extends Node:
 	func notes(l: Array) -> Dictionary:
 		return l[2] if l.size() > 2 and l[2] is Dictionary else {}
 
+	func broadcast(station: Node, l: Array, fields := {}, priority := 1, on_shown := Callable(), host := false) -> void:
+		var source := preload("res://scripts/dialogue.gd").new()
+		source.broadcast(station, l, fields, priority, on_shown, host)
+		source.free()
+
 	## dialogue.gd's ambient chatter (a bystander's line): remembered the same way, as an AMBIENT line.
 	func say_ambient(anchor: Variant, who: String, group: String, tag := "", s := 4.0, c := Color("#ffd23f"), h := 2.6, p := false) -> Array:
 		return say(anchor, who, group, tag, s, c, h, p, Chatter.AMBIENT)
@@ -556,7 +565,7 @@ class Bubbles extends Control:
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
-	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false) -> bool:
+	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false, _objective_id := "", _short := []) -> bool:
 		if ok:
 			smalls.append(small)
 			said.append(pl)
@@ -941,9 +950,11 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "", _city := false) -> void:
+	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable(), _host := false, _short := []) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
+		if on_shown.is_valid():
+			on_shown.call()
 
 	func station_index(key: String) -> int:
 		return int(stations.get(key, -1))

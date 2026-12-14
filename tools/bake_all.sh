@@ -82,11 +82,21 @@ if step "OpenStreetMap, pass 2 (structures over this LoD2)"; then
 	tail -1 build/bake/osm2.log
 	stamp "OpenStreetMap, pass 2 (structures over this LoD2)"
 fi
+if step "Painted parking lots"; then
+	python3 -I tools/bake_lots.py "$W" > build/bake/lots.log
+	cat build/bake/lots.log
+	stamp "Painted parking lots"
+fi
 if step "AO, lights, water"; then
 	python3 -I tools/bake_ao.py game/map | tee build/bake/ao.log | tail -1
 	python3 -I tools/bake_lights.py game/map | tee build/bake/lights.log | tail -1
 	python3 -I tools/bake_water.py game/map | tee build/bake/water.log | tail -1
 	stamp "AO, lights, water"
+fi
+if step "Ground mix"; then
+	python3 -I tools/bake_ground_mix.py "$W" > build/bake/ground_mix.log
+	cat build/bake/ground_mix.log
+	stamp "Ground mix"
 fi
 if step "split and prebuilt sectors"; then
 	tools/setup_map.sh

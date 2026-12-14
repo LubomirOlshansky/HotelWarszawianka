@@ -18,7 +18,7 @@ extends RefCounted
 ## - AMBIENT also waits while a card (a job's, a ride's, the full map) is up.
 ## - Toasts (hud.gd ambient_toast): flavour toasts are dropped while quiet.
 ## - The context (messages.gd, set by hud.gd each frame, docs/design/hud-messages.md): while a quest
-##   runs no AMBIENT line; in a chase or a scripted moment no REACTION either, and one bubble at a
+##   runs no AMBIENT line; in a chase only a loud reaction, in a scripted moment none, and one bubble at a
 ##   time (`max_on_screen`): the quest's newest line takes the place of the one before.
 ##
 ## The setting (Settings → ŚWIAT → Gadatliwość miasta, settings.gd `chatter`): Mało / Średnio
@@ -125,7 +125,7 @@ func hit(speed_kmh: float) -> void:
 
 ## Whether a line of `kind` may show now, with `on_screen` bubbles already up (not counting one
 ## it replaces). `key` narrows a reaction: "bump" (needs a hard enough hit just now) or
-## "near_miss" (once a minute). Nothing is recorded: call take() when the line really shows.
+## "near_miss" (once a minute). Nothing is recorded until the display accepts the line.
 func allows(kind: int, on_screen := 0, key := "") -> bool:
 	if kind == QUEST or kind == POLICE:
 		return true
@@ -163,6 +163,12 @@ func take(kind: int, on_screen := 0, key := "") -> bool:
 	if not allows(kind, on_screen, key):
 		dropped[kind] += 1
 		return false
+	admitted(kind, key)
+	return true
+
+
+## Charge the gap and the counters only once the bubble or portrait panel has taken the line.
+func admitted(kind: int, key: String) -> void:
 	shown[kind] += 1
 	_last_new = clock
 	if kind == REACTION:
@@ -171,7 +177,6 @@ func take(kind: int, on_screen := 0, key := "") -> bool:
 			_loud_at = clock
 		if key == "near_miss":
 			_near_miss_at = clock
-	return true
 
 
 ## A flavour toast (hud.gd ambient_toast) may show: not while quiet.

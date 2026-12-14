@@ -33,6 +33,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
@@ -516,7 +517,8 @@ func record(id: String, date := 0, extra := []) -> bool:
 	if hud != null:
 		hud.show_note(Lang.pick("LISTA %d/%d", "THE LIST %d/%d") % [done_count(), lines.size()],
 				"%s\n%s · %s" % [Lang.pick(title[0], title[1]), Lang.pick(note[0], note[1]),
-				Lang.pick("+%d szacunku", "+%d respect") % respect], COLOUR)
+				Lang.pick("+%d szacunku", "+%d respect") % respect], COLOUR, Messages.INFO,
+				Lang.pick("LISTA", "THE LIST"), Lang.pick(title[0], title[1]))
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(30, 0.4)

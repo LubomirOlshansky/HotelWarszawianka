@@ -314,7 +314,7 @@ func _announce() -> void:
 		return
 	_radio_wait = RADIO_GAP
 	radio_lines += 1
-	radio.announce(String(l[0]), String(l[1]))
+	dialogue.broadcast(radio, l)
 	_log("radio: %s" % l[0])
 
 
