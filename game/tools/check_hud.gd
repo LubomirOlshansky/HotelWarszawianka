@@ -55,6 +55,9 @@ const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
 const PhoneRules := preload("res://scripts/phone_rules.gd")
+## PT-102: the shisha lounge's own screen (its mix card and its bottom row).
+const Lounge := preload("res://scripts/lounge.gd")
+const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
@@ -222,6 +225,42 @@ func _check_long_card(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> 
 	Access.text_scale = 1.0
 	hud.apply_text_scale()
 	hud.clear_all()
+
+
+## PT-102 (Autopilot 14 Dec, 1266x585): in the shisha lounge every step's taps (the jars, the
+## answers, the action, SMOKE / TERRACE / LEAVE) are whole on screen and none lies over another, in
+## both languages, and the talk line covers none of them.
+func _check_lounge(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> void:
+	var lounge: Node = Lounge.new()
+	lounge.hud = hud
+	hud.get_viewport().add_child(lounge)  # the screen's own viewport, as the HUD
+	lounge.set("_data", Shisha.load_data())
+	lounge.set("_jars", (lounge.get("_data") as Dictionary).get("jars", []))
+	lounge.call("_build_ui")
+	var lang_was := Lang.code
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for st in [Lounge.Step.CHOOSE, Lounge.Step.JARS, Lounge.Step.COAL, Lounge.Step.DRAW, Lounge.Step.RESULT]:
+			lounge.call("_set_step", st)
+			lounge.call("_layout")
+			await process_frame
+			await process_frame
+			var where := "%s lounge step %s (%s)" % [tag, Lounge.Step.keys()[st], code]
+			var rs: Dictionary = lounge.call("ui_rects")
+			var talk := (lounge.get("_talk") as Control)
+			var names := rs.keys()
+			for a in names.size():
+				var ra: Rect2 = rs[names[a]]
+				if not Rect2(Vector2.ZERO, hud.get_viewport().get_visible_rect().size).grow(0.5).encloses(ra):
+					problems.append("%s: %s %s is off the screen" % [where, names[a], _pts(ra, pt)])
+				if talk.is_visible_in_tree() and talk.get_global_rect().intersection(ra).get_area() > pt * pt:
+					problems.append("%s: the talk line covers %s" % [where, names[a]])
+				for b in range(a + 1, names.size()):
+					if ra.intersection(rs[names[b]]).get_area() > pt * pt:
+						problems.append("%s: %s %s overlaps %s %s" % [where, names[a], _pts(ra, pt), names[b], _pts(rs[names[b]], pt)])
+	Lang.set_code(lang_was)
+	lounge.queue_free()
+	await process_frame
 
 
 func _check_paint_tiles(g: Node, where: String) -> void:
@@ -1001,6 +1040,7 @@ func _check_screen(screen: Vector2i) -> int:
 			count += 1
 	hud.set_touch_off(false)
 	await _check_long_card(hud, safe, pt, tag)
+	await _check_lounge(hud, safe, pt, tag)
 	# The settings panel, every tab, and the bench card.
 	hud.clear_all()
 	bubbles.clear()
