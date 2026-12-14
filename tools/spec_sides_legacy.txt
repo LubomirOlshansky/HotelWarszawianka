@@ -331,7 +331,6 @@ moxy_city.md
 mpw.md
 mpwik.md
 msn.md
-muzeum.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 muzeum_zoologii.md

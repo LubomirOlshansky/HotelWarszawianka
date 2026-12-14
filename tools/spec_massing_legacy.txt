@@ -112,7 +112,6 @@ mlotek.md
 moderna.md
 mpw.md
 msn.md
-muzeum.md
 narodzenia.md
 nbp.md
 niecala7.md

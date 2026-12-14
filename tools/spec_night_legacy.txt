@@ -128,7 +128,6 @@ moderna.md
 mostowski.md
 mpw.md
 msn.md
-muzeum.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
