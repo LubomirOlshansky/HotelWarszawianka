@@ -1,10 +1,16 @@
 # Smolna 23
 
-The apartment house between Smolna and Al. Jerozolimskie occupies one OSM footprint
-and looks out over the triangular lawn and the avenue bus stop. Its [model spec](specs/smolna23.md)
-records the August and June 2026 references for the finished stone frames, black rails, terraces
-and small SMOLNA sign. The older 3D Tiles show the surrounding blocks and the site before completion.
+The apartment house between Smolna and Aleje Jerozolimskie occupies the triangular
+lawn by the avenue bus stop. The G3 refit pairs the 2026 street views with the NDI
+developer render. Aleje has five rows of ten dark casements, two shallow balcony
+stacks and the `SMOLNA 23` address on dark glass. Smolna has four rows of eight
+openings, deeper planted balconies and a car-lift door. The stepped zinc crown has
+glazed guards, unequal black cantilevers and a roof garden. The [model spec](specs/smolna23.md)
+records the sources, the face counts and the roof details visible from each street.
 
-The `smolna23` landmark in `game/scripts/landmarks/srodmiescie.gd` replaces the generic shell
-in both city build paths. Its L3 day, evening and rain dressing shares the city building mesh.
-The existing bus shelter, garden gap and nearby buildings belong to their own map records.
+The `smolna23` landmark in `game/scripts/landmarks/srodmiescie.gd` uses the shared
+building surface and the existing outline and colliders. The refit uses 3,818
+triangles against the 4,250-triangle site ceiling. The bus shelter, hedge gap
+and nearby buildings belong to their own map records. The spec is L2 under S6. Its
+warm evening lighting uses the residential family default while a real night photo
+is pending.

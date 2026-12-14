@@ -7268,16 +7268,18 @@ const SMOLNA23_BASE := [
 	Vector2(-132.5, 167.6), Vector2(-131.4, 170.4), Vector2(-137.0, 172.6),
 	Vector2(-138.1, 169.8), Vector2(-142.5, 171.4),
 ]
-const SMOLNA23_WALL := Color("#d6d4c8")
-const SMOLNA23_TRIM := Color("#eee9dc")
-const SMOLNA23_ROOF := Color("#666b69")
-const SMOLNA23_GLASS := Color("#334958")
-const SMOLNA23_FRAME := Color("#626466")
-const SMOLNA23_RAIL := Color("#25282b")
-const SMOLNA23_FOOT := Color("#30373a")
+const SMOLNA23_WALL := Color("#d4d3cc")
+const SMOLNA23_TRIM := Color("#eeece3")
+const SMOLNA23_ROOF := Color("#686a65")
+const SMOLNA23_GLASS := Color("#3b4c58")
+const SMOLNA23_GUARD := Color("#587480")
+const SMOLNA23_FRAME := Color("#3a3d40")
+const SMOLNA23_RAIL := Color("#24272a")
+const SMOLNA23_FOOT := Color("#292d30")
+const SMOLNA23_ZINC := Color("#85847e")
 const SMOLNA23_IVORY := Color("#fff0d2")
 const SMOLNA23_TOP := 24.1
-const SMOLNA23_DECK := 20.4
+const SMOLNA23_DECK := 19.6
 
 
 func _find_smolna23() -> void:
@@ -7296,171 +7298,245 @@ func _build_smolna23(_site: Dictionary) -> void:
 	_g = _ground_under(base)
 	_mode = M_STONE
 	var g := _g
-	var no_roof := Color(0, 0, 0, 0)
+	var head := g + 4.75
 	var deck := g + SMOLNA23_DECK
-	_prism(base, g - 0.75, g + 5.3, SMOLNA23_WALL, no_roof, M_STONE)
-	_prism(body, g + 5.3, deck, SMOLNA23_WALL, SMOLNA23_ROOF, M_STONE, M_STONE)
+	_prism(base, g - 0.75, head, SMOLNA23_WALL, Color.TRANSPARENT, M_STONE)
+	_prism(body, head, deck, SMOLNA23_WALL, SMOLNA23_ROOF, M_STONE, M_STONE)
 	var recess_end := Geometry2D.get_closest_point_to_segment(base[3], body[2], body[3])
 	var recess_start := Geometry2D.get_closest_point_to_segment(base[6], body[2], body[3])
-	_soffit(PackedVector2Array([recess_end, base[4], base[5], recess_start]),
-		g + 5.3, SMOLNA23_WALL.darkened(0.16))
-	_smolna23_terrace(body, deck)
+	_soffit(PackedVector2Array([recess_end, base[4], base[5], recess_start]), head, SMOLNA23_FOOT)
+	_smolna23_terrace(body, deck, g + SMOLNA23_TOP)
 	_smolna23_avenue(body[0], body[1], g)
-	_smolna23_north(body[2], body[3], base, g)
-	_smolna23_end(body[1], body[2], g)
-	_smolna23_end(body[3], body[0], g)
+	_smolna23_north(body[2], body[3], base, head)
+	_smolna23_end(body[1], body[2], g, true)
+	_smolna23_end(body[3], body[0], g, false)
 	_collide(base)
 
 
-## The two outer Smolna terrace bays sit under the projecting cap. The west and east ends
-## of the penthouse step behind the middle glazing, leaving the deck visible from the street.
-func _smolna23_terrace(body: PackedVector2Array, deck: float) -> void:
-	var nw := body[3]
-	var ne := body[2]
-	var sw := body[0]
-	var se := body[1]
-	var west_depth := (sw - nw).normalized()
-	var east_depth := (se - ne).normalized()
-	var west := sw - west_depth * 1.45
-	var east := se - east_depth * 1.45
-	var left := nw + west_depth * 0.82
-	var right := ne + east_depth * 0.82
-	var inset := PackedVector2Array([
-		west.lerp(east, 0.025), west.lerp(east, 0.975),
-		ne + east_depth * 4.05, right.lerp(left, 0.27), right.lerp(left, 0.73),
-		nw + west_depth * 4.05,
+## The lower walkout has continuous glass guards. The zinc upper storey has two
+## separate cantilevers on Smolna, with the longer one toward Nowy Świat.
+func _smolna23_terrace(body: PackedVector2Array, deck: float, top: float) -> void:
+	var lower := PackedVector2Array([
+		body[0].move_toward(body[3], 0.90), body[1].move_toward(body[2], 0.90),
+		body[2].move_toward(body[1], 1.45), body[3].move_toward(body[0], 1.45),
 	])
-	var rim := PackedVector2Array([west, east, ne - east_depth * 0.58, nw - west_depth * 0.58])
-	var top := _g + SMOLNA23_TOP
-	_prism(inset, deck, top - 0.26, SMOLNA23_WALL, Color(0, 0, 0, 0), M_STONE)
-	_hang(rim, top - 0.38, top - 0.12, SMOLNA23_TRIM, SMOLNA23_ROOF, SMOLNA23_WALL)
-	kit_ledge_ring(rim, top - 0.12, 0.12, SMOLNA23_TRIM, 0.045)
-	kit_ledge_ring(body, deck - 0.18, 0.36, SMOLNA23_TRIM, 0.14)
-	var w := kit_front(inset[0], inset[1])
-	kit_flat(6.0) # Profile: flats_warm.
+	var upper := PackedVector2Array([
+		lower[0].move_toward(lower[3], 0.85).move_toward(lower[1], 0.48),
+		lower[1].move_toward(lower[2], 0.85), lower[2].move_toward(lower[1], 0.95),
+		lower[3].move_toward(lower[0], 0.95).move_toward(lower[2], 0.48),
+	])
+	var step := deck + 2.10
+	_prism(lower, deck, step, SMOLNA23_ZINC, SMOLNA23_ROOF, M_STONE, M_STONE)
+	_prism(upper, step, top, SMOLNA23_ZINC, SMOLNA23_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(body, deck - 0.19, 0.19, SMOLNA23_TRIM, 0.16)
+	kit_ledge_ring(upper, top - 0.14, 0.14, SMOLNA23_RAIL, 0.11)
+	for i: int in [0, 2]:
+		var w := kit_front(body[i], body[i + 1])
+		kit_face(-0.52)
+		kit_balcony_run(0.20, w - 0.20, deck + 0.055, Rail.GLASS,
+			SMOLNA23_GUARD, SMOLNA23_TRIM, 0.50)
+		var panels := roundi(w / 1.60)
+		for j in range(1, panels):
+			var u := w * float(j) / panels
+			_kquad(u - 0.021, u + 0.021, deck + 0.10, deck + 1.02, 0.034, SMOLNA23_GUARD.darkened(0.23))
+		w = kit_front(lower[i], lower[i + 1])
+		kit_flat(6.0, true) # Profile: flats_warm.
+		kit_night("flats_warm")
+		kit_ribbon(0.55, w - 0.55, deck + 0.20, 1.69, 1.55, SMOLNA23_FRAME, SMOLNA23_GLASS)
+		# Planters are visible through and above the glass along the avenue terrace.
+		if i == 0:
+			for u: float in [1.1, 6.9, 14.4, 21.8, 25.1]:
+				_smolna23_planter(u, 0.39, deck, 0.38, 0.99)
+	var w := kit_front(upper[2], upper[3])
+	kit_flat(6.0, true) # Profile: flats_warm.
 	kit_night("flats_warm")
-	kit_ribbon(0.32, w - 0.34, deck + 1.46, 1.54, 1.80, SMOLNA23_FRAME, SMOLNA23_GLASS)
-	w = kit_front(inset[3], inset[4])
-	kit_flat(6.0) # Profile: flats_warm.
+	var bright_glass := SMOLNA23_GLASS.lightened(0.14)
+	kit_ribbon(w * 0.075, w * 0.255, step + 0.14, 1.82, 1.32, SMOLNA23_FRAME, bright_glass)
+	kit_ribbon(w * 0.35, w * 0.93, step + 0.14, 1.82, 1.47, SMOLNA23_FRAME, bright_glass)
+	for span: Vector2 in [Vector2(0.05, 0.26), Vector2(0.51, 0.95)]:
+		kit_balcony_run(w * span.x, w * span.y, step + 0.08, Rail.GLASS,
+			SMOLNA23_GUARD, SMOLNA23_RAIL, 1.72, SMOLNA23_ZINC)
+	w = kit_front(upper[0], upper[1])
+	kit_flat(6.0, true) # Profile: flats_warm.
 	kit_night("flats_warm")
-	kit_ribbon(0.10, w - 0.10, deck + 0.22, 2.94, 1.65, SMOLNA23_FRAME, SMOLNA23_GLASS)
-	w = kit_front(ne, nw)
-	_kbox(0.10, w - 0.10, -0.16, -0.04, deck + 0.18, deck + 0.78, SMOLNA23_GLASS.lightened(0.20))
-	w = kit_front(sw, se)
-	_kbox(0.10, w - 0.10, -0.16, -0.04, deck + 0.18, deck + 0.79, SMOLNA23_GLASS)
-	_kbox(0.08, w - 0.08, -0.19, -0.02, deck + 0.79, deck + 0.86, SMOLNA23_FRAME)
-	for plant: Vector3 in [Vector3(1.6, 0.48, 1.55), Vector3(6.2, 0.60, 0.92),
-			Vector3(11.5, 0.55, 1.25), Vector3(18.75, 0.63, 0.85), Vector3(24.9, 0.55, 1.31)]:
-		var pot := _rect(plant.x, -0.70, plant.y, 0.29)
-		_prism(pot, deck + 0.015, deck + 0.36, SMOLNA23_ROOF, SMOLNA23_ROOF, M_STONE, M_STONE)
-		_frustum(_rect(plant.x, -0.7, plant.y * 0.79, 0.24), deck + 0.30,
-			_rect(plant.x - 0.06, -0.76, plant.y * 0.45, 0.15), deck + plant.z,
-			Color("#55654a"), Color("#6d7a55"))
+	kit_ribbon(0.85, w - 0.85, step + 0.31, 1.70, 1.68, SMOLNA23_FRAME, bright_glass)
+	_smolna23_roof_garden(upper, top)
 
 
-## The avenue has five rows of narrow sashes and two shallow rail stacks over the dark plinth.
+## A shallow planter with a clipped shrub, kept in the landmark surface.
+func _smolna23_planter(u: float, v: float, y: float, half_width: float, height: float) -> void:
+	_lbox(u, v, half_width, 0.21, y, y + 0.30, Color("#666760"))
+	_frustum(_rect(u, v, half_width * 0.87, 0.19), y + 0.27,
+		_rect(u - half_width * 0.13, v + 0.03, half_width * 0.60, 0.12), y + height,
+		Color("#556644"), Color("#6e7c52"))
+
+
+func _smolna23_roof_garden(roof: PackedVector2Array, top: float) -> void:
+	# Soil beds and a compact canopy are visible behind the screening on the east end.
+	var w := kit_front(roof[1], roof[2])
+	_lbox(w * 0.51, -2.5, w * 0.28, 2.1, top + 0.02, top + 0.68, SMOLNA23_FOOT)
+	for i in 4:
+		var y := top + 0.59 + i * 0.14
+		_kquad(w * 0.15, w * 0.80, y, y + 0.065, -0.22, SMOLNA23_RAIL)
+	for i in 5:
+		var u := lerpf(w * 0.15, w * 0.80, float(i) / 4.0)
+		_kquad(u - 0.034, u + 0.034, top + 0.06, top + 1.10, -0.26, SMOLNA23_RAIL)
+	_lbox(w * 0.46, -8.0, w * 0.23, 2.0, top + 0.012, top + 0.07, Color("#867966"))
+	for i: int in [0, 2]:
+		w = kit_front(roof[i], roof[i + 1])
+		for patch: Vector2 in [Vector2(0.13, 0.78), Vector2(0.38, 1.03), Vector2(0.76, 0.61)]:
+			var u := w * (patch.x if i == 0 else 1.0 - patch.x)
+			_smolna23_planter(u, -0.38, top + 0.015, 0.84, 0.50)
+			# Leaves cross the coping and hang against the metal, with an irregular lower edge.
+			for j in 3:
+				var at := u + (j - 1) * 0.42
+				var drop := patch.y * (0.63 + 0.18 * j)
+				var leaves := Color("#556845").lightened(0.06 * j)
+				_kquad(at - 0.19, at + 0.19, top - drop * 0.50, top + 0.17, 0.15, leaves)
+				_ktri(at - 0.18, top - drop * 0.47, at + 0.17, top - drop * 0.47,
+					at - 0.06, top - drop, 0.18, leaves)
+	var trees := [Vector3(0.17, -1.55, 1.84), Vector3(0.40, -2.15, 2.14),
+		Vector3(0.72, -3.8, 1.63), Vector3(0.54, -11.7, 1.74), Vector3(0.83, -11.3, 1.55)]
+	for tree: Vector3 in trees:
+		var u := w * tree.x
+		_lbox(u, tree.y, 0.055, 0.055, top + 0.025, top + 0.74, Color("#635645"))
+		_frustum(_rect(u, tree.y, 0.43, 0.43), top + 0.57,
+			_rect(u + 0.11, tree.y + 0.06, 0.91, 0.74), top + tree.z * 0.72, Color("#566744"))
+		_pyramid(_rect(u + 0.11, tree.y + 0.06, 0.91, 0.74), top + tree.z * 0.72,
+			top + tree.z, Color("#718052"))
+
+
+## Two shallow paired rails in the second/third and eighth/ninth axes.
 func _smolna23_avenue(a: Vector2, b: Vector2, g: float) -> void:
 	var w := kit_front(a, b)
 	var head := g + 4.15
 	var deck := g + SMOLNA23_DECK
-	var cols := kit_rhythm(0.95, w - 0.9, [1, 1, 1, 1.1, 1, 1, 1.1, 1, 1, 1])
-	kit_joints(0.03, w - 0.03, head, deck, 100.0, 3.25, SMOLNA23_WALL.lightened(0.06))
-	var bays: Array[float] = []
-	for i in range(1, cols.size()):
-		bays.append((cols[i - 1] + cols[i]) * 0.5)
-	for u: float in bays:
-		_kquad(u - 0.15, u + 0.15, head + 0.05, deck - 0.27, 0.08, SMOLNA23_WALL.darkened(0.075))
+	var rhythm := [1.15, 1.02, 0.94, 1.00, 0.91, 0.91, 1.00, 0.94, 1.02, 1.15]
+	var cols := kit_rhythm(0.43, w - 0.43, rhythm)
+	var rise := (deck - head) / 5.0
+	_smolna23_stone_grid(w, cols, head, deck, rise)
 	var sills: Array[float] = []
 	var doors: Array[float] = []
 	for i in 5:
-		var floor := head + i * 3.25 + 0.18
-		sills.append(floor + 0.35)
-		doors.append(floor + 0.12)
+		var floor := head + i * rise + 0.22
+		sills.append(floor + 0.33)
+		doors.append(floor + 0.09)
 		for j: int in [1, 7]:
-			kit_balcony_run(cols[j] - 0.96, cols[j + 1] + 0.96, floor, Rail.PICKET,
-				SMOLNA23_RAIL, SMOLNA23_FRAME, 0.52, SMOLNA23_WALL if i > 0 else Color(0, 0, 0, 0))
-	kit_flat(7.5) # Profile: flats_warm. Keep both doors in each rail stack in the same flat.
+			kit_balcony_run(cols[j] - 0.84, cols[j + 1] + 0.84, floor, Rail.PICKETS,
+				SMOLNA23_RAIL, SMOLNA23_FRAME, 0.50)
+			if i > 0:
+				kit_shade(cols[j] - 0.84, cols[j + 1] + 0.84, floor - 0.18, 0.23, SMOLNA23_WALL, 0.082)
+	kit_flat(6.5, true) # Profile: flats_warm.
 	kit_night("flats_warm")
-	kit_casements([cols[0], cols[3], cols[4], cols[5], cols[6], cols[9]], sills, 2.18, 0.50,
+	kit_casements([cols[0], cols[3], cols[4], cols[5], cols[6], cols[9]], sills, 2.05, 0.56,
 		SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.NONE, true, SMOLNA23_TRIM)
-	kit_casements([cols[1], cols[2], cols[7], cols[8]], doors, 2.43, 0.50,
-		SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.NONE, true, SMOLNA23_TRIM)
+	kit_casements([cols[1], cols[2], cols[7], cols[8]], doors, 2.29, 0.56,
+		SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.NONE, false, SMOLNA23_TRIM)
 	var at := a.lerp(b, 0.5)
 	var foot: float = map.terrain_height(at.x, at.y)
-	_smolna23_foot(w, foot - 0.22, head, 0.40, [5, 6])
+	_smolna23_foot(0.24, w - 0.24, foot - 0.18, head, 12, [5, 6])
 	kit_face(0.17)
-	kit_letters("SMOLNA", w * 0.26, foot + 1.48, 0.80, SMOLNA23_IVORY, M_LAMP)
+	kit_letters("SMOLNA 23", w * 0.24, foot + 1.58, 0.90, SMOLNA23_IVORY, M_LAMP)
 	kit_face(0.0)
+	_kquad(w * 0.77, w - 0.27, foot + 0.16, head - 0.42, 0.164, Color("#29383b"))
+	kit_face(0.153)
+	kit_letters("LOKALE", w * 0.88, foot + 1.98, 0.45, Color("#d9d7cc"))
+	kit_letters("NA SPRZEDAŻ", w * 0.88, foot + 1.26, 0.34, Color("#d9d7cc"))
 
 
-## Four punched rows with French guards on the lower two, between two deep balcony stacks.
-func _smolna23_north(a: Vector2, b: Vector2, base: PackedVector2Array, g: float) -> void:
+## The north face has four rows: wide door, narrow door, four guarded
+## single lights, narrow door, wide door. The lift is at the east end.
+func _smolna23_north(a: Vector2, b: Vector2, base: PackedVector2Array, head: float) -> void:
 	var w := kit_front(a, b)
-	var head := g + 5.3
-	var top := g + SMOLNA23_DECK
-	var cols := kit_rhythm(0.60, w - 0.60, [2.6, 1, 1, 1, 1, 2.6])
-	kit_joints(0.03, w - 0.03, head, top - 0.18, 100.0, 3.77, SMOLNA23_WALL.lightened(0.06))
-	kit_flat(5.8) # Profile: flats_warm.
+	var deck := _g + SMOLNA23_DECK
+	var cols := kit_rhythm(0.7, w - 0.7, [1.45, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.45])
+	var rise := (deck - head) / 4.0
+	_smolna23_stone_grid(w, cols, head, deck, rise)
+	kit_flat(6.0, true) # Profile: flats_warm.
 	kit_night("flats_warm")
-	var centre := cols.slice(1, 5)
 	for i in 4:
-		var floor := head + 0.29 + i * 3.71
-		if i < 2:
-			for u: float in centre:
-				kit_french_balcony(u, floor + 0.20, 2.49, 0.62, SMOLNA23_FRAME,
-					SMOLNA23_RAIL, SMOLNA23_GLASS, SMOLNA23_TRIM)
-		else:
-			kit_casements(centre, [floor + 0.40], 2.42, 0.62, SMOLNA23_FRAME,
-				SMOLNA23_GLASS, Bars.NONE, true, SMOLNA23_TRIM)
-		for u: float in [cols[0], cols[5]]:
-			kit_casements([u - 1.13, u + 1.13], [floor + 0.06], 2.55, 0.88,
-				SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.MULLION, false)
-			kit_balcony_run(u - 3.04, u + 3.04, floor, Rail.PICKET,
-				SMOLNA23_RAIL, SMOLNA23_FRAME, 1.85, SMOLNA23_WALL if i > 0 else Color(0, 0, 0, 0))
-	kit_shade(0.15, w - 0.15, top - 0.18, 0.24, SMOLNA23_WALL)
-	var apron := kit_front(a, base[3])
+		var floor := head + i * rise + 0.57
+		for u: float in cols.slice(2, 6):
+			kit_french_balcony(u, floor + 0.03, 2.53, 0.55, SMOLNA23_FRAME,
+				SMOLNA23_RAIL, SMOLNA23_GLASS, SMOLNA23_TRIM)
+		kit_casements([cols[0], cols[7]], [floor + 0.08], 2.49, 1.00,
+			SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.MULLION, false, SMOLNA23_TRIM)
+		kit_casements([cols[1], cols[6]], [floor + 0.08], 2.49, 0.55,
+			SMOLNA23_FRAME, SMOLNA23_GLASS, Bars.NONE, false, SMOLNA23_TRIM)
+		for span: Vector2 in [Vector2(cols[0] - 1.23, cols[1] + 0.74), Vector2(cols[6] - 0.74, cols[7] + 1.23)]:
+			kit_balcony_run(span.x, span.y, floor, Rail.PICKETS,
+				SMOLNA23_RAIL, SMOLNA23_ZINC, 1.53)
+			if i > 0:
+				kit_shade(span.x, span.y, floor - 0.18, 0.23, SMOLNA23_WALL, 0.082)
+			_smolna23_planter((span.x + span.y) * 0.5, 0.97, floor, 0.36, 1.73)
+	kit_shade(0.74, w - 0.74, deck - 0.19, 0.11, SMOLNA23_WALL)
+	w = kit_front(a, base[3])
 	var at := a.lerp(base[3], 0.5)
-	_smolna23_foot(apron, map.terrain_height(at.x, at.y) - 0.16, head, 3.65, [1])
-	var entry := kit_front(base[4], base[5])
+	var foot: float = map.terrain_height(at.x, at.y)
+	_kquad(0.06, 5.18, foot - 0.17, head - 0.04, 0.03, SMOLNA23_FOOT)
+	_kquad(1.02, 4.23, foot - 0.12, foot + 2.76, 0.06, SMOLNA23_FRAME)
+	_kquad(1.13, 4.12, foot - 0.10, foot + 2.65, 0.09, Color("#636663"))
+	for i in 3:
+		var u := 1.13 + (i + 1) * (4.12 - 1.13) / 4.0
+		_kquad(u - 0.023, u + 0.023, foot - 0.10, foot + 2.65, 0.12, SMOLNA23_FRAME)
+	_smolna23_foot(5.18, w - 0.09, foot - 0.18, head, 5, [2])
+	w = kit_front(base[4], base[5])
 	at = base[4].lerp(base[5], 0.5)
-	_smolna23_foot(entry, map.terrain_height(at.x, at.y) - 0.16, head, 0.16, [0, 1])
+	_smolna23_foot(0.08, w - 0.08, map.terrain_height(at.x, at.y) - 0.18, head, 4, [0, 1])
+	w = kit_front(base[6], b)
+	at = base[6].lerp(b, 0.5)
+	_smolna23_foot(0.08, w - 0.10, map.terrain_height(at.x, at.y) - 0.18, head, 2, [])
 
 
-## Dark mullioned foot. The warm lobby material is used in the entrance and a few display bays.
-func _smolna23_foot(width: float, foot: float, head: float, start: float, lit: Array[int]) -> void:
-	var stop := width - 0.20
+## A faint laid-stone grid behind the dressed openings, with broad piers at the rail stacks.
+func _smolna23_stone_grid(w: float, cols: Array[float], head: float, deck: float, rise: float) -> void:
+	var joint := SMOLNA23_WALL.darkened(0.13)
+	kit_joints(0.73, w - 0.73, head, deck - 0.26, w, rise, SMOLNA23_WALL.lightened(0.16))
+	for i in range(1, cols.size()):
+		var u := (cols[i - 1] + cols[i]) * 0.5
+		_kquad(u - 0.024, u + 0.024, head + 0.03, deck - 0.20, 0.03, joint)
+	for edge: float in [0.05, w - 0.69]:
+		_kquad(edge, edge + 0.64, head + 0.03, deck - 0.20, 0.03, SMOLNA23_WALL.darkened(0.065))
+		for i in 24:
+			var y := lerpf(head + 0.22, deck - 0.35, float(i) / 23.0)
+			_kquad(edge, edge + 0.64, y, y + 0.032, 0.057, joint)
+
+
+## Graphite shop frames and a few warm panes, with a slim head over the storefront.
+func _smolna23_foot(start: float, stop: float, foot: float, head: float, bays: int, lit: Array[int]) -> void:
 	_kquad(start, stop, foot, head, 0.03, SMOLNA23_FOOT)
-	var bays := roundi((stop - start) / 2.0)
 	var bay := (stop - start) / float(bays)
 	var base := _g
-	_g = foot + 0.22
+	_g = foot + 0.15
 	for k in bays:
 		var u := start + bay * k
 		if k in lit:
-			kit_lobby(u + 0.045, u + bay - 0.045, head - _g - 0.16, SMOLNA23_GLASS.lightened(0.05))
+			kit_lobby(u + 0.085, u + bay - 0.085, head - _g - 0.19, Color("#786f61"))
 		else:
-			_kquad(u + 0.045, u + bay - 0.045, foot + 0.32, head - 0.16, 0.065,
+			_kquad(u + 0.085, u + bay - 0.085, foot + 0.23, head - 0.19, 0.063,
 				SMOLNA23_GLASS, M_PAVILION + 0.96875)
 	_g = base
-	kit_ledge(start, stop, head - 0.055, 0.12, SMOLNA23_FOOT, 0.16)
+	kit_ledge(start, stop, head - 0.06, 0.09, SMOLNA23_FOOT, 0.16)
 
 
-## The blind ends show full-height panels, a fine ribbed strip and a dark plinth joint.
-func _smolna23_end(a: Vector2, b: Vector2, g: float) -> void:
+## Both party walls stay blind. The pavilion side has two small slots in the pale panels.
+func _smolna23_end(a: Vector2, b: Vector2, g: float, east: bool) -> void:
 	var w := kit_front(a, b)
 	var at := (a + b) * 0.5
 	var foot: float = map.terrain_height(at.x, at.y)
-	var plinth := Color("#bdbbb0")
 	var head := g + 4.15
-	_kquad(0.03, w - 0.03, minf(foot - 0.35, g - 0.06), head, 0.03, plinth)
-	_kquad(0.03, w - 0.03, head - 0.03, head + 0.07, 0.06, SMOLNA23_FOOT)
-	kit_joints(0.04, w - 0.04, head + 0.10, g + SMOLNA23_DECK - 0.22,
-		4.1, 3.6, SMOLNA23_WALL.lightened(0.08))
-	var start := 0.28 if _b.x > 0.0 else w - 1.33
-	for i in 7:
-		var u := start + i * 0.14
-		_kquad(u, u + 0.044, head + 0.12, g + SMOLNA23_DECK - 0.21, 0.06, SMOLNA23_WALL.darkened(0.12))
-
+	var deck := g + SMOLNA23_DECK
+	_kquad(0.03, w - 0.03, minf(foot - 0.35, g - 0.17), head, 0.030, Color("#bcbbb5"))
+	_kquad(0.03, w - 0.03, head - 0.04, head + 0.035, 0.061, SMOLNA23_FOOT)
+	kit_joints(0.04, w - 0.04, head + 0.12, deck - 0.22, 4.0, 3.4, SMOLNA23_WALL.lightened(0.14))
+	var edge := 0.05 if east else w - 0.70
+	_kquad(edge, edge + 0.64, head + 0.11, deck - 0.20, 0.052, SMOLNA23_WALL.darkened(0.06))
+	for i in 24:
+		var y := lerpf(head + 0.22, deck - 0.35, float(i) / 23.0)
+		_kquad(edge, edge + 0.64, y, y + 0.033, 0.079, SMOLNA23_WALL.darkened(0.17))
+	if east:
+		for y: float in [g + 8.15, g + 14.9]:
+			_kquad(w * 0.36, w * 0.44, y, y + 0.063, 0.055, SMOLNA23_FRAME)
 
 ## Smolna 38 (a pre-war tenement, the Smoła club's house), from F's own photos of 2026-11-08
 ## (refs/smolna38/: the street front by day, the gate, the club door at night). Four storeys: a
