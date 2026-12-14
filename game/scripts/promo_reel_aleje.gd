@@ -25,7 +25,7 @@ const LINE := [
 ## F 14 Dec 18:09: t 0 = v6's 0:01 frame (27 m on; no car park in frame); the later keys stay.
 ## F 14 Dec 22:54: 12 s at ~70 km/h from 84 m: night at LUSTERKO, rain at SOGO and Smolna 23,
 ## sunny snow, then clouds and snowfall to the rondo.
-const RUN := [[0.0, 84.0], [6.0, 200.4], [12.0, 317.0], [13.0, 336.4]]
+const RUN := [[0.0, 74.0], [6.0, 190.4], [12.0, 307.0], [13.0, 326.4]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
@@ -40,11 +40,11 @@ const CAM := [
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 ## The cinematic dusk (plan doc A): golden light held, the sun going down through a deep blue hour,
 ## the night share climbing so the windows wake one by one, all done before LUSTERKO enters (~5 s).
-const HOURS := [[0.0, 15.6], [0.35, 15.9], [0.65, 18.7], [0.9, 19.25], [1.1, 19.95], [1.35, 21.0], [12.0, 22.6]]  # --date=20260915; night before LUSTERKO
+const HOURS := [[0.0, 15.6], [0.35, 15.9], [0.8, 18.7], [1.3, 19.25], [1.75, 19.95], [2.2, 21.0], [12.0, 22.6]]  # --date=20260915; night before LUSTERKO
 ## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
 const HOURS_NIGHT := [[0.0, 23.6], [12.0, 23.7]]
 ## A shower ramp as the car overtakes the tram; the road wets a beat after the rain.
-const RAIN := [[0.0, 0.0, 0.0], [2.7, 0.0, 0.0], [3.1, 0.75, 0.25], [3.8, 0.75, 1.0], [12.0, 0.75, 1.0]]
+const RAIN := [[0.0, 0.0, 0.0], [2.9, 0.0, 0.0], [3.3, 0.75, 0.25], [4.0, 0.75, 1.0], [12.0, 0.75, 1.0]]
 ## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
 ## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
 const SNOWFALL := [[0.0, 0.0], [9.4, 0.0], [10.6, 0.7], [12.0, 0.95]]
@@ -68,6 +68,9 @@ var _queue_on := false
 const TRAM_PASS := 3.6
 const TRAM_V := 11.0
 var _tram: Object = null
+## F 14 Dec: SOGO's entrance glows violet onto the wet pavement at its foot (reel only).
+const SOGO_GLOW := [Vector3(-83.7, 2.6, 163.5), Vector3(-62.0, 2.6, 165.0)]
+var _glows: Array[OmniLight3D] = []
 var _base_utc := 0.0
 var _main: Node = null
 var _map: Node = null
@@ -239,6 +242,7 @@ func _look(tl: float) -> void:
 	tod.set("_t", 1.0)
 	tod.call("_apply", look)
 	tod.call("update_night_share")
+	_sogo_glow(tl)
 	var w: Node = _main.get("weather")
 	if w != null:
 		var a := _keyed(RAIN, tl, 1)
@@ -313,3 +317,20 @@ func _tram_step(tl: float) -> void:
 		print("reel: tram placed %s, passes %s at %.1f s" % [ok, p, TRAM_PASS])
 	_tram.set("v", TRAM_V)
 	_tram.set("dwell", 0.0)
+
+
+func _sogo_glow(tl: float) -> void:
+	if _glows.is_empty() and _car != null:
+		for p: Vector3 in SOGO_GLOW:
+			var l := OmniLight3D.new()
+			l.light_color = Color(0.78, 0.18, 0.85)
+			l.omni_range = 13.0
+			l.omni_attenuation = 1.2
+			l.shadow_enabled = false
+			get_tree().root.add_child(l)
+			l.global_position = Vector3(p.x, _car.global_position.y + p.y, p.z)
+			_glows.append(l)
+	var k := clampf((tl - 1.6) / 0.8, 0.0, 1.0)
+	for l in _glows:
+		l.light_energy = 2.6 * k
+		l.visible = k > 0.0
