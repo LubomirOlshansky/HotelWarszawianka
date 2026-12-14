@@ -49,6 +49,7 @@ var _quit := false
 var _cycle := false
 var _winter := false
 var _beds_done := false
+var _queue_on := false
 var _base_utc := 0.0
 var _main: Node = null
 var _map: Node = null
@@ -193,6 +194,7 @@ func _look(tl: float) -> void:
 	tod.set("hold_speed", 0.0)
 	if _winter:
 		_snow(tl)
+	_club_queue(tl)
 	if not _cycle:
 		return
 	if _base_utc == 0.0:
@@ -245,3 +247,16 @@ func _snow(tl: float) -> void:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	g.mesh = m
 	print("reel: palm garden under snow (%d verts)" % cols.size())
+
+
+## Lusterko's line on Aleje 6 (F 14 Dec: the club's door with its crowd and guards): held at
+## LUSTERKO_LINE from night on in the cycle take, and all along in the winter take.
+const LUSTERKO_LINE := 16
+func _club_queue(tl: float) -> void:
+	if _queue_on or (_cycle and tl < 3.3):
+		return
+	var c: Node = _main.get("crowds")
+	if c == null:
+		return
+	_queue_on = true
+	c.call("hold_queue", "lusterko", LUSTERKO_LINE)

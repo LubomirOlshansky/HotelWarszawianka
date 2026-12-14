@@ -235,7 +235,7 @@ const LOG_EVERY := 60.0
 
 ## vision.md 4.5's clubs (places.json ids): max_len, the hour curve, the police and the dawn crowd.
 const CLUBS := {
-	"lusterko": {"max": 24, "curve": "after", "police": true, "dawn": true},
+	"lusterko": {"max": 24, "curve": "after", "police": true, "dawn": true, "gate": LUSTERKO_GATE, "along": LUSTERKO_ALONG, "guards": 3},
 	"smola": {"max": 24, "curve": "club", "police": true, "dawn": true, "gate": SMOLA_GATE, "along": SMOLA_ALONG, "guards": 3},
 	"jasna_0": {"max": 16, "curve": "club", "dawn": true},
 	"lombard": {"max": 16, "curve": "club"},
@@ -245,6 +245,10 @@ const CLUBS := {
 ## gate in the street front, the way along the facade the queue runs (east, under the two black
 ## tents, behind the barriers), and the queue's distance out from the wall. Three doormen.
 const SMOLA_GATE := Vector2(-150.22, 153.2)
+## Reel branch only (time-weather reel, F 14 Dec): Lusterko's door on Aleje 6 (#1594's model) and
+## the Aleje front eastwards; the queue runs along it on the pavement side.
+const LUSTERKO_GATE := Vector2(-31.86, 150.85)
+const LUSTERKO_ALONG := Vector2(0.947, -0.321)
 const SMOLA_ALONG := Vector2(0.945, -0.327)
 const SMOLA_OUT := 1.7
 ## Loop MW-4: the trend queues (places.json ids) and their longest line (vision 3.4: day 1's 30,
@@ -2945,6 +2949,8 @@ func tick(step: float) -> void:
 				# A roof without its ring (no tall roof found) stays empty.
 				if kind == "roof" and (s["slots"] as Array).is_empty():
 					want = 0
+				elif held.has(s["id"]):
+					want = int(held[s["id"]])  # reel branch: a rig holds a club's line
 				else:
 					want = queue_len(int(s["max"]), str(s["curve"]), hour, weekday, k)
 			"terrace":
