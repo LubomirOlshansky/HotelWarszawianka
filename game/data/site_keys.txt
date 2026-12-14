@@ -1,4 +1,8 @@
 adwentysci
+aleje2
+aleje28
+aleje4
+aleje4a
 aleksander
 allegro
 ambasada_wegier
@@ -371,6 +375,7 @@ brain_embassy
 brama
 brama_uw
 brama_zach
+branicki_ns
 branickich
 breslauer
 bridge
@@ -584,6 +589,7 @@ jer85
 jer87
 jer91
 jerozolimskie57
+jerozolimskie6
 jezuici
 jm
 jp2_21
@@ -774,6 +780,7 @@ nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
+nowy_swiat15
 nozyce
 ns4a
 nsa
@@ -1327,7 +1334,18 @@ slominskiego5
 slominskiego7
 slowacki
 smolensk
+smolna23
 smolna38
+smolna_10
+smolna_12
+smolna_14
+smolna_16
+smolna_18
+smolna_20
+smolna_30
+smolna_32
+smolna_34
+smolna_36
 sobieski
 sobor_magdaleny
 socjologii

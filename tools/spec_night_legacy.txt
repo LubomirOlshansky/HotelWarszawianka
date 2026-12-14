@@ -49,7 +49,6 @@ dekalog_estate.md
 dobra_tamka.md
 dom_chlopa.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_poselski.md
 dominikanie.md
 duch.md
@@ -128,7 +127,6 @@ moderna.md
 mostowski.md
 mpw.md
 msn.md
-muzeum.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md

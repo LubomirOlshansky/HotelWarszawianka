@@ -295,6 +295,13 @@ func _go() -> void:
 		quit(1)
 		return
 	_data = parsed
+	# The stands file's new stands as map kebab places (the game adds them at setup the same way), so
+	# the sections run on the map's stands all open plus the first stand by the new game's start
+	# (F 2026-12-14: kebab_stands.json "marszalkowska_start"); the rigs keep stands_path "" (no double).
+	var pois: Array = (_data["pois"] as Array).duplicate()
+	for n: Dictionary in Jobs.stand_rules(_data["origin"], Jobs.STANDS_PATH)["new"]:
+		pois.append({"k": "kebab", "x": n["x"], "z": n["z"], "door": n["door"], "w": n["w"]})
+	_data["pois"] = pois
 	_map = CityMap.new()
 	root.add_child(_map)
 	_graph = LaneGraph.new(_data["graph"], _map)
@@ -821,11 +828,11 @@ func _s_a_setup() -> void:
 	var nearest := -1
 	var best := 120.0
 	for i in q._stands.size():
-		var d := Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Vector2(-1060.0, -230.0))
+		var d := Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Jobs.FIRST_STAND)
 		if d < best:
 			best = d
 			nearest = i
-	_ok(q.first_stand() == nearest, "A: first_stand is the stand nearest (-1060, -230), within 120 m (%d / %d)" % [q.first_stand(), nearest])
+	_ok(q.first_stand() == nearest, "A: first_stand is the stand nearest FIRST_STAND, within 120 m (%d / %d)" % [q.first_stand(), nearest])
 	var offers: Array = q.offer_places()
 	_ok(offers.size() == q._stands.size() + q._stations.size(), "A: offer_places has a row per stand and station")
 	var rows_ok := true
@@ -3027,11 +3034,11 @@ func _s_n_first() -> void:
 	if fs < 0:
 		return
 	var at_real: Vector3 = _stand(fs)["at"]
-	# first_stand: the stand nearest (-1060, -230) within 120 m, by the check's own search
+	# first_stand: the stand nearest FIRST_STAND within 120 m, by the check's own search
 	var best := -1
 	var best_d := 120.0
 	for i in q._stands.size():
-		var d := Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Vector2(-1060.0, -230.0))
+		var d := Vector2(_stand(i)["at"].x, _stand(i)["at"].z).distance_to(Jobs.FIRST_STAND)
 		if d < best_d:
 			best_d = d
 			best = i
@@ -3041,7 +3048,7 @@ func _s_n_first() -> void:
 	var near_d := INF
 	for k in pois.size():
 		if str(pois[k]["k"]) == "kebab":
-			var d := Vector2(float(pois[k]["x"]), float(pois[k]["z"])).distance_to(Vector2(-1060.0, -230.0))
+			var d := Vector2(float(pois[k]["x"]), float(pois[k]["z"])).distance_to(Jobs.FIRST_STAND)
 			if d < near_d:
 				near_d = d
 				real_poi = k
@@ -3069,7 +3076,7 @@ func _s_n_first() -> void:
 		_ok(one >= 0 and not (_stand(one)["at"] as Vector3).is_equal_approx(at_real), "N: with the real place gone, the made-up one within 120 m is the first stand")
 	var p4: Array = []
 	for k in pois.size():
-		if not (str(pois[k]["k"]) == "kebab" and Vector2(float(pois[k]["x"]), float(pois[k]["z"])).distance_to(Vector2(-1060.0, -230.0)) <= 200.0):
+		if not (str(pois[k]["k"]) == "kebab" and Vector2(float(pois[k]["x"]), float(pois[k]["z"])).distance_to(Jobs.FIRST_STAND) <= 200.0):
 			p4.append(pois[k])
 	var d4 := _data.duplicate(false)
 	d4["pois"] = p4
@@ -3254,11 +3261,11 @@ func _first_list(i: int, street: bool) -> Array:
 
 
 ## A kebab poi copied from poi `k` with its place moved 80 to 100 m (door with it), where a rig's setup finds room for it and
-## it lies nearer (-1060, -330) than the real stand and farther from (-1060, -230); {} when no such place is found.
+## it lies nearer FIRST_STAND + (0, -100) than the real stand and farther from FIRST_STAND; {} when no such place is found.
 func _made_up_poi(k: int, at_real: Vector3) -> Dictionary:
 	var pois: Array = _data["pois"]
-	var real_d_far := Vector2(at_real.x, at_real.z).distance_to(Vector2(-1060.0, -330.0))
-	var real_d_near := Vector2(at_real.x, at_real.z).distance_to(Vector2(-1060.0, -230.0))
+	var real_d_far := Vector2(at_real.x, at_real.z).distance_to((Jobs.FIRST_STAND + Vector2(0.0, -100.0)))
+	var real_d_near := Vector2(at_real.x, at_real.z).distance_to(Jobs.FIRST_STAND)
 	for step in 16:
 		var ang := TAU * step / 16.0
 		for dist in [90.0, 80.0, 100.0]:
@@ -3268,11 +3275,11 @@ func _made_up_poi(k: int, at_real: Vector3) -> Dictionary:
 			p["z"] = float(p["z"]) + off.y
 			p["door"] = [float(p["door"][0]) + off.x, float(p["door"][1]) + off.y]
 			var k2 := Vector2(float(p["x"]), float(p["z"]))
-			if k2.distance_to(Vector2(-1060.0, -330.0)) >= real_d_far or k2.distance_to(Vector2(-1060.0, -230.0)) <= real_d_near:
+			if k2.distance_to((Jobs.FIRST_STAND + Vector2(0.0, -100.0))) >= real_d_far or k2.distance_to(Jobs.FIRST_STAND) <= real_d_near:
 				continue
 			var kerb: Dictionary = _graph_kerb(p)
-			if not kerb.is_empty() and (kerb["spot"] as Vector2).distance_to(Vector2(-1060.0, -230.0)) > real_d_near + 5.0 \
-					and (kerb["spot"] as Vector2).distance_to(Vector2(-1060.0, -330.0)) < real_d_far - 5.0 and (kerb["spot"] as Vector2).distance_to(Vector2(-1060.0, -230.0)) < 118.0:
+			if not kerb.is_empty() and (kerb["spot"] as Vector2).distance_to(Jobs.FIRST_STAND) > real_d_near + 5.0 \
+					and (kerb["spot"] as Vector2).distance_to((Jobs.FIRST_STAND + Vector2(0.0, -100.0))) < real_d_far - 5.0 and (kerb["spot"] as Vector2).distance_to(Jobs.FIRST_STAND) < 118.0:
 				return p
 	return {}
 

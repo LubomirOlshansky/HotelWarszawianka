@@ -1294,7 +1294,11 @@ func _first_win_runs() -> void:
 ##   while the call gate (300 s after a turned-down call) is still shut.
 ## - B20-8: the rivals' RACE prompts wait while Kebabulo's call is due and not answered.
 func _first_win_v2() -> void:
-	# The start: the stand ~40 m straight ahead.
+	# The start: the stand ~40 m straight ahead. F 2026-12-14: the start is the one new players had
+	# before build 20 (Marszałkowska between Złota and Sienkiewicza); a closer stand moves to it, the
+	# start does not move to a stand.
+	_expect(First10.START.distance_to(Vector2(-961.6, 95.0)) < 5.0,
+			"the new game's start moved to %s: F keeps it on Marszałkowska by Złota; move the first stand instead" % First10.START)
 	var stand := Jobs.FIRST_STAND
 	var heading := Vector2(sin(deg_to_rad(First10.START_HEADING)), -cos(deg_to_rad(First10.START_HEADING)))
 	var to := stand - First10.START

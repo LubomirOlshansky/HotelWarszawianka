@@ -110,7 +110,6 @@ dom_dziennikarza.md
 dom_katolicki_roma.md
 dom_oficerski.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_pod_krolami.md
 dom_poselski.md
 dom_studencki_4.md
@@ -331,7 +330,6 @@ moxy_city.md
 mpw.md
 mpwik.md
 msn.md
-muzeum.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 muzeum_zoologii.md

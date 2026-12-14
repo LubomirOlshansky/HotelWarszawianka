@@ -90,6 +90,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"A", "R", "S", "Z", "P", "I", "Ś", "JAZZ",
 		# THE TAPCZAN, the craft-beer pub's sign on Sienkiewicza 4 (F's photos, 2026-11-24).
 		"THE", "TAPCZAN", "CRAFT BEER",
+		# Smolna 11 (F's photos, 2026-12-14). The facade uses merged letters.
+		"SZMARAGD", "PUB", "SPOKO",
 		# Kamienica Harczyka's ground floor (F's photos, 2026-11-24): parodies of a restaurant and a café.
 		"REJNA", "LIMONKA",
 		# S3a: Warszawa Stadion's roof letters.
@@ -155,6 +157,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"MARZYPOL", "PROSTO", "INTERBRUK",
 		# SOWA CLUB and CITY 25 (F's photos, 2026-11-06): the pavilion's parody names, its menu
 		# words, the soda's and the beer's parodies on its panel and terrace banners.
+		"DOM CHMUR",
 		"SOWA", "CLUB", "CITY", "25", "RESTAURANT", "GRILL BAR", "CITY 25", "PEPSZY", "STEKI", "BURGERY",
 		"ZAPRASZAMY", "24H", "KACBERG",
 		# Centrum LIM's podium from F's night photos (2026-11-06): parodies of the tenants' signs

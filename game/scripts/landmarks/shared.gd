@@ -1653,7 +1653,7 @@ const KRAS_AXIS := Vector2(0.5592, 0.8290)
 
 # --- from landmarks/plac.gd -------------------------------------------------------------------------
 
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
+const MUZEUM_STONE := Color("#dbd0b2")  # F's day photo (2026-12-14): pale cream sandstone
 
 
 ## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
@@ -1780,6 +1780,7 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
+const POW_CUT_LIGHT := Color("#ddeeff")   # the stair soffit and platform lip at the upper pavilion
 const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.
