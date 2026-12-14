@@ -65,6 +65,7 @@ extends Node
 const Ladder := preload("res://scripts/ladder.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Access := preload("res://scripts/access.gd")
 const Wallet := preload("res://scripts/wallet.gd")
@@ -225,7 +226,7 @@ const END_BUTTON := "JEDŹ DALEJ|FREE ROAM"
 const END_COLOUR := Color("#ffd23f")
 ## The director's words, [Polish, English] (each at most 70 characters).
 const LINES := {
-	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku i weź pierwsze zamówienie.", "Kebab stand ahead: slow down in the ring to take your first order."],
+	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku.", "Kebab stand ahead: slow down in the ring."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
 	"tape": ["Na dachu BUW leży kaseta z muzyką. Leć po nią helikopterem.", "A mixtape lies on the BUW roof: fly the helicopter to it."],
@@ -813,7 +814,7 @@ func _slow_tick(f: Dictionary) -> void:
 		_slow_told += 1
 		_slow_armed = false
 		var l := FirstSteps.words("stand_slow")
-		hud.toast(str(l[0]), str(l[1]))
+		hud.toast(str(l[0]), str(l[1]), Messages.ALERT)  # said above the FAST mute speed: an INFO toast never shows there (hunt 14 Dec)
 		beat.emit("stand_slow", "fired", t)
 
 

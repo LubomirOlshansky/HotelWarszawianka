@@ -68,12 +68,17 @@ var dirty := false
 ## The hint up now ("" none) and how long it has been up.
 var current := ""
 var up_for := 0.0
+## False from the request until the coach is really on screen: a request the messages director
+## drops (a moving gap) is not a viewing and must not use up the hint's TIMES (hunt 14 Dec C15/D05).
+var _counted := true
 ## Every hint shown this run, in order (the log, check_hints).
 var shown_log: Array[String] = []
 ## Off for this run (the bench, the probe, the demo, --no-hints), and a hint to put up at once
 ## (--hint=ID, for a shot of the spotlight): `use_flags`.
 var off := false
 var force := ""
+## Seconds a requested coach may stay unshown before it is taken back.
+const UNSHOWN_S := 4.0
 var _since := GAP
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
@@ -227,7 +232,17 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			dirty = true
 	if current != "":
 		up_for += dt
-		if done_now(f):
+		if not _counted and hud != null:
+			if hud.spotlight_target() != "":
+				_counted = true
+				seen[current] = int(seen.get(current, 0)) + 1
+				dirty = true
+			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
+				changed.emit(current, "dropped")
+				current = ""
+				hud.spotlight_off()
+				_since = 0.0
+		if current != "" and done_now(f):
 			changed.emit(current, _end_how(f))
 			current = ""
 			if hud != null:
@@ -239,12 +254,14 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	changed.emit(id, "shown")
 	up_for = 0.0
 	_since = 0.0
-	seen[id] = int(seen.get(id, 0)) + 1
-	dirty = true
 	shown_log.append(id)
+	_counted = hud == null  # a check without a HUD counts at once
+	if _counted:
+		seen[id] = int(seen.get(id, 0)) + 1
+		dirty = true
 	if hud != null:
 		hud.spotlight(TARGETS[id], words(id), LIFE)
-	print("hints: %s (%d)" % [id, int(seen[id])])
+	print("hints: %s (%d)" % [id, int(seen.get(id, 0))])
 	return id
 
 

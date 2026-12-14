@@ -99,7 +99,39 @@ func _free(more := {}) -> Dictionary:
 	return f
 
 
+## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
+class StubHud extends RefCounted:
+	var shown := false
+	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
+		pass
+	func spotlight_target() -> String:
+		return "car" if shown else ""
+	func spotlight_off() -> void:
+		shown = false
+
+
+## Hunt 14 Dec C15/D05: a coach the director drops (a moving gap) must not use up the hint's TIMES.
+func _dropped_coach() -> void:
+	var h := Hints.new()
+	var hud := StubHud.new()
+	var f := _free({"context": Messages.QUEST, "in_ring": true, "speed": 12.0})
+	h.tick(0.2, _free({"context": Messages.QUEST}), hud)
+	var id := h.tick(0.2, f, hud)
+	_expect(id != "" and int(h.seen.get(id, 0)) == 0, "a requested coach is not counted before it is on screen")
+	for i in 30:
+		h.tick(0.2, f, hud)
+	_expect(int(h.seen.get(id, 0)) == 0 and h.current != id, "a coach dropped before it showed is taken back, still unseen")
+	var h2 := Hints.new()
+	var hud2 := StubHud.new()
+	h2.tick(0.2, _free({"context": Messages.QUEST}), hud2)
+	var id2 := h2.tick(0.2, f, hud2)
+	hud2.shown = true
+	h2.tick(0.2, f, hud2)
+	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+
+
 func _decide() -> void:
+	_dropped_coach()
 	var h := Hints.new()
 	# Nothing in a chase or a scripted moment, nor under a card.
 	for ctx in [Messages.CHASE, Messages.FOCUS]:

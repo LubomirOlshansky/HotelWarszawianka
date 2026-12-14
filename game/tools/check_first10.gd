@@ -50,6 +50,7 @@ extends SceneTree
 const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -1125,6 +1126,11 @@ func _first_success() -> void:
 	_expect(First10.slow_due(First10.SLOW_NEAR - 5.0, (First10.SLOW_SPEED + Jobs.FIRST_PULL_IN_SPEED) / 2.0 + 0.6, true, 0, false, false),
 			"a car just over the catch speed (12-13 m/s) near the stand hears the line")
 	_expect(str(FirstSteps.words("stand_slow")[0]) != "" and str(FirstSteps.words("stand_slow")[1]) != "", "stand_slow words in PL and EN")
+	# Hunt 14 Dec: the moving "stand" line was 10 to 13 words, over the moving burst, so it never showed while driving.
+	for key: String in ["stand"]:
+		for lang in 2:
+			var wc: int = Messages.word_count(str(First10.LINES[key][lang]))
+			_expect(wc <= Messages.BURST, "first10 line '%s' fits the moving burst (%d words, burst %d)" % [key, wc, Messages.BURST])
 	w.free()
 	w2.free()
 	_summary.append("first success: race win counts, lift-off line")
