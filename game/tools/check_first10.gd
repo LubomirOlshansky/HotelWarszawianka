@@ -1697,10 +1697,11 @@ func _first_minute() -> void:
 	r = _win_rig(false)
 	g = r["g"]
 	w = r["w"]
-	g.missions = ms
-	g._to_phase("drive")
 	_win_clock(g, 700.0)
 	_expect(g.first_win_waits() and g.friends_wait(), "R12: 700 s into the lesson the friends' calls still wait")
+	# The toy rescue line only for the phase switches (the director's tick asks the real one more).
+	g.missions = ms
+	g._to_phase("pickup")
 	_expect(ms.lesson_hold, "Autopilot C06: the rescue line's countdown stands still in the lesson")
 	g._on_first_dropped("x")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
