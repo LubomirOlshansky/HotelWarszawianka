@@ -1,0 +1,2 @@
+part: 1
+| 22zzmaphub3 | On the iPhone 16 Pro Max open the map: tap ZADANIA, KOLEKCJA and MAPA in the header; on MAPA tap a "!" place, then its ✕, then a place again and the map beside it; flip the sun / moon switch | the header stays put on every tab; the place sheet sits down the right side inside the screen with PROWADŹ and SZCZEGÓŁY, its ✕ and a tap beside it close it; nothing touches the screen's rounded corners or the island; it looks like /mnt/project-files/ui-redesign/hub-v3/real/ | map hub v3 |
