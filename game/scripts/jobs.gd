@@ -1608,7 +1608,8 @@ func _deliver_tick(dt: float) -> void:
 
 ## Publish the same cancellable line on GO (tap, drive-off or timer) and every delivery tick.
 func _kebab_status(d: float, hint: Array) -> void:
-	var word := "GORĄCY" if _heat >= 0.7 else ("CIEPŁY" if _heat >= 0.4 else "ZIMNY")
+	# The heat word in the player's language (Autopilot 14 Dec: English showed GORĄCY).
+	var word := Lang.pick("GORĄCY", "HOT") if _heat >= 0.7 else (Lang.pick("CIEPŁY", "WARM") if _heat >= 0.4 else Lang.pick("ZIMNY", "COLD"))
 	var race: Array = courier.hint()
 	if not race.is_empty() and not flying and d > ARRIVE:
 		hint = race

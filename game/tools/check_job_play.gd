@@ -32,6 +32,7 @@ extends SceneTree
 ## "check_job_play: PROBLEMS" (exit 1).
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_job_play.gd
 
+const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -1359,6 +1360,12 @@ func _s_d_drive() -> void:
 		q._heat = pair[0]
 		_f()
 		_ok(r.hud.count.begins_with(pair[1]), "D: heat %.3f reads %s (%s)" % [pair[0], pair[1], r.hud.count])
+	# Autopilot 14 Dec: in English the heat word is English.
+	Lang.code = Lang.EN
+	q._heat = 0.705
+	_f()
+	_ok(r.hud.count.begins_with("HOT"), "D: in English the heat reads HOT (%s)" % r.hud.count)
+	Lang.code = Lang.PL
 	# the hints
 	var rate := 0.6 / maxf(fair, 1.0)
 	q._heat = 0.9
