@@ -533,7 +533,7 @@ const BUDGET := {
 	"zodiak": 1500,  # 2026-11-19 neon star, string lights on three poles
 	"cmarsz": 2200,
 	"aleje2": 3350,
-	"aleje4": 1750,
+	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
 	"aleje4a": 1600,
 	"sowa": 2300,  # L3 glass pavilion, west annex and link
 	"jerozolimskie6": 1700,  # L2 white end block
