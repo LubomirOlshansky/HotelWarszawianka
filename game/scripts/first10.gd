@@ -69,6 +69,10 @@ const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Access := preload("res://scripts/access.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const Hints := preload("res://scripts/hints.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 
 ## Five looks a second.
 const TICK := 0.2
@@ -100,6 +104,22 @@ const START := Vector2(-1068.2, -195.4)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
 const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
+## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
+## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
+const FIRST_FINGER_IDLE := 2.0
+## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
+const BRAKE_NEAR := 22.0
+## The door (jobs.gd ARRIVE_SPEED 6 m/s in a 13 m ring): lifting off from over DOOR_LIFT_OVER coasts
+## in; over DOOR_BRAKE_OVER inside BRAKE_NEAR it takes the brake.
+const DOOR_LIFT_OVER := 9.0
+const DOOR_BRAKE_OVER := 8.0
+## Onboarding phase 2 (13 Dec, plan P4): back after WELCOME_AWAY_S (wallet.gd `away_seconds`), a car
+## left standing WELCOME_IDLE s with no drive input gets one cue on the throttle and a toast that
+## says where help is; a player who drives off at once sees nothing. Once a launch.
+const WELCOME_AWAY_S := 72 * 3600
+const WELCOME_IDLE := 4.0
+## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
+const TIPS_OFF_KEY := "tips_off"
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
 ## stand's arrow goes with one toast ("lure", not a beat of 6.2: no window), and the free minute
@@ -293,6 +313,11 @@ var _stand_near := false
 var _slow_told := 0
 var _slow_armed := true
 var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing or leaving
+## The guided door's cue: the last tick's distance, and told once this delivery.
+var _door_last_d := INF
+var _door_told := false
+## Back after a long gap (`welcome_due`): armed at `begin`, spent on the cue or on the first drive.
+var _welcome := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -633,6 +658,12 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			wallet.save()
 	if hud != null:
 		hud.card_pressed.connect(_on_card)
+		if "tips_off" in hud:  # a check's toy HUD has no cues
+			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
+			hud.tips_skipped.connect(_on_tips_skipped)
+			if hud.get("settings_panel") != null:  # Pause → JAK GRAĆ?: tips on/off and replay
+				hud.settings_panel.tips_on = func() -> bool: return not hud.tips_off
+				hud.settings_panel.changed.connect(_on_panel)
 	if tape != null and tape.has_signal("played"):
 		tape.played.connect(_on_tape)
 	if missions != null and missions.has_signal("accepted"):
@@ -682,6 +713,12 @@ func begin() -> void:
 	_input_base = int(hud.input_ms) if hud != null else 0
 	if opening and wallet != null and not wallet.intro.has(OPENED_KEY):
 		_keep(OPENED_KEY, _today())
+	_welcome = wallet != null and wallet.has_method("away_seconds") and int(wallet.away_seconds()) >= WELCOME_AWAY_S \
+			and not first_win and not guide
+	if _welcome:
+		beat.emit("welcome_back", "armed", float(wallet.away_seconds()) / 86400.0)  # at: days away
+	if wallet != null and wallet.has_method("played"):
+		wallet.played()  # from now on saves stamp seen_at (a title-only launch keeps the old one)
 
 
 func _process(dt: float) -> void:
@@ -721,7 +758,7 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 	var out: Array[String] = []
 	var free: bool = f.get("free", false)
 	var open: bool = not f.get("ordered", false) and float(f.get("delivered_t", -1.0)) < 0.0
-	if not done.has("finger") and not f.get("input", false) and now >= FINGER_IDLE:
+	if not done.has("finger") and not f.get("input", false) and now >= FIRST_FINGER_IDLE:
 		out.append("finger")
 	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
 		out.append("stand")
@@ -741,6 +778,7 @@ static func first_win_result(f: Dictionary, done: Dictionary) -> String:
 
 func _first_win_tick(f: Dictionary) -> void:
 	_slow_tick(f)
+	_door_tick()
 	for id in met(f):
 		if id in ["finger", "stand", "order"] and not fired.has(id):
 			_trigger(id, "met")
@@ -797,9 +835,12 @@ func sample_stand(offset: Vector2, speed: float, entered: bool) -> void:
 	_cue_seen = false
 
 
-## The lift-off line on a fast approach to the guided stand (SLOW_NEAR). Pure rule in `slow_due`.
+## The lift-off cue on a fast approach to the guided stand (SLOW_NEAR). Pure rules in `slow_due` and
+## `stand_cue`. Onboarding phase 2 (13 Dec): no toast; a teaching cue on the REAL control (hud.gd
+## `coach`): "let go" on GAS (or over the car where the throttle is a finger, a key or a trigger), then
+## BRAKE once lifting is too late, gone the moment the car is slow enough, takes the order or leaves.
 func _slow_tick(f: Dictionary) -> void:
-	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car):
+	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
 		return
 	var ring: Vector3 = jobs.stand_ring(_stand)
 	if ring == Vector3.INF:
@@ -810,12 +851,144 @@ func _slow_tick(f: Dictionary) -> void:
 	var speed: float = (car.vel as Vector3).length()
 	var closing := d < _slow_last_d
 	_slow_last_d = d
-	if closing and slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
+	var ordered := bool(f.get("ordered", false))
+	var delivered := float(f.get("delivered_t", -1.0)) >= 0.0
+	var up: String = hud.coach_up()
+	var cue := stand_cue(d, speed, closing, ordered, delivered, up in ["lift", "brake_stand"])
+	if cue == "":
+		if up in ["lift", "brake_stand"]:
+			hud.coach_off(up)
+		return
+	if up == "" and not slow_due(d, speed, _slow_armed, _slow_told, ordered, delivered):
+		return  # a new approach: only SLOW_TELLS times a launch, re-armed past PASS_FAR
+	var shown: bool = hud.coach(cue, lift_words(cue), "brake" if cue == "brake_stand" else hud.gas_target(), 4.0)
+	if shown and up == "":
 		_slow_told += 1
 		_slow_armed = false
-		var l := FirstSteps.words("stand_slow")
-		hud.toast(str(l[0]), str(l[1]), Messages.ALERT)  # said above the FAST mute speed: an INFO toast never shows there (hunt 14 Dec)
 		beat.emit("stand_slow", "fired", t)
+
+
+## The cue the stand's approach wants now (pure, for check_first10.gd): "brake_stand" within BRAKE_NEAR
+## m still over the catch speed, "lift" closing over SLOW_SPEED inside SLOW_NEAR, "" otherwise (slow
+## enough, leaving, the order on or a delivery ended). `up`: a stand cue is already showing, which
+## keeps it while the car is still too fast even if this tick's distance did not shrink.
+static func stand_cue(d: float, speed: float, closing: bool, ordered: bool, delivered: bool, up: bool) -> String:
+	if ordered or delivered or d >= SLOW_NEAR or speed <= SLOW_SPEED or not (closing or up):
+		return ""
+	return "brake_stand" if d < BRAKE_NEAR and speed > Jobs.FIRST_PULL_IN_SPEED else "lift"
+
+
+## The words of a stand cue for the input in use now (tips.json `hints`): the throttle is GAS on
+## Classic touch, the finger on Point, W on keys, the trigger on a pad.
+func lift_words(cue: String) -> String:
+	if cue == "brake_stand":
+		return Hints.words_of("brake_stand")
+	return Gamepad.fmt(Hints.words_of(input_id("lift", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))))
+
+
+## The cue's words id for the controls in use (pure): `prefix` + _gas (Classic touch), _point (Point or
+## Fixed touch), _key / _pad (Classic), _key_point / _pad_point (Point or Fixed: the keys and the stick aim).
+static func input_id(prefix: String, scheme: int, pad: bool, keys: bool) -> String:
+	var point := scheme != DriveControls.CLASSIC
+	if pad:
+		return prefix + ("_pad_point" if point else "_pad")
+	if keys:
+		return prefix + ("_key_point" if point else "_key")
+	return prefix + ("_point" if point else "_gas")
+
+
+## The guided order's door (onboarding phase 2): the same cue as the stand's, with the door's own
+## numbers (jobs.gd ARRIVE m ring, ARRIVE_SPEED): "slow down" on the throttle while closing fast,
+## BRAKE inside BRAKE_NEAR still over DOOR_BRAKE_OVER. Once per delivery; gone once slow or arrived.
+func _door_tick() -> void:
+	if jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
+		return
+	var up: String = hud.coach_up()
+	var on: bool = jobs.first_on() and int(jobs.stage) == Jobs.Stage.DELIVER
+	var at: Vector3 = jobs.target_position() if on else Vector3.INF
+	if at == Vector3.INF:
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		_door_last_d = INF
+		return
+	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
+	var closing := d < _door_last_d
+	_door_last_d = d
+	var cue := door_cue(d, (car.vel as Vector3).length(), closing, up in ["door_lift", "door_brake"])
+	if cue == "":
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		return
+	if up == "" and _door_told:
+		return
+	if hud.coach(cue, Hints.words_of(cue), "brake" if cue == "door_brake" else hud.gas_target(), 4.0) and up == "":
+		_door_told = true
+		beat.emit("door_slow", "fired", t)
+
+
+## The door's cue (pure, for check_first10.gd): "door_brake" within BRAKE_NEAR m over DOOR_BRAKE_OVER,
+## "door_lift" closing inside SLOW_NEAR over DOOR_LIFT_OVER, "" otherwise. `up` keeps a cue while still fast.
+static func door_cue(d: float, speed: float, closing: bool, up: bool) -> String:
+	if d >= SLOW_NEAR or not (closing or up):
+		return ""
+	if d < BRAKE_NEAR and speed > DOOR_BRAKE_OVER:
+		return "door_brake"
+	return "door_lift" if speed > DOOR_LIFT_OVER else ""
+
+
+## Pause → JAK GRAĆ? (settings_panel.gd): "tips" 0 off / 1 on (as SKIP TIPS, or back on), "tips_replay"
+## (on, and hints.gd shows its hints again at their next fitting moment: hud.tips_replay).
+func _on_panel(key: String, value: Variant) -> void:
+	if key not in ["tips", "tips_replay"] or wallet == null:
+		return
+	var on := key == "tips_replay" or int(value) == 1
+	hud.tips_off = not on
+	if not on:
+		hud.spotlight_off()  # as SKIP TIPS: what teaches now goes at once
+		hud.ghost_finger(false)
+	_keep(TIPS_OFF_KEY, 0 if on else 1)
+	if key == "tips_replay":
+		hud.tips_replay = true
+	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
+
+
+## Back after a long gap: the cue once the car has stood WELCOME_IDLE s untouched, or nothing once it drives.
+func _welcome_tick(f: Dictionary) -> void:
+	if hud == null or car == null or not hud.has_method("coach"):
+		return
+	var moved := bool(f.get("input", false)) or (car.vel as Vector3).length() > 1.0
+	match welcome_step(t, moved, bool(f.get("free", false)) and not bool(f.get("flying", false)), bool(hud.tips_off)):
+		"drop":
+			_welcome = false
+		"show":
+			var id := input_id("welcome", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))
+			if hud.coach("welcome", Gamepad.fmt(Hints.words_of(id)), hud.gas_target(), 6.0):
+				_welcome = false
+				var help := _hint_pair("welcome_help")
+				hud.toast(str(help[0]), str(help[1]))
+				beat.emit("welcome_back", "fired", t)
+
+
+## What the welcome does this look (pure, for check_first10.gd): "drop" once the player drives or tips
+## are off, "show" after WELCOME_IDLE s standing free, "" while it waits.
+static func welcome_step(now: float, moved: bool, free: bool, tips_off: bool) -> String:
+	if moved or tips_off:
+		return "drop"
+	return "show" if now >= WELCOME_IDLE and free else ""
+
+
+## A tips.json hint as [pl, en] (a toast shows one language itself).
+static func _hint_pair(id: String) -> Array:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Hints.FILE))
+	var w: Dictionary = ((d as Dictionary).get("hints", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	return [str(w.get("pl", "")), str(w.get("en", ""))]
+
+
+## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
+func _on_tips_skipped() -> void:
+	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
+		_keep(TIPS_OFF_KEY, 1)
+	beat.emit("tips_off", "met", t)
 
 
 ## True when the lift-off line is due: near the guided stand, too fast to be taken, armed, not told
@@ -863,7 +1036,8 @@ func _first_win_end(result: String) -> void:
 		hud.ghost_finger(false)
 		if result == "paid":
 			hud.set_vehicle_shown(true)
-			hud.toast(LINES["heli"][0], LINES["heli"][1])
+			if jobs == null or not bool(jobs.get("unlock_told")):  # the guided receipt said it (jobs.gd `_unlock_line`)
+				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
 
@@ -955,6 +1129,10 @@ func tick() -> void:
 		_follow_up(f)
 	if first_win_waits():
 		_first_win_tick(f)
+	elif jobs != null and jobs.has_method("first_on") and bool(jobs.first_on()):
+		_door_tick()  # a guided order re-offered after its ticket ran out (the first win ended skipped)
+	if _welcome:
+		_welcome_tick(f)
 	if _routed and rivals != null and rivals.called_out != rivals.index_of(CHOICE_WHO):
 		_routed = false
 		if rivals.racing() and rivals.rival == rivals.index_of(CHOICE_WHO):
@@ -1208,7 +1386,7 @@ func _fire(id: String) -> void:
 	var ok := true
 	match id:
 		"finger":
-			if hud != null:
+			if hud != null and not bool(hud.get("tips_off")):
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:

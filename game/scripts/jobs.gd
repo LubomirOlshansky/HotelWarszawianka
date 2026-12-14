@@ -106,6 +106,15 @@ const FIRST_STUCK := 45.0
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
 const FIRST_PULL_IN := 11.0
 const FIRST_PULL_IN_SPEED := 12.0
+## Onboarding phase 2 (13 Dec): the first ticket asks (BIORĘ / NIE TERAZ, no silent start); left
+## unanswered it closes to free driving after FIRST_ORDER_WAIT s, NIE TERAZ counting the last
+## FIRST_ORDER_COUNT. A start the player chose is the first lesson that tapping does things.
+const FIRST_ORDER_WAIT := 15.0
+const FIRST_ORDER_COUNT := 5
+## The first receipt said "HELI and the phone unlocked" (`_unlock_line`): first10.gd then leaves its
+## own HELI toast out, whatever stage the order is in by its next look. Never reset: it is said once a
+## launch, and a new game (NOWA GRA) reloads the scene, so the jobs node starts afresh.
+var unlock_told := false
 const PROGRESS_STEP := 5.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
@@ -875,10 +884,12 @@ static func pulls_in(d: float, speed: float, first: bool) -> bool:
 ## player ignores the kebab, drives away, cancel it and go to Kebabulo's call"); before, it was
 ## taken, so a player who never pressed GO was sent to a door (bug hunt 10 Dec A09). Staying parked
 ## through the countdown (`expired`) still takes it: the button counts down to that. Pure: the check.
-static func order_step(first: bool, far: bool, expired: bool) -> String:
+static func order_step(first: bool, far: bool, expired: bool, asks := false) -> String:
 	if far:
 		return "drop" if first else "go"
-	return "go" if expired else ""
+	if expired:
+		return "drop" if asks else "go"
+	return ""
 
 
 ## The map and the phone share the activity checks. Both can be opened in flight.
@@ -1390,17 +1401,30 @@ func _order_tick() -> void:
 			_go()
 		return
 	var craft := bool(_order.get("craft", false))
-	var limit := 4.0 if autopilot else (14.0 if craft else 9.0)
-	_count_down(ceili(limit - _t), craft)
 	var first: bool = job == Job.KEBAB and bool(_order.get("first", false))
+	var asks := first and not autopilot  # onboarding phase 2: the first ticket waits for BIORĘ
+	var limit := 4.0 if autopilot else (FIRST_ORDER_WAIT if asks else (14.0 if craft else 9.0))
+	if asks:
+		_count_down_first(ceili(limit - _t))
+	else:
+		_count_down(ceili(limit - _t), craft)
 	var reach := (FIRST_PULL_IN if first else PULL_IN) + 7.0
 	var far := _flat(car.global_position, at) > reach
-	match order_step(first, far, _t > limit):
+	match order_step(first, far, _t > limit, asks):
 		"go":
 			_go("drive_off" if far else "auto")
 		"drop":
 			close_card()
-			drop_quiet("drove_off")
+			drop_quiet("drove_off" if far else "expired")
+
+
+## The first ticket (onboarding phase 2): no count on BIORĘ; NIE TERAZ counts the last
+## FIRST_ORDER_COUNT seconds before the ticket closes by itself (to free driving, not to a door).
+func _count_down_first(left: int) -> void:
+	if left > FIRST_ORDER_COUNT or left == _go_left or left < 0:
+		return
+	_go_left = left
+	hud.set_card_button(1, "NIE TERAZ · %d" % left, "NOT NOW · %d" % left)
 
 
 ## PT-13 (2026-11-02): the order goes by itself after a few seconds, so the button that will
@@ -1534,7 +1558,10 @@ func stuck_s() -> float:
 ## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
 func drop_quiet(reason: String) -> void:
 	attempt.emit("drop", {"reason": reason})
-	close_offer("refused", "drive_off" if reason == "drove_off" else choice_source())
+	if reason == "expired":
+		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
+	else:
+		close_offer("refused", "drive_off" if reason == "drove_off" else choice_source())
 	var i := int(_order.get("stand", -1))
 	courier.cancel()
 	hide_status()
@@ -1600,6 +1627,8 @@ func _kebab_result() -> void:
 	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
+	# The pay opens HELI at once (first10.gd `_on_job_paid`): ask the receipt's unlock line before it.
+	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -1633,8 +1662,8 @@ func _kebab_result() -> void:
 	var head := result_title(first, _heat)
 	var body := ["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
-			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)],
-			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)]]
+			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0, was_locked),
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1, was_locked)]
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 		var line := []
@@ -1650,6 +1679,15 @@ func _kebab_result() -> void:
 	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
+
+
+## Onboarding phase 2: the first receipt says what it opened when HELI is still locked (first10.gd
+## unlocks it on this pay and leaves its own toast out), so the unlock is read once, on the receipt.
+func _unlock_line(lang: int, was_locked: bool) -> String:
+	if not was_locked:
+		return ""
+	unlock_told = true
+	return "\n" + str(FirstSteps.words("first_unlock")[lang])
 
 
 ## The delivered kebab card's title [pl, en]: the heat, or on the guided first order the win itself.
