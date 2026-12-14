@@ -25,7 +25,8 @@ const LINE := [
 ## F 14 Dec 18:09: t 0 = v6's 0:01 frame (27 m on; no car park in frame); the later keys stay.
 ## F 14 Dec 22:54: 12 s at ~70 km/h from 84 m: night at LUSTERKO, rain at SOGO and Smolna 23,
 ## sunny snow, then clouds and snowfall to the rondo.
-const RUN := [[0.0, 74.0], [6.0, 190.4], [12.0, 307.0], [13.0, 326.4]]
+## A key before 0 so the car is at full speed in the first frame (F: it started from a stop).
+const RUN := [[-6.0, -42.4], [0.0, 74.0], [6.0, 190.4], [12.0, 307.0], [18.0, 423.4]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
@@ -147,6 +148,7 @@ func _process(dt: float) -> void:
 		get_tree().quit()
 	var tl := clampf((t - _start) * TS, 0.0, LENGTH)
 	_tram_step(tl)
+	_clear_lane()
 	_place(tl)
 	_camera(tl)
 	_look(tl)
@@ -334,3 +336,23 @@ func _sogo_glow(tl: float) -> void:
 	for l in _glows:
 		l.light_energy = 2.6 * k
 		l.visible = k > 0.0
+
+
+## F 14 Dec: our posed car drove through a traffic car. Traffic in our path goes: all of it along
+## the whole route before the take starts, then any that turns up ahead of us later (released while
+## it is still far up the road, or at the latest a car length ahead).
+func _clear_lane() -> void:
+	var tr = _main.get("traffic") if _main != null else null
+	if tr == null:
+		return
+	var d0 := _dist(clampf(t - _start, 0.0, LENGTH))
+	var far := _curve.get_baked_length() if t < _start else d0 + 140.0
+	var near := -6.0 if t < _start else -4.0
+	for d in (tr.get("_active") as Array).duplicate():
+		var p: Vector3 = d.get("pos")
+		var q := Vector2(p.x, p.z)
+		var off := _curve.get_closest_offset(q)
+		if off < d0 + near or off > far:
+			continue
+		if _curve.sample_baked(off).distance_to(q) < 2.6:
+			tr.call("remove", d)
