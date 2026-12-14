@@ -917,6 +917,8 @@ func _to_phase(p: String) -> void:
 	var m: Variant = hud.get("messages") if hud != null else null
 	if m is Object and "guided" in m:
 		m.guided = p != ""
+	if missions != null and "lesson_hold" in missions:
+		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
 		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
 			var w: Array = FirstSteps.words(id)

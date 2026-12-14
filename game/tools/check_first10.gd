@@ -1690,14 +1690,24 @@ func _first_minute() -> void:
 	_win_free(r)
 	# Astra round 2 R12, R06: no friend or rescue call into the unfinished lesson; a dropped guided order
 	# ends it at once (saved), even while something else is busy. Parked: the lesson waits on.
+	var ms_script := GDScript.new()
+	ms_script.source_code = "extends Node\nvar lesson_hold := false\n"
+	ms_script.reload()
+	var ms: Node = ms_script.new()
 	r = _win_rig(false)
 	g = r["g"]
 	w = r["w"]
+	g.missions = ms
+	g._to_phase("drive")
 	_win_clock(g, 700.0)
 	_expect(g.first_win_waits() and g.friends_wait(), "R12: 700 s into the lesson the friends' calls still wait")
+	_expect(ms.lesson_hold, "Autopilot C06: the rescue line's countdown stands still in the lesson")
 	g._on_first_dropped("x")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
+	g.missions = null
+	ms.free()
 	_win_free(r)
 	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
 	r = _win_rig(false)
