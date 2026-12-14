@@ -144,6 +144,11 @@ func _initialize() -> void:
 	s._on_card(0)
 	_expect("airborne: a greeting accepted after takeoff starts nothing", met[0] == 0 and not s.talking())
 	car[2] = false
+	car[0] = Vector3(300, 0, 0)
+	s.step()
+	car[0] = Vector3(12, 0, 0)
+	s.step()
+	_expect("greets again once back on the ground", s.talking())
 	var owner_act := Activity.new()
 	_expect("a greeting wrapped by main.gd still finds its activity (meet_owner, review 13 Dec)",
 			s._meet_owner({"meet": func() -> bool: return true, "meet_owner": owner_act}) == owner_act)
@@ -157,6 +162,14 @@ func _initialize() -> void:
 	car[0] = Vector3(12, 0, 0)
 	s.step()
 	_expect("greets again after driving off", s.talking())
+	# Code review 13 Dec: a map teleport away before the next tick, then a tap on the owned card: nothing starts.
+	car[0] = Vector3(300, 0, 0)
+	s._on_card(0)
+	_expect("teleported away: the card's tap starts nothing", met[0] == 0 and not s.talking())
+	s.step()
+	car[0] = Vector3(12, 0, 0)
+	s.step()
+	_expect("greets again after the teleport and the way back", s.talking())
 	hud.card_pressed.emit(0)
 	_expect("WCHODZĘ starts it in person", met[0] == 1 and called[0] == 0)
 	car[0] = Vector3(300, 0, 0)

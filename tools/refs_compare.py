@@ -129,6 +129,9 @@ def main():
 
 
 def sheet(ps, out, opts, rows):
+    if os.path.abspath(out).startswith("/mnt/project-files"):
+        sys.exit("refs_compare: the sheet holds Google 3D Tiles / Street View imagery: it stays in refs/, "
+                 "never in the shared store (/mnt/project-files)")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     # The two rows: every reference, then every model tile, in the same order (shot_sheet pastes
     # row-major and scales each tile to the first one's size).

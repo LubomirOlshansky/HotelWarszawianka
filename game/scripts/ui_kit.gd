@@ -74,8 +74,10 @@ const NAV_WHITE := Color("#FBF7EE")
 
 const T_BANNER := 44.0
 const T_CLOCK := 22.0
+const T_HINT := 18.0
 const T_TITLE := 17.0
 const T_BODY := 15.0
+const T_META := 14.0
 const T_SUB := 13.0
 const T_LABEL := 11.0
 
@@ -87,6 +89,8 @@ const R_PILL := 999.0
 const PAD := 12.0
 const GAP := 8.0
 const TOUCH := 44.0
+const HIT_MIN := TOUCH
+const BUTTON_H := 48.0
 ## The border's width (points); never under one pixel.
 const EDGE_W := 0.5
 
@@ -110,17 +114,13 @@ const CUT := 9.0
 const NAV_TIP := Color("#ffbf47")
 const NAV_CAR := Color("#ff4f6d")
 
-## v2 type sizes (points). T_META is the floor for any reading text; T_LABEL (11) stays only for
-## caps labels of one to three words. T_HINT is anything read while driving.
-const T_META := 14.0
+## v2 type sizes (points). T_META (14, the floor for any reading text) and T_HINT (18, anything read
+## while driving) are declared once, above; T_LABEL (11) stays only for caps labels of one to three words.
 const T_NAME := 17.0
-const T_HINT := 18.0
 const T_SCREEN := 20.0
 const T_SPEED := 26.0
 
-## v2 geometry (points): the smallest hit area, a button, the one main action.
-const HIT_MIN := 44.0
-const BUTTON_H := 48.0
+## v2 geometry (points): HIT_MIN (the smallest hit area) and BUTTON_H are declared once, above; the one main action:
 const PRIMARY_H := 52.0
 
 ## The UI font (IBM Plex Sans, OFL, game/fonts/ui with its licence; it has every Polish and

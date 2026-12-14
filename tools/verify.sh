@@ -1219,12 +1219,12 @@ for s in $want; do
 		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
 		safedelete)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/check_safe_delete.py > $logs/safedelete.log 2>&1
+			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
@@ -1794,6 +1794,39 @@ for s in $want; do
 		drape) check drape '^check_drape:' --script res://tools/check_drape.gd ;;
 		# Loop 3d-2a: the ground left out under the layers that cover it, no holes, on the heights.
 		ground) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) check ground '^check_ground:' --script res://tools/check_ground.gd ;;
+		# Empty ground PR 2: the baked grid, bare-ground coverage and large surface parking lots.
+		groundmix)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground_mix.py > $logs/groundmix.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_ground_mix counts:' $logs/groundmix.log)
+			case $code in
+				0) row PASS groundmix $secs "${counts#check_ground_mix counts: }" ;;
+				*) row FAIL groundmix $secs "$(grep -m1 '^check_ground_mix: FAIL' $logs/groundmix.log) ($logs/groundmix.log)" ;;
+			esac ;;
+		groundmix-slice) check groundmix-slice '^check_ground_mix:' --script res://tools/check_ground_mix.gd ;;
+		# Empty ground PR 3: the OSM lots left after overlap checks, and the cars in their bays.
+		lots)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_lots.py > $logs/lots.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_lots counts:' $logs/lots.log)
+			case $code in
+				0) row PASS lots $secs "${counts#check_lots counts: }" ;;
+				*) row FAIL lots $secs "$(grep -m1 '^check_lots: FAIL' $logs/lots.log) ($logs/lots.log)" ;;
+			esac ;;
+		treepaths)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_tree_paths.py > $logs/treepaths.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_tree_paths counts:' $logs/treepaths.log)
+			case $code in
+				0) row PASS treepaths $secs "${counts#check_tree_paths counts: }" ;;
+				*) row FAIL treepaths $secs "$(grep -m1 '^check_tree_paths: FAIL' $logs/treepaths.log) ($logs/treepaths.log)" ;;
+			esac ;;
 		# Loop 3b: every lane for a car and a bus against the colliders; the autopilot over the
 		# bridges and tunnels (height jumps). The runtime city (the prebuilt one: --prebuilt).
 		drive) check drive '^check_drive:' --script res://tools/check_drive.gd ;;

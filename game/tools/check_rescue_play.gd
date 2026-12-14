@@ -145,8 +145,8 @@ class RescueHud extends Fakes.Hud:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2) -> void:
-		super.toast(a, b, _priority)
+	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
 	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
@@ -433,6 +433,8 @@ func _map_requests_and_rescue_keys() -> void:
 		met[0] = true
 		return true
 	game.stories.clock = func() -> Array: return [21.0, 5]
+	var friend_at: Vector2 = game.stories.defs[friend]["at"]
+	game.stories.vehicle = func() -> Array: return [Vector3(friend_at.x, 0.0, friend_at.y), 0.0, false, 0.0]  # at the friend's door
 	game.stories._greet(friend)
 	game._primary()
 	_expect(met[0] and m.state == Missions.State.CLOSED, "M should answer the greeting without opening Dispatch")

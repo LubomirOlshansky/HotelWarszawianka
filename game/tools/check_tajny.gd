@@ -29,6 +29,13 @@ extends SceneTree
 ##     payoff's pay and DONE are one save before CO DALEJ waits (a close there neither replays nor pays
 ##     twice); a tasted or raced run resumes at its checkpoint, not at the Palm; the bribe's choice is
 ##     saved with its money.
+##   - P08 (2026-12-12, shorter stops): the stop at Kemal's opens the stand once with no card first;
+##     the tasting's RECENZJA card carries the race call and TASTED is saved before the grid (a skipped
+##     tasting gets Kebabulo's briefing card); a restore from BOUGHT, TASTED or RACED never spends or
+##     pays the advance again; the bribe changes the verdict and the receipt; the race names the church
+##     then Kemal, a missed church points back, behind says silver still sticks, only the player's own
+##     finish gives the result; CO DALEJ names Bartek only when his chapter is next; the words a player
+##     reads from yes to PARAGON stay under the count before P08 (READ_BEFORE, both languages).
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -46,6 +53,35 @@ const PlayStats := preload("res://scripts/play_stats.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
+## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
+## list then: the WEJDŹ card, the race-call card after the livestream, the longer greeting and race
+## lines). The path now must read fewer in each language.
+const READ_BEFORE := {"pl": 400, "en": 497}
+## The lines a player reads from I'M IN to PARAGON on the plain run (for himself, the bribe
+## screenshotted, through the church, won): [dialogue.json group, tag].
+const READ_PATH := [
+	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
+	["tajny_klient", "st_shop"],
+	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
+	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
+	["kebab_stand", "kemal_sauce"], ["kebab_stand", "sauce_0"], ["kebab_stand", "sauce_1"], ["kebab_stand", "sauce_2"],
+	["kebab_stand", "kemal_who"], ["kebab_stand", "who_0"], ["kebab_stand", "who_1"], ["kebab_stand", "kemal_build"],
+	["kebab_stand", "build_shave"], ["kebab_stand", "build_fill"], ["kebab_stand", "build_roll"], ["kebab_stand", "kemal_pour"],
+	["kebab_stand", "pour_hint"], ["kebab_stand", "kemal_pour_good"], ["kebab_stand", "kemal_pay"], ["kebab_stand", "kemal_paid"],
+	["kebab_stand", "btn_leave"],
+	["tajny_klient", "to_palm"], ["tajny_klient", "st_palm"], ["tajny_klient", "bribe_title"], ["tajny_klient", "bribe_body"],
+	["tajny_klient", "btn_take"], ["tajny_klient", "btn_show"], ["tajny_klient", "bribe_shown"],
+	["tajny_klient", "palm_hello"], ["tajny_klient", "mlask_caption"], ["tajny_klient", "bun"], ["tajny_klient", "berlin"],
+	["tajny_klient", "dzemini_roast"], ["palm_tasting", "drumroll"], ["tajny_klient", "roast_fine"], ["palm_tasting", "fan_ask"],
+	["palm_tasting", "fan_sub"], ["palm_tasting", "fan_reply"], ["palm_tasting", "card_title"], ["palm_tasting", "place"],
+	["palm_tasting", "card_order"], ["palm_tasting", "card_grade"], ["tajny_klient", "race_card"], ["tajny_klient", "btn_race"],
+	["tajny_klient", "race_banner"], ["tajny_klient", "race_go"], ["tajny_klient", "st_via"], ["tajny_klient", "race_say_via"],
+	["tajny_klient", "via_done"], ["tajny_klient", "st_race"], ["tajny_klient", "race_passed"], ["tajny_klient", "race_near"],
+	["tajny_klient", "race_won"], ["tajny_klient", "kemal_cry"], ["tajny_klient", "result_title"], ["tajny_klient", "badge_gold"],
+	["tajny_klient", "radio"], ["tajny_klient", "next_title"], ["tajny_klient", "next_body"], ["tajny_klient", "btn_play"],
+	["tajny_klient", "btn_drive"],
+]
+
 var problems: Array[String] = []
 var checks := 0
 
@@ -57,6 +93,30 @@ class ResumeProbe extends "res://scripts/tajny_klient.gd":
 	func start() -> void:
 		started += 1
 		phase = Phase.RUN
+
+
+## P08: the stand's opening, the run's legs and the race start counted instead of played.
+class StopProbe extends "res://scripts/tajny_klient.gd":
+	var stands := 0
+	var legs: Array[String] = []
+	var cp_at_grid := -1
+
+	func _open_stand() -> void:
+		stands += 1
+		step = "stand"
+
+	func _to_shop() -> void:
+		legs.append("shop")
+
+	func _to_palm(resumed: bool) -> void:
+		legs.append("palm_resumed" if resumed else "palm")
+
+	func _payoff(player_first: bool) -> void:
+		legs.append("payoff_%s" % player_first)
+
+	func _start_race() -> void:
+		cp_at_grid = int(wallet.intro.get(CP_KEY, -1)) if wallet != null else -1
+		legs.append("grid")
 
 
 class FakeWallet extends Node:
@@ -111,6 +171,9 @@ func _initialize() -> void:
 	await process_frame  # the race start's Porsza joins the tree
 	_race_start()
 	_quest_text()
+	_stops()
+	_race_words()
+	_reading()
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
@@ -537,9 +600,9 @@ func _palm_toast(words: Array) -> void:
 	hud._messages_tick(0.0)
 	var next := hud._toast.text
 	hud.toast(words[0], words[1])
-	_expect(hud._toast_wait.size() == 1, "the Palm toast can queue behind another message")
+	_expect(hud.messages.queued("toast") == 1, "the Palm toast can queue behind another message")
 	hud.dismiss_toast(words[0], words[1])
-	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud._toast_wait.is_empty(),
+	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud.messages.queued("toast") == 0,
 			"retiring the queued Palm toast keeps the unrelated message up")
 	hud.free()
 
@@ -826,9 +889,10 @@ func _settlement() -> void:
 	var t3 := _tajny(g, hud, dlg)
 	t3.stage = Tajny.Stage.TASTE
 	t3.grade = 8.7
-	t3._palm_done({})
+	t3._palm_done({"skipped": true})
 	_expect(int(g.intro.get(Tajny.CP_KEY, -1)) == Tajny.Cp.TASTED and int(g.intro.get(Tajny.GRADE_KEY, 0)) == 87,
 			"the tasting's end saves its checkpoint and grade: %s" % [g.intro])
+	_expect(t3.step == "race_call" and hud.card_showing(), "P08: a skipped tasting gets Kebabulo's race briefing card (step %s)" % t3.step)
 	t3._hide_own_card()
 	t3.cp = Tajny.Cp.TASTED
 	t3.stage = Tajny.Stage.TO_PALM
@@ -872,3 +936,143 @@ func _tajny(w: Node, hud: CanvasLayer, dlg: Node) -> Tajny:
 	t.add_child(t._beacon)
 	t._beacon.setup(Tajny.COLOUR, Tajny.DARK)
 	return t
+
+
+## P08 (2026-12-12): one entry per stop, the race call on the tasting's card, restores that never spend
+## again, the bribe's mark on the payoff.
+func _stops() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	# The stop at Kemal's door is the way in: the stand, once, no WEJDŹ card before it.
+	var w0 := SaveWallet.new()
+	var t := _probe(w0, hud, dlg)
+	t.stage = Tajny.Stage.TO_SHOP
+	t._counter()
+	t._counter()
+	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER and not hud.card_showing(),
+			"the stop at Kemal's opens the stand once with no card first (stands %d, card %s)" % [t.stands, hud.card_showing()])
+	t.queue_free()
+	# The livestream's card carries the race call; its button goes to the grid with TASTED saved first.
+	var t1 := Tajny.new()
+	t1.dialogue_node = dlg
+	var spec := t1.tasting_spec()
+	_expect((spec.get("go", []) as Array).size() == 2 and str(spec["go"][0]).contains("Kemal") and (spec.get("go_btn", []) as Array).size() == 2,
+			"the RECENZJA card is handed the race call and its button: %s" % [spec.get("go")])
+	t1.free()
+	var w1 := SaveWallet.new()
+	var t2 := _probe(w1, hud, dlg)
+	t2.stage = Tajny.Stage.TASTE
+	t2._palm_done({})
+	_expect(t2.legs == ["grid"] and t2.cp_at_grid == Tajny.Cp.TASTED and not hud.card_showing(),
+			"after the card the grid, TASTED saved before the countdown, no second card (legs %s, cp %d)" % [t2.legs, t2.cp_at_grid])
+	t2.queue_free()
+	# A restore from each checkpoint goes on from there and never spends or pays the advance again.
+	for at: int in [Tajny.Cp.BOUGHT, Tajny.Cp.TASTED, Tajny.Cp.RACED]:
+		var w := SaveWallet.new()
+		w.zl = 70
+		w.intro = {Tajny.STAGE_KEY: Tajny.Saved.BOUGHT, Tajny.CP_KEY: at, Tajny.DISH_KEY: 1, Tajny.GRADE_KEY: 88}
+		var r := _probe(w, hud, dlg)
+		r._load_run()
+		r._begin()
+		var want := "payoff_false" if at == Tajny.Cp.RACED else "palm_resumed"
+		_expect(w.zl == 70 and r.stands == 0 and r.legs == [want],
+				"a restore at checkpoint %d spends nothing and goes on (zl %d, legs %s)" % [at, w.zl, r.legs])
+		r.queue_free()
+		w.free()
+	# The bribe changes the payoff: the verdict's last line and the receipt's leak.
+	var t5 := Tajny.new()
+	t5.dialogue_node = dlg
+	var ends := {}
+	for b in [1, 2, 3]:
+		t5.bribe = b
+		var v := t5._verdict()
+		ends[str(v.back()[0])] = true
+		_expect((t5.window_spec()["leak"] as Array).is_empty() == (b != 1), "the receipt's leak line only for a taken bribe (%d)" % b)
+	_expect(ends.size() == 3, "taken, shown and ignored bribes end the verdict three ways (%d)" % ends.size())
+	t5.free()
+	# CO DALEJ previews Bartek only while his chapter is the next one.
+	var body := ["%d/%d %s %s", "%d/%d %s %s"]
+	_expect(Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})[0].contains("Bartek"), "Bartek is named when TESŁO is next")
+	_expect(not Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_tesla": 1}, {})[0].contains("Bartek"), "Bartek is not named once TESŁO is done")
+	for sw: Node in [w0, w1]:
+		sw.free()
+	hud.queue_free()
+	dlg.queue_free()
+
+
+func _probe(w: Node, hud: CanvasLayer, dlg: Node) -> StopProbe:
+	var t := StopProbe.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.saved = int(w.intro.get(Tajny.STAGE_KEY, 0)) as Tajny.Saved
+	t.phase = Tajny.Phase.RUN
+	t.active = true
+	return t
+
+
+## P08: the race's hints name the church then Kemal, a missed church points back, behind says silver
+## still sticks, and only the player's own finish after the church gives the result.
+func _race_words() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var lines := {}
+	for l: Array in data.get(Tajny.WORDS, []):
+		if l.size() >= 3:
+			lines[str((l[2] as Dictionary).get("only", ""))] = l
+	var via := Tajny.race_hint(false, false, 1, 20.0)
+	var en_via := str(lines[via][1]) if lines.has(via) else ""
+	_expect(via == "st_via" and en_via.find("church") >= 0 and en_via.find("church") < en_via.find("Kemal"),
+			"the race names the church, then Kemal: %s" % str(lines.get(via)))
+	var missed := Tajny.race_hint(false, true, 1, 20.0)
+	_expect(missed == "race_missed" and lines.has(missed) and str(lines[missed][1]).to_lower().contains("church"), "at Kemal's without the church the hint points back to it")
+	var behind := Tajny.race_hint(true, false, 2, Tajny.AHEAD_AT + 1.0)
+	_expect(behind == "race_silver" and lines.has(behind) and str(lines[behind][1]).to_lower().contains("silver"), "behind the Porsza the hint says silver still sticks")
+	_expect(Tajny.race_hint(true, false, 1, Tajny.RACE_CHAT_AT + 1.0) == "race_chat" and Tajny.race_hint(true, false, 1, 1.0) == "st_race",
+			"ahead: the chat, or the race's line at the start")
+	_expect(lines.has("race_chat") and lines.has("st_race"), "the race's hint lines are in dialogue.json")
+	_expect(Tajny.result_due(true, true) and not Tajny.result_due(false, true) and not Tajny.result_due(true, false),
+			"only the player's own arrival after the church gives the result")
+	_expect(lines.has("race_card") and lines.has("race_call"), "the race call: on the RECENZJA card and Kebabulo's briefing")
+
+
+## P08: the words between I'M IN and PARAGON on the plain path, both languages, below the count
+## before the cut (READ_BEFORE). A word is a whitespace-split token with a letter or a digit in it.
+func _reading() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var groups := {}
+	for g: String in ["tajny_klient", "kebab_stand", "palm_tasting"]:
+		var by := {}
+		for l: Variant in data.get(g, []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
+				var k := str((l[2] as Dictionary).get("only", ""))
+				if not by.has(k):
+					by[k] = l
+		groups[g] = by
+	var pl := 0
+	var en := 0
+	for pair: Array in READ_PATH:
+		var by: Dictionary = groups[pair[0]]
+		_expect(by.has(pair[1]), "the reading path's line %s/%s is in dialogue.json" % pair)
+		if by.has(pair[1]):
+			pl += words_in(str(by[pair[1]][0]))
+			en += words_in(str(by[pair[1]][1]))
+	print("  reading path: %d words Polish, %d English (before P08: %d, %d)" % [pl, en, READ_BEFORE["pl"], READ_BEFORE["en"]])
+	_expect(pl < int(READ_BEFORE["pl"]) and en < int(READ_BEFORE["en"]),
+			"the plain path reads fewer words than before P08: PL %d of %d, EN %d of %d" % [pl, READ_BEFORE["pl"], en, READ_BEFORE["en"]])
+
+
+static func words_in(text: String) -> int:
+	var n := 0
+	for tok in text.split(" ", false):
+		for part in tok.split("\n", false):
+			for c in part:
+				if c.to_lower() != c.to_upper() or (c >= "0" and c <= "9") or c == "_":
+					n += 1
+					break
+	return n

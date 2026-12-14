@@ -63,6 +63,7 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner) -> vo
 	session.setup(graph, traffic, race_planner, null, {})
 	session.round_robin = true
 	session.max_cost = MAX_COST
+	session.chase_memory = true
 
 
 ## The player's street from where the car is (`p`), its heading `fwd` and its speed (m/s):

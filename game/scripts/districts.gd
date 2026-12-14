@@ -29,6 +29,7 @@ signal discovered(id: String, card: bool)
 signal entered(id: String)
 
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
 const DATA_PATH := "res://data/districts.json"
 const PLACES_PATH := "res://data/places.json"
@@ -288,7 +289,9 @@ func show_card(id: String) -> void:
 	if log_on:
 		print("districts: card \"%s\" (%d%%)" % [t[0], percent(id)])
 	if hud != null:
-		hud.show_note(t[0], t[1], CARD_COLOUR)
+		var district: Dictionary = districts[by_id[id]]
+		hud.show_note(t[0], t[1], CARD_COLOUR, Messages.INFO, Lang.pick("Odkryte dzielnice", "Districts discovered"),
+				Lang.pick(district["name_pl"], district["name_en"]))
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(40, 0.4)

@@ -40,6 +40,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_police.gd [-- --verbose]
 
 const Police := preload("res://scripts/police.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Radio := preload("res://scripts/radio.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const PedZones := preload("res://scripts/ped_zones.gd")
@@ -100,6 +102,7 @@ class FakeDriver extends RefCounted:
 	var route := PackedFloat32Array()
 	var finish := -1
 	var arrived := false
+	var edge_failed := false
 	var edge := 0
 	var lane := 0
 	var s := 0.0
@@ -296,7 +299,7 @@ class FakeHud extends CanvasLayer:
 
 
 class FakeBubbles extends Control:
-	func say(_anchor: Variant, _speaker: String, _line: String, _sub := "", _s := 4.0, _a := Color.WHITE, _h := 2.6, _k := 0, _key := "", _small := false) -> bool:
+	func say(_anchor: Variant, _speaker: String, _line: String, _sub := "", _s := 4.0, _a := Color.WHITE, _h := 2.6, _k := 0, _key := "", _small := false, _objective_id := "", _short := []) -> bool:
 		return true
 	func allows(_k: int, _key := "") -> bool:
 		return true
@@ -386,8 +389,10 @@ class FakeRadio extends Node:
 	var station := 0
 	var duck_db := 0.0
 	var said: Array = []
-	func announce(text: String, sub := "", _city := false) -> void:
+	func announce(text: String, sub := "", _priority := 1, on_shown := Callable(), _host := false, _short := []) -> void:
 		said.append([text, sub])
+		if on_shown.is_valid():
+			on_shown.call()
 
 
 class FakeSfx extends Node3D:
@@ -409,6 +414,7 @@ func _run() -> void:
 	_lines()
 	_flow()
 	_sources()
+	_check_report()
 	await _machine()
 	await _chase_regressions()
 	await _second_reply()
@@ -425,6 +431,68 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_police: %d problems" % problems.size())
 		quit(1)
+
+
+## Use tune itself so the host and the track really do compete in the same frame.
+func _check_report() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	root.add_child(vp)
+	var screen := Hud.new()
+	var station := Radio.new()
+	var host := Dialogue.new()
+	vp.add_child(screen)
+	vp.add_child(station)
+	vp.add_child(host)
+	var patrol := Police.new()
+	patrol.dialogue = host
+	patrol.radio = station
+	patrol.clock = 125.0
+	var trap := {"known": false, "radio": ["Testowa", "Testowa"]}
+	patrol.traps = [trap]
+	station.connect_hud(screen)
+	station.station_changed.connect(patrol._on_station)
+	# The full report needs the stopped reading budget, even when the player chose the station.
+	screen._messages_tick(screen.Messages.STOP_TIME)
+	var before := patrol._traps_announced
+	screen.show_status("MATI", "", "100 m", "", 0.0, Color.WHITE)
+	screen.radio_touched()
+	station.tune(0)
+	screen._layout()
+	screen._frame(0.5)
+	_case("report rejected", patrol._traps_announced == before and not trap["known"] and not "Testowa" in screen._ticker_label.text,
+			"a radio touch promoted the report in a quest or spent the cooldown")
+	screen.hide_status()
+	screen.messages.set_nav_turn_busy(true)
+	station.tune(1)
+	screen._frame(0.5)
+	_case("report waiting", patrol._traps_announced == before and not trap["known"], "a turn spent the cooldown")
+	screen.messages.set_nav_turn_busy(false)
+	screen._frame(0.1)
+	_case("report placement", patrol._traps_announced == before and not trap["known"], "the old caption's placement counted as delivery")
+	screen._layout()
+	patrol.clock += 1.0
+	screen._frame(0.5)
+	var report := screen._ticker_label.text
+	_case("report visible", "Testowa" in report and screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
+			and trap["known"] and patrol._traps_announced == patrol.clock, "report '%s', visible %s, alpha %.2f, known %s, cooldown %.1f vs %.1f" % [
+					report, screen._ticker_label.is_visible_in_tree(), screen._ticker.modulate.a, trap["known"], patrol._traps_announced, patrol.clock])
+	station.next_track()
+	screen._frame(screen._ticker_left * 0.8)
+	station.tune(0)
+	_case("report reading", screen._ticker_left > 0.0 and screen._ticker_label.text == report, "a track cut the report short")
+	screen._frame(screen._ticker_left + 0.1)
+	station.tune(1)
+	_case("report finished", not "Testowa" in screen._ticker_label.text, "the report repeated during cooldown or blocked later tracks")
+	patrol.clock += 3601.0
+	screen.radio_touched()
+	station.tune(0)
+	screen._layout()
+	screen._frame(0.5)
+	_case("report on tune", "Testowa" in screen._ticker_label.text and screen._ticker.visible and patrol._traps_announced == patrol.clock,
+			"a synchronous track caption erased the report on a clear road")
+	patrol.free()
+	vp.free()
 
 
 func _lines() -> void:
@@ -1358,7 +1426,29 @@ func _chase_regressions() -> void:
 	await _chase_eligibility()
 	_scripted_ram()
 	_search_distance_log()
+	_autopilot_objective()
 	_world.free()
+
+
+## A failed test ghost stays stopped for this chase, then the next objective can use a new one.
+func _autopilot_objective() -> void:
+	_fresh()
+	p.auto = "hold"
+	p.phase = Police.Phase.CHASE
+	_case("autopilot ghost starts", p.control_car(car, DT) and p._ghost != null, "a hold objective gets a ghost")
+	if p._ghost == null:
+		return
+	var stalled = p._ghost
+	stalled.edge_failed = true
+	_case("autopilot ghost fails", not p.control_car(car, DT) and p._ghost == null and car.collision_mask != 0,
+			"the blocked test ghost is dropped and the car's collisions restored")
+	p.phase = Police.Phase.SEARCH
+	p.phase = Police.Phase.CHASE
+	_case("autopilot same objective", not p.control_car(car, DT), "reacquiring does not restart the failed objective")
+	p.phase = Police.Phase.CALM
+	p.phase = Police.Phase.CHASE
+	_case("autopilot new objective", p.control_car(car, DT) and p._ghost != null and p._ghost != stalled,
+			"a later chase gets a new ghost")
 
 
 ## Cross an actual red stop line during a rescue, then let a nearby patrol see the player.
