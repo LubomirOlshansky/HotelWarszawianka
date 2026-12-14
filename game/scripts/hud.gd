@@ -5380,8 +5380,8 @@ func coach(id: String, words: String, target: String, life := 6.0) -> bool:
 		return false  # skipped, or a hint of hints.gd is up and keeps its turn
 	if messages.has_method("nav_turn_waiting") and bool(messages.call("nav_turn_waiting")):
 		return false
-	if _coach_id != id and messages.decide("coach", Messages.INFO) != Messages.SHOW:
-		return false
+	# No INFO pre-check here (14 Dec review): above the mute speed INFO's budget is 0, and the stand's lift cue
+	# only fires above it, so the ask was always refused; `spotlight()` below is the real admission.
 	if _coach_id == id and _spot_words == words and _spot == target:
 		return true  # already up: keep its clock
 	spotlight(target, words, life)
