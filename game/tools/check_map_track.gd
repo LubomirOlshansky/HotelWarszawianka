@@ -12,6 +12,7 @@ extends SceneTree
 ##   has the vehicle's line.
 ##   godot --headless --path game --script res://tools/check_map_track.gd
 
+const Main := preload("res://scripts/main.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
@@ -29,6 +30,7 @@ func _expect(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	_track()
 	_food_order()
+	_latest_pin()
 	_unknown()
 	if _problems == 0:
 		print("check_map_track: OK")
@@ -105,6 +107,26 @@ func _food_order() -> void:
 	_expect(reopened.resolve([[stand]]).is_empty(), "a taken food order leaves no arrow on restart")
 	reopened.load_from({"track_kebab_573_-284": 1})
 	_expect(reopened.resolve([[stand]]).is_empty(), "an old stand track may be a food order with a lost hold")
+
+
+## Exercise the actual setter. Even a temporary pin that changes no save key wins.
+func _latest_pin() -> void:
+	var main := Main.new()
+	var jobs := Main.Jobs.new()
+	main.jobs = jobs
+	jobs._route = preload("res://scripts/route_line.gd").new(null)
+	jobs.next_stand = 0
+	var pin := _place("rival", "rival")
+	main.quest_pin = pin
+	_expect(jobs.next_stand == -1 and main.quest_pin == pin and main.tracking.tracked == "",
+			"a moving pin supersedes NEXT even without a save change")
+	main.quest_pin = _place("garage", "garage")
+	_expect(main.tracking.tracked == "garage", "the latest fixed destination is tracked")
+	jobs.next_stand = 1
+	main.quest_pin = {}
+	_expect(jobs.next_stand == 1, "automatic pin cleanup leaves the new pointer alone")
+	jobs.free()
+	main.free()
 
 
 func _unknown() -> void:

@@ -64,7 +64,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `offer_decision` | activity, run, phase (ring, offer, order, meet, phone, pin, inbox, choice or retry), decision (shown, accepted, refused, expired, displaced or blocked), deliberate, source, guided | visible requests and their answers. Taking a call can open a separate offer on the same attempt. A phone food choice only pins a place. A garage directions call ends without a commitment |
 | `run_commit` | activity, run, chapter (id or none), source, deliberate, origin_launch, origin_run | actual starts. Food (kebab or sloik) and round-up start at GO. Automatic chapter restores have source restore. Every attempt row (offer_decision, run_commit, run_bank, handoff, first_drop) of the first-win path's guided order carries `guided: true` |
 | `run_bank` | activity, run, outcome (done, won or lost), zl (whole złoty paid by the result), bonus (additional whole złoty from First Steps), medal (none, silver or gold), origin_launch, origin_run, guided | first confirmed terminal result per attempt, including a verified unpaid loss. Receipt dismissal adds nothing |
-| `handoff` | activity, run, chapter (destination id), action (shown, play, later, expired, blocked or started), next_run (ordinal on started), guided | the closing attempt's next-chapter card through confirmed entry |
+| `handoff` | activity, run, chapter (destination id), action (shown, play, later, expired, blocked or started), next_run (ordinal on started), guided | the closing attempt’s next chapter or trip through confirmed entry. A ride links to its new run. A kebab route ends with a pin decision |
 | `stand_approach` | distance_band (under_7, 7_11, 11_30 metres), speed_band (under_8, 8_12, 12_plus m/s), assist (stop assist enabled), seen (guide arrow presented), outcome (entered, passed or turned) | closest sampled approach to the guided stand, once per pass. A return on the approach side counts as turned. Leaving the 70 m radius rearms it |
 | `first_drop` | activity, run, reason (not_now, drove_off, x, stuck or expired: the first ticket ran out unanswered) | the guided order returned to the stand before or after GO |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
@@ -73,7 +73,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `chapter_start` | id, n, order, replay, t_play_s | a story chapter's run starts (`order`: chapters done before it) |
 | `chapter_done` | id, n, order, result, replay, duration_s, t_play_s | a chapter's run ends with a result: silver (finished) or gold (won) |
 | `discover` | kind (district/egg/napkin), id, t_play_s | exploration (napkin: a LISTA line ticked, napkin.gd) |
-| `garage` | action (visit/paint/upgrade), id | the garage |
+| `garage` | mode (garage/mine/lot), action (visit/open/paint/upgrade/switch), id, price | workshop visit, other garage-card open, or selection with its charge in zł |
 | `heli_takeoff` | district, activity (the run going on, none for free flight), t_play_s | the helicopter's outings (build 21) |
 | `heli_landed` | t_play_s, district, spot (`roof` or `ground`), seconds (the flight's; district, spot and seconds from build 21) | the helicopter |
 | `heli_end` | how (`no_landing`: relocated, towed, swapped back without a landing), district, seconds, t_play_s | flights that ended without a landing, so landings alone don't undercount (build 21) |

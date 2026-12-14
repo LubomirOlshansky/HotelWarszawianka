@@ -54,6 +54,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
+const PhoneRules := preload("res://scripts/phone_rules.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
@@ -772,10 +773,14 @@ func _check_screen(screen: Vector2i) -> int:
 				"ride result":
 					# The longest a 5-star card gets: night and rain, in a hurry, a full streak, three notes.
 					var pay := RideRules.pay(2496.0, 5.0, true, true, true, 5)
-					var done := RideRules.result_text({"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
+					var receipt := {"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
 							"Five stars and a heart. The heart is rare."], "pay": pay, "rating": 4.88,
-							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]})
-					hud.show_side_card(done[0], done[1], PackedStringArray(), Color("#4fd8c4"), done[2], done[3])
+							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]}
+					var done := RideRules.result_text(receipt)
+					var trip := PhoneRules.ride_line({"story": {}, "dest": "Warsaw Central Station", "road": 2496.0})
+					var buttons := PackedStringArray(["OK", PhoneRules.button("b_ride")])
+					var body := PhoneRules.ride_body(done, trip, receipt, hud.side_card_width())
+					hud.show_side_card(done[0], body[0], buttons, Color("#4fd8c4"), done[2], body[1])
 					hud.set_wallet(12442, 1259, 97)
 				"ride result, police":
 					# The longest comment (pulled over), with the most a 4-star ride can lose and win back.
@@ -1135,11 +1140,24 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	fm.call("set_filter", "job")
 	if str(fm.get("filter")) != "job":
 		problems.append("%s: the side jobs' chip did not filter" % where)
+	# UI review 13 Dec (07): with only side jobs shown, no questline dot is left to tap.
+	if not (fm.call("_stories") as Dictionary).get("at", PackedVector2Array()).is_empty():
+		problems.append("%s: the side jobs' chip leaves questline dots tappable" % where)
 	fm.call("set_filter", "")
+	# (26) apply_look keeps the switch's own state in step.
+	fm.call("apply_look", true, false)
+	if not bool(fm.get("night_look")):
+		problems.append("%s: apply_look(night) left the switch on the light look" % where)
+	fm.call("apply_look", false, false)
+	# (05) a hold on the place card or a control never starts the jump.
+	for k in ["chips", "tabs"]:
+		if rs.has(k) and not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
+			problems.append("%s: a press on %s is not kept from the map (hold / wheel)" % [where, k])
 	if not rs.has("badge") or (fm.get("_badge") as Label).text != "1":
 		problems.append("%s: no NEW badge on QUESTS for the questline that invited (%s)" % [where, rs.has("badge")])
-	elif rs.has("quests") and not (rs["badge"] as Rect2).intersects(rs["quests"]):
-		problems.append("%s: the NEW badge is not on the QUESTS button" % where)
+	elif rs.has("quests") and ((rs["badge"] as Rect2).position.x < (rs["quests"] as Rect2).position.x - 0.5 \
+			or (rs["badge"] as Rect2).end.x > (rs["quests"] as Rect2).end.x + 0.5 or not (rs["badge"] as Rect2).intersects(rs["quests"])):
+		problems.append("%s: the NEW badge reaches out of the ZADANIA tab (review 12)" % where)
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
@@ -1605,6 +1623,19 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 		if fm.visible:
 			fm.close()
 		await process_frame
+	# Code review 13 Dec: MY CAR with a reason keeps the map open and says it; without one it closes and opens the car.
+	var opened := [0]
+	fm.my_car.connect(func() -> void: opened[0] += 1)
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	await process_frame
+	fm.my_car_block = func() -> Array: return ["Najpierw dokończ wyścig", "Finish the drag first"]
+	fm._car_btn.pressed.emit()
+	if not fm.visible or opened[0] != 0 or not fm._note.visible:
+		problems.append("%s MY CAR refused: the map must stay open with the note and no car card (open %s, opened %d)" % [where, fm.visible, opened[0]])
+	fm.my_car_block = Callable()
+	fm._car_btn.pressed.emit()
+	if fm.visible or opened[0] != 1:
+		problems.append("%s MY CAR allowed: the map closes and the car card is asked for" % where)
 	fm.teleport.disconnect(on_jump)
 	fm.can_teleport = Callable()
 	return 1

@@ -113,10 +113,84 @@ func _initialize() -> void:
 	_expect(map is Dictionary, "res://map/centrum.json loads (run tools/setup_map.sh)")
 	if map is Dictionary:
 		_photo_score(map, types)
+		_keep_looks(map)
 		_census(map)
 	if failed == 0:
 		print("check_house_types: OK")
 	quit(1 if failed > 0 else 0)
+
+
+## The looks F kept (house_types.json keep_look, 2026-12-13: Smolna 23 lost its grey look to the
+## zone palette on 26 Nov). Each point stands in one typed OpenStreetMap house, and the house types
+## leave that house alone on both paths: a made-up LoD2 run on it keeps its bake colour and takes
+## its R4 type (MapBuilder._typed_lod2), and the OSM path paints no palette (_osm_house_type).
+## The same run with the list emptied must be repainted, so the check can fail.
+func _keep_looks(map: Dictionary) -> void:
+	var keep := HouseTypes.keep_points()
+	_expect(keep.size() == (HouseTypes.data().get("keep_look", []) as Array).size(), "every keep_look row has a point")
+	var Builder: GDScript = load("res://scripts/map_builder.gd")
+	var mb: Node3D = Builder.new()
+	mb.data = map
+	for at in keep:
+		var hits: Array[Dictionary] = []
+		for bld: Dictionary in map.get("buildings", []):
+			var p: Array = bld.get("p", [])
+			if p.size() < 6 or not (str(bld["kind"]) in Builder.TYPED_HOMES or str(bld["kind"]) in Builder.TYPED_OFFICES):
+				continue
+			var poly := PackedVector2Array()
+			for i in range(0, p.size() - 1, 2):
+				poly.append(Vector2(p[i], p[i + 1]))
+			if Geometry2D.is_point_in_polygon(at, poly):
+				hits.append({"poly": poly, "bld": bld})
+		_expect(hits.size() == 1, "keep_look %s stands in one ordinary house (%d)" % [at, hits.size()])
+		if hits.size() != 1:
+			continue
+		var poly: PackedVector2Array = hits[0]["poly"]
+		var bld: Dictionary = hits[0]["bld"]
+		var h := float(bld.get("h", 20.0))
+		var old: int = Builder._building_type(str(bld["kind"]), poly, h)
+		_expect(old > 0, "keep_look %s is a typed house" % at)
+		var grey := Color(0.725, 0.745, 0.769, 1.0)  # the bake's #b9bec4
+		var kept := _typed_run(mb, at, h, grey)
+		_expect(kept[0] == grey, "keep_look %s keeps its bake colour (got %s)" % [at, kept[0]])
+		_expect(HouseTypes.decode(kept[1]) == int(HouseTypes.FROM_R4.get(old, 0)),
+				"keep_look %s keeps its R4 type %d (got %d)" % [at, old, HouseTypes.decode(kept[1])])
+		mb._osm_house_type(bld, poly, h, at, 7)
+		_expect(mb._osm_house_colour.a == 0.0, "keep_look %s takes no palette on the OSM path" % at)
+	# Negative control: without the list the zones repaint the first house.
+	if not keep.is_empty():
+		var saved := HouseTypes._keep
+		HouseTypes._keep = PackedVector2Array()
+		var grey := Color(0.725, 0.745, 0.769, 1.0)
+		var painted := _typed_run(mb, keep[0], 24.0, grey)
+		HouseTypes._keep = saved
+		_expect(painted[0] != grey, "without keep_look the zone palette repaints %s (the check can fail)" % keep[0])
+	mb.free()
+
+
+## One made-up LoD2 run (a 6 m wall square round `at`, `h` tall, colour `c`, seed 0.3) through
+## MapBuilder._typed_lod2: [its first wall colour, its UV2.x].
+func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color) -> Array:
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	var corners := [Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)]
+	for i in 4:
+		var a: Vector2 = at + corners[i]
+		var b: Vector2 = at + corners[(i + 1) % 4]
+		var n := Vector3(b.y - a.y, 0.0, a.x - b.x).normalized()
+		for q in [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b.x, h, b.y),
+				Vector3(a.x, 0, a.y), Vector3(b.x, h, b.y), Vector3(a.x, h, a.y)]:
+			pos.append(q)
+			nrm.append(n)
+			col.append(c)
+			uv2.append(Vector2(0.3, h))
+	var runs: Array[Vector3i] = [Vector3i(0, pos.size(), 0)]
+	var painted := PackedByteArray()
+	painted.resize(pos.size() / 3)
+	var out: Array = mb._typed_lod2(pos, nrm, col, uv2, runs, painted)
+	return [(out[0] as PackedColorArray)[0], (out[1] as PackedVector2Array)[0].x]
 
 
 ## Each judged photo front: its family from the OSM house under it, as the OSM path decides
