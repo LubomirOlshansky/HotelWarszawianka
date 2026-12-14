@@ -555,7 +555,7 @@ func win_call_tick() -> bool:
 	if _played < _win_ring_at:
 		return true
 	var ok := bool(first_call_ok.call()) if first_call_ok.is_valid() else str(start_blocker.call()) == ""
-	if not ok:
+	if not ok or not _call_gate():
 		return true
 	_win_ring_at = INF
 	if ring():
@@ -587,7 +587,7 @@ func call_now() -> bool:
 ## minute" (RETRY_MISSED) are his own promise, and the gap made both ~5 min (review of the first win v2).
 ## The offer pacing (the settle, the spacing, the quiet after a run) still holds him: `free_now`.
 func _call_gate() -> bool:
-	return true
+	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -665,6 +665,8 @@ func withdraw() -> void:
 
 
 func _ended() -> void:
+	if hud != null:
+		hud.withdraw("tajny-palm")
 	_close_stand()
 	_close_palm()
 	_close_window()
@@ -897,7 +899,7 @@ func _to_palm(resumed: bool) -> void:
 	_park_porsza(_palm_kerb)
 	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("to_palm")
-	hud.toast(l[0], l[1], Messages.QUEST_LINE)
+	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-palm")
 	_beat("bought", "resume" if resumed else "")
 
 
@@ -1093,6 +1095,7 @@ func _bribe_answer(index: int) -> void:
 ## At the Palm: Kebabulo bites, on Zbyszek's livestream (palm_tasting_ui.gd over everything, the
 ## city's 3D off, the car held, as the stand).
 func _taste() -> void:
+	hud.withdraw("tajny-palm")
 	stage = Stage.TASTE
 	hide_status()
 	clear_target()
@@ -1456,7 +1459,7 @@ func _race_say(key: String, seconds := 3.0) -> void:
 	_race_said[key] = true
 	var l := w(key)
 	if l[0] != "":
-		bubbles.say(_porsza, w("kebabulo")[0], l[0], l[1], seconds, COLOUR, PORSZA_SIZE.y + 1.0)
+		bubbles.say(_porsza, w("kebabulo")[0], l[0], l[1], seconds, COLOUR, PORSZA_SIZE.y + 1.0, Messages.Chatter.QUEST, "", false, "tajny-race")
 		_log("race line %s" % key)
 
 
@@ -1501,6 +1504,8 @@ func _porsza_dot() -> void:
 
 
 func _race_end() -> void:
+	if hud != null:
+		hud.withdraw("tajny-race")
 	if _dot_on and hud != null and hud.has_method("set_quest_dots"):
 		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
 	_dot_on = false

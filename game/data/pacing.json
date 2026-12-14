@@ -1,5 +1,24 @@
 {
 	"_about": "When the game offers the next thing: every number that says when a call may ring or an offer may come, in seconds of play unless it says hours. [a, b] seconds means a random time between a and b; hours [from, to] may run past midnight (17 to 2). Each source keeps its own countdown and reads its numbers here (pacer.gd). How long a card stays up, distances, and the offers that come from driving past a place (deliveries, the round-up, rivals' challenges, friends met in person) have no clock and are not here. check_pacing.gd checks this file.",
+	"reading": {
+		"_note": "Optional words in the last minute, by attention state. Fast and quiet allow none. Burst is the most words in a moving caption.",
+		"stopped": 90,
+		"free": 32,
+		"quest": 16,
+		"fast": 0,
+		"quiet": 0,
+		"burst": 8
+	},
+	"expiry": {
+		"_note": "Seconds a caption may wait for a visible slot. An objective instruction lasts until replaced or withdrawn. Reactions never wait.",
+		"ticker": 10,
+		"toast": 12,
+		"note": 240,
+		"bubble": 6,
+		"panel": 20,
+		"coach": 7,
+		"call": 10
+	},
 	"calls": {
 		"_note": "Every friend's call: at least gap s after the last call of anyone ended (answered), decline_gap s after one the player turned down or let ring out, decline_max s after two or more no's in a row (an answer resets it), settle s into a calm spell (after a result, a chase or a quest), and quiet s after a run of any activity ended. Every card that comes by itself (a call, a ride request, a drive-past order, the guide's cards) also waits spacing s after the last card closed, and quiet s after a run ended. Whoever rang last lets a call that is due and waiting go first (variety). A call the player asked for does not wait. F 2026-11-19: a few calls in 10 s, one minute between calls too fast.",
 		"gap": 150,
@@ -166,5 +185,53 @@
 	"fountain_show": {
 		"_note": "Park Fontann's evening show (park_fontann.gd, F 2026-12-04): after a show ends, the next one may start once the car has stood at the viewing arc again and cooldown real seconds have passed (the 30x clock makes an evening only about 10-15 real minutes, so the wait is in real seconds, not game hours).",
 		"cooldown": 120
+	},
+	"lengths": {
+		"_note": "Maximum characters, words and wrapped lines. Radio has no station head while moving (the ticker wears the station colour). check_radio measures PL and EN at 18 pt on a 667 pt phone. known_over keys are group and one-based line number, with the current [characters, words, lines] ceilings for each affected language.",
+		"turn_cue": {"chars": 24, "words": 4, "lines": 2},
+		"track_title": {"chars": 28, "words": 4, "lines": 1},
+		"caption": {"chars": 42, "words": 8, "lines": 2},
+		"ambient_reaction": {"chars": 28, "words": 5, "lines": 1},
+		"reward_toast": {"chars": 24, "words": 4, "lines": 1},
+		"status_objective": {"chars": 36, "words": 6, "lines": 2},
+		"police_warning": {"chars": 24, "words": 4, "lines": 1},
+		"banner": {"chars": 16, "words": 3, "lines": 1},
+		"teaching_hint": {"chars": 42, "words": 8, "lines": 2},
+		"moving_offer": {"chars": 36, "words": 6, "lines": 2},
+		"stopped_note": {"chars": 100, "words": 17, "lines": 4},
+		"stopped_decision_card": {"chars": 160, "words": 26, "lines": 6},
+		"driving_groups": ["radio_host", "radio_city", "radio_city_where", "radio_polnoc", "rave_lekti", "rave_rumour", "traffic", "loud_driver", "podwozka_passenger", "podwozka_gps"],
+		"enforced_groups": ["radio_host", "radio_city", "radio_city_where", "radio_polnoc", "rave_lekti", "rave_rumour", "traffic", "loud_driver", "podwozka_passenger", "podwozka_gps"],
+		"known_over": {
+			"radio_host:10": {"reason": "Full map street name in the incident report.", "en": [79, 11, 3], "pl": [79, 9, 3]},
+			"radio_host:11": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:12": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:13": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:14": {"reason": "Full map street name in the incident report.", "en": [78, 9, 3], "pl": [79, 10, 3]},
+			"radio_host:15": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:16": {"reason": "Full map street name in the incident report.", "en": [74, 11, 3], "pl": [76, 11, 3]},
+			"radio_host:17": {"reason": "Full map street name in the incident report.", "en": [77, 10, 3], "pl": [78, 10, 3]},
+			"radio_host:18": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [73, 9, 3]},
+			"radio_host:19": {"reason": "Full map street name in the incident report.", "en": [78, 11, 3], "pl": [74, 10, 3]},
+			"radio_host:20": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:21": {"reason": "Full map street name in the incident report.", "en": [76, 9, 3], "pl": [70, 9, 3]},
+			"radio_host:22": {"reason": "Full map street name in the incident report.", "en": [79, 9, 3], "pl": [77, 10, 3]},
+			"radio_host:23": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:24": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:25": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [77, 10, 3]},
+			"radio_host:26": {"reason": "Full map street name in the incident report.", "en": [77, 11, 3], "pl": [78, 11, 3]},
+			"radio_host:49": {"reason": "Report names all three speed traps.", "en": [102, 15, 4], "pl": [101, 13, 4]},
+			"radio_host:74": {"reason": "Full map street name in the incident report.", "en": [76, 11, 3], "pl": [78, 9, 3]},
+			"radio_host:75": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:76": {"reason": "Full map street name in the incident report.", "en": [77, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:100": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:101": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:102": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_city:1": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 8, 2]},
+			"radio_city:2": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 9, 2]},
+			"radio_city:3": {"reason": "Full KILOMETRY I KRUASANY club name.", "en": [52, 8, 2], "pl": [52, 7, 2]},
+			"rave_lekti:1": {"reason": "The complete password can be TRAMWAJ ZERO.", "en": [53, 8, 2], "pl": [46, 8, 2]},
+			"rave_lekti:4": {"reason": "The complete password can be TRAMWAJ ZERO.", "en": [52, 8, 2], "pl": [43, 7, 2]}
+		}
 	}
 }

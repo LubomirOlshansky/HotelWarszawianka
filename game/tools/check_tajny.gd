@@ -537,9 +537,9 @@ func _palm_toast(words: Array) -> void:
 	hud._messages_tick(0.0)
 	var next := hud._toast.text
 	hud.toast(words[0], words[1])
-	_expect(hud._toast_wait.size() == 1, "the Palm toast can queue behind another message")
+	_expect(hud.messages.queued("toast") == 1, "the Palm toast can queue behind another message")
 	hud.dismiss_toast(words[0], words[1])
-	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud._toast_wait.is_empty(),
+	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud.messages.queued("toast") == 0,
 			"retiring the queued Palm toast keeps the unrelated message up")
 	hud.free()
 

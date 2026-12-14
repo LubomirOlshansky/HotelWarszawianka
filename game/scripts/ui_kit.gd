@@ -74,8 +74,10 @@ const NAV_WHITE := Color("#FBF7EE")
 
 const T_BANNER := 44.0
 const T_CLOCK := 22.0
+const T_HINT := 18.0
 const T_TITLE := 17.0
 const T_BODY := 15.0
+const T_META := 14.0
 const T_SUB := 13.0
 const T_LABEL := 11.0
 
@@ -87,6 +89,8 @@ const R_PILL := 999.0
 const PAD := 12.0
 const GAP := 8.0
 const TOUCH := 44.0
+const HIT_MIN := TOUCH
+const BUTTON_H := 48.0
 ## The border's width (points); never under one pixel.
 const EDGE_W := 0.5
 
