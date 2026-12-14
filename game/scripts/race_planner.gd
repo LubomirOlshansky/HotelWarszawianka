@@ -183,6 +183,13 @@ func curve(y: int) -> Vector2:
 	return Vector2(_curve[y], _turn[y])
 
 
+## Per chaser, on the lane graph's clock. A blocked road and a refused hop exclude different moves.
+class RoadMemory:
+	const SECONDS := 15.0
+	var blocked := {}
+	var refused := {}
+
+
 ## A plan to graph node `finish` for a racer with `stats` (ladder.gd's racer stats: share,
 ## race_accel, brake, lat; knows and caution when it has them) in a car of top speed `top` (m/s),
 ## knowing the shortcuts `cuts` (race_cuts.gd `links`' table), with the town's traffic at
@@ -191,7 +198,7 @@ func curve(y: int) -> Vector2:
 ## on every road through it (`ends`); without, at the junction alone (a leg of the final, whose
 ## checkpoints the rival takes at their junctions).
 func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0, shut := PackedInt32Array(),
-		at := Vector2.INF, radius := 0.0) -> Plan:
+		at := Vector2.INF, radius := 0.0, memory: RoadMemory = null) -> Plan:
 	var p := Plan.new()
 	p.planner = self
 	p.graph = graph
@@ -223,8 +230,13 @@ func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0
 	p.density = maxf(density, 0.0)
 	p.cuts = cuts
 	p.ends = ends(finish, at, radius) if radius > 0.0 and at != Vector2.INF else _no_ends
-	for e in shut:
-		p.shut[e] = true
+	p._memory = memory
+	if memory != null:
+		p._fixed_shut = shut
+		p._restore_road_memory()
+	else:
+		for e in shut:
+			p.shut[e] = true
 	p.restart()
 	return p
 
@@ -328,6 +340,9 @@ func links(finish: int, roads: Dictionary, extra_in := {}, shut := {}) -> Dictio
 class Plan:
 	extends RefCounted
 
+	## The driver's private metres need the same reopened roads as the time search.
+	signal roads_reopened(plan: Plan)
+
 	## The shared speed curve's slow last stretch to a street's speed (CURVE_TAIL; 0: the old pull).
 	var tail := 0.0
 	var planner
@@ -348,9 +363,13 @@ class Plan:
 	## The shortcuts it knows ({node: [edge on, metres, ...]}) and the edges closed to it.
 	var cuts := {}
 	var shut := {}
-	## The one-way streets it will not hop the wrong way again this race ({edge: true}): one that
-	## was not empty when it came to it (`refuse`; RaceCuts.hop).
+	## The chase session is still replacing the driver's shared metres with private ones.
+	var private_distances_pending := false
+	## The one-way streets it refuses to hop the wrong way ({edge: true}, `refuse`; RaceCuts.hop).
 	var no_hop := {}
+	var _memory: RoadMemory
+	var _memory_until := INF
+	var _fixed_shut := PackedInt32Array()
 	## The roads through the finish's circle (RacePlanner.ends: {edge: Vector2(the s it enters at,
 	## the s it leaves at)}; none: the finish is the junction alone).
 	var ends := {}
@@ -664,6 +683,7 @@ class Plan:
 	## spreads a plan over the frames before a start, and a new one over a turn round). True when
 	## those ways are final.
 	func step(e: int, most: int) -> bool:
+		_expire_road_memory()
 		if _known(e):
 			return true
 		_reach(e, most)
@@ -673,6 +693,7 @@ class Plan:
 	## start nobody knows the street of): at most `most` states of whatever is left of the map.
 	## True when nothing is left.
 	func work(most: int) -> bool:
+		_expire_road_memory()
 		if not _heap_y.is_empty():
 			_reach(-1, most)
 		return _heap_y.is_empty()
@@ -703,6 +724,7 @@ class Plan:
 	## another saves SWITCH_GAIN s. Also sets `chosen_time` (s to the finish that way) and `wrong`
 	## / `wrong_time` (the road a wrong turn takes from this junction; -1: none).
 	func choose(e: int, s: float, v: float, held := -1, held_cut := false) -> int:
+		_expire_road_memory()
 		chosen_time = INF
 		chosen_cut = false
 		wrong = -1
@@ -853,29 +875,62 @@ class Plan:
 				best = f
 		return best
 
-	## The wrong-way hop from the end of edge e that joins edge g is not taken again this race (its
-	## street was not empty when the racer came to it), from any street, and the plan is searched
-	## again without it: as with a street found blocked, the way that led to it is no way now.
+	## The wrong-way hop from the end of edge e that joins edge g is refused from any approach.
+	## The plan is searched again without it because its street was occupied.
 	## False when it is no hop or was refused already.
 	func refuse(e: int, g: int) -> bool:
+		_expire_road_memory()
 		var hop := RaceCuts.hop(graph.e_b[e], graph.e_a[g])
 		if hop < 0 or no_hop.has(hop):
 			return false
 		no_hop[hop] = true
+		if _memory != null:
+			var until := graph.clock + RoadMemory.SECONDS
+			_memory.refused[hop] = until
+			_memory_until = minf(_memory_until, until)
 		restart()
 		return true
 
 	## Closes `edges` to this racer (a street it found blocked) and plans again; false when they
 	## were closed already.
 	func block(edges: PackedInt32Array) -> bool:
+		_expire_road_memory()
 		var news := false
 		for e in edges:
 			if e >= 0 and not shut.has(e):
 				shut[e] = true
 				news = true
+				if _memory != null:
+					var until := graph.clock + RoadMemory.SECONDS
+					_memory.blocked[e] = until
+					_memory_until = minf(_memory_until, until)
 		if news:
 			restart()
 		return news
+
+	## Seed a fresh search, or reopen roads whose observations expired during this search.
+	func _restore_road_memory() -> void:
+		_memory_until = INF
+		_restore_roads(_memory.blocked, shut)
+		_restore_roads(_memory.refused, no_hop)
+		for e in _fixed_shut:
+			shut[e] = true
+
+	func _restore_roads(expiries: Dictionary, excluded: Dictionary) -> void:
+		for e: int in expiries.keys():
+			var until: float = expiries[e]
+			if until <= graph.clock:
+				expiries.erase(e)
+				excluded.erase(e)
+			else:
+				excluded[e] = true
+				_memory_until = minf(_memory_until, until)
+
+	func _expire_road_memory() -> void:
+		if graph.clock >= _memory_until:
+			_restore_road_memory()
+			restart()
+			roads_reopened.emit(self)
 
 	## The streets from edge e at s to the finish, as the plan would drive them now (for the
 	## logs and the checks): the edges in order, the first included. At most `most` edges.

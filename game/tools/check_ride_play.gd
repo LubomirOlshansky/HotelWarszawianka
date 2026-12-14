@@ -177,6 +177,7 @@ class Ghost:
 	var yaw := 0.0
 	var v := 0.0
 	var arrived := false
+	var edge_failed := false
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var finish := -1
