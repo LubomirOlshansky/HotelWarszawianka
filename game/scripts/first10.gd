@@ -910,6 +910,7 @@ func _door_tick() -> void:
 		if up in ["door_lift", "door_brake"]:
 			hud.coach_off(up)
 		_door_last_d = INF
+		_door_told = false  # told once per delivery, as the comment says (14 Dec review)
 		return
 	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
 	var closing := d < _door_last_d

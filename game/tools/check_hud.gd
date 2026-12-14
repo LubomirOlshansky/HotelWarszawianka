@@ -405,6 +405,15 @@ func _check_finger_drive_only() -> void:
 ## Onboarding phase 2 (13 Dec): a teaching cue sits on the real control, carries SKIP TIPS, keeps a
 ## plain hint's turn, and SKIP TIPS retires every cue and the finger; the tap on it drives nothing.
 func _check_coach() -> void:
+	# 14 Dec review: a cue must show above the mute speed (the stand's lift cue fires at 41 km/h).
+	var fast := Hud.new()
+	root.add_child(fast)
+	fast.set_scheme(DriveControls.CLASSIC)
+	fast._sync_messages()
+	fast.messages.tick(1.0, Messages.FREE, 60.0)
+	if not fast.coach("lift", "Let go of GAS by the stand", fast.gas_target()) or fast.coach_up() != "lift":
+		problems.append("coach: a cue must show at 60 km/h (the stand's lift cue fires above the mute speed)")
+	fast.queue_free()
 	var hud := Hud.new()
 	root.add_child(hud)
 	hud.set_scheme(DriveControls.CLASSIC)
