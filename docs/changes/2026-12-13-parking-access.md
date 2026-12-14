@@ -10,3 +10,7 @@
 ## Roadmap
 
 - ticks: "Empty ground" step 2 (car parks you can drive into) of the Astra 6.3 plan
+
+## Decisions
+
+- none: a bake rule and data change inside the lot bake's owner (tools/bake_lots.py, map_builder lot drawing); no cross-system owner, pattern, budget or gate rule changed
