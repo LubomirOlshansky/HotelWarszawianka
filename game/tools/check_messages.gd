@@ -495,6 +495,14 @@ func _check_hud() -> void:
 	_expect(fresh.new_player_quiet(), "a fresh session is not in the new-player quiet")
 	fresh.driven = Messages.NEW_PLAYER_S
 	_expect(not fresh.new_player_quiet(), "the new-player quiet never ends")
+	# Astra review v3 F14: the guided first minute drops the radio's own lines in free roam too.
+	hud.hide_status()
+	hud.clear_all()
+	hud.messages.guided = true
+	hud.ticker("87,3 KEBAB FM:  Nowy kawałek.", Color("#ff5fc8"), "")
+	_expect(not hud._wants.get(hud._ticker, false), "a radio line showed in the guided first minute")
+	hud.messages.guided = false
+	hud.clear_all()
 	# Build 20 plan v3: the first hour is all quests; the host's "what is on" line (INFO) shows in a
 	# quest, his jokes (RADIO) do not.
 	hud.hide_status()

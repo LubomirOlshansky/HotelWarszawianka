@@ -1574,6 +1574,8 @@ func _progress(d: float, dt: float) -> bool:
 		_best_d = d
 		_stuck = 0.0
 		return false
+	if heat_frozen:
+		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
@@ -1732,9 +1734,10 @@ func _unlock_line(lang: int, was_locked: bool) -> String:
 	return "\n" + str(FirstSteps.words("first_unlock")[lang]) + city
 
 
-## First minute v3: the first customer's one line at the door ("Still warm!"), whatever the heat.
+## First minute v3: the first customer's one line at the door: "Still warm!", or a kind word for a cold
+## one (Astra review v3 F23).
 func _first_door() -> Array:
-	var w: Array = FirstSteps.words("fm_door")
+	var w: Array = FirstSteps.words("fm_door" if _heat >= COLD else "fm_door_cold")
 	bubbles.say(_beacon, String(_order["customer"]), str(w[0]), str(w[1]), 3.0, KEBAB_COLOUR, 3.6)
 	return w
 

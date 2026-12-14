@@ -606,6 +606,10 @@ func _rule(q: Dictionary) -> int:
 		return DROP
 	if (q.get("host", false) or q.get("flavour", false)) and new_player_quiet():
 		return DROP
+	# Astra review v3 F14: in the guided first minute the radio's own captions and ambient lines wait too;
+	# a find waits for its end. The player's own radio touch (ALERT) and the lesson's lines still show.
+	if guided and q.priority <= RADIO and q.channel in ["ticker", "toast", "find"]:
+		return DEFER if q.channel == "find" else DROP
 	if q.channel == "ticker" and q.priority < QUEST_LINE and ticker_busy:
 		return DROP
 	if not _fits(q, _cost(q)):

@@ -3061,6 +3061,7 @@ func _build_crash_scenes() -> void:
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() \
+			or (first10 != null and first10.guided()) \
 			or (activities.current() != null and activities.current().target_source() == "race")
 	add_child(crash_scenes)
 	crash_scenes.setup()
@@ -5317,7 +5318,10 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
-	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open() or (first10 != null and first10.guided()):
+	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
+		return
+	if first10 != null and first10.guided():
+		_hints_t = 0.0  # the first minute's time is not the hints' driving time (Astra review v3 F16)
 		return
 	if hints.force != "":
 		hud.spotlight(Hints.TARGETS.get(hints.force, "car"), hints.words(hints.force), 600.0)
@@ -6274,7 +6278,9 @@ func _show_target() -> void:
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
-	if not quest_pin.is_empty():
+	# The first minute's stand wins over a map pin while its lesson runs (Astra review v3 F09: one target
+	# for the arrow, the route and the stand's assist).
+	if not quest_pin.is_empty() and not (first10 != null and first10.guided() and first10.hint_shown()):
 		var qp: Vector2 = quest_pin["at"]
 		var at_q := _vehicle_position()
 		var cassette := str(quest_pin["group"]) == "cassette"

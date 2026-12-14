@@ -1268,6 +1268,8 @@ func _first_win_runs() -> void:
 	_win_clock(g, First10.LURE_LATEST + 10.0)
 	_expect(not g.fired.has("lure") and g.first_win_waits(), "no lure while the other stand's kebab is on its way")
 	w.pay(80, 10, "kebab")
+	# Astra review v3 F06: the win is in the payment's own write, before any tick (a quit on the receipt keeps it).
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid" and not g.first_win_waits(), "the paid win is saved with the payment: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	jobs.stage = Jobs.Stage.RESULT
 	_win_clock(g, First10.LURE_LATEST + 12.0)
 	jobs.stage = Jobs.Stage.NONE
@@ -1690,7 +1692,7 @@ func _first_minute() -> void:
 	_win_free(r)
 	# Pure: the controls line per input, every one short.
 	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
-			"fm_title", "fm_tag", "fm_go", "fm_skip", "fm_pickup", "fm_handover", "fm_door", "fm_city", "fm_wait"]:
+			"fm_title", "fm_tag", "fm_go", "fm_skip", "fm_pickup", "fm_handover", "fm_door", "fm_door_cold", "fm_city", "fm_wait"]:
 		var words: Array = FirstSteps.words(id)
 		_expect(str(words[0]) != id and str(words[1]) != "", "dialogue.json has %s" % id)
 		for l: String in words:

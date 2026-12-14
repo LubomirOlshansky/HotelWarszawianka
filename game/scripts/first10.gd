@@ -758,7 +758,7 @@ func _process(dt: float) -> void:
 	t += dt
 	_tick_t += dt
 	if _tick_t >= TICK:
-		_tick_t = 0.0
+		_tick_t = minf(_tick_t - TICK, TICK)  # keep the remainder: the driving clocks count in TICK steps (Astra review v3 F22)
 		tick()
 	spent_usec += Time.get_ticks_usec() - t0
 
@@ -1508,6 +1508,9 @@ func _steps_tick(f: Dictionary) -> void:
 ## Fix 2 (2026-12-10): a paid job (any kind wallet.gd `jobs_done` counts) opens HELI and the phone,
 ## which Tajny klient hides on a save with none (tajny_klient.gd `setup`); after a skipped first win
 ## nothing else opened them for the rest of the session.
+## Astra review v3 F06: a paid first win ends here, inside the payment's own write (wallet.gd `pay` saves
+## after this signal), so the job, `first_win` and Kebabulo's pending call are saved together; a quit
+## on the receipt no longer restarts the lesson on a save that has a job and no call.
 func _on_job_paid(kind: String) -> void:
 	if hud != null and Wallet.is_success_kind(kind):
 		hud.set_vehicle_shown(true)
@@ -1516,6 +1519,8 @@ func _on_job_paid(kind: String) -> void:
 			_tick_step(kind, false, true)
 		"podwozka":
 			_tick_step("ride", false, true)
+	if first_win_waits() and Wallet.is_success_kind(kind):
+		_first_win_end("paid")
 
 
 ## Ticks step `id` in the save; `quiet` (an old save's progress at the start) brings no reward.

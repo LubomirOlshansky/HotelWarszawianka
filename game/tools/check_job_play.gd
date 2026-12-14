@@ -4637,6 +4637,11 @@ func _s_o_guided() -> void:
 			"G: one line says the job, who and where (%s)" % [said])
 	for line: String in said:
 		_ok(line.split(" ").size() <= 8, "G: the line is short: %s" % line)
+	# Astra review v3 F08: a police pull-over's card (heat_frozen) holds the 45 s clock too.
+	q.heat_frozen = true
+	_o_park(300.0, 50.0)
+	_ok(_stage() == 2, "G: 50 s under a pull-over's card: the order stays (stage %d)" % _stage())
+	q.heat_frozen = false
 	# No progress for 45 s: back to the stand quietly; the next pull-in hands it over again, no ticket.
 	_o_park(300.0, 46.0)
 	_ok(_stage() == 0 and reasons == ["stuck"] and int(q.pinned) == fs, "G: no closer for 45 s: it goes back quietly (%s, pinned %d)" % [reasons, int(q.pinned)])

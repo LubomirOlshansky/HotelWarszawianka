@@ -8014,6 +8014,7 @@
     ["Z czosnkowym, na szczęście!", "Garlic sauce, for luck!", {"only": "fm_handover"}],
     ["KURS #001 · %s, %s", "JOB #001 · %s, %s", {"only": "fm_ticket"}],
     ["Jeszcze ciepły!", "Still warm!", {"only": "fm_door"}],
+    ["Zimny, ale dzięki!", "Cold, but thanks!", {"only": "fm_door_cold"}],
     ["Miasto twoje.", "The city is yours.", {"only": "fm_city"}],
     ["Kebab poczeka. Wpadnij później.", "The kebab will wait. Come back later.", {"only": "fm_wait"}],
     ["Ktoś szuka podwózki. Nowe: zlecenie w aplikacji.", "Someone needs a lift. New: a request in the app.", {"only": "intro_ride"}],
