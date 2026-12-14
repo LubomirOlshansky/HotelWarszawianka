@@ -119,6 +119,10 @@ const MOVING := 2.0
 ## In "pickup", the player left: this far from the stand's ring, or LURE_LATEST s driven since the arrow
 ## without reaching it: one line and the first win ends skipped (driving PAST the stand no longer does).
 const LURE_AWAY := 400.0
+## Astra review 14 Dec (F01): the stand is ~36 m ahead of the start, so DRIVE_FREE_S s of driving would
+## take most cars past it. The arrow comes early once the car closes within STAND_SOON m of the ring:
+## the first destination then shows right ahead, with room to lift off and brake.
+const STAND_SOON := 26.0
 ## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
 const BRAKE_NEAR := 22.0
 ## The door (jobs.gd ARRIVE_SPEED 6 m/s in a 13 m ring): lifting off from over DOOR_LIFT_OVER coasts
@@ -317,6 +321,8 @@ var _driven := 0.0
 var _arrow_driven := 0.0
 var _idle := 0.0
 var _controls_up := false
+var _controls_line := ""
+var _stand_last := INF
 ## The "what next?" card is owed (`later_choice`): Janusz's choice card once, when calls may ring.
 var _later_due := false
 var _later_at := 0.0
@@ -795,7 +801,8 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 
 
 ## First minute v3: the phase after `phase` from the facts (pure, for check_first10.gd). "controls"
-## ends only on the card (`card_pressed`); "drive" goes to "pickup" after DRIVE_FREE_S s driven;
+## ends only on the card (`card_pressed`); "drive" goes to "pickup" after DRIVE_FREE_S s driven, or
+## sooner once the car closes on the stand within STAND_SOON m (`stand_soon`);
 ## a guided order on is "deliver" from "drive" or "pickup"; an ended delivery or a let-go order ends it.
 static func phase_next(ph: String, f: Dictionary) -> String:
 	if ph in ["", "controls"]:
@@ -804,7 +811,7 @@ static func phase_next(ph: String, f: Dictionary) -> String:
 		return ""
 	if f.get("ordered", false):
 		return "deliver"
-	if ph == "drive" and float(f.get("driven", 0.0)) >= DRIVE_FREE_S:
+	if ph == "drive" and (float(f.get("driven", 0.0)) >= DRIVE_FREE_S or f.get("stand_soon", false)):
 		return "pickup"
 	return ph
 
@@ -824,6 +831,10 @@ func _first_win_tick(f: Dictionary) -> void:
 			_show_controls()
 		elif hud != null and not hud.card_is(self):
 			_controls_up = false  # taken down by something else: shown again next look
+		elif hud != null and controls_line() != _controls_line:
+			_controls_up = false  # the scheme, the keys or the pad changed under it (Astra review F17)
+			hud.hide_card()
+			_show_controls()
 		return
 	var speed := _speed()
 	var moving: bool = speed > MOVING and bool(f.get("free", false)) and not bool(f.get("flying", false))
@@ -839,15 +850,21 @@ func _first_win_tick(f: Dictionary) -> void:
 	f["idle"] = _idle
 	f["driven"] = _driven
 	f["arrow_driven"] = _arrow_driven
-	f["stand_d"] = _stand_d()
+	var sd := _stand_d()
+	f["stand_d"] = sd
+	f["stand_soon"] = sd > 0.0 and sd < STAND_SOON and sd < _stand_last
+	_stand_last = sd
 	_to_phase(phase_next(phase, f))
 	f["phase"] = phase
 	if phase in ["pickup", "deliver"]:
 		_slow_tick(f)
 		_door_tick()
-	for id in met(f):
-		if id in ["stand", "order"] and not fired.has(id) and phase in ["pickup", "deliver", ""]:
-			_trigger(id, "met")
+	# Only the guided order itself counts as met (Astra review F03: an order offered at another stand made
+	# `engaged` true and the arrow never came).
+	if f.get("ordered", false) and not fired.has("order"):
+		_trigger("order", "met")
+	if phase == "pickup" and hint_word == "KEBAB" and hint_shown():
+		hint_until = t + HINT_S  # the arrow lives as long as the step (Astra review F02), not 150 s
 	for id in first_win_decide(t, f, fired):
 		_fire(id)
 	if hint_shown() and hint_word == "KEBAB" and f.get("ordered", false):
@@ -891,6 +908,7 @@ func _to_phase(p: String) -> void:
 	_idle = 0.0
 	if jobs != null and "first_hold" in jobs:
 		jobs.first_hold = p in ["controls", "drive"]
+		jobs.first_only = p == "pickup"
 	var m: Variant = hud.get("messages") if hud != null else null
 	if m is Object and "guided" in m:
 		m.guided = p != ""
@@ -916,13 +934,13 @@ func assist_at() -> Vector3:
 
 
 ## Step 1, the controls card (F 2026-12-14: minimal text): the welcome, one tag line, the controls in
-## one line for the scheme and input now (hud.gd `finger_words`), JEDŹMY! and ZNAM GRĘ (skip the tour).
+## one short line for the scheme and input now (`controls_line`), JEDŹMY! and ZNAM GRĘ (skip the tour).
 func _show_controls() -> void:
 	if hud == null or hud.cards_up():
 		return
 	var title: Array = FirstSteps.words("fm_title")
 	var tag: Array = FirstSteps.words("fm_tag")
-	var lines: Array = hud.finger_words() if hud.has_method("finger_words") else ["", ""]
+	var lines := controls_words()
 	var go: Array = FirstSteps.words("fm_go")
 	var skip: Array = FirstSteps.words("fm_skip")
 	hud.show_card(str(title[0]), "%s\n%s" % [tag[0], lines[0]],
@@ -930,7 +948,25 @@ func _show_controls() -> void:
 			str(title[1]), "%s\n%s" % [tag[1], lines[1]])
 	hud.own_card(self, true)
 	_controls_up = true
+	_controls_line = controls_line()
 	beat.emit("fm_card", "fired", t)
+
+
+## The controls card's line id for the scheme and input now (dialogue.json fm_ctl_*): Classic touch with
+## the strip or the arrows, Point/Fixed touch, keys, pad.
+func controls_line() -> String:
+	if hud == null or not ("scheme" in hud):
+		return "fm_ctl_gas"
+	var id := input_id("fm_ctl", int(hud.scheme), hud.get("pad_mode") == true, hud.get("touch_off") == true)
+	if id == "fm_ctl_gas" and hud.has_method("_arrows_on") and bool(hud.call("_arrows_on")):
+		id = "fm_ctl_arrows"
+	return id
+
+
+## The controls line [pl, en], the pad's trigger names filled in.
+func controls_words() -> Array:
+	var w: Array = FirstSteps.words(controls_line())
+	return [Gamepad.fmt(str(w[0])), Gamepad.fmt(str(w[1]))]
 
 
 ## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
@@ -1188,6 +1224,9 @@ func _first_win_end(result: String) -> void:
 	_to_phase("")
 	if jobs != null and "first_hold" in jobs:
 		jobs.first_hold = false
+		jobs.first_only = false
+		if result != "paid" and not bool(jobs.first_on()):
+			jobs.first_guided = false  # a skip: the short order asks again (Astra review F05)
 	wallet.hold_save()
 	if _tajny != null:
 		_tajny.queue_win_call()
@@ -1501,7 +1540,7 @@ func _tick_step(id: String, quiet: bool, with_job := false) -> void:
 		wallet.add_job_bonus(int(r["zl"]), int(r["respect"]))
 	else:
 		wallet.pay(int(r["zl"]), int(r["respect"]), "")
-	if hud != null:
+	if hud != null and not first_win_waits():  # first minute v3: the first receipt alone (Astra review F11)
 		var w := FirstSteps.tick_words(id, n, id == "race" and not _garage_opened and not wallet.intro.has(FirstSteps.KEY + "garage"))
 		hud.toast(w[0], w[1])
 		if bool(r["noticed"]):
@@ -1548,19 +1587,19 @@ func _fire(id: String) -> void:
 	var ok := true
 	match id:
 		"finger":
-			if hud != null and not bool(hud.get("tips_off")):
+			if hud != null and hud.get("tips_off") != true:
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:
 				_hint(jobs.stand_ring(_stand), "KEBAB", HINT_S)
 				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
-				hud.toast(str(sw[0]), str(sw[1]))
+				hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF
 			if hud != null:
 				var lw: Array = FirstSteps.words("fm_wait") if first_win else LINES["lure"]
-				hud.toast(str(lw[0]), str(lw[1]))
+				hud.toast(str(lw[0]), str(lw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
 		"order":
 			# --first10 only: the car at the stand, the guided order.
 			if jobs == null or _stand < 0 or not jobs.start_first(_stand):
@@ -1871,7 +1910,7 @@ func _show_all_card() -> void:
 ## to the nearest step left that has a place (a kebab stand, Janusz z Paszatem, Mirek's garage), for
 ## WHAT_NEXT_SHOW s. Not while the guide still has intros to make (they come sooner).
 func _what_next_tick(f: Dictionary) -> void:
-	_next_free = _next_free + TICK if f["free"] and not hint_shown() else 0.0
+	_next_free = _next_free + TICK if f["free"] and not hint_shown() and not guided() else 0.0  # Astra review F04
 	if _next_free < WHAT_NEXT or wallet == null or car == null:
 		return
 	_next_free = 0.0

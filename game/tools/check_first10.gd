@@ -95,6 +95,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
+	_first_minute()
 	_approaches()
 	_retry_race()
 	_order_holds_janusz()
@@ -1606,6 +1607,97 @@ func _reminders() -> void:
 	_win_free(r)
 	riv.free()
 	car.free()
+
+
+## First minute v3 (F 2026-12-14, doc "First minute v3", every-case table): the real director on a
+## synthetic clock, a stand-in car (position and speed set by hand) and the real Jobs' holds.
+func _first_minute() -> void:
+	# Step 1: the card, the car held; doing nothing for 700 s fires nothing and no call comes.
+	var r := _win_rig(false)
+	var g: First10 = r["g"]
+	var jobs: Jobs = r["jobs"]
+	var hud: ToyHud = r["hud"]
+	var w: Wallet = r["w"]
+	var car := CharacterBody3D.new()
+	car.position = Vector3(First10.START.x, 0.0, First10.START.y)
+	g.car = car
+	r["car"] = car
+	_expect(g.phase == "controls" and g.holds_car() and hud.card_is(g) and jobs.first_hold and jobs.first_guided,
+			"step 1: the controls card is up, the car held, the stands held, the guided handover on")
+	_expect(hud.buttons == 2, "the card has two buttons: JEDŹMY! and ZNAM GRĘ (%d)" % hud.buttons)
+	_win_clock(g, 700.0)
+	_expect(g.phase == "controls" and g.first_win_waits() and not g.hint_shown() and not hud.finger and hud.toasts.is_empty(),
+			"step 1, nothing pressed for 700 s: still the card alone; no arrow, finger, toast or call (%s)" % [hud.toasts])
+	hud.hide_card()  # something else took the card down
+	_win_clock(g, 701.0)
+	_expect(hud.card_is(g), "the controls card comes back when something else took it down")
+	# JEDŹMY!, parked: the finger after FIRST_FINGER_IDLE s, nothing else, for 180 s.
+	g.card_pressed(0)
+	_expect(g.phase == "drive" and not g.holds_car() and hud.card == "", "JEDŹMY!: the free drive, the car let go, the card gone")
+	_win_clock(g, 701.0 + First10.FIRST_FINGER_IDLE - 0.5)
+	_expect(not hud.finger, "no finger before %.0f s standing" % First10.FIRST_FINGER_IDLE)
+	_win_clock(g, 701.0 + First10.FIRST_FINGER_IDLE + 0.3)
+	_expect(hud.finger, "the finger after %.0f s standing" % First10.FIRST_FINGER_IDLE)
+	_win_clock(g, 900.0)
+	_expect(g.phase == "drive" and not g.hint_shown() and jobs.first_hold and g.first_win_waits() and hud.toasts.is_empty(),
+			"parked after JEDŹMY! for 3 min: no arrow, no lure, no call, the stands held (%s)" % [hud.toasts])
+	# Driving away from the stand: the arrow after DRIVE_FREE_S s driven, not before.
+	car.position = Vector3(First10.START.x, 0.0, First10.START.y + 40.0)  # behind the start: never closing
+	car.velocity = Vector3(0, 0, 6.0)
+	_win_clock(g, 900.0 + First10.DRIVE_FREE_S - 0.6)
+	_expect(g.phase == "drive" and not g.hint_shown(), "no arrow before %.0f s driven" % First10.DRIVE_FREE_S)
+	_win_clock(g, 900.0 + First10.DRIVE_FREE_S + 0.4)
+	_expect(g.phase == "pickup" and g.hint_shown() and g.hint_word == "KEBAB" and not jobs.first_hold and jobs.first_only,
+			"%.0f s driven: the arrow to the first stand, its ring live, only it takes the car" % First10.DRIVE_FREE_S)
+	_expect(hud.toasts.size() == 1 and hud.toasts[0] == str(FirstSteps.words("fm_pickup")[0]), "one line: %s" % [hud.toasts])
+	for line: String in hud.toasts + hud.toasts_en:
+		_expect(line.split(" ").size() <= 6, "the pickup line is short: %s" % line)
+	# Pickup, standing still for 700 s: the arrow stays, no lure, no call.
+	car.velocity = Vector3.ZERO
+	_win_clock(g, 1700.0)
+	_expect(g.phase == "pickup" and g.hint_shown() and not g.fired.has("lure") and g.first_win_waits(),
+			"the arrow stays while the car stands (it outlives HINT_S), no lure, no call")
+	_win_free(r)
+	# Driving up to the stand: the arrow comes early, within STAND_SOON m and closing.
+	r = _win_rig(false)
+	g = r["g"]
+	car = CharacterBody3D.new()
+	g.car = car
+	r["car"] = car
+	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
+	car.position = Vector3(First10.START.x, 0.0, First10.START.y)
+	car.velocity = Vector3(0, 0, -8.0)
+	g.card_pressed(0)
+	_win_clock(g, 1.0)
+	_expect(g.phase == "drive", "driving off from the start: still the free drive")
+	car.position = ring + Vector3(0, 0, First10.STAND_SOON - 2.0)
+	_win_clock(g, 1.4)
+	_expect(g.phase == "pickup" and g.hint_shown(), "closing within %.0f m of the stand: the arrow now, not after %.0f s (Astra review F01)" % [First10.STAND_SOON, First10.DRIVE_FREE_S])
+	_expect(g.assist_at() == ring, "the stop assist takes the first stand's ring in the pickup step")
+	_win_free(r)
+	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
+	r = _win_rig(false)
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	w = r["w"]
+	g.card_pressed(1)
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.guided(),
+			"ZNAM GRĘ: the first win ends skipped, so Kebabulo may call")
+	_expect(not jobs.first_hold and not jobs.first_only and not jobs.first_guided and not hud.vehicle_shown and hud.card == "",
+			"ZNAM GRĘ: the stands free, the short order asks with its ticket, HELI locked, no card")
+	_expect(g.phase == "" and not g.holds_car(), "ZNAM GRĘ: the car is let go")
+	_win_free(r)
+	# Pure: the controls line per input, every one short.
+	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
+			"fm_title", "fm_tag", "fm_go", "fm_skip", "fm_pickup", "fm_handover", "fm_door", "fm_city", "fm_wait"]:
+		var words: Array = FirstSteps.words(id)
+		_expect(str(words[0]) != id and str(words[1]) != "", "dialogue.json has %s" % id)
+		for l: String in words:
+			_expect(l.split(" ").size() <= 8, "first-minute words are short (F: minimal): %s" % l)
+	_expect(First10.input_id("fm_ctl", DriveControls.CLASSIC, false, false) == "fm_ctl_gas" and First10.input_id("fm_ctl", DriveControls.CLASSIC, true, false) == "fm_ctl_pad",
+			"the controls line follows the input")
+	_summary.append("first minute v3")
 
 
 ## Chapter 1's opening as First10 sees it (tajny_klient.gd: `holds_opening`, the links it sets).

@@ -1064,7 +1064,7 @@ func _resume_start() -> void:
 	# at a spot a first session left behind. `--resume` (the tests) still places it.
 	# 2026-11-22: the guide's first launch only (First10.first_launch); a later session of an
 	# unfinished guide starts where it left off.
-	if flags.resume_flag.is_empty() and First10.first_launch(wallet):
+	if flags.resume_flag.is_empty() and (First10.first_launch(wallet) or First10.first_win_due(wallet)):  # first minute v3: an unfinished one restarts at START
 		print("resume: a fresh save, the opening starts at the Palace")
 		return
 	start_at = spot[0]
@@ -2718,7 +2718,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 func _guide_start() -> void:
 	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title):
 		return
-	if not First10.first_launch(wallet):
+	if not (First10.first_launch(wallet) or First10.first_win_due(wallet)):
 		return
 	start_at = Vector3(First10.START.x, 0.0, First10.START.y)
 	start_heading = First10.START_HEADING

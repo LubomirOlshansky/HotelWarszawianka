@@ -230,9 +230,12 @@ var pinned := -1
 ## player drive (steps 1-2), no stand or station takes the car and the pinned stand's ring is hidden;
 ## step 3 lets go (first10.gd `_phase_tick`). Off everywhere else.
 ## First minute v3: the guided first order is handed over with no ticket (`_first_handover`). Set by
-## first10.gd for the session of a first-win save (also after its skip: a later slow visit still gets
-## the easy order with no ticket); the old asking ticket stays for every other path.
+## first10.gd while its first minute runs; a skip or a let-go first win turns it off (Astra review 14 Dec
+## F05: a later slow pass must not start the lesson the player skipped: the short order then asks).
 var first_guided := false
+## First minute v3, step 3 (Astra review F03): only the pinned first stand takes the car; the other stands
+## and the stations wait, so no other ticket asks while the arrow points at the first one.
+var first_only := false
 var first_hold := false:
 	set(on):
 		if on == first_hold:
@@ -858,7 +861,7 @@ func _look_for_work() -> void:
 	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
-		if not bool(s["open"]):
+		if not bool(s["open"]) or (first_only and i != pinned):
 			continue
 		var d := _flat(p, s["ring"])
 		if s["cool"]:
@@ -866,6 +869,8 @@ func _look_for_work() -> void:
 		elif pulls_in(d, speed, i == pinned):
 			_begin_kebab(i, _orders)
 			return
+	if first_only:
+		return
 	for st in _stations:
 		var d := _flat(p, st["ring"])
 		if st["cool"]:
@@ -946,8 +951,9 @@ func _show_places(on: bool, again := false) -> void:
 	if on == _places_shown and not again:
 		return
 	_places_shown = on
+	var held: Variant = _stands[pinned] if pinned >= 0 and pinned < _stands.size() else null
 	for s in _stands:
-		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and _stands.find(s) == pinned)
+		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and s == held)
 	for st in _stations:
 		(st["marker"] as Node3D).visible = on
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
@@ -1412,7 +1418,6 @@ func _first_handover(i: int, o: Dictionary) -> void:
 	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
 	var ticket: Array = FirstSteps.words("fm_ticket")
 	hud.toast(str(ticket[0]) % [o["customer"], o["name"]], str(ticket[1]) % [o["customer"], o["name"]], Messages.QUEST_LINE)
-	offer_step("order", "guided", "world")
 	print("kebab order %d: stand %d -> %s (%s), %d m by road, handed over (first minute)" % [_orders, i, o["name"], o["customer"], roundi(o["road"])])
 	_go("guided")
 
