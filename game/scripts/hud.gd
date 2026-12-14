@@ -3226,7 +3226,9 @@ func _set_call_width(w := 0.0) -> void:
 		pad.content_margin_right = pad.content_margin_left
 		pad.content_margin_top = (9.0 if short else 14.0) * pt
 		pad.content_margin_bottom = pad.content_margin_top
-	(_call_screen_box.get_child(0) as VBoxContainer).add_theme_constant_override("separation", roundi((5.0 if short else 9.0) * pt))
+	var rows := _call_screen_box.get_child(0) as VBoxContainer if _call_screen_box.get_child_count() > 0 else null
+	if rows != null:
+		rows.add_theme_constant_override("separation", roundi((5.0 if short else 9.0) * pt))
 	_call_face.custom_minimum_size = Vector2.ONE * face * pt
 	_call_name.add_theme_font_size_override("font_size", _px(18.0 if short else 21.0))
 	var inner := w - (24.0 if short else 32.0)  # the ticket's sides
