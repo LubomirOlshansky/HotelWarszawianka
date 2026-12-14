@@ -54,7 +54,7 @@ uniform float sky_lift = 1.2;
 // The floodlit landmark: x, z of its centre and a radius (map_builder.gd, from the
 // Palace of Culture's outline); only its sandstone walls light up.
 uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
-// Its event lighting by date (palace_lights.gd, main.gd): 0 the nightly gold, 1 one colour,
+// Its event lighting by date (palace_lights.gd, main.gd): 0 nightly white and gold, 1 one colour,
 // 2 colour a on the base and pavilions and b up the tower, 3 a rainbow across the facades
 // (drifting `flood_cycle` turns a minute).
 uniform int flood_mode = 0;
@@ -1129,6 +1129,11 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		float sheen = 0.75 + 0.5 * smoothstep(0.2, 1.0, value_noise(vec2(wp.y * 0.6, wp.x + wp.z)));
 		if (lights_on > 0.001) {
 			glow = col * vec3(1.0, 0.8, 0.45) * 1.25;
+			// Only the Palace needle. Keep the clock rims and other gilt work bright.
+			if (all(bvec4(flood_mode == 0, floodlit.z > 0.0, top >= 208.0, distance(wp.xz, floodlit.xy) < 4.0))) {
+				float needle_h = mix(top, uv.y, step(0.0, uv.y));
+				glow *= 1.12 - 1.04 * smoothstep(208.0, 234.0, needle_h);
+			}
 		}
 		return col * sheen;
 	} else if (mode == M_DIAL) {
@@ -1288,18 +1293,68 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	return col;
 }
 
-// Floodlights on the landmark, like the real projectors (F, 2026-11-13, night photos; about
-// 124 LED fixtures on the terrace roofs): a cream warm-white, not orange, pooling low on each
-// wall and fading towards its cornice (`pool`, from the wall's top), the low wings under half
-// the tower's light (`tier`), and only a faint line at the top. Half as bright as before.
-// The Blender Palace (tools/blender/pkin.py) bakes each face's projector terrace into the vertex
-// alpha (`lamp_a` = 0.75 + metres / 1024; 1.0 elsewhere): its light fades up from that terrace,
-// the walls lit from the ground (the wings) at about half.
+// One soft pool on the masonry. It spreads sideways as the light climbs.
+float terrace_pool(float lateral, float rise, float reach) {
+	vec2 offset = vec2(lateral / (4.0 + 0.20 * max(rise, 0.0)), rise / reach);
+	return 1.0 / (1.0 + dot(offset, offset));
+}
+
+// PKiN, ordinary nights (Commons night_06, 14 and 28). Work in metres from
+// the tower, independent of the camera and of the UV seams between stone panels.
+vec3 palace_night(vec3 col, float h, float lamp) {
+	vec2 d = world_pos.xz - floodlit.xy;
+	vec2 n = world_n.xz;
+	// Double-sided mesh: wall and rib normals can have opposite signs.
+	float facing = abs(dot(d, n)) * inversesqrt(max(dot(d, d), 1.0));
+	float relief = mix(0.24, 1.0, smoothstep(0.20, 0.95, facing));
+	float across = abs(dot(d, vec2(-n.y, n.x)));
+	if (lamp < 9.0) {
+		// The low wings catch warm pools from the square. A brighter wash
+		// sits behind the six columns of the main entrance on the east.
+		vec2 local = vec2(dot(d, vec2(0.9403, -0.3404)), dot(d, vec2(0.3404, 0.9403)));
+		float doors = (1.0 - smoothstep(11.0, 16.0, abs(local.y)))
+				* (1.0 - smoothstep(2.0, 6.0, abs(local.x - 52.0)));
+		float ground = terrace_pool(mod(across + 8.0, 16.0) - 8.0, h - 2.0, 10.0);
+		float entry = doors * (0.25 + 0.42 * smoothstep(2.0, 12.0, h));
+		return col * vec3(1.0, 0.76, 0.48) * (0.065 + relief * (0.32 * ground + entry));
+	}
+
+	// The whole shaft wall carries the 67 m lamp tag, but some of its ribs
+	// carry 114 m. Share the light from both terraces at the same height.
+	float lateral = mod(across + 7.5, 15.0) - 7.5;
+	float low = terrace_pool(lateral, h - 25.0, 27.0);
+	float shaft = terrace_pool(lateral, h - 74.0, 34.0);
+	float gallery = terrace_pool(lateral, h - 120.0, 16.0);
+	float wash = mix(low, shaft, smoothstep(58.0, 78.0, h));
+	wash += 0.42 * gallery * smoothstep(112.0, 123.0, h);
+	// The roofs screen their pinnacles from the lamps on the terraces below.
+	float radius = length(d);
+	wash *= 1.0 - 0.84 * smoothstep(32.0, 36.0, radius) * smoothstep(63.0, 71.0, h);
+	wash *= 1.0 - 0.92 * smoothstep(134.0, 143.0, h);
+	float inset = 1.0 - smoothstep(12.0, 17.0, radius);
+	wash += inset * 0.48 * terrace_pool(across, h - 147.0, 12.0) * smoothstep(139.0, 147.0, h);
+	float luma = dot(col, vec3(0.30, 0.59, 0.11));
+	vec3 cool = mix(col, vec3(luma), 0.86) * vec3(0.98, 0.96, 1.29);
+	vec3 stone = cool * (0.075 + 0.76 * wash * relief);
+	// Ivory around the dials, a shadow under the cap, then the bronze foot
+	// of the spire. The dials themselves still use M_DIAL and the clock hands.
+	float clock = smoothstep(167.0, 173.0, h) * (1.0 - smoothstep(178.0, 185.0, h));
+	stone += col * vec3(1.0, 0.93, 0.73) * (0.64 * clock * relief);
+	stone += col * vec3(1.0, 0.75, 0.38) * (4.2 * smoothstep(195.0, 204.0, h));
+	return stone;
+}
+
+// Blender's vertex alpha stores 0.75 + terrace metres / 1024 (pkin.py).
+// Preserve the code model's fallback and the calendar's event colours.
 vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
+	float lamp = (lamp_a - 0.75) * 1024.0;
+	// Allow for 8-bit vertex colour rounding at the ground and 188 m tags.
+	if (all(bvec3(flood_mode == 0, lamp_a > 0.74, lamp_a < 0.94))) {
+		return palace_night(col, h, lamp);
+	}
 	vec3 gold = vec3(1.0, 0.82, 0.56);
 	float pool = smoothstep(0.0, 34.0, top - h);
 	float tier = mix(0.45, 1.0, smoothstep(22.0, 70.0, top));
-	float lamp = (lamp_a - 0.75) * 1024.0;
 	float proj = (0.22 + 0.58 * exp(-max(h - lamp, 0.0) / 30.0)) * mix(0.55, 1.0, step(10.0, lamp));
 	float shape = mix((0.30 + 0.45 * pool) * tier, proj, step(lamp_a, 0.995));
 	float edge = smoothstep(top - 5.0, top - 0.5, h) * 0.12;
