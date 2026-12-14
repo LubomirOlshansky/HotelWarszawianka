@@ -14,7 +14,8 @@ extends SceneTree
 ##  9. with `auto_lift` off (check_landmarks.gd's flights) the tower still stops it: the roof grid
 ##     stays a wall to prove;
 ##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
-##     stays where the thumb is on the screen, and turns to the heading after the release.
+##     stays where the thumb is on the screen, and stays put after the release too (F 2026-12-14);
+##     the body faces the stick within FACE_LIMIT s and keeps its heading once the stick is let go.
 ## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
@@ -27,6 +28,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const STOP_LIMIT := 0.4
 const LOADED_STOP := 0.69
 const EASE_LIMIT := 1.2
+const FACE_LIMIT := 0.4
 const TURN_LIMIT := 1.8
 const BACK_LIMIT := 10.0
 ## The tower: x 200..230, z -15..15, TOWER m tall; a low roof (LOW m) at x 120..150.
@@ -200,6 +202,29 @@ func _quarter_and_turn() -> void:
 	print("check_heli_handling: a 90 degree turn to within 10 degrees: %.2f s" % t)
 	if t > EASE_LIMIT:
 		bad.append("a 90 degree turn took %.2f s (limit %.2f)" % [t, EASE_LIMIT])
+	# F 2026-12-14: the body points where the stick does at once (within FACE_LIMIT s to 10°, was ~1 s),
+	# and let go it holds that heading while it slows (it used to keep turning after the velocity).
+	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
+	h.input_dir = Vector3(0, 0, 1)
+	t = 0.0
+	while absf(angle_difference(h.rotation.y, atan2(0.0, -1.0))) > deg_to_rad(10.0) and t < 5.0:
+		h._physics_process(DT)
+		t += DT
+	print("check_heli_handling: the body faces a 90 degree stick within 10 degrees in %.2f s" % t)
+	if t > FACE_LIMIT:
+		bad.append("the body took %.2f s to face a 90 degree stick (limit %.2f)" % [t, FACE_LIMIT])
+	for i in 60:
+		h._physics_process(DT)
+	var settled := h.rotation.y
+	h.input_dir = Vector3(1, 0, 0)
+	for i in 6:  # a 0.1 s flick of the stick, then let go
+		h._physics_process(DT)
+	h.input_dir = Vector3.ZERO
+	var at_release := h.rotation.y
+	for i in 180:
+		h._physics_process(DT)
+	if absf(angle_difference(h.rotation.y, at_release)) > deg_to_rad(1.0) or is_equal_approx(settled, at_release):
+		bad.append("let go, the body kept turning %.0f degrees (or a flick didn't turn it)" % rad_to_deg(absf(angle_difference(h.rotation.y, at_release))))
 	h.free()
 
 
@@ -276,7 +301,8 @@ func _push_into_wall() -> void:
 	h.free()
 
 
-## 8: the camera 90° off the heading: held 3 s it stays; let go, it is round within 4 s.
+## 8: the camera 90° off the heading: held 3 s it stays; let go, it stays too (F 2026-12-14: the
+## view swinging round after a stop read as the helicopter still turning); only flown ahead it turns.
 func _camera() -> void:
 	var cam := FollowCamera.new()
 	var yaw := 0.0
@@ -292,8 +318,8 @@ func _camera() -> void:
 		since += DT
 		yaw = cam.heli_yaw(yaw, 90.0, false, since, DT)
 	print("check_heli_handling: camera: held %.1f deg, 4 s after the release %.1f deg (heading 90)" % [held, yaw])
-	if absf(90.0 - yaw) > 5.0:
-		bad.append("the camera was %.0f degrees off the heading 4 s after the release" % absf(90.0 - yaw))
+	if absf(yaw - held) > 0.5:
+		bad.append("the camera swung %.0f degrees by itself after the release" % absf(yaw - held))
 	# Build 20 (B20-14): held ahead (the stick in the screen's top half) the camera comes round as the
 	# helicopter turns; held sideways it still waits (ADR-0026's spiral); a thumb resting in the dead
 	# zone is no hold.

@@ -174,16 +174,15 @@ const MAX_TURN := 64.0
 const TURN_GAIN := 2.2
 ## Point and the helicopter, after a release: the turn rate per degree of error (1/s).
 const RETURN_GAIN := 1.1
-## Point and the helicopter: hold still this long after the finger lifts, then ease in over
+## Point (and the helicopter until 2026-12-14): hold still this long after the finger lifts, then ease in over
 ## RETURN_EASE.
 const HOLD_DELAY := 0.6
 const RETURN_EASE := 0.8
 ## The speed (m/s) from which the camera turns in full: Classic at 8 m/s, Point down to a crawl
-## (3 m/s: off the gas the car soon slows down). The helicopter turns in full even hovering (it
-## stops within a second of a release, and hovers facing the way it flew): FULL_SPEED_HELI 0.
+## (3 m/s: off the gas the car soon slows down). (The helicopter's FULL_SPEED_HELI went with its
+## release swing, 2026-12-14: `heli_yaw`.)
 const FULL_SPEED := 8.0
 const FULL_SPEED_POINT := 3.0
-const FULL_SPEED_HELI := 0.0
 ## Heading wiggles under this (degrees) don't turn the camera.
 const YAW_DEAD := 1.0
 ## The look-ahead: LEAD_TIME s of the speed, LEAD_TIME_FAST s more at top speed, at most LEAD_MAX
@@ -313,7 +312,7 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 
 
 ## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0026): it waits
-## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
+## while the stick is held and HOLD_DELAY s after, then eased round to the heading (until 2026-12-14, below). The stick points
 ## in screen space and a held direction keeps the world way it meant when it was set (main.gd
 ## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the
 ## screen than the thumb, and the next small correction (REAIM°) re-read the turned screen and sent
@@ -321,10 +320,13 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 ## Build 20 (B20-14): held `ahead` (`aims_ahead`), it comes round at AHEAD_GAIN. No spiral: a held
 ## way keeps its world direction (main.gd `_read_heli_input`), so the turn ends when the camera is
 ## behind the helicopter; only a sideways or backwards hold, where it would, keeps it still.
-func heli_yaw(yaw: float, heading: float, held: bool, since_release: float, dt: float, ahead := false) -> float:
+func heli_yaw(yaw: float, heading: float, held: bool, _since_release: float, dt: float, ahead := false) -> float:
 	if held and ahead:
 		return turn_towards(yaw, heading, AHEAD_GAIN, 1.0, dt)
-	return follow_yaw(yaw, heading, 0.0, true, held, since_release, FULL_SPEED_HELI, dt, RETURN_GAIN)
+	# F 2026-12-14 ("when I stop it keeps going, starts turning round"): let go, the view stays where
+	# it is (it used to swing behind the heading 0.6 s after the release, 80-115° over 2 s); it
+	# turns only while flown ahead. The turn left over eases out instead of stopping dead.
+	return turn_towards(yaw, heading, AHEAD_GAIN, 0.0, dt)
 
 
 ## Whether a stick's `aim` (screen: y down) points ahead, within AHEAD_CONE of the screen's top.
