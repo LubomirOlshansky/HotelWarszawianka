@@ -3261,7 +3261,10 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	var has_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
 			and turn_m >= 0.0 and (side != 0 or exit > 0)
 	var show_turn := has_turn and turn_m >= hide_m
-	_turn_fallback = has_turn and turn_m > 0.0 and not show_turn
+	# The cue by the car stands in for a hidden street name close to the turn, and all the way round a
+	# roundabout, whose distance stays 0 from entry to exit (F 2026-12-14: under the viaduct over
+	# Rondo Czterdziestolatka the deck hid the exit's name and nothing showed the way).
+	_turn_fallback = has_turn and (turn_m > 0.0 or exit > 0) and not show_turn
 	var same_turn := not jump and _cue_junction == junction
 	_cue_junction = junction if route_look and _target_visible and (show_turn or same_turn) else Vector2.INF
 	messages.set_nav_turn_busy(_cue_junction.is_finite())

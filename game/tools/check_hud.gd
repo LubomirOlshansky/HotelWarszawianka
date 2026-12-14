@@ -2212,6 +2212,8 @@ func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
 	tr.project_entrance = func(p: Vector3) -> Vector2:
 		projections.append(p)
 		return screen[0]
+	tr.entrance_projection = func(_p: Vector3) -> Vector2:
+		return at
 	hud.set_target(Vector2(safe.end.x * 2.0, car.y), "600 m", Color.WHITE, true)
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 41.0, car, true, Vector2.ZERO)
 	track.along = end - 40.01
@@ -2227,10 +2229,35 @@ func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
 	var cue: Dictionary = hud.turn_cue_layout()
 	if float(cue.get("alpha", 1.0)) >= 1.0:
 		problems.append("%s: both the car cue and street name were at full alpha" % tag)
+	# F 2026-12-14 (Rondo Czterdziestolatka under the viaduct): a sightline grazing a deck's edge
+	# must not blink the name; it goes only once the block has lasted ENTRANCE_STEADY_S.
 	screen[0] = Vector2.INF
 	tr._entrance_tick(0.016)
+	if hud.turn_entrance_layout().get("tip") != at:
+		problems.append("%s: a one-frame block of the sightline blinked the street name off" % tag)
+	screen[0] = at
+	tr._entrance_tick(0.016)
+	screen[0] = Vector2.INF
+	for k in ceili(TargetRoute.ENTRANCE_STEADY_S / 0.05) + 1:
+		tr._entrance_tick(0.05)
 	if not hud.turn_entrance_layout().is_empty() or cue.is_empty() or hud.turn_cue_layout().get("alpha") != 1.0:
 		problems.append("%s: a hidden entrance drew a marker or weakened the distance cue" % tag)
+	screen[0] = at
+	tr._entrance_tick(0.016)
+	if not hud.turn_entrance_layout().is_empty():
+		problems.append("%s: a hidden name came back on one frame's clear sightline" % tag)
+	for k in ceili(TargetRoute.ENTRANCE_STEADY_S / 0.05) + 1:
+		tr._entrance_tick(0.05)
+	if hud.turn_entrance_layout().get("tip") != at:
+		problems.append("%s: the name did not come back once the entrance stayed in sight" % tag)
+	screen[0] = Vector2.INF
+	for k in ceili(TargetRoute.ENTRANCE_STEADY_S / 0.05) + 1:
+		tr._entrance_tick(0.05)
+	# Round a roundabout the distance stays 0 from entry to exit: with the exit's name hidden (the
+	# viaduct's deck over Rondo Czterdziestolatka) the cue by the car still gives the exit number.
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 0, 0, "Aleje Jerozolimskie", 2, 0.20, false, 0.0, car, true, Vector2.ZERO)
+	if hud.turn_cue_layout().get("words") != Lang.pick("zjazd 2", "exit 2") or hud.turn_cue_layout().get("alpha") != 1.0:
+		problems.append("%s: inside a roundabout a hidden exit name left no cue by the car" % tag)
 	track.along = end - 9.0
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.20, false, 9.0, car, true, Vector2.ZERO)
 	tr._entrance_tick(0.016)
@@ -2238,6 +2265,9 @@ func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
 		problems.append("%s: a hidden entrance lost the distance cue in the last 10 m" % tag)
 	track.along = end - 30.0
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false, 30.0, car, true, Vector2.ZERO)
+	screen[0] = at
+	for k in ceili(TargetRoute.ENTRANCE_STEADY_S / 0.05) + 1:
+		tr._entrance_tick(0.05)
 	for blocked: Vector2 in [Vector2(safe.end.x + pt, at.y), car, Vector2(safe.get_center().x, 8.0 * pt),
 			hud._minimap.get_global_rect().get_center()]:
 		screen[0] = blocked
