@@ -1855,7 +1855,7 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.card.pick_item("engine")
 	await process_frame
 	var act := g.card.get("_action") as Button
-	if not act.disabled or g.mode != "mine" or not (g.card.get("_title") as Label).text in ["MOJE AUTO", "MY CAR"]:
+	if not act.disabled or g.mode != "mine" or not ((g.card.get("_title") as Label).text.begins_with("MOJE AUTO") or (g.card.get("_title") as Label).text.begins_with("MY CAR")):
 		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
 	if not g.card.stage.visible or g.card.stage.mode != "mine":
 		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)

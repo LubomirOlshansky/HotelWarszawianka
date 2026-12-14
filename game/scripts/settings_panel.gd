@@ -1397,45 +1397,14 @@ func _link_look(b: Button, colour: Color) -> void:
 	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## The dark rounded pill the tabs and a setting's options sit in (mock 8 `seg`).
+## The dark rounded pill the tabs and a setting's options sit in (mock 8 `seg`; UiKit.pill).
 func _pill() -> PanelContainer:
-	var p := PanelContainer.new()
-	var box := UiKit.box(UiKit.CARD_SOLID, UiKit.EDGE_STRONG, pt, touch * 0.5 / pt, 1.0, 0.0)
-	box.content_margin_left = 3.0 * pt
-	box.content_margin_right = 3.0 * pt
-	box.content_margin_top = 0.0
-	box.content_margin_bottom = 0.0
-	p.add_theme_stylebox_override("panel", box)
-	return p
+	return UiKit.pill_bar(pt)
 
 
-## One option inside a pill: plain capitals (the word's Label upper-cases it, as `_word_button`);
-## chosen, a gold pill (inset by a ring of the pill's own colour, so the touch target stays 44 pt
-## tall) with dark words (`_pill_ink`).
+## One option inside a pill (UiKit.pill_button), its room `_pill_pad`.
 func _pill_button(word: String, size_pt: float, spacing: float) -> Button:
-	var b := Button.new()
-	b.toggle_mode = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.set_meta("pill", true)
-	var r := touch * 0.5 / pt
-	var off := UiKit.box(Color(UiKit.CARD_SOLID, 0.0), Color(UiKit.CARD_SOLID, 0.0), pt, r, 0.0, 0.0)
-	var on := UiKit.box(UiKit.GOLD, UiKit.CARD_SOLID, pt, r, 4.0, 0.0)
-	b.add_theme_stylebox_override("normal", off)
-	b.add_theme_stylebox_override("hover", off)
-	b.add_theme_stylebox_override("pressed", on)
-	b.add_theme_stylebox_override("hover_pressed", on)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var l := _text(word, size_pt, INK)
-	l.uppercase = true
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", UiKit.caps_font(700, spacing, pt))
-	b.add_child(l)
-	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var w := UiKit.caps_font(700, spacing, pt).get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(size_pt)).x
-	b.custom_minimum_size = Vector2(maxf(touch, w + _pill_pad() * 2.0 * pt), touch)
-	b.toggled.connect(func(_on: bool) -> void: _pill_ink(b))
-	return b
+	return UiKit.pill_button(word, pt, size_pt, spacing, _pill_pad())
 
 
 ## A pill option's side room: the mock's 16 pt on a wide phone (800 pt and up), 8 pt where the
@@ -1444,12 +1413,9 @@ func _pill_pad() -> float:
 	return 16.0 if safe.size.x >= 800.0 * pt else PILL_PAD
 
 
-## A pill option's words: dark on the gold of the chosen one, ink on the others.
+## A pill option's words (UiKit.pill_ink); DEV's tab word stays faint.
 func _pill_ink(b: Button) -> void:
-	if b.has_meta("pill") and b.get_child_count() > 0:
-		(b.get_child(0) as Label).add_theme_color_override("font_color", UiKit.ON_GOLD if b.button_pressed else INK)
-		if b.name == "tab_dev" and not b.button_pressed:
-			(b.get_child(0) as Label).add_theme_color_override("font_color", UiKit.FAINT)
+	UiKit.pill_ink(b, UiKit.FAINT if b.name == "tab_dev" else INK)
 
 
 ## A kit button (docs/design/ui-kit.md): SECONDARY, its pressed and toggled state SELECTED.

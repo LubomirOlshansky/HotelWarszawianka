@@ -200,6 +200,65 @@ static func caps_font(weight: int, spacing_pt: float, pt: float) -> Font:
 	return _caps[key]
 
 
+## Screens v3's segmented pill (mocks 8 and 9): a dark rounded bar the options sit in.
+static func pill_bar(pt: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	var b := box(CARD_SOLID, EDGE_STRONG, pt, TOUCH * 0.5, 1.0, 0.0)
+	b.content_margin_left = 3.0 * pt
+	b.content_margin_right = 3.0 * pt
+	b.content_margin_top = 0.0
+	b.content_margin_bottom = 0.0
+	p.add_theme_stylebox_override("panel", b)
+	return p
+
+
+## One option in a `pill`: its word in capitals (a Label child, upper-cased, so the source keeps the
+## word's own case); chosen (button_pressed), a gold pill inset by a 4 pt ring of the bar's colour, so
+## the touch target stays TOUCH tall. `pad_pt` is the room on each side of the word.
+static func pill_button(word: String, pt: float, size_pt: float, spacing: float, pad_pt: float) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("pill", true)
+	var r := TOUCH * 0.5
+	var off := box(Color(CARD_SOLID, 0.0), Color(CARD_SOLID, 0.0), pt, r, 0.0, 0.0)
+	var on := box(GOLD, CARD_SOLID, pt, r, 4.0, 0.0)
+	for st in ["normal", "hover"]:
+		b.add_theme_stylebox_override(st, off)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, on)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var l := Label.new()
+	l.text = word
+	l.uppercase = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var f := caps_font(700, spacing, pt)
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", px(size_pt, pt))
+	l.add_theme_color_override("font_color", INK)
+	b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var w := f.get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt)).x
+	b.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + pad_pt * 2.0 * pt), TOUCH * pt)
+	b.toggled.connect(func(_on: bool) -> void: pill_ink(b))
+	return b
+
+
+## A `pill_button`'s words as shown (capitals); any other button's own text.
+static func pill_text(b: Button) -> String:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		return (b.get_child(0) as Label).text.to_upper()
+	return b.text
+
+
+## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.
+static func pill_ink(b: Button, ink := INK) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).add_theme_color_override("font_color", ON_GOLD if b.button_pressed else ink)
+
+
 ## Screens v3's ticket (mock 4-6, F 14 Dec): CARD_SOLID with 14 pt corners, the top-right corner cut
 ## off (16 pt) with a hairline across the cut, an EDGE_STRONG border and the RAIL along the top.
 static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:

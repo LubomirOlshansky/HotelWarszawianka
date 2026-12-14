@@ -1127,7 +1127,7 @@ func _layout_fixed() -> void:
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + 6.0 * pt
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = not flying
+			zb.visible = not flying and _paused_away.is_empty()  # a screen standing alone keeps them hidden
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + 6.0 * pt
@@ -5218,7 +5218,7 @@ func open_settings(state: Dictionary) -> void:
 	# Above everything added to the HUD since (the minimap, the bubbles).
 	move_child(settings_panel, -1)
 	settings_panel.open(state)
-	_stand_alone(settings_panel)
+	stand_alone(settings_panel)
 
 
 func settings_open() -> bool:
@@ -6045,12 +6045,12 @@ func open_pause(model: Dictionary) -> void:
 	pause_menu.pt = pt
 	pause_menu.safe = _safe
 	pause_menu.open(model)
-	_stand_alone(pause_menu)
+	stand_alone(pause_menu)
 
 
 ## Screens v3 (mocks 7 and 8): the pause screen and the settings stand alone over the dimmed city;
 ## the driving HUD goes until `screen` hides again, then what was showing comes back.
-func _stand_alone(screen: CanvasItem) -> void:
+func stand_alone(screen: CanvasItem) -> void:
 	_alone_restore()
 	for c: Node in get_children():
 		if c != screen and c is CanvasItem and (c as CanvasItem).visible:

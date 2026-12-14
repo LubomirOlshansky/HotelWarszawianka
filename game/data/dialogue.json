@@ -3536,14 +3536,14 @@
       }
     ],
     [
-      "PRZYSPIESZENIE",
+      "PRZYSP.",
       "PULL",
       {
         "only": "bar_pull"
       }
     ],
     [
-      "PRZYCZEPNOŚĆ",
+      "PRZYCZ.",
       "GRIP",
       {
         "only": "bar_grip"
