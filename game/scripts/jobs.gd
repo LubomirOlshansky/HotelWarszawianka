@@ -1718,11 +1718,11 @@ func _kebab_result() -> void:
 ## the tip (and the night) and the time as rows, a stamp for a new record.
 func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int, record: bool, best: float) -> Dictionary:
 	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
-	var t := {"big": "+%d zł" % total, "stars": stars, "width": 330.0, "dim": true}
+	var t := {"big": "+" + _money(total), "stars": stars, "width": 330.0, "dim": true}
 	if first:
 		return t
 	var state := QuestBook.words("rcpt_hot" if _heat >= 0.7 else ("rcpt_warm" if _heat >= 0.4 else "rcpt_cold"))
-	var lines: Array = [[QuestBook.words("rcpt_fare"), "%d zł" % fare], [QuestBook.fmt("rcpt_tip", [state]), "%d zł" % tip]]
+	var lines: Array = [[QuestBook.words("rcpt_fare"), _money(fare)], [QuestBook.fmt("rcpt_tip", [state]), _money(tip)]]
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
 	# The time, with the standing best when this one did not beat it (a new best is the stamp).
@@ -1760,7 +1760,8 @@ static func result_buttons(first: bool, available := true) -> PackedStringArray:
 	if first:
 		var ok := FirstSteps.words("first_delivered_ok")
 		return PackedStringArray(["%s|%s" % [ok[0], ok[1]]])
-	return PackedStringArray(["DALEJ|NEXT", PhoneRules.button("b_route")]) if available else PackedStringArray(["DALEJ|NEXT"])
+	var next := "%s|%s" % QuestBook.words("rcpt_next")  # screens v3 (mock 6): DALEJ
+	return PackedStringArray([next, PhoneRules.button("b_route")]) if available else PackedStringArray([next])
 
 
 ## Szlak Szpili: one delivery from each of the Zagłębie's five shops pays TRAIL_ZL once.

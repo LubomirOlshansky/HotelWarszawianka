@@ -8298,6 +8298,7 @@
     ["ciepły", "warm", {"only": "rcpt_warm"}],
     ["zimny", "cold", {"only": "rcpt_cold"}],
     ["Noc ×%s", "Night ×%s", {"only": "rcpt_night"}],
+    ["DALEJ", "NEXT", {"only": "rcpt_next"}],
     ["Czas", "Time", {"only": "rcpt_time"}],
     ["Czas · rekord %s", "Time · best %s", {"only": "rcpt_time_best"}],
     ["HELI ✓", "HELI ✓", {"only": "stamp_heli"}],

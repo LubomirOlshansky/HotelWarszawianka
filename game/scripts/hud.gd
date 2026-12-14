@@ -295,6 +295,8 @@ var phone_hub: Control
 ## Screens v3 (mock 7): the pause screen the pause key opens (main.gd `_open_pause`).
 var pause_menu: Control
 var _paused_away: Array[Node] = []
+## The screen standing alone over the HUD (`stand_alone`), or null.
+var _alone: CanvasItem = null
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _radio_button: Button
@@ -1127,7 +1129,7 @@ func _layout_fixed() -> void:
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + 6.0 * pt
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = not flying and _paused_away.is_empty()  # a screen standing alone keeps them hidden
+			zb.visible = not flying
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + 6.0 * pt
@@ -3508,6 +3510,8 @@ func radio_hold_tick(now_ms: int) -> void:
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(dt)
+	if _alone != null and alone_now():
+		_alone_enforce()
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -5558,7 +5562,8 @@ func driver_input() -> bool:
 ## F's asks (2026-10-30): a tap on the minimap (down and up on it within 0.35 s and 10 pt) opens the
 ## full map. Its own function so a modal pause can let this one gesture through (`_input`).
 func _track_map_tap(touch: InputEventScreenTouch) -> void:
-	if touch.pressed and _minimap != null and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
+	# Only a minimap on screen takes the tap (screens v3: hidden under a screen standing alone).
+	if touch.pressed and _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
 		_map_tap = [touch.index, touch.position, Time.get_ticks_msec()]
 	elif not touch.pressed and not _map_tap.is_empty() and touch.index == int(_map_tap[0]):
 		var quick := touch.position.distance_to(_map_tap[1]) <= 10.0 * pt and Time.get_ticks_msec() - int(_map_tap[2]) <= 350
@@ -6052,18 +6057,43 @@ func open_pause(model: Dictionary) -> void:
 ## the driving HUD goes until `screen` hides again, then what was showing comes back.
 func stand_alone(screen: CanvasItem) -> void:
 	_alone_restore()
-	for c: Node in get_children():
-		if c != screen and c is CanvasItem and (c as CanvasItem).visible:
-			(c as CanvasItem).visible = false
-			_paused_away.append(c)
+	_alone = screen
+	_alone_enforce()
 	screen.visibility_changed.connect(func() -> void: if not screen.visible: _alone_restore(), CONNECT_ONE_SHOT)
 
 
+## While a screen stands alone the HUD keeps processing (toasts end, cards come and go, the layout
+## places what is wanted), so every frame hides again whatever showed up meanwhile under it (audit
+## #1620). What opens over it (the full map over the garage card) is moved above it and stays.
+func _alone_enforce() -> void:
+	var top := _alone.get_index()
+	for c: Node in get_children():
+		if c.get_index() < top and c is CanvasItem and (c as CanvasItem).visible:
+			(c as CanvasItem).visible = false
+			if not c in _paused_away:
+				_paused_away.append(c)
+
+
+## The screen went: what was hidden comes back as the HUD wants it now (a card or toast that ended
+## meanwhile stays gone: `_wants`; the passing panels wait for the layout to place them).
 func _alone_restore() -> void:
+	_alone = null
 	for c: Node in _paused_away:
-		if is_instance_valid(c):
+		if not is_instance_valid(c):
+			continue
+		if c in _floating:
+			(c as CanvasItem).visible = false
+		elif _wants.has(c):
+			(c as CanvasItem).visible = bool(_wants[c])
+		else:
 			(c as CanvasItem).visible = true
 	_paused_away.clear()
+	_mark()
+
+
+## A screen stands alone over the HUD (pause, settings, the garage): `stand_alone`.
+func alone_now() -> bool:
+	return _alone != null and is_instance_valid(_alone) and _alone.visible
 
 
 func pause_open() -> bool:

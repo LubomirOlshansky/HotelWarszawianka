@@ -122,6 +122,68 @@ func _check_android_points() -> void:
 			problems.append("android_pt(%d dpi, scale %.1f) = %.3f, wanted %.3f" % [c[0], c[1], got, c[2]])
 
 
+## Screens v3 (audit #1620): a screen standing alone (pause, settings) keeps the HUD hidden while
+## the HUD goes on processing (a card ends, a toast comes), and its close brings back what the
+## HUD wants then: Resume, the settings route (pause, then settings) and Back leave nothing hidden
+## and nothing stale.
+func _check_stand_alone() -> void:
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	var model := {"chapter": ["R", "C"], "now": {"title": "t", "sub": "s"}, "zl": 1, "stars": 0, "lines": [0, 9], "quests_new": 0,
+			"next": {"title": ["a", "a"], "sub": ["b", "b"], "face": ""}}
+	var gear := hud.get("_gear") as Control
+	var card := hud.get("_card") as Control
+	var toasts := hud.get("_toast_box") as Control
+	var shown_before := func() -> Array:
+		var out: Array = []
+		for c in hud.get_children():
+			if c is CanvasItem and (c as CanvasItem).visible:
+				out.append(c)
+		return out
+	for route in ["resume", "settings", "back"]:
+		hud.show_card("Kurs", "x", PackedStringArray(["OK"]), Color.WHITE)
+		for i in 3:
+			await process_frame
+		var before: Array = shown_before.call()
+		hud.open_pause(model)
+		await process_frame
+		# The HUD goes on: the card ends and a toast comes while the pause stands alone.
+		hud.hide_card()
+		hud.toast("w pauzie", "in the pause")
+		for i in 4:
+			await process_frame
+		for c in hud.get_children():
+			if c != hud.pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+				problems.append("stand_alone %s: %s shows over the pause" % [route, c.name])
+		match route:
+			"resume":
+				hud.pause_menu.close()
+			"settings":
+				hud.pause_menu.close()
+				hud.open_settings({})
+				for i in 3:
+					await process_frame
+				for c in hud.get_children():
+					if c != hud.settings_panel and c is CanvasItem and (c as CanvasItem).visible:
+						problems.append("stand_alone settings: %s shows over the settings" % c.name)
+				hud.settings_panel.close()
+			"back":
+				hud.pause_menu.close()  # Android back / Escape: main resumes through the same close
+		for i in 4:
+			await process_frame
+		if hud.alone_now():
+			problems.append("stand_alone %s: still alone after the close" % route)
+		if card.visible:
+			problems.append("stand_alone %s: the card that ended in the pause came back" % route)
+		if not gear.visible:
+			problems.append("stand_alone %s: the gear stayed hidden" % route)
+		for c in before:
+			if c != card and c != toasts and not (c as CanvasItem).visible:
+				problems.append("stand_alone %s: %s stayed hidden" % [route, c.name])
+	hud.free()
+
+
 ## G16: while driving fast ambient bubbles are dropped and ambient toasts come one per 20 s.
 func _check_quiet_driving() -> void:
 	var hud: CanvasLayer = Hud.new()
@@ -473,6 +535,7 @@ func _run() -> void:
 	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
+	await _check_stand_alone()
 	_check_offers_wait()
 	_check_toast_language()
 	_check_locked_heli()
@@ -1784,8 +1847,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	_press(hud, 1, steer, false)
 	_press(hud, 2, minimap, true)
 	_press(hud, 2, minimap, false)
-	if not map_taps[0]:  # the one gesture a modal pause lets through: the map opens over the card (check_pause B2)
-		problems.append("%s garage card: a minimap tap did not reach the map over the pause" % tag)
+	# Screens v3: the card stands alone, the minimap hides under it and takes no tap; the map comes
+	# over the card by M or the pad's map button (check_pause B2).
+	if map_taps[0]:
+		problems.append("%s garage card: a tap where the hidden minimap sits opened the map" % tag)
 	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
 	for pick in ["red", "pink", "black", "gold"]:

@@ -1144,8 +1144,11 @@ func _notification(what: int) -> void:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
 		# once, from anywhere, without the save's flush). On a paused screen (the full map closes
 		# itself, full_map.gd; settings and the garage card have their ✕) it does nothing here; in
-		# play it opens the pause screen (screens v3), as Escape does, where the game is paused.
-		if _started and title == null and not get_tree().paused:
+		# play it opens the pause screen (screens v3), as Escape does, where the game is paused; on
+		# the pause screen it resumes, as Escape and the pad's B do there (pause_menu.gd).
+		if _started and title == null and hud.pause_open():
+			hud.pause_menu.resumed.emit()
+		elif _started and title == null and not get_tree().paused:
 			_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
@@ -6891,6 +6894,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if phone == null or not phone.close_if_open():
 					_open_settings(true)
+				# Handled: the pause screen opened here reads `_unhandled_input` after this, where the
+				# same Escape would resume at once (check_pause B7).
+				get_viewport().set_input_as_handled()
 			KEY_U:
 				# Loop G1: Auto → Low → Medium → High → Ultra → Experimental → Auto.
 				_blip_sound()
