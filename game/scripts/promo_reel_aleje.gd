@@ -48,7 +48,7 @@ const RAIN := [[0.0, 0.0, 0.0], [6.1, 0.0, 0.0], [6.6, 0.75, 0.25], [7.4, 0.75, 
 ## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
 ## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
 ## F 14 Dec 23:30: sunny snow with nothing falling first, then the sky greys and it snows at the end.
-const SNOWFALL := [[0.0, 0.0], [12.9, 0.0], [13.9, 0.8], [14.8, 0.95]]
+const SNOWFALL := [[0.0, 0.0], [12.9, 0.0], [13.9, 0.4], [14.8, 0.5]]
 const OVERCAST := [[0.0, 0.0], [12.5, 0.0], [13.7, 0.75], [14.8, 0.85]]
 const SNOW_WHITE := Color(0.84, 0.87, 0.92)
 const FOLLOW := 0.8
