@@ -20,6 +20,7 @@ extends SceneTree
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Phone := preload("res://scripts/phone.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -146,6 +147,55 @@ func _co_teraz_view() -> void:
 				"CO TERAZ?'s rows fit the handset in a %.0f pt safe area (%.0f over %.0f)" % [h_pt, need / hub.pt, frame.size.y / hub.pt])
 	hub.close()
 	hub.queue_free()
+	await _tiles_fit()
+
+
+## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
+## languages, every app tile's name fits its tile and its icon stays inside it; a greyed tile (ŁUBER
+## with no drivers, GŁODNO busy) still answers a tap with why ("Brak kierowców" / "Nie teraz").
+func _tiles_fit() -> void:
+	var lang_was := Lang.code
+	var m := Rules.model({"can_ride": false, "busy": true, "garage_buy": ["Nitro", "Nitro"],
+			"missed": [{"tag": "rave", "who": "Mati"}]})
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for px: float in [1.5, 3.0]:
+			for h_pt: float in [390.0, 339.0]:
+				var hub := PhoneHub.new()
+				hub.pt = px
+				hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+				root.add_child(hub)
+				hub.open(m)
+				await process_frame
+				await process_frame
+				var at := "%s %.1fx %.0f pt" % [code, px, h_pt]
+				for t: Button in hub.find_children("app_*", "Button", true, false):
+					var tr := t.get_global_rect()
+					for l: Label in t.find_children("*", "Label", true, false):
+						if not l.is_visible_in_tree():
+							continue
+						var tx := l.text.to_upper() if l.uppercase else l.text
+						var w := l.get_theme_font("font").get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+						_expect(w <= tr.size.x - 4.0 * px + 0.5, "%s: %s's name '%s' is %.0f px in a %.0f px tile" % [at, t.name, tx, w, tr.size.x])
+					var holder := t.find_children("*", "CenterContainer", true, false)
+					if not holder.is_empty():
+						var icon := (holder[0] as Control).get_child(0) as Control
+						_expect(tr.grow(-1.0 * px).encloses(icon.get_global_rect()), "%s: %s's icon sticks out of its tile" % [at, t.name])
+				var lt := hub.find_child("app_luber", true, false) as Button
+				_expect(lt != null and not lt.disabled, "%s: the greyed ŁUBER tile takes no tap, so it can't say why" % at)
+				if lt != null:
+					var got: Array = []
+					hub.app_pressed.connect(func(k: String) -> void: got.append(k))
+					lt.pressed.emit()
+					await process_frame
+					var why := hub.find_child("why", true, false) as Label
+					_expect(got.is_empty(), "%s: a greyed ŁUBER opened the app" % at)
+					_expect(why != null and why.is_visible_in_tree() and why.text == Lang.pick(str(Rules.words("no_ride")[0]), str(Rules.words("no_ride")[1])),
+							"%s: a tap on the greyed ŁUBER did not say why" % at)
+				hub.close()
+				hub.queue_free()
+				await process_frame
+	Lang.set_code(lang_was)
 
 
 ## The card: its screens, buttons, sizes and presses.

@@ -263,6 +263,32 @@ func _check_lounge(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> voi
 	await process_frame
 
 
+## PT-93/PT-94 (Autopilot 14 Dec, 1266x585): every one-line word on a button or label in `n` that
+## shows fits its box (a pill's "Straight", an app's name), so nothing is cut or spills.
+func _check_text_fit(n: Node, where: String) -> void:
+	for c in n.find_children("*", "Control", true, false):
+		var ctl := c as Control
+		if not ctl.is_visible_in_tree() or ctl.size.x <= 1.0:
+			continue
+		var text := ""
+		var room := ctl.size.x
+		if ctl is Button and (ctl as Button).text != "":
+			text = (ctl as Button).text
+			var sb := ctl.get_theme_stylebox("normal")
+			if sb != null:
+				room -= sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		elif ctl is Label and (ctl as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (ctl as Label).text.contains("\n"):
+			text = (ctl as Label).text
+			if (ctl as Label).uppercase:
+				text = text.to_upper()
+		if text == "":
+			continue
+		var f := ctl.get_theme_font("font")
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ctl.get_theme_font_size("font_size")).x
+		if w > room + 1.0:
+			problems.append("%s: '%s' is %.0f px in a %.0f px box (%s)" % [where, text, w, room, ctl.name])
+
+
 func _check_paint_tiles(g: Node, where: String) -> void:
 	var sw: Dictionary = g.card.get("_swatches")
 	for id: String in sw:
@@ -1112,9 +1138,25 @@ func _check_screen(screen: Vector2i) -> int:
 		for b in buttons:
 			_check_touch(where + " " + b, buttons[b], pt, safe)
 		_check_fonts(panel, where, pt)
+		_check_text_fit(panel, where)
 		if verbose:
 			print("  %s: %d buttons, panel %s" % [where, buttons.size(), _pts(card, pt)])
 		count += 1
+	# PT-93 (Autopilot 14 Dec, 1266x585): the other language's words fit too ("Straight" in its pill).
+	var lang_was := Lang.code
+	Lang.set_code(Lang.EN if lang_was == Lang.PL else Lang.PL)
+	var st := {"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
+			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0, "feel_locked": true}
+	panel.rebuild(st)
+	await process_frame
+	for t in ["game", "picture", "sound", "access", "general", "dev", "advanced"]:
+		panel.set_page(t)
+		await process_frame
+		await process_frame
+		_check_text_fit(panel, "%s settings tab %s (%s)" % [tag, t, Lang.code])
+	Lang.set_code(lang_was)
+	panel.rebuild(st)
+	await process_frame
 	panel.sync({"feel_locked": false})
 	if lock_note != null and lock_note.visible:
 		problems.append("%s: the DEV tuning lock note stays up with no mission on" % tag)

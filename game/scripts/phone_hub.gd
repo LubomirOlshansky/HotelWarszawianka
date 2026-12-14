@@ -560,7 +560,9 @@ func _tile(a: Dictionary) -> Button:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The app's icon: a drawn glyph in the app's colour on a round disc.
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2.ONE * 34.0 * pt * minf(1.0, _tile_h / TILE_H)
+	# A lower tile (`_fit_tiles`) loses from the icon what it lost in height, past the name's line
+	# (PT-94: at 44 pt the icon touched the tile's top edge).
+	icon.custom_minimum_size = Vector2.ONE * 34.0 * pt * clampf((_tile_h - 20.0) / (TILE_H - 20.0), 0.5, 1.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var key := str(a["key"])
 	var art := ICON_DIR % key
@@ -593,16 +595,43 @@ func _tile(a: Dictionary) -> Button:
 	t.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
 	t.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	t.uppercase = true
+	# PT-94 (Autopilot 14 Dec, 1266x585): ZADANIA ran edge to edge of its tile; a name wider than
+	# its tile less 2 pt a side drops the caps' tracking.
+	t.resized.connect(func() -> void:
+		var f := t.get_theme_font("font")
+		var w := f.get_string_size(t.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, t.get_theme_font_size("font_size")).x
+		if w > t.size.x - 4.0 * pt and not t.has_meta("tight"):
+			t.set_meta("tight", true)
+			t.add_theme_font_override("font", UiKit.caps_font(600, 0.0, pt)))
 	words.add_child(t)
-	if not on and _tile_h > TILE_H:
-		# A greyed tile says why in a short word (busy / soon).
-		var s := _label(a["sub"], "faint")
-		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		words.add_child(s)
 	b.add_child(words)
-	b.disabled = not on
-	b.pressed.connect(func() -> void: app_pressed.emit(key))
+	# PT-94 (Autopilot 14 Dec): a greyed tile had no room for why (the tile's sub-line needed a
+	# taller tile than any phone gave it, so "Brak kierowców" / "Nie teraz" never showed). The tile
+	# stays greyed but takes a tap, and the tap says why on the phone's screen (mock 3 keeps no
+	# sub-line on the tiles).
+	b.pressed.connect(func() -> void:
+		if on:
+			app_pressed.emit(key)
+		else:
+			_show_why(key, a["title"], a["sub"], col))
 	return b
+
+
+## A greyed app's screen: its name and why it is off now (phone_rules.gd `_sub`), Back to the home.
+func _show_why(key: String, title: Array, why: Array, colour: Color) -> void:
+	_app = key
+	_search_id += 1
+	_clear()
+	_status_strip()
+	_header(title, colour)
+	var l := _label(why, "body")
+	l.name = "why"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(l)
+	_home_bar()
 
 
 ## The four app icons, drawn: ŁUBER a car, GŁODNO a kebab on its spit, ZADANIA a flag, COTAM an envelope.
