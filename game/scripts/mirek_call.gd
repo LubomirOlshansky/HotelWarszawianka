@@ -1,7 +1,7 @@
 extends "res://scripts/activity.gd"
 ## Mirek's one call (F 2026-12-10: "how do we tell the player Mirek's garage is there?"; the one offer
-## model's garage beat, docs plan "One way in"). Once the player has earned something (garage.gd
-## `open_rule`: a job done, złoty in hand or a paint bought), Mirek phones once through the one offer
+## model's garage beat, docs plan "One way in"). After the story, once a meaningful purchase is
+## affordable (garage.gd `recommendation`), Mirek phones once through the one offer
 ## slot: "you've got cash now, come by Grzybowska, I'll pimp your ride". ODBIERZ sends the player to
 ## the forecourt with the kit's arrow for that drive only (no second card: the answer is the yes); the
 ## run ends at the forecourt, where the garage asks its own WJEŻDŻAM card. Turned down or rung out, the
@@ -54,11 +54,11 @@ func install(ctx: GameCtx) -> bool:
 	return true
 
 
-## Due: the introduction is still pending, something was earned and the car is away from the forecourt.
+## Only invite a player who can use the shop and has no chapter waiting.
 func due() -> bool:
 	if wallet == null or bool(wallet.keep.get("mirek_called", false)) or wallet.keep.has(MISSED_UNTIL):
 		return false
-	if not Garage.open_rule(wallet.jobs, int(wallet.zl), wallet.paints):
+	if garage == null or wallet.intro.has("fs_garage") or not garage.can_buy():
 		return false
 	if vehicle.is_valid():
 		var p: Vector3 = vehicle.call()[0]

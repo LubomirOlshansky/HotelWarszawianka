@@ -368,6 +368,13 @@ static func _steps(steps: Array, n: int, car: Vector2, tracked: String) -> Array
 			it["facts"] = [[words("f_done"), words("v_step_done")]]
 			done.append(it)
 			continue
+		if bool(s.get("locked", false)):
+			it["locked"] = true
+			it["title"] = words("step_workshop")
+			it["sub"] = reward
+			it["d"] = INF
+			left.append(it)
+			continue
 		it["at"] = e.get("at", Vector2.INF) if not e.is_empty() else Vector2.INF
 		it["sub"] = _far(car, it["at"]) if it["at"] != Vector2.INF else reward
 		it["facts"] = [[words("f_reward"), reward]]

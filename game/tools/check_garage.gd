@@ -219,8 +219,19 @@ func _check_call() -> void:
 	m.setup(world)
 	m.set_process(false)
 	_expect("call: not due with nothing earned", m.due(), false)
-	w.zl = 40
-	_expect("call: due once something is earned", m.due(), true)
+	g.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
+	for cash in [0, 100, 120, 299, 300]:
+		w.zl = cash
+		_expect("shop promotion at %d" % cash, m.due(), cash >= 300)
+	g.story_pending = func() -> bool: return true
+	_expect("story before workshop", m.due(), false)
+	g.story_pending = Callable()
+	w.cars["bolonez"] = 1
+	w.tune = {"tyres": 3, "engine": 3}
+	_expect("owned, locked and cosmetic items cannot trigger a call", m.due(), false)
+	w.tune.clear()
+	_expect("a part still qualifies", m.due(), true)
+	g.at = Vector3.INF
 	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
 	_expect("call: not due by the forecourt (found it already)", m.due(), false)
 	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
@@ -377,8 +388,9 @@ func _check_missed_call() -> void:
 func _check_discovery() -> void:
 	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
 	root.add_child(hud)
-	var w := _wallet(40)
+	var w := _wallet(300)
 	var g := Garage.new()
+	g.at = Vector3.ZERO
 	g.wallet = w
 	g.hud = hud
 	g.opened.connect(func() -> void: paused = true)

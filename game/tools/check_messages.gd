@@ -483,6 +483,38 @@ func _check_hud() -> void:
 	_tick(hud, b, Messages.CALL_SETTLE + 1.0)
 	_expect(hud.call_ok(), "hud: no call may ring in free roam")
 
+	var main := preload("res://scripts/main.gd").new()
+	var jobs := preload("res://scripts/jobs.gd").new()
+	main.hud = hud
+	main.jobs = jobs
+	jobs.hud = hud
+	main.activities.add(jobs)
+	var order := {"id": "food", "at": Vector2.ONE, "order": true}
+	main.quest_pin = order
+	jobs.pickup_status(980, false)
+	_tick(hud, b, 0.2)
+	_expect(hud.messages.context == Messages.QUEST and hud._status.visible and hud._status_abort.visible, "pickup status and ✕")
+	hud.press_abort()
+	jobs.pickup_status(975, false)
+	_expect(hud.abort_armed() and main.quest_pin == order, "metre updates preserve the first tap")
+	hud.press_abort()
+	_expect(not hud.abort_armed() and main.quest_pin.is_empty() and not jobs._status_up, "second tap cancels the pickup")
+	main.quest_pin = order
+	jobs.pickup_status(25, false)
+	hud.press_abort()
+	var other := preload("res://scripts/activity.gd").new()
+	other.hud = hud
+	main.activities.add(other)
+	other.start()
+	other.status("TEST", "", "", ["", ""], 0.0)
+	main.quest_pin = {}
+	_expect(not hud.abort_armed() and hud._status_title.text == "TEST", "another run takes status and disarms pickup")
+	other.hide_status()
+	other.free()
+	hud.abort_pressed.disconnect(main.activities.abort)
+	main.free()
+	jobs.free()
+	hud.clear_all()
 	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
 	_tick(hud, b, 0.2)
 	hud.find_toast("New entry")
