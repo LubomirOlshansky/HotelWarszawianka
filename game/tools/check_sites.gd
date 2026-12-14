@@ -30,7 +30,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
-		"aleje2": 3350, "aleje4": 1750, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
+		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
 		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
 		# Frascati and Wiejska, from the pre-build site specs.

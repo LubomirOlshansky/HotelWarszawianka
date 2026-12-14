@@ -1653,7 +1653,7 @@ const KRAS_AXIS := Vector2(0.5592, 0.8290)
 
 # --- from landmarks/plac.gd -------------------------------------------------------------------------
 
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
+const MUZEUM_STONE := Color("#dbd0b2")  # F's day photo (2026-12-14): pale cream sandstone
 
 
 ## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime

@@ -116,6 +116,7 @@ const BUDGET := {
 	"smolna_14": 2420,
 	"smolna_12": 1250,
 	"smolna_10": 1850,
+	"smolna23": 4250,
 	"smolna38": 2700,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
 	"tides": 8000,
@@ -533,7 +534,7 @@ const BUDGET := {
 	"zodiak": 1500,  # 2026-11-19 neon star, string lights on three poles
 	"cmarsz": 2200,
 	"aleje2": 3350,
-	"aleje4": 1750,
+	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
 	"aleje4a": 1600,
 	"sowa": 2300,  # L3 glass pavilion, west annex and link
 	"jerozolimskie6": 1700,  # L2 white end block
