@@ -546,13 +546,12 @@ var wellness: Wellness
 var garage: Garage
 # --- loop 2d-1: Łuber (rides.gd) and its testing flags ---
 var rides: Rides
-## G12 part 2: the quest pin, a place picked on the full map's ZADANIA card (quest_lines.gd entry;
-## {} none): the arrow and minimap dot point at it while nothing else is on, until it is reached.
+## A new map or phone destination supersedes the transient delivery pointer.
 var quest_pin: Dictionary = {}:
 	set(v):
-		quest_pin = v
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
+		quest_pin = v
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -1431,6 +1430,7 @@ func _input(event: InputEvent) -> void:
 		go = event.is_pressed() and not event.is_echo()
 	if go:
 		moments.skip()
+		get_viewport().set_input_as_handled()  # the skipping tap or key is not also a press (A / M reached call_now, hunt 14 Dec C03)
 
 
 func _scene_stats() -> String:
@@ -2535,13 +2535,12 @@ func _end_phone_bench(done: bool) -> void:
 
 ## The side jobs (kebab stands, the słoiki run) and the easter eggs.
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
-	# The deliveries and Łuber (jobs.gd, rides.gd: each wires itself) set up in one order (the
-	# deliveries first: Łuber picks its addresses from theirs) and join the director in the other
-	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
-	# test the director gets here is "yes".
+	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
 	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
 	rides = _install(Rides.new(), self) as Rides
+	jobs.chosen_pin = phone.current_pin
+	rides.chosen_pin = phone.current_pin
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
 	var nodes := {"hud": hud, "bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "missions": missions,
@@ -2905,6 +2904,7 @@ func _build_first10() -> void:
 	first10.car = car
 	first10.jobs = jobs
 	first10.job_on = activities.job_on
+	first10.automatic_offers_held = activities.automatic_offers_held
 	first10.rivals = rivals
 	first10.missions = missions
 	first10.police = police
@@ -2922,7 +2922,6 @@ func _build_first10() -> void:
 			quests_flag = false).call_deferred()
 	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
-	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
 	var tk_on := tajny != null and tajny.active
 	first10.setup((flags.first10_flag or flags.show_title) and not tk_on, flags.show_title, tk_on and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
 	if tajny != null: first10.link_tajny(tajny)
@@ -3080,7 +3079,7 @@ func _build_crash_scenes() -> void:
 ## busy / idle); nothing else changes.
 const STORY_BLURBS := {
 	"boat": ["Wyścig łodzi po Wiśle, trzy kółka.", "A boat race down the Vistula, three laps."],
-	"rave": ["Sekretny rave: Mati zna drogę.", "A secret rave: Mati knows the way."],
+	"rave": ["Mati zna drogę na rave Lektiego.", "Mati knows the way to Lekti's rave."],
 	"smola": ["Smoła na Smolnej: selekcja jak w Berlinie.", "Smoła on Smolna: a Berlin-strict door."],
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],
 	"kawa": ["Kawowy rajd po mieście.", "A coffee run across the city."],
@@ -4931,7 +4930,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 ## F (2026-11-08): the name of the quest under way, [pl, en], for the full map's quit button
 ## (empty: nothing is on that the player took). A questline by its own name, else the "Teraz" row's.
 func _quest_quit_name() -> Array:
-	if not _quest_running():
+	if not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:
@@ -4950,7 +4949,7 @@ func _quest_quit_name() -> Array:
 func _quit_quest() -> void:
 	quest_pin = {}
 	hud.abort_pressed.emit()
-	var still := _quest_running()
+	var still := not _quest_quit_name().is_empty()
 	print("quest list: quit quest%s" % (" (still running)" if still else ""))
 	if still:
 		hud.toast("Tego teraz nie przerwiesz", "You can't quit this one right now")
@@ -6607,16 +6606,16 @@ func _toggle_vehicle() -> void:
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
 	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME)
+		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME, Messages.ALERT)
 		return
 	if not flying:
 		var grounded := activities.grounded()
 		if not grounded.is_empty():
-			hud.toast(str(grounded[0]), str(grounded[1]))
+			hud.toast(str(grounded[0]), str(grounded[1]), Messages.ALERT)
 			return
 		# DESKA is the one job that can be done from the air.
 		if jobs != null and activities.job_on() and (trend_job == null or not trend_job.padel_busy()):
-			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
+			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car", Messages.ALERT)
 			return
 		if car.in_water:
 			return  # the tow is on its way
@@ -6630,14 +6629,14 @@ func _toggle_vehicle() -> void:
 		return
 	if heli.landing:
 		heli.landing = false
-		hud.toast("Lądowanie odwołane", "Landing cancelled")
+		hud.toast("Lądowanie odwołane", "Landing cancelled", Messages.ALERT)
 		return
 	var why := _landing_problem(heli.global_position)
 	if not why.is_empty():
-		hud.toast(why[0], why[1])
+		hud.toast(why[0], why[1], Messages.ALERT)
 		return
 	heli.landing = true
-	hud.toast("Lądujemy…", "Landing…")
+	hud.toast("Lądujemy…", "Landing…", Messages.ALERT)
 
 
 ## Why the helicopter can't come down at `p` to give the car back: [] if it can, else the toast

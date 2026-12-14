@@ -13,6 +13,7 @@ extends RefCounted
 ## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
+## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out (messages.gd `declines`), the phone on screen, never opened, free driving (onboarding P5, 13 Dec) | the phone opens |
 ##
 ## The full map's coach marks (map_quests, map_pin, map_hold; `decide_map`, `map_tick`) are the same
 ## rules inside the map: one at a time, once, each gone when the player does the thing (opens
@@ -27,10 +28,10 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
-const DID := ["map", "flown"]
+const DID := ["map", "flown", "phoned"]
 ## The full map's coach marks, in the order they show (save keys "hint_map_quests" and so on).
 const MAP_IDS := ["map_quests", "map_pin", "map_hold"]
 ## Driving this long (s) in free driving also brings the minimap hint, pay or not (a player who
@@ -39,7 +40,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb", "phone": "phone"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -68,20 +69,29 @@ var dirty := false
 ## The hint up now ("" none) and how long it has been up.
 var current := ""
 var up_for := 0.0
+## False from the request until the coach is really on screen: a request the messages director
+## drops (a moving gap) is not a viewing and must not use up the hint's TIMES (hunt 14 Dec C15/D05).
+var _counted := true
 ## Every hint shown this run, in order (the log, check_hints).
 var shown_log: Array[String] = []
 ## Off for this run (the bench, the probe, the demo, --no-hints), and a hint to put up at once
 ## (--hint=ID, for a shot of the spotlight): `use_flags`.
 var off := false
 var force := ""
+## Seconds a requested coach may stay unshown before it is taken back.
+const UNSHOWN_S := 4.0
 var _since := GAP
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
 ## "?") has shown so far.
 var coach := ""
+## SKIP TIPS (onboarding phase 2, 13 Dec; save [intro] "tips_off", first10.gd): no hint or map coach mark.
+var skipped := false
 var coach_for := 0.0
 var _replayed := {}
+## Counters a replay cleared, written as 0 at the next `save_to` (id -> 0).
+var _cleared := {}
 var _was_fast := false
 static var _words := _load_words()
 
@@ -111,20 +121,25 @@ func words(id: String) -> String:
 func load_from(intro: Dictionary) -> void:
 	seen.clear()
 	did.clear()
+	skipped = int(intro.get("tips_off", 0)) == 1  # 0 once turned back on in Pause
 	for id: String in IDS + MAP_IDS:
 		if intro.has(KEY + id):
 			seen[id] = int(intro[KEY + id])
 	for id: String in DID:
-		if intro.has(KEY + id):
+		if int(intro.get(KEY + id, 0)) == 1:  # 0: cleared by a replay
 			did[id] = 1
 
 
 ## Writes it back (wallet.gd saves the section).
 func save_to(intro: Dictionary) -> void:
+	var out := _cleared.duplicate()  # a replay's counters go back to 0 in the save too
 	for id: String in seen:
-		intro[KEY + id] = int(seen[id])
+		out[id] = int(seen[id])
 	for id: String in did:
-		intro[KEY + id] = 1
+		out[id] = 1
+	for id: String in out:
+		intro[KEY + id] = int(out[id])
+	_cleared.clear()
 	dirty = false
 
 
@@ -160,6 +175,11 @@ func decide(f: Dictionary) -> String:
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
+	# Onboarding phase 2 (13 Dec, plan P5): a call turned down or rung out, the phone on screen and
+	# never opened: once, in a free moment, point at it (never "call him back").
+	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and not did.has("phoned") and _left("phone"):
+		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
 	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
 		return "minimap"
@@ -197,6 +217,8 @@ func done_now(f: Dictionary) -> bool:
 			return float(f.get("stalled", 0.0)) < 0.5 or flying
 		"minimap":
 			return did.has("map")
+		"phone":
+			return did.has("phoned")
 		"heli":
 			return flying or not bool(f.get("heli_call", false))
 		"tesla":
@@ -217,21 +239,50 @@ func done_now(f: Dictionary) -> bool:
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	_since += dt
+	if hud != null and "tips_off" in hud:
+		skipped = bool(hud.tips_off)  # SKIP TIPS or Pause → JAK GRAĆ? (both ways)
+		if bool(hud.tips_replay):
+			hud.tips_replay = false
+			for id: String in seen:
+				_cleared[id] = 0
+			_cleared["map"] = 0
+			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
+			did.erase("map")
+			dirty = true
+	if skipped:
+		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
 		f["drive_s"] = _drive
-	for pair: Array in [["map", "map_open"], ["flown", "flying"]]:
+	if hud != null and hud.has_method("phone_open") and not f.has("phone_shown"):
+		# P5: the phone's facts come from the HUD itself (no new line in main.gd's facts).
+		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
+		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
+		f["declined"] = int(hud.messages.declines) > 0
+	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1
 			dirty = true
 	if current != "":
 		up_for += dt
-		if done_now(f):
+		if not _counted and hud != null:
+			if hud.spotlight_target() != "":
+				_counted = true
+				seen[current] = int(seen.get(current, 0)) + 1
+				dirty = true
+			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
+				changed.emit(current, "dropped")
+				current = ""
+				hud.spotlight_off()
+				_since = 0.0
+		if current != "" and done_now(f):
 			changed.emit(current, _end_how(f))
 			current = ""
 			if hud != null:
 				hud.spotlight_off()
+	if hud != null and hud.has_method("coach_up") and str(hud.coach_up()) != "":
+		return ""  # a first-minute cue on a real control (first10.gd) keeps its spotlight
 	var id := decide(f)
 	if id == "":
 		return ""
@@ -239,12 +290,14 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	changed.emit(id, "shown")
 	up_for = 0.0
 	_since = 0.0
-	seen[id] = int(seen.get(id, 0)) + 1
-	dirty = true
 	shown_log.append(id)
+	_counted = hud == null  # a check without a HUD counts at once
+	if _counted:
+		seen[id] = int(seen.get(id, 0)) + 1
+		dirty = true
 	if hud != null:
 		hud.spotlight(TARGETS[id], words(id), LIFE)
-	print("hints: %s (%d)" % [id, int(seen[id])])
+	print("hints: %s (%d)" % [id, int(seen.get(id, 0))])
 	return id
 
 
@@ -253,6 +306,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 ## up: no coach mark then), replay (every mark again, once each, whether seen or not).
 ## Pure but for `_replayed`. One at a time, in MAP_IDS' order.
 func decide_map(f: Dictionary) -> String:
+	if skipped:
+		return ""  # SKIP TIPS (13 Dec) retires the map's coach marks too
 	if coach != "" or bool(f.get("screen", false)):
 		return ""
 	var replay := bool(f.get("replay", false))
@@ -323,8 +378,8 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 	var ladder: Variant = wallet.get("ladder")
 	if ladder is Dictionary and not (ladder as Dictionary).is_empty():
 		out.append("raced")
-	if intro.has(KEY + "map"):
+	if int(intro.get(KEY + "map", 0)) == 1:
 		out.append("map")
-	if intro.has(KEY + "flown"):
+	if int(intro.get(KEY + "flown", 0)) == 1:
 		out.append("flown")
 	return out

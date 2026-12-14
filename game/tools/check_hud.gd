@@ -24,6 +24,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_hud.gd [-- --verbose]
 
 const Access := preload("res://scripts/access.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -53,12 +54,13 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
+const PhoneRules := preload("res://scripts/phone_rules.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1280, 720), Vector2i(1334, 750),
-		Vector2i(2752, 2064), Vector2i(1600, 1200)]
+		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540)]
 const MIN_TOUCH := 44.0
 const MIN_LABEL := 11.0
 const MIN_BODY := 13.0
@@ -400,6 +402,69 @@ func _check_finger_drive_only() -> void:
 	hud.queue_free()
 
 
+## Onboarding phase 2 (13 Dec): a teaching cue sits on the real control, carries SKIP TIPS, keeps a
+## plain hint's turn, and SKIP TIPS retires every cue and the finger; the tap on it drives nothing.
+func _check_coach() -> void:
+	# 14 Dec review: a cue must show above the mute speed (the stand's lift cue fires at 41 km/h).
+	var fast := Hud.new()
+	root.add_child(fast)
+	fast.set_scheme(DriveControls.CLASSIC)
+	fast._sync_messages()
+	fast.messages.tick(1.0, Messages.FREE, 60.0)
+	if not fast.coach("lift", "Let go of GAS by the stand", fast.gas_target()) or fast.coach_up() != "lift":
+		problems.append("coach: a cue must show at 60 km/h (the stand's lift cue fires above the mute speed)")
+	fast.queue_free()
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(DriveControls.CLASSIC)
+	if not hud.coach("lift", "Let go of GAS by the stand", hud.gas_target()) or hud.coach_up() != "lift":
+		problems.append("coach: a cue did not show")
+	if hud.gas_target() != "gas" or not hud.spotlight_target_rect("gas").has_area():
+		problems.append("coach: Classic's cue about the throttle must point at the real GAS pedal")
+	var sk: Rect2 = hud.skip_tips_rect()
+	if not sk.has_area() or sk.intersects(hud.spotlight_label_rect()) or sk.size.y < 44.0 * hud.pt - 0.5:
+		problems.append("coach: SKIP TIPS must sit beside the cue's words, at least 44 pt tall: %s" % sk)
+	if not hud.panel_rects().has(sk):
+		problems.append("coach: SKIP TIPS takes no room from the bubbles")
+	hud.coach_off("brake_stand")
+	if hud.coach_up() != "lift":
+		problems.append("coach: taking another cue down took this one")
+	hud.coach_off("lift")
+	if hud.coach_up() != "" or hud.spotlight_target() != "":
+		problems.append("coach: coach_off left it up")
+	# A plain hint taking an up cue's place (one "spotlight" in messages.gd's director) clears the cue,
+	# and SKIP TIPS answers only while a cue is up.
+	hud.coach("lift", "Let go of GAS by the stand", hud.gas_target())
+	var old_skip: Rect2 = hud.skip_tips_rect()
+	hud.spotlight("minimap", "Tap the map", 7.0)
+	var stale := InputEventScreenTouch.new()
+	stale.pressed = true
+	stale.position = old_skip.get_center()
+	hud._input(stale)
+	if hud.coach_up() != "" or hud.skip_tips_rect().has_area() or hud.tips_off:
+		problems.append("coach: a hint over a cue must end the cue, and SKIP TIPS must not answer without one")
+	if hud.coach("lift", "Let go", "car") or hud.spotlight_target() != "minimap" or hud.skip_tips_rect().has_area():
+		problems.append("coach: a cue took a plain hint's place, or a plain hint carries SKIP TIPS")
+	hud.spotlight_off()
+	hud.set_scheme(0)
+	if hud.gas_target() != "car":
+		problems.append("coach: Point has no GAS pedal: the cue goes over the car")
+	hud.coach("lift", "Lift your finger by the stand", hud.gas_target())
+	hud.ghost_finger(true)
+	var skipped := [0]
+	hud.tips_skipped.connect(func(): skipped[0] += 1)
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = hud.skip_tips_rect().get_center()
+	hud._input(tap)
+	if skipped[0] != 1 or not hud.tips_off or hud.coach_up() != "" or hud.finger_shown() or hud.input_ms != 0:
+		problems.append("coach: SKIP TIPS must retire the cue and the finger, once, and drive nothing")
+	if hud.coach("lift", "Let go", "car"):
+		problems.append("coach: a cue showed after SKIP TIPS")
+	hud.clear_all()
+	hud.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -412,6 +477,7 @@ func _run() -> void:
 	_check_toast_language()
 	_check_locked_heli()
 	_check_finger_drive_only()
+	_check_coach()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -716,10 +782,14 @@ func _check_screen(screen: Vector2i) -> int:
 				"ride result":
 					# The longest a 5-star card gets: night and rain, in a hurry, a full streak, three notes.
 					var pay := RideRules.pay(2496.0, 5.0, true, true, true, 5)
-					var done := RideRules.result_text({"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
+					var receipt := {"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
 							"Five stars and a heart. The heart is rare."], "pay": pay, "rating": 4.88,
-							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]})
-					hud.show_side_card(done[0], done[1], PackedStringArray(), Color("#4fd8c4"), done[2], done[3])
+							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]}
+					var done := RideRules.result_text(receipt)
+					var trip := PhoneRules.ride_line({"story": {}, "dest": "Warsaw Central Station", "road": 2496.0})
+					var buttons := PackedStringArray(["OK", PhoneRules.button("b_ride")])
+					var body := PhoneRules.ride_body(done, trip, receipt, hud.side_card_width())
+					hud.show_side_card(done[0], body[0], buttons, Color("#4fd8c4"), done[2], body[1])
 					hud.set_wallet(12442, 1259, 97)
 				"ride result, police":
 					# The longest comment (pulled over), with the most a 4-star ride can lose and win back.
@@ -1075,6 +1145,37 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	look.pressed.emit()
 	if bool(fm.get("night_look")):
 		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	# A11 phone check 14 Dec (A56 1170x540): a chosen chip may not overlap its neighbour, lose its
+	# words ("WĄTK") or reach out of the chip bar.
+	for kind in ["story", "job", ""]:
+		fm.call("set_filter", kind)
+		await process_frame
+		await process_frame
+		var bar := (fm.get("_chip_bar") as Control).get_global_rect()
+		var prev := Rect2()
+		for c: Button in fm.get("_chips"):
+			var r := c.get_global_rect()
+			var font := c.get_theme_font("font")
+			var words := font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			var inner := c.get_theme_stylebox("normal").get_minimum_size().x
+			if r.size.x + 0.5 < words + inner:
+				problems.append("%s: chip %s cuts its words with %s chosen (%.0f < %.0f px)" % [where, c.text, kind, r.size.x, words + inner])
+			# The pressed look is as wide as the resting one (the chip grew while held, then kept it).
+			for st in ["pressed", "hover_pressed", "hover"]:
+				if absf(c.get_theme_stylebox(st).content_margin_left - c.get_theme_stylebox("normal").content_margin_left) > 0.5:
+					problems.append("%s: chip %s's %s look is wider than its resting one" % [where, c.text, st])
+			if r.size.x > c.get_combined_minimum_size().x + 1.0:
+				problems.append("%s: chip %s kept a wider size than it needs with %s chosen" % [where, c.text, kind])
+			if not bar.grow(0.5).encloses(r):
+				problems.append("%s: chip %s reaches out of the chip bar with %s chosen" % [where, c.text, kind])
+			if prev.has_area() and prev.intersection(r).get_area() > 1.0:
+				problems.append("%s: chip %s overlaps its neighbour with %s chosen" % [where, c.text, kind])
+			prev = r
+	# A56 phone check 14 Dec: a dot's card never says its name twice.
+	for pair: Array in [["Sekretny rave", "Sekretny rave: Mati zna drogę."], ["Secret rave", "A secret rave: Mati knows the way."], ["Kino", "Kopia filmu."]]:
+		var line: String = fm.call("story_line", pair[0], pair[1])
+		if line.to_lower().count(str(pair[0]).to_lower()) > 1 or not line.begins_with(str(pair[0])):
+			problems.append("%s: a dot's card repeats or loses its name: %s" % [where, line])
 	# A chip filters: the side jobs' chip hides the questlines and back.
 	fm.call("set_filter", "job")
 	if str(fm.get("filter")) != "job":

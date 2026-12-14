@@ -53,6 +53,8 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
+	var vehicle_shown := true
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()
@@ -655,6 +657,8 @@ class Calls extends "res://scripts/activity.gd":
 
 
 class Wallet extends Node:
+	## wallet.gd's: a job paid, inside the pay (first10.gd opens HELI on it).
+	signal job_paid(kind: String)
 	var money := 0
 	var respect := 0
 	## wallet.gd's own name for the money (a script's log line reads it).
@@ -684,6 +688,7 @@ class Wallet extends Node:
 		respect += gain
 		kinds.append(kind)
 		payments.append([amount, gain, kind])
+		job_paid.emit(kind)
 
 	## wallet.gd's `spend`: false (and nothing taken) when there is not enough.
 	func spend(amount: int) -> bool:

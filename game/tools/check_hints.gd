@@ -99,7 +99,39 @@ func _free(more := {}) -> Dictionary:
 	return f
 
 
+## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
+class StubHud extends RefCounted:
+	var shown := false
+	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
+		pass
+	func spotlight_target() -> String:
+		return "car" if shown else ""
+	func spotlight_off() -> void:
+		shown = false
+
+
+## Hunt 14 Dec C15/D05: a coach the director drops (a moving gap) must not use up the hint's TIMES.
+func _dropped_coach() -> void:
+	var h := Hints.new()
+	var hud := StubHud.new()
+	var f := _free({"context": Messages.QUEST, "in_ring": true, "speed": 12.0})
+	h.tick(0.2, _free({"context": Messages.QUEST}), hud)
+	var id := h.tick(0.2, f, hud)
+	_expect(id != "" and int(h.seen.get(id, 0)) == 0, "a requested coach is not counted before it is on screen")
+	for i in 30:
+		h.tick(0.2, f, hud)
+	_expect(int(h.seen.get(id, 0)) == 0 and h.current != id, "a coach dropped before it showed is taken back, still unseen")
+	var h2 := Hints.new()
+	var hud2 := StubHud.new()
+	h2.tick(0.2, _free({"context": Messages.QUEST}), hud2)
+	var id2 := h2.tick(0.2, f, hud2)
+	hud2.shown = true
+	h2.tick(0.2, f, hud2)
+	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+
+
 func _decide() -> void:
+	_dropped_coach()
 	var h := Hints.new()
 	# Nothing in a chase or a scripted moment, nor under a card.
 	for ctx in [Messages.CHASE, Messages.FOCUS]:
@@ -117,6 +149,48 @@ func _decide() -> void:
 	h.tick(0.2, _free({"context": Messages.QUEST}), null)
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 8.0}), null) == "", "no stop hint the third time")
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 3.0}), null) == "", "no stop hint for a slow car")
+	# SKIP TIPS (onboarding phase 2, 13 Dec): a save that skipped them gets no hint and no map coach mark.
+	h = Hints.new()
+	h.load_from({"tips_off": 1})
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), null) == "" and h.decide_map({"has_book": true, "has_story": true}) == "",
+			"no hint and no map coach mark after SKIP TIPS")
+	# Pause → JAK GRAĆ? (13 Dec): tips back on lets hints come again; POWTÓRZ WSKAZÓWKI shows a seen one once more.
+	var th := TipsHud.new()
+	th.tips_off = false
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not h.skipped, "tips back on: hints come again")
+	h.tick(0.2, _free(), th)
+	h.tick(0.2, _free({"stalled": 5.0}), th)
+	_expect(h.current == "", "a seen hint does not come twice")
+	h.tick(0.2, _free(), th)
+	th.tips_replay = true
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not th.tips_replay, "POWTÓRZ WSKAZÓWKI: the seen hint once more, the ask cleared")
+	# Codex review 13 Dec #7: a replay holds after a relaunch, though the hint has not come again yet.
+	var kept := {"hint_reverse": 1, "hint_map": 1}
+	var hr := Hints.new()
+	hr.load_from(kept)
+	th.tips_replay = true
+	hr.tick(0.2, _free(), th)
+	hr.save_to(kept)
+	hr = Hints.new()
+	hr.load_from(kept)
+	_expect(int(hr.seen.get("reverse", 0)) == 0 and not hr.did.has("map") and not Hints.done_tags(FakeIntro.new(kept)).has("map"),
+			"a replay is saved: its counters back to 0 after a relaunch (%s)" % [kept])
+	th.free()
+	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
+	h = Hints.new()
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
+	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
+	_expect(h.current == "" and h.did.has("phoned"), "the phone hint goes when the phone opens, and is done for good")
+	var ph := {}
+	var hp := Hints.new()
+	hp.tick(0.2, _free({"declined": true, "phone_shown": true}), null)
+	hp.save_to(ph)
+	hp = Hints.new()
+	hp.load_from(ph)
+	_expect(not hp.did.has("phoned") and int(hp.seen.get("phone", 0)) == 1, "the phone hint seen is not the phone opened (%s)" % [ph])
+	h._since = Hints.GAP
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"stalled": Hints.STALL_HINT - 0.5}), null) == "", "no reverse hint before %.0f s" % Hints.STALL_HINT)
@@ -496,3 +570,23 @@ static func _tap(at: Vector2) -> InputEventScreenTouch:
 	e.pressed = true
 	e.position = at
 	return e
+
+
+## The two fields hints.gd reads from hud.gd's tips (13 Dec), and the spotlight calls it makes.
+class TipsHud extends Object:
+	var tips_off := false
+	var tips_replay := false
+	var _on := ""
+	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
+	func spotlight_off() -> void:
+		_on = ""
+	func spotlight_target() -> String:
+		return _on
+
+
+## A wallet's intro alone, for `Hints.done_tags`.
+class FakeIntro extends RefCounted:
+	var intro: Dictionary
+	func _init(d: Dictionary) -> void:
+		intro = d

@@ -88,6 +88,7 @@ enum Saved {NONE, TAKEN, BOUGHT, DONE = StoryArc.TAJNY_DONE}
 ##   CP_RACED: the race back done, WON_KEY who won). A closed app resumes there, not at the Palm.
 ##   The payoff (the sticker, the pay, DONE) is one write before CO DALEJ shows (`_window_done`).
 const OWED_KEY := "tajny_owed"
+const WIN_CALL_KEY := "tajny_win_call"
 const CP_KEY := "tajny_cp"
 const GRADE_KEY := "tajny_grade"
 const WON_KEY := StoryArc.TAJNY_WON
@@ -197,17 +198,12 @@ var jobs: Node
 ## The QUESTS screen (main.gd, the same as the guide's beta card).
 var open_quests: Callable
 var _next_id := ""
-## The first win runs (first10.gd `first_win_waits`, F 2026-12-07): his call clock waits for it and
-## rings AFTER_WIN s of driving after it.
+## First10 holds the clock until the first win ends and queues the follow-up with its save.
 var wait_first: Callable
 ## The first NO offers Janusz's race (first10.gd `later_choice`).
 var on_later: Callable
-## The first win's call may ring now. Unset: the player's own start gate (the director's
-## `start_blocker`: no run, card, chase, camera moment, air or water). Not the offer pacing
-## (`free_now`): the 45 s quiet after the delivery's run (pacing.json calls.quiet) made his "10 s
-## later" call a minute late (bug hunt 10 Dec A06). A check sets its own.
-var first_call_ok: Callable
-var _win_waited := false
+## An accepted phone order holds even the first-win follow-up.
+var automatic_offers_held: Callable
 ## When the first win's call rings (s of `_played`; INF: not armed).
 var _win_ring_at := INF
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
@@ -340,6 +336,8 @@ func setup(world: Node3D) -> void:
 		_due = _rng.randf_range(CALL_AT.x, CALL_AT.y) if saved == Saved.NONE else CALL_AT.x * 0.5
 		if declines > 0:
 			_due = INF if calls_stopped(wallet.intro) else RETRY
+		elif saved == Saved.NONE and wallet.keep.has(WIN_CALL_KEY):
+			_win_ring_at = AFTER_WIN
 		# HELI and the phone open with the first success (F 2026-12-07): a paid job already, or the
 		# first win (first10.gd), or this chapter's end (`_done`).
 		if hud != null and hud.has_method("set_vehicle_shown") and wallet != null and not Wallet.first_success(wallet):
@@ -534,50 +532,53 @@ func _idle_tick(dt: float) -> void:
 		_beat("call", "resume" if saved > Saved.NONE else "")
 
 
-## The first win's call (first10.gd `first_win_waits`), twice a second from `_idle_tick`: while the
-## first win runs nothing rings; when it ends (paid or let go) the call is armed AFTER_WIN s of play
-## later and rings at the first moment `first_call_ok` allows, moving or parked. True while the first
-## win holds the call clock (the caller returns: no other clock counts meanwhile).
+## Include the follow-up in the first win's write. Earlier calls keep their own retry clock.
+func queue_win_call() -> void:
+	if wallet == null or not active or not idle() or saved != Saved.NONE or declines > 0 or _retried:
+		return
+	wallet.keep_set(WIN_CALL_KEY, true)
+	_win_ring_at = _played + AFTER_WIN
+
+
+## While the first win or its follow-up holds the clock, no other clock counts.
 func win_call_tick() -> bool:
 	if declines > 0:
 		return false
 	if wait_first.is_valid() and bool(wait_first.call()):
-		_win_waited = true
 		return true
-	if _win_waited:
-		_win_waited = false
-		_win_ring_at = _played + AFTER_WIN
-		_log("first win over: the call at %.1f s" % _win_ring_at)
 	if _win_ring_at == INF:
-		return false
-	if phase != Phase.IDLE:
-		_win_ring_at = INF  # he rang or a run started another way (QUESTS)
 		return false
 	if _played < _win_ring_at:
 		return true
-	var ok := bool(first_call_ok.call()) if first_call_ok.is_valid() else str(start_blocker.call()) == ""
-	if not ok or not _call_gate():
+	# Use the start gate and the order hold. The usual offer pacing includes a longer quiet period.
+	if (automatic_offers_held.is_valid() and bool(automatic_offers_held.call())) or str(start_blocker.call()) != "" \
+			or not _call_gate():
 		return true
-	_win_ring_at = INF
 	if ring():
+		_clear_win_call()
 		_due = INF
 		_beat("call", "after_win")
 	return true
 
 
+func _clear_win_call() -> void:
+	_win_ring_at = INF
+	if wallet != null and wallet.keep.has(WIN_CALL_KEY):
+		wallet.keep_set(WIN_CALL_KEY, null)
+
+
 ## QUESTS' chapter 1 row (Astra critique #2/#12): Kebabulo rings now while the opening is ahead
 ## (a chapter left mid-way resumes at once instead). False when it is done or something is on.
 func call_now() -> bool:
-	if not active or phase != Phase.IDLE:
+	if not active or phase != Phase.IDLE or (vehicle.is_valid() and bool(vehicle.call()[2])):
 		return false
-	_win_waited = false
-	_win_ring_at = INF
 	if resume_due:
 		_free_t = RESUME_SETTLE
 		_opening_resume()
 		return phase == Phase.RUN
 	if not ring():
 		return false
+	_clear_win_call()
 	_due = INF
 	_beat("call", "list")
 	return true
@@ -691,8 +692,13 @@ func grounded() -> Array:
 func _begin() -> void:
 	_beat("accepted", str(declines))
 	var first := pays_advance(saved)
-	if saved == Saved.NONE:
+	if first:
+		if wallet != null:
+			wallet.hold_save()
 		_save(Saved.TAKEN)
+		if wallet != null:
+			wallet.pay(ADVANCE, 0)
+			wallet.release_save()
 	hud.show_banner(_pick("banner"), COLOUR)
 	_banner_t = BANNER
 	hud.cue("sting")
@@ -705,7 +711,6 @@ func _begin() -> void:
 		_to_palm(true)
 		return
 	if first and wallet != null:
-		wallet.pay(ADVANCE, 0)
 		var a := w("advance")
 		hud.toast(a[0], a[1], Messages.INFO)
 	_to_shop()
@@ -753,7 +758,7 @@ func _run_tick(dt: float) -> void:
 		Stage.TO_SHOP:
 			var r: Vector3 = _shop_kerb["ring"]
 			_status("st_shop", r, at, 0.0)
-			if _arrived(dt, at, kmh, r):
+			if _arrived(dt, at, kmh, v[2], r):
 				_counter()
 		Stage.TO_PALM:
 			_bag_t += dt
@@ -761,7 +766,7 @@ func _run_tick(dt: float) -> void:
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
 			if bribe == 0 and cp < Cp.TASTED and _bag_t >= BRIBE_AT:
 				_bribe()
-			elif _arrived(dt, at, kmh, r, PALM):
+			elif _arrived(dt, at, kmh, v[2], r, PALM):
 				if cp >= Cp.TASTED:
 					_race_call()  # tasted in an earlier session: his grade stands, the race back is next
 				else:
@@ -791,11 +796,10 @@ func quest_objective() -> Array:
 ## `landmark`: the goal's own place when it stands on an island across the carriageways (the Palm on
 ## Rondo de Gaulle'a); stopping within PALM_AREA_R of it counts as well as the kerb ring, so a player
 ## who drives straight onto the island is not punished. The ring still shows the kerb point.
-func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, landmark := Vector2.INF) -> bool:
+func _arrived(dt: float, at: Vector3, kmh: float, flying: bool, to: Vector3, landmark := Vector2.INF) -> bool:
 	var here := Vector2(at.x, at.z)
-	var in_zone := here.distance_to(Vector2(to.x, to.z)) <= ARRIVE_R \
-			or (landmark.is_finite() and here.distance_to(landmark) <= PALM_AREA_R)
-	if in_zone and kmh < STOP_KMH:
+	if not flying and kmh < STOP_KMH and (here.distance_squared_to(Vector2(to.x, to.z)) <= ARRIVE_R * ARRIVE_R \
+			or (landmark.is_finite() and here.distance_squared_to(landmark) <= PALM_AREA_R * PALM_AREA_R)):
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -855,12 +859,16 @@ func _stand_done(r: Dictionary) -> void:
 	cam = bool(r.get("cam", false))
 	pour = str(r.get("pour", "good"))
 	var price := int(r.get("price", 0))
-	if price > 0 and wallet != null:
-		wallet.spend(mini(price, int(wallet.zl)))
 	_beat("order", "cam" if cam else "self")
 	_beat("pour", pour)
 	cp = Cp.BOUGHT
-	_save(Saved.BOUGHT)
+	if price > 0 and wallet != null:
+		wallet.hold_save()
+		_save(Saved.BOUGHT)
+		wallet.spend(mini(price, int(wallet.zl)))
+		wallet.release_save()
+	else:
+		_save(Saved.BOUGHT)
 	_to_palm(false)
 
 
@@ -1505,6 +1513,12 @@ func close_shot(focus: Vector3) -> Vector4:
 	var mid := Vector3((focus.x + p.x) * 0.5, focus.y, (focus.z + p.z) * 0.5)
 	var at := mid.lerp(focus, k)
 	return Vector4(at.x, at.y, at.z, lerpf(CLOSE_VIEW, 1.0, k))
+
+
+## No stop assist in the race: its target is the finish and the checkpoint, and the assist would
+## brake the car towards them (every other race owner returns INF too; hunt 14 Dec B02).
+func stop_spot() -> Vector3:
+	return Vector3.INF if stage == Stage.RACE else super()
 
 
 ## The race back's target is a race's finish: no camera look at it (main.gd `_new_target`; the
