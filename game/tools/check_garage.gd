@@ -429,7 +429,12 @@ func _check_discovery() -> void:
 	m.ring()
 	m.set_aside()
 	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
+	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
+	var reward := func() -> void: w.pay(50)
+	g.opened.connect(reward)
 	g.open_card()
+	g.opened.disconnect(reward)
+	_expect("PT-91: the garage header shows money paid on opening", g.card._money.text, w.money(350))
 	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
 	_expect("discovery: visiting retires the missed invitation", director.inbox().is_empty() and not w.keep.has(MirekCall.MISSED_UNTIL), true)
 	g.close_card()

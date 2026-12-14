@@ -567,6 +567,9 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 		card.safe = hud.safe_rect()
 		hud.add_child(card)
 		card.closed.connect(close_card)
+		# PT-91: money that lands while the card is open (First Steps pays on `opened`) shows at once.
+		if wallet != null and wallet.has_signal("changed"):
+			wallet.changed.connect(card.wallet_changed)
 	hud.release_all()
 	hud.move_child(card, -1)
 	card.pt = hud.pt
