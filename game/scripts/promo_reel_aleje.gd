@@ -34,7 +34,7 @@ const CAM := [
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 ## The cinematic dusk (plan doc A): golden light held, the sun going down through a deep blue hour,
 ## the night share climbing so the windows wake one by one, all done before LUSTERKO enters (~5 s).
-const HOURS := [[0.0, 15.5], [1.2, 15.9], [1.9, 20.1], [2.5, 20.75], [3.1, 21.45], [3.8, 22.4], [13.0, 23.3]]
+const HOURS := [[0.0, 15.5], [1.2, 15.9], [1.9, 18.7], [2.5, 19.25], [3.1, 19.95], [3.8, 21.0], [13.0, 22.6]]  # with --date=20260915 (sunset ~19:00, dark by ~20:45; July stayed purple)
 ## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
 const HOURS_NIGHT := [[0.0, 23.6], [13.0, 23.7]]
 ## A shower ramp as the car overtakes the tram; the road wets a beat after the rain.
