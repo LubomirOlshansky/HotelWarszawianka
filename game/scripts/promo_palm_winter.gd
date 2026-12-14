@@ -77,6 +77,8 @@ func _process(dt: float) -> void:
 		_scene()
 	if _car != null:
 		_skid(_t if skid_freeze < 0.0 else skid_freeze)
+		_traffic_step(_t)
+		_rider_step(_t)
 		_gang_dodge()
 	_run_step()
 	_taxis_winter()
@@ -149,7 +151,9 @@ func _frosted_palm() -> void:
 
 # --- the festive tram ----------------------------------------------------------------------
 
-var _tram_t0 := 5.4
+## v8: 1.2 s later than v7, so the tram head is further back when the clip starts and the rider
+## has a tram to wait for.
+var _tram_t0 := 6.6
 
 func _place_tram() -> void:
 	var tram = _trams.trams[1]
@@ -671,14 +675,22 @@ const DRIVE_V := 8.0   ## m/s, the Kadilak's steady drive on the ring
 const HIT_V := 4.5     ## m/s, what is left of it at the bump
 const T_DRIFT := 9.6   ## the rear starts to swing out
 const T_HIT := 11.4    ## the bump
-const T_SIREN := 11.7  ## the police lights come on
-const T_GO := 12.1     ## the police car pulls out
+const POLICE_V := 10.0     ## m/s, steady from off the frame's left edge
+const POLICE_BRAKE := 1.2  ## s of braking before it stops short of the crash
+const T_STOP := 14.9       ## the police car stands still
+const T_BELL := 8.93       ## the tram rings at the rider (the sound mix uses it)
+const RIDER_V := 6.0       ## m/s, the courier on a moped coming to the tracks
+const T_BRAKE := 9.15      ## he brakes
+const T_WAIT := 10.35      ## he stands, waiting for the tram
 
 var _path := PackedVector2Array()  ## the Kadilak's centre, ending where it bumps
 var _other: Node3D
 var _police: Node3D
-var _pol_a := Vector2.ZERO
-var _pol_b := Vector2.ZERO
+var _pol_path := PackedVector2Array()
+var _pol_seen := false
+var _rider: Node3D
+var _rider_path := PackedVector2Array()
+var _extras: Array = []  ## background cars: {node, path, v, d0}
 var _lamps: Array[MeshInstance3D] = []
 var _halos: Array[MeshInstance3D] = []
 var _burst: CPUParticles3D
@@ -745,9 +757,11 @@ func _skid_car() -> void:
 	_path = PackedVector2Array()
 	for q: Vector2 in [Vector2(985, 1418), Vector2(830, 1474), Vector2(690, 1496), Vector2(570, 1478), Vector2(505, 1452)]:
 		_path.append(_world2(q))
-	_pol_a = _world2(Vector2(160, 1268))
-	_pol_b = _world2(Vector2(335, 1368))
-	print("PWPATH ", _path, " police ", _pol_a, " -> ", _pol_b)
+	# The police come along the ring's lane from beyond the left edge (the legal way there).
+	_pol_path = _screen_path([Vector2(-330, 985), Vector2(0, 1165), Vector2(150, 1248), Vector2(265, 1316), Vector2(318, 1348)])
+	_extra_cars()
+	_courier()
+	print("PWPATH ", _path, " police ", _pol_path)
 	_car = _body(Models.player_meshes(Models.fin(Color("#f2e6c4"), Models.HERO, 0.0),
 			Models.fin(Color("#b5382f"), Models.HERO, 0.0), "player_kadilak", false)[0])
 	_spray = _puffs(60, 0.14, Color.WHITE, 3.5)
@@ -761,17 +775,17 @@ func _skid_car() -> void:
 		var col := Color("#ff2a2a") if side < 0.0 else Color("#2a6bff")
 		for halo in [false, true]:
 			var bm := BoxMesh.new()
-			bm.size = Vector3(0.95, 0.55, 0.8) if not halo else Vector3(5.4, 0.04, 5.4)
+			bm.size = Vector3(0.5, 0.24, 0.36) if not halo else Vector3(2.4, 0.04, 2.4)
 			var mat := StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = col if not halo else Color(col, 0.5)
+			mat.albedo_color = col if not halo else Color(col, 0.3)
 			if halo:
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			bm.material = mat
 			var mi := MeshInstance3D.new()
 			mi.mesh = bm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.position = Vector3(side * 0.5, 1.85, -0.05) if not halo else Vector3(side * 2.0, 0.1, 0.0)
+			mi.position = Vector3(side * 0.3, 1.74, -0.05) if not halo else Vector3(side * 1.3, 0.1, 0.0)
 			mi.visible = false
 			_police.add_child(mi)
 			(_halos if halo else _lamps).append(mi)
@@ -836,15 +850,23 @@ func _skid(t: float) -> void:
 		var mid := _path[_path.size() - 1] + end_dir * 2.2
 		_burst.position = Vector3(mid.x, ground(mid).y + 0.9, mid.y)
 		_burst.emitting = true
-	# The police: lights first, then it pulls out.
-	var go := smoothstep(T_GO, T_GO + 2.3, t)
-	_place(_police, _pol_a.lerp(_pol_b, go), (_pol_b - _pol_a).normalized())
-	if t >= T_SIREN:
-		var red := int(t * 6.0) % 2 == 0
-		for i in _lamps.size():
-			_lamps[i].visible = true
-			_lamps[i].scale = Vector3.ONE * (1.25 if (i == 0) == red else 0.7)
-			_halos[i].visible = (i == 0) == red
+	# The police: already driving with its lamps on when it enters the frame, braking at the end.
+	var v_left := POLICE_V * POLICE_BRAKE * 0.5
+	var left := 0.0
+	if t < T_STOP - POLICE_BRAKE:
+		left = v_left + POLICE_V * (T_STOP - POLICE_BRAKE - t)
+	elif t < T_STOP:
+		left = POLICE_V * (T_STOP - t) * (T_STOP - t) / (2.0 * POLICE_BRAKE)
+	var pol := _point_on(_pol_path, _length(_pol_path) - left)
+	_place(_police, pol[0], pol[1])
+	var red := int(t * 6.0) % 2 == 0
+	for k in _lamps.size():
+		_lamps[k].visible = true
+		_lamps[k].scale = Vector3.ONE * (1.25 if (k == 0) == red else 0.75)
+		_halos[k].visible = (k == 0) == red
+	if not _pol_seen and _cam.unproject_position(_police.position).x > 0.0:
+		_pol_seen = true
+		print("PWPOLICE enters t=%.2f" % t)
 	_car_u = clampf((t - T_DRIFT) / (T_HIT + 0.9 - T_DRIFT), 0.0, 1.0)
 	if _car_log and _frame % 6 == 0:
 		var v := p2.distance_to(_last2) / maxf(t - _last_t, 0.001) if _last_t > 0.0 else 0.0
@@ -853,6 +875,132 @@ func _skid(t: float) -> void:
 				str(_cam.unproject_position(_police.position).round())])
 		_last2 = p2
 	_last_t = t
+
+
+func _screen_path(px: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q: Vector2 in px:
+		out.append(_world2(q))
+	return out
+
+
+static func _length(path: PackedVector2Array) -> float:
+	var out := 0.0
+	for k in path.size() - 1:
+		out += path[k].distance_to(path[k + 1])
+	return out
+
+
+## The point `d` metres along `path` (beyond either end: straight on) and the way there, turning
+## smoothly into the next leg.
+static func _point_on(path: PackedVector2Array, d: float) -> Array:
+	var k := 0
+	var left := d
+	while k < path.size() - 2 and left > path[k].distance_to(path[k + 1]):
+		left -= path[k].distance_to(path[k + 1])
+		k += 1
+	var seg := path[k].distance_to(path[k + 1])
+	var dir := (path[k + 1] - path[k]) / seg
+	var at := path[k] + dir * left
+	if k < path.size() - 2 and left > seg - 2.0:
+		dir = dir.slerp((path[k + 2] - path[k + 1]).normalized(), clampf((left - seg + 2.0) / 4.0, 0.0, 1.0))
+	elif k > 0 and left < 2.0:
+		dir = (path[k] - path[k - 1]).normalized().slerp(dir, clampf(0.5 + left / 4.0, 0.0, 1.0))
+	return [at, dir]
+
+
+# --- v8: steady background cars (the city's own are off: --traffic=none) ----------------------------
+
+const T_CLIP := 8.0  ## the scene time the clip starts at (tools/clip.sh --skip=8)
+
+
+func _extra_cars() -> void:
+	# On the upper roads, the legal way, each at one speed for the whole clip. `d0`: where it is
+	# along its path when the clip starts.
+	for c: Array in [
+			[[Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545)], 7.0, 9.0, "#1f3f6e"],
+			[[Vector2(-160, 540), Vector2(180, 690), Vector2(470, 820), Vector2(620, 866), Vector2(760, 850), Vector2(900, 778), Vector2(1300, 545)], 7.0, -22.0, "#7a1f2b"]]:
+		var node := _body(Models.player_meshes(Models.fin(Color(String(c[3])), Models.HERO, 0.0),
+				Models.fin(Color("#2a2d33"), Models.HERO, 0.0), "player", false)[0])
+		_extras.append({"node": node, "path": _screen_path(c[0]), "v": float(c[1]), "d0": float(c[2])})
+
+
+func _traffic_step(t: float) -> void:
+	for c: Dictionary in _extras:
+		var path: PackedVector2Array = c["path"]
+		var d := float(c["d0"]) + float(c["v"]) * (t - T_CLIP)
+		var node := c["node"] as Node3D
+		node.visible = d >= 0.0 and d <= _length(path)
+		if node.visible:
+			var here := _point_on(path, d)
+			_place(node, here[0], here[1])
+
+
+# --- v8: the courier on a moped who stops for the ringing tram --------------------------------------
+
+## The city's own Pędzik couriers go, so the one rider in the story is the one the eye finds; then
+## ours: a bright jacket and helmet on a dark motorbike, a headlight and a brake light.
+func _courier() -> void:
+	for n in get_parent().get_children():
+		var sc: Script = n.get_script()
+		if sc != null and sc.resource_path.ends_with("city_life.gd"):
+			n.pedzik_on = false
+			n._pedziks.clear()
+			n._kerbers.clear()
+			n._waiting.clear()
+	_rider_path = _screen_path([Vector2(1190, 1275), Vector2(900, 1138), Vector2(760, 1084), Vector2(668, 1068)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var black := Color("#1a1b20")
+	var jacket := Color("#ffc61a")
+	# Forward is -Z: wheels, frame, tank, seat, bars.
+	for z: float in [-0.75, 0.75]:
+		Props.box(st, Vector3(0, 0.36, z), Vector3(0.18, 0.72, 0.72), black)
+		Props.box(st, Vector3(0, 0.36, z), Vector3(0.2, 0.24, 0.24), Color("#b9bcc2"))
+	Props.box(st, Vector3(0, 0.62, 0.0), Vector3(0.36, 0.34, 1.25), Color("#c8262b"))
+	Props.box(st, Vector3(0, 0.84, 0.35), Vector3(0.3, 0.12, 0.7), black)
+	Props.beam(st, Vector3(0, 0.45, -0.75), Vector3(0, 1.15, -0.5), 0.12, 0.12, Color("#b9bcc2"))
+	Props.box(st, Vector3(0, 1.15, -0.5), Vector3(0.8, 0.07, 0.07), black)
+	# The rider: legs, a leaning back, arms to the bars, a white helmet with a dark visor.
+	for x: float in [-0.22, 0.22]:
+		Props.beam(st, Vector3(x, 0.95, 0.3), Vector3(x * 1.2, 0.72, -0.2), 0.18, 0.18, Color("#2b3140"))
+		Props.beam(st, Vector3(x * 1.2, 0.72, -0.2), Vector3(x * 1.3, 0.3, -0.05), 0.16, 0.16, Color("#2b3140"))
+		Props.beam(st, Vector3(x * 1.3, 1.48, 0.0), Vector3(x * 1.5, 1.17, -0.48), 0.14, 0.14, jacket.darkened(0.1))
+	Props.obox(st, Vector3(0, 1.28, 0.16), Basis(Vector3.RIGHT, -0.4), Vector3(0.56, 0.7, 0.36), jacket)
+	Props.box(st, Vector3(0, 1.85, -0.04), Vector3(0.4, 0.38, 0.42), Color("#f4f6f8"))
+	Props.box(st, Vector3(0, 1.85, -0.26), Vector3(0.34, 0.14, 0.04), black)
+	_rider = _body(st.commit())
+	_rider.scale = Vector3.ONE * 1.35
+	for lamp: Array in [[Vector3(0, 0.98, -0.82), Color("#fff6c8")], [Vector3(0, 0.82, 0.86), Color("#ff2a2a")]]:
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.26, 0.2, 0.14)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = lamp[1]
+		bm.material = mat
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.position = lamp[0]
+		_rider.add_child(mi)
+
+
+func _rider_step(t: float) -> void:
+	var brake := T_WAIT - T_BRAKE
+	var left := 0.0
+	if t < T_BRAKE:
+		left = RIDER_V * brake * 0.5 + RIDER_V * (T_BRAKE - t)
+	elif t < T_WAIT:
+		left = RIDER_V * (T_WAIT - t) * (T_WAIT - t) / (2.0 * brake)
+	var here := _point_on(_rider_path, _length(_rider_path) - left)
+	var p2: Vector2 = here[0]
+	var way: Vector2 = here[1]
+	_rider.position = Vector3(p2.x, ground(p2).y, p2.y)
+	_rider.rotation = Vector3(0, atan2(-way.x, -way.y), 0)
+	if _car_log and _frame % 6 == 0:
+		var head := Vector2.ZERO
+		if _trams != null and _trams.trams.size() > 1:
+			head = _cam.unproject_position((_trams.trams[1].cars[0] as Node3D).global_position)
+		print("PWRIDER t=%.2f px=%s tramcar0=%s" % [t, str(_cam.unproject_position(_rider.position).round()), str(head.round())])
 
 
 func _gang_dodge() -> void:
@@ -929,10 +1077,26 @@ var _runners: Array = []
 
 
 func _dads() -> void:
-	# Screen points of the hero frame: from the pavement by the upper-left entrance down the left
-	# plaza, never on a carriageway; both inside the middle 80 % of the width.
-	_dad(Color("#2f5fa8"), Color("#e8c020"), Color("#d8353c"), _route([Vector2(170, 400), Vector2(130, 520), Vector2(128, 690), Vector2(190, 790), Vector2(330, 870)]), 5.6, 3.7)
-	_dad(Color("#2a8a56"), Color("#c8262b"), Color("#f08a24"), _route([Vector2(300, 450), Vector2(215, 470), Vector2(135, 545), Vector2(135, 680), Vector2(200, 780), Vector2(330, 850)]), 7.4, 3.7)
+	# A friendly sled race on the plaza between the steps and the planter walls (upper left), well
+	# clear of every road; screen points of the hero frame.
+	_dad(Color("#2f5fa8"), Color("#e8c020"), Color("#d8353c"), _route([Vector2(120, 430), Vector2(230, 438), Vector2(330, 464), Vector2(480, 532)]), 7.2, 2.4)
+	_dad(Color("#2a8a56"), Color("#c8262b"), Color("#f08a24"), _route([Vector2(70, 525), Vector2(125, 478), Vector2(220, 470), Vector2(325, 488), Vector2(440, 550)]), 7.4, 2.4)
+	_kid(Color("#8a3ab0"), Color("#f2f2f2"), _route([Vector2(75, 560), Vector2(120, 505), Vector2(205, 495), Vector2(300, 497), Vector2(390, 545)]), 7.5, 2.35)
+
+
+## A child running beside the sleds: the builders' little person, bobbing along its route.
+func _kid(coat: Color, hat: Color, route: PackedVector2Array, t0: float, v: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_person(st, Vector3.ZERO, 0.0, coat, hat, 0.75, 2)
+	var root := Node3D.new()
+	add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Models.material()
+	root.add_child(mi)
+	root.visible = false
+	_runners.append({"root": root, "legs": [], "arms": [], "route": route, "t0": t0, "v": v})
 
 
 func _route(px: Array) -> PackedVector2Array:
@@ -1035,7 +1199,7 @@ func _run_step() -> void:
 		root.rotation.y = atan2(dir.x, dir.y)
 		var legs: Array = r["legs"]
 		var arms: Array = r["arms"]
-		for i in 2:
+		for i in legs.size():
 			var sg := 1.0 if i == 0 else -1.0
 			(legs[i] as Node3D).rotation.x = sg * 0.85 * sin(ph)
 			(arms[i] as Node3D).rotation.x = -0.9 + sg * 0.15 * sin(ph)

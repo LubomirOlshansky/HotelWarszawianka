@@ -33,3 +33,7 @@ The tram is the Christmas tram thread's rebuild (cherry-picked 5b1f2000: red fiv
 ## v7
 
 The skid is now a short story: the Kadilak drives steadily round the roundabout in view from the first frame, its rear swings out on the ice, it bumps a slower yellow car (no damage), then a police car at the frame's left turns on big red and blue lamps and pulls out towards them. Scripted in `promo_palm_winter.gd` from screen points of the hero camera (other cameras move the story); `--pw-log` prints the car's position.
+
+## v8
+
+The city's own cars and couriers are off (`--traffic=none`, no `--scoot-gang`): every car in the frame is scripted and keeps one speed until it brakes. The police car drives in from beyond the left edge along the ring's lane with smaller lamps. A courier on a motorbike comes to the crossing and stops while the tram rings and passes. The sled parents race on the upper plaza, clear of the roads, with a child running beside.
