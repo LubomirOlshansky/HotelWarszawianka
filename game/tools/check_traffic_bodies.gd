@@ -689,6 +689,16 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 	if not trams.overlaps_car_box(Transform3D(Basis.IDENTITY, on_tram + Vector3(0, 0.9, 0)), landing) \
 			or trams.overlaps_car_box(Transform3D(Basis.IDENTITY, on_tram + Vector3(30.0, 0.9, 30.0)), landing):
 		problems.append("review 13 Dec: tram footprint vs a landing box (on it must overlap, 30 m off must not)")
+	# A shorter set than its built cars (n_cars < cars.size()): the footprint has n_cars entries; reading
+	# past them was an out-of-bounds error on the teleport run (14 Dec).
+	var built := tram.n_cars
+	tram.n_cars = maxi(1, tram.cars.size() - 1)
+	tram.footprint_current = false
+	var short_ok: bool = not trams.overlaps_car_box(Transform3D(Basis.IDENTITY, on_tram + Vector3(30.0, 0.9, 30.0)), landing)
+	if tram.crossing_half.size() != tram.n_cars or not short_ok:
+		problems.append("trams: a set shorter than its built cars must keep its footprint to n_cars")
+	tram.n_cars = built
+	tram.footprint_current = false
 	trams.player_on_road = false
 	traffic.trams = null
 	trams.queue_free()
