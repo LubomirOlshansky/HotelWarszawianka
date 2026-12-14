@@ -49,6 +49,35 @@ minutes. None drives a city.
    TypeSafe key needed), runs sharing **off**. Keep the project's memory (never empty it between
    hunts): the same prompts get better on it.
 
+## 0b. Aura billing and the account checklist (checked 2026-12-14)
+
+F pays Aura **Indie** ($10/month, renews on the 16th, overage disabled: it exists only on Pro).
+
+- **What Aura bills.** Signed in with the Aura account, Aura counts only Autopilot's *decision
+  model*. The harness writing runs on F's own Claude (or ChatGPT) subscription. Running a whole
+  chat on Claude Code/Codex inside Aura is Pro and up, not Indie.
+- **Free vs premium.** Auto Mode is free on every plan up to daily and weekly limits, **only with
+  Training Data ON** in Aura settings. It may spend premium credit ($15 on Indie, resets each
+  billing cycle, no roll-over) on "hard" questions; **Settings > Chat Options > Disable Premium
+  Models** stops that. Autopilot is multi-step, so it uses far more tokens than chat.
+- **Checklist** (the user does it in the Aura web account and the editor's Autopilot tab):
+  Training Data on; Disable Premium Models on after each renewal, so the $15 is not eaten by
+  hunts; run sharing **off** (a 14 Dec run found it ON: it uploaded files and game memory to
+  Aura); project memory kept.
+- **HTTP 402 NO_CREDITS** ("premium credits are used up and the free allowance is spent for
+  now", seen 4 Dec) is a quota stop, not a bug and not the 360 s cap. Do not buy credit or
+  upgrade (needs F's yes). Report it verbatim, stop, and retry after the daily/weekly reset or
+  the renewal. A 14 Dec run was accepted at $0 with premium at zero ("billed: false").
+- **Check usage after the first runs of a day** (app.tryaura.dev/account usage page; history
+  can be exported as CSV): new rows, premium balance, `billed`. Start with one short run, then
+  decide the next; the free allowance in minutes of play is unknown until measured.
+- **Mac state.** The checkout there is often many commits behind: make a clean worktree of
+  current origin/main for the run (no commits, no pushes), take `tools/autopilot.sh on <thread>`,
+  and use `--nosave --prebuilt` in the editor run args. Chain episodes (360 s each, `restart=False`)
+  rather than one long one. Add-on and CLI release: v1.0.0-c84203c (21 Nov), still the latest on
+  14 Dec; no update needed. Free the lock and close the editor after, and say which bench
+  numbers the editor overlapped.
+
 
 ## 2. The harness (full)
 
