@@ -105,6 +105,11 @@ void vertex() {
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	style = UV2;
 	style_x = UV2.x;
+	// Projected marks and spill sit close to the ground. Give their shared mesh
+	// the same camera-space bias as the footway it draws over (ground.gdshader).
+	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	view.z += float(all(bvec2(style_x > 10.135, style_x < 10.20))) * 0.155;
+	POSITION = PROJECTION_MATRIX * view;
 }
 
 // A lit room's colour: warm most often, cool white in offices, sometimes a TV.
@@ -1089,7 +1094,12 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		// M_STONE_LIT (fraction 0.5): stone washed by floodlights at night (the Cathedral's gable panels).
 		// M_STONE_FLOOD (fraction 0.75): a floodlit palace's stone, walls only, brightest low;
 		// facade_kit.gd kit_flood's other presets: 0.85 a warmer amber wash, 0.95 cool LED white.
-		if (param > 0.6) {
+		if (all(bvec2(param > 0.61, param < 0.64))) {
+			// Low red uplights on a nightclub's street facade, strongest below the windows.
+			float falloff = 0.40 + 0.62 * exp(-max(uv.y, 0.0) / 7.5);
+			glow = max(col, vec3(0.045)) * vec3(1.72, 0.009, 0.008) * falloff * float(wall);
+			col *= mix(vec3(1.0), vec3(0.81, 0.30, 0.30), lights_on);
+		} else if (param > 0.6) {
 			vec3 tint = mix(vec3(1.0), mix(vec3(1.08, 0.95, 0.8), vec3(0.82, 1.07, 1.55), step(0.9, param)), step(0.8, param));
 			// A low wash for the rotunda's drum and small outdoor monuments (fraction 0.65).
 			float strength = mix(0.43, 1.0, step(0.70, param));
@@ -1139,6 +1149,14 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		// A glass drum lit from inside: busy at night, nearly every bay.
 		if (!wall) {
 			return col;
+		}
+		// Mirrored club panes (8.40625): the daylight finish of the closed glass below,
+		// with a violet-magenta interior visible through the whole pane after dusk.
+		if (all(bvec2(param > 0.40, param < 0.42))) {
+			float glass = mix(0.80, 1.0, clamp(uv.y / max(top, 1.0), 0.0, 1.0));
+			float pool = 0.42 + 0.21 * value_noise(wp.xz * 0.44 + wp.y * vec2(0.21, 0.16));
+			glow = vec3(0.60, 0.054, 0.58) * glass * pool;
+			return mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
 		}
 		if (param >= 0.875) {
 			// Shop glass: amber, warm white, cool white and closed, in order. The same
@@ -1216,6 +1234,14 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		}
 		return skin(int(param * 16.0 + 0.5), col, uv.x, uv.y, top, glow, cut);
 	} else if (mode == M_LAMP) {
+		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
+		if (all(bvec2(param > 0.10, param < 0.20))) {
+			float spill = step(0.16, param);
+			float pool = mix(1.0, sin(PI * clamp(uv.x, 0.0, 1.0)) * sin(PI * clamp(uv.y, 0.0, 1.0)), spill);
+			cut = any(bvec2(lights_on < 0.001, pool < 0.032));
+			glow = col * mix(2.4, pool * 0.34, spill);
+			return col * mix(0.75, pool * 0.36, spill);
+		}
 		if (lights_on > 0.001) {
 			// param 0: glows its own colour; 0.5: Cedet's blue neon tube (own colour by day, blue
 			// at night); 0.75: red LED strip on metal trim (own colour by day, bright red at night:

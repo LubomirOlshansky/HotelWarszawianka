@@ -122,7 +122,7 @@ hood, an arched head).
 | `kit_rhythm(u0, u1, widths)` | bay centres from a rhythm of relative widths (`[2, 1, 1, 2]`: the wide bays twice the narrow); a negative width is a blind gap (a stairwell, a pier) that takes room and gives no centre. The real front's grouping instead of an even grid | 0 |
 | `kit_flat(width, warm_only := false)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself. `warm_only` keeps the shared pale amber tone for a residential front | 0 |
 | `kit_night(profile, top := 0.0)` | says how the panes placed until the next `kit_front` light up by the hour (night build plan B1): `flats_warm` (default: homes, random), `panel_estate` (homes; the top two floors go to bed later; `top` = the front's top over the ground), `office_rows` (work: whole floors share a rank, runs of three bays break out, one low floor of cleaners), `hotel_grid` (homes, an even spread, pale warm only), `public_dark` (work: only the ground floor), `retail_podium` (work: the two lowest floors, all evening), `glass_lantern` (lit all night), `palace_warm` (a floodlit museum or palace front: nearly every window lit, one warm pale tone), `industrial` (work: a few low windows). Work panes follow the office hours and empty at the weekend; homes follow the flats' hours. The spec's "Profile:" line names it | 0 |
-| `kit_flood(preset := FLOOD_CREAM)` | washes the current site's stone and monument walls with floodlight at night, brightest low with the cornice caught (night build plan B2): `FLOOD_SOFT` (subdued wash), `FLOOD_CREAM` (Krakowskie's palaces), `FLOOD_WARM` (amber), `FLOOD_COOL` (LED white). Panes, skins and ordinary houses' walls don't take it | 0 |
+| `kit_flood(preset := FLOOD_CREAM)` | washes the current site's stone and monument walls with floodlight at night, brightest low with the cornice caught (night build plan B2): `FLOOD_SOFT` (subdued wash), `FLOOD_RED` (nightclub stone), `FLOOD_CREAM` (Krakowskie's palaces), `FLOOD_WARM` (amber), `FLOOD_COOL` (LED white). Panes, skins and ordinary houses' walls don't take it | 0 |
 | `kit_edge_line(a, b, colour, w := 0.25)` | an LED line on the current front from a to b (each `Vector2(u, y)`), proud of the panes; glows its colour at night (`M_LAMP`) | 2 tris |
 | `kit_crown_band(y0, y1, colour, u0 := 0, u1 := -1, lamp := false)` | a lit band across the current front (lit glass, on all night; `lamp`: an LED band in its colour) | 2 tris |
 | `kit_lobby(u0, u1, h, colour, closes := false)` | tall lit glass at the foot of the current front. A closing lobby is lit at dusk and in the evening, and dark by the dead-of-night phase | 2 tris |
@@ -200,6 +200,13 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `ROUND` | a half-ellipse rim 0.28 thick, `depth` out and 2 × `hw` wide, over a dish 72 % its size and 0.46 deep, both with soffits; a solid rail 0.96 high round its curve (Niecała 7's stacks) |
 
 ### Entrances and crowns
+
+- `kit_raked_lattice_canopy` frames an open entrance canopy with five steel longitudinals and
+  six arched, blue-white luminous ribs. Its outer edge rises by half the projection.
+- `kit_scalloped_line` draws a row of shallow neon loops under an eave.
+- `kit_paving_spill` follows the terrain with a feathered, night-only pool on paving beneath an entrance.
+- `kit_paving_trace` lays night-only projected strokes over terrain with mitred joins between segments.
+- `kit_bent_duct` draws a round silver wall duct with a quarter bend from upright to horizontal.
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
