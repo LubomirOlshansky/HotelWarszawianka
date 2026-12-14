@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 # Copy that carries its own markup (links, separators); everything else is escaped.
-RAW_KEYS = {"f_legal", "radio_lines", "and_privacy"}  # the author paragraphs are raw too (a link)
+RAW_KEYS = {"f_legal", "radio_lines", "and_privacy", "signup_note"}  # the author paragraphs are raw too (a link)
 
 # --- A minimal QR encoder (byte mode, error correction M, versions 1-3) for the landing's TestFlight code.
 # Tested by decoding its output with OpenCV's QRCodeDetector.
@@ -311,11 +311,35 @@ FORM_ACTIONS = {
 PHONE_43 = "(max-width: 700px) 163vw, 100vw"
 
 
+def webp_width(path: Path) -> int:
+    """The pixel width of a .webp file from its header (VP8, VP8L or VP8X), 0 if unreadable."""
+    try:
+        b = path.read_bytes()[:30]
+    except OSError:
+        return 0
+    if b[:4] != b"RIFF" or b[8:12] != b"WEBP":
+        return 0
+    kind = b[12:16]
+    if kind == b"VP8 ":
+        return int.from_bytes(b[26:28], "little") & 0x3FFF
+    if kind == b"VP8L":
+        return 1 + (int.from_bytes(b[21:23], "little") & 0x3FFF)
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(b[24:27], "little")
+    return 0
+
+
 def pic(name: str, w: int, h: int, alt: str, lazy: bool = True, sizes: str = "100vw") -> str:
-    """A <picture>: <name>-960.webp and <name>.webp (1920 px) as a width srcset, so a 3x phone
-    takes the 1920 file (the 960 one alone looked soft on F's iPhone, 2026-11-17)."""
+    """A <picture>: <name>-960.webp and <name>.webp as a width srcset, so a 3x phone takes the big
+    file (the 960 one alone looked soft on F's iPhone, 2026-11-17). The w descriptors are the
+    files' real widths (a 1080 px file claimed as 1920w made browsers pick the wrong one)."""
     load = ' loading="lazy" decoding="async"' if lazy else ""
-    return (f'<img src="/img/game/{name}.webp" srcset="/img/game/{name}-960.webp 960w, /img/game/{name}.webp 1920w" '
+    img = SITE / "public" / "img" / "game"
+    big, small = webp_width(img / f"{name}.webp") or 1920, webp_width(img / f"{name}-960.webp")
+    srcset = f"/img/game/{name}.webp {big}w"
+    if small and small < big:
+        srcset = f"/img/game/{name}-960.webp {small}w, " + srcset
+    return (f'<img src="/img/game/{name}.webp" srcset="{srcset}" '
             f'sizes="{sizes}" alt="{html.escape(alt)}" width="{w}" height="{h}"{load}>')
 
 
@@ -343,6 +367,20 @@ def first_sentence(text: str, limit: int = 140) -> str:
     return sent
 
 
+def slider(pair: dict, t: dict, values: dict) -> str:
+    """A wipe slider: two shots from the same camera ("a" left, "b" right), a range input moves the
+    wipe (site.js). Used for day/night at Narodowy, summer/winter at Powiśle and then/now."""
+    k = pair["keys"]
+    sz = PHONE_43
+    return (f'  <figure class="dn" id="{pair["id"]}">\n    <div class="dn-stage">\n'
+            f'      {pic(pair["b"], pair["w"], pair["h"], t[k + "_alt_b"], sizes=sz)}\n'
+            f'      <div class="dn-day">{pic(pair["a"], pair["w"], pair["h"], t[k + "_alt_a"], sizes=sz)}</div>\n'
+            f'      <span class="dn-tag dn-tag-l" aria-hidden="true">{values[k + "_a"]}</span><span class="dn-tag dn-tag-r" aria-hidden="true">{values[k + "_b"]}</span>\n'
+            f'      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>\n'
+            f'      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="{values[k + "_label"]}">\n    </div>\n'
+            f'    <figcaption class="wrap"><h3>{values[k + "_title"]}</h3><p>{values[k + "_line"]}</p></figcaption>\n  </figure>')
+
+
 def landing(strings: dict, lang: str) -> str:
     """The landing page in one language."""
     t = strings[lang]
@@ -366,29 +404,45 @@ def landing(strings: dict, lang: str) -> str:
     else:
         values["hero_video"] = values["hero_button"] = ""
 
-    # No store links while the beta is closed: one "open beta soon" button to the subscribe card (#beta).
+    # The beta sign-up sits in the hero (the first screen on a phone): platform, email, one button.
+    # The join section further down only points back to it. After a sign-up site.js swaps the form
+    # for the "send it to a friend" panel (data-share-*).
     values["form_action"] = FORM_ACTIONS[FORMS]["feedback"]
-    values["hero_ctas"] = f'      <a class="btn btn-primary" href="#beta">{values["cta_ios"]}</a>'
-    values["sticky_buttons"] = f'  <a class="btn btn-primary" href="#beta">{values["sticky_ios"]}</a>'
-    values["android_card"] = (
-        f'    <div class="plat-card soon" id="soon">\n        <h3>{values["and_title"]}</h3>\n'
-        f'        <p>{values["and_text_a"]}</p>\n'
-        f'        <form class="notify" id="notify" action="{FORM_ACTIONS[FORMS]["signup"]}" method="POST" novalidate data-need="email">\n'
-        f'          <fieldset class="topics platform">\n            <legend>{values["f_platform"]}</legend>\n'
-        f'            <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>\n'
-        f'            <label><input type="radio" name="platform" value="Android"><span>Android</span></label>\n          </fieldset>\n'
-        f'          <label for="n-email">{values["n_email"]}</label>\n'
-        f'          <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" aria-describedby="n-email-err">'
-        f'<button class="btn btn-primary send" type="submit">{values["and_btn_a"]}</button></div>\n'
-        f'          <p class="err" id="n-email-err" aria-live="polite"></p>\n'
-        f'          <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">\n'
-        f'          <input type="hidden" name="source" value="aroundwarsaw.app ({lang}) beta notify">\n'
-        f'          <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>\n'
-        f'          <p class="status" role="status" aria-live="polite" data-ok="{values["n_ok"]}" data-fail="{values["f_fail"]}" '
+    def signup_form(sfx: str) -> str:
+        """The sign-up form and its share panel; sfx keeps the ids apart (hero "", join "-2")."""
+        return (
+        f'      <form class="notify hero-form" id="notify{sfx}" action="{FORM_ACTIONS[FORMS]["signup"]}" method="POST" novalidate data-need="email">\n'
+        f'        <fieldset class="topics platform">\n          <legend class="vh">{values["f_platform"]}</legend>\n'
+        f'          <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>\n'
+        f'          <label><input type="radio" name="platform" value="Android"><span>Android</span></label>\n        </fieldset>\n'
+        f'        <label class="vh" for="n-email{sfx}">{values["n_email"]}</label>\n'
+        f'        <div class="notify-row"><input id="n-email{sfx}" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="{values["n_email_ph"]}" aria-describedby="n-email{sfx}-err">'
+        f'<button class="btn btn-primary send" type="submit">{values["signup_btn"]}</button></div>\n'
+        f'        <p class="err" id="n-email{sfx}-err" aria-live="polite"></p>\n'
+        f'        <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">\n'
+        f'        <input type="hidden" name="source" value="aroundwarsaw.app ({lang}) beta notify{" bottom" if sfx else ""}">\n'
+        f'        <div class="hp" aria-hidden="true"><label for="n-gotcha{sfx}">Leave empty</label><input id="n-gotcha{sfx}" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>\n'
+        f'        <p class="status" role="status" aria-live="polite" data-ok="{values["n_ok"]}" data-fail="{values["f_fail"]}" '
         f'data-need-email="{values["f_need_email"]}" data-bad-email="{values["f_bad_email"]}" data-sending="{values["f_sending"]}"></p>\n'
-        f'          <p class="small">{values["and_privacy"]}</p>\n'
-        f'        </form>\n      </div>')
+        f'        <p class="small">{values["signup_note"]}</p>\n'
+        f'      </form>\n'
+        f'      <div class="shared" id="shared{sfx}" hidden tabindex="-1" aria-labelledby="shared{sfx}-t" data-text="{values["share_text"]}" data-url="https://aroundwarsaw.app{t["path"]}?src=share" data-copied="{values["share_copied"]}" data-manual="{values["share_manual"]}">\n'
+        f'        <h3 class="shared-t" id="shared{sfx}-t">{values["share_title"]}</h3>\n        <p>{values["share_line"]}</p>\n'
+        f'        <p class="shared-q">{values["share_q"]}</p>\n'
+        f'        <div class="shared-b"><button class="btn btn-primary" type="button" data-share>{values["share_btn"]}</button>'
+        f'<button class="btn btn-ghost" type="button" data-copy>{values["share_copy"]}</button></div>\n'
+        f'        <p class="status ok" role="status" aria-live="polite"></p>\n      </div>')
+    values["hero_ctas"] = signup_form("")
+    values["join_form"] = signup_form("-2")
+    values["sticky_buttons"] = f'  <a class="btn btn-primary" href="#signup">{values["sticky_ios"]}</a>'
     values["qr_svg"] = ""
+
+    # The map: the whole playable box drawn from centrum.json, five pins, the counts (F 2026-12-13).
+    m = strings["map"]
+    pins = "".join(f'<span class="pin pin-{i}">{e(n)}</span>' for i, (n, x, y) in enumerate(m["pins"]))  # places in styles.css (the CSP has no inline styles)
+    stats = "".join(f'<li><b>{e(st[0])}</b><span>{e(st[1] if lang == "en" or len(st) < 3 else st[2])}</span></li>' for st in m["stats"])
+    values["map"] = (f'  <figure class="map wrap">\n    <div class="map-img">{pic(m["img"], m["w"], m["h"], t["map_alt"], sizes="(max-width: 700px) 100vw, 1180px")}{pins}</div>\n'
+                     f'    <ul class="stats">{stats}</ul>\n    <figcaption>{values["map_cap"]}</figcaption>\n  </figure>')
 
     # The city: four full-bleed chapters; Wisła carries the day/night slider under it.
     chap = []
@@ -404,27 +458,44 @@ def landing(strings: dict, lang: str) -> str:
             f'    <div class="chap-in wrap"><h3 id="h-{c["id"]}">{e(x["name"])}</h3><p class="chap-line">{e(x["line"])}</p>'
             f'<p class="chap-where">{e(x["where"])}</p></div>\n  </article>')
         if c.get("slider"):
-            dn = strings["dn"]
-            chap.append(
-                f'  <figure class="dn" id="daynight">\n    <div class="dn-stage">\n'
-                f'      {pic(dn["night"], dn["w"], dn["h"], t["dn_alt_night"], sizes=PHONE_43)}\n'
-                f'      <div class="dn-day">{pic(dn["day"], dn["w"], dn["h"], t["dn_alt_day"], sizes=PHONE_43)}</div>\n'
-                f'      <span class="dn-tag dn-tag-l" aria-hidden="true">{values["dn_day"]}</span><span class="dn-tag dn-tag-r" aria-hidden="true">{values["dn_night"]}</span>\n'
-                f'      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>\n'
-                f'      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="{values["dn_label"]}">\n    </div>\n'
-                f'    <figcaption class="wrap"><h3>{values["dn_title"]}</h3><p>{values["dn_line"]}</p></figcaption>\n  </figure>')
-    html_chap = "\n".join(chap)
-    values["chapters"] = html_chap
+            chap.append(slider(strings[c["slider"]], t, values))
+    # The Palace from above opens the city, then the map, then the rest (F 2026-12-13).
+    values["chapter_first"] = chap[0]
+    values["chapters"] = "\n".join(chap[1:])
 
-    # What you do: the QUESTS-shaped frame and five rows.
+    # Things to do tonight: the funniest mission moments, one picture and one real line each.
     q = strings["quests"]
-    fr = q["frame"]
-    values["quests_frame"] = "        " + pic(fr["img"], fr["w"], fr["h"], t["quests_frame_alt"], sizes="(max-width: 900px) 100vw, 45vw")
+    def row_media(r: dict) -> str:
+        """The row's picture, or its short silent loop when the clip files exist (poster = the picture;
+        F 2026-12-13: the Smoła row moves). site.js plays data-row loops on phones too."""
+        clip = r.get("clip")
+        src = video_sources([("desktop", f"/video/{clip}")], f"the {r['id']} row clip") if clip else ""
+        if src:
+            return (f'<video class="row-video" data-row muted playsinline loop preload="none" '
+                    f'poster="/img/game/{r["img"]}-960.webp" width="{r["w"]}" height="{r["h"]}" aria-label="{e(r[lang]["alt"])}">{src}</video>')
+        img = r.get("img_" + lang, r["img"])  # HUD shots exist per language (F 2026-12-13: PL page, PL interface)
+        full = pic(img, r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
+        # Phones get a closer crop around the dialogue when <img>-m.webp exists: the whole 1920 x 884
+        # frame at 390 px wide makes the game's text unreadable (Safari check 2026-12-14).
+        if (SITE / "public" / "img" / "game" / f"{img}-m.webp").exists():
+            return (f'<picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/{img}-m.webp">'
+                    f'{full}</picture>')
+        return full
+
     values["quests_rows"] = "\n".join(
         f'      <li class="row{ROW_CROP.get(r.get("crop", ""), "")}">'
-        f'{pic(r["img"], r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")}'
-        f'<div><h3>{e(r[lang]["name"])}</h3><p>{e(r[lang]["line"])}</p></div></li>'
+        f'{row_media(r)}'
+        f'<div><h3>{e(r[lang]["name"])}</h3><p class="quote">{e(r[lang]["quote"])}</p><p>{e(r[lang]["line"])}</p></div></li>'
         for r in q["rows"])
+
+    # One person, one big city: then and now side by side (no slider: it reads at a glance, like the
+    # day1 -> day30 reel that brought the most sign-ups; F 2026-12-13).
+    tn = strings["thennow"]
+    values["thennow"] = (
+        f'  <figure class="tn wrap" id="thennow">\n    <div class="tn-pair">\n'
+        f'      <div class="tn-a">{pic(tn["a"], tn["w"], tn["h"], t["tn_alt_a"], sizes="(max-width: 700px) 50vw, 560px")}<span class="dn-tag">{values["tn_a"]}</span></div>\n'
+        f'      <div class="tn-b">{pic(tn["b"], tn["w"], tn["h"], t["tn_alt_b"], sizes="(max-width: 700px) 50vw, 560px")}<span class="dn-tag tn-now">{values["tn_b"]}</span></div>\n'
+        f'    </div>\n    <figcaption><h3>{values["tn_title"]}</h3><p>{values["tn_line"]}</p></figcaption>\n  </figure>')
 
     # New every day: the newest changelog day, three lines (the same source as /progress/).
     cl = changelog()
