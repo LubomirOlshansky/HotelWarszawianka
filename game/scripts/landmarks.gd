@@ -1414,6 +1414,12 @@ const INFO := {
 	"swieto": ["Most Świętokrzyski",
 			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
 			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+	"nowy_swiat15": ["Nowy Świat 15/17",
+			"Kamienica przy rondzie de Gaulle’a. Zielony dach z miedzi i szerokie schody od Alej.",
+			"A corner house by the de Gaulle roundabout, with a green copper roof and wide steps on Aleje Jerozolimskie."],
+	"aleje28": ["Al. Jerozolimskie 28",
+			"Brązowa kamienica przy rondzie de Gaulle’a. Jasne pasy nad witrynami i przejście pod łącznikiem na Nowy Świat.",
+			"The brown block by the de Gaulle roundabout, with pale stone bands above the shops and a passage under the link to Nowy Świat."],
 	"ns4a": ["Nowy Świat 4A",
 			"Szklany róg przy Dom Partii: cztery piętra świecących żeber, biało-czerwony pas, flaga na maszcie. Na górze PGR, na dole PRZEGRYWKI, gdzie gra się do rana.",
 			"The glass corner by the Party House: four floors of glowing fins, a white-and-red band, a flag on the mast. PGR upstairs, PRZEGRYWKI downstairs, where the games run till morning."],
@@ -1985,7 +1991,7 @@ const INFO := {
 ## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
 ## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
 ## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf", "muzeum", "bristol"]  # the Palace has its own (P_COURTS)
+const COURT_SITES := ["mf", "bristol"]  # the Palace has its own (P_COURTS)
 const COURTS_PATH := "res://data/courts.json"
 
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
@@ -2414,6 +2420,8 @@ func _find_sites() -> void:
 	_run(&"_find_plaza_przystan", [])
 	_run(&"_find_dom_partii", [])
 	_run(&"_find_ns4a", [])
+	_run(&"_find_nowy_swiat15", [])
+	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
@@ -3109,6 +3117,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_plaza_przystan", [s])
 			"dom_partii":
 				_run(&"_build_dom_partii", [s])
+			"nowy_swiat15":
+				_run(&"_build_nowy_swiat15", [s])
+			"aleje28":
+				_run(&"_build_aleje28", [s])
 			"ns4a":
 				_run(&"_build_ns4a", [s])
 			"eon41":

@@ -161,6 +161,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
+    (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
+    (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.

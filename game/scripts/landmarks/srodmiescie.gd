@@ -18354,3 +18354,455 @@ func _jer91_facade(house: PackedVector2Array, attic: PackedVector2Array, rear: P
 			elif ring == attic:
 				rows = [_g + 26.78]
 			kit_panes(kit_rhythm(0.6, width - 0.6, rhythm), rows, 1.18, 1.55, glass)
+
+# --- Nowy Świat 15/17 at Rondo de Gaulle'a -----------------------------------------------------
+
+const NS15_CORNER := Vector2(-257.9, 229.5)
+const NS15_ALEJE := Vector2(-0.939693, 0.342020)
+const NS15_WALL := Color("#ded2b9")
+const NS15_WING := Color("#c8b29e")
+const NS15_BASE := Color("#8e8172")
+const NS15_COPPER := Color("#7e9176")
+const NS15_FRAME := Color("#383532")
+const NS15_GLASS := Color("#4e595e")
+const NS15_HONEY := Color("#ffd088")
+const NS15_PLAN := [
+	[0.0, 0.0], [24.49, 0.0], [24.65, 16.35], [16.82, 16.35],
+	[16.69, 26.93], [2.62, 26.71], [1.18, 14.58], [0.27, 14.46],
+]
+const NS15_HOUSE_EAVE := 12.55
+const NS15_WING_EAVE := 11.45
+const NS15_HOUSE_RIDGE := 15.40
+const NS15_WING_RIDGE := 14.45
+
+
+func _find_nowy_swiat15() -> void:
+	# The map joins the green wings and connector in one unnamed retail outline.
+	for part: Dictionary in data["buildings"]:
+		if part.get("kind") != "retail":
+			continue
+		var raw := _pts(part["p"])
+		if not Geometry2D.is_point_in_polygon(Vector2(-272.0, 224.0), raw):
+			continue
+		# The hull also captures the box centre of the old L-shaped LoD2 mesh.
+		_add_site("nowy_swiat15", [raw, Geometry2D.convex_hull(raw)])
+		sites[-1]["raw"] = raw
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(3.2)
+		return
+
+
+func _ns15_frame() -> void:
+	_o = NS15_CORNER
+	_a = NS15_ALEJE
+	_b = Vector2(-_a.y, _a.x)
+
+
+func _build_nowy_swiat15(_site: Dictionary) -> void:
+	_ns15_frame()
+	var ring := _lpoly(NS15_PLAN)
+	var house_at := _w(12.0, 6.0)
+	var wing_at := _w(9.0, 21.0)
+	var house_g: float = map.terrain_height(house_at.x, house_at.y)
+	var wing_g: float = map.terrain_height(wing_at.x, wing_at.y)
+	var gh := house_g + NS15_HOUSE_EAVE
+	var gw := wing_g + NS15_WING_EAVE
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var wing := i >= 3 and i <= 6
+		_g = wing_g if wing else house_g
+		var out := _out(ring, a, b)
+		var belt := _g + (4.7 if i == 0 else 4.45)
+		_wall(a, b, _g - 0.65, belt, out, NS15_BASE)
+		_wall(a, b, belt, gw if wing else gh, out, NS15_WING if wing else NS15_WALL)
+	# The wide house's cornice follows both public faces and returns to the roof valley.
+	_g = house_g
+	var house := _lpoly([[0.0, 0.0], [24.49, 0.0], [24.65, 16.35], [0.27, 16.35]])
+	kit_cornice_ring(house, gh - 0.31, NS15_WALL.darkened(0.12), 0.31, 0.56)
+	_ns15_roof(house_g, wing_g)
+	# The connector belongs to this plot and stops at the next block's wall. Leave clear
+	# space below the soffit at street level.
+	var link := _lpoly([[24.55, 3.8], [32.03, 3.8], [32.03, 10.25], [24.60, 10.25]])
+	var middle := _centre(link)
+	_g = map.terrain_height(middle.x, middle.y)
+	_prism(link, _g + 3.4, _g + 6.75, Color("#a79783"), Color("#626764"), M_STONE, M_STONE)
+	_soffit(link, _g + 3.4, NS15_FRAME)
+	var link_w := kit_front_out(link[0], link[1], _out(link, link[0], link[1]))
+	kit_ledge(0.03, link_w - 0.03, _g + 3.40, 0.18, NS15_FRAME, 0.22)
+	kit_ledge(0.06, link_w - 0.06, _g + 6.49, 0.23, NS15_BASE, 0.27)
+	# The surviving mosaic beats sit over the opening; use abstract stone insets.
+	_kquad(0.37, link_w - 0.37, _g + 3.78, _g + 6.36, 0.03, Color("#715b55"))
+	for i in 7:
+		var x := 0.78 + i * 0.92
+		var tone := [Color("#ad886e"), Color("#502f2d"), Color("#b4a18d")][i % 3] as Color
+		_kquad(x, x + 0.68, _g + 4.12 + 0.25 * (i % 3), _g + 5.57 + 0.21 * (i % 2), 0.065, tone)
+	_collide_span(link, _g + 3.4, _g + 6.75)
+	_ns15_frame()
+	# Three shallow treads and the landing against the glazed front.
+	_g = house_g
+	for step in 3:
+		var front := -3.6 + 0.63 * step
+		_prism(_lrect(Rect2(0.23, front, 24.03, 0.63)), _g - 0.55, _g + 0.12 + 0.14 * step,
+				NS15_BASE, Color("#aaa08d"), M_STONE, M_STONE)
+	var landing := _lrect(Rect2(0.23, -1.71, 24.03, 1.71))
+	_prism(landing, _g - 0.55, _g + 0.52, NS15_BASE, Color("#b2aa9a"), M_STONE, M_STONE)
+	_collide_span(_lrect(Rect2(0.23, -3.6, 24.03, 3.6)), _g - 0.55, _g + 0.12)
+	_collide(ring)
+	_ns15_facades(ring, house_g, wing_g)
+
+
+## Roof slopes above both ranges. The lower ridge enters the back pitch of the high hip.
+func _ns15_roof(house_g: float, wing_g: float) -> void:
+	var heel := house_g + NS15_HOUSE_EAVE
+	var ridge := house_g + NS15_HOUSE_RIDGE
+	var a := Vector3(-0.56, heel, -0.56)
+	var b := Vector3(25.03, heel, -0.56)
+	var c := Vector3(25.21, heel, 16.91)
+	var d := Vector3(-0.29, heel, 16.91)
+	var east := Vector3(7.45, ridge, 7.8)
+	var west := Vector3(17.55, ridge, 7.8)
+	kit_seamed_pitch(a, b, east, west, NS15_COPPER)
+	kit_seamed_pitch(b, c, west, west, NS15_COPPER.darkened(0.06))
+	kit_seamed_pitch(c, d, west, east, NS15_COPPER.darkened(0.09))
+	kit_seamed_pitch(d, a, east, east, NS15_COPPER)
+	var low := wing_g + NS15_WING_EAVE
+	var high := wing_g + NS15_WING_RIDGE
+	var near_east := Vector3(0.62, low, 14.46)
+	var far_east := Vector3(2.02, low, 26.80)
+	var far_west := Vector3(17.13, low, 27.03)
+	var near_west := Vector3(17.21, low, 14.46)
+	var near_ridge := Vector3(8.65, high, 10.85)
+	var far_ridge := Vector3(9.70, high, 24.57)
+	kit_seamed_pitch(near_east, far_east, near_ridge, far_ridge, NS15_COPPER.lightened(0.04))
+	kit_seamed_pitch(far_east, far_west, far_ridge, far_ridge, NS15_COPPER)
+	kit_seamed_pitch(far_west, near_west, far_ridge, near_ridge, NS15_COPPER.darkened(0.07))
+	_ns15_roof_fittings(c, west, near_east, far_east, near_ridge)
+
+
+## Two street orders around the corner and the photographed courtyard opening.
+func _ns15_facades(ring: PackedVector2Array, house_g: float, wing_g: float) -> void:
+	var fronts := [
+		[ring[1], ring[0], [1, 1, 1, 1, 1, 1, 1], house_g, true, true],
+		[ring[0], ring[7], [1, 1, 1, 1], house_g, true, false],
+		[ring[6], ring[5], [1, 1, 1, 1], wing_g, false, false],
+	]
+	for f: Array in fronts:
+		_g = f[3]
+		var high: bool = f[4]
+		var south: bool = f[5]
+		var wide := kit_front(f[0], f[1])
+		kit_flat(0.0)  # Profile: public_dark
+		kit_night("public_dark")
+		var inset := 0.53 if high else 0.34
+		var axes := kit_rhythm(inset, wide - inset, f[2])
+		var stride: float = axes[1] - axes[0]
+		var stone := NS15_WALL if high else NS15_WING
+		var deck := _g + (5.03 if high else 4.72)
+		var top := _g + (NS15_HOUSE_EAVE if high else NS15_WING_EAVE)
+		var tall := 3.35 if high else 2.92
+		var hw := 0.90 if high else 0.83
+		var sills := [deck + 0.16]
+		kit_casements(axes, sills, tall, hw, NS15_FRAME, NS15_GLASS, Bars.CROSS, false, stone.darkened(0.26))
+		kit_casements(axes, [deck + (4.84 if high else 4.89)], 1.12 if south else 0.77, hw,
+				NS15_FRAME, NS15_GLASS, Bars.MULLION, false, stone.darkened(0.22))
+		kit_shade(0.09, wide - 0.09, top - 0.31, 0.25, stone)
+		if high:
+			kit_lesenes(0.18, wide - 0.18, deck + 0.15, top - 0.76, axes.size() + 1,
+					stone.lightened(0.14), 0.30)
+			kit_ledge(0.08, wide - 0.08, deck - 0.92, 0.65, NS15_BASE.lightened(0.22), 0.34)
+			kit_ledge(0.04, wide - 0.04, deck - 0.27, 0.095, NS15_FRAME, 0.45)
+			kit_balcony_run(0.085, wide - 0.085, deck, Rail.RAKED_WIRE, NS15_FRAME, stone.darkened(0.17), 0.48)
+			var pier_axes: Array[float] = []
+			for k in range(1, axes.size()):
+				pier_axes.append((axes[k - 1] + axes[k]) * 0.5)
+			kit_pier_slots(pier_axes, _g + (0.52 if south else 0.12), deck - 0.91, 0.63, 0.22,
+					NS15_BASE.lightened(0.12), false)
+			for k in axes.size():
+				var c: float = axes[k]
+				var sill := _g + (0.56 if south else 0.18)
+				var display := k % 3 != (2 if south else 1)
+				kit_display_window(c, sill, deck - 0.96, stride * 0.35, NS15_FRAME,
+						NS15_GLASS.lerp(NS15_HONEY, 0.12) if display else NS15_GLASS, display, k == 0 or k == 3)
+				if k % 2 == 0:
+					var p := _w(c, 0.061)
+					var direction := Vector3(_b.x, 0.0, _b.y)
+					_disc(Vector3(p.x, deck + 4.24, p.y), direction, 0.28, 10, stone.darkened(0.25))
+					p += _b * 0.039
+					_disc(Vector3(p.x, deck + 4.24, p.y), direction, 0.19, 8, stone.lightened(0.12))
+				else:
+					kit_ledge(c - hw, c + hw, deck + 3.99, 0.47, stone.darkened(0.22), 0.1)
+			if south:
+				# Incised fascia. The game's inscription follows the photographed spacing.
+				kit_face(0.34)
+				var captions := ["WARSZAWA", "PO", "ODBUDOWIE"]
+				var centres := [5.0, 12.4, 19.9]
+				for k in captions.size():
+					kit_letters(captions[k], centres[k], deck - 0.73, 0.34, NS15_BASE.darkened(0.27))
+		else:
+			kit_ledge(0.05, wide - 0.05, top - 0.23, 0.22, stone.darkened(0.12), 0.42)
+			kit_lesenes(0.07, wide - 0.07, top - 0.40, top - 0.24, 29, stone.darkened(0.28), 0.12)
+			kit_ledge(0.0, wide, deck - 0.28, 0.17, stone.darkened(0.14), 0.18)
+			kit_balcony_run(axes[1] - 0.82, axes[2] + 0.82, deck, Rail.IRON, NS15_FRAME,
+					stone.darkened(0.17), 0.88)
+			kit_joints(0.08, wide - 0.08, _g + 0.15, deck - 0.29, wide, 0.5, NS15_BASE)
+			var entrance := (axes[1] + axes[2]) * 0.5
+			kit_face(0.05)  # Lift the shop frames clear of the base course joints.
+			kit_display_window(axes[0], _g + 0.30, deck - 0.98, 0.99, NS15_FRAME, NS15_GLASS, true)
+			kit_display_window(entrance, _g + 0.10, deck - 0.91, 0.99, NS15_FRAME, NS15_GLASS, false, true)
+			kit_display_window(axes[3], _g + 0.30, deck - 0.98, 0.99, NS15_FRAME, NS15_GLASS, true)
+			kit_face(0.0)
+			var crest := _w(entrance, 0.06)
+			_disc(Vector3(crest.x, deck - 0.53, crest.y), Vector3(_b.x, 0.0, _b.y), 0.23, 10,
+					stone.lightened(0.2))
+		kit_ledge(0.02, wide - 0.02, _g - 0.12, 0.63 if south else 0.26, NS15_BASE.darkened(0.2), 0.12)
+	_g = house_g
+	kit_front_out(ring[2], ring[3], _out(ring, ring[2], ring[3]))
+	kit_night("public_dark")
+	kit_panes([4.5], [_g + 5.6], 3.15, 1.75, NS15_GLASS)
+
+
+## Roof glass and vents sit on the same planes as the copper.
+func _ns15_roof_fittings(eave: Vector3, ridge: Vector3, wing_eave: Vector3, wing_far: Vector3,
+		wing_ridge: Vector3) -> void:
+	var trim := NS15_COPPER.darkened(0.35)
+	var fall := Vector2(0.0, (ridge.y - eave.y) / (ridge.z - eave.z))
+	var court_light := Vector2(18.3, 13.45)
+	var court_y := eave.y + fall.y * (court_light.y - eave.z)
+	kit_pitch_rooflight(Vector3(court_light.x, court_y, court_light.y), Vector2(1.30, 1.55), fall, trim, NS15_GLASS)
+	for p: Vector2 in [Vector2(10.8, 2.6), Vector2(19.9, 3.8), Vector2(13.7, 2.1)]:
+		var y := eave.y + (ridge.y - eave.y) * (p.y + 0.56) / (ridge.z + 0.56)
+		kit_chimney(p.x, p.y, y - 0.33, 0.83, trim, 0.43)
+	for p: Vector2 in [Vector2(19.2, 14.6), Vector2(20.1, 14.7), Vector2(21.0, 14.8), Vector2(22.1, 15.0)]:
+		var y := eave.y + fall.y * (p.y - eave.z)
+		kit_chimney(p.x, p.y, y - 0.46, 1.22, NS15_COPPER.lightened(0.06), 0.57)
+
+	var n := (wing_far - wing_eave).cross(wing_ridge - wing_eave)
+	var slope := Vector2(-n.x, -n.z) / n.y
+	for p: Vector2 in [Vector2(5.2, 17.95), Vector2(5.4, 20.6), Vector2(6.15, 23.25)]:
+		var y := wing_eave.y + slope.dot(p - Vector2(wing_eave.x, wing_eave.z))
+		kit_pitch_rooflight(Vector3(p.x, y + 0.055, p.y), Vector2(1.42, 1.24), slope, trim, NS15_GLASS)
+	var west := Vector2(12.4, 20.55)
+	var west_slope := Vector2(-0.39, -0.005)
+	var west_y := wing_ridge.y + west_slope.dot(west - Vector2(wing_ridge.x, wing_ridge.z))
+	kit_pitch_rooflight(Vector3(west.x, west_y, west.y), Vector2(1.42, 1.33), west_slope, trim, NS15_GLASS)
+	var dormer := Vector2(3.38, 22.65)
+	var dormer_y := wing_eave.y + slope.dot(dormer - Vector2(wing_eave.x, wing_eave.z))
+	_g = wing_eave.y - NS15_WING_EAVE
+	kit_night("public_dark")
+	kit_dormer(_wl(dormer), -_a, dormer_y, NS15_COPPER, trim, NS15_GLASS)
+
+# --- Al. Jerozolimskie 28 --------------------------------------------------------------------
+
+# Plan from the south-east corner: u follows Aleje west, v reaches into the courtyard.
+const AJ28_ORIGIN := Vector2(-285.0, 248.24)
+const AJ28_AXIS := Vector2(-0.939693, 0.342020)
+const AJ28_PLAN := [
+	[0.0, 0.0], [45.98, 0.0], [45.98, 12.58], [35.26, 12.58], [35.26, 14.0],
+	[23.26, 14.0], [23.26, 12.60], [12.46, 12.60], [12.46, 16.92],
+	[13.62, 16.92], [13.62, 26.94], [0.0, 26.94],
+]
+const AJ28_ATTIC := Rect2(7.40, 1.45, 38.58, 10.94)
+const AJ28_WALL := Color("#a88b71")
+const AJ28_BASE := Color("#ccbda2")
+const AJ28_TRIM := Color("#96836d")
+const AJ28_FRAME := Color("#bcbdb3")
+const AJ28_GLASS := Color("#394650")
+const AJ28_COURT := Color("#9a9387")
+const AJ28_DECK := Color("#a48a73")
+const AJ28_REAR_ROOF := Color("#686d75")
+const AJ28_EAVE := 20.16
+const AJ28_ATTIC_EAVE := 23.5
+const AJ28_RIDGE := 26.13
+
+
+func _find_aleje28() -> void:
+	var raw := _outline_at(Vector2(-309.0, 247.0))
+	if raw.is_empty():
+		return
+	# LoD2 uses the centre of its box, which can sit in the notch of an L-shaped ring.
+	_add_site("aleje28", [raw, Geometry2D.convex_hull(raw)])
+	sites[-1]["raw"] = raw
+
+
+func _build_aleje28(_site: Dictionary) -> void:
+	_o = AJ28_ORIGIN
+	_a = AJ28_AXIS
+	_b = Vector2(-_a.y, _a.x)
+	var ring := _lpoly(AJ28_PLAN)
+	var attic := _lrect(AJ28_ATTIC)
+	var street := _w(23.0, 0.0)
+	var street_ground: float = map.terrain_height(street.x, street.y)
+	var eave := street_ground + AJ28_EAVE
+	var shop_head := street_ground + 4.75
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var mid := (a + b) * 0.5
+		var foot: float = minf(map.terrain_height(mid.x, mid.y),
+				minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))) - 0.75
+		var out := _out(ring, a, b)
+		var public_front := i == 0 or i == ring.size() - 1
+		_wall(a, b, foot, shop_head, out, AJ28_BASE if public_front else AJ28_COURT.darkened(0.12))
+		if i == ring.size() - 1:
+			_wall(a, b, shop_head, street_ground + 8.81, out, AJ28_BASE.darkened(0.08))
+			_wall(a, b, street_ground + 8.81, eave, out, AJ28_WALL.lightened(0.07))
+		else:
+			_wall(a, b, shop_head, eave, out, AJ28_WALL if i == 0 else AJ28_COURT)
+	_cap(ring, eave, AJ28_REAR_ROOF.darkened(0.15))
+	kit_ledge_ring(ring, eave - 0.24, 0.20, AJ28_TRIM.darkened(0.13), 0.36)
+	kit_ledge_ring(ring, eave + 0.28, 0.17, AJ28_BASE.darkened(0.06), 0.18)
+	_parapet(ring, eave, 0.28, AJ28_TRIM)
+	_collide(ring)
+	_aj28_roof(attic, street_ground)
+	_aj28_south(ring[1], ring[0], street_ground)
+	_aj28_east(ring[0], ring[-1], street_ground)
+	_aj28_court(ring, street_ground)
+	_aj28_attic_faces(attic, street_ground)
+
+
+## The return's flat deck wraps the east hip. The continuous ridge meets no. 30 at the west wall.
+func _aj28_roof(attic: PackedVector2Array, ground: float) -> void:
+	_g = ground
+	var top := ground + AJ28_ATTIC_EAVE
+	var peak := ground + AJ28_RIDGE
+	var deck := ground + AJ28_EAVE
+	_cap(_lrect(Rect2(0.22, 0.22, 7.11, 26.50)), deck + 0.045, AJ28_DECK)
+	_prism(attic, deck, top, AJ28_WALL, Color.TRANSPARENT, M_STONE)
+	var a := Vector3(AJ28_ATTIC.position.x - 0.16, top, AJ28_ATTIC.position.y - 0.16)
+	var b := Vector3(AJ28_ATTIC.end.x, top, a.z)
+	var c := Vector3(b.x, top, AJ28_ATTIC.end.y + 0.16)
+	var d := Vector3(a.x, top, c.z)
+	var east := Vector3(12.25, peak, 5.55)
+	var west := Vector3(b.x, peak, east.z)
+	var silver := Color("#a4a9ac")
+	kit_seamed_pitch(a, b, east, west, silver, 2.5)
+	kit_seamed_pitch(c, d, west, east, AJ28_REAR_ROOF, 1.65)
+	kit_seamed_pitch(d, a, east, east, silver.darkened(0.12), 2.5)
+	var p := _w(b.x, b.z)
+	var q := _w(c.x, c.z)
+	var r := _w(west.x, west.z)
+	var uv := Vector2(-1.0, -1.0)
+	_tri(Vector3(p.x, top, p.y), Vector3(q.x, top, q.y), Vector3(r.x, peak, r.y),
+			Vector3(_a.x, 0.0, _a.y), AJ28_COURT, uv, uv, uv, -1.0)
+	for stack: Vector3 in [Vector3(13.5, 10.4, 1.04), Vector3(17.7, 9.2, 0.95),
+			Vector3(24.85, 8.3, 1.22), Vector3(25.83, 8.1, 1.36), Vector3(26.8, 8.8, 0.97),
+			Vector3(31.3, 10.1, 0.93), Vector3(38.5, 9.65, 0.86), Vector3(43.15, 10.6, 0.9)]:
+		var y := lerpf(peak, top, (stack.y - west.z) / (c.z - west.z))
+		kit_chimney(stack.x, stack.y, y - 0.27, stack.z, AJ28_REAR_ROOF.lightened(0.24), 0.65)
+
+
+func _aj28_south(a: Vector2, b: Vector2, ground: float) -> void:
+	_g = ground
+	var width := kit_front(a, b)
+	kit_flat(0.0)  # Profile: office_rows
+	kit_night("office_rows")
+	var axes := kit_rhythm(0.48, width - 0.48, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var bays := axes.slice(0, 13)
+	var corner := axes.slice(13)
+	var pitch := axes[1] - axes[0]
+	var piers: Array[float] = []
+	for u: float in bays:
+		piers.append(u - pitch * 0.5)
+	var order_end: float = bays[-1] + pitch * 0.5
+	piers.append(order_end)
+	kit_pier_slots(piers, ground + 8.98, ground + 19.78, 0.41, 0.135,
+			AJ28_WALL.lightened(0.16), false)
+	kit_face(0.135)
+	for u in piers:
+		kit_lesenes(u - 0.135, u + 0.135, ground + 9.19, ground + 9.68, 1, AJ28_TRIM, 0.26)
+	kit_face(0.0)
+	kit_ledge(0.09, order_end + 0.17, ground + 8.81, 0.17, AJ28_TRIM, 0.12)
+	kit_casements(bays, [ground + 9.64, ground + 13.21, ground + 16.73], 1.93, 0.55,
+			AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	for u: float in bays:
+		kit_tenement_window(u, ground + 5.88, 2.17, 0.60, AJ28_FRAME, AJ28_TRIM.darkened(0.09),
+				Head.BRACKET_HOOD, AJ28_GLASS, Bars.NONE)
+	kit_joints(order_end + 0.25, width - 0.10, ground + 4.66, ground + 8.84, width, 0.58, AJ28_WALL)
+	kit_face(0.045)
+	for u: float in corner:
+		for y: float in [ground + 5.73, ground + 9.47]:
+			kit_tenement_window(u, y, 1.97, 0.54, AJ28_FRAME, AJ28_TRIM, Head.HOOD, AJ28_GLASS, Bars.NONE)
+	kit_casements(corner, [ground + 13.21, ground + 16.73], 1.85, 0.52,
+			AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	kit_face(0.0)
+	kit_shade(0.08, width - 0.08, ground + 19.9, 0.24, AJ28_WALL)
+	kit_ledge(0.04, width - 0.04, ground + 4.61, 0.23, AJ28_BASE.lightened(0.10), 0.23)
+	kit_ledge(0.05, width - 0.05, ground + 4.34, 0.14, AJ28_BASE.darkened(0.14), 0.09)
+	kit_joints(0.07, width - 0.09, ground + 0.47, ground + 4.30, width, 0.50, AJ28_BASE)
+	kit_shade(0.07, width - 0.09, ground + 0.55, 0.55, AJ28_BASE.darkened(0.10))
+	kit_face(0.045)
+	for u: float in [2.0, 5.4, 8.9, 12.5, 16.5, 19.8, 26.4, 33.1, 38.55]:
+		kit_display_window(u, ground + 0.62, ground + 3.81, 0.89, PAL_IRON, AJ28_GLASS)
+	kit_display_window(width - 2.94, ground + 0.20, ground + 3.65, 2.25, PAL_BRONZE, AJ28_GLASS, false, true)
+	kit_ledge(width - 5.39, width - 0.49, ground + 3.68, 0.20, AJ28_BASE, 0.15)
+	_aj28_portals([22.8, 29.55, 36.0])
+
+
+func _aj28_east(a: Vector2, b: Vector2, street_ground: float) -> void:
+	var width := kit_front(a, b)
+	var pavement := _w(6.0, 0.0)
+	_g = map.terrain_height(pavement.x, pavement.y)
+	kit_flat(0.0)  # Profile: office_rows
+	kit_night("office_rows")
+	var axes := kit_rhythm(0.40, width - 0.40, [1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var base := street_ground + 4.75
+	var belt := street_ground + 8.81
+	var russet := Color("#825c4e")
+	kit_ledge(0.04, width - 0.04, base - 0.02, 0.28, russet, 0.13)
+	kit_ledge(0.04, width - 0.04, belt - 0.16, 0.34, russet, 0.17)
+	kit_joints(0.09, width - 0.07, base + 0.28, belt - 0.14, 1.72, 0.58, AJ28_BASE)
+	kit_shade(0.08, width - 0.08, street_ground + 19.90, 0.24, AJ28_WALL)
+	kit_face(0.045)
+	kit_casements(axes, [street_ground + 5.92], 1.96, 0.51, AJ28_FRAME, AJ28_GLASS,
+			Bars.NONE, true, AJ28_TRIM)
+	kit_casements(axes, [street_ground + 9.61, street_ground + 13.15, street_ground + 16.71], 1.88,
+			0.51, AJ28_FRAME, AJ28_GLASS, Bars.NONE, true, AJ28_TRIM)
+	for i: int in [0, 2, 3]:
+		kit_display_window(axes[i], _g + 0.42, _g + 3.55, 0.88, PAL_BRONZE, AJ28_GLASS)
+	kit_panes(axes.slice(6), [_g + 0.86], 1.17, 2.02, AJ28_GLASS, 0.10)
+	_aj28_portals([axes[1]])
+
+
+## The amber transom is set into the dressed portal above the timber leaf.
+func _aj28_portals(positions: Array) -> void:
+	var portal := Color("#b28f6b")
+	for u: float in positions:
+		kit_face(0.075)
+		kit_gateway(u, _g + 0.06, 3.12, 0.65, portal, false)
+		kit_ledge(u - 1.01, u + 1.01, _g + 3.25, 0.19, portal.lightened(0.13), 0.24)
+		kit_lobby(u - 0.53, u + 0.53, 3.10, Color("#ffdcaa"))
+		kit_face(0.22)
+		kit_door(u, _g + 0.06, 2.22, 0.53, PAL_OAK, PAL_OAK)
+	kit_face(0.0)
+
+
+func _aj28_court(ring: PackedVector2Array, street_ground: float) -> void:
+	for i in range(2, ring.size() - 1):
+		var a := ring[i]
+		var b := ring[i + 1]
+		if a.distance_to(b) < 3.0:
+			continue
+		var centre := (a + b) * 0.5
+		_g = map.terrain_height(centre.x, centre.y)
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(0.0)  # Profile: office_rows
+		kit_night("office_rows")
+		var axes := _spread(0.36, width - 0.36, maxi(1, roundi(width / 3.0)))
+		if i == ring.size() - 2:
+			axes = kit_rhythm(0.40, width - 0.40, [1, 1, 1, 1])
+		kit_panes(axes, [street_ground + 5.78, street_ground + 9.53, street_ground + 13.11,
+				street_ground + 16.70], 1.09, 1.86, AJ28_GLASS)
+
+
+func _aj28_attic_faces(attic: PackedVector2Array, ground: float) -> void:
+	_g = ground
+	var width := kit_front(attic[1], attic[0])
+	for u: float in kit_rhythm(0.28, width - 0.28, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]):
+		kit_casement(u, ground + 20.83, 1.48, 0.43, AJ28_FRAME.darkened(0.18), AJ28_GLASS,
+				Bars.NONE, false, AJ28_TRIM, false)
+	width = kit_front(attic[0], attic[3])
+	kit_panes(kit_rhythm(0.38, width - 0.38, [1, 1, 1]), [ground + 20.84], 0.86, 1.47, AJ28_GLASS, 0.05, false)
+	width = kit_front(attic[3], attic[2])
+	kit_panes(_spread(0.30, width - 0.30, 13), [ground + 20.88], 1.00, 1.51, AJ28_GLASS, 0.05, false)

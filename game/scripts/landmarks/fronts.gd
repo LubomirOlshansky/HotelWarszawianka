@@ -96,6 +96,8 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
+	"28126427",  # Al. Jerozolimskie 28: the avenue range and east return are built whole.
 	"30302024", "30302026",  # Kamienica Johna and Kamienica Prażmowskich: rebuilt whole (old_town fronts fix, 2026-12-05).
 	"30302033",  # Kamienica Roeslera i Hurtiga: rebuilt whole.
 	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.

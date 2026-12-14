@@ -69,6 +69,7 @@ the spec.
 | `kit_pilaster(u, y0, y1, col, w := 0.6, proud := 0.12)` | a flat pilaster on the face: shaft, a base and a capital block each a little wider and prouder | 30 |
 | `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital | 34 to 60 |
 | `kit_colonnade(u0, u1, n, v, y0, y1, col, r, order)` | n columns evenly from u0 to u1; returns their u | n columns |
+| `kit_pier_slots(axes, y0, y1, width, depth, stone, capped := true)` | square gallery piers standing in front of a backing wall, with room for recessed glass between them, under a roof or lintel | 6 per pier, +2 with a cap |
 
 ### Openings
 
@@ -114,7 +115,7 @@ hood, an arched head).
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
-| `kit_casement(u, y, h, hw, frame, glass, bars := Bars.CROSS, sill := true, trim := none)` | one dressed window, sill at y, glass h tall and 2·hw wide: a frame 7 cm round the glass in `frame` (white PVC, dark aluminium, brown wood: the building's own), a shaded lip under the head and down the left jamb (it reads as the reveal), the pane (`M_PANE`, lit by chance at night), glazing `bars`, a pale sill line, a flat surround band 0.16 m wide in `trim` when opaque | 6 bare, +2 sill, +2 surround, +2 to +6 bars (a `CROSS` window with its sill: 12; `kit_window FRAMED` with a sash: 54) |
+| `kit_casement(u, y, h, hw, frame, glass, bars := Bars.CROSS, sill := true, trim := none, lights := true)` | one dressed window, sill at y, glass h tall and 2·hw wide: a frame 7 cm round the glass in `frame` (white PVC, dark aluminium, brown wood: the building's own), a shaded lip under the head and down the left jamb (it reads as the reveal), the pane (`M_PANE`, with `lights = false` for permanently dark panes), glazing `bars`, a pale sill line, a flat surround band 0.16 m wide in `trim` when opaque | 6 bare, +2 sill, +2 surround, +2 to +6 bars (a `CROSS` window with its sill: 12; `kit_window FRAMED` with a sash: 54) |
 | `kit_casements(cols, rows, h, hw, frame, glass, bars, sill, trim, skip := [])` | a `kit_casement` at every u in `cols` on every sill height in `rows`; `skip` holds `Vector2i(col, row)` | cols × rows windows |
 | `kit_rhythm(u0, u1, widths)` | bay centres from a rhythm of relative widths (`[2, 1, 1, 2]`: the wide bays twice the narrow); a negative width is a blind gap (a stairwell, a pier) that takes room and gives no centre. The real front's grouping instead of an even grid | 0 |
 | `kit_flat(width)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself | 0 |
@@ -149,7 +150,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 
 | call | what | triangles |
 | --- | --- | --- |
-| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround), `ARCH_HOOD` (a deeply recessed round arch with dark reveal, continuous arched glass, glazing bars into the arch and shadowed sill) | 14 to 30 (the box `kit_window` HOODED: 54) |
+| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround), `ARCH_HOOD` (a deeply recessed round arch with dark reveal, continuous arched glass, glazing bars into the arch and shadowed sill), `BRACKET_HOOD` (a projecting square hood on a pair of stone brackets, as at Al. Jerozolimskie 28) | 14 to 30, 40 with `BRACKET_HOOD` and `Bars.NONE` (the box `kit_window` HOODED: 54) |
 | `kit_french_balcony(u, y, h, hw, frame, rail, glass, trim := none)` | a glazed door from the floor with a flat iron rail across it: two rails, three uprights | 18 (20 with the surround) |
 | `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
 | `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |
@@ -159,6 +160,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
 | `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
+| `kit_display_window(u, y0, y1, hw, frame, glass, display, door)` | Tall framed shop pane with a high transom and optional door mullion. Selected lower displays take the shared golden pavilion tone from dusk to dawn. | 6–8 |
 | `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
 | `kit_letters(text, u, y, h, colour, mode := M_STONE)` | Centred sign lettering in the shared pixel font. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
@@ -170,6 +172,10 @@ loggia recesses, shades, shop panes, ribbon and stair frames, lesenes, joints, t
 wall's field). Two first layers must not overlap: run `kit_joints` and `kit_lesenes` between
 the stacks of loggias and stair strips, not across them, and give a balcony over joints no
 `wall` (its shade is a first layer). `check_mesh_quality --site=KEY` says so as z-fights.
+
+In `kit_balcony_run`, `Rail.IRON` adds open pickets (2 triangles each) and a returning
+handrail. `Rail.RAKED_WIRE` uses the short pickets with an upper wire and angled supports
+(8 triangles per support) for a tall safety screen. The slab and shade use the standard run.
 
 ### Balconies
 
@@ -189,6 +195,9 @@ the stacks of loggias and stair strips, not across them, and give a balcony over
 | `kit_pediment(u, hw, y, h, col, roof, depth := 0.45, relief := none)` | a triangular gable standing `depth` out of the face over u ± hw, its two roof slopes running back into the wall; a darker relief triangle inside when `relief` is opaque | 6 to 7 |
 | `kit_portico(u, hw, y0, y1, n, col, roof, depth := 3.0, steps := 3, order := Order.TUSCAN)` | steps, n columns `depth` out, an entablature on them back to the wall, a pediment a quarter of the width tall | about 60 a column + 60 |
 | `kit_lantern(u, v, y, h, r, wall, roof, glass := PAL_GLASS_DARK, sides := 8)` | a roof lantern: a `sides`-sided drum with a pane in each face, a ledge, a pointed cap and a finial | about 12 a side |
+| `kit_rooflight(path, y, half_width, rise, rib_pitch, glass, metal)` | a glazed ridge over a straight or bent plan path, with hip ends, mitred bends, and metal ribs on both slopes. The glass takes the dark gallery roof mode | 28 per run + 4 per rib pair + 50 for the two hips |
+| `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
+| `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
 | `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26) | about 60 |
 
 ## 4. The palette
