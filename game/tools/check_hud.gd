@@ -422,7 +422,17 @@ func _check_coach() -> void:
 	hud.coach_off("lift")
 	if hud.coach_up() != "" or hud.spotlight_target() != "":
 		problems.append("coach: coach_off left it up")
+	# A plain hint taking an up cue's place (one "spotlight" in messages.gd's director) clears the cue,
+	# and SKIP TIPS answers only while a cue is up.
+	hud.coach("lift", "Let go of GAS by the stand", hud.gas_target())
+	var old_skip: Rect2 = hud.skip_tips_rect()
 	hud.spotlight("minimap", "Tap the map", 7.0)
+	var stale := InputEventScreenTouch.new()
+	stale.pressed = true
+	stale.position = old_skip.get_center()
+	hud._input(stale)
+	if hud.coach_up() != "" or hud.skip_tips_rect().has_area() or hud.tips_off:
+		problems.append("coach: a hint over a cue must end the cue, and SKIP TIPS must not answer without one")
 	if hud.coach("lift", "Let go", "car") or hud.spotlight_target() != "minimap" or hud.skip_tips_rect().has_area():
 		problems.append("coach: a cue took a plain hint's place, or a plain hint carries SKIP TIPS")
 	hud.spotlight_off()

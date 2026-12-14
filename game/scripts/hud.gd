@@ -4851,7 +4851,7 @@ func _row_bottom() -> float:
 
 func _input(event: InputEvent) -> void:
 	var size := get_viewport().get_visible_rect().size
-	if _coach_id != "" and visible and not away and not get_tree().paused and event.is_pressed() \
+	if _coach_id != "" and _spot != "" and visible and not away and not get_tree().paused and event.is_pressed() \
 			and (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) \
 			and skip_tips_rect().grow(4.0 * pt).has_point(event.position):
 		skip_tips()  # SKIP TIPS on a teaching cue (13 Dec); the touch drives nothing
@@ -5385,6 +5385,10 @@ func coach(id: String, words: String, target: String, life := 6.0) -> bool:
 	if _coach_id == id and _spot_words == words and _spot == target:
 		return true  # already up: keep its clock
 	spotlight(target, words, life)
+	if _spot != target or _spot_words != words:
+		if _spot == "":
+			spotlight_off()  # drop the held-back request, so a stale cue never shows later
+		return false  # the director held it back (DEFER): no cue up, so no SKIP TIPS either
 	_coach_id = id
 	return true
 
