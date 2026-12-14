@@ -56,13 +56,12 @@ Profile: public_dark
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
 | flood | whole avenue elevation and black ground floor | deep red, strongest low | dusk to dawn | kit_flood(FLOOD_RED) |
-| edges | two upper uprights and short ground-floor entrance strips | white | dusk to dawn | kit_edge_line |
-| screen | LUSTERKO wordmark on the pavement in front of the blue door | white with green outline | dusk to dawn | kit_paving_trace |
+| screen | LUSTERKO wordmark cast on the lawn past the footway, out from the blue door (F, 2026-12-14: under the door the queue hid it) | white with green outline | dusk to dawn | kit_paving_trace |
 | lobby | Smolna-side glazed entrance | cool white | dusk to dawn | kit_lobby |
 | letters | west roof panel | grey-blue | unlit | kit_letters with M_STONE |
 
 By day and in rain: low sun brings out the stone joints and blue door. Red facade light meets the
-white-green projection on the avenue-side path. The west roof panel stays dark.
+white-green projection on the lawn. The west roof panel stays dark.
 
 ## Detail level and budget
 

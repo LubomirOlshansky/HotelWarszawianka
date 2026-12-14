@@ -9,6 +9,7 @@
 - fixed: generic blocks at Rondo de Gaulle'a and along Smolna hid the real roofs, passages and divided fronts
 - fixed: six sites had no night photo (L3 spec rule S6); read from the Mac: the SOWA neon now frames the pavilion's glazing and east link, and the National Museum's stone has a soft warm wash
 - fixed: the National Museum now matches a day photo: a tall zigzag mark without words, peaked glass roofs and paler stone
+- fixed: the Lusterko projection is cast out on the lawn, clear of the queue, and the white stripes are gone from the red front
 - found: no after-dark photo of the Aleje 2 painted colour band; its glow stays a display choice
 
 ## Roadmap

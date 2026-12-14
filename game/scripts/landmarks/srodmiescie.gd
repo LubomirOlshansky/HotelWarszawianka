@@ -4004,6 +4004,8 @@ const ALEJE6_CLUB_BLACK := Color("#202127")
 const ALEJE6_CLUB_BLUE := Color("#123f93")
 const ALEJE6_CLUB_RED := Color("#cb262d")
 const ALEJE6_DOOR_U := 6.2
+## How far past the door's apron the pavement wordmark is cast, onto the lawn.
+const ALEJE6_CAST := 3.6
 
 
 func _aleje6_frame() -> void:
@@ -4310,8 +4312,6 @@ func _aleje6_facade(block: PackedVector2Array, podium: PackedVector2Array, g: fl
 		kit_loggia(cols[2], y - 0.55, 2.5, 1.27, Rail.SCREEN, ALEJE6_RAIL, ALEJE6_STREET_STONE,
 				ALEJE6_GLASS.darkened(0.62), 0.8, false)
 	kit_shade(0.08, _front_w - 0.08, g + ALEJE6_EAVE - 0.1, 0.35, ALEJE6_STREET_STONE)
-	kit_edge_line(Vector2(8.25, g + 9.0), Vector2(8.25, g + 24.45), Color("#ebf4ff"), 0.19, M_NIGHT_LAMP)
-	kit_edge_line(Vector2(3.52, g + 15.05), Vector2(3.52, g + 22.3), Color("#acbbd5"), 0.09, M_NIGHT_LAMP)
 	_flood = false
 	kit_front_out(block[0], block[1], -south)
 	kit_night("office_rows")
@@ -4370,10 +4370,6 @@ func _aleje6_club_entry(top: float) -> void:
 			_kquad(box - 0.19, box + 0.19, grille - 0.012, grille + 0.012, 0.353, zinc, M_STEEL)
 	_aleje6_hello(11.13, y, top - 0.44)
 	_flood = false
-	kit_face(0.05)
-	for side: float in [-1.0, 1.0]:
-		var lamp := u + side * 1.08
-		kit_edge_line(Vector2(lamp, y + 0.25), Vector2(lamp, y + 2.2), Color("#e2eaff"), 0.085, M_NIGHT_LAMP)
 	_aleje6_projection(u)
 
 
@@ -4405,7 +4401,8 @@ func _aleje6_hello(u: float, y: float, top: float) -> void:
 
 
 func _aleje6_projection(u: float) -> void:
-	# Squared, slightly slanted strokes echo the pavement wordmark in the night reference.
+	# Squared, slightly slanted strokes echo the pavement wordmark in the night reference. Cast
+	# past the footway onto the lawn (F, 2026-12-14): under the door the queue hid it.
 	var letters: Array = [
 		[[[0, 1], [0, 0], [0.56, 0]]],
 		[[[0, 1], [0, 0.13], [0.12, 0], [0.48, 0], [0.6, 0.13], [0.6, 1]]],
@@ -4424,15 +4421,15 @@ func _aleje6_projection(u: float) -> void:
 		for stroke: Array in letters[i]:
 			var path := PackedVector2Array()
 			for q: Array in stroke:
-				path.append(Vector2(left + i * 0.83 + q[0] + q[1] * 0.16, 2.10 - q[1] * 1.24))
+				path.append(Vector2(left + i * 0.83 + q[0] + q[1] * 0.16, ALEJE6_CAST + 2.10 - q[1] * 1.24))
 			kit_paving_trace(path, 0.14, white)
 	kit_paving_trace(PackedVector2Array([
-		Vector2(left + 1.08, 2.26), Vector2(left - 0.26, 2.26), Vector2(left - 0.44, 2.06),
-		Vector2(left - 0.24, 0.84), Vector2(left - 0.02, 0.64), Vector2(left + 1.3, 0.64),
+		Vector2(left + 1.08, ALEJE6_CAST + 2.26), Vector2(left - 0.26, ALEJE6_CAST + 2.26), Vector2(left - 0.44, ALEJE6_CAST + 2.06),
+		Vector2(left - 0.24, ALEJE6_CAST + 0.84), Vector2(left - 0.02, ALEJE6_CAST + 0.64), Vector2(left + 1.3, ALEJE6_CAST + 0.64),
 	]), 0.091, green)
 	kit_paving_trace(PackedVector2Array([
-		Vector2(left + 5.29, 0.64), Vector2(left + 6.77, 0.64), Vector2(left + 6.95, 0.84),
-		Vector2(left + 6.75, 2.06), Vector2(left + 6.53, 2.26), Vector2(left + 5.1, 2.26),
+		Vector2(left + 5.29, ALEJE6_CAST + 0.64), Vector2(left + 6.77, ALEJE6_CAST + 0.64), Vector2(left + 6.95, ALEJE6_CAST + 0.84),
+		Vector2(left + 6.75, ALEJE6_CAST + 2.06), Vector2(left + 6.53, ALEJE6_CAST + 2.26), Vector2(left + 5.1, ALEJE6_CAST + 2.26),
 	]), 0.091, green)
 
 
