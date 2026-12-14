@@ -4,7 +4,7 @@ Site `muzeum` in `game/scripts/landmarks/plac.gd`. Al. Jerozolimskie 3, Tadeusz 
 
 ## 1. Identity
 
-Four fingers of pale sandstone holding three courts, the paired ribbed glass ridges above the middle court, giant square piers, the dark-roofed park pavilion and the white museum name looking toward the palm.
+Four fingers of pale sandstone holding three courts, the paired ribbed glass ridges above the middle court, giant square piers, the dark-roofed park pavilion and the tall white zigzag mark looking toward the palm.
 
 ## 2. Massing
 
@@ -33,7 +33,7 @@ Relative to the central court datum, the outer eaves are 17 m, the inner eaves 1
 | Side | Faces | View | Photo | Hero | Shows |
 | --- | --- | --- | --- | --- | --- |
 | North | Aleje Jerozolimskie and court mouths | 180 | refs/muzeum/streetview/gGtmCj6o9LabTp2gkaRjtg_h124.jpg | yes | Four blind fields on each inner tip, lower tall dark panes in the inner courts, four stacked bays at each outer tip, nine bays on the main entrance screen |
-| West | Palm, west approach and garden | 270 | refs/muzeum/streetview/GpV9bo9x4kmQmSR2y4KVdA_h113.jpg | yes | Twenty narrow axes with three register bands and two high ground arches, giant pilasters, cornice and lettering near Aleje |
+| West | Palm, west approach and garden | 270 | refs/muzeum/streetview/GpV9bo9x4kmQmSR2y4KVdA_h113.jpg | yes | Twenty narrow axes with three register bands and two high ground arches, giant pilasters, cornice and the roof mark near Aleje |
 | South | Park | 0 | none (park face has only elevated 3D Tiles coverage) | no | Three window registers either side of the park pavilion. Deep square pier slots under the pavilion's dark cap |
 | East | Army Museum yard | 90 | refs/muzeum/streetview/-pjGNf-Xa6i7BN5w5wxp_w_h239.jpg | no | Punched stacks toward the park, a largely blind central field, a row of small high windows and the low north link |
 
@@ -41,14 +41,14 @@ Relative to the central court datum, the outer eaves are 17 m, the inner eaves 1
 
 ## 4. Roof
 
-The area's top views show dark shallow caps on the outer ranges and two long, silver-blue ribbed rooflights along the inner fingers. Each broad hipped head sits toward the outside of its wing, so the long pale ridge meets the court-side half of the head. The two lanterns have smooth slopes, fine transverse ribs and a dark curb. A transverse glazed ridge connects them at the head of the main entrance. Two small hipped rooflights, a secondary ridge and grey mechanical housings sit behind the glass return. The west lettering stays on dark rails at the avenue end, facing the palm.
+The area's top views show dark shallow caps on the outer ranges and two long, silver-blue ribbed rooflights along the inner fingers. Each broad hipped head sits toward the outside of its wing, so the long pale ridge meets the court-side half of the head. The two lanterns have smooth slopes, fine transverse ribs and a dark curb. A transverse glazed ridge connects them at the head of the main entrance. Two small hipped rooflights, a secondary ridge and grey mechanical housings sit behind the glass return. The west mark stands alone, without words (F's day photo, 2026-12-14), on dark rails at the avenue end, facing the palm. The two lantern heads and the ridge between them rise into clear peaks, as in the same photo.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Stone wall and plain piers | warm limestone `#cdbfa1` and `#d7cbb3` | M_STONE |
-| Plinth, shadow and caps | grey-brown `#a99f8b` and charcoal `#575b62` | M_STONE |
+| Stone wall and plain piers | pale cream limestone `#dbd0b2` and `#e6ddc6` | M_STONE |
+| Plinth, shadow and caps | grey-brown `#b5ac97` and charcoal `#575b62` | M_STONE |
 | Window frames and infill | dark bronze `#49423d` and blue charcoal `#3d444c` | M_STONE, M_PANE |
 | Paired lantern slopes, ribs and curbs | silver-blue `#8cabb7`, pale metal `#c4d5d6`, charcoal `#383b42` | M_GLASS, M_STONE |
 | Transverse return and smaller rooflights | silver-blue `#8cabb7`, pale metal `#c4d5d6` | M_GLASS_ROOF, M_STONE |
@@ -68,17 +68,17 @@ Profile: public_dark
 
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
-| Letters | West wing, reading from the palm | White `#F4F6F8` | All night | existing M_LAMP serif letters |
+| Letters | Zigzag mark on the west wing, facing the palm | White `#F4F6F8` | All night | existing M_LAMP beams |
 | Lobby | Behind the main entrance piers | Warm amber | All night | `kit_lobby`, M_PAVILION |
 | Flood | Stone walls and piers | Soft warm #E7C9A4 | Dusk to dawn | `kit_flood(FLOOD_SOFT)` |
 
 Lower public panes follow the public_dark profile and add sparse amber slots along the courts.
 
-By day and in rain: Low sun warms the pale west piers and the glass ridges reflect the sky. In rain the warm lobby stays in the court and the white letters remain visible above the dark caps. The stone wash is backed by the night photos above.
+By day and in rain: Low sun warms the pale west piers and the glass ridges reflect the sky. In rain the warm lobby stays in the court and the white mark remains visible above the dark caps. The stone wash is backed by the night photos above.
 
 ## 8. Detail level and budget
 
-L3, **7,600 triangles** including the rooftop letters, landscaping at the gate and the existing exhibits. Facade budget estimate 6,820 from `tools/facade_budget.py`, rounded up for hipped ends and rib silhouettes. Verify both reel cameras by day and by night, and all four closeup sides at day, dusk, evening, dead of night and rain.
+L3, **7,600 triangles** including the rooftop mark, landscaping at the gate and the existing exhibits. Facade budget estimate 6,820 from `tools/facade_budget.py`, rounded up for hipped ends and rib silhouettes. Verify both reel cameras by day and by night, and all four closeup sides at day, dusk, evening, dead of night and rain.
 
 ## 9. Parts table
 
@@ -91,5 +91,5 @@ L3, **7,600 triangles** including the rooftop letters, landscaping at the gate a
 | Other rooflights | `kit_rooflight` | Transverse ridge and smaller rooflights | Main entrance and rear cross range | M_GLASS_ROOF, M_STONE | Ribbed glass roofs |
 | Plant | Boxes | Several compact housings and ducts | Set back on gallery decks | M_STONE | Layered rear and outer roofs |
 | Entrance | `kit_pier_slots`, `kit_lobby`, shallow steps | Nine tall bays at the court head | Middle court | M_STONE, M_PAVILION | Warm window wall behind the pier order |
-| Letters | Existing 3D serif word and stylized wave | 1.65 m capitals | West outer wing | M_LAMP | Palm-facing museum name |
+| Roof mark | Stylized zigzag, drawn twice | 4.4 m tall, 6.6 m wide | West outer wing | M_LAMP | Palm-facing museum mark |
 | Forecourt and displays | Existing gate, poles, banners, tank and field gun | Six poles and two exhibits | Main court and exhibit yard | M_STONE | Public approach and Army Museum |
