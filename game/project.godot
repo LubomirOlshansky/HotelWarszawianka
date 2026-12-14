@@ -70,6 +70,10 @@ ticker_txt_a={
 "type": "vec4",
 "value": Vector4(8, 6, 1, -1)
 }
+ticker_col_a={
+"type": "vec4",
+"value": Vector4(1, 0.78, 0.42, 1)
+}
 ticker_mask_a={
 "type": "sampler2D",
 "value": "res://data/ticker_blank.png"
@@ -89,6 +93,10 @@ ticker_cell_b={
 ticker_txt_b={
 "type": "vec4",
 "value": Vector4(8, 6, 1, -1)
+}
+ticker_col_b={
+"type": "vec4",
+"value": Vector4(1, 0.78, 0.42, 1)
 }
 ticker_mask_b={
 "type": "sampler2D",

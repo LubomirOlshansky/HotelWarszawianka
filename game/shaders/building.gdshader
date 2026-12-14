@@ -58,6 +58,8 @@ uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
 // 2 colour a on the base and pavilions and b up the tower, 3 a rainbow across the facades
 // (drifting `flood_cycle` turns a minute).
 uniform int flood_mode = 0;
+// REEL ONLY: the floodlight's brightness (promo_reel_lastlight.gd fades it).
+uniform float flood_gain = 1.0;
 uniform vec3 flood_a : source_color = vec3(1.0, 0.7, 0.3);
 uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
@@ -1399,11 +1401,13 @@ global uniform vec4 ticker_at_a;
 global uniform vec4 ticker_cell_a;
 global uniform vec4 ticker_txt_a;
 global uniform sampler2D ticker_mask_a;
+global uniform vec4 ticker_col_a;
 global uniform vec4 ticker_rect_b;
 global uniform vec4 ticker_at_b;
 global uniform vec4 ticker_cell_b;
 global uniform vec4 ticker_txt_b;
 global uniform sampler2D ticker_mask_b;
+global uniform vec4 ticker_col_b;
 
 // x: this pixel's window lit (0/1), y: 1 inside a window, z: 1 where the media facade owns the wall.
 vec3 ticker_window(vec4 rect, vec4 at, vec4 cell, vec4 txt, sampler2D mask, vec3 wp, vec3 wn, float h, float top, out vec2 fxy) {
@@ -1471,8 +1475,12 @@ void fragment() {
 	if (walls) {
 		vec2 tf = vec2(0.0);
 		vec3 tk = ticker_window(ticker_rect_a, ticker_at_a, ticker_cell_a, ticker_txt_a, ticker_mask_a, world_pos, wn, UV.y, style.y, tf);
+		vec3 tcol = ticker_col_a.rgb;
+		float tgain = ticker_txt_a.z;
 		if (tk.z < 0.5) {
 			tk = ticker_window(ticker_rect_b, ticker_at_b, ticker_cell_b, ticker_txt_b, ticker_mask_b, world_pos, wn, UV.y, style.y, tf);
+			tcol = ticker_col_b.rgb;
+			tgain = ticker_txt_b.z;
 		}
 		if (tk.z > 0.5) {
 			vec3 wall = srgb_to_linear(COLOR.rgb) * 0.8;
@@ -1480,8 +1488,8 @@ void fragment() {
 			wall *= 1.0 - joint;
 			vec3 glass = mix(srgb_to_linear(vec3(0.03, 0.04, 0.06)), srgb_to_linear(vec3(0.42, 0.52, 0.63)), daylight * 0.6);
 			col = mix(wall, glass, tk.y);
-			glow = vec3(1.0, 0.78, 0.42) * 2.6 * tk.x;
-			col = mix(col, vec3(1.0, 0.86, 0.6) * 0.5, tk.x);
+			glow = tcol * 2.6 * tgain * tk.x;
+			col = mix(col, tcol * 0.5, tk.x);
 		}
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
@@ -1507,7 +1515,7 @@ void fragment() {
 		vec3 c = COLOR.rgb / max(COLOR.r, 0.001);
 		bool stone = any(bvec4(mode == M_MONUMENT, mode == M_STONE, mode == M_ATTIC, (all(bvec4(mode == 0, COLOR.r > 0.6, abs(c.g - 0.905) < 0.05, abs(c.b - 0.72) < 0.07)))));
 		if (all(bvec4(floodlit.z > 0.0, stone, walls, distance(world_pos.xz, floodlit.xy) < floodlit.z))) {
-			glow += floodlight(col, UV.y, style.y, COLOR.a);
+			glow += floodlight(col, UV.y, style.y, COLOR.a) * flood_gain;
 		}
 		EMISSION = glow * lights_on;
 	}
