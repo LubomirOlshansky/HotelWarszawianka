@@ -60,7 +60,8 @@ const RideRules := preload("res://scripts/ride_rules.gd")
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1280, 720), Vector2i(1334, 750),
-		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540)]
+		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540),
+		Vector2i(1266, 585)]
 const MIN_TOUCH := 44.0
 const MIN_LABEL := 11.0
 const MIN_BODY := 13.0
@@ -182,6 +183,70 @@ func _check_stand_alone() -> void:
 			if c != card and c != toasts and not (c as CanvasItem).visible:
 				problems.append("stand_alone %s: %s stayed hidden" % [route, c.name])
 	hud.free()
+
+
+## PT-90: every shown paint tile's name fits whole (no "…") and its price or lock words show every line.
+## PT-98 (Autopilot 14 Dec, 1266x585): Bartek's EV tow call (the longest offer words, both languages)
+## standing still, at the normal and the large text: the card stays in the safe area with every button
+## whole on screen; a card that must be shorter than its words scrolls them (`hud._clamp_card_height`).
+func _check_long_card(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> void:
+	var pl := "„Siema! Słuchaj, mam sprawę… Moje TESŁO stanęło na Marszałkowskiej. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Pałacu Kultury? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”"
+	var en := "\"Hey! Listen, I need a favour… My TESŁO died on Marszałkowska. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by the Palace of Culture? Coffee's on me. Two. Charging takes ages anyway.\""
+	for k in [1.0, Access.LARGE_TEXT]:
+		Access.text_scale = k
+		hud.apply_text_scale()
+		hud.clear_all()
+		hud.set_speed(0)
+		# Twice his words: taller than any phone's room at the large text, as the hunt's card was with its
+		# chapter's extras, so the scroll rule must engage (asserted below on the 390 pt phones).
+		hud.show_card("📞 BARTEK", pl + "\n" + pl, PackedStringArray(["LECĘ!|ON MY WAY", "NIE TERAZ|NOT NOW"]), Color("#7fd4a0"), false, "Bartek", en + "\n" + en)
+		hud.set_card_face("Bartek", Color("#7fd4a0"))
+		await process_frame
+		await process_frame
+		var where := "%s long call offer (x%.2f)" % [tag, k]
+		var card := hud.get("_card") as Control
+		var r := card.get_global_rect()
+		if not card.visible or not safe.grow(0.5).encloses(r):
+			problems.append("%s: the card %s is not inside the safe area %s" % [where, _pts(r, pt), _pts(safe, pt)])
+		var bs := hud.get("_card_buttons") as Control
+		for b: Button in bs.get_children():
+			if b.visible and not safe.grow(0.5).encloses(b.get_global_rect()):
+				problems.append("%s: button '%s' %s is off the screen" % [where, b.text, _pts(b.get_global_rect(), pt)])
+		if k > 1.0 and safe.size.y <= 400.0 * pt and not hud.card_clamped():
+			problems.append("%s: a card taller than the screen did not scroll its words" % where)
+		if hud.card_clamped():
+			var sc := hud.get("_card_scroll") as ScrollContainer
+			var vb := sc.get_v_scroll_bar()
+			if vb.max_value - vb.page <= 0.5:
+				problems.append("%s: the card's words were cut, yet nothing scrolls" % where)
+	Access.text_scale = 1.0
+	hud.apply_text_scale()
+	hud.clear_all()
+
+
+func _check_paint_tiles(g: Node, where: String) -> void:
+	var sw: Dictionary = g.card.get("_swatches")
+	for id: String in sw:
+		var b := sw[id] as Button
+		if not b.is_visible_in_tree():
+			continue
+		var nm := b.find_child("name", true, false) as Label
+		var pr := b.find_child("price", true, false) as Label
+		if nm != null and nm.is_visible_in_tree():
+			var fs := nm.get_theme_font_size("font_size")
+			var w := nm.get_theme_font("font").get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if w > nm.size.x + 1.0:
+				problems.append("%s: paint %s's name '%s' is cut (%.0f of %.0f px)" % [where, id, nm.text, w, nm.size.x])
+		# PT-89: a clipped label a pixel shorter than its font's line draws no line at all.
+		if pr != null and pr.text != "" and pr.is_visible_in_tree():
+			var lh := pr.get_theme_font("font").get_height(pr.get_theme_font_size("font_size"))
+			if pr.size.y + 0.5 < lh:
+				problems.append("%s: paint %s's words '%s' sit in %.0f px, under one %.0f px line" % [where, id, pr.text, pr.size.y, lh])
+			var bottom := pr.get_global_rect().end.y
+			if bottom > b.get_global_rect().end.y + 0.5:
+				problems.append("%s: paint %s's words '%s' run past the tile's bottom" % [where, id, pr.text])
+		if pr != null and pr.text != "" and pr.get_visible_line_count() < pr.get_line_count():
+			problems.append("%s: paint %s's words '%s' show %d of %d lines" % [where, id, pr.text, pr.get_visible_line_count(), pr.get_line_count()])
 
 
 ## G16: while driving fast ambient bubbles are dropped and ambient toasts come one per 20 s.
@@ -935,6 +1000,7 @@ func _check_screen(screen: Vector2i) -> int:
 					problems.append("%s: the %s card %s is over the car's spot" % [who, card_name, _pts(rs[card_name], pt)])
 			count += 1
 	hud.set_touch_off(false)
+	await _check_long_card(hud, safe, pt, tag)
 	# The settings panel, every tab, and the bench card.
 	hud.clear_all()
 	bubbles.clear()
@@ -1875,9 +1941,31 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				if ra.intersection(rects[names[b]]).get_area() > pt * pt:
 					problems.append("%s: %s overlaps %s" % [where, names[a], names[b]])
 		_check_fonts(g.card, where, pt)
+		_check_paint_tiles(g, where)
 		if verbose:
 			print("  %s: card %s, action %s" % [where, _pts(card, pt), _pts(rects["action"], pt)])
 		states += 1
+	# PT-89/PT-90 (Autopilot 14 Dec, 1266x585): in English too the paint tiles keep their names and
+	# lock words whole and the card (Mirek's line included, on LAKIER and AUTA) stays in the safe area.
+	var lang_was := Lang.code
+	Lang.set_code(Lang.EN if lang_was == Lang.PL else Lang.PL)
+	g.close_card()
+	await process_frame
+	g.open_card()
+	for t in ["paint", "cars"]:
+		g.card.show_tab(t)
+		await process_frame
+		await process_frame
+		var where2 := "%s garage card %s (%s)" % [tag, t, Lang.code]
+		var card2: Rect2 = g.card.ui_rects()["card"]
+		if not safe.grow(0.5).encloses(card2):
+			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
+		if t == "paint":
+			_check_paint_tiles(g, where2)
+	Lang.set_code(lang_was)
+	g.close_card()
+	await process_frame
+	g.open_card()
 	# G13: the parts tab, with every cell's state (the Mjata to buy, short, owned; the nitro; a maxed part;
 	# the TT, off sale since 2026-12-10, as a save that owns it sees it).
 	g.card.show_tab("parts")

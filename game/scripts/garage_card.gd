@@ -318,6 +318,50 @@ func _chip_kind(b: Button, kind: int) -> void:
 		(l as Label).add_theme_constant_override("outline_size", 0)
 
 
+## PT-90 (Autopilot 14 Dec): a tile's words fit it whole on every phone, never under the kit's
+## 11 pt. A short tile (a 390 pt phone: 44 pt) keeps a thin colour bar and one line under the name.
+## A tile too narrow for its name at 11 pt (six across, a 667 pt phone, large text) shows its colour
+## alone, taller, and the line under it; the paint worn says ✓, a lock its count.
+func _fit_tile(b: Button, locked: bool) -> void:
+	var short := _swatch_h < 56.0
+	var room := b.custom_minimum_size.x - 14.0 * pt
+	var name_l := b.find_child("name", true, false) as Label
+	var price := b.find_child("price", true, false) as Label
+	var box := b.get_child(0) as Control
+	box.offset_top = (4.0 if short else 6.0) * pt
+	box.offset_bottom = -(2.0 if short else 4.0) * pt
+	var fs := name_l.get_theme_font_size("font_size")
+	# One rule for the whole grid: names on every tile or on none (the widest name decides).
+	var narrow := false
+	for other: Button in _swatches.values():
+		var ol := other.find_child("name", true, false) as Label
+		if ol.get_theme_font("font").get_string_size(ol.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			narrow = true
+			break
+	name_l.visible = not narrow
+	var chip := b.find_child("chip", true, false) as Control
+	chip.custom_minimum_size.y = (16.0 if narrow else (4.0 if short else 10.0)) * pt
+	var pf := price.get_theme_font("font")
+	var pfs := price.get_theme_font_size("font_size")
+	var w := func(t: String) -> float: return pf.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs).x
+	var lines := 1 if short else 2
+	if locked:
+		var words := price.text.trim_prefix("\u2003")
+		var count := words.get_slice(" ", 0)
+		var rest := words.substr(count.length()).strip_edges()
+		# One line: the padlock and the count; two: its words under it, if they fit the tile.
+		if lines == 1 or w.call(rest) > room or 11.0 * pt + w.call(count) > room:
+			price.text = "\u2003" + count
+	elif w.call(price.text) > room or (lines == 1 and price.autowrap_mode != TextServer.AUTOWRAP_OFF and w.call(price.text) > room):
+		price.text = "✓" if price.uppercase else price.text  # the paint worn, on a tile too narrow for NA AUCIE
+	if price.uppercase and w.call(price.text.to_upper()) > room:
+		price.text = "✓"
+	price.max_lines_visible = lines
+	# One whole line at least: the font's real line height (a clipped label shows no line at all
+	# when its box is a pixel shorter than the line, PT-89 at 1266x585).
+	price.custom_minimum_size.y = ceilf(pf.get_height(pfs))
+
+
 ## What a locked paint still needs: "5 sekretów" before the first one, "2/5 sekretów" after.
 static func _need(have: int, need: int, what: String) -> String:
 	return ("%d %s" % [need, what]) if have <= 0 else ("%d/%d %s" % [have, need, what])
@@ -348,7 +392,9 @@ func _swatch(p: Dictionary) -> Button:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var paint: Color = p["paint"]
 	chip.draw.connect(func() -> void:
-		var sb := UiKit.box(paint, paint, pt, 5.0, 0.0, 0.0)
+		# A dark paint (Czarny) gets a faint rim, or its bar vanishes into the dark tile.
+		var dark := paint.get_luminance() < 0.12
+		var sb := UiKit.box(paint, UiKit.FAINT if dark else paint, pt, 5.0, 1.0 if dark else 0.0, 0.0)
 		chip.draw_style_box(sb, Rect2(Vector2.ZERO, chip.size)))
 	box.add_child(chip)
 	var name_l: Label = hud._label(UiKit.T_LABEL, hud.INK)
@@ -619,7 +665,7 @@ func _refresh() -> void:
 				elif p.has("syrenki"):
 					price.text = "\u2003" + _need(garage.syrenki_now(), int(p["syrenki"]), Lang.pick("syrenek", "mermaids"))
 				else:
-					price.text = "\u2003" + _need(garage.eggs_now(), int(p["eggs"]), Lang.pick("sekretów", "easter eggs"))
+					price.text = "\u2003" + _need(garage.eggs_now(), int(p["eggs"]), Lang.pick("sekretów", "secrets"))
 				ink = UiKit.FAINT
 			"short":
 				price.text = w.money(int(p["price"]))
@@ -631,6 +677,7 @@ func _refresh() -> void:
 		# Mock 9: a locked paint shows the padlock in place of its colour bar.
 		(b.find_child("lock", true, false) as Control).visible = r == "locked"
 		(b.find_child("chip", true, false) as Control).visible = r != "locked"
+		_fit_tile(b, r == "locked")
 		b.modulate.a = 0.6 if r == "locked" else 1.0
 		b.visible = _swatch_shows(id, r)
 		_tile_style(b, id == picked, id == cur)

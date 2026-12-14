@@ -354,6 +354,11 @@ var _card_buttons: BoxContainer
 var _card_rows: VBoxContainer
 ## Racer AI step 6a: the row of a card's words and its picture, and the picture (`set_card_art`).
 var _card_mid: HBoxContainer
+## PT-98 (Autopilot 14 Dec, Bartek's EV tow at 1266x585): the card's words sit in a scroll box that
+## is open (sizes to its words) until the card is taller than the room under the top bar; then the
+## words scroll and the head and the buttons stay on screen (`_clamp_card_height`).
+var _card_scroll: ScrollContainer
+var _card_clamped := false
 var _card_art: Control
 ## The card's title row (face, title, ✕), and the VBox of its words: a left picture (`set_card_art`
 ## with left) takes the title row in beside the words, so the card stays short (the choice card, which
@@ -1161,6 +1166,8 @@ func _layout() -> void:
 	_layout_fixed()
 	if not _card_wide.is_empty():
 		_card_back_wide()  # a moving car's narrowed card (`_force_card`) tries its own width first
+	if _card_clamped:
+		_card_unclamp()  # the whole words first: they scroll only if the card must be shorter
 	for c: Control in _fit_scale:
 		_scale_text(c, Access.text_scale)  # full size again: it shrinks below only if it must
 	_fit_scale.clear()
@@ -1303,7 +1310,7 @@ func _force_card() -> int:
 			return 0
 		_card_back_wide()
 	_forced.append(String(_card.name))
-	var s := _card.get_combined_minimum_size()
+	var s := _clamp_card_height(_card.get_combined_minimum_size())
 	if _placed.has(_status):
 		_taken.erase(_placed[_status])
 		_placed.erase(_status)
@@ -1332,9 +1339,40 @@ func _force_card() -> int:
 	r.position.y = clampf(r.position.y, _bounds.position.y, maxf(_bounds.end.y - s.y, _bounds.position.y))
 	_card.position = r.position
 	_card.size = s
+	# Over nothing after all (the clear spots keep a gap; this one is closer, but clear): not forced.
+	if not _taken.any(func(t: Rect2) -> bool: return t.intersects(r)):
+		_forced.erase(String(_card.name))
 	_taken.append(r)
 	_placed[_card] = r
 	return 0
+
+
+## PT-98 / PT-89 (Autopilot 14 Dec): one rule for a card taller than the room under the top bar
+## (a long call on a small phone, large text): its words scroll in their own box, so the card is no
+## taller than the room and its head and buttons stay on screen. Returns the card's new size.
+func _clamp_card_height(s: Vector2) -> Vector2:
+	var room := _bounds.size.y
+	if s.y <= room + 0.5:
+		return s
+	var mid := _card_mid.get_combined_minimum_size().y
+	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER  # a swipe scrolls, no thumb
+	_card_scroll.custom_minimum_size.y = maxf(mid - (s.y - room), TOUCH * pt)
+	_card_scroll.scroll_vertical = 0
+	_card_clamped = true
+	_card.reset_size()
+	return _card.get_combined_minimum_size()
+
+
+func _card_unclamp() -> void:
+	_card_clamped = false
+	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_card_scroll.custom_minimum_size.y = 0.0
+	_card.reset_size()
+
+
+## For tools/check_hud.gd: true while the card's words scroll because the card is taller than the screen.
+func card_clamped() -> bool:
+	return _card_clamped
 
 
 ## Every HUD label in `c` (or `c` itself) at `k` times its size on the type scale.
@@ -2460,7 +2498,14 @@ func _build_mission_panels() -> void:
 	box.add_child(_card_lines)
 	_card_mid = HBoxContainer.new()
 	_card_mid.add_theme_constant_override("separation", roundi(CARD_ART_GAP * pt))
-	box.add_child(_card_mid)
+	_card_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_scroll = ScrollContainer.new()
+	_card_scroll.name = "card_scroll"
+	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED  # sizes to the words
+	_card_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_card_scroll)
+	_card_scroll.add_child(_card_mid)
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", roundi(2.0 * pt))
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
