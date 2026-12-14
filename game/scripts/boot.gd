@@ -58,6 +58,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	if "--reel=lastlight,spisz" in args:
+		get_tree().process_frame.connect(preload("res://scripts/promo_reel_spisz.gd").count_picture)
 	if trap == null:
 		trap = ErrorTrap.make(debug) as ErrorTrap  # none in a release build
 		if trap != null:

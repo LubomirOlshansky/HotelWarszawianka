@@ -14125,7 +14125,14 @@ func _build_street_furniture() -> void:
 			continue
 		spots.append(t)
 		var head := t * Vector3(1.2, 0.0, 0.0)
-		glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
+		var pair := preload("res://scripts/spisz_lamps.gd").pair_at(Vector2(x, z)) if Landmarks.spisz_reel else -1
+		if pair >= 0:
+			# Alpha > 1 marks a scored fixture in INSTANCE_CUSTOM, never a normal lamp.
+			var warm := Color("#ffc27b").srgb_to_linear()
+			warm.a = pair + 2.0
+			glows.append(warm)
+		else:
+			glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
 	# The bake's own lamps (bridges; map round 2: the streets' unlit stretches too): on the deck or
 	# the kerb, arm over the carriageway, warm or neutral white as the light map has them at the head.
 	for i in range(0, _extra_lamps.size() - 2, 3):
@@ -15423,6 +15430,14 @@ func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
 	holder.add_to_group("night_lights", true)
 	_out.add_child(holder)
 	var none: Array[Color] = []
+	if Landmarks.spisz_reel:
+		# The halo list follows the actual head transforms, including the 1.2 m arms.
+		for i in glows.size():
+			var tint := glows[i]
+			none.append(Color(0, 0, 0, tint.a if tint.a > 1.0 else 0.0))
+			if tint.a > 1.0:
+				tint.a = WARM_GLOW.a
+				glows[i] = tint
 	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

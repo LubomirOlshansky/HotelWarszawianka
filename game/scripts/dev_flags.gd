@@ -449,6 +449,7 @@ var _flag_style := -1
 ## --tap=X,Y: tap that screen pixel at frame 60, as if a finger did (landmark cards).
 var tap_at := Vector2.INF
 var start_weather := 0
+var overcast := 0.0  # Śpisz only
 ## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
 var weather_forced := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
@@ -985,6 +986,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--tap="):
 			var xy := arg.trim_prefix("--tap=").split(",")
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
+		elif arg.begins_with("--overcast="):
+			overcast = clampf(float(arg.trim_prefix("--overcast=")), 0.0, 1.0)
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
@@ -1442,6 +1445,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
+	preload("res://scripts/landmarks.gd").spisz_reel = is_spisz_reel()
+	if is_spisz_reel():
+		prebuilt = false  # runtime market exclusions and scored pole instances
 	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
 	if is_powisle_reel():
 		_powisle_shot(m, args)
@@ -1508,6 +1514,10 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
+
+func is_spisz_reel() -> bool:
+	return reel.size() == 2 and reel[0] == "lastlight" and reel[1] == "spisz"
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.

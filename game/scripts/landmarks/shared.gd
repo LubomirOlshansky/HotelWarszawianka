@@ -1201,6 +1201,8 @@ static func _jm_world(u: float, v: float) -> Vector2:
 ## How far over the terrain the market's ground is at a world point: the asphalt's JM_LIFT on the
 ## paved parts (over the lawns' own lift), 0 elsewhere (crowds.gd stands the shoppers on it).
 static func jarmark_lift(p: Vector2) -> float:
+	if spisz_reel:
+		return 0.0
 	var a := JM_AXIS.normalized()
 	var d := p - JM_O
 	var u := d.dot(a)
@@ -1784,6 +1786,7 @@ const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle cen
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.
 static var powisle_reel_terrace := false
+static var spisz_reel := false
 
 const POW_DRUM_R := 5.2        # the glass drum's radius (overhang ~3.4 m under the r 8.6 m saucer; street photos & OSM)
 

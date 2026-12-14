@@ -88,6 +88,8 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	var tris_all := 0
 	var own_all := 0
 	for row: Dictionary in TABLE:
+		if row["key"] == "jarmark_rides" and MapBuilderRef.Landmarks.spisz_reel:
+			continue
 		if solo_site != "" and not (row.get("solo", []) as Array).has(solo_site):
 			continue
 		var t0 := Time.get_ticks_usec()

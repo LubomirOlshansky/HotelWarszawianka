@@ -1932,6 +1932,9 @@ func _build_world() -> void:
 		tod.fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
 	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date (time_of_day.gd)
 		tod.start_clock(flags.live_date, flags.start_time, tod.fixed_start)
+		if flags.is_spisz_reel():
+			tod.speed = 0.0
+			tod.hold_speed = 0.0
 	# Loop MW-5: PÓŁNOC FM reads the game clock; the radio follows it until the player picks.
 	radio.clock = func() -> Array:
 		var c := tod.local_clock()

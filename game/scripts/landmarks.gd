@@ -2469,7 +2469,8 @@ func _find_sites() -> void:
 	_run(&"_find_msn", [])
 	_run(&"_find_tr", [])
 	_run(&"_find_nozyce", [])
-	_run(&"_find_jarmark", [])
+	if not spisz_reel:
+		_run(&"_find_jarmark", [])
 	_run(&"_find_obeliski", [])
 	# First scene item 3 (2026-10-31): the Eastern Wall's three glass department stores.
 	_run(&"_find_dtc", [])
@@ -2511,7 +2512,8 @@ func _find_sites() -> void:
 	# First scene items 4-5 (2026-11-02, the Mac photo report dt_pawilony): Pasaż Wiecha's pavilions.
 	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
-	_run(&"_find_wiecha_swieta", [])
+	if not spisz_reel:
+		_run(&"_find_wiecha_swieta", [])
 	# F's photos (2026-11-06): SOWA CLUB and CITY 25, the neon glass pavilion on Al. Jerozolimskie.
 	_run(&"_find_sowa", [])
 	# Skwer Linearny na Złotej (F's photo, 2026-11-02): Dom pod Orłami over the new square.
