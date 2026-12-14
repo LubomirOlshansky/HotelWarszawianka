@@ -30,33 +30,19 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
 0. docs/architecture/graphics.md section 5 (the cheap ways to add things).
 1. The brief: the spec (values), the objects, the shots it wants, the budget.
 2. CLAUDE.md "Hard rules" and "Code conventions"; `.claude/skills/screenshot-review/art-bible.md`;
-   the model-from-photos skill (detail levels, triangle budgets, the matched shots).
-   If `refs/<slug>/` is missing, try `python3 -I tools/refs_store.py pull <slug>` (the shared store). If `refs/<slug>/` exists, open its photos, the orthophoto `ortho.jpg` (the roof and the
-   footprint from above), the street-level photos in `street/` (Mapillary/Panoramax: the ground
-   floor and the faces the player drives past) and SOURCES.md: build what they show at the
-   brief's detail level (L2 or L3), every identity feature the spec names.
-   Facade elements come from the facade kit (`docs/design/facade-kit.md`: `kit_window`,
-   `kit_balcony`, `kit_cornice` ... and the `PAL_*` colours in `game/scripts/facade_kit.gd`).
-   Never write a private window, balcony, ledge, cornice, column or pediment helper: if the
-   kit has no part or style for what the photo shows (a diamond lattice, a hooded arch, a ball
-   parapet), add that style to `facade_kit.gd` and its doc when the brief allows it, otherwise
-   escalate. Never stand in the nearest style that looks different, and never reuse another
-   site's parts because it is "the same family": only what this side's photo shows.
-   Iterate turntable and closeups tiles beside each side's photo (one sheet per building,
-   `build/<KEY>/sheet_*.png`) until every face matches the brief's "What the photos show".
-   Ordinary windows are the lean parts (`kit_casements` on the spec's `kit_rhythm` list, in the
-   spec's frame colour and bars; `kit_balcony_run`, `kit_loggia`, `kit_shade`, `kit_flat` on
-   housing), a bare `kit_panes` only on courtyard and back faces; `kit_front_out` and `kit_ccw`
-   instead of a private `_xx_front_edge` or `_xx_ccw`. The Warsaw types have their own lean
-   parts (kit doc section 3 "Lean parts II" and the archetype table in section 9); the spec's
-   budget comes from `python3 -I tools/facade_budget.py`, and you do not raise it. After the turntable run
-   `tools/closeups.sh KEY` and look at the facade sheet (section 9 of the kit doc: seven
-   questions; rows day, dusk, night and dead of night). **Night and hours**: build every row of the spec's
-   light elements table that today's kit can make (`M_LAMP` strips, `M_PAVILION` lobby glass,
-   the stone floodlight, neon signs) in its colour and place, write the `Profile:` beside the
-   site's `kit_flat` call as a comment, and list in the report any row whose kit call does not
-   exist yet (Part B of the night build plan builds those). A spec without a Night section, or
-   one that says nothing about a light you can see in the night photo, is an escalation.
+   the model-from-photos skill: its **Gates** section is binding (turntable and closeups sheets,
+   shape first, night, no reuse by analogy, a photo of every side) and is not repeated here.
+   If `refs/<slug>/` is missing, try `python3 -I tools/refs_store.py pull <slug>`. Open its
+   photos, `ortho.jpg`, the street-level photos in `street/` and SOURCES.md, and build what they
+   show at the brief's detail level (L2 or L3), every identity feature the spec names.
+   Facade elements come from the facade kit (`docs/design/facade-kit.md`, `facade_kit.gd`): never
+   a private window, balcony, ledge, cornice, column or pediment helper. A style the kit lacks is
+   added to `facade_kit.gd` and its doc when the brief allows it, otherwise escalate. Ordinary
+   windows are `kit_casements` on the spec's `kit_rhythm`; the budget comes from
+   `python3 -I tools/facade_budget.py` and you do not raise it. **Night and hours**: build every
+   row of the spec's light elements table the kit can make today, write the `Profile:` beside
+   the site's `kit_flat` call, and list any row with no kit call in the report. A spec without a
+   Night section is an escalation.
 3. The code: grep for the object's function first and read only that range. `map_builder.gd`
    and `main.gd` are thousands of lines; never read them whole.
 
@@ -72,8 +58,7 @@ You run on Sonnet so the expensive model only decides. Stop the item and put it 
 - the shot looks wrong and you can't tell why after one honest try;
 - a check fails for a reason you don't understand, or the bench goes over budget.
 
-Don't try a second or third guess: escalating costs less than an Opus review of three wrong
-tries. Other items in the brief go on.
+One honest try, then escalate. Other items in the brief go on.
 
 ## Gates (before you report)
 
@@ -81,42 +66,34 @@ Order matters (model-from-photos skill, section 4): the automatic checks first, 
 yours to fix before anyone reviews. After two review rounds that still fail, stop and
 escalate: the spec needs changing, not a third try.
 
-For a landmark or building site (the inner loop; Ufficio Primo pilot 2026-11-26: the whole-map
-checks and city shots took most of a 55-minute build, so the lane session runs those once):
+For a landmark or building site (the inner loop; the lane session runs the whole-map checks and
+city shots once):
 
-1. The site's mesh check alone: `godot --headless --path game --script
-   res://tools/check_mesh_quality.gd -- --site=KEY` (14 s): budget, z-fight, float, normals
-   all clean; the site's `BUDGET` entry is in the same change.
-   Then `godot --headless --path game --script res://tools/check_sites.gd` (seconds): a new site
-   over an older street-block model fails there (add the block's id to `fronts.gd` `_find_blocks`'
-   skip list, as `UP_BLOCK`); the turntable builds the site alone and cannot show it.
-2. The turntable: `tools/turntable.sh KEY` (about 80 s); open the sheet and say per identity
+1. `godot --headless --path game --script res://tools/check_mesh_quality.gd -- --site=KEY`
+   (14 s): budget, z-fight, float, normals clean; the site's `BUDGET` entry in the same change.
+   Then `res://tools/check_sites.gd` (a new site over an older block model fails there: add the
+   block's id to `fronts.gd` `_find_blocks`' skip list).
+2. `tools/turntable.sh KEY` (about 80 s), then `tools/closeups.sh KEY`; say per identity
    feature of the spec: there, missing or off.
-3. Always, new build or refit (F, 2026-11-28): `python3 -I tools/refs_compare.py KEY [--slug=SLUG]`
-   (3D Tiles renders over the turntable, `refs/SLUG/KEY_vs_refs.png`); open it and go through
-   the spec's volumes table row by row, the top pair first: every volume there, at its height,
-   with its setbacks and roof, and no neighbour's building in this site's dress. No renders in
-   `refs/SLUG/3dtiles/` or no volumes table in the spec (`python3 -I tools/check_spec.py
-   docs/landmarks/specs/KEY.md` fails with S5): stop and return it as an escalation, do not
-   build from the mapped outlines alone. Fix what differs within the spec's values; a volume
-   the spec does not have is an escalation. It holds Google imagery: never attach it or copy it out
-   of `refs/`.
+3. Always, new build or refit (F, 2026-11-28): `python3 -I tools/refs_compare.py KEY [--slug=SLUG]`;
+   open the sheet and go through the spec's volumes table row by row, top pair first. No
+   renders in `refs/SLUG/3dtiles/` or no volumes table (`check_spec.py` S5): stop and escalate,
+   never build from the mapped outlines alone. The sheet holds Google imagery: never attach it
+   or copy it out of `refs/`.
 4. A new site on an unnamed OSM outline: its box in `tools/bake_sectors.py` `SITE_AREAS`, then
    `python3 -I tools/bake_sectors.py`, or the runtime city draws nothing there.
 
-No `tools/verify.sh`, whole mesh check or city shots unless the brief asks: the lane session
-runs them once before the PR. For other objects (props, signs, facades in `map_builder.gd`):
-`tools/verify.sh --quick` or the set the brief names, and before/after shots at 2532x1170
-(screenshot-review skill), runtime and `--prebuilt` when `map_builder.gd` changed.
-Draw calls before/after when you add meshes or materials (CLAUDE.md "Performance is a gate"),
-and each site's triangle count against its budget.
+No `tools/verify.sh`, whole mesh check or city shots unless the brief asks. For other objects
+(props, signs, facades in `map_builder.gd`): `tools/verify.sh --quick` or the brief's set, and
+before/after shots at 2532x1170, runtime and `--prebuilt`. Draw calls before/after when you add
+meshes or materials, and each site's triangle count against its budget.
 5. Scope: every file you changed; nothing outside the brief.
 
 ## Report (keep it short; the reviewer reads it on Opus)
 
 - **Done:** one line per object: what changed, file and function.
-- **For acceptance:** the turntable sheet path (and the compare sheet's, for the lane session
-  only), or the shot paths before then after, per object.
+- **For acceptance:** the turntable sheet and the closeups facade sheet (paths and what they
+  show; the compare sheet for the lane session only), or the shot paths before then after.
 - **Checks:** the exact last lines of each check you ran, draw calls if measured.
 - **Escalate:** each open item with the options and your pick.
 
@@ -124,4 +101,4 @@ Never claim a check passed that you didn't run.
 
 ## Reference photos (F, 2026-11-08)
 
-When photos are missing, download them yourself from any internet source and don't look at the licence: they are references for modelling only, kept in the gitignored `refs/`, never committed or shipped (model-from-photos skill, section 1). Don't stop or wait for the user over missing photos.
+Missing photos: download them from any internet source, any licence, as references only in the gitignored `refs/` (model-from-photos skill, section 1). Never wait for the user over photos.

@@ -96,11 +96,27 @@ better at the default view on a 1170-line phone.
 - Polish above English everywhere, the title's call to action included. Developer toggles
   live in Settings, not on the driving screen.
 
-## 2D art (portraits, icons, signs, posters, UI)
+## 2D art (images made with Codex)
 
-Made with the PixelLab MCP server following `.claude/skills/pixellab/SKILL.md`: the game's
-palette passed in, few colours, a single dark outline, no text in the image, saved with its
-provenance under `game/art/`. Whole-number scaling on screen, nearest filtering.
+Portraits, icons, signs, posters and UI art are made with Codex image generation.
+
+- **Palette.** Start from the game's own colours: HUD ink `#fbf7ee`, sub-text `#c9c2d8`,
+  accent yellow `#ffd23f` (`settings_panel.gd`); night neons pink `#ff1a8c`, cyan `#1ae6ff`,
+  violet `#9e40ff` (`neon_signs.gd`); car trims `#3a3b3f`, `#34404e`, tail red `#b3241f`
+  (`models.gd`); day sky `#a8cde6`. Few colours: 8-16 for icons, up to 32 for posters.
+- **Look.** Bright, friendly, slightly chunky. A single dark outline, basic shading, no photo
+  render, no gradients that fight the pixel grid.
+- **View.** Things seen in the city use a high top-down view to match the isometric camera;
+  portraits and UI are front-on.
+- **Text.** No words drawn in the image. Put the Polish text on in the game (`pixel_font.gd`
+  or the HUD font) so the letters stay right and the text stays translatable.
+- **Brands and people.** Parodies only, described by function and colour; portraits are
+  invented characters, never a real person's likeness.
+- **Files.** The PNG goes under `game/art/<kind>/<name>.png` with `<name>.json` beside it
+  (tool, full prompt, palette, size, date) as provenance. Import with Nearest filter, no
+  mipmaps; scale on screen by whole numbers only.
+- **Draw calls.** Each new sign or poster is a material: pack small art into an atlas and
+  draw repeated signs with MultiMesh.
 
 ## Never
 

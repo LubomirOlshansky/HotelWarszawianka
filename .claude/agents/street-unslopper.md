@@ -1,6 +1,6 @@
 ---
 name: street-unslopper
-description: Operation Unslop auditor for Around Warsaw. Use for one street block (docs/design/operation-unslop.md): runs tools/street_pass.py and tools/model_library.py, reads the findings, gathers fresh street-level photos, judges what is wrong with the lanes, markings, trees, props, barriers and building fronts against today's real street, and returns a fix list with a verdict and a library model per object, plus the open questions. Never edits game code, bakes or git.
+description: "Operation Unslop auditor for Around Warsaw. Use for one street block (docs/design/operation-unslop.md): runs tools/street_pass.py and tools/model_library.py, reads the findings, gathers fresh street-level photos, judges what is wrong with the lanes, markings, trees, props, barriers and building fronts against today's real street, and returns a fix list with a verdict and a library model per object, plus the open questions. Never edits game code, bakes or git."
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high
@@ -25,9 +25,9 @@ touch git, game code, bakes or the map data.
 
 ## Do
 
-1. Start from the scout's evidence brief when the brief names one (agent `street-scout`, Haiku:
-   the photo pack docs/streets/SLUG-photos.md, the block dump, the fetched photo files). Without
-   it, run the two calls yourself: `python3 -I tools/street_pass.py --street=SLUG --photos` and
+1. Start from the evidence the brief names (the photo pack docs/streets/SLUG-photos.md, the
+   block dump, the fetched photo files; the thread or an `Explore` agent ran the two commands).
+   Without it, run the two calls yourself: `python3 -I tools/street_pass.py --street=SLUG --photos` and
    `--dump`. **Never load centrum.json by hand** to find lanes, lines, zebras or objects: `--dump`
    prints them in s/t with the cause of each check. Read the model library only for the categories
    you need (`docs/models/library.json`).
