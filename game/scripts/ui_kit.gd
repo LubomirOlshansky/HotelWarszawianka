@@ -114,17 +114,13 @@ const CUT := 9.0
 const NAV_TIP := Color("#ffbf47")
 const NAV_CAR := Color("#ff4f6d")
 
-## v2 type sizes (points). T_META is the floor for any reading text; T_LABEL (11) stays only for
-## caps labels of one to three words. T_HINT is anything read while driving.
-const T_META := 14.0
+## v2 type sizes (points). T_META (14, the floor for any reading text) and T_HINT (18, anything read
+## while driving) are declared once, above; T_LABEL (11) stays only for caps labels of one to three words.
 const T_NAME := 17.0
-const T_HINT := 18.0
 const T_SCREEN := 20.0
 const T_SPEED := 26.0
 
-## v2 geometry (points): the smallest hit area, a button, the one main action.
-const HIT_MIN := 44.0
-const BUTTON_H := 48.0
+## v2 geometry (points): HIT_MIN (the smallest hit area) and BUTTON_H are declared once, above; the one main action:
 const PRIMARY_H := 52.0
 
 ## The UI font (IBM Plex Sans, OFL, game/fonts/ui with its licence; it has every Polish and
