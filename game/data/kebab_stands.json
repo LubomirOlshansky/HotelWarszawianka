@@ -29,6 +29,6 @@
 		{"id": "senatorska", "street": "Senatorska 12", "ll": [52.24509, 21.011037], "w": 5.5},
 		{"id": "plac_trzech_krzyzy", "street": "Plac Trzech Krzyży 3", "ll": [52.227615, 21.022475], "w": 5.5},
 		{"id": "wilcza", "street": "Wilcza 70", "ll": [52.223561, 21.008168], "w": 5.5},
-		{"id": "marszalkowska_start", "street": "Marszałkowska by Sienkiewicza (the first stand, ~35 m ahead of the new game's start, F 2026-12-14)", "ll": [52.233466, 21.009843], "w": 5.5}
+		{"id": "marszalkowska_start", "street": "Marszałkowska by Sienkiewicza (the first stand, ~35 m ahead of the new game's start, F 2026-12-14; w 10: Marszałkowska is wide, 5.5 put the kiosk on the asphalt, check_delivery off_road)", "ll": [52.233466, 21.009843], "w": 10.0}
 	]
 }

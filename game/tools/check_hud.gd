@@ -2806,7 +2806,27 @@ static func _pts(r: Rect2, pt: float) -> String:
 func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " track"
 	var mk: MapMarkers = hud.markers
+	var arc := preload("res://scripts/story_arc.gd").rows({"tajny_owed": 1}, {"kebab": 1})
+	fm.set_next(arc[0].title, Vector2.INF, "tajny")
+	fm.set_book({"arc": arc, "steps": [{"id": "garage", "pl": "M", "en": "M", "done": false,
+			"entry": {"at": Vector2.ONE, "id": "garage", "action": "", "colour": Color.RED}}]})
+	fm._next_tapped()
+	if fm.next_info.id != "arc_tajny" or not fm._screen.visible or fm._screen.tab != "story" or fm._screen.pick != 0:
+		problems.append(where + " word-only chapter must open STORY before a nearby garage")
+	fm.close_screen()
+	var rules := preload("res://scripts/phone_rules.gd")
+	var pin := {"pl": "TEST", "en": "TEST", "at": Vector2.ONE, "colour": Color.RED, "order": true, "id": "food"}
+	fm.quit_what = rules.words("pickup_title")
+	fm.set_book({"now": rules.pickup_entry(pin, false), "arc": arc}, pin)
+	fm._next_tapped()
+	if fm.next_info.id != "pickup" or fm._screen.tab != "jobs" or fm._screen.find_child("quit_quest", true, false) == null:
+		problems.append(where + " NEXT must open pickup NOW with QUIT")
+	fm.close_screen()
+	fm.quit_what = []
 	fm.set_next([], Vector2.INF)
+	fm.set_book({"steps": [{"id": "garage", "pl": "M", "en": "M", "locked": true}]})
+	if not fm.next_info.is_empty():
+		problems.append(where + " a locked workshop won NEXT")
 	fm.set_book({"car": Vector2(10.0, 20.0)})
 	await process_frame
 	var picked: Array = []

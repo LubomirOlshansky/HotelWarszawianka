@@ -740,7 +740,12 @@ func _refused(timed_out: bool) -> void:
 ## director (the phone bench's minute, a boat ride: `hold_calls`). While held the countdown stands still
 ## and nothing opens a call.
 func _held() -> bool:
-	return bool(calls_held.call())
+	return lesson_hold or bool(calls_held.call())
+
+
+## The guided first minute runs (first10.gd `_to_phase`, Autopilot 14 Dec C06: "Dispatch 112" rang at
+## 600 s into a parked lesson, when Kebabulo's opening hold ran out): the countdown stands still.
+var lesson_hold := false
 
 
 ## A job's or a race's run starts or ends, or a boat ride (the director: their `rescue_calls` RESTART):
