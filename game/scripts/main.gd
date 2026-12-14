@@ -546,13 +546,12 @@ var wellness: Wellness
 var garage: Garage
 # --- loop 2d-1: Łuber (rides.gd) and its testing flags ---
 var rides: Rides
-## G12 part 2: the quest pin, a place picked on the full map's ZADANIA card (quest_lines.gd entry;
-## {} none): the arrow and minimap dot point at it while nothing else is on, until it is reached.
+## A new map or phone destination supersedes the transient delivery pointer.
 var quest_pin: Dictionary = {}:
 	set(v):
-		quest_pin = v
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
+		quest_pin = v
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -2535,13 +2534,12 @@ func _end_phone_bench(done: bool) -> void:
 
 ## The side jobs (kebab stands, the słoiki run) and the easter eggs.
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
-	# The deliveries and Łuber (jobs.gd, rides.gd: each wires itself) set up in one order (the
-	# deliveries first: Łuber picks its addresses from theirs) and join the director in the other
-	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
-	# test the director gets here is "yes".
+	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
 	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
 	rides = _install(Rides.new(), self) as Rides
+	jobs.chosen_pin = phone.current_pin
+	rides.chosen_pin = phone.current_pin
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
 	var nodes := {"hud": hud, "bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "missions": missions,

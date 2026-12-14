@@ -53,6 +53,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
+const PhoneRules := preload("res://scripts/phone_rules.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
@@ -716,10 +717,14 @@ func _check_screen(screen: Vector2i) -> int:
 				"ride result":
 					# The longest a 5-star card gets: night and rain, in a hurry, a full streak, three notes.
 					var pay := RideRules.pay(2496.0, 5.0, true, true, true, 5)
-					var done := RideRules.result_text({"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
+					var receipt := {"stars": 5.0, "name": "Krzysiek", "comment": ["Pięć gwiazdek i serduszko. Serduszko jest rzadkie.",
 							"Five stars and a heart. The heart is rare."], "pay": pay, "rating": 4.88,
-							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]})
-					hud.show_side_card(done[0], done[1], PackedStringArray(), Color("#4fd8c4"), done[2], done[3])
+							"why": ["jazda −1, przed czasem +½, za aplikacją +½", "driving −1, early +½, followed the app +½"]}
+					var done := RideRules.result_text(receipt)
+					var trip := PhoneRules.ride_line({"story": {}, "dest": "Warsaw Central Station", "road": 2496.0})
+					var buttons := PackedStringArray(["OK", PhoneRules.button("b_ride")])
+					var body := PhoneRules.ride_body(done, trip, receipt, hud.side_card_width())
+					hud.show_side_card(done[0], body[0], buttons, Color("#4fd8c4"), done[2], body[1])
 					hud.set_wallet(12442, 1259, 97)
 				"ride result, police":
 					# The longest comment (pulled over), with the most a 4-star ride can lose and win back.

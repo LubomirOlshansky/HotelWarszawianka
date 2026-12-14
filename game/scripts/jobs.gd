@@ -40,6 +40,7 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
+const PhoneRules := preload("res://scripts/phone_rules.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 
 const KEBAB_COLOUR := Color("#ff8a3d")
@@ -228,7 +229,10 @@ var craft_plain := false
 var _route: RouteLine
 var _route_on := false
 var next_stand := -1
-## The result card up now is a delivery (not a dropped order): NASTĘPNE is on it.
+## The card owns this snapshot until dismissal. Never run the ranking again on a tap.
+var _next_offer := {}
+var chosen_pin: Callable
+## The result card up now is a delivery (not a dropped order).
 var _delivered := false
 ## The drive's progress (first hour, step 1): the nearest the car has come to the door (m), and the
 ## seconds since it last came PROGRESS_STEP m nearer.
@@ -877,14 +881,19 @@ static func order_step(first: bool, far: bool, expired: bool) -> String:
 	return "go" if expired else ""
 
 
+## The map and the phone share the activity checks. Both can be opened in flight.
+func places_available() -> bool:
+	return idle() and not bool(rescue_busy.call()) and (rides == null or not rides.busy()) \
+			and (trend == null or not trend.busy()) and not round_busy() and (rivals == null or not rivals.busy())
+
+
 ## G12 part 2: the job places the ZADANIA list may name now ([{group, at (map x, z), name [pl, en],
 ## colour}]): the kebab stands and słoiki stations while no job, ride, rescue or race is on (the
 ## helicopter too: the list is for planning), the Leżak depots while they are out (night).
 ## GŁODNO is for immediate pickup. A stand waiting for the car to leave is still a map place.
 func offer_places(pickup := false) -> Array:
 	var out: Array = []
-	if not idle() or bool(rescue_busy.call()) or (rides != null and rides.busy()) \
-			or (trend != null and trend.busy()) or round_busy() or (rivals != null and rivals.busy()):
+	if not places_available():
 		return out
 	for s in _stands:
 		if not bool(s["open"]) or (pickup and s["cool"]):
@@ -953,6 +962,7 @@ func _claim() -> void:
 ## Back to idle (the kit took down the status line, the card and the ring): the calls ring again,
 ## the newcomers stand at their stations, the test run's ghost and the route go.
 func _ended() -> void:
+	_next_offer = {}
 	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
@@ -1029,41 +1039,123 @@ func clear_next_stand() -> void:
 		_route_off(true)
 
 
-## The delivered card's NASTĘPNE: the stand nearest the car by road (one search from the car's
-## lane), its arrow, ring and route until the car pulls in or something else starts.
-func point_next_stand() -> int:
-	if _stands.is_empty():
-		return -1
-	var p := Vector2(car.global_position.x, car.global_position.z)
-	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	var hit := graph.snap(p, 40.0, heading, true)
-	var best := -1
-	var best_d := INF
+## Use the street for an unbranded counter. Keep the same id as its QUESTS row.
+func stand_entry(i: int) -> Dictionary:
+	if not stand_open(i):
+		return {}
+	var st := _stands[i]
+	var at := Vector2(st["ring"].x, st["ring"].z)
+	var who := str(st["name"]).capitalize()
+	if who.is_empty() and graph != null and int(st.get("edge", -1)) >= 0:
+		who = graph.e_name[st["edge"]]
+	if who.is_empty():
+		who = "24h"
+	var w := PhoneRules.words("stand")
+	var entry := PhoneRules.Lines.place_entry({"group": "kebab", "at": at, "colour": KEBAB_COLOUR,
+			"name": [w[0] % who, w[1] % who]})
+	entry["stand"] = i
+	return entry
+
+
+## One search from the vehicle, never through off-map links. The helicopter can fly straight
+## to a stand. A tap checks just the named counter, even if another is nearer by then.
+func stand_trips(from: Vector2, air := false, only := -1, suggest := false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var hit := []
 	var dist := PackedFloat32Array()
-	if not hit.is_empty():
-		dist = graph.distances_from(graph.e_b[int(hit[0])], false)
+	if not air:
+		if graph == null or car == null:
+			return out
+		var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+		# Match RouteLine.candidate so the preview and the drawn line start on the same lane.
+		hit = graph.snap(from, RouteLine.SNAP, heading, true)
+		if hit.is_empty():
+			hit = graph.snap(from + heading * RouteLine.AHEAD, RouteLine.SNAP, heading, true)
+		if hit.is_empty():
+			hit = graph.snap(from, RouteLine.SNAP * 1.5, Vector2.ZERO, true)
+		if hit.is_empty():
+			return out
+		dist = graph.distances_from(graph.e_b[hit[0]], false)
 	for i in _stands.size():
-		var s := _stands[i]
-		if not bool(s["open"]):
+		if (only >= 0 and i != only) or not stand_open(i) or _stands[i]["cool"]:
 			continue
-		var d := INF
-		if not dist.is_empty():
-			d = graph.trip(dist, int(hit[0]), float(hit[2]), int(s["edge"]), float(s["s"]))
-		if d >= INF:
-			d = Vector2(s["ring"].x, s["ring"].z).distance_to(p) * 1.4
-		if d < best_d:
-			best_d = d
-			best = i
-	if best < 0:
-		return -1
-	next_stand = best
-	_stands[best]["cool"] = false
-	var st := _stands[best]
-	_route_to(int(st["edge"]), float(st["s"]), st["ring"])
-	var who: String = "Kebab 24h" if st["name"] == "" else String(st["name"]).capitalize()
-	hud.toast("Następne zamówienie: %s, %d m" % [who, roundi(best_d)], "Next order: %s, %d m" % [who, roundi(best_d)])
-	print("jobs: next order pointer to stand %d (%s), %d m by road" % [best, who, roundi(best_d)])
+		var st := _stands[i]
+		var entry := stand_entry(i)
+		var at: Vector2 = entry["at"]
+		if not at.is_finite():
+			continue
+		if not air:
+			var e := int(st["edge"])
+			var along := float(st["s"])
+			var road := graph.trip(dist, hit[0], hit[2], e, along)
+			if not is_finite(road):
+				continue
+			entry["road"] = road
+			if suggest:
+				# A stand beside the door will be cooling down as soon as the receipt closes.
+				if road > ORDER_MAX or from.distance_to(at) < COOL_NEAR:
+					continue
+				var share := places.edge_share(graph, e, hit[2], along) if e == hit[0] and along >= hit[2] else \
+						places.trip_share(graph, dist, hit[0], hit[2], graph.e_a[e], e, along)
+				if share < 0.0:
+					continue
+				entry["cost"] = road * (1.0 - JobPlaces.SHARE_W * share)
+		out.append(entry)
+	return out
+
+
+func _car_at() -> Vector2:
+	return Vector2(car.global_position.x, car.global_position.z)
+
+
+## An unexplored stand first, then a familiar one with a time to beat. Within a group a
+## short route through modelled streets wins. No new save keys.
+func preview_stand() -> Dictionary:
+	if car == null or flying or car.get("in_water") == true:
+		return {}
+	var records := {}
+	if wallet != null and "best" in wallet:
+		for key: String in wallet.best:
+			if key.begins_with("kebab:"):
+				records[int(key.get_slice(":", 1))] = true
+	var best := {}
+	var rank := 3
+	for entry in stand_trips(_car_at(), false, -1, true):
+		var cell := JobPlaces.seen_cell(entry["at"])
+		var seen: bool = wallet != null and wallet.has_method("seen") and wallet.seen(cell)
+		var group := 1 if records.has(entry["stand"]) else (2 if seen else 0)
+		if group < rank or (group == rank and entry["cost"] < best["cost"]):
+			rank = group
+			best = entry
 	return best
+
+
+func stand_available(entry: Dictionary, from: Vector2, air: bool) -> bool:
+	var i := int(entry.get("stand", -1))
+	if not stand_open(i):
+		return false
+	var trips := stand_trips(from, air, i)
+	return not trips.is_empty() and trips[0]["at"] == entry["at"] and trips[0]["id"] == entry["id"]
+
+
+## An explicit offer stays exact. A direct request without a preview uses the nearest open stand.
+func point_next_stand(offer := {}) -> int:
+	var entry: Dictionary = offer
+	if entry.is_empty():
+		for trip in stand_trips(_car_at()):
+			if entry.is_empty() or trip["road"] < entry["road"]:
+				entry = trip
+		if entry.is_empty():
+			return -1
+	elif not idle() or not _free() or car.get("in_water") == true or (chosen_pin.is_valid() and not chosen_pin.call().is_empty()) \
+			or not stand_available(entry, _car_at(), false):
+		return -1
+	next_stand = entry["stand"]
+	var st := _stands[next_stand]
+	_route_to(int(st["edge"]), float(st["s"]), st["ring"])
+	var line := PhoneRules.trip_line(entry)
+	hud.toast(line[0], line[1])
+	return next_stand
 
 
 # --- kebab -------------------------------------------------------------------------------
@@ -1539,12 +1631,23 @@ func _kebab_result() -> void:
 	hud.cue("win")
 	var first := bool(_order.get("first", false))
 	var head := result_title(first, _heat)
-	show_card(head,
-			["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
-			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else
+	var body := ["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
+			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
 			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)],
-			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)]],
-			result_buttons(first), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)]]
+	if not first:
+		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+		var line := []
+		if pin.is_empty():
+			_next_offer = preview_stand()
+			if not _next_offer.is_empty():
+				_handoff_pending = "kebab"
+				line = PhoneRules.trip_line(_next_offer)
+		else:
+			line = PhoneRules.pin_line(pin)
+		for lang in line.size():
+			body[lang] += "\n" + line[lang]
+	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
@@ -1558,14 +1661,14 @@ static func result_title(first: bool, heat: float) -> Array:
 			"Delivered · " + ("still hot" if heat >= 0.7 else ("warm" if hot else "cold"))]
 
 
-## The delivered kebab card's buttons: OK and NASTĘPNE (the nearest stand), or on the guided first
+## The delivered kebab card offers ROUTE only for an available stand. On the guided first
 ## order OK alone. B20-5 (F 2026-12-08): after the first delivery congratulations and the money, then
 ## stop; no "take the next kebab": Kebabulo's call comes next (tajny_klient.gd AFTER_WIN).
-static func result_buttons(first: bool) -> PackedStringArray:
+static func result_buttons(first: bool, available := true) -> PackedStringArray:
 	if first:
 		var ok := FirstSteps.words("first_delivered_ok")
 		return PackedStringArray(["%s|%s" % [ok[0], ok[1]]])
-	return PackedStringArray(["OK", "NASTĘPNE"])
+	return PackedStringArray(["OK", PhoneRules.button("b_route")]) if available else PackedStringArray(["OK"])
 
 
 ## Szlak Szpili: one delivery from each of the Zagłębie's five shops pays TRAIL_ZL once.
@@ -1766,15 +1869,22 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			_close_result(index == 1)
+			_close_result(index == 1, "later")
 
 
 ## Both dismissals use the outcome that opened the card. A delivered kebab can point to the next stand.
-func _close_result(next: bool = false) -> void:
-	var point := next and job == Job.KEBAB and _delivered and not bool(_order.get("first", false))
+func _close_result(next := false, dismissal := "expired") -> void:
+	var offer := _next_offer
+	if not offer.is_empty():
+		handoff_step("kebab", "play" if next else dismissal)
 	finish(end_how)
-	if point:
-		point_next_stand()
+	if next and not offer.is_empty():
+		var ok := point_next_stand(offer) >= 0
+		offer_step("pin", "accepted" if ok else "blocked", "handoff")
+		if not ok:
+			handoff_step("kebab", "blocked")
+			var line := PhoneRules.words("stale")
+			hud.toast(line[0], line[1])
 
 
 ## Loop jobs-2: key L or the ŚCIGAJ button takes the courier's challenge (false when there is none).
@@ -1792,7 +1902,7 @@ func primary() -> bool:
 
 
 func secondary() -> bool:
-	if stage == Stage.ORDER or (stage == Stage.RESULT and _delivered and job == Job.KEBAB and not bool(_order.get("first", false))):
+	if stage == Stage.ORDER or (stage == Stage.RESULT and not _next_offer.is_empty() and hud.card_is(self)):
 		_key(1)
 		return true
 	return false
