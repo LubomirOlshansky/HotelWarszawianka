@@ -135,6 +135,7 @@ class Ghost:
 	var yaw := 0.0
 	var v := 0.0
 	var arrived := false
+	var edge_failed := false
 	var speed_factor := 1.0
 	var accel_factor := 1.0
 	var finish := -1
@@ -1458,13 +1459,17 @@ func _s_e_results() -> void:
 		_ok(li >= 0 and r.dialogue.speakers[li] == o["customer"] and r.dialogue.anchors[li] == q._beacon \
 				and r.dialogue.hows[li] == [5.0, ORANGE if hot else ICE, 3.6, false], "E: the customer's line over the ring")
 		_ok(r.hud.card == "DOWIEZIONE · " + word_pl and r.hud.card_en == "Delivered · " + word and r.hud.low and not r.hud.stacked \
-				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["OK", "NASTĘPNE"]), "E: the card's title, colour, buttons")
+				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["OK", Jobs.PhoneRules.button("b_route")]), "E: the card's title, colour, buttons")
 		var night_pl := " · noc ×1,5" if night else ""
 		var night_en := " · night ×1.5" if night else ""
 		var body_pl := "„Słowo”\n%s, %s: %s, ciepło %d%%\nKurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [o["customer"], o["name"], _ct(clock),
 				roundi(h * 100.0), fare, tip, night_pl, total, _zl(r.wallet.money)]
 		var body_en := "A word\n%s at %d%% heat · Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [_ct(clock), roundi(h * 100.0), fare, tip, night_en,
 				total, _zl(r.wallet.money)]
+		if not q._next_offer.is_empty():
+			var line := Jobs.PhoneRules.trip_line(q._next_offer)
+			body_pl += "\n" + line[0]
+			body_en += "\n" + line[1]
 		_ok(r.hud.body == body_pl, "E: the body '%s' / '%s'" % [r.hud.body, body_pl])
 		_ok(r.hud.body_en == body_en, "E: the English body '%s' / '%s'" % [r.hud.body_en, body_en])
 	# OK
@@ -1510,25 +1515,56 @@ func _s_e_results() -> void:
 	# NASTĘPNE and the pointer
 	_rig()
 	q = r.q
+	var handoffs := _result_stats()
 	_find(0, _plain_day(), "a plain order")
 	_deliver()
-	var heading := Vector2(-sin(_yaw), -cos(_yaw))
-	var want := _nearest_stand(Vector2(_car.x, _car.z), heading)
+	var shown: Dictionary = q._next_offer.duplicate()
+	_ok(not shown.is_empty() and r.hud.body.contains(shown.pl) and r.hud.body_en.contains("%d m" % roundi(shown.road)),
+			"E: the receipt names the exact pickup and distance")
 	var toasts0: int = r.hud.toasts.size()
 	_press(1)
-	_ok(_stage() == 0 and q.pointing() and int(q.next_stand) == want[0], "E: NASTĘPNE: idle, pointing at the nearest stand by road (%d / %d)" % [q.next_stand, want[0]])
+	_ok(_stage() == 0 and q.pointing() and int(q.next_stand) == shown.stand, "E: route points at the displayed stand")
+	var events := _rows(handoffs, "handoff")
+	_ok(events.size() == 2 and events[0].action == "shown" and events[1].action == "play"
+			and events[1].run == events[0].run and _rows(handoffs, "run_commit").size() == 1,
+			"E: preview and route belong to the closing receipt, no second commitment")
 	var st := _stand(int(q.next_stand))
 	_ok(not bool(st["cool"]) and not q.has_target() and r.director.targeted() == null and q.target_position() == st["ring"] \
 			and q.stop_spot() == st["ring"] and q.target_colour() == ORANGE, "E: the pointer's target and colour")
-	var who: String = "Kebab 24h" if st["name"] == "" else String(st["name"]).capitalize()
-	_ok(r.hud.toasts.size() == toasts0 + 1 and r.hud.toasts.back() == "Następne zamówienie: %s, %d m" % [who, roundi(want[1])] \
-			and r.hud.toasts_en.back() == "Next order: %s, %d m" % [who, roundi(want[1])], "E: the pointer's toast (%s)" % r.hud.toasts.back())
+	var words := Jobs.PhoneRules.trip_line(shown)
+	_ok(r.hud.toasts.size() == toasts0 + 1 and r.hud.toasts.back() == words[0] and r.hud.toasts_en.back() == words[1],
+			"E: the confirmation repeats the preview")
 	_ok(r.hud.route_owner == "jobs" and r.hud.route_colour == ORANGE, "E: the pointer's route")
 	var ring: Vector3 = st["ring"]
 	_at(Vector2(ring.x, ring.z))
 	_f()
 	_ok(int(q.next_stand) == -1 and _stage() == 1, "E: the pointer goes with a pull-in there")
 	_turn_down()
+	# Closing this counter must not silently route to the second choice.
+	_rig()
+	q = r.q
+	_find(0, _plain_day(), "a plain order")
+	_deliver()
+	_stand(q._next_offer.stand)["open"] = false
+	toasts0 = r.hud.toasts.size()
+	_press(1)
+	_ok(_stage() == 0 and not q.pointing() and r.hud.route.is_empty() and r.hud.toasts.size() == toasts0 + 1,
+			"E: stale pickup rejected with a line")
+	_rig()
+	q = r.q
+	_find(0, _plain_day(), "a plain order")
+	_press(0)
+	for counter in q._stands:
+		counter["open"] = false
+	_arrive_now()
+	_ok(r.hud.buttons == 1 and not q.secondary() and q._next_offer.is_empty(), "E: no available pickup, OK only")
+	_rig()
+	q = r.q
+	_find(0, _plain_day(), "a plain order")
+	_deliver()
+	q.chosen_pin = func() -> Dictionary: return {"id": "new"}
+	_press(1)
+	_ok(not q.pointing() and r.hud.route.is_empty(), "E: a newer pin wins over a receipt still on screen")
 	# anything else coming on
 	_rig()
 	q = r.q
@@ -1569,7 +1605,7 @@ func _s_e_results() -> void:
 	_ok(_stage() == 3, "E: 24.9 m from where it came up: still up")
 	_by(ring, 25.1)
 	_f()
-	_ok(_stage() == 0, "E: 25.1 m: gone")
+	_ok(_stage() == 0 and not q.pointing() and r.hud.route.is_empty(), "E: drive-off leaves no pointer or route")
 	# dropped
 	_rig()
 	q = r.q
@@ -1596,6 +1632,10 @@ func _s_e_results() -> void:
 ## The stand nearest the car by the roads (the check's own search, never the links off the map), and the metres.
 func _nearest_stand(p: Vector2, heading: Vector2) -> Array:
 	var hit := _graph.snap(p, 40.0, heading, true)
+	if hit.is_empty():
+		hit = _graph.snap(p + heading * 8.0, 40.0, heading, true)
+	if hit.is_empty():
+		hit = _graph.snap(p, 60.0, Vector2.ZERO, true)
 	var dist := PackedFloat32Array()
 	if not hit.is_empty():
 		dist = _graph.distances_from(_graph.e_b[int(hit[0])], false)
@@ -1603,11 +1643,11 @@ func _nearest_stand(p: Vector2, heading: Vector2) -> Array:
 	var best_d := INF
 	for i in r.q._stands.size():
 		var s := _stand(i)
+		if not s.open or s.cool:
+			continue
 		var d := INF
 		if not dist.is_empty():
 			d = _graph.trip(dist, int(hit[0]), float(hit[2]), int(s["edge"]), float(s["s"]))
-		if d >= INF:
-			d = Vector2(s["ring"].x, s["ring"].z).distance_to(p) * 1.4
 		if d < best_d:
 			best_d = d
 			best = i
@@ -2218,7 +2258,7 @@ func _s_m_more() -> void:
 		st["cool"] = true
 	_at(Vector2(q._stands[0]["ring"].x + 3.0, q._stands[0]["ring"].z))
 	var idx: int = q.point_next_stand()
-	_ok(idx >= 0 and not bool(_stand(idx)["cool"]), "M: NASTĘPNE's stand is not cool right after")
+	_ok(idx == -1 and q.preview_stand().is_empty(), "M: a cooling stand cannot be promised")
 	# jars and bumps
 	_ok(Jobs._clock_text(-3.0) == "0:00.0", "M: _clock_text of a negative time")
 	var sq := _sloik_drive()
@@ -2563,7 +2603,7 @@ func _s_h_courier() -> void:
 		if w.begins_with("pedzik:") and w != "pedzik:challenge":
 			pedzik0 += 1
 	_arrive_now()
-	_ok(r.hud.body.ends_with("\nPędzik w tyle: +30 zł, +30 szacunku") and r.hud.body_en.ends_with("\nYou beat the courier: +30 zł, +30 respect"), "H4: the won race on the card (%s)" % r.hud.body)
+	_ok(r.hud.body.contains("\nPędzik w tyle: +30 zł, +30 szacunku") and r.hud.body_en.contains("\nYou beat the courier: +30 zł, +30 respect"), "H4: the won race on the card (%s)" % r.hud.body)
 	var courier_pays := 0
 	for pay in r.wallet.payments.slice(pays0):
 		if pay[2] == "courier" and pay[0] == 30 and pay[1] == 30:
@@ -2609,7 +2649,7 @@ func _s_h_courier() -> void:
 	var pays1: int = r.wallet.payments.size()
 	var pedzik2: int = r.dialogue.said.size()
 	_arrive_now()
-	_ok(r.hud.body.ends_with("\nPędzik był pierwszy. Kebab i tak dojechał") and r.hud.body_en.ends_with("\nThe courier got there first. The kebab still made it"), "H5: the lost race on the card (%s)" % r.hud.body)
+	_ok(r.hud.body.contains("\nPędzik był pierwszy. Kebab i tak dojechał") and r.hud.body_en.contains("\nThe courier got there first. The kebab still made it"), "H5: the lost race on the card (%s)" % r.hud.body)
 	var any_courier := false
 	for pay in r.wallet.payments.slice(pays1):
 		any_courier = any_courier or pay[2] == "courier"
@@ -4067,7 +4107,6 @@ func _s_n_routes() -> void:
 		for i in q._stands.size():
 			var st := _stand(i)
 			var dd := _graph.trip(d2, int(hit2[0]), float(hit2[2]), int(st["edge"]), float(st["s"]))
-			dd = Vector2(st["ring"].x, st["ring"].z).distance_to(found_place) * 1.4 if dd >= INF else dd
 			if dd < want_d:
 				want_d = dd
 				want_i = i
@@ -4416,6 +4455,20 @@ func _s_k_auto() -> void:
 	r.traffic.jam = false
 	r.hud.abort_pressed.emit()
 	_ok(r.traffic.ghosts.is_empty() and _stage() == 3, "K: the ✕ removes the ghost")
+	# A boundary failure ends the test attempt at its current position.
+	_rig(true, {}, {"autopilot": true})
+	q = r.q
+	_find_auto_plain()
+	r.traffic.jam = true
+	await _af(250)
+	var stalled: Ghost = q._ghost
+	_ok(stalled != null and _stage() == 2, "K: the boundary test starts on a ghost")
+	if stalled != null:
+		var at: Vector3 = r.car.global_position
+		stalled.edge_failed = true
+		_ok(q.drive_player() and q.end_how == "failed" and _stage() == 3 and r.traffic.ghosts.is_empty(),
+				"K: a blocked edge ends the attempt and drops the ghost")
+		_ok(not q.drive_player() and r.car.global_position == at, "K: the failed ghost never slides to the door")
 	# the craft shop on the autopilot, plain and not
 	_rig(true, {}, {"autopilot": true})
 	q = r.q
@@ -4711,9 +4764,10 @@ func _s_p_stands_file() -> void:
 		var at: Vector3 = _stand(i)["ring"]
 		r.car.global_position = at
 		var k: int = q.point_next_stand()
-		if k < 0 or not q.stand_open(k):
+		var want := _nearest_stand(Vector2(at.x, at.z), Vector2(-sin(r.car.rotation.y), -cos(r.car.rotation.y)))
+		if k != want[0]:
 			bad += 1
-	_ok(bad == 0, "P: NASTĘPNE from each closed stand points at an open one (%d bad)" % bad)
+	_ok(bad == 0, "P: only reachable open stands from a closed stand (%d bad)" % bad)
 	var oring: Vector3 = _stand(opened[0])["ring"]
 	_at(FAR)
 	_f()

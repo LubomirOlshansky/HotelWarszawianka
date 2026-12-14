@@ -548,6 +548,21 @@ func _attempt_log() -> void:
 	race.finish("won")
 	_expect(_events(s, "run_commit").size() == starts + 2 and _events(s, "run_bank").size() == 3,
 			"each verified race joins once")
+	a.start()
+	a.handoff_step("ride", "shown")
+	a.handoff_step("ride", "play")
+	a.finish()
+	a.intent = "handoff"
+	a.offer_step("phone", "accepted", a.intent)
+	a.start()
+	var joined: Dictionary = _events(s, "handoff").back()
+	var commit: Dictionary = _events(s, "run_commit").back()
+	_expect(joined.action == "started" and joined.next_run == commit.run and commit.chapter == "none",
+			"a ride handoff joins the new run without inventing a story chapter")
+	a.handoff_step("kebab", "play")
+	a.finish()
+	a.offer_step("pin", "accepted", "handoff")
+	_expect(s._handoff.is_empty() and _events(s, "run_commit").back() == commit, "route only ends the handoff without a run")
 	s.free()
 	directions.free()
 	race.free()

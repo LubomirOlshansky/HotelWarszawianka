@@ -70,7 +70,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Panie, mrugnij pan, to się ścigamy do bazaru!"
 const HALINA_CHALLENGE := ["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy %s!", "Z Niemiec, od jednego pana, nieklepany. Jedziemy %s!"]
@@ -249,11 +249,12 @@ func _run() -> void:
 	_part_run("O", _o_six)
 	_part_run("P", _route_records)
 	_part_run("Q", _q_first_v2)
+	_part_run("R", _polna_boundary)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_rivals: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_rivals: OK (%d checks; %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_rivals: PROBLEMS")
@@ -869,6 +870,53 @@ func _d_give_up() -> void:
 	_eq(_seq.back(), 0, "back to CRUISE")
 
 
+## Polna's first junction behind the barrier only leads back to the closed road.
+## The rival can back on to node 186, or remain boxed in while the player races on.
+func _polna_boundary() -> void:
+	const OUT := 100
+	const REAR := 4807
+	const DEAD_END := 138
+	const JUNCTION := 186
+	if _graph.e_name[OUT] != "Polna" or _graph.e_b[REAR] != DEAD_END or _graph.e_a[REAR] != JUNCTION \
+			or _graph.node_out[DEAD_END] != PackedInt32Array([OUT]):
+		_ok(false, "the Polna fixture is missing")
+		return
+	for boxed in [false, true]:
+		_race_on(JANUSZ, 0, LOSE_PACE)
+		_auto = false
+		var racer := _rv._racer
+		var d: Traffic.Driver = racer.d
+		var shut := _graph.e_shut[OUT]
+		_graph.e_shut[OUT] = _graph.e_s1[OUT] - 2.0
+		_traffic._enter_edge(d, OUT, 0, _graph.e_shut[OUT] - 1.0 - d.length * 0.5)
+		_traffic._place(d)
+		_car.global_position = d.pos + Vector3(-15.0, 0.0, 15.0)
+		var found_rear := _until(func() -> bool: return d.edge == REAR, 950, "the rival physically backs onto Polna 4807")
+		_ok(found_rear >= 0 and _traffic.remaining(d) == INF and not d.edge_failed,
+				"Polna's first dead end continues recovery without an immediate failure")
+		if boxed:
+			var blocker := _traffic.add_police(REAR, 0, d.s - 7.0)
+			blocker.held = true
+			_until(func() -> bool: return d.edge_failed, 2400, "the boxed-in rival reports a debug stall")
+			_ok(d.edge == REAR and d.edge_failed and d.edge_visits.is_empty(),
+					"the rival remains stranded without a jump")
+		else:
+			_until(func() -> bool: return d.edge != REAR and _graph.e_b[d.edge] == JUNCTION and d.next_edge >= 0,
+					1000, "the rival backs to node 186 and finds a way on")
+			_ok(_traffic.remaining(d) < INF and not d.edge_failed and d.edge_visits.is_empty(),
+					"Polna recovery reaches a usable route by driving")
+		_ok(_rv.state == Rivals.State.RACE and not racer.home and _wallet.payments.is_empty()
+				and _wallet.ladder.is_empty() and _rv.ladder.lost_streak(0) == 0 and _rv.first_result == "",
+				"boundary recovery leaves the running result and progress alone")
+		_finish_now()
+		_ok(_reach(5, 60), "the player can win after the Polna recovery hold")
+		_ok(_hud.card.begins_with("WYGRANA") and _hud.card_en == "Win · 1st",
+				"the Polna result uses the normal win card")
+		_ok(_wallet.payments.size() == 1 and _rv.ladder.lost_streak(0) == 0 and _rv.first_result == "",
+				"the Polna win pays the ordinary reward and leaves first-race progress alone")
+		_graph.e_shut[OUT] = shut
+
+
 # --- E. what holds a challenge back ------------------------------------------------------------------
 
 ## A world with `apply` on from the start and Słoik tailed: no prompt for four seconds; `release` taken, the
@@ -1247,6 +1295,10 @@ func _h_final() -> void:
 	_eq(_rv.stop_spot(), INF3, "no stop ring")
 	_ok(_reach(4, 400), "the final's race")
 	_run_frames(30)
+	_rv._racer.d.edge_failed = true
+	_rv._run_tick(DT)
+	_ok(_rv.state == Rivals.State.RACE and _rv._cp == 0 and not _rv.ladder.final_won()
+			and _wallet.payments.is_empty(), "a rival stall leaves the final's story and checkpoints open")
 	_ok(_hud.status_title == "MOST 1/3 · TRZY MOSTY" and (_hud.badge == "1/2" or _hud.badge == "2/2"), "the race's status line has the place (%s)" % _hud.badge)
 	# The three bridges and the finish, by putting the car on each (Seba cannot be there in the time).
 	for k in cps.size():
@@ -1705,6 +1757,10 @@ func _m_rollup() -> void:
 	_run_frames(10)
 	_rv.flash()
 	_ok(_reach(4, 800), "the first race")
+	_rv._racer.d.edge_failed = true
+	_rv._run_tick(DT)
+	_ok(_rv.state == Rivals.State.RACE and _rv.first_race and _rv.first_result == ""
+			and _wallet.ladder.is_empty(), "a rival stall does not resolve the guided story race")
 	_finish_now()
 	_ok(_reach(5, 60), "the first race is won")
 	_eq(_rv.first_result, "won", "the guided first race's result is kept")
