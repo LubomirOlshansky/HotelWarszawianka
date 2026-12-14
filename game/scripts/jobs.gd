@@ -1365,6 +1365,7 @@ func _begin_kebab(i: int, n: int) -> void:
 				where, extra, roundi(Zaglebie.CRAFT_WAIT), Zaglebie.CRAFT_PAY, night]],
 				PackedStringArray(["POCZEKAM", "ZWYKŁY"]))
 	else:
+		card_ticket = _order_ticket(o, zag)
 		show_card(["ZAMÓWIENIE · KEBAB · %d m" % roundi(o["road"]), "Kebab order · %d m" % roundi(o["road"])],
 				["Dla: %s.%s Im cieplejszy dojedzie, tym większy napiwek.%s%s" % [where, extra_pl, night_pl,
 				(" " + String(zag["set"]) + ": ×%s.") % ("%.2f" % Zaglebie.pay(String(zag["tag"]), false, false)).replace(".", ",")
@@ -1382,6 +1383,25 @@ func _begin_kebab(i: int, n: int) -> void:
 	courier.on_order(_stands[i]["at"], o["ring"], n, _night(), int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
 		if stage == Stage.ORDER and job == Job.KEBAB:
 			_go("courier"), i)
+
+
+## Screens v3 (mock 5-zamowienie): the order ticket's parts: the kebab, who and where, the pay if it
+## arrives hot, and the distance, the time and what else rides on it as chips.
+func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
+	var road: float = o["road"]
+	var z := String(zag.get("tag", ""))
+	var fare := 12.0 + road * 0.015
+	var tip := (10.0 + road * 0.02) * Zaglebie.tip(z)
+	var bonus := NIGHT_BONUS if _night() else 1.0
+	var pay := roundi((fare + tip) * bonus * Zaglebie.pay(z, _night(), false))
+	var km := ("%d m" % (roundi(road / 10.0) * 10)) if road < 950.0 else ("%.1f km" % (road / 1000.0))
+	var chips: Array = [[km.replace(".", ","), km], QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
+	if bool(o.get("near_place", false)):
+		chips.append(QuestBook.words("chip_discover") + [true])
+	if _night():
+		chips.append(QuestBook.fmt("chip_night", [[("%.1f" % NIGHT_BONUS).replace(".", ","), "%.1f" % NIGHT_BONUS]]) + [true])
+	return {"icon": QuestBook.icon("kebab"), "headline": ["%s · %s" % [o["customer"], o["name"]], "%s · %s" % [o["customer"], o["name"]]],
+			"sum": "+%d" % pay, "chips": chips, "body": bool(o["across"]) or (not zag.is_empty() and float(zag.get("pay", 1.0)) > 1.0)}
 
 
 ## The order line follows the vendor's; the job goes when the player drives off,
@@ -1666,6 +1686,7 @@ func _kebab_result() -> void:
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
 			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0, was_locked),
 			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1, was_locked)]
+	var next_line: Array = []
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 		var line := []
@@ -1678,9 +1699,37 @@ func _kebab_result() -> void:
 			line = PhoneRules.pin_line(pin)
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
+		next_line = line
+	card_ticket = _receipt_ticket(first, fare, tip, bonus, total, record and best > 0.0, race)
+	if not first:
+		# Screens v3 (mock 6-paragon): the sums and times are the ticket's rows; the words keep the
+		# customer's line and what comes next.
+		var quote_line := ["„%s”" % l[0], str(l[1])] if not l.is_empty() else ["", ""]
+		for lang in 2:
+			var tail := str(next_line[lang]) if lang < next_line.size() else ""
+			body[lang] = (str(quote_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
 	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
+
+
+## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and
+## the tip (and the night, the courier) as rows, a stamp for a record.
+func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int, record: bool, race: Dictionary) -> Dictionary:
+	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
+	var t := {"big": "+%d zł" % total, "stars": stars, "width": 330.0, "dim": true}
+	if first:
+		return t
+	var state := QuestBook.words("rcpt_hot" if _heat >= 0.7 else ("rcpt_warm" if _heat >= 0.4 else "rcpt_cold"))
+	var lines: Array = [[QuestBook.words("rcpt_fare"), "%d zł" % fare], [QuestBook.fmt("rcpt_tip", [state]), "%d zł" % tip]]
+	if bonus > 1.0:
+		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
+	if not race.is_empty() and bool(race["won"]):
+		lines.append([QuestBook.words("rcpt_courier"), "+%d zł" % int(race["zl"])])
+	t["lines"] = lines
+	if record:
+		t["stamps"] = [QuestBook.words("stamp_record") + [true]]
+	return t
 
 
 ## Onboarding phase 2: the first receipt says what it opened when HELI is still locked (first10.gd
@@ -1708,7 +1757,7 @@ static func result_buttons(first: bool, available := true) -> PackedStringArray:
 	if first:
 		var ok := FirstSteps.words("first_delivered_ok")
 		return PackedStringArray(["%s|%s" % [ok[0], ok[1]]])
-	return PackedStringArray(["OK", PhoneRules.button("b_route")]) if available else PackedStringArray(["OK"])
+	return PackedStringArray(["DALEJ|NEXT", PhoneRules.button("b_route")]) if available else PackedStringArray(["DALEJ|NEXT"])
 
 
 ## Szlak Szpili: one delivery from each of the Zagłębie's five shops pays TRAIL_ZL once.

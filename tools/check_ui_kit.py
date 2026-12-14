@@ -42,7 +42,7 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
 BASELINE = {
-    "hud.gd": 62,
+    "hud.gd": 53,
     "full_map.gd": 7,
     "quests_screen.gd": 1,
     "settings_panel.gd": 0,
@@ -147,8 +147,8 @@ def immediate_font_problems() -> list:
         for k, (at, name) in enumerate(starts):
             end = starts[k + 1][0] if k + 1 < len(starts) else len(code)
             bodies[name] = code[at:end]
-        helpers = {n for n, b in bodies.items() if "font_for(" in b and "-> Font" in b.split("\n", 1)[0]}
-        uses = [re.compile(r"\bfont_for\(")] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
+        helpers = {n for n, b in bodies.items() if ("font_for(" in b or "title_font(" in b) and "-> Font" in b.split("\n", 1)[0]}
+        uses = [re.compile(r"\bfont_for\("), re.compile(r"\btitle_font\(")] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
         for name, body in bodies.items():
             if name in helpers or not IMMEDIATE.search(body):
                 continue

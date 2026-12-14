@@ -4247,7 +4247,7 @@ func _syrenka_start() -> void:
 
 ## Beta radio: the RADIO chip follows the station: its name, its colour, the next key.
 func _on_station_changed(_index: int, info: Dictionary) -> void:
-	hud.set_radio_name(radio.label())
+	hud.set_radio_name(radio.label(), str(info.get("freq", "")))
 	hud.set_radio_skip(radio.can_skip())
 	hud.set_radio_colour(info.get("colour", Color.WHITE) if not info.is_empty() else Color("#c9c4d8"))
 

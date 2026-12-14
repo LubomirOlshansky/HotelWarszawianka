@@ -32,6 +32,13 @@ const RAISED := Color(0.118, 0.102, 0.157, 1.0)
 ## Only for controls over the road (pedals, the steering strip, map zoom): the city shows through.
 const GLASS := Color(0.07, 0.06, 0.1, 0.34)
 const GLASS_EDGE := Color(1, 1, 1, 0.42)
+## Screens v3 (14 Dec): the pedals: darker than GLASS with a bright rim and a dark ring outside it,
+## so they read on white roofs too (Astra: GLASS pedals were ~2:1 there).
+const PEDAL := Color(0.08, 0.06, 0.13, 0.62)
+const PEDAL_EDGE := Color(1, 1, 1, 0.78)
+const PEDAL_RING := Color(0.08, 0.06, 0.13, 0.55)
+## A key inside a raised plate (the radio's next key, a stepper's face).
+const RAISED_HI := Color(0.184, 0.145, 0.278, 1.0)
 ## A card's and a button's thin border; STRONG on hover and for a raised button.
 const EDGE := Color(1, 1, 1, 0.16)
 const EDGE_STRONG := Color(1, 1, 1, 0.30)
@@ -145,6 +152,22 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
+## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
+## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
+## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
+
+
+static func title_font() -> Font:
+	var f := load(TITLE_FONT) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
 ## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
 ## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
 ## offer, call and reward cards only). Call it from the card's own draw callback.
@@ -159,6 +182,49 @@ static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, 
 		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
 				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
 				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
+## Screens v3: small capitals with air between the letters (kickers, the radio's name, button
+## words): the UI font at `weight` with `spacing_pt` points added after every glyph. One variation
+## per weight and spacing, shared.
+static var _caps := {}
+
+
+static func caps_font(weight: int, spacing_pt: float, pt: float) -> Font:
+	var key := "%d:%d" % [weight, roundi(spacing_pt * pt * 4.0)]
+	if not _caps.has(key):
+		var v := FontVariation.new()
+		v.base_font = font_for(weight)
+		v.spacing_glyph = roundi(spacing_pt * pt)
+		_caps[key] = v
+	return _caps[key]
+
+
+## Screens v3's ticket (mock 4-6, F 14 Dec): CARD_SOLID with 14 pt corners, the top-right corner cut
+## off (16 pt) with a hairline across the cut, an EDGE_STRONG border and the RAIL along the top.
+static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:
+	var r := 14.0 * pt
+	var cut := 16.0 * pt
+	var poly := PackedVector2Array()
+	for k in 7:  # top-left corner
+		var a := PI + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, r) + Vector2(cos(a), sin(a)) * r)
+	poly.append(Vector2(size.x - cut, 0))
+	poly.append(Vector2(size.x, cut))
+	for k in 7:  # bottom-right
+		var a := PI * 0.5 * k / 6.0
+		poly.append(Vector2(size.x - r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	for k in 7:  # bottom-left
+		var a := PI * 0.5 + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	ci.draw_colored_polygon(poly, fill)
+	if rail:
+		var h := 3.0 * pt  # the mock's 3 px rail
+		var x0 := r * 0.35
+		ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(size.x - cut, 0), Vector2(size.x - cut + h, h), Vector2(x0, h)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE_STRONG, maxf(pt * 0.75, 1.0), true)
 
 
 ## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
