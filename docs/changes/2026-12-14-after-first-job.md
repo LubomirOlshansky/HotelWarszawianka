@@ -7,3 +7,7 @@
 
 ## Roadmap
 - added: Story guidance after the first job and cancellable food pickups
+- found: round 2 R05 (a manual chapter started before the first job resumes at spawn), R07 (a police chase still runs the guided order's clocks), R11 (Kebabulo's missed-call retry state is not saved), R21 (unavailable counters still show their rings) for build 22
+
+## Decisions
+- none: one story recommendation (StoryQuests.next_guidance) feeds map, phone and receipts inside the story owner; the GŁODNO pickup reuses Activity.status and the director's abort with a fallback callable, no new system.

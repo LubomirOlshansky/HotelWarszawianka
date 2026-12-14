@@ -11,3 +11,6 @@
 
 ## Roadmap
 - ticked: "First minute: controls, free drive, arrow, first delivery"
+
+## Decisions
+- none: the first minute's phases (controls, drive, pickup, deliver) live inside first10.gd, the existing owner of the opening; jobs.gd only reads its first_hold / first_only / first_guided flags. No new owner or pattern across systems.
