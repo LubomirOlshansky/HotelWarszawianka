@@ -27,6 +27,7 @@ const FROM_R4 := {1: 1, 2: 8, 3: 11, 4: OLD_TOWN}
 
 static var _data: Dictionary = {}
 static var _zones: Array = []  # [id, PackedVector2Array, Rect2, mix Dictionary, grey_override]
+static var _keep: PackedVector2Array = PackedVector2Array()  # keep_look points
 
 
 ## The JSON, read once.
@@ -48,7 +49,13 @@ static func data() -> Dictionary:
 				box = box.expand(q)
 			zones.append([str(z["id"]), poly, box, z.get("mix", {}), bool(z.get("grey_override", true)),
 					clampf(float(z.get("parked", 1.0)), 0.0, 1.0)])
+		var keep := PackedVector2Array()
+		for k: Dictionary in d.get("keep_look", []):
+			var at: Array = k.get("at", [])
+			if at.size() == 2:
+				keep.append(Vector2(float(at[0]), float(at[1])))
 		_zones = zones
+		_keep = keep
 		_data = d
 	return _data
 
@@ -79,6 +86,25 @@ static func keeps_parked(at: Vector2) -> bool:
 	h = (h ^ (h >> 13)) * 1274126177
 	h ^= h >> 16
 	return float(h & 0xFFFFFF) / 16777216.0 < keep
+
+
+## Whether the house with footprint `poly` keeps its look from before the house types (2026-12-13,
+## F: "restore what was"): a house named in the JSON's keep_look (a point inside its outline) takes
+## no zone type and no palette, only its R4 rhythm (FROM_R4) and the bake's own wall colour, on both
+## city paths. A plain house has no builder of its own, so this list is its record: the zones can
+## never repaint a look F has kept (check_house_types builds each one and fails if they do).
+static func keeps_look(poly: PackedVector2Array) -> bool:
+	data()
+	for at in _keep:
+		if Geometry2D.is_point_in_polygon(at, poly):
+			return true
+	return false
+
+
+## The keep_look points (check_house_types).
+static func keep_points() -> PackedVector2Array:
+	data()
+	return _keep
 
 
 ## A zone index's id from the JSON ("default" for -1).

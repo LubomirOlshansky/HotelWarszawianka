@@ -14092,8 +14092,11 @@ func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre
 	var old := _building_type(kind, poly, h)
 	if old == 0:
 		return 0
-	if _nowy_swiat(centre) or _powisle_distance(centre) <= POWISLE_REACH or not _tamka_look(bld, poly, centre, hsh).is_empty():
-		return int(HouseTypes.FROM_R4.get(old, 0))  # a street list's house: its own palette and trims, today's type
+	if HouseTypes.keeps_look(poly) or _nowy_swiat(centre) or _powisle_distance(centre) <= POWISLE_REACH \
+			or not _tamka_look(bld, poly, centre, hsh).is_empty():
+		# A kept look (house_types.json keep_look) or a street list's house: its own colour and
+		# trims, today's R4 type.
+		return int(HouseTypes.FROM_R4.get(old, 0))
 	var zone := HouseTypes.zone_at(centre)
 	var fp := HouseTypes.footprint(poly)
 	var fam := HouseTypes.family(TYPED_OFFICES.has(kind), h, 0.0, fp.x, fp.y, false, HouseTypes.zone_family(zone))
@@ -14163,6 +14166,13 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		if old == 0:
 			continue
 		var hsh := absi(int(polys[found][0].x * 73.0 + polys[found][0].y * 31.0))
+		if HouseTypes.keeps_look(polys[found]):
+			# A look F kept (house_types.json keep_look): the bake's wall colour, today's R4 type.
+			for t in range(run.x, run.y):
+				if uv2[t].x < 1.0 and col[t].a >= 0.9:
+					uv2[t].x = typed_seed(old, uv2[t].x)
+			census["kept look"] = int(census.get("kept look", 0)) + 1
+			continue
 		if _nowy_swiat(mid) or _powisle_distance(mid) <= POWISLE_REACH or _near_boulevard(avenue, mid) \
 				or not _tamka_look(bld, polys[found], mid, hsh).is_empty():
 			# A street list's house: its own palette and trims, today's type.
