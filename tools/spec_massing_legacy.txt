@@ -228,7 +228,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zbawiciela.md
-zelazna.md
 zielonoswiatkowy.md
 zwycieska.md
 zwycieska_klasztor.md
