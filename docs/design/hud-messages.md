@@ -21,7 +21,7 @@ About fifty scripts put text on screen through seven channels:
 | Channel | Where (hud.gd or bubbles.gd) | Who uses it | Spot on screen |
 | --- | --- | --- | --- |
 | Speech bubbles | `bubbles.say`, `dialogue.say`, `say_reaction`, `say_ambient` | quests and partners, police and guards, rivals, crowds, buses, fans, packs, loud cars, crash scenes, GPS moments, eggs (≈30 scripts) | over the speaker, kept off the HUD |
-| Radio ticker | `hud.ticker` from radio.gd (`announce`) | the host (dialogue.gd), crash scenes, crazy drivers, loud cars, EV tow, police radio, rave password, track and station captions | bottom left |
+| Radio ticker | `hud.track_caption` and `hud.announcement` from radio.gd | the host (dialogue.gd), crash scenes, crazy drivers, loud cars, EV tow, police radio, rave password, track and station captions | right column |
 | Toasts | `hud.toast`, `hud.ambient_toast` | every quest's feedback (≈150 calls), flavour (packs, fans, wellness, city life) | bottom centre |
 | Notes and info cards | `hud.show_note`, `hud.show_info` | easter eggs, notebook, districts, syrenki, cassettes, tape, storefronts, the COTAM pin; a tapped landmark | right column |
 | Cards | `show_card`, `show_side_card` | offers, results, calls (ODBIERZ / ODRZUĆ), story answers | top centre or right column |
@@ -43,7 +43,7 @@ One small pure object, owned by the HUD (`hud.messages`), decides every line: **
 | --- | --- |
 | FREE | driving round the city |
 | QUEST | a job, ride, rescue, tour or questline runs (the status card is up, or main.gd says so) |
-| CHASE | the police after the car or searching, a race (the position badge), a countdown banner |
+| CHASE | the police after the car or searching, a race marked by its owner, a countdown banner |
 | FOCUS | a scripted moment (the drag's rev counter: `hush`) |
 
 **Priorities**, low to high: AMBIENT (flavour toasts), RADIO (the host, the news, a new track), INFO
@@ -55,41 +55,74 @@ a warning, the player's own action such as a station they picked).
 | Channel | FREE | QUEST | CHASE | FOCUS | Below it |
 | --- | --- | --- | --- | --- | --- |
 | Radio ticker | all | INFO+ (no host, no news) | ALERT only | ALERT only | dropped (a joke is stale a minute later) |
-| Toast | all | RADIO+ (no flavour) | RADIO+ | ALERT only | dropped |
+| Toast | all | RADIO+ (no flavour) | INFO+ | ALERT only | dropped |
 | Note | all | QUEST_LINE+ | QUEST_LINE+ | ALERT only | **queued** |
 | Find (a toast: the notebook's NEW ENTRY) | all | all | QUEST_LINE+ | ALERT only | **queued** (2026-11-29: it covered the race back's start) |
 
-**Bubbles** follow the context through the chatter budget (`chatter.context`): in QUEST no ambient
-line; in CHASE and FOCUS no reaction either, and **one voice at a time** (the newest quest or police
-line takes the old one's place). The app-taxi's GPS moments are now ambient (they were quest lines
-and talked over races).
+### Attention and reading time
 
-**The queue**: a deferred note waits (the same note once), and comes back when the context lets it
-through, SETTLE (3 s) into a calm spell, then one every FLUSH_GAP (2 s), the highest priority first,
-at most MAX_QUEUED (6), each for at most TTL (4 min). So an easter egg found mid-chase is told after
-the chase, not lost and not on top of it. When the context gets busier (free roam to a quest, a quest to its race
-or chase) a host's line still up is cut short.
+After the context check, `messages.gd` chooses a reading allowance from `pacing.json` under
+`reading`. A turn hold, chase or focused moment takes precedence over speed. Otherwise the
+director distinguishes fast driving, a sustained stop, a quest drive and free driving. The
+navigation system's existing cap releases the hold even at a stalled turn.
 
-**Toasts never wipe each other**: a new toast that comes within TOAST_GLANCE (1.6 s) of the one up
-waits for it (the first fades early), at most two waiting. ALERT does not wait.
+All optional channels share the words shown during the last minute. An admission reserves
+words. The first placed, visible frame charges them once. A covered screen pauses the clock.
+Removing an unseen caption returns the reservation. Switching driving state changes the
+allowance against that same history. Quest lines, urgent warnings and navigation are exempt.
 
-**Incoming calls** (F's follow-up): every friend's call (Ivan, Darek, Mati, Szymek, Claire, Wiktor,
-the crawl, the EV tow, Mrożulo, DESKA) keeps its own timer, but asks the director before it rings:
-`call_ok` is true only in FREE, CALL_SETTLE (8 s) into a calm spell (never straight after a result
-or an escape) and CALL_GAP (60 s) after the last call of anyone, so two friends never ring back to
-back. Wired through main.gd `_free_block` (all questline calls) and trend_job.gd (its calls); the phone
-view (`show_call`) and an ODBIERZ card record the ring (`call_rang`). A call
-the player asked for (the WĄTKI list, a test flag) does not ask. The rescue line (missions.gd: the first
-call 60 s in, the next 90 s after one ends) asks the same gate: when its countdown runs out it waits
-at zero until `call_ok`, and its ring counts as a call, so a friend never rings straight after a
-rescue call and a rescue never rings in a race. A rescue the player asks for (the HELI list) does not
-wait.
+Moving captions show the whole line. `Messages.moving_time` includes text scaling, with
+fades outside the reading interval. A gap separates unrelated captions. At a stop the HUD
+can use its separate rectangles together. Chatter still checks speed, collisions, repeated
+reactions and whether a card is up before speech requests a slot.
 
-What else decides a call in free roam (unchanged): each friend's own timer (shisha, meet, crawl: the
-first 4 to 8 min of play, the next 20 to 40 min later; EV tow 5 to 8 min, then 12 to 18; the boat race
-by day 5 min in, then every 25 min; Kieślowski 10 min in, the cinema tour 8 min in, both every 30 min,
-in their hours; the rave 30 to 75 s after its hint), a call not answered in 25 s becomes a missed
-call, and main.gd `_free_block` (nothing else on: no card, mission, ride, job, race, club, flight).
+### Driving captions
+
+In `dialogue.json`, a line can carry `"short": [pl, en]` in its third element. Both
+languages keep the placeholders of their respective full lines. `Dialogue.caption`
+fills both versions from the same selection, including a café street inside a city
+announcement. Speech returns the original line to its caller for voice playback.
+
+Ticker and speech requests keep `full_pl` and `full_en`. The director uses the short
+pair outside STOPPED, falling back to the full words. It counts the selected language
+before admission and checks again if a waiting line crosses a stop. Moving radio
+announcements include the frequency and a separator. A moving track change shows the
+title alone. A station choice keeps the full label and a skip keeps touch priority.
+
+`pacing.json` holds the editorial budgets under `lengths`. `check_radio` measures
+both languages of each driving group, including the radio head and real substitutions.
+It checks two lines at the ticker's normal width on a 667 pt phone using the 18 pt
+`T_HINT` size. Every overage prints. An enforced group needs a reason and per-language
+ceilings in `known_over` for any existing exception. Keys use one-based positions
+within the group. Remove exceptions as the copy comes within budget.
+
+### Waiting and withdrawal
+
+`hud.messages.request` admits a caption now, queues it or drops it. Both immediate and
+released captions reach the renderer through `started`. The renderer acknowledges the
+first visible frame with `displayed` and calls `complete` when reading time runs out.
+`ended` removes the matching display, including when its owner calls `withdraw(id)`.
+
+The director chooses the highest eligible priority first and preserves arrival order within
+a priority. The channel defaults are in `pacing.json` under `expiry`. Discoveries can
+share a `coalesce_key`. Notes and notebook finds keep their settle and spacing after a
+chase. Track changes use the reserved key `track` and keep only the latest pending caption.
+Retuning cancels pending commentary from the previous station. Only a tune or a skip can
+claim the player's radio press. The launch greeting uses the same admission as scheduled
+host lines. Passing reactions never queue.
+
+Give an actionable quest instruction an `objective_id`. The next instruction for that
+objective replaces it. Character lines can share the objective without replacing each
+other. The director limits pending speech across bubbles and the portrait panel.
+Withdrawing the objective retires the instruction and its speech together.
+
+### Calls
+
+Each activity still owns its call timer. When the timer comes due, `hud.call_ok()` checks
+the normal offer spacing, calm period, post-run quiet, decline backoff and driving attention.
+The rescue line can wait at zero. Tajny klient retains its opening and retry schedules and
+asks the same attention gate. The ring starts only after clearance. An explicit player
+request keeps its existing path.
 
 ## 3. Screen slots (where each thing lives)
 
@@ -101,7 +134,7 @@ call, and main.gd `_free_block` (nothing else on: no card, mission, ride, job, r
 | Top centre | call and offer cards, the police pill | one at a time |
 | Middle | the countdown banner | only in a countdown |
 | Bottom centre | **the call to action** (the race challenge), then toasts | the challenge first |
-| Bottom left | the radio ticker | FREE only, or the player's own station |
+| Right column | radio ticker | the selected station has priority |
 | World | bubbles | off the HUD; off **the road ahead** when there is room |
 
 **The road ahead** (hud.gd `keep_clear_rects`): driving faster than 12 km/h, three boxes run from the
@@ -137,17 +170,16 @@ on, Łuber's GPS jokes (ambient now) keep quiet too.
 
 ## 7. How to add a new message
 
-- A bubble: pick its class (`say` for a quest, `say_reaction`, `say_ambient`); never a cooldown of
-  your own.
-- A toast: `hud.toast(pl, en)` for quest feedback; `hud.ambient_toast` for flavour; pass
-  `Messages.ALERT` only for something the player must see at once.
-- A note: `hud.show_note(title, body, colour)` waits during quests by itself; a quest's own message
-  passes `Messages.QUEST_LINE`.
-- A radio line: `radio.announce`; it shows in free roam only.
-- A phone call: ring only when your `free_now` (main.gd `_free_block`) or `hud.call_ok()` says so.
-- Tune numbers only in messages.gd (and chatter.gd for bubbles). `game/tools/check_messages.gd`
-  (verify step `messages`, CI) checks the rules, the queue, the calls, F's night race replayed, the
-  toast wait, the compact card, the challenge and the road ahead.
+- Use `bubbles.say` for dialogue, `say_reaction` for reactions and `say_ambient` for city chatter.
+- Send paired words to `hud.toast` or a discovery to `hud.show_note`. Pass `Messages.QUEST_LINE`
+  for necessary instructions and `Messages.ALERT` for immediate warnings.
+- Pass the same objective id to the instruction and its speech. Call `hud.withdraw(id)` on
+  success, cancellation or a stage change.
+- Send a catalogue line through `dialogue.broadcast(radio, line, fields)`. Each field maps
+  a placeholder to a PL/EN pair. Use `radio.announce` directly for plain text.
+- Check `hud.call_ok()` before an automatic call rings.
+- Tune reading and expiry in `game/data/pacing.json`, scheduling in `messages.gd` and
+  reaction eligibility in `chatter.gd`. Extend `game/tools/check_messages.gd` for new rules.
 
 ## Open questions (parked in docs/QUESTIONS.md)
 

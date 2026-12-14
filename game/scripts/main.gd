@@ -1656,7 +1656,7 @@ func _build_world() -> void:
 	radio.track_changed.connect(func(_i: Dictionary, _t: Dictionary, _n: bool): hud.set_radio_skip(radio.can_skip()))
 	radio.track_unlocked.connect(func(_n: int, _t: Dictionary, _w: String): hud.set_radio_skip(radio.can_skip()))
 	_on_station_changed(radio.station, radio.stations[radio.station] if radio.station >= 0 else {})
-	radio.ticker.connect(hud.ticker); radio.city_ticker.connect(hud.ticker_city)
+	radio.connect_hud(hud)
 	hud.set_radio_name(radio.label())
 	hud.visible = not flags.hide_hud and title == null  # the loading bar: not over the title between the build's steps
 	hud.rotate_pressed.connect(func(d: int):
@@ -4243,8 +4243,7 @@ func _on_station_changed(_index: int, info: Dictionary) -> void:
 
 ## Beta radio (2026-11-02): when the title goes, the host says good morning (or evening) to
 ## Warsaw with the weather and the temperature for the game's hour and month, 4 s after the
-## station's caption: as ticker text on a first start or a new game (with the opening line), and
-## on every later launch as her three voice clips plus the same text (greeting_clips.gd).
+## station's caption; the text keeps the host's driving quiet (dialogue.greet), later launches' clips play anyway.
 func _radio_greeting() -> void:
 	# F (2026-11-02): only on the first start and after a new game (the same launches as the
 	# opening flyover: the first-10 guide is due), never on every launch.
@@ -6708,7 +6707,8 @@ func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
 			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
 			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
 			if space.intersect_shape(query, 1).is_empty() \
-					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)):
+					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)) \
+					and (trams == null or not trams.overlaps_car_box(query.transform, box.size)):
 				return Vector3(x, y, z)
 		r += 4.0
 	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.

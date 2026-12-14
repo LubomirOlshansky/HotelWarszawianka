@@ -18,6 +18,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_chatter.gd
 
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Rides := preload("res://scripts/rides.gd")
@@ -236,15 +237,28 @@ func _fast() -> void:
 	# In a chase or a race the same bump still gets its shout, a near miss does not.
 	_reset()
 	speed = 90.0
-	bubbles.chatter.context = 2
+	bubbles.chatter.context = Messages.CHASE
 	bubbles.chatter.clock = 100.0
 	bubbles.chatter.hit(50.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "a race: a 50 km/h bump drew no shout")
 	_expect(not bubbles.allows(Chatter.REACTION, "near_miss"), "a race: a near miss spoke")
 	_expect(not bubbles.allows(Chatter.AMBIENT), "a race: an ambient line spoke")
-	_expect(bubbles.chatter.take(Chatter.REACTION, 0, "bump"), "a race: the shout was not taken")
+	var at := Vector3(320.0, 300.0, 0.0)
+	bubbles.project = func(p: Vector3) -> Vector2: return Vector2(p.x, p.y)
+	var line := "Hej!"
+	_expect(bubbles.say_reaction(at, "", line, "", 0.0, Color.WHITE, 2.0, "bump"), "a race: the shout was not taken")
+	var exposure: Dictionary = bubbles.exposure_line(at, func() -> float: return bubbles.chatter.clock)
 	bubbles.chatter.hit(50.0)
 	_expect(not bubbles.allows(Chatter.REACTION, "bump"), "two shouts inside LOUD_GAP")
+	for i in floori(Chatter.read_time(line) / DT):
+		bubbles._frame(DT)
+		if not bubbles.is_talking(at) or bubbles.layout().is_empty():
+			_expect(false, "a race: the accepted shout disappeared after %.1f s" % ((i + 1) * DT))
+			break
+	bubbles._frame(line.length() / Bubbles.TYPE_RATE + DT)
+	_expect(not bubbles.is_talking(at), "a race: the shout never expired")
+	_expect(exposure.get("ended", false) and not exposure["spans"].is_empty(), "a race: the shout had no readable exposure")
+	bubbles.project = Callable()
 	bubbles.chatter.clock += Chatter.LOUD_GAP + 1.0
 	bubbles.chatter.hit(50.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "no shout after LOUD_GAP")
@@ -293,6 +307,15 @@ func _cards() -> void:
 	var a := func() -> Vector3: return Vector3.ZERO
 	_expect(not bubbles.say_ambient(a, "", "Hej", "Hey"), "a card up: an ambient line showed")
 	_expect(bubbles.say(a, "Klient", "Jedziemy?", "Shall we?"), "a card up: a quest line was dropped")
+	var c: Chatter = bubbles.chatter
+	var before: Array = c.shown.duplicate()
+	c.tick(c.gap())
+	_expect(bubbles.panel_busy() and not bubbles.say(a, "Klient", "Jedziemy?", "Shall we?"),
+			"the portrait panel admitted a duplicate")
+	_expect(not bubbles.say_reaction(a, "", "Ej!") and c.shown == before,
+			"a duplicate or a shout rejected by the portrait panel counted as shown")
+	bubbles.clear()
+	_expect(bubbles.say_reaction(a, "", "Ej!"), "a rejected line spent the reaction budget")
 
 
 func _levels() -> void:

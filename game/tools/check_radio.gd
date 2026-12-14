@@ -19,6 +19,8 @@ extends SceneTree
 ##      night (the ident first), the radio following the clock until the player picks, the
 ##      unlock order (chapters in order, an egg's track skipped, nothing past track 7) and its
 ##      save, locked tracks never chosen, the unlock toast ≤ 70 characters.
+##   6. driving captions in pacing.json, including the station head, filled placeholders,
+##      PL and EN word counts and two-line fit on a 667 pt phone.
 ## The last line is "radio: OK (counts and size)" or "radio: PROBLEM"; a WARN line comes before it
 ## (tools/verify.sh turns a "radio: WARN" line into a WARN row).
 ##   godot --headless --path game --script res://tools/check_radio.gd
@@ -107,6 +109,7 @@ func _initialize() -> void:
 	await _check_polnoc(problems)
 	await _check_greeting(problems)
 	await _check_mlask(problems)
+	_check_lengths(data.stations, problems)
 	var summary := "%d stations, %d tracks, %d jingles, %.2f MB of Ogg in game/audio/radio" % [
 			(data["stations"] as Array).size(), tracks, jingles, total_bytes / 1048576.0]
 	print("radio: ", summary)
@@ -363,7 +366,7 @@ func _check_polnoc(problems: Array[String]) -> void:
 		problems.append("following the clock: night %d (want %d), day %d (want %d), after a pick %d stayed %d" % [
 				night_station, si, day_station, radio.station_index(Radio.DAY_DEFAULT), after_pick, radio.station])
 	# 5. the host through dialogue.gd: at night every 60-120 s (the ident first), by day never
-	var heard := _host_run(radio, si, ["Night", 1.5], 900.0)
+	var heard := _host_run(radio, si, ["Night", 1.5], 900.0, problems)
 	var gaps: Array = []
 	for k in range(1, heard.size()):
 		gaps.append(snappedf(float(heard[k][0]) - float(heard[k - 1][0]), 0.1))
@@ -373,7 +376,7 @@ func _check_polnoc(problems: Array[String]) -> void:
 	for g: float in gaps:
 		if g < 59.9 or g > 120.6:
 			problems.append("PÓŁNOC FM at night: a host gap of %.1f s (want 60-120)" % g)
-	var by_day := _host_run(radio, si, ["Day", 14.0], 600.0)
+	var by_day := _host_run(radio, si, ["Day", 14.0], 600.0, problems)
 	print("    PÓŁNOC FM host by day: %d lines in 600 s" % by_day.size())
 	if not by_day.is_empty():
 		problems.append("PÓŁNOC FM by day: the host spoke %d times (want silent)" % by_day.size())
@@ -528,7 +531,7 @@ func _wallet() -> Node:
 
 ## dialogue.gd's host on `radio` tuned to station `si` at `look` for `seconds` of play (2 Hz
 ## steps, a fixed seed): [[time, Polish line]] of what he said.
-func _host_run(radio: Node, si: int, look: Array, seconds: float) -> Array:
+func _host_run(radio: Node, si: int, look: Array, seconds: float, problems: Array[String]) -> Array:
 	radio.clock = func() -> Array: return look
 	radio.picked = true
 	radio.tune(si, true)
@@ -540,16 +543,18 @@ func _host_run(radio: Node, si: int, look: Array, seconds: float) -> Array:
 	d.radio = radio
 	var heard: Array = []
 	var now := [0.0]
-	var take := func(text: String, _c: Color, _s: String) -> void:
+	var take := func(text: String, _c: Color, _priority: int, _shown: Callable, host: bool, _en: String, _short: Array) -> void:
+		if not host:
+			problems.append("the scheduled host bypassed host admission")
 		heard.append([now[0], text.get_slice(":  ", 1)])
-	radio.ticker.connect(take)
+	radio.announcement.connect(take)
 	d.on_station_changed(si, radio.stations[si])
 	var t := 0.0
 	while t < seconds:
 		t += 0.5
 		now[0] = t
 		d._frame(0.5)
-	radio.ticker.disconnect(take)
+	radio.announcement.disconnect(take)
 	d.free()
 	return heard
 
@@ -590,3 +595,201 @@ func _check_greeting(problems: Array[String]) -> void:
 				problems.append("greeting in the rain says no rain: '%s'" % pl)
 	print("radio: greeting e.g. '%s'" % d.greeting(9.0, false, 6, 2)[0])
 	d.queue_free()
+
+
+# --- Driving captions ---------------------------------------------------------------
+
+const Pacer := preload("res://scripts/pacer.gd")
+const Messages := preload("res://scripts/messages.gd")
+const Hud := preload("res://scripts/hud.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Rave := preload("res://scripts/rave.gd")
+const Police := preload("res://scripts/police.gd")
+const Packs := preload("res://scripts/packs.gd")
+const PHONE_WIDTH := 667.0
+var _placeholder := RegEx.create_from_string("\\{[^{}]+\\}")
+
+
+## Compare each language separately ({pl} and {en} are different tokens).
+func _tokens(line: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	for m: RegExMatch in _placeholder.search_all(line):
+		found.append(m.get_string())
+	found.sort()
+	return found
+
+
+func _check_short(line: Array, short: Variant, key: String, problems: Array[String]) -> void:
+	if not short is Array or short.size() != 2:
+		problems.append(key + " needs a short PL/EN pair")
+		return
+	for k in 2:
+		if not short[k] is String or short[k].strip_edges().is_empty() or _tokens(line[k]) != _tokens(short[k]):
+			problems.append("%s invalid short or changed placeholders in %s: %s" % [key, ["PL", "EN"][k], str(short[k])])
+
+
+
+## Use the same order and conjunction as the actual daily report. The longest
+## in characters need not be the widest or have the most words.
+func _reports(traps: Array, start: int, chosen: PackedStringArray, k: int, out: Array) -> void:
+	if chosen.size() == Police.TRAPS_A_DAY:
+		out.append(Police._list(chosen, " i " if k == 0 else " and "))
+		return
+	for i in range(start, traps.size()):
+		_reports(traps, i + 1, chosen + PackedStringArray([traps[i].radio[k]]), k, out)
+
+
+func _values(lines: Dictionary) -> Dictionary:
+	var roads := {}
+	var city: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	for road: Dictionary in city.roads:
+		if road.get("name", "") != "":
+			roads[road.name] = true
+	var streets := roads.keys()
+	var clubs := []
+	for club: Dictionary in Packs.RUN_CLUBS.values():
+		clubs.append(club.name)
+	var cafes := [[], []]
+	for place: Array in lines.get("radio_city_where", []):
+		var name := Dialogue.caption(place, true)
+		for k in 2:
+			cafes[k].append(name[k])
+	var traps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Police.TRAPS_PATH))
+	var reports := [[], []]
+	for k in 2:
+		_reports(traps.traps, 0, PackedStringArray(), k, reports[k])
+	print("radio: %d roads, %d cafés, %d clubs, %d passwords, %d reports" % [
+			streets.size(), cafes[0].size(), clubs.size(), Rave.PASSWORDS.size(), reports[0].size()])
+	return {"{street}": [streets + ["Ulica bez nazwy"], streets + ["A street with no name"]],
+			"{pw}": [Rave.PASSWORDS, Rave.PASSWORDS], "{pl}": reports, "{en}": reports,
+			"coffee_rave": cafes, "run_club": [clubs, clubs]}
+
+
+## A rumour is heard only off MORDOR. LEKTI airs only there, Kuba only on PÓŁNOC.
+func _heads(group: String, tag: String, stations: Array) -> Array:
+	if not group.begins_with("radio_") and group not in ["rave_lekti", "rave_rumour"]:
+		return [""]
+	var heads := []
+	for station: Dictionary in stations:
+		if group == "radio_host" and tag == "garage" and station.id != Radio.DAY_DEFAULT:
+			continue
+		if group == "radio_polnoc" and station.id != Radio.POLNOC:
+			continue
+		if (group == "rave_lekti" and station.id != "mordor_fm") or (group == "rave_rumour" and station.id == "mordor_fm"):
+			continue
+		heads.append(Radio.moving_head(station))
+	return heads
+
+
+func _expand(text: String, tag: String, k: int, values: Dictionary, key: String) -> Array:
+	var variants := [text]
+	var seen := {}
+	for token: String in _tokens(text):
+		if seen.has(token):
+			continue
+		seen[token] = true
+		var choices: Array = values.get(tag if token == "{what}" else token, [[], []])[k]
+		if choices.is_empty():
+			print("radio: skipping %s %s, unresolved %s" % [key, ["PL", "EN"][k], token])
+			return []
+		var filled := []
+		for template: String in variants:
+			for value: String in choices:
+				filled.append(template.replace(token, value))
+		variants = filled
+	return variants
+
+
+## The ticker wraps at half the safe phone width. Shape with its font and
+## word wrapping, including a mandatory break or a very wide unbroken word.
+func _measure(variants: Array, heads: Array) -> Dictionary:
+	var worst := [0, 0, 0]
+	var longest := ""
+	var paragraph := TextParagraph.new()
+	paragraph.width = Hud.ticker_width(PHONE_WIDTH)
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	for head: String in heads:
+		for body: String in variants:
+			var text := head + body
+			if text.length() > worst[0]:
+				longest = text
+				worst[0] = text.length()
+			worst[1] = maxi(worst[1], Messages.word_count(text))
+			paragraph.clear()
+			paragraph.add_string(text, ThemeDB.fallback_font, int(UiKit.T_HINT))
+			worst[2] = maxi(worst[2], paragraph.get_line_count())
+	return {"peak": worst, "example": longest}
+
+
+func _over(actual: Array, cap: Array) -> bool:
+	return actual[0] > cap[0] or actual[1] > cap[1] or actual[2] > cap[2]
+
+
+## One overage per catalogue entry. A recorded exception covers only the
+## affected language and its current excess, never the rest of the group.
+func _check_lengths(stations: Array, problems: Array[String]) -> void:
+	var config: Dictionary = Pacer.data().lengths
+	var budget: Dictionary = config.caption
+	var cap := [budget.chars, budget.words, budget.lines]
+	var d := Dialogue.new()
+	root.add_child(d)
+	# Check the format before expanding a nested line such as radio_city_where.
+	for group: String in d.lines:
+		var rows: Array = d.lines[group]
+		for i in rows.size():
+			var meta := d.notes(rows[i])
+			if meta.has("short"):
+				_check_short(rows[i], meta.short, "%s:%d" % [group, i + 1], problems)
+	var values := _values(d.lines)
+	var count := 0
+	var shorts := 0
+	var over := 0
+	var known: Dictionary = config.known_over
+	var used := {}
+	for group: String in config.driving_groups:
+		var rows: Array = d.lines.get(group, [])
+		var enforce: bool = group in config.enforced_groups
+		if rows.is_empty():
+			print("radio: no lines for " + group)
+			if enforce:
+				problems.append("missing lines for " + group)
+		for i in rows.size():
+			count += 1
+			var key := "%s:%d" % [group, i + 1]
+			var line: Array = rows[i]
+			var meta := d.notes(line)
+			if meta.has("short"):
+				shorts += 1
+			var tag := str(meta.get("only", ""))
+			var heads := _heads(group, tag, stations)
+			if heads.is_empty() and enforce:
+				problems.append("missing station for " + key)
+			var pair := Dialogue.caption(line, true)
+			var excess := {}
+			var examples := PackedStringArray()
+			var previous: Dictionary = known.get(key, {})
+			var reason := String(previous.get("reason", "")).strip_edges()
+			for k in 2:
+				var variants := _expand(pair[k], tag, k, values, key)
+				if variants.is_empty():
+					used[key] = true  # unresolved, so a recorded exception cannot be judged stale
+					continue
+				var measurement := _measure(variants, heads)
+				var actual: Array = measurement.peak
+				if not _over(actual, cap):
+					continue
+				var lang: String = ["pl", "en"][k]
+				excess[lang] = actual
+				examples.append("%s %s" % [lang, measurement.example])
+				var allowed: Array = previous.get(lang, cap)
+				if enforce and (reason.is_empty() or _over(actual, allowed)):
+					problems.append("%s %s exceeds caption budget: %s" % [key, lang, actual])
+			if not excess.is_empty():
+				over += 1
+				used[key] = true
+				print("radio: over %s %s %s | %s" % [key, JSON.stringify(excess), reason, " | ".join(examples)])
+	for key: String in known:
+		if not used.has(key) and key.get_slice(":", 0) in config.enforced_groups:
+			problems.append("remove stale lengths.known_over entry " + key)
+	print("radio: %d driving lines, %d with short, %d over budget" % [count, shorts, over])
+	d.free()

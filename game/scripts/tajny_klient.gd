@@ -8,7 +8,8 @@ extends "res://scripts/activity.gd"
 ##      stay `mrozulo`) phones: be his secret customer at KEBAB U KEMALA, the new kebab on Aleje
 ##      Jerozolimskie. Turned down, he rings again a minute later. Taken: the sting (the banner
 ##      TAJNY KLIENT, the start sound, a buzz), 50 zł on BLIP for the kebab, the arrow to the shop.
-##      At the door WEJDŹ, and the 2D stand (phase 2: kebab_stand.gd's rules, kebab_stand_ui.gd's
+##      Stopping at the door opens the 2D stand at once (P08 2026-12-12: no WEJDŹ card, Kemal's own
+##      hello is the greeting) (phase 2: kebab_stand.gd's rules, kebab_stand_ui.gd's
 ##      view, the city's 3D off): the dish, the sauce, "Dla kogo?" (for me / for a mate with a
 ##      camera: the cover blown, the KEBAB DLA KAMERY badge and Kemal's VIP kebab), Kemal builds
 ##      it, the player pours the sauce (dry, just right or on the jacket: it shows in the grade).
@@ -555,7 +556,7 @@ func win_call_tick() -> bool:
 	if _played < _win_ring_at:
 		return true
 	var ok := bool(first_call_ok.call()) if first_call_ok.is_valid() else str(start_blocker.call()) == ""
-	if not ok:
+	if not ok or not _call_gate():
 		return true
 	_win_ring_at = INF
 	if ring():
@@ -587,7 +588,7 @@ func call_now() -> bool:
 ## minute" (RETRY_MISSED) are his own promise, and the gap made both ~5 min (review of the first win v2).
 ## The offer pacing (the settle, the spacing, the quiet after a run) still holds him: `free_now`.
 func _call_gate() -> bool:
-	return true
+	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -665,6 +666,8 @@ func withdraw() -> void:
 
 
 func _ended() -> void:
+	if hud != null:
+		hud.withdraw("tajny-palm")
 	_close_stand()
 	_close_palm()
 	_close_window()
@@ -804,16 +807,18 @@ func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, landmark := Vecto
 
 # --- chapter 1: the counter -------------------------------------------------------------------------
 
+## The stop at Kemal's door is the way in (P08, 2026-12-12: the WEJDŹ card was a second confirm on a
+## stop the player already committed to); Kemal's hello inside the stand is the greeting. Once a stop.
 func _counter() -> void:
+	if stage == Stage.COUNTER:
+		return
 	stage = Stage.COUNTER
 	hide_status()
 	_beat("shop")
-	step = "door"
-	card_face = "Kemal"
-	show_card(w("menu_title"), w("shop_door"), PackedStringArray([_b("btn_enter")]), 0.0)
+	_open_stand()
 
 
-## WEJDŹ: the 2D stand over everything (the root's viewport, as the pub's pong), the city's 3D off,
+## The stop at the door: the 2D stand over everything (the root's viewport, as the pub's pong), the city's 3D off,
 ## the car held and the HUD away until WYJDŹ.
 func _open_stand() -> void:
 	step = "stand"
@@ -861,8 +866,6 @@ func _stand_done(r: Dictionary) -> void:
 
 func _card_pressed(index: int) -> void:
 	match step:
-		"door":
-			_open_stand()
 		"bribe":
 			_bribe_answer(index)
 		"race_call":
@@ -897,7 +900,7 @@ func _to_palm(resumed: bool) -> void:
 	_park_porsza(_palm_kerb)
 	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("to_palm")
-	hud.toast(l[0], l[1], Messages.QUEST_LINE)
+	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-palm")
 	_beat("bought", "resume" if resumed else "")
 
 
@@ -1093,6 +1096,7 @@ func _bribe_answer(index: int) -> void:
 ## At the Palm: Kebabulo bites, on Zbyszek's livestream (palm_tasting_ui.gd over everything, the
 ## city's 3D off, the car held, as the stand).
 func _taste() -> void:
+	hud.withdraw("tajny-palm")
 	stage = Stage.TASTE
 	hide_status()
 	clear_target()
@@ -1133,6 +1137,8 @@ func tasting_spec() -> Dictionary:
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
 		"light": PalmTastingUi.light_of(clock_node),
+		"go": w("race_card"),
+		"go_btn": w("btn_race"),
 	}
 
 
@@ -1142,20 +1148,28 @@ func _close_palm() -> void:
 		_hold_world(false)
 
 
-## The livestream over: MLASK reached the stats, and the race call.
+## The livestream over: MLASK reached the stats and TASTED is saved before anything else, so a close
+## from here on resumes at the race. The RECENZJA card's own button was the race call (`tasting_spec`
+## "go", P08 2026-12-12: one place for the instruction), so the grid comes next; a skipped livestream
+## never showed that card long enough to read, so Kebabulo's short briefing card comes first.
 func _palm_done(r: Dictionary) -> void:
 	_hold_world(false)
 	if phase != Phase.RUN or stage != Stage.TASTE:
 		return
 	var roast := roast_of(_bag_t / WARM, bumps, cam, grade, pour)
 	_beat("mlask", roast)
-	if bool(r.get("skipped", false)):
+	var skipped := bool(r.get("skipped", false))
+	if skipped:
 		_beat("tasting_skip")
 	_save_cp(Cp.TASTED)
-	_race_call()
+	if skipped:
+		_race_call()
+	else:
+		_start_race()
 
 
-## Kebabulo calls the race back (after the tasting, or at the Palm again when it was done before).
+## Kebabulo's short race briefing: after a skipped tasting, or at the Palm again when it was done in an
+## earlier session (the explicit card the restored or skipping player has not seen).
 func _race_call() -> void:
 	if stage == Stage.TO_PALM:
 		stage = Stage.TASTE
@@ -1424,13 +1438,35 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	var place := _race.place_of(left)
 	_race_lines(place, left)
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
-	var hint: Array = w("st_via") if not _via_passed else (_race_chat if _race_t >= RACE_CHAT_AT and _race_chat.size() >= 2 else w("st_race"))
+	var home := RaceSession.home_at(graph, at, _race_goal, _race.ends)
+	var tag := race_hint(_via_passed, home, place, _race_t)
+	var hint: Array = _race_chat if tag == "race_chat" and _race_chat.size() >= 2 else w(tag)
 	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), Lang.place_badge(place, 2), {}, true)
-	if _via_passed and RaceSession.home_at(graph, at, _race_goal, _race.ends):
+	if result_due(_via_passed, home):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
 		# He is there first: he waits by the door (the race ends when the player arrives).
 		step = "waiting"
+
+
+## The race card's hint tag (pure, check_tajny tests it; P08 2026-12-12): the waypoints by name, the
+## church on Plac Trzech Krzyży then Kemal (`st_via`); at Kemal's without the church, the way back to it
+## (`race_missed`: the arrow stays on the checkpoint); behind the Porsza after AHEAD_AT s, that second
+## still sticks the sticker (`race_silver`, the result needs the player's own finish); else the chat from
+## RACE_CHAT_AT s ("race_chat", the caller's lines) or `st_race`.
+static func race_hint(via_passed: bool, at_home: bool, place: int, race_t: float) -> String:
+	if not via_passed:
+		return "race_missed" if at_home else "st_via"
+	if place == 2 and race_t >= AHEAD_AT:
+		return "race_silver"
+	return "race_chat" if race_t >= RACE_CHAT_AT else "st_race"
+
+
+## The race's result comes only from the player's own arrival in the finish circle after the checkpoint
+## (pure, for the check): Kebabulo home first only makes him wait by the door, a skipped church never
+## finishes.
+static func result_due(via_passed: bool, at_home: bool) -> bool:
+	return via_passed and at_home
 
 
 ## Kebabulo talks through the race (Fable's critique: one silent Porsza on 1.4 km): START, his lead,
@@ -1456,7 +1492,7 @@ func _race_say(key: String, seconds := 3.0) -> void:
 	_race_said[key] = true
 	var l := w(key)
 	if l[0] != "":
-		bubbles.say(_porsza, w("kebabulo")[0], l[0], l[1], seconds, COLOUR, PORSZA_SIZE.y + 1.0)
+		bubbles.say(_porsza, w("kebabulo")[0], l[0], l[1], seconds, COLOUR, PORSZA_SIZE.y + 1.0, Messages.Chatter.QUEST, "", false, "tajny-race")
 		_log("race line %s" % key)
 
 
@@ -1501,6 +1537,8 @@ func _porsza_dot() -> void:
 
 
 func _race_end() -> void:
+	if hud != null:
+		hud.withdraw("tajny-race")
 	if _dot_on and hud != null and hud.has_method("set_quest_dots"):
 		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
 	_dot_on = false

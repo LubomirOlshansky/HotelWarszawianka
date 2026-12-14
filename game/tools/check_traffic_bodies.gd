@@ -330,6 +330,23 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		stops[off] = tram.v
 	if float(stops[2.8]) > 0.01 or float(stops[4.5]) < 0.5:
 		problems.append("review 13 Dec: tram vs a player across the rails (2.8 m off: v %.2f, 4.5 m off: v %.2f)" % [stops[2.8], stops[4.5]])
+	# A distant player leaves the sweep empty (no box test far from the tram).
+	tram.s = 998.2
+	tram.v = 8.0
+	tram.sweep.clear()
+	trams._pose(tram)
+	trams.player_pos = Vector3(194.25 + 300.0, 0.0, 1.6)
+	trams._move(tram, 1.0 / 60.0)
+	if not tram.sweep.is_empty() or tram.v < 7.0:
+		problems.append("review 13 Dec: a player 300 m away sweeps or slows the tram (v %.2f)" % tram.v)
+	# A heli landing box on the tram's body overlaps; one 30 m off does not.
+	tram.s = 1005.25
+	trams._pose(tram)
+	var on_tram: Vector3 = tram.crossing_at[0]
+	var landing := Vector3(2.2, 1.0, 4.4)
+	if not trams.overlaps_car_box(Transform3D(Basis.IDENTITY, on_tram + Vector3(0, 0.9, 0)), landing) \
+			or trams.overlaps_car_box(Transform3D(Basis.IDENTITY, on_tram + Vector3(30.0, 0.9, 30.0)), landing):
+		problems.append("review 13 Dec: tram footprint vs a landing box (on it must overlap, 30 m off must not)")
 	trams.player_on_road = false
 	traffic.trams = null
 	trams.queue_free()
