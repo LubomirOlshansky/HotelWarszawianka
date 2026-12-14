@@ -42,6 +42,13 @@ The wings' ends read from the avenue as the two corner towers a storey over the 
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Al. Jerozolimskie and the forecourt | 180 | refs/dom_partii/streetview/gupXkf8hLA3pZKiPE9jtnQ_h202.jpg | yes | The tall white corner tower a storey over the front body, ledges at every storey, five rows of paired windows, the attic row of small squares and the roof flag and lettering; the pale stone forecourt in front |
+| west | Nowy Świat | 270 | refs/dom_partii/streetview/MQf99FwGkZ-VqmgxPp4rkQ_h072.jpg | yes | The long white wing: twenty bays of paired windows in five rows between the tower ends, a ledge per storey, dark shop and door bays on the ground floor, a low attic band under the cornice |
+| south | The back body over the rear court | 0 | none (no public street sees it; the 3D Tiles orbit aleje_west_h135 shows the plain back body) | no | Plain punched rows of paired windows on the back body between the two wing ends |
+| east | Service side toward Smolna's backs | 90 | none (hidden behind the neighbours from every street; the 3D Tiles orbit aleje_rondo_h090 shows it) | no | The east wing's long plain face, the same storey ledges and window pairs as the west wing |
+
 - **Wings**: a ledge at every storey (6.6, then every 3.8 m), five window rows, an attic of small
   square windows under the cornice; on the towers' fronts three windows a storey and a door; on the
   long street faces three windows at each tower end and twenty bays of paired windows between, shop
