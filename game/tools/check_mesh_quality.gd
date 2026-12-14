@@ -106,7 +106,18 @@ const BUDGET := {
 	"wilenska_north_targowa": 3650, "wilenska_north_inzynierska": 3275, "wilenska_north_zaokopowa": 3350, "wilenska_north_konopacka": 5050, "wilenska_north_srodkowa": 3275, "wilenska_south_west": 2450, "wilenska_south_east": 5000, "inzynierska_west_wilenska": 4125, "inzynierska_west_listopada": 2850, "inzynierska_east_wilenska": 725, "inzynierska_east_listopada": 3050,  # N15 street frontages
 	"nik": 5000,
 	"scena_relax": 600,
+	"smolna_36": 1250,
+	"smolna_34": 1740,
+	"smolna_32": 1880,
+	"smolna_30": 3000,
+	"smolna_20": 1300,
+	"smolna_18": 1700,
+	"smolna_16": 2250,
+	"smolna_14": 2420,
+	"smolna_12": 1250,
+	"smolna_10": 1850,
 	"smolna38": 2700,
+	"smolna23": 4250,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
 	"tides": 8000,
 	"ujazdowskie47": 3000,
@@ -376,6 +387,7 @@ const BUDGET := {
 	"pod_gryfami": 1900,
 	"indigo": 1950,
 	"brzozowski": 1450,
+	"branicki_ns": 2930,
 	"metropoint": 2200,
 	"pauza_ochota": 2450,
 	"polityka_bldg": 1600,
@@ -686,7 +698,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"kit_sampler": 5840,  # Adds the freestanding open portal with a trimmed arch and iron fan.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

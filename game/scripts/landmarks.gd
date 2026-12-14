@@ -1144,6 +1144,9 @@ const INFO := {
 	"indigo": ["Hotel przy Smolnej 40",
 			"Biała kamienica z mansardą i szklanym atrium.",
 			"A white tenement with a mansard roof and a glazed atrium."],
+	"branicki_ns": ["Pałac Branickich · Nowy Świat",
+			"Dwie bramy prowadzą na otwarty dziedziniec pałacu przy Smolnej.",
+			"Two gates lead into the open courtyard of the palace on Smolna."],
 	"brzozowski": ["Pałac Brzozowskich",
 			"Pałac z kolumnowym gankiem ukryty w podwórzu przy Brackiej.",
 			"A columned palace hidden in a courtyard off Bracka."],
@@ -1741,9 +1744,42 @@ const INFO := {
 	"jerozolimskie57": ["Aleje Jerozolimskie 57-63",
 			"Rząd kamienic naprzeciw Pałacu: odnowiona czerwona z pomarańczowym dachem (dawna Nowa Jerozolima), biała pod białą płachtą, dwie ozdobne z mansardą i zielone arkady z gablotami.",
 			"The tenement row across from the Palace: the restored red one with the orange roof (where Nowa Jerozolima was), the white one under its white wrap, two ornate ones with zinc mansards, and the green arcades with their showcases."],
+	"smolna_36": ["Smolna 36",
+			"Niższa kamienica z kamiennymi balkonami i dawną pracownią w podwórzu.",
+			"A low tenement with stone balconies and a former courtyard studio."],
+	"smolna_34": ["Smolna 34",
+			"Kamienica z trójkątnym zwieńczeniem i balkonem nad Smolną.",
+			"A tenement with a triangular pediment and balconies over Smolna."],
+	"smolna_32": ["Smolna 32",
+			"Jasna kamienica z żelaznymi balkonami tuż przy liceum.",
+			"The pale tenement with iron balconies beside the high school."],
+	"smolna_30": ["Smolna 30",
+			"XVIII LO im. Jana Zamoyskiego. Wysokie okna wokół dziedzińca.",
+			"Jan Zamoyski High School. Tall windows frame the courtyard."],
+	"smolna_20": ["Smolna 20",
+			"Piaskowa fasada kamienicy przy Kopernika.",
+			"The sand-coloured tenement on Kopernika."],
+	"smolna_18": ["Smolna 18",
+			"Kamienica z szerokimi balkonami przy Kopernika.",
+			"The tenement with broad balconies on Kopernika."],
+	"smolna_16": ["Smolna 16",
+			"Kamienica na rogu Kopernika i Smolnej.",
+			"The corner tenement on Kopernika."],
+	"smolna_14": ["Smolna 14",
+			"Kamienica z wysokimi oknami i żelaznymi balkonami.",
+			"A tenement with tall windows and iron balconies."],
+	"smolna_12": ["Smolna 12",
+			"Wstęgi okien nad wejściem z ulicy Smolnej.",
+			"Ribbon windows above the Smolna entrance."],
+	"smolna_10": ["Smolna 10",
+			"Wysokie skrzydło mieszkalne nad niskim pawilonem.",
+			"A tall residential wing above a low pavilion."],
 	"smolna38": ["Smolna 38",
 			"Przedwojenna kamienica z bramą pod kamienną konsolą i erkerem; wieczorem czerwone światło i kolejka do klubu.",
 			"A pre-war tenement: a gate under a stone console and an oriel; at night red light and the club queue."],
+	"smolna23": ["Smolna 23",
+			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
+			"A pale apartment house with black balconies by the bus stop and lawn."],
 	"cparking": ["Cyfrowy Parking Novotel",
 			"Nowogrodzka 27: osiem otwartych poziomów, murale w czerwone róże i na dole bar. Wjazd od Parkingowej.",
 			"Nowogrodzka 27: eight open decks painted with red roses, a bar on the corner. The way in is off Parkingowa."],
@@ -2031,6 +2067,7 @@ const PARTS: Array[String] = [
 	"row_237",
 	"frascati",
 	"skyline",
+	"smolna_north",
 	"srodmiescie",
 	"ujazdow",
 	"wiecha_swieta",
@@ -2123,6 +2160,9 @@ func _init(builder, map_data: Dictionary) -> void:
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
 		if s.has("gone"):
 			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
+		if s["key"] == "smolna23" or s.has("pick_rings"):
+			# Earlier quiet sites count in sites but have no info card.
+			s["pick_id"] = info.size() + 1
 		info.append(entry)
 
 
@@ -2947,6 +2987,8 @@ func _find_sites() -> void:
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
+	_run(&"_find_smolna_north", [])
+	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_polonia_trybuna", [])
@@ -3008,6 +3050,7 @@ func _find_sites() -> void:
 	_run(&"_find_konwiktorska_association", [])
 	_run(&"_find_konwiktorska_4", [])
 	_run(&"_find_ratuszowa_targowa_west", [])
+	_run(&"_find_branicki_ns", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3049,7 +3092,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			continue
 		if era_hides(key):
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
-		_id = k + 1
+		# Narrow adjoining parcels use the footprint at each pick cell centre.
+		# Marking a whole triangle's bounds there could give the next house's card.
+		_id = 0 if s.has("pick_rings") else k + 1
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()
@@ -4273,12 +4318,37 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_karowa18a", [s])
 			"pth_higieniczne":
 				_run(&"_build_pth_higieniczne", [s])
+			"smolna_36":
+				_run(&"_build_smolna_36", [s])
+			"smolna_34":
+				_run(&"_build_smolna_34", [s])
+			"smolna_32":
+				_run(&"_build_smolna_32", [s])
+			"smolna_30":
+				_run(&"_build_smolna_30", [s])
+			"smolna_20":
+				_run(&"_build_smolna_20", [s])
+			"smolna_18":
+				_run(&"_build_smolna_18", [s])
+			"smolna_16":
+				_run(&"_build_smolna_16", [s])
+			"smolna_14":
+				_run(&"_build_smolna_14", [s])
+			"smolna_12":
+				_run(&"_build_smolna_12", [s])
+			"smolna_10":
+				_run(&"_build_smolna_10", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
+			"smolna23":
+				_id = s["pick_id"]
+				_run(&"_build_smolna23", [s])
 			"pod_gryfami":
 				_run(&"_build_pod_gryfami", [s])
 			"indigo":
 				_run(&"_build_indigo", [s])
+			"branicki_ns":
+				_run(&"_build_branicki_ns", [s])
 			"brzozowski":
 				_run(&"_build_brzozowski", [s])
 			"jerozolimskie57":
@@ -4376,6 +4446,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
+		if s.has("pick_rings"):
+			_id = s["pick_id"]
+			_mark_zone({"box": s["box"], "zone": s["pick_rings"]})
 		if not _holes.is_empty():
 			_court_walls(_court_wall_colour(key))
 			_holes = []

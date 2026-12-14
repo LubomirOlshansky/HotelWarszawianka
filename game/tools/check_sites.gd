@@ -1381,10 +1381,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("indigo: the adjoining run no longer belongs to Smolna 38")
 	if _host_at(marks, Vector2(-450.255, 240.437), {}).get("key") != "kiersnowska":
 		problems.append("brzozowski: the adjoining run no longer belongs to Bracka 18")
-	for key: String in ["pf_b6926", "blk_28513084"]:
-		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
-			problems.append("row 76: neighbouring site %s is missing" % key)
-	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_30620658", "pf_28126423"]):
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b6926"):
+		problems.append("row 76: neighbouring site pf_b6926 is missing")
+	for at: Vector2 in [Vector2(-219.35, 165.64), Vector2(-246.72, 186.37), Vector2(-257.99, 155.35),
+			Vector2(-251.08, 149.28)]:
+		if _host_at(marks, at, {}).get("key") != "branicki_ns" or marks.keeps_lod2_roof(at):
+			problems.append("branicki_ns: the mapped palace or pavilion does not belong to the model")
+	for at: Vector2 in [Vector2(-249.54, 138.96), Vector2(-246.0, 168.0)]:
+		if marks.replaces(at):
+			problems.append("branicki_ns: replacement overlaps No. 20 or the west courtyard")
+	if _host_at(marks, Vector2(-187.06, 143.34), {}).get("key") != "indigo":
+		problems.append("branicki_ns: the neighbouring Indigo run lost its owner")
+	if marks.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_30620658", "pf_28126423", "blk_28513084", "blk_28251553", "blk_28923906"]):
 		problems.append("row 76: a superseded street block or photo front is still registered")
 	# Row 80 replaces named OSM shells. LoD2 only has neighbouring runs at these three plots.
 	for pair: Array in [["metropoint", Vector2(-3039.60, 377.52)], ["pauza_ochota", Vector2(-2994.29, 1598.85)],

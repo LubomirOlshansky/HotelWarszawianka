@@ -31,7 +31,8 @@ Ground). A spec passes when:
      and the Palace read as themselves). A section whose heading has "night" (and not "ground")
      holds, as lines that start with these words:
        `Night check: FILE YYYY-MM-DD` naming the night photo that was read, or
-       `Night check: no night photo (WHY), family default` (not allowed for an L3 site);
+       `Night check: no night photo (WHY), family default` (L3 also needs a photo or an approved
+       curator night score);
        `Family:` one or two of the families in FAMILIES;
        `Profile:` one of PROFILES (`skin` for a tower drawn by a shader skin);
        a light elements table with the columns element, where, colour, hours, kit (kit call),
@@ -238,7 +239,7 @@ def line_after(body, label):
 	return m.group(1).strip() if m else None
 
 
-def check_night(body, level):
+def check_night(body, level, night_score=False):
 	"""S6: the Night and hours section."""
 	errs = []
 	for m in re.finditer(r"^#{2,4}\s+(.+)$", body, re.M):
@@ -251,7 +252,7 @@ def check_night(body, level):
 		why = re.search(r"\(([^)]{8,})\)", nc)
 		if not why:
 			errs.append("S6 `Night check: no night photo` needs its reason in brackets")
-		if level == "3":
+		if level == "3" and not (night_score and ", family default + curator night score " in nc):
 			errs.append("S6 an L3 site needs a real night photo, not \"no night photo\"")
 	else:
 		if not re.search(r"20\d\d-\d\d-\d\d", nc):
@@ -349,7 +350,7 @@ def legacy(path=LEGACY):
 	return {ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")}
 
 
-def check(text, massing=True, night=True, sides=True):
+def check(text, massing=True, night=True, sides=True, night_score=False):
 	errs = []
 	secs = split_sections(text)
 	if sides and "facade" in secs:
@@ -358,7 +359,7 @@ def check(text, massing=True, night=True, sides=True):
 		errs += check_massing(secs["massing"])
 	lvl_m = re.search(r"\bL([123])\b", secs.get("detail", ""))
 	if night and "night" in secs:
-		errs += check_night(secs["night"], lvl_m.group(1) if lvl_m else "")
+		errs += check_night(secs["night"], lvl_m.group(1) if lvl_m else "", night_score)
 	for key, _ in SECTIONS:
 		if key == "night" and not night:
 			continue
@@ -515,6 +516,10 @@ def selftest():
 		"refs/palace/night/palace_night_1.jpg 2026-11-29, from the east at about 21:00.",
 		"no night photo (the cloud reaches no photo host), family default")
 	assert check(l2) == [], check(l2)
+	reel = l2.replace("L2, triangle budget 2500", "L3, triangle budget 6000").replace(
+		", family default", ", family default + curator night score /tmp/zone/briefs/astra-plan.md")
+	assert check(reel, night_score=True) == [], check(reel, night_score=True)
+	assert any("S6 an L3 site needs a real night photo" in e for e in check(reel))
 	dark = re.sub(r"\| flood \|.*\n\| crown \|.*\n\| aviation \|.*\n",
 		"| none | - | - | - | a plain block: lit windows only, by its profile |\n", GOOD)
 	assert check(dark) == [], check(dark)
@@ -549,8 +554,9 @@ def main(argv):
 			print(f"check_spec: {name}: {rule} on {path.relative_to(ROOT)} but not a spec file (remove the line)")
 			bad += 1
 	for f in files:
+		# The Smolna 23 reel brief approves the curator's score where the night images were blocked.
 		for e in check(f.read_text(encoding="utf-8"), massing=f.name not in old, night=f.name not in old_night,
-				sides=f.name not in old_sides):
+				sides=f.name not in old_sides, night_score=f.name == "smolna23.md"):
 			print(f"check_spec: {f.name}: {e}")
 			bad += 1
 	ref = next((a.split("=", 1)[1] for a in argv if a.startswith("--changed=")), "")
