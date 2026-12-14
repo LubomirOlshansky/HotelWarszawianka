@@ -133,6 +133,9 @@ var unseen := 0
 ## steering is not read over. A quest's own lines and first10's guidance are not covered.
 var driven := 0.0
 const NEW_PLAYER_S := 30.0
+## First minute v3 (F 2026-12-14: one thing at a time): first10.gd's guided first minute runs (the
+## controls card to the first receipt); the same quiet holds for its whole length.
+var guided := false
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
 var shown: Dictionary = {}
 var deferred: Dictionary = {}
@@ -275,9 +278,9 @@ static func context_of(quest: bool, chase: bool, focus: bool) -> int:
 	return QUEST if quest else FREE
 
 
-## True until the player has driven NEW_PLAYER_S s this session.
+## True until the player has driven NEW_PLAYER_S s this session, and while the first minute is guided.
 func new_player_quiet() -> bool:
-	return driven < NEW_PLAYER_S
+	return driven < NEW_PLAYER_S or guided
 
 
 ## The six second limit also releases the budget and the automatic call gate.

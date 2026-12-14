@@ -1162,25 +1162,45 @@ func _first_win() -> void:
 	var w2 := _fresh()
 	w2.jobs["kebab"] = 1
 	_expect(not First10.first_win_due(w2), "a save with a job done skips the first win")
-	# The beats: the arrow at once (the car faces the stand), the finger at FINGER_IDLE, the lure at LURE_LATEST.
-	var f := {"free": true, "input": false, "ordered": false, "delivered_t": -1.0, "paid": false}
-	var out := First10.first_win_decide(First10.FIRST_WIN_STAND_AT, f, {})
-	_expect("stand" in out and not "lure" in out,
-			"the stand's arrow at %.0f s: %s" % [First10.FIRST_WIN_STAND_AT, out])
-	_expect(First10.FIRST_WIN_STAND_AT < First10.STAND_AT, "the first-win arrow comes before the guide's (%.0f < %.0f)" % [First10.FIRST_WIN_STAND_AT, First10.STAND_AT])
-	_expect(not "finger" in First10.first_win_decide(First10.FIRST_FINGER_IDLE - 0.3, f, {"stand": 2.0}), "no finger before FIRST_FINGER_IDLE")
-	out = First10.first_win_decide(First10.FIRST_FINGER_IDLE, f, {"stand": 2.0})
-	_expect("finger" in out, "the finger at %.0f s with no touch" % First10.FIRST_FINGER_IDLE)
-	f["input"] = true
-	_expect(not "finger" in First10.first_win_decide(First10.FIRST_FINGER_IDLE, f, {"stand": 2.0}), "no finger once the player touched")
-	_expect(First10.first_win_decide(First10.LURE_LATEST - 1.0, f, {"stand": 2.0, "finger": 4.0}).is_empty(), "nothing between the arrow and the lure")
-	_expect(Array(First10.first_win_decide(First10.LURE_LATEST, f, {"stand": 2.0, "finger": 4.0})) == ["lure"], "the lure at %.0f s with no order" % First10.LURE_LATEST)
+	# First minute v3 (F 2026-12-14): the beats by phase. "drive": only the finger, for a car that has not
+	# moved FIRST_FINGER_IDLE s; "pickup": the arrow at once, the lure only once the player left (LURE_AWAY m
+	# from the stand, or LURE_LATEST s DRIVEN since the arrow), never for standing still or driving past.
+	var f := {"free": true, "input": false, "ordered": false, "delivered_t": -1.0, "paid": false, "phase": "drive",
+			"moved": false, "idle": 0.0, "arrow_driven": 0.0, "stand_d": 30.0}
+	_expect(First10.first_win_decide(500.0, f, {}).is_empty(), "the free drive shows nothing new (no arrow, no lure)")
+	f["idle"] = First10.FIRST_FINGER_IDLE
+	_expect(Array(First10.first_win_decide(5.0, f, {})) == ["finger"], "the finger for a car that stood %.0f s after the card" % First10.FIRST_FINGER_IDLE)
+	f["moved"] = true
+	_expect(First10.first_win_decide(5.0, f, {}).is_empty(), "no finger once the car moved")
+	f["phase"] = "pickup"
+	f["idle"] = 0.0
+	_expect(Array(First10.first_win_decide(9.0, f, {"finger": 1.0})) == ["stand"], "the arrow the moment the pickup step starts")
+	f["idle"] = 600.0
+	_expect(First10.first_win_decide(700.0, f, {"stand": 9.0, "finger": 1.0}).is_empty(), "standing still never makes the lure (no call for a car that waits)")
+	f["stand_d"] = First10.PASS_FAR + 30.0
+	f["passed"] = true
+	_expect(First10.first_win_decide(40.0, f, {"stand": 9.0, "finger": 1.0}).is_empty(), "driving past the stand is no skip: the arrow turns them back")
+	f["arrow_driven"] = First10.LURE_LATEST
+	_expect(Array(First10.first_win_decide(120.0, f, {"stand": 9.0, "finger": 1.0})) == ["lure"], "the lure after %.0f s driven since the arrow" % First10.LURE_LATEST)
+	f["arrow_driven"] = 10.0
+	f["stand_d"] = First10.LURE_AWAY
+	_expect(Array(First10.first_win_decide(30.0, f, {"stand": 9.0, "finger": 1.0})) == ["lure"], "the lure once %.0f m from the stand" % First10.LURE_AWAY)
 	var busy := f.duplicate()
 	busy["free"] = false
-	_expect(First10.first_win_decide(First10.LURE_LATEST, busy, {"finger": 4.0}).is_empty(), "no arrow and no lure while something else is on")
+	_expect(First10.first_win_decide(200.0, busy, {"finger": 4.0}).is_empty(), "no arrow and no lure while something else is on")
 	var ordered := f.duplicate()
 	ordered["ordered"] = true
-	_expect(First10.first_win_decide(First10.LURE_LATEST, ordered, {"stand": 2.0, "finger": 4.0}).is_empty(), "no lure once the order is on")
+	_expect(First10.first_win_decide(200.0, ordered, {"stand": 2.0, "finger": 4.0}).is_empty(), "no lure once the order is on")
+	# The phases (pure).
+	var p := {"ordered": false, "delivered_t": -1.0, "driven": First10.DRIVE_FREE_S - 0.2}
+	_expect(First10.phase_next("controls", p) == "controls" and First10.phase_next("", p) == "", "the card ends only on its buttons; an ended first minute stays ended")
+	_expect(First10.phase_next("drive", p) == "drive", "no arrow before %.0f s driven" % First10.DRIVE_FREE_S)
+	p["driven"] = First10.DRIVE_FREE_S
+	_expect(First10.phase_next("drive", p) == "pickup", "the arrow after %.0f s driven" % First10.DRIVE_FREE_S)
+	p["ordered"] = true
+	_expect(First10.phase_next("pickup", p) == "deliver" and First10.phase_next("drive", p) == "deliver", "the guided order on: the delivery step")
+	p["delivered_t"] = 50.0
+	_expect(First10.phase_next("deliver", p) == "" and First10.phase_next("pickup", p) == "", "a delivery ended (paid or let go): the first minute is over")
 	# The outcome.
 	_expect(First10.first_win_result(f, {"stand": 2.0}) == "", "the first win runs until paid or let go")
 	_expect(First10.first_win_result(f, {"stand": 2.0, "lure": 90.0}) == "skipped", "the lure made: skipped (the call comes, HELI waits)")
@@ -1192,15 +1212,11 @@ func _first_win() -> void:
 	gone["delivered_t"] = 70.0
 	_expect(First10.first_win_result(gone, {"stand": 2.0}) == "skipped", "a guided order let go is no win, but the call comes")
 	_expect(First10.first_win_result(paid, {"stand": 2.0, "lure": 90.0}) == "paid", "a paid delivery wins over a lure the same tick")
-	# Fix 2 (2026-12-10): `ordered` is the guided order alone; a lure never comes after a delivery ended.
-	var offered := f.duplicate()
-	offered["offered"] = true
-	_expect(Array(First10.first_win_decide(First10.LURE_LATEST, offered, {"stand": 2.0, "finger": 4.0})) == ["lure"],
-			"an offer made elsewhere (and declined) does not hold the lure")
 	var after := f.duplicate()
 	after["delivered_t"] = 70.0
 	after["paid"] = true
-	_expect(First10.first_win_decide(First10.LURE_LATEST, after, {"stand": 2.0, "finger": 4.0}).is_empty(),
+	after["arrow_driven"] = First10.LURE_LATEST
+	_expect(First10.first_win_decide(200.0, after, {"stand": 2.0, "finger": 4.0}).is_empty(),
 			"no lure once a paid job ended (the win, not the lure's toast)")
 	_summary.append("first win")
 	w.free()
@@ -1230,7 +1246,7 @@ func _first_win_runs() -> void:
 	jobs.stage = Jobs.Stage.NONE  # NOT NOW (jobs.gd `_card_pressed`, then `_ended`)
 	jobs.job = Jobs.Job.NONE
 	_expect(jobs.orders_started() == 1 and not jobs.first_on(), "the old rule's trap is set: an order made, not the guided one")
-	_win_clock(g, First10.LURE_LATEST + 2.0)
+	_win_clock(g, First10.LURE_LATEST + 10.0)  # the other stand's card held the arrow's clock 6 s
 	_expect(g.fired.has("lure"), "the lure comes after a declined offer elsewhere")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
@@ -1304,26 +1320,23 @@ func _first_win_v2() -> void:
 	var to := stand - First10.START
 	_expect(to.length() < 70.0 and to.normalized().dot(heading) > 0.75,
 			"the run starts close before the first stand, facing it: %.0f m, dot %.2f" % [to.length(), to.normalized().dot(heading)])
-	# Driving past it.
-	var f := {"free": true, "input": true, "ordered": false, "delivered_t": -1.0, "paid": false, "passed": true}
-	_expect(Array(First10.first_win_decide(20.0, f, {"stand": 2.0})) == ["lure"], "driven past the stand: the lure at once, not at %.0f s" % First10.LURE_LATEST)
+	# First minute v3: driving past the stand is no skip any more (B20-6 is reversed by F 2026-12-14: the
+	# arrow turns them back); leaving LURE_AWAY m away is, with one line, so Kebabulo still calls.
 	var r := _win_rig()
 	var g: First10 = r["g"]
 	var w: Wallet = r["w"]
-	var car := CharacterBody3D.new()
-	root.add_child(car)
-	g.car = car
+	var car: CharacterBody3D = r["car"]
 	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
-	car.position = ring + Vector3(0, 0, 60.0)
-	_win_clock(g, 10.0)
-	_expect(not g.fired.has("lure"), "far before the stand: nothing (the arrow only)")
 	car.position = ring + Vector3(0, 0, 10.0)
-	_win_clock(g, 12.0)
+	_win_clock(g, 4.0)
 	car.position = ring - Vector3(0, 0, First10.PASS_FAR + 5.0)
 	_win_clock(g, 14.0)
+	_expect(not g.fired.has("lure") and g.first_win_waits(), "past the stand with no order: nothing lost, the arrow stays")
+	car.position = ring - Vector3(0, 0, First10.LURE_AWAY + 5.0)
+	_win_clock(g, 16.0)
 	_expect(g.fired.has("lure") and str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
-			"past the stand with no order: the first win ends skipped at 14 s, so Kebabulo calls (%s)" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
-	car.free()
+			"%.0f m away with no order: one line, the first win ends skipped, so Kebabulo calls (%s)" % [First10.LURE_AWAY, w.intro.get(First10.FIRST_WIN_KEY, "-")])
+	_expect(not (r["jobs"] as Jobs).first_hold and (r["hud"] as ToyHud).toasts.size() >= 2, "the stands are free again and the wait line was said")
 	_win_free(r)
 	# The guided order's open card: driving off lets it go, an ordinary one goes; parked through the
 	# countdown takes it.
@@ -1376,7 +1389,7 @@ func _first_win_v2() -> void:
 	_expect(hud.buttons == 1 and hud.card_close() == 1, "one offer: START RACE and the ✕ (B20-7), %d buttons" % hud.buttons)
 	hud.press_card_close()
 	_expect(not g._choice_up and int(w.intro.get("choice_pick", 0)) == First10.CHOICE_PICKS.size(), "its ✕ is JUST DRIVE, saved once")
-	_win_clock(g, 40.0)
+	_win_clock(g, g.t + 1.0)
 	_expect(not toy_riv.guide_hold, "answered: the rivals' prompts come again")
 	toy_riv.free()
 	_expect(First10.choice_index(2, false) == 2 and First10.choice_close(false) == First10.CHOICE_CLOSE, "the guide's card keeps its four answers")
@@ -1611,7 +1624,7 @@ class ToyTajny extends Node:
 
 ## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
 ## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
-func _win_rig() -> Dictionary:
+func _win_rig(moving := true) -> Dictionary:
 	var w := _fresh()
 	var jobs: Jobs = Jobs.new()
 	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
@@ -1628,10 +1641,25 @@ func _win_rig() -> Dictionary:
 	g.setup(false, false, true)
 	g.begin()
 	hud.input_ms = 1  # the player touched: no finger
+	# First minute v3: the controls card is up and the car held; JEDŹMY!, a car driving at 5 m/s by the
+	# start, and the free drive done, so the arrow comes on the first look (the phases: `_first_minute`).
+	if moving:
+		_expect(g.holds_car() and hud.card_is(g), "the first win opens on the controls card, the car held")
+		g.card_pressed(0)
+		var car := CharacterBody3D.new()
+		root.add_child(car)
+		car.position = Vector3(First10.START.x, 0.0, First10.START.y)
+		car.velocity = Vector3(0, 0, 5.0)
+		g.car = car
+		g._driven = First10.DRIVE_FREE_S
+		return {"w": w, "jobs": jobs, "hud": hud, "g": g, "car": car}
 	return {"w": w, "jobs": jobs, "hud": hud, "g": g}
 
 
 func _win_free(r: Dictionary) -> void:
+	var rig_car: Variant = r.get("car")
+	if rig_car is Node and is_instance_valid(rig_car):
+		(rig_car as Node).free()
 	for k: String in ["g", "jobs", "hud", "w"]:
 		(r[k] as Object).free()
 

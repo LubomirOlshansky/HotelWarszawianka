@@ -5317,7 +5317,7 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
-	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
+	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open() or (first10 != null and first10.guided()):
 		return
 	if hints.force != "":
 		hud.spotlight(Hints.TARGETS.get(hints.force, "car"), hints.words(hints.force), 600.0)
@@ -6150,6 +6150,8 @@ func _stop_assist() -> void:
 		at = activities.targeted().stop_spot()
 	elif jobs != null and jobs.pointing():
 		at = jobs.stop_spot()
+	elif first10 != null:
+		at = first10.assist_at()  # first minute v3: the first stand, while its arrow shows
 	car.assist_at = at
 	car.assist_reach = StopAssist.RING
 
@@ -6387,7 +6389,7 @@ func _read_input(dt: float) -> void:
 	# just braking: a held brake at a standstill reverses (car.gd), and the car backed into the
 	# buildings behind it for as long as Fotka was open (F, 2026-11-01).
 	var taking_photo := fotka != null and fotka.is_open()
-	if taking_photo or (promo != null and promo.holds_car()):
+	if taking_photo or (promo != null and promo.holds_car()) or (first10 != null and first10.holds_car()):  # first minute v3: under the controls card
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
 		car.throttle = 0.0

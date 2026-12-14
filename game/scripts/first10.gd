@@ -107,7 +107,18 @@ const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
 ## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
 ## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
-const FIRST_FINGER_IDLE := 2.0
+const FIRST_FINGER_IDLE := 3.0
+## First minute v3 (F 2026-12-14: "one thing at a time"; doc "First minute v3"): the first-win path
+## runs in phases. "controls": the car stands under one card (the controls in a line, JEDŹMY! or ZNAM
+## GRĘ); "drive": free driving with nothing new on screen and no stand live (jobs.gd `first_hold`) until
+## DRIVE_FREE_S s of real driving (over MOVING m/s, free); "pickup": the arrow and one line to the stand,
+## its ring live, the stop assist on it; "deliver": the guided order, no ticket (jobs.gd
+## `_first_handover`); "" once the first win ended. A restart on a fresh save starts again at "controls".
+const DRIVE_FREE_S := 8.0
+const MOVING := 2.0
+## In "pickup", the player left: this far from the stand's ring, or LURE_LATEST s driven since the arrow
+## without reaching it: one line and the first win ends skipped (driving PAST the stand no longer does).
+const LURE_AWAY := 400.0
 ## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
 const BRAKE_NEAR := 22.0
 ## The door (jobs.gd ARRIVE_SPEED 6 m/s in a 13 m ring): lifting off from over DOOR_LIFT_OVER coasts
@@ -298,6 +309,14 @@ var opening := false
 ## The first-win path is on (Tajny klient's save, F 2026-12-07): the finger, the stand's arrow and
 ## its pinned short order, the lure; nothing else of the guide. `first_win_waits` holds the call.
 var first_win := false
+## First minute v3: the phase (see DRIVE_FREE_S), its start, the seconds driven in "drive" and since the
+## arrow, the seconds standing still, the controls card up.
+var phase := ""
+var _phase_t := 0.0
+var _driven := 0.0
+var _arrow_driven := 0.0
+var _idle := 0.0
+var _controls_up := false
 ## The "what next?" card is owed (`later_choice`): Janusz's choice card once, when calls may ring.
 var _later_due := false
 var _later_at := 0.0
@@ -640,9 +659,11 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		_retry_due = true
 		_later_at = LATER_DELAY
 	if first_win:
-		fired = restored(wallet.intro)
-		for id: String in fired:
-			how[id] = "saved"
+		# First minute v3: a fresh save starts at the controls card again; beats an earlier launch
+		# saved are not restored (a saved "stand" restored a lure, so a restart ended the first win).
+		_to_phase("controls")
+		if jobs != null and "first_guided" in jobs:
+			jobs.first_guided = true
 		if jobs != null:
 			_stand = jobs.first_stand()
 			if _stand >= 0:
@@ -720,6 +741,8 @@ func begin() -> void:
 		beat.emit("welcome_back", "armed", float(wallet.away_seconds()) / 86400.0)  # at: days away
 	if wallet != null and wallet.has_method("played"):
 		wallet.played()  # from now on saves stamp seen_at (a title-only launch keeps the old one)
+	if phase == "controls":
+		_show_controls()
 
 
 func _process(dt: float) -> void:
@@ -759,13 +782,31 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 	var out: Array[String] = []
 	var free: bool = f.get("free", false)
 	var open: bool = not f.get("ordered", false) and float(f.get("delivered_t", -1.0)) < 0.0
-	if not done.has("finger") and not f.get("input", false) and now >= FIRST_FINGER_IDLE:
+	var ph := str(f.get("phase", "pickup"))
+	# First minute v3: the finger once, for a car that has not moved FIRST_FINGER_IDLE s after the card.
+	if not done.has("finger") and ph in ["drive", "pickup"] and not f.get("moved", false) and float(f.get("idle", now)) >= FIRST_FINGER_IDLE:
 		out.append("finger")
-	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
+	if not done.has("stand") and open and ph == "pickup" and free:
 		out.append("stand")
-	if not done.has("lure") and done.has("stand") and open and (now >= LURE_LATEST or f.get("passed", false)) and free:
+	var gone_off: bool = float(f.get("arrow_driven", 0.0)) >= LURE_LATEST or float(f.get("stand_d", 0.0)) >= LURE_AWAY
+	if not done.has("lure") and done.has("stand") and open and ph == "pickup" and gone_off and free:
 		out.append("lure")
 	return out
+
+
+## First minute v3: the phase after `phase` from the facts (pure, for check_first10.gd). "controls"
+## ends only on the card (`card_pressed`); "drive" goes to "pickup" after DRIVE_FREE_S s driven;
+## a guided order on is "deliver" from "drive" or "pickup"; an ended delivery or a let-go order ends it.
+static func phase_next(ph: String, f: Dictionary) -> String:
+	if ph in ["", "controls"]:
+		return ph
+	if float(f.get("delivered_t", -1.0)) >= 0.0:
+		return ""
+	if f.get("ordered", false):
+		return "deliver"
+	if ph == "drive" and float(f.get("driven", 0.0)) >= DRIVE_FREE_S:
+		return "pickup"
+	return ph
 
 
 ## How the first win ended ("" while it runs): a paid delivery wins over a lure made the same tick.
@@ -778,10 +819,34 @@ static func first_win_result(f: Dictionary, done: Dictionary) -> String:
 
 
 func _first_win_tick(f: Dictionary) -> void:
-	_slow_tick(f)
-	_door_tick()
+	if phase == "controls":
+		if hud != null and not _controls_up:
+			_show_controls()
+		elif hud != null and not hud.card_is(self):
+			_controls_up = false  # taken down by something else: shown again next look
+		return
+	var speed := _speed()
+	var moving: bool = speed > MOVING and bool(f.get("free", false)) and not bool(f.get("flying", false))
+	_idle = 0.0 if moving else _idle + TICK
+	if moving:
+		_driven += TICK
+		if phase == "pickup":
+			_arrow_driven += TICK
+		if not fired.has("finger"):
+			_trigger("finger", "met")  # driving: the finger is not needed
+	f["phase"] = phase
+	f["moved"] = _driven > 0.0
+	f["idle"] = _idle
+	f["driven"] = _driven
+	f["arrow_driven"] = _arrow_driven
+	f["stand_d"] = _stand_d()
+	_to_phase(phase_next(phase, f))
+	f["phase"] = phase
+	if phase in ["pickup", "deliver"]:
+		_slow_tick(f)
+		_door_tick()
 	for id in met(f):
-		if id in ["finger", "stand", "order"] and not fired.has(id):
+		if id in ["stand", "order"] and not fired.has(id) and phase in ["pickup", "deliver", ""]:
 			_trigger(id, "met")
 	for id in first_win_decide(t, f, fired):
 		_fire(id)
@@ -790,6 +855,97 @@ func _first_win_tick(f: Dictionary) -> void:
 	var result := first_win_result(f, fired)
 	if result != "":
 		_first_win_end(result)
+
+
+## The car's speed now (0 with no car).
+func _speed() -> float:
+	if car == null:
+		return 0.0
+	return (car.vel as Vector3).length() if "vel" in car else car.velocity.length()
+
+
+## Metres from the car to the first stand's ring (0 when either is unknown).
+func _stand_d() -> float:
+	if car == null or jobs == null or _stand < 0:
+		return 0.0
+	var ring: Vector3 = jobs.stand_ring(_stand)
+	if ring == Vector3.INF:
+		return 0.0
+	var at := _car_at()
+	return Vector2(at.x - ring.x, at.z - ring.z).length()
+
+
+## Where the car is (its own position when a check's stand-in car is not in a tree).
+func _car_at() -> Vector3:
+	return car.global_position if car.is_inside_tree() else car.position
+
+
+## First minute v3: into phase `p`. Steps 1-2 hold the stands (jobs.gd `first_hold`); the whole first
+## minute keeps the optional voices quiet (messages.gd `guided`: the host, the city's chatter,
+## flavour toasts) and main.gd's hints wait (`guided`).
+func _to_phase(p: String) -> void:
+	if p == phase:
+		return
+	phase = p
+	_phase_t = t
+	_idle = 0.0
+	if jobs != null and "first_hold" in jobs:
+		jobs.first_hold = p in ["controls", "drive"]
+	var m: Variant = hud.get("messages") if hud != null else null
+	if m is Object and "guided" in m:
+		m.guided = p != ""
+	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
+	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+
+
+## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
+func guided() -> bool:
+	return first_win and phase != "" and first_win_waits()
+
+
+## Step 1: the car stands still under the controls card (main.gd `_read_input`, as under the title).
+func holds_car() -> bool:
+	return _running and phase == "controls" and first_win_waits()
+
+
+## Step 3: the stop assist brakes into the first stand's ring (main.gd `_stop_assist`); INF otherwise.
+func assist_at() -> Vector3:
+	if phase != "pickup" or jobs == null or _stand < 0:
+		return Vector3.INF
+	return jobs.stand_ring(_stand)
+
+
+## Step 1, the controls card (F 2026-12-14: minimal text): the welcome, one tag line, the controls in
+## one line for the scheme and input now (hud.gd `finger_words`), JEDŹMY! and ZNAM GRĘ (skip the tour).
+func _show_controls() -> void:
+	if hud == null or hud.cards_up():
+		return
+	var title: Array = FirstSteps.words("fm_title")
+	var tag: Array = FirstSteps.words("fm_tag")
+	var lines: Array = hud.finger_words() if hud.has_method("finger_words") else ["", ""]
+	var go: Array = FirstSteps.words("fm_go")
+	var skip: Array = FirstSteps.words("fm_skip")
+	hud.show_card(str(title[0]), "%s\n%s" % [tag[0], lines[0]],
+			PackedStringArray(["%s|%s" % [go[0], go[1]], "%s|%s" % [skip[0], skip[1]]]), CHOICE_COLOUR, false,
+			str(title[1]), "%s\n%s" % [tag[1], lines[1]])
+	hud.own_card(self, true)
+	_controls_up = true
+	beat.emit("fm_card", "fired", t)
+
+
+## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
+## win ends skipped: Kebabulo calls, HELI waits for a paid job; the first stand keeps its easy order).
+func _controls_pick(index: int) -> void:
+	_controls_up = false
+	if hud != null and hud.card_is(self):
+		hud.hide_card()
+	_input_base = int(hud.input_ms) if hud != null and "input_ms" in hud else 0
+	_driven = 0.0
+	if index == 0:
+		_to_phase("drive")
+		return
+	_to_phase("")
+	_first_win_end("skipped")
 
 
 ## Called only from the guide branch that actually presents the arrow.
@@ -1029,6 +1185,9 @@ func link_tajny(tajny: Node) -> void:
 ## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
 ## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
 func _first_win_end(result: String) -> void:
+	_to_phase("")
+	if jobs != null and "first_hold" in jobs:
+		jobs.first_hold = false
 	wallet.hold_save()
 	if _tajny != null:
 		_tajny.queue_win_call()
@@ -1241,7 +1400,8 @@ func facts() -> Dictionary:
 	if _stand >= 0 and jobs != null and car != null and (first_win or guide or _closest != INF):
 		var ring: Vector3 = jobs.stand_ring(_stand)
 		if ring != Vector3.INF:
-			var offset := Vector2(car.global_position.x - ring.x, car.global_position.z - ring.z)
+			var at := _car_at()
+			var offset := Vector2(at.x - ring.x, at.z - ring.z)
 			if not air and not first_on and (_delivered_t < 0.0 or _closest != INF):
 				sample_stand(offset, (car.vel as Vector3).length() if "vel" in car else car.velocity.length(), false)
 			if first_win and not first_on:
@@ -1393,12 +1553,14 @@ func _fire(id: String) -> void:
 		"stand":
 			if jobs != null and _stand >= 0:
 				_hint(jobs.stand_ring(_stand), "KEBAB", HINT_S)
-				hud.toast(LINES["stand"][0], LINES["stand"][1])
+				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
+				hud.toast(str(sw[0]), str(sw[1]))
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF
 			if hud != null:
-				hud.toast(LINES["lure"][0], LINES["lure"][1])
+				var lw: Array = FirstSteps.words("fm_wait") if first_win else LINES["lure"]
+				hud.toast(str(lw[0]), str(lw[1]))
 		"order":
 			# --first10 only: the car at the stand, the guided order.
 			if jobs == null or _stand < 0 or not jobs.start_first(_stand):
@@ -1681,7 +1843,9 @@ func _hold_padel(on: bool) -> void:
 ## A button of a card the guide owns (hud.gd `own_card`): the choice card's, or the First steps
 ## card's.
 func card_pressed(index: int) -> void:
-	if _choice_up:
+	if _controls_up:
+		_controls_pick(index)
+	elif _choice_up:
 		_pick(index)
 	elif _all_up:
 		_all_up = false
@@ -1917,6 +2081,8 @@ func _script(f: Dictionary) -> void:
 			rivals.card_pressed(1 if offered else 0)
 	# First hour, step 3: RACE on the choice card after a moment (the race, then the police's first
 	# contact, as before the card); the First steps card's button the same way.
+	if _controls_up:
+		card_pressed(0)  # first minute v3: JEDŹMY!
 	if _choice_up and t - _choice_t > 2.0:
 		card_pressed(0)
 	if _all_up:

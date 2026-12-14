@@ -327,6 +327,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_s_o_guided()
 	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
@@ -2127,7 +2128,7 @@ func _s_j_names() -> void:
 	q.wallet.job_paid.connect(opens)
 	_deliver()
 	q.wallet.job_paid.disconnect(opens)
-	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI and the phone unlocked") and r.hud.body.ends_with("HELI i telefon dostępne"),
+	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI · PHONE: UNLOCKED\nThe city is yours.") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje."),
 			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
 	r.hud.vehicle_shown = true
 	_close_result()
@@ -4602,6 +4603,56 @@ func _attempts() -> void:
 	var drops := _rows(stats, "first_drop")
 	_ok(drops.size() == 1 and drops[0].reason == "not_now" and _rows(stats, "run_commit").is_empty()
 			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
+
+
+## First minute v3 (F 2026-12-14): on a first-win save (first10.gd sets `first_guided`) the guided order
+## has no ticket: the pull-in hands it over and the drive starts (no card, one KURS #001 line); while
+## first10 holds the stands (`first_hold`, steps 1-2) the pinned stand takes no one and shows no ring;
+## the door says "Still warm!" and the receipt ends on the unlock and "The city is yours."; no progress
+## for 45 s still sends it back quietly, and the next pull-in hands it over again.
+func _s_o_guided() -> void:
+	var reasons: Array = []
+	_rig()
+	var q: Node = r.q
+	q.first_dropped.connect(func(why: String) -> void: reasons.append(why))
+	q.first_guided = true
+	var fs: int = q.first_stand()
+	q.pin_first(fs)
+	var ring: Vector3 = _stand(fs)["ring"]
+	q.first_hold = true
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f(30)
+	_ok(_stage() == 0 and int(q.pinned) == fs, "G: held (steps 1-2), the first stand takes no one (stage %d)" % _stage())
+	_ok(not (_stand(fs)["marker"] as Node3D).visible or not q._places_shown, "G: held, the first stand's ring is hidden")
+	_at(FAR)
+	_f()
+	q.first_hold = false
+	var t0: int = r.hud.toasts.size()
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
+	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
+	var said := r.hud.toasts.slice(t0)
+	_ok(said.size() == 1 and str(said[0]).begins_with("KURS #001 · ") and str(r.hud.toasts_en[-1]).begins_with("JOB #001 · "),
+			"G: one line says the job, who and where (%s)" % [said])
+	for line: String in said:
+		_ok(line.split(" ").size() <= 8, "G: the line is short: %s" % line)
+	# No progress for 45 s: back to the stand quietly; the next pull-in hands it over again, no ticket.
+	_o_park(300.0, 46.0)
+	_ok(_stage() == 0 and reasons == ["stuck"] and int(q.pinned) == fs, "G: no closer for 45 s: it goes back quietly (%s, pinned %d)" % [reasons, int(q.pinned)])
+	_at(FAR)
+	_f()
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
+	r.hud.vehicle_shown = false
+	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
+	q.wallet.job_paid.connect(opens)
+	_deliver()
+	q.wallet.job_paid.disconnect(opens)
+	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
+			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
+	_close_result()
 
 
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
