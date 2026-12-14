@@ -24,6 +24,11 @@ six long Autopilot ride runs on 11-23/24 found no driving bug, only harness faul
 headless lines answer "is there a route, does the car keep the lane" in minutes. Every bug
 either finds should end as a check or a fixed spot so it can't come back.
 
+**Aura billing (14 Dec).** F pays Indie ($10/month). Aura counts only the decision model; the
+harness runs on F's own Claude. Free Auto Mode needs Training Data on; "Disable Premium Models"
+keeps it off the $15 credit. HTTP 402 NO_CREDITS is a quota stop (retry after the reset, never
+buy). Checklist, usage check and Mac run recipe: skill reference.md 0b.
+
 ## 2. The test plan
 
 The queue of what to run next, built from F's comments: `docs/TEST_BACKLOG.md`.
