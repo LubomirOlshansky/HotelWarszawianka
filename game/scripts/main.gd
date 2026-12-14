@@ -1430,6 +1430,7 @@ func _input(event: InputEvent) -> void:
 		go = event.is_pressed() and not event.is_echo()
 	if go:
 		moments.skip()
+		get_viewport().set_input_as_handled()  # the skipping tap or key is not also a press (A / M reached call_now, hunt 14 Dec C03)
 
 
 func _scene_stats() -> String:
@@ -6605,16 +6606,16 @@ func _toggle_vehicle() -> void:
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
 	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME)
+		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME, Messages.ALERT)
 		return
 	if not flying:
 		var grounded := activities.grounded()
 		if not grounded.is_empty():
-			hud.toast(str(grounded[0]), str(grounded[1]))
+			hud.toast(str(grounded[0]), str(grounded[1]), Messages.ALERT)
 			return
 		# DESKA is the one job that can be done from the air.
 		if jobs != null and activities.job_on() and (trend_job == null or not trend_job.padel_busy()):
-			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
+			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car", Messages.ALERT)
 			return
 		if car.in_water:
 			return  # the tow is on its way
@@ -6628,14 +6629,14 @@ func _toggle_vehicle() -> void:
 		return
 	if heli.landing:
 		heli.landing = false
-		hud.toast("Lądowanie odwołane", "Landing cancelled")
+		hud.toast("Lądowanie odwołane", "Landing cancelled", Messages.ALERT)
 		return
 	var why := _landing_problem(heli.global_position)
 	if not why.is_empty():
-		hud.toast(why[0], why[1])
+		hud.toast(why[0], why[1], Messages.ALERT)
 		return
 	heli.landing = true
-	hud.toast("Lądujemy…", "Landing…")
+	hud.toast("Lądujemy…", "Landing…", Messages.ALERT)
 
 
 ## Why the helicopter can't come down at `p` to give the car back: [] if it can, else the toast
