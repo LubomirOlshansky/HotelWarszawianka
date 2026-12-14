@@ -667,8 +667,10 @@ func _finish(how: String, why: Array = []) -> void:
 	else:
 		_pickup.visible = false
 		_dropoff.visible = false
-		hud.show_card("ZA PÓŹNO", "%s Punkty razem: %d." % [why[0], total_score],
-				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, "Too late",
+		# PT-96: the player's own ✕ is not "too late": only the clock running out is.
+		var title: Array = ["AKCJA ODWOŁANA", "Called off"] if how == "quit" else ["ZA PÓŹNO", "Too late"]
+		hud.show_card(title[0], "%s Punkty razem: %d." % [why[0], total_score],
+				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, title[1],
 				"%s Score total %d." % [why[1], total_score])
 		hud.own_card(self)
 		hud.cue("fail")
