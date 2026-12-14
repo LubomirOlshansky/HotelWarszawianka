@@ -1433,9 +1433,15 @@ func _pill_button(word: String, size_pt: float, spacing: float) -> Button:
 	b.add_child(l)
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var w := UiKit.caps_font(700, spacing, pt).get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(size_pt)).x
-	b.custom_minimum_size = Vector2(maxf(touch, w + PILL_PAD * 2.0 * pt), touch)
+	b.custom_minimum_size = Vector2(maxf(touch, w + _pill_pad() * 2.0 * pt), touch)
 	b.toggled.connect(func(_on: bool) -> void: _pill_ink(b))
 	return b
+
+
+## A pill option's side room: the mock's 16 pt on a wide phone (800 pt and up), 8 pt where the
+## pages must fit 667 pt.
+func _pill_pad() -> float:
+	return 16.0 if safe.size.x >= 800.0 * pt else PILL_PAD
 
 
 ## A pill option's words: dark on the gold of the chosen one, ink on the others.
@@ -1580,7 +1586,7 @@ func _set_auto_name(name: String) -> void:
 		if b.has_meta("pill"):  # a pill option (screens v3)
 			(b.get_child(0) as Label).text = "Auto · %s" % name
 			b.custom_minimum_size.x = maxf(touch, UiKit.caps_font(700, 1.0, pt).get_string_size(("Auto · %s" % name).to_upper(),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_SUB)).x + PILL_PAD * 2.0 * pt)
+					HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_SUB)).x + _pill_pad() * 2.0 * pt)
 			continue
 		var top: Label = b.get_child(0).get_child(0)
 		top.text = "Auto · %s" % name
