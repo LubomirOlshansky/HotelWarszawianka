@@ -64,9 +64,10 @@ const SUNRISE := {
 	"shadows": 1.0, "lights_on": 0.15, "daylight": 0.72, "sun": Color("#ffbc7a"), "sun_energy": 1.85,
 	"sun_pitch": -16.0, "sun_yaw": 60.0, "ambient_energy": 0.62, "glow": 0.15, "stars": 0.0,
 }
-## A tap that skips the flight: the Day look comes in over this many seconds (the camera takes
-## camera_shots.gd SKIP_TIME to the car).
-const WAKE_SKIP := 1.0
+## A tap that skips the flight: the clock's look comes in over this many seconds, no longer than
+## the camera takes to the car (camera_shots.gd SKIP_TIME), so the sun has stopped turning when the
+## player gets the car (F, build 21: the shadows finished turning after the hand-over).
+const WAKE_SKIP := 0.3
 
 ## Each look. Colours are sRGB except the post-pass values (linear multipliers).
 ## saturation_share (the look loop, 2026-10-28): how much of the visual style's saturation
@@ -141,6 +142,8 @@ var _looks: Array = []
 ## blend takes (BLEND, or WAKE_SKIP after a skip).
 var _wake_t := -1.0
 var _wake_len := 0.0
+## The morning's looks: `_looks` with its last (Day) one replaced by the look it hands over to.
+var _wake_looks: Array = []
 var _blend_len := BLEND
 var _lit := false
 var _rain := 0.0
@@ -473,10 +476,11 @@ func _frame(dt: float) -> void:
 		_wake_t += dt
 		if _wake_t >= _wake_len:
 			_wake_t = -1.0
-			# the game clock's look comes in from the morning's last (the Day look) over BLEND s
-			_from = _looks[DAY]
-			_t = 0.0 if game_clock else 1.0
-			_apply(_current())
+			# The morning's last frame already is the clock's look (`_wake_look`): nothing blends after
+			# the landing. It blended from the fixed Day look over BLEND s, so the shadows swung to
+			# the clock's sun after the player got the car (F, build 21).
+			_t = 1.0
+			_apply(_to)
 		else:
 			_apply(_wake_look())
 		return
@@ -527,12 +531,14 @@ func wake(seconds: float) -> bool:
 	_wake_t = 0.0
 	_from = _looks[DAY]
 	_to = _live_look() if game_clock else _looks[DAY]
+	_wake_looks = _looks.duplicate()
+	_wake_looks[DAY] = _to
 	_t = 1.0
 	_apply(_wake_look())
 	return true
 
 
-## The flight ended: a skip brings the Day look in over WAKE_SKIP s from wherever the morning is; a
+## The flight ended: a skip brings the clock's look in over WAKE_SKIP s from wherever the morning is; a
 ## flight that ran its length has already ended the morning.
 func end_wake() -> void:
 	if not waking():
@@ -548,8 +554,10 @@ func waking() -> bool:
 	return _wake_t >= 0.0
 
 
+## The morning ends on the look it hands over to (`_to`: the game clock's at the landing hour, the
+## clock stands still while it plays), not on the fixed Day look: the sun is in its place at landing.
 func _wake_look() -> Dictionary:
-	return morning(_looks, _wake_t / maxf(_wake_len, 0.001))
+	return morning(_wake_looks, _wake_t / maxf(_wake_len, 0.001))
 
 
 ## The morning's look at `e` (0..1 of the flight) from `looks` (build_looks): the two WAKE_KEYS

@@ -165,6 +165,10 @@ var _bars := {}
 var _values := {}
 ## G16: stepped sliders (traffic): key -> bar; the chosen step is in `_values`.
 var _stepbars := {}
+## F 2026-12-14 ("Keep, but say why"): the DEV driving rows (feel_tune.gd) are locked while a mission or
+## race runs (and reset when one starts); this note at the top of DEV → Driving says so then (state
+## key `feel_locked`, main.gd `_settings_state`), so a slider that springs back isn't a mystery.
+var feel_lock_note: Label = null
 var _say_pl: Label
 var _say_en: Label
 var _tabs: Array[Button] = []
@@ -744,6 +748,11 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
+	feel_lock_note = _text(Lang.pick("Strojenie i Czucie jazdy: zablokowane w trakcie misji, wracaja do Gry na jej starcie",
+			"Tuning and Driving feel: locked during a mission or race, back to Game when one starts"), T_SUB, ACCENT)
+	feel_lock_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feel_lock_note.visible = false
+	_dev_sections[0].add_child(feel_lock_note)
 	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
@@ -1138,6 +1147,8 @@ func sync(state: Dictionary) -> void:
 		_values[key] = float(state.get(key, 1.0))
 		(_bars[key] as Control).queue_redraw()
 	_say(int(state.get("pads", 1)))
+	if feel_lock_note != null:
+		feel_lock_note.visible = bool(state.get("feel_locked", false))
 
 
 ## F 2026-11-21: the feedback card over the panel (feedback.gd posts it to the author's form).

@@ -453,6 +453,18 @@ const RACE_GAP_OUT := 0.8
 ## oncoming road within the metres the two close in SPAWN_PASS_T s (a car is put down at about
 ## SPAWN_V m/s): what a racer meets it must have been able to see coming.
 const SPAWN_CLEAR := 25.0
+## A clear start (F 2026-12-14, build 21: "when I launched the game a car was already stuck right
+## behind me, waiting"): the first fill puts cars anywhere around the view, so one could start a
+## few car lengths behind the player's car in its lane, drive up and queue behind it before the
+## player had touched anything. No car is put down on a road going the player's way within
+## BEHIND_CLEAR m behind a standing player's car (slower than STANDING_V m/s) and BEHIND_SIDE m
+## across its line (its carriageway, not the oncoming one or a parallel street), at its level
+## (BEHIND_LEVEL m). Any start spot: it reads only where the player's car stands. Cars that come
+## up from further back later go round it as before (`blocked`, a free next lane).
+const BEHIND_CLEAR := 70.0
+const BEHIND_SIDE := 7.0
+const BEHIND_LEVEL := 4.0
+const STANDING_V := 1.5
 ## Racer AI step 5b (docs/design/race-ai.md 5.5): a wrong-way hop, one block of a small one-way
 ## street driven against its way (a race link of kind "wrong", race_cuts.gd `hop`), by a rival
 ## that dares (ladder.gd `hops`). The racer looks first and takes it only when the street is
@@ -1423,6 +1435,22 @@ func _manage() -> void:
 	_filled = true
 
 
+## A clear start (BEHIND_* above): whether a car put down at q (s along edge e, height y) would stand
+## in the lane behind the player's standing car, facing it.
+func _behind_standing_player(e: int, s: float, q: Vector2, y: float) -> bool:
+	if not player_on_road or Vector2(player_vel.x, player_vel.z).length() > STANDING_V \
+			or absf(player_pos.y - y) > BEHIND_LEVEL:
+		return false
+	var rel := Vector2(player_pos.x, player_pos.z) - q
+	if rel.length_squared() > BEHIND_CLEAR * BEHIND_CLEAR:
+		return false
+	var way := graph.point_at(e, minf(s + 2.0, graph.e_s1[e])) - graph.point_at(e, maxf(s - 2.0, graph.e_s0[e]))
+	if way.length_squared() < 0.01:
+		return false
+	way = way.normalized()
+	return rel.dot(way) > 0.0 and absf(rel.cross(way)) < BEHIND_SIDE
+
+
 ## The traffic kinds' cars (loop 3g-1: not the police, which have their own count).
 func _counts_total() -> int:
 	return _counts[0] + _counts[1] + _counts[2] + _counts[3]
@@ -1541,6 +1569,9 @@ func _try_spawn(anywhere: bool) -> bool:
 		if absf((o as Driver).ls - s) < size.z + 12.0:
 			return false
 	if Vector2(player_pos.x, player_pos.z).distance_to(q) < 14.0:
+		return false
+	# A clear start (F 2026-12-14, build 21): nor in the lane behind a standing player's car.
+	if _behind_standing_player(e, s, q, y):
 		return false
 	# Step 5b: nor on a one-way street a racer is hopping the wrong way.
 	if _hop_held.has(e):
@@ -3283,6 +3314,11 @@ func _drive(d: Driver, dt: float) -> void:
 			_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0:
 		_overtake(d, leader_gap, dt)
+	elif not d.ghost and d.v >= 0.5 and player_gap < 30.0 and player_gap <= gap + 0.01 \
+			and Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V:
+		# A clear start (F 2026-12-14): rolling up to the player's standing car, it moves over
+		# while it still rolls, as a driver does on seeing a parked car, not after a stop behind it.
+		_change_lane(d, 14.0)
 	elif not d.ghost and player_gap < 10.0 and player_gap <= gap + 0.01 and d.v < 0.5:
 		# The player's car stands in the lane: go round it when the next lane is free.
 		var was := d.blocked
@@ -3290,7 +3326,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# Held up for 2 s, and every 10 s after that: the driver loses patience.
 		if floori((d.blocked + 8.0) / 10.0) != floori((was + 8.0) / 10.0) and d.kind != Kind.POLICE:
 			blocked_by_player.emit(d)
-		if d.blocked > 2.5 and _change_lane(d, 14.0):
+		if d.blocked > 2.5 and _change_lane(d, 14.0 if d.blocked < 6.0 else 9.0):  # less choosy after a while
 			d.blocked = 0.0
 	elif not d.ghost and lead_parked and leader_gap < PARKED_LOOK and leader_gap <= gap + 0.01 and d.v < 0.5:
 		# The crash scenes: a wreck or the scene's car stands in the lane: queue, then go round it
@@ -4504,6 +4540,18 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 		for o in _lane_cars[graph.e_lane0[e] + k]:
 			if o != d and o.ls > d.ls - (o.length + d.length) * 0.5 - 4.0:
 				room = minf(room, o.ls - d.ls - (o.length + d.length) * 0.5)
+		if player_on_road and absf(player_pos.y - d.pos.y) <= BODY_LEVEL_GAP:
+			# A clear start (F 2026-12-14): the player's car in lane k is a car there too (a crazy
+			# van moved over into the lane of the standing player's car and stood half across both).
+			var at := clampf(d.s, graph.e_s0[e], graph.e_s1[e])
+			var way := graph.direction(e, at)
+			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
+			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + PLAYER_WIDE * 0.5:
+				var al := rel.dot(way)
+				if al > -(PLAYER_LONG + d.length) * 0.5 - 4.0:
+					room = minf(room, al - (PLAYER_LONG + d.length) * 0.5)
+					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
+						room = 0.0  # nor into the lane of a standing car not far ahead
 		if room > best_room:
 			best_room = room
 			best = k

@@ -269,8 +269,9 @@ const TOTAL := 43589
 ## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
 ## 2026-12-14 Aleje + Smolna reel models (#1594: SOWA moved, Aleje 2/4/4a/6, museum courts, Nowy Świat
 ## 15/17, Aleje 28, Pałac Branickich, Smolna 10-36 each its own site instead of generic blocks):
-## 43199 → 42957, `--record` on a fresh bake of the head merged with main.
-const TOTAL_TYPED := 42957
+## 43199 → 42957, `--record` on a fresh bake of the head merged with main; then 42957 → 42971 with
+## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
+const TOTAL_TYPED := 42971
 
 var problems: Array[String] = []
 var verbose := false

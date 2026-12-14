@@ -23,6 +23,7 @@ const Main := preload("res://scripts/main.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const First10 := preload("res://scripts/first10.gd")
 
 ## The player's car: Aura run B's stop (bug log PT-55), in the eastbound lane.
 const AT := Vector2(419.0, 427.0)
@@ -149,6 +150,7 @@ func _run() -> void:
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
 	_check_edge_replacement(g, map, cam)
+	await _check_clear_start(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
 	if ResourceLoader.exists("res://map/index.res"):
@@ -169,6 +171,97 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## A clear start (F 2026-12-14, Traffic BEHIND_*): a new game's first fill around a standing
+## player's car, then CLEAR_SECONDS s with the car still. No traffic car may wait in the lane
+## behind it longer than CLEAR_WAIT s at the guided start (First10.START, put on its kerb lane as
+## main.gd _put_at_kerb does) or CLEAR_WAIT_ANY s at CLEAR_SPOTS other main-road spots (a queue at
+## the lights in the next lane may hold it a while, never for good), and none may be waiting there
+## in the first CLEAR_FIRST s (the fill put it there). Before the fix the guided start held one
+## 11-14 s: the start stood between two lanes and nobody could go round.
+const CLEAR_SECONDS := 20
+const CLEAR_WAIT := 3.5
+const CLEAR_WAIT_ANY := 10.0
+const CLEAR_FIRST := 6.0
+const CLEAR_SPOTS := 6
+const CLEAR_LANE := 2.5
+const CLEAR_BEHIND := 30.0
+
+
+func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	# [spot, heading]: the guided start as main.gd puts it down, then road centrelines (between the
+	# lanes on purpose: main.gd _put_at_kerb moves any start onto the kerb lane first).
+	var h := deg_to_rad(First10.START_HEADING)
+	var spots: Array = [[First10.START, Vector2(sin(h), -cos(h))]]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026121
+	var mains: Array[int] = []
+	for e in g.e_len.size():
+		var mid := g.point_at(e, (g.e_s0[e] + g.e_s1[e]) * 0.5)
+		if g.e_class[e] == 0 and g.e_lanes[e] >= 2 and g.e_len[e] > 80.0 and not g.e_access[e] \
+				and absf(mid.x + 1000.0) < 1500.0 and absf(mid.y) < 1500.0:
+			mains.append(e)
+	while spots.size() <= CLEAR_SPOTS and not mains.is_empty():
+		var e: int = mains[rng.randi() % mains.size()]
+		var s := (g.e_s0[e] + g.e_s1[e]) * 0.5
+		spots.append([g.point_at(e, s), g.direction(e, s)])
+	var old_size := cam.size
+	cam.size = 90.0
+	var worst := 0.0
+	for spot in spots:
+		var at: Vector2 = spot[0]
+		var hit := g.kerb_spot(at, 12.0, spot[1])
+		if hit.is_empty():
+			problems.append("clear start: no lane at %s" % at)
+			continue
+		var p: Vector2 = hit[0]
+		var e: int = hit[1]
+		var s: float = hit[2]
+		var way := (g.point_at(e, minf(s + 2.0, g.e_s1[e])) - g.point_at(e, maxf(s - 2.0, g.e_s0[e]))).normalized()
+		var y := g.height(e, s)
+		var traffic := Traffic.new()
+		root.add_child(traffic)
+		traffic.setup(g, map, cam, {})
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+		traffic.player_on_road = true
+		traffic.player_pos = Vector3(p.x, y, p.y)
+		traffic.player_vel = Vector3.ZERO
+		var focus := Vector3(p.x, y, p.y)
+		cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
+		var waited := {}
+		var early := 0
+		var t_us := 0
+		for f in 60 * CLEAR_SECONDS:
+			var t0 := Time.get_ticks_usec()
+			traffic.call("_process", 1.0 / 60.0)
+			t_us += Time.get_ticks_usec() - t0
+			for d in traffic.drivers():
+				if d.ghost or d.v > 0.5:
+					continue
+				var rel := p - Vector2(d.pos.x, d.pos.z)
+				var along := rel.dot(way)
+				if along <= 0.0 or along > CLEAR_BEHIND or absf(rel.cross(way)) > CLEAR_LANE or absf(d.pos.y - y) > 3.0:
+					continue
+				waited[d] = float(waited.get(d, 0.0)) + 1.0 / 60.0
+				if f < 60.0 * CLEAR_FIRST:
+					early += 1
+		var most := 0.0
+		for d in waited:
+			most = maxf(most, waited[d])
+		worst = maxf(worst, most)
+		if verbose:
+			print("clear start at %s (%s): longest wait behind %.1f s, %d early frames, %.1f µs a step" % [at, g.e_name[e], most, early, float(t_us) / (60 * CLEAR_SECONDS)])
+		if early > 0:
+			problems.append("clear start at %s (%s): a car waits behind the standing player in the first %.0f s" % [at, g.e_name[e], CLEAR_FIRST])
+		elif most > (CLEAR_WAIT if spot == spots[0] else CLEAR_WAIT_ANY):
+			problems.append("clear start at %s (%s): a car waited %.1f s behind the standing player" % [at, g.e_name[e], most])
+		traffic.queue_free()
+		await process_frame
+	cam.size = old_size
+	if verbose:
+		print("clear start: the longest wait behind a standing player at %d spots: %.1f s" % [spots.size(), worst])
 
 
 ## PT-66: force the first loading yield and call both callbacks before the coroutine resumes.

@@ -65,7 +65,6 @@ Profile: glass_lantern
 | lobby | all exposed hall and east link glass panes | violet-magenta glass | dusk to dawn | kit_curtain_grid with M_CLUB_GLASS |
 | screen | west restaurant tower with CITY 25, menu words and PEPSZI box | blue, red-orange, green and amber | dusk to dawn | kit_letters |
 | letters | east link door and diagonal SOWA NIGHT CLUB sign | blue-white canopy tubes, red-orange SOWA and blue NIGHT CLUB | dusk to dawn | kit_raked_lattice_canopy and kit_letters |
-| flood | pavement at the east link door | soft violet-pink | dusk to dawn | kit_paving_spill |
 
 CITY 25 reads as a small daytime panel. All glazed bays come on at dusk, below the brightness of
 the letters and neon.
