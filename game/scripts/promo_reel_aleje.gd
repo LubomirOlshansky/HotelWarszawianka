@@ -19,7 +19,8 @@ const LINE := [
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
 ## F 14 Dec 12:56: the take starts where v4 did (car at x 75 at t 0; F's frame from v5's 0:01).
-const RUN := [[0.0, 0.0], [4.33, 120.0], [8.67, 250.0], [10.83, 310.0], [13.0, 370.0], [14.08, 398.0]]
+## F 14 Dec 18:09: t 0 = v6's 0:01 frame (27 m on; no car park in frame); the later keys stay.
+const RUN := [[0.0, 27.0], [4.33, 120.0], [8.67, 250.0], [10.83, 310.0], [13.0, 370.0], [14.08, 398.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
@@ -34,7 +35,7 @@ const CAM := [
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 ## The cinematic dusk (plan doc A): golden light held, the sun going down through a deep blue hour,
 ## the night share climbing so the windows wake one by one, all done before LUSTERKO enters (~5 s).
-const HOURS := [[0.0, 15.5], [1.2, 15.9], [1.9, 18.7], [2.5, 19.25], [3.1, 19.95], [3.8, 21.0], [13.0, 22.6]]  # with --date=20260915 (sunset ~19:00, dark by ~20:45; July stayed purple)
+const HOURS := [[0.0, 15.5], [1.0, 15.9], [1.6, 18.7], [2.2, 19.25], [2.8, 19.95], [3.4, 21.0], [13.0, 22.6]]  # --date=20260915; night before LUSTERKO
 ## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
 const HOURS_NIGHT := [[0.0, 23.6], [13.0, 23.7]]
 ## A shower ramp as the car overtakes the tram; the road wets a beat after the rain.
