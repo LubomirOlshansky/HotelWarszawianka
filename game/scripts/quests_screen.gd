@@ -663,7 +663,7 @@ func _row(it: Dictionary, on: bool) -> Button:
 		var tick := _label("✓", T_TITLE, GOLD)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(tick)
-	if done:
+	if done or bool(it.get("locked", false)):
 		b.modulate = Color(1, 1, 1, 0.75)
 	return b
 

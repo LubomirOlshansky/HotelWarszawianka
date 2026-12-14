@@ -30,10 +30,12 @@ extends "res://scripts/activity.gd"
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
 
+const Lang := preload("res://scripts/lang.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
@@ -118,6 +120,9 @@ const FIRST_ORDER_COUNT := 5
 ## launch, and a new game (NOWA GRA) reloads the scene, so the jobs node starts afresh.
 var unlock_told := false
 const PROGRESS_STEP := 5.0
+## PT-87 (14 Dec): progress is also the road distance left on the minimap's route, looked up this
+## often (s): a long one-way detour leads away from the door in a straight line but closer by road.
+const ROAD_SAMPLE := 1.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
 ## s ends with "Run abandoned". Before, an order left behind kept its status line up for ever and
@@ -125,7 +130,7 @@ const PROGRESS_STEP := 5.0
 const COLD := 0.4
 const COLD_STUCK := 60.0
 const SLOIK_STUCK := 120.0
-const QUIET_WORDS := ["Kebab wraca na stoisko. Wpadnij, kiedy chcesz.", "The kebab goes back to the stand. Come by anytime."]
+const QUIET_WORDS := ["Kebab czeka na stoisku.", "The kebab waits at the stand."]  # short: read while driving (round 2 R13)
 const CUSTOMERS := ["Ania", "Kasia", "Ola", "Magda", "Zosia", "Ewa", "Basia", "Marta",
 		"Tomek", "Kuba", "Piotrek", "Michał", "Paweł", "Marek", "Wojtek", "Krzysiek"]
 const NEWCOMERS := ["Kuba", "Ola", "Bartek", "Kasia", "Michał", "Magda"]
@@ -225,6 +230,23 @@ var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
 var pinned := -1
+## First minute v3 (F 2026-12-14): while first10.gd's first minute teaches the controls and lets the
+## player drive (steps 1-2), no stand or station takes the car and the pinned stand's ring is hidden;
+## step 3 lets go (first10.gd `_phase_tick`). Off everywhere else.
+## First minute v3: the guided first order is handed over with no ticket (`_first_handover`). Set by
+## first10.gd while its first minute runs; a skip or a let-go first win turns it off (Astra review 14 Dec
+## F05: a later slow pass must not start the lesson the player skipped: the short order then asks).
+var first_guided := false
+## First minute v3, step 3 (Astra review F03): only the pinned first stand takes the car; the other stands
+## and the stations wait, so no other ticket asks while the arrow points at the first one.
+var first_only := false
+var first_hold := false:
+	set(on):
+		if on == first_hold:
+			return
+		first_hold = on
+		if hud != null and _places_shown:
+			_show_places(true, true)
 ## PT-16: where the car was when the result card came up.
 var _result_at := Vector3.ZERO
 ## Zagłębie Kebabowe: the pavilion row's point (the welcome line), whether the craft kebab's wait runs (s
@@ -243,11 +265,15 @@ var next_stand := -1
 ## The card owns this snapshot until dismissal. Never run the ranking again on a tap.
 var _next_offer := {}
 var chosen_pin: Callable
+## The outstanding chapter while this receipt closes, before offering repeat work.
+var story_line: Callable
 ## The result card up now is a delivery (not a dropped order).
 var _delivered := false
 ## The drive's progress (first hour, step 1): the nearest the car has come to the door (m), and the
 ## seconds since it last came PROGRESS_STEP m nearer.
 var _best_d := INF
+var _best_r := INF  # the best road distance left to the door (PT-87), INF until the first sample
+var _road_t := 0.0
 var _stuck := 0.0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
@@ -744,9 +770,46 @@ func pointing() -> bool:
 	return not round_busy() and _pointing()
 
 
+## A phone pickup has no customer yet. It borrows the idle status until a real run starts.
+signal pickup_failed
+var _pickup_up := false
+
+
+func pickup_status(metres: int, air: bool) -> void:
+	if not idle():
+		return
+	var title := PhoneRules.words("pickup_title")
+	var hint := PhoneRules.words("pickup_air" if air else ("pickup_stop" if metres <= 40 else "pickup_drive"))
+	_pickup_up = true
+	var distance := PhoneRules.words("pickup_metres")
+	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR)
+
+
+## Cancelling while coasting into the ring must not immediately start another order.
+func leave_pickup(pin: Dictionary) -> void:
+	var i := int(pin.get("stand", -1))
+	if car != null and stand_open(i) and _flat(car.global_position, _stands[i].ring) < COOL_NEAR:
+		_stands[i].cool = true
+
+
+## Hiding the pickup also disarms a single tap. Never hide a delivery or another run.
+func clear_pickup() -> void:
+	if _pickup_up:
+		_pickup_up = false
+		hide_status()
+
+
+func other_started(_a: Node) -> void:
+	clear_pickup()
+
+
+func _begin() -> void:
+	clear_pickup()
+
+
 ## The pickup stand whose kebab card has opened, including while its delivery is under way.
-func order_stand() -> Vector2:
-	if job != Job.KEBAB or stage == Stage.NONE:
+func order_stand(selected := -1) -> Vector2:
+	if job != Job.KEBAB or stage == Stage.NONE or (selected >= 0 and selected != int(_order.stand)):
 		return Vector2.INF
 	var ring: Vector3 = _stands[_order["stand"]]["ring"]
 	return Vector2(ring.x, ring.z)
@@ -836,12 +899,14 @@ func _look_for_work() -> void:
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)
 			clear_next_stand()
 		return
+	if first_hold:
+		return  # first minute v3: steps 1-2 take no pickups
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
-		if not bool(s["open"]):
+		if not bool(s["open"]) or (first_only and i != pinned):
 			continue
 		var d := _flat(p, s["ring"])
 		if s["cool"]:
@@ -849,6 +914,8 @@ func _look_for_work() -> void:
 		elif pulls_in(d, speed, i == pinned):
 			_begin_kebab(i, _orders)
 			return
+	if first_only:
+		return
 	for st in _stations:
 		var d := _flat(p, st["ring"])
 		if st["cool"]:
@@ -929,8 +996,9 @@ func _show_places(on: bool, again := false) -> void:
 	if on == _places_shown and not again:
 		return
 	_places_shown = on
+	var held: Variant = _stands[pinned] if pinned >= 0 and pinned < _stands.size() else null
 	for s in _stands:
-		(s["marker"] as Node3D).visible = on and bool(s["open"])
+		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and s == held)
 	for st in _stations:
 		(st["marker"] as Node3D).visible = on
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
@@ -997,15 +1065,21 @@ func _cool_places_near_car() -> void:
 	if car == null:
 		return
 	var p := car.global_position
-	# The place this job started at is left alone: it follows the NOT NOW / drop rules of its own
-	# (check_job_play E: after an OK or a dropped order its stand is not cool).
+	# A drop at the counter must wait for a fresh approach, just like NOT NOW.
+	# A live GŁODNO reservation at a different counter still promises immediate pickup.
+	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+	var i := int(pin.get("stand", -1)) if pin.get("order", false) else -1
+	var reserved: Dictionary = _stands[i] if stand_open(i) else {}
 	var own: Dictionary = {}
 	if job == Job.KEBAB and _order.has("stand") and int(_order["stand"]) < _stands.size():
 		own = _stands[int(_order["stand"])]
 	elif job == Job.SLOIK and not _station.is_empty():
 		own = _station
 	for place: Dictionary in _stands + _stations:
-		if not own.is_empty() and is_same(place, own):
+		if is_same(place, own):
+			if end_how == "done":
+				continue
+		elif is_same(place, reserved):
 			continue
 		if _flat(p, place["ring"]) < COOL_NEAR:
 			place["cool"] = true
@@ -1323,6 +1397,10 @@ func _begin_kebab(i: int, n: int) -> void:
 	if o.is_empty():
 		hud.toast("Brak zamówień", "No orders right now")
 		_stands[i]["cool"] = true
+		var ring: Vector3 = _stands[i]["ring"]
+		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+		if pin.get("order", false) and pin.at == Vector2(ring.x, ring.z) and int(pin.get("stand", i)) == i:
+			pickup_failed.emit()
 		return
 	_orders += 1
 	next_stand = -1
@@ -1338,6 +1416,9 @@ func _begin_kebab(i: int, n: int) -> void:
 	_said_order = false
 	_claim()
 	var stand: Node3D = _stands[i]["node"]
+	if bool(o.get("first", false)) and first_guided and not autopilot:
+		_first_handover(i, o)
+		return
 	# Loop MW-2: a stand's own vendor lines (zdzich, cienkim, hala, stadium) first.
 	var vtag: String = _stands[i]["tag"]
 	var who: String = "Kebab 24h" if _stands[i]["name"] == "" else String(_stands[i]["name"]).capitalize()
@@ -1382,6 +1463,18 @@ func _begin_kebab(i: int, n: int) -> void:
 	courier.on_order(_stands[i]["at"], o["ring"], n, _night(), int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
 		if stage == Stage.ORDER and job == Job.KEBAB:
 			_go("courier"), i)
+
+
+## First minute v3 (F 2026-12-14: "I don't want them to have to accept at once"): the guided first
+## order has no ticket to answer. The vendor hands it over with one short line, one line says the job,
+## who and where (F: minimal text), and the drive starts at once (`_go("guided")`).
+func _first_handover(i: int, o: Dictionary) -> void:
+	var words: Array = FirstSteps.words("fm_handover")
+	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
+	var ticket: Array = FirstSteps.words("fm_ticket")
+	hud.toast(str(ticket[0]) % [o["customer"], o["name"]], str(ticket[1]) % [o["customer"], o["name"]], Messages.QUEST_LINE)
+	print("kebab order %d: stand %d -> %s (%s), %d m by road, handed over (first minute)" % [_orders, i, o["name"], o["customer"], roundi(o["road"])])
+	_go("guided")
 
 
 ## The order line follows the vendor's; the job goes when the player drives off,
@@ -1458,6 +1551,8 @@ func _go(source := "tap") -> void:
 	close_card()
 	var ring3: Vector3 = _order["ring"]
 	_best_d = INF
+	_best_r = INF
+	_road_t = 0.0
 	_stuck = 0.0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
@@ -1466,8 +1561,11 @@ func _go(source := "tap") -> void:
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
 		_heat = start_heat
+		if not bool(_order.get("first", false)):
+			_kebab_status(_flat(car.global_position, ring3), heat_hint())
 		_beacon.recolour(KEBAB_COLOUR)
-		hud.toast("Jedziemy! %s czeka" % _order["customer"], "Go! %s is waiting" % _order["customer"])
+		if source != "guided":  # the first minute's ticket already said who waits
+			hud.toast("Jedziemy! %s czeka" % _order["customer"], "Go! %s is waiting" % _order["customer"])
 	else:
 		_jars = JARS - clampi(start_broken, 0, JARS)
 		_stress = 0.0
@@ -1509,13 +1607,7 @@ func _deliver_tick(dt: float) -> void:
 	else:
 		hint = ["Stań w kręgu", "Pull up inside the ring"]
 	if job == Job.KEBAB:
-		var word := "GORĄCY" if _heat >= 0.7 else ("CIEPŁY" if _heat >= 0.4 else "ZIMNY")
-		# Loop jobs-2: racing the courier, the rivals' badge and the gap.
-		var race: Array = courier.hint()
-		if not race.is_empty() and not flying and d > ARRIVE:
-			hint = race
-		status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-				hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())  # a race: the host waits
+		_kebab_status(d, hint)
 	else:
 		_chat_t -= dt
 		if _chat_t <= 0.0 and not bubbles.is_talking(car):
@@ -1527,14 +1619,42 @@ func _deliver_tick(dt: float) -> void:
 				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)})
 
 
+## Publish the same cancellable line on GO (tap, drive-off or timer) and every delivery tick.
+func _kebab_status(d: float, hint: Array) -> void:
+	# The heat word in the player's language (Autopilot 14 Dec: English showed GORĄCY).
+	var word := Lang.pick("GORĄCY", "HOT") if _heat >= 0.7 else (Lang.pick("CIEPŁY", "WARM") if _heat >= 0.4 else Lang.pick("ZIMNY", "COLD"))
+	var race: Array = courier.hint()
+	if not race.is_empty() and not flying and d > ARRIVE:
+		hint = race
+	status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
+			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())
+
+
 ## First hour, step 1: the wait since the car last came PROGRESS_STEP m nearer the door, and the
 ## end it brings (true: the order is gone). The guided first order goes back quietly after
 ## FIRST_STUCK s; a cold kebab ends with its card after COLD_STUCK s, a słoiki run after SLOIK_STUCK.
 func _progress(d: float, dt: float) -> bool:
-	if d < _best_d - PROGRESS_STEP or _best_d == INF:
+	var nearer := d < _best_d - PROGRESS_STEP or _best_d == INF
+	if nearer:
 		_best_d = d
+	# By road too (PT-87): closer along the route counts as progress even when the straight line grows.
+	_road_t += dt
+	var door: Vector3 = _order["ring"]
+	# Only a line that ends at this order's door counts: the minimap's route may follow another target.
+	if _road_t >= ROAD_SAMPLE and _route.active() and _route.goal_tail().distance_to(Vector2(door.x, door.z)) < 1.0:
+		_road_t = 0.0
+		var r := _route.road_left(Vector2(car.global_position.x, car.global_position.z),
+				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)))
+		if r < INF and _best_r == INF:
+			_best_r = r  # the first sample is only the baseline, not progress
+		elif r < _best_r - PROGRESS_STEP:
+			_best_r = r
+			nearer = true
+	if nearer:
 		_stuck = 0.0
 		return false
+	if heat_frozen:
+		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
@@ -1631,6 +1751,7 @@ func _kebab_result() -> void:
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
 	# The pay opens HELI at once (first10.gd `_on_job_paid`): ask the receipt's unlock line before it.
 	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
+	var zl_before: int = wallet.zl
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -1647,10 +1768,13 @@ func _kebab_result() -> void:
 	var key := "kebab:%d:%s" % [_order["stand"], _order["name"]]
 	var best: float = wallet.best_time(key)
 	var record: bool = wallet.record(key, _clock)
+	var first := bool(_order.get("first", false))
+	if not first:
+		retire_first()  # round 2 R14: an ordinary kebab delivered: the kept short order is no first one any more
 	var l: Array = dialogue.say(_beacon, _order["customer"], "kebab_hot" if hot else "kebab_cold", "", 5.0,
-			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6)
-	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
-	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
+			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
+	var quote := "„%s”\n" % l[0] if not l.is_empty() and not first else ""
+	var quote_en := "%s\n" % l[1] if not l.is_empty() and not first else ""
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
 			(" · night ×%.1f" % NIGHT_BONUS) if bonus > 1.0 else "", total, _money(wallet.zl)]
 	var money_pl := "Kurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [fare, tip,
@@ -1660,22 +1784,21 @@ func _kebab_result() -> void:
 	var times_pl := "%s, ciepło %d%%%s" % [_clock_text(_clock), roundi(_heat * 100.0),
 			" · nowy rekord!" if record and best > 0.0 else (" · rekord %s" % _clock_text(best) if best > 0.0 else "")]
 	hud.cue("win")
-	var first := bool(_order.get("first", false))
 	var head := result_title(first, _heat)
 	var body := ["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
-			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0, was_locked),
-			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1, was_locked)]
+			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(0, was_locked),
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(1, was_locked)]
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
-		var line := []
-		if pin.is_empty():
+		var line: Array = story_line.call() if pin.is_empty() and story_line.is_valid() else []
+		if not pin.is_empty():
+			line = PhoneRules.pin_line(pin)
+		elif line.is_empty():
 			_next_offer = preview_stand()
 			if not _next_offer.is_empty():
 				_handoff_pending = "kebab"
 				line = PhoneRules.trip_line(_next_offer)
-		else:
-			line = PhoneRules.pin_line(pin)
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
 	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
@@ -1686,10 +1809,19 @@ func _kebab_result() -> void:
 ## Onboarding phase 2: the first receipt says what it opened when HELI is still locked (first10.gd
 ## unlocks it on this pay and leaves its own toast out), so the unlock is read once, on the receipt.
 func _unlock_line(lang: int, was_locked: bool) -> String:
+	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
 	if not was_locked:
-		return ""
+		return city
 	unlock_told = true
-	return "\n" + str(FirstSteps.words("first_unlock")[lang])
+	return "\n" + str(FirstSteps.words("first_unlock")[lang]) + city
+
+
+## First minute v3: the first customer's one line at the door: "Still warm!", or a kind word for a cold
+## one (Astra review v3 F23).
+func _first_door() -> Array:
+	var w: Array = FirstSteps.words("fm_door" if _heat >= COLD else "fm_door_cold")
+	bubbles.say(_beacon, String(_order["customer"]), str(w[0]), str(w[1]), 3.0, KEBAB_COLOUR, 3.6)
+	return w
 
 
 ## The delivered kebab card's title [pl, en]: the heat, or on the guided first order the win itself.
@@ -2043,6 +2175,15 @@ func pin_first(i: int) -> void:
 	pinned = i
 
 
+## The first order's special handling ends for good (Astra round 2 R03, R14): another success came first,
+## or an ordinary kebab was delivered. No pinned short order, no ticketless handover, no 45 s quiet drop.
+func retire_first() -> void:
+	if first_on():
+		return
+	pinned = -1
+	first_guided = false
+
+
 ## --first10: the car at stand `i` and its guided first order at once. False if none came.
 func start_first(i: int) -> bool:
 	if not stand_open(i) or not idle():
@@ -2050,7 +2191,7 @@ func start_first(i: int) -> bool:
 	pin_first(i)
 	_put_car(_stands[i])
 	_begin_kebab(i, _orders)
-	return stage == Stage.ORDER
+	return stage != Stage.NONE  # first minute v3: a guided order goes straight to its drive
 
 
 ## Kebab orders made since the start (the guide's "order" beat).

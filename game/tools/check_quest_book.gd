@@ -32,7 +32,7 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
-const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "empty", "busy",
+const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
 		"b_map", "b_notebook", "b_untrack", "b_phone", "b_start", "b_race", "b_race_any", "b_night", "b_back", "b_route",
 		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",
@@ -195,9 +195,10 @@ func _arc(f: Dictionary) -> void:
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
 	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.
-	var open_intro := {"tajny_owed": 1}
+	var open_intro := {"tajny_owed": 1, "tajny_no": 2}
 	g["arc"] = QuestBook.StoryArc.rows(open_intro, {"syrenki": 1})
 	var first: Dictionary = (_tab(QuestBook.tabs(g), "story")["items"] as Array)[0]
+	_expect(first.id == "arc_tajny" and first.new, "refusals leave chapter one selectable")
 	var b: Array = first["buttons"]
 	_expect(b.size() == 1 and str(b[0]["key"]) == "start" and str(b[0]["entry"].get("story", "")) == "tajny"
 			and str(b[0]["entry"].get("action", "")) == "story", "chapter 1 open: one phone button that rings Kebabulo (%s)" % [b])
@@ -255,6 +256,11 @@ func _steps(f: Dictionary) -> void:
 	_expect(str(items[6]["id"]) == "step_heli" and bool(items[6]["done"]) and (items[6]["buttons"] as Array).is_empty(), "the done step ticked at the bottom")
 	_expect(str(items[0]["buttons"][0]["key"]) == "map", "a step with a place: SHOW ON MAP")
 	var g := f.duplicate(true)
+	for step: Dictionary in g.steps:
+		step["locked"] = step.id == "garage"
+	var locked: Dictionary = _tab(QuestBook.tabs(g), "steps").items[5]
+	_expect(locked.id == "step_garage" and locked.at == Vector2.INF and locked.buttons.is_empty()
+			and not locked.done and "300" in locked.title[1], "locked workshop still counts, no route")
 	g["tracked"] = "k_near"
 	var tracked: Array = _tab(QuestBook.tabs(g), "steps")["items"]
 	_expect(str(tracked[0]["buttons"][0]["key"]) == "untrack", "the pin's step: STOP TRACKING")

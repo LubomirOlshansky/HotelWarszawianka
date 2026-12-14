@@ -549,6 +549,8 @@ func _quest_text() -> void:
 	m.activities.add(tajny)
 	hud.abort_pressed.connect(tajny.abort)
 	var facts := {"steps": [{"id": "kebab", "pl": "Dowieź kebab", "en": "Deliver a kebab", "done": false}]}
+	facts["arc"] = Main.QuestBook.StoryArc.rows({"tajny_owed": 1}, {"kebab": 1})
+	fm.set_next(Main.QuestBook.fmt("star_chapter", [facts.arc[0].title, facts.arc[0].friend]), Vector2.INF, "tajny")
 	tajny.phase = Tajny.Phase.RUN
 	for sample: Array in [[Tajny.Stage.TO_PALM, Vector2(120.0, 300.0), "To the Palm while it's warm. Don't shake the bag."],
 			[Tajny.Stage.RACE, Vector2(200.0, 400.0), "RACE TO KEMAL'S"]]:
@@ -565,13 +567,15 @@ func _quest_text() -> void:
 		_expect(str(words[1]).ends_with(objective) and fm.next_info["at"] == at, "NEXT points at the current Tajny step")
 	var tracked := Vector2(500.0, 500.0)
 	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
-	_expect(fm.next_info.get("tracked", false) and fm.next_info["at"] == tracked, "NEXT keeps the tracked place ahead of live Tajny")
+	_expect(fm.next_info["at"] != tracked, "live Tajny wins over the saved track")
 	m._quit_quest()
 	_expect(tajny.idle() and not tajny.has_target() and m._quest_quit_name().is_empty(),
 			"the map's QUIT aborts the chapter and clears the objective")
 	facts["now"] = m._quest_now()
+	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
+	_expect(fm.next_info.get("tracked", false), "chosen route wins while free")
 	fm.set_book(facts)
-	_expect(facts["now"].is_empty() and fm.next_info["id"] == "step_kebab", "NEXT returns to First Steps after Tajny")
+	_expect(facts["now"].is_empty() and fm.next_info["id"] == "arc_tajny", "chapter still owed after quit")
 	_palm_toast(tajny.w("to_palm"))
 	fm.free()
 	dlg.free()

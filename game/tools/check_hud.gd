@@ -2197,8 +2197,9 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 				seconds, false, metres, car, near_lane, Vector2.ZERO if metres >= 0.0 else Vector2.INF)
 	hud.set_target(offscreen, "600 m", Color.WHITE, true)
 	guide.call(-1.0, 0.15)
-	if not hud.turn_cue_layout().is_empty() or not hud.edge_pointer().is_empty():
-		problems.append("%s: Route showed a turn cue or edge arrow while cruising" % tag)
+	# F 2026-12-14: between turns the edge arrow points the way (a far order showed nothing on screen).
+	if not hud.turn_cue_layout().is_empty() or hud.edge_pointer().is_empty():
+		problems.append("%s: Route showed a turn cue, or no edge arrow, while cruising between turns" % tag)
 	guide.call(46.0, 0.075)
 	var balanced: Dictionary = hud.turn_cue_layout()
 	var box: Rect2 = balanced.get("box", Rect2())
@@ -2209,6 +2210,8 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	guide.call(44.0, 0.075)
 	if not is_equal_approx(float(hud._turn_alpha), 1.0):
 		problems.append("%s: turn cue did not finish fading in by 150 ms" % tag)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow stayed up beside the turn cue" % tag)
 	Access.nav_hints = Access.Hints.QUIET
 	if hud.turn_cue_layout().get("words") != "":
 		problems.append("%s: Quiet showed a junction distance" % tag)
@@ -2856,7 +2859,27 @@ static func _pts(r: Rect2, pt: float) -> String:
 func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " track"
 	var mk: MapMarkers = hud.markers
+	var arc := preload("res://scripts/story_arc.gd").rows({"tajny_owed": 1}, {"kebab": 1})
+	fm.set_next(arc[0].title, Vector2.INF, "tajny")
+	fm.set_book({"arc": arc, "steps": [{"id": "garage", "pl": "M", "en": "M", "done": false,
+			"entry": {"at": Vector2.ONE, "id": "garage", "action": "", "colour": Color.RED}}]})
+	fm._next_tapped()
+	if fm.next_info.id != "arc_tajny" or not fm._screen.visible or fm._screen.tab != "story" or fm._screen.pick != 0:
+		problems.append(where + " word-only chapter must open STORY before a nearby garage")
+	fm.close_screen()
+	var rules := preload("res://scripts/phone_rules.gd")
+	var pin := {"pl": "TEST", "en": "TEST", "at": Vector2.ONE, "colour": Color.RED, "order": true, "id": "food"}
+	fm.quit_what = rules.words("pickup_title")
+	fm.set_book({"now": rules.pickup_entry(pin, false), "arc": arc}, pin)
+	fm._next_tapped()
+	if fm.next_info.id != "pickup" or fm._screen.tab != "jobs" or fm._screen.find_child("quit_quest", true, false) == null:
+		problems.append(where + " NEXT must open pickup NOW with QUIT")
+	fm.close_screen()
+	fm.quit_what = []
 	fm.set_next([], Vector2.INF)
+	fm.set_book({"steps": [{"id": "garage", "pl": "M", "en": "M", "locked": true}]})
+	if not fm.next_info.is_empty():
+		problems.append(where + " a locked workshop won NEXT")
 	fm.set_book({"car": Vector2(10.0, 20.0)})
 	await process_frame
 	var picked: Array = []

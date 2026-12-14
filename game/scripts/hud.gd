@@ -5207,13 +5207,9 @@ func finger_shown() -> bool:
 	return _finger
 
 
-## The ghost finger's hint for the scheme and input now, in the chosen language (the second line
-## stays empty, lang.gd `pair`): {"lines", "at" (the first
-## line's baseline), "w"}; both _draw_finger and _draw_finger_classic draw it from here.
-func _finger_hint() -> Dictionary:
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	var fs2 := _px(T_SUB)
+## The controls in one line [pl, en] for the scheme and input now: the ghost finger's words, and
+## the first minute's controls card (first10.gd `_show_controls`, F 2026-12-14).
+func finger_words() -> Array:
 	var lines: Array
 	if scheme == CLASSIC:
 		lines = ["Przesuń w lewo / prawo i trzymaj GAZ", "Slide left / right to steer, hold GAS to go"]
@@ -5229,6 +5225,17 @@ func _finger_hint() -> Dictionary:
 			lines = ["Lewa gałka: wskaż, dokąd jechać", "Left stick: point the way"]
 		elif touch_off:
 			lines = ["W A S D albo strzałki: jazda", "W A S D or the arrow keys to drive"]
+	return lines
+
+
+## The ghost finger's hint for the scheme and input now, in the chosen language (the second line
+## stays empty, lang.gd `pair`): {"lines", "at" (the first
+## line's baseline), "w"}; both _draw_finger and _draw_finger_classic draw it from here.
+func _finger_hint() -> Dictionary:
+	var font := ThemeDB.fallback_font
+	var fs := _px(T_BODY)
+	var fs2 := _px(T_SUB)
+	var lines := finger_words()
 	# 2026-12-07: one language (lang.gd); the first screen of a first start had shown both.
 	lines = [Lang.pick(lines[0], lines[1]), ""]
 	var w := maxf(font.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_string_size(lines[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x)
@@ -6118,6 +6125,12 @@ func _draw_turn_entrance(marker: Dictionary) -> void:
 			marker["halo"], dark, Color(ROUTE_OUTLINE, 0.35 * alpha))
 
 
+## A turn cue by the car or a street name at the turn is on screen. Between turns (F 2026-12-14: a
+## GŁODNO order taken far away showed nothing but the minimap's line) the edge arrow points the way.
+func _route_cue_up() -> bool:
+	return _turn_alpha > 0.0 or not turn_entrance_layout().is_empty()
+
+
 ## The on-screen target pin's distance: its baseline start over the pin's point `m`, centred on it
 ## but kept inside the safe area (PT-95, Autopilot hunt 14 Dec: a target near the screen's side,
 ## inside the 28 pt inset, drew "KEBAB 35 m" half off the right edge).
@@ -6162,8 +6175,8 @@ func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
 	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or _pin_shown(inside):
 		return {}
-	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road):
-		return {}  # Route cues take over on the road. The on-screen target pin stays.
+	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road and _route_cue_up()):
+		return {}  # A turn cue or street name takes over on the road. The on-screen target pin stays.
 	var centre := inside.get_center()
 	var d := _aim(centre) - centre
 	if d.length() < 1.0:
