@@ -12,22 +12,22 @@ const LENGTH := 13.0
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
 ## the palm and out west on Jerozolimskie (south of the ring Dom Partii hides the car). [x, z].
 const LINE := [
-	[103.4, 129.9], [75.0, 139.5], [44.0, 150.0], [-12.0, 169.0], [-36.0, 177.0], [-86.0, 190.0],
+	[75.0, 139.5], [44.0, 150.0], [-12.0, 169.0], [-36.0, 177.0], [-86.0, 190.0],
 	[-114.0, 199.0], [-170.0, 218.0], [-189.0, 223.5], [-207.0, 225.5], [-218.0, 227.0],
 	[-228.0, 230.0], [-238.0, 236.5], [-245.0, 241.5], [-256.0, 248.0], [-266.0, 254.0],
-	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0], [-348.0, 292.0],
+	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0], [-348.0, 292.0], [-376.0, 305.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
-## F 14 Dec: start one second earlier along the street (the place timeline shifts by 1 s; the
-## looks keep their times).
-const RUN := [[0.0, 0.0], [1.0, 30.0], [5.0, 150.0], [9.0, 280.0], [11.0, 340.0], [12.0, 370.0], [13.0, 398.0]]
+## F 14 Dec: the take starts one second LATER along the street than v4 (the place timeline runs
+## 1 s ahead; the looks keep their times).
+const RUN := [[0.0, 30.0], [3.0, 120.0], [7.0, 250.0], [9.0, 310.0], [11.0, 370.0], [12.0, 400.0], [13.0, 428.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
-	[7.0, -14.0, -40.0, 100.0],
-	[10.0, -16.0, -46.0, 104.0],
-	[12.0, -17.3, -47.3, 106.7],
-	[13.0, -18.0, -48.0, 108.0],
+	[5.0, -14.0, -40.0, 100.0],
+	[8.0, -16.0, -46.0, 104.0],
+	[11.0, -18.0, -48.0, 108.0],
+	[13.0, -18.5, -48.5, 109.0],
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
@@ -165,7 +165,7 @@ func _camera(tl: float) -> void:
 	var p0 := _curve.sample_baked(d0)
 	var p1 := _curve.sample_baked(minf(d0 + 3.0, _curve.get_baked_length()))
 	if p1.distance_to(p0) > 0.01:
-		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 10.0) / 3.0, 0.3, 1.0)
+		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 8.0) / 3.0, 0.3, 1.0)
 	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
