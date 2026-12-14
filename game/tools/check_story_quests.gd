@@ -407,6 +407,13 @@ func _owed() -> void:
 						rang.append(id)
 					return ok[0]})
 	var opening := Opening.new()
+	opening.wallet = w
+	opening.hud = hud
+	opening.dialogue_node = Dialogue.new()
+	world.add_child(opening.dialogue_node)
+	opening._beacon = Node3D.new()
+	world.add_child(opening._beacon)
+	opening.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	opening.active = true
 	s.bind_opening(opening.call_now)
 	w.jobs = {"kebab": 1}
@@ -415,9 +422,18 @@ func _owed() -> void:
 	_expect("owed after payment", s.next_guidance().action == "pending" and s.star_facts(false).story_next == "tajny")
 	w.keep.clear()
 	_expect("missed vs expired", s.next_guidance(null, false, true).action == "callback" and s.next_guidance().action == "call")
-	w.intro["tajny_no"] = 1
+	opening.call_now()
+	hud.press(1)
 	_expect("first refusal", s.next_guidance().action == "later")
-	w.intro["tajny_no"] = 2
+	for delay: float in [Opening.RETRY, Opening.RETRY_MISSED]:
+		for tick in roundi(delay * 2.0):
+			opening._process(0.5)
+		_expect("retry rings after %.0f s" % delay, opening.phase == Activity.Phase.RING)
+		hud.press(0)
+		opening._process(opening.card_life + 0.1)
+		_expect("expired offer allows manual CALL", opening.idle() and opening.declines == 1 and s.next_guidance().action == "call")
+	_expect("manual CALL still works after both offers expire", s.start("tajny") and opening.phase == Activity.Phase.RING)
+	hud.press(1)
 	_expect("second refusal offers Bartek without settlement", s.next_guidance().id == "tesla" and Story.StoryArc.next_id(w.intro, w.jobs) == "tajny")
 	w.intro["qdone_tesla"] = 1
 	_expect("manual opening after tow", s.next_guidance().action == "call")

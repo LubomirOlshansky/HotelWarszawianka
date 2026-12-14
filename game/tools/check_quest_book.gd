@@ -32,7 +32,7 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
-const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "empty", "busy",
+const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
 		"b_map", "b_notebook", "b_untrack", "b_phone", "b_start", "b_race", "b_race_any", "b_night", "b_back", "b_route",
 		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",

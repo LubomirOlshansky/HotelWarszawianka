@@ -1892,6 +1892,7 @@ func _build_world() -> void:
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
 	_build_stories(world)
+	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
 	crawl = _join(BarCrawl.new(), world) as BarCrawl
@@ -2973,7 +2974,6 @@ func _build_garage(world: Node3D) -> void:
 	if flags.garage_parts:
 		garage.start_tab = "parts"
 	garage.setup(world)
-	_join(MirekCall.new(garage), world)  # Mirek phones once after the first earnings (the one offer slot)
 	if flags.upgrades_flag != "":
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
@@ -4969,19 +4969,17 @@ func _quest_quit_name() -> Array:
 	return ["zadanie", "quest"]
 
 
-## F (2026-11-08): the full map's quit button, tapped twice: whatever runs gives up the way its
-## own ✕ on the status card does (hud.abort_pressed: the director passes it to the one that is on), the
-## quest pin goes too. If something still runs (a quest with no ✕ in this beat), a toast says so.
+## The director knows whether QUIT was accepted. A dropped job stays busy through its result.
 func _quit_quest() -> void:
 	if _drop_food_pickup():
 		return
 	if not quest_pin.get("order", false):
 		quest_pin = {}
-	hud.abort_pressed.emit()
-	var still := not _quest_quit_name().is_empty() and not bool(_quest_now().get("order", false))
-	print("quest list: quit quest%s" % (" (still running)" if still else ""))
-	if still:
-		hud.toast("Tego teraz nie przerwiesz", "You can't quit this one right now")
+	var accepted := activities.abort()
+	print("quest list: quit quest%s" % ("" if accepted else " (blocked)"))
+	if not accepted:
+		var line := QuestBook.words("quit_blocked")
+		hud.toast(line[0], line[1])
 
 
 ## G12 part 2: a row of the ZADANIA card: a request starts now (the map has closed: a ride's
@@ -5012,6 +5010,8 @@ func _on_quest_picked(e: Dictionary) -> void:
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
 		_:
+			if e.is_empty() and jobs != null:
+				jobs.clear_next_stand()  # STOP TRACKING also owns the transient receipt route.
 			quest_pin = e
 	print("quest list: %s" % (str(e["id"]) if not e.is_empty() else "pin off"))
 

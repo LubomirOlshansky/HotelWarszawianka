@@ -134,6 +134,9 @@ func _latest_pin() -> void:
 	jobs.next_stand = 1
 	main.quest_pin = {}
 	_expect(jobs.next_stand == 1, "automatic pin cleanup leaves the new pointer alone")
+	jobs._route.to_node(0, Vector2.ONE, PackedFloat32Array([0.0]))
+	main._on_quest_picked({})
+	_expect(jobs.next_stand == -1 and not jobs._route.active(), "STOP TRACKING clears NEXT and its route")
 	jobs.free()
 	main.free()
 

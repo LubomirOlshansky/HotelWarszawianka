@@ -20,7 +20,7 @@ const THERE := Garage.RING
 const NEAR := 150.0
 const MISSED_UNTIL := "mirek_missed_until"
 
-## The garage (main.gd `_build_garage` joins this call beside it) reports its forecourt opening.
+## The garage reports its forecourt opening, including visits while a missed call is pending.
 var garage: Garage
 var _wc := {}
 
@@ -54,11 +54,15 @@ func install(ctx: GameCtx) -> bool:
 	return true
 
 
-## Only invite a player who can use the shop and has no chapter waiting.
+## Automatic calls, saved invitations and callbacks share the live shop and story rules.
+func _shop_ready() -> bool:
+	return wallet != null and not wallet.intro.has("fs_garage") and garage != null and garage.can_buy()
+
+
 func due() -> bool:
 	if wallet == null or bool(wallet.keep.get("mirek_called", false)) or wallet.keep.has(MISSED_UNTIL):
 		return false
-	if garage == null or wallet.intro.has("fs_garage") or not garage.can_buy():
+	if not _shop_ready():
 		return false
 	if vehicle.is_valid():
 		var p: Vector3 = vehicle.call()[0]
@@ -74,8 +78,9 @@ func _idle_tick(dt: float) -> void:
 
 ## The garage pauses the tree on open, so record the visit in the signal handler.
 func _garage_opened() -> void:
-	if garage.mode == "garage" and idle() and not wallet.keep.has(MISSED_UNTIL):
+	if garage.mode == "garage" and idle():
 		_settle_call()
+		missed_call_cleared.emit()
 
 
 ## Close out the introduction after an answer, refusal or visit.
@@ -91,8 +96,15 @@ func _wall_time() -> float:
 
 ## The fresh director restores only the time left on the original missed call.
 func missed_call_age() -> float:
+	if not _shop_ready() or bool(wallet.keep.get("mirek_called", false)):
+		return -1.0
 	var left := float(wallet.keep.get(MISSED_UNTIL, 0.0)) - _wall_time()
 	return maxf(0.0, OfferSlot.INBOX_LIFE - left) if left > 0.0 else -1.0
+
+
+## The wallet or the outstanding chapter can change while the invitation sits in the inbox.
+func rings_for(story: String) -> bool:
+	return story.is_empty() and missed_call_age() >= 0.0
 
 
 # --- the words -----------------------------------------------------------------------------------
@@ -127,6 +139,9 @@ func _call_said(choice: String) -> void:
 
 ## ODBIERZ is the yes: the drive starts at once, no offer card to answer again.
 func _offer() -> void:
+	if not _shop_ready():
+		_end(call_cool)
+		return
 	phase = Phase.OFFER
 	start()
 
