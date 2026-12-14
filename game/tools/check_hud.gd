@@ -906,8 +906,13 @@ func _check_screen(screen: Vector2i) -> int:
 	notes_wallet.napkin["kino"] = 20261030
 	hud.settings_panel.notebook_napkin = nap
 	hud.open_settings({"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
-			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0})
+			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0, "feel_locked": true})
 	var panel: Control = hud.settings_panel
+	# F 2026-12-14: during a mission DEV → Driving says its tuning rows are locked (the pages below are
+	# laid out with that note showing); off a mission it is gone.
+	var lock_note: Label = panel.get("feel_lock_note")
+	if lock_note == null or not lock_note.visible:
+		problems.append("%s: DEV → Driving does not say its tuning rows are locked during a mission" % tag)
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
 	# found card open and one not found yet.
 	var views := ["page:game", "page:picture", "page:sound", "page:access", "page:general", "page:dev", "page:advanced", "page:credits", "page:notebook", "lusterko", "milosc_hipoteczna", "eggs", "e07", "e03", "e40", "tape", "t_defilad_2012",
@@ -941,6 +946,9 @@ func _check_screen(screen: Vector2i) -> int:
 		if verbose:
 			print("  %s: %d buttons, panel %s" % [where, buttons.size(), _pts(card, pt)])
 		count += 1
+	panel.sync({"feel_locked": false})
+	if lock_note != null and lock_note.visible:
+		problems.append("%s: the DEV tuning lock note stays up with no mission on" % tag)
 	panel.close()
 	hud.set_left_handed(false)
 	Access.text_scale = 1.0
