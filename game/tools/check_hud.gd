@@ -1235,6 +1235,21 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var moved: float = (c0 - fm.centre).x * ppm0
 	if absf(moved - 100.0) > 1.0:
 		problems.append("%s: a 100 px pan moved the map %.1f px" % [where, moved])
+	# iPhone 14 Dec: zoomed in, a pan stops at the city's edge (no band of off-map colour).
+	fm.ppm = float(fm.call("_ppm_max"))
+	var bnd: Rect2 = fm.get("bounds")
+	for far in [bnd.end + Vector2(5000.0, 5000.0), bnd.position - Vector2(5000.0, 5000.0)]:
+		fm.centre = far
+		fm.call("_place")
+		var vw: Vector2 = fm.call("_view")
+		var view_m := Rect2(fm.to_map(Vector2.ZERO), vw / fm.ppm)
+		if not bnd.grow(1.0).encloses(view_m):
+			problems.append("%s: a pan past the city shows off-map ground (view %s, city %s)" % [where, view_m, bnd])
+	# The clock pill's words keep air from its right edge.
+	var ck := fm.get("_clock_btn") as Button
+	var box := ck.get_theme_stylebox("normal")
+	if box == null or box.content_margin_right < 12.0 * pt - 0.5:
+		problems.append("%s: the clock's words touch its pill's edge" % where)
 	fm.ppm = ppm0
 	fm.centre = c0
 	ev.call(touch.call(0, mid - Vector2(50.0, 0.0), true))
@@ -1648,7 +1663,7 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 				if not safe.grow(0.5).encloses(rs["note"]):
 					problems.append("%s hold: the note %s is outside the safe area" % [where, _pts(rs["note"], pt)])
 				for k in rs:
-					if k != "note" and (rs[k] as Rect2).intersects(rs["note"]):
+					if k != "note" and k != "note_close" and (rs[k] as Rect2).intersects(rs["note"]):
 						problems.append("%s hold: the note and %s overlap" % [where, k])
 		touch.call(0, at, false)
 		touch.call(1, mid, false)
@@ -2848,6 +2863,31 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		await process_frame
 		if str(fm.quest_pick.get("id", "")) != "start_rave" or fm.quest_pick.get("at", Vector2.INF) != dot:
 			problems.append("%s: ROUTE on the dot did not pin the questline's start (%s)" % [where, fm.quest_pick])
+	# iPhone 14 Dec: the card has a ✕ inside its corner, and a tap on the map beside it closes it.
+	tap.call(dot)
+	await process_frame
+	var rs4: Dictionary = fm.rects()
+	if not rs4.has("note_close"):
+		problems.append("%s: the place card has no ✕" % where)
+	else:
+		_check_touch(where + " card ✕", rs4["note_close"], pt, safe)
+		if not (rs4["note"] as Rect2).grow(0.5).encloses(rs4["note_close"]):
+			problems.append("%s: the card's ✕ is not inside the card" % where)
+		for k in ["offer", "details"]:
+			if rs4.has(k) and (rs4[k] as Rect2).intersects(rs4["note_close"]):
+				problems.append("%s: the card's ✕ overlaps its %s" % [where, k])
+		(fm.get("_note_close") as Button).pressed.emit()
+		await process_frame
+		if (fm.get("_note") as Control).visible or (fm.get("_note_close") as Control).visible:
+			problems.append("%s: the card's ✕ did not close it" % where)
+	tap.call(dot)
+	await process_frame
+	var away: Vector2 = fm.to_screen(dot) + Vector2(-160.0, -90.0) * pt
+	if (fm.get("_note") as Control).visible and not bool(fm.call("_over_ui", away)):
+		tap.call(fm.call("to_map", away))
+		await process_frame
+		if (fm.get("_note") as Control).visible:
+			problems.append("%s: a tap on the map beside the place card did not close it" % where)
 	fm.quest_picked.disconnect(on_pick)
 	mk.clear("stories")
 	fm.quest_pick = {}

@@ -99,6 +99,8 @@ const NEXT_W := 330.0
 const FOCUS_DIM := 0.45
 ## Design system v2 (13 Dec): the tab bar's and the filter chips' heights (points).
 const TAB_H := 44.0
+## The clock pill's left room for its sun / moon (the icon is 22 pt from 8 pt in).
+const CLOCK_ICON_ROOM := 34.0
 const CHIP_H := 44.0
 const NEW_RED := UiKit.ALERT
 
@@ -195,6 +197,7 @@ var _details: Button
 var last_teleport := Vector2.INF
 var _overlay: Control
 var _close: Button
+var _note_close: Button
 var _touches := {}
 var _pinch := 0.0
 ## Loop 3h slice 1: the fog's triangles (map points, three a triangle: the districts not
@@ -320,7 +323,7 @@ func _build() -> void:
 	_clock_btn = _round_button("", UiKit.INK)
 	_clock_btn.name = "clock"
 	_clock_btn.add_theme_font_size_override("font_size", _px(T_SUB + 2.0))
-	_clock_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock_btn.pressed.connect(_clock_tapped)
 	# F 2026-11-20: a sun or a moon left of the time (clock_dial.gd draws both)
 	_clock_icon = Control.new()
@@ -456,7 +459,7 @@ func _build() -> void:
 	# v2: the place card is a ticket (clipped corner, neon rail), drawn under its words.
 	var ticket := StyleBoxEmpty.new()
 	ticket.content_margin_left = 14.0 * pt
-	ticket.content_margin_right = 14.0 * pt
+	ticket.content_margin_right = 14.0 * pt + UiKit.HIT_MIN * pt * 0.75  # words clear of the ✕
 	ticket.content_margin_top = 12.0 * pt
 	ticket.content_margin_bottom = 10.0 * pt
 	_note.add_theme_stylebox_override("panel", ticket)
@@ -465,6 +468,19 @@ func _build() -> void:
 	_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_note.visible = false
 	add_child(_note)
+	# Its ✕ (iPhone 14 Dec: a card had no way out but waiting).
+	_note_close = Button.new()
+	_note_close.name = "note_close"
+	_note_close.text = "✕"
+	_note_close.focus_mode = Control.FOCUS_NONE
+	_note_close.flat = true
+	_note_close.add_theme_font_size_override("font_size", _px(16))
+	_note_close.add_theme_color_override("font_color", UiKit.SUB)
+	_note_close.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
+	_note_close.pressed.connect(close_card)
+	_note_close.visible = false
+	_note.visibility_changed.connect(func() -> void: _note_close.visible = _note.visible)
+	add_child(_note_close)  # a sibling over the card's corner: inside the container it would fill the card
 	_coach = _card([""], [T_SUB])
 	_coach_words_id = ""
 	_coach.name = "coach"
@@ -511,6 +527,7 @@ func apply_look(night: bool, animate := true) -> void:
 		_look_mix = weight
 		land.set_shader_parameter("night", weight)
 		_mat.set_shader_parameter("night", weight)
+		# Past the city's edge: a quiet paper next to the land, not a dark strip (iPhone 14 Dec).
 		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
 	# The switch's own state and icon follow every caller, not only its press (review 26).
 	night_look = night
@@ -658,7 +675,11 @@ func _show_time() -> void:
 	# F 2026-11-20: a pill over the map is a solid dark card, never see-through (open: gold edge).
 	var edge := UiKit.GOLD if _picker.visible else UiKit.EDGE_STRONG
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		_clock_btn.add_theme_stylebox_override(st, UiKit.box(UiKit.CARD_SOLID, edge, pt, UiKit.R_PILL, 1.5 if _picker.visible else 1.0, 4.0))
+		var cb := UiKit.box(UiKit.CARD_SOLID, edge, pt, UiKit.R_PILL, 1.5 if _picker.visible else 1.0, 4.0)
+		# Room for the sun / moon on the left and air on the right (iPhone 14 Dec: the time touched the edge).
+		cb.content_margin_left = CLOCK_ICON_ROOM * pt
+		cb.content_margin_right = 16.0 * pt
+		_clock_btn.add_theme_stylebox_override(st, cb)
 	_clock_icon.queue_redraw()
 	if tod == null or not tod.has_method("sun_times"):
 		return
@@ -873,7 +894,7 @@ func _fit() -> void:
 	_close.position = Vector2(s.end.x - m - _close.size.x, s.position.y + m)
 	_clock_btn.text = _clock_words()
 	_clock_btn.size = Vector2.ZERO
-	_clock_btn.size = Vector2(maxf(_clock_btn.get_combined_minimum_size().x + 22.0 * pt, 112.0 * pt), _close.size.y)
+	_clock_btn.size = Vector2(maxf(_clock_btn.get_combined_minimum_size().x, 112.0 * pt), _close.size.y)
 	_clock_icon.position = Vector2(8.0 * pt, 0.0)
 	_clock_icon.size = Vector2(22.0 * pt, _clock_btn.size.y)
 	_clock_icon.queue_redraw()
@@ -916,9 +937,11 @@ func _fit() -> void:
 		var nl := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nl.custom_minimum_size.x = 0.0
-		if nl.get_minimum_size().x > room_w - 28.0 * pt:
+		var nbox := _note.get_theme_stylebox("panel")
+		var sides := (nbox.content_margin_left + nbox.content_margin_right) if nbox != null else 28.0 * pt
+		if nl.get_minimum_size().x > room_w - sides:
 			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nl.custom_minimum_size.x = room_w - 28.0 * pt
+			nl.custom_minimum_size.x = room_w - sides
 		var foot := 0.0
 		var bw := 0.0
 		for b: Button in [_offer, _details]:
@@ -934,9 +957,14 @@ func _fit() -> void:
 		var inner := words.get_combined_minimum_size()
 		var mb := box.content_margin_bottom if box != null else 0.0
 		_note.reset_size()
-		_note.size = Vector2(maxf(inner.x + 28.0 * pt, bw + m), inner.y + 12.0 * pt + mb)
+		var side := (box.content_margin_left + box.content_margin_right) if box != null else 28.0 * pt
+		_note.size = Vector2(maxf(inner.x + side, bw + m), inner.y + 12.0 * pt + mb)
 		var ny := (_car_btn.position.y if _car_btn.visible else s.end.y) - m - _note.size.y
 		_note.position = Vector2(s.end.x - m - _note.size.x, ny)
+	if _note_close != null:
+		_note_close.visible = _note.visible
+		_note_close.size = _note_close.custom_minimum_size
+		_note_close.position = _note.position + Vector2(_note.size.x - _note_close.size.x - 2.0 * pt, 2.0 * pt)
 	var bx := _note.position.x + m + 4.0 * pt
 	for b: Button in [_offer, _details]:
 		if b.visible:
@@ -961,7 +989,18 @@ func _place() -> void:
 		return
 	ppm = clampf(ppm, _ppm_min(), _ppm_max())
 	if bounds.has_area():
-		centre = centre.clamp(bounds.position, bounds.end)
+		# The view stops at the city's edge (iPhone 14 Dec: a pan showed a dark band past it); on
+		# an axis where the whole city fits, the centre stays inside the city as before.
+		var half := _view() * 0.5 / ppm
+		var lo := bounds.position + half
+		var hi := bounds.end - half
+		if lo.x > hi.x:
+			lo.x = bounds.position.x
+			hi.x = bounds.end.x
+		if lo.y > hi.y:
+			lo.y = bounds.position.y
+			hi.y = bounds.end.y
+		centre = centre.clamp(lo, hi)
 	for n: Node2D in [_land, _content]:
 		n.scale = Vector2(ppm, ppm)
 		n.position = _view() * 0.5 - centre * ppm
@@ -992,6 +1031,7 @@ func rects() -> Dictionary:
 		out["next"] = _next.get_global_rect()
 	if _note.visible:
 		out["note"] = _note.get_global_rect()
+		out["note_close"] = _note_close.get_global_rect()
 	if _coach.visible:
 		out["coach"] = _coach.get_global_rect()
 	if _offer.visible:
@@ -1392,6 +1432,14 @@ func _untrack() -> void:
 
 
 ## The tapped mark's note and buttons go.
+## Closes the place card: its ✕, a tap on the map beside it, or the time running out.
+func close_card() -> void:
+	_note.visible = false
+	_note_t = 0.0
+	_unselect()
+	_fit()
+
+
 func _unselect() -> void:
 	_unknown_sel = ""
 	_story_sel = ""
@@ -2012,8 +2060,8 @@ func _input(event: InputEvent) -> void:
 				return  # a release of a press a button took (06: it cleared another finger's tap)
 			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
-				if not _tap_story(t.position):
-					_tap_unknown(t.position)
+				if not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
+					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)
 			_tap_at = Vector2.INF
 			_touches.erase(t.index)
 			if t.index == _hold_index:
@@ -2049,7 +2097,7 @@ func _input(event: InputEvent) -> void:
 
 ## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
 func _over_ui(at: Vector2) -> bool:
-	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note]:
+	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
 		if b.visible and b.get_global_rect().has_point(at):
 			return true
 	return false
