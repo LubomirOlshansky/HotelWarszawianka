@@ -25,6 +25,13 @@ const TAGS := ["hello", "hello_note", "menu", "sauce", "who", "build", "hot", "v
 		"setting_auto_pour", "hello_back", "pay_tab", "paid_tab", "blip_tab", "ticket_head",
 		"hello_back_crew", "pay_tab_crew", "paid_tab_crew", "blip_tab_crew", "ticket_head_crew"]
 
+## A HUD that notes `release_all` (the held GAS must be let go when the counter takes the world).
+class StubHud extends Node:
+	var released := false
+	func release_all() -> void:
+		released = true
+
+
 var problems: Array[String] = []
 var checks := 0
 var _view: StandUi
@@ -33,6 +40,10 @@ var _steps := 0
 
 
 func _initialize() -> void:
+	var sh := StubHud.new()
+	StandUi.hold_world(true, null, sh, Callable())
+	_expect(sh.released, "B01 hunt 14 Dec: the counter holding the world lets go of the HUD's held GAS")
+	sh.free()
 	_data()
 	_pour()
 	_orders()

@@ -169,7 +169,7 @@ pavilions, platforms, NW embankment wing/stairs, jazz stage and club garden.
 
 ## 10. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: refs/powisle/night/powisle_night_1.jpg 2020-06-22. Upper hall: warm amber glass under a pale soffit with small white downlights. night_2 shows the bridge towers floodlit warm white. The blue letters are not readable from the avenue.
 
 The night check above applies to the upper hall, cut and gate towers. The lower pavilion's
 2026-12-11 references are `refs/powisle_club/f_photos/night_aerial.png` and

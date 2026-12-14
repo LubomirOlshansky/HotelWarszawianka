@@ -1219,12 +1219,12 @@ for s in $want; do
 		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
 		safedelete)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/check_safe_delete.py > $logs/safedelete.log 2>&1
+			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).

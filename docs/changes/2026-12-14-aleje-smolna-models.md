@@ -5,7 +5,8 @@
 ## Backlog
 - fixed: the SOWA club stood on the Aleje 2 shop strip, about 110 m east of its real pavilion
 - fixed: generic blocks at Rondo de Gaulle'a and along Smolna hid the real roofs, passages and divided fronts
-- found: no night photos reachable from the cloud for the museum, SOWA, Aleje 2, Nowy Świat 15/17, the Party House and Powiśle (L3 spec rule S6); their night light follows the reel plan in docs/design/aleje-smolna-reel-plan.md
+- fixed: six sites had no night photo (L3 spec rule S6); read from the Mac: the SOWA neon now frames the pavilion's glazing and east link, and the National Museum's stone has a soft warm wash
+- found: no after-dark photo of the Aleje 2 painted colour band; its glow stays a display choice
 
 ## Roadmap
 - ticked: "Aleje Jerozolimskie reel: every house in the frame modelled from 3D Tiles and photos"

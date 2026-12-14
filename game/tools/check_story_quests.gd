@@ -46,6 +46,17 @@ class Opening extends "res://scripts/tajny_klient.gd":
 		stage = Stage.TO_SHOP
 
 
+## Keep Mati's real bound ring and kind selection. The city supplies his pickup in a full run.
+class Smola extends "res://scripts/rave.gd":
+	var began_kind := ""
+
+	func _offer_card() -> Dictionary:
+		return {"title": ["Mati", "Mati"], "body": ["", ""]}
+
+	func _begin() -> void:
+		began_kind = kind
+
+
 var _problems := 0
 
 
@@ -144,6 +155,11 @@ func _initialize() -> void:
 	s._on_card(0)
 	_expect("airborne: a greeting accepted after takeoff starts nothing", met[0] == 0 and not s.talking())
 	car[2] = false
+	car[0] = Vector3(300, 0, 0)
+	s.step()
+	car[0] = Vector3(12, 0, 0)
+	s.step()
+	_expect("greets again once back on the ground", s.talking())
 	var owner_act := Activity.new()
 	_expect("a greeting wrapped by main.gd still finds its activity (meet_owner, review 13 Dec)",
 			s._meet_owner({"meet": func() -> bool: return true, "meet_owner": owner_act}) == owner_act)
@@ -157,6 +173,14 @@ func _initialize() -> void:
 	car[0] = Vector3(12, 0, 0)
 	s.step()
 	_expect("greets again after driving off", s.talking())
+	# Code review 13 Dec: a map teleport away before the next tick, then a tap on the owned card: nothing starts.
+	car[0] = Vector3(300, 0, 0)
+	s._on_card(0)
+	_expect("teleported away: the card's tap starts nothing", met[0] == 0 and not s.talking())
+	s.step()
+	car[0] = Vector3(12, 0, 0)
+	s.step()
+	_expect("greets again after the teleport and the way back", s.talking())
 	hud.card_pressed.emit(0)
 	_expect("WCHODZĘ starts it in person", met[0] == 1 and called[0] == 0)
 	car[0] = Vector3(300, 0, 0)
@@ -270,6 +294,7 @@ func _initialize() -> void:
 	_owed()
 	_restored_chairs(world, hud)
 	_play_now()
+	_smola_play(world, hud)
 	await _padel_first()
 	await _stale_greeting(world, hud)
 	if _problems == 0:
@@ -631,6 +656,29 @@ func _stale_greeting(world: Node3D, hud: Node) -> void:
 	_expect("stale: dropped, a fresh entry into the ring offers it again (not 80 m away)", s.talking())
 	hud.card_pressed.emit(1)
 	s.queue_free()
+
+## Exercise the game's registration for chapter 5 through the story resolver.
+func _smola_play(world: Node3D, hud: Fakes.Hud) -> void:
+	var m := Main.new()
+	var w := Wallet.new()
+	w.persistent = false
+	m.wallet = w
+	m.hud = hud
+	m.rave = Smola.new()
+	m.add_child(m.rave)
+	m.rave.hud = hud
+	m.rave.graph = Main.LaneGraph.new({"nodes": [], "scc": [], "edges": [], "ctrl": []}, null)
+	m.rave.smola = {"door": {}}
+	m.flags.m = m
+	m.flags.parse_with(PackedStringArray())
+	m._build_stories(world)
+	m.stories.start_block = func() -> String: return ""
+	var shown := hud.shown
+	_expect("PLAY 5/7 starts Mati's chapter in one tap",
+			m.stories.play("smola") and m.rave.began_kind == "smola" and m.rave.busy() and hud.shown == shown)
+	m.free()
+	w.free()
+
 
 ## Out of order, the real padel result points back to the opening. PLAY consumes a single
 ## press even if a checkpoint resumes without entering RING. CALL still uses the phone.

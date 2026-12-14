@@ -110,7 +110,6 @@ dom_dziennikarza.md
 dom_katolicki_roma.md
 dom_oficerski.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_pod_krolami.md
 dom_poselski.md
 dom_studencki_4.md

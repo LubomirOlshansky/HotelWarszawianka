@@ -147,6 +147,8 @@ static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, h
 		hud_was = hud == null or hud.get("visible") != false
 	if hud != null:
 		hud.set("visible", hud_was if not held else false)
+		if held and hud.has_method("release_all"):
+			hud.release_all()  # the opening finger lift goes to the counter, so GAS would stay on after it (hunt 14 Dec B01)
 	if city_drawn.is_valid():
 		city_drawn.call(not held)
 	if car != null:

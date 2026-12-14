@@ -601,6 +601,7 @@ func _resume() -> void:
 	w.path = SCRATCH
 	w.load_save()
 	w.reset()
+	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
 	_expect(not w.has_progress() and w.resume_spot().is_empty(), "a wiped save has progress: %s" % w.summary())
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
 	_expect(not w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, false, 1793000005), "a spot 3 m away was written")
@@ -610,6 +611,19 @@ func _resume() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	# Onboarding phase 2 (13 Dec, P4): the save carries when it was last in play; read at load.
+	_expect(b.away_seconds() >= 0 and b.away_seconds() < 60, "a save written just now loads as just played (%d s away)" % b.away_seconds())
+	_expect(Wallet.away_from(1000, 1000 + 72 * 3600) == 72 * 3600 and Wallet.away_from(-1, 5) == -1 and Wallet.away_from(2000, 1000) == -1,
+			"away_from: the gap, unknown without a stamp, unknown for a clock that went back")
+	# Codex review 13 Dec #9: a launch that never began play (title only) saves without moving the stamp.
+	var old_stamp := int(b.session.get(Wallet.SEEN_AT, 0)) - 80 * 3600
+	b.session[Wallet.SEEN_AT] = old_stamp
+	b.save()
+	var later := Wallet.new()
+	later.path = SCRATCH
+	later.load_save()
+	_expect(later.away_seconds() >= 80 * 3600, "a save before play began moved seen_at (%d s away)" % later.away_seconds())
+	later.free()
 	var spot := b.resume_spot()
 	_expect(is_equal_approx((spot[0] as Vector3).y, 31.2), "Continue remembers the parked car's height below a flyover")
 	_expect(spot.size() == 3 and (spot[0] as Vector3).is_equal_approx(Vector3(-680.0, 31.2, -1279.0)) and is_equal_approx(float(spot[1]), 0.5)

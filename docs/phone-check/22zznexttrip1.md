@@ -1,0 +1,2 @@
+part: 1
+| 22zznexttrip1 | On a small phone, finish an ordinary kebab delivery and a ŁUBER ride in each language. Take the next trip with one thumb, then drive away from another receipt. On the A56 and iPhone 11, watch the moment each result card appears. | The name and distance fit above the controls. One tap leads to that stand or the pickup for that fare. Driving on leaves the road clear. The result card appears without a visible hitch: the preview search takes about 5 ms for a kebab and 1 ms for a ride on a cloud CPU. | #1593 |

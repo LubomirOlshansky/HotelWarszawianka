@@ -167,6 +167,12 @@ var intro := {}
 ## The save's [session] section; a file without it resumes at the start (no version bump: the
 ## section is only added, and an older build keeps it as an unknown section).
 var session := {}
+## [session] key: unix time of the last write (`away_seconds`).
+const SEEN_AT := "seen_at"
+var _away := -1
+## True once play began this launch (first10.gd `begin` → `played`): only then does a save move
+## SEEN_AT, so a launch that never left the title keeps the welcome-back gap.
+var _stamp_live := false
 ## The district the vehicle is in now (districts.gd sets it; not saved).
 var district := ""
 ## False with --nosave: nothing is read or written.
@@ -296,6 +302,7 @@ func load_save() -> void:
 		napkin[key] = int(cfg.get_value("napkin", key, 1))
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
+	_away = away_from(int(session.get(SEEN_AT, -1)), int(Time.get_unix_time_from_system()))
 	_seen = PackedByteArray()
 	if cfg.has_section("seen") and (not cfg.has_section_key("seen", "career")
 			or cfg.get_value("seen", "career") == cfg.get_value("keep", SEEN_CAREER_KEY, false)):
@@ -465,6 +472,23 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 	return v
 
 
+## Onboarding phase 2 (13 Dec, plan P4): seconds since the save was last written in play, read once at
+## load before this session's first write moves it (-1: unknown: no stamp yet, or a clock that went
+## back). first10.gd gives a returning player one short refresher past WELCOME_AWAY_S.
+func away_seconds() -> int:
+	return _away
+
+
+## Play began this launch: saves stamp SEEN_AT from now on (`_stamp_live`).
+func played() -> void:
+	_stamp_live = true
+
+
+## Pure: the gap from a saved stamp to now (-1 when unknown or in the future).
+static func away_from(seen_at: int, now: int) -> int:
+	return now - seen_at if seen_at > 0 and now >= seen_at else -1
+
+
 func save() -> void:
 	if _held > 0:
 		_held_dirty = true
@@ -534,6 +558,8 @@ func settle(fn: Callable) -> Variant:
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
 func _save_config() -> ConfigFile:
+	if _stamp_live:
+		session[SEEN_AT] = int(Time.get_unix_time_from_system())  # the last time this save was in play
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "sealed", true)  # TD-8: the file's first line; `[end]` below must follow
 	cfg.set_value("save", "version", VERSION)
@@ -698,7 +724,7 @@ func has_progress() -> bool:
 	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened"))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
-			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and session.is_empty())
+			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
 
 
 ## Save and resume: "NOWA GRA" copies the existing file to previous_path(), then replaces it.

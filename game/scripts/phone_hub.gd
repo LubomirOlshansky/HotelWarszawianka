@@ -49,6 +49,8 @@ var _frame: PanelContainer
 var _body: VBoxContainer
 var _head: HBoxContainer
 ## The app on screen ("" home): the search timer only answers while it is still the one asked.
+## Opened at least once this run (hud.gd `phone_was_opened`).
+var opened := false
 var _app := ""
 var _search_id := 0
 ## The tiles' height now (TILE_H, or TILE_H_ROWS under CO TERAZ?'s rows).
@@ -63,6 +65,7 @@ func _init() -> void:
 
 ## Shows the phone, on its home, for `model` (phone_rules.gd `model`).
 func open(model: Dictionary) -> void:
+	opened = true
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
 	if get_node_or_null("Scrim") == null:

@@ -136,7 +136,12 @@ var map_night := false:
 			map_night_changed.emit(on)
 ## Whether the player ever used the map's sun / moon switch; until then the minimap follows the
 ## lamps (night at night) and the full map is light (audit 13 Dec).
-var map_look_chosen := false
+var map_look_chosen := false:
+	set(on):
+		if map_look_chosen != on:
+			map_look_chosen = on
+			# The applied look depends on both fields: re-apply when either changes (review 28).
+			map_night_changed.emit(map_night)
 ## F's asks (2026-10-30): the pedestrian zones' 20 km/h cap (ped_zones.gd, loop 3d-1) and its
 ## pill, off by default (driving made easier); Settings → JAZDA turns it on. The guards stand in
 ## the zones either way, and the footway clamp is not part of it.

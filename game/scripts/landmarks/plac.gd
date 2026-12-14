@@ -329,6 +329,9 @@ func _build_muzeum(_site: Dictionary) -> void:
 	_b = Vector2(-_a.y, _a.x)
 	_g = grade
 	_mode = M_STONE
+	# Night photos (2019, 2020): the stone is washed from the ground. The colour changes with the
+	# occasion, so the game keeps the everyday warm one.
+	kit_flood(FLOOD_SOFT)
 	# A thin overhanging eave and a shallow shoulder pick out each range from above.
 	for area: Rect2 in [MUZEUM_WEST, MUZEUM_EAST]:
 		_muzeum_cap(area, outer, 0.48, MUZEUM_ROOF)
@@ -385,6 +388,7 @@ func _build_muzeum(_site: Dictionary) -> void:
 	for i in 3:
 		_lbox(0.0, -12.6 - i * 0.64, 9.1, 1.3 if i == 0 else 0.32, grade - 0.65,
 				grade + 0.66 - i * 0.21, MUZEUM_PLINTH, M_STONE, MUZEUM_PLINTH)
+	_flood = false  # the forecourt's gate, the tank and the gun stay unlit
 	_muzeum_forecourt()
 	_tank(MUZEUM_TANK, MUZEUM_YARD_DIR)
 	_field_gun(MUZEUM_GUN, MUZEUM_YARD_DIR.rotated(-0.5))

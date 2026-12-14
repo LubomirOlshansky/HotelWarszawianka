@@ -51,7 +51,7 @@ car park open. On Smolna, short side flights reach raised landings above the bas
 
 ## Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: refs/aleje2/night/aleje2_night_1.jpg 2020-06-22. Scattered warm flats and a lit podium band (then another tenant, cool white). night_2 is the current house sign: a warm yellow neon script in the window under a painted colour band. That band was not caught after dark, so its glow stays a display choice.
 Family: residential grid, neon and letters
 Profile: flats_warm
 

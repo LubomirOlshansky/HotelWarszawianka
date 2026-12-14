@@ -64,16 +64,17 @@ const TABS := [["GRA", "game"], ["OBRAZ", "picture"], ["DŹWIĘK", "sound"], ["D
 ## the TABS keys, first; the notebook (QUESTS → Kolekcja), credits (OGÓLNE → LICENCJE) and tips
 ## (OGÓLNE → PORADY, game/data/tips.json) have no tab of their own. DEV (the Fable critique, F
 ## 2026-11-15) has its tab since step 3; DEV_TAPS taps on the version still open it.
-const PAGES := ["game", "picture", "sound", "access", "general", "dev", "notebook", "credits", "tips", "advanced"]
+const PAGES := ["game", "picture", "sound", "access", "general", "dev", "notebook", "credits", "tips", "advanced", "howto"]
 ## The tab that stays lit on a page without a tab of its own (credits and tips under OGÓLNE,
 ## OBRAZ → ZAAWANSOWANE under OBRAZ).
-const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture"}
+const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture", "howto": "general"}
 ## The names before step 3 (old --settings-tab values, saved shot lists): JAZDA and ŚWIAT are GRA now.
 const PAGE_ALIAS := {"driving": "game", "world": "game"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
 static var ACCESS_TAB: int = PAGES.find("access")
 static var CREDITS_PAGE: int = PAGES.find("credits")
 static var TIPS_PAGE: int = PAGES.find("tips")
+static var HOWTO_PAGE: int = PAGES.find("howto")
 static var DEV_PAGE: int = PAGES.find("dev")
 static var ADVANCED_PAGE: int = PAGES.find("advanced")
 const TIPS_FILE := "res://data/tips.json"
@@ -438,6 +439,13 @@ func _build() -> void:
 	var about_row := HBoxContainer.new()
 	about_row.add_theme_constant_override("separation", _px(6))
 	general[1].add_child(about_row)
+	# Onboarding phase 2 (13 Dec): JAK GRAĆ? (`show_howto`) first in the About row (the first tab's
+	# columns and the head row are full on a 375 pt phone).
+	var hw := howto_word("title")
+	var howto := _word_button(hw[0], hw[1])
+	howto.name = "howto"
+	howto.pressed.connect(show_howto)
+	about_row.add_child(howto)
 	var about := _word_button("LICENCJE", "CREDITS")
 	about.name = "credits"
 	about.pressed.connect(show_credits)
@@ -483,6 +491,7 @@ func _build() -> void:
 	_credits_page(body)
 	_tips_page(body)
 	_advanced_page(body)
+	_howto_page(body)
 	if _pages.size() != PAGES.size() or _pages[DEV_PAGE] != dev:
 		push_error("settings_panel: %d pages built for the %d PAGES names" % [_pages.size(), PAGES.size()])
 	if _target != "":
@@ -609,10 +618,10 @@ func set_tab(i: int) -> void:
 	# Loop MW-1: the notebook's tab has its own size and title.
 	var on_notes := _tab == NOTEBOOK_TAB
 	var on_credits := _tab == CREDITS_PAGE
-	var on_tips := _tab == TIPS_PAGE
+	var on_tips := _tab == TIPS_PAGE or _tab == HOWTO_PAGE
 	var on_dev := _tab == DEV_PAGE
 	_body.custom_minimum_size = notebook_page.custom_minimum_size if on_notes else _settings_size
-	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else (Lang.pick("PORADY", "TIPS") if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
+	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else ((Lang.pick(howto_word("title")[0], howto_word("title")[1]) if _tab == HOWTO_PAGE else Lang.pick("PORADY", "TIPS")) if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
 	_title.add_theme_font_size_override("font_size", _px(T_NOTES if on_notes else T_HEAD))
 	_subtitle.text = _notes_count() if on_notes else (Lang.pick("licencje i autorzy", "credits and licences") if on_credits else "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()])
 	_subtitle_en.text = ""
@@ -943,6 +952,102 @@ func _tips_page(body: Control) -> void:
 	_pages.append(scroll)
 
 
+## Onboarding phase 2 (13 Dec, plan P3): JAK GRAĆ? / HOW TO PLAY, the controls and goals in four short
+## sections for the scheme and pads in use now (filled each time it opens), with WSKAZÓWKI on/off and
+## POWTÓRZ WSKAZÓWKI (the hints again at the next fitting moment; first10.gd and hints.gd act on them
+## through `changed` "tips" / "tips_replay"). `tips_on` (first10.gd sets it): are the tips on now.
+var tips_on := Callable()
+var _howto: VBoxContainer
+var _state := {}
+
+
+func show_howto() -> void:
+	_fill_howto()
+	set_tab(HOWTO_PAGE)
+	if Gamepad.in_use():
+		pad_focus()
+
+
+func _howto_page(body: Control) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "howto_page"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size = _settings_size
+	scroll.custom_minimum_size = _settings_size
+	body.add_child(scroll)
+	_howto = VBoxContainer.new()
+	_howto.add_theme_constant_override("separation", _px(6))
+	_howto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_howto.custom_minimum_size.x = _settings_size.x - 16.0 * pt
+	scroll.add_child(_howto)
+	_pages.append(scroll)
+
+
+## The page's sections for the controls in use (static, for the check): [[heading pl, en], [line pl, en]...]...
+## `scheme` settings.gd controls (1 Classic), `arrows` the pads (0 arrows, 1 slider), `follow` the
+## camera turns with the car, `pad` a gamepad, `keys` a keyboard (no touch).
+## tips.json "howto" line `id` as [pl, en] (a pad's {rt}/{lt} named).
+static func howto_word(id: String) -> PackedStringArray:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
+	var p: Dictionary = ((d as Dictionary).get("howto", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	return PackedStringArray([Gamepad.fmt(str(p.get("pl", ""))), Gamepad.fmt(str(p.get("en", "")))])
+
+
+static func howto_sections(scheme: int, arrows: bool, follow: bool, pad: bool, keys: bool) -> Array:
+	var l := func(id: String) -> Array: return Array(howto_word(id))
+	var drive: Array = [l.call("h_drive")]
+	if pad:
+		drive.append(l.call("pad" if scheme == 1 else "pad_point"))  # Point/Fixed: the stick aims and drives
+	elif keys:
+		drive.append(l.call("keys" if scheme == 1 else "keys_point"))
+	elif scheme != 1:
+		drive.append(l.call("point"))
+	else:
+		drive.append(l.call("gas"))
+		drive.append(l.call("arrows" if arrows else "slider"))
+		drive.append(l.call("brake"))
+	drive.append(l.call("slow_ring"))
+	return [drive, [l.call("h_camera"), l.call("follow" if follow else "fixed")],
+			[l.call("h_goal"), l.call("minimap"), l.call("quests"), l.call("phone")],
+			[l.call("h_fly"), l.call("heli"), l.call("land")]]
+
+
+func _fill_howto() -> void:
+	if _howto == null:
+		return
+	for c in _howto.get_children():
+		c.queue_free()
+	var scheme := int(_state.get("controls", 1))
+	var keys := Gamepad.in_use() == false and not DisplayServer.is_touchscreen_available()
+	for sec: Array in howto_sections(scheme, int(_state.get("pads", 0)) == 0, bool(_state.get("follow", scheme != 2)), Gamepad.in_use(), keys):
+		_heading(_howto, str(sec[0][0]), str(sec[0][1]))
+		for k in range(1, sec.size()):
+			var l := _text(Lang.pick(str(sec[k][0]), str(sec[k][1])), T_BODY, INK)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = _howto.custom_minimum_size.x
+			_howto.add_child(l)
+	var hw := howto_word("h_tips")
+	_heading(_howto, hw[0], hw[1])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", _px(6))
+	_howto.add_child(row)
+	var on: bool = bool(tips_on.call()) if tips_on.is_valid() else true
+	var tw := howto_word("tips_off" if on else "tips_on")
+	var toggle := _word_button(tw[0], tw[1])
+	toggle.name = "tips_toggle"
+	toggle.pressed.connect(func():
+		changed.emit("tips", 0 if on else 1)
+		_fill_howto())
+	row.add_child(toggle)
+	var rw := howto_word("replay")
+	var replay := _word_button(rw[0], rw[1])
+	replay.name = "tips_replay"
+	replay.pressed.connect(func():
+		changed.emit("tips_replay", 1)
+		close())
+	row.add_child(replay)
+
+
 ## Loop MW-1: "zeszyt miasta · 12/72" (the line under MOJA WARSZAWA).
 func _notes_count() -> String:
 	if notebook == null or notebook.places.is_empty():
@@ -1014,6 +1119,7 @@ func sync(state: Dictionary) -> void:
 	if not _built:
 		return
 	_where = str(state.get("where", _where))
+	_state = state.duplicate()
 	var scheme := int(state.get("controls", 1))  # Classic, the default (settings.gd DEFAULT_CONTROLS)
 	var follow := bool(state.get("follow", scheme != 2))
 	var values := state.duplicate()

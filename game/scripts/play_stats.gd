@@ -82,16 +82,16 @@ const MOVING_M := 1.0
 
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
-	"offer_decision": {"activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
+	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
 			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
-	"run_commit": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
+	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"run_bank": {"activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
+	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"handoff": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	"control_ready": {"fresh_save": TYPE_BOOL},
 	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
@@ -156,7 +156,7 @@ const EVENTS := {
 	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
 			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
-	"garage": {"action": TYPE_STRING, "id": TYPE_STRING},
+	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -408,7 +408,7 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 		return {}
 	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
 		return {}
-	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off"]:
+	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off", "expired"]:
 		return {}
 	if event == "run_bank" and props.get("outcome") not in ["done", "won", "lost"]:
 		return {}
@@ -646,9 +646,11 @@ func watch(ctx: Dictionary) -> void:
 		napkin.ticked.connect(func(id: String) -> void: track("discover", {"kind": "napkin", "id": id, "t_play_s": _play}))
 	var garage: Object = ctx.get("garage")
 	if garage != null:
-		garage.opened.connect(func() -> void: track("garage", {"action": "visit"}))
-		garage.painted.connect(func(id: String) -> void: track("garage", {"action": "paint", "id": id}))
-		garage.upgraded.connect(func(id: String) -> void: track("garage", {"action": "upgrade", "id": id}))
+		garage.opened.connect(func() -> void:
+			var place: String = garage.mode
+			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
+		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
+			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D
@@ -1059,6 +1061,8 @@ func _new_attempt(a: Object) -> Dictionary:
 	_launch.run += 1
 	var activity := str(a.attempt_name()) if a.has_method("attempt_name") else str(a.tag)
 	var row := {"activity": activity, "run": _launch.run}
+	if a.has_method("first_on") and bool(a.call("first_on")):
+		row["guided"] = true  # onboarding phase 2: the first-win path's guided order, its own funnel
 	_attempts[a] = row
 	return row
 
@@ -1082,6 +1086,8 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 				row = _new_attempt(a)
 			facts["deliberate"] = deliberate and decision in ["accepted", "refused", "blocked"]
 			track("offer_decision", row.merged(facts))
+			if source == "handoff" and facts.phase == "pin" and decision == "accepted":
+				_handoff = {}  # directions only, no run to join
 			if decision not in ["shown", "accepted"] or (facts.phase == "pin" and decision == "accepted"):
 				_attempts.erase(a)
 		"commit":
@@ -1100,7 +1106,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if chapter == "":
 				facts.chapter = "none"
 			track("run_commit", row.merged(facts))
-			if source == "handoff" and _handoff.get("chapter") == chapter:
+			# Another fare is a direct handoff within the same activity, with no story chapter.
+			var ride: bool = chapter == "" and _handoff.get("chapter") == "ride" and _handoff.get("activity") == row.activity
+			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
 		"rebank":
