@@ -1079,11 +1079,24 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	fm.call("set_filter", "job")
 	if str(fm.get("filter")) != "job":
 		problems.append("%s: the side jobs' chip did not filter" % where)
+	# UI review 13 Dec (07): with only side jobs shown, no questline dot is left to tap.
+	if not (fm.call("_stories") as Dictionary).get("at", PackedVector2Array()).is_empty():
+		problems.append("%s: the side jobs' chip leaves questline dots tappable" % where)
 	fm.call("set_filter", "")
+	# (26) apply_look keeps the switch's own state in step.
+	fm.call("apply_look", true, false)
+	if not bool(fm.get("night_look")):
+		problems.append("%s: apply_look(night) left the switch on the light look" % where)
+	fm.call("apply_look", false, false)
+	# (05) a hold on the place card or a control never starts the jump.
+	for k in ["chips", "tabs"]:
+		if rs.has(k) and not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
+			problems.append("%s: a press on %s is not kept from the map (hold / wheel)" % [where, k])
 	if not rs.has("badge") or (fm.get("_badge") as Label).text != "1":
 		problems.append("%s: no NEW badge on QUESTS for the questline that invited (%s)" % [where, rs.has("badge")])
-	elif rs.has("quests") and not (rs["badge"] as Rect2).intersects(rs["quests"]):
-		problems.append("%s: the NEW badge is not on the QUESTS button" % where)
+	elif rs.has("quests") and ((rs["badge"] as Rect2).position.x < (rs["quests"] as Rect2).position.x - 0.5 \
+			or (rs["badge"] as Rect2).end.x > (rs["quests"] as Rect2).end.x + 0.5 or not (rs["badge"] as Rect2).intersects(rs["quests"])):
+		problems.append("%s: the NEW badge reaches out of the ZADANIA tab (review 12)" % where)
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):

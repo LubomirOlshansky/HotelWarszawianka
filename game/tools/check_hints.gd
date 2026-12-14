@@ -342,6 +342,22 @@ func _title() -> void:
 		_expect(t.queued, "%s: a tap while it loads is kept" % tag)
 		t._input(_tap(bar.get_center()))
 		_expect(not t.queued, "%s: a second tap on the bar takes it back" % tag)
+		# UI review 13 Dec (02): the engine's copy of a touch (emulated mouse/touch) is not a second tap.
+		var copy := _tap(bar.get_center())
+		copy.device = InputEvent.DEVICE_ID_EMULATION
+		t._input(copy)
+		_expect(not t.queued, "%s: an emulated copy of a tap queued a start" % tag)
+		# (01) a wheel turn is not a click; (03) N while loading queues nothing.
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		wheel.position = bar.get_center()
+		t._input(wheel)
+		var n := InputEventKey.new()
+		n.keycode = KEY_N
+		n.pressed = true
+		t._input(n)
+		_expect(not t.queued, "%s: a wheel turn or N while loading queued a start" % tag)
 		# Done tags last.
 		t.set_done(PackedStringArray(["flown", "raced"]))
 		var order: Array = t.tips
