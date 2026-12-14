@@ -325,7 +325,8 @@ func heli_yaw(yaw: float, heading: float, held: bool, _since_release: float, dt:
 		return turn_towards(yaw, heading, AHEAD_GAIN, 1.0, dt)
 	# F 2026-12-14 ("when I stop it keeps going, starts turning round"): let go, the view stays where
 	# it is (it used to swing behind the heading 0.6 s after the release, 80-115° over 2 s); it
-	# turns only while flown ahead. The turn left over eases out instead of stopping dead.
+	# turns only while flown ahead. (share 0 asks for no turn; a turn rate still left from flying
+	# ahead decays to zero over 1 / (4 AHEAD_GAIN) s rather than stopping in one frame.)
 	return turn_towards(yaw, heading, AHEAD_GAIN, 0.0, dt)
 
 

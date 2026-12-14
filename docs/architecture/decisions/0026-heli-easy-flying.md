@@ -2,7 +2,7 @@
 
 - Status: proposed (lands with #1432)
 - Date: 2026-12-07
-- PRs: #1432
+- PRs: #1432, #1613
 - Area: gameplay
 - Owner: game/scripts/heli.gd (`_lift_step`, `_lift_slow`, `_ease_rate`), game/scripts/follow_camera.gd (`heli_yaw`)
 - Guards: game/tools/check_heli_handling.gd (verify step `helihandling`; with `auto_lift` off a tower still stops it), game/tools/check_heli_switch.gd, game/tools/check_landmarks.gd (flies with `auto_lift` off: a guard probing roof solidity is not lifted by the feature it probes)
@@ -25,8 +25,9 @@ spiral after its own camera). An Astra critique of the plan found the third.
   the tower it comes back down. Off while landing, under 8 m/s, and, while the player sinks on
   purpose, for roofs below the skids. A push into a wall the read missed lifts over that wall.
 - Speeding up eases at 1.6/s, everything else (braking, a smaller stick, turning, letting go) at 3.2/s.
-- The helicopter's camera goes through `FollowCamera.heli_yaw`: it waits while the stick is held and
-  0.6 s after, then eases round (the 'waits' path Point uses), never through a `waits=false` call.
+- The helicopter's camera goes through `FollowCamera.heli_yaw`: it waits while the stick is held
+  (flown ahead it comes round, below), never through a `waits=false` call. Since 2026-12-14 it also
+  stays put after a release (History); it no longer eases round 0.6 s after one.
 
 ## Consequences
 - Roof-grid reads only, about 25 nine-sample reads every 0.1 s while moving; no physics queries.
@@ -45,3 +46,8 @@ low pass between towers.
   camera come round behind a turn at a gentle 0.8/s (`FollowCamera.aims_ahead`); the held way keeps its
   world direction, so the turn ends there. A sideways or backwards hold still waits (the spiral).
   Top speed 35 → 50 m/s with EASE_BRAKE 3.6 and LOAD_SLOW 0.45; the stop check is in seconds of top speed.
+- 2026-12-14 (#1613, F's build 21 test: "when I stop it keeps going, starts turning round"): the
+  release swing is gone. 0.6 s after a stop the camera turned 80-115° behind the heading by itself,
+  which read as the helicopter still turning; now `heli_yaw` holds the view after a release (it turns
+  only while flown ahead). The body faces the stick at heli.gd TURN_RATE 8/s (was the velocity at
+  2.2/s, ~1 s to face a 90° stick) and keeps its heading when let go. check_heli_handling guards both.
