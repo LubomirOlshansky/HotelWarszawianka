@@ -200,10 +200,16 @@ keeping to `shots/autopilot/`, never into git) · **status** (suspect → confir
 | PT-96 | Autopilot hunt 2026-12-14 | rescue call, cancelled with ✕ | the card's title says "TOO LATE" | S3 | run 224230 | confirmed |
 | PT-97 | Autopilot hunt 2026-12-14 | any drive with a job card up | the edge arrow and its distance draw over the car (hud.gd `_target_inside` moves the top limit below the status card across the whole width) | S2 | run 224620 (`--ride=1 --time=night`), again in 230124 and 231134 | confirmed |
 | PT-98 | Autopilot hunt 2026-12-14 | `--ev-call`, the offer card after Answer | Bartek's offer is taller than 1266x585: TAKE and NOT NOW are cut at the bottom edge | S2 | run 225224 | confirmed |
-| PT-99 | Autopilot hunt 2026-12-14 | `--padel-match` | the HIT and LOB circles cover the opponent on the near right of the court | S3 | run 225657 | suspect |
+| PT-99 | Autopilot hunt 2026-12-14 | `--padel-match` | the HIT and LOB circles cover the opponent on the near right of the court | S3 | run 225657 | suspect; another thread could not reproduce it |
 | PT-100 | Autopilot hunt 2026-12-14 | `--padel-match`, the quit confirm | pixel_font.gd has no "=" (nor '"'): the line reads "X AGAIN  YOU GIVE UP THE MATCH" | S3 | run 225657 | confirmed |
 | PT-101 | Autopilot hunt 2026-12-14 | Settings, picture tab, Polish | the quality tier reads "AUTO · HIGH" | S3 | run 230823 (`--lang=pl`) | suspect |
 | PT-102 | Autopilot hunt 2026-12-14 | `--shisha-lounge`, the Master's mix card | LEAVE covers about 70 % of the RUG PULL jar and the bottom of HAMSTER (LEAVE 1060,460 177x96; RUG PULL 1049,488 170x96): a tap on the jar leaves the lounge | S2 | run 231549, rects read from the game | confirmed |
+| PT-103 | Autopilot hunt 2026-12-14 | `--chairs=lobby`, in the race | X or Esc leaves the race at once, with no second tap (padel and the rival race ask twice) | S3 | run 232825 | suspect |
+| PT-104 | Autopilot hunt 2026-12-14 | `--drift=quest`, qualifying and final | the floating drift score draws over TIME, TOP VIEW and the "YOU · HRABIA" totals, which can't be read under it | S2 | run 233159 (`--drift=quest:bot`) | confirmed |
+| PT-105 | Autopilot hunt 2026-12-14 | `--drift=quest`, the final | the header reads "SCORE 0" all through the battle while the totals on the bar grow | S3 | run 233159 | suspect |
+| PT-106 | Autopilot hunt 2026-12-14 | `--tapczan=pong`, the wall's ON TAP board | Polish beer names, cut short ("CZARNA OWCA Z", "CHMIEL, HONOR"), in the English game, whose tap list has English names | S3 | run 234328 | suspect |
+| PT-107 | Autopilot hunt 2026-12-14 | `--tapczan=pong` | the rival's speech bubble covers the end of "PENALTY! THE RIVAL DRINKS" | S3 | run 234328 | confirmed |
+| PT-108 | Autopilot hunt 2026-12-14 | `--decks`, the set's result card | the red line "THE DJ TOOK THE DECKS BACK" is printed over the grade "THE YOUTH CLUB" | S3 | run 234742 | confirmed |
 
 Ids PT-30..PT-32 were taken twice on 2026-11-07 (the P2/P19/P20 rows and the padel rows); the
 padel ones are named "PT-30 (padel)" etc. in fixes. New ids come from
