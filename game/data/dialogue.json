@@ -9024,6 +9024,18 @@
   ],
   "settings": [
     ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Tekst na ekranie i radio", "On-screen text and the radio", {"only": "d_lang"}],
+    ["Podpowiedzi", "Tips", {"only": "t_tips"}],
+    ["Wskazówki w pierwszych minutach", "Hints in the first minutes", {"only": "d_tips"}],
+    ["Pomaga nam poprawić grę", "Helps us make the game better", {"only": "d_stats"}],
+    ["Jak grać", "How to play", {"only": "t_howto"}],
+    ["Sterowanie, mapa, telefon", "Controls, the map, the phone", {"only": "d_howto"}],
+    ["OTWÓRZ", "OPEN", {"only": "b_open"}],
+    ["Zgłoś błąd", "Report a bug", {"only": "t_report"}],
+    ["Wyślij raport z tej sesji", "Send this session's report", {"only": "d_report"}],
+    ["Czcionki, muzyka, dane mapy", "Fonts, music, map data", {"only": "d_credits"}],
+    ["Wszystkie porady z ładowania", "Every loading tip", {"only": "d_tips_page"}],
+    ["POKAŻ", "SHOW", {"only": "b_show"}],
     ["Cicho", "Quiet", {"only": "nav_quiet"}],
     ["Zwykle", "Balanced", {"only": "nav_balanced"}],
     ["Wyraźnie", "Clear", {"only": "nav_clear"}]

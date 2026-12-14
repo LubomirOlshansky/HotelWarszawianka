@@ -5218,6 +5218,7 @@ func open_settings(state: Dictionary) -> void:
 	# Above everything added to the HUD since (the minimap, the bubbles).
 	move_child(settings_panel, -1)
 	settings_panel.open(state)
+	_stand_alone(settings_panel)
 
 
 func settings_open() -> bool:
@@ -6044,20 +6045,21 @@ func open_pause(model: Dictionary) -> void:
 	pause_menu.pt = pt
 	pause_menu.safe = _safe
 	pause_menu.open(model)
-	# Mock 7: the pause screen stands alone over the dimmed city; the driving HUD goes until it closes.
-	_paused_away.clear()
+	_stand_alone(pause_menu)
+
+
+## Screens v3 (mocks 7 and 8): the pause screen and the settings stand alone over the dimmed city;
+## the driving HUD goes until `screen` hides again, then what was showing comes back.
+func _stand_alone(screen: CanvasItem) -> void:
+	_alone_restore()
 	for c: Node in get_children():
-		if c != pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+		if c != screen and c is CanvasItem and (c as CanvasItem).visible:
 			(c as CanvasItem).visible = false
 			_paused_away.append(c)
-	if not pause_menu.visibility_changed.is_connected(_pause_closed):
-		pause_menu.visibility_changed.connect(_pause_closed)
+	screen.visibility_changed.connect(func() -> void: if not screen.visible: _alone_restore(), CONNECT_ONE_SHOT)
 
 
-## The pause screen closed: the HUD it put away comes back.
-func _pause_closed() -> void:
-	if pause_menu.visible:
-		return
+func _alone_restore() -> void:
 	for c: Node in _paused_away:
 		if is_instance_valid(c):
 			(c as CanvasItem).visible = true
