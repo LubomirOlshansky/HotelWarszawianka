@@ -4976,6 +4976,8 @@ func _quit_quest() -> void:
 	if not quest_pin.get("order", false):
 		quest_pin = {}
 	var accepted := activities.abort()
+	if not accepted:  # a rescue (missions.gd) hears the ✕ on its own, not through the director
+		hud.abort_pressed.emit(); accepted = _quest_quit_name().is_empty()
 	print("quest list: quit quest%s" % ("" if accepted else " (blocked)"))
 	if not accepted:
 		var line := QuestBook.words("quit_blocked")
