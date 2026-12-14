@@ -2903,6 +2903,7 @@ func _build_first10() -> void:
 	first10.car = car
 	first10.jobs = jobs
 	first10.job_on = activities.job_on
+	first10.automatic_offers_held = activities.automatic_offers_held
 	first10.rivals = rivals
 	first10.missions = missions
 	first10.police = police
@@ -2920,7 +2921,6 @@ func _build_first10() -> void:
 			quests_flag = false).call_deferred()
 	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
-	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
 	var tk_on := tajny != null and tajny.active
 	first10.setup((flags.first10_flag or flags.show_title) and not tk_on, flags.show_title, tk_on and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
 	if tajny != null: first10.link_tajny(tajny)
@@ -4929,7 +4929,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 ## F (2026-11-08): the name of the quest under way, [pl, en], for the full map's quit button
 ## (empty: nothing is on that the player took). A questline by its own name, else the "Teraz" row's.
 func _quest_quit_name() -> Array:
-	if not _quest_running():
+	if not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:
@@ -4948,7 +4948,7 @@ func _quest_quit_name() -> Array:
 func _quit_quest() -> void:
 	quest_pin = {}
 	hud.abort_pressed.emit()
-	var still := _quest_running()
+	var still := not _quest_quit_name().is_empty()
 	print("quest list: quit quest%s" % (" (still running)" if still else ""))
 	if still:
 		hud.toast("Tego teraz nie przerwiesz", "You can't quit this one right now")

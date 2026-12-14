@@ -73,7 +73,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `chapter_start` | id, n, order, replay, t_play_s | a story chapter's run starts (`order`: chapters done before it) |
 | `chapter_done` | id, n, order, result, replay, duration_s, t_play_s | a chapter's run ends with a result: silver (finished) or gold (won) |
 | `discover` | kind (district/egg/napkin), id, t_play_s | exploration (napkin: a LISTA line ticked, napkin.gd) |
-| `garage` | action (visit/paint/upgrade), id | the garage |
+| `garage` | mode (garage/mine/lot), action (visit/open/paint/upgrade/switch), id, price | workshop visit, other garage-card open, or selection with its charge in zł |
 | `heli_takeoff` | district, activity (the run going on, none for free flight), t_play_s | the helicopter's outings (build 21) |
 | `heli_landed` | t_play_s, district, spot (`roof` or `ground`), seconds (the flight's; district, spot and seconds from build 21) | the helicopter |
 | `heli_end` | how (`no_landing`: relocated, towed, swapped back without a landing), district, seconds, t_play_s | flights that ended without a landing, so landings alone don't undercount (build 21) |
