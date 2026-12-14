@@ -60,7 +60,7 @@ const RideRules := preload("res://scripts/ride_rules.gd")
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1280, 720), Vector2i(1334, 750),
-		Vector2i(2752, 2064), Vector2i(1600, 1200)]
+		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540)]
 const MIN_TOUCH := 44.0
 const MIN_LABEL := 11.0
 const MIN_BODY := 13.0
@@ -1145,6 +1145,37 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	look.pressed.emit()
 	if bool(fm.get("night_look")):
 		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	# A11 phone check 14 Dec (A56 1170x540): a chosen chip may not overlap its neighbour, lose its
+	# words ("WĄTK") or reach out of the chip bar.
+	for kind in ["story", "job", ""]:
+		fm.call("set_filter", kind)
+		await process_frame
+		await process_frame
+		var bar := (fm.get("_chip_bar") as Control).get_global_rect()
+		var prev := Rect2()
+		for c: Button in fm.get("_chips"):
+			var r := c.get_global_rect()
+			var font := c.get_theme_font("font")
+			var words := font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			var inner := c.get_theme_stylebox("normal").get_minimum_size().x
+			if r.size.x + 0.5 < words + inner:
+				problems.append("%s: chip %s cuts its words with %s chosen (%.0f < %.0f px)" % [where, c.text, kind, r.size.x, words + inner])
+			# The pressed look is as wide as the resting one (the chip grew while held, then kept it).
+			for st in ["pressed", "hover_pressed", "hover"]:
+				if absf(c.get_theme_stylebox(st).content_margin_left - c.get_theme_stylebox("normal").content_margin_left) > 0.5:
+					problems.append("%s: chip %s's %s look is wider than its resting one" % [where, c.text, st])
+			if r.size.x > c.get_combined_minimum_size().x + 1.0:
+				problems.append("%s: chip %s kept a wider size than it needs with %s chosen" % [where, c.text, kind])
+			if not bar.grow(0.5).encloses(r):
+				problems.append("%s: chip %s reaches out of the chip bar with %s chosen" % [where, c.text, kind])
+			if prev.has_area() and prev.intersection(r).get_area() > 1.0:
+				problems.append("%s: chip %s overlaps its neighbour with %s chosen" % [where, c.text, kind])
+			prev = r
+	# A56 phone check 14 Dec: a dot's card never says its name twice.
+	for pair: Array in [["Sekretny rave", "Sekretny rave: Mati zna drogę."], ["Secret rave", "A secret rave: Mati knows the way."], ["Kino", "Kopia filmu."]]:
+		var line: String = fm.call("story_line", pair[0], pair[1])
+		if line.to_lower().count(str(pair[0]).to_lower()) > 1 or not line.begins_with(str(pair[0])):
+			problems.append("%s: a dot's card repeats or loses its name: %s" % [where, line])
 	# A chip filters: the side jobs' chip hides the questlines and back.
 	fm.call("set_filter", "job")
 	if str(fm.get("filter")) != "job":

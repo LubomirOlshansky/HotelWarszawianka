@@ -372,10 +372,7 @@ func _build() -> void:
 		chip.set_meta("filter", str(pick[0]))
 		chip.custom_minimum_size.y = CHIP_H * pt
 		if str(pick[0]) != "":
-			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-				var sb := chip.get_theme_stylebox(st)
-				if sb != null:
-					sb.content_margin_left += 22.0 * pt
+			_chip_room(chip)
 			var mark := Control.new()
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			mark.set_meta("kind", str(pick[0]))
@@ -764,12 +761,27 @@ func set_filter(kind: String) -> void:
 		UiKit.style_button(c, UiKit.Kind.SELECTED if str(c.get_meta("filter")) == kind else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
 		c.add_theme_font_override("font", UiKit.font_for(600))
 		if str(c.get_meta("filter")) != "":
-			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-				var sb := c.get_theme_stylebox(st)
-				if sb != null:
-					sb.content_margin_left += 22.0 * pt
+			_chip_room(c)
+		c.reset_size()
+	# The row and its pill take the chips' new sizes now, not at the next pan (A56 phone check
+	# 14 Dec: the tapped chip kept its pressed width, overlapped its neighbour and spilled out).
+	if _chip_bar != null and _built:
+		_chip_bar.get_child(0).queue_sort()
+		_place()
 	if _overlay != null:
 		_overlay.queue_redraw()
+
+
+## Room on a chip's left for its mark, added once to each of its boxes. The kit shares one box
+## between "pressed" and "hover_pressed", so a loop over the states gave the pressed look the room
+## twice and the tapped chip grew by it (A56 phone check 14 Dec, "WĄTK").
+func _chip_room(c: Button) -> void:
+	var done: Array[StyleBox] = []
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var sb := c.get_theme_stylebox(st)
+		if sb != null and not done.has(sb):
+			done.append(sb)
+			sb.content_margin_left += 22.0 * pt
 
 
 ## Opens on the car, START_M across the screen's height.
@@ -1433,7 +1445,7 @@ func _tap_story(at: Vector2) -> bool:
 	var e: Dictionary = stories["extra"][best]
 	_story_sel = str(e.get("id", ""))
 	_sel_at = story_at[best]
-	var text := str(e.get("name", "")) + " · " + str(e.get("blurb", ""))
+	var text := story_line(str(e.get("name", "")), str(e.get("blurb", "")))
 	var rw: Array = QuestBook.words("b_route")
 	_offer.text = Lang.pick(str(rw[0]), str(rw[1]))
 	_offer.visible = _story_sel != "" and _tracked().get("id", "") != "start_" + _story_sel
@@ -1881,6 +1893,21 @@ func _finish_hold() -> void:
 	print("full map: teleport to %.0f, %.0f" % [p.x, p.y])
 	teleport.emit(p)
 	close()
+
+
+## A questline dot's card words: "name · blurb", the blurb's own lead-in dropped when it repeats
+## the name (A56 phone check 14 Dec: "Sekretny rave · Sekretny rave: Mati zna drogę.").
+static func story_line(name_: String, blurb: String) -> String:
+	var b := blurb.strip_edges()
+	for lead in ["", "a ", "an ", "the "]:
+		var head: String = str(lead) + name_.to_lower()
+		if name_ != "" and b.to_lower().begins_with(head):
+			b = b.substr(head.length()).lstrip(" :·-–—,.")
+			b = b.left(1).to_upper() + b.substr(1)
+			break
+	if name_ == "":
+		return b
+	return name_ if b == "" else name_ + " · " + b
 
 
 ## The note card above the hint: [pl, en], for 2.5 s.
