@@ -626,6 +626,27 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 	return best
 
 
+## A clear start (F 2026-12-14, build 21: "a car was already stuck right behind me, waiting"):
+## the lane point by the kerb (the right-hand lane) of the road nearest to p going `heading`'s way,
+## within `reach` m: [point, edge, s] or []. A start put down between two lanes blocks both, and
+## the cars behind it can't go round; in the kerb lane they change lane and pass.
+func kerb_spot(p: Vector2, reach: float, heading: Vector2, no_tunnel := true) -> Array:
+	var hit := snap(p, reach, heading, true, false, no_tunnel)
+	if hit.is_empty():
+		return []
+	var e: int = hit[0]
+	var s: float = hit[2]
+	var d := direction(e, s)
+	var right := Vector2(-d.y, d.x)  # the right hand of a car going d (x east, y = z south)
+	var mid := point_at(e, s)
+	var best := Vector2.INF
+	for lane in e_lanes[e]:
+		var q := point_at(e, s, lane_offset(e, lane))
+		if best == Vector2.INF or (q - mid).dot(right) > (best - mid).dot(right):
+			best = q
+	return [best, e, s]
+
+
 ## The curve across a junction from lane (e, k) to lane (f, j): cubic Bezier
 ## control points, flat [p0, p1, p2, p3].
 func connector(e: int, k: int, f: int, j: int) -> PackedVector2Array:

@@ -1089,7 +1089,16 @@ func _start_height() -> float:
 
 ## Once the city is built: the kept spot onto the nearest lane on its level (facing the kept way
 ## where the lane allows); a spot with no lane near, or in the water, goes back to the start.
+## The guided start goes onto its road's kerb lane (`_guided_start`).
 func _put_at_resume() -> void:
+	if _guided_start and car != null and graph != null:
+		var yaw := car.rotation.y
+		var hit := graph.kerb_spot(Vector2(car.global_position.x, car.global_position.z), 12.0, Vector2(-sin(yaw), -cos(yaw)))
+		if not hit.is_empty():
+			var q: Vector2 = hit[0]
+			car.relocate(Transform3D(car.global_transform.basis, Vector3(q.x, map.drive_height(q.x, q.y, car.global_position.y), q.y)))
+			cam_focus = car.global_position
+		return
 	if _resume_yaw == INF or car == null:
 		return
 	var lane := _lane_spot(car.global_position, _resume_yaw)
@@ -2722,6 +2731,12 @@ func _guide_start() -> void:
 		return
 	start_at = Vector3(First10.START.x, 0.0, First10.START.y)
 	start_heading = First10.START_HEADING
+	_guided_start = true
+
+
+## A clear start (F 2026-12-14, build 21): the guided start goes onto the kerb lane of its road
+## (lane_graph.gd kerb_spot), never between two lanes where the cars behind can't go round.
+var _guided_start := false
 
 
 ## Loop 3h slice 4: the director of the first 10 minutes and the end card (first10.gd). The guide
