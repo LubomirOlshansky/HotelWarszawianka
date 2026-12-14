@@ -2180,6 +2180,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 ## or crashes on its 8192 shadow map, starts the next launch at the player's last real level.
 func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
+	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
 	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
@@ -4789,6 +4790,7 @@ func _wire_full_map() -> void:
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ wyścig", "Finish the drag first"] if meet != null and meet.tuned() else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + id.trim_prefix("story_")):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4799,8 +4801,7 @@ func _wire_full_map() -> void:
 ## overwritten by the first car's saved multipliers when the drag ends).
 func _open_my_car() -> void:
 	if meet != null and meet.tuned():
-		hud.toast("Najpierw dokończ wyścig", "Finish the drag first")
-		return
+		return  # the map already said why (`my_car_block`)
 	garage.open_card("parts", "mine")
 
 

@@ -632,9 +632,12 @@ func card_pressed(index: int) -> void:
 func _on_card(index: int) -> void:
 	if greeting < 0 or (hud.has_method("card_is") and not hud.card_is(self)):
 		return
-	if vehicle.is_valid() and bool(vehicle.call()[2]):  # took off between the card and the tap
-		_withdraw("took off")
-		return
+	if vehicle.is_valid():  # took off, or was moved off (a map teleport), between the card and the tap
+		var now: Array = vehicle.call()
+		var from := Vector2(now[0].x, now[0].z)
+		if bool(now[2]) or from.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M:
+			_withdraw("took off" if bool(now[2]) else "the car left the ring")
+			return
 	var d := defs[greeting]
 	var c := _now()
 	var open := open_at(d, float(c[0]), int(c[1]))
