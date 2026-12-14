@@ -1515,6 +1515,12 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(at.x, at.y, at.z, lerpf(CLOSE_VIEW, 1.0, k))
 
 
+## No stop assist in the race: its target is the finish and the checkpoint, and the assist would
+## brake the car towards them (every other race owner returns INF too; hunt 14 Dec B02).
+func stop_spot() -> Vector3:
+	return Vector3.INF if stage == Stage.RACE else super()
+
+
 ## The race back's target is a race's finish: no camera look at it (main.gd `_new_target`; the
 ## look flew the camera out over the countdown's close shot).
 func target_source() -> String:
