@@ -4217,7 +4217,6 @@ func _sowa_link(link: PackedVector2Array, l: float) -> void:
 	var base := grade + 0.78
 	kit_edge_line(Vector2(0.25, base), Vector2(door - 1.03, base), SOWA_PINK, 0.17, M_NIGHT_LAMP)
 	kit_edge_line(Vector2(door + 1.03, base), Vector2(_front_w - 0.2, base), SOWA_PINK, 0.17, M_NIGHT_LAMP)
-	kit_paving_spill(door - 5.4, _front_w - 0.22, 0.12, 4.15, Color("#aa37b1"))
 	kit_front_out(link[0], link[1], -south)
 	var cols := kit_rhythm(1.0, 11.8, [1, 1, 1, -0.6, 1, 1, 1])
 	kit_casements(cols, [l + 2.65], 1.44, 0.53, SOWA_FRAME, SOWA_GLASS.darkened(0.22),
