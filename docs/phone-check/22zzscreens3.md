@@ -1,0 +1,2 @@
+part: 5
+| 22zzscreens3 | Drive one kebab order to a receipt, open the phone, the pause screen, the settings (every tab) and Mirek's garage (every tab) on the iPhone 16 Pro Max and the A56 | titles, the ticket edges and the coin draw as letters and shapes (no solid blocks), nothing sits under the notch or past the safe edge, every button takes a tap, the frame holds with the pause and settings open | screens v3 PR |

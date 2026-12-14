@@ -1700,22 +1700,23 @@ func _kebab_result() -> void:
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
 		next_line = line
-	card_ticket = _receipt_ticket(first, fare, tip, bonus, total, record and best > 0.0, race)
+	card_ticket = _receipt_ticket(first, fare, tip, bonus, total, record and best > 0.0, best)
 	if not first:
 		# Screens v3 (mock 6-paragon): the sums and times are the ticket's rows; the words keep the
 		# customer's line and what comes next.
 		var quote_line := ["„%s”" % l[0], str(l[1])] if not l.is_empty() else ["", ""]
+		var race_line := [race_pl, race_en]  # the courier race stays in words ("\nPędzik w tyle: ...")
 		for lang in 2:
 			var tail := str(next_line[lang]) if lang < next_line.size() else ""
-			body[lang] = (str(quote_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
+			body[lang] = (str(quote_line[lang]) + str(race_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
 	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
 
 ## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and
-## the tip (and the night, the courier) as rows, a stamp for a record.
-func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int, record: bool, race: Dictionary) -> Dictionary:
+## the tip (and the night) and the time as rows, a stamp for a new record.
+func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int, record: bool, best: float) -> Dictionary:
 	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
 	var t := {"big": "+%d zł" % total, "stars": stars, "width": 330.0, "dim": true}
 	if first:
@@ -1724,8 +1725,10 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int,
 	var lines: Array = [[QuestBook.words("rcpt_fare"), "%d zł" % fare], [QuestBook.fmt("rcpt_tip", [state]), "%d zł" % tip]]
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
-	if not race.is_empty() and bool(race["won"]):
-		lines.append([QuestBook.words("rcpt_courier"), "+%d zł" % int(race["zl"])])
+	# The time, with the standing best when this one did not beat it (a new best is the stamp).
+	var best_now := best > 0.0 and not record
+	var clock := [_clock_text(_clock), _clock_text(_clock)]
+	lines.append([QuestBook.fmt("rcpt_time_best", [[_clock_text(best), _clock_text(best)]]) if best_now else QuestBook.words("rcpt_time"), clock[0]])
 	t["lines"] = lines
 	if record:
 		t["stamps"] = [QuestBook.words("stamp_record") + [true]]

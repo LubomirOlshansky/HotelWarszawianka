@@ -1466,17 +1466,18 @@ func _s_e_results() -> void:
 		_ok(li >= 0 and r.dialogue.speakers[li] == o["customer"] and r.dialogue.anchors[li] == q._beacon \
 				and r.dialogue.hows[li] == [5.0, ORANGE if hot else ICE, 3.6, false], "E: the customer's line over the ring")
 		_ok(r.hud.card == "DOWIEZIONE · " + word_pl and r.hud.card_en == "Delivered · " + word and r.hud.low and not r.hud.stacked \
-				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["OK", Jobs.PhoneRules.button("b_route")]), "E: the card's title, colour, buttons")
-		var night_pl := " · noc ×1,5" if night else ""
-		var night_en := " · night ×1.5" if night else ""
-		var body_pl := "„Słowo”\n%s, %s: %s, ciepło %d%%\nKurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [o["customer"], o["name"], _ct(clock),
-				roundi(h * 100.0), fare, tip, night_pl, total, _zl(r.wallet.money)]
-		var body_en := "A word\n%s at %d%% heat · Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [_ct(clock), roundi(h * 100.0), fare, tip, night_en,
-				total, _zl(r.wallet.money)]
+				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["DALEJ|NEXT", Jobs.PhoneRules.button("b_route")]), "E: the card's title, colour, buttons")
+		# Screens v3 (mock 6-paragon): the sums are the receipt ticket's rows; the words keep the
+		# customer's line and what comes next.
+		var body_pl := "„Słowo”"
+		var body_en := "A word"
 		if not q._next_offer.is_empty():
 			var line := Jobs.PhoneRules.trip_line(q._next_offer)
 			body_pl += "\n" + line[0]
 			body_en += "\n" + line[1]
+		var rows: Array = r.hud.card_ticket.get("lines", [])
+		_ok(str(r.hud.card_ticket.get("big", "")) == "+%d zł" % total and rows.size() >= 2 and str(rows[0][1]) == "%d zł" % fare \
+				and str(rows[1][1]) == "%d zł" % tip and rows.size() == (4 if night else 3), "E: the receipt ticket: +%d zł, fare %d, tip %d%s (%s)" % [total, fare, tip, " night" if night else "", r.hud.card_ticket])
 		_ok(r.hud.body == body_pl, "E: the body '%s' / '%s'" % [r.hud.body, body_pl])
 		_ok(r.hud.body_en == body_en, "E: the English body '%s' / '%s'" % [r.hud.body_en, body_en])
 	# OK
@@ -1501,14 +1502,16 @@ func _s_e_results() -> void:
 		_drive_far(int(kase[1]))
 		_arrive_now()
 		var clock: float = q._clock
-		var h: float = q._heat
-		var suffix_pl: String = kase[2]
-		var suffix_en: String = kase[3]
-		if kase[0] == "slower":
-			suffix_pl = suffix_pl % _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
-			suffix_en = suffix_en % _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
-		_ok(r.hud.body.contains("%s, ciepło %d%%%s\n" % [_ct(clock), roundi(h * 100.0), suffix_pl]), "E: the %s second delivery says '%s' (%s)" % [kase[0], suffix_pl, r.hud.body])
-		_ok(r.hud.body_en.contains("at %d%% heat%s\n" % [roundi(h * 100.0), suffix_en]) or r.hud.body_en.contains("heat%s ·" % suffix_en), "E: the English record words '%s'" % r.hud.body_en)
+		# Screens v3 (mock 6-paragon): a new best is the receipt's stamp, a standing best is the time row's.
+		var t: Dictionary = r.hud.card_ticket
+		var rows: Array = t.get("lines", [])
+		var time_row: Array = rows.back() if not rows.is_empty() else [["", ""], ""]
+		if kase[0] == "faster":
+			_ok(t.has("stamps") and str(time_row[1]) == _ct(clock), "E: the faster second delivery gets the record stamp (%s)" % t)
+		else:
+			var b := _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
+			_ok(not t.has("stamps") and str(time_row[0][0]) == "Czas · rekord " + b and str(time_row[0][1]) == "Time · best " + b and str(time_row[1]) == _ct(clock),
+					"E: the slower second delivery shows the best %s (%s)" % [b, t])
 		_press(0)
 		_at(FAR)
 		_f(2)
