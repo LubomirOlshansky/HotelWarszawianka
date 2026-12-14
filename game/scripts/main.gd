@@ -3074,8 +3074,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
-	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() \
-			or (first10 != null and first10.guided()) \
+	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (activities.current() != null and activities.current().target_source() == "race")
 	add_child(crash_scenes)
 	crash_scenes.setup()
@@ -3118,8 +3117,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
-	if garage != null:
-		garage.story_pending = stories.has_guidance
+	if garage != null: garage.story_pending = stories.has_guidance
 	activities.story_owed = stories.owes
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.play_block = activities.start_blocker
