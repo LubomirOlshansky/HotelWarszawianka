@@ -54,6 +54,9 @@ const PRAGA_APPROACH := {
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
 const MODEL_APPROACH := {
 	"branicki_ns": [Vector2(-218.0, 176.0), Vector2(-208.3, 202.8), 8.0],
+	# The relocated hall and No. 6 both face a clear approach from Aleje.
+	"sowa": [Vector2(-62.6, 155.8), Vector2(-59.0, 174.0), 4.5],
+	"jerozolimskie6": [Vector2(-35.8, 140.2), Vector2(-27.5, 162.0), 10.5],
 	"m1": [Vector2(536.0, -2756.0), Vector2(554.0, -2769.0), 14.0],
 	"m2": [Vector2(-2460.0, 1171.0), Vector2(-2476.0, 1163.0), 11.0],
 	"m3": [Vector2(-3078.0, -228.0), Vector2(-3084.0, -247.0), 15.0],
@@ -340,8 +343,6 @@ func _fly_checks() -> int:
 			alt = 35.0  # ground-level stairs; the way in from the east crosses Jerozolimskie's 25 m tenements
 		elif info["key"] == "bella_italia":
 			alt = 3.0  # the restaurant pavilion stands 4.3 m; since its site took in the flat sand deck (2026-12-11) the box's middle is open deck, and at 6 m the heli flew over the roof to it
-		elif info["key"] == "sowa":
-			alt = 4.0  # the pavilion stands 7.6-8.5 m over its plinth; the 1950s block behind lifts the default
 		elif info["key"] == "wszystkich":
 			alt = 14.0  # the towers' crosses (56 m) would lift the heli over the 26 m ridges it aims at (eave 16-17 m)
 		elif info["key"] == "biskupow_krakowskich":

@@ -1780,6 +1780,7 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
+const POW_CUT_LIGHT := Color("#ddeeff")   # the stair soffit and platform lip at the upper pavilion
 const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.

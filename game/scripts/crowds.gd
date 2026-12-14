@@ -464,11 +464,10 @@ const MAZOWIECKA := {
 	"club_maz_bank": [Vector2(-751.0, -460.0), 12, 12.0],
 	"club_maz_lombard": [Vector2(-760.0, -497.0), 10, 10.0],
 }
-## SOWA CLUB and CITY 25 (F's photos, 2026-11-06; landmarks.gd `_build_sowa`): night owls on the
-## pavement in front of the neon pavilion's terrace on Al. Jerozolimskie, on the `club` curve like
-## MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
+## Night owls on the lawn-side pavement at SOWA CLUB's west door, on the `club` curve
+## like MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
 const SOWA := {
-	"club_sowa": [Vector2(56.6, 134.2), 10, 4.5],
+	"club_sowa": [Vector2(-83.7, 160.4), 10, 4.5],
 }
 ## The pub crowd's weekday factor *guess*, Monday first, by the night's day (01:00 Saturday is
 ## Friday's night): milder than the clubs', the strip is never empty after work.

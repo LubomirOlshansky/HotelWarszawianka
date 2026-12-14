@@ -105,7 +105,7 @@ refs/powisle_upper/3dtiles/powisle_upper_top.png for the upper pavilion)
 | east (Kruczkowskiego cycle path & terrace) | the entrance door, fluted concrete planters, deck chairs and jazz stage | 90 | refs/powisle_club/street/map_330204685190571.jpg, refs/powisle_club/street/map_542101730504644.jpg, refs/pow_club_sv1/streetview/Cbf7HiSZxuiIUwrqvtz6xw_h231.jpg | yes | brushed-aluminium framed double door, A-frame menu boards, subtle posters, 5 fluted grey concrete planters and wooden bench-planters lining the grey cycle path, folding café furniture, low dark embankment fence |
 | south (Al. 3 Maja & Poniatowski viaduct) | the saucer's profile, SW stairs and paving | 180 | refs/pow_club_sv5/streetview/CAoSFkNJSE0wb2dLRUlDQWdJQ0VpNktOREE._h001.jpg, refs/powisle_club/street/map_1623525347842490.jpg, refs/powisle_club/street/map_1013803719154663.jpg | yes | thin white flying-saucer edge over the dark-framed drum, concrete embankment stair with railing on the left, concrete bollards, bike hoops, and viaduct arches behind |
 | north and west (the railway embankment & trees) | the NW concrete canopy wing and back of the drum | 315 | refs/pow_club_sv3/streetview/CAoSF0NJSE0wb2dLRUlDQWdJQ0VpNEw5bFFF_h044.jpg | no | embankment stair flank and wooded railway bank behind the saucer (roof top & cantilevered NW concrete wing confirmed on 3D Tiles h315/h270) |
-| the Aleje (upper pavilion) | the upper hall's glass front and its blue letters | 180 | refs/powisle/Warszawa_powi_le_wej_cie_wie_yca.jpg | no | glass hall under the twisted roof, the gate tower beside it |
+| the Aleje (upper pavilion) | the upper hall's glass front and its blue letters | 0 | refs/powisle_st/streetview/GtuvYwLXnXcRbznkNYAdTg_h038.jpg | yes | blue letters above the central glazed doors, pale twisted soffit and thin brown edge, with the tower's lattice arch beside it |
 
 ## 4. Roof
 
@@ -167,21 +167,33 @@ pavilions, platforms, NW embankment wing/stairs, jazz stage and club garden.
 | terrace_garden | 5 fluted planters, 2 wood bench-planters, bollards, bike hoops, fence, umbrellas, tables, stage | along cycle path & NW/SW edges | around (401.3, -8.8) | concrete / pine / green / canvas / M_LAMP | real Warsaw klubokawiarnia garden & jazz stage |
 | canopies | slab + X supports | 72 m x 4.8 m, 3.6 m high | each side platform's middle | white / dark steel | the X canopies |
 
-## 10. Night (2026-12-11)
+## 10. Night and hours
 
-Night check: refs/powisle_club/f_photos/night_aerial.png 2026-12-11 (also refs/powisle_club/f_photos/dusk_saucer.png:
-the two-tone gold channel letters glow sharply over the crisp rim, rim pin-lights sparkle under the white
-soffit, the glass drum glows warm like a lantern with pendant lights visible inside, festoons cross the terrace)
+Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+
+The night check above applies to the upper hall, cut and gate towers. The lower pavilion's
+2026-12-11 references are `refs/powisle_club/f_photos/night_aerial.png` and
+`refs/powisle_club/f_photos/dusk_saucer.png`.
+
 Family: neon and letters
+
 Profile: glass_lantern
 
 | element | where | colour | hours | kit |
 | --- | --- | --- | --- | --- |
+| letters | Over the upper hall entrance | blue `#3380ff` | dusk to dawn | existing station neon |
+| lobby | Upper hall under the twisted roof | amber `#ffe2af` target | dusk to dawn | warm hall variant of `M_PAVILION` |
+| edges | Stair soffit and north lip of the platform at (179, 77), outside the tunnel | cool white `#ddeeff` | dusk to dawn | `M_LAMP` bars in the landmark and platform meshes |
+| flood | The reveals around the two gate towers' lattice portals | subdued warm stone | dusk to dawn | `M_LAMP` on the existing outer arch panels |
 | letters | WARSZAWA POWIŚLE 3D channel letters on the SE rim arc | warm gold `#f7d24f` faces in `#263d46` metal cans | dusk to 2:00 | `_pow_letters` / `_pow_tube` (`M_LAMP` faces) |
-| lobby | the round glass drum, NE annex and the upper hall | warm amber-white | opening hours | `M_PAVILION` glass + upper bay pendant lights (`M_LAMP`) |
+| lobby | the round glass drum and NE annex | warm amber-white | opening hours | `M_PAVILION` glass |
 | edges | 28 outer rim pin-lights & 14 inner soffit downlights; 3 catenary terrace festoons; rear wing skylight; stage lamps | warm white `#ffe0a8` / amber & blue stage cans | dusk to 2:00 | `_pow_downlights`, `_pow_bulbs`, `_pow_wing`, `_pow_stage` (`M_LAMP`) |
 
-By day and in rain: the low south-west golden sun catches the white knife edge, pale metal coping and
+The tunnel headwall and opening are dark. The moving passenger panes use the train mesh's shared
+`LIT_WINDOW` mode.
+
+By day and in rain: the upper hall takes the sky colour under its pale soffit. Amber glass and cool
+fixtures mark the rail exit above the wet ground. Farther east, the low south-west golden sun catches the white knife edge, pale metal coping and
 two-tone channel letters, while the smooth white soffit stays cool in shade over the terrace; at night
 and in rain the warm glazed drum and gold rim letters reflect on the wet paving.
 

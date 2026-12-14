@@ -1828,9 +1828,21 @@ const INFO := {
 	"zodiak": ["Zodiak",
 			"Pawilon w Pasażu Wiecha: dawny bar, dziś Warszawski Pawilon Architektury z kawiarnią.",
 			"A pavilion in Pasaż Wiecha: once a bar, now the Warsaw Architecture Pavilion and its café."],
-	"sowa": ["Sowa Club · City 25",
-			"Szklany pawilon w Alejach, różowy neon od zmierzchu do świtu. CITY 25 grilluje 25 godzin na dobę, a SOWA CLUB jest dla nocnych sów.",
-			"A glass pavilion on the Aleje, pink neon from dusk to dawn. CITY 25 grills 25 hours a day, and SOWA CLUB is for night owls."],
+	"aleje2": ["Aleje Jerozolimskie 2",
+			"Dom Chmur pod blokiem z piaskowca. Światło z foyer skręca za róg.",
+			"Cloud House beneath the flats. The foyer lights turn the corner."],
+	"aleje4": ["Aleje Jerozolimskie 4",
+			"Biały dom z balkonami po bokach i niebieskoszarym dachem.",
+			"The white house with balcony stacks and a blue-grey roof."],
+	"aleje4a": ["Szary dom przy Alejach",
+			"Małe balkony nad witrynami. Od Smolnej świeci klatka schodowa.",
+			"Small balconies over shopfronts. The stairwell glows on Smolna."],
+	"sowa": ["Sowa Club",
+			"Szklany pawilon przy skwerze na Smolnej. Różowy neon wita nocne sowy.",
+			"A glass pavilion by Smolna lawn. Pink neon greets the night owls."],
+	"jerozolimskie6": ["Aleje Jerozolimskie 6",
+			"Jasny blok nad pawilonem. JETLAG na dachu, w biurach jeszcze ruch.",
+			"The pale block above the pavilion. JETLAG tops the rows of windows."],
 	"wiecha": ["Pasaż Wiecha",
 			"Deptak za Domami Towarowymi Centrum, nazwany na cześć Stefana Wiecheckiego „Wiecha”. Pawilony z witrynami pod blokami.",
 			"The walkway behind the Eastern Wall's stores, named after the writer Stefan Wiechecki, \"Wiech\". Shop pavilions under the slabs."],
@@ -2557,8 +2569,9 @@ func _find_sites() -> void:
 	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
 	_run(&"_find_wiecha_swieta", [])
-	# F's photos (2026-11-06): SOWA CLUB and CITY 25, the neon glass pavilion on Al. Jerozolimskie.
+	# The pavilion and the white end block share one mapped outline on Aleje.
 	_run(&"_find_sowa", [])
+	_run(&"_find_aleje2", [])
 	# Skwer Linearny na Złotej (F's photo, 2026-11-02): Dom pod Orłami over the new square.
 	_run(&"_find_orly", [])
 	# City inventory item 4 (2026-11-02, Mac photos refs/hotel_warszawa, refs/cedet): Hotel Warszawa
@@ -4020,8 +4033,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_pawilony", [s])
 			"cepelia":
 				_run(&"_build_cepelia", [s])
+			"aleje2", "aleje4", "aleje4a":
+				# Triangle bounds from the angled party walls cross the neighbouring roofs.
+				_id = 0
+				var footprint: PackedVector2Array = _run(StringName("_build_" + key), [s])
+				_id = k + 1
+				_mark_zone({"box": s["box"], "zone": [footprint]})
 			"sowa":
 				_run(&"_build_sowa", [s])
+			"jerozolimskie6":
+				_run(&"_build_jerozolimskie6", [s])
 			"rondo":
 				_id = 0
 				_run(&"_build_rondo", [s])
