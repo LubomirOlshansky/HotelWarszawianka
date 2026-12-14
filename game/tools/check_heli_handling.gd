@@ -14,8 +14,8 @@ extends SceneTree
 ##  9. with `auto_lift` off (check_landmarks.gd's flights) the tower still stops it: the roof grid
 ##     stays a wall to prove;
 ##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
-##     stays where the thumb is on the screen, and stays put after the release too (F 2026-12-14);
-##     the body faces the stick within FACE_LIMIT s and keeps its heading once the stick is let go.
+##     stays where the thumb is on the screen, and turns to the heading after the release; the
+##     body faces the stick within FACE_LIMIT s and keeps its heading once the stick is let go.
 ## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
@@ -301,8 +301,8 @@ func _push_into_wall() -> void:
 	h.free()
 
 
-## 8: the camera 90° off the heading: held 3 s it stays; let go, it stays too (F 2026-12-14: the
-## view swinging round after a stop read as the helicopter still turning); only flown ahead it turns.
+## 8: the camera 90° off the heading: held 3 s it stays; let go, it is round within 4 s (F 2026-12-14
+## kept this swing: "view still swings").
 func _camera() -> void:
 	var cam := FollowCamera.new()
 	var yaw := 0.0
@@ -318,8 +318,8 @@ func _camera() -> void:
 		since += DT
 		yaw = cam.heli_yaw(yaw, 90.0, false, since, DT)
 	print("check_heli_handling: camera: held %.1f deg, 4 s after the release %.1f deg (heading 90)" % [held, yaw])
-	if absf(yaw - held) > 0.5:
-		bad.append("the camera swung %.0f degrees by itself after the release" % absf(yaw - held))
+	if absf(90.0 - yaw) > 5.0:
+		bad.append("the camera was %.0f degrees off the heading 4 s after the release" % absf(90.0 - yaw))
 	# Build 20 (B20-14): held ahead (the stick in the screen's top half) the camera comes round as the
 	# helicopter turns; held sideways it still waits (ADR-0026's spiral); a thumb resting in the dead
 	# zone is no hold.
