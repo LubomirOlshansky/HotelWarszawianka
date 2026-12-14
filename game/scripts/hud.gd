@@ -160,10 +160,12 @@ const CARD_W := 440.0
 ## F 2026-11-10: the phone view of an incoming call (show_call): its width, the caller's face,
 ## the round answer and decline buttons, and the face on a quest card's head.
 const CALL_W := 300.0
+const CALL_W_SHORT := 240.0  # mock 4's 300 pt on a phone under 400 pt tall leaves the car no room
 ## A call whose words find no room that wide (the invite and the night line under the caller's,
 ## F 2026-11-24: it rang unseen) grows wider in these steps, as far as the column beside the car.
-const CALL_STEPS := [320.0, 340.0]
+const CALL_STEPS := [260.0, 300.0, 320.0, 340.0]
 const CALL_FACE := 56.0
+const CALL_FACE_SHORT := 40.0  # the caller's face on a phone under 400 pt tall
 ## The ringtone (tools/make_ui_sounds.py `ring`), again every RING_EVERY s while it rings.
 const RING_EVERY := 2.6
 const CARD_FACE := 40.0
@@ -3026,7 +3028,7 @@ func set_card_art(art: Control, left := false, below := false) -> void:
 		# Narrower too: at 667 pt the room between the minimap's column and the gas pedal is about 385 pt.
 		var cw := minf(_card_art_w / pt, CARD_LEFT_W)
 		_card.custom_minimum_size.x = cw * pt
-		var lw := cw - more / pt - 20.0
+		var lw := cw - more / pt - 32.0  # the v3 ticket's 16 pt sides
 		_wrap(_card_body, lw)
 		_wrap(_card_body_en, lw)
 		_card.reset_size()
@@ -3038,7 +3040,7 @@ func set_card_art(art: Control, left := false, below := false) -> void:
 	_layout()
 	if _forced.has(String(_card.name)):
 		_card.custom_minimum_size.x = _card_art_w
-		var w := (_card_art_w - more) / pt - 20.0
+		var w := (_card_art_w - more) / pt - 32.0  # the v3 ticket's 16 pt sides
 		_wrap(_card_body, w)
 		_wrap(_card_body_en, w)
 		_card.reset_size()
@@ -3169,7 +3171,7 @@ func _build_call_view() -> void:
 	_call_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_call_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # 256 px drawn at ~120-170 px
 	_call_face.draw.connect(func() -> void:
-		_paint_face(_call_face, _card_face_tex, _card_face_letter, _card_face_accent, CALL_FACE * 0.5 * pt, _call_t))
+		_paint_face(_call_face, _card_face_tex, _card_face_letter, _card_face_accent, _call_face.size.x * 0.5, _call_t))
 	head.add_child(_call_face)
 	var who := VBoxContainer.new()
 	who.add_theme_constant_override("separation", 0)
@@ -3205,7 +3207,7 @@ func _build_call_view() -> void:
 
 ## The phone's own width (points): as wide as the column beside the car allows, at most CALL_W.
 func _call_base() -> float:
-	return minf(side_card_width(), CALL_W)
+	return minf(side_card_width(), CALL_W_SHORT if _safe.size.y / pt < 400.0 else CALL_W)
 
 
 ## The phone `w` points wide (0: its own width), its screen's words to match.
@@ -3214,9 +3216,22 @@ func _set_call_width(w := 0.0) -> void:
 		w = _call_base()
 	_call_w = w
 	_call_screen_box.custom_minimum_size.x = w * pt
-	var inner := w - 32.0  # the ticket's 16 pt sides
+	# Mock 4 is drawn for the 440 pt tall phone; on a 390 pt one (and shorter) the ticket keeps its
+	# parts but tightens (check_call_cards: the call never covers the car or a control).
+	var short := _safe.size.y / pt < 400.0
+	var face := CALL_FACE_SHORT if short else CALL_FACE
+	var pad := _call_screen_box.get_theme_stylebox("panel") as StyleBoxEmpty
+	if pad != null:
+		pad.content_margin_left = (12.0 if short else 16.0) * pt
+		pad.content_margin_right = pad.content_margin_left
+		pad.content_margin_top = (9.0 if short else 14.0) * pt
+		pad.content_margin_bottom = pad.content_margin_top
+	(_call_screen_box.get_child(0) as VBoxContainer).add_theme_constant_override("separation", roundi((5.0 if short else 9.0) * pt))
+	_call_face.custom_minimum_size = Vector2.ONE * face * pt
+	_call_name.add_theme_font_size_override("font_size", _px(18.0 if short else 21.0))
+	var inner := w - (24.0 if short else 32.0)  # the ticket's sides
 	_wrap(_call_about, inner)
-	_wrap(_call_name, inner - CALL_FACE - 12.0)
+	_wrap(_call_name, inner - face - 12.0)
 	_card.custom_minimum_size.x = 0.0
 	for l: Label in [_call_about, _call_name]:
 		l.update_minimum_size()
