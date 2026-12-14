@@ -3554,6 +3554,7 @@ const JAM_IVORY := Color("#e7e0ca")
 const JAM_WALK := Color("#e4e4e0")
 const JAM_PLINTH := Color("#a7a7a2")
 const JAM_FRAME := Color("#eeede8")
+const JAM_RECESS := Color("#6f634c")   # the shade inside a loggia, lit by its flat at night
 const JAM_RAIL := Color("#d3d1c9")
 const JAM_ROOF := Color("#5f7f9c")
 const JAM_VENT := Color("#4d535b")
@@ -3618,14 +3619,18 @@ func _jamnik_street(width: float, floor0: float, top: float) -> void:
 		for f in JAM_FLOORS:
 			var y := floor0 + JAM_FLOOR * f
 			for u: float in loggias:
-				kit_loggia(u, y + 0.12, 2.55, 0.95, Rail.SOLID, JAM_RAIL, JAM_OCHRE)
+				# A loggia in two layers, not `kit_loggia`'s five: the block has some 390 of them
+				# and its sector's weight is ratcheted (check_sector_weight.py).
+				_kquad(u - 0.95, u + 0.95, y + 0.12, y + 2.67, 0.03, JAM_RECESS, _lit_flat(u, y))
+				_kquad(u - 0.95, u + 0.95, y + 0.12, y + 1.12, 0.055, JAM_RAIL)
 			for i in bays.size():
 				var u := bays[i]
 				var side := -1.0 if (k + i + f) % 2 == 0 else 1.0
 				_kquad(u + side * 0.35 - 0.75, u + side * 0.35 + 0.75, y, y + 0.86, 0.03,
 						JAM_GREY if k % 2 == 0 else JAM_IVORY)
-				kit_casement(u - 0.4, y + 0.95, 1.45, 0.82, JAM_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
-				kit_casement(u + 0.9, y + 0.35, 2.05, 0.30, JAM_FRAME, PAL_GLASS_DARK, Bars.NONE, false)
+				# One wide window in its white frame, lit by its flat.
+				_kquad(u - 1.19, u + 1.09, y + 0.88, y + 2.47, 0.055, JAM_FRAME)
+				_kquad(u - 1.1, u + 1.0, y + 0.95, y + 2.4, 0.08, PAL_GLASS_DARK, _lit_flat(u, y))
 	# The ground floor: shop glass in most units, a shade line under the first floor, the signs.
 	kit_flat(0.0)
 	for k in units:
@@ -3638,8 +3643,8 @@ func _jamnik_street(width: float, floor0: float, top: float) -> void:
 	for k in units:
 		var u := width * (k + 0.5) / units
 		_kquad(u - 0.05, u + 0.05, g, g + 1.0, 1.575, JAM_WALK)
-	for sign: Array in [[0.06, "PRZYCHODNIA", Color("#2458a8")], [0.29, "APTEKA", Color("#2e8a57")],
-			[0.52, "SKLEP 24H", Color("#b23a33")], [0.74, "FOTO DRUK", Color("#b23a33")], [0.9, "PIEKARNIA", Color("#8a5a2e")]]:
+	for sign: Array in [[0.06, "PRZYCHODNIA", Color("#2458a8")], [0.42, "APTEKA", Color("#2e8a57")],
+			[0.78, "SKLEP 24H", Color("#b23a33")]]:
 		var at: float = width * float(sign[0])
 		_kquad(at - 3.6, at + 3.6, g + 2.6, g + 3.3, 0.2, sign[2])
 		kit_face(0.22)
@@ -3658,16 +3663,16 @@ func _jamnik_yard(width: float, floor0: float, top: float) -> void:
 		var u0 := bay * k
 		for f in JAM_FLOORS:
 			var y := floor0 + JAM_FLOOR * f
-			# The grey block that ties the pair of windows on each storey.
-			_kquad(u0 + bay * 0.2 + 1.0, u0 + bay * 0.47 - 1.0, y + 0.9, y + 2.4, 0.03, JAM_GREY)
+			# A grey surround ties the pair of windows; the third stands alone.
+			_kquad(u0 + bay * 0.2 - 1.0, u0 + bay * 0.47 + 1.0, y + 0.9, y + 2.4, 0.03, JAM_GREY)
 			for u: float in [u0 + bay * 0.2, u0 + bay * 0.47, u0 + bay * 0.86]:
-				_kquad(u - 1.0, u + 1.0, y + 0.9, y + 2.4, 0.03, JAM_FRAME)
 				kit_panes([u], [y + 1.05], 1.68, 1.2, PAL_GLASS_DARK, 0.06)
-				_kquad(u - 0.06, u + 0.06, y + 1.05, y + 2.25, 0.085, JAM_FRAME)
 		var stair := u0 + bay * 0.67
-		for side: float in [-0.65, 0.65]:
-			_kquad(stair + side - 0.13, stair + side + 0.13, floor0, top - JAM_PARAPET, 0.03, JAM_GREY)
-		kit_stair_strip(stair, floor0 + 0.3, top - 0.8, 0.42, JAM_FRAME)
+		# The grey stair column with a window every second storey, each lit on its own.
+		_kquad(stair - 0.78, stair + 0.78, floor0, top - JAM_PARAPET, 0.03, JAM_GREY)
+		for i in 3:
+			var y := floor0 + 0.35 + JAM_FLOOR * 2.0 * i
+			_kquad(stair - 0.42, stair + 0.42, y, y + JAM_FLOOR * 2.0 - 0.5, 0.055, PAL_GLASS_DARK, _lit(stair + 3.1, y))
 		# A bare canopy slab: kit_canopy's shade would lie in the stair column's own plane.
 		_kbox(stair - 1.0, stair + 1.0, 0.01, 0.9, floor0 + 2.5, floor0 + 2.68, JAM_GREY)
 		_kquad(stair - 0.6, stair + 0.6, floor0, floor0 + 2.2, 0.08, JAM_VENT)
@@ -3742,7 +3747,7 @@ func _jamnik_roof(ring: PackedVector2Array, top: float) -> void:
 	var width := kit_front(JAM_A, JAM_B)
 	var mid := JAM_DEPTH * 0.5 * signf((ring[3] - ring[0]).dot(Vector2(-_a.y, _a.x)))
 	_mode = M_STONE
-	var vents := 36
+	var vents := 24
 	for k in vents:
 		var u := width * (k + 0.5) / vents
 		# No vents under a roof house.

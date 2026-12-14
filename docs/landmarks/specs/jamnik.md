@@ -32,11 +32,11 @@ The OSM outline (found by `JAM_IN`) is one straight bar, its Kijowska face from 
 | west gable | west, 10.5 m | 270 | refs/jamnik/photos/west_gable.jpg | yes | the long-dog mural on navy blue over a grey ground floor, a garage ramp and metal stairs at its foot |
 | east gable | east, 10.5 m | 90 | refs/jamnik/photos/east_gable.jpg | no | a blank cream gable with an aerial mast |
 
-Kijowska face: 54 units of 9.4 m, each a loggia stack and two window bays; every fifth unit has a double loggia and one bay. A bay is a 1.6 m two-leaf window and a 0.6 m balcony door with white frames. Grey or ivory patches 1.5 x 0.9 m sit under the windows, changing side each floor (the checkerboard), and a grey column runs beside each loggia. Courtyard face: 43 stairwells of 11.8 m, each three white windows and a narrow column of stair windows with a door and a canopy under it; a grey block ties two of the windows on each storey. Simplified: the real beat varies more than the two units drawn here.
+Kijowska face: 54 units of 9.4 m, each a loggia stack and two window bays; every fifth unit has a double loggia and one bay. A bay is one 2.1 m window in a white frame (the window and balcony door of the photo drawn as one, for weight). Grey or ivory patches 1.5 x 0.9 m sit under the windows, changing side each floor (the checkerboard), and a grey column runs beside each loggia. Courtyard face: 43 stairwells of 11.8 m, each three windows and a grey column of stair windows (one for two storeys) with a door and a canopy under it; a grey surround ties two of the windows on each storey. Simplified: the real beat varies more than the two units drawn here.
 
 ## 4. Roof
 
-Read from `refs/jamnik/3dtiles/jamnik_top.png`: flat, blue-grey, a row of small dark vent caps in pairs down the middle (drawn as 36 pairs), thin pale joints between sections (8), a low pale rim, four low roof houses.
+Read from `refs/jamnik/3dtiles/jamnik_top.png`: flat, blue-grey, a row of small dark vent caps in pairs down the middle (drawn as 24 pairs), thin pale joints between sections (8), a low pale rim, four low roof houses.
 
 ## 5. Colour and material
 
@@ -76,13 +76,13 @@ Profile: panel_estate
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| stairwells | courtyard, one column a stairwell | warm white | all night | kit_stair_strip |
+| stairwells | courtyard, one column a stairwell | warm white | all night | _kquad with _lit |
 
 By day and in rain: the ochre wall goes warmer in low sun, the wet square mirrors the lit windows.
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 22000 (`check_mesh_quality.gd`): a named exception over the level's usual figure because this one slab is as long as about seventeen ordinary fronts, and it is one mesh and one draw call like any site.
+L2. Triangle budget 10500 (`check_mesh_quality.gd`): a named exception over the level's usual figure because this one slab is as long as about seventeen ordinary fronts. It is one mesh and one draw call like any site, and it is drawn in two layers a window so that its sector stays inside the weight ratchet (`check_sector_weight.py`).
 
 Shots: `tools/turntable.sh jamnik`, `tools/closeups.sh jamnik --at=1703,-2135`.
 
@@ -91,7 +91,7 @@ Shots: `tools/turntable.sh jamnik`, `tools/closeups.sh jamnik --at=1703,-2135`.
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | shell | four walls and a flat cap | 506 x 10.5 x 20.85 m | JAM_A, JAM_B, 10.5 m north | M_STONE | 1 slab |
-| street | kit_loggia, two kit_casement a bay, panel quads, kit_shop_band, kit_letters | 54 units, six storeys | Kijowska face | M_STONE, M_PANE | 2 panels |
-| yard | kit_panes, kit_stair_strip, kit_canopy, kit_balcony_run | 43 stairwells | courtyard face | M_STONE, M_PANE | 5 ground floor |
+| street | panel quads and lit panes (_kquad), kit_shop_band, kit_letters | 54 units, six storeys | Kijowska face | M_STONE, M_PANE | 2 panels |
+| yard | kit_panes, _kquad stair columns, _kbox canopy, kit_balcony_run | 43 stairwells | courtyard face | M_STONE, M_PANE | 5 ground floor |
 | mural | flat quads | 10.5 x 17 m | west gable | M_STONE | 4 mural |
 | roof | boxes and a ring slab | 36 vent pairs, 8 joints, 4 houses | on the cap | M_STONE | 3 roof |
