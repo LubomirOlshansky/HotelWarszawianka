@@ -1,8 +1,8 @@
 # ADR-0040: A modelled site key never leaves the code unless a record says why
 
-- Status: proposed (lands with #1603)
+- Status: proposed (lands with #1604)
 - Date: 2026-12-14
-- PRs: this PR
+- PRs: #1604
 - Area: pipeline
 - Owner: game/data/site_keys.txt (every site key ever committed), game/data/site_retired.json (key -> reason), game/tools/check_sites.gd (`_check_baseline`)
 - Guards: verify step `sites` (check_sites: a baseline key that is gone and not retired fails; retired rows must have a reason and must not be live sites); check_house_types (keep_look houses keep their R4 type and bake colour, with a negative control)
