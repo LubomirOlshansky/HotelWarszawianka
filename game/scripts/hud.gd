@@ -5542,7 +5542,8 @@ func _draw_spotlight() -> void:
 
 ## The engine font, like every other immediate-mode text on the HUD and the map (14 Dec, build 21
 ## blocker): Plex (UiKit.font_for) drawn with draw_string on the pad came out as solid white blocks
-## on the A56, while Plex in Labels and Buttons and the engine font in draw_string are fine there.
+## on the A56 and the Mac (Godot 4.7.2 draws an imported FontFile's glyphs as blocks via draw_string
+## until a Label or Button uses that font; the driving HUD has none). The engine font is clean.
 ## Plex comes back to the cue once a phone check proves that path (check_ui_kit IMMEDIATE_FONT).
 func _spot_font() -> Font:
 	return ThemeDB.fallback_font
