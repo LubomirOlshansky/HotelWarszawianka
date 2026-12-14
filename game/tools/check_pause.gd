@@ -28,6 +28,7 @@ extends SceneTree
 
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -271,6 +272,11 @@ func _play() -> void:
 	_ok(hud.pause_open() and paused and p.held(PauseReasons.MENU), "B7 Esc did not open the pause screen, or the game is not paused for it")
 	await _key(KEY_ESCAPE)
 	_ok(not hud.pause_open() and not paused and p.still() == "", "B7 the pause screen closed and the game does not run%s" % p.still())
+	# B7c (Autopilot 14 Dec, #1617 + #1620): the pause screen's model reads the real systems; a
+	# changed signature (stories.star_facts) left it empty ("Free drive", 0/0) with no merge conflict.
+	var model: Variant = PauseMenu.model_of(_game)
+	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
+			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
 	# B7a: the settings route: pause, USTAWIENIA (the settings card alone, paused for it), Esc closes it.
 	await _key(KEY_ESCAPE)
 	hud.pause_menu.settings_pressed.emit()
