@@ -638,8 +638,10 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 			continue
 		crossing_footprint(tram)
 		for k in tram.cars.size():
+			if k >= tram.n_cars:
+				continue  # a car of a shorter set: the footprint holds n_cars entries only (teleport run, 14 Dec)
 			var half: float = tram.crossing_half[k]
-			if k >= tram.n_cars or half <= 0.0:
+			if half <= 0.0:
 				continue
 			var at: Vector3 = tram.crossing_at[k]
 			if absf(at.y - pose.origin.y) > 3.0:
