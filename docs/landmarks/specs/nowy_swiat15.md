@@ -63,7 +63,7 @@ connector. Collide the full house perimeter, the stepped front and the connector
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
 
 The local blue-hour Mapillary view `refs/ns1517/street/map_1015583121014786.jpg` shows a few
 interior lights and dark upper windows. The display colour follows curator J.

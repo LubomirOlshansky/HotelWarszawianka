@@ -1,0 +1,1 @@
+- Individual tenements and the Zamoyski school on Smolna have their own facades, rooflines and courtyards. Warm flats and a few cool office and stair windows show after dark.

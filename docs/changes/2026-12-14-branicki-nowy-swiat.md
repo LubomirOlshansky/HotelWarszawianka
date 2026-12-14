@@ -1,0 +1,1 @@
+- Pałac Branickich at Nowy Świat has its silver roofs, peach walls and courtyard gates.

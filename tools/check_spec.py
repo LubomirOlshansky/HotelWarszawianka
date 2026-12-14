@@ -31,7 +31,7 @@ Ground). A spec passes when:
      and the Palace read as themselves). A section whose heading has "night" (and not "ground")
      holds, as lines that start with these words:
        `Night check: FILE YYYY-MM-DD` naming the night photo that was read, or
-       `Night check: no night photo (WHY), family default` (L3 requires an explicit curator night score);
+       `Night check: no night photo (WHY), family default` (not allowed for an L3 site);
        `Family:` one or two of the families in FAMILIES;
        `Profile:` one of PROFILES (`skin` for a tower drawn by a shader skin);
        a light elements table with the columns element, where, colour, hours, kit (kit call),
@@ -251,7 +251,7 @@ def check_night(body, level):
 		why = re.search(r"\(([^)]{8,})\)", nc)
 		if not why:
 			errs.append("S6 `Night check: no night photo` needs its reason in brackets")
-		if level == "3" and not re.search(r"family default \+ curator night score /tmp/zone/briefs/astra-plan\.md$", nc):
+		if level == "3":
 			errs.append("S6 an L3 site needs a real night photo, not \"no night photo\"")
 	else:
 		if not re.search(r"20\d\d-\d\d-\d\d", nc):

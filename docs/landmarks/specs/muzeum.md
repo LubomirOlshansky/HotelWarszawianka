@@ -60,7 +60,7 @@ Keep the existing entrance reference (-2.95, 276.7), interior reference (24, 251
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
 
 Family: neon and letters, screens and shop glass
 

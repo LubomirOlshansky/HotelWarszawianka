@@ -18806,3 +18806,220 @@ func _aj28_attic_faces(attic: PackedVector2Array, ground: float) -> void:
 	kit_panes(kit_rhythm(0.38, width - 0.38, [1, 1, 1]), [ground + 20.84], 0.86, 1.47, AJ28_GLASS, 0.05, false)
 	width = kit_front(attic[3], attic[2])
 	kit_panes(_spread(0.30, width - 0.30, 13), [ground + 20.88], 1.00, 1.51, AJ28_GLASS, 0.05, false)
+
+
+
+# --- Pałac Branickich, Nowy Świat 18/20 -----------------------------------------------------
+
+const BRANICKI_NS_CORNER := Vector2(-227.2, 184.3)
+const BRANICKI_NS_SMOLNA := Vector2(-199.7, 174.4)
+const BRANICKI_NS_EAVE := 12.45
+const BRANICKI_NS_WALL := Color("#e9dbc2")
+const BRANICKI_NS_PEACH := Color("#c29974")
+const BRANICKI_NS_TRIM := Color("#bc9f7f")
+const BRANICKI_NS_PLINTH := Color("#a19e98")
+const BRANICKI_NS_FRAME := Color("#f5f3e9")
+const BRANICKI_NS_GLASS := Color("#667786")
+const BRANICKI_NS_ZINC := Color("#9ca7ad")
+const BRANICKI_NS_GATE_GLASS := Color("#e4c69e")
+
+
+## The built volumes stay on the named L and the two unnamed pavilion parcels.
+func _find_branicki_ns() -> void:
+	var main := _landmark_near("Pałac Branickich", Vector2(-221.0, 162.0), 35.0)
+	var south := _outline_at(Vector2(-246.62, 186.38))
+	var north := _outline_at(Vector2(-258.0, 155.0))
+	if main.size() < 3 or south.size() < 3 or north.size() < 3:
+		return
+	_add_site("branicki_ns", [main, Geometry2D.convex_hull(main), south, north, Geometry2D.convex_hull(north)])
+	# Pick only the built parcels. The replacement hull also covers the LoD2 bounds centre.
+	sites[-1]["pick_rings"] = [main, south, north]
+	# Include both gate links, the west-facing terrace and the roof overhangs in the bounds.
+	sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(0.65)
+
+
+## The surveyed corner and party lines establish the frame. Inside offsets simplify small ledges
+## in the map outline and leave the parking lane and the western yard open.
+func _build_branicki_ns(_site: Dictionary) -> void:
+	kit_front(BRANICKI_NS_CORNER, BRANICKI_NS_SMOLNA)
+	_mode = M_STONE
+	kit_flood(FLOOD_SOFT)
+	var main := _lpoly([[0.0, 0.0], [29.23, 0.0], [29.08, -13.73],
+			[12.97, -13.73], [12.60, -35.60], [-0.66, -35.60]])
+	var south_bounds := Rect2(-28.12, -9.65, 17.84, 9.38)
+	var north_bounds := Rect2(-28.92, -47.72, 17.86, 21.44)
+	var north_arm_bounds := Rect2(-11.06, -47.37, 7.46, 5.81)
+	var south := _lrect(south_bounds)
+	var north := _lrect(north_bounds)
+	var north_arm := _lrect(north_arm_bounds)
+	var gate_fronts := [_w(-10.3, -0.43), _w(-11.12, -35.05)]
+	var gate_ends := [_w(0.0, -0.43), _w(-0.64, -35.05)]
+
+	_g = _ground_under(main)
+	var main_g := _g
+	var eave := _g + BRANICKI_NS_EAVE
+	_prism(main, _g - 0.8, _g + 4.55, BRANICKI_NS_PEACH, Color.TRANSPARENT)
+	_prism(main, _g + 4.55, eave, BRANICKI_NS_WALL, Color.TRANSPARENT)
+	kit_ledge_ring(main, _g - 0.72, 1.30, BRANICKI_NS_PLINTH, 0.07)
+	kit_ledge_ring(main, _g + 4.49, 0.23, BRANICKI_NS_TRIM, 0.16)
+	kit_cornice_ring(main, eave - 0.20, BRANICKI_NS_TRIM, 0.22, 0.37)
+	var hip := _inset_ring(main, 6.09)
+	_slope(main, _inset_ring(main, -0.33), eave, hip, _g + 15.20, BRANICKI_NS_ZINC)
+	_cap(hip, _g + 15.20, BRANICKI_NS_ZINC)
+	for stack: Vector3 in [Vector3(6.5, -30.0, 15.0), Vector3(9.2, -9.0, 14.9), Vector3(24.2, -7.3, 14.8)]:
+		kit_chimney(stack.x, stack.y, _g + stack.z, 0.69, BRANICKI_NS_WALL, 0.78)
+	for cv: float in [-26.6, -22.4, -18.1, -14.7, -11.0]:
+		_lbox(9.94, cv, 0.59, 0.57, _g + 13.29, _g + 13.86,
+				BRANICKI_NS_ZINC.darkened(0.14), M_STONE, Color("#5a666c"))
+	_collide(main)
+
+	_branicki_ns_pavilion_mass(south, south_bounds, 7.50, 2.05, BRANICKI_NS_WALL)
+	_branicki_ns_pavilion_mass(north, north_bounds, 7.50, 2.28, Color("#b77965"))
+	_branicki_ns_pavilion_mass(north_arm, north_arm_bounds, 7.15, 1.42, BRANICKI_NS_WALL, false)
+
+	_g = main_g
+	_branicki_ns_main_face(main, 0, [1, 1, 1, 1, 1, 1, 1, 1])
+	_branicki_ns_main_face(main, 1, [1, 1])
+	_branicki_ns_main_face(main, 5, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], true)
+	for rear: Vector2i in [Vector2i(2, 4), Vector2i(3, 7)]:
+		var a := main[rear.x]
+		var b := main[rear.x + 1]
+		var span := kit_front_out(a, b, _out(main, a, b))
+		kit_night("public_dark", BRANICKI_NS_EAVE)
+		var bays := _spread(0.45, span - 0.45, rear.y)
+		kit_panes(bays, [_g + 1.52, _g + 5.76], 0.96, 2.14, BRANICKI_NS_GLASS, 0.05, false)
+		kit_panes(bays, [_g + 10.40], 0.82, 1.04, BRANICKI_NS_GLASS, 0.05, false)
+
+	_branicki_ns_pavilion_fronts(south, [5, 3, 5, 3], 7.50, false)
+	_branicki_ns_pavilion_fronts(north, [0, 4, 5, 5], 7.50, true)
+	_branicki_ns_pavilion_fronts(north_arm, [0, 1, 2, 0], 7.15, false)
+	_branicki_ns_gate(gate_fronts[0], gate_ends[0], true)
+	_branicki_ns_gate(gate_ends[1], gate_fronts[1], false)
+
+
+func _branicki_ns_pavilion_mass(ring: PackedVector2Array, bounds: Rect2, eave: float,
+		rise: float, upper: Color, detached := true) -> void:
+	_g = _ground_under(ring)
+	var centre := bounds.get_center()
+	var half := bounds.size * 0.5
+	_prism(ring, _g - 0.72, _g + 3.76, BRANICKI_NS_PEACH, Color.TRANSPARENT)
+	_prism(ring, _g + 3.76, _g + eave, upper, Color.TRANSPARENT)
+	if detached:
+		kit_ledge_ring(ring, _g - 0.68, 1.09, BRANICKI_NS_PLINTH, 0.06)
+		kit_ledge_ring(ring, _g + 3.68, 0.15, BRANICKI_NS_TRIM, 0.09)
+		kit_cornice_ring(ring, _g + eave - 0.19, BRANICKI_NS_TRIM, 0.19, 0.23)
+	_hip(centre.x, centre.y, half.x + 0.22, half.y + 0.22, _g + eave, rise, BRANICKI_NS_ZINC)
+	kit_chimney(centre.x - half.x * 0.34, centre.y, _g + eave + rise - 0.36, 0.58,
+			BRANICKI_NS_WALL, 0.62)
+	if bounds.size.x > 10.0:
+		kit_chimney(centre.x + half.x * 0.34, centre.y, _g + eave + rise - 0.36, 0.58,
+				BRANICKI_NS_WALL, 0.70)
+	_collide(ring)
+
+
+func _branicki_ns_main_face(ring: PackedVector2Array, edge: int, rhythm: Array, terrace := false) -> void:
+	var a := ring[edge]
+	var b := ring[(edge + 1) % ring.size()]
+	var width := kit_front_out(a, b, _out(ring, a, b))
+	var g := _g
+	kit_flat(0.0) # Profile: public_dark
+	kit_night("public_dark", BRANICKI_NS_EAVE)
+	var bays := kit_rhythm(0.73, width - 0.73, rhythm)
+	var base_bays := bays.duplicate()
+	if terrace:
+		base_bays = bays.slice(0, 4) + bays.slice(7)
+	kit_casements(base_bays, [g + 1.05], 2.30, 0.69, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+			Bars.CROSS, true, Color.TRANSPARENT, [], false)
+	kit_casements(bays, [g + 10.35], 1.06, 0.58, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS, Bars.MULLION, false)
+	for u: float in bays:
+		kit_tenement_window(u, g + 5.66, 2.42, 0.71, BRANICKI_NS_FRAME, BRANICKI_NS_TRIM,
+				Head.HOOD, BRANICKI_NS_GLASS, Bars.CROSS)
+	for y: float in [1.07, 1.63, 2.19, 2.75, 3.31, 3.87, 4.43]:
+		kit_shade(0.055, width - 0.055, g + y, 0.035, BRANICKI_NS_PEACH)
+	kit_shade(0.05, width - 0.05, g + BRANICKI_NS_EAVE - 0.58, 0.15, BRANICKI_NS_WALL)
+	kit_lesenes(0.045, width - 0.045, g + 4.73, g + 11.68, 2, BRANICKI_NS_TRIM, 0.49)
+	for corner: float in [0.045, width - 0.535]:
+		for course in 12:
+			kit_shade(corner, corner + 0.49, g + 5.0 + 0.59 * course, 0.05, BRANICKI_NS_TRIM, 0.055)
+	if terrace:
+		_branicki_ns_terrace(bays[5])
+
+
+func _branicki_ns_pavilion_fronts(ring: PackedVector2Array, counts: Array, eave: float, red := false) -> void:
+	_g = _ground_under(ring)
+	for i in ring.size():
+		var count: int = counts[i]
+		if count == 0:
+			continue
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("public_dark", eave)
+		var rhythm := [1.0]
+		rhythm.resize(count)
+		rhythm.fill(1.0)
+		var bays := kit_rhythm(0.39, width - 0.39, rhythm)
+		kit_casements(bays, [_g + 0.80], 1.91, 0.62, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+				Bars.CROSS, true, Color.TRANSPARENT, [], false)
+		kit_casements(bays, [_g + 4.48], 1.60, 0.60, BRANICKI_NS_FRAME, BRANICKI_NS_GLASS,
+				Bars.MULLION, false, Color.TRANSPARENT, [], false)
+		kit_shade(0.04, width - 0.04, _g + eave - 0.56, 0.14, BRANICKI_NS_TRIM)
+		if red:
+			kit_lesenes(0.05, width - 0.05, _g + 3.83, _g + eave - 0.74, count + 1, BRANICKI_NS_TRIM, 0.22)
+
+
+## A shallow terrace over three arches. The glazed door is on the wall behind them.
+func _branicki_ns_terrace(middle: float) -> void:
+	var g := _g
+	var deck := g + 4.53
+	var stone := BRANICKI_NS_TRIM
+	kit_lobby(middle - 0.77, middle + 0.77, 3.61, BRANICKI_NS_GATE_GLASS)
+	kit_face(3.03)
+	for k in range(-1, 2):
+		var u := middle + 3.1 * k
+		kit_open_portal(u, g - 0.12, g + 2.47, deck - 0.16, 1.19, 1.55, 0.73, stone)
+		_collide(_lrect(Rect2(u - 1.55, 2.30, 0.36, 0.73)))
+		_collide(_lrect(Rect2(u + 1.19, 2.30, 0.36, 0.73)))
+	for side: float in [-1.0, 1.0]:
+		var pier := middle + side * 4.43
+		var end := _lrect(Rect2(pier - 0.22, 0.0, 0.44, 2.30))
+		_prism(end, g - 0.12, g + 2.49, stone, stone)
+		_collide(end)
+	kit_face(0.0)
+	kit_balcony_run(middle - 4.76, middle + 4.76, deck, Rail.STONE_BALUSTERS,
+			BRANICKI_NS_WALL, stone, 3.23, BRANICKI_NS_PEACH)
+
+
+## Each gateway has a low wall on either hand and a taller archivolt. Pavilion bounds never
+## supply collision across the opening.
+func _branicki_ns_gate(a: Vector2, b: Vector2, south: bool) -> void:
+	var width := kit_front(a, b)
+	var centre := width * 0.51
+	var half_open := 1.62
+	var half_wall := 2.78
+	var depth := 1.06
+	_g = _ground_under(_lrect(Rect2(0.0, -depth, width, depth)))
+	var g := _g
+	var stone := BRANICKI_NS_PEACH
+	var trim := BRANICKI_NS_TRIM.lightened(0.13)
+	var top := g + 5.45
+	var left := centre - half_wall
+	var right := centre + half_wall
+	for wing: Vector2 in [Vector2(0.0, left), Vector2(right, width)]:
+		var wall := _lrect(Rect2(wing.x, -0.69, wing.y - wing.x, 0.65))
+		_prism(wall, g - 0.6, g + 2.90, stone, trim)
+		kit_ledge(wing.x, wing.y, g + 2.88, 0.23, trim, 0.12)
+		_collide(wall)
+	kit_open_portal(centre, g - 0.55, g + 3.13, top, half_open, half_wall, depth, stone, trim, south)
+	kit_ledge(left - 0.19, right + 0.19, top - 0.02, 0.25, trim, 0.22)
+	kit_shade(left, right, top - 0.10, 0.13, stone)
+	_collide(_lrect(Rect2(left, -depth, half_wall - half_open, depth)))
+	_collide(_lrect(Rect2(centre + half_open, -depth, half_wall - half_open, depth)))
+	if south:
+		# Slim panes recessed along the jambs leave the open centre visible from Smolna.
+		var jambs := [_w(centre - half_open + 0.50, -0.88), _w(centre + half_open - 0.50, -0.88)]
+		var mouths := [_w(centre - half_open - 0.03, -0.36), _w(centre + half_open + 0.03, -0.36)]
+		kit_front(mouths[0], jambs[0])
+		kit_crown_band(g + 2.06, g + 2.94, BRANICKI_NS_GATE_GLASS)
+		kit_front(jambs[1], mouths[1])
+		kit_crown_band(g + 2.06, g + 2.94, BRANICKI_NS_GATE_GLASS)

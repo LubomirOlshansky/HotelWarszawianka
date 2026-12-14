@@ -81,6 +81,7 @@ the spec.
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |
 | `kit_door(u, y, h, hw, trim, leaf, arched := false)` | a door leaf in a surround, a round head when `arched` | 20 to 30 |
+| `kit_open_portal(u, y, spring, top, half_open, half_wall, depth, wall, trim := transparent, iron_fan := false)` | Two piers, two six-segment spandrels and an open barrel soffit. Opaque trim adds the archivolt, jambs and imposts. The iron fan fills just the curved head. Supply pier collision at the site. | 58, +36 with trim, +22 with fan |
 
 Window styles (`Win`):
 
@@ -125,11 +126,11 @@ hood, an arched head).
 | `kit_crown_band(y0, y1, colour, u0 := 0, u1 := -1, lamp := false)` | a lit band across the current front (lit glass, on all night; `lamp`: an LED band in its colour) | 2 tris |
 | `kit_lobby(u0, u1, h, colour, closes := false)` | tall lit glass at the foot of the current front. A closing lobby is lit at dusk and in the evening, and dark by the dead-of-night phase | 2 tris |
 | `kit_aviation(points, size := 0.5)` | steady red aviation lamps (world points); a tower's own, the city's tops come from the lamp halos | 12 tris a lamp |
-| `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
-| `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |
+| `kit_shade(u0, u1, y, h, wall, proud := 0.03)` | A band of shade with its top at y, as cast by a cornice, slab or overhang. Open picket runs use a shallower band set 5.5 cm proud so it clears the panel joints. | 2 |
+| `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | A balcony from u0 to u1 with a slab at y, an optional shade strip, and a 1.05 m rail with returns. `Rail.GLASS` has pale panels, `Rail.SOLID` has a top coping, `Rail.SCREEN` is a dark veil, and `Rail.PICKET` has open metal uprights at roughly 22 cm centres. | 20, plus up to 6 and 2 per picket for `Rail.PICKET` |
 | `kit_shop_band(u0, u1, y0, y1, step, glass)` | a shop floor's glazing: a pane in every bay of about `step` m (lit by chance at night), 0.5 m of wall between panes as piers, a shade line under the lintel | 2 a bay + 2 |
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
-| `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a parapet 1.0 high across the front (`Rail` kinds as above). Nothing is cut into the wall | 10 |
+| `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a 1.0 m parapet across the front (`Rail.GLASS`, `Rail.SOLID` or `Rail.SCREEN`). Nothing is cut into the wall | 10 |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
 thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`
@@ -176,6 +177,14 @@ the stacks of loggias and stair strips, not across them, and give a balcony over
 In `kit_balcony_run`, `Rail.IRON` adds open pickets (2 triangles each) and a returning
 handrail. `Rail.RAKED_WIRE` uses the short pickets with an upper wire and angled supports
 (8 triangles per support) for a tall safety screen. The slab and shade use the standard run.
+
+A casement or casement grid can set `lights = false` to use dark night glass with its usual daylight frame and bars. Use this where a quiet building's dedicated stair lights provide the night read.
+
+### Stone and curved rails
+
+`kit_balcony_run` with `Rail.STONE_BALUSTERS` makes an open stone balustrade with a continuous coping, a low rail base and shaped supports on the front and both returns. Budget the supports with `balcony_balusters` in addition to the slab.
+
+`kit_curved_balcony_run` makes a shallow half-elliptic slab and an open iron rail in five facets. Use it for a single shallow curved balcony, such as the upper outside bays on Smolna 32–34.
 
 ### Balconies
 

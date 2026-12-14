@@ -61,7 +61,7 @@ The collider follows the occupied L and rear wall jogs.
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score /tmp/zone/briefs/astra-plan.md
+Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
 
 Family: office tower, screens and shop glass
 

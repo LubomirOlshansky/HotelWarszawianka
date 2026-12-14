@@ -53,6 +53,7 @@ const PRAGA_APPROACH := {
 ## Rows 230–237: take off from the street or yard and aim just inside the model's roof.
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
 const MODEL_APPROACH := {
+	"branicki_ns": [Vector2(-218.0, 176.0), Vector2(-208.3, 202.8), 8.0],
 	"m1": [Vector2(536.0, -2756.0), Vector2(554.0, -2769.0), 14.0],
 	"m2": [Vector2(-2460.0, 1171.0), Vector2(-2476.0, 1163.0), 11.0],
 	"m3": [Vector2(-3078.0, -228.0), Vector2(-3084.0, -247.0), 15.0],
