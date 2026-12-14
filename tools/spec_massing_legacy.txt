@@ -24,7 +24,6 @@ bgk.md
 blekitny.md
 brama_uw.md
 bridge.md
-bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md

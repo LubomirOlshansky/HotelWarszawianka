@@ -62,7 +62,6 @@ brain_embassy.md
 brama_uw.md
 breslauer.md
 bridge.md
-bristol.md
 browary.md
 bruhl_dig.md
 brzeska_east_north.md
