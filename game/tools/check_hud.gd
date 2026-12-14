@@ -2144,8 +2144,9 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 				seconds, false, metres, car, near_lane, Vector2.ZERO if metres >= 0.0 else Vector2.INF)
 	hud.set_target(offscreen, "600 m", Color.WHITE, true)
 	guide.call(-1.0, 0.15)
-	if not hud.turn_cue_layout().is_empty() or not hud.edge_pointer().is_empty():
-		problems.append("%s: Route showed a turn cue or edge arrow while cruising" % tag)
+	# F 2026-12-14: between turns the edge arrow points the way (a far order showed nothing on screen).
+	if not hud.turn_cue_layout().is_empty() or hud.edge_pointer().is_empty():
+		problems.append("%s: Route showed a turn cue, or no edge arrow, while cruising between turns" % tag)
 	guide.call(46.0, 0.075)
 	var balanced: Dictionary = hud.turn_cue_layout()
 	var box: Rect2 = balanced.get("box", Rect2())
@@ -2156,6 +2157,8 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	guide.call(44.0, 0.075)
 	if not is_equal_approx(float(hud._turn_alpha), 1.0):
 		problems.append("%s: turn cue did not finish fading in by 150 ms" % tag)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow stayed up beside the turn cue" % tag)
 	Access.nav_hints = Access.Hints.QUIET
 	if hud.turn_cue_layout().get("words") != "":
 		problems.append("%s: Quiet showed a junction distance" % tag)
