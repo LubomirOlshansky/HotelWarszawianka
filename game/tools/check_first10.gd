@@ -295,7 +295,7 @@ class Toy:
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
 				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued, "tape": tape,
-				"powisle": powisle, "garage": garage, "earned": earned, "scripted": scripted,
+				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
 
@@ -702,16 +702,28 @@ func _steps() -> void:
 	# F 2026-12-10 ("always randomly an arrow to Mirek's garage"): the "what next?" arrow is help, not
 	# a nag. A step gets it at most WHAT_NEXT_MAX times in the save, and the steps with no place never.
 	var all_left: Array[String] = FirstSteps.left({})
-	var wn := First10.what_next_ids(all_left, {})
+	_expect(not "garage" in First10.what_next_ids(all_left, {}), "unaffordable workshop stays optional")
+	var g := Garage.new()
+	var guide := First10.new()
+	guide.wallet = Wallet.new()
+	guide.garage = g
+	g.story_pending = func() -> bool: return true
+	guide._next_free = First10.WHAT_NEXT
+	guide._what_next_tick({"free": true})
+	_expect(guide._next_free == 0.0 and not guide.hint_shown() and guide.wallet.intro.is_empty(), "story consumes no hint or cap")
+	guide.wallet.free()
+	guide.free()
+	g.free()
+	var wn := First10.what_next_ids(all_left, {}, true)
 	_expect(wn == ["kebab", "race", "garage"], "what next: only the steps with a place: %s" % [wn])
 	var wn_seen := {First10.WHAT_NEXT_KEY + "garage": First10.WHAT_NEXT_MAX}
-	_expect(not "garage" in First10.what_next_ids(all_left, wn_seen), "what next: the garage shown WHAT_NEXT_MAX times is not pointed at again")
+	_expect(not "garage" in First10.what_next_ids(all_left, wn_seen, true), "what next: the garage shown WHAT_NEXT_MAX times is not pointed at again")
 	_expect(First10.WHAT_NEXT_MAX >= 1 and First10.WHAT_NEXT_MAX <= 3, "what next: a few times a step, not for good (%d)" % First10.WHAT_NEXT_MAX)
 	var only_garage: Array[String] = ["heli", "police", "garage"]
 	var shown := 0
 	var save := {}
 	for i in 20:  # twenty "what next?" moments (30 min of free driving) with only the garage left
-		var ids := First10.what_next_ids(only_garage, save)
+		var ids := First10.what_next_ids(only_garage, save, true)
 		if ids.is_empty():
 			break
 		save[First10.WHAT_NEXT_KEY + ids[0]] = int(save.get(First10.WHAT_NEXT_KEY + ids[0], 0)) + 1
@@ -746,11 +758,11 @@ func _steps_saved_at_event() -> void:
 	guide.setup(false)
 	guide.begin()
 	w.pay(100, 0, "kebab")
-	w.pay(100, 0, "podwozka")
+	w.pay(50, 0, "podwozka")
 	var loaded := Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
-	_expect(loaded.zl == 300 and loaded.intro.has("fs_kebab") and loaded.intro.has("fs_ride")
+	_expect(loaded.zl == 250 and loaded.intro.has("fs_kebab") and loaded.intro.has("fs_ride")
 			and loaded.paints.has(FirstSteps.NOTICED_PAINT),
 			"the first kebab and ride save their step rewards and third-step paint before the next poll")
 	garage.opened.emit()
@@ -761,7 +773,7 @@ func _steps_saved_at_event() -> void:
 	loaded = Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
-	_expect(loaded.intro.has("fs_garage") and loaded.zl == w.zl and loaded.zl == 350,
+	_expect(loaded.intro.has("fs_garage") and loaded.zl == w.zl and loaded.zl == 300,
 			"Mirek's visit and its reward survive a kill with the garage still open")
 	guide.free()
 	garage.free()
@@ -1060,10 +1072,9 @@ func _words() -> void:
 			_expect(str(x).length() <= 110, "the choice card's text at most 110 characters: %s" % x)
 	for b: String in [FirstSteps.ALL_BUTTON] + Array(bs):
 		_expect(b.get_slice_count("|") == 2 and b.get_slice("|", 0).length() <= 30, "a button's two words: %s" % b)
-	# The race's tick names the garage (the next intro); the others keep the plain toast.
 	var tr := FirstSteps.tick_words("race", 3, true)
-	_expect("garaż" in tr[0] and "garage" in tr[1] and str(tr[0]).length() <= 70 and str(tr[1]).length() <= 70, "the race tick names the garage: %s" % [tr])
-	_expect(not "garaż" in FirstSteps.tick_words("race", 3)[0] and not "garaż" in FirstSteps.tick_words("kebab", 1, true)[0], "no other tick names it")
+	_expect(not "garaż" in tr[0] and not "garage" in tr[1], "the race pays without directing to the garage")
+	_expect(not "rivals" in FirstSteps.words("all_body")[1], "7/7 celebrates the rewards")
 	for l: Array in [First10.END_TITLE, First10.END_BODY, First10.END_FREE]:
 		_expect(l.size() == 2 and str(l[0]) != str(l[1]), "the end card in Polish and English: %s" % [l])
 		for x in l:

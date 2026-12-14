@@ -247,6 +247,7 @@ var next_info: Dictionary = {}
 ## 2026-11-16: after First steps, the main line's next step as [pl, en] and its place (`set_next`).
 var next_words: Array = []
 var next_at := Vector2.INF
+var next_chapter := ""
 ## The coach marks (hints.gd `map_tick`; `hints` is main.gd's, null in a check that wants none) and
 ## what the player did since the mark came up.
 var hints: Hints
@@ -1186,34 +1187,38 @@ func _rebuild() -> void:
 	_fit()
 
 
-## 2026-11-16: the main line's next step once First steps are done ([pl, en]; empty: none) and its
-## place (INF: none), for the NEXT line. Call before `set_book`.
-func set_next(words: Array, at := Vector2.INF) -> void:
+## A phone-only chapter still has a destination in STORY.
+func set_next(words: Array, at := Vector2.INF, chapter := "") -> void:
 	next_words = words
 	next_at = at
+	next_chapter = chapter
 
 
-## What the NEXT line says and does ({} nothing): the tracked place, then the live opening objective,
-## the nearest First step, the main line's next step, or a questline that invited the player.
+## Current work, a chosen route, then the story before any optional steps.
 func _next_of() -> Dictionary:
 	var tr := _tracked()
 	var nx: Array = QuestBook.words("next")
+	var now: Dictionary = book.get("now", {})
+	if not now.is_empty():
+		if now.get("order", false):
+			return {"words": [now.pl, now.en], "colour": now.colour, "at": now.at, "entry": {}, "id": "pickup"}
+		var objective: Array = now.get("objective", [])
+		if objective.is_empty():
+			objective = [now.pl, now.en]
+		return {"words": objective, "colour": now["colour"], "at": now["at"], "entry": {}, "id": ""}
 	if not tr.is_empty():
 		var tw: Array = QuestBook.words("tracked")
 		return {"words": ["◆ %s · %s · %s" % [tw[0], tr["pl"], Lines.far_text(car, tr["at"], true)],
 				"◆ %s · %s · %s" % [tw[1], tr["en"], Lines.far_text(car, tr["at"], false)]],
 				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
-	# PT-73: while Tajny sends the player somewhere, its objective takes priority over First steps.
-	var now: Dictionary = book.get("now", {})
-	var objective: Array = now.get("objective", [])
-	if not objective.is_empty():
-		return {"words": ["%s · %s" % [nx[0], objective[0]], "%s · %s" % [nx[1], objective[1]]],
-				"colour": now["colour"], "at": now["at"], "entry": {}, "id": ""}
+	if next_chapter != "":
+		return {"words": ["%s · %s" % [nx[0], next_words[0]], "%s · %s" % [nx[1], next_words[1]]],
+				"colour": MainLine.COLOUR, "at": next_at, "entry": {}, "id": "arc_" + next_chapter}
 	for t: Dictionary in tabs:
 		if str(t["key"]) != "steps":
 			continue
 		for it: Dictionary in t["items"]:
-			if bool(it["done"]):
+			if bool(it["done"]) or bool(it.get("locked", false)):
 				continue
 			var e: Dictionary = {}
 			for b: Dictionary in it["buttons"]:
@@ -1258,6 +1263,10 @@ func _next_tapped() -> void:
 	var e: Dictionary = next_info["entry"]
 	if not e.is_empty():
 		_pin(e)
+	elif next_info["id"] == "pickup":
+		open_screen("jobs")
+	elif str(next_info["id"]).begins_with("arc_"):
+		open_screen("story", str(next_info["id"]))
 	elif next_info["at"] != Vector2.INF:
 		centre = next_info["at"]
 		_place()
@@ -1322,6 +1331,9 @@ func _on_acted(key: String, e: Dictionary) -> void:
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
 func _pin(e: Dictionary) -> void:
+	if book.get("now", {}).get("order", false):
+		book["now"] = {}
+		quit_what = []
 	quest_pick = e
 	_did_pin = true
 	centre = e["at"]

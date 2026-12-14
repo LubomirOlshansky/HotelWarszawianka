@@ -65,6 +65,8 @@ signal inbox_changed(count: int)
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
+## A reservation can own the status only when no activity owns the run.
+var abort_fallback: Callable
 ## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
 var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
@@ -97,8 +99,9 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable()) -> void:
+func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
 	_automatic_hold = automatic_hold
+	abort_fallback = fallback
 
 
 ## A taken food order holds offers until its tracked route is reached or expires.
@@ -391,7 +394,7 @@ func abort() -> bool:
 		if a.takes_abort():
 			a.abort()
 			return true
-	return false
+	return abort_fallback.is_valid() and not busy() and bool(abort_fallback.call())
 
 
 ## `a` hears the ✕ through the director from now on: its own line to the signal (activity.gd `setup`,

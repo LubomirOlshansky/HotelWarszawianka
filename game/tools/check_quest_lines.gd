@@ -28,8 +28,10 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 class OrderHud extends Fakes.Hud:
 	var quest_focus := false
 
-	func set_target(_at: Vector2, _label: String, _colour: Color, _arrow: bool) -> void:
-		pass
+	var arrow := false
+
+	func set_target(_at: Vector2, _label: String, _colour: Color, show_arrow: bool) -> void:
+		arrow = show_arrow
 
 
 class OrderCar extends CharacterBody3D:
@@ -38,7 +40,10 @@ class OrderCar extends CharacterBody3D:
 
 ## Use a fixed customer so the check exercises the pull-in and order card without loading the city.
 class OrderJobs extends Jobs:
+	var fail := false
 	func _make_kebab_order(i: int, _n: int, _first := false) -> Dictionary:
+		if fail:
+			return {}
 		return {"stand": i, "road": 800.0, "name": "Door", "customer": "Customer", "across": false,
 				"ring": Vector3(800, 0, 0), "reached": false, "s": 0.0}
 
@@ -97,6 +102,9 @@ func _order_arrival() -> void:
 	jobs.courier = CourierRace.new()
 	jobs._route = RouteLine.new(null)
 	main.jobs = jobs
+	main.activities.add(jobs)
+	jobs.chosen_pin = func() -> Dictionary: return main.quest_pin
+	jobs.pickup_failed.connect(main._on_quest_picked.bind({}))
 	var stand := Vector3.ZERO
 	var kiosk := Node3D.new()
 	var marker := Node3D.new()
@@ -107,15 +115,34 @@ func _order_arrival() -> void:
 	jobs.add_child(jobs.courier)
 	var order := Lines.entry("kebab_0_0", "kebab", Lines.Line.CAR, "Kebab", "Kebab", Vector2.ZERO, Color.ORANGE)
 	order["order"] = true
+	order["stand"] = 0
 	main.quest_pin = order
 	main.heli.position = Vector3(20, 5, 0)
 	main.flying = true
 	main._show_target()
-	car.position = Vector3(20, 0, 0)
+	_expect("pickup arrow and line in flight", hud.arrow and hud.hint_en == Jobs.PhoneRules.words("pickup_air")[1] and hud.distance == "20 m")
+	main.quest_pin = Lines.entry("other", "garage", Lines.Line.CAR, "M", "M", Vector2.ONE, Color.RED)
+	_expect("replacement clears pickup only", hud.status_title == "" and not main.activities.abort())
+	main.quest_pin = order
 	main.flying = false
+	main._show_target()
+	_expect("confirmed drop clears the hold", main.activities.abort() and main.quest_pin.is_empty() and hud.status_title == ""
+			and jobs.idle() and not jobs.first_gone and jobs.pinned == -1 and not main.activities.automatic_offers_held())
+	_expect("cancelling inside the ring cannot reopen a job", jobs._stands[0].cool)
+	jobs._stands[0].cool = false
+	main.quest_pin = order
+	car.position = Vector3(20, 0, 0)
 	jobs._look_for_work()
 	main._show_target()
-	_expect("landing 20 m away keeps the GŁODNO route and hold", hud.markers.target() == Vector2.ZERO and main.tracking.order_on(main.quest_pin))
+	_expect("landing keeps the pickup arrow, route and hold", hud.arrow and hud.markers.target() == Vector2.ZERO and main.tracking.order_on(main.quest_pin))
+	var now := main._quest_now()
+	_expect("QUESTS names the held counter and offers QUIT", now.order and now.at == order.at and now.en.contains(order.en)
+			and main._quest_quit_name() == Jobs.PhoneRules.words("pickup_title"))
+	var aborts := [0]
+	hud.abort_pressed.connect(func() -> void: aborts[0] += 1)
+	main._quit_quest()
+	_expect("one confirmed pickup quit cannot also abort a run", main.quest_pin.is_empty() and aborts[0] == 0 and hud.status_title == "")
+	jobs._stands[0].cool = false
 	main.quest_pin = order
 	car.position = Vector3(5, 0, 0)
 	car.vel = Vector3(20, 0, 0)
@@ -125,19 +152,28 @@ func _order_arrival() -> void:
 			hud.markers.target() == Vector2.ZERO and main.tracking.order_on(main.quest_pin) and not hud.card_showing())
 	main.quest_pin = order
 	car.vel = Vector3.ZERO
+	jobs.fail = true
+	jobs._look_for_work()
+	_expect("no customer releases reservation", main.quest_pin.is_empty() and hud.status_title.is_empty())
+	jobs.fail = false
+	jobs._stands[0].cool = false
+	main.quest_pin = order
+	main._show_target()
+	_expect("nearby pickup has a stop hint", hud.hint_en == Jobs.PhoneRules.words("pickup_stop")[1])
 	jobs._look_for_work()
 	main._show_target()
 	_expect("a slow pull-in opens the order card and releases the route and hold",
-			hud.card_is(jobs) and main.quest_pin.is_empty() and not main.tracking.order_on(main.quest_pin))
+			hud.card_is(jobs) and hud.status_title.is_empty() and main.quest_pin.is_empty() and not main.tracking.order_on(main.quest_pin))
 	var other := order.duplicate()
 	other["at"] = Vector2(100, 0)
 	main.quest_pin = other
 	main._show_target()
 	_expect("a different stand's card leaves the selected order alone", main.quest_pin == other)
+	_expect("an unrelated run owns abort", not main._drop_food_pickup() and main.quest_pin == other)
 	main.tracking._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
 	car.position = Vector3(50, 0, 0)
 	main._show_target()
-	_expect("an expired food order drops its route", main.quest_pin.is_empty())
+	_expect("expiry releases and notifies once", main.quest_pin.is_empty() and hud.toasts_en.count("Order expired") == 1)
 	jobs.free()
 	rig.free()
 	main.free()
@@ -178,7 +214,7 @@ func _taken_pin(e: Array) -> void:
 	_expect("main.gd tests the pin's reach with `flying`", src.contains("Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)"))
 	# 2026-12-11 review: the hold moved from `_free_block` into the director's automatic-offer gate,
 	# so rivals and ŁUBER see it too (check_rivals.gd and check_ride_play.gd play it).
-	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin))"))
+	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup)"))
 	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"))
 
 

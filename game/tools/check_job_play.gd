@@ -1520,10 +1520,22 @@ func _s_e_results() -> void:
 	_find(0, _plain_day(), "a plain order")
 	_deliver()
 	_ok(not r.hud.body.begins_with("„") and not r.hud.body_en.begins_with("A word"), "E: with no line in the bag, no quote")
+	# Explicit directions win, then a pending chapter, then another stand.
+	for tracked in [false, true]:
+		_rig()
+		q = r.q
+		_find(0, _plain_day(), "a plain order")
+		q.story_line = func() -> Array: return ["Kebabulo", "Kebabulo"]
+		if tracked:
+			q.chosen_pin = func() -> Dictionary: return {"pl": "TEST", "en": "TEST"}
+		_deliver()
+		_ok(q._next_offer.is_empty() and r.hud.buttons == 1 and r.hud.body.contains("TEST" if tracked else "Kebabulo"),
+				"E: a chosen route or story replaces another order")
 	# NASTĘPNE and the pointer
 	_rig()
 	q = r.q
 	var handoffs := _result_stats()
+	q.story_line = func() -> Array: return []
 	_find(0, _plain_day(), "a plain order")
 	_deliver()
 	var shown: Dictionary = q._next_offer.duplicate()
@@ -4586,6 +4598,8 @@ func _attempts() -> void:
 				_press(0)
 				_ok(_rows(stats, "run_commit").is_empty(), "craft waits for GO")
 				_f(600)
+		_ok(_stage() == 2 and r.q.takes_abort() and r.hud.status_title.contains(r.q._order.name),
+				source + " enters DELIVER with a status and ✕")
 		var commits := _rows(stats, "run_commit")
 		_ok(commits.size() == 1 and commits[0].activity == "kebab" and commits[0].source == source and commits[0].deliberate == (source in ["tap", "craft"])
 				and commits[0].run == shown.back().run, source + " joins its order exactly once")
@@ -4653,6 +4667,25 @@ func _s_o_guided() -> void:
 	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
 			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
 	_close_result()
+	# Two ordinary pull-ins after the first receipt, including the status handover from GŁODNO.
+	var paid: int = r.wallet.money
+	for pickup in [false, true]:
+		if pickup:
+			q.pickup_status(300, false)
+			_ok(not r.hud.status_title.is_empty() and q.idle(), "G: the phone pickup has its own line")
+		_at(Vector2(ring.x, ring.z), 3.0)
+		_f()
+		_ok(_stage() == 1 and not q.first_on() and r.hud.status_title.is_empty(), "G: ordinary card replaces pickup")
+		if pickup:
+			_by(ring, 60.0, 10.0)
+			_f()
+		else:
+			_press(0)
+		_ok(_stage() == 2 and q.takes_abort() and r.hud.status_title.contains(q._order.name), "G: immediate status and abort on ordinary GO")
+		r.hud.abort_pressed.emit()
+		_ok(_stage() == 3 and r.hud.status_title.is_empty() and r.wallet.money == paid and reasons == ["stuck"],
+				"G: confirmed cancellation drops only the ordinary job")
+		_close_result()
 
 
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:

@@ -569,7 +569,7 @@ static func _intro_ready(id: String, f: Dictionary, done: Dictionary) -> bool:
 		"tape":
 			return done.has("heli")
 		"garage":
-			return f.get("earned", false)
+			return bool(f.get("garage_ready", false)) and not "garage" in f.get("steps", [])
 	return true
 
 
@@ -1541,7 +1541,7 @@ func _tick_step(id: String, quiet: bool, with_job := false) -> void:
 	else:
 		wallet.pay(int(r["zl"]), int(r["respect"]), "")
 	if hud != null and not first_win_waits():  # first minute v3: the first receipt alone (Astra review F11)
-		var w := FirstSteps.tick_words(id, n, id == "race" and not _garage_opened and not wallet.intro.has(FirstSteps.KEY + "garage"))
+		var w := FirstSteps.tick_words(id, n)
 		hud.toast(w[0], w[1])
 		if bool(r["noticed"]):
 			var noticed: Array = FirstSteps.words("noticed")
@@ -1910,6 +1910,14 @@ func _show_all_card() -> void:
 ## to the nearest step left that has a place (a kebab stand, Janusz z Paszatem, Mirek's garage), for
 ## WHAT_NEXT_SHOW s. Not while the guide still has intros to make (they come sooner).
 func _what_next_tick(f: Dictionary) -> void:
+	if garage != null and garage.has_method("story_due") and garage.story_due():
+		_next_free = 0.0
+		return
+	# Only this optional hint pass can inspect the live shop. Keep the guide's pacing gates.
+	if guide_on() and fired.has("choice") and not fired.has("garage") and garage != null:
+		f["garage_ready"] = not garage.recommendation().is_empty()
+		if next_intro(t, f, fired) == "garage":
+			_fire("garage")
 	_next_free = _next_free + TICK if f["free"] and not hint_shown() and not guided() else 0.0  # Astra review F04
 	if _next_free < WHAT_NEXT or wallet == null or car == null:
 		return
@@ -1922,7 +1930,7 @@ func _what_next_tick(f: Dictionary) -> void:
 	var best := Vector3.INF
 	var best_id := ""
 	var here := car.global_position
-	for id in what_next_ids(left, wallet.intro):
+	for id in what_next_ids(left, wallet.intro, garage != null and not garage.recommendation().is_empty()):
 		var at := _step_at(id)
 		if at != Vector3.INF and (best == Vector3.INF or here.distance_to(at) < here.distance_to(best)):
 			best = at
@@ -1937,9 +1945,11 @@ func _what_next_tick(f: Dictionary) -> void:
 ## The steps of `left` the "what next?" arrow may still point at: it has a place (kebab, race,
 ## garage) and was shown fewer than WHAT_NEXT_MAX times in the save (`intro`, wallet.gd). Pure:
 ## check_first10.gd tests it.
-static func what_next_ids(left: Array[String], intro: Dictionary) -> Array[String]:
+static func what_next_ids(left: Array[String], intro: Dictionary, garage_ready := false) -> Array[String]:
 	var out: Array[String] = []
 	for id in left:
+		if id == "garage" and not garage_ready:
+			continue
 		if id in ["kebab", "race", "garage"] and int(intro.get(WHAT_NEXT_KEY + id, 0)) < WHAT_NEXT_MAX:
 			out.append(id)
 	return out

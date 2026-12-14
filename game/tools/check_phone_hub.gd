@@ -96,6 +96,8 @@ func _co_teraz_rules() -> void:
 	_expect(m["title"] == Rules.words("title") and str(m["title"][0]) == "CO TERAZ?", "the phone's title is CO TERAZ?: %s" % [m["title"]])
 	_expect(str(m["next"].get("kind", "")) == "story" and str(m["next"]["id"]) == "padel" and str(m["next"]["title"][1]).contains("Padel at the Deck")
 			and str(m["next"]["sub"][1]).contains("Kuba") and str(m["next"]["sub"][1]).contains("2/6"), "the story's next chapter comes first: %s" % [m["next"]])
+	var blocked := Rules.next_of({"story": story.merged({"action": "blocked"}), "garage_buy": ["X", "X"]})
+	_expect(blocked.id == "padel" and blocked.sub == Rules.words("chapter_blocked"), "blocked chapter before shop")
 	var pin := Lines.entry("chosen", "garage", Lines.Line.CAR, "A", "B", Vector2.ONE, Color.RED)
 	pin["far"] = ["50 m", "50 m"]
 	var trip := pin.merged({"road": 120})
@@ -323,6 +325,14 @@ func _take_after_close() -> void:
 	await process_frame
 
 
+## Open the real phone row without a city or a second search.
+class PickupPhone extends Phone:
+	var opened := false
+	func _open_quests(_id: String, pickup := false) -> bool:
+		opened = pickup
+		return true
+
+
 ## GŁODNO looks from the vehicle in use, dismisses a declined offer and works after NASTĘPNE.
 func _food_search() -> void:
 	var main := Main.new()
@@ -354,7 +364,7 @@ func _food_search() -> void:
 	var hub := PhoneHub.new()
 	rig.add_child(hub)
 	hud.set("phone_hub", hub)
-	var phone := Phone.new(main)
+	var phone := PickupPhone.new(main)
 	phone.hud = hud
 	hub.next_pressed.connect(phone._next)
 	hub.app_pressed.connect(phone._app)
@@ -406,6 +416,17 @@ func _food_search() -> void:
 		take.pressed.emit()
 	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
 	_expect(main.tracking.order_on(main.quest_pin) and hud.toasts.is_empty(), "an app order holds offers after close")
+	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
+	var since := main.tracking._order_ms
+	main.car.position.x = 495
+	var pickup := Rules.model(phone.facts())
+	_expect(pickup.next.kind == "pickup" and pickup.next.sub[1].contains("Car") and not pickup.apps[1].enabled,
+			"pickup row keeps the selected stand, no second search")
+	hub.open(pickup)
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	_expect(phone.opened and main.tracking._order_ms == since and main.quest_pin.at == Vector2(40, 0),
+			"pickup opens NOW without renewing or changing the order")
+	main.car.position.x = 0
 	main.quest_pin = {}
 	hub.open(Rules.model(phone.facts()))
 	var shown := phone._suggestion.trip as Dictionary
@@ -442,17 +463,31 @@ func _food_search() -> void:
 	hud.free()
 
 
-## CO TERAZ?'s facts from the game (Codex review of PR 5): only a chapter a tap can start is suggested
-## (its questline is here and shown, and the first minutes' guide lets the friends through),
-## and the garage row pins Mirek's even when the QUESTS list holds only the next stand.
+## Real chapter selection with controllable start gates.
+class TestStories extends "res://scripts/story_quests.gd":
+	var ok := true
+	var played: Array[String] = []
+	func playable(_id: String, _closing: Activity = null) -> bool:
+		return ok
+	func play(id: String, _now := true) -> bool:
+		played.append(id)
+		return true
+
+
 func _co_teraz_facts() -> void:
 	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
 	var wallet := Main.Wallet.new()
 	wallet.persistent = false
 	main.set("wallet", wallet)
-	main.set("stories", _stub("RefCounted", "var ok := true\nvar played := []\nfunc playable(_id: String) -> bool:\n\treturn ok\nfunc talking() -> bool:\n\treturn false\nfunc play(id: String) -> bool:\n\tplayed.append(id)\n\treturn true"))
+	var stories := TestStories.new()
+	stories.wallet = wallet
+	var opening := Main.TajnyKlient.new()
+	opening.active = true
+	stories.bind_opening(opening.call_now)
+	stories.add({"id": "tesla"})
+	main.set("stories", stories)
 	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
-	main.set("garage", _stub("RefCounted", "func best_buy() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
+	main.set("garage", _stub("RefCounted", "func recommendation() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
 	var hud := _stub("CanvasLayer", "var phone_hub: Control\nvar toasts := []\nfunc toast(a, b) -> void:\n\ttoasts.append(a)\nfunc call_showing() -> bool:\n\treturn false") as CanvasLayer
 	root.add_child(main)
 	var hub := PhoneHub.new()
@@ -463,18 +498,21 @@ func _co_teraz_facts() -> void:
 	var w: Object = main.get("wallet")
 	_expect(not phone._story_next(w).is_empty(), "CO TERAZ?: a playable next chapter is suggested")
 	main.get("stories").set("ok", false)
-	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: a chapter with no questline here (Tajny klient, --meet=0) is not suggested")
+	_expect(phone._story_next(w).action == "blocked", "CO TERAZ?: a blocked chapter stays visible")
 	main.get("stories").set("ok", true)
 	main.get("first10").set("wait", true)
-	_expect(phone._story_next(w).is_empty(), "CO TERAZ?: no chapter while the first minutes' guide holds the friends")
+	_expect(phone._story_next(w).action == "blocked", "guide holds the start")
+	opening.active = false
+	_expect(phone._story_next(w).is_empty(), "no opening here")
 	phone.facts()
 	phone._next("garage", "garage")
 	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
 			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
 	main.set("quest_pin", {})
 	main.get("first10").set("wait", false)
+	opening.active = true
 	wallet.intro = {"tajny_no": 2, "tajny_owed": 1}
-	_expect(phone._story_next(wallet).is_empty(), "no helicopter yet: do not promise Bartek")
+	_expect(phone._story_next(wallet).id == "tajny", "no helicopter yet: do not promise Bartek")
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["next"]
 	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
@@ -487,7 +525,9 @@ func _co_teraz_facts() -> void:
 	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
 			"Bartek plays once without changing the opening's checkpoint")
 	wallet.intro["qdone_tesla"] = 1
-	_expect(phone._story_next(wallet).is_empty(), "a completed tow is not suggested again")
+	_expect(phone._story_next(wallet).id == "tajny", "a completed tow is not suggested again")
+	opening.free()
+	stories.free()
 	wallet.free()
 	hub.queue_free()
 	main.queue_free()
