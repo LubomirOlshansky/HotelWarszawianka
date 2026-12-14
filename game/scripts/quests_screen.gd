@@ -65,6 +65,8 @@ var hub_top := 0.0
 var tabs: Array = []
 var tab := ""
 var pick := -1
+## KOLEKCJA: the tile opened into its sheet (PT-83), -1 the tiles.
+var coll_open := -1
 ## What runs now (quest_lines.gd entry, {} none) and its name for QUIT ([pl, en], [] nothing to quit).
 var now_entry: Dictionary = {}
 var quit_what: Array = []
@@ -191,6 +193,7 @@ func _build() -> void:
 ## Shows the screen with these tabs (quest_book.gd `tabs`) on tab `on` ("" the first) and the item
 ## `item_id` picked ("" the tab's first).
 func open(tabs_list: Array, on := "", item_id := "") -> void:
+	coll_open = -1  # KOLEKCJA opens on its tiles
 	if not _built:
 		_build()
 	visible = true
@@ -332,8 +335,31 @@ func _fill_hub() -> void:
 	if coll:
 		_now.visible = false
 		var list := items()
+		if coll_open >= 0 and coll_open < list.size():
+			# PT-83: a tile opened: its sheet across the screen (every line, each district's %),
+			# with ‹ KOLEKCJA back to the tiles.
+			_grid.visible = false
+			_detail.visible = true
+			pick = coll_open
+			_fill_detail()
+			var bw: Array = QuestBook.words("tab_collection")
+			var back_b := _button("‹ " + Lang.pick(str(bw[0]), str(bw[1])), false, MUTED)
+			back_b.name = "tile_back"
+			back_b.pressed.connect(func() -> void:
+				coll_open = -1
+				_fill())
+			_buttons.add_child(back_b)
+			_detail_buttons.append(back_b)
+			_fit()
+			return
+		coll_open = -1
 		for i in list.size():
-			_grid.add_child(_tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()]))
+			var t := _tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()])
+			if ((list[i] as Dictionary).get("buttons", []) as Array).is_empty():
+				t.pressed.connect(func() -> void:
+					coll_open = i
+					_fill())
+			_grid.add_child(t)
 		_fit()
 		return
 	_fill_now()
@@ -658,6 +684,26 @@ func _fit() -> void:
 ## 832 pt), the sheet right of it to the foot; or KOLEKCJA's tiles three across.
 func _fit_hub(s: Rect2) -> void:
 	var top := hub_top
+	if tab == "collection" and not _grid.visible:
+		# PT-83: an opened tile's sheet across the screen under the header.
+		var face := StyleBoxEmpty.new()
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			face.set_content_margin(side, 18.0 * pt)
+		_detail.add_theme_stylebox_override("panel", face)
+		var inner := s.size.x - 36.0 * pt - 12.0 * pt
+		for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+			if l != null:
+				l.custom_minimum_size.x = inner
+		var ttl := _detail_box.find_child("title", true, false) as Label
+		if ttl != null:
+			ttl.custom_minimum_size.x = maxf(60.0 * pt, inner - (BIG_ICON + FACE + 24.0) * pt)
+		var fl := _detail_box.find_child("facts", true, false) as HFlowContainer
+		if fl != null:
+			fl.custom_minimum_size.x = inner
+		_detail.position = Vector2(s.position.x, top + 6.0 * pt)
+		_detail.size = Vector2(s.size.x, s.end.y - top - 6.0 * pt)
+		_detail.queue_redraw()
+		return
 	if _grid.visible:
 		var n := _grid.get_child_count()
 		var rows := maxi(1, ceili(n / 3.0))
@@ -726,6 +772,8 @@ func rects() -> Dictionary:
 		out.erase("tabs")
 		if _grid.visible:
 			return {"grid": _grid.get_global_rect()}
+		if tab == "collection":
+			return {"detail": _detail.get_global_rect()}
 	if _now.visible:
 		out["now"] = _now.get_global_rect()
 	for b in _detail_buttons:

@@ -1034,7 +1034,8 @@ func _fit() -> void:
 	_tabs.reset_size()
 	_tabs.size = _tabs.get_combined_minimum_size()
 	var tx := s.position.x + (s.size.x - _tabs.size.x) * 0.5
-	tx = minf(tx, (_look_btn.position.x if _look_btn.visible else _clock_btn.position.x) - m - _tabs.size.x)
+	# PT-84: the look switch's slot is kept on every tab, so the switch never jumps between tabs.
+	tx = minf(tx, _look_btn.position.x - m - _tabs.size.x)
 	_tabs.position = Vector2(tx, _close.position.y + (_close.size.y - _tabs.size.y) * 0.5)
 	if _picker.visible:
 		_picker.reset_size()
