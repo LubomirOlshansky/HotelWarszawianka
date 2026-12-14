@@ -88,7 +88,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 level26.md
 lim-podium.md

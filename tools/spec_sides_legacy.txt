@@ -245,7 +245,6 @@ krakowiacy.md
 krasinski.md
 krolewska_1930.md
 krongold.md
-krzyz.md
 lawrynowicz.md
 legia.md
 level26.md

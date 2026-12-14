@@ -101,7 +101,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 legia.md
 level26.md
