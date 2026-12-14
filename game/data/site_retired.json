@@ -1,0 +1,4 @@
+{
+ "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
+ "retired": {}
+}
