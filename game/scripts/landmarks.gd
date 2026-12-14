@@ -1780,6 +1780,9 @@ const INFO := {
 	"smolna_10": ["Smolna 10",
 			"Wysokie skrzydło mieszkalne nad niskim pawilonem.",
 			"A tall residential wing above a low pavilion."],
+	"smolna23": ["Smolna 23",
+			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
+			"A pale apartment house with black balconies by the bus stop and lawn."],
 	"smolna38": ["Smolna 38",
 			"Przedwojenna kamienica z bramą pod kamienną konsolą i erkerem; wieczorem czerwone światło i kolejka do klubu.",
 			"A pre-war tenement: a gate under a stone console and an oriel; at night red light and the club queue."],
@@ -2175,7 +2178,7 @@ func _init(builder, map_data: Dictionary) -> void:
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
 		if s.has("gone"):
 			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
-		if s.has("pick_rings"):
+		if s["key"] == "smolna23" or s.has("pick_rings"):
 			# Earlier quiet sites count in sites but have no info card.
 			s["pick_id"] = info.size() + 1
 		info.append(entry)
@@ -3006,6 +3009,7 @@ func _find_sites() -> void:
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
+	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_polonia_trybuna", [])
@@ -4369,6 +4373,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_smolna_10", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
+			"smolna23":
+				_id = s["pick_id"]
+				_run(&"_build_smolna23", [s])
 			"pod_gryfami":
 				_run(&"_build_pod_gryfami", [s])
 			"indigo":

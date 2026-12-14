@@ -23,3 +23,4 @@ Add a line when another place turns out the same way.
 - `hub_b`: 3D Tiles show The Warsaw HUB half built with cranes
 - `hub_c`: 3D Tiles show The Warsaw HUB half built with cranes
 - `crowne`: 3D Tiles show The Warsaw HUB's hotel tower half built
+- `smolna23`: The Aleje area tiles predate the finished apartment house. OSM and the older neighbours set its size and position. The finished model uses 2026 street photos.
