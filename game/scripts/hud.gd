@@ -40,6 +40,7 @@ const Lang := preload("res://scripts/lang.gd")  # one language at a time: every 
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Settings := preload("res://scripts/settings.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")  # screens v3: the pause screen
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A on the context button (2026-11-03)
 const FullMap := preload("res://scripts/full_map.gd")
 const MapArt := preload("res://scripts/map_art.gd")
@@ -291,6 +292,9 @@ var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0
 var phone_hub: Control
+## Screens v3 (mock 7): the pause screen the pause key opens (main.gd `_open_pause`).
+var pause_menu: Control
+var _paused_away: Array[Node] = []
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _radio_button: Button
@@ -867,6 +871,11 @@ func _ready() -> void:
 	phone_hub.safe = _safe
 	phone_hub.local_clock = func() -> Dictionary: return local_clock.call() if local_clock.is_valid() else {"hour": 12.0}
 	add_child(phone_hub)
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.pt = pt
+	pause_menu.safe = _safe
+	add_child(pause_menu)
 	# G3 (F, 2026-11-01): pinch is hard to discover, so − and + sit beside the speed (the car's
 	# view only: the helicopter has its own height pads).
 	_zoom_out_button = _chip(self, "−", "", Color(0, 0, 0, 0))
@@ -3369,6 +3378,18 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	_status_bar.color = accent
 	_status_bar.size.x = _status_track.size.x * clampf(progress, 0.0, 1.0)
 	_show(_status, true)
+
+
+## Screens v3: what the status ticket shows now, for the pause screen's TERAZ ({} when none): the
+## title (the run's name), and the hint with its clock and distance.
+func status_now() -> Dictionary:
+	if _status == null or not _status.visible:
+		return {}
+	var sub := PackedStringArray()
+	for t: String in [_status_hint.text, _status_clock.text.strip_edges()]:
+		if t != "":
+			sub.append(t.replace("\n", " "))
+	return {"title": _status_title.text, "sub": " · ".join(sub)}
 
 
 func hide_status() -> void:
@@ -6013,6 +6034,38 @@ func open_phone(model: Dictionary) -> void:
 	phone_hub.pt = pt
 	phone_hub.safe = _safe
 	phone_hub.open(model)
+
+
+## Screens v3: the pause screen over the paused game (main.gd holds PauseReasons.MENU).
+func open_pause(model: Dictionary) -> void:
+	_close_history()
+	release_all()
+	move_child(pause_menu, -1)
+	pause_menu.pt = pt
+	pause_menu.safe = _safe
+	pause_menu.open(model)
+	# Mock 7: the pause screen stands alone over the dimmed city; the driving HUD goes until it closes.
+	_paused_away.clear()
+	for c: Node in get_children():
+		if c != pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+			(c as CanvasItem).visible = false
+			_paused_away.append(c)
+	if not pause_menu.visibility_changed.is_connected(_pause_closed):
+		pause_menu.visibility_changed.connect(_pause_closed)
+
+
+## The pause screen closed: the HUD it put away comes back.
+func _pause_closed() -> void:
+	if pause_menu.visible:
+		return
+	for c: Node in _paused_away:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = true
+	_paused_away.clear()
+
+
+func pause_open() -> bool:
+	return pause_menu != null and pause_menu.is_open()
 
 
 func phone_open() -> bool:

@@ -157,9 +157,17 @@ func _scripts() -> void:
 	var reload_at := again.find("reload_current_scene")
 	_ok(all_at >= 0 and reload_at > all_at and main.count("_pause.release_all()") == 1, "_on_new_game does not let go of every reason before the scene reloads")
 	# The cards' own functions.
-	_ok(_body(main, "func _open_settings() -> void:").contains("_pause.hold(PauseReasons.SETTINGS)") \
+	var open_settings := _body(main, "func _open_settings(menu := false) -> void:")
+	_ok(open_settings.contains("_pause.hold(PauseReasons.SETTINGS)") \
 			and _body(main, "func _close_settings() -> void:").contains("_pause.release(PauseReasons.SETTINGS)"), "the settings card's hold and release are not in _open_settings and _close_settings")
-	_ok(_body(main, "func _open_settings() -> void:").contains("if not hud.visible:"), "_open_settings opens the card behind a hidden HUD (S1-2)")
+	_ok(open_settings.contains("if not hud.visible:"), "_open_settings opens the card behind a hidden HUD (S1-2)")
+	# Screens v3: the pause screen holds its own reason, behind the same guards, and every row of it
+	# lets go of that reason before it opens the next card (pause_menu.gd `bind`).
+	_ok(open_settings.contains("_pause.hold(PauseReasons.MENU)") and open_settings.contains("hud.pause_open()")
+			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
+	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
+	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 4, "a pause screen row opens a card without letting go of the pause screen's reason")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
 
