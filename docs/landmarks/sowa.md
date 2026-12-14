@@ -1,5 +1,10 @@
 # SOWA CLUB
 
+2026-12-14. F’s three night photos guided the full violet-magenta curtain wall, the pink eaves
+and scallops, the CITY 25 and PEPSZI signs, and the east entrance canopy. The new doorway has
+blue-white tubes, diagonal club lettering and spill on the pavement. The stepped pavilion roof,
+daytime glazing rhythm and annex envelope carry over from the relocation.
+
 2026-12-13. Moved to the glass pavilion between the Smolna lawn and Aleje Jerozolimskie 6.
 SOWA takes the hall, west entrance annex and low link from the combined map footprint.
 The new apron anchor for the club crowd is (−83.7,160.4). The former site along the

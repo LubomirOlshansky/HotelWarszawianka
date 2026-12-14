@@ -20,8 +20,12 @@ const M_DIAL := 5.0       # clock dials: lit at night
 const M_WEAVE := 6.0      # Stadion Narodowy's red-and-white skin
 const M_GLASS_ROOF := 7.0 # Złote Tarasy's wave
 const M_PAVILION := 8.0   # glass lit from inside: + 0 warm (the Rotunda), + 0.5 cool (Varso's crown)
+const M_CLUB_GLASS := M_PAVILION + 0.40625
 const M_ATTIC := 9.0      # a parapet cut into merlons; fraction = its height / 10 m
 const M_LAMP := 10.0      # glows at night
+const M_NIGHT_LAMP := M_LAMP + 0.125
+const M_PAVING_TRACE := M_LAMP + 0.140625
+const M_PAVING_SPILL := M_LAMP + 0.1875
 const M_MEMBRANE := 11.0  # the stadium's roof membrane
 const M_GLASS := 12.0     # curtain wall with mullions (Varso)
 const M_SKIN := 13.0      # a tower's own skin; fraction = style / 16 (S_*, building.gdshader skin())
@@ -802,6 +806,7 @@ func kit_night(profile: String, top := 0.0) -> void:
 ## `kit_flood` presets: the M_STONE fraction a floodlit site's stone walls take (building.gdshader's
 ## M_STONE branch). CREAM is Krakowskie Przedmieście's palaces (F's night photos, 2026-11-26).
 const FLOOD_SOFT := 0.65  # a low wash on the rotunda and small outdoor monuments
+const FLOOD_RED := 0.625  # nightclub uplights
 const FLOOD_CREAM := 0.75
 const FLOOD_WARM := 0.85
 const FLOOD_COOL := 0.95
@@ -818,14 +823,14 @@ func kit_flood(preset := FLOOD_CREAM) -> void:
 ## An LED line on the current front from a to b (each Vector2(u, y): along the front, absolute
 ## height), `w` metres wide, just proud of the wall: a lit edge or a tower's corner line. Glows its
 ## own colour at night (M_LAMP); by day it reads as a thin trim in that colour.
-func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25) -> void:
+func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25, mode := M_LAMP) -> void:
 	var d := b - a
 	if d.length() < 0.05:
 		return
 	var side := Vector2(-d.y, d.x).normalized() * w * 0.5
 	var v := _face + 0.13  # proud of the panes (up to _face + 0.105) and their frames
 	var keep := _mode
-	_mode = M_LAMP
+	_mode = mode
 	var p := []
 	for q in [a - side, b - side, b + side, a + side]:
 		var xz := _w(q.x, v)
@@ -834,6 +839,66 @@ func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25) -> void:
 	_quad(p[0], p[1], p[2], p[3], Vector3(_b.x, 0.0, _b.y), colour,
 			Vector2(a.x, p[0].y - _g), Vector2(b.x, p[1].y - _g), Vector2(b.x, p[2].y - _g), Vector2(a.x, p[3].y - _g), top)
 	_mode = keep
+
+
+## A row of shallow neon scallops below an eave.
+func kit_scalloped_line(u0: float, u1: float, y: float, count: int, colour: Color) -> void:
+	var span := (u1 - u0) / count
+	for i in count:
+		var start := u0 + i * span
+		var a := Vector2(start, y)
+		for j in range(1, 4):
+			var t := j / 3.0
+			var b := Vector2(start + span * t, y - span * 0.24 * sin(PI * t))
+			kit_edge_line(a, b, colour, 0.078, M_NIGHT_LAMP)
+			a = b
+
+
+## A feathered night wash on existing paving. Each section follows the terrain at its corners.
+func kit_paving_spill(u0: float, u1: float, v0: float, v1: float, colour: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_PAVING_SPILL
+	_no_roof = true
+	var sections := ceili((u1 - u0) / 1.5)
+	for i in sections:
+		var s0 := float(i) / sections
+		var s1 := float(i + 1) / sections
+		var x0 := lerpf(u0, u1, s0)
+		var x1 := lerpf(u0, u1, s1)
+		var points: Array[Vector3] = []
+		for q: Vector2 in [_w(x0, v0), _w(x1, v0), _w(x1, v1), _w(x0, v1)]:
+			points.append(Vector3(q.x, map.terrain_height(q.x, q.y) + 0.055, q.y))
+		_quad(points[0], points[1], points[2], points[3], Vector3.UP, colour,
+				Vector2(s0, 0), Vector2(s1, 0), Vector2(s1, 1), Vector2(s0, 1))
+	_mode = keep
+	_no_roof = keep_roof
+
+
+## A projected stroke made from ground-following quads. The offsets at bends are mitred so
+## adjoining strips share an edge. Points are in the current front's (u, v) plan.
+func kit_paving_trace(points: PackedVector2Array, width: float, colour: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_PAVING_TRACE
+	_no_roof = true
+	var left: Array[Vector3] = []
+	var right: Array[Vector3] = []
+	for i in points.size():
+		var before := points[i] - points[maxi(0, i - 1)]
+		var after := points[mini(i + 1, points.size() - 1)] - points[i]
+		var n0 := before.orthogonal().normalized()
+		var n1 := after.orthogonal().normalized()
+		var miter := (n0 + n1).normalized()
+		var side := miter * (width * 0.5 / maxf(0.4, miter.dot(n0 if i > 0 else n1)))
+		var a := _wl(points[i] + side)
+		var b := _wl(points[i] - side)
+		left.append(Vector3(a.x, map.terrain_height(a.x, a.y) + 0.085, a.y))
+		right.append(Vector3(b.x, map.terrain_height(b.x, b.y) + 0.085, b.y))
+	for i in points.size() - 1:
+		_quad(left[i], right[i], right[i + 1], left[i + 1], Vector3.UP, colour)
+	_mode = keep
+	_no_roof = keep_roof
 
 
 ## A lit band round the top of the current front from y0 to y1 (absolute), u0 to u1 (u1 < 0: the
@@ -1978,10 +2043,11 @@ func _retail_glass(u: float, y: float) -> float:
 ## by chance at night, by flat after `kit_flat`), and a parapet 1.0 high across its front (`GLASS`,
 ## `SOLID` or `SCREEN` as `kit_balcony_run`). 10 triangles; nothing is cut into the wall.
 func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color, wall: Color,
-		glass := PAL_GLASS_DARK, recess_shade := 0.42) -> void:
+		glass := PAL_GLASS_DARK, recess_shade := 0.42, lights := true) -> void:
 	var f := _face
 	_kquad(u - hw, u + hw, y, y + h, f + 0.03, wall.darkened(recess_shade))
-	_kquad(u - hw * 0.62, u + hw * 0.62, y + 0.05, y + h - 0.35, f + 0.055, glass, _lit_flat(u, y))
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	_kquad(u - hw * 0.62, u + hw * 0.62, y + 0.05, y + h - 0.35, f + 0.055, glass, pane)
 	_kquad(u - 0.03, u + 0.03, y + 0.05, y + h - 0.35, f + 0.08, wall.darkened(0.55))
 	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
 	_kquad(u - hw, u + hw, y, y + 1.0, f + 0.105, body)
@@ -2334,7 +2400,8 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 ## bounds a row, with panes indexed (column, row) from the bottom left. The frame is
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
 func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
-		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11) -> void:
+		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11,
+		all_lit := false) -> void:
 	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
 	var bay := (u1 - u0) / bays
 	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
@@ -2352,7 +2419,7 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 			var x := u0 + bay * column
 			var a := _w(x + half_mullion, _face + 0.055)
 			var b := _w(x + bay - half_mullion, _face + 0.055)
-			_mode = lit_mode if Vector2i(column, row) in lit_cells else M_PAVILION + 0.96875
+			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else M_PAVILION + 0.96875
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
 					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)
@@ -2401,9 +2468,10 @@ func kit_display_window(u: float, y0: float, y1: float, hw: float, frame: Color,
 
 
 ## One line of the shared sign font, centred at u. Each rectangle merges adjacent
-## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke.
+## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke. A nonzero
+## slope raises the baseline by that many metres for each metre to the right of the centre.
 func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE,
-		heavy := false) -> void:
+		heavy := false, slope := 0.0) -> void:
 	var pixel := h / 7.0
 	var left := u - float(PixelFont.width(text)) * pixel * 0.5
 	var top := y + h
@@ -2432,8 +2500,21 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 				for dx in w:
 					pixels.erase(p + Vector2i(dx, dy))
 			var y1 := top - float(p.y - PixelFont.BODY * scale) * cell
-			_kquad(left + p.x * cell, left + (p.x + w) * cell,
-					y1 - rows * cell, y1, _face + 0.04, colour, mode)
+			var u0 := left + p.x * cell
+			var u1 := left + (p.x + w) * cell
+			if is_zero_approx(slope):
+				_kquad(u0, u1, y1 - rows * cell, y1, _face + 0.04, colour, mode)
+			else:
+				var a := _w(u0, _face + 0.04)
+				var b := _w(u1, _face + 0.04)
+				var a_top := Vector3(a.x, y1 + slope * (u0 - u), a.y)
+				var b_top := Vector3(b.x, y1 + slope * (u1 - u), b.y)
+				var drop := Vector3.UP * rows * cell
+				var keep := _mode
+				_mode = mode
+				_quad(a_top - drop, b_top - drop, b_top, a_top,
+						Vector3(_b.x, 0.0, _b.y), colour)
+				_mode = keep
 		left += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel
 
 
@@ -2442,6 +2523,76 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
 	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
 	kit_shade(u - hw, u + hw, y, 0.5, wall)
+
+
+## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.
+## The outer edge rises by half its projection. The tube strips share the building mesh.
+func kit_raked_lattice_canopy(u: float, y: float, hw: float, depth: float, steel: Color, tube: Color) -> void:
+	var root := _face + 0.06
+	var rise := depth * 0.5
+	for i in 5:
+		var across := -1.0 + i * 0.5
+		var x := u + hw * across
+		var h := y + hw * 0.22 * (1.0 - across * across) - 0.055
+		var a := _w(x, root)
+		var b := _w(x, root + depth)
+		var w := Vector3(_a.x, 0.0, _a.y) * 0.043
+		var p := Vector3(a.x, h, a.y)
+		var q := Vector3(b.x, h + rise, b.y)
+		for n: Vector3 in [Vector3.UP, Vector3.DOWN]:
+			_quad(p - w, p + w, q + w, q - w, n, steel)
+	var keep := _mode
+	_mode = M_LAMP
+	for i in 6:
+		var v := depth * (0.18 + i * 0.164)
+		var offset := Vector3(_b.x, 0.5, _b.y) * 0.045
+		for j in 4:
+			var s0 := -1.0 + j * 0.5
+			var s1 := s0 + 0.5
+			var a := _w(u + hw * s0, root + v)
+			var b := _w(u + hw * s1, root + v)
+			var p := Vector3(a.x, y + v * 0.5 + hw * 0.22 * (1.0 - s0 * s0), a.y)
+			var q := Vector3(b.x, y + v * 0.5 + hw * 0.22 * (1.0 - s1 * s1), b.y)
+			_quad(p - offset, q - offset, q + offset, p + offset, Vector3.UP, tube)
+			_quad(p - offset - Vector3.UP * 0.02, q - offset - Vector3.UP * 0.02,
+					q + offset - Vector3.UP * 0.02, p + offset - Vector3.UP * 0.02, Vector3.DOWN, tube)
+	_mode = keep
+
+
+## A round silver duct fixed to a wall, with a quarter bend from the upright to its horizontal run.
+## A negative run puts the horizontal section to the left.
+func kit_bent_duct(u: float, y: float, run: float, height: float, radius: float, colour: Color) -> void:
+	var side := signf(run)
+	var bend := radius * 2.0
+	var path: Array[Vector2] = [Vector2(u, y)]
+	var axis: Array[Vector2] = [Vector2(side, 0)]
+	for i in 4:
+		var angle := PI * i / 6.0
+		var n := Vector2(side * cos(angle), -sin(angle))
+		path.append(Vector2(u + side * bend, y + height - bend) - n * bend)
+		axis.append(n)
+	path.append(Vector2(u + run, y + height))
+	axis.append(Vector2(0, -1))
+	var rings: Array[PackedVector3Array] = []
+	for i in path.size():
+		var ring := PackedVector3Array()
+		for j in 6:
+			var angle := TAU * j / 6.0
+			var section := path[i] + axis[i] * (radius * cos(angle))
+			var q := _w(section.x, _face + radius + 0.025 + radius * sin(angle))
+			ring.append(Vector3(q.x, section.y, q.y))
+		rings.append(ring)
+	var keep := _mode
+	_mode = M_STEEL
+	for i in rings.size() - 1:
+		var a := rings[i]
+		var b := rings[i + 1]
+		var centre := (a[0] + a[3] + b[0] + b[3]) * 0.25
+		for j in 6:
+			var k := (j + 1) % 6
+			var normal := ((a[j] + a[k] + b[j] + b[k]) * 0.25 - centre).normalized()
+			_quad(a[j], a[k], b[k], b[j], normal, colour)
+	_mode = keep
 
 
 ## A balcony run split into `n` flats' balconies (the PRL block's long gallery of balconies): a
@@ -2628,6 +2779,12 @@ func kit_sampler() -> void:
 	# joints, balconies in cells
 	kit_ribbon(28.6, 31.4, g + 1.0, 1.5, 0.95, PAL_WHITE_STONE, glass)
 	kit_canopy(33.25, g + 2.5, 1.2, 1.4, PAL_GREY_STONE, PAL_PALE_CONCRETE)
+	kit_raked_lattice_canopy(35.7, g + 4.9, 1.0, 1.4, PAL_IRON, Color("#9ccaff"))
+	kit_scalloped_line(34.5, 37.0, g + 7.7, 2, Color("#e23cf5"))
+	kit_paving_spill(34.65, 36.8, 0.22, 1.65, Color("#aa37b1"))
+	kit_bent_duct(37.2, g + 0.12, 0.92, 2.66, 0.115, PAL_ALUMINIUM)
+	kit_paving_trace(PackedVector2Array([Vector2(37.2, 0.45), Vector2(38.5, 0.45),
+			Vector2(38.7, 1.33)]), 0.10, Color("#b9cdc5"))
 	kit_stair_strip(33.25, g + 3.1, wtop - 0.4, 0.7, PAL_WHITE_STONE, glass, 2.8)
 	kit_joints(28.0, 32.3, g + 3.0, wtop, 2.15, 2.8, PAL_PALE_CONCRETE)
 	kit_joints(34.2, 42.0, g + 3.0, wtop, 2.6, 2.8, PAL_PALE_CONCRETE)

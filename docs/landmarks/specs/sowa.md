@@ -4,11 +4,11 @@
 
 Low blue-grey mirrored pavilion at the east end of the triangular Smolna lawn. A raised
 stone base and planting bed carry fourteen full glass bays and a narrow edge bay. Green roof steps lead to the
-lower east link. Red SOWA letters and a cool-white CLUB return stand above the west corner.
+lower east link. Red-orange SOWA and blue CLUB letters sit above the west quarter at night.
 
 ## Massing
 
-3D check: refs/aleje_mid/3dtiles/aleje_mid_top.png 2026-12-13, checked with h045, h090, h180 and the west area top.
+3D check: refs/aleje_mid/3dtiles/aleje_mid_top.png 2026-12-14, checked with the oblique area views and the model top.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
@@ -37,7 +37,8 @@ The solid rear carries the same dark stone base around the corner.
 The Aleje mid top and h045 show a large muted green cap, a lower rear step, raised pale edges, a pale
 dogleg duct with a short return, and clustered vents. The link has a separate pale-edged green strip by the avenue
 and flatter charcoal and blue-grey surfaces toward Smolna. Preserve the annex's small pale cap and
-thin CITY 25 sign frame. The roof is a hero view.
+thin CITY 25 sign frame. At night the annex tower carries the lit restaurant, menu and PEPSZI signs.
+The roof is a hero view.
 
 ## Colour and material
 
@@ -53,18 +54,23 @@ and its canopy. The 2026 references establish no branded furniture.
 
 ## Night and hours
 
-Night check: refs/sowa/night/sowa_night_1.jpg 2020-06-22. Dashcam dusk shot from the avenue (then SOGO): violet-magenta neon frames the glazing as two rectangles, two more lines run along the east link, and the word over the west end is red-orange.
+Night check: refs/sowa/photos/sogo-night-street.jpg refs/sowa/photos/sogo-night-above.jpg refs/sowa/photos/sogo-night-entrance.jpg 2026-12-14 (reference review).
 Family: neon and letters, screens and shop glass
 Profile: glass_lantern
 
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
-| letters | western quarter of south roof and west glass return | #FF4058 SOWA and #EDF4FF CLUB | dusk to dawn | kit_letters with M_LAMP |
-| edges | south and west eave, sill, both end posts, middle post, two lines on the east link | #E23CF5 | dusk to dawn | kit_edge_line |
-| lobby | selected south and west vision panes | pink glass | dusk to dawn | kit_curtain_grid with M_PAVILION + 0.375 |
+| letters | south roof and west glass return | red-orange SOWA and blue CLUB | dusk to dawn | kit_letters |
+| edges | hall corners, eaves and sill, scallops under the south eave, east link and its low wall | violet-pink | dusk to dawn | kit_edge_line and kit_scalloped_line |
+| lobby | all exposed hall and east link glass panes | violet-magenta glass | dusk to dawn | kit_curtain_grid with M_CLUB_GLASS |
+| screen | west restaurant tower with CITY 25, menu words and PEPSZI box | blue, red-orange, green and amber | dusk to dawn | kit_letters |
+| letters | east link door and diagonal SOWA NIGHT CLUB sign | blue-white canopy tubes, red-orange SOWA and blue NIGHT CLUB | dusk to dawn | kit_raked_lattice_canopy and kit_letters |
+| flood | pavement at the east link door | soft violet-pink | dusk to dawn | kit_paving_spill |
 
-CITY 25 reads as a small daytime panel. The club remains legible with intervening glass dark.
-By day and in rain: the blue south glass reflects the sky above the warm stone apron. Pink can echo at the curb where the wet surface picks it up.
+CITY 25 reads as a small daytime panel. All glazed bays come on at dusk, below the brightness of
+the letters and neon.
+By day and in rain: the blue south glass reflects the sky above the warm stone apron. At night
+pink washes the east door approach and echoes at the curb.
 
 ## Detail level and budget
 
