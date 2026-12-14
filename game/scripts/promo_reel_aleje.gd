@@ -7,25 +7,27 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 
-const LENGTH := 12.0
+## 13 s so the winter take can run a second past the 12 s cut (F 14 Dec: maybe a longer snowy end).
+const LENGTH := 13.0
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
 ## the palm and out west on Jerozolimskie (south of the ring Dom Partii hides the car). [x, z].
 const LINE := [
 	[103.4, 129.9], [75.0, 139.5], [44.0, 150.0], [-12.0, 169.0], [-36.0, 177.0], [-86.0, 190.0],
 	[-114.0, 199.0], [-170.0, 218.0], [-189.0, 223.5], [-207.0, 225.5], [-218.0, 227.0],
 	[-228.0, 230.0], [-238.0, 236.5], [-245.0, 241.5], [-256.0, 248.0], [-266.0, 254.0],
-	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0],
+	[-277.0, 259.0], [-292.0, 266.0], [-320.0, 279.0], [-348.0, 292.0],
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
 ## F 14 Dec: start one second earlier along the street (the place timeline shifts by 1 s; the
 ## looks keep their times).
-const RUN := [[0.0, 0.0], [1.0, 30.0], [5.0, 150.0], [9.0, 280.0], [11.0, 340.0], [12.0, 370.0]]
+const RUN := [[0.0, 0.0], [1.0, 30.0], [5.0, 150.0], [9.0, 280.0], [11.0, 340.0], [12.0, 370.0], [13.0, 398.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
 	[7.0, -14.0, -40.0, 100.0],
 	[10.0, -16.0, -46.0, 104.0],
 	[12.0, -17.3, -47.3, 106.7],
+	[13.0, -18.0, -48.0, 108.0],
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
@@ -33,6 +35,10 @@ const CAM := [
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
 const HOURS := [[0.0, 15.5], [2.7, 15.8], [3.4, 23.6], [12.0, 23.7]]
 const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
+## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
+## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
+const SNOWFALL := [[0.0, 0.55], [11.0, 0.55], [12.6, 0.95], [13.0, 0.95]]
+const SNOW_WHITE := Color(0.84, 0.87, 0.92)
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
 const LEAD := 10.0
@@ -41,6 +47,8 @@ var t := 0.0
 var _start := 2.0
 var _quit := false
 var _cycle := false
+var _winter := false
+var _beds_done := false
 var _base_utc := 0.0
 var _main: Node = null
 var _map: Node = null
@@ -57,6 +65,7 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 		r._start = float(v[1])
 	r._quit = v.has("quit")
 	r._cycle = v.has("cycle")
+	r._winter = v.has("winter")
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r._build()
@@ -182,6 +191,8 @@ func _look(tl: float) -> void:
 		return
 	tod.set("speed", 0.0)
 	tod.set("hold_speed", 0.0)
+	if _winter:
+		_snow(tl)
 	if not _cycle:
 		return
 	if _base_utc == 0.0:
@@ -206,3 +217,31 @@ func _look(tl: float) -> void:
 		w.call("_apply", true)
 		if flip:
 			w.emit_signal("changed", st)  # umbrellas, the rain bed and the rest that listen
+
+
+## Winter: the snowfall by SNOWFALL, and once, the palm's garden recoloured under the snow (tops
+## white, sides grey-white, so the violet and the grass read as covered mounds).
+func _snow(tl: float) -> void:
+	var w: Node = _main.get("weather")
+	if w != null:
+		w.call("set_snow", float(w.get("snow_cover")), _keyed(SNOWFALL, tl, 1))
+	if _beds_done:
+		return
+	var g := get_tree().root.find_child("PalmGarden", true, false) as MeshInstance3D
+	if g == null or g.mesh == null:
+		return
+	_beds_done = true
+	var arrays := g.mesh.surface_get_arrays(0)
+	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var nrm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in cols.size():
+		var up := clampf(nrm[i].y, 0.0, 1.0) if i < nrm.size() else 1.0
+		var c := cols[i]
+		if maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.04:
+			continue  # the kerb stays its grey
+		cols[i] = c.lerp(SNOW_WHITE * (0.82 + 0.18 * up), lerpf(0.55, 0.92, up))
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	g.mesh = m
+	print("reel: palm garden under snow (%d verts)" % cols.size())
