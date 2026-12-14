@@ -5350,7 +5350,7 @@ func _hints_frame(dt: float) -> void:
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
 	if first10 != null and first10.guided():
-		_hints_t = 0.0  # the first minute's time is not the hints' driving time (Astra review v3 F16)
+		_hints_t = 0.0; hints.skipped = hud.get("tips_off") == true  # lesson time is not hint time (F16); SKIP TIPS holds at once (R19)
 		return
 	if hints.force != "":
 		hud.spotlight(Hints.TARGETS.get(hints.force, "car"), hints.words(hints.force), 600.0)
@@ -6244,7 +6244,7 @@ func _main_line_tick(dt: float) -> void:
 		f["end_seen"] = true
 	if wallet != null:
 		f["jobs"] = wallet.jobs_done()
-		if stories != null:
+		if stories != null and not (first10 != null and first10.first_win_waits()):  # R01: no story before the first kebab
 			var busy := _quest_running() or activities.busy() or not quest_pin.is_empty() or (jobs != null and jobs.pointing())
 			f.merge(stories.star_facts(busy, first10 != null and first10.friends_wait()))
 	main_step = MainLine.now(f)

@@ -139,6 +139,8 @@ func busy() -> bool:
 func open() -> void:
 	if not bool(m.get("_started")) or m.get("title") != null or hud.settings_open() or hud.full_map_open() or hud.phone_open():
 		return
+	if hud.get("vehicle_shown") == false and not bool(m.get("_phone_bench")):
+		return  # Astra round 2 R04: the phone is locked until the first success, by every way in (the map's JOBS too)
 	if bool(m.get("_phone_bench")):
 		m.call("_end_phone_bench", false)
 	print("phone: open (paused)")

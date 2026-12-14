@@ -127,7 +127,7 @@ const PROGRESS_STEP := 5.0
 const COLD := 0.4
 const COLD_STUCK := 60.0
 const SLOIK_STUCK := 120.0
-const QUIET_WORDS := ["Kebab wraca na stoisko. Wpadnij, kiedy chcesz.", "The kebab goes back to the stand. Come by anytime."]
+const QUIET_WORDS := ["Kebab czeka na stoisku.", "The kebab waits at the stand."]  # short: read while driving (round 2 R13)
 const CUSTOMERS := ["Ania", "Kasia", "Ola", "Magda", "Zosia", "Ewa", "Basia", "Marta",
 		"Tomek", "Kuba", "Piotrek", "Michał", "Paweł", "Marek", "Wojtek", "Krzysiek"]
 const NEWCOMERS := ["Kuba", "Ola", "Bartek", "Kasia", "Michał", "Magda"]
@@ -1723,6 +1723,7 @@ func _kebab_result() -> void:
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
 	# The pay opens HELI at once (first10.gd `_on_job_paid`): ask the receipt's unlock line before it.
 	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
+	var zl_before: int = wallet.zl
 	pay_result(total, 10 if hot else 0, "kebab")
 	_trail(zag)
 	# Loop jobs-2: the courier race, if one ran (its +30 zł +30 respect are paid by courier_race.gd).
@@ -1740,6 +1741,8 @@ func _kebab_result() -> void:
 	var best: float = wallet.best_time(key)
 	var record: bool = wallet.record(key, _clock)
 	var first := bool(_order.get("first", false))
+	if not first:
+		retire_first()  # round 2 R14: an ordinary kebab delivered: the kept short order is no first one any more
 	var l: Array = dialogue.say(_beacon, _order["customer"], "kebab_hot" if hot else "kebab_cold", "", 5.0,
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() and not first else ""
@@ -1756,8 +1759,8 @@ func _kebab_result() -> void:
 	var head := result_title(first, _heat)
 	var body := ["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
-			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, total, _money(wallet.zl)] + _unlock_line(0, was_locked),
-			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, total, _money(wallet.zl)] + _unlock_line(1, was_locked)]
+			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(0, was_locked),
+			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(1, was_locked)]
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 		var line: Array = story_line.call() if pin.is_empty() and story_line.is_valid() else []
@@ -2142,6 +2145,15 @@ func first_pick(i: int) -> Dictionary:
 ## The next order from stand `i` is the guided first one (first10.gd).
 func pin_first(i: int) -> void:
 	pinned = i
+
+
+## The first order's special handling ends for good (Astra round 2 R03, R14): another success came first,
+## or an ordinary kebab was delivered. No pinned short order, no ticketless handover, no 45 s quiet drop.
+func retire_first() -> void:
+	if first_on():
+		return
+	pinned = -1
+	first_guided = false
 
 
 ## --first10: the car at stand `i` and its guided first order at once. False if none came.

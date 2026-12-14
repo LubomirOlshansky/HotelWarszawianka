@@ -4679,6 +4679,18 @@ func _s_o_guided() -> void:
 	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
 			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
 	_close_result()
+	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
+	var other: int = (fs + 1) % (q._stands as Array).size()
+	while not q.stand_open(other):
+		other = (other + 1) % (q._stands as Array).size()
+	q.first_guided = true
+	q.pin_first(other)
+	var oring: Vector3 = _stand(fs)["ring"]
+	_at(Vector2(oring.x, oring.z), 3.0)
+	_f()
+	_ok(_stage() == 1 and not bool(q._order.get("first", false)), "G: an ordinary order at another stand asks with its ticket (stage %d)" % _stage())
+	_deliver_after_go(true)
+	_ok(int(q.pinned) == -1 and not q.first_guided, "G: an ordinary kebab delivered: no first order kept (pinned %d)" % int(q.pinned))
 	# Two ordinary pull-ins after the first receipt, including the status handover from GŁODNO.
 	var paid: int = r.wallet.money
 	for pickup in [false, true]:

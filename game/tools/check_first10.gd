@@ -1688,6 +1688,17 @@ func _first_minute() -> void:
 	_expect(g.phase == "pickup" and g.hint_shown(), "closing within %.0f m of the stand: the arrow now, not after %.0f s (Astra review F01)" % [First10.STAND_SOON, First10.DRIVE_FREE_S])
 	_expect(g.assist_at() == ring, "the stop assist takes the first stand's ring in the pickup step")
 	_win_free(r)
+	# Astra round 2 R12, R06: no friend or rescue call into the unfinished lesson; a dropped guided order
+	# ends it at once (saved), even while something else is busy. Parked: the lesson waits on.
+	r = _win_rig(false)
+	g = r["g"]
+	w = r["w"]
+	_win_clock(g, 700.0)
+	_expect(g.first_win_waits() and g.friends_wait(), "R12: 700 s into the lesson the friends' calls still wait")
+	g._on_first_dropped("x")
+	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
+			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_win_free(r)
 	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
 	r = _win_rig(false)
 	g = r["g"]

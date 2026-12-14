@@ -728,6 +728,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			_tick_step(id, true)
 		if wallet.has_signal("job_paid"):
 			wallet.job_paid.connect(_on_job_paid)
+	if jobs != null and jobs.has_signal("first_dropped") and not jobs.first_dropped.is_connected(_on_first_dropped):
+		jobs.first_dropped.connect(_on_first_dropped, CONNECT_DEFERRED)
 	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else ("first win" if first_win else "off"), " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
 			", resumed: %s" % ", ".join(PackedStringArray(fired.keys())) if guide and not fired.is_empty() else "",
@@ -826,6 +828,9 @@ static func first_win_result(f: Dictionary, done: Dictionary) -> String:
 
 
 func _first_win_tick(f: Dictionary) -> void:
+	if _tajny != null and _tajny.has_method("idle") and not bool(_tajny.idle()):
+		_first_win_end("skipped")  # Astra round 2 R02: the player called Kebabulo from QUESTS: the lesson gives way
+		return
 	if phase == "controls":
 		if hud != null and not _controls_up:
 			_show_controls()
@@ -912,6 +917,10 @@ func _to_phase(p: String) -> void:
 	var m: Variant = hud.get("messages") if hud != null else null
 	if m is Object and "guided" in m:
 		m.guided = p != ""
+	if m is Object and m.has_method("withdraw") and p != "pickup":
+		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
+			var w: Array = FirstSteps.words(id)
+			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
 
@@ -1227,6 +1236,8 @@ func _first_win_end(result: String) -> void:
 		jobs.first_only = false
 		if result != "paid" and not bool(jobs.first_on()):
 			jobs.first_guided = false  # a skip: the short order asks again (Astra review F05)
+		elif result == "paid" and jobs.has_method("retire_first"):
+			jobs.retire_first()  # another success won first: the guided stand's order is an ordinary one now (round 2 R03)
 	wallet.hold_save()
 	if _tajny != null:
 		_tajny.queue_win_call()
@@ -1236,7 +1247,8 @@ func _first_win_end(result: String) -> void:
 		hud.ghost_finger(false)
 		if result == "paid":
 			hud.set_vehicle_shown(true)
-			if jobs == null or not bool(jobs.get("unlock_told")):  # the guided receipt said it (jobs.gd `_unlock_line`)
+			# The guided receipt says it (jobs.gd `_unlock_line`), also when this runs inside its payment (round 2 R16).
+			if jobs == null or not (bool(jobs.get("unlock_told")) or (jobs.has_method("first_on") and bool(jobs.first_on()))):
 				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
@@ -1272,6 +1284,8 @@ func steps_done() -> int:
 ## NEW_FRIEND_GAP s after each new friend's first call.
 ## Before step 3 the whole guide held them (it ran about ten minutes).
 func friends_wait() -> bool:
+	if first_win_waits():
+		return true  # Astra round 2 R12: no friend or rescue call into the unfinished first minute, however long
 	return guide_on() and friends_held(steps_done(), t, _friend_t, _intro_next, _friends_saved())
 
 
@@ -1521,6 +1535,13 @@ func _on_job_paid(kind: String) -> void:
 			_tick_step("ride", false, true)
 	if first_win_waits() and Wallet.is_success_kind(kind):
 		_first_win_end("paid")
+
+
+## Astra round 2 R06: a dropped guided order ends the first win at once and saves it (a quit during a
+## chase used to restart the lesson); deferred, so the job has finished first.
+func _on_first_dropped(_why: String) -> void:
+	if first_win_waits():
+		_first_win_end("skipped")
 
 
 ## Ticks step `id` in the save; `quiet` (an old save's progress at the start) brings no reward.
