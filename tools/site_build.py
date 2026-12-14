@@ -474,7 +474,13 @@ def landing(strings: dict, lang: str) -> str:
             return (f'<video class="row-video" data-row muted playsinline loop preload="none" '
                     f'poster="/img/game/{r["img"]}-960.webp" width="{r["w"]}" height="{r["h"]}" aria-label="{e(r[lang]["alt"])}">{src}</video>')
         img = r.get("img_" + lang, r["img"])  # HUD shots exist per language (F 2026-12-13: PL page, PL interface)
-        return pic(img, r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
+        full = pic(img, r["w"], r["h"], r[lang]["alt"], sizes="(max-width: 700px) 136vw, 320px")
+        # Phones get a closer crop around the dialogue when <img>-m.webp exists: the whole 1920 x 884
+        # frame at 390 px wide makes the game's text unreadable (Safari check 2026-12-14).
+        if (SITE / "public" / "img" / "game" / f"{img}-m.webp").exists():
+            return (f'<picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/{img}-m.webp">'
+                    f'{full}</picture>')
+        return full
 
     values["quests_rows"] = "\n".join(
         f'      <li class="row{ROW_CROP.get(r.get("crop", ""), "")}">'
