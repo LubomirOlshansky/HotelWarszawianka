@@ -82,6 +82,12 @@ func active() -> bool:
 	return _node >= 0
 
 
+## Where the line ends (the ring it was asked for; INF: the lane point). Lets a caller check that the
+## line is for its own goal before it trusts `road_left`.
+func goal_tail() -> Vector2:
+	return _tail
+
+
 ## Walks the line again from the car every REFRESH s; true when `points` changed (send it to the hud).
 func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
 	if _node < 0:
@@ -98,6 +104,15 @@ func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
 ## lane running along `heading` (the road arrow, 2026-12-03: a re-plan starts on the lane in the
 ## travel direction, never the one the other way), then AHEAD m on, then round the car.
 func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
+	var hit := _snap_car(car_at, heading)
+	if hit.is_empty():
+		# Off the roads: leave the line at the car until there is a lane to follow.
+		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
+	return from_lane(int(hit[0]), float(hit[2]))
+
+
+## The lane point under the car (the lookup `candidate` uses), or empty off the roads.
+func _snap_car(car_at: Vector2, heading: Vector2) -> Array:
 	var hit: Array = []
 	heading = heading.normalized()
 	if heading != Vector2.ZERO:
@@ -106,10 +121,19 @@ func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
 			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true)
 	if hit.is_empty():
 		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
+	return hit
+
+
+## The road metres left to the goal from where the car is (INF: no route, or the car is off the
+## roads). The drop rules measure progress by this, not by the straight line: a one-way detour
+## that leads away from the door in a straight line is still progress (PT-87).
+func road_left(car_at: Vector2, heading: Vector2) -> float:
+	if _node < 0:
+		return INF
+	var hit := _snap_car(car_at, heading)
 	if hit.is_empty():
-		# Off the roads: leave the line at the car until there is a lane to follow.
-		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
-	return from_lane(int(hit[0]), float(hit[2]))
+		return INF
+	return remaining(int(hit[0]), float(hit[2]))
 
 
 ## The line from lane point (e, s) (e -1: none) after the points `lead` (the car's spot off the
