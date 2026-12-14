@@ -1,0 +1,6 @@
+- Smolna 23, the dark grey house by the Aleje tram stop before Rondo de Gaulle'a, has its grey look back.
+
+## Backlog
+- fixed: Smolna 23 (OSM house 12270) turned tan on 26 Nov: the house types (#1085) gave every plain house without a model of its own a district palette, and the cool grey this house had from the bake was not recorded anywhere, so nothing protected it. Root cause: a plain house's look had no record. Now house_types.json `keep_look` names the houses whose pre-house-types look F keeps; both city paths skip the zone type and palette there (R4 type, bake colour), and check_house_types builds each one through MapBuilder._typed_lod2 and fails if the palette repaints it (with a negative control).
+- found: site audit 14 Nov to 13 Dec (export_sites --list on main every day, 1,776 keys): no modelled house lost its model; 263 of 273 gone keys are photo fronts and street blocks a later model replaced, the rest were removed on purpose (pf_b409/pf_b6873 by the Zbawiciela corner house, pf_b9071 by #1523, barka_nowa_falka by #1526). Sites before 14 Nov could not be listed (export_sites does not load on those trees).
+- found: every other plain house in the zones was repainted by the same change on purpose (house types plan); restoring the pre-26-Nov colours for more of them is F's call (parked question)
