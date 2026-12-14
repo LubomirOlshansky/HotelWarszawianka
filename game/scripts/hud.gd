@@ -5895,7 +5895,7 @@ func _draw_target() -> void:
 	var inside := _target_inside()
 	if inside.size.x <= 0.0 or inside.size.y <= 0.0:
 		return  # no room to point (a headless run's tiny window)
-	var pin := inside.has_point(_target_at)
+	var pin := _pin_shown(inside)
 	var e := {} if pin else edge_pointer()
 	if not pin and e.is_empty():
 		return
@@ -5904,10 +5904,10 @@ func _draw_target() -> void:
 	var fs := _px(T_BODY)
 	var outline := _px(2.5)
 	if pin:
-		var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var bob := sin(Time.get_ticks_msec() * 0.006) * 2.0 * pt
 		var m := _target_at - Vector2(0, 16.0 * pt + bob)
-		var at := m + Vector2(-w * 0.5, -15.0 * pt)
+		var at := pin_label_at(m)
+		var w := font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		# PT-10: under a bubble or the banner the pointer goes faint, so their words read clean.
 		var box := Rect2(at - Vector2(0, fs), Vector2(w, fs)).merge(Rect2(m - Vector2(8, 11) * pt, Vector2(16, 14) * pt))
 		var fade := 0.3 if _blocks(true).any(func(r: Rect2) -> bool: return r.intersects(box)) else 1.0
@@ -6131,6 +6131,29 @@ func _route_cue_up() -> bool:
 	return _turn_alpha > 0.0 or not turn_entrance_layout().is_empty()
 
 
+## The on-screen target pin's distance: its baseline start over the pin's point `m`, centred on it
+## but kept inside the safe area (PT-95, Autopilot hunt 14 Dec: a target near the screen's side,
+## inside the 28 pt inset, drew "KEBAB 35 m" half off the right edge).
+func pin_label_at(m: Vector2) -> Vector2:
+	var w := ThemeDB.fallback_font.get_string_size(_target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x
+	var margin := _px(2.5) + 2.0 * pt
+	var x := clampf(m.x - w * 0.5, _safe.position.x + margin, maxf(_safe.position.x + margin, _safe.end.x - margin - w))
+	return Vector2(x, m.y - 15.0 * pt)
+
+
+## The target shows as the pin over it: inside the pointer's area and not under the status panel
+## (PT-97: the panel no longer shrinks that area, so a target behind it gets the edge arrow).
+func _pin_shown(inside: Rect2) -> bool:
+	return inside.has_point(_target_at) and not (_status.visible and status_rect().has_point(_target_at))
+
+
+## Where the status panel stands (its placed spot once laid out), empty while it is hidden.
+func status_rect() -> Rect2:
+	if not _status.visible:
+		return Rect2()
+	return _placed.get(_status, _status.get_global_rect())
+
+
 ## The edge arrow's length (points).
 const EDGE_ARROW := 13.5
 
@@ -6140,9 +6163,9 @@ const EDGE_ARROW := 13.5
 func _target_inside() -> Rect2:
 	var margin := 28.0 * pt
 	var top := _row_bottom() + 24.0 * pt
-	if _status.visible:
-		# Keep the edge arrow off the status panel in the top right.
-		top = maxf(top, _status.get_global_rect().end.y + 8.0 * pt)
+	# PT-97 (Autopilot hunt 14 Dec): the status panel's bottom used to lower this top across the whole
+	# width, so with a job card up a target ahead put the edge arrow on the car. The panel is one of
+	# the arrow's blocks instead (`_blocks`), and so is the car.
 	return Rect2(_safe.position.x + margin, top, _safe.size.x - margin * 2.0, _safe.end.y - margin - top)
 
 
@@ -6150,7 +6173,7 @@ func _target_inside() -> Rect2:
 ## "dir" (the way it points), "label" (the distance's box)}; empty while the target is on screen.
 func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
-	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
+	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or _pin_shown(inside):
 		return {}
 	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road and _route_cue_up()):
 		return {}  # A turn cue or street name takes over on the road. The on-screen target pin stays.
@@ -6183,6 +6206,9 @@ func _blocks(banner_only: bool, with_speech := true) -> Array[Rect2]:
 	for c: Control in _placed:
 		if c.visible and c != _status and (not banner_only or c == _banner):
 			out.append(_placed[c])
+	if not banner_only:
+		if _status.visible:
+			out.append(status_rect().grow(8.0 * pt))
 	if with_speech and speech != null and "rects" in speech:
 		# A bubble's tail reaches past its card (bubbles.gd TAIL).
 		for r: Rect2 in speech.rects:
@@ -6211,6 +6237,8 @@ func _edge_box(tip: Vector2, w: float, h: float, a: float) -> Rect2:
 ## never one on a pedal or button the thumb needs while another spot keeps off them.
 func _edge_spot(tip: Vector2, inside: Rect2, w: float, h: float, a: float) -> Vector2:
 	var blocks := _blocks(false)
+	if _car_screen.is_finite():
+		blocks.append(Rect2(_car_screen - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt))  # PT-97
 	if blocks.is_empty():
 		return tip
 	var hard := _pedal_rects()
