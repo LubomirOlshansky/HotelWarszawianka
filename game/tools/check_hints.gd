@@ -576,10 +576,13 @@ static func _tap(at: Vector2) -> InputEventScreenTouch:
 class TipsHud extends Object:
 	var tips_off := false
 	var tips_replay := false
-	func spotlight(_t: String, _w: String, _l := 7.0) -> void:
-		pass
+	var _on := ""
+	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
 	func spotlight_off() -> void:
-		pass
+		_on = ""
+	func spotlight_target() -> String:
+		return _on
 
 
 ## A wallet's intro alone, for `Hints.done_tags`.
