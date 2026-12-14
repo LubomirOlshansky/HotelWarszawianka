@@ -17,6 +17,10 @@ Prints `check_ui_kit: OK` and `check_ui_kit counts: ...`, exits 0; or the proble
 The v2 UI font (game/fonts/ui, ui_kit.gd FONT_FILES) must be there with its OFL licence and import
 file, cover every Polish and Ukrainian letter, and sit outside every export exclude_filter; no game
 script loads a font from res://addons/ (addons/autopilot is left out of the phone builds).
+No function draws immediate-mode text (draw_string, draw_string_outline, draw_char, draw_multiline_string)
+with the v2 font, directly or through a helper that returns UiKit.font_for (IMMEDIATE_FONT, 14 Dec:
+the onboarding cue drawn that way came out as solid white blocks on the A56; Plex in Labels and
+Buttons is fine). Lift the rule only with a phone check that shows Plex draw_string on Android.
 --measure (design system v2, phase 0): every script that styles controls (a theme override), in or
 out of BASELINE, with its colour literals and theme overrides: the real size of the move to the kit.
 """
@@ -128,6 +132,33 @@ def font_problems(kit: str) -> list:
     return out
 
 
+IMMEDIATE = re.compile(r"\bdraw_(?:string|string_outline|char|char_outline|multiline_string)\(")
+FUNC = re.compile(r"^(?:static\s+)?func\s+(\w+)", re.M)
+
+
+def immediate_font_problems() -> list:
+    """Functions that draw immediate text with UiKit.font_for, or with a helper returning it."""
+    problems = []
+    for path in sorted(SCRIPTS.rglob("*.gd")):
+        text = path.read_text(encoding="utf-8")
+        code = "\n".join(l.split("#", 1)[0] for l in text.splitlines())
+        starts = [(m.start(), m.group(1)) for m in FUNC.finditer(code)]
+        bodies = {}
+        for k, (at, name) in enumerate(starts):
+            end = starts[k + 1][0] if k + 1 < len(starts) else len(code)
+            bodies[name] = code[at:end]
+        helpers = {n for n, b in bodies.items() if "font_for(" in b and "-> Font" in b.split("\n", 1)[0]}
+        uses = [re.compile(r"\bfont_for\(")] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
+        for name, body in bodies.items():
+            if name in helpers or not IMMEDIATE.search(body):
+                continue
+            if any(u.search(body) for u in uses):
+                problems.append("%s %s() draws immediate text with the v2 font (UiKit.font_for): on the A56 "
+                                "that drew solid white blocks (14 Dec); use ThemeDB.fallback_font or a Label"
+                                % (path.relative_to(SCRIPTS).as_posix(), name))
+    return problems
+
+
 def count(path: pathlib.Path) -> int:
     n = 0
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -196,6 +227,7 @@ def main() -> int:
         if "`%s`" % token not in doc:
             problems.append("docs/design/ui-kit.md does not name the token `%s`" % token)
     problems += font_problems(kit)
+    problems += immediate_font_problems()
     total = sum(found.get(rel, 0) for rel in BASELINE)
     print("check_ui_kit counts: %d UI scripts, %d colour literals left, %d tokens" % (len(BASELINE), total, len(TOKENS)))
     for p in problems:

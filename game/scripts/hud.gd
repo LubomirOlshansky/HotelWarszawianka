@@ -5415,7 +5415,7 @@ func skip_tips_rect() -> Rect2:
 	if _coach_id == "":
 		return Rect2()
 	var box := spotlight_label_rect()
-	var w := UiKit.measure_text(_skip_tips_word(), UiKit.T_META, pt).x + 20.0 * pt
+	var w := UiKit.measure_text(_skip_tips_word(), UiKit.T_META, pt, _spot_font()).x + 20.0 * pt
 	var h := maxf(box.size.y, UiKit.HIT_MIN * pt)
 	var x := box.end.x + 6.0 * pt
 	if x + w > _safe.end.x - EDGE * pt:
@@ -5540,8 +5540,12 @@ func _draw_spotlight() -> void:
 		_pad.draw_string(font, sa, _skip_tips_word(), HORIZONTAL_ALIGNMENT_LEFT, -1, ms, Color(INK, 0.8 * fade))
 
 
+## The engine font, like every other immediate-mode text on the HUD and the map (14 Dec, build 21
+## blocker): Plex (UiKit.font_for) drawn with draw_string on the pad came out as solid white blocks
+## on the A56, while Plex in Labels and Buttons and the engine font in draw_string are fine there.
+## Plex comes back to the cue once a phone check proves that path (check_ui_kit IMMEDIATE_FONT).
 func _spot_font() -> Font:
-	return UiKit.font_for(500)
+	return ThemeDB.fallback_font
 
 
 ## Heli-only quests open when the player can switch to the helicopter.
