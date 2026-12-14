@@ -1,5 +1,5 @@
 {
- "hero": "hero-rotunda-exp",
+ "hero": "hero-rotunda",
  "android_live": false,
  "android_url": "/go/android",
  "hero_video": {
@@ -8,22 +8,22 @@
   "h": 884
  },
  "join_bg": {
-  "img": "palace-night-exp",
+  "img": "join-night",
   "w": 1920,
   "h": 884
  },
  "dn": {
   "id": "daynight",
   "keys": "dn",
-  "a": "narodowy-day-exp",
-  "b": "narodowy-night-exp",
+  "a": "narodowy-day",
+  "b": "narodowy-night",
   "w": 1920,
   "h": 884
  },
  "chapters": [
   {
    "id": "centrum",
-   "img": "palace-dusk-exp",
+   "img": "centrum-new",
    "w": 1920,
    "h": 884,
    "side": "left",
@@ -31,19 +31,19 @@
     "name": "Centrum",
     "line": "The Palace, the Rotunda, Marszałkowska. Traffic included, as always.",
     "where": "Plac Defilad",
-    "alt": "The Palace of Culture at dusk in the game, seen from above, with the white Museum of Modern Art, the glass domes of Złote Tarasy and the towers of Śródmieście"
+    "alt": "The Palace of Culture at dusk in the game, seen from above, with the Christmas market on Plac Defilad and the towers of Śródmieście"
    },
    "pl": {
     "name": "Centrum",
     "line": "Pałac, Rotunda, Marszałkowska. Korek w komplecie, jak zawsze.",
     "where": "Plac Defilad",
-    "alt": "Pałac Kultury o zmierzchu w grze, z góry, z białym Muzeum Sztuki Nowoczesnej, kopułami Złotych Tarasów i wieżowcami Śródmieścia"
+    "alt": "Pałac Kultury o zmierzchu w grze, z góry, z jarmarkiem świątecznym na placu Defilad i wieżowcami Śródmieścia"
    },
    "slider": "seasons"
   },
   {
    "id": "stare-miasto",
-   "img": "plac-zamkowy-dusk",
+   "img": "oldtown-krakowskie",
    "w": 1920,
    "h": 884,
    "side": "right",
@@ -51,18 +51,18 @@
     "name": "Stare Miasto",
     "line": "Sigismund's Column, the Castle, cobbles. Mind where you park: the city guards do.",
     "where": "Plac Zamkowy",
-    "alt": "Plac Zamkowy at dusk in the game: the Royal Castle's clock tower, Sigismund's Column and people on the square, with the car among them"
+    "alt": "The Royal Castle and Plac Zamkowy at dusk in the game, with Sigismund's Column and people on the square"
    },
    "pl": {
     "name": "Stare Miasto",
     "line": "Kolumna Zygmunta, Zamek, kocie łby. Uważaj, gdzie parkujesz: straż miejska patrzy.",
     "where": "Plac Zamkowy",
-    "alt": "Plac Zamkowy o zmierzchu w grze: wieża zegarowa Zamku Królewskiego, Kolumna Zygmunta i ludzie na placu, a wśród nich auto"
+    "alt": "Zamek Królewski i plac Zamkowy o zmierzchu w grze, z Kolumną Zygmunta i ludźmi na placu"
    }
   },
   {
    "id": "wisla",
-   "img": "wisla-heli-day",
+   "img": "wisla-new",
    "w": 1920,
    "h": 884,
    "side": "left",
@@ -70,19 +70,19 @@
    "en": {
     "name": "Wisła",
     "line": "Fly it, sail it, or cross it at dawn. Drag to change the time; the rain is extra.",
-    "where": "Most Poniatowskiego",
-    "alt": "A helicopter above Most Poniatowskiego and the Vistula by day in the game, with a sandbar and the bridge's red steel spans"
+    "where": "Most Świętokrzyski",
+    "alt": "Most Świętokrzyski, the Copernicus Science Centre and the Vistula from above by day in the game"
    },
    "pl": {
     "name": "Wisła",
     "line": "Przeleć nad nią, przepłyń ją albo przejedź o świcie. Przeciągnij, żeby zmienić porę; deszcz w gratisie.",
-    "where": "Most Poniatowskiego",
-    "alt": "Śmigłowiec nad Mostem Poniatowskiego i Wisłą w dzień, w grze, z łachą i czerwonymi przęsłami mostu"
+    "where": "Most Świętokrzyski",
+    "alt": "Most Świętokrzyski, Centrum Nauki Kopernik i Wisła z góry w dzień w grze"
    }
   },
   {
    "id": "wola",
-   "img": "wola-rondo-day",
+   "img": "wola-new",
    "w": 1920,
    "h": 884,
    "side": "right",
@@ -104,7 +104,7 @@
   "rows": [
    {
     "id": "tajny",
-    "img": "palm-dawn",
+    "img": "m-tajny-en",
     "crop": "right",
     "w": 1920,
     "h": 884,
@@ -119,11 +119,13 @@
      "quote": "„Mnie znają wszędzie, ciebie nikt. To komplement.”",
      "line": "Pomóż Kebabulo ocenić nowe kebaby w mieście. Kup jak cywil i dawaj pod Palmę.",
      "alt": "Degustacja kebaba pod Palmą na rondzie de Gaulle'a w grze"
-    }
+    },
+    "img_en": "m-tajny-en",
+    "img_pl": "m-tajny-pl"
    },
    {
     "id": "club",
-    "img": "story-smola-lit",
+    "img": "m-smola-inside-en",
     "clip": "row-smola",
     "crop": "left",
     "w": 1920,
@@ -139,11 +141,13 @@
      "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
      "line": "Przejdź przez bramkę i stań za deckami. Czarne okulary, techno do rana, zero zdjęć.",
      "alt": "Wnętrze klubu Smoła w grze: raverzy tańczą w światłach, konsola DJ-a"
-    }
+    },
+    "img_en": "m-smola-inside-en",
+    "img_pl": "m-smola-inside-pl"
    },
    {
     "id": "race",
-    "img": "card-rivals-start",
+    "img": "m-chairs-en",
     "crop": "left",
     "w": 1920,
     "h": 884,
@@ -151,38 +155,42 @@
      "name": "Race anyone, anywhere",
      "quote": "“Buddy, to the Palace. Last one there buys the kebab.”",
      "line": "Six street rivals, a boat race on the Vistula and an office-chair Grand Prix on floor 45.",
-     "alt": "A street race starting at dusk in the game, a rival's line in a speech bubble"
+     "alt": "An office chair race on the 45th floor in the game, a colleague's shout in a speech bubble"
     },
     "pl": {
      "name": "Ścigaj się z każdym",
      "quote": "„Mordo, pod Pałac. Kto ostatni, ten stawia kebaba.”",
      "line": "Sześciu rywali, wyścig łodzi po Wiśle i Grand Prix biurowych krzeseł na 45. piętrze.",
-     "alt": "Start wyścigu o zmierzchu w grze, tekst rywala w dymku"
-    }
+     "alt": "Wyścig biurowych krzeseł na 45. piętrze w grze, okrzyk z dymka"
+    },
+    "img_en": "m-chairs-en",
+    "img_pl": "m-chairs-pl"
    },
    {
     "id": "police",
-    "img": "m-guard",
-    "crop": "right",
+    "img": "m-police-en",
     "w": 1920,
     "h": 884,
     "en": {
      "name": "Lose the police",
      "quote": "“Control, requesting backup. And coffee.”",
      "line": "Chases, speed traps and roadblocks made of cones borrowed from the roadworks.",
-     "alt": "A police chase at dusk in the game, lights flashing behind the small car"
+     "alt": "A traffic check at dusk in the game: the sergeant asks whether you know why you were stopped"
     },
     "pl": {
      "name": "Zgub pościg",
      "quote": "„Centrala, prosimy o wsparcie. I o kawę.”",
      "line": "Pościgi, suszarki i blokady z pachołków pożyczonych od remontu.",
-     "alt": "Pościg policyjny o zmierzchu w grze, koguty za małym autem"
-    }
+     "alt": "Kontrola drogowa o zmierzchu w grze: sierżant pyta, czy wiesz, czemu cię zatrzymał"
+    },
+    "img_en": "m-police-en",
+    "img_pl": "m-police-pl",
+    "crop": "none"
    },
    {
     "id": "padel",
-    "img": "hero-venue-night",
-    "crop": "right",
+    "img": "m-padel-en",
+    "crop": "none",
     "w": 1920,
     "h": 884,
     "en": {
@@ -196,11 +204,13 @@
      "quote": "„Rezerwacja za trzy tygodnie. Ale mam bluzę klubową.”",
      "line": "Parkujesz, wchodzisz do hali i grasz prawdziwy mecz.",
      "alt": "Mecz padla w krytej hali w grze"
-    }
+    },
+    "img_en": "m-padel-en",
+    "img_pl": "m-padel-pl"
    },
    {
     "id": "heli",
-    "img": "heli-palm",
+    "img": "m-tow-en",
     "crop": "right",
     "w": 1920,
     "h": 884,
@@ -215,11 +225,13 @@
      "quote": "„Tylko delikatnie. Sama szyba w dachu kosztuje jak twój samochód.”",
      "line": "Lecisz nad korkami, ratujesz ludzi z dachów, przewozisz rozładowane TESŁO.",
      "alt": "Śmigłowiec niesie na linie rozładowany samochód elektryczny nad miastem w grze"
-    }
+    },
+    "img_en": "m-tow-en",
+    "img_pl": "m-tow-pl"
    },
    {
     "id": "explore",
-    "img": "card-jobs",
+    "img": "m-ride-en",
     "crop": "left",
     "w": 1920,
     "h": 884,
@@ -234,7 +246,9 @@
      "quote": "„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”",
      "line": "Pasażerowie ŁUBERA z historiami, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.",
      "alt": "Nocny kurs przez centrum w grze, tekst pasażera w dymku"
-    }
+    },
+    "img_en": "m-ride-en",
+    "img_pl": "m-ride-pl"
    }
   ]
  },
@@ -384,19 +398,19 @@
   "seasons_label": "Season: drag to switch between summer and winter",
   "seasons_title": "Powiśle, summer and winter",
   "seasons_line": "Same viaduct, same train, two seasons. Drag for the snow.",
-  "seasons_alt_a": "Warszawa Powiśle station in summer in the game: the round pavilion, green trees, a red train on the viaduct and a yellow tram below",
-  "seasons_alt_b": "The same view of Powiśle in winter: snow on the roofs, bare white trees, the red train and the tram",
+  "seasons_alt_a": "Warszawa Powiśle station in summer in the game: the round pavilion with its terrace, green trees and a red train",
+  "seasons_alt_b": "The same view of Powiśle in winter: snow on the roofs, bare white trees and the red train",
   "dn_a": "Day",
   "dn_b": "Night",
   "dn_alt_a": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
   "dn_alt_b": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
-  "tn_a": "A month ago",
+  "tn_a": "In October",
   "tn_b": "Now",
   "tn_label": "Then and now: drag to compare",
-  "tn_title": "The same junction, one month apart",
-  "tn_line": "Trees, trams, crossings, shop fronts: added one day at a time.",
-  "tn_alt_a": "The junction as it looked in the game a month ago: plain roads and grey blocks",
-  "tn_alt_b": "The same junction now: trees, tram tracks, zebra crossings, shop signs and traffic",
+  "tn_title": "The Royal Castle, then and now",
+  "tn_line": "Roofs, towers, the square full of people: added one day at a time.",
+  "tn_alt_a": "The Royal Castle and the Old Town from above in the game at the start: flat roofs and an empty square",
+  "tn_alt_b": "The same view now: red roofs, the clock tower, the square with its Christmas tree",
   "map_alt": "The game's whole map from above: about 24 km² of central Warsaw from Wola to Stadion Narodowy, buildings in amber, parks in green, the Vistula in blue, tram lines in pink",
   "map_cap": "Every building, tree and tram line from open map data. Counted from the game's own map.",
   "share_manual": "Copy this link:"
@@ -507,19 +521,19 @@
   "seasons_label": "Pora roku: przeciągnij, żeby przełączyć lato i zimę",
   "seasons_title": "Powiśle latem i zimą",
   "seasons_line": "Ten sam wiadukt, ten sam pociąg, dwie pory roku. Przeciągnij po śnieg.",
-  "seasons_alt_a": "Stacja Warszawa Powiśle latem w grze: okrągły pawilon, zielone drzewa, czerwony pociąg na wiadukcie i żółty tramwaj pod nim",
-  "seasons_alt_b": "Ten sam widok Powiśla zimą: śnieg na dachach, białe drzewa, czerwony pociąg i tramwaj",
+  "seasons_alt_a": "Stacja Warszawa Powiśle latem w grze: okrągły pawilon z ogródkiem, zielone drzewa i czerwony pociąg",
+  "seasons_alt_b": "Ten sam widok Powiśla zimą: śnieg na dachach, białe drzewa i czerwony pociąg",
   "dn_a": "Dzień",
   "dn_b": "Noc",
   "dn_alt_a": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
   "dn_alt_b": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
-  "tn_a": "Miesiąc temu",
+  "tn_a": "W październiku",
   "tn_b": "Teraz",
   "tn_label": "Kiedyś i teraz: przeciągnij, żeby porównać",
-  "tn_title": "To samo skrzyżowanie, miesiąc różnicy",
-  "tn_line": "Drzewa, tramwaje, przejścia, witryny: dzień po dniu.",
-  "tn_alt_a": "Skrzyżowanie w grze miesiąc temu: gołe jezdnie i szare bloki",
-  "tn_alt_b": "To samo skrzyżowanie teraz: drzewa, torowisko, zebry, szyldy i ruch",
+  "tn_title": "Zamek Królewski, kiedyś i teraz",
+  "tn_line": "Dachy, wieże, plac pełen ludzi: dzień po dniu.",
+  "tn_alt_a": "Zamek Królewski i Stare Miasto z góry w grze na początku: płaskie dachy i pusty plac",
+  "tn_alt_b": "Ten sam widok dziś: czerwone dachy, wieża zegarowa, plac z choinką",
   "map_alt": "Cała mapa gry z góry: około 24 km² centrum Warszawy od Woli po Stadion Narodowy, budynki na bursztynowo, parki na zielono, Wisła na niebiesko, tramwaje na różowo",
   "map_cap": "Każdy budynek, drzewo i tramwaj z otwartych danych. Policzone z mapy gry.",
   "share_manual": "Skopiuj ten link:"
@@ -529,16 +543,16 @@
   "keys": "seasons",
   "a": "powisle-summer",
   "b": "powisle-winter",
-  "w": 1080,
-  "h": 810
+  "w": 1920,
+  "h": 884
  },
  "thennow": {
   "id": "thennow",
   "keys": "tn",
-  "a": "then-junction",
-  "b": "now-junction",
-  "w": 540,
-  "h": 405
+  "a": "castle-then",
+  "b": "castle-now",
+  "w": 1440,
+  "h": 1080
  },
  "map": {
   "img": "map-centrum",
