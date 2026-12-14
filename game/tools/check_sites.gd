@@ -27,6 +27,8 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
+## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
+const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"nordic_park": 3000,
@@ -316,12 +318,15 @@ func _check_baseline(marks) -> void:
 	for s: Dictionary in marks.sites:
 		now[s["key"]] = true
 	var path := "res://data/site_keys.txt"
-	var listed: PackedStringArray = FileAccess.get_file_as_string(path).split("\n", false)
+	var listed: PackedStringArray = []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		if not line.strip_edges().is_empty():
+			listed.append(line.strip_edges())
 	var retired: Dictionary = {}
 	var rj: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/site_retired.json"))
 	if rj is Dictionary:
 		retired = (rj as Dictionary).get("retired", {})
-	_expect_ok(listed.size() > 1000, "site_keys.txt is read (%d keys)" % listed.size())
+	_expect_ok(listed.size() >= MIN_BASELINE_KEYS, "site_keys.txt is read (%d keys)" % listed.size())
 	var known := {}
 	for k in listed:
 		known[k] = true
