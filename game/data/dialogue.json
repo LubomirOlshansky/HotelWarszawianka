@@ -8208,6 +8208,7 @@
     ["TERAZ", "NOW", {"only": "now"}],
     ["✕ PORZUĆ", "✕ QUIT", {"only": "quit"}],
     ["Na pewno? Dotknij jeszcze raz", "Sure? Tap again", {"only": "quit_sure"}],
+    ["Tego teraz nie przerwiesz", "You can't quit this one right now", {"only": "quit_blocked"}],
     ["Na razie nic. Zajrzyj później.", "Nothing here yet. Look again later.", {"only": "empty"}],
     ["Najpierw skończ to, co trwa.", "Finish what's on first.", {"only": "busy"}],
     ["DALEJ", "NEXT", {"only": "next"}],

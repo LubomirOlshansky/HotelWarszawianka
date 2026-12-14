@@ -45,7 +45,7 @@ class OrderJobs extends Jobs:
 		if fail:
 			return {}
 		return {"stand": i, "road": 800.0, "name": "Door", "customer": "Customer", "across": false,
-				"ring": Vector3(800, 0, 0), "reached": false, "s": 0.0}
+				"ring": Vector3(800, 0, 0), "reached": false, "edge": -1, "finish": -1, "s": 0.0}
 
 var _problems := 0
 
@@ -101,6 +101,11 @@ func _order_arrival() -> void:
 	jobs.dialogue = Fakes.Dialogue.new()
 	jobs.courier = CourierRace.new()
 	jobs._route = RouteLine.new(null)
+	jobs.is_job = true
+	jobs.cards_hold = false
+	jobs._beacon = Jobs.Beacon.new()
+	rig.add_child(jobs._beacon)
+	jobs._beacon.setup(jobs.colour, jobs.dark)
 	main.jobs = jobs
 	main.activities.add(jobs)
 	jobs.chosen_pin = func() -> Dictionary: return main.quest_pin
@@ -158,11 +163,30 @@ func _order_arrival() -> void:
 	jobs.fail = false
 	jobs._stands[0].cool = false
 	main.quest_pin = order
-	main._show_target()
-	_expect("nearby pickup has a stop hint", hud.hint_en == Jobs.PhoneRules.words("pickup_stop")[1])
+	# Take B while A is reserved, then quit B from QUESTS while parked at A.
+	var second := jobs._stands[0].duplicate()
+	second.ring = Vector3(100, 0, 0)
+	second.at = second.ring
+	jobs._stands.append(second)
+	car.position = second.ring
 	jobs._look_for_work()
 	main._show_target()
-	_expect("a slow pull-in opens the order card and releases the route and hold",
+	hud.press(0)
+	_expect("B is underway and A remains reserved", jobs.stage == Jobs.Stage.DELIVER and main.quest_pin == order)
+	car.position = stand
+	var before := hud.toasts_en.size()
+	main._quit_quest()
+	_expect("successful QUIT shows the dropped result without a refusal", jobs.stage == Jobs.Stage.RESULT
+			and hud.card_is(jobs) and hud.toasts_en.size() == before and main.quest_pin == order)
+	main._quit_quest()
+	_expect("QUIT on a result is blocked", hud.toasts_en.back() == Main.QuestBook.words("quit_blocked")[1]
+			and hud.card_is(jobs) and main.quest_pin == order)
+	hud.press(0)
+	main._show_target()
+	_expect("A still has a stop hint after closing B", hud.hint_en == Jobs.PhoneRules.words("pickup_stop")[1])
+	jobs._look_for_work()
+	main._show_target()
+	_expect("A opens without driving away and releases the route and hold",
 			hud.card_is(jobs) and hud.status_title.is_empty() and main.quest_pin.is_empty() and not main.tracking.order_on(main.quest_pin))
 	var other := order.duplicate()
 	other["at"] = Vector2(100, 0)

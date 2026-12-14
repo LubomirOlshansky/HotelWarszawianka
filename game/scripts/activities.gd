@@ -133,6 +133,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.on_call = func(choice: String) -> void:
 		_answered(a, choice)
 		call_answered.emit(a, choice)
+	a.missed_call_cleared.connect(func() -> void: _inbox = OfferSlot.inbox_drop(_inbox, a.tag, a.invite_id()))
 	a.story_mark = _story_mark
 	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)

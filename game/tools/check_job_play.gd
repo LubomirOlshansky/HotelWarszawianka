@@ -1649,9 +1649,13 @@ func _s_e_results() -> void:
 	_ok(not r.director.secondary(), "E: the K key on a dropped card: nothing")
 	_ok(r.director.primary() and _stage() == 0, "E: the M key closes it")
 	_unpaid_end(stats, "quit", "E: closing the dropped order with M")
-	_ok(not bool(_stand(int(oo["stand"]))["cool"]), "E: after a dropped order the stand is not cool")
 	_f()
-	_ok(_stage() == 1, "E: the car in its ring gets the next order")
+	_ok(_stage() == 0 and _stand(oo.stand).cool, "E: dropping the ticket leaves its stand cool")
+	_by(_stand(oo.stand).ring, 26.0)
+	_f()
+	_by(_stand(oo.stand).ring, 0.0)
+	_f()
+	_ok(_stage() == 1, "E: returning after leaving the ring gets the next order")
 	q.card_pressed(1)
 	_ok(_stage() == 0, "E: NOT NOW on the next order: idle")
 
@@ -4697,7 +4701,7 @@ func _s_o_guided() -> void:
 		if pickup:
 			q.pickup_status(300, false)
 			_ok(not r.hud.status_title.is_empty() and q.idle(), "G: the phone pickup has its own line")
-		_at(Vector2(ring.x, ring.z), 3.0)
+		_at(Vector2(ring.x, ring.z))
 		_f()
 		_ok(_stage() == 1 and not q.first_on() and r.hud.status_title.is_empty(), "G: ordinary card replaces pickup")
 		if pickup:
@@ -4709,7 +4713,23 @@ func _s_o_guided() -> void:
 		r.hud.abort_pressed.emit()
 		_ok(_stage() == 3 and r.hud.status_title.is_empty() and r.wallet.money == paid and reasons == ["stuck"],
 				"G: confirmed cancellation drops only the ordinary job")
-		_close_result()
+		if pickup:
+			_close_result()
+			continue
+		# OK without _close_result: keep the car at the counter past the ticket countdown.
+		var started: int = q.orders_started()
+		_press(0)
+		_f(15 * 60)
+		_ok(q.idle() and not r.hud.card_showing() and q.orders_started() == started,
+				"G: parked after cancellation, no new ticket or automatic GO")
+		_by(ring, 24.0)
+		_f()
+		_by(ring, 0.0)
+		_f()
+		_ok(q.idle() and q.orders_started() == started, "G: 24 m does not rearm the cancelled counter")
+		_by(ring, 26.0)
+		_f()
+		_ok(not _stand(fs).cool, "G: 26 m rearms the counter for the next pull-in")
 
 
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:

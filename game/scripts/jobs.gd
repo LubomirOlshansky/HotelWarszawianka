@@ -1060,15 +1060,21 @@ func _cool_places_near_car() -> void:
 	if car == null:
 		return
 	var p := car.global_position
-	# The place this job started at is left alone: it follows the NOT NOW / drop rules of its own
-	# (check_job_play E: after an OK or a dropped order its stand is not cool).
+	# A drop at the counter must wait for a fresh approach, just like NOT NOW.
+	# A live GŁODNO reservation at a different counter still promises immediate pickup.
+	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+	var i := int(pin.get("stand", -1)) if pin.get("order", false) else -1
+	var reserved: Dictionary = _stands[i] if stand_open(i) else {}
 	var own: Dictionary = {}
 	if job == Job.KEBAB and _order.has("stand") and int(_order["stand"]) < _stands.size():
 		own = _stands[int(_order["stand"])]
 	elif job == Job.SLOIK and not _station.is_empty():
 		own = _station
 	for place: Dictionary in _stands + _stations:
-		if not own.is_empty() and is_same(place, own):
+		if is_same(place, own):
+			if end_how == "done":
+				continue
+		elif is_same(place, reserved):
 			continue
 		if _flat(p, place["ring"]) < COOL_NEAR:
 			place["cool"] = true

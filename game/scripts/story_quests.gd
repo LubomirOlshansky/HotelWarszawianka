@@ -790,7 +790,7 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 		action = "call"
 		if missed:
 			action = "callback"
-		elif int(wallet.intro.get(Tajny.NO_KEY, 0)) == 1:
+		elif _opening.get_object().waiting_after_refusal():
 			action = "later"
 		elif wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
 			action = "pending"
