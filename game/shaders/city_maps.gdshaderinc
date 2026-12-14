@@ -56,12 +56,36 @@ vec2 city_light_at(vec2 xz) {
 }
 
 // The surface map at xz (tools/bake_water.py: shore distance, flow, what reflects, deck height).
+// Reel branch only (time-weather reel, F 14 Dec): extra standing water along the Aleje from the
+// museum to Smolna 23, so the lit fronts mirror in the road. 0 = off (the game never sets it).
+global uniform float reel_puddle;
+
+float reel_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float reel_vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(reel_hash(i), reel_hash(i + vec2(1.0, 0.0)), u.x),
+			mix(reel_hash(i + vec2(0.0, 1.0)), reel_hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
 vec4 city_surface_at(vec2 xz) {
 	float slot = city_slot(xz);
 	if (slot < 0.0) {
 		return vec4(0.0);
 	}
-	return texture(city_surface, vec3(city_slice_uv(xz, city_surface_map), slot));
+	vec4 s = texture(city_surface, vec3(city_slice_uv(xz, city_surface_map), slot));
+	if (reel_puddle > 0.0 && xz.x > -175.0 && xz.x < 60.0) {
+		float zc = 139.5 + (75.0 - xz.x) * 0.339;
+		if (abs(xz.y - zc) < 17.0) {
+			float n = reel_vnoise(xz * 0.16 + 5.1) * 0.65 + reel_vnoise(xz * 0.55 + 2.3) * 0.35;
+			s.g = max(s.g, smoothstep(0.52, 0.6, n) * 0.95 * reel_puddle);
+		}
+	}
+	return s;
 }
 
 // ADR-0036: the rain's standing water on dry land (bake_water.py, the G byte on road and paving

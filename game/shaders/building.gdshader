@@ -1475,6 +1475,20 @@ void fragment() {
 		METALLIC = 0.55;
 		SPECULAR = 0.6;
 	}
+	// Reel branch only (time-weather reel, F 14 Dec): in the reel's rain the roofs go wet and glossy,
+	// flat ones hold shallow ponds that mirror the sky with rain rings in them.
+	if (all(bvec2(reel_puddle > 0.0, rain > 0.05)) && s_up > 0.0) {
+		float wet_r = smoothstep(0.05, 0.6, rain) * s_up * (1.0 - s_on);
+		float pond = smoothstep(0.62, 0.7, value_noise(world_pos.xz * 0.35 + 3.7)) * smoothstep(0.9, 0.98, normalize(world_n).y);
+		ALBEDO *= mix(1.0, mix(0.62, 0.35, pond), wet_r);
+		ROUGHNESS = mix(ROUGHNESS, mix(0.18, 0.04, pond), wet_r);
+		SPECULAR = mix(SPECULAR, 0.8, wet_r);
+		vec2 rc = floor(world_pos.xz / 0.8);
+		float ph = fract(TIME * 1.4 + fract(sin(dot(rc, vec2(12.9, 78.2))) * 437.5));
+		vec2 c0 = (rc + 0.5) * 0.8;
+		float ring = 1.0 - smoothstep(0.0, 0.05, abs(length(world_pos.xz - c0) - ph * 0.36));
+		EMISSION += vec3(0.05, 0.06, 0.08) * ring * (1.0 - ph) * pond * wet_r;
+	}
 
 	if (all(bvec2(lights_on > 0.001, (any(bvec2(walls, mode > 0)))))) {
 		if (walls) {

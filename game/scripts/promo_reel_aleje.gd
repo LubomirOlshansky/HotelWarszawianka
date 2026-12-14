@@ -7,7 +7,7 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 
-## 13 s so the winter take can run a second past the 12 s cut (F 14 Dec: maybe a longer snowy end).
+## 13 s (F 14 Dec 16:34, as in the plan doc): v5's 12 s stretched x13/12, the car a little slower.
 const LENGTH := 13.0
 ## The westbound carriageway's centreline (centrum.json roads), then the ring's north edge round
 ## the palm and out west on Jerozolimskie (south of the ring Dom Partii hides the car). [x, z].
@@ -19,26 +19,29 @@ const LINE := [
 ]
 ## Distance along the line (m) at reel time t (s): [t, d].
 ## F 14 Dec 12:56: the take starts where v4 did (car at x 75 at t 0; F's frame from v5's 0:01).
-const RUN := [[0.0, 0.0], [4.0, 120.0], [8.0, 250.0], [10.0, 310.0], [12.0, 370.0], [13.0, 398.0]]
+const RUN := [[0.0, 0.0], [4.33, 120.0], [8.67, 250.0], [10.83, 310.0], [13.0, 370.0], [14.08, 398.0]]
 ## The camera: [t, yaw, pitch, size].
 const CAM := [
 	[0.0, -14.0, -39.0, 100.0],
-	[6.0, -14.0, -40.0, 100.0],
-	[9.0, -16.0, -46.0, 104.0],
-	[12.0, -18.0, -48.0, 108.0],
-	[13.0, -18.5, -48.5, 109.0],
+	[6.5, -14.0, -40.0, 100.0],
+	[9.75, -16.0, -46.0, 104.0],
+	[13.0, -18.0, -48.0, 108.0],
+	[14.08, -18.5, -48.5, 109.0],
 ]
 ## The cycle take (--reel=aleje,START,cycle): the game clock's hour (Warsaw, the launch's --date)
 ## and the rain, keyed on the reel clock: [t, hour] and [t, rain amount, street wetness]. The sun
 ## sweeps fast from day to night (F 14 Dec: no sunset look; ~0.7 s through the dusk), so the shadows turn and the lamps and
 ## windows switch on live. The winter look is a separate take (--reel=aleje,START,hold).
-const HOURS := [[0.0, 15.5], [2.7, 15.8], [3.4, 23.6], [12.0, 23.7]]
+## The cinematic dusk (plan doc A): golden light held, the sun going down through a deep blue hour,
+## the night share climbing so the windows wake one by one, all done before LUSTERKO enters (~5 s).
+const HOURS := [[0.0, 15.5], [1.2, 15.9], [1.9, 20.1], [2.5, 20.75], [3.1, 21.45], [3.8, 22.4], [13.0, 23.3]]
 ## --reel=aleje,START,cycle,night: night all through (the time-slice cut joins a day take to it).
 const HOURS_NIGHT := [[0.0, 23.6], [13.0, 23.7]]
-const RAIN := [[0.0, 0.0, 0.0], [5.6, 0.0, 0.0], [6.5, 0.7, 1.0], [12.0, 0.7, 1.0]]
+## A shower ramp as the car overtakes the tram; the road wets a beat after the rain.
+const RAIN := [[0.0, 0.0, 0.0], [6.1, 0.0, 0.0], [6.6, 0.75, 0.25], [7.4, 0.75, 1.0], [13.0, 0.75, 1.0]]
 ## The winter take (--reel=aleje,START,winter): the snowfall [t, fall] swells at the end, and the
 ## palm's beds (Props.palm_garden, eggs.gd's PalmGarden) go under the snow (F 14 Dec).
-const SNOWFALL := [[0.0, 0.55], [11.0, 0.55], [12.6, 0.95], [13.0, 0.95]]
+const SNOWFALL := [[0.0, 0.55], [11.6, 0.55], [12.8, 0.95], [13.0, 0.95]]
 const SNOW_WHITE := Color(0.84, 0.87, 0.92)
 const FOLLOW := 0.8
 ## The focus leads the car this far along its way (m), so it has room ahead in the frame.
@@ -52,6 +55,11 @@ var _winter := false
 var _night := false
 var _beds_done := false
 var _queue_on := false
+## The lit tram we overtake (plan doc): its middle is beside the car at TRAM_PASS s, rolling west at
+## TRAM_V m/s; trams.gd's own night lights. Cycle take only.
+const TRAM_PASS := 6.3
+const TRAM_V := 11.0
+var _tram: Object = null
 var _base_utc := 0.0
 var _main: Node = null
 var _map: Node = null
@@ -71,7 +79,11 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	r._winter = v.has("winter")
 	r._night = v.has("night")
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	r.process_priority = -10  # before trams.gd: the reel's tram keeps its speed
 	world.add_child(r)
+	# The reel's own wet look (city_maps.gdshaderinc, building.gdshader): extra puddles along the
+	# Aleje and glossy roofs, only while it rains (the shaders also wait for the rain and wetness).
+	RenderingServer.global_shader_parameter_set("reel_puddle", 1.0 if r._cycle else 0.0)
 	r._build()
 	return r
 
@@ -123,6 +135,7 @@ func _process(dt: float) -> void:
 	if _quit and t >= _start + LENGTH + 0.2:
 		get_tree().quit()
 	var tl := clampf(t - _start, 0.0, LENGTH)
+	_tram_step(tl)
 	_place(tl)
 	_camera(tl)
 	_look(tl)
@@ -168,7 +181,7 @@ func _camera(tl: float) -> void:
 	var p0 := _curve.sample_baked(d0)
 	var p1 := _curve.sample_baked(minf(d0 + 3.0, _curve.get_baked_length()))
 	if p1.distance_to(p0) > 0.01:
-		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 9.0) / 3.0, 0.3, 1.0)
+		f += (p1 - p0).normalized() * LEAD * clampf(1.0 - (tl - 9.75) / 3.25, 0.3, 1.0)
 	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
@@ -256,10 +269,28 @@ func _snow(tl: float) -> void:
 ## LUSTERKO_LINE from night on in the cycle take, and all along in the winter take.
 const LUSTERKO_LINE := 16
 func _club_queue(tl: float) -> void:
-	if _queue_on or (_cycle and tl < 3.3):
+	if _queue_on or (_cycle and tl < 3.6):
 		return
 	var c: Node = _main.get("crowds")
 	if c == null:
 		return
 	_queue_on = true
 	c.call("hold_queue", "lusterko", LUSTERKO_LINE)
+
+
+func _tram_step(tl: float) -> void:
+	if not _cycle or _main == null:
+		return
+	var tr: Object = _main.get("trams")
+	if tr == null or (tr.get("trams") as Array).size() < 2:
+		return
+	if _tram == null:
+		if t < _start:
+			return
+		_tram = (tr.get("trams") as Array)[1]
+		var p := _curve.sample_baked(_dist(TRAM_PASS))
+		var half: float = tr.call("length_of", _tram) * 0.5
+		var ok: bool = tr.call("place_near", _tram, p, half - TRAM_V * (TRAM_PASS - tl), Vector2(-0.947, 0.321), TRAM_V)
+		print("reel: tram placed %s, passes %s at %.1f s" % [ok, p, TRAM_PASS])
+	_tram.set("v", TRAM_V)
+	_tram.set("dwell", 0.0)
