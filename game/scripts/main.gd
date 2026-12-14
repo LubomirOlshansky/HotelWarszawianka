@@ -1089,16 +1089,7 @@ func _start_height() -> float:
 
 ## Once the city is built: the kept spot onto the nearest lane on its level (facing the kept way
 ## where the lane allows); a spot with no lane near, or in the water, goes back to the start.
-## The guided start goes onto its road's kerb lane (`_guided_start`).
 func _put_at_resume() -> void:
-	if _guided_start and car != null and graph != null:
-		var yaw := car.rotation.y
-		var hit := graph.kerb_spot(Vector2(car.global_position.x, car.global_position.z), 12.0, Vector2(-sin(yaw), -cos(yaw)))
-		if not hit.is_empty():
-			var q: Vector2 = hit[0]
-			car.relocate(Transform3D(car.global_transform.basis, Vector3(q.x, map.drive_height(q.x, q.y, car.global_position.y), q.y)))
-			cam_focus = car.global_position
-		return
 	if _resume_yaw == INF or car == null:
 		return
 	var lane := _lane_spot(car.global_position, _resume_yaw)
@@ -1726,6 +1717,10 @@ func _build_world() -> void:
 	await _load_mark(0.26)
 	if data.has("graph"):
 		graph = LaneGraph.new(data["graph"], map)
+		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
+		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
+			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
+			cam_focus = car.global_position
 	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
 	if flags.contacts_to != "":
 		if harness != null: harness._start_contact_log(data)
@@ -2735,7 +2730,8 @@ func _guide_start() -> void:
 
 
 ## A clear start (F 2026-12-14, build 21): the guided start goes onto the kerb lane of its road
-## (lane_graph.gd kerb_spot), never between two lanes where the cars behind can't go round.
+## (lane_graph.gd kerb_spot) as soon as the lane graph is built in _build_world, before the traffic,
+## the flyover and the first frame shown; never between two lanes where the cars behind can't go round.
 var _guided_start := false
 
 

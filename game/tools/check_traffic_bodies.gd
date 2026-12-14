@@ -232,8 +232,11 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 		var waited := {}
 		var early := 0
+		var t_us := 0
 		for f in 60 * CLEAR_SECONDS:
+			var t0 := Time.get_ticks_usec()
 			traffic.call("_process", 1.0 / 60.0)
+			t_us += Time.get_ticks_usec() - t0
 			for d in traffic.drivers():
 				if d.ghost or d.v > 0.5:
 					continue
@@ -249,7 +252,7 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			most = maxf(most, waited[d])
 		worst = maxf(worst, most)
 		if verbose:
-			print("clear start at %s (%s): longest wait behind %.1f s, %d early frames" % [at, g.e_name[e], most, early])
+			print("clear start at %s (%s): longest wait behind %.1f s, %d early frames, %.1f µs a step" % [at, g.e_name[e], most, early, float(t_us) / (60 * CLEAR_SECONDS)])
 		if early > 0:
 			problems.append("clear start at %s (%s): a car waits behind the standing player in the first %.0f s" % [at, g.e_name[e], CLEAR_FIRST])
 		elif most > (CLEAR_WAIT if spot == spots[0] else CLEAR_WAIT_ANY):
