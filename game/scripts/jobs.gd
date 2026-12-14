@@ -76,11 +76,13 @@ const BRAKE_FREE := 16.0
 const CORNER_FREE := 14.0
 const BUMP_FREE := 3.0
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 0:30): the guided first order. The stand by the
-## Marszałkowska × Świętokrzyska corner (the stand nearest FIRST_STAND), its first order a door
+## first stand on Marszałkowska by Sienkiewicza (the stand nearest FIRST_STAND), its first order a door
 ## on FIRST_STREET about FIRST_ROAD m on by road, straight on from the stand (first10.gd pins it;
 ## any other stand's first order is an ordinary one). The first-10 polish: a short, easy first job
 ## (it was ~920 m past the Rotunda, a U-turn and two junctions away).
-const FIRST_STAND := Vector2(-1060.0, -230.0)
+## F 2026-12-14: the stand moved to the start, not the start to the stand: kebab_stands.json
+## "marszalkowska_start", ~35 m ahead of first10.gd START (it was the Świętokrzyska corner, -1060, -230).
+const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
 ## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
@@ -2001,7 +2003,7 @@ func _auto_button() -> int:
 ## --kebab=N: puts the car in stand (N mod stands)'s ring and starts order N.
 # --- loop 3h slice 4: the guided first order (first10.gd) ----------------------------------
 
-## The stand nearest FIRST_STAND (the Marszałkowska × Świętokrzyska corner), or -1 (none within
+## The stand nearest FIRST_STAND (Marszałkowska by Sienkiewicza, ahead of the start), or -1 (none within
 ## 120 m).
 func first_stand() -> int:
 	var best := -1
