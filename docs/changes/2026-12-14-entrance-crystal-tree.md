@@ -1,0 +1,1 @@
+- A second Christmas tree, covered in glowing crystals, now stands at the Palace entrance to the market.
