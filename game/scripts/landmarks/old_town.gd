@@ -5688,12 +5688,14 @@ func _bristol_shop_bay(u: float, hw: float, warm: bool) -> void:
 	_kquad(u - 0.035, u + 0.035, _g + 4.90, _g + 6.22, f + 0.085, PAL_IRON)
 
 
-## Sloped cream canvas cafe awning along Krakowskie Przedmieście (bristol13_h060.png).
+## Sloped cream canvas cafe awning along Krakowskie Przedmieście (bristol13_h060.png). Washed at
+## night (M_STONE_LIT; the floodlight's palace_flood lights walls only): the real canvas catches the
+## facade wash and the shop glow and reads cream (night Street View, 2023), not a dark band.
 func _bristol_awning(u0: float, u1: float, y_top: float, depth: float, drop: float) -> void:
 	var keep := _mode
 	var flood := _flood
 	_flood = false
-	_mode = M_STONE
+	_mode = M_STONE_LIT
 	var f := _face
 	var a := _w(u0, f + 0.06)
 	var b := _w(u1, f + 0.06)
