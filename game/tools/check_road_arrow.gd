@@ -53,7 +53,7 @@ class GuideHud extends Fakes.Hud:
 	var junction := Vector2.INF
 	var lane_near := false
 
-	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF) -> void:
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF, _generation := -1) -> void:
 		turn_m = distance if ok else -1.0
 		trip_m = road_m if ok else -1.0
 		exit_hint = exit if ok else 0
@@ -74,6 +74,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_reverse_heading()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not data is Dictionary:
 		print("check_road_arrow: FAIL (no map/centrum.json)")
@@ -118,6 +119,28 @@ func _run() -> void:
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		problems.append(what)
+
+
+## A smoothed travel heading must converge when the car reverses along the same axis.
+func _reverse_heading() -> void:
+	var hud := Fakes.Hud.new()
+	var tr := TargetRoute.new(hud)
+	hud.heading = Vector2.RIGHT
+	tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.RIGHT
+		tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.LEFT
+		tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.LEFT) > 0.9, "reversing on the same axis changes the travel heading")
+	hud.car_at += Vector2.DOWN * 300.0
+	tr._car_tick(0.1)
+	hud.car_at += Vector2.DOWN
+	tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.DOWN) > 0.9, "a tow clears the old travel direction")
+	tr.free()
+	hud.free()
 
 
 ## The hint starts within one simulation step of its speed-scaled range, then reaches zero and

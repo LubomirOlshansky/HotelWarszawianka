@@ -651,7 +651,7 @@ func _check_coach() -> void:
 	var sk: Rect2 = hud.skip_tips_rect()
 	if not sk.has_area() or sk.intersects(hud.spotlight_label_rect()) or sk.size.y < 44.0 * hud.pt - 0.5:
 		problems.append("coach: SKIP TIPS must sit beside the cue's words, at least 44 pt tall: %s" % sk)
-	if not hud.panel_rects().has(sk):
+	if not hud.panel_rects().any(func(r: Rect2) -> bool: return r.encloses(sk)):
 		problems.append("coach: SKIP TIPS takes no room from the bubbles")
 	hud.coach_off("brake_stand")
 	if hud.coach_up() != "lift":
@@ -678,6 +678,8 @@ func _check_coach() -> void:
 		problems.append("coach: Point has no GAS pedal: the cue goes over the car")
 	hud.coach("lift", "Lift your finger by the stand", hud.gas_target())
 	hud.ghost_finger(true)
+	hud._relayout()
+	hud._frame(0.15)
 	var skipped := [0]
 	hud.tips_skipped.connect(func(): skipped[0] += 1)
 	var tap := InputEventScreenTouch.new()
@@ -840,9 +842,11 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_road_clear(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
 	_check_target_pointer(hud, bubbles, screen, tag)
+	_check_nav_distance(hud, tag)
 	_check_turn_cue(hud, tag)
 	_check_turn_entrance(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
+	await _check_coach_ticket(hud, tag)
 	_check_arrows(hud, tag)
 	_check_strip(hud, tag)
 	# The longest call the map gives (the longest hospital name), Polish over English as in missions.gd.
@@ -1033,19 +1037,12 @@ func _check_screen(screen: Vector2i) -> int:
 							Color("#4fd8c4"), "From work. Club hoodie before her first match.")
 					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
 				"choice card":
-					# F's playtest 2026-11-16: Janusz's face, the title, the taunt and the reward (the longest the
-					# words give: first10.gd `choice_words`), the three buttons one under the other with the first
-					# gold and taller, and the ✕ for "just drive".
-					hud.show_card("JANUSZ MRUGA", "„Do Palmy, kto pierwszy?”\n12,8 km · 60 zł + 100 respektu. Pierwsza z sześciu rywali.",
-							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł", "Łuber · od 15 zł|Give a lift · from 15 zł",
-							"Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof"]), Color("#ffd23f"), false,
-							"Janusz is flashing you", "\"Race you to the Palm?\"\n12.8 km · 60 zł + 100 respect. First of six rivals.", true)
+					hud.show_side_card("JANUSZ MRUGA", "Do Palmy. 1,2 km · 60 zł + 100 respektu.",
+							PackedStringArray(["ŚCIGAJ SIĘ · +60 zł|START RACE · +60 zł"]), Color("#ffd23f"),
+							"Janusz is flashing you", "To the Palm. 1.2 km · 60 zł + 100 respect.", true, "Janusz z Paszatem", true)
 					hud.own_card(_closer)
-					var face := Portraits.badge(72.0 * pt)
-					Portraits.set_badge(face, "Janusz z Paszatem", Color("#9ad84a"))
-					hud.set_card_art(face, true)
 					hud.set_card_lead(0)
-					hud.set_card_close(3)
+					hud.set_card_close(1)
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
 							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
@@ -2377,6 +2374,103 @@ func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 	hud.clear_all()
 
 
+## A coach keeps both its instruction and its skip action clear of driving controls.
+func _check_coach_ticket(hud: CanvasLayer, tag: String) -> void:
+	hud.clear_all()
+	var lang_was := Lang.code
+	var scale_was := Access.text_scale
+	for scale: float in [1.0, Access.LARGE_TEXT]:
+		Access.text_scale = scale
+		hud.apply_text_scale()
+		hud.set_left_handed(scale > 1.0)
+		for code in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			for target in ["car", "brake", "gas", "minimap"]:
+				var words := Lang.pick("Puść gaz i naciśnij hamulec.", "Lift off the gas and press the brake.")
+				hud.coach("ticket_check", words, target)
+				hud._frame(0.2)
+				await process_frame
+				var where := "%s coach %s (%s, %.2f×)" % [tag, target, code, scale]
+				var box: Rect2 = hud.spotlight_label_rect()
+				var skip: Rect2 = hud.skip_tips_rect()
+				var safe: Rect2 = hud.safe_rect()
+				var blocks: Array[Rect2] = hud._pedal_rects()
+				blocks.append(hud.car_zone())
+				if not box.has_area() or not skip.has_area() or not safe.encloses(box.merge(skip)):
+					problems.append("%s: cue or skip action outside the safe area" % where)
+				for block in blocks:
+					if block.intersects(box) or block.intersects(skip):
+						problems.append("%s: cue or skip action covers a driving control" % where)
+				var plate := hud.find_child("CoachTicket", true, false)
+				if plate == null:
+					problems.append("%s: missing v3 coach ticket" % where)
+				else:
+					_check_text_fit(plate, where)
+					var label: Label = hud.get("_coach_words")
+					var font := label.get_theme_font("font")
+					var fs := label.get_theme_font_size("font_size")
+					for word: String in label.text.split(" ", false):
+						if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x + 0.5:
+							problems.append("%s: '%s' does not fit its cue box" % [where, word])
+					if font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs).y > box.size.y:
+						problems.append("%s: wrapped words exceed the cue box" % where)
+				hud.coach_off("ticket_check")
+	Access.text_scale = scale_was
+	hud.apply_text_scale()
+	hud.set_left_handed(false)
+	Lang.set_code(lang_was)
+
+
+## The arrow and an opted-in card share the current leg's distance on every handoff.
+func _check_nav_distance(hud: CanvasLayer, tag: String) -> void:
+	var mode := Access.arrow
+	var far := Vector2(10000, 10000)
+	var card: Label = hud.get("_status_clock")
+	var markers: MapMarkers = hud.markers
+	var source := "distance test"
+	var goal := Vector3(500, 0, 300)
+	for arrow: int in [Access.ARROW_ROUTE, Access.ARROW_DIRECTION, Access.ARROW_OFF]:
+		Access.arrow = arrow
+		markers.set_target(Vector2(goal.x, goal.z), Color.WHITE, source, false, true, goal.y)
+		hud.show_status("ŁUBER", "2:00", "626 m", "", 0.0, Color.WHITE, "", {}, "", false, goal, source)
+		hud.set_target(far, "626 m", Color.WHITE, true, 626)
+		var generation := markers.target_generation
+		hud.set_guide(true, Vector2.UP, true, 1241.0, 0, 0, "", 0, 0.1, true, -1.0, Vector2.INF,
+				false, Vector2.INF, generation)
+		var text := "1241 m" if arrow == Access.ARROW_ROUTE else "626 m"
+		if hud.get("_target_label") != text or not card.text.ends_with(text):
+			problems.append("%s PT-88: arrow and status disagree in direction mode %d" % [tag, arrow])
+		goal.x += 2.0
+		markers.set_target(Vector2(goal.x, goal.z), Color.WHITE, source, false, true, goal.y)
+		hud.show_status("ŁUBER", "2:00", "628 m", "", 0.0, Color.WHITE, "", {}, "", false, goal, source)
+		hud.set_target(far, "628 m", Color.WHITE, true, 628)
+		if hud.get("_target_label") != "628 m" or not card.text.ends_with("628 m"):
+			problems.append("%s PT-88: new destination inherited the old sample" % tag)
+		hud.set_guide(true, Vector2.UP, false, 1049.0, 0, 0, "", 0, 0.1, false, -1.0, Vector2.INF,
+				false, Vector2.INF, generation)
+		if hud.get("_target_label") != "628 m" or not card.text.ends_with("628 m"):
+			problems.append("%s PT-88: a late previous-generation sample changed the new distance" % tag)
+		hud.set_guide(true, Vector2.UP, false, 1252.0, 0, 0, "", 0, 0.1)
+		hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.1)
+		if hud.get("_target_label") != "628 m" or not card.text.ends_with("628 m"):
+			problems.append("%s PT-88: route loss did not restore direct metres to both displays" % tag)
+	# Activity publishing a route before main announces the new leg must survive the old guide's last frame.
+	var next := goal + Vector3(2, 0, 0)
+	var points := PackedVector2Array([Vector2.ZERO, Vector2(next.x, next.z)])
+	hud.set_minimap_route(points, Color.WHITE, "ride", PackedInt32Array(), markers.generation_for(next, "ride"), next, "ride")
+	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, Vector2(goal.x, goal.z)]), Color.WHITE,
+			TargetRoute.OWNER, PackedInt32Array(), markers.target_generation)
+	markers.set_target(Vector2(next.x, next.z), Color.WHITE, "ride", false, true, next.y)
+	hud.set_target(far, "630 m", Color.WHITE, true, 630)
+	if hud.minimap_route() != points or hud.minimap_route_owner() != "ride":
+		problems.append("%s: old guide update discarded an activity route for the upcoming leg" % tag)
+	hud.clear_minimap_route("ride")
+	Access.arrow = mode
+	markers.set_target(Vector2.INF, Color.WHITE)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.hide_status()
+
+
 ## PT-10 (2026-11-02, run 10): the target pointer drew over speech bubbles and the banner, and at
 ## the screen edge its distance ran into its arrow. Checks the draw order, that the edge label
 ## stays clear of its arrow all round, and that the edge arrow gives way to a bubble in its spot
@@ -2408,15 +2502,15 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 		var near := INF
 		for c in [label.position, Vector2(label.end.x, label.position.y), label.end, Vector2(label.position.x, label.end.y)]:
 			near = minf(near, (tip - c).dot(d))
-		if near < (hud.EDGE_ARROW + 2.5) * pt:
+		if label.has_area() and near < (hud.EDGE_ARROW + 2.5) * pt:
 			into += 1
 			if into <= 2:
 				problems.append("%s PT-10: the edge distance runs into its arrow pointing %d°" % [tag, k * 5])
-		if not Rect2(Vector2.ZERO, Vector2(screen)).encloses(label):
+		if label.has_area() and not Rect2(Vector2.ZERO, Vector2(screen)).encloses(label):
 			problems.append("%s PT-10: the edge distance %s leaves the screen pointing %d°" % [tag, _pts(label, pt), k * 5])
 		# 2026-11-03: the arrow and its distance keep off the minimap, the wallet, the zoom buttons
 		# and the pedals (pointing up-left the arrow hid under the minimap and the wallet).
-		var edge_box := label.merge(Rect2(tip, Vector2.ZERO).grow((hud.EDGE_ARROW + 2.0) * pt))
+		var edge_box: Rect2 = e["bounds"]
 		var fixed: Dictionary = hud.named_rects()
 		for n: String in fixed:
 			if (n in ["minimap", "wallet", "zoom_in", "zoom_out"] or n.begins_with("pedal")) and (fixed[n] as Rect2).intersects(edge_box):
@@ -2437,7 +2531,7 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 			var re: Dictionary = hud.edge_pointer()
 			if re.is_empty():
 				continue
-			var rl: Rect2 = re["label"]
+			var rl: Rect2 = re["bounds"]
 			if not safe_rect.grow(0.5).encloses(rl):
 				off_safe += 1
 				if off_safe <= 2:
@@ -2472,7 +2566,7 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 		if pe.is_empty():
 			problems.append("%s PT-97: no edge arrow for a target off screen (or under the job card) at %s" % [tag, _pts(Rect2(goal, Vector2.ZERO), pt)])
 			continue
-		var pbox: Rect2 = (pe["label"] as Rect2).merge(Rect2(pe["tip"], Vector2.ZERO).grow(hud.EDGE_ARROW * pt))
+		var pbox: Rect2 = pe["bounds"]
 		if pbox.intersects(car_rect) or pbox.intersects(card):
 			problems.append("%s PT-97: with the job card up the edge arrow %s sits on the car %s or the card %s (target %s)" % [tag, _pts(pbox, pt), _pts(car_rect, pt), _pts(card, pt), _pts(Rect2(goal, Vector2.ZERO), pt)])
 	hud.hide_status()
@@ -2670,6 +2764,8 @@ func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, 0, 0, "Aleje Jerozolimskie", 2, 0.20, false, 0.0, car, true, Vector2.ZERO)
 	if hud.turn_cue_layout().get("words") != Lang.pick("zjazd 2", "exit 2") or hud.turn_cue_layout().get("alpha") != 1.0:
 		problems.append("%s: inside a roundabout a hidden exit name left no cue by the car" % tag)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the hidden exit's fallback cue must take the edge arrow's place" % tag)
 	track.along = end - 9.0
 	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.20, false, 9.0, car, true, Vector2.ZERO)
 	tr._entrance_tick(0.016)
@@ -2728,58 +2824,30 @@ func _check_turn_entrance(hud: CanvasLayer, tag: String) -> void:
 	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.20, true)
 
 
-## PT-26 (2026-11-07, run 20261106-004005): the roadworks sign's bubble by the start covered the
-## ghost finger's steering hint. With the finger on, a bubble whose speaker stands right under the
-## hint (both schemes) keeps off it, and the hint's room goes when the finger does.
-## First hour step 6: the card's ✕ (`set_card_close`) shows on the card, is a full touch target
-## inside the card and the safe area, sends its index to the card's owner, and goes with the card.
-## F's playtest 2026-11-16: the choice card keeps its 440 pt, has her face on the left of the words, its three
-## buttons one under the other inside the card and the safe area, the first gold and taller (1.4 x), the other two
-## plain, and each button reaches the card's owner.
+## Janusz's ticket leaves the car visible and uses the regular owned-card controls.
 func _check_choice_card(hud: CanvasLayer, safe: Rect2, pt: float, where: String) -> void:
-	var card := hud.get("_card") as Control
-	var art := hud.get("_card_art") as Control
-	if not hud.card_has_art() or art == null or not art.is_visible_in_tree():
-		problems.append("%s: no face on the card" % where)
+	var card: Control = hud.get("_card")
+	var face: Control = hud.get("_card_face")
+	var box := card.get_global_rect()
+	if not card.visible or not safe.grow(1.0).encloses(box) or box.intersects(hud.car_zone()):
+		problems.append("%s: the offer is missing, outside the safe area or over the car" % where)
+	if not face.is_visible_in_tree() or not box.encloses(face.get_global_rect()):
+		problems.append("%s: the portrait is missing or outside the ticket" % where)
+	var scrim: Control = hud.get("_card_scrim")
+	if scrim.visible or bool(hud.get("_card_pad_modal")) or not bool(hud.get("_card_optional")):
+		problems.append("%s: the side ticket can take over the HUD" % where)
+	var button := (hud.get("_card_buttons") as Node).get_node_or_null("button0") as Button
+	if button == null or not box.encloses(button.get_global_rect()) or button.size.y < MIN_TOUCH * pt - 0.5:
+		problems.append("%s: START RACE has no accessible hit target inside the ticket" % where)
 		return
-	var cr := card.get_global_rect()
-	var ar := art.get_global_rect()
-	if cr.size.x > 440.0 * pt + 1.0:
-		problems.append("%s: the card is %.0f pt wide, over 440" % [where, cr.size.x / pt])
-	if absf(ar.size.x - 72.0 * pt) > 1.5 or not cr.grow(1.0).encloses(ar):
-		problems.append("%s: the face is %.0f pt wide or outside the card (%s)" % [where, ar.size.x / pt, ar])
-	var body := hud.get("_card_body") as Control
-	if body.get_global_rect().position.x < ar.end.x - 1.0:
-		problems.append("%s: the words start left of the face's end" % where)
-	var bs: Array[Button] = []
-	for i in 3:
-		var b := (hud.get("_card_buttons") as Node).get_node_or_null("button%d" % i) as Button
-		if b == null:
-			problems.append("%s: no button %d" % [where, i])
-			return
-		bs.append(b)
-		var r := b.get_global_rect()
-		if not cr.grow(1.0).encloses(r) or not safe.grow(1.0).encloses(r):
-			problems.append("%s: button %d %s is outside the card or the safe area" % [where, i, r])
-		if r.size.y < MIN_TOUCH * pt - 0.5:
-			problems.append("%s: button %d is %.0f pt tall, under 44" % [where, i, r.size.y / pt])
-	if not (bs[0].get_global_rect().end.y <= bs[1].get_global_rect().position.y + 1.0 and bs[1].get_global_rect().end.y <= bs[2].get_global_rect().position.y + 1.0):
-		problems.append("%s: the buttons are not one under the other" % where)
-	var tall := bs[0].get_global_rect().size.y / maxf(bs[1].get_global_rect().size.y, 1.0)
-	if tall < 1.35 or tall > 1.45 or absf(bs[1].get_global_rect().size.y - bs[2].get_global_rect().size.y) > 1.0:
-		problems.append("%s: the lead button is %.2f x the plain ones (want 1.4), the plain two %.0f and %.0f px" % [where, tall,
-				bs[1].get_global_rect().size.y, bs[2].get_global_rect().size.y])
-	var gold := (bs[0].get_theme_stylebox("normal") as StyleBoxFlat).bg_color
-	var plain := (bs[1].get_theme_stylebox("normal") as StyleBoxFlat).bg_color
-	if gold.r < 0.8 or gold.g < 0.6 or gold.b > 0.5 or plain.v > 0.3:
-		problems.append("%s: the lead button's fill %s is not gold or the plain one's %s is not dark" % [where, gold, plain])
-	for i in 3:
-		_closer.got = -1
-		bs[i].pressed.emit()
-		if _closer.got != i:
-			problems.append("%s: button %d pressed %d for the card's owner" % [where, i, _closer.got])
+	_check_text_fit(card, where)
+	_closer.got = -1
+	button.pressed.emit()
+	if _closer.got != 0:
+		problems.append("%s: START RACE did not reach the ticket's owner" % where)
 
 
+## The close chip sends its own index to the card owner, and goes with that card.
 func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) -> void:
 	var x := hud.get("_card_x") as Control
 	var card := hud.get("_card") as Control
@@ -2791,12 +2859,12 @@ func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) 
 		problems.append("%s: the card's ✕ is %.0fx%.0f pt, under 44" % [where, r.size.x / pt, r.size.y / pt])
 	if not card.get_global_rect().grow(1.0).encloses(r) or not safe.grow(1.0).encloses(r):
 		problems.append("%s: the card's ✕ is outside the card or the safe area (%s)" % [where, r])
-	if int(hud.card_close()) != 3:
-		problems.append("%s: card_close() is %d, not 3" % [where, hud.card_close()])
+	if int(hud.card_close()) != 1:
+		problems.append("%s: card_close() is %d, expected 1" % [where, hud.card_close()])
 	_closer.got = -1
 	hud.press_card_close()
-	if _closer.got != 3:
-		problems.append("%s: the ✕ pressed %d for the card's owner, not 3" % [where, _closer.got])
+	if _closer.got != 1:
+		problems.append("%s: the ✕ pressed %d for the card's owner, expected 1" % [where, _closer.got])
 	# Another card shown takes the ✕ away.
 	hud.show_card("X", "y", PackedStringArray(["OK"]), Color.WHITE)
 	if x.visible or int(hud.card_close()) != -1:

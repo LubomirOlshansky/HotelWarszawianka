@@ -1016,9 +1016,22 @@ func card_pressed(index: int) -> void:
 ## a short word beside the title. `icons`: the line's small pictures (hud.gd `show_status`).
 ## `chase` selects the HUD's race/chase message rules for an active race.
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
-		icons := {}, chase := false) -> void:
+		icons := {}, chase := false, nav_goal := Vector3.INF, source := "") -> void:
 	_status_up = true
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge,
+			icons, str(hint[1]), chase, nav_goal, nav_source() if source == "" and nav_goal != Vector3.INF else source)
+
+
+## The registry identifies an activity by instance, since several can use the same venue.
+func nav_source() -> String:
+	return str(get_instance_id())
+
+
+## Publish the activity's own lane geometry for its destination.
+func publish_route(points: PackedVector2Array, tint: Color, owner: String, ids: PackedInt32Array, goal: Vector3,
+		replan := false) -> void:
+	var source := nav_source()
+	hud.set_minimap_route(points, tint, owner, ids, hud.markers.generation_for(goal, source), goal, source, replan)
 
 
 func hide_status() -> void:

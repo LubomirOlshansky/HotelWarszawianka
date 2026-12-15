@@ -778,14 +778,14 @@ signal pickup_failed
 var _pickup_up := false
 
 
-func pickup_status(metres: int, air: bool) -> void:
+func pickup_status(metres: int, air: bool, goal := Vector3.INF, source := "") -> void:
 	if not idle():
 		return
 	var title := PhoneRules.words("pickup_title")
 	var hint := PhoneRules.words("pickup_air" if air else ("pickup_stop" if metres <= 40 else "pickup_drive"))
 	_pickup_up = true
 	var distance := PhoneRules.words("pickup_metres")
-	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR)
+	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false, goal, source)
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.
@@ -1095,8 +1095,8 @@ func _route_tick(dt: float) -> void:
 	if not _route.active():
 		return
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, target_colour(), "jobs", _route.ids)
+	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt, car.global_position.y):
+		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
 
 
@@ -1640,7 +1640,7 @@ func _deliver_tick(dt: float) -> void:
 		if _stress > 0.55 and d > ARRIVE:
 			hint = ["Spokojnie! Słoiki dzwonią", "Easy! The jars are rattling"]
 		status("SŁOIKI → %s" % _order["name"], _clock_text(_clock), "%d m" % roundi(d),
-				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)})
+				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)}, false, target_position())
 
 
 ## Publish the same cancellable line on GO (tap, drive-off or timer) and every delivery tick.
@@ -1651,7 +1651,7 @@ func _kebab_status(d: float, hint: Array) -> void:
 	if not race.is_empty() and not flying and d > ARRIVE:
 		hint = race
 	status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())
+			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing(), target_position())
 
 
 ## First hour, step 1: the wait since the car last came PROGRESS_STEP m nearer the door, and the

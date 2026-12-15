@@ -1136,15 +1136,14 @@ func _f_first() -> void:
 	_eq(_hud.challenge, "", "a probe starts under her prompt: the HUD's challenge is down")
 	_ok(_bub.said.has(FIRST_GONE), "she says her parting line after flashing")
 	_ok(not _rv.busy(), "she gave up: nothing is on")
-	# The choice card's roll-up (call_first with no prompt): she stops behind the car held, says her line,
-	# and waits for the card's answer with no timer of her own; START RACE starts the race at once.
+	# The side ticket owns the words and the clock. The rival stops and waits for explicit acceptance.
 	_new_world(false)
 	_frame()
 	_ok(_rv.call_first("Janusz z Paszatem", false), "the quiet call_first")
 	_ok(_until(func() -> bool: return _rv.first_stopped(), 1500, "she stops behind the car") >= 0, "she stops")
 	_eq(int(_rv.state), 0, "the quiet call: no prompt, still CRUISE")
 	_eq(_hud.challenge, "", "the quiet call: nothing on the HUD")
-	_ok(_bub.said.has(FIRST_CALL), "the quiet call: she says her call line")
+	_ok(not _bub.said.has(FIRST_CALL), "the quiet call leaves the invitation's words to the side ticket")
 	_ok(_rv._drivers[JANUSZ].held, "the quiet call: she is held behind the car")
 	_run_frames(1500)
 	_ok(_rv.first_waiting() and _rv.first_stopped(), "the quiet call: no timer of hers ends it (25 s on)")
@@ -1905,9 +1904,13 @@ func _o_six() -> void:
 	_ok(at != Vector2.INF, "Zbyszek can be called out")
 	_ok(at.distance_to(here) >= Rivals.CALL_NEAR - 5.0 and at.distance_to(here) <= Rivals.CALL_FAR + 5.0, "he waits %.0f m away" % at.distance_to(here))
 	_eq(_rv.called_out, ZBYSZEK, "the call-out is Zbyszek's")
+	var first_generation := _rv.call_out_generation
+	_ok(_rv.call_out_live(first_generation), "the current call-out owns its ring pin")
 	_ok(_rv._drivers[ZBYSZEK].held and _rv._beacon.visible, "held, in the race beacon's ring")
 	_ok(_rv.call_out(MIKE) != Vector2.INF, "Mike called out instead")
 	_eq(_rv.called_out, MIKE, "a second call-out replaces the first")
+	_ok(not _rv.call_out_live(first_generation) and _rv.call_out_live(_rv.call_out_generation),
+			"replacing a call-out invalidates the previous pin")
 	_ok(not _rv._drivers[ZBYSZEK].held, "Zbyszek is let go")
 	_run_frames(30)
 	_eq(int(_rv.state), 0, "far from the ring nothing starts")
@@ -1925,7 +1928,8 @@ func _o_six() -> void:
 	_ok(at2 != Vector2.INF, "Bartek called out")
 	_rv._out_t = Rivals.CALL_WAIT + 1.0
 	_run_frames(1)
-	_ok(_rv.called_out == -1 and not _rv._drivers[BARTEK].held and not _rv._beacon.visible, "after CALL_WAIT s he stops waiting")
+	_ok(_rv.called_out == -1 and not _rv.call_out_live(_rv.call_out_generation)
+			and not _rv._drivers[BARTEK].held and not _rv._beacon.visible, "after CALL_WAIT s the rival and pin stop waiting")
 	# The win card counts the six; the sixth win offers the night by day.
 	_new_world(true, WIN_PACE)
 	_rv.homing = false

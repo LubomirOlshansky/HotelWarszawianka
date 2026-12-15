@@ -624,6 +624,8 @@ func _rule(q: Dictionary) -> int:
 			return DROP
 		if q.priority == ALERT:
 			continue
+		if q.channel == "coach" or live.channel == "coach":
+			return DEFER
 		if q.channel == "bubble" and live.channel == "panel":
 			return DROP
 		if q.channel == "panel" and live.channel == "bubble":
@@ -766,6 +768,7 @@ func _start(q: Dictionary) -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
 		if (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+				or (live.channel == "coach" and q.priority == ALERT) \
 				or (attention != STOPPED and live.optional and not q.optional):
 			_retire(live, false)
 			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):

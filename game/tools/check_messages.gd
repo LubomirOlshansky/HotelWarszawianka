@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_reading()
 	_check_history()
 	_check_requests()
+	_check_coach_slot()
 	_check_identity()
 	_check_queue()
 	_check_calls()
@@ -58,6 +59,25 @@ func _run() -> void:
 	else:
 		print("check_messages: %d problems" % _problems)
 		quit(1)
+
+
+## The same reading slot applies while stopped. A safety alert can retire it.
+func _check_coach_slot() -> void:
+	var coach := {"id": "brake", "channel": "coach", "priority": Messages.QUEST_LINE, "text_pl": "Hamuj"}
+	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_pl": "Odbierz zamówienie"}
+	for kmh: float in [0.0, 25.0]:
+		var m := Messages.new()
+		m.tick(5.0, Messages.FREE, kmh)
+		_expect(m.request(pickup) == Messages.SHOW and m.request(coach) != Messages.SHOW,
+				"pickup and the coach cannot be admitted together at %.0f km/h" % kmh)
+		m.withdraw("pickup")
+		m.tick(1.0, Messages.FREE, kmh)
+		_expect(m.request(coach) == Messages.SHOW and m.request(pickup) != Messages.SHOW,
+				"the active coach holds another instruction at %.0f km/h" % kmh)
+		var retired: Array[String] = []
+		m.ended.connect(func(q: Dictionary) -> void: retired.append(str(q.id)))
+		var alert := {"channel": "toast", "priority": Messages.ALERT, "text_pl": "Uwaga"}
+		_expect(m.request(alert) == Messages.SHOW and "brake" in retired, "a safety alert retires the cue")
 
 
 func _check_rules() -> void:

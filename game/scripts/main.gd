@@ -5035,6 +5035,7 @@ func _call_rival_out(rung: int) -> void:
 		return
 	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, Rivals.RACE_COLOUR)
 	e["who"] = who
+	e["call_out"] = rivals.call_out_generation
 	quest_pin = e
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
@@ -5891,12 +5892,12 @@ func _process(dt: float) -> void:
 	if show_perf:
 		_update_perf(dt)
 	# Loop 2e: the speed beside the gear (the "prototype" label is gone).
+	var speed := heli.speed() if flying else car.vel.length()
 	if flying:
-		hud.set_speed(roundi(heli.speed() * 3.6), roundi(heli.height_above))
-		missions.tick(dt, pos, heli.speed(), true)
+		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
 		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
-		missions.tick(dt, pos, car.vel.length(), false)
+	missions.tick(dt, pos, speed, flying, title == null and not _phone_bench)
 	_show_target()
 	_stop_assist()
 	_main_line_tick(dt)
@@ -5905,7 +5906,7 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), heli.speed() if flying else car.vel.length())
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
@@ -6299,16 +6300,16 @@ func _show_target() -> void:
 		var at_a := _vehicle_position()
 		var ma := roundi(Vector2(ap.x - at_a.x, ap.z - at_a.z).length())
 		var on_a := cam.unproject_position(ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow())
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()), false, ap.y)
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), false, ap.y)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):
-		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 		_put_target(Vector2.INF, Color.WHITE, false)
+		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 		_last_target_source = ""
 		return
 	# The pointer to the next kebab stand (the delivered card's NASTĘPNE): no activity is on then.
@@ -6318,8 +6319,8 @@ func _show_target() -> void:
 		var at_j := _vehicle_position()
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
 		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12)
-		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), "next job", false, j.y)
+		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), jobs.nav_source(), false, j.y)
+		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12, mj)
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
@@ -6330,37 +6331,34 @@ func _show_target() -> void:
 		var at_q := _vehicle_position()
 		var cassette := str(quest_pin["group"]) == "cassette"
 		var cid := str(quest_pin["id"]).trim_prefix("cassette_")
-		if str(quest_pin["group"]) in Lines.MOVING and rivals != null:
-			# G12c: the rival's pin follows them through traffic.
-			var moved: Vector2 = rivals.rival_at(str(quest_pin.get("who", "")))
-			if moved != Vector2.INF:
-				quest_pin["at"] = moved
-				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
+		var rival_ring := quest_pin.has("call_out")
+		var call_ended := rival_ring and (rivals == null or not rivals.call_out_live(int(quest_pin["call_out"])))
+		if call_ended or (not rival_ring and (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying))):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
 		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
-			if jobs != null and quest_pin.get("order", false):
-				jobs.pickup_status(mq, flying)
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
-			if cassette:
-				yq = cassettes.at(cassettes.index_of(cid)).y + 3.5
+			if cassette or rival_ring:
+				yq = (cassettes.at(cassettes.index_of(cid)).y if cassette else rivals.call_out_position().y) + 3.5
 			var on_q := cam.unproject_position(Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
 			var cq: Color = quest_pin["colour"]
-			hud.set_target(on_q, "%d m" % mq, cq, mq > 12)
-			var level: float = yq - 3.5 if cassette else map.terrain_height(qp.x, qp.y)
-			_put_target(qp, cq, false, "track:%d" % tracking.generation, str(quest_pin["group"]) in Lines.MOVING, level)
+			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
+			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
+			_put_target(qp, cq, false, source, false, level)
+			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
+			if jobs != null and quest_pin.get("order", false):
+				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)
 			return
-	# Loop 3h slice 4: the guide's arrow (the first stand, the boulevard tape, Powiśle, the garage).
-	if first10 != null and first10.hint_shown():
+	# The guide's car targets wait while airborne.
+	if first10 != null and not flying and first10.hint_shown():
 		var fp: Vector3 = first10.hint_at
 		var at_f := _vehicle_position()
 		var mf := roundi(Vector2(fp.x - at_f.x, fp.z - at_f.z).length())
 		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12)
+		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide:" + first10.hint_word, first10.hint_word == "JANUSZ", fp.y)
+		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12, mf)
 		if mf > 12: first10.hint_presented()
-		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide", false, fp.y)
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge
 	# arrow to the next rival or the final's start; the minimap keeps its star (no side pin).
@@ -6369,12 +6367,12 @@ func _show_target() -> void:
 		var at_m := _vehicle_position()
 		var mm := roundi(Vector2(ma.x - at_m.x, ma.y - at_m.z).length())
 		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
-		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12)
 		_put_target(Vector2.INF, Color.WHITE, false)
+		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12, mm)
 		_free_now = true
 		return
-	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_put_target(Vector2.INF, Color.WHITE, false)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_last_target_source = ""
 	_free_now = true
 

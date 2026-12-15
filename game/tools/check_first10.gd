@@ -16,7 +16,7 @@ extends SceneTree
 ##   arrow, the kebab let go at LURE_LATEST, the choice at LURE_LATEST + CHOICE_AFTER, then one
 ##   intro every NEXT_GAP s of free driving, Janusz only once, no garage without earnings and the
 ##   guide's end at GUIDE_END; a player who already flew and gave a lift is never told about the
-##   helicopter or the rides (met, not fired); FLY asks for the helicopter and the tape at once,
+##   helicopter or the rides (met, not fired); FLY asks for the helicopter at once,
 ##   RIDES for the ride; a player busy with a job gets the next intro only NEXT_GAP s after it; a
 ##   player who takes every Łuber request still meets every intro (the hold, `due`), and without
 ##   the hold does not (the test means something); the replay's scripted order fires at ORDER_AT; a
@@ -97,7 +97,7 @@ func _initialize() -> void:
 	_first_win_v2()
 	_first_minute()
 	_approaches()
-	_retry_race()
+	_janusz_side_offer()
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
@@ -134,7 +134,7 @@ func _approaches() -> void:
 
 
 func _data() -> void:
-	var want := ["finger", "stand", "order", "choice", "race", "trap", "rescue", "heli", "tape", "ride", "powisle", "garage"]
+	var want := ["finger", "stand", "order", "choice", "race", "trap", "rescue", "heli", "ride", "powisle", "garage"]
 	_expect(First10.BEATS == want, "the beats: %s" % [First10.BEATS])
 	for id: String in First10.INTROS:
 		_expect(id in First10.BEATS or id == "kebab", "intro %s is a beat (or the kebab, met by the first delivery)" % id)
@@ -142,15 +142,15 @@ func _data() -> void:
 	# 4:00, the police about 4:00, the first rescue about 5:00, the helicopter about 7:00, the garage
 	# about 9:30.
 	var times := {"finger": 5.0, "stand": 15.0, "order": 30.0, "choice": 105.0, "race": 150.0, "trap": 240.0,
-			"rescue": 300.0, "heli": 420.0, "tape": 430.0, "ride": 480.0, "powisle": 500.0, "garage": 570.0}
+			"rescue": 300.0, "heli": 420.0, "ride": 480.0, "powisle": 500.0, "garage": 570.0}
 	for id: String in First10.BEATS:
 		var w: Vector2 = First10.WINDOWS[id]
 		_expect(w.x <= times[id] and times[id] <= w.y, "%s's window %s holds the hour's %.0f s" % [id, w, times[id]])
 		_expect(w.x < w.y and w.y < First10.REPLAY_DEADLINE, "%s's window %s ends before the replay's deadline" % [id, w])
 	for id: String in First10.INTRO_STEP:
 		_expect(str(First10.INTRO_STEP[id]) in FirstSteps.IDS, "intro %s's step %s is a First step" % [id, First10.INTRO_STEP[id]])
-	_expect(First10.CHOICE_LOG.size() == 3 and First10.CHOICE_CLOSE == First10.CHOICE_LOG.size()
-			and First10.CHOICE_PICKS.size() == First10.CHOICE_LOG.size() + 1 and (First10.CHOICE_PICKS[First10.CHOICE_CLOSE] as Array).is_empty(),
+	_expect(First10.CHOICE_CLOSE == 3 and First10.CHOICE_PICKS.size() == First10.CHOICE_CLOSE + 1
+			and (First10.CHOICE_PICKS[First10.CHOICE_CLOSE] as Array).is_empty(),
 			"the choice card: RACE, RIDES, FLY, one pick each, and the ✕ is JUST DRIVE (none)")
 	# F's playtest 2026-11-16: the card comes sooner and stays longer, the garage follows the race.
 	_expect(First10.CHOICE_LIFE == 30.0, "the choice card lives 30 s: %.0f" % First10.CHOICE_LIFE)
@@ -211,6 +211,7 @@ func _due() -> void:
 	_expect(not r.has("fs_heli") and not r.has("beta_pick") and not r.has("guide"), "restored: beats only: %s" % [r])
 	r = First10.restored({"finger": 1, "stand": 1, "order": 1, "beta": 1, "choice": 1, "race": 1})
 	_expect(not r.has("lure") and r.has("choice") and r.has("race"), "restored: an order taken is not a kebab let go: %s" % [r])
+	_expect(First10.restored({"choice": 1}).has("race"), "restored: a seen side ticket never repeats the challenge")
 	# The restored beats are not made again; the next intro comes after NEXT_GAP s of free driving.
 	var f := {"free": true, "free_for": 0.0, "input": false, "delivered_t": -1.0, "want": [], "ways": {}}
 	for id: String in r:
@@ -236,7 +237,6 @@ class Toy:
 	var says_no := false      # declines Janusz
 	var job_from := INF       # an extra job of the player's own
 	var job_to := INF
-	var tape_after := 50.0    # after the tape's arrow, the tape is played (INF: never)
 	var scripted := false
 	var heli_call_at := INF
 	var rescue_ok := true
@@ -269,8 +269,6 @@ class Toy:
 	var rang_at := INF
 	var rescued := false
 	var rescue_end := INF
-	var tape := false
-	var tape_at := INF
 	var powisle := false
 	var garage := false
 	var garage_at := INF
@@ -294,7 +292,7 @@ class Toy:
 		return {"input": t >= input_at, "free": not busy, "free_for": free_for,
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
-				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued, "tape": tape,
+				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued,
 				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
@@ -337,8 +335,6 @@ class Toy:
 			rescued = true
 			jobs_n += 1
 			earned = true
-		if not tape and t >= tape_at:
-			tape = true
 			powisle = true  # the boulevards are in Powiśle
 		if not garage and t >= garage_at:
 			garage = true
@@ -374,8 +370,6 @@ class Toy:
 			"heli":
 				if flies:
 					flies_at = minf(flies_at, t + 5.0)
-			"tape":
-				tape_at = t + tape_after
 			"ride":
 				if takes_rides:
 					_ride()
@@ -406,6 +400,9 @@ func _play(toy: Toy, seconds: float) -> Array:
 					if id in First10.INTROS or id == "choice":
 						toy.jobs_at_intro = toy.jobs_n
 					toy.on_fire(id)
+					if id == "choice" and toy.pick != 0:
+						done["race"] = toy.t
+						ways["race"] = "skipped"
 		toy.t += STEP
 	return [done, ways]
 
@@ -461,7 +458,6 @@ func _wanderer() -> void:
 	var toy := Toy.new()
 	toy.pick = 3
 	toy.says_no = true
-	toy.tape_after = INF
 	toy.rescue_ok = false
 	toy.flies = false
 	toy.takes_rides = false
@@ -476,8 +472,8 @@ func _wanderer() -> void:
 	_expect(ways.get("lure") == "fired" and absf(_at(done, "lure") - First10.LURE_LATEST) < 0.3, "the kebab let go at 1:30: %.1f" % _at(done, "lure"))
 	_expect(ways.get("choice") == "fired" and absf(_at(done, "choice") - (First10.LURE_LATEST + First10.CHOICE_AFTER)) < 0.3,
 			"the choice card a free minute after the kebab was let go: %.1f" % _at(done, "choice"))
-	_expect(ways.get("race") == "fired" and absf(_at(done, "race") - (_at(done, "choice") + First10.NEXT_GAP)) < 0.5,
-			"JUST DRIVE: Janusz NEXT_GAP s later, the first intro: %.1f" % _at(done, "race"))
+	_expect(ways.get("race") == "skipped" and _at(done, "race") == _at(done, "choice"),
+			"JUST DRIVE consumes Janusz's invitation")
 	_expect(ways.get("trap") == "fired" and ways.get("rescue") == "fired" and ways.get("heli") == "fired" and ways.get("ride") == "fired",
 			"the trap, the call, the helicopter and the ride all come as intros: %s" % [_intro_times(done, ways)])
 	_expect(ways.get("kebab") == "fired", "the stand's arrow once more for a player who never delivered: %s" % ways.get("kebab"))
@@ -497,11 +493,11 @@ func _skipper() -> void:
 	var done: Dictionary = r[0]
 	var ways: Dictionary = r[1]
 	_expect(ways.get("heli") == "met" and _at(done, "heli") < 21.0, "flown at 20 s: the helicopter's intro met, never told: %s %.1f" % [ways.get("heli"), _at(done, "heli")])
-	_expect(ways.get("race") == "fired", "the race still comes: %s" % ways.get("race"))
+	_expect(ways.get("race") == "skipped", "JUST DRIVE leaves the race optional: %s" % ways.get("race"))
 	_summary.append("skipper: heli %s at %.0f" % [ways.get("heli"), _at(done, "heli")])
 
 
-## The choice card's picks: FLY asks for the helicopter and the tape at once, RIDES for a ride.
+## The choice card's picks offer the helicopter rescue and ŁUBER.
 func _picks() -> void:
 	var fly := Toy.new()
 	fly.input_at = 1.0
@@ -513,8 +509,8 @@ func _picks() -> void:
 	var c := _at(done, "choice")
 	var fly_heli := _at(done, "heli")
 	_expect(ways.get("heli") == "fired" and _at(done, "heli") - c < 0.5, "FLY: the helicopter at once: %.1f (card %.1f)" % [_at(done, "heli"), c])
-	_expect(ways.get("tape") == "fired" and _at(done, "tape") - c < 1.0, "FLY: the tape's arrow right after: %.1f" % _at(done, "tape"))
-	_expect(_at(done, "race") >= c + First10.NEXT_GAP, "FLY: Janusz later, as an intro: %.1f" % _at(done, "race"))
+	_expect(not done.has("tape") and First10.CHOICE_PICKS[2] == ["heli"], "FLY directs the player to rescue")
+	_expect(ways.get("race") == "skipped", "FLY consumes Janusz's invitation")
 	var ride := Toy.new()
 	ride.input_at = 1.0
 	ride.order_at = 35.0
@@ -524,7 +520,7 @@ func _picks() -> void:
 	ways = r[1]
 	c = _at(done, "choice")
 	_expect(ways.get("ride") == "fired" and _at(done, "ride") - c < 0.5, "RIDES: the first request at once: %.1f (card %.1f)" % [_at(done, "ride"), c])
-	_expect(_at(done, "race") >= _at(done, "ride") + ride.ride_s, "RIDES: Janusz after the ride: %.1f" % _at(done, "race"))
+	_expect(ways.get("race") == "skipped", "RIDES consumes Janusz's invitation")
 	# due: the choice holds the offers before it comes; then the intro waiting, once a job was done.
 	var f := {"free": true, "free_for": 5.0, "earned": true}
 	_expect(First10.due(50.0, f, {"finger": 1.0}) == ["choice"], "before the choice card the guide holds the offers")
@@ -554,7 +550,8 @@ func _busy() -> void:
 	var due := 330.0
 	_expect(_at(done, "choice") >= due - 0.01 and _at(done, "choice") < due + 1.0,
 			"the choice card waits for the job (115-330 s): %.1f" % _at(done, "choice"))
-	_expect(_at(done, "race") >= due + First10.NEXT_GAP - 0.01, "the first intro NEXT_GAP s after it: %.1f" % _at(done, "race"))
+	_expect(r[1].get("race") == "skipped" and _at(done, "race") == _at(done, "choice"),
+			"JUST DRIVE leaves the race optional after the delay")
 	_summary.append("busy: the card at %.0f s" % _at(done, "choice"))
 
 
@@ -633,12 +630,12 @@ func _judge() -> void:
 		ways[id] = "fired"
 	_expect(First10.judge(done, ways).is_empty(), "every beat mid-window passes")
 	done["race"] = 400.0
-	done["tape"] = 50.0
+	done["heli"] = 50.0
 	done.erase("garage")
 	var bad := First10.judge(done, ways)
-	_expect(bad.size() == 3, "late race, early tape, missing garage: %s" % [bad])
-	ways["tape"] = "met"
-	_expect(First10.judge(done, ways).size() == 2, "a tape met early is fine")
+	_expect(bad.size() == 3, "late race, early helicopter, missing garage: %s" % [bad])
+	ways["heli"] = "met"
+	_expect(First10.judge(done, ways).size() == 2, "a flight met early is fine")
 
 
 ## The six-tile beta card is retired (first 10 minutes plan row 4, 2026-12-10): no "beta" beat, its
@@ -1065,7 +1062,7 @@ func _words() -> void:
 	var bs: PackedStringArray = cw["buttons"]
 	_expect(bs.size() == 3 and bs[0] == "ŚCIGAJ SIĘ · +%d zł|START RACE · +%d zł" % [stake, stake], "START RACE button: %s" % [bs])
 	_expect(bs[1] == "Łuber · od %d zł|Give a lift · from %d zł" % [int(Rules.BASE), int(Rules.BASE)] and int(Rules.BASE) == 15, "the ride chip is from Rules.BASE: %s" % [bs])
-	_expect(bs[2] == "Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof", "the fly chip names the BUW mixtape: %s" % [bs])
+	_expect(bs[2] == "Lot ratunkowy|Helicopter rescue", "the fly chip names the existing rescue: %s" % [bs])
 	_expect(First10.choice_words(-1.0)["body"][1].contains("? km"), "an unknown route reads as ? km, never an invented number")
 	for l: Array in [cw["body"], cw["title"]]:
 		for x in l:
@@ -1392,6 +1389,7 @@ func _first_win_v2() -> void:
 	w.intro[First10.FIRST_WIN_KEY] = "paid"
 	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
 	var toy_riv := ToyRivals.new()
+	toy_riv.stage = true
 	g.rivals = toy_riv
 	_win_clock(g, 30.0)
 	g.later_choice()
@@ -1428,78 +1426,43 @@ func _first_win_v2() -> void:
 	_summary.append("first win v2")
 
 
-## After a failed lane search the saved choice beat cannot consume the player's answer.
-func _retry_race() -> void:
-	var r := _win_rig()
-	var g: First10 = r.g
-	var hud: ToyHud = r.hud
-	var w: Wallet = r.w
-	w.intro[First10.FIRST_WIN_KEY] = 1
-	var riv := ToyRivals.new()
-	g.rivals = riv
-	var outcomes: Array[String] = []
-	var record := func(id: String, how: String, _t: float) -> void:
-		if id == "janusz":
-			outcomes.append(how)
-	g.beat.connect(record)
-	var tk := ToyTajny.new()
-	tk.declines = 1
-	tk.held = false
-	g.link_tajny(tk)  # reloaded between NO and the first offer
-	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("ROUTE" in hud.button_words[0] and "ring" in hud.body_en, "with no staged rival offer a route")
-	hud.press(0)
-	_expect(hud.card_is(g) and hud.buttons == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
-			"no lane: retry and exit stay visible")
-	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
-			"no lane: save only the retry")
-	var pending := w.intro.duplicate()
-	_win_free(r)
-	tk.free()
-	for take in [true, false]:
-		w = _fresh()
-		w.intro = pending.duplicate()
-		hud = ToyHud.new()
-		g = First10.new()
-		g.wallet = w
-		g.hud = hud
+## A failed placement stays quiet. A staged ticket expires quietly or starts on an explicit press.
+func _janusz_side_offer() -> void:
+	for decision in ["failed", "expired", "started", "displaced"]:
+		var r := _win_rig()
+		var g: First10 = r.g
+		var hud: ToyHud = r.hud
+		var w: Wallet = r.w
+		var riv := ToyRivals.new()
+		riv.stage = decision != "failed"
 		g.rivals = riv
-		g.beat.connect(record)
-		g.setup(false)
-		g.begin()
+		var events: Array[String] = []
+		g.beat.connect(func(id: String, how: String, _at: float) -> void:
+			if id == "janusz":
+				events.append(how))
+		g.later_choice()
 		_win_clock(g, First10.LATER_DELAY + 0.5)
-		_expect(hud.card_is(g) and hud.buttons == 2, "reload restores the retry after a saved choice beat")
-		if take:
-			riv.spot = Vector2(55, 48)
-			hud.press(0)
-			_expect(w.intro.get("choice_pick") == 1 and g.hint_at == Vector3(55, 0, 48) and outcomes.back() == "routed",
-					"success sets the arrow to the actual ring without claiming a start")
-			riv.called_out = -1
-			riv.started = true
-			g.tick()
-			g.tick()
-			_expect(outcomes == ["failed", "routed", "reached"] and not g.hint_shown(), "entering the ring is counted once")
-			riv.started = false
+		if decision == "failed":
+			_expect(not hud.cards_up() and not g.hint_shown() and events == ["failed"],
+					"no lane: no fallback card or route")
 		else:
-			hud.press(1)
-			_expect(w.intro.get("choice_pick") == 4 and outcomes.back() == "exit", "exit commits just drive")
-		g.tick()
-		_expect(w.intro.get("janusz_retry", 0) == 0 and not riv.guide_hold and not hud.cards_up(), "both answers release the slot")
-		g.free()
-		hud.free()
-		w.free()
-	r = _win_rig()
-	g = r.g
-	g.rivals = riv
-	riv.stage = true
-	g.beat.connect(record)
-	g.later_choice()
-	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
-	r.hud.press(0)
-	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
-	_win_free(r)
-	riv.free()
+			_expect(hud.card_is(g) and hud.side and not hud.card_modal and hud.card_optional,
+					"Janusz appears as an optional side ticket")
+			if decision == "started":
+				hud.press(0)
+			elif decision == "displaced":
+				hud.show_card("New offer", "", PackedStringArray(["OK"]), Color.WHITE)
+				g.tick()
+				_expect(hud.card == "New offer", "displacement keeps the incoming offer")
+			else:
+				_win_clock(g, g.t + First10.CHOICE_LIFE + 0.5)
+			_expect(events == [decision], "Janusz reports one %s event (%s)" % [decision, events])
+		_expect(not g.hint_shown() and riv.called_out < 0 and not riv.waiting,
+				"the ticket closes without setting a route or holding the rival")
+		_expect(riv.started == (decision == "started"), "only explicit acceptance starts the race")
+		_expect(w.intro.has("choice"), "the single invitation is consumed")
+		_win_free(r)
+		riv.free()
 
 
 ## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
@@ -1534,7 +1497,7 @@ class ToyRivals extends Node:
 		return waiting
 	func first_route_m() -> float:
 		return 800.0 if waiting else -1.0
-	func first_decline() -> void:
+	func first_decline(_quiet := false) -> void:
 		waiting = false
 	func call_out(i: int) -> Vector2:
 		called_out = i if spot != Vector2.INF else -1

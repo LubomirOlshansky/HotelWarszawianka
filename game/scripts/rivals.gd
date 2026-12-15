@@ -311,6 +311,7 @@ var final_on := false
 ## spot; whether rivals go back to their home areas (a check turns it off); the night switch the
 ## sixth win's card offers (main.gd: the clock to 22:00, the way CZEKAM DO 21:00 does it).
 var called_out := -1
+var call_out_generation := 0
 var _out_t := 0.0
 var _out_pos := Vector3.INF
 var homing := true
@@ -981,8 +982,8 @@ func _route_tick(dt: float) -> void:
 			_route.to_node(int(_finish["node"]), _finish_at(),
 					graph.distances_to(_finish["node"], INF, false, _planner.links(_finish["node"], _ends)), _ends)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race", _route.ids)
+	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt, car.global_position.y):
+		publish_route(_route.points, target_colour(), "race", _route.ids, target_position())
 
 
 func _route_off() -> void:
@@ -1968,7 +1969,8 @@ func _first_call_tick(dt: float) -> void:
 				state = State.PROMPT
 				hud.show_challenge("WYŚCIG · %s" % String(r["name"]).to_upper(), r["colour"], "RACE · %s" % String(r["name"]).to_upper(),
 						"Mruga do ciebie! Dotknij albo L", "Flashing you! Tap or L to race")
-			_say(_caller, FIRST_LINES["call"][0], FIRST_LINES["call"][1], 4.0)
+			if not _quiet_call:
+				_say(_caller, FIRST_LINES["call"][0], FIRST_LINES["call"][1], 4.0)
 			print("first race: %s flashed, %s" % [r["name"], "held behind the car for the choice card" if _quiet_call else "waiting for the flash back"])
 		return
 	if _quiet_call and _call_up:
@@ -2059,11 +2061,10 @@ func first_start() -> bool:
 	return true
 
 
-## The choice card's other answers (✕, RIDES, FLY, no answer): she says her parting line and drives
-## off. No 25 s cooldown (`_first_give_up`'s `cool`): the later race intro (`call_first` again) works.
-func first_decline() -> void:
+## Release the staged rival. The side ticket closes quietly when ignored or displaced.
+func first_decline(quiet := false) -> void:
 	if _caller >= 0:
-		_first_give_up(true, false)
+		_first_give_up(not quiet, false)
 
 
 ## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
@@ -2210,6 +2211,7 @@ func call_out(i: int) -> Vector2:
 	traffic.teleport(d, spot[0], spot[1], spot[2])
 	d.held = true
 	called_out = i
+	call_out_generation += 1
 	_out_t = 0.0
 	var q := graph.point_at(spot[0], spot[2], graph.lane_offset(spot[0], spot[1]))
 	_out_pos = Vector3(q.x, graph.height(spot[0], spot[2]), q.y)
@@ -2218,6 +2220,15 @@ func call_out(i: int) -> Vector2:
 	_beacon.place(_out_pos, CALL_RADIUS - 2.0)
 	print("rivals: %s called out, waits %.0f m away" % [RIVALS[i]["name"], Vector2(q.x - at.x, q.y - at.z).length()])
 	return q
+
+
+## A pin lasts for this call-out, including the ground-level ring's full arrival check.
+func call_out_live(generation: int) -> bool:
+	return called_out >= 0 and generation == call_out_generation
+
+
+func call_out_position() -> Vector3:
+	return _out_pos
 
 
 ## The rival called out goes back to cruising (its ring comes down).

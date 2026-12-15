@@ -1544,10 +1544,16 @@ func _e_ride() -> void:
 	_ok(look[0] and (look[1] as Vector3).is_equal_approx(ring) and look[2] == 12.5 and not look[4], "boarded: the ring at the door, 12.5 m, not waving: %s" % [look])
 	_ok(q.target_position() == ring and q.stop_spot() == ring, "boarded: the target and the stop assist are the door")
 	_ok(hud.route[hud.route.size() - 1].is_equal_approx(_v2(ring)), "boarded: the route ends at the door")
+	var edge := int(r.get("finish_e", -1))
+	if edge >= 0:
+		var kerb := _graph.point_at(edge, float(r["finish_s"]))
+		_ok(hud.route_ids.size() >= 2 and hud.route_ids[-2] == edge and hud.route[-2].distance_to(kerb) < 4.0,
+				"an address route leaves its lane alongside the door")
 	# The status line.
 	_by(ring, 400.0, 12.0)
 	var k0 := _frames
 	_secs(5.0)
+	_ok(hud.status_goal == ring and hud.status_source == q.nav_source(), "the drop-off status binds to the arrow's destination")
 	var eta := _eta(r)
 	_ok(hud.status_title == "ŁUBER → %s" % r["dest"] and hud.count == "★★★★★ 5,0" and hud.distance == "400 m" and hud.tint == TEAL,
 			"the status line: %s / %s / %s" % [hud.status_title, hud.count, hud.distance])
