@@ -133,12 +133,13 @@ func _initialize() -> void:
 	a.pitch = 50.0
 	a.camera_view = 2
 	a.rivals = 2  # Ostro (race-difficulty.md) survives the round trip
+	a.season = 1  # Zima by choice (Lato is the default, F 2026-12-14) survives the round trip
 	a.save()
 	var b := Settings.new()
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 \
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 and b.season == 1 \
 			and b.nav_hints == Access.Hints.CLEAR
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()

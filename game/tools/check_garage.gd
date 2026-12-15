@@ -219,8 +219,18 @@ func _check_call() -> void:
 	m.setup(world)
 	m.set_process(false)
 	_expect("call: not due with nothing earned", m.due(), false)
-	w.zl = 40
-	_expect("call: due once something is earned", m.due(), true)
+	g.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
+	for cash in [0, 100, 120, 299, 300]:
+		w.zl = cash
+		_expect("shop promotion at %d" % cash, m.due(), cash >= 300)
+	g.story_pending = func() -> bool: return true
+	_expect("story before workshop", m.due(), false)
+	g.story_pending = Callable()
+	w.cars["bolonez"] = 1
+	w.tune = {"tyres": 3, "engine": 3}
+	_expect("owned, locked and cosmetic items cannot trigger a call", m.due(), false)
+	w.tune.clear()
+	_expect("a part still qualifies", m.due(), true)
 	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
 	_expect("call: not due by the forecourt (found it already)", m.due(), false)
 	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
@@ -228,7 +238,11 @@ func _check_call() -> void:
 	var toasts: int = hud.toasts.size()
 	g._refresh()
 	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
+	var director := Activities.new()
+	director.add(m)
 	_expect("call: rings", m.ring(), true)
+	m.set_aside()
+	_expect("call: still affordable, the callback rings", director.take_from_inbox(m.tag), true)
 	hud.press(0)
 	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
 	_expect("call: answering settles the introduction", bool(w.keep.get("mirek_called", false)), true)
@@ -244,9 +258,9 @@ func _check_call() -> void:
 	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
 	m._run_tick(0.1)
 	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
-	# The game joins it beside the garage, and draws the spanner (not the fallback square).
+	# The game joins the introduction and draws the spanner.
 	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
-		problems.append("call: main.gd `_build_garage` no longer joins Mirek's call")
+		problems.append("call: main.gd no longer joins Mirek's call")
 	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
 		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
 	# CO TERAZ?'s garage suggestion (garage.gd `best_buy`): something the wallet pays for now, none when broke.
@@ -256,6 +270,7 @@ func _check_call() -> void:
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
 	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
 	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
+	g.at = Vector3.INF
 	_expect("quest entry: none before setup", g.quest_entry().is_empty(), true)
 	var d := Dialogue.new()
 	g.dialogue = d
@@ -318,19 +333,26 @@ func _check_missed_call() -> void:
 	ctx.world = world
 	var w := Wallet.new()
 	w.path = PATH
-	w.zl = 40
+	w.zl = 300
 	w.save()
 	ctx.wallet = w
-	var m := TimedMirek.new()
+	var shop := _garage(w) as Garage
+	shop.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
+	world.add_child(shop)
+	var m := TimedMirek.new(shop)
 	var director := Activities.new()
 	_expect("missed call: an earned introduction installs", m.install(ctx), true)
 	world.add_child(m)
 	m.setup_in(ctx)
 	director.add(m)
+	_expect("missed call: the purchase qualifies", m.due(), true)
 	m.ring()
 	m._process(m.card_life + 0.1)
 	_expect("missed call: it starts in the inbox", director.inbox().size(), 1)
 	_expect("missed call: it doesn't also ring by itself", m.due(), false)
+	w.zl = 299
+	_expect("missed call: spending before callback blocks the route", director.take_from_inbox(m.tag), false)
+	_expect("missed call: stale entry removed without ringing", m.idle() and director.inbox().is_empty(), true)
 	m.free()
 	w.free()
 
@@ -338,7 +360,8 @@ func _check_missed_call() -> void:
 	reloaded.path = PATH
 	reloaded.load_save()
 	ctx.wallet = reloaded
-	var resumed := TimedMirek.new()
+	shop.wallet = reloaded
+	var resumed := TimedMirek.new(shop)
 	resumed.wall_time += OfferSlot.INBOX_LIFE - 10.0
 	var fresh := Activities.new()
 	var uptime := [0.0]
@@ -348,6 +371,12 @@ func _check_missed_call() -> void:
 	if installed:
 		world.add_child(resumed)
 		resumed.setup_in(ctx)
+		shop.story_pending = func() -> bool: return true
+		_expect("missed call: a waiting chapter blocks restoration", resumed.missed_call_age(), -1.0)
+		shop.story_pending = Callable()
+		reloaded.zl = 299
+		_expect("missed call: an unaffordable shop blocks restoration", resumed.missed_call_age(), -1.0)
+		reloaded.zl = 300
 		fresh.add(resumed)
 		_expect("missed call: restored to the fresh director's inbox", fresh.inbox().size(), 1)
 		uptime[0] = 10.1
@@ -377,8 +406,9 @@ func _check_missed_call() -> void:
 func _check_discovery() -> void:
 	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
 	root.add_child(hud)
-	var w := _wallet(40)
+	var w := _wallet(300)
 	var g := Garage.new()
+	g.at = Vector3.ZERO
 	g.wallet = w
 	g.hud = hud
 	g.opened.connect(func() -> void: paused = true)
@@ -392,8 +422,21 @@ func _check_discovery() -> void:
 	g.open_card("parts", "mine")
 	g.close_card()
 	_expect("discovery: MOJE AUTO leaves the introduction due", m.due(), true)
+	var director := Activities.new()
+	m._beacon = Node3D.new()
+	m.add_child(m._beacon)
+	director.add(m)
+	m.ring()
+	m.set_aside()
+	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
+	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
+	var reward := func() -> void: w.pay(50)
+	g.opened.connect(reward)
 	g.open_card()
+	g.opened.disconnect(reward)
+	_expect("PT-91: the garage header shows money paid on opening", g.card._money.text, w.money(350))
 	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
+	_expect("discovery: visiting retires the missed invitation", director.inbox().is_empty() and not w.keep.has(MirekCall.MISSED_UNTIL), true)
 	g.close_card()
 	_expect("discovery: the introduction stays quiet after driving away", m.due(), false)
 	m.free()

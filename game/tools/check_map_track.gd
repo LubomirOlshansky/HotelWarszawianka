@@ -103,6 +103,15 @@ func _food_order() -> void:
 	if track.pin(order):
 		track.save_to(intro)
 	_expect(track.order_on(order), "a session-only food order still holds offers")
+	var main := Main.new()
+	main.quest_pin = order
+	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
+	var since := main.tracking._order_ms
+	_expect(main._quest_entries()[0].at == order.at and not main._quest_quit_name().is_empty()
+			and main.tracking._order_ms == since, "reading NOW does not renew a pickup")
+	main.tracking._order_ms -= int(Lines.ORDER_HOLD * 1000)
+	_expect(main._quest_now().is_empty() and main._quest_quit_name().is_empty(), "expired orders have no QUIT")
+	main.free()
 	reopened.load_from(intro)
 	_expect(reopened.resolve([[stand]]).is_empty(), "a taken food order leaves no arrow on restart")
 	reopened.load_from({"track_kebab_573_-284": 1})
@@ -125,6 +134,9 @@ func _latest_pin() -> void:
 	jobs.next_stand = 1
 	main.quest_pin = {}
 	_expect(jobs.next_stand == 1, "automatic pin cleanup leaves the new pointer alone")
+	jobs._route.to_node(0, Vector2.ONE, PackedFloat32Array([0.0]))
+	main._on_quest_picked({})
+	_expect(jobs.next_stand == -1 and not jobs._route.active(), "STOP TRACKING clears NEXT and its route")
 	jobs.free()
 	main.free()
 

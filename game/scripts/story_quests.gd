@@ -49,6 +49,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
@@ -753,26 +754,78 @@ func later(id: String) -> void:
 	_log("%s: later, its friend phones in %.0f s of free play" % [id, _owed_in])
 
 
-## The story star's facts (main_line.gd `story`): the next chapter (story_arc.gd, from the save's
-## `intro` and `jobs`), its words, and its start here (INF for a chapter with no place or not shown).
-## The star's goal line for the last (chapter, has-a-place) pair: main.gd asks 4 times a second
-## (MainLine.STEP_EVERY), the words change only when the chapter or its place does.
-var _star_key := ""
-var _star_line: Array = ["", ""]
-
-
-func star_facts(intro: Dictionary, jobs: Dictionary, busy: bool) -> Dictionary:
-	var id := StoryArc.next_id(intro, jobs)
+## Cheap visibility gate for optional prompts. Start restrictions never hide a chapter.
+func has_guidance() -> bool:
+	if wallet == null:
+		return false
+	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if id == StoryArc.TAJNY_KEY:
+		return _opening.is_valid() and bool(_opening.get_object().active)
 	var i := find(id)
-	var at: Vector2 = defs[i].get("at", Vector2.INF) if i >= 0 and shown(defs[i]) else Vector2.INF
-	var key := "%s|%s" % [id, at != Vector2.INF]
-	if key != _star_key:
-		_star_key = key
-		var c := StoryArc.chapter(id)
-		var qb: GDScript = load("res://scripts/quest_book.gd")  # not preloaded: quest_book preloads this script
-		_star_line = qb.fmt("star_line" if at != Vector2.INF else "star_calls",
-				[StoryArc.number(id), c.get("title", ["", ""]), c.get("friend", ["", ""])]) if id != "" else ["", ""]
-	return {"story_next": id, "story_n": StoryArc.number(id), "story_line": _star_line, "story_at": at, "busy": busy}
+	return i >= 0 and shown(defs[i])
+
+
+## One preview for the map, phone and receipts. An absent chapter has no recommendation.
+## A temporary start gate changes the action while keeping the chapter on screen.
+func next_guidance(closing: Activity = null, held := false, missed := false) -> Dictionary:
+	if wallet == null:
+		return {}
+	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if id == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro) and Wallet.first_success(wallet) \
+			and not held and not StoryArc.is_done("tesla", wallet.intro, wallet.jobs) and playable("tesla", closing):
+		id = "tesla"
+	var i := find(id)
+	var at := Vector2.INF
+	if id == StoryArc.TAJNY_KEY:
+		if not _opening.is_valid() or not _opening.get_object().active:
+			return {}
+	elif i < 0 or not shown(defs[i]):
+		return {}
+	else:
+		at = defs[i].get("at", Vector2.INF)
+	var action := "play"
+	if held or not playable(id, closing):
+		action = "blocked"
+	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) == 0:
+		action = "call"
+		if missed:
+			action = "callback"
+		elif _opening.get_object().waiting_after_refusal():
+			action = "later"
+		elif wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
+			action = "pending"
+	var c := StoryArc.chapter(id)
+	return {"id": id, "n": StoryArc.number(id), "of": StoryArc.ids().size(), "title": c.title,
+			"friend": c.friend, "at": at, "action": action}
+
+
+## Redraws query the same chapter four times a second. Only its action may have changed.
+var _line_id := ""
+var _chapter_line: Array = []
+
+
+func _line_for(g: Dictionary) -> Array:
+	if g.id != _line_id:
+		var qb: GDScript = load("res://scripts/quest_book.gd")  # quest_book preloads this script
+		_line_id = g.id
+		_chapter_line = qb.fmt("star_chapter", [g.title, g.friend])
+	return _chapter_line
+
+
+## An ordinary receipt names the next chapter without accepting a new job.
+func receipt_line(closing: Activity) -> Array:
+	var g := next_guidance(closing)
+	if g.is_empty():
+		return []
+	return _line_for(g)
+
+
+## The map can show a chapter without inventing a destination or promising a call.
+func star_facts(busy: bool, held := false) -> Dictionary:
+	var g := next_guidance(null, held)
+	if g.is_empty():
+		return {}
+	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": g.at, "busy": busy}
 
 
 ## True while the friend talks in person (the card is ours).
