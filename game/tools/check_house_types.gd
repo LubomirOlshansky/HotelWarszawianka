@@ -583,7 +583,6 @@ func _append_lod2_wall(mesh: Array, a: Vector2, b: Vector2, normal: Vector2, bas
 		mesh[2].append(Color.BEIGE)
 		mesh[3].append(Vector2(Vector2(p.x, p.z).dot(tangent), p.y - base))
 		mesh[4].append(Vector2(style, h))
-	mb.free()
 
 
 ## The rows of building.gdshader's `const vec4 HOUSE_<name>[16]`, each as its numbers' text.
