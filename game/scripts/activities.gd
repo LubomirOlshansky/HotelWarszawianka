@@ -344,10 +344,19 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
-## Why the helicopter is refused now: [Polish, English] from the activity that is on, or [].
+## Why the helicopter is refused now: [Polish, English] from the activity that is on or ringing.
 func grounded() -> Array:
 	var a := current()
-	return [] if a == null else a.grounded()
+	if a != null:
+		var words := a.grounded()
+		if not words.is_empty():
+			return words
+	for caller in list:
+		if caller.phase == Activity.Phase.RING:
+			var words := caller.grounded()
+			if not words.is_empty():
+				return words
+	return []
 
 
 ## One of the side jobs is on (an activity with `is_job`: from its order or request taken to the

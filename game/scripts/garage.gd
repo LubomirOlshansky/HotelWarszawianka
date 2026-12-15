@@ -585,7 +585,8 @@ func close_card() -> void:
 	if not _open:
 		return
 	_open = false
-	_cool = true
+	if mode == "garage":
+		_cool = true
 	if card != null and card.is_open():
 		card.close()
 	if log_on:
