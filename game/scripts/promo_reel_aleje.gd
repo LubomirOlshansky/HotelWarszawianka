@@ -102,6 +102,10 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 ## Landscape takes zoom in (env REEL_SIZE_K, e.g. 0.6): the ortho size is the view height.
 ## The graded look's lights (the rig's own HOURS), for the trams' lamps.
 var _lamps_on := false
+var _lights := 0.0
+var _lamp_mats: Array[StandardMaterial3D] = []
+var _beams: MeshInstance3D
+var _spot: SpotLight3D
 var _size_k := float(OS.get_environment("REEL_SIZE_K")) if OS.get_environment("REEL_SIZE_K") != "" else 1.0
 
 func _ground(p: Vector2) -> float:
@@ -132,9 +136,32 @@ func _build() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color("#fff3c4") if i == 1 else Color("#b3241f")
 		mat.roughness = 0.8
+		# Lit like the game's car at night (car.gd _make_body / _apply_brake_lights; F 15 Dec).
+		mat.emission_enabled = true
+		mat.emission = Color("#fff8dc") if i == 1 else Color("#ff2a1c")
+		mat.emission_energy_multiplier = 0.0
+		_lamp_mats.append(mat)
 		lamp.material_override = mat
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_car.add_child(lamp)
+	# The game car's night lights: the soft fan + tail streaks on the road and its one spotlight.
+	_beams = MeshInstance3D.new()
+	_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, meshes[2])
+	_beams.material_override = Models.glow_material()
+	_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beams.set_instance_shader_parameter(&"player_beams", true)
+	_beams.visible = false
+	_car.add_child(_beams)
+	_spot = SpotLight3D.new()
+	_spot.light_color = Color("#ffe6b8")
+	_spot.spot_range = 34.0
+	_spot.spot_angle = 34.0
+	_spot.spot_attenuation = 0.8
+	_spot.shadow_enabled = false
+	_spot.position = Vector3(0, 1.0, -2.2)
+	_spot.rotation.x = deg_to_rad(-14.0)
+	_spot.visible = false
+	_car.add_child(_spot)
 	add_child(_car)
 	_place(0.0)
 
@@ -251,6 +278,8 @@ func _look(tl: float) -> void:
 	tod.call("_apply", look)
 	tod.call("update_night_share")
 	_lamps_on = float(look.get("lights_on", 0.0)) > 0.05
+	_lights = float(look.get("lights_on", 0.0))
+	_car_lights()
 	_sogo_glow(tl)
 	var w: Node = _main.get("weather")
 	if w != null:
@@ -336,6 +365,18 @@ func _tram_step(tl: float) -> void:
 			var n := tm.get(g) as Node3D
 			if n != null and n.visible != on:
 				n.visible = on
+
+## The reel car's lamps follow the graded night (the reel car is a posed model, not car.gd).
+func _car_lights() -> void:
+	if _beams == null:
+		return
+	var on := _lights > 0.001
+	_beams.visible = on
+	_spot.visible = on
+	_spot.light_energy = 3.0 * _lights
+	for k in _lamp_mats.size():
+		_lamp_mats[k].emission_energy_multiplier = (4.0 if k == 0 else 3.0) * _lights if on else 0.0
+
 
 func _sogo_glow(tl: float) -> void:
 	if _glows.is_empty() and _car != null:
