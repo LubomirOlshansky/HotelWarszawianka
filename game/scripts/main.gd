@@ -1143,11 +1143,11 @@ func _notification(what: int) -> void:
 			play_stats.pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
-		# once, from anywhere, without the save's flush). On a paused screen (the full map closes
-		# itself, full_map.gd; settings and the garage card have their ✕) it does nothing here; in
-		# play it opens the settings card, as Escape does, where the game is paused.
-		if _started and title == null and not get_tree().paused:
-			_open_settings()
+		# once, without the save's flush). In play: the pause screen (screens v3); on it: resume.
+		if _started and title == null and hud.pause_open():
+			hud.pause_menu.resumed.emit()
+		elif _started and title == null and not get_tree().paused:
+			_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
 		if what == NOTIFICATION_APPLICATION_RESUMED: _keep.resumed(self)  # quality audit: the step down the session earned
@@ -1639,7 +1639,7 @@ func _build_world() -> void:
 	hud.set_arrows_layout((flags._flag_pads if flags._flag_pads >= 0 else settings.pads) == Settings.PADS_ARROWS)  # F 2026-11-13
 	hud.set_left_handed(Access.left_handed)  # accessibility (2026-11-01)
 	hud.set_touch_off(flags.no_touch)  # desktop: --no-touch
-	hud.settings_pressed.connect(_open_settings)
+	hud.settings_pressed.connect(_open_settings.bind(true))  # screens v3: the pause screen first
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
 	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
@@ -4253,7 +4253,7 @@ func _syrenka_start() -> void:
 
 ## Beta radio: the RADIO chip follows the station: its name, its colour, the next key.
 func _on_station_changed(_index: int, info: Dictionary) -> void:
-	hud.set_radio_name(radio.label())
+	hud.set_radio_name(radio.label(), str(info.get("freq", "")))
 	hud.set_radio_skip(radio.can_skip())
 	hud.set_radio_colour(info.get("colour", Color.WHITE) if not info.is_empty() else Color("#c9c4d8"))
 
@@ -4626,9 +4626,9 @@ func _set_scheme(scheme: int, set_camera := true) -> void:
 		_set_follow(scheme == Controls.POINT or (scheme == Controls.CLASSIC and settings.classic_follow))
 
 
-## Loop 2a: the settings panel (the gear, Esc, --settings). The game pauses under it.
-func _open_settings() -> void:
-	if not _started or title != null or hud.settings_open():
+## Loop 2a: the settings panel, paused; with `menu` (screens v3) the pause screen (pause_menu.gd).
+func _open_settings(menu := false) -> void:
+	if not _started or title != null or hud.settings_open() or hud.pause_open():
 		return
 	if not hud.visible:
 		# The card lives on the HUD. A screen that hides it (Kemal's counter, padel, the chair race,
@@ -4638,8 +4638,13 @@ func _open_settings() -> void:
 		return
 	if _phone_bench:
 		_end_phone_bench(false)
-	print("settings panel: open (paused)")
 	_blip_sound()
+	if menu:
+		hud.pause_menu.bind(self, func() -> void: _pause.release(PauseReasons.MENU))
+		_pause.hold(PauseReasons.MENU)
+		hud.open_pause(preload("res://scripts/pause_menu.gd").model_of(self))
+		return
+	print("settings panel: open (paused)")
 	_pause.hold(PauseReasons.SETTINGS)
 	hud.open_settings(_settings_state())
 
@@ -6923,7 +6928,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				settings.save()
 			KEY_ESCAPE:
 				if phone == null or not phone.close_if_open():
-					_open_settings()
+					_open_settings(true)
+				get_viewport().set_input_as_handled()  # else the pause screen resumes on it (check_pause B7)
 			KEY_U:
 				# Loop G1: Auto → Low → Medium → High → Ultra → Experimental → Auto.
 				_blip_sound()
@@ -6983,7 +6989,7 @@ func _pad_command(what: String) -> void:
 		"map":
 			_open_full_map()
 		"settings":
-			_open_settings()
+			_open_settings(true)
 
 
 ## The gamepad loop (and Mac step 1's keyboard): the pad used last hides the touch pedals and pads (and the HUD speaks of the
