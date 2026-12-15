@@ -1902,7 +1902,7 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int,
 	return t
 
 
-## The first receipt is the single place that announces the phone unlock.
+## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
 func _unlock_line(lang: int, was_locked: bool) -> String:
 	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
 	if not was_locked:

@@ -92,7 +92,7 @@ static func model_of(m: Node) -> Dictionary:
 			out["quests_new"] = QuestBook.new_count(hud.full_map.book)
 	var phone: Variant = m.get("phone")
 	if phone != null:
-		out["next"] = PhoneRules.next_of(phone.facts())
+		out["next"] = PhoneRules.pause_next_of(phone.facts())
 	return out
 
 

@@ -139,6 +139,15 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	return {}
 
 
+## The pause ticket has room for one preview. An explicit route keeps its place there.
+static func pause_next_of(facts: Dictionary) -> Dictionary:
+	var story: Dictionary = facts.get("story", {})
+	if facts.get("pin", {}).is_empty() and not story.is_empty() and story.get("action") != "complete":
+		var ticket := story_of(story)
+		return {"title": ticket.title, "sub": ticket.head, "face": ticket.face, "colour": STORY_COLOUR}
+	return next_of(facts)
+
+
 ## NOW is a view of the exact reservation, never another search for the closest stand.
 static func pickup_entry(pin: Dictionary, flying: bool) -> Dictionary:
 	var label := words("pickup_now")

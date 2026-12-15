@@ -5,7 +5,7 @@ extends Control
 ## passenger's photo and rating"; then "like the incoming call, compact on the right, all inside the phone"). A portrait handset on the right, like the call card's frame, over a dimmed city, the game paused under it
 ## (phone.gd holds PauseReasons.PHONE).
 ##
-## Home: the four apps (phone_rules.gd `model`) as a 2x2 grid of icons. An app that offers (ŁUBER, GŁODNO) goes to
+## Home: the STORY ticket, other destinations, and four v3 app tiles in one row. An app that offers (ŁUBER, GŁODNO) goes to
 ## a searching screen for SEARCH_S seconds, then phone.gd answers with an offer (`show_offer`: the
 ## face, the words, TAKE / SKIP) or nothing (`show_none`). This script only draws and hands presses
 ## back: `app_pressed(key)`, `home_pressed`, `searched(key)`, `offer_taken(key)`, `offer_skipped(key)`, `closed`.
@@ -18,7 +18,7 @@ signal home_pressed
 signal offer_taken(key: String)
 signal offer_skipped(key: String)
 signal closed
-## CO TERAZ?'s suggestion (phone_rules.gd `next_of`: "story" or "garage", its id) and a missed call (its tag).
+## A ticket's action and the exact activity and chapter for a missed call.
 signal next_pressed(kind: String, id: String)
 signal missed_pressed(tag: String, chapter: String)
 
@@ -153,7 +153,7 @@ func show_home(model: Dictionary) -> void:
 	_status_strip()
 	var short := _frame_size().y < (PHONE_H - SHORT_BY) * pt
 	_body.add_theme_constant_override("separation", UiKit.px(5.0 if short else 8.0, pt))
-	# CO TERAZ? (the one offer model): the title, one suggestion, the missed calls, then the apps.
+	# STORY stays above active work, the route ticket and the remaining v3 home controls.
 	var head := _label(model.get("title", ["", ""]), "title")
 	head.name = "title"
 	head.add_theme_font_override("font", UiKit.title_font())
@@ -198,7 +198,8 @@ func show_home(model: Dictionary) -> void:
 ## The handset taller than its frame (CO TERAZ?'s rows on a short safe area, the iPhone mini's 339 pt):
 ## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
 func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
-	var over := _body.get_combined_minimum_size().y + 20.0 * pt - _frame_size().y
+	var bezel := _frame.get_theme_stylebox("panel").get_minimum_size().y
+	var over := _body.get_combined_minimum_size().y + bezel - _frame_size().y
 	var lines := ceili(apps.size() / 4.0)
 	if over <= 0.0 or lines == 0:
 		return
@@ -517,7 +518,8 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	col.add_theme_constant_override("separation", UiKit.px(4.0 if short else 7.0, pt))
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(col)
-	var k := _label(Rules.words("k_" + str(nx["kind"])), "label")
+	var kind := str(nx["kind"])
+	var k := _label(Rules.words("k_pin" if kind == "pickup" else "k_" + kind), "label")
 	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
 	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	k.add_theme_color_override("font_color", UiKit.GOLD)
