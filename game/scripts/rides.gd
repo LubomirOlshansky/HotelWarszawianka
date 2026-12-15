@@ -1217,7 +1217,7 @@ func _plan() -> void:
 	_route_ids = PackedInt32Array()
 	var direct := PackedVector2Array()
 	var direct_ids := PackedInt32Array()
-	_dropoff_path(a_e, a_s, last, dist_b, direct, direct_ids)
+	_dropoff_path(a_e, a_s, dist_b, direct, direct_ids)
 	var door := Vector2(goal.x, goal.z)
 	_legs = [{"to": door}]
 	if finish_e != a_e or finish_e < 0 or a_s > float(_ride["finish_s"]):
@@ -1230,7 +1230,7 @@ func _plan() -> void:
 			_route.append(q["r2"])
 			_route_ids.append(-1)
 			_route_ids.append(-1)
-			_dropoff_path(q["e2"], q["s2"], last, dist_b, _route, _route_ids)
+			_dropoff_path(q["e2"], q["s2"], dist_b, _route, _route_ids)
 		if not ignore_app:
 			_legs = [{"node": graph.e_b[e1], "near": q["r"]}, {"to": q["w"]}, {"to": q["r2"]}, {"node": last},
 					{"to": Vector2(goal.x, goal.z)}]
@@ -1393,7 +1393,7 @@ func _reroute() -> bool:
 	var door := Vector2(goal.x, goal.z)
 	var route := PackedVector2Array()
 	var ids := PackedInt32Array()
-	if not _road_path(e, s, junction, dist, route, ids) or not _dropoff_path(detour, 0.0, last, dist, route, ids):
+	if not _road_path(e, s, junction, dist, route, ids) or not _dropoff_path(detour, 0.0, dist, route, ids):
 		return false
 	var to_door := graph.node_pos[last].distance_to(door)
 	if finish_e >= 0:
@@ -1798,8 +1798,7 @@ func _zone_plan(a_e: int, a_s: float, dist_a: PackedFloat32Array, dist_b: Packed
 ## first); without them (or forced with none on the way) the first turn, as before.
 func _rechotka_plan(a_e: int, a_s: float, dist_b: PackedFloat32Array) -> Dictionary:
 	var path := PackedVector2Array()
-	var to := int(_ride.get("finish_e", -1))
-	_dropoff_path(a_e, a_s, graph.e_a[to] if to >= 0 else int(_ride["finish"]), dist_b, path, PackedInt32Array())
+	_dropoff_road_path(a_e, a_s, dist_b, path, PackedInt32Array())
 	var run := 0.0
 	var first := {}
 	var best := {}
@@ -1845,16 +1844,24 @@ func _dropoff_road_left(e: int, s: float, dist: PackedFloat32Array) -> float:
 	return finish_s - s if e == to and s <= finish_s else graph.remaining(dist, e, s) + finish_s
 
 
-## Follow the destination's lane to the door, or its junction for a named finish.
-func _dropoff_path(e: int, s: float, last: int, dist: PackedFloat32Array, out: PackedVector2Array,
+## Route along the road to the address's lane point or its named junction.
+func _dropoff_road_path(e: int, s: float, dist: PackedFloat32Array, out: PackedVector2Array,
 		ids: PackedInt32Array) -> bool:
 	var to := int(_ride.get("finish_e", -1))
-	var ok := _path_to(e, s, to, float(_ride["finish_s"]), dist, out, ids) if to >= 0 else _road_path(e, s, last, dist, out, ids)
-	if ok:
-		var goal: Vector3 = _ride["ring"]
-		out.append(Vector2(goal.x, goal.z))
-		ids.append(-1)
-	return ok
+	if to >= 0:
+		return _path_to(e, s, to, float(_ride["finish_s"]), dist, out, ids)
+	return _road_path(e, s, int(_ride["finish"]), dist, out, ids)
+
+
+## Append the final connector from the road to the drop-off ring for display.
+func _dropoff_path(e: int, s: float, dist: PackedFloat32Array, out: PackedVector2Array,
+		ids: PackedInt32Array) -> bool:
+	if not _dropoff_road_path(e, s, dist, out, ids):
+		return false
+	var goal: Vector3 = _ride["ring"]
+	out.append(Vector2(goal.x, goal.z))
+	ids.append(-1)
+	return true
 
 
 ## Append the shortest road to another lane point, retaining the edge for each route point.

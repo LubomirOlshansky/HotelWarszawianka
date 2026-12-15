@@ -1220,6 +1220,7 @@ func _layout() -> void:
 		_layout_coach()
 		if _coach_box.has_area():
 			_taken.append(_coach_box)
+			_placed[_coach_ticket] = _coach_box
 	var car_zone_added := false
 	for c in _floating:
 		if not car_zone_added and not c in [_status, _police_pill, _card, _challenge] and not _panel_spots.has(c):
@@ -1637,6 +1638,8 @@ func touch_targets() -> Dictionary:
 			for b in c.find_children("*", "Button", true, false):
 				if (b as Button).is_visible_in_tree():
 					out["%s/%s" % [c.name, b.name]] = (b as Control).get_global_rect()
+	if _coach_id != "" and _coach_ticket.is_visible_in_tree() and _coach_ticket.modulate.a > 0.0:
+		out["skip_tips"] = skip_tips_rect()
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
@@ -2673,6 +2676,8 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 		title_en := "", body_en := "", stacked := false) -> void:
 	spotlight_off()
 	_card_optional = false
+	_card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_card_title.size_flags_horizontal = Control.SIZE_FILL
 	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	messages.card_seen()  # the next offer that comes by itself waits OFFER_SPACING (messages.gd)
@@ -3071,7 +3076,7 @@ func _set_card_x(index: int) -> void:
 	_card_x_as = index
 	if _card_x != null:
 		_card_x.visible = index >= 0
-		_card_x_room.visible = index >= 0 and not _card_title_en.visible
+		_card_x_room.visible = index >= 0 and not _card_optional and not _card_title_en.visible
 
 
 ## Racer AI step 6a: a picture beside the words of the card showing now (the race result's two
@@ -4605,11 +4610,24 @@ func show_side_card(title: String, body: String, buttons: PackedStringArray, acc
 	_card_side = true
 	if _call_mode:
 		_set_call_mode(false)
-	_set_card_width(side_card_width())
+	var width := side_card_width()
+	# A side ticket must fit the actual column on a 4:3 display. Let its words wrap when needed.
+	if optional:
+		width = minf(width, (_safe.end.x - car_zone().end.x) / pt - 2.0 * EDGE)
+	_set_card_width(width)
 	_side_call = true
 	show_card(title, body, buttons, accent, false, title_en, body_en, stacked)
 	_card_optional = optional
 	_side_call = false
+	if optional:
+		_card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for b: Button in _card_buttons.get_children():
+			if b.custom_minimum_size.x > (width - 32.0) * pt:
+				var label := b.get_child(0).get_child(0) as Label
+				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				b.custom_minimum_size.x = TOUCH * pt
+		_card.reset_size()
 	if face != "":
 		_set_face(face, accent)
 		_card.reset_size()
@@ -6172,7 +6190,9 @@ func _layout_coach() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0, 340.0 * pt))
 	width = minf(width, bounds.size.x - pad * 2.0)
 	_coach_words.size.x = width
-	var words_h := line.get_multiline_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y + 2.0
+	# Font measures the glyph lines. The Label also needs its theme's space between wrapped lines.
+	var line_gaps := maxi(0, _coach_words.get_line_count() - 1) * _coach_words.get_theme_constant("line_spacing")
+	var words_h := line.get_multiline_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y + line_gaps + 2.0
 	var header := maxf(kick.y, skip.y)
 	var size_ := Vector2(width + pad * 2.0, pad * 2.0 + header + gap + words_h)
 	var target := spotlight_target_rect()
@@ -6889,7 +6909,8 @@ func _pin_shown(inside: Rect2) -> bool:
 		return false
 	var marker := _target_at - Vector2(0, 16.0 * pt)
 	var box := _pin_bounds(marker, pin_label_at(marker)).grow(2.0 * pt)  # bob range
-	return _safe.encloses(box) and not status_rect().intersects(box) and not status_rect().has_point(_target_at)
+	var status := status_rect()
+	return _safe.encloses(box) and not status.intersects(box) and not status.has_point(_target_at) and not _coach_box.intersects(box)
 
 
 ## Where the status panel stands (its placed spot once laid out), empty while it is hidden.
@@ -6962,8 +6983,6 @@ func _blocks(banner_only: bool, with_speech := true) -> Array[Rect2]:
 			if c != null and c.visible:
 				out.append(Rect2(c.position, c.size))
 		out.append_array(_pedal_rects())
-		if _coach_box.has_area():
-			out.append(_coach_box)
 	return out
 
 

@@ -636,8 +636,7 @@ func _check_coach() -> void:
 	var fast := Hud.new()
 	root.add_child(fast)
 	fast.set_scheme(DriveControls.CLASSIC)
-	fast._sync_messages()
-	fast.messages.tick(1.0, Messages.FREE, 60.0)
+	fast.set_speed(60)
 	if not fast.coach("lift", "Let go of GAS by the stand", fast.gas_target()) or fast.coach_up() != "lift":
 		problems.append("coach: a cue must show at 60 km/h (the stand's lift cue fires above the mute speed)")
 	fast.queue_free()
@@ -722,8 +721,8 @@ func _run() -> void:
 		print("check_hud: OK (%d screens, %d states; a passing panel waited for room %d times; large text stepped down %d times)" % [SCREENS.size(), states, _waits.size(), _fitted.size()])
 		quit(0)
 	else:
-		for p in problems:
-			print("  PROBLEM " + p)
+		for p in problems.slice(0, 30):
+			print("FAIL: " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
 
@@ -2377,6 +2376,17 @@ func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 ## A coach keeps both its instruction and its skip action clear of driving controls.
 func _check_coach_ticket(hud: CanvasLayer, tag: String) -> void:
 	hud.clear_all()
+	hud.set_scheme(DriveControls.CLASSIC)
+	hud.set_speed(0)
+	hud._messages_tick(Messages.STOP_TIME)
+	var safe: Rect2 = hud.safe_rect()
+	var car_size: Vector2 = hud.car_zone().size
+	var car := Rect2(safe.get_center() - car_size * 0.5 + Vector2(28.0, 13.0) * float(hud.pt), car_size)
+	hud.set_nav_car_screen(car.get_center())
+	var plate: Control = hud.find_child("CoachTicket", true, false) as Control
+	if plate == null:
+		problems.append("%s: missing v3 coach ticket" % tag)
+		return
 	var lang_was := Lang.code
 	var scale_was := Access.text_scale
 	for scale: float in [1.0, Access.LARGE_TEXT]:
@@ -2387,37 +2397,57 @@ func _check_coach_ticket(hud: CanvasLayer, tag: String) -> void:
 			Lang.set_code(code)
 			for target in ["car", "brake", "gas", "minimap"]:
 				var words := Lang.pick("Puść gaz i naciśnij hamulec.", "Lift off the gas and press the brake.")
-				hud.coach("ticket_check", words, target)
+				var expect_wrap: bool = target == "car" and scale > 1.0
+				if expect_wrap:
+					words = Lang.pick("Zwolnij przy stoisku. Puść gaz i przytrzymaj hamulec, aż auto się zatrzyma.",
+							"Slow down as you approach the stand. Lift off the gas and hold the brake until you stop.")
+				var where := "%s coach %s (%s, %.2f×)" % [tag, target, code, scale]
+				if not hud.coach("ticket_check", words, target):
+					problems.append("%s: the coach was not admitted" % where)
+					continue
+				hud._relayout()
 				hud._frame(0.2)
 				await process_frame
-				var where := "%s coach %s (%s, %.2f×)" % [tag, target, code, scale]
+				await process_frame
+				if not plate.is_visible_in_tree():
+					problems.append("%s: no room for the coach ticket" % where)
+					hud.coach_off("ticket_check")
+					continue
+				var ticket := plate.get_global_rect()
 				var box: Rect2 = hud.spotlight_label_rect()
 				var skip: Rect2 = hud.skip_tips_rect()
-				var safe: Rect2 = hud.safe_rect()
+				var taken: Array[Rect2] = hud.panel_rects()
+				var named: Dictionary = hud.named_rects()
+				var targets: Dictionary = hud.touch_targets()
+				if not taken.has(ticket) or named.get(plate.name) != ticket or targets.get("skip_tips") != skip:
+					problems.append("%s: the ticket or its skip action is missing from HUD geometry" % where)
+				if not safe.encloses(ticket) or not box.has_area() or not ticket.encloses(box.merge(skip)):
+					problems.append("%s: the cue or skip action escapes its ticket or safe area" % where)
+				_check_touch(where + " skip", skip, hud.pt, safe)
 				var blocks: Array[Rect2] = hud._pedal_rects()
-				blocks.append(hud.car_zone())
-				if not box.has_area() or not skip.has_area() or not safe.encloses(box.merge(skip)):
-					problems.append("%s: cue or skip action outside the safe area" % where)
+				blocks.append(car)
 				for block in blocks:
-					if block.intersects(box) or block.intersects(skip):
-						problems.append("%s: cue or skip action covers a driving control" % where)
-				var plate := hud.find_child("CoachTicket", true, false)
-				if plate == null:
-					problems.append("%s: missing v3 coach ticket" % where)
-				else:
-					_check_text_fit(plate, where)
-					var label: Label = hud.get("_coach_words")
-					var font := label.get_theme_font("font")
-					var fs := label.get_theme_font_size("font_size")
-					for word: String in label.text.split(" ", false):
-						if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x + 0.5:
-							problems.append("%s: '%s' does not fit its cue box" % [where, word])
-					if font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs).y > box.size.y:
-						problems.append("%s: wrapped words exceed the cue box" % where)
+					if block.intersects(ticket):
+						problems.append("%s: the coach ticket covers the car or a driving control" % where)
+				_check_text_fit(plate, where)
+				var label: Label = hud.get("_coach_words")
+				var font := label.get_theme_font("font")
+				var fs := label.get_theme_font_size("font_size")
+				if expect_wrap and label.get_line_count() < 2:
+					problems.append("%s: the long cue did not wrap" % where)
+				for word: String in label.text.split(" ", false):
+					if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x + 0.5:
+						problems.append("%s: '%s' does not fit its cue box" % [where, word])
+				if label.get_visible_line_count() != label.get_line_count() +						or font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs).y > box.size.y:
+					problems.append("%s: wrapped words exceed the cue box" % where)
 				hud.coach_off("ticket_check")
+				if hud.named_rects().has(plate.name) or hud.touch_targets().has("skip_tips"):
+					problems.append("%s: dismissing the coach left its geometry behind" % where)
 	Access.text_scale = scale_was
 	hud.apply_text_scale()
 	hud.set_left_handed(false)
+	hud.set_nav_car_screen(hud.car_zone().get_center())
+	hud.set_scheme(DriveControls.POINT)
 	Lang.set_code(lang_was)
 
 
@@ -2600,11 +2630,11 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 		_say(bubbles, "Kierowca", (before["label"] as Rect2).get_center(), "Kierunkowskaz to nie opcja!", "The indicator isn't an optional extra!")
 		bubbles.layout()
 		var after: Dictionary = hud.edge_pointer()
-		var tip: Vector2 = after["tip"]
-		var box := (after["label"] as Rect2).merge(Rect2(tip, Vector2.ZERO).grow((hud.EDGE_ARROW + 3.0) * pt))
-		for r: Rect2 in bubbles.rects:
-			if r.intersects(box):
-				problems.append("%s PT-10: the edge arrow %s stays under a bubble %s" % [tag, _pts(box, pt), _pts(r, pt)])
+		if not after.is_empty():
+			var box: Rect2 = after["bounds"]
+			for r: Rect2 in bubbles.rects:
+				if r.intersects(box):
+					problems.append("%s PT-10: the edge arrow %s stays under a bubble %s" % [tag, _pts(box, pt), _pts(r, pt)])
 	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	bubbles.clear()
 	hud.clear_all()

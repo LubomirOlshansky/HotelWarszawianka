@@ -4209,6 +4209,18 @@ func _s_turn() -> void:
 	frogs.doors = [(_turns(bent, 250.0, 0.1)[0] as Vector2) + by]
 	plan = _turn_plan(spur, 10.0, _node(0, 3), false)
 	_ok(plan == {}, "a bend of 0.3 rad is not a turn: %s" % [plan])
+	# A sideways connector into a door is part of the displayed route, not a street turn.
+	var finish_s := 350.0
+	var door := _graph.point_at(west, finish_s) + Vector2(0.0, 10.0)
+	q._ride = {"finish": _graph.e_b[west], "finish_e": west, "finish_s": finish_s, "ring": Vector3(door.x, 0.0, door.y)}
+	var dist := _graph.distances_to(_graph.e_a[west])
+	q.force_quirk = "rechotka"
+	q.frogs = null
+	_ok(q._rechotka_plan(west, 10.0, dist).is_empty(), "the connector at the end of a straight road is not a turn")
+	var shown := PackedVector2Array()
+	_ok(q._dropoff_path(west, 10.0, dist, shown, PackedInt32Array()) and not shown.is_empty() and shown[-1] == door,
+			"the displayed route still reaches the door")
+	q.frogs = frogs
 	frogs.doors = FROG_DOORS.duplicate()
 	frogs.shops = [{"triple": ""}, {"triple": "x3"}, {"triple": ""}]
 	q.force_quirk = ""
