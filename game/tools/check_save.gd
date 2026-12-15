@@ -102,7 +102,7 @@ func _initialize() -> void:
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 ## The version-1 fixture: what wallet.gd wrote before loop 3h, section by section.
@@ -301,7 +301,9 @@ func _round_trip() -> void:
 	_expect(b.zl == 1275 and b.respect == 88 and b.notes == w.notes and b.eggs == w.eggs and b.paints == w.paints
 			and b.keep == w.keep and b.tracks == w.tracks, "round trip of the v1 sections: %s" % b.summary())
 	_expect(b.district == "", "the district now is not saved: %s" % b.district)
-	_expect(b.intro == w.intro, "round trip of [intro] (loop 3h slice 4): %s" % b.intro)
+	var expected_intro := w.intro.merged({StoryArc.PRESENTED_KEY + StoryArc.TAJNY_KEY: 1})
+	_expect(b.intro == expected_intro and not StoryArc.may_invite(b, StoryArc.TAJNY_KEY),
+			"[intro] preserves its saved fields and migrates the old refusal to manual access: %s" % b.intro)
 	_expect(b.napkin == w.napkin, "round trip of [napkin] (story-structure): %s" % b.napkin)
 	_expect(b.seen_count() == 3 and b.seen(0) and b.seen(130) and b.seen(JobPlaces.SEEN_BITS - 1) and not b.seen(131),
 			"round trip of [seen] (discover jobs PR 3): %d squares" % b.seen_count())

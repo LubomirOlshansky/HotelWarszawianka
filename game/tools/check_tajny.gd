@@ -348,8 +348,9 @@ func _tables() -> void:
 	_expect(Storefronts.VENUES.has(Crowds.KEMAL_ID), "KEBAB U KEMALA has its sign (Storefronts.VENUES)")
 	var pacing: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/pacing.json"))
 	var p: Dictionary = pacing.get("tajny", {})
-	for k: String in ["call_at", "retry", "ring_life", "warm", "bribe_at", "bribe_life", "banner"]:
+	for k: String in ["call_at", "after_win", "ring_life", "warm", "bribe_at", "bribe_life", "banner"]:
 		_expect(p.has(k), "pacing.json \"tajny\" has %s" % k)
+	_expect(not p.has("retry") and not p.has("retry_missed"), "Kebabulo's persistent SMS needs no automatic retry timer")
 	_expect(float(p.get("bribe_at", 0)) < float(p.get("warm", 0)), "the bribe comes while the kebab is warm")
 
 

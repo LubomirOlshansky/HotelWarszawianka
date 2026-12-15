@@ -92,7 +92,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_garage: %d problems" % problems.size())
 		quit(1)
 
@@ -429,7 +429,7 @@ func _check_discovery() -> void:
 	m.add_child(m._beacon)
 	director.add(m)
 	m.ring()
-	m.set_aside()
+	m._process(m.card_life + 0.1)
 	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
 	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
 	var reward := func() -> void: w.pay(50)

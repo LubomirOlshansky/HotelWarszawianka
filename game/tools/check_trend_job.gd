@@ -34,6 +34,7 @@ const Trend := preload("res://scripts/trend_job.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -359,13 +360,14 @@ func _run() -> void:
 	else:
 		print("check_trend_job: PROBLEMS")
 		for p in problems:
-			print("  problem: " + p)
+			print("FAIL: " + p)
 		quit(1)
 
 
 ## The phone keeps Kuba's identity through a different job and routes pad A through the real HUD.
 func _story_calls() -> void:
 	_rig()
+	director.wallet = wallet
 	tj.invites = {"padel": Trend.PADEL_NAME, "kawa": ["Kawowy rajd", "Coffee run"]}
 	tj.flying = true
 	_ok(not tj.kawa_ring() and tj.idle() and not hud.card_showing(), "Zuzia's callback waits for the ground")
@@ -374,7 +376,8 @@ func _story_calls() -> void:
 	_secs(tj.card_life + DT * 2)
 	_ok(tj.kawa_ring() and tj.primary() and tj.kawa_busy(), "Zuzia's offer can be taken after missing Kuba")
 	var missed := director.inbox()
-	_ok(not missed.is_empty() and str(missed.back()["story"]) == "padel", "taking Coffee Run keeps Kuba's missed call")
+	_ok(missed.size() == 1 and missed[0].story == "padel" and wallet.keep.has(StoryArc.MISSED_KEY),
+			"taking Coffee Run keeps Kuba's saved missed call")
 	_abort()
 	_ok(tj.kawa_ring(), "Zuzia offers again")
 	_press(1)
@@ -391,10 +394,13 @@ func _story_calls() -> void:
 			"pad A answers Kuba without a decline or a longer delay before the next call")
 	_ok(tj.invite_id() == "padel" and tj.order.get("door_ring") == _terrain(GATE),
 			"Kuba's callback offers the DESKA match after the unrelated order")
+	_ok(director.inbox().is_empty() and not wallet.keep.has(StoryArc.MISSED_KEY), "the callback clears Kuba's saved missed indicator")
 	real_hud.press_card(1)
-	_ok(tj.kawa_ring(), "Zuzia's invitation is available to save as a missed call")
-	director._answered(tj, "rang_out")
-	real_hud.press_card(1)
+	_ok(tj.kawa_ring(), "Zuzia's optional offer is still available")
+	tj._process(tj.card_life + 0.1)
+	_ok(tj.idle() and director.inbox().is_empty(), "an expired Coffee Run offer does not create a missed call")
+	# Seed the optional callback separately from the DESKA ring that timed out above.
+	director._inbox = OfferSlot.inbox_add(director.inbox(), {"tag": tj.tag, "who": "Zuzia", "story": "kawa"}, float(director.now.call()))
 	_hour(Trend.DESKI_HOURS[0] + 0.5)
 	tj._deski_at = tj._played
 	_ok(tj.invite_id() == "", "Kuba's shown invitation leaves Zuzia's separate callback available")
@@ -1503,7 +1509,8 @@ func _g_deska() -> void:
 	tj._deski_at = tj._played
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings from 251 m")
 	_press(1)
-	# Ringing.
+	# The first story ring carries Kuba's introduction.
+	tj.invites["padel"] = Trend.PADEL_NAME
 	_at(HOME)
 	_rested()
 	tj._deski_at = tj._played
@@ -1513,32 +1520,32 @@ func _g_deska() -> void:
 	if not BIOS.has(who):
 		return
 	_ok(tj.phase == Activity.Phase.RING and not tj.busy() and tj.idle() == false and hud.card == "📞 %s DZWONI" % who.to_upper(), "RING, not busy, the call's title")
-	_ok(hud.body == BIOS[who][0] and hud.body_en == BIOS[who][1] and hud.face == Trend._deski_face(who) and hud.accent == TEAL and hud.card_is(tj) and hud.side, "the caller's bio, face, teal, its own, beside the road")
-	_ok(is_equal_approx(tj._deski_at, tj._played + 1200.0), "the next call is 1200 s away")
+	var hook := StoryArc.hook("padel", "opening")
+	_ok(who == "Kuba" and hud.body.ends_with(str(hook[0])) and hud.body_en.ends_with(str(hook[1]))
+			and hud.face == Trend._deski_face(who) and hud.accent == TEAL and hud.card_is(tj) and hud.side,
+			"Kuba's story ring shows his bilingual hook and the teal DESKA portrait")
 	_press(1)
 	_ok(_idle(), "ODRZUĆ: idle")
 	_rested()
 	tj._deski_at = tj._played
-	_ok(_until_phase(Activity.Phase.RING, 0.6) and tj.secondary() and _idle(), "secondary() declines the call")
-	_rested()
-	tj._deski_at = tj._played
-	_ok(_until_phase(Activity.Phase.RING, 0.6) and _stays(Activity.Phase.RING, 9.9) and _until_idle(0.2), "nobody answers: it goes after 10 s")
+	_ok(_quiet(0.6) and StoryArc.presented(wallet.intro, "padel"), "Kuba's exposed invitation keeps its SMS when the call clock comes due")
+	_ok(tj.padel_ring() and tj.secondary() and _idle(), "secondary() declines a manual call")
+	_ok(tj.padel_ring() and _stays(Activity.Phase.RING, 9.9) and _until_idle(0.2), "nobody answers the manual call: it goes after 10 s")
 	# Answered.
-	_rested()
-	tj._deski_at = tj._played
-	_ok(_until_phase(Activity.Phase.RING, 0.6), "rings again")
+	_ok(tj.padel_ring(), "the player can call Kuba again")
 	who = _caller()
 	var face := str(hud.face)
 	_press(0)
 	_ok(_is_phase(Activity.Phase.OFFER) and _sub() == "offer", "ODBIERZ: the offer, stage offer")
 	_ok(hud.card == "%s: „BRAKUJE CZWARTEGO!”" % who.to_upper() and hud.card_en == "%s: \"We need a fourth!\"" % who, "the friend's card title")
-	_ok(_one_of("„Halo? Gramy na Desce w padla, a <c> ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”", INJURED, hud.body) \
-			and _one_of("\"Hello? We're playing padel at DESKA, but <c> has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"", INJURED, hud.body_en), "the friend's words name the injured and 8 minutes")
+	_ok(_one_of(str(hook[0]) + "\n<c> ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!", INJURED, hud.body)
+			and _one_of(str(hook[1]) + "\n<c> has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!", INJURED, hud.body_en),
+			"Kuba's story offer gives the opening hook, the injured player's name and eight minutes")
 	_ok(hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS) and hud.face == face, "the buttons, the same face")
 	_press(1)
 	_ok(_idle(), "NIE DZIŚ: idle")
 	var c0 := calls.closed
-	var road := _deska_go()
+	var road := _deska_go(true)
 	var gr := _terrain(GATE)
 	_ok(tj.has_target() and _near(tj.target_position(), gr) and _ring_is(gr, TEAL, true), "JADĘ!: the target is the gate at the terrain height, the ring teal and waving")
 	_ok(_toast("Czwarty: na kort Deski, jedź albo leć", "Fourth player: to the DESKA court, drive or fly") and calls._held() and calls.closed == c0 + 1, "the toast, the rescue line paused and closed")
@@ -1556,7 +1563,7 @@ func _g_deska() -> void:
 	_press(0)
 	_ok(_idle() and not tj.padel_busy(), "OK closes the match")
 	# The key plays the first shot; the card closes by itself after 10 s.
-	road = _deska_go()
+	road = _deska_go(true)
 	_by(gr, 3.0)
 	_frame()
 	_ok(_sub() == "match", "the second match")
@@ -1564,7 +1571,7 @@ func _g_deska() -> void:
 	_ok(_stays_stage(Trend.Stage.RESULT, 9.9) and _until_idle(0.2), "the match's card closes by itself after 10 s")
 	# By air: 29 m is not there, 27 m is, but only low over the gate (a landing approach, not a
 	# fly-over: Astra hunt A16); three best shots; the receptionist's remark.
-	road = _deska_go()
+	road = _deska_go(true)
 	flying = true
 	_ok(tj.flies_to_target() and director.targeted(true) == tj and tj.target_colour() == TEAL, "the DESKA call keeps its teal target in the air (Astra hunt A15)")
 	heli = Vector3(gr.x + 29.0, gr.y + 10.0, gr.z)
@@ -1578,7 +1585,7 @@ func _g_deska() -> void:
 	_ok(_match(["best", "best", "best"], road, true) == 3, "three best shots win the match from the air")
 	_press(0)
 	# Late.
-	road = _deska_go()
+	road = _deska_go(true)
 	who = str(tj.order["customer"])
 	_by(gr, 200.0, 12.0)
 	tj._clock = 481.0
@@ -1597,7 +1604,7 @@ func _g_deska() -> void:
 	var wins := [[2, 0, {"your_hits": 7, "longest": 5, "smashes": 2}, 3], [2, 1, {"your_hits": 20, "longest": 11}, 2], [1, 2, {}, 1], [0, 2, {}, 0]]
 	for w: Array in wins:
 		court.clear()
-		road = _deska_go()
+		road = _deska_go(true)
 		who = str(tj.order["customer"])
 		_by(gr, 3.0)
 		_frame()
@@ -1620,7 +1627,7 @@ func _g_deska() -> void:
 	_ok(_idle() and hud.card == "", "arcade_done while idle does nothing")
 	# Astra hunt A14: the OS closes the app at one game each; the match comes back at 1:1, same seed.
 	court.clear()
-	road = _deska_go()
+	road = _deska_go(true)
 	_by(gr, 3.0)
 	_frame()
 	var seed0: int = court[0]["seed"]
@@ -1635,7 +1642,7 @@ func _g_deska() -> void:
 	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY), "the match's end forgets the games")
 	_press(0)
 	court.clear()
-	road = _deska_go()
+	road = _deska_go(true)
 	_by(gr, 3.0)
 	_frame()
 	(court[0]["on_game"] as Callable).call([0, 1])
@@ -1646,7 +1653,7 @@ func _g_deska() -> void:
 	# Every line of the rallies: play matches until each is a point won and a point lost.
 	var k := 0
 	while k < 40 and (_rally_won.size() < 5 or _rally_lost.size() < 5):
-		road = _deska_go()
+		road = _deska_go(true)
 		_by(gr, 3.0)
 		_frame()
 		_match(["best" if (k % 2) == 0 else "wrong", "wrong" if (k % 3) == 0 else "best", "best" if (k % 2) == 1 else "wrong"], road)
@@ -3223,11 +3230,13 @@ func _o_look() -> void:
 	_ok(tj.primary() and _is_phase(Activity.Phase.OFFER) and _sub() == "offer", "the key answers the ringing call")
 	_ok(not tj.padel_busy() and not tj.padel_idle(), "padel_busy() is false while the answered call's card is up, padel_idle() too")
 	_press(1)
-	# A call put off near the gate stays put off: leaving the gate does not bring it at once.
+	# A standalone DESKA call held near the gate waits the full cooldown.
+	wallet.intro["qdone_padel"] = 1
 	_rested()
 	_at(GATE + Vector2(0.0, 100.0))
 	tj._deski_at = tj._played
 	_ok(_quiet(1.1), "no call within 250 m of the gate")
+	_ok(tj._deski_at > tj._played + Trend.DESKI_COOL - 1.1, "the standalone call schedules its full cooldown")
 	_at(HOME)
 	_ok(_quiet(8.0), "...and the call that was due waits its 1200 s, it does not ring once the car is away")
 	# The forced call rings by the court too, and puts the next one off.
@@ -3240,7 +3249,6 @@ func _o_look() -> void:
 	# The dice of the call: caller, injured and the match's seed by the done jobs and the seconds played.
 	# Repeats only: with the padel chapter still open the call is always Kuba's (fix-plan v2 F4), and
 	# fakes.gd's wallet has wallet.gd's [intro] since chair race 3b, so the chapter is marked done here.
-	wallet.intro["qdone_padel"] = 1
 	for e: Array in [[0, 0.0], [2, 130.4], [3, 777.6], [1, 1500.0]]:
 		_rest_call()
 		tj.done = int(e[0])
@@ -3433,9 +3441,8 @@ func _o_beat() -> void:
 
 # --- P. Kuba's chapter call not lost by the deck -------------------------------------------------
 
-## Fable's critique of the handoff plan (2026-12-03): a DESKA call refused by the deck (within 250 m)
-## burned the whole 20-minute DESKI_COOL. While padel is the story's next chapter it retries in
-## DESKI_RETRY s; once padel is done (repeats are anyone's), the old DESKI_COOL stands.
+## A call held near the deck is still unseen and can try again. A call that reached the player
+## leaves manual access. The standalone DESKA clock uses the usual cooldown after chapter credit.
 func _p_story_first() -> void:
 	_rig()
 	var sw := Fakes.Wallet.new()  # its `intro` and `jobs`: the story's facts
@@ -3449,12 +3456,15 @@ func _p_story_first() -> void:
 	_at(GATE + Vector2(0.0, 100.0))
 	tj._deski_at = tj._played
 	_secs(0.6)
-	_ok(tj.idle() and tj._deski_at <= tj._played + Trend.DESKI_RETRY + 0.01,
-			"by the deck Kuba's chapter call retries in %.0f s (was %.0f s later)" % [Trend.DESKI_RETRY, tj._deski_at - tj._played])
+	_ok(tj.idle() and not StoryArc.presented(sw.intro, "padel") and tj._deski_at <= tj._played + Trend.DESKI_RETRY + 0.01,
+			"by the deck the unseen DESKA call can try again in %.0f s (was %.0f s later)" % [Trend.DESKI_RETRY, tj._deski_at - tj._played])
 	_at(HOME)
 	_ok(_until_phase(Activity.Phase.RING, Trend.DESKI_RETRY + 1.0) and _caller() == "Kuba", "and Kuba rings once away from the deck")
 	_press(1)
 	_until_idle(2.0)
+	tj._deski_at = INF
+	tj.other_ended(other)
+	_ok(tj._deski_at == INF, "another activity ending cannot schedule a second invitation from Kuba")
 	tj._deski_at = tj._played
 	_secs(1.1)
 	_ok(tj.idle() and QuestBook.StoryArc.presented(sw.intro, "padel"),

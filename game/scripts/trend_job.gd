@@ -436,10 +436,9 @@ func _padel_next() -> bool:
 	return wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == "padel"
 
 
-## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
-## unless it is already sooner.
+## Bring forward the first unseen invitation when padel becomes the next chapter.
 func _padel_soon() -> void:
-	if padel_held or not _padel_next():
+	if padel_held or not _padel_next() or StoryArc.presented(wallet.intro, "padel"):
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
 
@@ -835,8 +834,7 @@ func offer_deski_call(force := false) -> bool:
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
-	# Not when the player is already by the court ("come over, 8 minutes" from 13 m: Mac run
-	# 2026-11-07); the next call waits the full DESKI_COOL either way (the flag's call too).
+	# Skip the automatic ring near the court. The scheduler still owes the unseen invitation.
 	if not force and dist < DESKI_NEAR:
 		return false
 	_deski_order(who, hurt, gy, dist, rng.randi())
@@ -1939,7 +1937,7 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	_forget_games(bool(stats.get("quit", false)))
 	if bool(stats.get("quit", false)):
 		# ✕ off the court before the end is never a loss (GDD §7, Astra critique #7): no pay, no
-		# result, the chapter stays open and Kuba rings again.
+		# result, the chapter stays open for a manual callback.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
 		_fail(PADEL_LEFT, "quit")
@@ -2073,7 +2071,7 @@ func _quit_words() -> Array:
 ## "quit": the padel court left with the ✕): the words, then the end. The run ends as `how`, not
 ## "done" (Astra fix 1b): no chapter_done, no napkin line, the questline stays open.
 func _fail(words: Array, how := "failed") -> void:
-	result = Result.NONE  # no match played: the questline stays open, Kuba rings again
+	result = Result.NONE  # The questline stays open for a manual callback.
 	hud.toast(str(words[0]), str(words[1]))
 	if log_on:
 		print("trend job: %s (%s)" % [words[1], how])
