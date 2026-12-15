@@ -1706,7 +1706,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return QuestBook.StoryArc.is_done("tajny", wallet.intro, wallet.jobs)  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue
@@ -2908,7 +2908,7 @@ func _build_play_stats() -> void:
 	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
 			"controls": controls.scheme, "test_device": settings.test_device})
-	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
+	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
@@ -3107,7 +3107,7 @@ func _build_stories(world: Node3D) -> void:
 	activities.story_owed = stories.owes
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
-	stories.play_block = activities.start_blocker
+	stories.bind_director(activities, settings, police)
 	stories.opening_available = First10.phone_available.bind(wallet)
 	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
@@ -3210,9 +3210,6 @@ func _build_stories(world: Node3D) -> void:
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
 			if QuestBook.resumable(str(d["id"])): act.resume_rings[str(d["id"])] = d["call"]  # Astra #5: resumes by its own call; check_activity reads this line verbatim
-			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)  # done: never phones again (F 2026-11-25)
-			act.story_finished = _story_mark.bind(false)
-			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
 				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
 				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
@@ -3226,26 +3223,12 @@ func _build_stories(world: Node3D) -> void:
 				return bool(own.call())
 	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
-	wallet.job_paid.connect(func(kind: String) -> void:
-		if kind == "tajny":
-			stories.chapter_finished())  # the opening saves its result as part of the payout
 	if flags.story_flag != "":
 		get_tree().create_timer(1.5).timeout.connect(func() -> void: stories.start(flags.story_flag))
 	if flags.quest_quit_flag >= 0.0:
 		if harness != null: get_tree().create_timer(flags.quest_quit_flag).timeout.connect(harness._quest_quit_test)
 	print("stories: %d questlines (%s)" % [stories.defs.size(), ", ".join(stories.defs.map(func(d: Dictionary) -> String:
 			return "%s %s" % [d["id"], "%.0f,%.0f" % [d["at"].x, d["at"].y] if d["at"] != Vector2.INF else "no start"]))])
-
-
-## Save the result and any new call priority together, even before the next story tick.
-func _story_mark(id: String, gold: bool) -> void:
-	if wallet == null:
-		return
-	var first := not gold and QuestBook.StoryArc.number(id) > 0 and not QuestBook.StoryArc.is_done(id, wallet.intro, wallet.jobs)
-	if QuestBook.mark_result(wallet.intro, id, gold):
-		if first:
-			stories.chapter_finished()
-		wallet.save()
 
 
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
@@ -5003,8 +4986,11 @@ func _on_quest_picked(e: Dictionary) -> void:
 				rivals.night_now.call()
 		"story":
 			# A refused CALL leaves the tracked place in the save.
-			if stories.start(str(e.get("story", ""))):
-				quest_pin = {}
+			var id := str(e.get("story", ""))
+			var replaying := stories.admitted(id, true)
+			if stories.start(id):
+				if not replaying:
+					quest_pin = {}
 			else:
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:

@@ -348,7 +348,7 @@ func _opening_career() -> bool:
 
 ## Dispatch 112 and Bartek become eligible at the story milestone.
 func opening_settled() -> bool:
-	return not _opening_career() or StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+	return not _opening_career() or StoryArc.is_cleared(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
 
 
 ## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
@@ -597,6 +597,10 @@ func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
 func clear_miss(a: Activity) -> void:
 	var id := a.invitation_id()
 	_inbox = OfferSlot.inbox_drop(OfferSlot.inbox_drop(_inbox, a.tag, id), "story_" + id, id)
+
+
+func clear_story_miss(id: String) -> void:
+	_inbox = _inbox.filter(func(entry: Dictionary) -> bool: return entry.get("story") != id)
 
 
 static func _has_miss(box: Array, id: String) -> bool:

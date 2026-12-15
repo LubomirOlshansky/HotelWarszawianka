@@ -704,7 +704,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	if hud != null and hud.get("messages") is Messages:
 		var messages := hud.get("messages") as Messages
 		var opening_career := governed(wallet)
-		messages.opening_active = opening_career and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		messages.opening_active = opening_career and not StoryArc.is_cleared(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
 		if opening_career:
 			var elapsed: Variant = wallet.keep.get(Activities.FOREGROUND_KEY, 0)
 			var seconds := float(elapsed) if elapsed is int or elapsed is float else 0.0
@@ -833,12 +833,12 @@ func _process(dt: float) -> void:
 static func first_win_due(w: Node) -> bool:
 	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0 \
 			and int(w.intro.get(StoryArc.TAJNY_KEY, 0)) == 0 and not w.intro.has(StoryArc.TAJNY_NO) \
-			and not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+			and not StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
 ## Establish the production opening before any worker can credit its first payment.
 static func prepare_career(w: Node) -> void:
-	if w == null or governed(w) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs):
+	if w == null or governed(w) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs):
 		return
 	w.intro[StoryArc.OPENING_RULES] = 1
 	w.intro[StoryArc.TAJNY_OWED] = 1
@@ -859,7 +859,7 @@ static func phone_available(w: Node) -> bool:
 static func heli_available(w: Node, fixture_access := true) -> bool:
 	if not governed(w):
 		return fixture_access
-	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
 static func flight_locked_words() -> Array:

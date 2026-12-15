@@ -1912,6 +1912,10 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 const PADEL_GAMES_KEY := "padel_games"
 
 
+static func retire_padel_checkpoint(_intro: Dictionary, keep: Dictionary) -> void:
+	keep.erase(PADEL_GAMES_KEY)
+
+
 func _games_key() -> String:
 	return "palety_games" if _at_palety() else PADEL_GAMES_KEY
 

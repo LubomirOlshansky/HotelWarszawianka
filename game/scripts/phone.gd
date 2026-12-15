@@ -28,6 +28,8 @@ var _offer_owner: Object
 var _flight_pin: Dictionary = {}
 ## COTAM's card (feedback.gd, the same one Settings opens), built on first use under the phone.
 var _feedback: Feedback
+var _skip_id := ""
+var _skip_attempt := -1
 
 
 func _init(main: Node) -> void:
@@ -200,6 +202,7 @@ func _phone_decision(decision: String) -> void:
 
 
 func _closed() -> void:
+	_cancel_skip()
 	_phone_decision("displaced")
 	var pause := m.get("_pause") as PauseReasons
 	pause.release(PauseReasons.PHONE)
@@ -215,6 +218,7 @@ func _closed() -> void:
 
 
 func _home() -> void:
+	_cancel_skip()
 	_phone_decision("displaced")
 	hud.phone_hub.show_home(Rules.model(facts()))
 	_home_shown()
@@ -351,6 +355,9 @@ func _stale() -> void:
 ## Read the displayed row before close. A changed pin, chapter, purchase or pickup cannot
 ## silently turn a tap into a different choice.
 func _next(kind: String, id: String) -> void:
+	if kind in ["chapters", "replay", "skip_open", "skip_confirm"]:
+		_story_action(kind, id)
+		return
 	var shown := _suggestion
 	var row := Rules.next_of(shown)
 	var owner := _offer_owner
@@ -394,6 +401,49 @@ func _next(kind: String, id: String) -> void:
 		owner.offer_step("pin", "accepted" if ok else "blocked", "phone")
 	if not ok:
 		_stale()
+
+
+func _story_action(kind: String, id: String) -> void:
+	var story: Variant = m.get("stories")
+	if story == null:
+		return
+	var hub: Control = hud.phone_hub
+	match kind:
+		"chapters":
+			_phone_decision("displaced")
+			hub.show_chapters(story.replay_rows())
+		"replay":
+			if hub.app() != "chapters":
+				return
+			hub.close()
+			if not story.replay(id):
+				_stale()
+		"skip_open":
+			var row: Dictionary = _suggestion.get("story", {})
+			if hub.app() != "" or row.get("id") != id or int(row.get("skip_attempt", -1)) < 0:
+				return
+			_phone_decision("displaced")
+			_skip_id = id
+			_skip_attempt = int(row.skip_attempt)
+			hub.show_skip_confirmation(id, id == StoryArc.TAJNY_KEY)
+		"skip_confirm":
+			if hub.app() != "skip" or _skip_id != id:
+				return
+			if story.skip_current(id, _skip_attempt):
+				_skip_id = ""
+				hub.close()
+			else:
+				hub.show_skip_confirmation(id, id == StoryArc.TAJNY_KEY, true)
+
+
+func _cancel_skip() -> void:
+	if _skip_id == "":
+		return
+	var story: Variant = m.get("stories")
+	if story != null:
+		story.skip_decision(_skip_id, "cancel", "phone")
+	_skip_id = ""
+	_skip_attempt = -1
 
 
 ## An optional missed call still uses the director's inbox.

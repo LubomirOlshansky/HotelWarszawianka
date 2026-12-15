@@ -75,6 +75,8 @@ const DISH_KEY := "tajny_dish"
 const SAUCE_KEY := "tajny_sauce"
 const CAM_KEY := "tajny_cam"
 const BRIBE_KEY := "tajny_bribe"
+const ADVANCE_USED := "tajny_advance_used"
+const BRIBE_USED := "tajny_bribe_used"
 const POUR_KEY := "tajny_pour"
 ## The pour's verdicts as the save keeps them (POUR_KEY).
 const POURS := ["good", "dry", "jacket"]
@@ -205,6 +207,7 @@ var _dot_on := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
 var on := false
 var active := false
+var chapter_advanced: Callable
 ## --tajny: the call 2 s in; --tajny=palm / =race: straight to the tasting / the race.
 var test_jump := ""
 
@@ -440,7 +443,7 @@ static func is_due(w: Node) -> bool:
 	if w == null:
 		return false
 	var st := int(w.intro.get(STAGE_KEY, 0))
-	if st >= Saved.DONE:
+	if st >= Saved.DONE or StoryArc.is_skipped(StoryArc.TAJNY_KEY, w.intro):
 		return false
 	if st > Saved.NONE or w.intro.has(OWED_KEY) or w.intro.has(NO_KEY):
 		return true
@@ -453,7 +456,7 @@ static func is_due(w: Node) -> bool:
 ## showed chapter 1 open while Kebabulo never rang and its STORY button did nothing (Astra bug hunt
 ## 2026-12-07, S1-4). Money is not play: a job or the guide's end is.
 static func fresh(w: Node) -> bool:
-	return not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+	return not StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
 ## The first launch that finds the opening due on a fresh save writes that it is owed (saved at
@@ -492,6 +495,8 @@ func _save(st: Saved) -> void:
 ## The run's keys into the save's `intro` in one write (not saved here: the caller's write carries
 ## them, so a choice and its money land in the same save).
 func _put_run() -> void:
+	if replay_run:
+		return
 	wallet.intro.merge({STAGE_KEY: int(saved), DISH_KEY: dish, SAUCE_KEY: sauce, CAM_KEY: 1 if cam else 0, BRIBE_KEY: bribe,
 			POUR_KEY: maxi(0, POURS.find(pour)), CP_KEY: int(cp), GRADE_KEY: roundi(grade * 10.0), WON_KEY: 1 if won else 0}, true)
 
@@ -644,6 +649,31 @@ func call_now() -> bool:
 	return true
 
 
+## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
+func replay_call() -> bool:
+	return ring()
+
+
+static func retire_checkpoint(intro: Dictionary, keep: Dictionary) -> void:
+	if int(intro.get(STAGE_KEY, 0)) >= Saved.TAKEN:
+		intro[ADVANCE_USED] = 1
+	if int(intro.get(BRIBE_KEY, 0)) == 1:
+		intro[BRIBE_USED] = 1
+	for key: String in [STAGE_KEY, DISH_KEY, SAUCE_KEY, CAM_KEY, BRIBE_KEY, POUR_KEY, CP_KEY, GRADE_KEY, WON_KEY, OWED_KEY]:
+		intro.erase(key)
+	keep.erase(WIN_CALL_KEY)
+	keep.erase(INVITATION_KEY)
+
+
+func chapter_skipped() -> void:
+	active = false
+	resume_due = false
+	_win_ring_at = INF
+	saved = Saved.NONE
+	if phase == Phase.RUN:
+		finish("skipped")
+
+
 ## The initial call uses the reading and attention gate.
 func _call_gate() -> bool:
 	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
@@ -683,8 +713,8 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
-	var body := w("offer_resume" if saved >= Saved.BOUGHT else "offer_body")
-	if saved == Saved.NONE:
+	var body := w("offer_resume" if intent != "replay" and saved >= Saved.BOUGHT else "offer_body")
+	if saved == Saved.NONE and intent != "replay":
 		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "opening", wallet.intro), body)
 	return {"title": _chapter_words("offer_title"), "body": body,
 			"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_in"), _b("btn_not_now")])}
@@ -708,6 +738,8 @@ func _ended() -> void:
 	_close_window()
 	_race_end()
 	stage = Stage.NONE
+	if replay_run:
+		saved = _saved()
 
 
 func _quit_words() -> Array:
@@ -722,14 +754,29 @@ func grounded() -> Array:
 
 func _begin() -> void:
 	_beat("accepted", str(declines))
-	var first := pays_advance(saved)
-	if first:
+	var new_order := replay_run or pays_advance(saved)
+	var first := new_order and wallet != null and not wallet.intro.has(ADVANCE_USED) \
+			and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+	if replay_run:
+		saved = Saved.NONE
+		step = ""
+		dish = 0
+		sauce = 0
+		cam = false
+		bribe = 0
+		pour = POURS[0]
+		cp = Cp.BOUGHT
+		grade = 0.0
+		won = false
+	if new_order:
 		if wallet != null:
 			wallet.hold_save()
 			wallet.keep_unset(INVITATION_KEY)
 		_save(Saved.TAKEN)
 		if wallet != null:
-			wallet.pay(ADVANCE, 0)
+			if first:
+				wallet.mark_intro(ADVANCE_USED)
+				wallet.pay(ADVANCE, 0)
 			wallet.release_save()
 	hud.show_banner(_pick("banner"), COLOUR)
 	_banner_t = BANNER
@@ -796,7 +843,7 @@ func _run_tick(dt: float) -> void:
 			_bag_t += dt
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
-			if bribe == 0 and cp < Cp.TASTED and _bag_t >= BRIBE_AT:
+			if bribe == 0 and cp < Cp.TASTED and _bag_t >= BRIBE_AT and _bribe_available():
 				_bribe()
 			elif _arrived(dt, at, kmh, v[2], r, PALM):
 				if cp >= Cp.TASTED:
@@ -1103,6 +1150,10 @@ func _on_impact(_collider: Object, speed: float) -> void:
 		_race_say("race_bump")
 
 
+func _bribe_available() -> bool:
+	return wallet == null or (not wallet.intro.has(BRIBE_USED) and int(wallet.intro.get(BRIBE_KEY, 0)) != 1)
+
+
 ## DŻEMINI KEBAB's agent on COTAM, beside the road: 100 zł to say it was bad.
 func _bribe() -> void:
 	step = "bribe"
@@ -1117,9 +1168,12 @@ func _bribe_answer(index: int) -> void:
 	step = ""
 	if index == 0:
 		bribe = 1
-		if wallet != null:
+		if wallet != null and _bribe_available():
+			wallet.hold_save()
+			wallet.mark_intro(BRIBE_USED)
 			_put_run()  # the choice in the same save as the money (Astra critique #13)
 			wallet.pay(BRIBE, 0)
+			wallet.release_save()
 		var l := w("bribe_taken")
 		hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	elif index == 1:
@@ -1668,14 +1722,28 @@ func _window_done(r: Dictionary) -> void:
 	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
 	# chapter nor pay it twice. `pay` saves the keys written just before it.
 	if wallet != null:
+		var first := not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		var advances := not replay_run and StoryArc.next_id(wallet.intro, wallet.jobs) == StoryArc.TAJNY_KEY
 		wallet.hold_save()
-		wallet.keep[KEEP] = true
+		if first:
+			wallet.keep[KEEP] = true
 		settle(wallet.intro, won)
 		saved = Saved.DONE
-		_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
-		StoryArc.present(wallet, _next_id)
-		pay_result(PAY, RESPECT, "tajny", "won" if won else "lost")
+		_next_id = ""
+		if advances:
+			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
+			if chapter_advanced.is_valid():
+				chapter_advanced.call()
+		pay_result(PAY if first else 0, RESPECT if first else 0, "tajny", "won" if won else "lost", first)
+		wallet.save()
 		wallet.release_save()
+	if replay_run:
+		if wallet != null and bool(wallet.keep.get(KEEP, false)):
+			if crowds != null:
+				crowds.kemal_mlask()
+			_place_sticker()
+		_done(false)
+		return
 	if crowds != null:
 		crowds.kemal_mlask()
 	_place_sticker()
@@ -1741,6 +1809,8 @@ func badges() -> Array:
 ## The chapter's end in the save's `intro`: DONE, gold on a win, the old guide's end too.
 static func settle(intro: Dictionary, race_won: bool) -> void:
 	intro[STAGE_KEY] = int(Saved.DONE)
+	intro[ADVANCE_USED] = 1
+	QuestBook.mark_done(intro, StoryArc.TAJNY_KEY)
 	if race_won:
 		StoryArc.mark_gold(StoryArc.TAJNY_KEY, intro)
 	intro["done"] = 1

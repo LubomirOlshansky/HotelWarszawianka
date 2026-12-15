@@ -18,6 +18,7 @@ const Activity := preload("res://scripts/activity.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 
 ## A questline's run as story_quests sees it: busy, and how its last run ended.
@@ -298,6 +299,7 @@ func _initialize() -> void:
 	_owed()
 	_restored_chairs(world, hud)
 	_play_now()
+	_skip_and_replay()
 	_smola_play(world, hud)
 	await _padel_first()
 	await _stale_greeting(world, hud)
@@ -501,11 +503,8 @@ func _owed() -> void:
 	var bank := Wallet.new()
 	bank.path = PATH
 	bank.intro["tajny"] = 3
-	var main: Node = load("res://scripts/main.gd").new()
-	main.wallet = bank
-	main.stories = s
 	s.wallet = bank
-	main._story_mark("tesla", false)
+	s.mark_result("tesla", false)
 	var loaded := Wallet.new()
 	loaded.path = PATH
 	loaded.load_save()
@@ -522,7 +521,6 @@ func _owed() -> void:
 	loaded.load_save()
 	_expect("the call clears its saved priority when it rings",
 			not loaded.keep.has(Wallet.OWED_CHAPTER_ID_KEY))
-	main.free()
 	bank.free()
 	loaded.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
@@ -714,9 +712,57 @@ func _smola_play(world: Node3D, hud: Fakes.Hud) -> void:
 	m._build_stories(world)
 	m.stories.start_block = func() -> String: return ""
 	var shown := hud.shown
+	_expect("a later chapter is blocked through every story action",
+			not m.stories.play("smola") and not m.stories.callback("smola") and not m.stories.replay("smola"))
+	for id: String in ["tajny", "tesla", "padel", "chairs"]:
+		QuestBook.mark_done(w.intro, id)
 	_expect("PLAY 5/7 starts Mati's chapter in one tap",
 			m.stories.play("smola") and m.rave.began_kind == "smola" and m.rave.busy() and hud.shown == shown)
 	m.free()
+	w.free()
+
+
+func _skip_and_replay() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_SKIPPED}
+	var s := Story.new()
+	s.wallet = w
+	s.tester_skip = func() -> bool: return true
+	var hud := Fakes.Hud.new()
+	var act := FakeAct.new()
+	act.hud = hud
+	act.wallet = w
+	act.invites = {"tesla": ["TESŁO", "TESŁO"]}
+	s.add({"id": "tesla", "call": act.ring})
+	s.add({"id": "padel", "call": func() -> bool: return true})
+	act.story_finished = func(id: String) -> void: QuestBook.mark_done(w.intro, id)
+	s.hud = hud
+	_expect("stale chapter cannot skip", not s.skip_current("tesla", 0))
+	_expect("tester can clear a missing opening without an advance",
+			s.skip_current("tajny", 0) and not w.intro.has(Opening.ADVANCE_USED) and s.owed == "tesla" and w.zl == 0)
+	_expect("offer owns the next chapter's decision", s.callback("tesla") and s.skip_attempt("tesla") == -1)
+	act.withdraw()
+	_expect("second skip qualifies on its own",
+			s.skip_current("tesla", 0) and s.owed == "padel" and Story.StoryArc.done_count(w.intro, w.jobs) == 0)
+	s.later("padel")
+	w.keep[Story.StoryArc.MISSED_KEY] = {"id": "padel", "at": 42.0}
+	var saved_invite := w.keep.duplicate(true)
+	_expect("explicit replay starts a skipped chapter", s.replay("tesla") and act.replay_run and act.run_story == "tesla")
+	act.result = Activity.Result.SILVER
+	act.bank_result()
+	_expect("the real silver finish upgrades the skip and preserves the successor",
+			act.handoff_id().is_empty() and Story.StoryArc.is_done("tesla", w.intro, w.jobs)
+			and not Story.StoryArc.is_skipped("tesla", w.intro) and w.keep == saved_invite
+			and Story.StoryArc.next_id(w.intro, w.jobs) == "padel")
+	act.finish()
+	w.keep[Trend.PADEL_GAMES_KEY] = [1, 0, 7]
+	w.keep["palety_games"] = [0, 1, 8]
+	_expect("only the matching padel checkpoint is retired",
+			s.skip_current("padel", 0) and not w.keep.has(Trend.PADEL_GAMES_KEY) and w.keep.has("palety_games"))
+	act.free()
+	s.free()
+	hud.free()
 	w.free()
 
 
@@ -757,7 +803,6 @@ func _padel_first() -> void:
 	padel.hud = hud
 	padel.setup(world)
 	padel.set_process(false)
-	padel.story_finished = func(id: String) -> void: w.intro["qdone_" + id] = 1
 	director.add(padel)
 	s.add({"id": "padel", "call": padel.padel_ring})
 	var result := func() -> void:
@@ -802,6 +847,25 @@ func _padel_first() -> void:
 	main.free()
 	hud.press(1)
 	_expect("a missing chapter has a visible fallback", "QUESTS" in padel.handoff_offer("boat")["line"][1])
+	s.tester_skip = func() -> bool: return true
+	var after_advance := w.zl
+	_expect("skip retires the paid opening checkpoint", s.skip_current("tajny", 0) and w.zl == after_advance
+			and not w.intro.has(Opening.STAGE_KEY) and not w.keep.has(Opening.KEEP))
+	_expect("replay starts a fresh order without another advance", s.replay("tajny") and t.saved == Opening.Saved.TAKEN
+			and w.zl == after_advance and not w.intro.has(Opening.STAGE_KEY))
+	t.stage = Opening.Stage.PAYOFF
+	t.result = Activity.Result.GOLD
+	t.won = true
+	t._window_done({})
+	_expect("an earned Tajny replay pays and unlocks the sticker once",
+			w.zl == after_advance + Opening.PAY and w.keep.has(Opening.KEEP) and t.idle()
+			and not Story.StoryArc.is_skipped("tajny", w.intro) and Story.StoryArc.is_gold("tajny", w.intro))
+	_expect("an earned Tajny replay can improve its medal without another advance", s.replay("tajny"))
+	t.stage = Opening.Stage.PAYOFF
+	t.result = Activity.Result.SILVER
+	t._window_done({})
+	_expect("a repeat Tajny replay retains gold and pays no first-time reward",
+			w.zl == after_advance + Opening.PAY and Story.StoryArc.is_gold("tajny", w.intro))
 	world.free()
 	w.free()
 	s.free()

@@ -47,6 +47,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Title := preload("res://scripts/title.gd")
@@ -76,6 +77,7 @@ func _initialize() -> void:
 	_missing()
 	_damaged()
 	_settlement()
+	_skip_round_trip()
 	_settings()
 	_resume()
 	await process_frame  # the title's _ready runs inside the tree's first frame
@@ -338,7 +340,7 @@ func _seen_after_downgrade() -> void:
 func _old_story() -> void:
 	_drop(SCRATCH)
 	var cfg := ConfigFile.new()
-	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("save", "version", Wallet.VERSION - 1)
 	cfg.set_value("wallet", "zl", 300)
 	cfg.set_value("jobs", "meet_race", 2)
 	cfg.set_value("jobs", "boat_race", 1)
@@ -351,7 +353,8 @@ func _old_story() -> void:
 	_expect(StoryArc.is_gold("tajny", w.intro), "an old settled Tajny win loads as gold: %s" % w.intro)
 	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
 	_expect(not w.intro.has("qdone_meet"), "the night meet's middle race marked the meet done (Astra #9): %s" % w.intro)
-	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
+	QuestBook.mark_result(w.intro, "meet", false)
+	w.pay(0, 5, "meet_drag")  # the modern result writes its own earned mark
 	w.free()
 	var b := Wallet.new()
 	b.path = SCRATCH
@@ -536,6 +539,8 @@ func _story_sms_migration() -> void:
 	cfg.set_value("wallet", "zl", 300)
 	cfg.set_value("intro", "tajny", 3)
 	cfg.set_value("intro", "tajny_no", 1)
+	cfg.set_value("intro", "qskip_boat", 1)
+	cfg.set_value("jobs", "boat_race", 1)
 	cfg.set_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "tesla")
 	cfg.set_value("keep", Wallet.OWED_LATER_KEY, true)
 	cfg.save(SCRATCH)
@@ -543,6 +548,8 @@ func _story_sms_migration() -> void:
 		var w := Wallet.new()
 		w.path = SCRATCH
 		w.load_save()
+		_expect(w.intro.has("qskip_boat") and not StoryArc.is_done("boat", w.intro, w.jobs),
+				"a modern skip stays separate from a historical boat job")
 		_expect(QuestBook.StoryArc.presented(w.intro, "tajny") and QuestBook.StoryArc.presented(w.intro, "tesla")
 				and not w.keep.has(Wallet.OWED_CHAPTER_ID_KEY) and w.zl == 300,
 				"legacy decline and PÓŹNIEJ survive load %d with manual access and the same reward" % pass_index)
@@ -1099,6 +1106,38 @@ func _settlement() -> void:
 	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
 	back.free()
 	w.free()
+
+
+func _skip_round_trip() -> void:
+	var w := Wallet.new()
+	w.path = SCRATCH
+	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_PAID, "tajny": 2, "tajny_bribe": 1}
+	w.keep = {"run_origin": {"tajny": {"launch": 1, "run": 1}}, "player_choice": 12}
+	w.zl = 140
+	w.respect = 9
+	w.save()
+	var old_path := w.path
+	var old_bytes := _bytes(old_path)
+	var old_intro := w.intro.duplicate()
+	var old_keep := w.keep.duplicate(true)
+	w.path = old_path + "/skip.cfg"  # parent is a file, so the atomic replacement must fail
+	_expect(not w.commit_chapter_skip("tajny", Tajny.retire_checkpoint)
+			and w.intro == old_intro and w.keep == old_keep and _bytes(old_path) == old_bytes,
+			"a failed skip write keeps the live and persisted checkpoint")
+	w.path = old_path
+	_expect(w.commit_chapter_skip("tajny", Tajny.retire_checkpoint)
+			and not w.commit_chapter_skip("tajny", Tajny.retire_checkpoint), "double confirm has one settlement")
+	w.free()
+	var loaded := Wallet.new()
+	loaded.path = SCRATCH
+	loaded.load_save()
+	_expect(StoryArc.is_skipped("tajny", loaded.intro) and not StoryArc.is_done("tajny", loaded.intro, loaded.jobs)
+			and First10.heli_available(loaded) and not loaded.intro.has("tajny")
+			and loaded.intro.has("tajny_advance_used") and loaded.intro.has("tajny_bribe_used")
+			and loaded.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla"
+			and loaded.keep.get("player_choice") == 12 and loaded.zl == 140 and loaded.respect == 9 and loaded.jobs.is_empty(),
+			"paid Tajny skip survives reload with no payout, earned mark or old run")
+	loaded.free()
 
 
 func _clean() -> void:

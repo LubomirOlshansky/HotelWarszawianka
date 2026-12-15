@@ -371,11 +371,11 @@ func _status_strip() -> void:
 
 
 ## An app's header: BACK to the home and the app's name in its colour.
-func _header(title: Array, colour: Color) -> void:
+func _header(title: Array, colour: Color, back_words := []) -> void:
 	_head = HBoxContainer.new()
 	_head.name = "head"
 	_head.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
-	var bk := _button("back", Rules.words("b_back"), UiKit.Kind.SECONDARY, 0.0)
+	var bk := _button("back", Rules.words("b_back") if back_words.is_empty() else back_words, UiKit.Kind.SECONDARY, 0.0)
 	bk.pressed.connect(func() -> void: home_pressed.emit())
 	_head.add_child(bk)
 	var t := _label(title, "title")
@@ -451,10 +451,9 @@ func _row(name_: String, title: Array, sub: Array, colour: Color) -> Button:
 	return b
 
 
-## The story's SMS and blocker can grow vertically at narrow widths.
-func _story_ticket(story: Dictionary) -> void:
+func _story_panel(name_: String) -> VBoxContainer:
 	var ticket := PanelContainer.new()
-	ticket.name = "story_ticket"
+	ticket.name = name_
 	var pad := StyleBoxEmpty.new()
 	pad.content_margin_left = 12.0 * pt
 	pad.content_margin_right = 12.0 * pt
@@ -465,6 +464,13 @@ func _story_ticket(story: Dictionary) -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", UiKit.px(4.0, pt))
 	ticket.add_child(stack)
+	_body.add_child(ticket)
+	return stack
+
+
+## The story's SMS and blocker can grow vertically at narrow widths.
+func _story_ticket(story: Dictionary) -> void:
+	var stack := _story_panel("story_ticket")
 	var heading := _wrap(story.head, "label")
 	heading.add_theme_color_override("font_color", UiKit.GOLD)
 	stack.add_child(heading)
@@ -484,13 +490,73 @@ func _story_ticket(story: Dictionary) -> void:
 	var action := str(story.action)
 	if action == "blocked":
 		stack.add_child(_wrap(story.reason, "body"))
-	else:
-		var words := Rules.words("story_look" if action == "complete" else "story_" + action)
-		var go := _button("story_action", words, UiKit.Kind.PRIMARY, 0.0)
+	elif action != "complete":
+		var go := _button("story_action", Rules.words("story_" + action), UiKit.Kind.PRIMARY, 0.0)
 		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		go.pressed.connect(func() -> void: next_pressed.emit("story", str(story.id)))
 		stack.add_child(go)
-	_body.add_child(ticket)
+	var chapters := _button("story_chapters", Rules.words("story_chapters"),
+			UiKit.Kind.PRIMARY if action == "complete" else UiKit.Kind.SECONDARY, 0.0)
+	chapters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chapters.pressed.connect(func() -> void: next_pressed.emit("chapters", ""))
+	stack.add_child(chapters)
+	if int(story.get("skip_attempt", -1)) >= 0:
+		var skip := _button("story_skip", Rules.words("story_skip_trouble"), UiKit.Kind.SECONDARY, 0.0)
+		skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		skip.pressed.connect(func() -> void: next_pressed.emit("skip_open", str(story.id)))
+		stack.add_child(skip)
+
+
+func show_chapters(rows: Array[Dictionary]) -> void:
+	_app = "chapters"
+	_clear()
+	_status_strip()
+	_header(Rules.words("story_chapters"), UiKit.GOLD, Rules.words("story_back"))
+	var current: Array = []
+	for row: Dictionary in rows:
+		var id := str(row.id)
+		var label := ["%s · %s" % [row.friend[0], row.title[0]], "%s · %s" % [row.friend[1], row.title[1]]]
+		var state := Rules.words("story_current")
+		if row.next:
+			current = row.friend
+		elif not row.cleared and not current.is_empty():
+			var prerequisite := Rules.words("story_prerequisite")
+			state = [prerequisite[0] % current[0], prerequisite[1] % current[1]]
+		if row.skipped:
+			state = Rules.words("story_skipped_replay")
+		elif row.done:
+			var medal := Rules.words("story_gold" if row.gold else "story_silver")
+			var replay := Rules.words("story_medal_replay")
+			state = [replay[0] % medal[0], replay[1] % medal[1]]
+		var b := _row("replay_" + id, label, state, UiKit.GOLD if row.next else UiKit.INK)
+		b.disabled = not row.playable
+		b.pressed.connect(func() -> void: next_pressed.emit("replay", id))
+	_home_bar()
+	if Gamepad.in_use():
+		_focus_pad()
+
+
+func show_skip_confirmation(id: String, is_opening: bool, blocked := false) -> void:
+	_app = "skip"
+	_clear()
+	_status_strip()
+	_header(Rules.words("story_chapters"), UiKit.GOLD)
+	var stack := _story_panel("skip_confirmation")
+	stack.add_child(_wrap(Rules.words("story_skip_confirm"), "body"))
+	if is_opening:
+		stack.add_child(_wrap(Rules.words("story_skip_unlock"), "body"))
+	if blocked:
+		stack.add_child(_wrap(Rules.words("story_skip_blocked"), "body"))
+	var back := _button("skip_back", Rules.words("story_skip_back"), UiKit.Kind.SECONDARY, 0.0)
+	back.pressed.connect(func() -> void: home_pressed.emit())
+	stack.add_child(back)
+	var confirm := _button("skip_commit", Rules.words("story_skip_commit"), UiKit.Kind.PRIMARY, 0.0)
+	confirm.pressed.connect(func() -> void: next_pressed.emit("skip_confirm", id))
+	stack.add_child(confirm)
+	_home_bar()
+	if Gamepad.in_use():
+		_focus_pad()
+		back.grab_focus()
 
 
 func _wrap(words: Array, role: String) -> Label:

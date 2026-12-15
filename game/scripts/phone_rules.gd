@@ -64,7 +64,11 @@ static func keys() -> Array:
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage", "next_garage_sub", "missed", "missed_sub",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
-			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore"]
+			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_show", "story_ignore",
+			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
+			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
+			"story_skip", "story_skip_quit", "story_skip_confirm", "story_skip_unlock", "story_skip_commit", "story_skip_back",
+			"story_skip_blocked", "story_skip_next", "story_continue", "story_defer", "story_back"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -105,13 +109,19 @@ static func story_of(story: Dictionary) -> Dictionary:
 	var head := [str(label[0]) % [story.n, story.of], str(label[1]) % [story.n, story.of]]
 	var action := str(story.get("action", "call"))
 	if action == "complete":
-		return {"id": "", "head": head, "title": words("story_complete"), "action": action}
+		var earned := int(story.get("earned", story.of))
+		var title := words("story_complete")
+		if earned < int(story.of):
+			title = words("story_ended")
+			title = [title[0] % [earned, story.of], title[1] % [earned, story.of]]
+		return {"id": "", "head": head, "title": title, "action": action}
 	var title := ["%s · %s" % [story.friend[0], story.title[0]], "%s · %s" % [story.friend[1], story.title[1]]]
 	var reason: Array = story.get("reason", [])
 	if not str(story.get("reason_key", "")).is_empty():
 		reason = words(story.reason_key)
 	return {"id": story.id, "head": head, "title": title, "face": str(story.friend[0]), "action": action,
-			"text": story.get("text", []), "reason": reason, "missed": story.get("missed", false)}
+			"text": story.get("text", []), "reason": reason, "missed": story.get("missed", false),
+			"skip_attempt": story.get("skip_attempt", -1)}
 
 
 ## A chosen destination wins the optional row. Otherwise use the shop or a pickup.

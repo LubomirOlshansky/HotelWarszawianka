@@ -150,6 +150,8 @@ var before_accept: Callable
 var _offered_phase := ""
 var _handoff_pending := ""
 var _first_story_run := false
+var replay_run := false
+var run_serial := 0
 var _expiring := false
 var _restoring := false
 
@@ -191,6 +193,11 @@ var story_cut: Callable
 var handoff_to: Callable
 ## (id, closing activity) -> bool, before putting PLAY on a result.
 var handoff_ready: Callable
+## The story owner handles eligibility and durable failure counts.
+var story_failed: Callable
+var story_stalled: Callable
+var story_skip: Callable
+var story_skip_choice: Callable
 ## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
 var handoff_sync := false
 ## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
@@ -484,7 +491,10 @@ func commit_run(source: String) -> void:
 
 func handoff_step(nid: String, action: String) -> void:
 	if nid != "":
-		attempt.emit("handoff", {"chapter": nid, "action": action})
+		var fields := {"chapter": nid, "action": action}
+		if QuestBook.StoryArc.number(nid) > 0:
+			fields["origin"] = "finish"
+		attempt.emit("handoff", fields)
 
 
 func _process(dt: float) -> void:
@@ -762,7 +772,7 @@ func answer_now(before_start := Callable()) -> bool:
 	if before_start.is_valid():
 		before_start.call()
 	start()
-	if phase == Phase.RUN and before_start.is_valid():
+	if phase == Phase.RUN and before_start.is_valid() and not replay_run:
 		var opening := QuestBook.StoryArc.hook(invitation_id(), "opening", wallet.intro if wallet != null else {})
 		if not opening.is_empty():
 			hud.toast(opening[0], opening[1], MessagesScript.QUEST_LINE)
@@ -947,17 +957,25 @@ func start() -> void:
 	if run_hours.x >= 0.0 and clock_node != null and clock_node.has_method("local_clock"):
 		GameTime.jump_into(clock_node, hud, run_hours)
 	phase = Phase.RUN
+	run_serial += 1
 	_t = 0.0
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
 	var invitation := invitation_id()
-	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and (
-			wallet == null or not QuestBook.StoryArc.is_done(run_story, wallet.intro, wallet.jobs))
+	replay_run = intent == "replay" or (_restoring and _resume_replay)
+	if story_skip.is_valid() and run_story != "" and not replay_run and not _restoring \
+			and wallet != null and QuestBook.StoryArc.number(run_story) > 0 \
+			and QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) != run_story:
+		run_story = ""  # A local side activity can still run outside the itinerary.
+		invitation = ""
+	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and not replay_run and (
+			wallet == null or QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == run_story)
 	var hold_story := wallet != null and wallet.has_method("hold_save") and QuestBook.StoryArc.number(invitation) > 0
 	if hold_story:
 		wallet.hold_save()
-	QuestBook.StoryArc.present(wallet, invitation, _first_story_run)
+	if not replay_run:
+		QuestBook.StoryArc.present(wallet, invitation, _first_story_run)
 	if commit_on_start and not has_signal("race_over"):
 		var source := choice_source() if intent != "" or _restoring or _offered_phase != "" else "world"
 		commit_run("restore" if cut_short() else source)
@@ -1027,6 +1045,7 @@ func _put_card() -> void:
 		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
 	_own_card(bool(_card_args[6]))
 	if _handoff_pending != "" and hud.card_is(self):
+		QuestBook.StoryArc.present(wallet, _handoff_pending)
 		handoff_step(_handoff_pending, "shown")
 		_handoff_pending = ""
 	if card_face != "":

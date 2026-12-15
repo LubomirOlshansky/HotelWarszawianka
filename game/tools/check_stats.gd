@@ -363,6 +363,17 @@ func _log() -> void:
 		var c := PlayStats.clean(str(ev[0]), ev[1])
 		_expect(not c.is_empty() and (c["props"] as Dictionary).size() == (ev[1] as Dictionary).size(), "%s is not on the list with all its props: %s" % [ev[0], c])
 	_expect(PlayStats.result_name(0) == "none" and PlayStats.result_name(1) == "silver" and PlayStats.result_name(2) == "gold", "result_name")
+	_expect(not PlayStats.clean("chapter_attempt_failed",
+			{"id": "boat", "phase": "race", "reason": "eliminated", "failures": 3, "active_s": 98}).is_empty(),
+			"the skip funnel accepts a completed unsuccessful attempt")
+	_expect(not PlayStats.clean("chapter_skip_offered",
+			{"id": "boat", "reason": "stalled", "failures": 0, "stalled_s": 180}).is_empty(),
+			"the skip funnel accepts a stall threshold")
+	_expect(PlayStats.clean("chapter_skip_decision",
+			{"id": "boat", "decision": "timeout", "surface": "phone"}).is_empty(), "timeout is not a skip decision")
+	_expect(not PlayStats.clean("chapter_skipped", {"id": "boat", "successor": "none", "cleared": 7}).is_empty()
+			and PlayStats.clean("run_bank", {"outcome": "skipped"}).is_empty(),
+			"the finale reports skip progression without a run bank event")
 	var g := PlayStats.clean("first_job", {"stage": "start", "activity": "Bar Crawl", "t_play_s": 5})
 	_expect(not g.is_empty() and g["props"].get("stage") == "start", "first_job is not on the list")
 

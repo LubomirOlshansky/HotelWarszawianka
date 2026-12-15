@@ -192,6 +192,16 @@ func _story_ticket() -> void:
 		_expect(found_sms, "the full localized SMS wraps at 14 pt")
 		if button != null:
 			button.pressed.emit()
+		var chapters := ticket.find_child("story_chapters", true, false) as Button
+		_expect(chapters != null, "STORY links to the replay list")
+		hub.show_skip_confirmation("tajny", true)
+		await process_frame
+		var commit := hub.find_child("skip_commit", true, false) as Button
+		var back := hub.find_child("skip_back", true, false) as Button
+		_expect(commit != null and back != null and commit.size.y >= 44.0 and back.size.y >= 44.0,
+				"skip confirmation has two explicit safe-size actions")
+		_expect(hub.find_child("skip_confirmation", true, false).size.x <= hub.safe.size.x,
+				"the opening skip ticket fits a narrow handset")
 		hub.close()
 	_expect(tapped == [["story", "tesla"], ["story", "tesla"]], "the same chapter receives CALL in both languages")
 	var blocked := story.merged({"action": "blocked", "reason_key": "story_land"})
@@ -199,6 +209,19 @@ func _story_ticket() -> void:
 	await process_frame
 	_expect(hub.find_child("story_ticket", true, false) != null and hub.find_child("story_action", true, false) == null,
 			"a busy chapter keeps the ticket without presenting a callable button")
+	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
+	for row: Dictionary in rows:
+		row["playable"] = row.skipped
+	hub.show_chapters(rows)
+	var replay := hub.find_child("replay_tajny", true, false) as Button
+	var locked := hub.find_child("replay_tesla", true, false) as Button
+	_expect(replay != null and not replay.disabled and locked != null and locked.disabled, "only cleared chapters can replay")
+	if replay != null:
+		replay.pressed.emit()
+		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
+	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
+	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
+			"the skipped finale shows the earned count")
 	hub.close()
 	hub.queue_free()
 	Lang.set_code(old_language)
