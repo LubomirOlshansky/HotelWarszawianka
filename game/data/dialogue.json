@@ -3536,14 +3536,14 @@
       }
     ],
     [
-      "PRZYSPIESZENIE",
+      "PRZYSP.",
       "PULL",
       {
         "only": "bar_pull"
       }
     ],
     [
-      "PRZYCZEPNOŚĆ",
+      "PRZYCZ.",
       "GRIP",
       {
         "only": "bar_grip"
@@ -8150,7 +8150,13 @@
     ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
-    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["★ GŁÓWNY WĄTEK", "★ MAIN STORY", {"only": "k_story"}],
+    ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
+    ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
+    ["KURS", "TRIP", {"only": "k_trip"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
@@ -8320,6 +8326,35 @@
     ["OTWÓRZ ZESZYT", "OPEN NOTEBOOK", {"only": "b_notebook"}],
     ["Ciekawe miejsca z notesu. Podjedź, a się odhaczą.", "Interesting places from your notebook. Drive by and they get ticked off.", {"only": "col_places_about"}],
     ["Zaprasza: %s", "Invites you: %s", {"only": "invite"}],
+    ["~%d min", "~%d min", {"only": "chip_minutes"}],
+    ["? coś do odkrycia", "? something to find", {"only": "chip_discover"}],
+    ["noc ×%s", "night ×%s", {"only": "chip_night"}],
+    ["Kurs", "Fare", {"only": "rcpt_fare"}],
+    ["Napiwek · %s", "Tip · %s", {"only": "rcpt_tip"}],
+    ["wciąż gorący", "still hot", {"only": "rcpt_hot"}],
+    ["ciepły", "warm", {"only": "rcpt_warm"}],
+    ["zimny", "cold", {"only": "rcpt_cold"}],
+    ["Noc ×%s", "Night ×%s", {"only": "rcpt_night"}],
+    ["DALEJ", "NEXT", {"only": "rcpt_next"}],
+    ["Czas", "Time", {"only": "rcpt_time"}],
+    ["Czas · rekord %s", "Time · best %s", {"only": "rcpt_time_best"}],
+    ["HELI ✓", "HELI ✓", {"only": "stamp_heli"}],
+    ["TELEFON ✓", "PHONE ✓", {"only": "stamp_phone"}],
+    ["REKORD ✓", "RECORD ✓", {"only": "stamp_record"}],
+    ["PAUZA", "PAUSED", {"only": "pause_title"}],
+    ["▶ WZNÓW", "▶ RESUME", {"only": "pause_resume"}],
+    ["MAPA", "MAP", {"only": "pause_map"}],
+    ["ZADANIA", "QUESTS", {"only": "pause_quests"}],
+    ["%d nowe", "%d new", {"only": "pause_new"}],
+    ["USTAWIENIA", "SETTINGS", {"only": "pause_settings"}],
+    ["JAK GRAĆ", "HOW TO PLAY", {"only": "pause_howto"}],
+    ["TERAZ", "NOW", {"only": "pause_now"}],
+    ["Wolna jazda", "Free drive", {"only": "pause_free"}],
+    ["Miasto czeka. Coś wybierzesz na mapie.", "The city waits. Pick something on the map.", {"only": "pause_free_sub"}],
+    ["ZŁ", "ZŁ", {"only": "pause_zl"}],
+    ["GWIAZDKI", "STARS", {"only": "pause_stars"}],
+    ["WĄTKI", "STORIES", {"only": "pause_lines"}],
+    ["★ Następny: %s", "★ Next: %s", {"only": "pause_next"}],
     ["Dziś wieczorem, o %s? Powiedz tak, a zegar przeskoczy.", "Tonight at %s? Say yes and the clock skips ahead.", {"only": "call_night"}],
     ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help.", {"only": "rescue_call"}],
     ["O %s? Powiedz tak, a zegar przeskoczy.", "At %s? Say yes and the clock skips ahead.", {"only": "hello_later"}],
@@ -9028,6 +9063,18 @@
   ],
   "settings": [
     ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Tekst na ekranie i radio", "On-screen text and the radio", {"only": "d_lang"}],
+    ["Podpowiedzi", "Tips", {"only": "t_tips"}],
+    ["Wskazówki w pierwszych minutach", "Hints in the first minutes", {"only": "d_tips"}],
+    ["Pomaga nam poprawić grę", "Helps us make the game better", {"only": "d_stats"}],
+    ["Jak grać", "How to play", {"only": "t_howto"}],
+    ["Sterowanie, mapa, telefon", "Controls, the map, the phone", {"only": "d_howto"}],
+    ["OTWÓRZ", "OPEN", {"only": "b_open"}],
+    ["Zgłoś błąd", "Report a bug", {"only": "t_report"}],
+    ["Wyślij raport z tej sesji", "Send this session's report", {"only": "d_report"}],
+    ["Czcionki, muzyka, dane mapy", "Fonts, music, map data", {"only": "d_credits"}],
+    ["Wszystkie porady z ładowania", "Every loading tip", {"only": "d_tips_page"}],
+    ["POKAŻ", "SHOW", {"only": "b_show"}],
     ["Cicho", "Quiet", {"only": "nav_quiet"}],
     ["Zwykle", "Balanced", {"only": "nav_balanced"}],
     ["Wyraźnie", "Clear", {"only": "nav_clear"}]

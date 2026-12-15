@@ -918,7 +918,8 @@ func start() -> void:
 ## not the activity's (the boat race's ODPADASZ! is red). `modal` gives its choices the D-pad.
 func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, stacked := false,
 		tint := Color(0, 0, 0, 0), modal := false) -> void:
-	_card_args = [title, body, buttons, stacked, tint, false, modal]
+	_card_args = [title, body, buttons, stacked, tint, false, modal, card_ticket]
+	card_ticket = {}
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -928,7 +929,8 @@ func show_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.
 ## A card of the run beside the road, where an offer sits (hud.gd `show_side_card`): what a job
 ## says when it is done, with the street still in view. Otherwise as `show_card`.
 func show_side_card(title: Array, body: Array, buttons: PackedStringArray, life := 0.0, tint := Color(0, 0, 0, 0), stacked := false) -> void:
-	_card_args = [title, body, buttons, stacked, tint, true, false]
+	_card_args = [title, body, buttons, stacked, tint, true, false, card_ticket]
+	card_ticket = {}
 	_card_life = life
 	_card_up = true
 	_t = 0.0
@@ -940,6 +942,11 @@ func show_side_card(title: Array, body: Array, buttons: PackedStringArray, life 
 var card_face := ""
 
 
+## Screens v3: the next card's ticket parts (hud.gd `set_card_ticket`), taken by the next
+## show_card / show_side_card and kept with it (a card put again shows them again).
+var card_ticket := {}
+
+
 func _put_card() -> void:
 	var title: Array = _card_args[0]
 	var body: Array = _card_args[1]
@@ -949,6 +956,8 @@ func _put_card() -> void:
 		hud.show_side_card(str(title[0]), str(body[0]), _card_args[2], accent, str(title[1]), str(body[1]), _card_args[3])
 	else:
 		hud.show_card(str(title[0]), str(body[0]), _card_args[2], accent, cards_low, str(title[1]), str(body[1]), _card_args[3])
+	if _card_args.size() > 7 and not (_card_args[7] as Dictionary).is_empty():
+		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
 	_own_card(bool(_card_args[6]))
 	if _handoff_pending != "" and hud.card_is(self):
 		handoff_step(_handoff_pending, "shown")
