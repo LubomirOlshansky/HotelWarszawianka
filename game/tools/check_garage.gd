@@ -306,8 +306,24 @@ func _check_forecourt_during_opening() -> void:
 	game._build_garage(world)
 	var car: CharacterBody3D = Car.new()
 	world.add_child(car)
+	game.car = car
+	game._pause = Main.PauseReasons.new(self)
 	game.garage.car = car
-	car.global_position = game.garage.at
+	var apron: Vector3 = game.garage.at
+	car.global_position = apron + Vector3(Garage.RING + 2.0, 0, 0)
+	game._open_my_car()
+	_expect("AS04: MOJE AUTO opens outside the forecourt", game.garage.is_open(), true)
+	game.garage.close_card()
+	car.global_position = apron
+	game.garage.tick()
+	_expect("AS04: closing MOJE AUTO leaves the workshop available", game.hud.card_is(game.garage), true)
+	game.garage.card_pressed(0)
+	game.garage.close_card()
+	game.garage.tick()
+	_expect("AS04: closing the workshop cools its invitation", game.hud.card_is(game.garage), false)
+	car.global_position = apron + Vector3(Garage.COOL + 1.0, 0, 0)
+	game.garage.tick()
+	car.global_position = apron
 	game.tajny = preload("res://scripts/tajny_klient.gd").new()
 	world.add_child(game.tajny)
 	game.activities.add(game.tajny)

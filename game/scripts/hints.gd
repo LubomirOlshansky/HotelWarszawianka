@@ -13,7 +13,7 @@ extends RefCounted
 ## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
-## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out (messages.gd `declines`), the phone on screen, never opened, free driving (onboarding P5, 13 Dec) | the phone opens |
+## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out, or an explicit NO to Kebabulo, the phone on screen, never opened, free driving | the phone opens |
 ##
 ## The full map's coach marks (map_quests, map_pin, map_hold; `decide_map`, `map_tick`) are the same
 ## rules inside the map: one at a time, once, each gone when the player does the thing (opens
@@ -176,8 +176,7 @@ func decide(f: Dictionary) -> String:
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
-	# Onboarding phase 2 (13 Dec, plan P5): a call turned down or rung out, the phone on screen and
-	# never opened: once, in a free moment, point at it (never "call him back").
+	# A missed call or a refusal can point at the unopened phone after enough free time.
 	if ctx == Messages.FREE and _since >= GAP and _phone_free >= GAP and bool(f.get("phone_shown", false)) \
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
@@ -236,7 +235,8 @@ func done_now(f: Dictionary) -> bool:
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
-## driving (the car is moving in free driving: `tick` sums it into drive_s, which a check may give).
+## declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
+## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	_since += dt
@@ -257,10 +257,10 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if not f.has("drive_s"):
 		f["drive_s"] = _drive
 	if hud != null and hud.has_method("phone_open") and not f.has("phone_shown"):
-		# P5: the phone's facts come from the HUD itself (no new line in main.gd's facts).
+		# The HUD supplies the phone's visibility, use and incoming-call history.
 		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
 		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
-		f["declined"] = int(hud.messages.declines) > 0
+		f["declined"] = bool(f.get("declined", false)) or int(hud.messages.declines) > 0
 	if _phone_free < GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
 			and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("card", false)) \
 			and not bool(f.get("flying", false)) and current == "":

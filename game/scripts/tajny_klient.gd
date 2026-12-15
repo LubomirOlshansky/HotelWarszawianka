@@ -179,7 +179,7 @@ static var BRIBE_AT: float = Pacer.num("tajny", "bribe_at")
 static var BRIBE_LIFE: float = Pacer.num("tajny", "bribe_life")
 static var BANNER: float = Pacer.num("tajny", "banner")
 
-enum Stage {NONE, TO_SHOP, COUNTER, TO_PALM, TASTE, RACE, PAYOFF}
+enum Stage {NONE, TO_SHOP, COUNTER, TO_PALM, TASTE, RACE, PAYOFF, TO_RACE}
 
 var dialogue_node: Node
 var graph: LaneGraph
@@ -628,6 +628,11 @@ func _clear_win_call() -> void:
 		wallet.keep_set(WIN_CALL_KEY, null)
 
 
+## The phone inbox uses the same ground-only ring as an automatic call.
+func ring() -> bool:
+	return not (vehicle.is_valid() and bool(vehicle.call()[2])) and super.ring()
+
+
 ## QUESTS' chapter 1 row (Astra critique #2/#12): Kebabulo rings now while the opening is ahead
 ## (a chapter left mid-way resumes at once instead). False when it is done or something is on.
 func call_now() -> bool:
@@ -682,9 +687,13 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
-	var body := w("offer_resume" if saved >= Saved.BOUGHT else "offer_body")
-	if saved == Saved.NONE:
-		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "opening", wallet.intro), body)
+	var body := w("offer_body")
+	if saved == Saved.TAKEN:
+		body = w("offer_taken")
+	elif saved >= Saved.BOUGHT:
+		body = w("offer_resume")
+	else:
+		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "opening", wallet.intro if wallet != null else {}), body)
 	return {"title": _chapter_words("offer_title"), "body": body,
 			"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_in"), _b("btn_not_now")])}
 
@@ -706,6 +715,8 @@ func _ended() -> void:
 	_close_palm()
 	_close_window()
 	_race_end()
+	if _porsza != null and stage != Stage.NONE and end_how != "done":
+		_porsza.hide()
 	stage = Stage.NONE
 
 
@@ -713,8 +724,9 @@ func _quit_words() -> Array:
 	return w("quit")
 
 
+## Keep the player in the car from the first ring through the run.
 func grounded() -> Array:
-	return w("grounded") if phase == Phase.RUN else []
+	return [] if phase == Phase.IDLE else w("grounded")
 
 
 # --- the run --------------------------------------------------------------------------------------
@@ -795,13 +807,15 @@ func _run_tick(dt: float) -> void:
 			_bag_t += dt
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
-			if bribe == 0 and cp < Cp.TASTED and _bag_t >= BRIBE_AT:
+			if bribe == 0 and _bag_t >= BRIBE_AT:
 				_bribe()
 			elif _arrived(dt, at, kmh, v[2], r, PALM):
-				if cp >= Cp.TASTED:
-					_race_call()  # tasted in an earlier session: his grade stands, the race back is next
-				else:
-					_taste()
+				_taste()
+		Stage.TO_RACE:
+			var r: Vector3 = _palm_kerb["ring"]
+			_status("return_palm", r, at, 0.0)
+			if _arrived(dt, at, kmh, v[2], r, PALM):
+				_race_call()
 		Stage.RACE:
 			_race_tick(dt, at)
 
@@ -820,6 +834,7 @@ func quest_objective() -> Array:
 	match stage:
 		Stage.TO_SHOP: return w("st_shop")
 		Stage.TO_PALM: return w("st_palm")
+		Stage.TO_RACE: return w("return_palm")
 		Stage.RACE: return w("race_banner")
 	return []
 
@@ -924,21 +939,23 @@ func _card_expired() -> void:
 
 # --- chapter 2: the Palm --------------------------------------------------------------------------
 
+## Both Palm legs share the kerb, but only an untasted order travels with a warm bag.
 func _to_palm(resumed: bool) -> void:
 	_palm_kerb = _find_palm_kerb()
 	if _palm_kerb.is_empty():
 		push_warning("tajny_klient.gd: no kerb by the Palm")
 		drop(false)
 		return
-	stage = Stage.TO_PALM
+	var returning := cp == Cp.TASTED
+	stage = Stage.TO_RACE if returning else Stage.TO_PALM
 	step = ""
-	_bag_t = WARM * 0.25 if resumed else 0.0  # a new session's kebab: Kemal made another, a bit later
+	_bag_t = WARM * 0.25 if resumed and not returning else 0.0  # Kemal remakes the untasted kebab
 	bumps = 0
 	_hold_t = 0.0
 	var r: Vector3 = _palm_kerb["ring"]
 	_park_porsza(_palm_kerb)
 	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
-	var l := w("to_palm")
+	var l := w("return_palm") if returning else w("to_palm")
 	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-palm")
 	_beat("bought", "resume" if resumed else "")
 
@@ -1210,7 +1227,8 @@ func _palm_done(r: Dictionary) -> void:
 ## Kebabulo's short race briefing: after a skipped tasting, or at the Palm again when it was done in an
 ## earlier session (the explicit card the restored or skipping player has not seen).
 func _race_call() -> void:
-	if stage == Stage.TO_PALM:
+	hud.withdraw("tajny-palm")
+	if stage == Stage.TO_RACE:
 		stage = Stage.TASTE
 		hide_status()
 		clear_target()
@@ -1281,8 +1299,7 @@ static func grade_text(g: float) -> String:
 
 func _start_race() -> void:
 	# PT-73: the Palm directions can still be visible when the race jump reaches the grid.
-	var palm_line := w("to_palm")
-	hud.dismiss_toast(palm_line[0], palm_line[1])
+	hud.withdraw("tajny-palm")
 	_shop_kerb = _kerb_at(SITE)
 	if _shop_kerb.is_empty() or _palm_kerb.is_empty():
 		_payoff(true)

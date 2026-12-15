@@ -104,7 +104,18 @@ func _pad_and_viewport() -> void:
 	view._input(a)
 	view._process(1.0 / 30.0)
 	_expect(view.stand.level > 0.0 and view.stand.pour != "", "C08: holding and releasing A did not pour sauce")
+	var balance := [10]
+	view.pay_tip = func() -> bool:
+		balance[0] -= Stand.TIP
+		return true
 	view.stand.phase = Stand.Phase.DONE
+	for i in 3:
+		view._tap("tip", 0)
+	_expect(balance[0] == 10 and not view.stand.tipped, "AS01: the paid screen must never charge for a tip")
+	view._hits = [[Rect2(10, 10, 14, 18), -1, "tip"]]
+	view._press_t = 0.0
+	view._down(Vector2(15, 15))
+	_expect(view._press_t == 0.0, "AS01: a jar hit from the previous draw is already disabled")
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -115,6 +126,9 @@ func _pad_and_viewport() -> void:
 	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED, "C25: the hidden stand's viewport is still rendering")
 	view.open("kemal", true)
 	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "C25: the reused stand's viewport did not restart")
+	view._tap("tip", 0)
+	view._tap("tip", 0)
+	_expect(balance[0] == 10 - Stand.TIP and view.stand.tipped, "AS01: an open order can still tip once")
 	view.free()
 
 

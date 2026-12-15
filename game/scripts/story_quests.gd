@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   play: optional Callable() -> bool (put through a PLAY call with its own start requirements),
 ##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
@@ -75,14 +76,13 @@ const COLOUR := Lines.STORY_COLOUR
 const OWED_CALL := 6.0
 const OWED_RETRY := 5.0
 const OWED_MAX := 300.0
-## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
-const GROUND_ONLY_BLOCK := "in the air or in water"
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
-## () -> bool: nothing else on and no card up (main.gd `_story_free`).
+## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
@@ -651,7 +651,7 @@ func _on_card(index: int) -> void:
 
 ## One lookup for QUESTS, the phone and every chapter card. Preview is side-effect free.
 ## CALL may put an unanswered ring aside. PLAY needs the slot free after the closing result.
-func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
+func _resolve(id: String, playing: bool, closing: Activity = null, offer := false) -> Callable:
 	var call := Callable()
 	var air_ok := false  # a chapter that may start from the air (DESKA: the helicopter lands by the court)
 	if id == StoryArc.TAJNY_KEY:
@@ -662,8 +662,11 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		var i := find(id)
 		if i < 0 or not shown(defs[i]):
 			return Callable()
-		call = defs[i].get("call", Callable())
-		air_ok = bool(defs[i].get("air_ok", false))
+		var def := defs[i]
+		call = def.get("call", Callable())
+		if playing:
+			call = def.get("play", call)
+			air_ok = bool(def.get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
@@ -678,10 +681,8 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid():
-		var blocker := str(play_block.call(act, closing, true))
-		if blocker != "" and not (air_ok and flying and blocker == GROUND_ONLY_BLOCK):
-			return Callable()
+	if (playing or offer) and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
+		return Callable()
 	return call
 
 
@@ -714,7 +715,7 @@ func play(id: String, now := true) -> bool:
 
 ## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
 func _dispatch(id: String, playing: bool, source := "quests", offer := false) -> bool:
-	var call := _resolve(id, playing or offer)
+	var call := _resolve(id, playing, null, offer)
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
@@ -774,7 +775,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying and (i < 0 or not bool(defs[i].air_ok)):
+	elif flying:
 		action = "blocked"
 		reason_key = "story_land"
 	elif not playable(id):
