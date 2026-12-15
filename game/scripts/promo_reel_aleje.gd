@@ -99,6 +99,11 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	return r
 
 
+## Landscape takes zoom in (env REEL_SIZE_K, e.g. 0.6): the ortho size is the view height.
+## The graded look's lights (the rig's own HOURS), for the trams' lamps.
+var _lamps_on := false
+var _size_k := float(OS.get_environment("REEL_SIZE_K")) if OS.get_environment("REEL_SIZE_K") != "" else 1.0
+
 func _ground(p: Vector2) -> float:
 	return float(_map.call("ground_height", p.x, p.y)) if _map != null else 0.0
 
@@ -207,7 +212,7 @@ func _camera(tl: float) -> void:
 	_main.set("cam_yaw", _spline(CAM, tl, 1))
 	_main.set("cam_yaw_target", _spline(CAM, tl, 1))
 	_main.set("camera_pitch", _spline(CAM, tl, 2))
-	_main.set("base_size", _spline(CAM, tl, 3))
+	_main.set("base_size", _spline(CAM, tl, 3) * _size_k)
 
 
 ## Linear in a key table's column `c` at `x`, eased inside each span.
@@ -245,6 +250,7 @@ func _look(tl: float) -> void:
 	tod.set("_t", 1.0)
 	tod.call("_apply", look)
 	tod.call("update_night_share")
+	_lamps_on = float(look.get("lights_on", 0.0)) > 0.05
 	_sogo_glow(tl)
 	var w: Node = _main.get("weather")
 	if w != null:
@@ -320,6 +326,16 @@ func _tram_step(tl: float) -> void:
 		print("reel: tram placed %s, passes %s at %.1f s" % [ok, p, TRAM_PASS])
 	_tram.set("v", TRAM_V)
 	_tram.set("dwell", 0.0)
+	# The reel grades the night itself and never flips tod.lit(), so the trams' night_lights (head
+	# cones, red tail) stayed off while every car had its beams (F 15 Dec). Follow the graded light.
+	var on := _lamps_on
+	if absf(tl - 6.3) < 0.02:
+		print("reel: tram lamps on=%s" % on)
+	for tm: Object in (tr.get("trams") as Array):
+		for g: String in ["cones", "tail"]:
+			var n := tm.get(g) as Node3D
+			if n != null and n.visible != on:
+				n.visible = on
 
 func _sogo_glow(tl: float) -> void:
 	if _glows.is_empty() and _car != null:

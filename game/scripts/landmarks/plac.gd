@@ -529,15 +529,18 @@ func _muzeum_front(edge: Vector4, eave: float, bays: int, kind: MuseumFront) -> 
 							bars, false, Color.TRANSPARENT, i % 4 == 1)
 
 
-## The museum's roof sign (F's day photo from Al. Jerozolimskie, 2026-12-14): the zigzag mark
-## alone, no words, standing tall on posts on the west wing's roof near its north end, facing the
-## Palm. A plain stylised zigzag, not the real mark. White by day, glowing at night (M_LAMP).
+## The museum's lit roof sign (F's night photos from Rondo de Gaulle'a, 2026-11-26 and 2026-12-15;
+## Street View and the 3D Tiles render agree): built white letters on the west wing's roof, set back
+## from its parapet over the north end of the front that faces the rondo, so they read from the Palm
+## down Al. Jerozolimskie: the wave mark (the museum's logo kept as a plain stylised zigzag wave, not
+## the real mark) and MUZEUM NARODOWE in serif capitals (the institution's own name, like
+## Filharmonia Narodowa's). By day the white letters are hard to see against the sky (F's day photo
+## of 2026-12-14 showed only the mark), at night they glow (M_LAMP). Dark steel rail and posts.
 const MUZEUM_SIGN_FROM := Vector2(-213.9, 238.5)  # the Palm: the sign faces it
-const MUZEUM_SIGN_HEIGHT := 4.4   # the mark's height (photo: over a storey and a half)
-const MUZEUM_SIGN_WIDTH := 6.6
-const MUZEUM_SIGN_START := 11.0    # from the front's north corner to the mark's left edge
+const MUZEUM_SIGN_CAP := 1.65      # the letters' cap height (photo: a third of a window bay's pitch)
+const MUZEUM_SIGN_START := 7.0     # from the front's north corner to the wave's left edge
 const MUZEUM_SIGN_BACK := 1.4      # behind the parapet's face
-const MUZEUM_SIGN_LIFT := 0.8      # the mark's foot over the parapet's top
+const MUZEUM_SIGN_LIFT := 0.45     # the letters' foot over the parapet's top
 const MUZEUM_SIGN_WHITE := Color("#f4f6f8")
 const MUZEUM_SIGN_STEEL := Color("#2c2e31")
 
@@ -569,27 +572,31 @@ func _muzeum_sign(ring: PackedVector2Array, top: float) -> void:
 		b = t
 	right = (b - a).normalized()
 	var r3 := Vector3(right.x, 0.0, right.y)
+	var h := MUZEUM_SIGN_CAP
 	var foot := top + MUZEUM_SIGN_LIFT
 	var base := a + right * MUZEUM_SIGN_START - out * MUZEUM_SIGN_BACK
 	var o3 := Vector3(base.x, foot, base.y)
-	# A zigzag of four peaks drawn twice, one line inside the other (an outline).
-	var wave_h := MUZEUM_SIGN_HEIGHT
-	var length := MUZEUM_SIGN_WIDTH
+	# The wave: a zigzag of four peaks drawn twice, one line inside the other (an outline, as the
+	# real mark is), 1.7 caps high and 2.6 wide.
+	var wave_w := 2.6 * h
+	var wave_h := 1.7 * h
 	# Each stroke a little deeper than the last (their front faces must not share a plane).
-	var depth := Vector3(out.x, 0.0, out.y) * -0.04
-	for inset: float in [0.0, 0.5]:
+	var depth := Vector3(out.x, 0.0, out.y) * -0.035
+	for inset: float in [0.0, 0.17]:
 		var prev := Vector3.ZERO
 		for k in 9:
-			var x := inset + float(k) / 8.0 * (length - 2.0 * inset)
-			var y := (wave_h - inset) if k % 2 == 0 else inset
-			var pt := o3 + r3 * x + Vector3.UP * y
+			var x := inset * h + float(k) / 8.0 * (wave_w - 2.0 * inset * h)
+			var y := (wave_h - inset * h) if k % 2 == 0 else inset * h
+			var pt := o3 + r3 * x + Vector3.UP * (y - 0.05 * h)
 			if k > 0:
 				var nudge := depth * float(k % 2) + depth * (2.0 if inset > 0.0 else 0.0)
-				_beam(prev + nudge, pt + nudge, 0.26, MUZEUM_SIGN_WHITE, false, M_LAMP)
+				_beam(prev + nudge, pt + nudge, h * 0.09, MUZEUM_SIGN_WHITE, false, M_LAMP)
 			prev = pt
-	# The steel: a rail under the mark and one behind it, on posts every 3 m down to the roof.
+	var word_at := o3 + r3 * (wave_w + 0.9 * h) + Vector3.UP * 0.2 * h
+	var length := wave_w + 0.9 * h + _serif_word("MUZEUM NARODOWE", word_at, r3, h, MUZEUM_SIGN_WHITE)
+	# The steel: a rail under the letters and one behind them, on posts every 3 m down to the roof.
 	var back := -out * 0.35
-	for y: float in [foot - 0.1, foot + wave_h * 0.55]:
+	for y: float in [foot - 0.1, foot + 0.9 * h]:
 		var p0 := base + back
 		var p1 := base + back + right * length
 		_beam(Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), 0.12, MUZEUM_SIGN_STEEL, false)
@@ -597,7 +604,7 @@ func _muzeum_sign(ring: PackedVector2Array, top: float) -> void:
 	for k in n + 1:
 		var p := base + back + right * length * float(k) / n
 		# Thinner than the rails, so no post face lies in a rail's face (z-fighting).
-		_beam(Vector3(p.x, top - 1.0, p.y), Vector3(p.x, foot + wave_h * 0.55 + 0.06, p.y), 0.09, MUZEUM_SIGN_STEEL, false)
+		_beam(Vector3(p.x, top - 1.0, p.y), Vector3(p.x, foot + 0.9 * h + 0.06, p.y), 0.09, MUZEUM_SIGN_STEEL, false)
 
 
 ## Lorentz court's existing open iron gates and six blue banners, in the entrance frame.
