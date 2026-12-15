@@ -67,7 +67,7 @@ var world_free: Callable = func() -> bool: return true
 var _automatic_hold: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
-## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
+## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
 var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
 ## finish, TD-3).
@@ -227,12 +227,13 @@ func may_start(a: Activity) -> bool:
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 ## A chapter preview ignores only the activity whose result is closing. A chapter the player
 ## chose uses the player gate even for the tow (its automatic clock also waits for quiet).
-func start_blocker(a: Activity, closing: Activity = null, chapter := false) -> String:
+## Airborne PLAY passes the chapter's permission through to the world gate.
+func start_blocker(a: Activity, closing: Activity = null, chapter := false, air_ok := false) -> String:
 	var blocker := slot_blocker(closing if chapter else a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
-		var reason := str(player_world_block.call(closing) if closing != null else player_world_block.call())
+		var reason := str(player_world_block.call(closing, air_ok))
 		if chapter or reason != "" or not _own_world.has(a):
 			return reason
 	var world: Callable = _own_world.get(a, world_free)

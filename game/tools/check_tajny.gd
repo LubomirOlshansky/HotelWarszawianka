@@ -38,6 +38,7 @@ extends SceneTree
 ##     reads from yes to PARAGON stay under the count before P08 (READ_BEFORE, both languages).
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
+const Activity := preload("res://scripts/activity.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -729,8 +730,16 @@ func _first_call() -> void:
 	guide.automatic_offers_held = director.automatic_offers_held
 	director.add(t)
 	var stats := PlayStats.new()
+	var state_path := stats.state_path
+	var had_state := FileAccess.file_exists(state_path)
+	var before := FileAccess.get_file_as_bytes(state_path) if had_state else PackedByteArray()
+	stats.state_path = ""
 	stats.mode = PlayStats.Mode.LOG
 	stats.watch({"tajny": t})
+	_expect(stats._launch.ordinal == 1 and stats._memory_state.get("launch") == 1
+			and FileAccess.file_exists(state_path) == had_state
+			and (not had_state or FileAccess.get_file_as_bytes(state_path) == before),
+			"the synthetic first-call launch advances only the in-memory analytics counter")
 	var fraction := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),
@@ -739,7 +748,7 @@ func _first_call() -> void:
 	var own_free := [true]  # nothing really in the way (no card, chase, run)
 	guide.link_tajny(t)
 	t.free_now = func() -> bool: return pacing_free[0]
-	director.player_world_block = func() -> String: return "" if own_free[0] else "card"
+	director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "" if own_free[0] else "card"
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
 	var later := [0]
 	t.on_later = func() -> void: later[0] += 1
@@ -910,9 +919,11 @@ func _settlement() -> void:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	# Resume from the race, take the receipt and dismiss CO DALEJ through the real Activity kit.
+	var receipt_paths: Array[String] = []
 	for race_won: bool in [false, true]:
-		var w := preload("res://scripts/wallet.gd").new()
-		w.path = "user://check_tajny_receipt.cfg"
+		var w := Wallet.new()
+		w.path = "user://check_tajny_receipt_%d_%d.cfg" % [OS.get_process_id(), int(race_won)]
+		receipt_paths.append(w.path)
 		w.set_run_origin("tajny", 3, 5)
 		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
@@ -973,6 +984,18 @@ func _settlement() -> void:
 		t.queue_free()
 		stats.free()
 		w.free()
+	# Both fixtures have written. A second receipt must leave the first readable.
+	for i: int in receipt_paths.size():
+		var receipt := Wallet.new()
+		receipt.path = receipt_paths[i]
+		receipt.load_save()
+		_expect(receipt.zl == Tajny.PAY and StoryArc.is_gold(StoryArc.TAJNY_KEY, receipt.intro) == (i == 1),
+				"receipt fixture %d keeps its own medal after both writes" % i)
+		for scratch: String in [receipt.path, receipt.path + ".tmp"]:
+			if FileAccess.file_exists(scratch):
+				_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch)) == OK,
+						"remove receipt fixture %d at teardown" % i)
+		receipt.free()
 	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
 	# proves nothing for the game.
 	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")

@@ -187,6 +187,7 @@ func _round_trip() -> void:
 	w.load_save()
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
+	w.set_meet_rematch(50, true)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -211,6 +212,7 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
@@ -258,6 +260,7 @@ func _round_trip() -> void:
 	_expect(b.smashed("fence") == 0, "reset() left the smash counters: %d" % b.smashed("fence"))
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
+	_expect(b.meet_rematch().is_empty(), "reset() clears the rematch checkpoint")
 	w.free()
 	b.free()
 
@@ -887,6 +890,10 @@ func _damaged() -> void:
 	w.notes = {"patelnia": 20261101, "bulwary": 20261102}
 	w.keep = {"podwozka_ratings": [5, 4, 5]}
 	w.ladder = {"halina": 20261103}
+	w.district = "wola"
+	QuestBook.mark_done(w.intro, "meet")
+	QuestBook.mark_run(w.intro, "meet", true)
+	w.set_meet_rematch(50, true)
 	w.pay(900, 30, "kebab")
 	w.free()
 	var good := _bytes(SCRATCH_BAD)
@@ -905,6 +912,9 @@ func _damaged() -> void:
 	# Every kind of damage, with a good copy beside it: the copy is loaded and written back, the
 	# damaged file is kept byte for byte.
 	var line := text.rfind("\n", int(text.length() * 0.6)) + 1
+	var bad_rematch := ConfigFile.new()
+	bad_rematch.parse(text)
+	bad_rematch.set_value("keep", Wallet.MEET_REMATCH_KEY, {"stake": "50", "earned": true})
 	var kinds := {
 		"empty": [PackedByteArray(), "empty"],
 		"cut at a line": [good.slice(0, text.left(line).to_utf8_buffer().size()), "cut short"],
@@ -914,6 +924,14 @@ func _damaged() -> void:
 		"sealed without respect": [text.replace("respect=30\n", "").to_utf8_buffer(), "invalid wallet"],
 		"sealed with fractional zl": [text.replace("zl=900\n", "zl=900.5\n").to_utf8_buffer(), "invalid wallet"],
 		"sealed with text respect": [text.replace("respect=30\n", "respect=\"30\"\n").to_utf8_buffer(), "invalid wallet"],
+		"sealed with an array job count": [text.replace("kebab=1\n", "kebab=[]\n").to_utf8_buffer(), "invalid jobs"],
+		"sealed with a fractional job count": [text.replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
+		"sealed with a text district job count": [text.replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
+		"sealed with a negative job count": [text.replace("kebab=1\n", "kebab=-1\n").to_utf8_buffer(), "invalid jobs"],
+		"sealed with a negative district job count": [text.replace("wola=1\n", "wola=-1\n").to_utf8_buffer(), "invalid district_jobs"],
+		"unsealed with a fractional job count": [text.replace("sealed=true\n", "").replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
+		"unsealed with a text district job count": [text.replace("sealed=true\n", "").replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
+		"malformed rematch checkpoint": [bad_rematch.encode_to_text().to_utf8_buffer(), "invalid meet_rematch"],
 		"plain text": ["this is not a save\nzl=5\n".to_utf8_buffer(), "not a save"],
 		"not text": [PackedByteArray([91, 115, 0, 255, 13, 7, 200, 1, 2, 3]), "not text"],
 	}
@@ -924,6 +942,9 @@ func _damaged() -> void:
 		_expect(w.load_note == "restored" and w.bad_why == str(kinds[kind][1]), "%s: note '%s', why '%s'" % [kind, w.load_note, w.bad_why])
 		_expect(w.zl == 900 and w.respect == 30 and w.notes.size() == 2 and w.ladder.has("halina") and w.keep.get("podwozka_ratings") == [5, 4, 5],
 				"%s: the copy's record was not loaded: %s" % [kind, w.summary()])
+		_expect(w.jobs.get("kebab") == 1 and w.district_jobs.get("wola") == 1, "%s: the copy's job counts were not loaded" % kind)
+		_expect(w.meet_rematch() == {"stake": 50, "earned": true} and QuestBook.cut_short(w.intro, "meet"),
+				"%s: the copy's accepted rematch was not loaded" % kind)
 		_expect(w.bad_path != "" and _bytes(w.bad_path) == broken, "%s: the damaged file was not kept as it was (%s)" % [kind, w.bad_path])
 		_expect(_bytes(SCRATCH_BAD) == good and _bytes(copy) == good, "%s: the copy was not written back, or was changed" % kind)
 		w.pay(10, 0)
@@ -992,10 +1013,12 @@ func _damaged() -> void:
 	var old := ConfigFile.new()
 	old.set_value("save", "version", 2)
 	old.set_value("wallet", "zl", 321)
+	old.set_value("jobs", "kebab", 2)
 	old.set_value("end", "ok", true)  # as an older build writes a newer file back: no seal, the end kept
 	old.save(SCRATCH_BAD)
 	w = _launch()
-	_expect(w.zl == 321 and w.load_note == "" and not w._extra.has("end"), "an unsealed file: %d zł, note '%s', extra %s" % [w.zl, w.load_note, w._extra])
+	_expect(w.zl == 321 and w.jobs.get("kebab") == 2 and w.load_note == "" and not w._extra.has("end"),
+			"an unsealed file: %d zł, %s jobs, note '%s', extra %s" % [w.zl, w.jobs, w.load_note, w._extra])
 	w.save()
 	_expect(_bytes(SCRATCH_BAD).get_string_from_utf8().begins_with("[save]\n\nsealed=true\n"), "an unsealed file was not sealed by the next write")
 	w.free()
