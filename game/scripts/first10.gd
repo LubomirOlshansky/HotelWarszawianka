@@ -63,6 +63,7 @@ extends Node
 
 const Ladder := preload("res://scripts/ladder.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")

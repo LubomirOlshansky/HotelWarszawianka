@@ -118,7 +118,7 @@ func _run() -> void:
 	_frames(tr, 1)
 	_expect(hud.route_owner == TargetRoute.OWNER and not hud.route.is_empty() and hud.route[-1] == next_goal,
 			"a stale activity route with a nearby endpoint yields immediately")
-	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs", stale_generation)
+	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs", PackedInt32Array(), stale_generation)
 	_frames(tr, 1)
 	_expect(hud.route_owner == TargetRoute.OWNER and not tr.shown_route().is_empty(),
 			"a stale distant route cannot suppress a replacement search")

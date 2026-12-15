@@ -5892,7 +5892,7 @@ func _process(dt: float) -> void:
 	if show_perf:
 		_update_perf(dt)
 	# Loop 2e: the speed beside the gear (the "prototype" label is gone).
-	var speed := heli.speed() if flying else car.vel.length()
+	var speed: float = heli.speed() if flying else car.vel.length()
 	if flying:
 		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
