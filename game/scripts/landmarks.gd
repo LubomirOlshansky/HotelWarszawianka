@@ -1741,6 +1741,9 @@ const INFO := {
 	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
 			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
 			"The former zoology museum and its courtyard at Wilcza 64."],
+	"jamnik": ["Jamnik, Kijowska 11",
+			"Lata 70.: ponad pół kilometra bloku w jednej prostej linii, naprzeciw Dworca Wschodniego.",
+			"The 1970s: more than half a kilometre of flats in one straight line, facing Wschodnia station."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -2707,6 +2710,7 @@ func _find_sites() -> void:
 	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
 		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
+	_run(&"_find_jamnik", [])
 	_run(&"_find_mlotek", [])
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
@@ -4363,6 +4367,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_arkada", [s])
 			"mlotek":
 				_run(&"_build_mlotek", [s])
+			"jamnik":
+				_run(&"_build_jamnik", [s])
 			"kozia9":
 				_run(&"_build_kozia9", [s])
 			"cparking":

@@ -2935,7 +2935,9 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 	fm.quit_what = rules.words("pickup_title")
 	fm.set_book({"now": rules.pickup_entry(pin, false), "arc": arc}, pin)
 	fm._next_tapped()
-	if fm.next_info.id != "pickup" or fm._screen.tab != "jobs" or fm._screen.find_child("quit_quest", true, false) == null:
+	# Hub v3 (#1615): the pickup's NOW line and its QUIT sit on the ZADANIA tab ("story"), not "jobs".
+	var quit_b := fm._screen.find_child("quit_quest", true, false) as Control
+	if fm.next_info.id != "pickup" or quit_b == null or not quit_b.is_visible_in_tree():
 		problems.append(where + " NEXT must open pickup NOW with QUIT")
 	fm.close_screen()
 	fm.quit_what = []
