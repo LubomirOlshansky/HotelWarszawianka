@@ -545,7 +545,12 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
-			and (not heli_available.is_valid() or bool(heli_available.call()))
+			and _flight_ready()
+
+
+## Both Bartek entry points use the director's chapter gate and the vehicle's eligibility.
+func _flight_ready() -> bool:
+	return bool(opening_settled.call()) and (not heli_available.is_valid() or bool(heli_available.call()))
 
 
 func story_ring() -> bool:
@@ -610,10 +615,11 @@ func step(dt: float) -> void:
 	var flying: bool = v[2]
 	_strand_tick(dt, at, flying)
 	if phase == Phase.IDLE:
-		if auto and _free():
+		var invitation := STORY_ID if _story_run() else ""
+		if auto and automatic_story(invitation) and _free():
 			call_in -= dt
 			# Not again straight after its own call while another's waits (TD-3's variety): retry.
-			if call_in <= 0.0 and not (_ring_turn() and ring()):
+			if call_in <= 0.0 and not (_ring_turn(invitation) and ring()):
 				call_in = RETRY
 		_stranger_hook(dt, at, flying)
 		return
@@ -679,7 +685,7 @@ func stop_spot() -> Vector3:
 func ring() -> bool:
 	if _story_run():
 		return story_ring()
-	if chargers.is_empty() or graph == null or (heli_available.is_valid() and not heli_available.call()):
+	if chargers.is_empty() or graph == null or not _flight_ready():
 		return false
 	return super.ring()
 
@@ -716,7 +722,8 @@ func _offer_card() -> Dictionary:
 	var said: Array = dialogue.line("ev_tow", "story_offer", true) if story and dialogue != null else []
 	if said.size() >= 2:
 		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
-				"body": [str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)]}
+				"body": StoryArc.prepend(StoryArc.hook(STORY_ID, "opening"),
+						[str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)])}
 	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 			"body": ["„Siema! Słuchaj, mam sprawę… Moje %s stanęło na %s. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy %s? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”" % [NAME, street, place],
 			"\"Hey! Listen, I need a favour… My %s died on %s. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by %s? Coffee's on me. Two. Charging takes ages anyway.\"" % [NAME, street_en, place]]}
@@ -724,10 +731,12 @@ func _offer_card() -> Dictionary:
 
 ## Bartek's words when the call or the offer is turned down, or nobody answers.
 func _refused(timed_out: bool) -> void:
-	if timed_out:
+	if _story_run():
+		return  # Bartek's SMS is the pinned chapter's subtitle.
+	if timed_out and phase == Phase.RING:
 		hud.toast("Nieodebrane połączenie: %s" % CALLER, "Missed call: %s" % CALLER)
 	elif phase == Phase.RING:
-		hud.toast("Odrzucono. %s napisze SMS-a. Długiego." % CALLER, "Declined. %s will text. A long one." % CALLER)
+		hud.toast("Odrzucono. %s odłożył telefon." % CALLER, "Declined. %s put his phone down." % CALLER)
 	else:
 		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
 

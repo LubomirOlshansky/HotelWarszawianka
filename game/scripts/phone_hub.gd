@@ -20,7 +20,7 @@ signal offer_skipped(key: String)
 signal closed
 ## CO TERAZ?'s suggestion (phone_rules.gd `next_of`: "story" or "garage", its id) and a missed call (its tag).
 signal next_pressed(kind: String, id: String)
-signal missed_pressed(tag: String)
+signal missed_pressed(tag: String, chapter: String)
 
 const Gamepad := preload("res://scripts/gamepad.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -51,6 +51,7 @@ var close_overlay: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
+var _scroll: ScrollContainer
 var _head: HBoxContainer
 ## The app on screen ("" home): the search timer only answers while it is still the one asked.
 ## Opened at least once this run (hud.gd `phone_was_opened`).
@@ -159,15 +160,27 @@ func show_home(model: Dictionary) -> void:
 	head.add_theme_font_size_override("font_size", UiKit.px(16.0 if short else 20.0, pt))
 	head.add_theme_color_override("font_color", UiKit.INK)
 	_body.add_child(head)
+	var story: Dictionary = model.get("story", {})
 	var nx: Dictionary = model.get("next", {})
 	var rows := 0
+	if not story.is_empty():
+		_story_ticket(story)
+		rows += 1
+	var active: Array = model.get("active", [])
+	if not active.is_empty():
+		var route := _button("active_route", Rules.words("story_route"), UiKit.Kind.SECONDARY, 0.0)
+		route.pressed.connect(func() -> void: next_pressed.emit("active", ""))
+		var objective := _wrap(active, "body")
+		_body.add_child(objective)
+		_body.add_child(route)
+		rows += 1
 	if not nx.is_empty():
 		_next_ticket(nx, short)
 		rows += 1
 	for e: Dictionary in model.get("missed", []):
 		var tag := str(e["tag"])
 		var b := _missed_row("missed_" + tag, e)
-		b.pressed.connect(func() -> void: missed_pressed.emit(tag))
+		b.pressed.connect(func() -> void: missed_pressed.emit(tag, str(e.get("story", ""))))
 		rows += 1
 	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
@@ -185,7 +198,7 @@ func show_home(model: Dictionary) -> void:
 ## The handset taller than its frame (CO TERAZ?'s rows on a short safe area, the iPhone mini's 339 pt):
 ## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
 func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
-	var over := _frame.get_combined_minimum_size().y - _frame_size().y
+	var over := _body.get_combined_minimum_size().y + 20.0 * pt - _frame_size().y
 	var lines := ceili(apps.size() / 4.0)
 	if over <= 0.0 or lines == 0:
 		return
@@ -299,9 +312,15 @@ func _ensure_frame() -> void:
 	bezel.content_margin_bottom = 8.0 * pt
 	_frame.add_theme_stylebox_override("panel", bezel)
 	add_child(_frame)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_frame.add_child(_scroll)
 	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", UiKit.px(8.0, pt))
-	_frame.add_child(_body)
+	_scroll.add_child(_body)
 	_place()
 
 
@@ -321,6 +340,7 @@ func _frame_size() -> Vector2:
 
 func _clear() -> void:
 	_place()
+	_scroll.scroll_vertical = 0
 	_body.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	for c in _body.get_children():
 		_body.remove_child(c)
@@ -430,6 +450,56 @@ func _row(name_: String, title: Array, sub: Array, colour: Color) -> Button:
 	return b
 
 
+## The story's SMS and blocker can grow vertically at narrow widths.
+func _story_ticket(story: Dictionary) -> void:
+	var ticket := PanelContainer.new()
+	ticket.name = "story_ticket"
+	var pad := StyleBoxEmpty.new()
+	pad.content_margin_left = 12.0 * pt
+	pad.content_margin_right = 12.0 * pt
+	pad.content_margin_top = 8.0 * pt
+	pad.content_margin_bottom = 8.0 * pt
+	ticket.add_theme_stylebox_override("panel", pad)
+	ticket.draw.connect(func() -> void: UiKit.draw_ticket_v3(ticket, ticket.size, pt, true, UiKit.RAISED))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", UiKit.px(4.0, pt))
+	ticket.add_child(stack)
+	var heading := _wrap(story.head, "label")
+	heading.add_theme_color_override("font_color", UiKit.GOLD)
+	stack.add_child(heading)
+	if story.get("missed", false):
+		stack.add_child(_wrap(Rules.words("story_missed"), "label"))
+	var byline := HBoxContainer.new()
+	stack.add_child(byline)
+	var who := str(story.get("face", ""))
+	if who != "" and Portraits.face(who) != null:
+		var face := Portraits.badge(32.0 * pt)
+		Portraits.set_badge(face, who, UiKit.GOLD)
+		byline.add_child(face)
+	byline.add_child(_wrap(story.title, "body"))
+	var body: Array = story.get("text", [])
+	if not body.is_empty():
+		stack.add_child(_wrap(body, "body"))
+	var action := str(story.action)
+	if action == "blocked":
+		stack.add_child(_wrap(story.reason, "body"))
+	else:
+		var words := Rules.words("story_look" if action == "complete" else "story_" + action)
+		var go := _button("story_action", words, UiKit.Kind.PRIMARY, 0.0)
+		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		go.pressed.connect(func() -> void: next_pressed.emit("story", str(story.id)))
+		stack.add_child(go)
+	_body.add_child(ticket)
+
+
+func _wrap(words: Array, role: String) -> Label:
+	var label := _label(words, role)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size", UiKit.px(14.0, pt))
+	return label
+
+
 ## Screens v3: CO TERAZ?'s suggestion as a small ticket: the kind's kicker, the friend's face, the
 ## title and where, then PROWADŹ (the same press as the old row) and ZADANIA (the quests app).
 func _next_ticket(nx: Dictionary, short := false) -> void:
@@ -447,7 +517,7 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	col.add_theme_constant_override("separation", UiKit.px(4.0 if short else 7.0, pt))
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(col)
-	var k := _label(Rules.words("k_" + str(nx.get("kind", "story"))), "label")
+	var k := _label(Rules.words("k_" + str(nx["kind"])), "label")
 	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
 	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	k.add_theme_color_override("font_color", UiKit.GOLD)

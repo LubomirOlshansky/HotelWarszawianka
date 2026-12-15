@@ -175,6 +175,7 @@ SITE_AREAS = [
     (-78.0, 161.0, -77.0, 162.0),  # SOWA west annex.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
+    (1696.0, -2142.0, 1709.0, -2132.0),  # Jamnik, Kijowska 11
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.
     (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
     (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3

@@ -81,6 +81,7 @@ var force := ""
 ## Seconds a requested coach may stay unshown before it is taken back.
 const UNSHOWN_S := 4.0
 var _since := GAP
+var _phone_free := 0.0
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
@@ -177,7 +178,7 @@ func decide(f: Dictionary) -> String:
 		return "land"
 	# Onboarding phase 2 (13 Dec, plan P5): a call turned down or rung out, the phone on screen and
 	# never opened: once, in a free moment, point at it (never "call him back").
-	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+	if ctx == Messages.FREE and _since >= GAP and _phone_free >= GAP and bool(f.get("phone_shown", false)) \
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
@@ -260,6 +261,10 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
 		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
 		f["declined"] = int(hud.messages.declines) > 0
+	if _phone_free < GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("card", false)) \
+			and not bool(f.get("flying", false)) and current == "":
+		_phone_free += dt
 	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1

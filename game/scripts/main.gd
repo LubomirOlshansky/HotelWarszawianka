@@ -794,6 +794,8 @@ func _ready() -> void:
 	add_child(wallet)
 	if flags.reset_save:
 		wallet.reset()
+	if flags.show_title and flags.tajny_flag == "":
+		First10.prepare_career(wallet)
 	if flags.save_note_flag != "":
 		wallet.load_note = flags.save_note_flag
 	hints = Hints.new()
@@ -1697,6 +1699,7 @@ func _build_world() -> void:
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
 	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
+	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
 	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -1706,7 +1709,8 @@ func _build_world() -> void:
 	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
-	missions.dialogue = dialogue; missions.heli_open = func() -> bool: return hud.vehicle_shown  # the rescue line's lines (dialogue.gd is made after its install); the list's heli-only rows wait for the HELI unlock
+	missions.dialogue = dialogue
+	missions.heli_open = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
 	hud.set_wallet(wallet.zl, wallet.respect)
 	wallet.changed.connect(hud.set_wallet)
 	wallet.changed.connect(func(_zl: int, _respect: int, gained: int) -> void:
@@ -2913,18 +2917,7 @@ func _build_play_stats() -> void:
 func _build_first10() -> void:
 	first10 = First10.new()
 	first10.name = "First10"
-	first10.wallet = wallet
-	first10.hud = hud
-	first10.map = map
-	first10.car = car
-	first10.jobs = jobs
-	first10.job_on = activities.job_on
-	first10.automatic_offers_held = activities.automatic_offers_held
-	first10.rivals = rivals
-	first10.missions = missions
-	first10.police = police
 	first10.tape = tape
-	first10.radio = radio
 	first10.districts = districts
 	first10.garage = garage
 	first10.cassettes = cassettes
@@ -2935,15 +2928,8 @@ func _build_first10() -> void:
 			quests_flag = true
 			_open_full_map()
 			quests_flag = false).call_deferred()
-	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
-	var tk_on := tajny != null and tajny.active
-	first10.setup((flags.first10_flag or flags.show_title) and not tk_on, flags.show_title, tk_on and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
-	if tajny != null: first10.link_tajny(tajny)
-	if flags.end_card_flag:
-		first10.end_at = 1.0
-	if flags.first_race_flag:
-		first10.race_at = 1.0
+	first10.install(_build_ctx(), activities, tajny)
 
 
 ## Warsztat u Mirka (garage.gd): its forecourt on Grzybowska, the car's saved paint (or --paint), the card
@@ -3119,8 +3105,10 @@ func _build_stories(world: Node3D) -> void:
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
 	if garage != null: garage.story_pending = stories.has_guidance
 	activities.story_owed = stories.owes
+	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.play_block = activities.start_blocker
+	stories.opening_available = First10.phone_available.bind(wallet)
 	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
@@ -3208,7 +3196,7 @@ func _build_stories(world: Node3D) -> void:
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
 	# is in the STORIES tab only (a tap there rings Bartek), no pin on the map.
 	if ev_tow != null and not ev_tow.chargers.is_empty():
-		if tajny != null and tajny.active: ev_tow.heli_available = func() -> bool: return not tajny.active or Wallet.first_success(wallet)  # gate only while the opening runs
+		ev_tow.heli_available = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
 				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
@@ -3226,7 +3214,8 @@ func _build_stories(world: Node3D) -> void:
 			act.story_finished = _story_mark.bind(false)
 			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
-				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if wallet != null else []
+				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
+				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
 				if not w.is_empty():
 					hud.toast(str(w[0]), str(w[1]))
 					wallet.save()
@@ -3235,6 +3224,7 @@ func _build_stories(world: Node3D) -> void:
 			d["meet"] = func() -> bool:
 				missions.put_off()
 				return bool(own.call())
+	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
 	wallet.job_paid.connect(func(kind: String) -> void:
 		if kind == "tajny":
@@ -3568,7 +3558,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
 	if flying or car.in_water:
-		return "in the air or in water"
+		return StoryQuests.GROUND_ONLY_BLOCK
 	return ""
 
 
@@ -3842,6 +3832,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
+	activities.opening_caller = tajny
 	if tajny != null: tajny.place_car = _place_car  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
@@ -4269,6 +4260,8 @@ func _radio_greeting() -> void:
 	var later := first10 == null or not first10.opening
 	await get_tree().create_timer(4.0).timeout
 	if not is_inside_tree() or radio == null or dialogue == null:
+		return
+	if hud.messages.opening_broadcast_quiet():
 		return
 	var st := _egg_state()
 	var day: int = int(st["date"]) % 100 if int(st["date"]) > 0 else int(Time.get_date_dict_from_system()["day"])
@@ -4887,7 +4880,7 @@ func _quest_entries() -> Array:
 	if stories != null:
 		var c: Array = stories.clock.call()
 		out.append_array(StoryQuests.entries(stories.defs, float(c[0]), int(c[1])))  # the WĄTKI tab
-	if cassettes != null and cassettes.ready_ok and hud.vehicle_available(true):
+	if cassettes != null and cassettes.ready_ok and First10.heli_available(wallet, hud.vehicle_shown):
 		for c: Dictionary in cassettes.entries:
 			var at: Vector3 = c.get("pos", Vector3.INF)
 			if at == Vector3.INF or cassettes.is_taken(str(c["id"])):
@@ -5370,7 +5363,8 @@ func _hints_frame(dt: float) -> void:
 	var f := {"context": hud.messages.context, "card": hud.card_showing(), "flying": flying,
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
-			"heli_call": missions.call_needs_heli(), "heli_shown": hud.spotlight_target_rect("heli").has_area(), "tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
+			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
+			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
 			"climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
@@ -6653,7 +6647,6 @@ func _follow(d) -> void:
 
 
 ## H or the HELI / CAR button: take off from the car, or land and take the car back.
-## F 2026-12-07: the first success unlocks the helicopter.
 func _toggle_vehicle() -> void:
 	if _phone_bench:
 		return
@@ -6674,9 +6667,15 @@ func _toggle_vehicle() -> void:
 			return
 		if car.in_water:
 			return  # the tow is on its way
+		if not First10.heli_available(wallet):
+			var words := First10.flight_locked_words()
+			hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+			return
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		_take_off(Heli.CRUISE)
+		if phone != null:
+			phone.first_flight()
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
 		else:
@@ -6726,6 +6725,7 @@ func _on_heli_landed() -> void:
 	var spot := _free_car_spot(p, heli.rotation.y)
 	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
+	if phone != null: phone.close_flight_hook()
 
 
 func _set_flying(on: bool) -> void:

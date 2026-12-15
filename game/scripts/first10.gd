@@ -69,6 +69,9 @@ const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Access := preload("res://scripts/access.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
 const Hints := preload("res://scripts/hints.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -171,7 +174,7 @@ const OPENED_KEY := "opened"
 ## comes before Kebabulo's call. Saved in [intro] as "paid" (a delivery paid: HELI and the phone
 ## open) or "skipped" (the stand let go at LURE_LATEST: the call comes anyway, HELI waits for the
 ## first success). Once saved, a later session never holds the call again.
-const FIRST_WIN_KEY := "first_win"
+const FIRST_WIN_KEY := Wallet.FIRST_WIN_KEY
 ## On the first-win path the stand's arrow shows this many seconds into the drive (the car already
 ## faces the stand: STAND_AT's ten seconds were for the guide's finger first).
 const FIRST_WIN_STAND_AT := 2.0
@@ -432,7 +435,7 @@ static func guide_due(w: Node) -> bool:
 ## The first launch of the guide: the opening flyover, the song from its first bar and the start at
 ## the Palace (main.gd). Once seen (OPENED_KEY), a later session starts where the last one left off.
 static func first_launch(w: Node) -> bool:
-	return guide_due(w) and not w.intro.has(OPENED_KEY)
+	return guide_due(w) and not w.intro.has(OPENED_KEY) and (not governed(w) or first_win_due(w))
 
 
 ## The beats an earlier session made, from the save's [intro] (beat id -> RESTORED_AT): the guide
@@ -650,6 +653,43 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
+## Install the guide after its activities are joined, with the same world services they use.
+func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
+	wallet = ctx.wallet
+	hud = ctx.hud
+	map = ctx.map
+	car = ctx.car
+	jobs = ctx.jobs
+	rivals = ctx.rivals
+	missions = ctx.missions
+	police = ctx.police
+	radio = ctx.radio
+	job_on = director.job_on
+	automatic_offers_held = director.automatic_offers_held
+	_foreground_tick = director.foreground_tick
+	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
+	var want_start: bool = ctx.flags.first10_flag or ctx.flags.show_title
+	setup(want_start and not story_on, ctx.flags.show_title, want_start and story_on)
+	if opening_story != null:
+		link_tajny(opening_story)
+	if ctx.flags.end_card_flag:
+		end_at = 1.0
+	if ctx.flags.first_race_flag:
+		race_at = 1.0
+
+
+var _foreground_tick: Callable
+var _foreground := true
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_foreground = false
+	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		_foreground = true
+
+
 ## Hooks up the cards, the tape and the First steps' signals, and holds what the guide holds (on a
 ## fresh save). Called once the city is built (before the title is dismissed). `want_opening`: the
 ## opening flyover on a first launch even when the guide is not run (PT-80, F 2026-12-03: Tajny
@@ -661,6 +701,17 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	guide = want_guide and guide_due(wallet)
 	opening = (guide or want_opening) and first_launch(wallet)
 	first_win = not guide and want_first_win and first_win_due(wallet)
+	if hud != null and hud.get("messages") is Messages:
+		var messages := hud.get("messages") as Messages
+		var opening_career := governed(wallet)
+		messages.opening_active = opening_career and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		if opening_career:
+			var elapsed: Variant = wallet.keep.get(Activities.FOREGROUND_KEY, 0)
+			var seconds := float(elapsed) if elapsed is int or elapsed is float else 0.0
+			if seconds < Messages.OPENING_CONTROL_S or not is_finite(seconds):
+				messages.arm_opening(seconds if is_finite(seconds) else 0.0)
+		elif first_win:
+			messages.arm_opening()
 	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
 		_retry_due = true
 		_later_at = LATER_DELAY
@@ -730,6 +781,11 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			wallet.job_paid.connect(_on_job_paid)
 	if jobs != null and jobs.has_signal("first_dropped") and not jobs.first_dropped.is_connected(_on_first_dropped):
 		jobs.first_dropped.connect(_on_first_dropped, CONNECT_DEFERRED)
+	if jobs != null and jobs.has_signal("first_delivery_started"):
+		jobs.first_delivery_started.connect(_on_first_delivery_started)
+	if jobs != null and jobs.has_signal("first_receipt_changed"):
+		jobs.first_receipt_changed.connect(_on_first_receipt)
+	_refresh_access()
 	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else ("first win" if first_win else "off"), " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
 			", resumed: %s" % ", ".join(PackedStringArray(fired.keys())) if guide and not fired.is_empty() else "",
@@ -739,6 +795,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 ## The clock starts (the title is gone, or there was none).
 func begin() -> void:
 	_running = true
+	if hud != null and hud.get("messages") is Messages:
+		hud.messages.start_control()
 	# The tap that closed the title is not "the first touch" of the drive.
 	_input_base = int(hud.input_ms) if hud != null else 0
 	if opening and wallet != null and not wallet.intro.has(OPENED_KEY):
@@ -756,6 +814,9 @@ func begin() -> void:
 func _process(dt: float) -> void:
 	if not _running:
 		return
+	if _foreground and _foreground_tick.is_valid() and (first_win or governed(wallet)):
+		_foreground_tick.call(dt)
+		hud.messages.control_tick(dt)
 	var t0 := Time.get_ticks_usec()
 	t += dt
 	_tick_t += dt
@@ -770,7 +831,45 @@ func _process(dt: float) -> void:
 ## A save that gets the first win: no delivery paid yet and none of it saved (the plan: control, a first
 ## win by ~90 s, then the story's call). An older save, or one with a job done, goes straight on.
 static func first_win_due(w: Node) -> bool:
-	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0
+	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0 \
+			and int(w.intro.get(StoryArc.TAJNY_KEY, 0)) == 0 and not w.intro.has(StoryArc.TAJNY_NO) \
+			and not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+
+
+## Establish the production opening before any worker can credit its first payment.
+static func prepare_career(w: Node) -> void:
+	if w == null or governed(w) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs):
+		return
+	w.intro[StoryArc.OPENING_RULES] = 1
+	w.intro[StoryArc.TAJNY_OWED] = 1
+	w.save()
+
+
+static func governed(w: Node) -> bool:
+	return w != null and w.intro.has(StoryArc.OPENING_RULES)
+
+
+## An opening result ends the guided hold. A checkpoint or historic access can also open the phone.
+static func phone_available(w: Node) -> bool:
+	return not governed(w) or int(w.intro.get(FIRST_WIN_KEY, 0)) in [Wallet.FIRST_WIN_PAID, Wallet.FIRST_WIN_SKIPPED] \
+			or int(w.intro.get(StoryArc.TAJNY_KEY, 0)) > 0 or heli_available(w)
+
+
+## Migration preserves flight that was earned under the former first-payment rule.
+static func heli_available(w: Node, fixture_access := true) -> bool:
+	if not governed(w):
+		return fixture_access
+	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+
+
+static func flight_locked_words() -> Array:
+	return FirstSteps.words("fm_heli_locked")
+
+
+## The shared HUD flag currently opens the phone. Start paths use the independent flight fact.
+func _refresh_access() -> void:
+	if governed(wallet) and hud != null:
+		hud.set_vehicle_shown(phone_available(wallet))
 
 
 ## Kebabulo's call waits (tajny_klient.gd `wait_first`): the first-win path runs and has not ended.
@@ -915,8 +1014,8 @@ func _to_phase(p: String) -> void:
 		jobs.first_hold = p in ["controls", "drive"]
 		jobs.first_only = p == "pickup"
 	var m: Variant = hud.get("messages") if hud != null else null
-	if m is Object and "guided" in m:
-		m.guided = p != ""
+	if m is Messages:
+		m.set_opening_phase(p)
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
@@ -981,7 +1080,7 @@ func controls_words() -> Array:
 
 
 ## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
-## win ends skipped: Kebabulo calls, HELI waits for a paid job; the first stand keeps its easy order).
+## win ends skipped: the phone opens and Kebabulo calls; the first stand keeps its easy order).
 func _controls_pick(index: int) -> void:
 	_controls_up = false
 	if hud != null and hud.card_is(self):
@@ -1221,16 +1320,9 @@ func _keep(key: String, value: Variant) -> void:
 func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
-	tajny.on_later = later_choice
 	tajny.automatic_offers_held = automatic_offers_held
 	_tajny = tajny
-	# A close during the short delay leaves a saved NO but no choice beat yet.
-	if tajny.active and tajny.declines == 1 and tajny.saved == 0 and not _retry_due and wallet != null and not wallet.intro.has("choice"):
-		later_choice()
-
-
-## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
-## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
+## Pay and skip both release the phone. The chapter's settlement releases flight.
 func _first_win_end(result: String) -> void:
 	_to_phase("")
 	if jobs != null and "first_hold" in jobs:
@@ -1241,19 +1333,38 @@ func _first_win_end(result: String) -> void:
 		elif result == "paid" and jobs.has_method("retire_first"):
 			jobs.retire_first()  # another success won first: the guided stand's order is an ordinary one now (round 2 R03)
 	wallet.hold_save()
+	_keep(FIRST_WIN_KEY, Wallet.FIRST_WIN_PAID if result == "paid" else Wallet.FIRST_WIN_SKIPPED)
 	if _tajny != null:
-		_tajny.queue_win_call()
-	_keep(FIRST_WIN_KEY, result)
+		_tajny.queue_win_call(_first_receipt)
 	wallet.release_save()
+	_refresh_access()
 	if hud != null:
 		hud.ghost_finger(false)
-		if result == "paid":
+		if result == "paid" and not governed(wallet):
 			hud.set_vehicle_shown(true)
 			# The guided receipt says it (jobs.gd `_unlock_line`), also when this runs inside its payment (round 2 R16).
 			if jobs == null or not (bool(jobs.get("unlock_told")) or (jobs.has_method("first_on") and bool(jobs.first_on()))):
 				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
+
+
+var _first_receipt := false
+
+
+## Retire the pickup directions before Jobs publishes the delivery destination.
+func _on_first_delivery_started() -> void:
+	if first_win_waits():
+		_to_phase("deliver")
+
+
+## The job owns receipt lifetime, including automatic dismissal and cancellation.
+func _on_first_receipt(open: bool) -> void:
+	_first_receipt = open
+	if hud != null and hud.get("messages") is Messages:
+		hud.messages.set_opening_receipt(open)
+	if not open and _tajny != null:
+		_tajny.first_receipt_closed()
 
 
 ## Kebabulo heard "not now" for the first time (tajny_klient.gd `on_later`, F 2026-12-07): the
@@ -1401,8 +1512,7 @@ func tick() -> void:
 		_script(f)
 
 
-## Kebabulo's call is due and not answered yet (tajny_klient.gd `holds_opening`: the opening's own
-## hold of every other caller, at most HOLD_MAX s a session): the roadside offers wait for him too.
+## Kebabulo's call holds the automatic roadside offers while his opening invitation has priority.
 ## B20-8 (F 2026-12-08): right after the first delivery Janusz z Paszatem's RACE prompt came up by itself,
 ## before his call; the first win's hold had let go of the offers at the payout.
 func opening_unanswered() -> bool:
@@ -1528,8 +1638,12 @@ func _steps_tick(f: Dictionary) -> void:
 ## after this signal), so the job, `first_win` and Kebabulo's pending call are saved together; a quit
 ## on the receipt no longer restarts the lesson on a save that has a job and no call.
 func _on_job_paid(kind: String) -> void:
-	if hud != null and Wallet.is_success_kind(kind):
+	if hud != null and not governed(wallet) and Wallet.is_success_kind(kind):
 		hud.set_vehicle_shown(true)
+	if kind == StoryArc.TAJNY_KEY:
+		_refresh_access()
+		if hud != null and hud.get("messages") is Messages:
+			hud.messages.opening_active = false
 	match kind:
 		"kebab", "race":
 			_tick_step(kind, false, true)

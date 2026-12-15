@@ -37,7 +37,8 @@
 		"hold_speed": 1
 	},
 	"rescue": {
-		"_note": "The rescue line (WEZWANIE): the first call this long after the start, the next this long after a rescue ends or is skipped.",
+		"_note": "Dispatch 112 (WEZWANIE): opening_foreground is the minimum foreground time for unsolicited calls after chapter one. first_call and next_call are the ordinary countdowns.",
+		"opening_foreground": 600,
 		"first_call": 60,
 		"next_call": 90
 	},
@@ -159,10 +160,8 @@
 		"invite_after": [20, 40]
 	},
 	"tajny": {
-		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after the first NOT NOW (the second stops automatic calls) and once retry_missed s after an unanswered call or expired offer; after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
+		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, or after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
-		"retry": 180,
-		"retry_missed": 60,
 		"after_win": 10,
 		"ring_life": 20,
 		"warm": 180,

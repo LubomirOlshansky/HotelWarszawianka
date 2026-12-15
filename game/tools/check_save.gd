@@ -48,6 +48,7 @@ const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Settings := preload("res://scripts/settings.gd")
+const First10 := preload("res://scripts/first10.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const SCRATCH := "user://check_save.cfg"
@@ -63,11 +64,13 @@ var _problems := 0
 func _initialize() -> void:
 	_clean()
 	_old_save()
+	_opening_migration()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
 	_old_story()
 	_old_story_handoff()
+	_story_sms_migration()
 	_newer()
 	_nosave()
 	_missing()
@@ -158,7 +161,7 @@ func _old_save() -> void:
 	_expect(w.districts.is_empty() and w.district_jobs.is_empty() and w.syrenki.is_empty(), "v1: v2 sections not empty")
 	var backup := w.backup_path(1)
 	_expect(FileAccess.file_exists(backup) and FileAccess.get_file_as_string(backup) == before, "v1: the old file kept as %s" % backup)
-	# The next save writes v2 and keeps the section this build does not know.
+	# The next save writes the current version and keeps the section this build does not know.
 	w.save()
 	var cfg := ConfigFile.new()
 	_expect(cfg.load(SCRATCH) == OK, "v1 -> v2: the file reads")
@@ -168,8 +171,8 @@ func _old_save() -> void:
 	var again := Wallet.new()
 	again.path = SCRATCH
 	again.load_save()
-	_check_v1_values(again, "v2 reloaded")
-	_expect(again.loaded_version == 2 and again.migrated_from == 0, "v2 reloaded: version %d, migrated from %d" % [
+	_check_v1_values(again, "current save reloaded")
+	_expect(again.loaded_version == Wallet.VERSION and again.migrated_from == 0, "current save reloaded: version %d, migrated from %d" % [
 			again.loaded_version, again.migrated_from])
 	w.free()
 	again.free()
@@ -177,8 +180,41 @@ func _old_save() -> void:
 	var m := ConfigFile.new()
 	m.set_value("eggs", "a", true)
 	m.set_value("eggs", "b", false)
-	_expect(Wallet.migrate(m, 1) == 2 and m.get_value("eggs", "a") == 1 and not m.has_section_key("eggs", "b")
-			and int(m.get_value("save", "version", 0)) == 2, "migrate(1): %s" % m.encode_to_text())
+	_expect(Wallet.migrate(m, 1) == Wallet.VERSION and m.get_value("eggs", "a") == 1 and not m.has_section_key("eggs", "b")
+			and int(m.get_value("save", "version", 0)) == Wallet.VERSION, "migrate(1): %s" % m.encode_to_text())
+
+
+## Old careers keep their chapter credit and earned flight. The next load needs no heuristics.
+func _opening_migration() -> void:
+	for row: Array in [
+		["historical", {}, {"kebab": 1}, "tesla", true, true],
+		["earned flight", {"tajny_owed": 1, "first_win": 0}, {"kebab": 1}, "tajny", true, true],
+		["opening result without owed mark", {"first_win": 0}, {"kebab": 1}, "tajny", true, true],
+		["skipped", {"tajny_owed": 1, "first_win": 0}, {}, "tajny", true, false],
+		["one refusal before a first job", {"tajny_no": 1}, {}, "tajny", true, false],
+		["two refusals before a first job", {"tajny_no": 2}, {}, "tajny", true, false],
+		["unpaid", {"tajny_owed": 1}, {}, "tajny", false, false],
+	]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", 2)
+		cfg.set_value("wallet", "zl", 20 if not row[2].is_empty() else 0)
+		for key: String in row[1]:
+			cfg.set_value("intro", key, row[1][key])
+		for key: String in row[2]:
+			cfg.set_value("jobs", key, row[2][key])
+		_expect(cfg.save(SCRATCH) == OK, "opening v2 fixture writes")
+		for expected_version: int in [2, Wallet.VERSION]:
+			var w := Wallet.new()
+			w.path = SCRATCH
+			w.load_save()
+			_expect(w.loaded_version == expected_version and First10.StoryArc.next_id(w.intro, w.jobs) == row[3]
+					and First10.phone_available(w) == row[4] and First10.heli_available(w) == row[5]
+					and w.jobs == row[2], "opening migration %s, load version %d" % [row[0], expected_version])
+			if row[1].has(First10.StoryArc.TAJNY_NO):
+				_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not First10.first_win_due(w),
+						"%s migrates to skip with manual phone access" % row[0])
+			w.save()
+			w.free()
 
 
 func _round_trip() -> void:
@@ -490,6 +526,28 @@ func _chairs_3b() -> void:
 	print("check_save: chair race 3b: a ghost of 210 samples is %d bytes, %d characters in the save" % [g.size(), text.length()])
 	w.free()
 	b.free()
+	_drop(SCRATCH)
+
+
+## A legacy refusal or PÓŹNIEJ becomes a permanent invitation, including on a second load.
+func _story_sms_migration() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	cfg.set_value("intro", "tajny", 3)
+	cfg.set_value("intro", "tajny_no", 1)
+	cfg.set_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "tesla")
+	cfg.set_value("keep", Wallet.OWED_LATER_KEY, true)
+	cfg.save(SCRATCH)
+	for pass_index in 2:
+		var w := Wallet.new()
+		w.path = SCRATCH
+		w.load_save()
+		_expect(QuestBook.StoryArc.presented(w.intro, "tajny") and QuestBook.StoryArc.presented(w.intro, "tesla")
+				and not w.keep.has(Wallet.OWED_CHAPTER_ID_KEY) and w.zl == 300,
+				"legacy decline and PÓŹNIEJ survive load %d with manual access and the same reward" % pass_index)
+		w.save()
+		w.free()
 	_drop(SCRATCH)
 
 
@@ -1047,7 +1105,7 @@ func _clean() -> void:
 	_clean_bad()
 	_clean_flush()
 	_drop(SCRATCH_SET + ".tmp")
-	for p in [SCRATCH, SCRATCH_NEW, SCRATCH_OFF, SCRATCH_SET, "user://check_save.v1.cfg", "user://check_save_nosave.v1.cfg",
+	for p in [SCRATCH, SCRATCH_NEW, SCRATCH_OFF, SCRATCH_SET, "user://check_save.v1.cfg", "user://check_save.v2.cfg", "user://check_save_nosave.v1.cfg",
 			"user://check_save_newer.v3.cfg", "user://check_save_settings_off.cfg", "user://check_save_missing.cfg",
 			"user://check_save.prev.cfg", "user://check_save_newer.prev.cfg", "user://check_save_nosave.prev.cfg"]:
 		if FileAccess.file_exists(p):

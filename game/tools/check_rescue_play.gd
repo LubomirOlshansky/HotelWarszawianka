@@ -382,6 +382,7 @@ func _run() -> void:
 	await _fresh()
 	await _rest()
 	_keep_trace()
+	await _onboarding_dispatch()
 	var entries := trace.size()
 	var digest := "\n".join(trace).sha256_text().left(12)
 	if OS.get_cmdline_user_args().has("--trace"):
@@ -397,6 +398,33 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The automatic countdown and the manual request use different opening milestones.
+func _onboarding_dispatch() -> void:
+	await _fresh()
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro[Activities.StoryArc.OPENING_RULES] = 1
+	d.wallet = w
+	d.add(m)
+	m.quiet_start(0.1)
+	_ticks(1.0)
+	m.call_now()
+	_expect(m.state == Missions.State.CLOSED and not m.can_request(), "dispatch stays closed while chapter one is owed")
+	w.intro[Activities.StoryArc.TAJNY_KEY] = Activities.StoryArc.TAJNY_DONE
+	_ticks(1.0)
+	_expect(m.state == Missions.State.CLOSED and m.can_request(), "settlement opens voluntary calls within the quiet ten minutes")
+	m.request_call(true)
+	_expect(m.state == Missions.State.OFFER and m.call_needs_heli(), "voluntary dispatch produces its usual helicopter offer")
+	m.quiet_start(0.1)
+	d.foreground_tick(Activities.RESCUE_FOREGROUND)
+	_ticks(1.0)
+	_expect(m.state == Missions.State.RINGING, "automatic dispatch can ring after both gates release")
+	m.close()
+	d.wallet = null
+	w.free()
 
 
 ## The full map can request a rescue. After answering Dispatch, the offer holds the slot

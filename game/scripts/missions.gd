@@ -90,7 +90,7 @@ var calls_off := false
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
 ## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
-## HELI unlock (main.gd wires `hud.vehicle_shown`); a locked HELI used to accept a roof call nobody could reach.
+## Flight eligibility for the helicopter-only calls in QUESTS.
 var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
@@ -305,6 +305,8 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if not bool(opening_settled.call()):
+		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
 		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
@@ -415,7 +417,7 @@ func primary() -> bool:
 ## the card now, a ringing one too; not while another activity of the kit is on (the director's
 ## `free_now`, as every other activity's call obeys; 2026-11-15: M offered a call during a tour).
 func call_now() -> void:
-	if not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
+	if bool(opening_settled.call()) and not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
 		offer(number + 1)
 
 
@@ -535,6 +537,8 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 ## The countdown to the next call (CLOSED), while nothing holds it.
 func _idle_tick(dt: float) -> void:
 	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
+		return
+	if not bool(auto_admitted.call()):
 		return
 	# Sweep 2: start the haptic engine a moment before the call (it stops itself when idle).
 	if _call_in >= HAPTICS_LEAD and _call_in - dt < HAPTICS_LEAD:
@@ -762,13 +766,12 @@ func put_off() -> void:
 	set_aside()
 
 
-## The kit's set-aside, as the line's: the ringing call goes to the phone's inbox (`rang_out`), the
-## line closes (the next call NEXT_CALL away, as `close` sets).
+## A competing action puts dispatch back on its usual call clock.
 func set_aside() -> void:
 	if state != State.RINGING:
 		return
-	_hide_own_card()
-	_call_said("rang_out")
+	_interrupt_ring()
+	_call_said("displaced")
 	close()
 
 

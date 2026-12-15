@@ -3,7 +3,7 @@
 	"kicker": ["Wskazówka", "Tip"],
 	"bar": {"building": ["Budujemy Warszawę… %d%%", "Building Warsaw… %d%%"], "queued": ["Ruszysz, gdy miasto będzie gotowe", "You'll go when the city is ready"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
 	"tips": [
-		{"tag": "flown", "pl": "Pierwszy kurs lub wygrana z rywalem odblokowuje HELI i telefon.", "en": "Your first job or rival win unlocks HELI and the phone.", "kind": ["Śmigłowiec", "Helicopter"]},
+		{"tag": "flown", "pl": "Skończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},
 		{"tag": "", "pl": "Zgubiłeś ich pod mostem? Taki był plan.", "en": "Lost them under a bridge? That was the plan.", "kind": ["Policja", "Police"]},
 		{"tag": "chased", "pl": "Policja nie daje mandatów. Zatrzymaj się albo odjedź na 100 m.", "en": "The police never fine you. Stop, or get 100 m away.", "kind": ["Policja", "Police"]},
@@ -70,7 +70,7 @@
 		"h_goal": {"pl": "Cel", "en": "Where to go"},
 		"minimap": {"pl": "Dotknij minimapy: cała Warszawa. TRASA prowadzi do celu.", "en": "Tap the minimap: all of Warsaw. ROUTE leads you there."},
 		"quests": {"pl": "ZADANIA na mapie: wszystko, co możesz zacząć.", "en": "QUESTS on the map: everything you can start."},
-		"phone": {"pl": "Telefon podpowiada, co dalej. HELI i telefon odblokuje pierwszy kurs.", "en": "The phone suggests what next. Your first job unlocks HELI and the phone."},
+		"phone": {"pl": "HISTORIA jest na górze telefonu. Otworzy go dostawa albo pominięcie nauki.", "en": "STORY is at the top of your phone. Deliver or skip the lesson to unlock it."},
 		"h_fly": {"pl": "Lot", "en": "Flying"},
 		"heli": {"pl": "HELI startuje. ▲ w górę, ▼ w dół. AUTO ląduje.", "en": "HELI takes off. ▲ up, ▼ down. CAR lands."},
 		"land": {"pl": "Ląduj nad ulicą, z dala od dachów i wody.", "en": "Land over a street, clear of roofs and water."},

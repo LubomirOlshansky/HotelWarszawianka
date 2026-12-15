@@ -35,6 +35,12 @@ func _initialize() -> void:
 		for k: String in ["title", "friend"]:
 			var v: Variant = c.get(k)
 			_expect(v is Array and (v as Array).size() == 2 and str(v[0]) != "" and str(v[1]) != "", "%s has no %s in both languages" % [c.get("id"), k])
+		var id := str(c.id)
+		for field: String in ["sms", "opening", "closing"]:
+			if field == "sms" or c.has(field):
+				var hook := StoryArc.hook(id, field)
+				_expect(hook.size() == 2 and not str(hook[0]).is_empty() and not str(hook[1]).is_empty(),
+						"%s has a bilingual %s hook" % [id, field])
 		var h := float(c.get("hour", -1.0))
 		_expect(h >= 0.0 and h < 24.0, "%s's story hour %.1f is not in 0-24" % [c.get("id"), h])
 	# Every chapter but the opening is a questline of story_quests.gd (main.gd `stories.add`), so its
@@ -58,6 +64,8 @@ func _initialize() -> void:
 	for seen: Dictionary in [{"tajny_owed": 1}, {"tajny_no": 1}, {"tajny_no": 2}]:
 		_expect(StoryArc.next_id(seen, {"kebab": 1}) == "tajny", "a payment skipped an owed chapter")
 	_expect(StoryArc.next_id({}, {"kebab": 1}) == "tesla", "legacy payment reopened the opening")
+	_expect(StoryArc.next_id({StoryArc.OPENING_RULES: 1}, {"kebab": 1}) == "tajny",
+			"a production career cannot get historical credit from its first ordinary payment")
 	# Chapter 1 under way: not done, even with a job paid on the way.
 	intro["tajny"] = 2
 	jobs["kebab"] = 1

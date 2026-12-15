@@ -179,16 +179,20 @@ func _decide() -> void:
 	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
-	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
+	var eligible := _free({"declined": true, "phone_shown": true})
+	_expect(h.tick(Hints.GAP - 1.0, eligible, null) == "", "the phone hint waits for twenty eligible seconds")
+	_expect(h.tick(60.0, _free({"declined": true, "phone_shown": true, "card": true}), null) == "", "a card freezes the phone hint delay")
+	_expect(h.tick(1.0, eligible, null) == "phone", "one phone spotlight after the free delay")
 	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
 	_expect(h.current == "" and h.did.has("phoned"), "the phone hint goes when the phone opens, and is done for good")
 	var ph := {}
 	var hp := Hints.new()
-	hp.tick(0.2, _free({"declined": true, "phone_shown": true}), null)
+	hp.tick(Hints.GAP, eligible, null)
 	hp.save_to(ph)
 	hp = Hints.new()
 	hp.load_from(ph)
 	_expect(not hp.did.has("phoned") and int(hp.seen.get("phone", 0)) == 1, "the phone hint seen is not the phone opened (%s)" % [ph])
+	_expect(hp.tick(600.0, eligible, null) == "", "an already seen phone spotlight stays spent after restart")
 	h._since = Hints.GAP
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.

@@ -467,7 +467,7 @@ func _deski_far() -> bool:
 
 ## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
 func _deski_due(hour: float) -> bool:
-	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+	return not padel_held and not story_closed_now("padel") and automatic_story("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
 			and _played >= _deski_at
 
 
@@ -825,7 +825,7 @@ func offer_czwarty() -> bool:
 func offer_deski_call(force := false) -> bool:
 	if phase == Phase.RUN:
 		return false
-	if not force and not _free():
+	if not force and (not _free() or (_padel_story() and not _ring_turn("padel"))):
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = done * 7001 + 53 + roundi(_played)
@@ -916,10 +916,12 @@ func _deski_offer() -> Dictionary:
 	var hurt: String = order["hurt"]
 	if log_on:
 		print("trend job: DESKA call answered: %s broke a leg" % hurt)
+	var body := ["%s ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!" % hurt,
+			"%s has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!" % hurt]
+	if who == "Kuba" and _padel_story():
+		body = StoryArc.prepend(StoryArc.hook("padel", "opening"), body)
 	return {"title": ["%s: „BRAKUJE CZWARTEGO!”" % who.to_upper(), "%s: \"We need a fourth!\"" % who],
-			"body": ["„Halo? Gramy na Desce w padla, a %s ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”" % hurt,
-			"\"Hello? We're playing padel at DESKA, but %s has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"" % hurt],
-			"face": _deski_face(who)}
+			"body": body, "face": _deski_face(who)}
 
 
 # --- "Mlask": Kebabulo's review (G5) ----------------------------------------------------------
@@ -2171,12 +2173,12 @@ const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła 
 
 
 ## The court left with the ✕ before the match's end (`arcade_done`).
-const PADEL_LEFT := ["Mecz przerwany. Kuba zadzwoni jeszcze raz.", "Match abandoned. Kuba will call again."]
+const PADEL_LEFT := ["Mecz przerwany. Kuba czeka pod HISTORIĄ.", "Match abandoned. Call Kuba from STORY."]
 
 
 ## The quest map's call (the list's start): the DESKA call rings now, from idle on the ground.
 func padel_ring() -> bool:
-	return not flying and idle() and offer_deski_call(true)
+	return idle() and offer_deski_call(true)
 
 
 ## Met in person at the gate (the friend walks up, the player said yes): no call, no drive,
