@@ -203,35 +203,43 @@ func _opening_career_walk() -> void:
 	w.free()
 
 
-## A short first session after SKIP TOUR uses the same foreground clock on restart.
+## Restart after an immediate skip or a short parked session.
 func _skip_quiet_restart() -> void:
+	for played: float in [0.0, 5.0]:
+		_check_skip_quiet_restart(played)
+
+
+func _check_skip_quiet_restart(played: float) -> void:
 	var w := _fresh()
 	First10.prepare_career(w)
 	var hud := QuietHud.new()
-	var guide := _quiet_guide(w, hud)
+	var director := First10.Activities.new()
+	var guide := _quiet_guide(w, hud, director)
 	var track := {"channel": "ticker", "priority": Messages.RADIO, "coalesce_key": "track", "text_en": "Music"}
 	guide.begin()
 	guide._process(Messages.OPENING_CONTROL_S + 1.0)
 	_expect(guide.holds_car() and First10.Activities.saved_foreground(w) == 0.0, "waiting on the controls card spends no Dispatch time")
 	hud.press(1)
 	_expect(not guide.holds_car() and hud.messages.request(track) == Messages.DROP, "skipping after a long wait still starts with radio quiet")
-	guide._process(5.0)
-	_expect(First10.Activities.saved_foreground(w) == 5.0, "parked foreground play after skip counts")
+	guide._process(played)
+	_expect(First10.Activities.saved_foreground(w) == played, "parked foreground play after skip counts (%.0f s)" % played)
 	var saved := ConfigFile.new()
 	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "skip and foreground progress serialize together")
+	_expect(saved.has_section("keep") == (played > 0.0), "the foreground section is written only after play (%.0f s)" % played)
 	guide.free()
 	hud.free()
 	w.free()
 	var back := _fresh()
 	for key: String in saved.get_section_keys("intro"):
 		back.intro[key] = saved.get_value("intro", key)
-	for key: String in saved.get_section_keys("keep"):
+	for key: String in (saved.get_section_keys("keep") if saved.has_section("keep") else PackedStringArray()):
 		back.keep[key] = saved.get_value("keep", key)
 	hud = QuietHud.new()
-	guide = _quiet_guide(back, hud)
+	director = First10.Activities.new()
+	guide = _quiet_guide(back, hud, director)
 	_expect(not guide.first_win and hud.messages.request(track) == Messages.DROP, "continuing a skipped career quiets the title's track caption")
 	guide.begin()
-	guide._process(14.5)
+	guide._process(Messages.OPENING_CONTROL_S - played - 0.5)
 	_expect(hud.messages.request(track) == Messages.DROP, "the remaining grace period still holds the automatic track")
 	guide._process(0.5)
 	_expect(hud.messages.request(track) == Messages.SHOW, "the automatic track releases at twenty playable seconds across both sessions")
@@ -240,9 +248,8 @@ func _skip_quiet_restart() -> void:
 	back.free()
 
 
-## Install the guide with the real director and the same clock wiring as the scene.
-func _quiet_guide(w: Wallet, hud: QuietHud) -> First10:
-	var director := First10.Activities.new()
+## Install the guide with the scene's clock wiring. The caller owns the director.
+func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
 	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true, "end_card_flag": false, "first_race_flag": false}

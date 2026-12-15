@@ -148,10 +148,6 @@ func _initialize() -> void:
 	_due()
 	_owed()
 	_first_call()
-	_checkpoint_callback()
-	_invitation_restart()
-	_manual_invitation_restart()
-	_malformed_invitation()
 	_resume()
 	_settlement()
 	_queue()
@@ -160,7 +156,11 @@ func _initialize() -> void:
 	_stand_exits()
 	_palm_exits()
 	_window_exits()
-	await process_frame  # the race start's Porsza joins the tree
+	await process_frame  # Dialogue and world nodes added below need their normal scene-tree setup.
+	_checkpoint_callback()
+	_invitation_restart()
+	_manual_invitation_restart()
+	_malformed_invitation()
 	_race_start()
 	_quest_text()
 	_stops()
@@ -916,6 +916,9 @@ func _checkpoint_callback() -> void:
 	var director := Activities.new()
 	director.add(t)
 	_expect(t.call_now(), "Kebabulo can offer his chapter")
+	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
+	_expect(hud.body.begins_with("Historia " + chapter) and hud.body_en.begins_with("Story " + chapter),
+			"the call shows the authored chapter caption in both languages")
 	hud.press(0)
 	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,

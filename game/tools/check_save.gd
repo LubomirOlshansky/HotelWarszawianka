@@ -194,6 +194,8 @@ func _old_save() -> void:
 
 ## Old careers keep their chapter credit and earned flight. The next load needs no heuristics.
 func _opening_migration() -> void:
+	var path := _scratch_dir.path_join("opening-migration.cfg")
+	var round_trip_input := _bytes(_scratch)
 	for row: Array in [
 		["historical", {}, {"kebab": 1}, "tesla", true, true, 0],
 		["earned flight", {"tajny_owed": 1, "first_win": 0}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_PAID],
@@ -212,10 +214,10 @@ func _opening_migration() -> void:
 			cfg.set_value("intro", key, row[1][key])
 		for key: String in row[2]:
 			cfg.set_value("jobs", key, row[2][key])
-		_expect(cfg.save(_scratch) == OK, "opening v2 fixture writes")
+		_expect(cfg.save(path) == OK, "opening v2 fixture writes")
 		for expected_version: int in [2, Wallet.VERSION]:
 			var w := Wallet.new()
-			w.path = _scratch
+			w.path = path
 			w.load_save()
 			_expect(w.loaded_version == expected_version and First10.StoryArc.next_id(w.intro, w.jobs) == row[3]
 					and First10.phone_available(w) == row[4] and First10.heli_available(w) == row[5]
@@ -229,6 +231,8 @@ func _opening_migration() -> void:
 						"%s migrates to skip with manual phone access" % row[0])
 			w.save()
 			w.free()
+	_expect(not round_trip_input.is_empty() and _bytes(_scratch) == round_trip_input,
+			"opening migration preserves the legacy fixture for the round trip")
 
 
 ## Invalid foreground time in a structurally valid record falls back to zero after loading.
