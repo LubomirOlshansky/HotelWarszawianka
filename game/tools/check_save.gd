@@ -190,6 +190,8 @@ func _opening_migration() -> void:
 		["earned flight", {"tajny_owed": 1, "first_win": 0}, {"kebab": 1}, "tajny", true, true],
 		["opening result without owed mark", {"first_win": 0}, {"kebab": 1}, "tajny", true, true],
 		["skipped", {"tajny_owed": 1, "first_win": 0}, {}, "tajny", true, false],
+		["one refusal before a first job", {"tajny_no": 1}, {}, "tajny", true, false],
+		["two refusals before a first job", {"tajny_no": 2}, {}, "tajny", true, false],
 		["unpaid", {"tajny_owed": 1}, {}, "tajny", false, false],
 	]:
 		var cfg := ConfigFile.new()
@@ -207,6 +209,9 @@ func _opening_migration() -> void:
 			_expect(w.loaded_version == expected_version and First10.StoryArc.next_id(w.intro, w.jobs) == row[3]
 					and First10.phone_available(w) == row[4] and First10.heli_available(w) == row[5]
 					and w.jobs == row[2], "opening migration %s, load version %d" % [row[0], expected_version])
+			if row[1].has(First10.StoryArc.TAJNY_NO):
+				_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not First10.first_win_due(w),
+						"%s migrates to skip with manual phone access" % row[0])
 			w.save()
 			w.free()
 

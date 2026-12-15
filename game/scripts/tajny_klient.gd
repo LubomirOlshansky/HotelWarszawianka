@@ -412,10 +412,14 @@ func waiting_after_refusal() -> bool:
 
 ## A restarted ring or offer can be presented again. A missed ring keeps its original age.
 func _restore_invitation() -> void:
-	if saved != Saved.NONE:
+	if not wallet.keep.has(INVITATION_KEY):
 		return
-	var state: Dictionary = wallet.keep.get(INVITATION_KEY, {})
-	if state.is_empty():
+	var value: Variant = wallet.keep[INVITATION_KEY]
+	if not _valid_invitation(value):
+		wallet.keep_unset(INVITATION_KEY)
+		return
+	var state: Dictionary = value
+	if state.is_empty() or saved != Saved.NONE:
 		return
 	_missed_at = float(state.get("missed_at", 0.0))
 	_retried = bool(state.get("spent", false))
@@ -423,9 +427,23 @@ func _restore_invitation() -> void:
 	if not calls_stopped(wallet.intro):
 		var remaining := float(state.get("remaining", -1.0))
 		_due = remaining if remaining >= 0.0 else INF
-		if bool(state.get("unresolved", false)):
-			_recovering_invite = true
-			_win_ring_at = AFTER_WIN
+	if bool(state.get("unresolved", false)):
+		_recovering_invite = true
+		_win_ring_at = AFTER_WIN
+
+
+## Reject invalid stored records before a driving tick can update their remaining time.
+static func _valid_invitation(value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	for field: String in ["remaining", "missed_at"]:
+		var seconds: Variant = value.get(field, 0.0)
+		if not (seconds is int or seconds is float) or not is_finite(float(seconds)):
+			return false
+	for field: String in ["spent", "released", "unresolved"]:
+		if not (value.get(field, false) is bool):
+			return false
+	return float(value.get("remaining", -1.0)) >= -1.0 and float(value.get("missed_at", 0.0)) >= 0.0
 
 
 func missed_call_age() -> float:
@@ -562,7 +580,7 @@ func _idle_tick(dt: float) -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if bool(v[2]):
 		return  # not in the air: the secret customer drives
-	if not resume_due and (declines >= NO_STOP or win_call_tick()):
+	if not resume_due and (win_call_tick() or declines >= NO_STOP):
 		return
 	if not free_now.call():
 		_free_t = 0.0
@@ -761,8 +779,9 @@ func set_aside() -> void:
 
 
 func withdraw() -> void:
-	if phase == Phase.OFFER and active and declines < NO_STOP:
-		_due = _drove + RETRY_MISSED
+	if phase == Phase.OFFER and active:
+		if declines < NO_STOP:
+			_due = _drove + RETRY_MISSED
 		_unresolved = false
 		_save_invitation()
 	super.withdraw()

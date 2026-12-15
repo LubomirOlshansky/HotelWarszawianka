@@ -34,6 +34,8 @@ extends SceneTree
 
 const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const First10 := preload("res://scripts/first10.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -66,6 +68,14 @@ const GATES := ["flying", "a questline", "a rescue", "a ride", "the trend job", 
 class PlayDialogue extends Fakes.Dialogue:
 	func _init() -> void:
 		say_words = ["Słowo", "A word"]
+
+
+class MessageHud extends Fakes.Hud:
+	var messages := Messages.new()
+
+	func toast(a: String, b := "", priority := 2, objective_id := "") -> void:
+		super.toast(a, b, priority, objective_id)
+		messages.request({"channel": "toast", "priority": priority, "text_pl": a, "text_en": b})
 
 
 class PlayRivals extends Node:
@@ -344,6 +354,7 @@ func _go() -> void:
 	_s_n_book()
 	_s_o_ends()
 	_s_o_guided()
+	_guided_handover_caption()
 	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
@@ -372,7 +383,7 @@ func _rig(full := true, kept := {}, opts := {}) -> Rig:
 	root.add_child(s.world)
 	s.aside = Node3D.new()
 	root.add_child(s.aside)
-	s.hud = Fakes.Hud.new()
+	s.hud = MessageHud.new() if opts.get("messages", false) else Fakes.Hud.new()
 	s.bubbles = Fakes.Bubbles.new()
 	s.dialogue = PlayDialogue.new()
 	s.dialogue.line_words = ["Komentarz", "A comment"]
@@ -4645,11 +4656,33 @@ func _attempts() -> void:
 			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
 
 
-## First minute v3 (F 2026-12-14): on a first-win save (first10.gd sets `first_guided`) the guided order
-## has no ticket: the pull-in hands it over and the drive starts (no card, one KURS #001 line); while
-## first10 holds the stands (`first_hold`, steps 1-2) the pinned stand takes no one and shows no ring;
-## the door says "Still warm!" and the receipt ends on the unlock and "The city is yours."; no progress
-## for 45 s still sends it back quietly, and the next pull-in hands it over again.
+## The live message director keeps the destination once the guide takes down the pickup directions.
+func _guided_handover_caption() -> void:
+	_rig(true, {}, {"messages": true})
+	var hud := r.hud as MessageHud
+	var w := First10.Wallet.new()
+	w.persistent = false
+	var guide := First10.new()
+	guide.hud = hud
+	guide.wallet = w
+	guide.jobs = r.q
+	guide.setup(false, false, true)
+	guide._to_phase("pickup")
+	hud.toast("Podjedź do budki", "Pull up at the stand", Messages.QUEST_LINE)
+	var ring: Vector3 = _stand(r.q.first_stand())["ring"]
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	guide._first_win_tick({"ordered": r.q.first_on()})
+	hud.messages.tick(0.5, Messages.QUEST, 10.0)
+	hud.messages.next_ready()
+	_ok(guide.phase == "deliver" and hud.messages._active.size() == 1
+			and str(hud.messages._active[0].text_en).begins_with("JOB #001 · "),
+			"the real delivery transition retires pickup directions and keeps the destination ticket")
+	guide.free()
+	w.free()
+
+
+## The first guided order hands over without an offer card and can be tried again after a stall.
 func _s_o_guided() -> void:
 	var reasons: Array = []
 	_rig()

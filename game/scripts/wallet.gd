@@ -502,7 +502,7 @@ static func _migrate_opening(cfg: ConfigFile) -> void:
 		cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
 	if paid:
 		cfg.set_value("intro", LEGACY_FLIGHT, 1)
-	if paid or facts.has(FIRST_WIN_KEY):
+	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
 		var result: Variant = facts.get(FIRST_WIN_KEY)
 		var skipped: bool = result == "skipped" or (not paid and result != "paid")
 		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)

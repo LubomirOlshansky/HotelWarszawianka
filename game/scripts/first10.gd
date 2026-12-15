@@ -702,7 +702,16 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	opening = (guide or want_opening) and first_launch(wallet)
 	first_win = not guide and want_first_win and first_win_due(wallet)
 	if hud != null and hud.get("messages") is Messages:
-		hud.messages.opening_active = governed(wallet) and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		var messages := hud.get("messages") as Messages
+		var opening_career := governed(wallet)
+		messages.opening_active = opening_career and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		if opening_career:
+			var elapsed: Variant = wallet.keep.get(Activities.FOREGROUND_KEY, 0)
+			var seconds := float(elapsed) if elapsed is int or elapsed is float else 0.0
+			if seconds < Messages.OPENING_CONTROL_S or not is_finite(seconds):
+				messages.arm_opening(seconds if is_finite(seconds) else 0.0)
+		elif first_win:
+			messages.arm_opening()
 	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
 		_retry_due = true
 		_later_at = LATER_DELAY
@@ -772,10 +781,10 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			wallet.job_paid.connect(_on_job_paid)
 	if jobs != null and jobs.has_signal("first_dropped") and not jobs.first_dropped.is_connected(_on_first_dropped):
 		jobs.first_dropped.connect(_on_first_dropped, CONNECT_DEFERRED)
+	if jobs != null and jobs.has_signal("first_delivery_started"):
+		jobs.first_delivery_started.connect(_on_first_delivery_started)
 	if jobs != null and jobs.has_signal("first_receipt_changed"):
 		jobs.first_receipt_changed.connect(_on_first_receipt)
-	if first_win and hud != null and hud.get("messages") is Messages:
-		hud.messages.arm_opening()
 	_refresh_access()
 	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else ("first win" if first_win else "off"), " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
@@ -1347,6 +1356,12 @@ func _first_win_end(result: String) -> void:
 
 
 var _first_receipt := false
+
+
+## Retire the pickup directions before Jobs publishes the delivery destination.
+func _on_first_delivery_started() -> void:
+	if first_win_waits():
+		_to_phase("deliver")
 
 
 ## The job owns receipt lifetime, including automatic dismissal and cancellation.

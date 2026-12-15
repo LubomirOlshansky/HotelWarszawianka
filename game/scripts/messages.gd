@@ -143,6 +143,7 @@ var decision_up: Callable
 var _opening_phase := ""
 var _opening_receipt := false
 var _control_s := INF
+var _control_started := false
 var _decision_up := false
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
 var shown: Dictionary = {}
@@ -291,20 +292,20 @@ func new_player_quiet() -> bool:
 	return driven < NEW_PLAYER_S or opening_broadcast_quiet()
 
 
-## Arm before title dismissal so the initial track caption cannot precede control.
-func arm_opening() -> void:
-	_control_s = -1.0
+## Arm before title dismissal and carry forward playable time from a prior launch.
+func arm_opening(elapsed := 0.0) -> void:
+	_control_s = clampf(elapsed, 0.0, OPENING_CONTROL_S)
+	_control_started = false
 	_discard_opening_broadcasts()
 
 
 func start_control() -> void:
-	if _control_s < 0.0:
-		_control_s = 0.0
+	_control_started = true
 
 
 ## Main feeds playable foreground time, including stationary driving and explicit skip.
 func control_tick(dt: float) -> void:
-	if _control_s >= 0.0 and _control_s < OPENING_CONTROL_S:
+	if _control_started and _control_s < OPENING_CONTROL_S:
 		_control_s = minf(_control_s + dt, OPENING_CONTROL_S)
 
 
@@ -347,11 +348,23 @@ func _exclusive_opening() -> bool:
 
 
 func _clear_opening_reading() -> void:
-	for list: Array[Dictionary] in [_queue, _active]:
-		for i in range(list.size() - 1, -1, -1):
-			var q := list[i]
-			if q.channel not in DEFERS and not _safety(q):
-				_remove(q)
+	_retry_at = -INF
+	for i in range(_queue.size() - 1, -1, -1):
+		var waiting := _queue[i]
+		if waiting.channel not in DEFERS and not _safety(waiting):
+			_queue.remove_at(i)
+	for i in range(_active.size() - 1, -1, -1):
+		var live := _active[i]
+		if _safety(live):
+			continue
+		_retire(live, false)
+		if live.channel in DEFERS and clock < live.until:
+			# Preserve the original expiry and credit any words already shown.
+			if live.seen:
+				live.credit = live.words
+			live.seen = false
+			live.erase("moving")
+			_enqueue(live)
 
 
 static func _safety(q: Dictionary) -> bool:

@@ -287,6 +287,7 @@ var first_gone := false
 ## FIRST_STUCK s). For the guide and, later, the funnel log.
 signal first_dropped(reason: String)
 signal first_entered(offset: Vector2, speed: float, entered: bool)
+signal first_delivery_started
 signal first_receipt_changed(open: bool)
 var _first_receipt_open := false
 
@@ -1478,12 +1479,13 @@ func _begin_kebab(i: int, n: int) -> void:
 ## order has no ticket to answer. The vendor hands it over with one short line, one line says the job,
 ## who and where (F: minimal text), and the drive starts at once (`_go("guided")`).
 func _first_handover(i: int, o: Dictionary) -> void:
-	var words: Array = FirstSteps.words("fm_handover")
-	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
+	_go("guided")
+	first_delivery_started.emit()
 	var ticket: Array = FirstSteps.words("fm_ticket")
 	hud.toast(str(ticket[0]) % [o["customer"], o["name"]], str(ticket[1]) % [o["customer"], o["name"]], Messages.QUEST_LINE)
+	var words: Array = FirstSteps.words("fm_handover")
+	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
 	print("kebab order %d: stand %d -> %s (%s), %d m by road, handed over (first minute)" % [_orders, i, o["name"], o["customer"], roundi(o["road"])])
-	_go("guided")
 
 
 ## The order line follows the vendor's; the job goes when the player drives off,

@@ -47,6 +47,7 @@ func _run() -> void:
 	_check_rules()
 	_check_reading()
 	_check_opening_reading()
+	_check_discovery_decision()
 	_check_history()
 	_check_requests()
 	_check_identity()
@@ -102,6 +103,33 @@ func _check_opening_reading() -> void:
 	_expect(m.request(track) == Messages.SHOW, "the receipt releases automatic captions after the grace period")
 	m.driven = 0.0
 	_expect(m.request(host) == Messages.DROP, "the longer existing host quiet still applies")
+
+
+## Find toasts and notebook notes leave the screen while an opening decision holds attention.
+func _check_discovery_decision() -> void:
+	for channel: String in ["find", "note"]:
+		var m := Messages.new()
+		m.opening_active = true
+		var decision := [false]
+		m.decision_up = func() -> bool: return decision[0]
+		m.tick(Messages.SETTLE, Messages.FREE)
+		var discovery := {"id": "discovery", "channel": channel, "priority": Messages.INFO,
+				"text_pl": "Nowy wpis", "text_en": "New entry"}
+		_expect(m.request(discovery) == Messages.SHOW, "%s starts before the call" % channel)
+		if m._active.is_empty():
+			continue
+		m.displayed(m._active[0])
+		var spent := m.spent
+		decision[0] = true
+		m.tick(0.1, Messages.FREE)
+		_expect(m._active.is_empty() and m.queued(channel) == 1 and m.next_ready().is_empty(),
+				"%s leaves the screen while the decision is up" % channel)
+		decision[0] = false
+		m.tick(0.1, Messages.FREE)
+		var resumed := m.next_ready()
+		_expect(resumed.get("id") == "discovery", "%s resumes when the player closes the decision" % channel)
+		m.displayed(resumed)
+		_expect(m.spent == spent and m.history_size() == 1, "%s resumes without a second reading charge or history entry" % channel)
 
 
 func _check_rules() -> void:

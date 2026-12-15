@@ -147,6 +147,8 @@ func _initialize() -> void:
 	_owed()
 	_first_call()
 	_invitation_restart()
+	_manual_invitation_restart()
+	_malformed_invitation()
 	_resume()
 	_settlement()
 	_queue()
@@ -891,6 +893,71 @@ func _invitation_restart() -> void:
 	hud.free()
 
 
+## The refusal limit still permits a manual ring or offer to resume once across restart.
+func _manual_invitation_restart() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var clock := [1000.0]
+	for answered: bool in [false, true]:
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		var t := _opening_install(w, hud, dlg, clock)
+		var director := Activities.new()
+		director.add(t)
+		for _refusal in 2:
+			_expect(t.call_now(), "a manual ring allows an explicit refusal")
+			hud.press(1)
+		_expect(t.call_now(), "manual call still works after two refusals")
+		if answered:
+			hud.press(0)
+		var back := _opening_reload(w)
+		hud.hide_card()
+		t.free()
+		w.free()
+		t = _opening_install(back, hud, dlg, clock)
+		director = Activities.new()
+		director.add(t)
+		_tick_tajny(t, Tajny.AFTER_WIN)
+		_expect(t.phase == Tajny.Phase.RING and t.declines == 2 and director.inbox().is_empty(),
+				"unresolved manual %s resumes after two refusals" % ("offer" if answered else "ring"))
+		t._process(t.card_life + 0.1)
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		_tick_tajny(t, Tajny.RETRY * 2.0)
+		_expect(t.idle() and t.declines == 2, "a restored invitation does not reopen automatic retries")
+		t.free()
+		back.free()
+	dlg.free()
+	hud.free()
+
+
+## Corrupt invitation data falls back to the ordinary eligible driving timer.
+func _malformed_invitation() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	for invalid: Variant in [12, {"remaining": []}]:
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		w.keep_set(Tajny.INVITATION_KEY, invalid)
+		var back := _opening_reload(w)
+		w.free()
+		var t := _opening_install(back, hud, dlg, [1000.0])
+		var director := Activities.new()
+		director.add(t)
+		_expect(not back.keep.has(Tajny.INVITATION_KEY) and is_finite(t._due), "a malformed invitation is discarded on load")
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		_tick_tajny(t, Tajny.CALL_AT.y + 1.0)
+		_expect(t.phase == Tajny.Phase.RING and t.declines == 0, "eligible driving still reaches Kebabulo's automatic call")
+		hud.hide_card()
+		t.free()
+		back.free()
+	dlg.free()
+	hud.free()
+
+
 func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array) -> Tajny:
 	var t := Tajny.new()
 	var ctx := Main.GameCtx.new()
@@ -908,9 +975,9 @@ func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array) -> T
 	_expect(t.install(ctx) and t.on, "a retained DEV preference cannot disable the production opening")
 	t.add_child(ctx.traffic)
 	t.add_child(ctx.crowds)
-	ctx.settings.free()
 	t.wall_now = func() -> float: return clock[0]
 	t.setup(t)
+	_expect(is_instance_valid(ctx.settings) and t.active, "opening fixture reaches setup with its reference-counted settings")
 	t.set_process(false)
 	return t
 
@@ -924,7 +991,7 @@ func _opening_reload(w: Wallet) -> SaveWallet:
 		back.intro[key] = data.get_value("intro", key)
 	for key: String in data.get_section_keys("keep"):
 		back.keep[key] = data.get_value("keep", key)
-	for key: String in data.get_section_keys("jobs"):
+	for key: String in (data.get_section_keys("jobs") if data.has_section("jobs") else PackedStringArray()):
 		back.jobs[key] = data.get_value("jobs", key)
 	return back
 
