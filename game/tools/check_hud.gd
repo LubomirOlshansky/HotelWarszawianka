@@ -2438,7 +2438,8 @@ func _check_coach_ticket(hud: CanvasLayer, tag: String) -> void:
 				for word: String in label.text.split(" ", false):
 					if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x + 0.5:
 						problems.append("%s: '%s' does not fit its cue box" % [where, word])
-				if label.get_visible_line_count() != label.get_line_count() +						or font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs).y > box.size.y:
+				var text_height := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs).y
+				if label.get_visible_line_count() != label.get_line_count() or text_height > box.size.y:
 					problems.append("%s: wrapped words exceed the cue box" % where)
 				hud.coach_off("ticket_check")
 				if hud.named_rects().has(plate.name) or hud.touch_targets().has("skip_tips"):

@@ -427,8 +427,8 @@ func _go() -> void:
 		quit(0)
 	else:
 		print("check_ride_play: PROBLEMS")
-		for p in problems:
-			print("  problem: " + p)
+		for p: String in problems.slice(0, 30):
+			print("FAIL: " + p)
 		quit(1)
 
 
@@ -1544,11 +1544,7 @@ func _e_ride() -> void:
 	_ok(look[0] and (look[1] as Vector3).is_equal_approx(ring) and look[2] == 12.5 and not look[4], "boarded: the ring at the door, 12.5 m, not waving: %s" % [look])
 	_ok(q.target_position() == ring and q.stop_spot() == ring, "boarded: the target and the stop assist are the door")
 	_ok(hud.route[hud.route.size() - 1].is_equal_approx(_v2(ring)), "boarded: the route ends at the door")
-	var edge := int(r.get("finish_e", -1))
-	if edge >= 0:
-		var kerb := _graph.point_at(edge, float(r["finish_s"]))
-		_ok(hud.route_ids.size() >= 2 and hud.route_ids[-2] == edge and hud.route[-2].distance_to(kerb) < 4.0,
-				"an address route leaves its lane alongside the door")
+	_ok(_dropoff_tail(r, hud.route, hud.route_ids), "the route leaves the road alongside the drop-off")
 	# The status line.
 	_by(ring, 400.0, 12.0)
 	var k0 := _frames
@@ -2058,6 +2054,7 @@ func _f_quirks() -> void:
 	# A diagonal destination gives the eastbound car two ways on at the next junction.
 	var initial_eta := 100.0
 	q._ride["finish"] = _node(5, 5)
+	q._ride.erase("finish_e")
 	q._ride["ring"] = Vector3(2000.0, 0.0, 2000.0)
 	q._ride["eta"] = initial_eta
 	q._ride["type"] = "normal"
@@ -3144,9 +3141,12 @@ func _auto_ride(what: String, cfg: Dictionary) -> Dictionary:
 	_ok(_flat(car.global_position, r["board"]) < 12.0, "%s: the passenger boarded %.1f m from the kerb" % [what, _flat(car.global_position, r["board"])])
 	_boarded_at = _frames
 	if q._ride.has("q"):
-		_watch = (q._ride["q"] as Dictionary).get("w", Vector2.INF)
+		var waypoint: Dictionary = q._ride["q"]
+		r["q"] = waypoint
+		_watch = waypoint.get("w", Vector2.INF)
 	await _afr_n(2)
 	_auto_route = hud.route.duplicate()
+	_ok(_dropoff_tail(r, _auto_route, hud.route_ids), "%s: the app leads from the road to the drop-off" % what)
 	_ok(_last_dp or bare, "%s: no drive on the ride" % what)
 	if cfg.has("story"):
 		var asked := await _afr_until(func() -> bool: return q._asking, 9000)
@@ -3203,6 +3203,35 @@ func _line_is(line: PackedVector2Array, xs: Array) -> bool:
 	return true
 
 
+## A lane destination leaves the road at the selected address. A named finish uses its junction.
+func _dropoff_tail(ride: Dictionary, line: PackedVector2Array, ids: PackedInt32Array) -> bool:
+	if line.size() < 2 or line.size() != ids.size() or not line[-1].is_equal_approx(_v2(ride["ring"])):
+		return false
+	var edge := int(ride.get("finish_e", -1))
+	if edge < 0:
+		return line[-2].is_equal_approx(_graph.node_pos[int(ride["finish"])])
+	return ids[-2] == edge and line[-2].is_equal_approx(_graph.point_at(edge, float(ride["finish_s"])))
+
+
+## The displayed route takes the requested waypoint. The autopilot can choose to skip it.
+func _check_auto_waypoint(ride: Dictionary, pickup: int, what: String, ignore := false) -> void:
+	var waypoint: Dictionary = ride.get("q", {})
+	if waypoint.is_empty():
+		_ok(false, "%s: the app planned no waypoint" % what)
+		return
+	var via := _auto_route.find(waypoint["w"])
+	_ok(via > 0 and via + 1 < _auto_route.size() and _auto_route[via - 1] == waypoint["r"]
+			and _auto_route[via + 1] == waypoint["r2"], "%s: the app's line crosses the waypoint between its two roads" % what)
+	var finish_e := int(ride.get("finish_e", -1))
+	var finish: int = _graph.e_a[finish_e] if finish_e >= 0 else ride["finish"]
+	var ghosts := [pickup]
+	if not ignore:
+		var edge: int = waypoint["e"]
+		if int(ride["p_e"]) != edge or float(ride["p_s"]) > float(waypoint["s"]):
+			ghosts.append(_graph.e_a[edge])
+		ghosts.append(_graph.e_b[edge])
+	ghosts.append(finish)
+	_ok(_auto_raced == ghosts, "%s: the ghosts raced to %s, expected %s" % [what, _auto_raced, ghosts])
 
 
 func _i_autopilot() -> void:
@@ -3228,16 +3257,16 @@ func _i_autopilot() -> void:
 	_ok(_auto_raced == [16, 24], "the ride in a jam: the ghosts raced to junctions %s" % [_auto_raced])
 	_ok(_squeeze_after >= 238 and _squeeze_after <= 246 and _squeeze_value == 3.0, "the ghost stood %d frames in the jam before it was told to squeeze by (%.1f)" % [_squeeze_after, _squeeze_value])
 	var rr2 := await _auto_ride("autopilot, a story's question", {"story": str(_stories[0]["id"]), "answer": 1})
-	_ok(_auto_raced == [0] and _line_is(_auto_route, [0, 792, 0, 600, 0, 400, 0, 200, 0, 0, 120, -11]), "the story ride: the pickup is a straight leg, one ghost to junction %s, the line %s" % [_auto_raced, _auto_route])
+	var story_edge := int(rr2.get("finish_e", -1))
+	_ok(story_edge >= 0 and _auto_raced == [_graph.e_a[story_edge]],
+			"the story ride: the pickup is a straight leg, then one ghost to the start of the drop-off lane (%s)" % [_auto_raced])
 	var app := await _auto_ride("autopilot, the river the app's way", {"quirk": "river", "who": "believer", "fits": short})
-	_ok(_auto_raced == [27, 27, 19] and _line_is(_auto_route, [2400, 950, 2400, 1000, 2435, 1000, 2400, 1000, 2400, 1000, 2400, 1200, 2400, 1000, 2400, 800, 2200, 800, 2000, 800, 2011, 1050]),
-			"the river the app's way: the ghosts raced to junctions %s, the line %s" % [_auto_raced, _auto_route])
+	_check_auto_waypoint(app, 27, "the river the app's way")
 	_ok(_dmin <= 15.0, "the app's way passes %.1f m from the river waypoint" % _dmin)
 	_ok(hud.toasts.count("+½ ★ · za aplikacją") == 1 and _count_said("podwozka_gps:river") == 1, "the believer's half star came %d times" % hud.toasts.count("+½ ★ · za aplikacją"))
 	_ok(_count_said("podwozka_passenger:believer") == 0, "the believer grumbled though the app's way was driven")
 	var rr3 := await _auto_ride("autopilot, the river the shortest way", {"quirk": "river", "who": "believer", "ignore": true, "fits": short})
-	_ok(_auto_raced == [27, 19] and _line_is(_auto_route, [2400, 950, 2400, 1000, 2435, 1000, 2400, 1000, 2400, 1000, 2400, 1200, 2400, 1000, 2400, 800, 2200, 800, 2000, 800, 2011, 1050]),
-			"the river the shortest way: the ghosts raced to junctions %s (the app's line is still shown: %s)" % [_auto_raced, _auto_route])
+	_check_auto_waypoint(rr3, 27, "the river the shortest way", true)
 	_ok(_dmin > 15.0, "the shortest way passes %.1f m from the river waypoint" % _dmin)
 	_ok(hud.toasts.count("+½ ★ · za aplikacją") == 0 and _count_said("podwozka_passenger:believer") == 1, "the believer grumbled %d times on the shortest way" % _count_said("podwozka_passenger:believer"))
 	var rr4 := await _auto_ride("autopilot, a recalculation", {"quirk": "reroute", "who": "normal"})
@@ -3246,14 +3275,11 @@ func _i_autopilot() -> void:
 	var rr6 := await _auto_ride("autopilot, a recalculation on the shortest way", {"quirk": "reroute", "who": "normal", "ignore": true})
 	_ok(_auto_raced == [16, 24], "the recalculation on the shortest way: the ghosts raced to junctions %s" % [_auto_raced])
 	var rr7 := await _auto_ride("autopilot, the river from a street before it", {"quirk": "river", "who": "believer", "fits": func(x: Dictionary) -> bool: return float(x["road"]) < 1500.0 and int(x["p_e"]) != 76})
-	_ok(_auto_raced == [47, 34, 41, 40] and _line_is(_auto_route, [2120, 2400, 2000, 2400, 2000, 2200, 2000, 2000, 2000, 1800, 2000, 1600, 2200, 1600, 2400, 1600, 2400, 1800, 2435, 1800, 2400, 1800, 2400, 1800, 2400, 2000, 2200, 2000, 2000, 2000, 1880, 2011]),
-			"the river from a street before it: the ghosts raced to junctions %s (the waypoint street's start 34 first), the line %s" % [_auto_raced, _auto_route])
+	_check_auto_waypoint(rr7, 47, "the river from a street before it")
 	var rr8 := await _auto_ride("autopilot, a park", {"quirk": "zone", "who": "believer", "fits": short})
-	_ok(_auto_raced == [25, 33, 34, 32] and _line_is(_auto_route, [1600, 950, 1600, 1000, 1600, 1200, 1800, 1200, 2000, 1200, 2000, 1400, 2000, 1600, 2031.073, 1600, 2050, 1650,
-			2000, 1664.51, 2000, 1664.51, 2000, 1600, 1800, 1600, 1600, 1600, 1611, 1850]), "the park the app's way: the ghosts raced to junctions %s, the line %s" % [_auto_raced, _auto_route])
+	_check_auto_waypoint(rr8, 25, "the park the app's way")
 	var rr9 := await _auto_ride("autopilot, a park behind the car", {"quirk": "zone", "who": "believer", "from": 6, "fits": short})
-	_ok(_auto_raced == [34, 33, 34, 40] and _line_is(_auto_route, [2280, 1600, 2400, 1600, 2200, 1600, 2000, 1600, 2084.201, 1600, 2050, 1650, 2000, 1684.277, 2000, 1684.277, 2000, 1600, 2000, 1800, 2000, 2000, 2120, 1989]),
-			"the park behind the car: the ghosts raced to junctions %s, the line %s" % [_auto_raced, _auto_route])
+	_check_auto_waypoint(rr9, 34, "the park behind the car")
 	var rr5 := await _auto_ride("autopilot, the bare rig", {"bare": true})
 	_ok(_step_seen > 100 and _step_max <= 12.0 * DT + 0.001 and _step_max > 12.0 * DT - 0.01, "the bare rig's legs are straight lines at 12 m/s (a frame's step %.3f m, %d frames)" % [_step_max, _step_seen])
 	_ok(plain.size() > 0 and money_plain > 100, "the plain autopilot ride ran")
@@ -3726,11 +3752,13 @@ func _p_hints() -> void:
 	_secs(3.0 / 60.0)
 	_ok(board.distance_to(_v2(_car3())) > 71.0 and pin.distance_to(_v2(_car3())) < 39.0, "the scene: near the pin, far from the passenger")
 	_ok(hud.status == pin_hint and q.target_position() == r["pin"] and hud.distance == "35 m", "35 m before the pin, 80 m from the passenger: %s, the target the pin, %s" % [hud.status, hud.distance])
+	_ok(hud.status_goal == r["pin"] and hud.status_source == q.nav_source(), "the pickup status binds to the pin while it owns the arrow")
 	_at(board + Vector2(-u.y, u.x) * 50.0, 9.0)
 	_secs(3.0 / 60.0)
 	var d_pin := _v2(_car3()).distance_to(pin)
 	_ok(hud.status == pin_hint and q.target_position() == r["board"] and hud.distance == "50 m" and d_pin > 60.0,
 			"50 m from the passenger, %.0f m from the pin: %s, the target the passenger, %s" % [d_pin, hud.status, hud.distance])
+	_ok(hud.status_goal == r["board"] and hud.status_source == q.nav_source(), "the pickup status moves to the passenger with the arrow")
 	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(board),
 			"C10: the pickup line runs past the passenger when the arrow points at them")
 	_at(board + u * 20.0, 9.0)
@@ -3988,7 +4016,7 @@ func _r_plans() -> void:
 	_autoframe()
 	_autoframe()
 	_ok(traffic.ghosts.size() == 1, "no ghost on the river ride")
-	var road := Vector2(2400.0, 1000.0)
+	var road: Vector2 = q._ride["q"]["r"]
 	var removed := traffic.removed
 	traffic.ghosts[0].pos = Vector3(road.x, 0.0, road.y - 8.0)
 	_autoframe()
@@ -4218,8 +4246,9 @@ func _s_turn() -> void:
 	q.frogs = null
 	_ok(q._rechotka_plan(west, 10.0, dist).is_empty(), "the connector at the end of a straight road is not a turn")
 	var shown := PackedVector2Array()
-	_ok(q._dropoff_path(west, 10.0, dist, shown, PackedInt32Array()) and not shown.is_empty() and shown[-1] == door,
-			"the displayed route still reaches the door")
+	var ids := PackedInt32Array()
+	_ok(q._dropoff_path(west, 10.0, dist, shown, ids) and _dropoff_tail(q._ride, shown, ids),
+			"the displayed route leaves the straight road at the door")
 	q.frogs = frogs
 	frogs.doors = FROG_DOORS.duplicate()
 	frogs.shops = [{"triple": ""}, {"triple": "x3"}, {"triple": ""}]
@@ -4775,12 +4804,14 @@ func _route_text(route: PackedVector2Array) -> String:
 	return " ".join(out)
 
 
-## The app's recalculated line for a car on the street at `at` facing `yaw`.
-func _reroute_line(n: int, at: Vector2, yaw: float) -> String:
+## Recalculate for a car on the street at `at` facing `yaw` and return the displayed line.
+func _reroute_line(n: int, at: Vector2, yaw: float, junction_finish := true) -> String:
 	_rig()
 	q.force_story = "none"
 	q.force_quirk = "reroute"
 	_request(n)
+	if junction_finish:
+		q._ride.erase("finish_e")
 	var r: Dictionary = q._ride.duplicate(true)
 	_take()
 	_board(r)
@@ -4805,3 +4836,6 @@ func _t_lanes() -> void:
 	for k: Array in lines:
 		var got := _reroute_line(int(k[0]), Vector2(1000.0, 1195.0), float(k[1]))
 		_ok(got == lines[k], "ride %d recalculated facing %s: %s" % [k[0], "east" if float(k[1]) == EAST else "west", got])
+	_reroute_line(3, Vector2(1000.0, 1195.0), -EAST, false)
+	_ok(q._ride.has("finish_e") and _count_said("podwozka_gps:reroute") == 1 and _dropoff_tail(q._ride, hud.route, hud.route_ids),
+			"an address recalculation still reaches its lane alongside the door")

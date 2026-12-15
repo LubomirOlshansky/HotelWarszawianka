@@ -85,7 +85,6 @@ const FINAL_M := 60.0
 const END_M := 60.0
 ## Beyond this distance, reaching the end of the dotted route alone does not complete the leg.
 const LEG_ARRIVE_M := 12.0
-## A lane at another level than the car (m) is not the car's (a road under a bridge, a tunnel).
 ## A car that moved more than this (m) in one step was moved (a tow, a respawn): re-plan at once.
 const JUMP_M := 40.0
 ## Re-planning waits while the car rises or falls faster than this (m/s) or stands under PINNED (m/s).
@@ -615,7 +614,13 @@ func _visible_entrance(at: Vector3, camera: Camera3D) -> Vector2:
 
 ## A missed turn can be apparent before the car is fully off the line.
 func _leaving(track: RouteTrack, heading: Vector2) -> bool:
-	return track.pts.size() >= 2 and track.off_d > MISSED_M and _speed > 3.0 and heading.dot(track.way()) < 0.3
+	if track.pts.size() < 2 or track.off_d <= MISSED_M or _speed <= 3.0:
+		return false
+	# Both segments can project to the same corner. Read the road ahead of that point.
+	var here := track.point_along(track.along)
+	var next := track.point_along(track.along + 1.0)
+	var way := (next - here).normalized() if next != here else track.way()
+	return heading.dot(way) < 0.3
 
 
 ## The arrow's way on the map (`arrow_way`), turned toward the guide point (else straight at the goal)

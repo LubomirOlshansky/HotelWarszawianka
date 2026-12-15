@@ -170,8 +170,8 @@ func _run() -> void:
 				% [length, car.distance_to(goal), pts.size(), ms])
 		quit(0)
 	else:
-		for p in problems:
-			print("check_target_route: %s" % p)
+		for p: String in problems.slice(0, 30):
+			print("FAIL: " + p)
 		print("check_target_route: FAIL (%d problems)" % problems.size())
 		quit(1)
 
@@ -214,6 +214,11 @@ func _missed_turn(map: Node3D) -> void:
 	var goal := hud.markers.destination
 	hud.car_at = Vector2(90, 0)
 	var authored := PackedVector2Array([Vector2(90, 0), Vector2(100, 0), Vector2(100, 150), goal])
+	var corner := RouteTrack.new(graph)
+	corner.set_route(authored, PackedInt32Array())
+	corner.project(Vector2(108, 0))
+	_expect(corner.seg == 0 and tr._leaving(corner, Vector2.RIGHT),
+			"a projection tied at the corner reads the outgoing road for a missed turn")
 	hud.set_minimap_route(authored, Color.RED, "ride", PackedInt32Array(), hud.markers.target_generation,
 			Vector3.INF, "", true)
 	tr.tick(0.05)

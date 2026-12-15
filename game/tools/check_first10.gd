@@ -70,7 +70,8 @@ var _summary: Array[String] = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		if _problems <= 30:
+			print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -101,7 +102,7 @@ func _initialize() -> void:
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
-		print("first10: OK (%s)" % ", ".join(_summary))
+		print("check_first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
 	else:
 		print("check_first10: %d problem(s)" % _problems)
@@ -335,12 +336,13 @@ class Toy:
 			rescued = true
 			jobs_n += 1
 			earned = true
-			powisle = true  # the boulevards are in Powiśle
 		if not garage and t >= garage_at:
 			garage = true
 			garage_seen = visits
 		if not flown and t >= flies_at:
 			flown = true
+		if flown and t >= flies_at + 50.0:
+			powisle = true  # the toy reaches the district during its flight
 
 	func _ride() -> void:
 		ride_until = t + ride_s
@@ -1433,6 +1435,7 @@ func _janusz_side_offer() -> void:
 		var g: First10 = r.g
 		var hud: ToyHud = r.hud
 		var w: Wallet = r.w
+		g._first_win_end("skipped")  # Kebabulo's answer can only follow a finished lesson.
 		var riv := ToyRivals.new()
 		riv.stage = decision != "failed"
 		g.rivals = riv
@@ -1643,8 +1646,13 @@ func _first_minute() -> void:
 	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
 	car.position = Vector3(First10.START.x, 0.0, First10.START.y)
 	car.velocity = Vector3(0, 0, -8.0)
+	var drive_at: Array[float] = []
+	g.beat.connect(func(id: String, _how: String, at: float) -> void:
+		if id == "fm_drive":
+			drive_at.append(at))
 	g.card_pressed(0)
 	_win_clock(g, 1.0)
+	_expect(drive_at == [0.0], "pressing JEDŹMY! at session start begins free drive at 0.0 s")
 	_expect(g.phase == "drive", "driving off from the start: still the free drive")
 	car.position = ring + Vector3(0, 0, First10.STAND_SOON - 2.0)
 	_win_clock(g, 1.4)
@@ -1666,10 +1674,12 @@ func _first_minute() -> void:
 	g.missions = ms
 	g._to_phase("pickup")
 	_expect(ms.lesson_hold, "Autopilot C06: the rescue line's countdown stands still in the lesson")
+	g._hint((r["jobs"] as Jobs).stand_ring(0), "KEBAB", First10.HINT_S)
 	g._on_first_dropped("x")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
+	_expect(not g.hint_shown(), "the ended lesson clears its pickup arrow immediately")
 	g.missions = null
 	ms.free()
 	_win_free(r)
