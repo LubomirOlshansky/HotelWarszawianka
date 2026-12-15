@@ -34,7 +34,7 @@ func _initialize() -> void:
 			hour = float(a.substr(7))
 		elif a.begins_with("--max="):
 			max_shots = int(a.substr(6))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://").path_join(out))
+	DirAccess.make_dir_recursive_absolute(_out_dir())
 	_rng.seed = 11
 	match_node = PadelMatch.new()
 	root.add_child(match_node)
@@ -105,7 +105,7 @@ func _grab(what: String, sim: PadelSim) -> void:
 	_last_shot_t = sim.time
 	_shots += 1
 	var img := root.get_texture().get_image()
-	var path := ProjectSettings.globalize_path("res://").path_join(out).path_join("padel_%02d_%s.png" % [_shots, what])
+	var path := _out_dir().path_join("padel_%02d_%s.png" % [_shots, what])
 	img.save_png(path)
 	print("padel_shots: %s at %.1f s (rally %d)" % [path.get_file(), sim.time, sim.rally_hits])
 
@@ -124,3 +124,9 @@ func _under_pad(sim: PadelSim) -> bool:
 				if q.distance_to(match_node._hit_c()) < 62.0 * pt or q.distance_to(match_node._lob_c()) < 42.0 * pt:
 					return true
 	return false
+
+
+## --out as given when absolute; else under the project (an absolute /tmp/x joined onto res:// landed
+## in game/tmp/x and got committed, 14 Dec).
+func _out_dir() -> String:
+	return out if out.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(out)
