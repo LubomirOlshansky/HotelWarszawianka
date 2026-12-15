@@ -1489,6 +1489,9 @@ func _fine_pot() -> void:
 	if pot > 0:
 		var was := pot
 		pot = maxi(pot / 2, 1)
+		if pot != was and wallet != null and not wallet.meet_rematch().is_empty():
+			wallet.set_meet_rematch(pot, _pot_halved)
+			wallet.save()
 		var w := _w("pot_fine")
 		hud.toast(str(w[0]) % [was, pot], str(w[1]) % [was, pot])
 		pot_parts.append([pot - was, "MANDAT", "FINE"])
@@ -1549,6 +1552,13 @@ func _offer_card() -> Dictionary:
 					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
 
 
+## Declining a cut-short run releases the rematch with the kit's saved run mark.
+func _declined() -> void:
+	if wallet != null and story_mark.is_valid() and cut_short():
+		wallet.clear_meet_rematch()
+	super._declined()
+
+
 func _refused(timed_out: bool) -> void:
 	if timed_out:
 		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
@@ -1587,7 +1597,7 @@ func _meet_directions() -> Array:
 	return ["Jedź na spot: %s" % meet_name[0], "Drive to the meet: %s" % meet_name[1]]
 
 
-## JADĘ!: the meet goes up on Plac Defilad, the beacon in the ring's gap.
+## Resume an accepted rematch at the strip, or open the night at the Plac Defilad meet.
 func _begin() -> void:
 	nights += 1
 	pot = 0
@@ -1596,9 +1606,22 @@ func _begin() -> void:
 	_night_t = 0.0
 	_tell_t = -1.0
 	raid_clean = false
+	_cautions_seen = _cautions_now()
+	var rematch: Dictionary = wallet.meet_rematch() if wallet != null and run_story != "" else {}
+	if not rematch.is_empty():
+		pot = rematch["stake"]
+		_pot_halved = rematch["earned"]
+		result = Result.SILVER if _pot_halved else Result.NONE
+		meet_i = 1
+		# If a stop holds the car, keep its stake and let it stage from the line when free.
+		stage = Stage.WATCH
+		_hold_t = 0.0
+		_drag_line_set = false
+		_show_gate(true)
+		_stage()
+		return
 	var g0: Vector3 = meets[0]["gap"]
 	_punctual = maxf(POT_PUNCTUAL, Vector2(_at.x, _at.z).distance_to(Vector2(g0.x, g0.z)) * PUNCT_PER_M)
-	_cautions_seen = _cautions_now()
 	_show_meet(0)
 	var g: Vector3 = meets[0]["gap"]
 	set_target(Vector2(g.x, g.z), false, g, MEET_R * 0.7)
@@ -2825,6 +2848,7 @@ func _drag_end(won: bool, how: String) -> void:
 		# The pot, result and prize must survive together, even when there is no new record.
 		var prize: String = wallet.settle(func() -> String:
 			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
+			wallet.clear_meet_rematch()
 			wallet.set_pending_meet_pot(pot)
 			# A first loss also settles the chapter so REMATCH can save a replay mark.
 			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag")
@@ -2837,10 +2861,15 @@ func _drag_end(won: bool, how: String) -> void:
 		if prize != "":
 			var said := _w("bawarka_" + prize)
 			hud.toast(str(said[0]), str(said[1]))
-	elif wallet != null and _pot_halved and pot > 0:
-		# A void rematch leaves the last real loss's payout available again on this card.
-		wallet.set_pending_meet_pot(pot)
-		wallet.save()
+	elif wallet != null and (_pot_halved or not wallet.meet_rematch().is_empty()):
+		# A void rematch ends the attempt and returns any earned stake to the payout card.
+		wallet.settle(func() -> void:
+			wallet.clear_meet_rematch()
+			if _pot_halved:
+				wallet.set_pending_meet_pot(pot)
+			bank_result()
+			wallet.save()
+		)
 	var react := "%.2f s" % _react if _react >= 0.0 else "—"
 	# Not across yet: his run's own time (he finishes it behind you).
 	var tad := "%.2f s" % (_rival_done if _rival_done > 0.0 else maxf(_rival_time, drag_time + 0.01))
@@ -2952,19 +2981,19 @@ func _card_pressed(i: int) -> void:
 		finish()
 
 
-## REWANŻ stakes the payout again. Save the replay's run mark with the removal of the payout.
+## REWANŻ exchanges the pending payout for a countdown checkpoint in the same save as its run mark.
 func _restake_pot() -> void:
-	var hold := wallet.has_method("hold_save")
-	if hold:
-		wallet.hold_save()
-	var pending: bool = wallet.clear_pending_meet_pot()
-	if _marked == "" and run_story != "" and story_closed_now(run_story) and story_mark.is_valid():
-		_marked = run_story
-		story_mark.call(_marked, true)
-	if pending:
-		wallet.save()
-	if hold:
-		wallet.release_save()
+	wallet.settle(func() -> void:
+		var pending: bool = wallet.clear_pending_meet_pot()
+		if run_story != "" and story_mark.is_valid():
+			wallet.set_meet_rematch(pot, _pot_halved)
+			if _marked == "":
+				_marked = run_story
+				story_mark.call(_marked, true)
+			wallet.save()
+		elif pending:
+			wallet.save()
+	)
 
 
 ## Nobody pressed the result card for RESULT_LIFE s: the night ends (no rematch by itself).
@@ -3001,6 +3030,8 @@ func drop(by_player: bool) -> void:
 	if police != null and police.has_method("stand_down"):
 		police.stand_down()
 	_log("gave up in %s" % STAGES[stage])
+	if phase == Phase.RUN and wallet != null:
+		wallet.clear_meet_rematch()  # the kit clears and saves the associated run mark
 	super.drop(by_player)
 
 

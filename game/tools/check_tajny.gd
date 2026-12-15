@@ -876,9 +876,11 @@ func _settlement() -> void:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	# Resume from the race, take the receipt and dismiss CO DALEJ through the real Activity kit.
+	var receipt_paths: Array[String] = []
 	for race_won: bool in [false, true]:
-		var w := preload("res://scripts/wallet.gd").new()
-		w.path = "user://check_tajny_receipt.cfg"
+		var w := Wallet.new()
+		w.path = "user://check_tajny_receipt_%d_%d.cfg" % [OS.get_process_id(), int(race_won)]
+		receipt_paths.append(w.path)
 		w.set_run_origin("tajny", 3, 5)
 		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
@@ -939,6 +941,18 @@ func _settlement() -> void:
 		t.queue_free()
 		stats.free()
 		w.free()
+	# Both fixtures have written. A second receipt must leave the first readable.
+	for i: int in receipt_paths.size():
+		var receipt := Wallet.new()
+		receipt.path = receipt_paths[i]
+		receipt.load_save()
+		_expect(receipt.zl == Tajny.PAY and StoryArc.is_gold(StoryArc.TAJNY_KEY, receipt.intro) == (i == 1),
+				"receipt fixture %d keeps its own medal after both writes" % i)
+		for scratch: String in [receipt.path, receipt.path + ".tmp"]:
+			if FileAccess.file_exists(scratch):
+				_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch)) == OK,
+						"remove receipt fixture %d at teardown" % i)
+		receipt.free()
 	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
 	# proves nothing for the game.
 	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")

@@ -846,8 +846,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	game.trend_job = padel
 	_director.add(padel)
 	_director.wallet = bank
-	_director.player_world_block = func(closing: Activity, air_ok: bool) -> String:
-		return game._free_block(false, true, true, closing, air_ok)
+	game._wire_activity_start_gates()
 	game._build_stories(world)
 	game.stories.skip_to = func(_hour: float) -> bool: return true
 	_flying = false
@@ -859,6 +858,9 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
 			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
 			"the airborne tow result offers PLAY for DESKA")
+	game.car.in_water = true
+	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
+	game.car.in_water = false
 	var shown := _hud.shown
 	_hud.press(0)
 	await process_frame
@@ -872,6 +874,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	_director.wallet = null
 	_director.list.erase(padel)
 	_director.player_world_block = Callable()
+	_director.world_free = func() -> bool: return false
 	_tow.story_closed = Callable()
 	_tow.story_finished = Callable()
 	_tow.story_gold = Callable()

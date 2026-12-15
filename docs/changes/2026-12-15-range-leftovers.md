@@ -1,11 +1,12 @@
 - Fly straight to DESKA after finishing the tow.
-- A rematch accepted after your first drag loss can be resumed after reopening the game.
+- An accepted drag rematch resumes at the starting line with its stake after reopening the game.
 
 ## Backlog
 
-- fixed: R2 airborne tow handoff. The activity director uses the chapter's flight permission for both the result card and the PLAY press.
-- fixed: R2 first drag rematch. A valid first loss saves the result with the pending pot, and accepting the rematch saves the replay marker with the renewed stake.
-- fixed: R2 wallet job counts. A save with an invalid job or district job count goes through backup recovery before any progress is loaded.
+- fixed: R2 airborne tow handoff. The activity director uses the chapter's flight permission for both the result card and the PLAY press. The tow and chair checks use Main's production gate registration.
+- fixed: R2 drag rematch. Accepting REMATCH saves the stake and run mark together. Winning, quitting or reaching a void result clears the checkpoint. A void result makes any payout earned by the prior loss available once.
+- fixed: R2 wallet job counts. Negative or non-integer job and district job counters trigger backup recovery on sealed and legacy saves.
+- fixed: The Tajny receipt check isolates the silver and gold save fixtures per process and removes them after the check.
 
 ## Roadmap
 

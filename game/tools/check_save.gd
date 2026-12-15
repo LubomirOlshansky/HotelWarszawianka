@@ -187,6 +187,7 @@ func _round_trip() -> void:
 	w.load_save()
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
+	w.set_meet_rematch(50, true)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -211,6 +212,7 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = SCRATCH
 	b.load_save()
+	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
@@ -258,6 +260,7 @@ func _round_trip() -> void:
 	_expect(b.smashed("fence") == 0, "reset() left the smash counters: %d" % b.smashed("fence"))
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
+	_expect(b.meet_rematch().is_empty(), "reset() clears the rematch checkpoint")
 	w.free()
 	b.free()
 
@@ -918,6 +921,10 @@ func _damaged() -> void:
 		"sealed with an array job count": [text.replace("kebab=1\n", "kebab=[]\n").to_utf8_buffer(), "invalid jobs"],
 		"sealed with a fractional job count": [text.replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
 		"sealed with a text district job count": [text.replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
+		"sealed with a negative job count": [text.replace("kebab=1\n", "kebab=-1\n").to_utf8_buffer(), "invalid jobs"],
+		"sealed with a negative district job count": [text.replace("wola=1\n", "wola=-1\n").to_utf8_buffer(), "invalid district_jobs"],
+		"unsealed with a fractional job count": [text.replace("sealed=true\n", "").replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
+		"unsealed with a text district job count": [text.replace("sealed=true\n", "").replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
 		"plain text": ["this is not a save\nzl=5\n".to_utf8_buffer(), "not a save"],
 		"not text": [PackedByteArray([91, 115, 0, 255, 13, 7, 200, 1, 2, 3]), "not text"],
 	}

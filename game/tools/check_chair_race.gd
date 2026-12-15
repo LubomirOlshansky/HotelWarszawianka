@@ -94,7 +94,6 @@ extends SceneTree
 ## sets the seeds of either. Races run on the worker threads (each its own sim and brain streams, so the
 ## same seed gives the same race on any thread). The run time is printed.
 
-const Activity := preload("res://scripts/activity.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
@@ -2046,9 +2045,7 @@ func _kit() -> void:
 	main._started = true
 	main.moments = Main.CameraShots.new()
 	var director: Activities = main.activities
-	director.world_free = main._world_free
-	director.player_world_block = func(closing: Activity, air_ok: bool) -> String:
-		return main._free_block(false, true, true, closing, air_ok)
+	main._wire_activity_start_gates()
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
