@@ -11,3 +11,6 @@
 ## Roadmap
 
 - ticked: none
+
+## Decisions
+- none: the fixes reuse the activity director's flight permission and the wallet's save and backup recovery; no new owner or pattern.
