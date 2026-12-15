@@ -133,6 +133,8 @@ var on_end: Callable
 var on_ring: Callable
 ## The call card's answer, with the choice: "taken", "declined" or "rang_out" (play_stats.gd `call`).
 var on_call: Callable
+## The player found the destination independently. Remove the missed call without logging an answer.
+signal missed_call_cleared
 
 ## The director forwards facts. The stats listener alone assigns attempt numbers.
 signal attempt(step: String, facts: Dictionary)

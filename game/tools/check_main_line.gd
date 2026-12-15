@@ -63,8 +63,7 @@ func _check_gate(here: Vector2) -> void:
 
 
 ## The story's star (main_line.gd `story`): past the guide it stands on the next chapter's start,
-## hidden while anything runs; a chapter with no place is words only; the opening and the end of
-## the day show nothing; never a nudge (no toast, no arrow).
+## hidden while anything runs. The opening has words only and never a nudge.
 func _check_story(here: Vector2) -> void:
 	var line := ["Rozdział 2: Padel na Desce · Kuba", "Chapter 2: Padel at the Deck · Kuba"]
 	var f := {"guide": false, "jobs": 3, "story_next": "padel", "story_n": 2, "story_line": line, "story_at": here, "busy": false}
@@ -79,10 +78,14 @@ func _check_story(here: Vector2) -> void:
 	f["story_at"] = Vector2.INF
 	st = MainLine.now(f)
 	_expect(st["id"] == "story_tesla" and st["at"] == Vector2.INF and st["pl"] != "", "story: the TESŁO has no place, words only: %s" % [st])
+	f["guide"] = true
+	f["jobs"] = 1
+	f["story_line"] = preload("res://scripts/story_arc.gd").chapter("tajny").title
 	for id: String in ["tajny", ""]:
 		f["story_next"] = id
 		st = MainLine.now(f)
-		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "story: nothing for '%s': %s" % [id, st])
+		_expect(st.en == ("" if id == "" else f.story_line[1]), "first receipt immediately shows chapter one")
+		_expect(st["id"] == ("done" if id == "" else "story_tajny") and st["at"] == Vector2.INF, "story: words only for '%s': %s" % [id, st])
 	# Never a nudge: the story's steps are not in main_nudge.gd's toast or arrow lists.
 	var nudge := MainNudge.new()
 	f["story_next"] = "padel"

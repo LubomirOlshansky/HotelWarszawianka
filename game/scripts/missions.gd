@@ -667,8 +667,10 @@ func _finish(how: String, why: Array = []) -> void:
 	else:
 		_pickup.visible = false
 		_dropoff.visible = false
-		hud.show_card("ZA PÓŹNO", "%s Punkty razem: %d." % [why[0], total_score],
-				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, "Too late",
+		# PT-96: the player's own ✕ is not "too late": only the clock running out is.
+		var title: Array = ["AKCJA ODWOŁANA", "Called off"] if how == "quit" else ["ZA PÓŹNO", "Too late"]
+		hud.show_card(title[0], "%s Punkty razem: %d." % [why[0], total_score],
+				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, title[1],
 				"%s Score total %d." % [why[1], total_score])
 		hud.own_card(self)
 		hud.cue("fail")
@@ -740,7 +742,12 @@ func _refused(timed_out: bool) -> void:
 ## director (the phone bench's minute, a boat ride: `hold_calls`). While held the countdown stands still
 ## and nothing opens a call.
 func _held() -> bool:
-	return bool(calls_held.call())
+	return lesson_hold or bool(calls_held.call())
+
+
+## The guided first minute runs (first10.gd `_to_phase`, Autopilot 14 Dec C06: "Dispatch 112" rang at
+## 600 s into a parked lesson, when Kebabulo's opening hold ran out): the countdown stands still.
+var lesson_hold := false
 
 
 ## A job's or a race's run starts or ends, or a boat ride (the director: their `rescue_calls` RESTART):

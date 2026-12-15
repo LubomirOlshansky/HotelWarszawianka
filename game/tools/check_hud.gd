@@ -2090,6 +2090,59 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 				under += 1
 				if under <= 2:
 					problems.append("%s: the edge arrow %s pointing %d° (scheme %d) sits under %s %s" % [tag, _pts(edge_box, pt), (k % 72) * 5, k / 72, n, _pts(fixed[n], pt)])
+	# PT-95 (Autopilot hunt 14 Dec, after #1614 brought the road arrow back between turns): the road
+	# arrow points the route's way, not at the target, and its "KEBAB n m" ran off the right edge.
+	# Every target side x every route way: the distance stays inside the safe area.
+	var off_safe := 0
+	var safe_rect: Rect2 = hud.safe_rect()
+	Access.arrow = Access.ARROW_ROUTE
+	for k in 24:
+		hud.set_target(centre + Vector2.from_angle(TAU * k / 24.0) * float(screen.x) * 2.0,
+				"KEBAB 1948 m" if k % 2 == 0 else "35 m", Color("#ff9a3c"), true)
+		for j in 24:
+			hud.set_guide(true, Vector2.from_angle(TAU * j / 24.0), false, 600.0, 0, 0, "", 0, 0.1, true)
+			var re: Dictionary = hud.edge_pointer()
+			if re.is_empty():
+				continue
+			var rl: Rect2 = re["label"]
+			if not safe_rect.grow(0.5).encloses(rl):
+				off_safe += 1
+				if off_safe <= 2:
+					problems.append("%s PT-95: the road arrow's distance %s leaves the safe area %s (target %d°, way %d°)" % [tag, _pts(rl, pt), _pts(safe_rect, pt), k * 15, j * 15])
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.1, true)
+	# PT-95: the on-screen pin's "KEBAB 35 m" with the target just inside either side's inset.
+	var font := ThemeDB.fallback_font
+	for side: float in [-1.0, 1.0]:
+		var x := safe_rect.get_center().x + side * (safe_rect.size.x * 0.5 - 29.0 * pt)
+		hud.set_target(Vector2(x, safe_rect.get_center().y), "KEBAB 35 m", Color("#ff9a3c"), true)
+		var at: Vector2 = hud.pin_label_at(Vector2(x, safe_rect.get_center().y))
+		var lw := font.get_string_size("KEBAB 35 m", HORIZONTAL_ALIGNMENT_LEFT, -1, hud._px(hud.T_BODY)).x
+		if at.x < safe_rect.position.x or at.x + lw > safe_rect.end.x:
+			problems.append("%s PT-95: the target pin's distance runs off the %s side (x %.0f..%.0f, safe %.0f..%.0f)" % [tag, "left" if side < 0.0 else "right", at.x, at.x + lw, safe_rect.position.x, safe_rect.end.x])
+	# PT-97 (night ŁUBER ride, Autopilot hunt 14 Dec): with the job card up, a target straight ahead
+	# put the edge arrow and its distance on the car (the card's bottom lowered the arrow's top edge
+	# across the whole width). The arrow keeps off the card and the car, ahead or behind the card.
+	hud.show_status("ŁUBER → Plac Trzech Krzyży", RideRules.stars_text(4.5), "1840 m",
+			"Cel to turkusowe światło.", 0.4, Color("#4fd8c4"), "", {}, "The goal is the teal beacon.")
+	hud._relayout()
+	var card: Rect2 = hud.status_rect()
+	if card.size.x <= 0.0:
+		problems.append("%s PT-97: the job card did not lay out" % tag)
+	# A tall card (a long hint, big text) reaches down near the car: the car just under its bottom.
+	var car_at := Vector2(safe_rect.get_center().x, minf(card.end.y + 30.0 * pt, safe_rect.end.y - 60.0 * pt))
+	hud.set_guide(true, Vector2.UP, false, 600.0, 0, 0, "", 0, 0.1, true, -1.0, car_at)
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.1, true)
+	var car_rect := Rect2(car_at - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt)
+	for goal: Vector2 in [car_at + Vector2(0.0, -float(screen.y) * 2.0), card.get_center(), car_at + Vector2(float(screen.x), -float(screen.y)) * 2.0]:
+		hud.set_target(goal, "KEBAB 1241 m", Color("#4fd8c4"), true)
+		var pe: Dictionary = hud.edge_pointer()
+		if pe.is_empty():
+			problems.append("%s PT-97: no edge arrow for a target off screen (or under the job card) at %s" % [tag, _pts(Rect2(goal, Vector2.ZERO), pt)])
+			continue
+		var pbox: Rect2 = (pe["label"] as Rect2).merge(Rect2(pe["tip"], Vector2.ZERO).grow(hud.EDGE_ARROW * pt))
+		if pbox.intersects(car_rect) or pbox.intersects(card):
+			problems.append("%s PT-97: with the job card up the edge arrow %s sits on the car %s or the card %s (target %s)" % [tag, _pts(pbox, pt), _pts(car_rect, pt), _pts(card, pt), _pts(Rect2(goal, Vector2.ZERO), pt)])
+	hud.hide_status()
 	# PT-35 (2026-11-08): with a Classic thumb down the steering strip is on screen, so the edge
 	# arrow's "KEBAB n m" must treat it as a no-go rect (as it does the pedals), wherever the thumb
 	# came down; with the thumb up only the resting hint is.
@@ -2144,8 +2197,9 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 				seconds, false, metres, car, near_lane, Vector2.ZERO if metres >= 0.0 else Vector2.INF)
 	hud.set_target(offscreen, "600 m", Color.WHITE, true)
 	guide.call(-1.0, 0.15)
-	if not hud.turn_cue_layout().is_empty() or not hud.edge_pointer().is_empty():
-		problems.append("%s: Route showed a turn cue or edge arrow while cruising" % tag)
+	# F 2026-12-14: between turns the edge arrow points the way (a far order showed nothing on screen).
+	if not hud.turn_cue_layout().is_empty() or hud.edge_pointer().is_empty():
+		problems.append("%s: Route showed a turn cue, or no edge arrow, while cruising between turns" % tag)
 	guide.call(46.0, 0.075)
 	var balanced: Dictionary = hud.turn_cue_layout()
 	var box: Rect2 = balanced.get("box", Rect2())
@@ -2156,6 +2210,8 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	guide.call(44.0, 0.075)
 	if not is_equal_approx(float(hud._turn_alpha), 1.0):
 		problems.append("%s: turn cue did not finish fading in by 150 ms" % tag)
+	if not hud.edge_pointer().is_empty():
+		problems.append("%s: the edge arrow stayed up beside the turn cue" % tag)
 	Access.nav_hints = Access.Hints.QUIET
 	if hud.turn_cue_layout().get("words") != "":
 		problems.append("%s: Quiet showed a junction distance" % tag)
@@ -2803,7 +2859,27 @@ static func _pts(r: Rect2, pt: float) -> String:
 func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " track"
 	var mk: MapMarkers = hud.markers
+	var arc := preload("res://scripts/story_arc.gd").rows({"tajny_owed": 1}, {"kebab": 1})
+	fm.set_next(arc[0].title, Vector2.INF, "tajny")
+	fm.set_book({"arc": arc, "steps": [{"id": "garage", "pl": "M", "en": "M", "done": false,
+			"entry": {"at": Vector2.ONE, "id": "garage", "action": "", "colour": Color.RED}}]})
+	fm._next_tapped()
+	if fm.next_info.id != "arc_tajny" or not fm._screen.visible or fm._screen.tab != "story" or fm._screen.pick != 0:
+		problems.append(where + " word-only chapter must open STORY before a nearby garage")
+	fm.close_screen()
+	var rules := preload("res://scripts/phone_rules.gd")
+	var pin := {"pl": "TEST", "en": "TEST", "at": Vector2.ONE, "colour": Color.RED, "order": true, "id": "food"}
+	fm.quit_what = rules.words("pickup_title")
+	fm.set_book({"now": rules.pickup_entry(pin, false), "arc": arc}, pin)
+	fm._next_tapped()
+	if fm.next_info.id != "pickup" or fm._screen.tab != "jobs" or fm._screen.find_child("quit_quest", true, false) == null:
+		problems.append(where + " NEXT must open pickup NOW with QUIT")
+	fm.close_screen()
+	fm.quit_what = []
 	fm.set_next([], Vector2.INF)
+	fm.set_book({"steps": [{"id": "garage", "pl": "M", "en": "M", "locked": true}]})
+	if not fm.next_info.is_empty():
+		problems.append(where + " a locked workshop won NEXT")
 	fm.set_book({"car": Vector2(10.0, 20.0)})
 	await process_frame
 	var picked: Array = []

@@ -79,6 +79,8 @@ var scoot_gang_dir := 1.0
 var people := -1
 ## --season=summer|autumn (videos, F 2026-11-20 "trees can be green like summer not yellow"): the
 ## trees' shader global `tree_season` until the season module (trees plan S1) sets it from the date.
+## --season=winter: the Settings season Zima for this run, unsaved (weather.gd set_season: snow on
+## the city and the road, bare trees, light snowfall).
 var season := ""
 ## --train=X,Z,K: that train of kind K (trains.gd KINDS: 0 Koleje Mazowe, 1 SKiM, 2 the
 ## long-distance one).
