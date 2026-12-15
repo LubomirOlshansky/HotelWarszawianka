@@ -15885,6 +15885,14 @@ func apply_fine(node: Node3D) -> void:
 				break
 
 
+## On a tier change an existing cut has already hidden these groups.
+func has_loaded_street_props(before: int, after: int) -> bool:
+	for i in range(after, before):
+		if get_tree().has_group(STREET_GROUPS[i]):
+			return true
+	return false
+
+
 ## Only queried on a missed window. A wide view or an empty group has no draws to remove.
 func has_street_props(before: int, after: int) -> bool:
 	if not _fine_shown:

@@ -136,6 +136,7 @@ func _initialize() -> void:
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_shadow_trial()
 	_check_android()
 	_check_mac()
 
@@ -245,6 +246,25 @@ func _check_experimental() -> void:
 		problems.append("describe Max: \"%s\"" % Tiers.describe(Tiers.EXPERIMENTAL, Tiers.EXPERIMENTAL, "iPhone17,2", 2))
 	print("max: opt-in on %d model ids, its own scale on %d screens x %d styles, Full x1 everywhere, the extras by level" % [
 			SCREENS.size() + MODELS.size(), IMAGES.size(), LINES.size()])
+
+
+func _check_shadow_trial() -> void:
+	var hard := RenderingServer.SHADOW_QUALITY_HARD
+	var soft := RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	var defaults := [hard, hard, hard, soft, RenderingServer.SHADOW_QUALITY_SOFT_HIGH]
+	var sizes := [1024, 1024, 2048, 4096, 8192]
+	for flag: String in ["", "pcf=off", "pcf=on", ""]:
+		Tiers.overrides = Tiers.parse_overrides(flag)
+		for q in Tiers.QUALITY.size():
+			var trial := flag == "pcf=on" and q in [Tiers.MEDIUM, Tiers.HIGH]
+			var expected: int = soft if trial else defaults[q]
+			if int(Tiers.extra(q, "soft")) != expected or int(Tiers.value(q, "shadow_size")) != sizes[q] \
+					or bool(Tiers.value(q, "shadows")) != (q != Tiers.LOW):
+				problems.append("%s changed the wrong shadow setting on %s" % [flag, Tiers.NAMES[q]])
+	Tiers.overrides = Tiers.parse_overrides("pcf=on,soft=0")
+	if int(Tiers.extra(Tiers.HIGH, "soft")) != hard:
+		problems.append("direct soft override lost precedence")
+	Tiers.overrides = {}
 
 
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse

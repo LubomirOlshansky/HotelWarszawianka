@@ -137,6 +137,8 @@ func _check_props(map: MapBuilder, problems: Array[String]) -> void:
 	map.update_fine(MapBuilder.FINE_VIEW + 1.0)
 	if map.has_street_props(3, 0) or batches[0].visible:
 		problems.append("wide view still spends a governor step on hidden batches")
+	if not map.has_loaded_street_props(2, 1):
+		problems.append("a hidden rack batch vanished from the inherited detail budget")
 	map.update_fine(80.0, 2)
 	if not batches[0].visible or batches[3].visible or not map.has_street_props(2, 1):
 		problems.append("narrow Low lost a protected prop or restored the bins")

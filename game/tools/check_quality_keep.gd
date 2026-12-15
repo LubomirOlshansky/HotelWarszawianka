@@ -177,6 +177,7 @@ func _city_sampling() -> void:
 	main.sv.add_child(main.cam)
 	root.add_child(main)
 	await process_frame
+	main.governor.reset(main._clock_s())
 	main._govern()
 	var sampled: float = main._keep._auto_s
 	var live_sampled: float = main._keep._sec_t
@@ -197,8 +198,19 @@ func _city_sampling() -> void:
 	_expect(main.view.visible and main.sv.render_target_update_mode == old_mode and paused,
 			"closing the opaque map restores the viewport under translucent settings")
 	main._pause.release_all()
+	main._stats.last_ms = 200.0
 	main._govern()
-	_expect(not main.governor.held and main._keep._auto_s > sampled, "S3-61 drawing the city resumes sampling")
+	_expect(not main.governor.held and main._keep._auto_s == sampled and main._keep._sec_t == 0.0
+			and main.governor._n == 0, "discard the paused frame and break the live window")
+	main._stats.last_ms = 50.0
+	main._govern()
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05), "S3-61 a fresh draw resumes sampling exactly once")
+	main.governor._last_tick = main._clock_s() - 2.0
+	main._stats.last_ms = 80.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
+			"a short stale sample across a long tick gap earns no verdict time")
 	_population_drop(main)
 	main.free()
 
@@ -219,7 +231,7 @@ func _population_drop(main: TestGame) -> void:
 	main._set_quality(Tiers.AUTO, false)
 	for i in 600:
 		main.governor.frame(50.0, 30.0)
-		main.governor.tick(main.governor._start + (i + 1) * 0.05, false, false, false)
+		main.governor.tick(main.governor._start + (i + 1) * 0.05, false, false)
 	main._apply_traffic()
 	var density := main.traffic.density
 	var people := main.walkers.limit
@@ -429,8 +441,13 @@ func _live_steps() -> void:
 	_fresh()
 	r = _launch(Tiers.MEDIUM)
 	(r[0] as FakeMain).governor["held"] = true
-	_live(r[0], r[1], 120.0, 12.0)
+	_live(r[0], r[1], 200.0, 12.0, 0.83)
 	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a held governor (bench, probe) holds the live steps")
+	_expect(r[1]._auto_s == 0.0 and not r[1]._auto_done and _settings().auto_drop == 0,
+			"held pressure earns no saved step")
+	(r[0] as FakeMain).governor["held"] = false
+	_play(r[0], r[1], 100.0, 0.0)
+	_expect(not r[1]._auto_done, "released Auto needs its own full sample")
 
 
 func _verdict_samples() -> void:

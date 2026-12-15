@@ -1151,6 +1151,7 @@ func _notification(what: int) -> void:
 		elif _started and title == null and not get_tree().paused:
 			_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		governor.interrupted = true
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
 		if what == NOTIFICATION_APPLICATION_RESUMED: _keep.resumed(self)  # quality audit: the step down the session earned
 		if play_stats != null and what == NOTIFICATION_APPLICATION_RESUMED:
@@ -2197,6 +2198,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	if map != null:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
 		governor.props_present = map.has_street_props
+		governor.props_loaded = map.has_loaded_street_props
 	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
@@ -2257,16 +2259,15 @@ func _apply_extras() -> void:
 ## pedestrians follow the level more gently (settings.gd PEOPLE). Loop G1: × what the governor's
 ## CPU level keeps.
 func _apply_traffic() -> void:
-	governor.cpu_active = (traffic != null and not flags.traffic_none) or (walkers != null and flags.people <= 0)
+	governor.cars_active = traffic != null and not flags.traffic_none
+	governor.walker_share = float(Settings.PEOPLE[traffic_level]) if walkers != null and flags.people <= 0 else 0.0
 	if traffic != null:
 		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
-		walkers.limit = maxi(4, roundi(float(Tiers.value(quality, "people")) * float(Settings.PEOPLE[traffic_level]) * float(Governor.PEOPLE[governor.cpu])))
 		var want_people := flags.people  # --people=N (videos)
-		if want_people > 0:
-			walkers.limit = mini(want_people, Pedestrians.MAX)
+		walkers.limit = mini(want_people, Pedestrians.MAX) if want_people > 0 else governor.walker_limit(governor.cpu)
 
 
 ## Loop G1: the governor's clock, seconds since the game started.
@@ -2278,22 +2279,19 @@ func _clock_s() -> float:
 ## the last frame's time and CPU work from bench.gd), held where it should be.
 func _govern() -> void:
 	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is covered
-	var wide := flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
-	if wide != _wide:
-		_wide = wide
-		governor.reset(_clock_s())  # no flight misses in the next ground window
-		print("governor: view %s (%.0f m%s) · small things' sun shadows %s" % ["wide" if wide else "back in",
-				cam.size, ", flying" if flying else "", "off" if wide else "as the quality sets them"])
-		_apply_extras()
-	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
-	_keep.frame(self, _stats.last_ms * 0.001)
-	governor.frame(_stats.last_ms, _stats.last_cpu)
+	var was_wide := _wide
+	_wide = flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
+	governor.held = not flags._governor_on or title != null or _opening_on or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	var now := _clock_s()
-	var line := governor.tick(now, _wide, weather != null and weather.shader_wetness > 0.25,
-			sun != null and sun.visible and sun.shadow_enabled)
+	governor.frame(_stats.take_frame_ms(), _stats.last_cpu)
+	var line := governor.tick(now, _wide, sun != null and sun.visible and sun.shadow_enabled)
+	if was_wide != _wide:
+		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", cam.size, governor.state()])
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
+	if was_wide != _wide or line != "":
 		_apply_extras()
+	_keep.frame(self, governor.sample_ms * 0.001)
 	# With --governor=log the tally's minutes (counted at Auto only, governor.track).
 	if governor.minute_line != "":
 		if flags._governor_log:
@@ -3496,6 +3494,7 @@ func _draw_city(on: bool) -> void:
 		view.visible = false
 		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		governor.held = true
+		governor.interrupted = true
 	else:
 		view.visible = _city_was_visible
 		sv.render_target_update_mode = _city_sv_mode
@@ -5757,6 +5756,7 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not get_tree().paused or not _started:
 		return
+	governor.interrupted = true
 	frame += 1
 	if harness != null: harness._inject_clicks()
 	if frame in shots:
@@ -6161,6 +6161,7 @@ func _apply_experiments() -> void:
 				tod.shadows_allowed = false
 				tod.refresh()
 			"nopost":
+				governor.post_active = false
 				cam.get_child(0).visible = false
 			"notrees", "noprops", "nosmallcasters":
 				for c in map.get_children():
@@ -7096,7 +7097,8 @@ func _update_camera(dt: float) -> void:
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
-	if moments != null and moments.frame(view_xf, _view_size, dt):
+	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
+	if cinematic:
 		# A cinematic moment (camera_shots.gd) placed the camera: snap where it put it.
 		var b := cam.global_transform.basis
 		cam.global_transform = Transform3D(b, _snap_to_pixels(cam.global_transform.origin, b, cam.size))
@@ -7105,7 +7107,8 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
-	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size)
+	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
+	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).
@@ -7194,8 +7197,8 @@ func _view_pitch() -> float:
 	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
 
 
-func _camera_far(distance: float, size: float) -> float:
-	var t := 1.0 / tan(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
+func _camera_far(distance: float, size: float, driving := false) -> float:
+	var pitch := _view_pitch()
 	var aspect := float(sv.size.x) / float(maxi(sv.size.y, 1))
 	# The view's centre ray meets the ground this far past the focus: the focus's height over the
 	# ground under it along the ray (1 / sin pitch), the camera's own aim over the helicopter's
@@ -7204,14 +7207,10 @@ func _camera_far(distance: float, size: float) -> float:
 	var above := 0.0
 	if flying:
 		above = maxf(cam_focus.y - minf(map.ground_height(cam_focus.x, cam_focus.z), heli.global_position.y - heli.above_ground), 0.0)
-	var low: float = FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
+	var low := FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(pitch), 5.0)))
 	# The widest this zoom gets: the car's view at top speed, the helicopter's as it is.
 	var widest := maxf(cam.size, size if flying else fcam.widest(base_size, top_down))
-	var reach: float = maxf(CAMERA_DISTANCE, widest * 1.6) + 0.5 * widest * t + low
-	var diagonal := reach * reach + widest * widest * (aspect * aspect + 1.0)
-	var need: float = distance + 0.5 * cam.size * t + low
-	var depth := sqrt(maxf(diagonal - cam.size * cam.size * (aspect * aspect + 1.0), need * need))
-	return cam.near + depth
+	return cam.near + fcam.shadow_depth(cam.size, widest, aspect, pitch, distance, CAMERA_DISTANCE, low, driving)
 
 
 const STOP_DRAWS := 24
@@ -7365,7 +7364,7 @@ func _stream_frame(dt: float) -> void:
 		# (loop G1) counts afresh rather than read it as the frames running late. Streamed loads
 		# stay inside the frame's budget and count as any other work.
 		if streamer.forced > forced:
-			governor.reset(_clock_s())
+			governor.interrupted = true
 	if flags._spots.is_empty() or shots.is_empty():
 		return
 	var sorted := shots.duplicate()

@@ -112,6 +112,9 @@ const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1
 ## A level's value for one of Experimental's extras (EXTRA_DEFAULTS on the others; "aniso" has
 ## no default here: main.gd keeps the SubViewport's own).
 static func extra(quality: int, key: String) -> Variant:
+	# Phone trial only. A direct soft override still wins for isolated filter tests.
+	if key == "soft" and (quality == MEDIUM or quality == HIGH) and not overrides.has(key) and overrides.get("pcf", false):
+		return RenderingServer.SHADOW_QUALITY_SOFT_LOW
 	if mac and key == "msaa" and quality >= HIGH and not overrides.has(key):
 		return maxi(int(value(quality, key, EXTRA_DEFAULTS[key])), MAC_MSAA)
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
@@ -136,7 +139,8 @@ static func value(quality: int, key: String, fallback: Variant = null) -> Varian
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
 ## numbers as int or float, msaa as 0/2/4/8 (Viewport.MSAA_*), soft as 0 (hard) to 5
-## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. A pair without "=" is dropped.
+## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. --gfx=pcf=on trials
+## Soft Low only on Medium and High. A pair without "=" is dropped.
 const MSAA_BY_SAMPLES := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const ANISO_BY_TAPS := {0: Viewport.ANISOTROPY_DISABLED, 2: Viewport.ANISOTROPY_2X, 4: Viewport.ANISOTROPY_4X,
 		8: Viewport.ANISOTROPY_8X, 16: Viewport.ANISOTROPY_16X}
@@ -159,7 +163,9 @@ static func parse_overrides(text: String) -> Dictionary:
 			v = int(raw)
 		elif raw.is_valid_float():
 			v = float(raw)
-		if key == "msaa" and v is int:
+		if key == "pcf":
+			v = raw in ["true", "on", "yes", "1"]
+		elif key == "msaa" and v is int:
 			v = MSAA_BY_SAMPLES.get(v, Viewport.MSAA_DISABLED)
 		elif key == "aniso" and v is int:
 			v = ANISO_BY_TAPS.get(v, Viewport.ANISOTROPY_DISABLED)

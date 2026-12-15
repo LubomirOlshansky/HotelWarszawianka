@@ -210,9 +210,9 @@ func frame(m: Object, dt: float) -> void:
 			m.settings.save()
 	if m.title == null and not m._opening_on:
 		heat = Thermal.status()
-	if m._wide or m.flying or m.title != null or m._opening_on:
-		if _sec_frames > 0 or not _live_fps.is_empty():
-			_live_reset()
+	# A manual High governor also counts while held for the heavy note below.
+	if m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
+		_live_reset()
 		return
 	if m.quality_choice == Tiers.AUTO:
 		_live_frame(m, dt)
@@ -243,9 +243,6 @@ func frame(m: Object, dt: float) -> void:
 
 ## One frame of Auto's live steps: the second's fps is taken when a second has passed.
 func _live_frame(m: Object, dt: float) -> void:
-	if bool(m.governor.get("held")):
-		_live_reset()
-		return
 	_sec_t += dt
 	_sec_frames += 1
 	if _sec_t < 1.0:

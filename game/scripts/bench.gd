@@ -107,7 +107,7 @@ func _on_post_draw() -> void:
 			_phase["process"] += proc
 			_phase["draw"] += draw
 		var frame := (post - _last_post) / 1000.0
-		last_ms = frame
+		last_ms = frame if _last_post > 0 else 0.0
 		last_cpu = phys + proc
 		_live["frames"] += 1
 		_live["ms"] += frame
@@ -116,6 +116,13 @@ func _on_post_draw() -> void:
 		_live["process"] += proc
 		_live["draw"] += draw
 	_last_post = post
+
+
+## A second process tick without a new draw has no new wall interval.
+func take_frame_ms() -> float:
+	var ms := last_ms
+	last_ms = 0.0
+	return ms
 
 
 ## The overlay's numbers since it last asked: frames, average and worst frame (ms), and the

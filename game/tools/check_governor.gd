@@ -34,7 +34,7 @@ var problems: Array[String] = []
 
 ## Runs `g` from `t0` for `seconds` of frames from `frame_fn(t) -> [ms, cpu ms]`, wide from
 ## `wide_fn(t)`; returns [the clock at the end, the changes: [t, line]].
-func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: Callable = Callable(), wet := true, shadows := true) -> Array:
+func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: Callable = Callable(), shadows := true) -> Array:
 	var t := t0
 	var changes := []
 	var i := 0
@@ -43,7 +43,7 @@ func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: C
 		t += f[0] / 1000.0
 		i += 1
 		g.frame(f[0], f[1])
-		var line := g.tick(t, wide_fn.is_valid() and wide_fn.call(t), wet, shadows)
+		var line := g.tick(t, wide_fn.is_valid() and wide_fn.call(t), shadows)
 		if line != "":
 			changes.append([t, line])
 	return [t, changes]
@@ -149,6 +149,7 @@ func _initialize() -> void:
 	_expect(r[1].is_empty() and g.state() == "GPU 2/2 · CPU 2/2", "held: 2 min of overload, no change (%d)" % r[1].size())
 	g.held = false
 	r = _run(g, r[0], 30.0, calm)
+	_expect(r[1].is_empty() and g.changes == 0, "releasing a held run discards its last bucket")
 	var gap_t: float = r[0] + 20.0
 	r = _run(g, gap_t, 4.5, gpu_over)
 	_expect(r[1].is_empty(), "overload in the first 4.5 s after a 20 s gap: no change (%d)" % r[1].size())
@@ -181,6 +182,8 @@ func _initialize() -> void:
 		print("check_governor: OK")
 		quit(0)
 	else:
+		for problem in problems:
+			print("check_governor: FAIL %s" % problem)
 		print("check_governor: %d problems" % problems.size())
 		quit(1)
 
@@ -284,37 +287,92 @@ func _check_tally(calm: Callable, gpu_over: Callable, cpu_over: Callable) -> voi
 func _check_scene(calm: Callable, over: Callable) -> void:
 	var g := Governor.new()
 	g.apply_level(Tiers.HIGH, 0.0, false)
-	_expect(g.next_gpu(false, false) == g.gpu, "dry night has no mirror or shadow cut")
-	var r := _run(g, 0.0, 8.0, over, Callable(), false, true)
-	_expect(g.gpu == 0 and g.cpu == Governor.TOP, "dry daylight skips straight to small shadows")
+	_expect(g.next_gpu(false) == 1, "water can reflect without rain or sun shadows")
+	g.post_active = false
+	_expect(g.next_gpu(false) == g.gpu, "disabled post has no reflection cut")
+	g.post_active = true
+	Tiers.overrides = {"reflect": 0}
+	_expect(g.next_gpu(false) == g.gpu, "no cut with reflections and shadows disabled")
+	var r := _run(g, 0.0, 8.0, over)
+	_expect(g.gpu == 0 and g.cpu == Governor.TOP, "disabled reflections skip straight to small shadows")
 	_run(g, r[0], 40.0, calm)
 	_expect(g.gpu == Governor.TOP and g.changes == 2, "one raise undoes the skipped level")
+	Tiers.overrides = {}
 	g.apply_level(Tiers.MEDIUM, 0.0, false)
-	_expect(g.next_gpu(true, false) < g.gpu and g.next_gpu(false, true) == g.gpu,
-			"Medium without props only has a wet reflection cut")
+	_expect(g.next_gpu(false) == 1, "Medium keeps the river reflection cut")
 	r = _run(g, 0.0, 18.0, over)
 	_expect(g.gpu == 1 and g.cpu == 1, "Medium skips the duplicate reflection step")
 	g.apply_level(Tiers.LOW, 0.0, false)
 	_run(g, 0.0, 8.0, over)
 	_expect(g.cpu < Governor.TOP and g.gpu == Governor.TOP, "Low without batches spends its first decision on CPU")
 	g.apply_level(Tiers.LOW, 0.0, false)
-	g.cpu_active = false
+	g.cars_active = false
 	r = _run(g, 0.0, 20.0, over)
 	_expect(r[1].is_empty(), "pinned populations and absent props consume no hold")
-	g.cpu_active = true
+	g.walker_share = 0.25
+	r = _run(g, r[0], 25.0, over)
+	_expect(g.walker_limit(g.cpu) == 4 and r[1].size() == 1, "walker floor consumes only the effective drop")
+	g.cars_active = true
 	g.props_present = func(before: int, after: int) -> bool: return before > after
 	for q: int in [Tiers.LOW, Tiers.MEDIUM]:
 		g.apply_level(q, 0.0, false)
 		var detail := g.street_props(g.gpu)
-		r = _run(g, 0.0, 8.0, over, Callable(), false, false)
+		r = _run(g, 0.0, 8.0, over, Callable(), false)
 		_expect(g.street_props(g.gpu) < detail, "%s drops a real street batch first" % Tiers.NAMES[q])
 		detail = g.street_props(g.gpu)
-		_run(g, r[0], 10.0, over, Callable(), false, false)
+		_run(g, r[0], 10.0, over, Callable(), false)
 		_expect(g.street_props(g.gpu) < detail, "%s drops a different batch next" % Tiers.NAMES[q])
 	g.apply_level(Tiers.MEDIUM, 0.0, false)
 	r = _run(g, 0.0, 40.0, over)
 	_expect(g.cpu == 0 and g.gpu == 0, "Medium reached both floors")
 	g.apply_level(Tiers.LOW, r[0], true)
 	_expect(g.cpu == 0 and g.gpu == 0 and g.late_share == 0.0, "Auto keeps cuts and clears stale misses")
-	_run(g, r[0], 155.0, calm)
-	_expect(g.cpu == Governor.TOP and g.gpu == Governor.TOP, "inherited cuts still recover")
+	r = _run(g, r[0], 155.0, calm)
+	_expect(g.cpu == Governor.TOP and g.gpu == Governor.TOP and r[1].size() == 4
+			and String(r[1][0][1]).contains("raise CPU") and String(r[1][2][1]).contains("raise GPU"),
+			"inherited cuts recover in reverse order")
+	_check_inheritance(calm, over)
+	_check_flight(calm, over)
+
+
+func _check_inheritance(calm: Callable, over: Callable) -> void:
+	var g := Governor.new()
+	g.track = true
+	g.apply_level(Tiers.HIGH, 0.0, false)
+	var r := _run(g, 0.0, 28.0, over)
+	g.apply_level(Tiers.MEDIUM, r[0], true)
+	_expect(g.gpu == 1 and g.cpu == 1 and g._gpu_bound == 1, "no inherited small-shadow cut on bare Medium")
+	g.apply_level(Tiers.LOW, r[0], true)
+	_expect(g.gpu == Governor.TOP and g.cpu == 1 and g._gpu_bound == 0, "bare Low has no inherited reflection cut")
+	r = _run(g, r[0], 40.0, calm)
+	_expect(g.cpu == Governor.TOP and r[1].size() == 1, "one calm window restores the only useful cut")
+
+	# Medium cut reflections, then benches. Low has only the hidden bench group.
+	g.props_present = func(_before: int, after: int) -> bool: return after == 0
+	g.apply_level(Tiers.MEDIUM, 0.0, false)
+	r = _run(g, 0.0, 18.0, over)
+	g.props_loaded = g.props_present
+	g.props_present = Callable()
+	g.apply_level(Tiers.LOW, r[0], true)
+	_expect(g.gpu == 0 and g._gpu_bound == 1, "already hidden benches survive the tier change")
+	r = _run(g, r[0], 40.0, calm)
+	_expect(g.gpu == Governor.TOP and r[1].size() == 1, "no empty rack step on the way back")
+
+
+func _check_flight(calm: Callable, over: Callable) -> void:
+	var g := Governor.new()
+	g.restart(0.0)
+	var airborne := func(_t: float) -> bool: return true
+	var r := _run(g, 0.0, 8.0, over)
+	var last := g._last_change
+	r = _run(g, r[0], 30.0, over, airborne)
+	_expect(g.gpu == 1 and g.cpu == 0 and g._last_change == last, "flight cuts CPU independently of the road hold")
+	g.frame(MISS, 4.0)
+	g.tick(r[0] + 0.04, false)
+	_expect(g.gpu == 1 and g.cpu == Governor.TOP and g.late_share == 0.0 and g._n == 0,
+			"landing restores the road trims and discards even the last airborne frame")
+	r = _run(g, r[0] + 0.04, 40.0, calm)
+	_expect(g.gpu == Governor.TOP and r[1].size() == 1, "only driving cuts need recovery")
+	g.frame(1000.0, 4.0)
+	g.tick(r[0] + 0.1, false)
+	_expect(g.sample_ms == 0.0 and g._n == 0, "a one-second measured gap clears the bucket even with a recent tick")

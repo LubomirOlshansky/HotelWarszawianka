@@ -2,9 +2,9 @@
 
 - Status: proposed (lands with #1456)
 - Date: 2026-12-10
-- PRs: #1456
+- PRs: #1456, #1641
 - Area: performance
-- Owner: game/scripts/quality_keep.gd (`_live_frame`, `_live_step`, `_auto_verdict`), game/scripts/thermal.gd
+- Owner: game/scripts/governor.gd, game/scripts/quality_keep.gd (`_live_frame`, `_live_step`, `_auto_verdict`), game/scripts/thermal.gd
 - Guards: check_governor (skip inactive cuts and recover inherited trims), check_quality_keep (wall time, flight exclusion, population continuity, steady 12 fps steps down, dips and the settle never do, two calm minutes step up, the lock, heat, manual and held levels untouched), check_stats (quality_change `why`, fps_sample `heat`)
 
 ## Context
@@ -28,7 +28,15 @@ heat before the throttle and restore quality slower than they cut it.
 - Heat: thermal.gd, Android headroom 30 s ahead (0.85 light, 0.95 moderate, 1.0 severe; at most every 10 s,
   as Google requires) and status, the higher wins. iOS and others: unknown, the fps rules alone.
 - The image scale follows the level's own (`Tiers.image_scale`, ADR-0003). Auto carries the governor's
-  cuts and recovery order across level changes. Manual Low can keep the cuts. Higher manual choices start at their own budgets.
+  effective cuts in their original order across level changes. A cut with no work left to restore
+  costs no recovery window. Manual Low can keep the cuts. Higher manual choices start at their own budgets.
+- Both Auto windows use the same fresh post-draw interval as the governor. Held tests earn neither
+  a live change nor a saved verdict. A pause or view boundary discards the partial live window,
+  missed refreshes and the interval across the boundary. Valid cool play keeps its session credit.
+- Flight and wide views borrow the current driving cuts. After a fresh three-second window of
+  pressure they can cut extras further, with a separate ten-second hold. Returning to a narrow
+  view restores the driving cuts and their recovery order. Flight never earns a driving penalty.
+- Reflections can cost work on dry days too. The river reflects independently of puddles.
 
 ## Consequences
 - A phone that starts too high reaches a playable level in ~50 s instead of at the next launch.
