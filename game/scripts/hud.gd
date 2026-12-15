@@ -785,9 +785,10 @@ var _bottom_y := 0.0
 
 
 func _ready() -> void:
+	_prepare_headless_viewport()
 	messages.started.connect(_render_message)
 	messages.ended.connect(_end_message)
-	_screen = _layout_viewport_size()
+	_screen = get_viewport().get_visible_rect().size
 	var m := ScreenPoints.measure(_screen)
 	pt = m["pt"]
 	_safe = m["safe"]
@@ -950,18 +951,16 @@ func _ready() -> void:
 	_layout()
 
 
-## Use the project's viewport for HUD geometry in the headless driver's 64×64 root window.
-func _layout_viewport_size() -> Vector2:
-	var viewport := get_viewport()
-	var size := viewport.get_visible_rect().size
-	if size == Vector2(64, 64) and viewport == get_tree().root and DisplayServer.get_name() == "headless":
-		return Vector2(float(ProjectSettings.get_setting("display/window/size/viewport_width")),
-				float(ProjectSettings.get_setting("display/window/size/viewport_height")))
-	return size
+## Size the default headless window before laying out controls so the HUD, map and input share a viewport.
+func _prepare_headless_viewport() -> void:
+	var window := get_tree().root
+	if DisplayServer.get_name() == "headless" and get_viewport() == window and window.size == Vector2i(64, 64):
+		window.size = Vector2i(int(ProjectSettings.get_setting("display/window/size/viewport_width")),
+				int(ProjectSettings.get_setting("display/window/size/viewport_height")))
 
 
 func _on_resize() -> void:
-	_screen = _layout_viewport_size()
+	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
 	if _history_panel != null:

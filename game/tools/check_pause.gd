@@ -56,7 +56,7 @@ func _ok(fact: bool, what: String) -> void:
 	_facts += 1
 	if not fact:
 		_problems += 1
-		print("problem: %s" % what)
+		print("FAIL: " + what)
 
 
 func _finish(what: String) -> void:
@@ -241,10 +241,14 @@ func _play() -> void:
 	await _frames(3)
 	_ok(hud.full_map_open() and _garage_open(), "B2 the map button under the garage card did not open the full map over it")
 	_ok(paused and p.held(PauseReasons.GARAGE) and p.held(PauseReasons.MAP), "B2 the map over the garage card: not paused for both")
+	var close_in_view := false
 	if hud.full_map_open():
 		var cross: Rect2 = hud.full_map.rects()["close"]
-		await _click(cross.get_center())
-	_ok(not hud.full_map_open() and _garage_open(), "B3 the ✕ did not close the map, or the garage card went with it")
+		var at := cross.get_center()
+		close_in_view = root.get_visible_rect().has_point(at)
+		await _click(at)
+	_ok(close_in_view and not hud.full_map_open() and _garage_open(),
+			"B3 the ✕ did not close the map alone (button in viewport: %s)" % close_in_view)
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B3 the map closed and the game runs on under the open garage card")
 	_ok(p.still() == ", the game stays paused (garage)", "B3 the log's note after the map closed: '%s'" % p.still())
 	await _frames(30)
