@@ -4974,12 +4974,10 @@ func _quest_quit_name() -> Array:
 	return ["zadanie", "quest"]
 
 
-## The director knows whether QUIT was accepted. A dropped job stays busy through its result.
+## Pickups and activities clear their own targets. A dropped job stays busy through its result.
 func _quit_quest() -> void:
 	if _drop_food_pickup():
 		return
-	if not quest_pin.get("order", false):
-		quest_pin = {}
 	var accepted := activities.abort()
 	if not accepted:  # a rescue (missions.gd) hears the ✕ on its own, not through the director
 		hud.abort_pressed.emit(); accepted = _quest_quit_name().is_empty()
@@ -5371,7 +5369,7 @@ func _hints_frame(dt: float) -> void:
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": hud.spotlight_target_rect("heli").has_area(), "tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
