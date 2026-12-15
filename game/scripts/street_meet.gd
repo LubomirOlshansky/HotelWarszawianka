@@ -1591,6 +1591,11 @@ func meet_in_person() -> bool:
 	return true
 
 
+## An accepted drag rematch waits for a free moment, including before the first valid drag.
+func _keep_resume_waiting(id: String) -> bool:
+	return (id == "meet" and wallet != null and not wallet.meet_rematch().is_empty()) or super._keep_resume_waiting(id)
+
+
 ## The approach toast names the first meet so the player knows where to go.
 func _meet_directions() -> Array:
 	var meet_name: Array = meets[0]["name"]

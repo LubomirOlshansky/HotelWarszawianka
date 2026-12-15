@@ -2057,8 +2057,12 @@ func _kit() -> void:
 	if not a.idle():
 		_fail("PT-72: a stale request started after 20 seconds")
 	in_air[0] = true
+	main.flying = true
+	if a.start_blocker.call() != "in the air or in water":
+		_fail("PT-72: the shared player-start gate must refuse an airborne chair-race request")
 	a._ask_in()
 	in_air[0] = false
+	main.flying = false
 	a._idle_tick(0.1)
 	if not a.idle():
 		_fail("PT-72: an airborne request started after landing")

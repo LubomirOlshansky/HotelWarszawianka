@@ -365,6 +365,9 @@ static func damage(cfg: ConfigFile) -> String:
 			var count: Variant = cfg.get_value(section, key)
 			if not (count is int and count >= 0):
 				return "invalid " + section
+	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
+			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
+		return "invalid " + MEET_REMATCH_KEY
 	return ""
 
 
@@ -894,9 +897,12 @@ func set_meet_rematch(stake: int, earned: bool) -> void:
 ## An accepted rematch's checkpoint, or an empty dictionary for a save without one.
 func meet_rematch() -> Dictionary:
 	var saved: Variant = keep.get(MEET_REMATCH_KEY)
-	if saved is Dictionary and saved.get("stake") is int and saved.stake >= 0 and saved.get("earned") is bool:
-		return saved
-	return {}
+	return saved if _valid_meet_rematch(saved) else {}
+
+
+## A checkpoint is usable for both restore and backup recovery only with its full payload.
+static func _valid_meet_rematch(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("stake") is int and saved.stake >= 0 and saved.get("earned") is bool
 
 
 ## Clear the countdown before settling or quitting it. The caller saves the associated result.

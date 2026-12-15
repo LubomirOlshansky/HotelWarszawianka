@@ -702,8 +702,16 @@ func _first_call() -> void:
 	guide.automatic_offers_held = director.automatic_offers_held
 	director.add(t)
 	var stats := PlayStats.new()
+	var state_path := stats.state_path
+	var had_state := FileAccess.file_exists(state_path)
+	var before := FileAccess.get_file_as_bytes(state_path) if had_state else PackedByteArray()
+	stats.state_path = ""
 	stats.mode = PlayStats.Mode.LOG
 	stats.watch({"tajny": t})
+	_expect(stats._launch.ordinal == 1 and stats._memory_state.get("launch") == 1
+			and FileAccess.file_exists(state_path) == had_state
+			and (not had_state or FileAccess.get_file_as_bytes(state_path) == before),
+			"the synthetic first-call launch advances only the in-memory analytics counter")
 	var fraction := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),

@@ -1508,6 +1508,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(true, 100, "false")
 	_check_lost_replay(false, 0, "off")
 	_check_lost_replay(true, 100, "abort")
+	_check_first_false_rematch()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
@@ -1645,21 +1646,49 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
+## Back the rematch fixture with a real save and the story director's normal run marks.
+func _rematch_bank(already_done: bool) -> RealWallet:
+	var bank := RealWallet.new()
+	bank.path = "user://check_street_meet_rematch_%d.cfg" % OS.get_process_id()
+	if already_done:
+		QuestBook.mark_done(bank.intro, "meet")
+	_director.wallet = bank
+	_m.wallet = bank
+	_m.story_closed = func(chapter: String) -> bool: return _director.wallet != null and QuestBook.is_done(_director.wallet.intro, chapter)
+	_m.story_finished = func(chapter: String) -> void:
+		if _director.wallet != null and QuestBook.mark_result(_director.wallet.intro, chapter, false):
+			_director.wallet.save()
+	return bank
+
+
+## Simulate a fresh launch from elsewhere in the city, leaving the accepted rematch on disk.
+func _reload_rematch(bank: RealWallet) -> RealWallet:
+	var reboot := RealWallet.new()
+	reboot.path = bank.path
+	reboot.load_save()
+	_director.wallet = null
+	_m.wallet = null
+	if _m.stage == Meet.Stage.RESULT:
+		_hud.press(0 if _m.drag_won else 1)
+	elif _m.busy():
+		_hud.abort_pressed.emit()
+	_director.wallet = reboot
+	_m.wallet = reboot
+	_m.resume_rings["meet"] = _m.ring
+	_m._resume_seen = false
+	_m.resume_due = false
+	_m._resume_free = 0.0
+	_m._session = 0.0
+	_park_at(_m.strip_at(0.0) + Vector3(130.0, 0.0, 130.0))
+	return reboot
+
+
 ## Reload an accepted rematch, then reopen after its win, void result or abort.
 func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String) -> void:
 	var m := _m
 	var id := "meet"
 	var stake := pot_before / 2
-	var bank := RealWallet.new()
-	bank.path = "user://check_street_meet_rematch_%d.cfg" % OS.get_process_id()
-	if already_done:
-		QuestBook.mark_done(bank.intro, id)
-	_director.wallet = bank
-	m.wallet = bank
-	m.story_closed = func(chapter: String) -> bool: return _director.wallet != null and QuestBook.is_done(_director.wallet.intro, chapter)
-	m.story_finished = func(chapter: String) -> void:
-		if _director.wallet != null and QuestBook.mark_result(_director.wallet.intro, chapter, false):
-			_director.wallet.save()
+	var bank := _rematch_bank(already_done)
 	_jump("stage")
 	_ok(QuestBook.cut_short(bank.intro, id), "a drag in progress can resume (previously done: %s)" % already_done)
 	m.pot = pot_before
@@ -1684,23 +1713,13 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 			and saved.load(bank.path) == OK and not saved.has_section_key("keep", RealWallet.MEET_POT_KEY)
 			and int(saved.get_value("intro", QuestBook.RUN_KEY + id, 0)) == QuestBook.RUN_REPLAY,
 			"S3-10: accepting REMATCH re-stakes the pot and marks the replay in one save")
-	var reboot := RealWallet.new()
-	reboot.path = bank.path
-	reboot.load_save()  # Reload during the countdown, before the run ends or the app flushes.
+	var reboot := _reload_rematch(bank)
 	_ok(QuestBook.cut_short(reboot.intro, id) and reboot.zl == bank.zl
 			and reboot.meet_rematch() == {"stake": stake, "earned": true},
 			"reloading the countdown finds the rematch and pays no re-staked pot (previously done: %s)" % already_done)
-	_director.wallet = null  # Reset the fixture without changing the countdown save on disk.
-	m.wallet = null
-	_hud.abort_pressed.emit()
-	_director.wallet = reboot
-	m.wallet = reboot
-	m.resume_rings[id] = m.ring
-	m._resume_seen = false
-	m._resume_free = 0.0
-	m._session = 0.0
+	var places := _placed
 	_ok(_until(_in.bind(Meet.Stage.LINE), Activity.RESUME_SETTLE + 2.0) and m.pot == stake
-			and _car.global_position.is_equal_approx(m.strip_at(0.0))
+			and _placed == places + 1 and _car.global_position.is_equal_approx(m.strip_at(0.0))
 			and m._tree.visible and not m._tree.green and m.tuned(),
 			"reopen after accepting a rematch: the countdown starts at the strip with its %d zł stake" % stake)
 	var resumed_balance := reboot.zl
@@ -1726,20 +1745,45 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 	elif rematch_end in ["false", "off"]:
 		payout = stake
 	for launch: int in range(2):
-		var restored := RealWallet.new()
-		restored.path = bank.path
-		restored.load_save()
+		var restored := _reload_rematch(bank)
+		_frames(Activity.RESUME_SETTLE + 0.5)
 		_ok(restored.zl == resumed_balance + payout and not QuestBook.cut_short(restored.intro, id)
-				and restored.meet_rematch().is_empty(),
+				and restored.meet_rematch().is_empty() and m.idle() and not m.resume_due,
 				"%s with %d zł staked: launch %d has one payout of %d zł and no run to resume" % [rematch_end, stake, launch + 1, payout])
+		_director.wallet = null
+		m.wallet = null
 		restored.free()
 	if m.busy():
-		m.wallet = null
-		_director.wallet = null
-		if m.stage == Meet.Stage.RESULT:
-			_hud.press(0 if m.drag_won else 1)  # Close the simulated result without writing after the reload.
-		else:
-			_hud.abort_pressed.emit()
+		_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
+	reboot.free()
+	bank.free()
+
+
+## A rematch explicitly accepted after the first false start still resumes after a late landing.
+func _check_first_false_rematch() -> void:
+	var m := _m
+	var bank := _rematch_bank(false)
+	_jump("stage")
+	m.pot = 100
+	m._drag_end(false, "false")
+	_hud.press(0)
+	_ok(m.stage == Meet.Stage.LINE and not QuestBook.is_done(bank.intro, "meet"),
+			"a first false start leaves the chapter open and REMATCH starts a new countdown")
+	var reboot := _reload_rematch(bank)
+	_ok(reboot.meet_rematch() == {"stake": 100, "earned": false} and QuestBook.cut_short(reboot.intro, "meet")
+			and not QuestBook.is_done(reboot.intro, "meet"), "the first rematch is saved without a medal or payout")
+	_airborne = true
+	_frames(0.2)
+	m._session = Activity.RESUME_GIVE_UP + 1.0
+	_frames(0.2)
+	_ok(m.idle() and m.resume_due, "the accepted rematch is still pending past the first-run deadline in flight")
+	_airborne = false
+	_ok(_until(_in.bind(Meet.Stage.LINE), Activity.RESUME_SETTLE + 2.0) and m.pot == 100 and reboot.zl == bank.zl,
+			"landing after the deadline restarts the countdown with the full stake")
+	_hud.abort_pressed.emit()
 	_director.wallet = _wallet
 	m.wallet = _wallet
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
