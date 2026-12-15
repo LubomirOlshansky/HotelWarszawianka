@@ -6,18 +6,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_street_details.gd
 
 const StreetDetails := preload("res://scripts/street_details.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const MAX_TRIS_CELL := 25000
 const KINDS := ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
-
-class YardMap extends Node3D:
-	var roof := -1000.0
-
-	func ground_height(_x: float, _z: float) -> float:
-		return 2.0
-
-	func roof_height(_x: float, _z: float) -> float:
-		return roof
-
 
 var _problems := 0
 
@@ -32,11 +23,19 @@ func _init() -> void:
 	var items := StreetDetails.load_items()
 	_expect(items.size() > 0, "street_details.json has no items")
 	_expect(items.size() <= StreetDetails.MAX_ITEMS, "%d items, over %d" % [items.size(), StreetDetails.MAX_ITEMS])
-	var yard := YardMap.new()
+	var yard := Fakes.FlatMap.new()
 	_expect(StreetDetails.yard_open(yard, 0.0, 0.0), "open courtyard takes dressing")
-	yard.roof = 10.0
+	yard.roof_level = 10.0
 	_expect(not StreetDetails.yard_open(yard, 0.0, 0.0), "covered courtyard stays clear")
 	yard.free()
+	_expect(items.any(func(item: Array) -> bool: return item.size() > 5), "bake has courtyard items")
+	for city in [Fakes.BuilderMap.new(), Fakes.PhoneMap.new()]:
+		var details := StreetDetails.new()
+		details.map = city
+		details.build()
+		_expect(details.count == items.size(), "street details build every item on the shared map without a roof grid")
+		details.free()
+		city.free()
 	var seen := {}
 	var cells := {}
 	for item: Array in items:

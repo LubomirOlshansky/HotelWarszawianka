@@ -15,6 +15,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 ## Material codes for building.gdshader (UV2.x); the fraction is a parameter.
 const M_MONUMENT := 2.0   # stone, tall windows between piers, pilasters (the Palace)
 const M_STONE := 3.0      # plain stone: pinnacles, plinths, columns
+const M_COURT_GRID := M_STONE + 0.125  # shop-free plaster and windows (building.gdshader court_grid)
 const M_GOLD := 4.0       # the Palace's spire
 const M_DIAL := 5.0       # clock dials: lit at night
 const M_WEAVE := 6.0      # Stadion Narodowy's red-and-white skin
@@ -2351,11 +2352,36 @@ func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, gl
 		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
 
 
-## Dress an ordinary, already measured wall in the existing building batch. Keep projecting
-## pieces above the ground storey and away from the wall ends. Solid kit faces cover the shader
-## windows locally. The plain stone base on courtyard walls comes from the builder.
+## The building shader's wall style for a baked role. Low service buildings keep their stone.
+static func district_wall_style(role: int, type: int, style: float) -> float:
+	if role == HouseTypes.WallRole.NONE:
+		return style
+	if role == HouseTypes.WallRole.PARTY_WALL or type in [
+			HouseTypes.ServiceType.ANNEX, HouseTypes.ServiceType.GARAGE, HouseTypes.ServiceType.WORKSHOP]:
+		return M_STONE
+	return style if HouseTypes.street_wall(role) else M_COURT_GRID
+
+
+## The kit's local u at the nearest shader bay centre, with room for the entire part.
+static func _district_bay(target: float, half_width: float, width: float, uvs: Vector2, spacing: float) -> float:
+	var scale := (uvs.y - uvs.x) / width
+	if absf(scale) < 0.01:
+		return -1.0
+	var pad := half_width + 0.6
+	var first := uvs.x + pad * scale
+	var last := uvs.y - pad * scale
+	var lo := ceili(minf(first, last) / spacing - 0.5)
+	var hi := floori(maxf(first, last) / spacing - 0.5)
+	if lo > hi or width < 2.0 * pad:
+		return -1.0
+	var bay := clampi(roundi((uvs.x + target * scale) / spacing - 0.5), lo, hi)
+	return ((bay + 0.5) * spacing - uvs.x) / scale
+
+
+## Line up relief with the measured wall's shader grid. The UV rectangle runs from a at
+## the bottom to b at the top, including any stretch from sinking the wall into the ground.
 func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, top: float,
-		col: Color, role: int, type: int) -> void:
+		col: Color, role: int, type: int, wall_uv: Rect2, style: float) -> void:
 	var height := top - base
 	var length := a.distance_to(b)
 	var street := HouseTypes.street_wall(role)
@@ -2370,22 +2396,36 @@ func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, t
 	_no_roof = true
 	var width := kit_front_out(a, b, out)
 	var frame := col.lightened(0.18)
-	var step := 3.2
 	if not street:
-		kit_stair_strip(width * 0.5, base + 2.0, top - 0.9, 0.58, col.darkened(0.18), PAL_GLASS_DARK, step)
+		kit_stair_strip(width * 0.5, base + 2.0, top - 0.9, 0.58, col.darkened(0.18), PAL_GLASS_DARK, 3.2)
+		return
+	var grid := HouseTypes.facade_grid(style)
+	if grid.y <= 0.0 or wall_uv.size.y <= 0.0:
 		return
 	var oriel := role == HouseTypes.WallRole.CORNER and width >= 12.0
 	var loggia := type in [3, 7, 9, 13] and width >= 12.0 and not oriel
-	var u := width * (0.34 if oriel or loggia else 0.5)
-	var floors := clampi(floori((height - 3.0) / step), 3, 5)
+	var uvs := Vector2(wall_uv.position.x, wall_uv.end.x)
+	if _a.dot(b - a) < 0.0:
+		uvs = Vector2(uvs.y, uvs.x)
+	var u := _district_bay(width * (0.34 if oriel or loggia else 0.5), 1.45, width, uvs, grid.z)
+	if u < 0.0:
+		return
+	var other := _district_bay(width * 0.68, 1.2, width, uvs, grid.z)
+	oriel = oriel and absf(other - u) >= 2.65 and other >= 0.0
+	loggia = loggia and absf(other - u) >= 2.65 and other >= 0.0
+	var y_scale := height / wall_uv.size.y
+	var step := grid.y * y_scale
+	var first := base + (grid.x - wall_uv.position.y) * y_scale
+	var skip := maxi(0, ceili((base - first) / step))
+	first += skip * step
+	var floors := clampi(floori((top - first) / step), 0, 5)
 	for i in floors:
-		var y := base + step * (i + 1)
+		var y := first + step * i
 		kit_balcony_run(u - 1.45, u + 1.45, y, Rail.IRON, frame.darkened(0.62), frame, 0.72)
 		if loggia:
-			kit_loggia(width * 0.68, y, 2.15, 1.2, Rail.SCREEN, frame, col)
-	if oriel:
-		kit_oriel(width * 0.68, base + step, base + step * (floors + 0.8), 1.15, col, frame,
-				PAL_GLASS_DARK, step, 0.60)
+			kit_loggia(other, y, 2.15, 1.2, Rail.SCREEN, frame, col)
+	if oriel and floors > 0:
+		kit_oriel(other, first, first + step * floors, 1.15, col, frame, PAL_GLASS_DARK, step, 0.60)
 	elif not loggia:
 		kit_cornice(0.8, width - 0.8, top - 0.25, frame, 0.18, 0.24)
 

@@ -114,10 +114,14 @@ out = {
  "types": TYPES,
  "zones": [{"id": i, "about": a, "p": p, "mix": m, "grey_override": True, "parked": PARKED.get(i, 1.0)} for i, a, p, m in Z],
 }
-out["districts"] = house_wall_roles.bake(
-    json.loads((GAME / "map/centrum.json").read_text()),
-    json.loads((GAME / "data/courts.json").read_text()),
-)
+try:
+    out["districts"] = house_wall_roles.bake(
+        json.loads((GAME / "map/centrum.json").read_text()),
+        json.loads((GAME / "data/courts.json").read_text()),
+        json.loads((GAME / "data/photo_fronts.json").read_text()),
+    )
+except ValueError as error:
+    sys.exit(f"house_zones: FAIL: {error}")
 data_path = GAME / "data/house_types.json"
 catalogue = json.dumps(out, ensure_ascii=False, indent="\t") + "\n"
 if sys.argv[1:] == ["--check"]:

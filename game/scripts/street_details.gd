@@ -79,7 +79,10 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 
 ## A traced court needs an opening in the city that was actually loaded. The roof grid exists
 ## on both city paths. An OSM fallback can roof over a court that was traced from LoD2.
+## A stand-in with no roof grid has no cover to check.
 static func yard_open(city: Node3D, x: float, z: float) -> bool:
+	if not city.has_method("roof_height"):
+		return true
 	var ground: float = city.ground_height(x, z)
 	return float(city.roof_height(x, z)) < ground + 2.0
 

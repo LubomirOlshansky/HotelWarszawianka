@@ -103,14 +103,18 @@ static func district_at(at: Vector2) -> Dictionary:
 static func wall_record(district: Dictionary, poly: PackedVector2Array) -> Array:
 	if district.is_empty() or poly.size() < 3:
 		return ["", 0]
+	var record: Array = district["walls"].get(footprint_key(poly), [])
+	if record.size() == 2 and str(record[0]).length() == poly.size():
+		return record
+	return ["", 0]
+
+
+static func footprint_key(poly: PackedVector2Array) -> String:
 	var key := 2166136261
 	for q in poly:
 		key = ((key ^ roundi(q.x * 10)) * 16777619) & 0xffffffff
 		key = ((key ^ roundi(q.y * 10)) * 16777619) & 0xffffffff
-	var record: Array = district["walls"].get(str(key), [])
-	if record.size() == 2 and str(record[0]).length() == poly.size():
-		return record
-	return ["", 0]
+	return str(key)
 
 
 static func street_wall(role: int) -> bool:
@@ -139,15 +143,9 @@ static func service_type(bld: Dictionary, roles: String, h: float, court_host: b
 	return 0
 
 
-## The same pattern gate is used by both city paths. The stone mode has no shader shop band,
-## including where the light map carries shop spill.
-static func plain_wall(role: int, type: int) -> bool:
-	return role != WallRole.NONE and (not street_wall(role) or type >= ServiceType.ANNEX)
-
-
 ## Match a drawn LoD2 wall or roof edge to a baked wall facing the same way. Require its midpoint
-## to project onto the outline segment so a different wall's role cannot wrap around a corner.
-static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, outward: Vector2) -> int:
+## and any supplied span to project onto the outline segment.
+static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, outward: Vector2, half_span := 0.0) -> int:
 	var nearest := 2.0
 	var role: int = WallRole.NONE
 	for i in poly.size():
@@ -159,7 +157,7 @@ static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, out
 		var dir := ab / length
 		var along := (mid - a).dot(dir)
 		var across := (mid - a).dot(outward)
-		if along < -0.15 or along > length + 0.15 or absf(across) >= nearest:
+		if along - half_span < -0.15 or along + half_span > length + 0.15 or absf(across) >= nearest:
 			continue
 		if Vector2(dir.y, -dir.x).dot(outward) < 0.93:
 			continue
@@ -168,13 +166,30 @@ static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, out
 	return role
 
 
+## A role applies to a whole wall only when its segment lies inside the pilot.
+static func contains_wall(boundary: PackedVector2Array, a: Vector2, b: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(a, boundary) or not Geometry2D.is_point_in_polygon(b, boundary):
+		return false
+	for i in boundary.size():
+		if Geometry2D.segment_intersects_segment(a, b, boundary[i], boundary[(i + 1) % boundary.size()]) != null:
+			return false
+	return true
+
+
 ## The traced LoD2 courts supply inner walls that the OSM outer ring has no edge for.
-static func court_wall(courts: Array, mid: Vector2, outward: Vector2) -> bool:
+## Survey normals can point away from the court on a closed ring.
+static func court_normal(courts: Array, a: Vector2, b: Vector2, normal: Vector2) -> Vector2:
 	for court: PackedVector2Array in courts:
-		if Geometry2D.is_point_in_polygon(mid + outward * 1.5, court) \
-				and not Geometry2D.is_point_in_polygon(mid - outward * 1.2, court):
-			return true
-	return false
+		for side: Vector2 in [normal, -normal]:
+			var hits := 0
+			for f: float in [0.2, 0.5, 0.8]:
+				var p := a.lerp(b, f)
+				if Geometry2D.is_point_in_polygon(p + side * 1.5, court) \
+						and not Geometry2D.is_point_in_polygon(p - side * 1.2, court):
+					hits += 1
+			if hits == 3:
+				return side
+	return Vector2.ZERO
 
 
 static func osm_pick(kind_is_office: bool, poly: PackedVector2Array, h: float, centre: Vector2) -> int:
@@ -328,6 +343,22 @@ static func decode(x: float) -> int:
 	if x < 1.0 or x >= 2.0:
 		return 0
 	return clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
+
+
+static func facade_seed(style: float) -> float:
+	return clampf(((style - 1.0) * ROWS - decode(style)) / 0.96, 0.0, 0.999)
+
+
+## Ground storey, upper storey and bay spacing from house_facade() in building.gdshader.
+static func facade_grid(style: float) -> Vector3:
+	var type := decode(style)
+	var row: Array = data().get("types", {}).get(str(type), {}).get("facade", [])
+	if row.size() < 3:
+		return Vector3.ZERO
+	var seed := facade_seed(style)
+	return Vector3(float(row[0]) + 0.4 * (fposmod(seed * 7.13, 1.0) - 0.5),
+			float(row[1]) * (1.0 + 0.08 * (fposmod(seed * 3.31, 1.0) - 0.5)),
+			float(row[2]) * (1.0 + 0.16 * (fposmod(seed * 5.71, 1.0) - 0.5)))
 
 
 ## The roof dress class of a type (0 generic, 1 tenement, 2 slab, 3 office).

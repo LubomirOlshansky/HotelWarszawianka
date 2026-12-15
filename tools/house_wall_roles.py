@@ -11,6 +11,9 @@ DISTRICTS = {
 }
 # One digit per outline edge, including short edges. Keep in sync with HouseTypes.WallRole.
 FRONT, COURT, REAR, PARTY, CORNER = range(1, 6)
+# The carriageway width omits the boulevard's sidewalks and setback. The photo frontage at
+# Marszałkowska 83 is 19.31 m from its centreline.
+BOULEVARD_REACH = {"Marszałkowska": 24}
 
 
 def edges(ring):
@@ -81,7 +84,7 @@ def bake_district(data, court_rings, polygon, streets):
         if bx <= x1 and bz <= z1 and ex >= x0 and ez >= z0:
             nearby.append((bld, ring, (bx, bz, ex, ez)))
     courts = [ring for ring in court_rings if point_in_poly(*centre(ring), district)]
-    roads = [(road["name"], min(24, road["w"] / 2 + 10), a, b)
+    roads = [(road["name"], BOULEVARD_REACH.get(road["name"], min(24, road["w"] / 2 + 10)), a, b)
              for road in data["roads"] if road.get("name") in streets and not road.get("bridge")
              for a, b in zip(pairs(road["p"]), pairs(road["p"])[1:])
              if max(a[0], b[0]) >= x0 and min(a[0], b[0]) <= x1
@@ -116,7 +119,23 @@ def bake_district(data, court_rings, polygon, streets):
     return {"p": polygon, "walls": houses, "courts": [[v for pt in ring for v in pt] for ring in courts]}
 
 
-def bake(data, courts):
+def check_photo_fronts(district, photos):
+    """The Marszałkowska 83 photos show both the setback frontage and its return onto Hoża."""
+    photo = next((photo for photo in photos if photo["id"] == "b5508"), None)
+    if photo is None or not photo["fronts"]:
+        raise ValueError("missing photo-front evidence for Marszałkowska 83")
+    ring = pairs(photo["outline"])
+    roles, _ = district["walls"].get(footprint_key(ring), ("", 0))
+    roles_by_edge = {frozenset(edge): int(role) for edge, role in zip(edges(ring), roles)}
+    for front in photo["fronts"]:
+        a, b = tuple(front["a"]), tuple(front["b"])
+        if roles_by_edge.get(frozenset((a, b))) not in (FRONT, CORNER):
+            raise ValueError(f"{photo['name']}: photo frontage {a} to {b} has no street role")
+
+
+def bake(data, courts, photos):
     rings = [pairs(c) for c in courts["courts"]]
-    return {key: bake_district(data, rings, polygon, streets)
-            for key, (polygon, streets) in DISTRICTS.items()}
+    districts = {key: bake_district(data, rings, polygon, streets)
+                 for key, (polygon, streets) in DISTRICTS.items()}
+    check_photo_fronts(districts["hoza_poznanska"], photos)
+    return districts
