@@ -13,7 +13,6 @@ ateneum.md
 auditorium_maximum.md
 augustyn.md
 babka.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md

@@ -1898,6 +1898,68 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 			_ktri(b, head, b - r, head, b, head - r, f + 0.055, pier)
 
 
+## A deep 3D open round-arched arcade along the current front from u0 to u1, y0 to y1 (absolute),
+## of `n` bays and `depth` m deep behind the face: real 3D piers, a continuous spandrel fascia,
+## curved arch corners in every bay, a shaded back wall with dark door recesses, end walls,
+## ceiling soffit, optional horizontal ashlar rustication (`rusticated`) and warm night interior
+## vault glow (`warm_night`, M_PAVILION). About 14 + 26 * n triangles.
+func kit_open_arcade(u0: float, u1: float, y0: float, y1: float, n: int, depth: float,
+		pier_w: float, pier: Color, back: Color, trim := Color(0, 0, 0, 0),
+		rusticated := false, warm_night := true) -> void:
+	if n < 1 or u1 - u0 < 1.5 or y1 - y0 < 2.2:
+		return
+	var f := _face
+	var bay := (u1 - u0 - pier_w) / float(n)
+	var clear := maxf(bay - pier_w, 0.8)
+	var hw := clear * 0.5
+	var pier_d := clampf(depth * 0.38, 0.75, 1.5)
+	var r := minf(hw, (y1 - y0) * 0.34)
+	var arch_top := y1 - maxf(0.55, (y1 - y0) * 0.14)
+	var arch_spring := arch_top - r
+	var groove_col := pier.darkened(0.24)
+	# Continuous spandrel fascia over the arches and ceiling slab behind it (non-overlapping in v).
+	_kbox(u0, u1, f - pier_d, f, arch_top, y1, pier)
+	if depth > pier_d + 0.12:
+		_kbox(u0, u1, f - depth + 0.04, f - pier_d - 0.03, y1 - 0.35, y1, pier.darkened(0.18))
+		# Close both ends of the recessed gallery so side angles stay solid.
+		_kbox(u0, u0 + minf(pier_w * 0.4, 0.35), f - depth + 0.04, f - pier_d - 0.03, y0, y1 - 0.35, pier.darkened(0.12))
+		_kbox(u1 - minf(pier_w * 0.4, 0.35), u1, f - depth + 0.04, f - pier_d - 0.03, y0, y1 - 0.35, pier.darkened(0.12))
+	# Recessed back wall of the vaulted passage (3 cm off the host wall at f - depth).
+	_kquad(u0, u1, y0, y1 - 0.35, f - depth + 0.03, back.darkened(0.32))
+	# 3D square piers up to arch_top, with optional ashlar rustication and impost bands.
+	for k in n + 1:
+		var px0 := u0 + bay * k
+		var px1 := px0 + pier_w
+		_kbox(px0, px1, f - pier_d, f, y0, arch_top, pier)
+		if rusticated:
+			var ry := y0 + 0.85
+			while ry < arch_spring - 0.25:
+				_kquad(px0 + 0.02, px1 - 0.02, ry, ry + 0.06, f + 0.03, groove_col)
+				ry += 0.78
+		if trim.a > 0.0:
+			_kquad(px0 - 0.04, px1 + 0.04, arch_spring - 0.14, arch_spring + 0.02, f + 0.055, trim)
+	# Per-bay curved arch spandrels, dark inner door niche and optional warm night vault glow.
+	var door_col := PAL_DARK_DOOR
+	var warm_col := Color("#e4c48a")
+	for k in n:
+		var a := u0 + bay * k + pier_w
+		var b := u0 + bay * (k + 1)
+		var cm := (a + b) * 0.5
+		for s in 4:
+			var t0 := PI * float(s) / 4.0
+			var t1 := PI * float(s + 1) / 4.0
+			var p0u := cm + cos(t0) * hw
+			var p0y := arch_spring + sin(t0) * r
+			var p1u := cm + cos(t1) * hw
+			var p1y := arch_spring + sin(t1) * r
+			var cu := b if s < 2 else a
+			_ktri(cu, arch_top, p1u, p1y, p0u, p0y, f, pier)
+		_kquad(cm - hw * 0.58, cm + hw * 0.58, y0, minf(arch_spring + 0.2, y1 - 0.6), f - depth + 0.06, door_col)
+		if warm_night:
+			_kquad(cm - hw * 0.46, cm + hw * 0.46, maxf(y0 + 1.4, arch_spring - 0.45),
+					minf(arch_top - 0.25, y1 - 0.55), f - depth + 0.09, warm_col, M_PAVILION)
+
+
 ## Lesenes: `n` flat strips `w` wide in `col` from y0 to y1 (absolute), spread from u0 to u1 with
 ## one at each end: the vertical order of a socialist-realist front, or the piers of a 1960s
 ## office. 2 triangles each (the box `kit_pilaster` spends 10).
@@ -2225,3 +2287,8 @@ func kit_sampler() -> void:
 	# the block's east side: a curtain wall
 	kit_front(Vector2(x0 + 132.0, z0), Vector2(x0 + 132.0, z0 - 10.0))
 	kit_curtain(0.5, 9.5, g + 0.5, wtop - 0.5, 1.5, 3.3, PAL_GLASS_STEEL, PAL_DARK_STEEL, PAL_ALUMINIUM)
+	# the block's north side: a deep 3D open round-arched arcade
+	kit_front(Vector2(x0 + 132.0, z0 - 10.0), Vector2(x0 + 118.0, z0 - 10.0))
+	kit_face(1.8)
+	kit_open_arcade(0.5, 13.5, g, g + 5.2, 3, 1.8, 1.0, PAL_CREAM_STONE, PAL_SANDSTONE, PAL_WHITE_STONE, true, true)
+	kit_face(0.0)

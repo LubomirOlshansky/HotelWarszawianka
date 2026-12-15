@@ -778,12 +778,15 @@ const SKINS := [
 	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
 			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
 	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
-	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
-	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
-	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
+	# Plac Bankowy (2026-12-15): Corazzi's west palace ensemble rebuilt as full L3 models
+	# (docs/landmarks/specs/bankowy.md): ratusz + wojewodzki replace merged LoD2[3100] (run),
+	# gielda replaces LoD2[3646]. Wojewodzki has a dark grey sheet roof, ratusz and gielda green copper.
+	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true, "run": [-1556.2, -987.8],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
+	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "model": true,
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#565c62"},
+	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "model": true, "run": [-1494.35, -892.80],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
 	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
 	{"key": "landau", "osm": "Dom Bankowy Landaua", "mode": M_MONUMENT, "wall": "#d9b99e", "roof": "#6e6660"},

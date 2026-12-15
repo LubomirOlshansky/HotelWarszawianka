@@ -28,7 +28,6 @@ auditorium_maximum.md
 augustyn.md
 babka.md
 bagienski.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md

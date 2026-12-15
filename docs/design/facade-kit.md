@@ -154,6 +154,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
 | `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |
 | `kit_arcade(u0, u1, y0, y1, n, pier, wall, glass, arched := false, lights := true)` | `n` openings with a shaded back, panes, piers and a lintel. `arched` draws curved heads. Set `lights` false to keep the panes dark at night | 4 + 4 an opening (6 arched) |
+| `kit_open_arcade(u0, u1, y0, y1, n, depth, pier_w, pier, back, trim := none, rusticated := false, warm_night := true)` | a deep 3D open round-arched arcade: real 3D piers, spandrel fascia, curved arch corners, recessed back wall with dark door niches, optional ashlar rustication and warm night vault glow (`M_PAVILION`) | 14 + 26 an opening |
 | `kit_lesenes(u0, u1, y0, y1, n, col, w := 0.5)` | `n` flat vertical strips, one at each end: the order of a socialist-realist front, the piers of a 1960s office | 2 each (the box `kit_pilaster`: 10) |
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance | 2 + 2 a floor |

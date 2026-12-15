@@ -3721,10 +3721,13 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"biblioteka_krolewska":
 				_run(&"_build_biblioteka_krolewska", [s])
 			"ratusz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
+				_mark_zone(s)
 				_run(&"_build_ratusz", [s])
+			"wojewodzki":
+				_mark_zone(s)
+				_run(&"_build_wojewodzki", [s])
 			"gielda":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner's arches and dome are ours
+				_mark_zone(s)
 				_run(&"_build_gielda", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours

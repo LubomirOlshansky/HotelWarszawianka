@@ -10,7 +10,6 @@ arkadia.md
 asp37.md
 ateneum.md
 augustyn.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md
