@@ -393,16 +393,14 @@ func invitation_id() -> String:
 ## Old unresolved cards and old retry entitlements become manual access.
 func _restore_invitation() -> void:
 	var state: Variant = wallet.keep.get(INVITATION_KEY, {})
-	if not _valid_invitation(state):
+	if wallet.keep.has(INVITATION_KEY) and not _valid_invitation(state):
 		wallet.keep_unset(INVITATION_KEY)
 		state = {}
-	if saved != Saved.NONE:
-		return
 	if declines > 0 or not state.is_empty():
 		wallet.hold_save()
 		StoryArc.present(wallet, StoryArc.TAJNY_KEY)
 		var missed := float(state.get("missed_at", 0.0))
-		if missed > 0.0 and not wallet.keep.has(StoryArc.MISSED_KEY):
+		if missed > 0.0 and not bool(state.get("unresolved", false)) and not wallet.keep.has(StoryArc.MISSED_KEY):
 			wallet.keep_set(StoryArc.MISSED_KEY, {"id": StoryArc.TAJNY_KEY, "at": missed})
 		wallet.keep_unset(INVITATION_KEY)
 		_clear_win_call()
@@ -414,13 +412,14 @@ static func _valid_invitation(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
 	for field: String in ["remaining", "missed_at"]:
-		var seconds: Variant = value.get(field, 0.0)
+		var seconds: Variant = value.get(field)
 		if not (seconds is int or seconds is float) or not is_finite(float(seconds)):
 			return false
 	for field: String in ["spent", "released", "unresolved"]:
-		if not (value.get(field, false) is bool):
+		if not (value.get(field) is bool):
 			return false
-	return float(value.get("remaining", -1.0)) >= -1.0 and float(value.get("missed_at", 0.0)) >= 0.0
+	var remaining := float(value["remaining"])
+	return (remaining == -1.0 or remaining >= 0.0) and float(value["missed_at"]) >= 0.0
 
 
 ## Refusal history remains readable for old saves.
@@ -615,7 +614,7 @@ func _ring_opening() -> bool:
 
 
 func rings_for(story: String) -> bool:
-	return active and saved == Saved.NONE and story in ["", StoryArc.TAJNY_KEY]
+	return active and saved < Saved.DONE and story in ["", StoryArc.TAJNY_KEY]
 
 
 ## A callback shares the saved invitation lifecycle and is available from the ground.

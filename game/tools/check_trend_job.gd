@@ -368,8 +368,7 @@ func _story_calls() -> void:
 	_rig()
 	tj.invites = {"padel": Trend.PADEL_NAME, "kawa": ["Kawowy rajd", "Coffee run"]}
 	tj.flying = true
-	_ok(not tj.padel_ring() and not tj.kawa_ring() and tj.idle() and not hud.card_showing(),
-			"manual calls for Kuba and Zuzia stay available while flying")
+	_ok(not tj.kawa_ring() and tj.idle() and not hud.card_showing(), "Zuzia's callback waits for the ground")
 	tj.flying = false
 	_ok(tj.padel_ring() and _caller() == "Kuba", "Kuba can ring after landing")
 	_secs(tj.card_life + DT * 2)
@@ -398,7 +397,7 @@ func _story_calls() -> void:
 	real_hud.press_card(1)
 	_hour(Trend.DESKI_HOURS[0] + 0.5)
 	tj._deski_at = tj._played
-	_ok(tj.invite_id() == "padel", "Kuba's DESKA call is due while Zuzia is in the inbox")
+	_ok(tj.invite_id() == "", "Kuba's shown invitation leaves Zuzia's separate callback available")
 	_ok(director.take_from_inbox(tj.tag) and _is_phase(Activity.Phase.OFFER) and tj.invite_id() == "kawa"
 			and real_hud.card_is(tj) and director.inbox().is_empty(),
 			"Zuzia's callback rebuilds the Coffee Run offer while Kuba is due")
@@ -450,6 +449,8 @@ func _rig(kept := {}) -> void:
 	dlg.line_words = ["WIRAL PL", "VIRAL EN"]
 	wallet = Fakes.Wallet.new()
 	wallet.money = 100
+	# DESKA's automatic story fixtures start with the first two chapters finished.
+	wallet.intro = {"tajny": 3, "qdone_tesla": 1}
 	wallet.keep = kept.duplicate()
 	calls = Fakes.Calls.new()
 	rivals = PlayBusy.new()
@@ -1357,13 +1358,16 @@ func _caller() -> String:
 
 ## The DESKA call rings now, answered, JADĘ! taken, the car at HOME: on the way to the gate. Returns
 ## the road the order should have (1.3 times the straight way from the car).
-func _deska_go() -> float:
+func _deska_go(manual := false) -> float:
 	_at(HOME)
 	flying = false
 	_secs(0.1)
 	_rested()
 	tj._deski_at = tj._played
-	_ok(_until_phase(Activity.Phase.RING, 0.6), "the call rings")
+	var ringing := tj.padel_ring() if manual else _until_phase(Activity.Phase.RING, 0.6)
+	_ok(ringing, "the DESKA call is available")
+	if not ringing:
+		return 0.0
 	_press(0)
 	_ok(_is_phase(Activity.Phase.OFFER) and _sub() == "offer", "ODBIERZ: the friend's card")
 	_press(0)
@@ -1374,6 +1378,9 @@ func _deska_go() -> float:
 ## The cards' match, point by point: `plan[i]` is "best", "wrong", "first" (the key) or "none" (left
 ## 25 s). Checks every card and the pay; returns the points won.
 func _match(plan: Array, road: float, flew := false, late := false) -> int:
+	if tj.order.is_empty():
+		_ok(false, "the DESKA match has an accepted order")
+		return -1
 	var who := str(tj.order["customer"])
 	var rl: Array = Trend.match_rallies(int(tj.order["seed"]))
 	_ok(tj.order["rallies"] == rl and rl.size() == 3 and rl[0] != rl[1] and rl[1] != rl[2] and rl[0] != rl[2], "the rallies are match_rallies(seed): three different ones")
@@ -1502,7 +1509,9 @@ func _g_deska() -> void:
 	tj._deski_at = tj._played
 	_ok(_until_phase(Activity.Phase.RING, 0.6), "rings")
 	var who := _caller()
-	_ok(who != "", "the caller is one of the six")
+	_ok(BIOS.has(who), "the caller has a known bio")
+	if not BIOS.has(who):
+		return
 	_ok(tj.phase == Activity.Phase.RING and not tj.busy() and tj.idle() == false and hud.card == "📞 %s DZWONI" % who.to_upper(), "RING, not busy, the call's title")
 	_ok(hud.body == BIOS[who][0] and hud.body_en == BIOS[who][1] and hud.face == Trend._deski_face(who) and hud.accent == TEAL and hud.card_is(tj) and hud.side, "the caller's bio, face, teal, its own, beside the road")
 	_ok(is_equal_approx(tj._deski_at, tj._played + 1200.0), "the next call is 1200 s away")
@@ -3434,6 +3443,7 @@ func _p_story_first() -> void:
 	tj.wallet = sw
 	sw.intro["tajny"] = 3  # chapters 1 and 2 done (Tajny, TESŁO): padel is next
 	sw.intro["qdone_tesla"] = 1
+	tj.invites["padel"] = Trend.PADEL_NAME
 	_hour(12.0, 1)
 	_rested()
 	_at(GATE + Vector2(0.0, 100.0))
@@ -3445,6 +3455,10 @@ func _p_story_first() -> void:
 	_ok(_until_phase(Activity.Phase.RING, Trend.DESKI_RETRY + 1.0) and _caller() == "Kuba", "and Kuba rings once away from the deck")
 	_press(1)
 	_until_idle(2.0)
+	tj._deski_at = tj._played
+	_secs(1.1)
+	_ok(tj.idle() and QuestBook.StoryArc.presented(sw.intro, "padel"),
+			"a shown DESKA invitation stays manual when its own clock comes due")
 	sw.intro["qdone_padel"] = 1  # padel done: a repeat call by the deck keeps DESKI_COOL
 	_rested()
 	_at(GATE + Vector2(0.0, 100.0))
@@ -3492,10 +3506,13 @@ func _q_padel_story() -> void:
 	# play_stats.gd `_on_run_ended` sends chapter_done only for how "done" with a result.
 	_ok(tj.ended_story == "padel" and not (tj.end_how == "done" and tj.ended_result != Activity.Result.NONE),
 			"left the court: the chapter is not done (ended %s, how %s, result %d)" % [tj.ended_story, tj.end_how, tj.ended_result])
-	# Build 20 plan T2 (Astra hunt A23): the court left, Kuba rings again in 60-90 s, not DESKI_COOL.
-	_ok(tj._deski_at - tj._played >= Trend.DESKI_AGAIN.x - 0.01 and tj._deski_at - tj._played <= Trend.DESKI_AGAIN.y + 0.01,
-			"left the court: Kuba rings again in %.0f s (60-90)" % (tj._deski_at - tj._played))
-	_deska_go()
+	tj._deski_at = tj._played
+	_rested()
+	_at(HOME)
+	_secs(1.1)
+	_ok(tj.idle() and QuestBook.StoryArc.presented(wallet.intro, "padel"),
+			"leaving the court keeps the chapter available without an automatic call")
+	_deska_go(true)
 	tj._clock = Trend.DESKI_LIMIT + 1.0
 	_by(_terrain(GATE), 3.0)
 	_frame()
@@ -3592,8 +3609,7 @@ func _q_courts() -> void:
 	_ok(tj.padel_meet() and not court.has("games"), "the next DESKA match starts with a fresh score")
 
 
-## Build 20 plan T2 (F's B20-37): the padel result says what comes next and one GRAJ starts it;
-## PÓŹNIEJ (or the card left) has the next friend phone later. Never a chapter by itself.
+## Each first result introduces Aga. GRAJ starts her chapter, while PÓŹNIEJ and expiry keep her SMS.
 func _q_handoff() -> void:
 	var sw := Fakes.Wallet.new()
 	world.add_child(sw)
@@ -3605,7 +3621,7 @@ func _q_handoff() -> void:
 	tj.handoff_to = func(id: String, now: bool) -> void: asked.append([id, now])
 	tj.handoff_sync = true
 	for case: Array in [[0, true], [1, false], [-1, false]]:
-		sw.intro.erase("qdone_padel")
+		sw.intro = {"tajny": 3, "qdone_tesla": 1}
 		asked.clear()
 		_deska_go()
 		_by(_terrain(GATE), 3.0)
@@ -3614,6 +3630,7 @@ func _q_handoff() -> void:
 		_ok(tj.handoff_id() == "chairs" and hud.body.contains("Dalej 4/7: Aga z IT · na krześle, 18:00") and hud.body_en.contains("Next 4/7: Aga from IT · on a chair, 18:00"),
 				"the padel result names the next chapter: Aga from IT, on a chair, 18:00")
 		_ok(hud.button_words == PackedStringArray(["GRAJ 4/7|PLAY 4/7", "PÓŹNIEJ|LATER"]), "GRAJ 4/7 and PÓŹNIEJ (%s)" % [hud.button_words])
+		_ok(QuestBook.StoryArc.presented(sw.intro, "chairs"), "Aga’s visible handoff spends her automatic invitation")
 		if int(case[0]) >= 0:
 			_press(int(case[0]))
 		else:

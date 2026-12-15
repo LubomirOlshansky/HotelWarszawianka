@@ -382,12 +382,12 @@ func _run() -> void:
 	await _fresh()
 	await _rest()
 	_keep_trace()
-	await _onboarding_dispatch()
 	var entries := trace.size()
 	var digest := "\n".join(trace).sha256_text().left(12)
 	if OS.get_cmdline_user_args().has("--trace"):
 		for line in trace:
 			print("  trace: " + line)
+	await _onboarding_dispatch()
 	await _kit()
 	await _map_requests_and_rescue_keys()
 	if problems.is_empty():
@@ -409,18 +409,19 @@ func _onboarding_dispatch() -> void:
 	w.intro[Activities.StoryArc.OPENING_RULES] = 1
 	d.wallet = w
 	d.add(m)
-	m.quiet_start(0.1)
-	_ticks(1.0)
+	m.quiet_start(1.0)
+	_ticks(2.0)
 	m.call_now()
-	_expect(m.state == Missions.State.CLOSED and not m.can_request(), "dispatch stays closed while chapter one is owed")
+	_expect(m.state == Missions.State.CLOSED and not m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"dispatch countdown holds while chapter one is owed")
 	w.intro[Activities.StoryArc.TAJNY_KEY] = Activities.StoryArc.TAJNY_DONE
-	_ticks(1.0)
-	_expect(m.state == Missions.State.CLOSED and m.can_request(), "settlement opens voluntary calls within the quiet ten minutes")
-	m.request_call(true)
-	_expect(m.state == Missions.State.OFFER and m.call_needs_heli(), "voluntary dispatch produces its usual helicopter offer")
-	m.quiet_start(0.1)
+	_ticks(2.0)
+	_expect(m.state == Missions.State.CLOSED and m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"settlement opens voluntary calls while the automatic countdown still holds")
 	d.foreground_tick(Activities.RESCUE_FOREGROUND)
-	_ticks(1.0)
+	_ticks(0.5)
+	_expect(m.state == Missions.State.CLOSED and is_equal_approx(m.call_in(), 0.5), "release spends just the elapsed part of the countdown")
+	_ticks(0.6)
 	_expect(m.state == Missions.State.RINGING, "automatic dispatch can ring after both gates release")
 	m.close()
 	d.wallet = null

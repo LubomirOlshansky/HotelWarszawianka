@@ -1552,9 +1552,11 @@ func _offer_card() -> Dictionary:
 func _refused(timed_out: bool) -> void:
 	if QuestBook.StoryArc.number(invitation_id()) > 0:
 		return
-	if timed_out and phase == Phase.RING:
-		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
-	elif phase == Phase.RING:
+	if timed_out:
+		if phase == Phase.RING:
+			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+		return
+	if phase == Phase.RING:
 		hud.toast("Odrzucono. Darek pojedzie sam. Bokiem.", "Declined. Darek goes alone. Sideways.")
 	else:
 		hud.toast("„Dobra. Ale jak Lena zrobi sto kółek, to nie płacz, że nie widziałeś.”", "\"Fine. But when Lena does a hundred laps, don't cry you missed it.\"")

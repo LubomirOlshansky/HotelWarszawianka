@@ -136,8 +136,10 @@ class FakeWallet extends Node:
 ## Capture each write at the real wallet's save boundary.
 class SaveWallet extends Wallet:
 	var saved: Array = []
+	var written_config := ""
 
-	func _write_config(_cfg: ConfigFile) -> void:
+	func _write_config(cfg: ConfigFile) -> void:
+		written_config = cfg.encode_to_text()
 		saved.append({"intro": intro.duplicate(), "zl": zl, "keep": keep.duplicate()})
 
 
@@ -145,10 +147,6 @@ func _initialize() -> void:
 	_grades()
 	_due()
 	_owed()
-	_first_call()
-	_invitation_restart()
-	_manual_invitation_restart()
-	_malformed_invitation()
 	_resume()
 	_settlement()
 	_queue()
@@ -157,7 +155,12 @@ func _initialize() -> void:
 	_stand_exits()
 	_palm_exits()
 	_window_exits()
-	await process_frame  # the race start's Porsza joins the tree
+	await process_frame  # Dialogue and world nodes added below need their normal scene-tree setup.
+	_first_call()
+	_checkpoint_callback()
+	_invitation_restart()
+	_manual_invitation_restart()
+	_malformed_invitation()
 	_race_start()
 	_quest_text()
 	_stops()
@@ -696,7 +699,10 @@ func _first_call() -> void:
 	w.pay(20, 0, "kebab")
 	_tick_tajny(t, 601.0)
 	_expect(t.idle() and t.holds_opening() and director.inbox().is_empty(), "a long-open receipt holds the initial invitation")
-	_expect(w.saved.back().keep.has(Tajny.WIN_CALL_KEY) and not First10.heli_available(w), "receipt payment saves the pending call and keeps flight locked")
+	var receipt := _opening_reload(w)
+	_expect(receipt.zl == 20 and receipt.keep.has(Tajny.WIN_CALL_KEY) and not First10.heli_available(receipt),
+			"receipt payment saves the pending call and keeps flight locked")
+	receipt.free()
 	guide._on_first_receipt(false)
 	blocked[0] = true
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
@@ -717,6 +723,52 @@ func _first_call() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+## Keep the acceptance and quit paths real without requiring a city kerb in this fixture.
+class CallbackProbe extends StopProbe:
+	func _to_shop() -> void:
+		super._to_shop()
+		stage = Stage.TO_SHOP
+
+
+func _checkpoint_callback() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	var t := _opening_install(w, hud, dlg, CallbackProbe.new())
+	var director := Activities.new()
+	director.wallet = w
+	director.add(t)
+	_expect(t.call_now(), "Kebabulo can offer his chapter")
+	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
+	_expect(chapter in hud.body and chapter in hud.body_en, "the call shows the chapter count in both languages")
+	hud.press(0)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the chapter saves its checkpoint and pays the advance")
+	_expect(director.abort(), "the player can quit at the checkpoint")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, 600.0)
+	_expect(t.idle() and director.inbox().is_empty() and t.rings_for(StoryArc.TAJNY_KEY),
+			"a quit checkpoint stays available for a manual callback without an automatic redial")
+	var story := preload("res://scripts/story_quests.gd").new()
+	story.wallet = w
+	story.bind_opening(t.call_now)
+	_expect(story.phone_story([], []).action == "resume" and story.callback(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.OFFER,
+			"STORY resumes the unfinished checkpoint through its offer")
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the callback resumes without another advance")
+	story.free()
+	t.free()
+	w.free()
+	dlg.free()
+	hud.free()
 
 
 ## An exposed ring, an answered offer and a callback all restore as silent manual access.
@@ -828,7 +880,8 @@ func _malformed_invitation() -> void:
 	var dlg := Dialogue.new()
 	root.add_child(hud)
 	root.add_child(dlg)
-	for invalid: Variant in [12, {"remaining": []}]:
+	var fractional_negative := {"remaining": -0.5, "spent": false, "released": false, "unresolved": false, "missed_at": 0.0}
+	for invalid: Variant in [12, {"remaining": []}, {"spent": true}, fractional_negative]:
 		var w := SaveWallet.new()
 		First10.prepare_career(w)
 		w.keep_set(Tajny.INVITATION_KEY, invalid)
@@ -848,9 +901,11 @@ func _malformed_invitation() -> void:
 	hud.free()
 
 
-func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node) -> Tajny:
-	var t := Tajny.new()
+func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, activity: Tajny = null) -> Tajny:
+	var t: Tajny = activity if activity != null else Tajny.new()
 	var ctx := Main.GameCtx.new()
+	var world := Node3D.new()
+	ctx.world = world
 	ctx.flags = {"tajny_flag": "", "autopilot": false}
 	ctx.settings = Main.Settings.new()
 	ctx.settings.tajny = false
@@ -863,20 +918,22 @@ func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node) -> Tajny:
 	ctx.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
 	root.add_child(t)
 	_expect(t.install(ctx) and t.on, "a retained DEV preference cannot disable the production opening")
+	t.add_child(world)
 	t.add_child(ctx.traffic)
 	t.add_child(ctx.crowds)
-	t.setup(t)
+	t.setup(world)
 	_expect(is_instance_valid(ctx.settings) and t.active, "opening fixture reaches setup with its reference-counted settings")
 	t.set_process(false)
 	return t
 
 
-func _opening_reload(w: Wallet) -> SaveWallet:
+func _opening_reload(w: SaveWallet) -> SaveWallet:
 	var data := ConfigFile.new()
-	_expect(data.parse(w._save_config().encode_to_text()) == OK, "the invitation snapshot round-trips")
+	_expect(data.parse(w.written_config) == OK, "the last committed invitation snapshot round-trips")
 	var back := SaveWallet.new()
+	back.written_config = w.written_config
 	back.zl = int(data.get_value("wallet", "zl"))
-	for key: String in data.get_section_keys("intro"):
+	for key: String in (data.get_section_keys("intro") if data.has_section("intro") else PackedStringArray()):
 		back.intro[key] = data.get_value("intro", key)
 	for key: String in (data.get_section_keys("keep") if data.has_section("keep") else PackedStringArray()):
 		back.keep[key] = data.get_value("keep", key)

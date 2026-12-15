@@ -611,13 +611,19 @@ func _co_teraz_facts() -> void:
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["story"]
 	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
+	wallet.intro["tajny"] = 3
+	next = Rules.model(phone.facts())["next"]
+	_expect(next.get("id") == "tesla" and phone._story_next(wallet).action == "play", "the phone showed a playable Bartek row")
+	wallet.intro.erase("tajny")
+	var toasts_before: int = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(stories.played.is_empty(), "an old Bartek tap cannot start the tow while Kebabulo is next")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a displayed Bartek tap rechecks the live chapter and reports the change")
 	wallet.intro["tajny"] = 3
 	phone.facts()
 	main.get("stories").set("ok", false)
+	toasts_before = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a blocked tap rechecks the slot and reports the change")
 	main.get("stories").set("ok", true)
 	phone.facts()
 	phone._next("story", "tesla")

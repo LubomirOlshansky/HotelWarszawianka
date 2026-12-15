@@ -351,14 +351,14 @@ func _clear_opening_reading() -> void:
 	_retry_at = -INF
 	for i in range(_queue.size() - 1, -1, -1):
 		var waiting := _queue[i]
-		if waiting.channel not in DEFERS and not _safety(waiting):
+		if waiting.channel not in DEFERS and not waiting.persistent and not _safety(waiting):
 			_queue.remove_at(i)
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
 		if _safety(live):
 			continue
 		_retire(live, false)
-		if live.channel in DEFERS and clock < live.until:
+		if (live.persistent or live.channel in DEFERS) and clock < live.until:
 			# Preserve the original expiry and credit any words already shown.
 			if live.seen:
 				live.credit = live.words
@@ -734,7 +734,7 @@ func _rule(q: Dictionary) -> int:
 		return DROP
 	var exclusive := _exclusive_opening()
 	if exclusive and _decision_up and not _safety(q):
-		return DEFER if q.channel in DEFERS else DROP
+		return DEFER if q.persistent or q.channel in DEFERS else DROP
 	if q.channel == "ticker" and q.priority < QUEST_LINE and ticker_busy:
 		return DROP
 	if not _fits(q, _cost(q)):

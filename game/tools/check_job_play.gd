@@ -36,6 +36,8 @@ const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Messages := preload("res://scripts/messages.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -76,6 +78,12 @@ class MessageHud extends Fakes.Hud:
 	func toast(a: String, b := "", priority := 2, objective_id := "") -> void:
 		super.toast(a, b, priority, objective_id)
 		messages.request({"channel": "toast", "priority": priority, "text_pl": a, "text_en": b})
+
+	func set_vehicle_shown(on: bool) -> void:
+		vehicle_shown = on
+
+	func ghost_finger(_on: bool) -> void:
+		pass
 
 
 class PlayRivals extends Node:
@@ -4659,7 +4667,7 @@ func _attempts() -> void:
 			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
 
 
-## The live message director keeps the destination once the guide takes down the pickup directions.
+## Real vendor speech shares the destination's slot and the real receipt controls the call delay.
 func _guided_handover_caption() -> void:
 	_ok(Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 40.0})
 			and not Jobs.first_turn_due({"side": 1, "exit": 0, "dist_m": 40.0})
@@ -4667,25 +4675,63 @@ func _guided_handover_caption() -> void:
 			"the Pawilon line waits for a nearby left turn")
 	_rig(true, {}, {"messages": true})
 	var hud := r.hud as MessageHud
+	hud.messages.decision_up = hud.cards_up
+	var speech := Bubbles.new()
+	speech.messages = hud.messages
+	r.aside.add_child(speech)
+	speech.set_process(false)
+	r.q.bubbles = speech
 	var w := First10.Wallet.new()
 	w.persistent = false
+	First10.prepare_career(w)
+	r.q.wallet = w
+	var tajny := Tajny.new()
+	tajny.hud = hud
+	tajny.wallet = w
+	tajny.dialogue_node = r.dialogue
+	tajny.tag = "tajny klient"
+	tajny.active = true
+	r.aside.add_child(tajny)
+	tajny.set_process(false)
+	r.director.wallet = w
+	r.director.opening_caller = tajny
+	r.director.add(tajny)
 	var guide := First10.new()
 	guide.hud = hud
 	guide.wallet = w
 	guide.jobs = r.q
 	guide.setup(false, false, true)
+	guide.link_tajny(tajny)
+	hud.messages.start_control()
+	hud.messages.control_tick(Messages.OPENING_CONTROL_S)
 	guide._to_phase("pickup")
 	hud.toast("Podjedź do budki", "Pull up at the stand", Messages.QUEST_LINE)
 	var ring: Vector3 = _stand(r.q.first_stand())["ring"]
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	guide._first_win_tick({"ordered": r.q.first_on()})
-	hud.messages.tick(0.5, Messages.QUEST, 10.0)
-	hud.messages.next_ready()
 	_ok(guide.phase == "deliver" and hud.messages._active.size() == 1
 			and str(hud.messages._active[0].text_en).begins_with("JOB #001 · "),
-			"the real delivery transition retires pickup directions and keeps the destination ticket")
+			"the destination takes the first reading slot ahead of the vendor")
+	_arrive_now()
+	_ok(_stage() == Jobs.Stage.RESULT and not guide.guided() and hud.messages.opening_broadcast_quiet(),
+			"the real guided result keeps broadcasts quiet after the lesson")
+	for _step in 1202:
+		tajny._process(0.5)
+	_ok(tajny.idle() and tajny.holds_opening() and tajny._win_free == 0.0, "a long-open receipt spends none of Kebabulo's delay")
+	_close_result()
+	_ok(not hud.messages.opening_broadcast_quiet(), "dismissing the real receipt releases broadcast quiet")
+	for _step in roundi(Tajny.AFTER_WIN * 2.0) - 1:
+		tajny._process(0.5)
+	_ok(tajny.idle(), "after dismissal Kebabulo still waits the full delay")
+	tajny._process(0.5)
+	_ok(tajny.phase == Activity.Phase.RING, "the receipt close signal starts a delayed call while parked")
+	hud.hide_card()
 	guide.free()
+	tajny.free()
+	r.director.opening_caller = null
+	r.director.wallet = null
+	r.q.wallet = r.wallet
 	w.free()
 
 

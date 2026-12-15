@@ -1049,7 +1049,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	m.ring()
 	_hud.press(0)
 	_frames(Meet.RING_LIFE + 0.5)
-	_ok(m.idle() and _toast("Nieodebrane połączenie") and _hud.card == "" and m._rng.state == state, "an offer nobody answers: the missed-call toast, idle")
+	_ok(m.idle() and _hud.toasts.is_empty() and _director.inbox().is_empty() and _hud.card == "" and m._rng.state == state,
+			"an answered call with an expired offer leaves no missed call")
 	var saved: Array[Dictionary] = m.meets.duplicate()
 	var one: Array[Dictionary] = [saved[0]]
 	m.meets = one
@@ -1462,11 +1463,19 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.pad_mode = false
 	_quit("WATCH, START DRAG up")
 
-	# The dice after a night whose call came by the clock: two draws, as they always rolled.
+	# The chapter stays manual after exposure. Check the dice with a fresh eligible invitation.
 	_hour = 23.0
+	var saved_intro := _wallet.intro
+	_ok(QuestBook.StoryArc.presented(saved_intro, "meet"), "the completed fixture runs have exposed Darek's invitation")
+	_wallet.intro = {"tajny": 3, "qdone_tesla": 1, "qdone_padel": 1, "qdone_chairs": 1, "qdone_smola": 1,
+			QuestBook.StoryArc.PRESENTED_KEY + "meet": 1}
 	m.call_in = 0.3
 	_frames(0.6)
-	_ok(m.phase == Activity.Phase.RING and m.call_in <= 0.0, "(Darek's clock rings again)")
+	_ok(m.idle(), "Darek stays silent after the invitation even when his chapter is next")
+	_wallet.intro.erase(QuestBook.StoryArc.PRESENTED_KEY + "meet")
+	m.call_in = 0.3
+	_frames(0.6)
+	_ok(m.phase == Activity.Phase.RING and m.call_in <= 0.0, "Darek's clock rings for the first eligible invitation")
 	_hud.press(0)
 	_hud.press(0)
 	_nights += 1
@@ -1476,6 +1485,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	var again := dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
 	_ok(m.idle() and m._rng.state == dice.state and m.call_in == again, "the dice: after a night whose call came by the clock, the next call is drawn twice (%.0f s)" % m.call_in)
+	_wallet.intro = saved_intro
 	finished.clear()
 	for how: String in ["false", "off"]:
 		for expired: bool in [false, true]:

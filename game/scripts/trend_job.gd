@@ -467,8 +467,8 @@ func _deski_far() -> bool:
 
 ## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
 func _deski_due(hour: float) -> bool:
-	return not padel_held and not story_closed_now("padel") and automatic_story("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
-			and _played >= _deski_at
+	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+			and _played >= _deski_at and (not _padel_story() or automatic_story("padel"))
 
 
 ## The slot's kind (offer_slot.gd): idle with the padel chapter's DESKA call due, a story chapter's
@@ -916,10 +916,12 @@ func _deski_offer() -> Dictionary:
 	var hurt: String = order["hurt"]
 	if log_on:
 		print("trend job: DESKA call answered: %s broke a leg" % hurt)
-	var body := ["%s ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!" % hurt,
-			"%s has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!" % hurt]
-	if who == "Kuba" and _padel_story():
-		body = StoryArc.prepend(StoryArc.hook("padel", "opening"), body)
+	var body := ["„Halo? Gramy na Desce w padla, a %s ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”" % hurt,
+			"\"Hello? We're playing padel at DESKA, but %s has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"" % hurt]
+	if who == "Kuba" and _invite_id() == "padel":
+		body = StoryArc.prepend(StoryArc.hook("padel", "opening"), [
+				"%s ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!" % hurt,
+				"%s has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!" % hurt])
 	return {"title": ["%s: „BRAKUJE CZWARTEGO!”" % who.to_upper(), "%s: \"We need a fourth!\"" % who],
 			"body": body, "face": _deski_face(who)}
 
@@ -2086,9 +2088,9 @@ func _ended() -> void:
 		_forget_games(true)
 	stage = Stage.NONE
 	_met = false
-	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story():
-		# The story's DESKA call ended and padel is still not done (turned down, rung out, the court
-		# left): Kuba rings again soon, not DESKI_COOL later (Astra hunt A23).
+	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story() \
+			and not StoryArc.presented(wallet.intro, "padel"):
+		# A standalone DESKA offer keeps its original clock. A shown story invite stays manual.
 		_deski_at = _played + randf_range(DESKI_AGAIN.x, DESKI_AGAIN.y)
 		if log_on:
 			print("trend job: DESKA call ended with padel still open, Kuba rings again in %.0f s" % (_deski_at - _played))
@@ -2176,7 +2178,7 @@ const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła 
 const PADEL_LEFT := ["Mecz przerwany. Kuba czeka pod HISTORIĄ.", "Match abandoned. Call Kuba from STORY."]
 
 
-## The quest map's call (the list's start): the DESKA call rings now, from idle on the ground.
+## An explicit DESKA call can start from the ground or air.
 func padel_ring() -> bool:
 	return idle() and offer_deski_call(true)
 

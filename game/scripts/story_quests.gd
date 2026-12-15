@@ -49,7 +49,6 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
-const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
@@ -398,9 +397,10 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
-		if wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt and wallet.keep.has(Wallet.OWED_LATER_KEY):
+		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
+		if saved_id is String and nxt != "" and String(saved_id) == nxt and wallet.keep.has(Wallet.OWED_LATER_KEY):
 			later(nxt)
-		elif nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
+		elif saved_id is String and nxt != "" and String(saved_id) == nxt:
 			var remaining: Variant = wallet.keep.get(Wallet.OWED_TIME_KEY)
 			if _queue_owed(nxt) and remaining is Vector2 and is_finite(remaining.x) and is_finite(remaining.y):
 				_owed_in = clampf(remaining.x, 0.0, OWED_CALL)
@@ -747,7 +747,7 @@ func later(id: String) -> void:
 		return
 	wallet.hold_save()
 	StoryArc.present(wallet, id)
-	if owed == id or wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == id:
+	if owed == id or str(wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY, "")) == id:
 		_clear_owed()
 	wallet.release_save()
 
