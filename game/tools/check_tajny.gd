@@ -1003,8 +1003,10 @@ func _malformed_invitation() -> void:
 
 
 func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array, activity: Tajny = null) -> Tajny:
-	var t := activity if activity != null else Tajny.new()
+	var t: Tajny = activity if activity != null else Tajny.new()
 	var ctx := Main.GameCtx.new()
+	var world := Node3D.new()
+	ctx.world = world
 	ctx.flags = {"tajny_flag": "", "autopilot": false}
 	ctx.settings = Main.Settings.new()
 	ctx.settings.tajny = false
@@ -1017,10 +1019,11 @@ func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array, acti
 	ctx.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
 	root.add_child(t)
 	_expect(t.install(ctx) and t.on, "a retained DEV preference cannot disable the production opening")
+	t.add_child(world)
 	t.add_child(ctx.traffic)
 	t.add_child(ctx.crowds)
 	t.wall_now = func() -> float: return clock[0]
-	t.setup(t)
+	t.setup(world)
 	_expect(is_instance_valid(ctx.settings) and t.active, "opening fixture reaches setup with its reference-counted settings")
 	t.set_process(false)
 	return t

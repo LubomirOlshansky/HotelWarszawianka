@@ -504,7 +504,9 @@ static func _migrate_opening(cfg: ConfigFile) -> void:
 		cfg.set_value("intro", LEGACY_FLIGHT, 1)
 	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
 		var result: Variant = facts.get(FIRST_WIN_KEY)
-		var skipped: bool = result == "skipped" or (not paid and result != "paid")
+		# V2 normally wrote an integer marker. Honor any explicit legacy text and use payment for an ambiguous marker.
+		var legacy_result: String = String(result) if result is String else ""
+		var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
 		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
 
 

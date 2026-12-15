@@ -195,13 +195,15 @@ func _old_save() -> void:
 ## Old careers keep their chapter credit and earned flight. The next load needs no heuristics.
 func _opening_migration() -> void:
 	for row: Array in [
-		["historical", {}, {"kebab": 1}, "tesla", true, true],
-		["earned flight", {"tajny_owed": 1, "first_win": 0}, {"kebab": 1}, "tajny", true, true],
-		["opening result without owed mark", {"first_win": 0}, {"kebab": 1}, "tajny", true, true],
-		["skipped", {"tajny_owed": 1, "first_win": 0}, {}, "tajny", true, false],
-		["one refusal before a first job", {"tajny_no": 1}, {}, "tajny", true, false],
-		["two refusals before a first job", {"tajny_no": 2}, {}, "tajny", true, false],
-		["unpaid", {"tajny_owed": 1}, {}, "tajny", false, false],
+		["historical", {}, {"kebab": 1}, "tesla", true, true, 0],
+		["earned flight", {"tajny_owed": 1, "first_win": 0}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_PAID],
+		["opening result without owed mark", {"first_win": 0}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_PAID],
+		["skipped", {"tajny_owed": 1, "first_win": 0}, {}, "tajny", true, false, Wallet.FIRST_WIN_SKIPPED],
+		["one refusal before a first job", {"tajny_no": 1}, {}, "tajny", true, false, Wallet.FIRST_WIN_SKIPPED],
+		["two refusals before a first job", {"tajny_no": 2}, {}, "tajny", true, false, Wallet.FIRST_WIN_SKIPPED],
+		["explicit legacy skip then payment", {"first_win": "skipped"}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_SKIPPED],
+		["explicit legacy paid result", {"first_win": "paid"}, {}, "tajny", true, false, Wallet.FIRST_WIN_PAID],
+		["unpaid", {"tajny_owed": 1}, {}, "tajny", false, false, 0],
 	]:
 		var cfg := ConfigFile.new()
 		cfg.set_value("save", "version", 2)
@@ -218,6 +220,10 @@ func _opening_migration() -> void:
 			_expect(w.loaded_version == expected_version and First10.StoryArc.next_id(w.intro, w.jobs) == row[3]
 					and First10.phone_available(w) == row[4] and First10.heli_available(w) == row[5]
 					and w.jobs == row[2], "opening migration %s, load version %d" % [row[0], expected_version])
+			var outcome: int = row[6]
+			var migrated_outcome: Variant = w.intro.get(Wallet.FIRST_WIN_KEY)
+			var matches := (migrated_outcome is int and int(migrated_outcome) == outcome) if outcome != 0 else not w.intro.has(Wallet.FIRST_WIN_KEY)
+			_expect(matches, "%s stores the expected first-win outcome after loading v%d" % [row[0], expected_version])
 			if row[1].has(First10.StoryArc.TAJNY_NO):
 				_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not First10.first_win_due(w),
 						"%s migrates to skip with manual phone access" % row[0])
