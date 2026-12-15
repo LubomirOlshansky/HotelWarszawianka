@@ -208,6 +208,11 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
+	## As hud.gd (screens v3): the next card's ticket parts (order, receipt); kept for a check.
+	var card_ticket := {}
+	func set_card_ticket(parts: Dictionary) -> void:
+		card_ticket = parts
+
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
 	func refuse_locked() -> bool:

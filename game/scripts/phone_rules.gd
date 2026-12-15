@@ -62,7 +62,8 @@ static func keys() -> Array:
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_pending", "chapter_callback", "chapter_call", "chapter_later", "chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub"]
+			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub",
+			"k_story", "k_pin", "k_garage", "k_trip", "b_guide", "b_callback"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -116,13 +117,13 @@ static func next_of(facts: Dictionary) -> Dictionary:
 		var f: Array = st["friend"]
 		var w := words("next_story")
 		var sw := words("next_story_sub")
-		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR,
+		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR, "face": str(f[1]),
 				"title": [str(w[0]) % t[0], str(w[1]) % t[1]],
 				"sub": [str(sw[0]) % [st.n, st.of, f[0]], str(sw[1]) % [st.n, st.of, f[1]]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
 		var w := words("next_garage")
-		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR,
+		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek",
 				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):

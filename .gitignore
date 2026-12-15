@@ -70,3 +70,6 @@ game/data/stats_key.json
 game/data/build_stamp.json
 docs/teaser/*.m4a
 docs/teaser2/*.m4a
+
+# scratch output under the Godot project (14 Dec: padel shots were committed from game/tmp)
+game/tmp/

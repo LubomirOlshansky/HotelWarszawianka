@@ -28,13 +28,17 @@ const Rules := preload("res://scripts/phone_rules.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 
-const PHONE_W := 214.0
-const PHONE_H := 372.0
-const TILE_H := 96.0
+## Screens v3 (F 14 Dec, mock 3-telefon): a bigger handset in the middle of the screen.
+const PHONE_W := 268.0
+const PHONE_H := 404.0
+const TILE_H := 64.0
 ## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
 const TILE_H_ROWS := 64.0
 const ROW_H := 44.0
 const EDGE_GAP := 20.0
+## A handset this much shorter than PHONE_H (the iPhone mini's 339 pt safe area) draws CO TERAZ?
+## tighter: smaller title, closer rows, the suggestion's pad and buttons lower (still >= 40 pt).
+const SHORT_BY := 30.0
 ## The generated app icons, one per app key (a missing file falls back to the drawn glyph).
 const ICON_DIR := "res://art/phone_icons/%s.png"
 
@@ -146,29 +150,31 @@ func show_home(model: Dictionary) -> void:
 	_search_id += 1
 	_clear()
 	_status_strip()
+	var short := _frame_size().y < (PHONE_H - SHORT_BY) * pt
+	_body.add_theme_constant_override("separation", UiKit.px(5.0 if short else 8.0, pt))
 	# CO TERAZ? (the one offer model): the title, one suggestion, the missed calls, then the apps.
 	var head := _label(model.get("title", ["", ""]), "title")
 	head.name = "title"
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_override("font", UiKit.title_font())
+	head.add_theme_font_size_override("font_size", UiKit.px(16.0 if short else 20.0, pt))
+	head.add_theme_color_override("font_color", UiKit.INK)
 	_body.add_child(head)
 	var nx: Dictionary = model.get("next", {})
 	var rows := 0
 	if not nx.is_empty():
-		var b := _row("next", nx["title"], nx["sub"], nx["colour"])
-		b.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
+		_next_ticket(nx, short)
 		rows += 1
 	for e: Dictionary in model.get("missed", []):
 		var tag := str(e["tag"])
-		var b := _row("missed_" + tag, e["title"], e["sub"], UiKit.ALERT)
+		var b := _missed_row("missed_" + tag, e)
 		b.pressed.connect(func() -> void: missed_pressed.emit(tag))
 		rows += 1
 	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
-	tiles.columns = 2
-	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tiles.add_theme_constant_override("h_separation", UiKit.px(UiKit.GAP, pt))
-	tiles.add_theme_constant_override("v_separation", UiKit.px(UiKit.GAP, pt))
+	tiles.columns = 4  # screens v3: the four apps in one row
+	tiles.add_theme_constant_override("h_separation", UiKit.px(7.0, pt))
+	tiles.add_theme_constant_override("v_separation", UiKit.px(7.0, pt))
 	for a: Dictionary in model.get("apps", []):
 		tiles.add_child(_tile(a))
 	_body.add_child(tiles)
@@ -180,7 +186,7 @@ func show_home(model: Dictionary) -> void:
 ## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
 func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
 	var over := _frame.get_combined_minimum_size().y - _frame_size().y
-	var lines := ceili(apps.size() / 2.0)
+	var lines := ceili(apps.size() / 4.0)
 	if over <= 0.0 or lines == 0:
 		return
 	_tile_h = maxf(44.0, _tile_h - over / pt / lines)
@@ -286,11 +292,15 @@ func _ensure_frame() -> void:
 		return
 	_frame = PanelContainer.new()
 	_frame.name = "Handset"
-	var bezel := UiKit.box(UiKit.CARD_SOLID, UiKit.EDGE_STRONG, pt, 22.0, 1.5, 12.0)
+	var bezel := UiKit.box(UiKit.CARD_SOLID, UiKit.EDGE_STRONG, pt, 30.0, 2.0, 12.0)
+	bezel.shadow_color = Color.BLACK
+	bezel.shadow_size = roundi(5.0 * pt)
+	bezel.content_margin_top = 12.0 * pt
+	bezel.content_margin_bottom = 8.0 * pt
 	_frame.add_theme_stylebox_override("panel", bezel)
 	add_child(_frame)
 	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	_body.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	_frame.add_child(_body)
 	_place()
 
@@ -300,7 +310,7 @@ func _place() -> void:
 		return
 	var area := safe if safe.size.x > 0.0 else Rect2(Vector2.ZERO, get_viewport_rect().size)
 	_frame.size = _frame_size()
-	_frame.position = Vector2(area.end.x - _frame.size.x - EDGE_GAP * pt, area.position.y + (area.size.y - _frame.size.y) * 0.5)
+	_frame.position = Vector2(area.position.x + (area.size.x - _frame.size.x) * 0.5, area.position.y + (area.size.y - _frame.size.y) * 0.5)
 
 
 ## The handset's size in the safe area: PHONE_W x PHONE_H, less where the screen is smaller.
@@ -311,6 +321,7 @@ func _frame_size() -> Vector2:
 
 func _clear() -> void:
 	_place()
+	_body.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -419,6 +430,119 @@ func _row(name_: String, title: Array, sub: Array, colour: Color) -> Button:
 	return b
 
 
+## Screens v3: CO TERAZ?'s suggestion as a small ticket: the kind's kicker, the friend's face, the
+## title and where, then PROWADŹ (the same press as the old row) and ZADANIA (the quests app).
+func _next_ticket(nx: Dictionary, short := false) -> void:
+	var t := PanelContainer.new()
+	t.name = "next_ticket"
+	var pad := StyleBoxEmpty.new()
+	var p := 8.0 if short else 12.0
+	pad.content_margin_left = 12.0 * pt
+	pad.content_margin_right = 12.0 * pt
+	pad.content_margin_top = p * pt
+	pad.content_margin_bottom = p * pt
+	t.add_theme_stylebox_override("panel", pad)
+	t.draw.connect(func() -> void: UiKit.draw_ticket_v3(t, t.size, pt, true, UiKit.RAISED))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", UiKit.px(4.0 if short else 7.0, pt))
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(col)
+	var k := _label(Rules.words("k_" + str(nx.get("kind", "story"))), "label")
+	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
+	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+	k.add_theme_color_override("font_color", UiKit.GOLD)
+	col.add_child(k)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiKit.px(10.0, pt))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(row)
+	var who := str(nx.get("face", ""))
+	if who != "":
+		var face := Portraits.badge(40.0 * pt)
+		Portraits.set_badge(face, who, nx.get("colour", UiKit.GOLD))
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(face)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	var ti := _label(nx["title"], "body")
+	ti.add_theme_font_override("font", UiKit.font_for(600))
+	ti.add_theme_font_size_override("font_size", UiKit.px(15.0, pt))
+	ti.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ti.clip_text = true
+	words.add_child(ti)
+	var su := _label(nx["sub"], "sub")
+	su.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	su.clip_text = true
+	words.add_child(su)
+	var bt := HBoxContainer.new()
+	bt.add_theme_constant_override("separation", UiKit.px(6.0, pt))
+	col.add_child(bt)
+	var go := _button("next", Rules.words("b_guide"), UiKit.Kind.PRIMARY, 0.0)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.size_flags_stretch_ratio = 1.3
+	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
+	bt.add_child(go)
+	var qs := _button("next_quests", Rules.words("app_quests"), UiKit.Kind.SECONDARY, 0.0)
+	qs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qs.pressed.connect(func() -> void: app_pressed.emit("quests"))
+	bt.add_child(qs)
+	for b: Button in [go, qs]:
+		b.custom_minimum_size.y = (40.0 if short else 44.0) * pt
+		b.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
+		b.add_theme_font_size_override("font_size", UiKit.px(12.5, pt))
+	_body.add_child(t)
+
+
+## Screens v3: a missed call: the caller's face, "Nieodebrane: Mati" in red, ODDZWOŃ › on the right.
+func _missed_row(name_: String, e: Dictionary) -> Button:
+	var b := Button.new()
+	b.name = name_
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, ROW_H * pt)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt)
+	for st in ["normal", "hover"]:
+		var box := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		box.border_color = Color(UiKit.ALERT, 0.55)
+		b.add_theme_stylebox_override(st, box)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 10.0 * pt
+	row.offset_right = -10.0 * pt
+	row.add_theme_constant_override("separation", UiKit.px(10.0, pt))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var who := str(e.get("who", ""))
+	if who != "":
+		var face := Portraits.badge(30.0 * pt)
+		Portraits.set_badge(face, who, UiKit.ALERT)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(face)
+	var t := _label(e["title"], "body")
+	t.add_theme_font_override("font", UiKit.font_for(600))
+	t.add_theme_font_size_override("font_size", UiKit.px(13.0, pt))
+	t.add_theme_color_override("font_color", UiKit.ALERT)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# A long name wraps to a second line (mock 3) rather than losing the caller's name.
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.max_lines_visible = 2
+	t.custom_minimum_size = Vector2(80.0, 40.0) * pt  # an autowrapped label has no size of its own
+	t.add_theme_constant_override("line_spacing", UiKit.px(-3.0, pt))
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(t)
+	var cb := _label(Rules.words("b_callback"), "body")
+	cb.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
+	cb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+	cb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(cb)
+	b.add_child(row)
+	_body.add_child(b)
+	return b
+
+
 func _tile(a: Dictionary) -> Button:
 	var b := Button.new()
 	b.name = "app_" + str(a["key"])
@@ -426,7 +550,7 @@ func _tile(a: Dictionary) -> Button:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, _tile_h * pt)
-	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt)
+	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt, UiKit.T_SUB, 14.0)
 	var col: Color = a["colour"]
 	var on := bool(a["enabled"])
 	var words := VBoxContainer.new()
@@ -436,7 +560,9 @@ func _tile(a: Dictionary) -> Button:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The app's icon: a drawn glyph in the app's colour on a round disc.
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2.ONE * (64.0 if ResourceLoader.exists(ICON_DIR % str(a["key"])) else 48.0) * pt * (_tile_h / TILE_H)
+	# A lower tile (`_fit_tiles`) loses from the icon what it lost in height, past the name's line
+	# (PT-94: at 44 pt the icon touched the tile's top edge).
+	icon.custom_minimum_size = Vector2.ONE * 34.0 * pt * clampf((_tile_h - 20.0) / (TILE_H - 20.0), 0.5, 1.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var key := str(a["key"])
 	var art := ICON_DIR % key
@@ -465,18 +591,47 @@ func _tile(a: Dictionary) -> Button:
 	words.add_child(holder)
 	var t := _label(a["title"], "body")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_color_override("font_color", col if on else UiKit.FAINT)
+	t.add_theme_color_override("font_color", UiKit.INK if on else UiKit.FAINT)
+	t.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
+	t.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	t.uppercase = true
+	# PT-94 (Autopilot 14 Dec, 1266x585): ZADANIA ran edge to edge of its tile; a name wider than
+	# its tile less 2 pt a side drops the caps' tracking.
+	t.resized.connect(func() -> void:
+		var f := t.get_theme_font("font")
+		var w := f.get_string_size(t.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, t.get_theme_font_size("font_size")).x
+		if w > t.size.x - 4.0 * pt and not t.has_meta("tight"):
+			t.set_meta("tight", true)
+			t.add_theme_font_override("font", UiKit.caps_font(600, 0.0, pt)))
 	words.add_child(t)
-	if not on:
-		# A greyed tile says why in a short word (busy / soon).
-		var s := _label(a["sub"], "faint")
-		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		words.add_child(s)
 	b.add_child(words)
-	b.disabled = not on
-	b.pressed.connect(func() -> void: app_pressed.emit(key))
+	# PT-94 (Autopilot 14 Dec): a greyed tile had no room for why (the tile's sub-line needed a
+	# taller tile than any phone gave it, so "Brak kierowców" / "Nie teraz" never showed). The tile
+	# stays greyed but takes a tap, and the tap says why on the phone's screen (mock 3 keeps no
+	# sub-line on the tiles).
+	b.pressed.connect(func() -> void:
+		if on:
+			app_pressed.emit(key)
+		else:
+			_show_why(key, a["title"], a["sub"], col))
 	return b
+
+
+## A greyed app's screen: its name and why it is off now (phone_rules.gd `_sub`), Back to the home.
+func _show_why(key: String, title: Array, why: Array, colour: Color) -> void:
+	_app = key
+	_search_id += 1
+	_clear()
+	_status_strip()
+	_header(title, colour)
+	var l := _label(why, "body")
+	l.name = "why"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(l)
+	_home_bar()
 
 
 ## The four app icons, drawn: ŁUBER a car, GŁODNO a kebab on its spit, ZADANIA a flag, COTAM an envelope.
