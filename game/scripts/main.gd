@@ -2627,9 +2627,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
 	storefronts.lit = func() -> bool: return tod != null and tod.lit()
-	storefronts.fine_shown = func() -> bool:
-		var mb := map as MapBuilder
-		return mb == null or mb.is_fine_shown()
+	storefronts.fine_shown = func() -> bool: return not (map is MapBuilder) or (map as MapBuilder).is_fine_shown()
 	world.add_child(storefronts)
 	await storefronts.setup(data, notes.places)
 	if flags.stamps_flag >= 0:
