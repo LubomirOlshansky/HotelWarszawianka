@@ -4705,14 +4705,18 @@ func _s_o_guided() -> void:
 		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
 		_f(60)
 	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
+	q.wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
+	var receipt: Array[bool] = []
+	q.first_receipt_changed.connect(func(open: bool) -> void: receipt.append(open))
 	r.hud.vehicle_shown = false
 	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
 	q.wallet.job_paid.connect(opens)
 	_deliver()
 	q.wallet.job_paid.disconnect(opens)
-	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
-			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
+	_ok(_stage() == 3 and receipt == [true] and r.hud.body.ends_with("TELEFON ODBLOKOWANY\nMiasto twoje.")
+			and r.hud.body_en.ends_with("PHONE UNLOCKED\nThe city is yours."), "G: the first receipt opens with the phone-only unlock")
 	_close_result()
+	_ok(receipt == [true, false], "G: dismissing the first result releases its reading slot exactly once")
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):

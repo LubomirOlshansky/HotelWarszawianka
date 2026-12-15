@@ -146,6 +146,7 @@ func _initialize() -> void:
 	_due()
 	_owed()
 	_first_call()
+	_invitation_restart()
 	_resume()
 	_settlement()
 	_queue()
@@ -808,6 +809,124 @@ func _first_call() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+## Resume a real receipt, a ringing call, and the remaining driving time after a miss.
+func _invitation_restart() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	var clock := [1000.0]
+	First10.prepare_career(w)
+	var t := _opening_install(w, hud, dlg, clock)
+	var director := Activities.new()
+	director.add(t)
+	var guide := First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	guide.link_tajny(t)
+	guide._on_first_receipt(true)
+	w.pay(20, 0, "kebab")
+	_tick_tajny(t, 601.0)
+	_expect(t.idle() and t.holds_opening() and director.inbox().is_empty(), "a long-open receipt cannot age the call or release priority")
+	_expect(w.saved.back()["keep"].has(Tajny.WIN_CALL_KEY) and not First10.heli_available(w),
+			"payment and the pending invitation are saved together with flight locked")
+	guide._on_first_receipt(false)
+	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
+	_expect(t.idle(), "the invitation waits for the full delay after dismissal")
+	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "the first ring may come while parked")
+	guide.free()
+	hud.hide_card()
+	t.free()
+	var reopened := _opening_reload(w)
+	w.free()
+	w = reopened
+	t = _opening_install(w, hud, dlg, clock)
+	director = Activities.new()
+	director.add(t)
+	_tick_tajny(t, Tajny.AFTER_WIN)
+	_expect(t.phase == Tajny.Phase.RING and t.declines == 0 and director.inbox().is_empty(),
+			"a restarted ring is presented again with no refusal or fabricated miss")
+	t._process(t.card_life + 0.1)
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, 20.0)
+	_expect(director.inbox().size() == 1, "a real unanswered ring creates one missed entry")
+	t.free()
+	clock[0] += 50.0
+	reopened = _opening_reload(w)
+	w.free()
+	w = reopened
+	t = _opening_install(w, hud, dlg, clock)
+	director = Activities.new()
+	director.now = func() -> float: return clock[0]
+	director.add(t)
+	var box := director.inbox()
+	_expect(box.size() == 1 and float(box[0].at) == 1000.0, "the restored inbox keeps the original wall-time expiry")
+	clock[0] += Activities.OfferSlot.INBOX_LIFE - 50.0
+	_expect(director.inbox().is_empty(), "restarting cannot extend a missed call's five-minute life")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY_MISSED - 20.5)
+	_expect(t.idle(), "retry does not arrive before the remaining driving time")
+	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "the unspent automatic retry survives restart")
+	hud.press(0)
+	t._process(t.card_life + 0.1)
+	t.free()
+	reopened = _opening_reload(w)
+	w.free()
+	t = _opening_install(reopened, hud, dlg, clock)
+	director = Activities.new()
+	director.add(t)
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY_MISSED * 2.0)
+	_expect(t.idle() and t.declines == 0 and director.inbox().is_empty() and t.call_now(),
+			"an expired offer restores neither a badge nor a spent retry and remains callable")
+	hud.hide_card()
+	t.free()
+	reopened.free()
+	dlg.free()
+	hud.free()
+
+
+func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array) -> Tajny:
+	var t := Tajny.new()
+	var ctx := Main.GameCtx.new()
+	ctx.flags = {"tajny_flag": "", "autopilot": false}
+	ctx.settings = Main.Settings.new()
+	ctx.settings.tajny = false
+	ctx.wallet = w
+	ctx.hud = hud
+	ctx.dialogue = dlg
+	ctx.graph = Main.LaneGraph.new({"nodes": [], "scc": [], "edges": [], "ctrl": []}, null)
+	ctx.traffic = Node3D.new()
+	ctx.crowds = Node.new()
+	ctx.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	root.add_child(t)
+	_expect(t.install(ctx) and t.on, "a retained DEV preference cannot disable the production opening")
+	t.add_child(ctx.traffic)
+	t.add_child(ctx.crowds)
+	ctx.settings.free()
+	t.wall_now = func() -> float: return clock[0]
+	t.setup(t)
+	t.set_process(false)
+	return t
+
+
+func _opening_reload(w: Wallet) -> SaveWallet:
+	var data := ConfigFile.new()
+	_expect(data.parse(w._save_config().encode_to_text()) == OK, "the invitation snapshot round-trips")
+	var back := SaveWallet.new()
+	back.zl = int(data.get_value("wallet", "zl"))
+	for key: String in data.get_section_keys("intro"):
+		back.intro[key] = data.get_value("intro", key)
+	for key: String in data.get_section_keys("keep"):
+		back.keep[key] = data.get_value("keep", key)
+	for key: String in data.get_section_keys("jobs"):
+		back.jobs[key] = data.get_value("jobs", key)
+	return back
 
 
 func _win_call_restore(hud: CanvasLayer, dlg: Node, pending: Dictionary) -> void:

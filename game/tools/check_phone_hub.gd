@@ -515,17 +515,21 @@ func _co_teraz_facts() -> void:
 	_expect(phone._story_next(wallet).id == "tajny", "no helicopter yet: do not promise Bartek")
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["next"]
-	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
+	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
+	phone._next("story", "tesla")
+	_expect(stories.played.is_empty(), "an old Bartek tap cannot start the tow while Kebabulo is next")
+	wallet.intro["tajny"] = 3
+	phone.facts()
 	main.get("stories").set("ok", false)
 	phone._next("story", "tesla")
 	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
 	main.get("stories").set("ok", true)
 	phone.facts()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
-			"Bartek plays once without changing the opening's checkpoint")
+	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
+			"Bartek plays once after the opening settles")
 	wallet.intro["qdone_tesla"] = 1
-	_expect(phone._story_next(wallet).id == "tajny", "a completed tow is not suggested again")
+	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()
 	stories.free()
 	wallet.free()

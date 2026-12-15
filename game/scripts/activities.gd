@@ -48,6 +48,10 @@ const OfferSlot := preload("res://scripts/offer_slot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Pacer := preload("res://scripts/pacer.gd")
+
+const FOREGROUND_KEY := "opening_foreground_s"
+static var RESCUE_FOREGROUND: float = Pacer.num("rescue", "opening_foreground")
 ## The napkin's paper (napkin.gd COLOUR): a friend's line looks like the list it joins.
 const NAPKIN_PAPER := Color("#f3e2b8")
 
@@ -78,6 +82,9 @@ var rang: Callable
 ## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
 ## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
 var story_owed: Callable
+## The opening receives the first automatic invitation. Manual side work still uses the start gate.
+var opening_caller: Activity
+var _foreground := -1.0
 var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
@@ -123,6 +130,8 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.auto_admitted = automatic_admitted.bind(a)
+	a.opening_settled = opening_settled
 	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
 	a.attempt.connect(attempt.emit.bind(a))
@@ -268,6 +277,8 @@ func _rings_in_slot(o: Activity) -> bool:
 ## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for);
 ## a mission's own "Dokończymy?" call back still rings.
 func my_turn(a: Activity) -> bool:
+	if not automatic_admitted(a):
+		return false
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
@@ -279,7 +290,7 @@ func my_turn(a: Activity) -> bool:
 	if not mine_cut and story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
 		return false
 	for o in list:
-		if o == a or not o.call_waits():
+		if o == a or not o.call_waits() or not automatic_admitted(o):
 			continue
 		var o_cut := o.cut_short()
 		if o_cut and not mine_cut:
@@ -289,7 +300,7 @@ func my_turn(a: Activity) -> bool:
 	if a != _last:
 		return true
 	for o in list:
-		if o != a and o.call_waits() and (o.cut_short() or not mine_cut) and not _chapter_before(a, o) \
+		if o != a and o.call_waits() and automatic_admitted(o) and (o.cut_short() or not mine_cut) and not _chapter_before(a, o) \
 				and not OfferSlot.before(a.offer_kind(), o.offer_kind()):
 			return false
 	return true
@@ -301,11 +312,46 @@ func my_turn(a: Activity) -> bool:
 ## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
 ## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
 func outranked(a: Activity, kind := -1) -> bool:
+	if not automatic_admitted(a):
+		return true
 	var mine: int = int(a.offer_kind()) if kind < 0 else kind
 	for o in list:
-		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), mine):
+		if o != a and o.call_waits() and automatic_admitted(o) and OfferSlot.before(o.offer_kind(), mine):
 			return true
 	return false
+
+
+## Time under player control is capped and travels with regular Wallet writes.
+func foreground_tick(dt: float) -> void:
+	if not _opening_career():
+		return
+	if _foreground < 0.0:
+		_foreground = clampf(float(wallet.keep.get(FOREGROUND_KEY, 0)), 0.0, RESCUE_FOREGROUND)
+	if _foreground >= RESCUE_FOREGROUND:
+		return
+	var before := int(_foreground)
+	_foreground = minf(_foreground + dt, RESCUE_FOREGROUND)
+	if int(_foreground) != before:
+		wallet.keep_progress(FOREGROUND_KEY, int(_foreground))
+
+
+func _opening_career() -> bool:
+	return wallet != null and "intro" in wallet and wallet.intro.has(StoryArc.OPENING_RULES)
+
+
+## Dispatch 112 and Bartek become eligible at the story milestone.
+func opening_settled() -> bool:
+	return not _opening_career() or StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+
+
+## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
+func automatic_admitted(a: Activity) -> bool:
+	if not _opening_career() or (a != null and a == opening_caller):
+		return true
+	var settled := opening_settled()
+	if a != null and a.pill_call:
+		return settled and float(wallet.keep.get(FOREGROUND_KEY, 0)) >= RESCUE_FOREGROUND
+	return settled or (opening_caller != null and not opening_caller.holds_opening())
 
 
 ## The kit's `outranked` callable: the offer's kind first (a bound call puts `a` last).

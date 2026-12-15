@@ -46,6 +46,7 @@ func _run() -> void:
 	await process_frame
 	_check_rules()
 	_check_reading()
+	_check_opening_reading()
 	_check_history()
 	_check_requests()
 	_check_identity()
@@ -58,6 +59,49 @@ func _run() -> void:
 	else:
 		print("check_messages: %d problems" % _problems)
 		quit(1)
+
+
+## A stopped opening still reads one instruction, with urgent cues and decisions taking priority.
+func _check_opening_reading() -> void:
+	var m := Messages.new()
+	var track := {"channel": "ticker", "priority": Messages.RADIO, "coalesce_key": "track", "text_en": "Music"}
+	var host := {"channel": "ticker", "priority": Messages.RADIO, "host": true, "text_en": "Good evening"}
+	m.driven = Messages.NEW_PLAYER_S
+	_expect(m.request(track) == Messages.SHOW, "automatic track captions normally show")
+	m.arm_opening()
+	_expect(m._active.is_empty() and m.request(track) == Messages.DROP, "arming clears the stale broadcast before control")
+	m.start_control()
+	m.control_tick(19.5)
+	m.tick(30.0, Messages.FREE)
+	_expect(m.request(track) == Messages.DROP and m.request(host) == Messages.DROP, "stationary skip and paused time preserve automatic broadcast quiet")
+	var own := track.duplicate()
+	own.priority = Messages.ALERT
+	_expect(m.request(own) == Messages.SHOW, "a deliberate station choice gets its caption")
+	m.control_tick(0.5)
+	_expect(not m.opening_broadcast_quiet(), "twenty playable seconds release the opening clock")
+	m.set_opening_phase("pickup")
+	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Pick up at the stand"}
+	var objective := {"channel": "panel", "priority": Messages.QUEST_LINE, "text_en": "Go to the door"}
+	_expect(m.request(pickup) == Messages.SHOW and m.request(objective) == Messages.DEFER and m._active.size() == 1,
+			"two stopped captions share one slot")
+	var coach := {"channel": "coach", "priority": Messages.QUEST_LINE, "text_en": "Brake"}
+	_expect(m.request(coach) == Messages.SHOW and m._active.size() == 1 and not m.status_instruction_ok(),
+			"the driving cue replaces the objective text while the counters stay available")
+	m.set_opening_phase("deliver")
+	_expect(m._active.is_empty() and m.next_ready().is_empty(), "the next phase withdraws visible and queued directions")
+	m.tick(0.1, Messages.FREE, 18.0)
+	_expect(m.request(objective) == Messages.SHOW and m.request(pickup) == Messages.DEFER, "the same reading slot applies while moving")
+	m.set_opening_receipt(true)
+	m.set_opening_phase("")
+	_expect(m._active.is_empty() and m.request(track) == Messages.DROP and m.request(objective) == Messages.DROP,
+			"the receipt owns attention and extends broadcast quiet after the lesson")
+	var safety := {"channel": "toast", "priority": Messages.ALERT, "text_en": "Oncoming car"}
+	_expect(m.request(safety) == Messages.SHOW and not m.attention_ok(), "safety may interrupt a decision and a call still waits")
+	m.complete(m._active[0])
+	m.set_opening_receipt(false)
+	_expect(m.request(track) == Messages.SHOW, "the receipt releases automatic captions after the grace period")
+	m.driven = 0.0
+	_expect(m.request(host) == Messages.DROP, "the longer existing host quiet still applies")
 
 
 func _check_rules() -> void:

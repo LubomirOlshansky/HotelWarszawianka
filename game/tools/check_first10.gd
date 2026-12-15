@@ -92,6 +92,7 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	_opening_career_walk()
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
@@ -164,6 +165,56 @@ func _fresh() -> Wallet:
 	var w := Wallet.new()
 	w.persistent = false
 	return w
+
+
+## Walk the production opening and round-trip each durable milestone through Wallet's config.
+func _opening_career_walk() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	_check_career(w, "controls", true, false, false, "tajny")
+	w.intro[First10.OPENED_KEY] = 1
+	_check_career(w, "unpaid restart", true, false, false, "tajny")
+	var guide := First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	guide._controls_pick(1)
+	_check_career(w, "skip", false, true, false, "tajny")
+	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and w.zl == 0, "skip saves its own outcome without payment")
+	guide.free()
+	w.reset(false)
+	First10.prepare_career(w)
+	guide = First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	w.pay(20, 0, "kebab")
+	_check_career(w, "paid", false, true, false, "tajny")
+	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_PAID and w.jobs == {"kebab": 1}, "one payment records one paid outcome")
+	for count in [1, 2]:
+		w.intro[First10.StoryArc.TAJNY_NO] = count
+		_check_career(w, "refused %d" % count, false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = 1
+	_check_career(w, "accepted", false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = 2
+	_check_career(w, "bought checkpoint", false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = First10.StoryArc.TAJNY_DONE
+	_check_career(w, "settled", false, true, true, "tesla")
+	guide.free()
+	w.free()
+
+
+func _check_career(w: Wallet, label: String, lesson: bool, phone: bool, flight: bool, chapter: String) -> void:
+	var saved := ConfigFile.new()
+	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "%s serializes" % label)
+	var back := _fresh()
+	for key: String in saved.get_section_keys("intro"):
+		back.intro[key] = saved.get_value("intro", key)
+	for key: String in (saved.get_section_keys("jobs") if saved.has_section("jobs") else PackedStringArray()):
+		back.jobs[key] = saved.get_value("jobs", key)
+	back.zl = int(saved.get_value("wallet", "zl"))
+	_expect(First10.first_win_due(back) == lesson and First10.phone_available(back) == phone
+			and First10.heli_available(back) == flight and First10.StoryArc.next_id(back.intro, back.jobs) == chapter
+			and back.zl == w.zl and back.jobs == w.jobs, "%s restores the expected eligibility and payment" % label)
+	back.free()
 
 
 func _due() -> void:
