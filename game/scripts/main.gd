@@ -1826,8 +1826,8 @@ func _build_world() -> void:
 	# kit. Set before the first activity joins, so none asks an empty test while the rest loads
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
-	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
-	activities.player_world_block = func(closing: Activity = null) -> String: return _free_block(false, true, true, closing)
+	_wire_activity_start_gates()
+	activities.wallet = wallet  # the chapters' run marks
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -3111,7 +3111,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
 	stories.vehicle = _ctx.vehicle
-	stories.free_now = _story_free
+	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
 	stories.wallet = wallet
@@ -3176,8 +3176,8 @@ func _build_stories(world: Node3D) -> void:
 		# Padel at WTS DESKA (docs/design/padel.md): the friend short of a fourth, at the club's gate.
 		stories.add({"id": "padel", "pl": TrendJob.PADEL_NAME[0], "en": TrendJob.PADEL_NAME[1], "who": ["Kuba", "Kuba"],
 				"hello": TrendJob.PADEL_HELLO, "closed": TrendJob.PADEL_CLOSED,
-				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]), "days": [],
-				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]),
+				"call": trend_job.padel_ring, "play": trend_job.padel_play, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
 		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
 	if meet != null and meet.meets.size() >= 2 and bool(meet.strip.get("ok", false)):
@@ -3298,16 +3298,6 @@ func _story_tick() -> void:
 		print("stories: focus %s, %d starts on the map" % ["on" if focus else "off", 0 if focus or flying else m.size()])
 
 
-## The questline friend may walk up (story_quests.gd): as `_world_free`, but a rescue call that only
-## rings (the WEZWANIE pill, waiting until pressed) does not stop it (F, 2026-11-08: stopped in the
-## night meet's ring, nothing came).
-## The first-ten-minutes guide doesn't stop it either (F, 2026-11-10: "I still can't start some
-## quests": a fresh save stopped in a questline's ring and nobody came, because the guide ran).
-## Driving into a badge and stopping is the player's own choice, so the friend comes.
-func _story_free() -> bool:
-	return _free_block(true, true) == ""
-
-
 ## True once the night meet's night was set for the run under way (cleared when the meet ends).
 var _meet_dark := false
 
@@ -3359,6 +3349,13 @@ func _story_skip_to(hour: float) -> bool:
 ## not an activity of the kit yet (the kit's own are named by `_free_block` through the director).
 func _world_free() -> bool:
 	return _free_block() == ""
+
+
+## Register the world's automatic and player-start gates before activities join the director.
+func _wire_activity_start_gates() -> void:
+	activities.world_free = _world_free
+	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String:
+		return _free_block(false, true, true, closing, air_ok)
 
 
 ## The player takes the boat: the car waits on the bank, out of the world (no process, no
@@ -3537,10 +3534,10 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 
 
 ## Why nothing may start now ("" when free): the first gate that holds, for --stories-log.
-## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground.
+## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground by default.
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
-func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null) -> String:
+func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null, air_ok := false) -> String:
 	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
@@ -3567,7 +3564,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 		return activities.busy_tag() + " busy"
 	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
-	if flying or car.in_water:
+	if (flying and not air_ok) or car.in_water:
 		return "in the air or in water"
 	return ""
 
@@ -4974,12 +4971,10 @@ func _quest_quit_name() -> Array:
 	return ["zadanie", "quest"]
 
 
-## The director knows whether QUIT was accepted. A dropped job stays busy through its result.
+## Pickups and activities clear their own targets. A dropped job stays busy through its result.
 func _quit_quest() -> void:
 	if _drop_food_pickup():
 		return
-	if not quest_pin.get("order", false):
-		quest_pin = {}
 	var accepted := activities.abort()
 	if not accepted:  # a rescue (missions.gd) hears the ✕ on its own, not through the director
 		hud.abort_pressed.emit(); accepted = _quest_quit_name().is_empty()
@@ -5371,7 +5366,7 @@ func _hints_frame(dt: float) -> void:
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": hud.spotlight_target_rect("heli").has_area(), "tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
