@@ -22,6 +22,8 @@ var spent_usec := 0
 
 signal changed(state: int)
 
+const Tiers := preload("res://scripts/tiers.gd")
+
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
 ## The setting's modes (settings_panel.gd WEATHER, settings.gd `weather`).
@@ -395,6 +397,13 @@ func _apply(force := false) -> void:
 		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
+
+
+## Only the rendering budget changes. The same cover, road grip and season survive a tier switch.
+func apply_level(quality: int) -> void:
+	density = float(Tiers.value(quality, "rain"))
+	RenderingServer.global_shader_parameter_set(&"simple_snow", 1.0 if Tiers.value(quality, "simple_snow", false) else 0.0)
+	refresh()
 
 
 ## Re-applies the current state (after the quality changed the streaks' density).

@@ -22,7 +22,7 @@ extends RefCounted
 ##   drops nothing) → one level down: the CPU's extras (traffic and pedestrians) when
 ##   the late frames' CPU work averaged over CPU_SHARE of the interval (12.5 ms at 60: the main
 ##   thread itself made them late), else the GPU's (mirror-reflection
-##   steps, then the small things' sun shadows); if that one is at the bottom, the other.
+##   steps, decorative props or small sun casters, skipping inactive cuts); if that one is at the bottom, the other.
 ##   **Raise**: under RAISE_SHARE missed over the last `raise_after` seconds (RAISE_AFTER, doubled
 ##   up to RAISE_AFTER_MAX each time a drop came within that long of a raise, so it can't swing
 ##   back and forth), never in a wide view → the last drop is undone. At most one change every
@@ -32,6 +32,8 @@ extends RefCounted
 ## Every change returns a `governor:` line for the log.
 ## - Loop G1b: the session's **tally** for Auto's sharp image (below, `track`), which says whether
 ##   the session struggled (`struggle`) or was calm (`calm`).
+
+const Tiers := preload("res://scripts/tiers.gd")
 
 ## The top level (what the quality sets); 0 is the floor.
 const TOP := 2
@@ -77,13 +79,20 @@ const PEOPLE := [0.5, 0.7, 1.0]
 ##   minutes) can't add up to it.
 ## - **Calm** after CALM_AFTER s counted without that (3 minutes: the G1 soak's length; shorter
 ##   sessions say nothing either way).
-## restart() (the quality changed) starts the tally afresh.
+## restart() starts the tally afresh. A live tier step keeps its history.
 const STRUGGLE_DOWN := 60.0
 const STRUGGLE_PART := 0.1
 const STRUGGLE_SHARE := 0.02
 const STRUGGLE_MINUTES := 3
 const CALM_AFTER := 180.0
 
+## The last quality applied, and the loaded city's batch test (only called on a drop).
+var quality := Tiers.HIGH
+var props_present: Callable
+## Both population controls can be pinned in a test run.
+var cpu_active := true
+## A dry daytime view can skip straight to the shadow cut. Undo that as a single drop.
+var _gpu_from: Array[int] = []
 var gpu := TOP
 var cpu := TOP
 var held := false
@@ -156,11 +165,49 @@ static func miss_step(debt: float, ms: float, interval: float) -> Vector2:
 	return Vector2(debt, m)
 
 
-## Back to the top levels (the quality changed), counting afresh from `now` (s).
+## A lower Auto level inherits the cuts, recovery order and hold. A held choice starts
+## clean so a held manual tier can never inherit a cut it would have no way to undo.
+func apply_level(level: int, now: float, keep: bool) -> void:
+	quality = level
+	if keep:
+		reset(now)
+	else:
+		restart(now)
+
+
+## Mirror work and decorative batches actually applied at this governor step.
+func reflection_steps(step: int) -> int:
+	return ceili(int(Tiers.value(quality, "reflect")) * float(REFLECT[step]))
+
+
+func street_props(step: int) -> int:
+	var base := clampi(int(Tiers.value(quality, "street_props", 3)), 0, 3)
+	if quality > Tiers.MEDIUM or step == TOP:
+		return base
+	return mini(base, step)
+
+
+## Dry pavement has no puddle march. Skip to the next active cut in this same decision,
+## or spend it on CPU work instead. Wide views already have their small shadows off.
+func next_gpu(wet: bool, shadows: bool) -> int:
+	for step in range(gpu - 1, -1, -1):
+		if wet and reflection_steps(step) < reflection_steps(gpu):
+			return step
+		if shadows and SMALL_SHADOWS[gpu] and not SMALL_SHADOWS[step] and bool(Tiers.value(quality, "small_shadows")):
+			return step
+		var before := street_props(gpu)
+		var after := street_props(step)
+		if after < before and props_present.is_valid() and props_present.call(before, after):
+			return step
+	return gpu
+
+
+## Back to the top levels, counting afresh from `now` (s).
 func restart(now: float) -> void:
 	gpu = TOP
 	cpu = TOP
 	_drops.clear()
+	_gpu_from.clear()
 	raise_after = RAISE_AFTER
 	_last_change = -1e9
 	_last_raise = -1e9
@@ -183,6 +230,8 @@ func restart(now: float) -> void:
 
 ## Count afresh from `now` (after a pause or a gap), keeping the levels.
 func reset(now: float) -> void:
+	late_share = 0.0
+	cpu_ms = 0.0
 	_frames.clear()
 	_late.clear()
 	_cpu.clear()
@@ -211,7 +260,7 @@ func frame(ms: float, work_ms: float) -> void:
 
 ## Call every frame with the clock (s) and whether the view is wide (or flying); returns a
 ## `governor:` line when a level changed, else "".
-func tick(now: float, wide: bool) -> String:
+func tick(now: float, wide: bool, wet := true, shadows := true) -> String:
 	if _last_tick < 0.0 or now - _last_tick > GAP:
 		reset(now)
 		return ""
@@ -257,27 +306,24 @@ func tick(now: float, wide: bool) -> String:
 	var still := _late[_late.size() - 1] > DROP_SHARE * _frames[_frames.size() - 1]
 	if w[0] >= MIN_FRAMES and late_share > DROP_SHARE and still and now - _last_change >= HOLD:
 		var cpu_bound := cpu_ms > CPU_SHARE * interval_ms
-		var which := ""
-		if cpu_bound and cpu > 0:
-			which = "cpu"
-		elif gpu > 0:
-			which = "gpu"
-		elif cpu > 0:
-			which = "cpu"
-		if which == "":
+		var can_cpu := cpu_active and cpu > 0
+		var target := gpu if cpu_bound and can_cpu else next_gpu(wet, shadows and not wide)
+		if target == gpu and not can_cpu:
 			return ""
+		var which := "gpu" if target < gpu else "cpu"
 		if now - _last_raise < raise_after:
 			raise_after = minf(raise_after * 2.0, RAISE_AFTER_MAX)
 		if which == "cpu":
 			cpu -= 1
 			_drops.append("cpu")
-		elif cpu_bound or not counting:
-			gpu -= 1
-			_drops.append("gpu-x")
 		else:
-			gpu -= 1
-			_drops.append("gpu")
-			_gpu_bound += 1
+			_gpu_from.append(gpu)
+			gpu = target
+			if cpu_bound or not counting:
+				_drops.append("gpu-x")
+			else:
+				_drops.append("gpu")
+				_gpu_bound += 1
 		_last_change = now
 		changes += 1
 		return "governor: drop %s → %s · %.1f%% of refreshes missed in the last %.0f s, the late frames' CPU work %.1f ms%s" % [
@@ -291,7 +337,7 @@ func tick(now: float, wide: bool) -> String:
 	if up == "cpu":
 		cpu += 1
 	else:
-		gpu += 1
+		gpu = _gpu_from.pop_back()
 		if up == "gpu":
 			_gpu_bound -= 1
 	_last_change = now

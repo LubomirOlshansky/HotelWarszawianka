@@ -39,9 +39,15 @@ const FirstScene := preload("res://scripts/first_scene.gd")
 ## MultiMesh is one draw call, and the iPhone pays per draw call, not per instance.
 const INSTANCE_TILE := 512.0
 ## Loop 2b: things under a metre tall (benches, bins, bike racks) cast no sun shadow (a few
-## texels at most) and hide when the view is wider than main.gd's FINE_VIEW metres, where
+## texels at most) and hide when the view is wider than FINE_VIEW metres, where
 ## they are under two pixels: the group "fine_detail".
 const FINE_GROUP := "fine_detail"
+const FINE_VIEW := 170.0
+## Separate persistent groups for the three decorative batches, in increasing detail.
+## Chopin benches and storefronts follow only FINE_GROUP, including on prebuilt sectors.
+const STREET_GROUPS: Array[StringName] = [&"ordinary_benches", &"bike_racks", &"bins"]
+var _fine_shown := true
+var _street_detail := STREET_GROUPS.size()
 ## Loop 2b: lamps, signals, parked cars, advertising columns and shelters: they cast sun shadows
 ## on High only (main.gd QUALITY); the group "small_casters".
 const SMALL_CASTERS := "small_casters"
@@ -13881,16 +13887,20 @@ func _tile_multimesh(mesh: Mesh, spots: Array[Transform3D], colours: Array[Color
 ## prebuilt, loaded now or later) follows: `fine` the cut crown (80 faces) with its limbs, 116
 ## triangles a tree (the trees thread's); else the 20-face crown with its limbs, 56. The shader's
 ## kinds, colours and silhouettes stay (it bends the 12 corners too, more coarsely). -1 until set.
-var _tree_fine := -1
+var _tree_detail := -1
 
 
-func set_tree_detail(fine: bool) -> void:
+## Low and Medium share a crown shape, but only Medium submits the limb vertices.
+func set_tree_detail(fine: bool, limbs: bool) -> void:
+	if leaf_material != null:
+		leaf_material.set_shader_parameter("limbs", 1.0 if limbs else 0.0)
+	var detail := int(fine) * 2 + int(limbs)
 	if broadleaf_mesh == null and ResourceLoader.exists(BROADLEAF_RES):
 		broadleaf_mesh = load(BROADLEAF_RES) as ArrayMesh  # the prebuilt city's (the sectors share this one)
-	if broadleaf_mesh == null or _tree_fine == int(fine):
+	if broadleaf_mesh == null or _tree_detail == detail:
 		return
-	_tree_fine = int(fine)
-	var src := _broadleaf_mesh(fine, true)
+	_tree_detail = detail
+	var src := _broadleaf_mesh(fine, limbs)
 	broadleaf_mesh.clear_surfaces()
 	broadleaf_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(0), [], {},
 			src.surface_get_format(0) & ~Mesh.ARRAY_FORMAT_VERTEX & ~Mesh.ARRAY_FORMAT_NORMAL & ~Mesh.ARRAY_FORMAT_TEX_UV \
@@ -15847,6 +15857,52 @@ static func _bench_rows(list: Array) -> Array:
 	return out
 
 
+## Apply once on a change of zoom or budget. Keep the old 10% hysteresis on the way back.
+func update_fine(width: float, detail := -1) -> void:
+	if detail < 0:
+		detail = _street_detail
+	var show := width < (FINE_VIEW if _fine_shown else FINE_VIEW * 0.9)
+	if show == _fine_shown and detail == _street_detail:
+		return
+	_fine_shown = show
+	_street_detail = detail
+	for node: Node in get_tree().get_nodes_in_group(FINE_GROUP):
+		apply_fine(node as Node3D)
+
+
+## A newly streamed tile must start with the same visibility as its neighbours.
+func apply_fine(node: Node3D) -> void:
+	node.visible = _fine_shown
+	if _fine_shown:
+		for i in range(_street_detail, STREET_GROUPS.size()):
+			if node.is_in_group(STREET_GROUPS[i]):
+				node.visible = false
+				break
+
+
+## Only queried on a missed window. A wide view or an empty group has no draws to remove.
+func has_street_props(before: int, after: int) -> bool:
+	if not _fine_shown:
+		return false
+	var camera := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = []
+	if camera != null:
+		planes = camera.get_frustum()
+	for i in range(after, before):
+		for batch: MultiMeshInstance3D in get_tree().get_nodes_in_group(STREET_GROUPS[i]):
+			if not batch.is_visible_in_tree():
+				continue
+			var box: AABB = batch.global_transform * batch.multimesh.custom_aabb
+			var inside := true
+			for plane in planes:
+				if plane.distance_to(box.get_center()) > plane.normal.abs().dot(box.size * 0.5):
+					inside = false
+					break
+			if inside:
+				return true
+	return false
+
+
 ## loop (2026-10-30, the user's call): the small ones (benches, bins, bike racks, columns) are not
 ## obstacles, the car drives through them like the lamps and signal poles; shelters stay solid.
 func _build_props() -> void:
@@ -15854,10 +15910,10 @@ func _build_props() -> void:
 	var metal: Material = _shared["prop_metal"]
 	var none: Array[Color] = []
 	var split := _split_chopin_benches(_bench_rows(data.get("benches", [])))
-	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches)
+	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
-	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins)
-	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true)
+	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins, &"prop", 3)
+	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true, [], [], &"prop", 2)
 	var tints: Array[Color] = []
 	var list: Array = data.get("columns", [])
 	for i in range(0, list.size() - 2, 3):
@@ -15922,7 +15978,7 @@ func _split_chopin_benches(list: Array) -> Array:
 ## across become obstacles (of solid class `cls`, step 1). `fine`: under a metre tall (loop 2b: no
 ## shadow, FINE_GROUP).
 func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Array[Color], fine := false,
-		custom: Array[Color] = [], extra: Array[Transform3D] = [], cls := &"prop") -> void:
+		custom: Array[Color] = [], extra: Array[Transform3D] = [], cls := &"prop", detail := 0) -> void:
 	var spots: Array[Transform3D] = []
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
@@ -15938,6 +15994,8 @@ func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Ar
 		if fine:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.add_to_group(FINE_GROUP, true)
+			if detail > 0:
+				mmi.add_to_group(STREET_GROUPS[detail - 1], true)
 		else:
 			mmi.add_to_group(SMALL_CASTERS, true)
 	if solid < 1.3:

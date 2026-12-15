@@ -40,10 +40,10 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
-		"drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
+		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
@@ -67,13 +67,14 @@ const QUALITY := [
 ## The extras (msaa, soft, aniso, lod, fine_trees) apply only on the rows that name them; missing
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
-## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown with its limbs.
+## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
 ## (tipsy.gd: the camera's sway, the thoughts, the car's pull). Missing means true.
-## Trees thread (2026-11-15): `tree_limbs` false (Low) hides the crowns' limbs (foliage.gdshader
-## `limbs`): a bare tree is its haze and trunk, 36 fewer triangles a crown. Missing means true.
+## Low omits the limbs from the shared crown (36 fewer triangles). `street_props` keeps
+## ordinary benches at 1, adds racks at 2 and bins at 3 (default). The governor can trim more.
+## `simple_snow` keeps two flake layers and one scale of surface noise on Low and Medium.
 ## House types 2b (docs/design/house-types.md): `house_clutter` false (Low) drops the painted
 ## air conditioners, flower boxes, laundry and dishes on ordinary houses (building.gdshader
 ## `clutter`); the stairwells and televisions stay. Missing means true.

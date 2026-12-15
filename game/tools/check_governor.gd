@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_governor.gd
 
 const Governor := preload("res://scripts/governor.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const CALM := 16.67
 const MISS := 33.33
 
@@ -33,7 +34,7 @@ var problems: Array[String] = []
 
 ## Runs `g` from `t0` for `seconds` of frames from `frame_fn(t) -> [ms, cpu ms]`, wide from
 ## `wide_fn(t)`; returns [the clock at the end, the changes: [t, line]].
-func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: Callable = Callable()) -> Array:
+func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: Callable = Callable(), wet := true, shadows := true) -> Array:
 	var t := t0
 	var changes := []
 	var i := 0
@@ -42,7 +43,7 @@ func _run(g: Governor, t0: float, seconds: float, frame_fn: Callable, wide_fn: C
 		t += f[0] / 1000.0
 		i += 1
 		g.frame(f[0], f[1])
-		var line := g.tick(t, wide_fn.is_valid() and wide_fn.call(t))
+		var line := g.tick(t, wide_fn.is_valid() and wide_fn.call(t), wet, shadows)
 		if line != "":
 			changes.append([t, line])
 	return [t, changes]
@@ -173,6 +174,7 @@ func _initialize() -> void:
 	_expect(g.raise_after > Governor.RAISE_AFTER, "the wait grew (%.0f s)" % g.raise_after)
 	_expect(ch.size() <= 12, "at most 12 changes in 15 minutes (%d)" % ch.size())
 
+	_check_scene(calm, gpu_over)
 	_check_tally(calm, gpu_over, cpu_over)
 
 	if problems.is_empty():
@@ -276,3 +278,43 @@ func _check_tally(calm: Callable, gpu_over: Callable, cpu_over: Callable) -> voi
 	_expect(g.struggled(), "then overloaded: struggled (%s)" % g.tally())
 	g.restart(t)
 	_expect(g.played_s == 0.0 and g.gpu_down_s == 0.0 and not g.struggled(), "restart (the quality changed): the tally afresh")
+
+
+## A skipped step must cost no hold, and must not reappear as a separate raise.
+func _check_scene(calm: Callable, over: Callable) -> void:
+	var g := Governor.new()
+	g.apply_level(Tiers.HIGH, 0.0, false)
+	_expect(g.next_gpu(false, false) == g.gpu, "dry night has no mirror or shadow cut")
+	var r := _run(g, 0.0, 8.0, over, Callable(), false, true)
+	_expect(g.gpu == 0 and g.cpu == Governor.TOP, "dry daylight skips straight to small shadows")
+	_run(g, r[0], 40.0, calm)
+	_expect(g.gpu == Governor.TOP and g.changes == 2, "one raise undoes the skipped level")
+	g.apply_level(Tiers.MEDIUM, 0.0, false)
+	_expect(g.next_gpu(true, false) < g.gpu and g.next_gpu(false, true) == g.gpu,
+			"Medium without props only has a wet reflection cut")
+	r = _run(g, 0.0, 18.0, over)
+	_expect(g.gpu == 1 and g.cpu == 1, "Medium skips the duplicate reflection step")
+	g.apply_level(Tiers.LOW, 0.0, false)
+	_run(g, 0.0, 8.0, over)
+	_expect(g.cpu < Governor.TOP and g.gpu == Governor.TOP, "Low without batches spends its first decision on CPU")
+	g.apply_level(Tiers.LOW, 0.0, false)
+	g.cpu_active = false
+	r = _run(g, 0.0, 20.0, over)
+	_expect(r[1].is_empty(), "pinned populations and absent props consume no hold")
+	g.cpu_active = true
+	g.props_present = func(before: int, after: int) -> bool: return before > after
+	for q: int in [Tiers.LOW, Tiers.MEDIUM]:
+		g.apply_level(q, 0.0, false)
+		var detail := g.street_props(g.gpu)
+		r = _run(g, 0.0, 8.0, over, Callable(), false, false)
+		_expect(g.street_props(g.gpu) < detail, "%s drops a real street batch first" % Tiers.NAMES[q])
+		detail = g.street_props(g.gpu)
+		_run(g, r[0], 10.0, over, Callable(), false, false)
+		_expect(g.street_props(g.gpu) < detail, "%s drops a different batch next" % Tiers.NAMES[q])
+	g.apply_level(Tiers.MEDIUM, 0.0, false)
+	r = _run(g, 0.0, 40.0, over)
+	_expect(g.cpu == 0 and g.gpu == 0, "Medium reached both floors")
+	g.apply_level(Tiers.LOW, r[0], true)
+	_expect(g.cpu == 0 and g.gpu == 0 and g.late_share == 0.0, "Auto keeps cuts and clears stale misses")
+	_run(g, r[0], 155.0, calm)
+	_expect(g.cpu == Governor.TOP and g.gpu == Governor.TOP, "inherited cuts still recover")

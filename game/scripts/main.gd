@@ -520,7 +520,8 @@ var lounge: Lounge
 var padel: PadelMatch
 var _padel_heli_mode := Node.PROCESS_MODE_INHERIT
 ## The city SubViewport's update mode before set_city_drawn(false) turned it off.
-var _padel_sv_mode := SubViewport.UPDATE_ALWAYS
+var _city_sv_mode := SubViewport.UPDATE_ALWAYS
+var _city_was_visible := true
 ## Packs (packs.gd): running clubs, cycling packs, coffee raves; flags --packs=0 (none), --packs-now
 ## (every club and rave on whatever the clock, the packs near the car timed to pass it), --packs-log.
 var packs: Packs
@@ -737,6 +738,7 @@ var cam_test := ""
 
 func _ready() -> void:
 	_pause = PauseReasons.new(get_tree())
+	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
 	_trap_start()  # the error trap (TD-14): before anything else can fail
@@ -1665,7 +1667,7 @@ func _build_world() -> void:
 		if not follow:
 			_rotate_camera(d))
 	hud.pinched.connect(_on_pinch)
-	await hud.setup_minimap(data, map.map_outline(), map.outside)  # map north: the L, not the box
+	await hud.setup_minimap(data, map.map_outline(), map.outside, "localminimap" in flags._exp)
 	hud.bind_map_settings(settings)
 	await LoadYield.tick("minimap")
 	hud.map_landmarks = map.landmark_info  # the full map's landmark icons (map_icons.gd)
@@ -2181,11 +2183,10 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 		sfx.sound_check()
 
 
-## Quality (U, Settings, --quality=): loop G1: Auto (Tiers.AUTO: the level Auto picked for this
-## device) or Low, Medium, High, Ultra, Experimental. The governor starts again from the top.
-## Experimental is never saved (the saved choice stays what it was): a phone that can't hold it,
-## or crashes on its 8192 shadow map, starts the next launch at the player's last real level.
+## Auto keeps its trims, including a switch down to manual Low where the governor still runs.
+## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
+	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
@@ -2193,9 +2194,9 @@ func _set_quality(choice: int, save_now := true) -> void:
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	tod.glow_allowed = bool(Tiers.value(quality, "glow"))
-	if map != null and map.leaf_material != null:
-		map.leaf_material.set_shader_parameter("limbs", 1.0 if Tiers.value(quality, "tree_limbs", true) else 0.0)
-	if map != null: map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)))  # perf thread: simple crowns below Experimental
+	if map != null:
+		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
+		governor.props_present = map.has_street_props
 	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
@@ -2217,9 +2218,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 	_apply_experimental()
 	_keep.applied()
 	tod.refresh()
-	weather.density = float(Tiers.value(quality, "rain"))
-	weather.refresh()
-	governor.restart(_clock_s())
+	weather.apply_level(quality)
+	governor.apply_level(quality, _clock_s(), continuing)
 	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
 	_apply_extras()
 	if hud != null:
@@ -2239,12 +2239,10 @@ func _apply_experimental() -> void:
 		print("quality: Max's extras on · %d sun shadow map with soft edges, MSAA 4x, 16x anisotropic, every mesh at full detail, the detailed trees" % int(QUALITY[quality]["shadow_size"]))
 
 
-## Loop G1: the quality's extras as they are now: the level's own, less what the governor took
-## (governor.gd: GPU, mirror-reflection steps and then the small things' sun shadows; CPU, traffic
-## and pedestrians), and in a wide view or flying no small things' shadows (the fixed view rule,
-## WIDE_VIEW). Never the pixel size, the shadow map, glow, landmarks, the ghost, river or night lights.
+## Apply only the extras the level, governor and view still allow.
 func _apply_extras() -> void:
-	post_mat.set_shader_parameter("reflect_steps", ceili(int(Tiers.value(quality, "reflect")) * float(Governor.REFLECT[governor.gpu])))
+	if map != null: map.update_fine(cam.size, governor.street_props(governor.gpu))
+	post_mat.set_shader_parameter("reflect_steps", governor.reflection_steps(governor.gpu))
 	post_mat.set_shader_parameter("reflect_refine", clampi(int(Tiers.value(quality, "reflect_refine")), 0, 3))
 	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
@@ -2259,6 +2257,7 @@ func _apply_extras() -> void:
 ## pedestrians follow the level more gently (settings.gd PEOPLE). Loop G1: × what the governor's
 ## CPU level keeps.
 func _apply_traffic() -> void:
+	governor.cpu_active = (traffic != null and not flags.traffic_none) or (walkers != null and flags.people <= 0)
 	if traffic != null:
 		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
 		if not is_equal_approx(traffic.density, density):
@@ -2278,18 +2277,20 @@ func _clock_s() -> float:
 ## Loop G1: once a frame (in the game loop's own time): the fixed view rule and the governor (fed
 ## the last frame's time and CPU work from bench.gd), held where it should be.
 func _govern() -> void:
-	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is behind a pixel game
+	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is covered
 	var wide := flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
 	if wide != _wide:
 		_wide = wide
+		governor.reset(_clock_s())  # no flight misses in the next ground window
 		print("governor: view %s (%.0f m%s) · small things' sun shadows %s" % ["wide" if wide else "back in",
 				cam.size, ", flying" if flying else "", "off" if wide else "as the quality sets them"])
 		_apply_extras()
 	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
-	_keep.frame(self, get_process_delta_time())  # perf thread: a manual level is kept, with a note (quality_keep.gd)
+	_keep.frame(self, _stats.last_ms * 0.001)
 	governor.frame(_stats.last_ms, _stats.last_cpu)
 	var now := _clock_s()
-	var line := governor.tick(now, _wide)
+	var line := governor.tick(now, _wide, weather != null and weather.shader_wetness > 0.25,
+			sun != null and sun.visible and sun.shadow_enabled)
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 		_apply_extras()
@@ -3481,19 +3482,23 @@ func _on_lounge_done(how: String, score: int) -> void:
 		shisha.lounge_done(how, score)
 
 
-## The city's 3D drawn or not: off while a full-screen pixel game covers it (padel_match.gd,
-## the pub's pong_match.gd through GameCtx.city_drawn). Its SubViewport, not the root, draws the
-## 3D; the update mode it had is put back.
+## GameCtx's full-screen pixel games share the city's viewport with the opaque map hub.
 func set_city_drawn(on: bool) -> void:
+	_pause.set_pixel_cover(not on)
+
+
+## Restore the saved mode after showing the container, which can itself change the mode.
+func _draw_city(on: bool) -> void:
 	if sv == null: return
-	if not on and sv.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-		_padel_sv_mode = sv.render_target_update_mode
-		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if not on:
+		_city_sv_mode = sv.render_target_update_mode
+		_city_was_visible = view.visible
 		view.visible = false
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		governor.held = true
-	elif on and not view.visible:
-		sv.render_target_update_mode = _padel_sv_mode
-		view.visible = true
+	else:
+		view.visible = _city_was_visible
+		sv.render_target_update_mode = _city_sv_mode
 		governor.reset(_clock_s())
 
 
@@ -4670,8 +4675,11 @@ func _open_full_map() -> void:
 	_story_tick()  # the questlines' starts and quest focus as they are now (the same)
 	print("full map: open (paused), %d places found on it" % found.size())
 	_blip_sound()
-	_pause.hold(PauseReasons.MAP)
 	hud.open_full_map(Vector2(pos.x, pos.z), yaw, found)
+	if not hud.full_map_open():
+		push_warning("main.gd: map did not open, keeping the city active")
+		return
+	_pause.hold(PauseReasons.MAP)
 	# Astra bug hunt 2026-12-07 C23: the hint tick pauses under the map, so record the open here.
 	if hints != null and not hints.did.has("map"):
 		hints.did["map"] = 1
@@ -5932,7 +5940,7 @@ func _process(dt: float) -> void:
 		for m in map.fade_materials:
 			m.set_shader_parameter("fade_radius", 0.0)
 	_rotor_wash()
-	_fine_detail()
+	map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.
 	var marker := cam.unproject_position(pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
 	hud.set_car_marker(marker, cam.size > 55.0)
@@ -6402,19 +6410,6 @@ func _new_target(source: String, t: Vector3) -> void:
 		return
 	var ground := Vector3(p.x, map.ground_height(p.x, p.z), p.z) if flying else p
 	_queue_look(ground, t)
-
-
-## Loop 2b: benches, bins and bike racks (map_builder.gd FINE_GROUP) hide in a view wider than
-## FINE_VIEW metres (a bin is under two pixels there), back below 0.9 of it.
-const FINE_VIEW := 170.0
-var _fine_shown := true
-
-
-func _fine_detail() -> void:
-	var show := cam.size < (FINE_VIEW if _fine_shown else FINE_VIEW * 0.9)
-	if show != _fine_shown:
-		_fine_shown = show
-		get_tree().call_group(MapBuilder.FINE_GROUP, "set_visible", show)
 
 
 ## Tree crowns near a low helicopter shake in the downwash.
@@ -7347,7 +7342,7 @@ func _on_sector_ready(root: Node3D) -> void:
 		if n.is_in_group(MapBuilder.SMALL_CASTERS):
 			(n as GeometryInstance3D).cast_shadow = cast
 		if n.is_in_group(MapBuilder.FINE_GROUP):
-			(n as Node3D).visible = _fine_shown
+			map.apply_fine(n as Node3D)
 		var g := n as GeometryInstance3D
 		if g == null:
 			continue

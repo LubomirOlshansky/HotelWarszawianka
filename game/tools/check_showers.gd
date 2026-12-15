@@ -303,6 +303,15 @@ func _season() -> void:
 		problems.append("Zima left the trees in leaf or without snow (%s)" % trees)
 	if streaks.call() > 0.0 or fall.call() < 0.99:
 		problems.append("a shower in Zima still shows rain streaks or thin snow (rain %.2f, snowfall %.2f)" % [streaks.call(), fall.call()])
+	# The visual cut must follow live changes in both directions without thinning the road.
+	var winter_cover := w.snow_cover
+	for q: int in [Weather.Tiers.LOW, Weather.Tiers.MEDIUM, Weather.Tiers.HIGH]:
+		w.apply_level(q)
+		if not is_equal_approx(fall.call(), float(Weather.Tiers.value(q, "rain"))) \
+				or w.snow_cover != winter_cover or w.snow != 1.0 or w.trees_now != trees or streaks.call() != 0.0:
+			problems.append("winter quality change lost the shower, trees or snowy driving surface")
+	if not ProjectSettings.has_setting("shader_globals/simple_snow"):
+		problems.append("missing winter detail global")
 	w.set_mode(Weather.M_CLEAR)
 	for i in 100:
 		w._frame(DT)

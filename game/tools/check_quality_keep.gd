@@ -67,6 +67,7 @@ class TestGame extends Main:
 	func _ready() -> void:
 		set_process(false)
 		_pause = PauseReasons.new(get_tree())
+		_pause.city_drawn_changed.connect(_draw_city)
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -166,6 +167,7 @@ func _city_sampling() -> void:
 	main.cam = Camera3D.new()
 	main.cam.size = 20.0
 	main._stats = Main.BenchStats.new()
+	main._stats.last_ms = 80.0
 	main.flags.m = main
 	main.flags.parse_with(PackedStringArray(["--governor=on"]))
 	main.quality_choice = Tiers.AUTO
@@ -179,15 +181,59 @@ func _city_sampling() -> void:
 	var sampled: float = main._keep._auto_s
 	var live_sampled: float = main._keep._sec_t
 	var refreshes: int = main.governor._n
-	_expect(sampled > 0.0 and live_sampled > 0.0, "S3-61 a drawn city supplies Auto's samples")
+	_expect(is_equal_approx(sampled, 0.08) and is_equal_approx(live_sampled, 0.08),
+			"a drawn city supplies the measured wall interval to both Auto windows")
+	var old_mode := main.sv.render_target_update_mode
 	main.set_city_drawn(false)
+	main._pause.hold(Main.PauseReasons.MAP)
+	main.set_city_drawn(true)
+	_expect(not main.view.visible and main.sv.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"the map still covers the city after a pixel game closes")
 	main._govern()
 	_expect(main.governor.held and main.governor._n == refreshes and main._keep._auto_s == sampled
 			and main._keep._sec_t == live_sampled, "S3-61 an undrawn city supplies no governor or Auto samples")
-	main.set_city_drawn(true)
+	main._pause.hold(Main.PauseReasons.SETTINGS)
+	main._pause.release(Main.PauseReasons.MAP)
+	_expect(main.view.visible and main.sv.render_target_update_mode == old_mode and paused,
+			"closing the opaque map restores the viewport under translucent settings")
+	main._pause.release_all()
 	main._govern()
 	_expect(not main.governor.held and main._keep._auto_s > sampled, "S3-61 drawing the city resumes sampling")
+	_population_drop(main)
 	main.free()
+
+
+## Exercise the real quality wiring on both sides of a live step. Resetting the governor
+## here used to increase both populations even as Auto was asking for less work.
+func _population_drop(main: TestGame) -> void:
+	main._started = true
+	main.post_mat = ShaderMaterial.new()
+	main.post_mat.shader = load("res://shaders/post.gdshader")
+	main.sun = DirectionalLight3D.new()
+	main.tod = Main.TimeOfDay.new()
+	main.tod.setup(Environment.new(), main.sun, main.post_mat, -45.0)
+	main.weather = Main.Weather.new()
+	main.traffic = Main.Traffic.new()
+	main.walkers = Main.Pedestrians.new()
+	main.auto_quality = Tiers.MEDIUM
+	main._set_quality(Tiers.AUTO, false)
+	for i in 600:
+		main.governor.frame(50.0, 30.0)
+		main.governor.tick(main.governor._start + (i + 1) * 0.05, false, false, false)
+	main._apply_traffic()
+	var density := main.traffic.density
+	var people := main.walkers.limit
+	main.auto_quality = Tiers.LOW
+	main._set_quality(Tiers.AUTO, false)
+	_expect(main.governor.cpu == 0 and main.traffic.density < density and main.walkers.limit < people,
+			"trimmed Medium to Low decreases both actual populations")
+	main._set_quality(Tiers.LOW, false)
+	_expect(main.governor.cpu == 0, "switching to manual Low keeps the active governor trims")
+	main._set_quality(Tiers.HIGH, false)
+	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
+			"a manual High choice restores its own extras")
+	for node: Node in [main.weather, main.tod, main.sun, main.traffic, main.walkers, main.wet_streaks]:
+		node.free()
 
 
 func _initialize() -> void:
@@ -276,6 +322,7 @@ func _initialize() -> void:
 			"main.gd _govern holds the governor by holds_governor, not by any manual level")
 
 	await _experimental_guard()
+	_wall_windows()
 	_live_steps()
 	_verdict_samples()
 	_choice_changes()
@@ -507,3 +554,40 @@ func _choice_changes() -> void:
 
 func LIVE_SETTLE() -> float:
 	return QualityKeep.LIVE_SETTLE
+
+
+## Long slow flights, a single hitch and background time cannot earn ground decisions.
+func _wall_windows() -> void:
+	Thermal.forced = Thermal.NONE
+	for fps: int in [10, 19, 24, 28, 45, 57]:
+		_fresh()
+		var r := _launch(Tiers.MEDIUM)
+		var m: FakeMain = r[0]
+		var keep: QualityKeep = r[1]
+		_live(m, keep, 60.0, fps)
+		_expect(m.quality == (Tiers.LOW if fps < QualityKeep.LIVE_LOW_FPS else Tiers.MEDIUM),
+				"Auto at %d fps uses the sustained low threshold" % fps)
+	_fresh()
+	var run := _launch(Tiers.MEDIUM)
+	var game: FakeMain = run[0]
+	var k: QualityKeep = run[1]
+	game.flying = true
+	_live(game, k, 200.0, 10.0, 0.8)
+	game.flying = false
+	game._wide = true
+	_live(game, k, 60.0, 10.0, 0.8)
+	game._wide = false
+	_expect(game.applied == 0 and k._auto_s == 0.0 and k._live_fps.is_empty(), "flight and wide play earn no Auto verdict or live step")
+	_live(game, k, 42.0, 57.0)
+	k.frame(game, 0.2)
+	_live(game, k, 22.0, 57.0)
+	_expect(game.applied == 0, "one 200 ms hitch cannot step down")
+	_live(game, k, 26.0, 24.0)
+	_expect(game.applied == 0, "24 fps stays Medium while cool")
+	Thermal.forced = Thermal.SEVERE
+	_live(game, k, 25.0, 24.0)
+	_expect(game.quality == Tiers.LOW and k._cool_steps == 0, "late heat raises the floor without earning a saved drop")
+	Thermal.forced = Thermal.NONE
+	var before := k._auto_s
+	k.frame(game, 90.0)
+	_expect(k._auto_s == before and k._live_fps.is_empty(), "a background gap resets the window and earns no play time")

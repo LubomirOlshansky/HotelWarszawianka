@@ -17,6 +17,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trees.gd
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const MAP_PATH := "res://map/centrum.json"
 const POPLAR_MAX := 0.04
 const BIRCH_MAX := 0.08
@@ -24,7 +25,7 @@ const BIRCH_MAX := 0.08
 
 func _initialize() -> void:
 	var problems: Array[String] = []
-	var map: Node3D = MapBuilder.new()
+	var map := MapBuilder.new()
 	var kinds: Dictionary = MapBuilder.TreeKind
 	# 1. The table.
 	if kinds.size() > 16:
@@ -93,9 +94,49 @@ func _initialize() -> void:
 			problems.append("poplars are %.1f %% of the broadleaf trees (at most %.0f %%)" % [poplar * 100.0, POPLAR_MAX * 100.0])
 		if birch > BIRCH_MAX:
 			problems.append("birches are %.1f %% of the broadleaf trees (at most %.0f %%)" % [birch * 100.0, BIRCH_MAX * 100.0])
+	# Change the surface in place. A sector holding the original mesh must follow both
+	# directions across the Low/Medium boundary, even though neither uses fine crowns.
+	var shared: ArrayMesh = map._broadleaf_mesh()
+	map.broadleaf_mesh = shared
+	for q: int in [Tiers.LOW, Tiers.MEDIUM, Tiers.EXPERIMENTAL, Tiers.LOW]:
+		map.set_tree_detail(bool(Tiers.value(q, "fine_trees", false)), bool(Tiers.value(q, "tree_limbs", true)))
+		var faces := 20 if q == Tiers.LOW else (116 if q == Tiers.EXPERIMENTAL else 56)
+		if map.broadleaf_mesh != shared or shared.get_surface_count() != 1 or shared.surface_get_array_len(0) != faces * 3:
+			problems.append("%s: shared broadleaf no longer submits %d faces" % [Tiers.NAMES[q], faces])
+	await process_frame
+	root.add_child(map)
+	_check_props(map, problems)
 	map.free()
 	for p in problems:
 		print("check_trees: PROBLEM " + p)
 	if problems.is_empty():
 		print("check_trees: OK")
 	quit(0 if problems.is_empty() else 1)
+
+
+## Exercise the real batch writer with one transform per kind, including a protected fine
+## prop like the Chopin bench. A late tile follows both zoom and budget, in either order.
+func _check_props(map: MapBuilder, problems: Array[String]) -> void:
+	map._out = map
+	var mesh := BoxMesh.new()
+	var spots: Array[Transform3D] = [Transform3D.IDENTITY]
+	var batches: Array[Node3D] = []
+	for detail in range(MapBuilder.STREET_GROUPS.size() + 1):
+		map._props(mesh, null, [], 0.0, [], true, [], spots, &"prop", detail)
+		batches.append(map.get_child(-1) as Node3D)
+	for detail: int in [2, 1, 0, 3]:
+		map.update_fine(80.0, detail)
+		for i in batches.size():
+			var batch := batches[i]
+			if batch.visible != (i <= detail):
+				problems.append("street batch %d at detail %d" % [i, detail])
+			batch.visible = true
+			map.apply_fine(batch)
+			if batch.visible != (i <= detail):
+				problems.append("new sector batch %d at detail %d" % [i, detail])
+	map.update_fine(MapBuilder.FINE_VIEW + 1.0)
+	if map.has_street_props(3, 0) or batches[0].visible:
+		problems.append("wide view still spends a governor step on hidden batches")
+	map.update_fine(80.0, 2)
+	if not batches[0].visible or batches[3].visible or not map.has_street_props(2, 1):
+		problems.append("narrow Low lost a protected prop or restored the bins")

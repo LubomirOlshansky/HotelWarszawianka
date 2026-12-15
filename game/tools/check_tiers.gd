@@ -227,6 +227,11 @@ func _check_experimental() -> void:
 	for q in Tiers.QUALITY.size():
 		var top := q >= Tiers.ULTRA
 		var mx := q == Tiers.EXPERIMENTAL
+		if bool(Tiers.value(q, "simple_snow", false)) != (q <= Tiers.MEDIUM):
+			problems.append("%s: only Low and Medium simplify winter" % Tiers.NAMES[q])
+		if bool(Tiers.value(q, "tree_limbs", true)) != (q != Tiers.LOW) \
+				or int(Tiers.value(q, "street_props", 3)) != (2 if q == Tiers.LOW else 3):
+			problems.append("%s: only Low omits broadleaf limbs and bins by default" % Tiers.NAMES[q])
 		if (int(Tiers.extra(q, "msaa")) != Viewport.MSAA_DISABLED) != top \
 				or (int(Tiers.extra(q, "soft")) != RenderingServer.SHADOW_QUALITY_HARD) != top \
 				or (float(Tiers.extra(q, "lod")) < 1.0) != mx or bool(Tiers.value(q, "fine_trees", false)) != mx:
