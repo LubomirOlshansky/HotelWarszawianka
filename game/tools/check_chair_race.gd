@@ -94,6 +94,7 @@ extends SceneTree
 ## sets the seeds of either. Races run on the worker threads (each its own sim and brain streams, so the
 ## same seed gives the same race on any thread). The run time is printed.
 
+const Activity := preload("res://scripts/activity.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
