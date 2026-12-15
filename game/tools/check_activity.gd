@@ -255,6 +255,7 @@ func _go() -> void:
 	_napkin_lines()
 	_pacer_rules()
 	_offer_slot()
+	_opening_admission()
 	_displaced_offer()
 	_direct_offer_slot()
 	_real_hud()
@@ -1656,6 +1657,47 @@ func _pacer_rules() -> void:
 
 
 ## The one offer slot (F 2026-12-10, "reduce all these mechanics to one").
+class OpeningProbe extends Activity:
+	var pending := true
+
+	func holds_opening() -> bool:
+		return pending
+
+
+## All unsolicited sources share opening admission, including roadside work and Dispatch 112.
+func _opening_admission() -> void:
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro[StoryArc.OPENING_RULES] = 1
+	d.wallet = w
+	var k := OpeningProbe.new()
+	var side := Activity.new()
+	var rescue := Activity.new()
+	rescue.pill_call = true
+	d.opening_caller = k
+	for a: Activity in [side, rescue, k]:
+		d.add(a)
+	_expect(d.my_turn(k) and not d.my_turn(side) and d.outranked(side) and not d.my_turn(rescue),
+			"simultaneous automatic sources give Kebabulo the slot")
+	_expect(d.may_start(side), "a deliberate side activity still uses the ordinary start gate")
+	d.foreground_tick(Activities.RESCUE_FOREGROUND)
+	_expect(not d.automatic_admitted(rescue) and not d.opening_settled(), "ten minutes cannot substitute for chapter settlement")
+	k.pending = false
+	w.intro[StoryArc.TAJNY_KEY] = StoryArc.TAJNY_DONE
+	_expect(d.opening_settled() and d.automatic_admitted(rescue), "settlement with ten foreground minutes releases the rescue clock")
+	var reloaded := Activities.new()
+	reloaded.wallet = w
+	w.keep_progress(Activities.FOREGROUND_KEY, int(Activities.RESCUE_FOREGROUND) - 1)
+	_expect(reloaded.opening_settled() and not reloaded.automatic_admitted(rescue), "voluntary dispatch opens before the automatic clock")
+	reloaded.foreground_tick(1.0)
+	_expect(reloaded.automatic_admitted(rescue), "a restarted clock counts from its saved remaining foreground time")
+	k.free()
+	side.free()
+	rescue.free()
+	w.free()
+
+
 func _offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()

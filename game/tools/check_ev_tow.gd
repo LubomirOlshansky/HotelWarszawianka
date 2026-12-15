@@ -539,9 +539,19 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.auto = true
 
 	# The call.
+	_director.wallet = _wallet
+	_wallet.intro[QuestBook.StoryArc.OPENING_RULES] = 1
+	_wallet.jobs["kebab"] = 1
+	t.call_in = 0.4
+	_frames(0.8)
+	_ok(t.idle() and not t.ring() and not t.story_ring(), "a paid opening holds every Bartek entry until settlement")
+	_wallet.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE
 	t.call_in = 0.4
 	_frames(0.8)
 	_ok(t.phase == Activity.Phase.RING and "BARTEK" in _hud.card and _hud.buttons == 2, "the phone rings by his clock")
+	_director.wallet = null
+	_wallet.intro.clear()
+	_wallet.jobs.clear()
 	_ok(not t.busy() and not _director.busy() and not t.ring(), "a ringing phone is not busy, and can't ring twice")
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.RING, "the ✕ does nothing on a call")

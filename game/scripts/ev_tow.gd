@@ -545,7 +545,12 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
-			and (not heli_available.is_valid() or bool(heli_available.call()))
+			and _flight_ready()
+
+
+## Both Bartek entry points use the director's chapter gate and the vehicle's eligibility.
+func _flight_ready() -> bool:
+	return bool(opening_settled.call()) and (not heli_available.is_valid() or bool(heli_available.call()))
 
 
 func story_ring() -> bool:
@@ -679,7 +684,7 @@ func stop_spot() -> Vector3:
 func ring() -> bool:
 	if _story_run():
 		return story_ring()
-	if chargers.is_empty() or graph == null or (heli_available.is_valid() and not heli_available.call()):
+	if chargers.is_empty() or graph == null or not _flight_ready():
 		return false
 	return super.ring()
 

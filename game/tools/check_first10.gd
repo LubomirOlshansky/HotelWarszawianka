@@ -92,6 +92,8 @@ func _initialize() -> void:
 	_words()
 	_powisle()
 	_first_win()
+	_opening_career_walk()
+	_skip_quiet_restart()
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	_first_win_v2()
@@ -164,6 +166,113 @@ func _fresh() -> Wallet:
 	var w := Wallet.new()
 	w.persistent = false
 	return w
+
+
+## Walk the production opening and round-trip each durable milestone through Wallet's config.
+func _opening_career_walk() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	_check_career(w, "controls", true, false, false, "tajny")
+	w.intro[First10.OPENED_KEY] = 1
+	_check_career(w, "unpaid restart", true, false, false, "tajny")
+	var guide := First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	guide._controls_pick(1)
+	_check_career(w, "skip", false, true, false, "tajny")
+	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and w.zl == 0, "skip saves its own outcome without payment")
+	guide.free()
+	w.reset(false)
+	First10.prepare_career(w)
+	guide = First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	w.pay(20, 0, "kebab")
+	_check_career(w, "paid", false, true, false, "tajny")
+	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_PAID and w.jobs == {"kebab": 1}, "one payment records one paid outcome")
+	for count in [1, 2]:
+		w.intro[First10.StoryArc.TAJNY_NO] = count
+		_check_career(w, "refused %d" % count, false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = 1
+	_check_career(w, "accepted", false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = 2
+	_check_career(w, "bought checkpoint", false, true, false, "tajny")
+	w.intro[First10.StoryArc.TAJNY_KEY] = First10.StoryArc.TAJNY_DONE
+	_check_career(w, "settled", false, true, true, "tesla")
+	guide.free()
+	w.free()
+
+
+## Restart after an immediate skip or a short parked session.
+func _skip_quiet_restart() -> void:
+	for played: float in [0.0, 5.0]:
+		_check_skip_quiet_restart(played)
+
+
+func _check_skip_quiet_restart(played: float) -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	var hud := QuietHud.new()
+	var director := First10.Activities.new()
+	var guide := _quiet_guide(w, hud, director)
+	var track := {"channel": "ticker", "priority": Messages.RADIO, "coalesce_key": "track", "text_en": "Music"}
+	guide.begin()
+	guide._process(Messages.OPENING_CONTROL_S + 1.0)
+	_expect(guide.holds_car() and First10.Activities.saved_foreground(w) == 0.0, "waiting on the controls card spends no Dispatch time")
+	hud.press(1)
+	_expect(not guide.holds_car() and hud.messages.request(track) == Messages.DROP, "skipping after a long wait still starts with radio quiet")
+	guide._process(played)
+	_expect(First10.Activities.saved_foreground(w) == played, "parked foreground play after skip counts (%.0f s)" % played)
+	var saved := ConfigFile.new()
+	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "skip and foreground progress serialize together")
+	_expect(saved.has_section("keep") == (played > 0.0), "the foreground section is written only after play (%.0f s)" % played)
+	guide.free()
+	hud.free()
+	w.free()
+	var back := _fresh()
+	for key: String in saved.get_section_keys("intro"):
+		back.intro[key] = saved.get_value("intro", key)
+	for key: String in (saved.get_section_keys("keep") if saved.has_section("keep") else PackedStringArray()):
+		back.keep[key] = saved.get_value("keep", key)
+	hud = QuietHud.new()
+	director = First10.Activities.new()
+	guide = _quiet_guide(back, hud, director)
+	_expect(not guide.first_win and hud.messages.request(track) == Messages.DROP, "continuing a skipped career quiets the title's track caption")
+	guide.begin()
+	guide._process(Messages.OPENING_CONTROL_S - played - 0.5)
+	_expect(hud.messages.request(track) == Messages.DROP, "the remaining grace period still holds the automatic track")
+	guide._process(0.5)
+	_expect(hud.messages.request(track) == Messages.SHOW, "the automatic track releases at twenty playable seconds across both sessions")
+	guide.free()
+	hud.free()
+	back.free()
+
+
+## Install the guide with the scene's clock wiring. The caller owns the director.
+func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
+	director.wallet = w
+	var ctx := First10.GameCtx.new()
+	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true, "end_card_flag": false, "first_race_flag": false}
+	ctx.hud = hud
+	ctx.wallet = w
+	var guide := First10.new()
+	guide.install(ctx, director, null)
+	return guide
+
+
+func _check_career(w: Wallet, label: String, lesson: bool, phone: bool, flight: bool, chapter: String) -> void:
+	var saved := ConfigFile.new()
+	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "%s serializes" % label)
+	var back := _fresh()
+	for key: String in saved.get_section_keys("intro"):
+		back.intro[key] = saved.get_value("intro", key)
+	for key: String in (saved.get_section_keys("jobs") if saved.has_section("jobs") else PackedStringArray()):
+		back.jobs[key] = saved.get_value("jobs", key)
+	back.zl = int(saved.get_value("wallet", "zl"))
+	_expect(First10.first_win_due(back) == lesson and First10.phone_available(back) == phone
+			and First10.heli_available(back) == flight and First10.StoryArc.next_id(back.intro, back.jobs) == chapter
+			and back.zl == w.zl and back.jobs == w.jobs, "%s restores the expected eligibility and payment" % label)
+	back.free()
 
 
 func _due() -> void:
@@ -1169,7 +1278,7 @@ func _first_success() -> void:
 func _first_win() -> void:
 	var w := _fresh()
 	_expect(First10.first_win_due(w), "a fresh save gets the first win")
-	w.intro[First10.FIRST_WIN_KEY] = "skipped"
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
 	_expect(not First10.first_win_due(w), "a saved first win (even skipped) is never run again")
 	var w2 := _fresh()
 	w2.jobs["kebab"] = 1
@@ -1260,7 +1369,7 @@ func _first_win_runs() -> void:
 	_expect(jobs.orders_started() == 1 and not jobs.first_on(), "the old rule's trap is set: an order made, not the guided one")
 	_win_clock(g, First10.LURE_LATEST + 10.0)  # the other stand's card held the arrow's clock 6 s
 	_expect(g.fired.has("lure"), "the lure comes after a declined offer elsewhere")
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
 	# 1b. The first paid job of any kind after the skip opens them.
@@ -1280,13 +1389,13 @@ func _first_win_runs() -> void:
 	_expect(not g.fired.has("lure") and g.first_win_waits(), "no lure while the other stand's kebab is on its way")
 	w.pay(80, 10, "kebab")
 	# Astra review v3 F06: the win is in the payment's own write, before any tick (a quit on the receipt keeps it).
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid" and not g.first_win_waits(), "the paid win is saved with the payment: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_PAID and not g.first_win_waits(), "the paid win is saved with the payment: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	jobs.stage = Jobs.Stage.RESULT
 	_win_clock(g, First10.LURE_LATEST + 12.0)
 	jobs.stage = Jobs.Stage.NONE
 	jobs.job = Jobs.Job.NONE
 	_win_clock(g, First10.LURE_LATEST + 14.0)
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_PAID, "an unrelated paid job is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not g.fired.has("lure"), "no lure's toast over the win")
 	_expect(hud.vehicle_shown, "the win opens HELI and the phone")
 	_win_free(r)
@@ -1299,7 +1408,7 @@ func _first_win_runs() -> void:
 	_win_clock(g, 20.0)
 	w.pay(120, 10, "race")
 	_win_clock(g, First10.LURE_LATEST + 14.0)
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "paid", "a rival win is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_PAID, "a rival win is the first win: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_win_free(r)
 	# 3. The guided order itself on its way at LURE_LATEST: no lure, the first win waits for it.
 	r = _win_rig()
@@ -1348,7 +1457,7 @@ func _first_win_v2() -> void:
 	_expect(not g.fired.has("lure") and g.first_win_waits(), "past the stand with no order: nothing lost, the arrow stays")
 	car.position = ring - Vector3(0, 0, First10.LURE_AWAY + 5.0)
 	_win_clock(g, 16.0)
-	_expect(g.fired.has("lure") and str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits(),
+	_expect(g.fired.has("lure") and w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits(),
 			"%.0f m away with no order: one line, the first win ends skipped, so Kebabulo calls (%s)" % [First10.LURE_AWAY, w.intro.get(First10.FIRST_WIN_KEY, "-")])
 	_expect(not (r["jobs"] as Jobs).first_hold and (r["hud"] as ToyHud).toasts.size() >= 2, "the stands are free again and the wait line was said")
 	_win_free(r)
@@ -1389,7 +1498,7 @@ func _first_win_v2() -> void:
 	g = r["g"]
 	var hud: ToyHud = r["hud"]
 	w = r["w"]
-	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
 	var toy_riv := ToyRivals.new()
 	g.rivals = toy_riv
@@ -1416,7 +1525,7 @@ func _first_win_v2() -> void:
 	g.rivals = riv
 	var tk := ToyTajny.new()
 	g.link_tajny(tk)
-	w.intro[First10.FIRST_WIN_KEY] = "paid"
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	_win_clock(g, 20.0)
 	_expect(riv.guide_hold, "after the first win, while Kebabulo is not answered: no rival's RACE prompt (B20-8)")
 	tk.held = false
@@ -1434,7 +1543,7 @@ func _retry_race() -> void:
 	var g: First10 = r.g
 	var hud: ToyHud = r.hud
 	var w: Wallet = r.w
-	w.intro[First10.FIRST_WIN_KEY] = 1
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	var riv := ToyRivals.new()
 	g.rivals = riv
 	var outcomes: Array[String] = []
@@ -1582,7 +1691,7 @@ func _reminders() -> void:
 	var car := CharacterBody3D.new()
 	root.add_child(car)
 	g.car = car
-	w.intro[First10.FIRST_WIN_KEY] = 1
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	var kebab_key := First10.WHAT_NEXT_KEY + "kebab"
 	# An earlier declined order leaves the session counter high with no order in progress.
 	jobs._orders = 1
@@ -1704,7 +1813,7 @@ func _first_minute() -> void:
 	g._to_phase("pickup")
 	_expect(ms.lesson_hold, "Autopilot C06: the rescue line's countdown stands still in the lesson")
 	g._on_first_dropped("x")
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	var saved := w.intro.duplicate()
 	_expect(w.write_count() > 0, "dropping the opening order saves the skipped outcome")
@@ -1733,7 +1842,7 @@ func _first_minute() -> void:
 	hud = r["hud"]
 	w = r["w"]
 	g.card_pressed(1)
-	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.guided(),
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.guided(),
 			"ZNAM GRĘ: the first win ends skipped, so Kebabulo may call")
 	_expect(not jobs.first_hold and not jobs.first_only and not jobs.first_guided and not hud.vehicle_shown and hud.card == "",
 			"ZNAM GRĘ: the stands free, the short order asks with its ticket, HELI locked, no card")
@@ -1847,3 +1956,7 @@ class ToyHud extends Fakes.Hud:
 		vehicle_shown = on
 	func offer_ok() -> bool:
 		return true
+
+
+class QuietHud extends ToyHud:
+	var messages := Messages.new()
