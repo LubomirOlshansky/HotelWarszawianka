@@ -787,7 +787,7 @@ var _bottom_y := 0.0
 func _ready() -> void:
 	messages.started.connect(_render_message)
 	messages.ended.connect(_end_message)
-	_screen = get_viewport().get_visible_rect().size
+	_screen = _layout_viewport_size()
 	var m := ScreenPoints.measure(_screen)
 	pt = m["pt"]
 	_safe = m["safe"]
@@ -950,8 +950,18 @@ func _ready() -> void:
 	_layout()
 
 
+## Use the project's viewport for HUD geometry in the headless driver's 64×64 root window.
+func _layout_viewport_size() -> Vector2:
+	var viewport := get_viewport()
+	var size := viewport.get_visible_rect().size
+	if size == Vector2(64, 64) and viewport == get_tree().root and DisplayServer.get_name() == "headless":
+		return Vector2(float(ProjectSettings.get_setting("display/window/size/viewport_width")),
+				float(ProjectSettings.get_setting("display/window/size/viewport_height")))
+	return size
+
+
 func _on_resize() -> void:
-	_screen = get_viewport().get_visible_rect().size
+	_screen = _layout_viewport_size()
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
 	if _history_panel != null:
@@ -5512,7 +5522,6 @@ func _row_bottom() -> float:
 
 
 func _input(event: InputEvent) -> void:
-	var size := get_viewport().get_visible_rect().size
 	if _coach_id != "" and _spot != "" and visible and not away and not get_tree().paused and event.is_pressed() \
 			and (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) \
 			and _coach_ticket.is_visible_in_tree() and _coach_ticket.modulate.a > 0.0 \
@@ -5593,7 +5602,7 @@ func _input(event: InputEvent) -> void:
 			elif not touch_off and not flying and touch.position.distance_to(_brake_centre()) < _brake_reach():
 				_brake_index = touch.index
 				brake = true
-			elif not _arrows_on() and _stick_side(touch.position.x, size.x) and touch.position.y > _row_bottom() and _stick_index == -1:
+			elif not _arrows_on() and _stick_side(touch.position.x, _screen.x) and touch.position.y > _row_bottom() and _stick_index == -1:
 				_stick_index = touch.index
 				_stick_origin = touch.position
 				_stick_point = touch.position
@@ -5931,9 +5940,8 @@ func finger_hint_rect() -> Rect2:
 
 ## Where the ghost finger presses: the stick's side of the screen (main.gd's --stick spot).
 func _finger_origin() -> Vector2:
-	var size := get_viewport().get_visible_rect().size
-	var x := maxf(size.x * 0.2, _safe.position.x + 70.0 * pt)
-	return Vector2(size.x - x if left_handed else x, size.y * 0.68)
+	var x := maxf(_screen.x * 0.2, _safe.position.x + 70.0 * pt)
+	return Vector2(_screen.x - x if left_handed else x, _screen.y * 0.68)
 
 
 ## The ghost finger: a fingertip that comes down, drags up and to the right (the way Point steers:
@@ -6036,8 +6044,7 @@ func _show_coach(item: Dictionary) -> void:
 	_coach_words.text = _spot_words
 	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()
 	_coach_ticket.modulate.a = 0.0
-	_mark()
-	_pad.queue_redraw()
+	_layout()  # Publish the ticket and its action on admission, before any frame or tap.
 
 
 func spotlight_off() -> void:
