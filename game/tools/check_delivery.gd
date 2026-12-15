@@ -18,6 +18,8 @@ extends SceneTree
 ##      guided first order's stand is one of them; each new stand's kiosk stands clear of the lanes
 ##      (KIOSK_LANE m), outside every building's outline and KIOSK_CLEAR m from every lamp, bench,
 ##      bin, advertising column and shelter of the map (the map's solids by its kiosk);
+##      the guided delivery reaches its ring from the spawn and pickup with a left turn at
+##      Świętokrzyska, permitted approach lanes, and no U-turn;
 ##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
 ##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
 ##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
@@ -31,7 +33,9 @@ extends SceneTree
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const First10 := preload("res://scripts/first10.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Rides := preload("res://scripts/rides.gd")
@@ -128,6 +132,8 @@ func _run() -> void:
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
+			"food":
+				jobs._add_first_customer(p)
 	var stands: Array = jobs.get("_stands")
 	if before_new == pois.size():
 		placed_map = stands.size()  # the rules add no new stand
@@ -140,6 +146,7 @@ func _run() -> void:
 	summary["heat"] = _check_heat(jobs)
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
+	summary["first_route"] = _check_first_route(jobs, graph)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["off_road"] = _check_off_road(jobs, data)
 	summary["built"] = _check_built(jobs, graph, data)
@@ -367,14 +374,78 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 	# the stand: on the real map its ring is on the road just ahead of the start, in the first view.
 	if jobs.first_stand() >= 0:
 		var ring := jobs.stand_ring(jobs.first_stand())
-		var f10 := load("res://scripts/first10.gd")
-		var h: float = deg_to_rad(f10.START_HEADING)
-		var to: Vector2 = Vector2(ring.x, ring.z) - (f10.START as Vector2)
+		var h := deg_to_rad(First10.START_HEADING)
+		var to := Vector2(ring.x, ring.z) - First10.START
 		var ahead := to.dot(Vector2(sin(h), -cos(h)))
 		var aside := absf(to.cross(Vector2(sin(h), -cos(h))))
 		_expect(ahead > 15.0 and ahead < 60.0 and aside < 8.0,
 				"the first stand's ring is %.0f m ahead and %.0f m aside of the start (want 15-60 m ahead, on the start's road)" % [ahead, aside])
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
+
+
+func _check_first_route(jobs: Jobs, graph: LaneGraph) -> String:
+	var i := jobs.first_stand()
+	if i < 0:
+		return "no first stand"
+	var order := jobs._make_kebab_order(i, 0, true)
+	_expect(order.get("id") == "n1272611815" and bool(order.get("reached", false)),
+			"the opening stand must send the guided order to the reachable Świętokrzyska pavilion")
+	if order.is_empty() or not bool(order.get("reached", false)):
+		return "no reachable guided order"
+	var h := deg_to_rad(First10.START_HEADING)
+	var heading := Vector2(sin(h), -cos(h))
+	# main.gd places the opening car in the kerb lane before handing over control.
+	var spawn := graph.kerb_spot(First10.START, 12.0, heading)
+	_expect(not spawn.is_empty(), "the opening spawn must snap in its driving direction")
+	if spawn.is_empty():
+		return "no spawn lane"
+	var ring: Vector3 = order["ring"]
+	var goal := Vector2(ring.x, ring.z)
+	var edge: int = order["edge"]
+	var s: float = order["s"]
+	var lane := graph.point_at(edge, s, graph.lane_offset(edge, 0))
+	_expect(lane.distance_to(goal) < Jobs.ARRIVE, "the guided ring must be reachable by stopping on its lane")
+	var line := RouteLine.new(graph)
+	line.to_lane(edge, s, goal)
+	var pickup := jobs.stand_ring(i)
+	_check_first_leg(line, spawn[0], heading, edge, goal, "spawn")
+	_check_first_leg(line, Vector2(pickup.x, pickup.z), heading, edge, goal, "pickup")
+	return "%s, %.0f m from pickup" % [order["name"], order["road"]]
+
+
+func _check_first_leg(line: RouteLine, at: Vector2, heading: Vector2, goal_edge: int, goal: Vector2, label: String) -> void:
+	var graph := line.graph
+	var path := line.candidate(at, heading)
+	var metres := line.road_left(at, heading)
+	_expect(metres >= 200.0 and metres <= 450.0, "%s: the first delivery is %.0f road metres" % [label, metres])
+	var prev := -1
+	var found_turn := false
+	for edge in line.ids:
+		if edge < 0 or edge == prev:
+			continue
+		if prev >= 0:
+			var deg := rad_to_deg(graph.direction(prev, graph.e_s1[prev]).angle_to(graph.direction(edge, graph.e_s0[edge])))
+			_expect(edge in graph.node_out[graph.e_b[prev]], "%s: disconnected edges %d → %d" % [label, prev, edge])
+			_expect(edge != graph.e_reverse[prev] and absf(deg) < RouteTrack.UTURN_DEG,
+					"%s: first-delivery U-turn at %d → %d (%.1f°)" % [label, prev, edge, deg])
+			var allowed := false
+			for k in graph.e_lanes[prev]:
+				allowed = allowed or graph.lane_allows(prev, k, edge)
+			_expect(allowed, "%s: no lane permits %d → %d" % [label, prev, edge])
+			if not found_turn and absf(deg) >= RouteTrack.TURN_DEG:
+				found_turn = true
+				_expect(deg < 0.0 and graph.e_name[prev] == "Marszałkowska" and graph.e_name[edge] == "Świętokrzyska",
+						"%s: the first turn should be left at Świętokrzyska (%.1f° at %d → %d)" % [label, deg, prev, edge])
+		prev = edge
+	_expect(not path.is_empty() and path[-1].distance_to(goal) < 0.5 and prev == goal_edge,
+			"%s: the first-delivery route must end at the ring" % label)
+	var track := RouteTrack.new(graph)
+	track.set_route(path, line.ids)
+	_expect(found_turn and not track.turns.is_empty() and int(track.turns[0]["side"]) == -1,
+			"%s: the first navigation cue must point left" % label)
+	for turn in track.turns:
+		_expect(absf(float(turn["deg"])) < RouteTrack.UTURN_DEG,
+				"%s: the first-delivery line bends back %.1f°" % [label, turn["deg"]])
 
 
 ## 5b. The new stands' kiosks against the lanes, the buildings and the street solids of the map.

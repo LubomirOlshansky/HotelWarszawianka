@@ -1,0 +1,1 @@
+- The first kebab delivery takes you left onto Świętokrzyska, with a marked left-turn lane and a stop at the pavilion.
