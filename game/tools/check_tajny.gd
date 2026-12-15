@@ -166,8 +166,8 @@ func _initialize() -> void:
 	_stops()
 	_race_words()
 	_reading()
-	for p in problems:
-		print("  PROBLEM " + p)
+	for problem: String in problems:
+		print("FAIL: " + problem)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 
@@ -687,23 +687,37 @@ func _first_call() -> void:
 	First10.prepare_career(w)
 	var t := _opening_install(w, hud, dlg)
 	var blocked := [false]
+	var world_held := [false]
 	var director := Activities.new(func() -> bool: return blocked[0])
 	director.wallet = w
+	director.opening_caller = t
+	director.player_world_block = func() -> String: return "card" if world_held[0] else ""
 	director.add(t)
-	t.automatic_offers_held = director.automatic_offers_held
 	var guide := First10.new()
 	guide.wallet = w
 	guide.setup(false, true, true)
+	guide.automatic_offers_held = director.automatic_offers_held
 	guide.link_tajny(t)
+	var outcomes: Array[String] = []
+	t.beat.connect(func(id: String, how: String, _at: float) -> void:
+		if id == "tk_declined":
+			outcomes.append(how))
+	_tick_tajny(t, 30.0)
+	_expect(t.idle(), "no call while the first win runs")
 	guide._on_first_receipt(true)
 	w.pay(20, 0, "kebab")
 	_tick_tajny(t, 601.0)
 	_expect(t.idle() and t.holds_opening() and director.inbox().is_empty(), "a long-open receipt holds the initial invitation")
 	var receipt := _opening_reload(w)
-	_expect(receipt.zl == 20 and receipt.keep.has(Tajny.WIN_CALL_KEY) and not First10.heli_available(receipt),
-			"receipt payment saves the pending call and keeps flight locked")
+	_expect(receipt.zl == w.zl and receipt.zl >= 20 and int(receipt.intro.get(First10.FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_PAID
+			and receipt.keep.has(Tajny.WIN_CALL_KEY) and not First10.heli_available(receipt),
+			"the receipt saves the pay, first win and pending call together and keeps flight locked")
 	receipt.free()
 	guide._on_first_receipt(false)
+	world_held[0] = true
+	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
+	_expect(t.idle(), "a different card holds the initial call")
+	world_held[0] = false
 	blocked[0] = true
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a food order holds the initial call")
@@ -712,12 +726,25 @@ func _first_call() -> void:
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)
 	_expect(t.phase == Tajny.Phase.RING and not w.keep.has(Tajny.WIN_CALL_KEY), "one initial ring, even parked")
+	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
+	_expect(chapter in hud.body and chapter in hud.body_en, "the initial ring shows the chapter count in both languages")
 	hud.press(1)
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	_tick_tajny(t, 600.0)
 	_expect(t.idle() and t.declines == 1 and not t.holds_opening() and director.inbox().is_empty(),
 			"decline frees the slot without a miss, retry or second refusal")
 	_expect(not guide._later_due and StoryArc.presented(w.intro, StoryArc.TAJNY_KEY), "the SMS replaces the refusal-to-Janusz chain")
+	var story := preload("res://scripts/story_quests.gd").new()
+	story.wallet = w
+	story.bind_opening(t.call_now)
+	var row := story.phone_story([], director.inbox())
+	_expect(row.action == "call" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
+			"STORY keeps Kebabulo's callable SMS after a refusal")
+	_expect(story.callback(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.OFFER, "CALL presents Kebabulo's offer")
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and director.inbox().is_empty() and outcomes == ["button", "expired"],
+			"an expired offer stays silent and reports an outcome distinct from the refusal")
+	story.free()
 	guide.free()
 	t.free()
 	w.free()
