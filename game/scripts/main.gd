@@ -5940,7 +5940,7 @@ func _process(dt: float) -> void:
 		for m in map.fade_materials:
 			m.set_shader_parameter("fade_radius", 0.0)
 	_rotor_wash()
-	map.update_fine(cam.size)
+	if map != null: map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.
 	var marker := cam.unproject_position(pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
 	hud.set_car_marker(marker, cam.size > 55.0)
@@ -7342,7 +7342,7 @@ func _on_sector_ready(root: Node3D) -> void:
 		if n.is_in_group(MapBuilder.SMALL_CASTERS):
 			(n as GeometryInstance3D).cast_shadow = cast
 		if n.is_in_group(MapBuilder.FINE_GROUP):
-			map.apply_fine(n as Node3D)
+			if map != null: map.apply_fine(n as Node3D)
 		var g := n as GeometryInstance3D
 		if g == null:
 			continue
