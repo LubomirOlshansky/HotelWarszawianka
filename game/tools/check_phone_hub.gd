@@ -38,7 +38,7 @@ var _got: Array = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -121,6 +121,11 @@ func _co_teraz_rules() -> void:
 			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
 	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
 	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
+	var smola := {"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "n": 5, "of": 7, "missed": true}
+	var mati := Rules.model({"story": smola, "missed": [{"tag": "rave", "story": "rave", "who": "Mati"},
+			{"tag": "rave", "story": "smola", "who": "Mati"}]})
+	_expect(mati.story.get("missed", false) and mati.missed.size() == 1 and mati.missed[0].story == "rave",
+			"STORY shows Smoła's miss and Mati's separate rave remains callable from the inbox")
 
 
 ## The home with CO TERAZ?'s rows: the suggestion and the missed calls press back their signals, and the
@@ -634,13 +639,24 @@ func _co_teraz_facts() -> void:
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["story"]
 	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
+	wallet.intro["tajny"] = 3
+	var model := Rules.model(phone.facts())
+	_expect(model.story.get("id") == "tesla" and model.story.get("action") == "call" and model.next.is_empty(),
+			"Bartek appears as a callable STORY chapter and leaves the optional route row empty")
+	wallet.mark_story_invitation("tesla", false)
+	model = Rules.model(phone.facts())
+	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "call"
+			and not model.story.get("missed", true), "the exposed Bartek row keeps the callable SMS without a missed indicator")
+	wallet.intro.erase("tajny")
+	var toasts_before: int = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(stories.played.is_empty(), "an old Bartek tap cannot start the tow while Kebabulo is next")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a displayed Bartek tap rechecks the live chapter and reports the change")
 	wallet.intro["tajny"] = 3
 	phone.facts()
 	main.get("stories").set("ok", false)
+	toasts_before = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a blocked tap rechecks the slot and reports the change")
 	main.get("stories").set("ok", true)
 	phone.facts()
 	phone._next("story", "tesla")

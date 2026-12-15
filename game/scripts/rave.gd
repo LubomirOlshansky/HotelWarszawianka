@@ -1087,8 +1087,9 @@ func _offer_card() -> Dictionary:
 func _refused(timed_out: bool) -> void:
 	if kind == "smola":
 		return
-	if timed_out and phase == Phase.RING:
-		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+	if timed_out:
+		if phase == Phase.RING:
+			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Mati pójdzie sam. Na czarno.", "Declined. Mati will go alone. In black.")
 	else:
@@ -1265,8 +1266,8 @@ func _answer(i: int) -> void:
 ## The `verdict`: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
 ## Mati's plan C, half the fare); the pay.
 func _enter(verdict: String) -> void:
-	# Mati's chapter (and the secret rave): turned away is no result, so he rings again; in is silver,
-	# a perfect door (all three right) gold.
+	# A rejection leaves the invitation available for another attempt. Entry is silver, or gold
+	# with all three answers right.
 	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
 	var p := pay_for(verdict == "in")
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}

@@ -11,13 +11,15 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | First receipt | Credit the delivery once and open the phone. Read or dismiss the receipt. | Preserve the wallet credit and pending invitation. |
 | Skipped or receipt closed | Call Kebabulo manually or wait for his invitation. Flight is locked. | Preserve phone access and the pending call. |
 | Unseen invitation | Wait for eligible presentation or call manually. | Restore remaining eligible delay. |
-| Presented ring, offer or handoff | Accept or defer. | Recover an interrupted presentation as manual SMS. |
-| Genuine missed ring | Persistent STORY SMS and one live missed badge. | Restore original wall-time expiry. |
-| Declined, expired or postponed | Manual STORY callback. No automatic retry. | Restore deferred state. |
-| Accepted or checkpoint saved | Resume the objective. Advance pays once. | Restore checkpoint before guide spawn. |
+| Ring or answered offer | Answer and choose whether to accept. STORY keeps the invitation after it has been shown. | Restore the invitation as a manual callback in STORY. |
+| Missed ring | Show one silent SMS in STORY and one live missed-call badge. | Recover the original five-minute expiry. The SMS stays. |
+| Decline, expired offer or interrupted ring | Show the same SMS without a missed-call badge. The player can call back and accept at any time the start is available. | Keep the chapter available manually. |
+| DALEJ or PÓŹNIEJ | A shown result introduces its successor. DALEJ starts it and PÓŹNIEJ or JUST DRIVE leaves its SMS. | Preserve the successor and manual access. An unseen successor may still receive one initial call. |
+| Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. Leaving the chapter keeps a manual RESUME action in STORY. | Resume the checkpoint before considering any guide spawn. |
 | Failed or stalled | Retry, resume or confirm an eligible chapter skip. | Restore failure count and eligibility. |
 | Chapter cleared | Resolve the next uncleared friend. Chapter 1 opens HELI and LISTA. | Preserve clearance and invitation state. |
 | Replay | Temporarily run a cleared chapter. | Preserve career progression and earned rewards. |
+| Historical career | Preserve established story completion and earned flight. | Keep the migrated facts on subsequent loads. |
 
 An automatic story call waits for a free offer slot, ground play and readable attention. The receipt-close event starts Kebabulo’s ten eligible seconds. A skip starts them directly. A successor without a shown handoff can get one call after six eligible seconds. Its priority expires after 300 eligible seconds. The current chapter stays first in the phone, including during another job or with a selected destination.
 
@@ -37,7 +39,7 @@ An automatic story call waits for a free offer slot, ground play and readable at
 | `wallet.gd` | Serializes career facts and commits payments, progress and migrations. |
 | `main.gd` | Wires the owners and routes driver inputs through the flight rule. Landing remains available. |
 
-One reading slot covers onboarding at rest and in motion. Safety can interrupt a decision. The current decision has priority over a driving cue, followed by the objective or reaction, optional teaching and flavour. The delivery phase withdraws pickup directions before Jobs publishes the destination. A decision takes discoveries off screen. They can return after dismissal if their original deadline still allows it. Automatic track captions and host speech stay quiet for the first 20 playable seconds across launches, including after a quick skip, and throughout the guided lesson and receipt. The existing longer host hold still applies. Music, cinematic narration and deliberate station changes continue to use their own paths.
+One reading slot covers onboarding at rest and in motion. Safety can interrupt a decision. The current decision has priority over a driving cue, followed by the objective or reaction, optional teaching and flavour. The delivery phase withdraws pickup directions before Jobs publishes the destination. A decision temporarily hides persistent objectives and eligible discoveries. An activity withdraws its own objective when the leg changes. Automatic track captions and host speech stay quiet for the first 20 playable seconds across launches and throughout the guided lesson and receipt. Time on the controls card is excluded from the radio and Dispatch clocks, and time parked after gaining control counts. The existing longer host hold still applies. Music, cinematic narration and deliberate station changes continue to use their own paths.
 
 First10 supplies independent phone and flight eligibility. HUD, input, hints and activity starts consume those facts. QuestBook supplies the shared STORY row. Jobs owns the automatic kiosk pickup and authored left-turn delivery. Janusz remains optional.
 
@@ -45,7 +47,9 @@ First10 supplies independent phone and flight eligibility. HUD, input, hints and
 
 The opening contract lives in `intro.opening_rules`. The lesson result is `intro.first_win`, with `1` for paid and `2` for skipped. Migration resolves ambiguous historical result markers using payment facts, preserves chapter credit and records `intro.legacy_flight` for earned flight. First payout and its pending invitation share a transaction, as do chapter settlement and its payment.
 
-Wallet persists chapter skips, attempt eligibility, consumed advances, replay identity and the current invitation’s chapter, exposure, outcome, remaining eligible delay and genuine-miss timestamp. The opening foreground counter caps at 600 seconds and seeds broadcast quiet on reload. Visible presentation timers remain session-local. Historical completion inference runs during compatible migration only.
+Wallet keeps exposed chapters in `intro.qinvite_<id>`, attempts in `intro.qtried_<id>` and the once-only Old Town suggestion in `intro.heli_old_town_seen`. The remaining eligible delay travels with normal saves under `keep.tajny_win_call` and `keep.qowed_time`. Inherited refusals, unfinished run marks and saved PÓŹNIEJ states migrate to manual access. A legacy `keep.tajny_invitation` can supply an original miss timestamp. `keep.story_miss` carries the chapter ID and wall time for the live badge. It expires after five minutes and is cleared by callback, start or inbox eviction. The SMS keeps its own lifetime as part of the current chapter. `keep.opening_foreground_s` caps at 600 and falls back to zero for malformed values. It seeds radio grace and rescue admission after restart and is written with normal saves and background flushes. HUD widgets and caption timers are session-local.
+
+Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibility, consumed advances and replay identity. Historical job counts supply completion credit during migration only.
 
 ## Regression guards
 
@@ -56,7 +60,8 @@ Wallet persists chapter skips, attempt eligibility, consumed advances, replay id
 | Older careers retain chapter credit, earned flight and unfinished lessons where applicable | `check_save` |
 | Kebabulo has priority when automatic callers compete. Bartek and Dispatch wait for their milestones. Voluntary work uses the manual gate | `check_activity`, `check_ev_tow`, `check_rescue_play` |
 | The first payout and refusals keep Kebabulo next. A stale Bartek tap cannot start the tow | `check_story_quests`, `check_phone_hub` |
-| Unseen calls retain their delay. Presented calls recover as SMS. Skips survive reload, replay preserves successor and first-time awards remain unique | `check_tajny`, `check_story_quests`, `check_save`, `check_stats` |
+| A long receipt holds the initial invitation. A manual return resumes an unfinished checkpoint. Restart preserves manual access and genuine miss expiry. Invalid or incomplete legacy invitation records fall back to ordinary timing | `check_tajny` |
+| Unseen calls retain their delay. Skips survive reload, replay preserves the successor and first-time awards remain unique | `check_story_quests`, `check_save`, `check_stats` |
 | The destination caption survives pickup. The first result announces the phone unlock and releases reading attention once | `check_job_play` |
 | Decisions pause discovery captions. Safety can interrupt, stale phases clear, and host and track quiet survive a quick restart | `check_messages`, `check_first10` |
 

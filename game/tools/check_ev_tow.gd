@@ -38,6 +38,7 @@ const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Main := preload("res://scripts/main.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 90
@@ -119,7 +120,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_map(g, map, digest)
 	var sp: Dictionary = data.get("spawn", {})
-	_check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
+	await _check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
 	if problems.is_empty():
 		print("check_ev_tow: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -817,7 +818,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	story.wallet = bank
 	story.play_block = _director.start_blocker
 	story.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
-	_director.player_world_block = func() -> String: return ""
+	_director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return ""
 	t.heli_available = Wallet.first_success.bind(bank)
 	_ok(not story.playable("tesla") and not story.start("tesla") and not t.ring(), "no HELI: no automatic or requested tow")
 	bank.jobs["kebab"] = 1
@@ -838,6 +839,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
 	t.drop(false)
 	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
+	await _check_airborne_handoff(world, map, bank)
 	t.wallet = _wallet
 	t.heli_available = Callable()
 	story.free()
@@ -850,3 +852,62 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not t.ring() and t.idle(), "no chargers on the map: Bartek does not ring")
 	t.chargers = kept
 	digest.append("the play: %d tows, %d checks" % [t.carried, _checks])
+
+
+## Finish the authored tow in flight, then press the real result card using Main's story wiring.
+func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
+	bank.intro = {"tajny": 3}
+	var game := Main.new()
+	game._started = true
+	game.wallet = bank
+	game.hud = _hud
+	game.car = Main.Car.new()
+	game.activities = _director
+	game.ev_tow = _tow
+	game._ctx.vehicle = _tow.vehicle
+	var padel := TrendJob.new()
+	padel.hud = _hud
+	padel.wallet = bank
+	padel.map = map
+	padel.car = game.car
+	world.add_child(padel)
+	padel.setup(world)
+	padel.set_process(false)
+	game.trend_job = padel
+	_director.add(padel)
+	_director.wallet = bank
+	game._wire_activity_start_gates()
+	game._build_stories(world)
+	game.stories.skip_to = func(_hour: float) -> bool: return true
+	_flying = false
+	_ok(game.stories.play("tesla"), "airborne handoff setup: PLAY takes Bartek's story tow")
+	_hook_on()
+	game.flying = _flying
+	padel.flying = _flying
+	_carry_home()
+	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
+			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			"the airborne tow result offers PLAY for DESKA")
+	game.car.in_water = true
+	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
+	game.car.in_water = false
+	var shown := _hud.shown
+	_hud.press(0)
+	await process_frame
+	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
+			and padel.run_story == "padel" and _director.targeted(true) == padel
+			and _hud.shown == shown and not game.stories.owes(),
+			"PLAY hands off to DESKA in flight with its target and without a second card")
+	if padel.busy():
+		padel.drop(false)
+	_ok(not game.stories.start("padel") and padel.idle(), "the ordinary DESKA call still waits for landing")
+	_director.wallet = null
+	_director.list.erase(padel)
+	_director.player_world_block = Callable()
+	_director.world_free = func() -> bool: return false
+	_tow.story_closed = Callable()
+	_tow.story_finished = Callable()
+	_tow.story_gold = Callable()
+	padel.free()
+	game.car.free()
+	game.free()

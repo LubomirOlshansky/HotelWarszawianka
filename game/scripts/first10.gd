@@ -706,10 +706,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		var opening_career := governed(wallet)
 		messages.opening_active = opening_career and not StoryArc.is_cleared(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
 		if opening_career:
-			var elapsed: Variant = wallet.keep.get(Activities.FOREGROUND_KEY, 0)
-			var seconds := float(elapsed) if elapsed is int or elapsed is float else 0.0
-			if seconds < Messages.OPENING_CONTROL_S or not is_finite(seconds):
-				messages.arm_opening(seconds if is_finite(seconds) else 0.0)
+			var seconds := Activities.saved_foreground(wallet)
+			if seconds < Messages.OPENING_CONTROL_S:
+				messages.arm_opening(seconds)
 		elif first_win:
 			messages.arm_opening()
 	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
@@ -814,7 +813,7 @@ func begin() -> void:
 func _process(dt: float) -> void:
 	if not _running:
 		return
-	if _foreground and _foreground_tick.is_valid() and (first_win or governed(wallet)):
+	if _foreground and _foreground_tick.is_valid() and (first_win or governed(wallet)) and not holds_car():
 		_foreground_tick.call(dt)
 		hud.messages.control_tick(dt)
 	var t0 := Time.get_ticks_usec()

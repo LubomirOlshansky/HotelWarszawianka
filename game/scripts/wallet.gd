@@ -46,8 +46,10 @@ const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
-## A lost drag's remaining pot, still in play during a rematch and cashed on reload.
+## A lost drag's pending payout, cashed on reload if the player leaves on the result.
 const MEET_POT_KEY := "meet_pending_pot"
+## An accepted drag rematch's stake and whether a completed loss earned it.
+const MEET_REMATCH_KEY := "meet_rematch"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
@@ -309,9 +311,11 @@ func load_save() -> void:
 		session[key] = cfg.get_value("session", key)
 	_away = away_from(int(session.get(SEEN_AT, -1)), int(Time.get_unix_time_from_system()))
 	_seen = PackedByteArray()
-	if cfg.has_section("seen") and (not cfg.has_section_key("seen", "career")
-			or cfg.get_value("seen", "career") == cfg.get_value("keep", SEEN_CAREER_KEY, false)):
-		_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
+	if cfg.has_section("seen"):
+		var seen_career: Variant = cfg.get_value("seen", "career", null) if cfg.has_section_key("seen", "career") else null
+		var saved_career: Variant = cfg.get_value("keep", SEEN_CAREER_KEY, false)
+		if seen_career == null or (typeof(seen_career) == typeof(saved_career) and seen_career == saved_career):
+			_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
 	if _seen.size() > SEEN_MAX / 8:
 		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
 	# Older chapter numbers changed when the chair race joined. The debt is to the next chapter.
@@ -326,11 +330,14 @@ func load_save() -> void:
 			intro[StoryArc.STARTED_KEY + id] = 1
 	if int(intro.get(StoryArc.TAJNY_NO, 0)) > 0:
 		intro[StoryArc.PRESENTED_KEY + StoryArc.TAJNY_KEY] = 1
-	var owed := str(keep.get(OWED_CHAPTER_ID_KEY, ""))
-	if not StoryArc.chapter(owed).is_empty() and keep.has(OWED_LATER_KEY):
-		intro[StoryArc.PRESENTED_KEY + owed] = 1
-	if StoryArc.presented(intro, owed):
-		clear_owed_chapter()
+	if keep.has(OWED_CHAPTER_ID_KEY):
+		var raw_owed: Variant = keep[OWED_CHAPTER_ID_KEY]
+		var owed: String = String(raw_owed) if raw_owed is String else ""
+		var valid_owed := not StoryArc.chapter(owed).is_empty()
+		if valid_owed and keep.has(OWED_LATER_KEY):
+			intro[StoryArc.PRESENTED_KEY + owed] = 1
+		if not valid_owed or StoryArc.presented(intro, owed):
+			clear_owed_chapter()
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
 	if not newer and keep.has(MEET_POT_KEY):
 		zl += maxi(0, int(keep[MEET_POT_KEY]))
@@ -360,7 +367,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Older unsealed saves keep their original validation and are sealed on the next write.
+## Job counters in any version must be nonnegative integers before loading or keeping a backup.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -371,6 +378,16 @@ static func damage(cfg: ConfigFile) -> String:
 			return "cut short"
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
+	for section: String in ["jobs", "district_jobs"]:
+		if not cfg.has_section(section):
+			continue
+		for key: String in cfg.get_section_keys(section):
+			var count: Variant = cfg.get_value(section, key)
+			if not (count is int and count >= 0):
+				return "invalid " + section
+	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
+			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
+		return "invalid " + MEET_REMATCH_KEY
 	return ""
 
 
@@ -527,8 +544,13 @@ static func _migrate_opening(cfg: ConfigFile) -> void:
 		cfg.set_value("intro", LEGACY_FLIGHT, 1)
 	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
 		var result: Variant = facts.get(FIRST_WIN_KEY)
-		var skipped: bool = result == "skipped" or (not paid and result != "paid")
-		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
+		# Older copies may contain text, an ambiguous marker, or an already normalized result.
+		if result is int and int(result) in [FIRST_WIN_PAID, FIRST_WIN_SKIPPED]:
+			cfg.set_value("intro", FIRST_WIN_KEY, int(result))
+		else:
+			var legacy_result: String = String(result) if result is String else ""
+			var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
+			cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
 
 
 ## Onboarding phase 2 (13 Dec, plan P4): seconds since the save was last written in play, read once at
@@ -988,6 +1010,27 @@ func set_pending_meet_pot(amount: int) -> void:
 ## Clears the drag pot before payout or rematch. True when a saved pot was pending.
 func clear_pending_meet_pot() -> bool:
 	return keep.erase(MEET_POT_KEY)
+
+
+## The countdown keeps its stake even if that stake is zero. The caller saves with the run mark.
+func set_meet_rematch(stake: int, earned: bool) -> void:
+	keep[MEET_REMATCH_KEY] = {"stake": stake, "earned": earned}
+
+
+## An accepted rematch's checkpoint, or an empty dictionary for a save without one.
+func meet_rematch() -> Dictionary:
+	var saved: Variant = keep.get(MEET_REMATCH_KEY)
+	return saved if _valid_meet_rematch(saved) else {}
+
+
+## A checkpoint is usable for both restore and backup recovery only with its full payload.
+static func _valid_meet_rematch(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("stake") is int and saved.stake >= 0 and saved.get("earned") is bool
+
+
+## Clear the countdown before settling or quitting it. The caller saves the associated result.
+func clear_meet_rematch() -> void:
+	keep.erase(MEET_REMATCH_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,

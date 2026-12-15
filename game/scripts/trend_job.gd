@@ -436,10 +436,9 @@ func _padel_next() -> bool:
 	return wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == "padel"
 
 
-## Padel is the story's next chapter (story_arc.gd `next_id`): its call comes NEXT_AT s from now,
-## unless it is already sooner.
+## Bring forward the first unseen invitation when padel becomes the next chapter.
 func _padel_soon() -> void:
-	if padel_held or not _padel_next():
+	if padel_held or not _padel_next() or StoryArc.presented(wallet.intro, "padel"):
 		return
 	_deski_at = minf(_deski_at, _played + randf_range(NEXT_AT.x, NEXT_AT.y))
 
@@ -467,8 +466,8 @@ func _deski_far() -> bool:
 
 ## Kuba's DESKA call is due now (its hours, its clock, not held, the chapter not closed).
 func _deski_due(hour: float) -> bool:
-	return not padel_held and not story_closed_now("padel") and automatic_story("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
-			and _played >= _deski_at
+	return not padel_held and not story_closed_now("padel") and hour >= DESKI_HOURS[0] and hour < DESKI_HOURS[1] \
+			and _played >= _deski_at and (not _padel_story() or automatic_story("padel"))
 
 
 ## The slot's kind (offer_slot.gd): idle with the padel chapter's DESKA call due, a story chapter's
@@ -821,7 +820,7 @@ func offer_czwarty() -> bool:
 ## The DESKA call (--trend-job=7 too): a friend phones, the club is short of a fourth. It rings
 ## first (the caller and a bio, ODBIERZ / ODRZUĆ, as Szymek's boat race and Mati's rave); an
 ## answered call says what it wants (_deski_offer). Accepting sets the gate as the target at once
-## (no pickup). False in the air or with a job on.
+## (no pickup). Automatic calls use the usual ground and idle gates.
 func offer_deski_call(force := false) -> bool:
 	if phase == Phase.RUN:
 		return false
@@ -835,8 +834,7 @@ func offer_deski_call(force := false) -> bool:
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
-	# Not when the player is already by the court ("come over, 8 minutes" from 13 m: Mac run
-	# 2026-11-07); the next call waits the full DESKI_COOL either way (the flag's call too).
+	# Skip the automatic ring near the court. The scheduler still owes the unseen invitation.
 	if not force and dist < DESKI_NEAR:
 		return false
 	_deski_order(who, hurt, gy, dist, rng.randi())
@@ -916,10 +914,12 @@ func _deski_offer() -> Dictionary:
 	var hurt: String = order["hurt"]
 	if log_on:
 		print("trend job: DESKA call answered: %s broke a leg" % hurt)
-	var body := ["%s ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!" % hurt,
-			"%s has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!" % hurt]
-	if who == "Kuba" and _padel_story():
-		body = StoryArc.prepend(StoryArc.hook("padel", "opening"), body)
+	var body := ["„Halo? Gramy na Desce w padla, a %s ma nogę w gipsie po pole dance i wypadło z gry! Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!”" % hurt,
+			"\"Hello? We're playing padel at DESKA, but %s has a leg in plaster after pole dance and dropped out! Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!\"" % hurt]
+	if who == "Kuba" and _invite_id() == "padel":
+		body = StoryArc.prepend(StoryArc.hook("padel", "opening"), [
+				"%s ma nogę w gipsie po pole dance. Dojedź albo doleć na kort przy Zaruskiego, 8 minut. Kort opłacony do pełnej godziny!" % hurt,
+				"%s has a leg in plaster after pole dance. Drive or fly to the court on Zaruskiego, 8 minutes. The court is paid till the hour!" % hurt])
 	return {"title": ["%s: „BRAKUJE CZWARTEGO!”" % who.to_upper(), "%s: \"We need a fourth!\"" % who],
 			"body": body, "face": _deski_face(who)}
 
@@ -1941,7 +1941,7 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	_forget_games(bool(stats.get("quit", false)))
 	if bool(stats.get("quit", false)):
 		# ✕ off the court before the end is never a loss (GDD §7, Astra critique #7): no pay, no
-		# result, the chapter stays open and Kuba rings again.
+		# result, the chapter stays open for a manual callback.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
 		_fail(PADEL_LEFT, "quit")
@@ -2075,7 +2075,7 @@ func _quit_words() -> Array:
 ## "quit": the padel court left with the ✕): the words, then the end. The run ends as `how`, not
 ## "done" (Astra fix 1b): no chapter_done, no napkin line, the questline stays open.
 func _fail(words: Array, how := "failed") -> void:
-	result = Result.NONE  # no match played: the questline stays open, Kuba rings again
+	result = Result.NONE  # The questline stays open for a manual callback.
 	hud.toast(str(words[0]), str(words[1]))
 	if log_on:
 		print("trend job: %s (%s)" % [words[1], how])
@@ -2090,9 +2090,9 @@ func _ended() -> void:
 		_forget_games(true)
 	stage = Stage.NONE
 	_met = false
-	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story():
-		# The story's DESKA call ended and padel is still not done (turned down, rung out, the court
-		# left): Kuba rings again soon, not DESKI_COOL later (Astra hunt A23).
+	if _is_cz() and bool(order.get("call", false)) and not _at_palety() and _padel_story() \
+			and not StoryArc.presented(wallet.intro, "padel"):
+		# A standalone DESKA offer keeps its original clock. A shown story invite stays manual.
 		_deski_at = _played + randf_range(DESKI_AGAIN.x, DESKI_AGAIN.y)
 		if log_on:
 			print("trend job: DESKA call ended with padel still open, Kuba rings again in %.0f s" % (_deski_at - _played))
@@ -2180,8 +2180,13 @@ const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła 
 const PADEL_LEFT := ["Mecz przerwany. Kuba czeka pod HISTORIĄ.", "Match abandoned. Call Kuba from STORY."]
 
 
-## The quest map's call (the list's start): the DESKA call rings now, from idle on the ground.
+## DESKA calls wait for the ground.
 func padel_ring() -> bool:
+	return not flying and padel_play()
+
+
+## Explicit PLAY has passed the story's world gate and can send the player straight to DESKA in flight.
+func padel_play() -> bool:
 	return idle() and offer_deski_call(true)
 
 

@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   play: optional Callable() -> bool (put through a PLAY call with its own start requirements),
 ##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
@@ -49,8 +50,6 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
-const Tajny := preload("res://scripts/tajny_klient.gd")
-const TrendJob := preload("res://scripts/trend_job.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -80,7 +79,7 @@ const COLOUR := Lines.STORY_COLOUR
 const OWED_CALL := 6.0
 const OWED_RETRY := 5.0
 const OWED_MAX := 300.0
-## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
 const GROUND_ONLY_BLOCK := "in the air or in water"
 static var BOAT_FAILURES := int(Pacer.num("story_skip", "boat_failures"))
@@ -89,7 +88,7 @@ static var BOAT_STALL_MS := int(Pacer.num("story_skip", "boat_stall") * 1000.0)
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
-## () -> bool: nothing else on and no card up (main.gd `_story_free`).
+## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
@@ -187,8 +186,8 @@ func add(def: Dictionary) -> int:
 func bind_opening(call: Callable) -> void:
 	_opening = call
 	_wire_handoff(call)
-	var opening := call.get_object() as Tajny if call.is_valid() else null
-	if opening != null:
+	var opening := call.get_object() if call.is_valid() else null
+	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
 
 
@@ -201,7 +200,7 @@ func bind_director(director: RefCounted, settings: Object, police: Node) -> void
 		if director.slot_blocker(closing) != null:
 			return false
 		var check: Callable = director.player_world_block
-		var block := str(check.call(closing)) if check.is_valid() else ""
+		var block := str(check.call(closing, closing != null)) if check.is_valid() else ""
 		return block == "" or (closing != null and block == GROUND_ONLY_BLOCK)
 
 
@@ -462,9 +461,10 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
-		if wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt and wallet.keep.has(Wallet.OWED_LATER_KEY):
+		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
+		if saved_id is String and nxt != "" and String(saved_id) == nxt and wallet.keep.has(Wallet.OWED_LATER_KEY):
 			later(nxt)
-		elif nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
+		elif saved_id is String and nxt != "" and String(saved_id) == nxt:
 			var remaining: Variant = wallet.keep.get(Wallet.OWED_TIME_KEY)
 			if _queue_owed(nxt) and remaining is Vector2 and is_finite(remaining.x) and is_finite(remaining.y):
 				_owed_in = clampf(remaining.x, 0.0, OWED_CALL)
@@ -732,7 +732,7 @@ func _on_card(index: int) -> void:
 
 ## One lookup for QUESTS, the phone and every chapter card. Preview is side-effect free.
 ## CALL may put an unanswered ring aside. PLAY needs the slot free after the closing result.
-func _resolve(id: String, playing: bool, closing: Activity = null, replaying := false) -> Callable:
+func _resolve(id: String, playing: bool, closing: Activity = null, offer := false, replaying := false) -> Callable:
 	if not admitted(id, replaying):
 		return Callable()
 	var call := Callable()
@@ -740,10 +740,10 @@ func _resolve(id: String, playing: bool, closing: Activity = null, replaying := 
 	if id == StoryArc.TAJNY_KEY:
 		if not _opening.is_valid() or (opening_available.is_valid() and not opening_available.call()):
 			return Callable()
-		var opening := _opening.get_object() as Tajny
-		if replaying and opening != null:
-			call = opening.replay_call
-		elif _opening.get_object().active:
+		var opening := _opening.get_object()
+		if replaying:
+			call = Callable(opening, "replay_call")
+		elif opening.active:
 			call = _opening
 		else:
 			return Callable()
@@ -751,8 +751,11 @@ func _resolve(id: String, playing: bool, closing: Activity = null, replaying := 
 		var i := find(id)
 		if i < 0 or not shown(defs[i]):
 			return Callable()
-		call = defs[i].get("call", Callable())
-		air_ok = bool(defs[i].get("air_ok", false))
+		var def := defs[i]
+		call = def.get("call", Callable())
+		if playing:
+			call = def.get("play", call)
+			air_ok = bool(def.get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
@@ -767,10 +770,8 @@ func _resolve(id: String, playing: bool, closing: Activity = null, replaying := 
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid():
-		var blocker := str(play_block.call(act, closing, true))
-		if blocker != "" and not (air_ok and flying and blocker == GROUND_ONLY_BLOCK):
-			return Callable()
+	if (playing or offer) and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
+		return Callable()
 	return call
 
 
@@ -817,7 +818,7 @@ func play(id: String, now := true) -> bool:
 
 ## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
 func _dispatch(id: String, playing: bool, source := "quests", offer := false) -> bool:
-	var call := _resolve(id, playing or offer, null, source == "replay")
+	var call := _resolve(id, playing, null, offer, source == "replay")
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
@@ -850,7 +851,7 @@ func later(id: String) -> void:
 		return
 	wallet.hold_save()
 	StoryArc.present(wallet, id)
-	if owed == id or wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == id:
+	if owed == id or str(wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY, "")) == id:
 		_clear_owed()
 	wallet.release_save()
 
@@ -916,7 +917,7 @@ func skip_attempt(id: String, surface := "phone") -> int:
 		return -1
 	if act != null and not running and not act.idle():
 		return -1
-	if running and (act.replay_run or (act.invitation_id() if act is Tajny else act.run_story) != id):
+	if running and (act.replay_run or (act.invitation_id() if id == StoryArc.TAJNY_KEY else act.run_story) != id):
 		return -1
 	if surface == "result" and (id != "boat" or not running):
 		return -1
@@ -934,9 +935,11 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 	var retire := Callable()
 	match id:
 		StoryArc.TAJNY_KEY:
-			retire = Tajny.retire_checkpoint
+			var opening: GDScript = load("res://scripts/tajny_klient.gd")
+			retire = func(intro: Dictionary, keep: Dictionary) -> void: opening.retire_checkpoint(intro, keep)
 		"padel":
-			retire = TrendJob.retire_padel_checkpoint
+			var padel: GDScript = load("res://scripts/trend_job.gd")
+			retire = func(intro: Dictionary, keep: Dictionary) -> void: padel.retire_padel_checkpoint(intro, keep)
 	if not wallet.commit_chapter_skip(id, retire):
 		skip_decision(id, "blocked", surface)
 		return false
@@ -946,8 +949,8 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 	if wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == next:
 		_queue_owed(next)
 	var act := _chapter_activity(id)
-	if act is Tajny:
-		act.chapter_skipped()
+	if id == StoryArc.TAJNY_KEY and act != null and act.has_method("chapter_skipped"):
+		act.call("chapter_skipped")
 	elif attempt > 0:
 		act.finish("skipped")
 	if clear_skip_miss.is_valid():
@@ -989,7 +992,7 @@ func _skip_handoff_step(id: String, action: String, decision: String) -> void:
 func replay_rows() -> Array[Dictionary]:
 	var rows := StoryArc.rows(wallet.intro, wallet.jobs)
 	for row: Dictionary in rows:
-		row["playable"] = row.cleared and _resolve(row.id, true, null, true).is_valid()
+		row["playable"] = row.cleared and _resolve(row.id, true, null, false, true).is_valid()
 	return rows
 
 
@@ -1000,7 +1003,6 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 	if id == "":
 		return {"id": "", "n": total, "of": total, "action": "complete", "earned": StoryArc.done_count(wallet.intro, wallet.jobs)}
 	var chapter := StoryArc.chapter(id)
-	var i := find(id)
 	var act := _chapter_activity(id)
 	var action := "call"
 	var text := StoryArc.hook(id, "sms" if StoryArc.presented(wallet.intro, id) else "opening", wallet.intro)
@@ -1014,7 +1016,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying and (i < 0 or not bool(defs[i].air_ok)):
+	elif flying:
 		action = "blocked"
 		reason_key = "story_land"
 	elif not playable(id):
@@ -1022,7 +1024,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		reason_key = "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
 		action = "resume"
-	elif _cut_short(wallet.intro, id):
+	elif Activity.QuestBook.cut_short(wallet.intro, id):
 		action = "resume"
 	elif wallet.intro.has(StoryArc.STARTED_KEY + id):
 		action = "retry"
@@ -1030,14 +1032,6 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 			"text": text, "reason": blocked, "reason_key": reason_key, "action": action,
 			"skip_attempt": skip_attempt(id),
 			"missed": missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == id)}
-
-
-## Chapter `id`'s last run was cut short by a closed app (same rule as quest_book.gd `cut_short`,
-## kept here because quest_book.gd preloads this script and a preload cycle would not parse).
-static func _cut_short(intro: Dictionary, id: String) -> bool:
-	if StoryArc.number(id) < 2 or not intro.has(StoryArc.RUN_KEY + id):
-		return false
-	return not intro.has("qdone_" + id) or int(intro[StoryArc.RUN_KEY + id]) == 2
 
 
 ## Cheap visibility gate for optional prompts. Start restrictions never hide a chapter.

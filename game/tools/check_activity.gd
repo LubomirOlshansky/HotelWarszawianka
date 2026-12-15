@@ -41,7 +41,7 @@ extends SceneTree
 ##   time (`finished`);
 ## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
 ##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
-##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per activity, for
+##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per invitation, for
 ##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
 ##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
@@ -267,7 +267,8 @@ func _go() -> void:
 		quit(0)
 	else:
 		for f in _fails:
-			print("check_activity: FAIL " + f)
+			print("FAIL: " + f)
+		print("check_activity: %d problems" % _fails.size())
 		quit(1)
 
 
@@ -1472,22 +1473,13 @@ func _director() -> void:
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
 
-## A save the director's napkin lines write to (wallet.gd's `intro` and `save`).
-class NapkinSave extends Node:
-	var intro := {}
-	var saves := 0
-
-	func save() -> void:
-		saves += 1
-
-
 ## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
 ## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,
 ## a plain job and the opening bring none.
 func _napkin_lines() -> void:
 	var hud := _hud()
 	var d := Activities.new()
-	var save := NapkinSave.new()
+	var save := Fakes.Wallet.new()
 	d.wallet = save
 	var a := _probe(hud, "napkin")
 	d.add(a)
@@ -1520,7 +1512,8 @@ func _napkin_lines() -> void:
 	a.invites.clear()
 	a.start()
 	a.finish()
-	_expect(hud.notes.size() == before + 1, "a plain job writes no napkin line")
+	_expect(hud.notes.size() == before + 1 and d.inbox().is_empty() and not save.keep.has(StoryArc.MISSED_KEY),
+			"a plain job writes no napkin line, inbox entry or saved story miss")
 	for id: String in StoryArc.ids():
 		_expect((StoryArc.napkin(id) as Array).size() == 2 and str(StoryArc.napkin(id)[1]) != "", "%s has its napkin line in both languages" % id)
 	save.free()
@@ -1796,9 +1789,9 @@ func _offer_slot() -> void:
 		box = OfferSlot.inbox_add(box, {"tag": "t%d" % i}, 0.0)
 	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
 	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
-			"inbox: at most INBOX_MAX, one per activity, the newest last")
+			"inbox: at most INBOX_MAX, duplicate invitations replaced, the newest last")
 	# Codex review 2026-12-10: a call the player rings over another (QUESTS' CALL) sets the ringing one
-	# aside into the inbox; a ringing call holds every other's turn, the rescue line's too (it flies, so
+	# aside without a miss; a ringing call holds every other's turn, the rescue line's too (it flies, so
 	# it does not ask `free_now`); an inbox entry rings again only for the chapter it rang for.
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
 	a.ring()

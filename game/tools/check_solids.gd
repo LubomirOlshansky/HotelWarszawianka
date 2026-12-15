@@ -271,7 +271,9 @@ const TOTAL := 43589
 ## 15/17, Aleje 28, Pałac Branickich, Smolna 10-36 each its own site instead of generic blocks):
 ## 43199 → 42957, `--record` on a fresh bake of the head merged with main; then 42957 → 42971 with
 ## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
-const TOTAL_TYPED := 42971
+## 2026-12-15 the Jarmark's crystal entrance tree (#1623): its eight-sided car ring, 8 edges of two
+## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
+const TOTAL_TYPED := 42987
 
 var problems: Array[String] = []
 var verbose := false

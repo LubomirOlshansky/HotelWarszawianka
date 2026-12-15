@@ -92,7 +92,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_garage: %d problems" % problems.size())
 		quit(1)
 
@@ -242,7 +242,8 @@ func _check_call() -> void:
 	var director := Activities.new()
 	director.add(m)
 	_expect("call: rings", m.ring(), true)
-	m.set_aside()
+	m._process(m.card_life + 0.1)
+	_expect("call: a real timeout puts Mirek in the inbox", director.inbox().size(), 1)
 	_expect("call: still affordable, the callback rings", director.take_from_inbox(m.tag), true)
 	hud.press(0)
 	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
@@ -305,8 +306,24 @@ func _check_forecourt_during_opening() -> void:
 	game._build_garage(world)
 	var car: CharacterBody3D = Car.new()
 	world.add_child(car)
+	game.car = car
+	game._pause = Main.PauseReasons.new(self)
 	game.garage.car = car
-	car.global_position = game.garage.at
+	var apron: Vector3 = game.garage.at
+	car.global_position = apron + Vector3(Garage.RING + 2.0, 0, 0)
+	game._open_my_car()
+	_expect("AS04: MOJE AUTO opens outside the forecourt", game.garage.is_open(), true)
+	game.garage.close_card()
+	car.global_position = apron
+	game.garage.tick()
+	_expect("AS04: closing MOJE AUTO leaves the workshop available", game.hud.card_is(game.garage), true)
+	game.garage.card_pressed(0)
+	game.garage.close_card()
+	game.garage.tick()
+	_expect("AS04: closing the workshop cools its invitation", game.hud.card_is(game.garage), false)
+	car.global_position = apron + Vector3(Garage.COOL + 1.0, 0, 0)
+	game.garage.tick()
+	car.global_position = apron
 	game.tajny = preload("res://scripts/tajny_klient.gd").new()
 	world.add_child(game.tajny)
 	game.activities.add(game.tajny)
@@ -428,7 +445,7 @@ func _check_discovery() -> void:
 	m.add_child(m._beacon)
 	director.add(m)
 	m.ring()
-	m.set_aside()
+	m._process(m.card_life + 0.1)
 	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
 	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
 	var reward := func() -> void: w.pay(50)

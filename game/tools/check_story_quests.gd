@@ -134,14 +134,14 @@ func _initialize() -> void:
 				called[0] += 1
 				return true})
 	_expect("a def gets defaults", i == 0 and s.defs[0]["days"] == [] and s.defs[0]["colour"] == Story.COLOUR)
-	# Code review 13 Dec: a chapter that may start from the air (air_ok) resolves while flying; the others do not.
+	# A chapter's air permission applies to PLAY; the ordinary CALL still waits for the ground.
 	car[2] = true
-	var flies := s._resolve("boat", false).is_valid()
+	var flies := s.playable("boat")
 	s.defs[0]["air_ok"] = true
-	var flies_ok := s._resolve("boat", false).is_valid()
+	var flies_ok := s.playable("boat") and not s.start("boat")
 	s.defs[0].erase("air_ok")
 	car[2] = false
-	_expect("airborne: only an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
+	_expect("airborne: only PLAY for an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
