@@ -55,12 +55,18 @@ const Ladder := preload("res://scripts/ladder.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 ## Loop 2d-1: Łuber's card words.
 const PhoneRules := preload("res://scripts/phone_rules.gd")
+## PT-102: the shisha lounge's own screen (its mix card and its bottom row).
+const Lounge := preload("res://scripts/lounge.gd")
+## PT-104: the drift event's own screen.
+const DriftUi := preload("res://scripts/drift_ui.gd")
+const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1280, 720), Vector2i(1334, 750),
-		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540)]
+		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540),
+		Vector2i(1266, 585)]
 const MIN_TOUCH := 44.0
 const MIN_LABEL := 11.0
 const MIN_BODY := 13.0
@@ -120,6 +126,227 @@ func _check_android_points() -> void:
 		var got: float = sp.android_pt(int(c[0]), float(c[1]))
 		if not is_equal_approx(got, float(c[2])):
 			problems.append("android_pt(%d dpi, scale %.1f) = %.3f, wanted %.3f" % [c[0], c[1], got, c[2]])
+
+
+## Screens v3 (audit #1620): a screen standing alone (pause, settings) keeps the HUD hidden while
+## the HUD goes on processing (a card ends, a toast comes), and its close brings back what the
+## HUD wants then: Resume, the settings route (pause, then settings) and Back leave nothing hidden
+## and nothing stale.
+func _check_stand_alone() -> void:
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	var model := {"chapter": ["R", "C"], "now": {"title": "t", "sub": "s"}, "zl": 1, "stars": 0, "lines": [0, 9], "quests_new": 0,
+			"next": {"title": ["a", "a"], "sub": ["b", "b"], "face": ""}}
+	var gear := hud.get("_gear") as Control
+	var card := hud.get("_card") as Control
+	var toasts := hud.get("_toast_box") as Control
+	var shown_before := func() -> Array:
+		var out: Array = []
+		for c in hud.get_children():
+			if c is CanvasItem and (c as CanvasItem).visible:
+				out.append(c)
+		return out
+	for route in ["resume", "settings", "back"]:
+		hud.show_card("Kurs", "x", PackedStringArray(["OK"]), Color.WHITE)
+		for i in 3:
+			await process_frame
+		var before: Array = shown_before.call()
+		hud.open_pause(model)
+		await process_frame
+		# The HUD goes on: the card ends and a toast comes while the pause stands alone.
+		hud.hide_card()
+		hud.toast("w pauzie", "in the pause")
+		for i in 4:
+			await process_frame
+		for c in hud.get_children():
+			if c != hud.pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+				problems.append("stand_alone %s: %s shows over the pause" % [route, c.name])
+		match route:
+			"resume":
+				hud.pause_menu.close()
+			"settings":
+				hud.pause_menu.close()
+				hud.open_settings({})
+				for i in 3:
+					await process_frame
+				for c in hud.get_children():
+					if c != hud.settings_panel and c is CanvasItem and (c as CanvasItem).visible:
+						problems.append("stand_alone settings: %s shows over the settings" % c.name)
+				hud.settings_panel.close()
+			"back":
+				hud.pause_menu.close()  # Android back / Escape: main resumes through the same close
+		for i in 4:
+			await process_frame
+		if hud.alone_now():
+			problems.append("stand_alone %s: still alone after the close" % route)
+		if card.visible:
+			problems.append("stand_alone %s: the card that ended in the pause came back" % route)
+		if not gear.visible:
+			problems.append("stand_alone %s: the gear stayed hidden" % route)
+		for c in before:
+			if c != card and c != toasts and not (c as CanvasItem).visible:
+				problems.append("stand_alone %s: %s stayed hidden" % [route, c.name])
+	hud.free()
+
+
+## PT-90: every shown paint tile's name fits whole (no "…") and its price or lock words show every line.
+## PT-98 (Autopilot 14 Dec, 1266x585): Bartek's EV tow call (the longest offer words, both languages)
+## standing still, at the normal and the large text: the card stays in the safe area with every button
+## whole on screen; a card that must be shorter than its words scrolls them (`hud._clamp_card_height`).
+func _check_long_card(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> void:
+	var pl := "„Siema! Słuchaj, mam sprawę… Moje TESŁO stanęło na Marszałkowskiej. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Pałacu Kultury? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”"
+	var en := "\"Hey! Listen, I need a favour… My TESŁO died on Marszałkowska. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by the Palace of Culture? Coffee's on me. Two. Charging takes ages anyway.\""
+	for k in [1.0, Access.LARGE_TEXT]:
+		Access.text_scale = k
+		hud.apply_text_scale()
+		hud.clear_all()
+		hud.set_speed(0)
+		# Twice his words: taller than any phone's room at the large text, as the hunt's card was with its
+		# chapter's extras, so the scroll rule must engage (asserted below on the 390 pt phones).
+		hud.show_card("📞 BARTEK", pl + "\n" + pl, PackedStringArray(["LECĘ!|ON MY WAY", "NIE TERAZ|NOT NOW"]), Color("#7fd4a0"), false, "Bartek", en + "\n" + en)
+		hud.set_card_face("Bartek", Color("#7fd4a0"))
+		await process_frame
+		await process_frame
+		var where := "%s long call offer (x%.2f)" % [tag, k]
+		var card := hud.get("_card") as Control
+		var r := card.get_global_rect()
+		if not card.visible or not safe.grow(0.5).encloses(r):
+			problems.append("%s: the card %s is not inside the safe area %s" % [where, _pts(r, pt), _pts(safe, pt)])
+		var bs := hud.get("_card_buttons") as Control
+		for b: Button in bs.get_children():
+			if b.visible and not safe.grow(0.5).encloses(b.get_global_rect()):
+				problems.append("%s: button '%s' %s is off the screen" % [where, b.text, _pts(b.get_global_rect(), pt)])
+		if k > 1.0 and safe.size.y <= 400.0 * pt and not hud.card_clamped():
+			problems.append("%s: a card taller than the screen did not scroll its words" % where)
+		if hud.card_clamped():
+			var sc := hud.get("_card_scroll") as ScrollContainer
+			var vb := sc.get_v_scroll_bar()
+			if vb.max_value - vb.page <= 0.5:
+				problems.append("%s: the card's words were cut, yet nothing scrolls" % where)
+	Access.text_scale = 1.0
+	hud.apply_text_scale()
+	hud.clear_all()
+
+
+## PT-102 (Autopilot 14 Dec, 1266x585): in the shisha lounge every step's taps (the jars, the
+## answers, the action, SMOKE / TERRACE / LEAVE) are whole on screen and none lies over another, in
+## both languages, and the talk line covers none of them.
+func _check_lounge(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> void:
+	var lounge: Node = Lounge.new()
+	lounge.hud = hud
+	hud.get_viewport().add_child(lounge)  # the screen's own viewport, as the HUD
+	lounge.set("_data", Shisha.load_data())
+	lounge.set("_jars", (lounge.get("_data") as Dictionary).get("jars", []))
+	lounge.call("_build_ui")
+	var lang_was := Lang.code
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for st in [Lounge.Step.CHOOSE, Lounge.Step.JARS, Lounge.Step.COAL, Lounge.Step.DRAW, Lounge.Step.RESULT]:
+			lounge.call("_set_step", st)
+			lounge.call("_layout")
+			await process_frame
+			await process_frame
+			var where := "%s lounge step %s (%s)" % [tag, Lounge.Step.keys()[st], code]
+			var rs: Dictionary = lounge.call("ui_rects")
+			var talk := (lounge.get("_talk") as Control)
+			var names := rs.keys()
+			for a in names.size():
+				var ra: Rect2 = rs[names[a]]
+				if not Rect2(Vector2.ZERO, hud.get_viewport().get_visible_rect().size).grow(0.5).encloses(ra):
+					problems.append("%s: %s %s is off the screen" % [where, names[a], _pts(ra, pt)])
+				if talk.is_visible_in_tree() and talk.get_global_rect().intersection(ra).get_area() > pt * pt:
+					problems.append("%s: the talk line covers %s" % [where, names[a]])
+				for b in range(a + 1, names.size()):
+					if ra.intersection(rs[names[b]]).get_area() > pt * pt:
+						problems.append("%s: %s %s overlaps %s %s" % [where, names[a], _pts(ra, pt), names[b], _pts(rs[names[b]], pt)])
+	Lang.set_code(lang_was)
+	lounge.queue_free()
+	await process_frame
+
+
+## PT-93/PT-94 (Autopilot 14 Dec, 1266x585): every one-line word on a button or label in `n` that
+## shows fits its box (a pill's "Straight", an app's name), so nothing is cut or spills.
+func _check_text_fit(n: Node, where: String) -> void:
+	for c in n.find_children("*", "Control", true, false):
+		var ctl := c as Control
+		if not ctl.is_visible_in_tree() or ctl.size.x <= 1.0:
+			continue
+		var text := ""
+		var room := ctl.size.x
+		if ctl is Button and (ctl as Button).text != "":
+			text = (ctl as Button).text
+			var sb := ctl.get_theme_stylebox("normal")
+			if sb != null:
+				room -= sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		elif ctl is Label and (ctl as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (ctl as Label).text.contains("\n"):
+			text = (ctl as Label).text
+			if (ctl as Label).uppercase:
+				text = text.to_upper()
+		if text == "":
+			continue
+		var f := ctl.get_theme_font("font")
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ctl.get_theme_font_size("font_size")).x
+		if w > room + 1.0:
+			problems.append("%s: '%s' is %.0f px in a %.0f px box (%s)" % [where, text, w, room, ctl.name])
+
+
+## PT-104 (Autopilot 14 Dec, 1266x585): the drift's floating score over a car at the screen's top
+## stays off the top strip (score, TIME, WIDOK Z GÓRY, ✕) in qualifying and off the YOU · HRABIA bar
+## in the final, with its ×chain chip.
+func _check_drift_pile(hud: CanvasLayer, pt: float, tag: String) -> void:
+	var layer := CanvasLayer.new()
+	hud.get_viewport().add_child(layer)
+	var ui: Control = DriftUi.new()
+	layer.add_child(ui)
+	ui.build(pt)
+	for final in [false, true]:
+		ui.stage = "FINAŁ" if final else "KWALIFIKACJE"
+		ui.total = 12345
+		ui.best = 23456
+		ui.clock = 31.4
+		ui.pile = 98765
+		ui.chain = 4
+		ui.bar_on = final
+		ui.bar_you = 12000
+		ui.bar_him = 11000
+		var vp := hud.get_viewport().get_visible_rect().size
+		for at: Vector2 in [Vector2(0.3, 50.0), Vector2(0.5, 70.0), Vector2(0.75, 90.0), Vector2(0.5, 120.0)]:
+			ui.pile_at = Vector2(vp.x * at.x, at.y * pt)  # a car this far under the screen's top edge (pt)
+			await process_frame
+			await process_frame
+			var keep: Dictionary = ui.layout_rects()
+			for pr: Rect2 in ui.pile_rects():
+				for k in keep:
+					if pr.intersection(keep[k]).get_area() > pt * pt:
+						problems.append("%s drift %s: the floating score %s covers %s %s" % [tag, "final" if final else "qualifying", _pts(pr, pt), k, _pts(keep[k], pt)])
+	layer.queue_free()
+	await process_frame
+
+
+func _check_paint_tiles(g: Node, where: String) -> void:
+	var sw: Dictionary = g.card.get("_swatches")
+	for id: String in sw:
+		var b := sw[id] as Button
+		if not b.is_visible_in_tree():
+			continue
+		var nm := b.find_child("name", true, false) as Label
+		var pr := b.find_child("price", true, false) as Label
+		if nm != null and nm.is_visible_in_tree():
+			var fs := nm.get_theme_font_size("font_size")
+			var w := nm.get_theme_font("font").get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if w > nm.size.x + 1.0:
+				problems.append("%s: paint %s's name '%s' is cut (%.0f of %.0f px)" % [where, id, nm.text, w, nm.size.x])
+		# PT-89: a clipped label a pixel shorter than its font's line draws no line at all.
+		if pr != null and pr.text != "" and pr.is_visible_in_tree():
+			var lh := pr.get_theme_font("font").get_height(pr.get_theme_font_size("font_size"))
+			if pr.size.y + 0.5 < lh:
+				problems.append("%s: paint %s's words '%s' sit in %.0f px, under one %.0f px line" % [where, id, pr.text, pr.size.y, lh])
+			var bottom := pr.get_global_rect().end.y
+			if bottom > b.get_global_rect().end.y + 0.5:
+				problems.append("%s: paint %s's words '%s' run past the tile's bottom" % [where, id, pr.text])
+		if pr != null and pr.text != "" and pr.get_visible_line_count() < pr.get_line_count():
+			problems.append("%s: paint %s's words '%s' show %d of %d lines" % [where, id, pr.text, pr.get_visible_line_count(), pr.get_line_count()])
 
 
 ## G16: while driving fast ambient bubbles are dropped and ambient toasts come one per 20 s.
@@ -473,6 +700,7 @@ func _run() -> void:
 	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
+	await _check_stand_alone()
 	_check_offers_wait()
 	_check_toast_language()
 	_check_locked_heli()
@@ -872,6 +1100,9 @@ func _check_screen(screen: Vector2i) -> int:
 					problems.append("%s: the %s card %s is over the car's spot" % [who, card_name, _pts(rs[card_name], pt)])
 			count += 1
 	hud.set_touch_off(false)
+	await _check_long_card(hud, safe, pt, tag)
+	await _check_lounge(hud, safe, pt, tag)
+	await _check_drift_pile(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.
 	hud.clear_all()
 	bubbles.clear()
@@ -943,9 +1174,25 @@ func _check_screen(screen: Vector2i) -> int:
 		for b in buttons:
 			_check_touch(where + " " + b, buttons[b], pt, safe)
 		_check_fonts(panel, where, pt)
+		_check_text_fit(panel, where)
 		if verbose:
 			print("  %s: %d buttons, panel %s" % [where, buttons.size(), _pts(card, pt)])
 		count += 1
+	# PT-93 (Autopilot 14 Dec, 1266x585): the other language's words fit too ("Straight" in its pill).
+	var lang_was := Lang.code
+	Lang.set_code(Lang.EN if lang_was == Lang.PL else Lang.PL)
+	var st := {"controls": 1, "follow": false, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
+			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0, "feel_locked": true}
+	panel.rebuild(st)
+	await process_frame
+	for t in ["game", "picture", "sound", "access", "general", "dev", "advanced"]:
+		panel.set_page(t)
+		await process_frame
+		await process_frame
+		_check_text_fit(panel, "%s settings tab %s (%s)" % [tag, t, Lang.code])
+	Lang.set_code(lang_was)
+	panel.rebuild(st)
+	await process_frame
 	panel.sync({"feel_locked": false})
 	if lock_note != null and lock_note.visible:
 		problems.append("%s: the DEV tuning lock note stays up with no mission on" % tag)
@@ -1209,7 +1456,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
-			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and "quests" in [keys[i], keys[j]]):
+			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and ("quests" in [keys[i], keys[j]] or "map_tab" in [keys[i], keys[j]])):
 				continue
 			if (rs[keys[i]] as Rect2).intersects(rs[keys[j]]):
 				problems.append("%s: %s and %s overlap" % [where, keys[i], keys[j]])
@@ -1410,6 +1657,46 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		fm.open_screen(k)
 		await process_frame
 		await _check_screen_layout(scr, where + " " + k, pt, safe)
+	# PT-83 (Autopilot 14 Dec): every KOLEKCJA tile with no button of its own opens its sheet when
+	# tapped (every line whole, each district's %), and ‹ KOLEKCJA brings the tiles back.
+	var tiles: Array = (scr.find_child("collection_grid", true, false) as Control).get_children()
+	var opened := 0
+	for ti in tiles.size():
+		var item: Dictionary = scr.items()[ti]
+		if not (item.get("buttons", []) as Array).is_empty():
+			continue
+		(tiles[ti] as Button).pressed.emit()
+		await process_frame
+		await process_frame
+		opened += 1
+		var sheet := scr.rects().get("detail", Rect2()) as Rect2
+		if not sheet.has_area() or not safe.grow(1.0).encloses(sheet) or scr.picked().get("id", "") != item["id"]:
+			problems.append("%s: KOLEKCJA tile %s did not open its sheet inside the safe area (%s)" % [where, item["id"], sheet])
+		var about := scr.find_child("about", true, false) as Label
+		if about != null and about.get_visible_line_count() < about.get_line_count():
+			problems.append("%s: KOLEKCJA %s's sheet cuts its words" % [where, item["id"]])
+		var back_b := scr.find_child("tile_back", true, false) as Button
+		if back_b == null:
+			problems.append("%s: KOLEKCJA %s's sheet has no way back to the tiles" % [where, item["id"]])
+		else:
+			back_b.pressed.emit()
+			await process_frame
+			if not scr.rects().has("grid"):
+				problems.append("%s: ‹ KOLEKCJA did not bring the tiles back" % where)
+			tiles = (scr.find_child("collection_grid", true, false) as Control).get_children()
+	if opened == 0:
+		problems.append("%s: no KOLEKCJA tile without a button to open (the fixture has districts)" % where)
+	# PT-84 (Autopilot 14 Dec): the MAPA / ZADANIA / KOLEKCJA switch stands still between the tabs.
+	var tab_x: Array = []
+	for k in ["", "jobs", "collection"]:
+		if k == "":
+			fm.close_screen()
+		else:
+			fm.open_screen(k)
+		await process_frame
+		tab_x.append((fm.get("_tabs") as Control).position.x)
+	if absf(float(tab_x[0]) - float(tab_x[1])) > 1.0 or absf(float(tab_x[0]) - float(tab_x[2])) > 1.0:
+		problems.append("%s: the hub's tab switch moves between MAPA, ZADANIA and KOLEKCJA (x %s)" % [where, tab_x])
 	# A request (the ride, a side job with no place): emits and closes the map.
 	fm.open_screen("jobs")
 	await process_frame
@@ -1469,10 +1756,13 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 			problems.append("%s: the end of a drag on the list picked a row" % where)
 		scr.touch(_touch_ev(0, Vector2.ZERO, true))  # a fresh touch: no drag any more
 		scr.touch(_touch_ev(0, Vector2.ZERO, false))
-	(scr.find_child("back", true, false) as Button).pressed.emit()
+	if scr.hub():
+		(fm.find_child("tab_map", true, false) as Button).pressed.emit()  # v3: the header's MAPA tab
+	else:
+		(scr.find_child("back", true, false) as Button).pressed.emit()
 	await process_frame
 	if scr.visible or not fm.visible:
-		problems.append("%s: ‹ MAP did not go back to the map" % where)
+		problems.append("%s: ‹ MAP / the MAPA tab did not go back to the map" % where)
 	# The pad: Y opens QUESTS, RB the next tab, D-pad down the next row, A its first button.
 	hud_pad(true)
 	_pad_press(fm, JOY_BUTTON_Y)
@@ -1564,11 +1854,30 @@ func _quests_screen_done(fm: Control, on_pick: Callable, on_rival: Callable, on_
 func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -> void:
 	await process_frame
 	var rs: Dictionary = scr.rects()
-	for k in ["back", "tabs", "list", "detail"]:
+	# Map hub v3 (F 14 Dec): the screen is a tab of the map's hub, under its header: the way back
+	# is the header's MAPA tab, ZADANIA a list and its sheet, KOLEKCJA a grid of tiles.
+	var hubbed: bool = scr.hub()
+	var need := ["back", "tabs", "list", "detail"]
+	if hubbed:
+		need = ["grid"] if scr.tab == "collection" else ["list", "detail"]
+	for k in need:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
 			return
-	_check_touch(where + " back", rs["back"], pt, safe)
+	if hubbed:
+		var fm := scr.get_parent() as Control
+		var fr: Dictionary = fm.rects()
+		_check_touch(where + " MAPA tab", fr["map_tab"], pt, safe)
+		for k in rs:
+			for h in ["tabs", "close", "clock"]:
+				if (rs[k] as Rect2).intersects(fr[h]):
+					problems.append("%s: the %s runs under the hub's %s" % [where, k, h])
+		for h in ["tabs", "close"]:
+			var hn := fm.get_node(NodePath(str(fm.get("_" + h).name))) as Control
+			if hn.get_index() < scr.get_index():
+				problems.append("%s: the hub's %s is drawn under the screen" % [where, h])
+	else:
+		_check_touch(where + " back", rs["back"], pt, safe)
 	for k in rs:
 		if not safe.grow(0.5).encloses(rs[k]):
 			problems.append("%s: the %s %s is outside the safe area %s" % [where, k, _pts(rs[k], pt), _pts(safe, pt)])
@@ -1576,7 +1885,7 @@ func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -
 			_check_touch(where + " " + str(k), rs[k], pt, safe)
 			if not (rs["detail"] as Rect2).grow(0.5).encloses(rs[k]):
 				problems.append("%s: the button %s is outside the detail" % [where, k])
-	var parts := ["back", "tabs", "list", "detail", "now"]
+	var parts := ["back", "tabs", "list", "detail", "now", "grid"]
 	for i in parts.size():
 		for j in range(i + 1, parts.size()):
 			if rs.has(parts[i]) and rs.has(parts[j]) and (rs[parts[i]] as Rect2).intersects(rs[parts[j]]):
@@ -1784,8 +2093,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	_press(hud, 1, steer, false)
 	_press(hud, 2, minimap, true)
 	_press(hud, 2, minimap, false)
-	if not map_taps[0]:  # the one gesture a modal pause lets through: the map opens over the card (check_pause B2)
-		problems.append("%s garage card: a minimap tap did not reach the map over the pause" % tag)
+	# Screens v3: the card stands alone, the minimap hides under it and takes no tap; the map comes
+	# over the card by M or the pad's map button (check_pause B2).
+	if map_taps[0]:
+		problems.append("%s garage card: a tap where the hidden minimap sits opened the map" % tag)
 	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
 	for pick in ["red", "pink", "black", "gold"]:
@@ -1810,9 +2121,31 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				if ra.intersection(rects[names[b]]).get_area() > pt * pt:
 					problems.append("%s: %s overlaps %s" % [where, names[a], names[b]])
 		_check_fonts(g.card, where, pt)
+		_check_paint_tiles(g, where)
 		if verbose:
 			print("  %s: card %s, action %s" % [where, _pts(card, pt), _pts(rects["action"], pt)])
 		states += 1
+	# PT-89/PT-90 (Autopilot 14 Dec, 1266x585): in English too the paint tiles keep their names and
+	# lock words whole and the card (Mirek's line included, on LAKIER and AUTA) stays in the safe area.
+	var lang_was := Lang.code
+	Lang.set_code(Lang.EN if lang_was == Lang.PL else Lang.PL)
+	g.close_card()
+	await process_frame
+	g.open_card()
+	for t in ["paint", "cars"]:
+		g.card.show_tab(t)
+		await process_frame
+		await process_frame
+		var where2 := "%s garage card %s (%s)" % [tag, t, Lang.code]
+		var card2: Rect2 = g.card.ui_rects()["card"]
+		if not safe.grow(0.5).encloses(card2):
+			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
+		if t == "paint":
+			_check_paint_tiles(g, where2)
+	Lang.set_code(lang_was)
+	g.close_card()
+	await process_frame
+	g.open_card()
 	# G13: the parts tab, with every cell's state (the Mjata to buy, short, owned; the nitro; a maxed part;
 	# the TT, off sale since 2026-12-10, as a save that owns it sees it).
 	g.card.show_tab("parts")
@@ -1855,7 +2188,7 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.card.pick_item("engine")
 	await process_frame
 	var act := g.card.get("_action") as Button
-	if not act.disabled or g.mode != "mine" or not (g.card.get("_title") as Label).text in ["MOJE AUTO", "MY CAR"]:
+	if not act.disabled or g.mode != "mine" or not ((g.card.get("_title") as Label).text.begins_with("MOJE AUTO") or (g.card.get("_title") as Label).text.begins_with("MY CAR")):
 		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
 	if not g.card.stage.visible or g.card.stage.mode != "mine":
 		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)
@@ -2832,7 +3165,8 @@ func _check_fonts(node: Node, where: String, pt: float) -> void:
 				problems.append("%s: '%s' is %.1f pt" % [where, ctl.get("text"), fs / pt])
 			# The words on a button fit inside it (a label that isn't cut short on purpose).
 			var button := _button_of(ctl)
-			if ctl is Label and button != null and not (ctl as Label).clip_text:
+			# A wrapped label (a KOLEKCJA tile's line) fits by wrapping, so only one-line words are measured.
+			if ctl is Label and button != null and not (ctl as Label).clip_text and (ctl as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
 				var w := ctl.get_theme_font("font").get_string_size((ctl as Label).text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				if w > button.size.x - 2.0:
 					problems.append("%s: '%s' (%.0f pt) is wider than its button (%.0f pt)" % [where, (ctl as Label).text, w / pt, button.size.x / pt])
@@ -2872,7 +3206,9 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 	fm.quit_what = rules.words("pickup_title")
 	fm.set_book({"now": rules.pickup_entry(pin, false), "arc": arc}, pin)
 	fm._next_tapped()
-	if fm.next_info.id != "pickup" or fm._screen.tab != "jobs" or fm._screen.find_child("quit_quest", true, false) == null:
+	# Hub v3 (#1615): the pickup's NOW line and its QUIT sit on the ZADANIA tab ("story"), not "jobs".
+	var quit_b := fm._screen.find_child("quit_quest", true, false) as Control
+	if fm.next_info.id != "pickup" or quit_b == null or not quit_b.is_visible_in_tree():
 		problems.append(where + " NEXT must open pickup NOW with QUIT")
 	fm.close_screen()
 	fm.quit_what = []
@@ -2917,8 +3253,17 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		# v2: the place card is a ticket with its buttons inside at its foot, clear of the tabs and MY CAR.
 		if not (rs2["note"] as Rect2).grow(0.5).encloses(rs2["offer"]):
 			problems.append("%s: the TRACK offer is not inside the place card" % where)
+		# Hub v3 (14 Dec side-by-side): the place sheet stays inside the safe area (its words' old
+		# minimum once pushed it 40 pt past the edge), and the chips' fills are solid (a see-through
+		# gold tint washed out to a pale blot on the light map).
+		if not safe.grow(0.5).encloses(rs2["note"]):
+			problems.append("%s: the place sheet %s leaves the safe area" % [where, _pts(rs2["note"], pt)])
+		for c: Button in fm.get("_chips"):
+			var cb := c.get_theme_stylebox("normal") as StyleBoxFlat
+			if cb != null and cb.bg_color.a < 0.9:
+				problems.append("%s: the %s chip's fill is see-through (%.2f)" % [where, c.name, cb.bg_color.a])
 		for k in ["tabs", "my_car", "chips"]:
-			if (rs2["note"] as Rect2).intersects(rs2[k]):
+			if rs2.has(k) and (rs2["note"] as Rect2).intersects(rs2[k]):
 				problems.append("%s: the place card overlaps the %s" % [where, k])
 		(fm.get("_offer") as Button).pressed.emit()
 		await process_frame
@@ -2960,7 +3305,7 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		var ks := ["note", "tabs", "close", "my_car", "chips"]
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
-				if (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
+				if rs3.has(ks[i]) and rs3.has(ks[j]) and (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
 					problems.append("%s: the dot's %s and %s overlap" % [where, ks[i], ks[j]])
 		if (rs3["offer"] as Rect2).intersects(rs3["details"]):
 			problems.append("%s: the dot's ROUTE and DETAILS overlap" % where)

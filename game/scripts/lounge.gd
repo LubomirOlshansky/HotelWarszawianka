@@ -1174,6 +1174,7 @@ func _build_ui() -> void:
 		var id := String(jar["id"])
 		var short: Array = JAR_SHORT.get(id, [jar["pl"], jar["en"]])
 		var b := _button(_jar_box, String(short[0]), String(short[1]), JAR_COLOURS.get(id, GOLD), pt, JAR_BTN)
+		b.name = "jar_" + id
 		b.pressed.connect(func() -> void: _on_jar(id))
 		_jar_btns[id] = b
 	# The three answers of a choice (Shisha.vote_card), one under the other, full width, a thumb
@@ -1203,6 +1204,7 @@ func _build_ui() -> void:
 	_terrace_btn = _button(_buttons, "TARAS", "TERRACE", GOLD, pt, Vector2(96, 52))
 	_terrace_btn.pressed.connect(func() -> void: _start_smoke("terrace"))
 	_out_btn = _button(_buttons, "WYJDŹ", "LEAVE", Color("#e0e0e0"), pt, Vector2(96, 52))
+	_out_btn.name = "leave"
 	_out_btn.pressed.connect(leave)
 	_layout()
 
@@ -1250,7 +1252,15 @@ func _layout() -> void:
 	var pt: float = hud.pt if hud != null else 1.0
 	var vp := get_viewport().get_visible_rect().size
 	_buttons.reset_size()
-	var room := clampf(vp.x - _buttons.size.x - 48 * pt, 220 * pt, 360 * pt)
+	_game.reset_size()
+	# PT-102 (Autopilot 14 Dec, 1266x585): the mix card (top right) reached down over WYJDŹ, so a tap
+	# meant for the RUGPULL jar walked out of the lounge. The buttons' row stands bottom right while
+	# the card ends above it, else left of the card.
+	var bx := vp.x - _buttons.size.x - 16 * pt
+	var by := vp.y - _buttons.size.y - 16 * pt
+	if _game.visible and 16 * pt + _game.size.y + 8 * pt > by:
+		bx = vp.x - _game.size.x - 16 * pt - 10 * pt - _buttons.size.x
+	var room := clampf(minf(vp.x - _buttons.size.x - 48 * pt, bx - 32 * pt), 220 * pt, 360 * pt)
 	_talk.custom_minimum_size.x = room
 	_line.custom_minimum_size.x = room - 20 * pt - ((FACE_PT + FACE_GAP_PT) * pt if _face.visible else 0.0)
 	_talk.size.x = room
@@ -1259,7 +1269,18 @@ func _layout() -> void:
 	_game.reset_size()
 	_game.position = Vector2(vp.x - _game.size.x - 16 * pt, 16 * pt)
 	_buttons.reset_size()
-	_buttons.position = vp - _buttons.size - Vector2(16, 16) * pt
+	_buttons.position = Vector2(bx, by)
+
+
+## For tools/check_hud.gd: the lounge's tappable things on screen, by name (the jars, the answers,
+## the action and the bottom row), as screen rects.
+func ui_rects() -> Dictionary:
+	var out := {}
+	var all: Array = _jar_btns.values() + _choice_btns + [_act, _smoke_btn, _terrace_btn, _out_btn]
+	for b: Button in all:
+		if b != null and b.is_visible_in_tree():
+			out[String(b.name) if b.name != "" else str(b.get_instance_id())] = b.get_global_rect()
+	return out
 
 
 ## The chart: sweet → across, cool ↑ up; the friends' pins, the jars, the mix and the hearts.
