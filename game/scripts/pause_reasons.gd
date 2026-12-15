@@ -16,6 +16,7 @@ const SETTINGS := &"settings"  ## the settings card
 const MAP := &"map"            ## the full-screen map
 const GARAGE := &"garage"      ## the garage card
 const PHONE := &"phone"        ## the phone (phone_hub.gd)
+const MENU := &"menu"          ## the pause screen (pause_menu.gd, screens v3)
 const TITLE := &"title"        ## the title waits for the tap: the world stands still until it
 
 var _tree: SceneTree
