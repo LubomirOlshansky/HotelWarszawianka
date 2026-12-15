@@ -582,6 +582,7 @@ jagiellonska_plebania
 jagiellonska_praga_i
 jagiellonska_tenements_east
 jagiellonska_tenements_west
+jamnik
 jana_bozego
 jarmark
 jasinski
