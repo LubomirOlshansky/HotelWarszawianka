@@ -83,6 +83,8 @@ const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
+## The opposing carriageway runs close to the pavilion's westbound kerb.
+const FIRST_DOOR_REACH := 5.0
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -658,10 +660,11 @@ func _add_first_customer(p: Dictionary) -> void:
 		return
 	var edge: int = hit[0]
 	var s: float = hit[2]
-	var ring := graph.point_at(edge, s)
+	var kerb_lane := graph.lane_offset(edge, graph.e_lanes[edge] - 1)
+	var ring := graph.point_at(edge, s, kerb_lane + 0.5)
 	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
 			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
-			"finish": graph.e_b[edge]}
+			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -852,6 +855,10 @@ func stop_spot() -> Vector3:
 	if pointing():
 		return _stands[next_stand]["ring"]
 	return _order["ring"] if stage == Stage.DELIVER else Vector3.INF
+
+
+func stop_reach() -> float:
+	return float(_order.get("stop_reach", ARRIVE)) if stage == Stage.DELIVER else ARRIVE
 
 
 func target_colour() -> Color:
@@ -1578,7 +1585,7 @@ func _go(source := "tap") -> void:
 	_stuck = 0.0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
-	_beacon.place(ring3, ARRIVE - 0.5)
+	_beacon.place(ring3, stop_reach() - 0.5)
 	# Beta values: the way there on the minimap (the edge arrow alone points through the blocks).
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
@@ -1607,10 +1614,11 @@ func _deliver_tick(dt: float) -> void:
 	var target: Vector3 = _order["ring"]
 	var p := car.global_position
 	var d := _flat(p, target)
+	var reach := stop_reach()
 	var speed: float = car.vel.length()
 	if job == Job.KEBAB and not heat_frozen:
 		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
-	if d < ARRIVE and speed < ARRIVE_SPEED and not flying:
+	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
 		return
 	if _progress(d, dt):
@@ -1624,7 +1632,7 @@ func _deliver_tick(dt: float) -> void:
 				else ["Jedź do turkusowego światła", "Head for the teal beacon"]
 		if job == Job.KEBAB:
 			hint = heat_hint()
-	elif d < ARRIVE:
+	elif d < reach:
 		hint = ["Stań pod drzwiami", "Stop at the door"]
 	else:
 		hint = ["Stań w kręgu", "Pull up inside the ring"]

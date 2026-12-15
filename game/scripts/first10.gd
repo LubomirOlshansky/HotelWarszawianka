@@ -677,6 +677,10 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				var ring: Vector3 = jobs.stand_ring(_stand)
 				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
 						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
+	elif (not guide and jobs != null and wallet != null and wallet.intro.get(FIRST_WIN_KEY) == "skipped"
+			and not Wallet.first_success(wallet)):
+		# Continue with the stand's short-order ticket while keeping the completed lesson skipped.
+		jobs.pin_first(jobs.first_stand())
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:

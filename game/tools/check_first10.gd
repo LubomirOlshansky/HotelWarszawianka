@@ -1706,9 +1706,25 @@ func _first_minute() -> void:
 	g._on_first_dropped("x")
 	_expect(str(w.intro.get(First10.FIRST_WIN_KEY, "")) == "skipped" and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	var saved := w.intro.duplicate()
+	_expect(w.write_count() > 0, "dropping the opening order saves the skipped outcome")
 	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
 	g.missions = null
 	ms.free()
+	_win_free(r)
+	# Continue with a fresh Jobs instance. Only the saved outcome can restore its short order.
+	r = _win_rig(false, saved)
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	_expect(jobs.pinned == jobs.first_stand() and not jobs.first_guided and not jobs.first_only and not jobs.first_hold,
+			"continue after a dropped opening order: the stand keeps the short order with its ticket")
+	_expect(not g.first_win_waits() and not g.guided() and hud.card == "",
+			"continue after a dropped opening order: the lesson does not restart or hold calls")
+	_win_free(r)
+	r = _win_rig(false, saved, {"race": 1})
+	jobs = r["jobs"]
+	_expect(jobs.pinned == -1, "a saved first success clears the need to restore the opening order")
 	_win_free(r)
 	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
 	r = _win_rig(false)
@@ -1751,8 +1767,10 @@ class ToyTajny extends Node:
 
 ## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
 ## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
-func _win_rig(moving := true) -> Dictionary:
+func _win_rig(moving := true, saved := {}, paid := {}) -> Dictionary:
 	var w := _fresh()
+	w.intro = saved.duplicate()
+	w.jobs = paid.duplicate()
 	var jobs: Jobs = Jobs.new()
 	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
 	var far := at + Vector3(600.0, 0.0, 0.0)

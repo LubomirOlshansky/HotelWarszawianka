@@ -6181,16 +6181,20 @@ func _vehicle_position() -> Vector3:
 ## arrow's order (a race has none), so it brakes itself into it.
 func _stop_assist() -> void:
 	var at := Vector3.INF
+	var reach := StopAssist.RING
+	var target := activities.targeted() if not flying else null
 	if flying:
 		pass
-	elif activities.targeted() != null:
-		at = activities.targeted().stop_spot()
+	elif target != null:
+		at = target.stop_spot()
+		if target == jobs:
+			reach = jobs.stop_reach()
 	elif jobs != null and jobs.pointing():
 		at = jobs.stop_spot()
 	elif first10 != null:
 		at = first10.assist_at()  # first minute v3: the first stand, while its arrow shows
 	car.assist_at = at
-	car.assist_reach = StopAssist.RING
+	car.assist_reach = reach
 
 
 ## The main line (main_line.gd): the active target is the main line's (_put_target), and its step

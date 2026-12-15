@@ -189,17 +189,16 @@ func entrance_of(t: Dictionary) -> Vector3:
 	var start := last
 	while start > int(t["first"]) and ids[start] == edge:
 		start -= 1
-	var d := minf(cum[start] + ENTRANCE_M, total())
-	var k := cum.bsearch(d)
-	while k > start and ids[k] != edge:
-		k -= 1
-	d = minf(d, cum[k])
-	if d - cum[start] < 4.0:
+	var last_on_edge := last + 1
+	while last_on_edge + 1 < ids.size() and ids[last_on_edge + 1] == edge:
+		last_on_edge += 1
+	# The route can bridge a small gap between centrelines. Measure from the
+	# junction along the outgoing edge so that gap does not skew the marker.
+	var entry_s := graph.project(edge, pts[start])
+	var s := minf(entry_s + ENTRANCE_M, graph.project(edge, pts[last_on_edge]))
+	if s - entry_s < 4.0:
 		return Vector3.INF
-	var p := point_along(d)
-	var s := graph.project(edge, p)
-	if graph.point_at(edge, s).distance_squared_to(p) > 0.0004:
-		return Vector3.INF
+	var p := graph.point_at(edge, s)
 	t["entrance"] = Vector3(p.x, graph.height(edge, s), p.y)
 	t["entrance_start"] = cum[start]
 	t["entrance_street"] = graph.e_name[edge]
@@ -209,6 +208,9 @@ func entrance_of(t: Dictionary) -> Vector3:
 func _find_turns() -> void:
 	turns = []
 	var l := total()
+	# A short tail to a kerbside stop is part of the arrival, outside the turn cues.
+	if ids.size() >= 2 and ids[-1] < 0 and ids[-2] >= 0 and l - cum[-2] < ENTRANCE_M:
+		l = cum[-2]
 	var ring_from := 0 if not ids.is_empty() and _is_ring(ids[0]) else -1
 	for k in range(1, pts.size()):
 		if not ids.is_empty():
@@ -222,9 +224,19 @@ func _find_turns() -> void:
 				continue
 			if on_ring:
 				continue
-		if cum[k] < TURN_ARM or l - cum[k] < 1.0:
+		if l - cum[k] < 1.0:
 			continue
 		var deg := _bend(k, k)
+		if cum[k] < TURN_ARM:
+			# An activity can refresh inside the 15 m sample window. The directed
+			# edges still identify the turn while the route takes that same exit.
+			if ids.is_empty() or ids[k] < 0 or ids[k + 1] < 0 or ids[k] == ids[k + 1]:
+				continue
+			var approach := ids[k]
+			var exit := ids[k + 1]
+			if graph.e_b[approach] != graph.e_a[exit]:
+				continue
+			deg = rad_to_deg(graph.direction(approach, graph.e_s1[approach]).angle_to(graph.direction(exit, graph.e_s0[exit])))
 		if absf(deg) < TURN_DEG:
 			continue
 		if not turns.is_empty() and cum[k] - float(turns[-1]["end"]) < TURN_MERGE and int(turns[-1]["exit"]) == 0:

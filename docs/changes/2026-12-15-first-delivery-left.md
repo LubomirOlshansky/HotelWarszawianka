@@ -1,1 +1,2 @@
-- The first kebab delivery takes you left onto Świętokrzyska, with a marked left-turn lane and a stop at the pavilion.
+- The first kebab delivery takes you left onto Świętokrzyska. The turn cue stays visible as you approach, and the pavilion stop is by the westbound kerb.
+- If you cancel the first delivery and continue later, the stand still has the short order waiting.
