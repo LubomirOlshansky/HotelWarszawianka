@@ -131,6 +131,7 @@ heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
+housezones           quick
 hud                  quick
 jobplay              quick
 jobs2                quick

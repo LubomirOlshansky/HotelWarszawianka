@@ -2351,6 +2351,45 @@ func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, gl
 		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
 
 
+## Dress an ordinary, already measured wall in the existing building batch. Keep projecting
+## pieces above the ground storey and away from the wall ends. Solid kit faces cover the shader
+## windows locally. The plain stone base on courtyard walls comes from the builder.
+func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, top: float,
+		col: Color, role: int, type: int) -> void:
+	var height := top - base
+	var length := a.distance_to(b)
+	var street := HouseTypes.street_wall(role)
+	if street:
+		if length < 8.0 or height < 15.0 or type <= 0 or type >= HouseTypes.ServiceType.ANNEX \
+				or HouseTypes.rhythm(type) not in [HouseTypes.RHYTHM_TENEMENT, HouseTypes.RHYTHM_SLAB]:
+			return
+	elif role != HouseTypes.WallRole.COURTYARD or length < 5.0 or height < 10.0 \
+			or (type >= HouseTypes.ServiceType.ANNEX and type != HouseTypes.ServiceType.REAR_WING):
+		return
+	st = surface
+	_no_roof = true
+	var width := kit_front_out(a, b, out)
+	var frame := col.lightened(0.18)
+	var step := 3.2
+	if not street:
+		kit_stair_strip(width * 0.5, base + 2.0, top - 0.9, 0.58, col.darkened(0.18), PAL_GLASS_DARK, step)
+		return
+	var oriel := role == HouseTypes.WallRole.CORNER and width >= 12.0
+	var loggia := type in [3, 7, 9, 13] and width >= 12.0 and not oriel
+	var u := width * (0.34 if oriel or loggia else 0.5)
+	var floors := clampi(floori((height - 3.0) / step), 3, 5)
+	for i in floors:
+		var y := base + step * (i + 1)
+		kit_balcony_run(u - 1.45, u + 1.45, y, Rail.IRON, frame.darkened(0.62), frame, 0.72)
+		if loggia:
+			kit_loggia(width * 0.68, y, 2.15, 1.2, Rail.SCREEN, frame, col)
+	if oriel:
+		kit_oriel(width * 0.68, base + step, base + step * (floors + 0.8), 1.15, col, frame,
+				PAL_GLASS_DARK, step, 0.60)
+	elif not loggia:
+		kit_cornice(0.8, width - 0.8, top - 0.25, frame, 0.18, 0.24)
+
+
 ## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a
 ## pane in every bay of about `step` metres with the frame showing between as mullions (lit by
 ## chance, by flat after `kit_flat`), and a shaded lip under the head. 4 triangles + 2 a bay: the

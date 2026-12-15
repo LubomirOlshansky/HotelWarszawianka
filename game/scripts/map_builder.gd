@@ -7,6 +7,7 @@ extends Node3D
 # Godot treats clockwise triangles as front faces, so a front face's
 # (b - a) x (c - a) points away from the viewer.
 const CLOCKWISE_FRONT := true
+const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
@@ -12066,21 +12067,28 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		# Alpha tells the building shader which window pattern to draw.
 		wall.a = 0.5 if glass else 1.0
 		_uv2 = Vector2(fposmod(hsh * 0.6180339887, 1.0), h)
-		var plan := Rect2(poly[0], Vector2.ZERO)
-		for q in poly:
-			plan = plan.expand(q)
+		var plan := HouseTypes.outline_bounds(poly)
 		var skin: Dictionary = marks.skin_at(plan)
 		var pitched := {}
+		var type := 0
+		var roles := ""
 		if not skin.is_empty():
 			wall = skin["wall"]
 			roof = skin["roof"]
 			_uv2.x = skin["mode"]
 		elif not glass and not _historic(plan.get_center(), 0.0):
-			_uv2.x = HouseTypes.encode(_osm_house_type(bld, poly, h, plan.get_center(), hsh), _uv2.x)
+			var mid := plan.get_center()
+			var record := HouseTypes.wall_record(HouseTypes.district_at(mid), poly)
+			roles = record[0]
+			if not roles.is_empty() and (mh >= 1.0 or not use.is_empty() or bld.has("cut") or bld.has("pil") \
+					or _osm_kept_look(bld, poly, mid, hsh)):
+				roles = ""
+			type = _osm_house_type(bld, poly, h, mid, hsh, roles, bool(record[1]))
+			_uv2.x = HouseTypes.encode(type, _uv2.x)
 			if _osm_house_colour.a > 0.0:
 				wall = _osm_house_colour
 			if not bld.has("pil") and not bld.has("cut") and mh < 1.0:
-				pitched = OsmRoofs.shape(poly, h, str(bld["kind"]))
+				pitched = OsmRoofs.shape(poly, h, str(bld["kind"]), not roles.is_empty())
 		# RF4: a small low house gets a pitched roof in its district's material (the walls stop
 		# at the eave, the ridge stands where the flat lid did).
 		var rise := float(pitched.get("rise", 0.0))
@@ -12118,7 +12126,13 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var u3 := Vector2(run, wall_h)
 			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
 			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
-			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2))
+			var face := OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2)
+			if not roles.is_empty():
+				face.role = int(roles[i])
+				face.type = type
+				if HouseTypes.plain_wall(face.role, type):
+					face.uv2.x = FacadeKit.M_STONE
+			walls.append(face)
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
 				var g0 := ground - 1.0
@@ -12127,13 +12141,16 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				_solid(cls, [Vector3(a.x, g0, a.y), Vector3(b.x, g0, b.y), Vector3(b.x, g1, b.y),
 						Vector3(a.x, g0, a.y), Vector3(b.x, g1, b.y), Vector3(a.x, g1, a.y)], {"same": true, "h": wall_h})
 		if rise > 0.0:
-			_pitched_gables(st, pitched, ground + wall_h, wall_h, wall)
+			_pitched_gables(st, pitched, ground + wall_h, wall_h, wall, poly, roles, type)
 		_uv2 = Vector2(_uv2.x, -1.0)
 		if rise > 0.0:
 			_pitched_roof_slopes(st, pitched, ground + wall_h, roof)
 		else:
 			# Drawn after every roof is known (_emit_osm_roofs): one at another's height sinks under it.
 			roofs.append([poly, ground + h, ground + mh, roof, _uv2])
+			if not roles.is_empty() and HouseTypes.rhythm(type) == HouseTypes.RHYTHM_TENEMENT and not st.none:
+				var extra := RoofDress.district_flat(poly, roles, ground + h, wall)
+				_emit_roof_dress(st, extra)
 		_roof_polygon(poly, ground + h, roof, wall)
 	_emit_osm_walls(st, walls)
 	_emit_osm_roofs(st, roofs)
@@ -12155,6 +12172,8 @@ class OsmWall:
 	var uv_lo: Vector2
 	var uv_hi: Vector2
 	var uv2: Vector2
+	var role := 0
+	var type := 0
 	## Its place in the drawing order (the last tie-break of `wins`).
 	var id := 0
 	## SHARED_PLANE's, for `wins` (a tie in height within it is a tie).
@@ -12393,18 +12412,29 @@ func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: fl
 		osm_wall_log.append([qa, qb, Vector2(w.n.x, w.n.z), y0, y1])
 	_tri_shaded(st, p0, p1, p2, w.n, c0, c0, c1, Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1))
 	_tri_shaded(st, p0, p2, p3, w.n, c0, c1, c1, Vector2(ua, v0), Vector2(ub, v1), Vector2(ua, v1))
+	# A clipped fragment has no full bay to dress. The complete wall will be emitted once.
+	if w.role != 0 and not st.none and s0 == 0.0 and s1 == length and y0 == w.lo and y1 == w.hi:
+		FacadeKit.new().district_wall(st, qa, qb, Vector2(w.n.x, w.n.z), y0 + 0.4, y1, c1, w.role, w.type)
 
 
 ## RF4: the gable ends of an OsmRoofs.shape standing on the eave at `eave` (wall triangles, so
 ## they take the building's windows' pattern and the wall colour; `_uv2` is still the wall's).
-func _pitched_gables(st, pitched: Dictionary, eave: float, wall_h: float, wall: Color) -> void:
+func _pitched_gables(st, pitched: Dictionary, eave: float, wall_h: float, wall: Color,
+		poly: PackedVector2Array, roles: String, type: int) -> void:
+	var style := _uv2
 	for t: Array in pitched["gables"]:
 		var a: Vector3 = t[0] + Vector3(0.0, eave, 0.0)
 		var b: Vector3 = t[1] + Vector3(0.0, eave, 0.0)
 		var c: Vector3 = t[2] + Vector3(0.0, eave, 0.0)
 		var n := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()  # outward: to the right of a to b
+		_uv2 = style
+		if not roles.is_empty():
+			var role := HouseTypes.edge_role(poly, roles, Vector2(a.x + b.x, a.z + b.z) * 0.5, Vector2(n.x, n.z))
+			if HouseTypes.plain_wall(role, type):
+				_uv2.x = FacadeKit.M_STONE
 		_tri_shaded(st, a, b, c, n, wall, wall, wall, Vector2(a.x + a.z, wall_h + t[0].y), Vector2(b.x + b.z, wall_h + t[1].y),
 				Vector2(c.x + c.z, wall_h + t[2].y))
+	_uv2 = style
 
 
 ## RF4: the roof slopes of an OsmRoofs.shape (the roof branch of the building shader, UV2.y < 0).
@@ -12829,13 +12859,13 @@ func _build_lod2(walls, marks) -> Array:
 	col = facades[0]
 	uv2 = facades[1]
 	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
-	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3])
+	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], walls, marks)
 	col = typed[0]
 	uv2 = typed[1]
 	col = _boulevard_dress(pos, nrm, col, building_runs)
 	var dress: Dictionary = facades[2]
 	if not walls.none:
-		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress)
+		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress, typed[2])
 	# Split into tiles by triangle, like the other city meshes (not on the roof pass).
 	var tiles := {}
 	for t in range(0, count if not walls.none else 0, 3):
@@ -13431,6 +13461,7 @@ func _build_trees() -> void:
 ## tools/bake_city.gd saves them once under map/shared/). The leaves and the parked cars'
 ## paint are `fade_materials` (the see-through hole round the car).
 func _make_shared() -> void:
+	HouseTypes.data()  # warm district records before runtime sector workers read them
 	if not _shared.is_empty():
 		return
 	var trunk := CylinderMesh.new()
@@ -14579,25 +14610,43 @@ var _osm_house_colour := Color(0, 0, 0, 0)
 ## typed house at all; HouseTypes picks its type from the zone and its shape (no floor height:
 ## here the wall height is the baked h itself). Sets _osm_house_colour to the type's palette when
 ## OSM gives no colour or a grey one, else clear.
-func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre: Vector2, hsh: int) -> int:
+func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre: Vector2, hsh: int, roles := "", court_host := false) -> int:
 	_osm_house_colour = Color(0, 0, 0, 0)
 	var kind := str(bld["kind"])
 	var old := _building_type(kind, poly, h)
-	if old == 0:
+	if old == 0 and roles.is_empty():
 		return 0
-	if HouseTypes.keeps_look(poly) or _nowy_swiat(centre) or _powisle_distance(centre) <= POWISLE_REACH \
-			or not _tamka_look(bld, poly, centre, hsh).is_empty():
+	if _osm_kept_look(bld, poly, centre, hsh):
 		# A kept look (house_types.json keep_look) or a street list's house: its own colour and
 		# trims, today's R4 type.
 		return int(HouseTypes.FROM_R4.get(old, 0))
+	var service := HouseTypes.service_type(bld, roles, h, court_host)
+	if service > 0 or old == 0:
+		return service
 	var zone := HouseTypes.zone_at(centre)
-	var fp := HouseTypes.footprint(poly)
-	var fam := HouseTypes.family(TYPED_OFFICES.has(kind), h, 0.0, fp.x, fp.y, false, HouseTypes.zone_family(zone))
-	var seed := fposmod(centre.x * 0.0731 + centre.y * 0.0417, 1.0)
-	var type := HouseTypes.pick(zone, fam, h, fp.x, fp.y, seed)
+	var seed := HouseTypes.position_seed(centre)
+	var type := HouseTypes.osm_pick(TYPED_OFFICES.has(kind), poly, h, centre)
+	if not roles.is_empty() and type == 15:
+		type = 1
 	if HouseTypes.replaces_osm(zone, bld.get("c", "")):
 		_osm_house_colour = HouseTypes.wall(type, fposmod(seed * 3.7 + hsh * 0.618, 1.0))
 	return type
+
+
+func _osm_kept_look(bld: Dictionary, poly: PackedVector2Array, centre: Vector2, hsh: int) -> bool:
+	return HouseTypes.keeps_look(poly) or _nowy_swiat(centre) or _powisle_distance(centre) <= POWISLE_REACH \
+			or not _tamka_look(bld, poly, centre, hsh).is_empty()
+
+
+## Pour roof detail with its existing solid-colour roof encoding into the wall tiles.
+func _emit_roof_dress(st, extra: Dictionary) -> void:
+	st.set_uv(Vector2(-1.0, -1.0))
+	st.set_uv2(Vector2(0.5, -1.0))
+	var pos: PackedVector3Array = extra["pos"]
+	for k in pos.size():
+		st.set_normal(extra["nrm"][k])
+		st.set_color(extra["col"][k])
+		st.add_vertex(pos[k])
 
 
 ## R4 for the LoD2 buildings, by house type (docs/design/house-types.md, PR 1): each run (one
@@ -14607,22 +14656,33 @@ func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre
 ## skins, the historic districts and the street lists (Nowy Świat, Powiśle, Tamka, Aleja Jana
 ## Pawła II) keep theirs. Load time only, both city paths; every seed from a place.
 func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv2: PackedVector2Array,
-		runs: Array[Vector3i], painted: PackedByteArray) -> Array:
+		runs: Array[Vector3i], painted: PackedByteArray, walls = null, marks = null) -> Array:
 	var cell := 48.0
 	var grid := {}
 	var polys: Array[PackedVector2Array] = []
 	var blds: Array[Dictionary] = []
-	for bld in data.get("buildings", []):
+	var districts: Array[Dictionary] = []
+	var role_rows: Array[Array] = []
+	var district_roofs := {}
+	var new_candidates := {}
+	for bld: Dictionary in data.get("buildings", []):
 		var p: Array = bld["p"]
-		if p.size() < 6 or not (TYPED_HOMES.has(str(bld["kind"])) or TYPED_OFFICES.has(str(bld["kind"]))):
+		if p.size() < 6:
 			continue
+		var kind := str(bld["kind"])
 		var poly := _pts(p)
-		var box := Rect2(poly[0], Vector2.ZERO)
-		for q in poly:
-			box = box.expand(q)
+		var box := HouseTypes.outline_bounds(poly)
+		var district := HouseTypes.district_at(box.get_center())
+		var record := HouseTypes.wall_record(district, poly)
 		var k := polys.size()
+		if not (kind in TYPED_HOMES or kind in TYPED_OFFICES):
+			if HouseTypes.service_type(bld, record[0], float(bld["h"]), bool(record[1])) == 0:
+				continue
+			new_candidates[k] = true
 		polys.append(poly)
 		blds.append(bld)
+		districts.append(district)
+		role_rows.append(record)
 		for gx in range(floori(box.position.x / cell), floori(box.end.x / cell) + 1):
 			for gz in range(floori(box.position.y / cell), floori(box.end.y / cell) + 1):
 				var key := Vector2i(gx, gz)
@@ -14643,20 +14703,29 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 			continue
 		# The house under the run: its box centre, else (a U or L round a courtyard, whose centre
 		# is in the yard) a metre behind one of its walls.
-		var found := _house_under(mid, grid, polys, cell)
+		var inside_district := not HouseTypes.district_at(mid).is_empty()
+		var skipped := {} if inside_district else new_candidates
+		var found := _house_under(mid, grid, polys, cell, skipped)
 		if found < 0:
 			for t in range(run.x, run.y, 3):
 				if absf(nrm[t].y) < 0.3:
 					var c := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 					var n := nrm[t]
-					found = _house_under(Vector2(c.x, c.z) - Vector2(n.x, n.z).normalized(), grid, polys, cell)
-					break
+					found = _house_under(Vector2(c.x, c.z) - Vector2(n.x, n.z).normalized(), grid, polys, cell, skipped)
+					if found >= 0 or not inside_district:
+						break
 		if found < 0:
 			continue
 		var bld := blds[found]
 		var kind_s := str(bld["kind"])
 		var old := _building_type(kind_s, polys[found], hi.y - lo.y)
-		if old == 0:
+		var record := role_rows[found]
+		var roles := str(record[0]) if inside_district else ""
+		if not roles.is_empty() and marks != null:
+			if not marks.keeps_building(bld) or not marks.skin_at(HouseTypes.outline_bounds(polys[found])).is_empty():
+				roles = ""
+		var service := HouseTypes.service_type(bld, roles, hi.y - lo.y, bool(record[1]))
+		if old == 0 and service == 0:
 			continue
 		var hsh := absi(int(polys[found][0].x * 73.0 + polys[found][0].y * 31.0))
 		if HouseTypes.keeps_look(polys[found]):
@@ -14692,7 +14761,9 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var zone := HouseTypes.zone_at(mid)
 		var fam := HouseTypes.family(TYPED_OFFICES.has(kind_s), eave, floor_h, fp.x, fp.y, court, HouseTypes.zone_family(zone))
 		var seed := fposmod(mid.x * 0.0731 + mid.y * 0.0417, 1.0)
-		var type := HouseTypes.pick(zone, fam, eave, fp.x, fp.y, seed)
+		var type := service if service > 0 else HouseTypes.pick(zone, fam, eave, fp.x, fp.y, seed)
+		if not roles.is_empty() and type == 15:
+			type = 1
 		var type_name := HouseTypes.type_name(type)
 		census[type_name] = int(census.get(type_name, 0)) + 1
 		if type > 0:
@@ -14714,17 +14785,71 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 						for v in 3:
 							var k := clampf(col[t + v].get_luminance() / ref, 0.5, 1.0)
 							col[t + v] = Color(paint.r * k, paint.g * k, paint.b * k, col[t + v].a)
+		if not roles.is_empty() and not bld.has("u") and not bld.has("cut") and not bld.has("pil") \
+				and float(bld.get("mh", 0.0)) < 1.0:
+			var plan := polys[found]
+			_district_lod2_walls(walls, pos, nrm, col, uv2, run, painted, plan, roles, districts[found]["courts"], type)
+			if HouseTypes.rhythm(type) == HouseTypes.RHYTHM_TENEMENT:
+				district_roofs[run.x] = [plan, roles]
 	if not _in_sector:
 		var keys := census.keys()
 		keys.sort()
 		print("house types: %s" % ", ".join(keys.map(func(k): return "%s %d" % [k, census[k]])))
-	return [col, uv2]
+	return [col, uv2, district_roofs]
+
+
+## Apply roles to the drawn LoD2 planes. Only a complete pair of triangles with matching top
+## and bottom edges takes kit geometry. Narrow, stepped or irregular faces can still be plain.
+func _district_lod2_walls(walls, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+		uv2: PackedVector2Array, run: Vector3i, painted: PackedByteArray,
+		plan: PackedVector2Array, roles: String, courts: Array, type: int) -> void:
+	var faces := {}
+	for t in range(run.x, run.y, 3):
+		if absf(nrm[t].y) >= 0.03 or col[t].a < 0.9 or uv2[t].y <= 0.0 or uv2[t].x >= 2.0 or painted[t / 3]:
+			continue
+		var out := Vector2(nrm[t].x, nrm[t].z).normalized()
+		var dir := Vector2(-out.y, out.x)
+		var a := Vector2(pos[t].x, pos[t].z)
+		var b := a
+		var low := pos[t].y
+		var high := low
+		for k in range(1, 3):
+			var q := Vector2(pos[t + k].x, pos[t + k].z)
+			if q.dot(dir) < a.dot(dir):
+				a = q
+			if q.dot(dir) > b.dot(dir):
+				b = q
+			low = minf(low, pos[t + k].y)
+			high = maxf(high, pos[t + k].y)
+		var mid := (a + b) * 0.5
+		var role := HouseTypes.edge_role(plan, roles, mid, out)
+		if not HouseTypes.street_wall(role) and HouseTypes.court_wall(courts, mid, out):
+			role = HouseTypes.WallRole.COURTYARD
+		elif role == HouseTypes.WallRole.NONE:
+			role = HouseTypes.WallRole.REAR_WING
+		if HouseTypes.plain_wall(role, type):
+			for k in 3:
+				uv2[t + k].x = FacadeKit.M_STONE
+		if walls == null or walls.none or (not HouseTypes.street_wall(role) and role != HouseTypes.WallRole.COURTYARD):
+			continue
+		if a.distance_to(b) < 5.0 or high - low < 10.0:
+			continue
+		var key := [a.snapped(Vector2.ONE * 0.03), b.snapped(Vector2.ONE * 0.03), out.snapped(Vector2.ONE * 0.02),
+				snappedf(low, 0.03), snappedf(high, 0.03)]
+		if not faces.has(key):
+			faces[key] = [a, b, out, low, high, col[t], role, 0.0]
+		var entry: Array = faces[key]
+		entry[7] += (pos[t + 1] - pos[t]).cross(pos[t + 2] - pos[t]).length() * 0.5
+	for face: Array in faces.values():
+		var area := (face[0] as Vector2).distance_to(face[1]) * (float(face[4]) - float(face[3]))
+		if absf(float(face[7]) - area) <= area * 0.03:
+			FacadeKit.new().district_wall(walls, face[0], face[1], face[2], face[3], face[4], face[5], face[6], type)
 
 
 ## The index of the house (in `polys`) a point stands in, or -1.
-func _house_under(at: Vector2, grid: Dictionary, polys: Array[PackedVector2Array], cell: float) -> int:
+func _house_under(at: Vector2, grid: Dictionary, polys: Array[PackedVector2Array], cell: float, skip: Dictionary) -> int:
 	for k in grid.get(Vector2i(floori(at.x / cell), floori(at.y / cell)), []):
-		if Geometry2D.is_point_in_polygon(at, polys[k]):
+		if not skip.has(k) and Geometry2D.is_point_in_polygon(at, polys[k]):
 			return k
 	return -1
 
@@ -14764,7 +14889,7 @@ func _court_centres() -> Dictionary:
 ## tenement chimneys (RoofDress) into `dress`, the walls' own tile meshes.
 ## Its R4 type from the UV2 _typed_lod2 gave its walls. Load time only, both city paths.
 func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv: PackedVector2Array, uv2: PackedVector2Array, runs: Array[Vector3i], dress: Dictionary) -> void:
+		uv: PackedVector2Array, uv2: PackedVector2Array, runs: Array[Vector3i], dress: Dictionary, district_roofs: Dictionary) -> void:
 	var before := RoofDress.triangles
 	for run in runs:
 		var kind := 0
@@ -14775,7 +14900,8 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 			hi = hi.max(Vector2(pos[t].x, pos[t].z))
 			if kind == 0 and uv2[t].x >= 1.0 and uv2[t].x < 2.0:
 				kind = HouseTypes.rhythm(HouseTypes.decode(uv2[t].x))
-		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0))
+		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0),
+				district_roofs.get(run.x, []))
 		if not (extra["pos"] as PackedVector3Array).is_empty():
 			_add_dress(dress, extra)
 	if not _in_sector:

@@ -11,9 +11,14 @@ extends SceneTree
 ## rule (the game's own count is the build's `house types:` line).
 ##   godot --headless --path game --script res://tools/check_house_types.gd
 
-## The photo-front scores recorded 2026-11-26 (PR 1), by the OSM rule (no floor heights).
-const MIN_CLASSIC := 0.6
-const MIN_MODERN := 0.65
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const FacadeKit := preload("res://scripts/facade_kit.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
+
+## The PR 1 classification targets, expressed in whole percentages. Coverage is reported apart
+## from accuracy because the plain OSM rule can legitimately decline to type a matched house.
+const MIN_CLASSIC := 60
+const MIN_MODERN := 65
 ## The most saturated a palette colour may be (HSV), so the city never reads as a toy.
 const MAX_SATURATION := 0.62
 
@@ -115,6 +120,9 @@ func _initialize() -> void:
 		_photo_score(map, types)
 		_keep_looks(map)
 		_census(map)
+		_wall_roles(map)
+	_overlap_examples()
+	_district_examples()
 	if failed == 0:
 		print("check_house_types: OK")
 	quit(1 if failed > 0 else 0)
@@ -193,86 +201,113 @@ func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color) -> Array:
 	return [(out[0] as PackedColorArray)[0], (out[1] as PackedVector2Array)[0].x]
 
 
-## Each judged photo front: its family from the OSM house under it, as the OSM path decides
-## (zone and shape; floor heights need the LoD2 run, which this check does not load).
+## Match against the actual host footprint. MAX overlap uses the strongest geometry match
+## even when that host is untyped. A front without a majority host is counted separately.
 func _photo_score(map: Dictionary, types: Dictionary) -> void:
-	var fronts = JSON.parse_string(FileAccess.get_file_as_string("res://data/photo_fronts.json"))
+	var fronts: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/photo_fronts.json"))
+	_expect(fronts is Array, "photo fronts load")
 	if not fronts is Array:
 		return
-	var houses: Array = map.get("buildings", [])
+	var houses: Array = []
+	for bld: Dictionary in map.get("buildings", []):
+		var poly := HouseTypes._ring(bld["p"])
+		if poly.size() >= 3:
+			houses.append([poly, HouseTypes.outline_bounds(poly), bld])
 	var judged := {"classic": 0, "modern": 0}
 	var right := {"classic": 0, "modern": 0}
+	var unmatched := 0
+	var untyped := {"classic": 0, "modern": 0}
 	for f: Dictionary in fronts:
-		var want := ""
-		match str(f.get("style", "")):
-			"classic":
-				want = "prewar"
-			"fins", "ribbon":
-				want = "postwar/office"
-		if want == "":
+		var style := str(f.get("style", ""))
+		if style not in ["classic", "fins", "ribbon"]:
 			continue
-		var o: Array = f.get("outline", [])
-		var poly := PackedVector2Array()
-		for i in range(0, o.size() - 1, 2):
-			poly.append(Vector2(o[i], o[i + 1]))
-		if poly.size() < 3:
+		var outline := HouseTypes._ring(f.get("outline", []))
+		var host := _overlap_host(outline, houses)
+		if host.is_empty():
+			unmatched += 1
 			continue
-		var centre := Vector2.ZERO
-		for q in poly:
-			centre += q
-		centre /= poly.size()
-		var h := 0.0
-		var kind := "yes"
-		for bld: Dictionary in houses:
-			var p: Array = bld["p"]
-			if absf(float(p[0]) - centre.x) > 200.0 or absf(float(p[1]) - centre.y) > 200.0:
-				continue
-			var bp := PackedVector2Array()
-			for i in range(0, p.size() - 1, 2):
-				bp.append(Vector2(p[i], p[i + 1]))
-			if Geometry2D.is_point_in_polygon(centre, bp):
-				h = float(bld.get("h", 0.0))
-				kind = str(bld.get("kind", "yes"))
-				break
-		var zone := HouseTypes.zone_at(centre)
-		var fp := HouseTypes.footprint(poly)
-		var fam := HouseTypes.family(kind in ["office", "commercial", "government", "hotel"], h, 0.0, fp.x, fp.y, false, HouseTypes.zone_family(zone))
-		var t := HouseTypes.pick(zone, fam, h, fp.x, fp.y, fposmod(centre.x * 0.0731 + centre.y * 0.0417, 1.0))
+		var t := _osm_type(host[2], host[0], (host[1] as Rect2).get_center())
+		var cls := "classic" if style == "classic" else "modern"
+		if t == 0:
+			untyped[cls] += 1
+			continue
 		var got := str(types.get(str(t), {}).get("family", ""))
-		var cls := "classic" if want == "prewar" else "modern"
 		judged[cls] += 1
-		if (want == "prewar" and got == "prewar") or (want == "postwar/office" and got in ["postwar", "office"]):
+		if (cls == "classic" and got == "prewar") or (cls == "modern" and got in ["postwar", "office"]):
 			right[cls] += 1
-	var classic := float(right["classic"]) / maxf(judged["classic"], 1.0)
-	var modern := float(right["modern"]) / maxf(judged["modern"], 1.0)
-	print("house types: photo fronts classic %d of %d pre-war, modern %d of %d post-war or office" % [right["classic"],
-			judged["classic"], right["modern"], judged["modern"]])
-	_expect(classic >= MIN_CLASSIC, "classic photo fronts %.2f at least %.2f" % [classic, MIN_CLASSIC])
-	_expect(modern >= MIN_MODERN, "modern photo fronts %.2f at least %.2f" % [modern, MIN_MODERN])
+	var classic := roundi(100.0 * float(right["classic"]) / maxf(judged["classic"], 1.0))
+	var modern := roundi(100.0 * float(right["modern"]) / maxf(judged["modern"], 1.0))
+	print("house types: photo fronts classic %d of %d pre-war, modern %d of %d post-war or office, %d unmatched, %d matched untyped" %
+			[right["classic"], judged["classic"], right["modern"], judged["modern"], unmatched, untyped["classic"] + untyped["modern"]])
+	for cls in judged:
+		_expect(judged[cls] > untyped[cls], "the OSM rule classifies most matched %s fronts" % cls)
+	_expect(classic >= MIN_CLASSIC, "classic photo fronts %d%% at least %d%%" % [classic, MIN_CLASSIC])
+	_expect(modern >= MIN_MODERN, "modern photo fronts %d%% at least %d%%" % [modern, MIN_MODERN])
 
 
-## Typed houses per zone and type by the OSM path's rule (zone and shape; the LoD2 runs add
-## floor heights at build time and print their own census, `house types:`): the PR's table.
+func _overlap_host(outline: PackedVector2Array, houses: Array) -> Array:
+	var area := absf(MapBuilder._poly_area(outline))
+	if area < 0.1:
+		return []
+	var box := HouseTypes.outline_bounds(outline)
+	var best := area * 0.5
+	var answer: Array = []
+	var tied := false
+	for row: Array in houses:
+		if not box.intersects(row[1]):
+			continue
+		var signed_overlap := 0.0
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(outline, row[0]):
+			signed_overlap += MapBuilder._poly_area(piece)
+		var overlap := absf(signed_overlap)
+		if overlap <= area * 0.5:
+			continue
+		if absf(overlap - best) <= 0.02:
+			tied = true
+		elif overlap > best:
+			best = overlap
+			answer = row
+			tied = false
+	return [] if tied else answer
+
+
+func _overlap_examples() -> void:
+	# The L-shaped host's box centre is in the small square, and its vertex mean is outside.
+	var host := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 2),
+			Vector2(2, 2), Vector2(2, 10), Vector2(0, 10)])
+	var neighbour := PackedVector2Array([Vector2(2, 2), Vector2(8, 2), Vector2(8, 8), Vector2(2, 8)])
+	var box := HouseTypes.outline_bounds(host)
+	var rows := [[neighbour, HouseTypes.outline_bounds(neighbour), {"kind": "apartments"}],
+			[host, box, {"kind": "office"}]]
+	_expect(box.get_center() == Vector2(5, 5), "uses the builder's bounds centre")
+	var matched := _overlap_host(host, rows)
+	_expect(not matched.is_empty() and matched[2]["kind"] == "office", "photo outline matches the L-shaped host by area")
+	_expect(_overlap_host(host, rows.slice(0, 1)).is_empty(), "no overlap stays unmatched")
+	_expect(_overlap_host(host, [rows[1], rows[1]]).is_empty(), "tied host overlap stays unmatched")
+	_expect(_osm_type({"kind": "office", "h": 11.0}, host, box.get_center()) == 0, "11 m office is untyped in the census")
+	_expect(_osm_type({"kind": "office", "h": 12.0}, host, box.get_center()) > 0, "12 m office is eligible in the census")
+
+
+func _osm_type(bld: Dictionary, poly: PackedVector2Array, centre: Vector2) -> int:
+	var kind := str(bld.get("kind", ""))
+	var h := float(bld.get("h", 0.0))
+	if MapBuilder._building_type(kind, poly, h) == 0:
+		return 0
+	return HouseTypes.osm_pick(kind in MapBuilder.TYPED_OFFICES, poly, h, centre)
+
+
+## Typed houses per zone by the ordinary OSM rule (the LoD2 run adds measured floor heights).
 func _census(map: Dictionary) -> void:
 	var per := {}
 	for bld: Dictionary in map.get("buildings", []):
-		var p: Array = bld["p"]
-		var kind := str(bld.get("kind", ""))
-		var h := float(bld.get("h", 0.0))
-		if p.size() < 6 or h < 10.0 or not kind in ["yes", "apartments", "residential", "house", "retail", "office", "commercial", "government", "hotel"]:
+		var poly := HouseTypes._ring(bld["p"])
+		if poly.size() < 3:
 			continue
-		var poly := PackedVector2Array()
-		for i in range(0, p.size() - 1, 2):
-			poly.append(Vector2(p[i], p[i + 1]))
-		var centre := Vector2.ZERO
-		for q in poly:
-			centre += q
-		centre /= poly.size()
-		var zone := HouseTypes.zone_at(centre)
-		var fp := HouseTypes.footprint(poly)
-		var fam := HouseTypes.family(kind in ["office", "commercial", "government", "hotel"], h, 0.0, fp.x, fp.y, false, HouseTypes.zone_family(zone))
-		var t := HouseTypes.pick(zone, fam, h, fp.x, fp.y, fposmod(centre.x * 0.0731 + centre.y * 0.0417, 1.0))
-		var zid := HouseTypes.zone_id(zone)
+		var centre := HouseTypes.outline_bounds(poly).get_center()
+		var t := _osm_type(bld, poly, centre)
+		if t == 0:
+			continue
+		var zid := HouseTypes.zone_id(HouseTypes.zone_at(centre))
 		if not per.has(zid):
 			per[zid] = {}
 		per[zid][HouseTypes.type_name(t)] = int(per[zid].get(HouseTypes.type_name(t), 0)) + 1
@@ -283,6 +318,77 @@ func _census(map: Dictionary) -> void:
 		var names := row.keys()
 		names.sort_custom(func(a, b): return row[a] > row[b])
 		print("  %-22s %s" % [z, ", ".join(names.map(func(n): return "%s %d" % [n, row[n]]))])
+
+
+func _wall_roles(map: Dictionary) -> void:
+	var seen := {}
+	for bld: Dictionary in map.get("buildings", []):
+		var poly := HouseTypes._ring(bld["p"])
+		if poly.size() < 3:
+			continue
+		var district := HouseTypes.district_at(HouseTypes.outline_bounds(poly).get_center())
+		if district.is_empty():
+			continue
+		var roles: String = HouseTypes.wall_record(district, poly)[0]
+		_expect(roles.length() == poly.size(), "every district wall has a role at %s" % [poly[0]])
+		for digit in roles:
+			var role := int(digit)
+			_expect(role >= HouseTypes.WallRole.STREET_FRONT and role <= HouseTypes.WallRole.CORNER,
+					"wall role is in the baked vocabulary at %s" % [poly[0]])
+			seen[role] = true
+	for role in [HouseTypes.WallRole.STREET_FRONT, HouseTypes.WallRole.REAR_WING, HouseTypes.WallRole.PARTY_WALL, HouseTypes.WallRole.CORNER]:
+		_expect(seen.has(role), "the pilot exercises wall role %d" % role)
+
+
+func _district_examples() -> void:
+	var front := HouseTypes.WallRole.STREET_FRONT
+	var party := HouseTypes.WallRole.PARTY_WALL
+	var yard := HouseTypes.WallRole.COURTYARD
+	var corner := HouseTypes.WallRole.CORNER
+	var a := Vector2.ZERO
+	var b := Vector2(15, 0)
+	var out := Vector2(0, -1)
+	var poly := PackedVector2Array([a, b, Vector2(15, 8), Vector2(0, 8)])
+	var simulated_court := PackedVector2Array([Vector2(-1, -5), Vector2(16, -5), Vector2(16, 0), Vector2(-1, 0)])
+	_expect(HouseTypes.court_wall([simulated_court], (a + b) * 0.5, out), "traced courts supply LoD2 inner walls")
+	_expect(HouseTypes.edge_role(poly, "1343", (a + b) * 0.5, out) == front, "LoD2 wall matches nearby outline edge")
+	_expect(HouseTypes.edge_role(poly, "1343", (a + b) * 0.5, -out) == 0, "opposite-facing LoD2 wall cannot steal a role")
+	_expect(HouseTypes.plain_wall(party, 1), "party wall cannot get the shader shop band")
+	_expect(HouseTypes.plain_wall(yard, 1), "courtyard wall uses the plain base")
+	_expect(not HouseTypes.plain_wall(front, 1), "street wall keeps its facade pattern")
+	_expect(not HouseTypes.plain_wall(0, 0), "outside the pilot the legacy pattern stays")
+	_expect(HouseTypes.service_type({"kind": "garage"}, "3434", 4.3, false) == HouseTypes.ServiceType.GARAGE, "tagged garage is typed")
+	_expect(HouseTypes.service_type({"kind": "industrial"}, "3434", 6.0, false) == HouseTypes.ServiceType.WORKSHOP, "small industrial outline is a workshop")
+	_expect(HouseTypes.service_type({"kind": "retail"}, "3434", 7.6, false) == HouseTypes.ServiceType.ANNEX, "low interior retail is an annex")
+	_expect(HouseTypes.service_type({"kind": "apartments"}, "3434", 18.0, true) == HouseTypes.ServiceType.REAR_WING,
+			"inner court plus zero frontages types a rear wing")
+	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
+	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
+	for role in [front, corner, yard, party]:
+		for type in [1, 3]:
+			var surface := Chunked.new()
+			FacadeKit.new().district_wall(surface, a, b, out, 0.0, 22.0, Color.BEIGE, role, type)
+			var count: int = surface.vertex_count / 3
+			if HouseTypes.street_wall(role):
+				_expect(count >= 150 and count <= 400, "street or corner wall emits 150–400 triangles, got %d" % count)
+			elif role == yard:
+				_expect(count > 0 and count <= 24, "courtyard emits only a stair strip (%d triangles)" % count)
+			else:
+				_expect(count == 0, "party wall emits no facade relief")
+	var mb := MapBuilder.new()
+	var pos := PackedVector3Array([Vector3.ZERO, Vector3(15, 0, 0), Vector3(0, 18, 0),
+			Vector3(15, 0, 0), Vector3(15, 18, 0), Vector3(0, 18, 0)])
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	for i in pos.size():
+		normals.append(Vector3(0, 0, -1))
+		colours.append(Color.BEIGE)
+		uv2.append(Vector2(HouseTypes.encode(1, 0.3), 18.0))
+	mb._district_lod2_walls(null, pos, normals, colours, uv2, Vector3i(0, pos.size(), 0),
+			PackedByteArray([0, 0]), poly, "4333", [], 1)
+	_expect(uv2[0].x == FacadeKit.M_STONE and uv2[5].x == FacadeKit.M_STONE, "LoD2 party triangles actually get the plain shader mode")
+	mb.free()
 
 
 ## The rows of building.gdshader's `const vec4 HOUSE_<name>[16]`, each as its numbers' text.

@@ -196,3 +196,29 @@ encoding moves to phase 2a, where the shader first needs it.
 | Budget over 505 breaks the building shader on Adreno 6xx | `check_shader_budget` in verify; phase 2 must lower it |
 | Prebuilt and runtime paths disagree | seeds from place; shots both paths; `bake_city` site check |
 | Street-list looks (Nowy Świat, Tamka, Powiśle) regress | box F; precedence table; their geometry untouched |
+
+
+## Wall roles pilot
+
+The Hoża–Poznańska–Wilcza–Marszałkowska block is keyed as `hoza_poznanska` in
+`tools/house_wall_roles.py`. `house_zones.py` bakes that polygon, wall records and traced court
+rings into `game/data/house_types.json`. A record holds a string of role digits in source edge
+order and one flag for a traced court inside the outline. The digits are 1 street front,
+2 courtyard, 3 rear wing, 4 party wall and 5 corner. The key hashes all outline vertices in
+source order at the map's decimetre precision, so IDs survive splitting the map into sectors.
+The generator checks for collisions and `housezones` checks the checked-in data against its sources.
+
+The OSM builder uses the edge roles directly. LoD2 uses nearby, similarly facing outline edges
+and the traced court rings, which also describe inner walls absent from the OSM outer ring.
+The ordinary-building pass shares the existing exclusions for landmark replacements and skins,
+protected looks and street lists. The facade kit uses the existing building tiles, with plain
+stone on party walls, stair strips in courts and relief above the ground floor on suitable
+street walls. RoofDress adds capped firewall edges and chimneys where there is room on a
+tenement roof. The tighter fallback ridge fit is enabled in the pilot.
+
+For another district, add its boundary and bordering streets to `DISTRICTS`, then run
+`python3 -I tools/house_zones.py`. For yard dressing add a group keyed by the same district ID
+in `tools/bake_street_details.py` and regenerate the street details. Its placement check uses
+the traced court, existing props, paths, buildings and the parking lot bake's final car and
+tree positions. Both game paths use the roof grid to skip props where the loaded map roofs
+over a yard. Run the checks and rebuild the prebuilt city for the new district.

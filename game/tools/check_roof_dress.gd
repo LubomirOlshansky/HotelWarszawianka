@@ -154,6 +154,15 @@ func _initialize() -> void:
 	_expect(RoofDress.antennas > masts, "some slab roofs get a TV mast or a dish")
 	_expect(sky, "some office roofs get skylights")
 
+	var plan := PackedVector2Array([Vector2(-10, -7), Vector2(10, -7), Vector2(10, 7), Vector2(-10, 7)])
+	var bare := RoofDress.district_flat(plan, "1333", 20.0, Color.BEIGE)
+	_expect(bare["pos"].is_empty(), "district flat roof adds detail only at party edges")
+	var stacks := RoofDress.chimneys
+	var dressed := RoofDress.district_flat(plan, "4333", 20.0, Color.BEIGE)
+	_expect(not dressed["pos"].is_empty() and RoofDress.chimneys > stacks, "OSM flat tenement gets its firewall and stacks")
+	for v: Vector3 in dressed["pos"]:
+		_expect(Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), plan), "firewall and chimneys stay over their roof")
+
 	if failed == 0:
 		print("check_roof_dress: OK")
 	quit(failed)

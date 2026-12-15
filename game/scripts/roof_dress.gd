@@ -43,7 +43,7 @@ const SKY := Color("#2f3a44")  ## a skylight's dark glass lid
 ## the Old Town or the New Town (their roofs are old_town_roofs.gd's). Returns "pos", "nrm",
 ## "col" (one entry per vertex; empty arrays when it takes none).
 static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv: PackedVector2Array, t0: int, t1: int, kind: int, historic: bool) -> Dictionary:
+		uv: PackedVector2Array, t0: int, t1: int, kind: int, historic: bool, district: Array = []) -> Dictionary:
 	var out := {"pos": [], "nrm": [], "col": []}  # plain Arrays: packed ones copy out of a Dictionary
 	var box_verts := {}
 	var ground := INF
@@ -100,7 +100,7 @@ static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pack
 			var y := (pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0
 			if float(levels.get(roundi(y * 2.0), 0.0)) < PARAPET_MIN_AREA:
 				continue
-			_flat_edges(out, pos, t, grid, y, y - ground, wall, kind, glass, historic)
+			_flat_edges(out, pos, nrm, t, grid, y, y - ground, wall, kind, glass, historic, district)
 		elif kind == 1 and not historic:
 			_pitched(out, pos[t], pos[t + 1], pos[t + 2], n, place)
 	return {"pos": PackedVector3Array(out["pos"]), "nrm": PackedVector3Array(out["nrm"]),
@@ -321,10 +321,52 @@ static func _box(out: Dictionary, foot: Vector3, along: Vector3, hw: float, hd: 
 	_tri2(out, c0 + up, c2 + up, c3 + up, lid, lid, lid, inside - Vector3.UP * h)
 
 
+## Flat OSM tenements have their own lid. Fit the same firewall and two stacks to its party
+## edge. The LoD2 version below checks the measured roof surface before placing them.
+static func district_flat(poly: PackedVector2Array, roles: String, y: float, wall: Color) -> Dictionary:
+	var out := {"pos": [], "nrm": [], "col": []}
+	var fits := func(at: Vector2) -> bool: return Geometry2D.is_point_in_polygon(at, poly)
+	for i in poly.size():
+		if int(roles[i]) != HouseTypes.WallRole.PARTY_WALL:
+			continue
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var dir := (b - a).normalized()
+		_firewall_edge(out, a, b, Vector2(dir.y, -dir.x), y, wall, fits)
+	return {"pos": PackedVector3Array(out["pos"]), "nrm": PackedVector3Array(out["nrm"]),
+			"col": PackedColorArray(out["col"])}
+
+
+## All parts sit inside the roof, including the ends of the coping. None owns collision or roofs.
+static func _firewall_edge(out: Dictionary, a: Vector2, b: Vector2, outward: Vector2,
+		y: float, wall: Color, fits: Callable) -> bool:
+	var length := a.distance_to(b)
+	if length < 6.0:
+		return false
+	var dir := (b - a) / length
+	for u: float in [0.65, length * 0.5, length - 0.65]:
+		for depth: float in [0.15, 0.65]:
+			if not fits.call(a + dir * u - outward * depth):
+				return false
+	var mid := (a + b) * 0.5 - outward * 0.4
+	var axis := Vector3(dir.x, 0.0, dir.y)
+	_box(out, Vector3(mid.x, y, mid.y), axis, length * 0.5 - 0.65, 0.25, 0.95, wall, COPING)
+	for share: float in [0.32, 0.68]:
+		var at := a.lerp(b, share) - outward * 1.05
+		var clear := true
+		for u: float in [-0.62, 0.62]:
+			for v: float in [-0.37, 0.37]:
+				clear = clear and fits.call(at + dir * u + outward * v)
+		if clear:
+			_chimney(out, Vector3(at.x, y, at.y), axis, 0.6, 0.34, 1.65, BRICK)
+	return true
+
+
 ## A flat roof triangle's outer edges: a parapet on each, and on a tenement a party-wall
 ## chimney stack on some of the long ones.
-static func _flat_edges(out: Dictionary, pos: PackedVector3Array, t: int, grid: Dictionary, y: float, tall: float,
-		wall: Color, kind: int, glass: bool, historic: bool) -> void:
+static func _flat_edges(out: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Array,
+		t: int, grid: Dictionary, y: float, tall: float, wall: Color, kind: int, glass: bool,
+		historic: bool, district: Array) -> void:
 	var centre := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 	var high := PARAPET_TALL if tall > 40.0 else PARAPET_H
 	var coping := COPING_METAL if glass or kind == 3 else COPING
@@ -343,6 +385,13 @@ static func _flat_edges(out: Dictionary, pos: PackedVector3Array, t: int, grid: 
 		var probe := Vector2(mid.x, mid.z) + out_dir * PROBE
 		if _covered(pos, grid, probe, y - 0.3):
 			continue  # the roof goes on (the next triangle), or a taller part's wall stands there
+		if not district.is_empty() and not historic and not glass and kind == 1 and length >= 6.0:
+			var at := Vector2(mid.x, mid.z)
+			if HouseTypes.edge_role(district[0], district[1], at, out_dir) == HouseTypes.WallRole.PARTY_WALL:
+				var fits := func(point: Vector2) -> bool: return _on_level(pos, nrm, grid, point, y)
+				if _firewall_edge(out, Vector2(p.x, p.z), Vector2(q.x, q.z), out_dir, y, wall, fits):
+					parapets += 1
+					continue
 		var inside := mid - Vector3(out_dir.x, 0.0, out_dir.y) * 2.0
 		var top := Vector3.UP * high
 		_tri2(out, p, q, q + top, wall, wall, coping, inside)

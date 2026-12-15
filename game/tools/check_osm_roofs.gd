@@ -23,6 +23,14 @@ func _initialize() -> void:
 	var t := OsmRoofs.shape(trap, 8.0, "apartments")
 	_expect(not t.is_empty(), "trapezoid takes a roof")
 	_cover(t, trap, "trapezoid")
+	# The H03 footprint from the map (translated to the origin) used to put a ridge outside.
+	var skewed := PackedVector2Array([Vector2.ZERO, Vector2(12.1, -2.0), Vector2(17.8, 11.8), Vector2(6.8, 16.3)])
+	var fixed := OsmRoofs.shape(skewed, 10.9, "apartments")
+	_expect(not fixed.is_empty() and fixed["gables"].is_empty(), "skewed four-sided plan takes a hip")
+	_cover(fixed, skewed, "H03 skewed footprint")
+	_expect(_ridge_inside(fixed, skewed), "skewed roof ridge is inside the footprint")
+	var legacy := OsmRoofs.shape(skewed, 10.9, "apartments", false)
+	_expect(not _ridge_inside(legacy, skewed), "the legacy roof catches the H03 overrun")
 	var ell := PackedVector2Array([Vector2(0, 0), Vector2(16, 0), Vector2(16, 6), Vector2(6, 6), Vector2(6, 14), Vector2(0, 14)])
 	_expect(OsmRoofs.shape(ell, 9.0, "yes").is_empty(), "an L stays flat")
 	var big := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 20), Vector2(0, 20)])
@@ -60,6 +68,21 @@ func _cover(shape: Dictionary, poly: PackedVector2Array, what: String) -> void:
 	_expect(absf(top - rise) < 0.001, what + ": the ridge is the rise")
 	var area := absf(OsmRoofs._area(poly))
 	_expect(absf(plan - area) < area * 0.01, what + ": slopes cover the footprint (%.1f of %.1f)" % [plan, area])
+
+
+func _ridge_inside(shape: Dictionary, poly: PackedVector2Array) -> bool:
+	for tri: Array in shape["roof"] + shape["gables"]:
+		for v: Vector3 in tri:
+			if v.y <= 0.0:
+				continue
+			var at := Vector2(v.x, v.z)
+			var inside := Geometry2D.is_point_in_polygon(at, poly)
+			for i in poly.size():
+				inside = inside or at.distance_to(Geometry2D.get_closest_point_to_segment(
+						at, poly[i], poly[(i + 1) % poly.size()])) <= 0.01
+			if not inside:
+				return false
+	return true
 
 
 func _expect(ok: bool, what: String) -> void:

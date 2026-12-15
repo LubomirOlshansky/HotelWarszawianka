@@ -29,6 +29,9 @@ ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import bake_street_pois as P  # noqa: E402
 from object_fixes import point_fixes  # noqa: E402
+from bake_lots import LotShape  # noqa: E402
+from bake_sectors import apply_lot_edits, lot_records  # noqa: E402
+import house_wall_roles as H  # noqa: E402
 
 SEED = "street-details-2026"
 OUT = os.path.join(ROOT, "game", "data", "street_details.json")
@@ -571,6 +574,71 @@ def zielona_planters(pl):
     return n
 
 
+# [district: [yard anchor, furnishing group]]; street-details items keep their existing model,
+# orientation and clearance rules. The open centres of both yards stay free.
+COURTYARD_GROUPS = {
+    "hoza_poznanska": [
+        ((-805.2, 941.5), [("bench", -807.1, 941.5, -0.94, 0.34, ""),
+                            ("planter", -808.0, 938.7, 0, 1, "#9e7779")]),
+        ((-763.1, 984.1), [("planter", -764.0, 981.7, 0, 1, "#62824f"),
+                            ("planter", -760.9, 980.6, 0, 1, "#62824f")]),
+    ],
+}
+
+
+def courtyard_items(data, existing):
+    """Use confirmed LoD2 voids for the two groups, reserving existing paving, plants and props."""
+    with open(os.path.join(ROOT, "game", "data", "courts.json"), encoding="utf-8") as f:
+        courts = [P.pairs(c) for c in json.load(f)["courts"]]
+    with open(os.path.join(ROOT, "game", "map", "lots.json"), encoding="utf-8") as f:
+        lots = json.load(f)
+    checked = dict(data)
+    apply_lot_edits(checked, lots)
+    lot_shapes = [LotShape(lot) for lot in lot_records(lots)]
+    result = {}
+    for key, groups in COURTYARD_GROUPS.items():
+        district = P.pairs(H.DISTRICTS[key][0])
+        result[key] = []
+        for anchor, group in groups:
+            matching = [court for court in courts if P.point_in_poly(*anchor, court)]
+            if len(matching) != 1 or not P.point_in_poly(*anchor, district):
+                raise ValueError(f"{key}: yard anchor {anchor} has no unique court in the district")
+            court = matching[0]
+            # Ignore only the host shell's filled OSM interior. Its outlines and all other
+            # buildings remain obstacles. The runtime also checks that the court is open.
+            x0, z0, x1, z1 = H.bounds(court)
+            shells = {}
+            for bld in data["buildings"]:
+                ring = P.pairs(bld["p"])
+                if len(ring) < 3:
+                    continue
+                bx, bz, ex, ez = H.bounds(ring)
+                if bx > x1 or ex < x0 or bz > z1 or ez < z0:
+                    continue
+                if sum(P.point_in_poly(*q, ring) for q in court) > len(court) * 0.6:
+                    shells[id(bld)] = ring
+            pl = Placer(dict(checked, buildings=[b for b in data["buildings"] if id(b) not in shells]))
+            for ring in shells.values():
+                pl.solids.segs.add_line(ring + ring[:1], 0.4, "building")
+            for path in data.get("paths", []):
+                pl.solids.segs.add_line(P.pairs(path["p"]), path.get("w", 1.5) * 0.5 + 0.5, "path")
+            for x, z in zip(data.get("parked_authored", [])[::2], data.get("parked_authored", [])[1::2]):
+                pl.solids.segs.add((x, z), (x, z), 2.8, "authored parked car")
+            pl.items = [*existing, *result[key]]
+            before = len(pl.items)
+            for kind, x, z, nx, nz, colour in group:
+                clearance = RADIUS[kind] + 2.0
+                open_yard = P.point_in_poly(x, z, court) and P.point_in_poly(x, z, district) \
+                    and min(P.seg_dist(x, z, a, b) for a, b in H.edges(court)) >= clearance
+                on_lot = any(lot.contains((x, z)) or lot.depth((x, z)) < clearance for lot in lot_shapes)
+                if not open_yard or on_lot or not pl.clear(kind, x, z):
+                    why = pl.solids.blocked(x, z, RADIUS[kind] + 0.15)
+                    raise ValueError(f"{key}: {kind} at {(x, z)} has no yard clearance ({open_yard=}, {on_lot=}, {why=})")
+                pl.add(kind, x, z, (nx, nz), colour)
+            result[key].extend(pl.items[before:])
+    return result
+
+
 def bake(data):
     pl = Placer(data)
     for area in point_fixes(data).values():
@@ -628,7 +696,7 @@ def main(argv):
         counts[it[0]] = counts.get(it[0], 0) + 1
     doc = {"_about": "Street details along the main line (tools/bake_street_details.py, docs/design/street-details.md): "
                      "[kind, x, z, yaw, colour]; yaw turns +z away from the street. Derived from game/map/centrum.json.",
-           "src": src_hash(data), "kinds": KINDS, "items": items}
+           "src": src_hash(data), "kinds": KINDS, "items": items, "courtyards": courtyard_items(data, items)}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")

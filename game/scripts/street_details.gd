@@ -36,7 +36,11 @@ static func load_items() -> Array:
 		return []
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if parsed is Dictionary and (parsed as Dictionary).has("items"):
-		return (parsed as Dictionary)["items"]
+		var items: Array = parsed["items"]
+		for district: Array in parsed.get("courtyards", {}).values():
+			for item: Array in district:
+				items.append(item + [true])
+		return items
 	return []
 
 
@@ -73,11 +77,22 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 			Props.add_tram_shelter(st, xf)
 
 
+## A traced court needs an opening in the city that was actually loaded. The roof grid exists
+## on both city paths. An OSM fallback can roof over a court that was traced from LoD2.
+static func yard_open(city: Node3D, x: float, z: float) -> bool:
+	var ground: float = city.ground_height(x, z)
+	return float(city.roof_height(x, z)) < ground + 2.0
+
+
 ## Builds the meshes and the colliders; `map` gives the ground (map_builder.ground_height).
 func build() -> void:
 	var cells := {}
 	for item: Array in load_items():
-		var key := Vector2i(int(floorf(float(item[1]) / CELL)), int(floorf(float(item[2]) / CELL)))
+		var x := float(item[1])
+		var z := float(item[2])
+		if item.size() > 5 and not yard_open(map, x, z):
+			continue
+		var key := Vector2i(floori(x / CELL), floori(z / CELL))
 		if not cells.has(key):
 			cells[key] = []
 		(cells[key] as Array).append(item)
