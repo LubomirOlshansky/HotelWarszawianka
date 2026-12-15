@@ -201,15 +201,15 @@ const RESUME_AT := Vector2(25, 40)
 ## starts again by itself, no call, RESUME_SETTLE s into the session's first free moment on the
 ## ground, when it is its turn (`my_turn`: the opening, an earlier chapter's resume first). Until then
 ## its pending resume counts as a waiting call (`call_waits`), so no other caller rings before it.
-## At RESUME_GIVE_UP s a first run falls back to "Dokończymy?". A replay keeps waiting for a free
-## moment because a completed chapter has no regular call. Side jobs and tours keep their clocks.
+## At RESUME_GIVE_UP s a first run falls back to "Dokończymy?". Replays and explicitly accepted
+## checkpoints keep waiting for a free moment. Side jobs and tours keep their clocks.
 const RESUME_SETTLE := 2.0
 const RESUME_GIVE_UP := 120.0
 var resume_due := false
 var _resume_free := 0.0
 var _marked := ""
 var _resume_seen := false
-var _resume_replay := false
+var _resume_keep_waiting := false
 ## Astra critique #5 (2026-12-04): the chapter this activity resumes ("" none), found once per session
 ## by `_resume_step`, and each chapter's own call by its id (main.gd wires the QUESTS row's `call`:
 ## trend_job.gd `padel_ring`, rave.gd `ring("smola")`...). An activity with several questlines
@@ -557,7 +557,7 @@ func _resume_step(dt: float) -> bool:
 		_resume_seen = true
 		_resume_id = _resume_find()
 		if _resume_id != "":
-			_resume_replay = resume_rings.has(_resume_id) and story_closed_now(_resume_id)
+			_resume_keep_waiting = _keep_resume_waiting(_resume_id)
 			resume_due = true
 			_log("chapter %s cut short last time: it resumes by itself" % _resume_id)
 	if _resume_id == "" or not resume_due:
@@ -578,15 +578,19 @@ func _resume_find() -> String:
 	return own if own != "" and bool(story_cut.call(own)) else ""
 
 
+## A replay of a completed chapter keeps waiting because its ordinary call clock is off.
+func _keep_resume_waiting(id: String) -> bool:
+	return resume_rings.has(id) and story_closed_now(id)
+
+
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
 ## as if its call were taken (the call and the offer accepted in the same frame, never drawn); past
-## RESUME_GIVE_UP s, a first run falls back to an early call while a replay keeps waiting.
+## RESUME_GIVE_UP s, ordinary first runs fall back to an early call.
 func _resume_tick(dt: float) -> void:
 	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	# Astra bug hunt 2026-12-07 E10: a completed chapter won't call by its own clock.
-	if _session > RESUME_GIVE_UP and not _resume_replay:
+	if _session > RESUME_GIVE_UP and not _resume_keep_waiting:
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
@@ -608,7 +612,7 @@ func _resume_tick(dt: float) -> void:
 	var rang := bool(own.call()) if own.is_valid() else ring()
 	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
 		_restoring = false
-		if _resume_replay:
+		if _resume_keep_waiting:
 			resume_due = true
 			_resume_free = 0.0
 		else:

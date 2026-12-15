@@ -583,8 +583,7 @@ func _run_tick(dt: float) -> void:
 	if picking and _mission["heli"] and not flying:
 		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
-		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
-				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
+		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
