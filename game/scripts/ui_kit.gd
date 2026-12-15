@@ -32,6 +32,13 @@ const RAISED := Color(0.118, 0.102, 0.157, 1.0)
 ## Only for controls over the road (pedals, the steering strip, map zoom): the city shows through.
 const GLASS := Color(0.07, 0.06, 0.1, 0.34)
 const GLASS_EDGE := Color(1, 1, 1, 0.42)
+## Screens v3 (14 Dec): the pedals: darker than GLASS with a bright rim and a dark ring outside it,
+## so they read on white roofs too (Astra: GLASS pedals were ~2:1 there).
+const PEDAL := Color(0.08, 0.06, 0.13, 0.62)
+const PEDAL_EDGE := Color(1, 1, 1, 0.78)
+const PEDAL_RING := Color(0.08, 0.06, 0.13, 0.55)
+## A key inside a raised plate (the radio's next key, a stepper's face).
+const RAISED_HI := Color(0.184, 0.145, 0.278, 1.0)
 ## A card's and a button's thin border; STRONG on hover and for a raised button.
 const EDGE := Color(1, 1, 1, 0.16)
 const EDGE_STRONG := Color(1, 1, 1, 0.30)
@@ -145,6 +152,22 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
+## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
+## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
+## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
+
+
+static func title_font() -> Font:
+	var f := load(TITLE_FONT) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
 ## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
 ## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
 ## offer, call and reward cards only). Call it from the card's own draw callback.
@@ -159,6 +182,108 @@ static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, 
 		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
 				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
 				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
+## Screens v3: small capitals with air between the letters (kickers, the radio's name, button
+## words): the UI font at `weight` with `spacing_pt` points added after every glyph. One variation
+## per weight and spacing, shared.
+static var _caps := {}
+
+
+static func caps_font(weight: int, spacing_pt: float, pt: float) -> Font:
+	var key := "%d:%d" % [weight, roundi(spacing_pt * pt * 4.0)]
+	if not _caps.has(key):
+		var v := FontVariation.new()
+		v.base_font = font_for(weight)
+		v.spacing_glyph = roundi(spacing_pt * pt)
+		_caps[key] = v
+	return _caps[key]
+
+
+## Screens v3's segmented pill (mocks 8 and 9): a dark rounded bar the options sit in.
+static func pill_bar(pt: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	var b := box(CARD_SOLID, EDGE_STRONG, pt, TOUCH * 0.5, 1.0, 0.0)
+	b.content_margin_left = 3.0 * pt
+	b.content_margin_right = 3.0 * pt
+	b.content_margin_top = 0.0
+	b.content_margin_bottom = 0.0
+	p.add_theme_stylebox_override("panel", b)
+	return p
+
+
+## One option in a `pill`: its word in capitals (a Label child, upper-cased, so the source keeps the
+## word's own case); chosen (button_pressed), a gold pill inset by a 4 pt ring of the bar's colour, so
+## the touch target stays TOUCH tall. `pad_pt` is the room on each side of the word.
+static func pill_button(word: String, pt: float, size_pt: float, spacing: float, pad_pt: float) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("pill", true)
+	var r := TOUCH * 0.5
+	var off := box(Color(CARD_SOLID, 0.0), Color(CARD_SOLID, 0.0), pt, r, 0.0, 0.0)
+	var on := box(GOLD, CARD_SOLID, pt, r, 4.0, 0.0)
+	for st in ["normal", "hover"]:
+		b.add_theme_stylebox_override(st, off)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, on)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var l := Label.new()
+	l.text = word
+	l.uppercase = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var f := caps_font(700, spacing, pt)
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", px(size_pt, pt))
+	l.add_theme_color_override("font_color", INK)
+	b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var w := f.get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt)).x
+	b.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + pad_pt * 2.0 * pt), TOUCH * pt)
+	b.toggled.connect(func(_on: bool) -> void: pill_ink(b))
+	return b
+
+
+## A `pill_button`'s words as shown (capitals); any other button's own text.
+static func pill_text(b: Button) -> String:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		return (b.get_child(0) as Label).text.to_upper()
+	return b.text
+
+
+## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.
+static func pill_ink(b: Button, ink := INK) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).add_theme_color_override("font_color", ON_GOLD if b.button_pressed else ink)
+
+
+## Screens v3's ticket (mock 4-6, F 14 Dec): CARD_SOLID with 14 pt corners, the top-right corner cut
+## off (16 pt) with a hairline across the cut, an EDGE_STRONG border and the RAIL along the top.
+static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:
+	var r := 14.0 * pt
+	var cut := 16.0 * pt
+	var poly := PackedVector2Array()
+	for k in 7:  # top-left corner
+		var a := PI + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, r) + Vector2(cos(a), sin(a)) * r)
+	poly.append(Vector2(size.x - cut, 0))
+	poly.append(Vector2(size.x, cut))
+	for k in 7:  # bottom-right
+		var a := PI * 0.5 * k / 6.0
+		poly.append(Vector2(size.x - r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	for k in 7:  # bottom-left
+		var a := PI * 0.5 + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	ci.draw_colored_polygon(poly, fill)
+	if rail:
+		var h := 3.0 * pt  # the mock's 3 px rail
+		var x0 := r * 0.35
+		ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(size.x - cut, 0), Vector2(size.x - cut + h, h), Vector2(x0, h)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE_STRONG, maxf(pt * 0.75, 1.0), true)
 
 
 ## Map hub v3 (14 Dec): the side sheet's corner radius, the rail along its top.
