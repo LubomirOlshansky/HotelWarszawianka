@@ -1638,8 +1638,9 @@ func touch_targets() -> Dictionary:
 			for b in c.find_children("*", "Button", true, false):
 				if (b as Button).is_visible_in_tree():
 					out["%s/%s" % [c.name, b.name]] = (b as Control).get_global_rect()
-	if _coach_id != "" and _coach_ticket.is_visible_in_tree() and _coach_ticket.modulate.a > 0.0:
-		out["skip_tips"] = skip_tips_rect()
+	var skip := skip_tips_rect()
+	if skip.has_area():
+		out["skip_tips"] = skip
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
@@ -6033,11 +6034,7 @@ func _show_coach(item: Dictionary) -> void:
 	_spot_life = item.get("life", Messages.EXPIRY.coach)
 	_coach_kicker.text = Lang.pick("WSKAZÓWKA", "TIP")
 	_coach_words.text = _spot_words
-	var skip_label := _coach_skip_button.get_child(0) as Label
-	skip_label.text = _skip_tips_word()
-	var skip_w := skip_label.get_theme_font("font").get_string_size(skip_label.text.to_upper(),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, skip_label.get_theme_font_size("font_size")).x
-	_coach_skip_button.custom_minimum_size.x = ceilf(skip_w) + 20.0 * pt
+	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()
 	_coach_ticket.modulate.a = 0.0
 	_mark()
 	_pad.queue_redraw()
@@ -6084,12 +6081,10 @@ func gas_target() -> String:
 	return "gas" if spotlight_target_rect("gas").has_area() else "car"
 
 
-## The skip action sits in the ticket's header, beside the kicker and above the words.
+## The whole skip pill, shared by touch dispatch and the HUD's target inventory.
 func skip_tips_rect() -> Rect2:
 	_relayout()
-	if _coach_id == "" or not _coach_box.has_area():
-		return Rect2()
-	return Rect2(_coach_box.position + _coach_skip.position, _coach_skip.size)
+	return _coach_skip.get_global_rect() if _coach_id != "" and _coach_skip.is_visible_in_tree() else Rect2()
 
 
 func _skip_tips_word() -> String:
@@ -6142,9 +6137,7 @@ func spotlight_target_rect(target := "") -> Rect2:
 ## The words' rectangle, measured separately from the skip action.
 func spotlight_label_rect() -> Rect2:
 	_relayout()
-	if not _coach_box.has_area():
-		return Rect2()
-	return Rect2(_coach_box.position + _coach_words.position, _coach_words.size)
+	return _coach_words.get_global_rect() if _coach_words.is_visible_in_tree() else Rect2()
 
 
 func _build_coach_ticket() -> void:
@@ -6171,66 +6164,125 @@ func _build_coach_ticket() -> void:
 	_coach_ticket.add_child(_coach_skip)
 
 
-## Prefer the control's side of the screen, then try the free strips above and below the car.
+## Fit the full cue at the chosen text size first. Use the HUD's normal-size floor if space is tight.
 func _layout_coach() -> void:
 	_pad.queue_redraw()
 	_coach_box = Rect2()
-	_coach_ticket.hide()
 	if cards_up():
+		_coach_ticket.hide()
 		return
-	var pad := 12.0 * pt
-	var gap := 8.0 * pt
 	var bounds := _safe.grow(-8.0 * pt)
-	var kick := _coach_kicker.get_combined_minimum_size()
-	var skip := _coach_skip.get_combined_minimum_size() if _coach_id != "" else Vector2.ZERO
-	var rail_inset := 8.0 * pt
-	var line: Font = _coach_words.get_theme_font("font")
-	var fs := _coach_words.get_theme_font_size("font_size")
-	var width := maxf(kick.x + skip.x + rail_inset + gap, minf(line.get_string_size(_spot_words,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0, 340.0 * pt))
-	width = minf(width, bounds.size.x - pad * 2.0)
-	_coach_words.size.x = width
-	# Font measures the glyph lines. The Label also needs its theme's space between wrapped lines.
-	var line_gaps := maxi(0, _coach_words.get_line_count() - 1) * _coach_words.get_theme_constant("line_spacing")
-	var words_h := line.get_multiline_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y + line_gaps + 2.0
-	var header := maxf(kick.y, skip.y)
-	var size_ := Vector2(width + pad * 2.0, pad * 2.0 + header + gap + words_h)
 	var target := spotlight_target_rect()
 	var car := _cue_car_zone()
-	var centre := target.get_center() if target.has_area() else car.get_center()
-	var ring := _spot_ring(target)
-	var above := minf(target.position.y, centre.y - ring) - gap - size_.y
-	var below := maxf(target.end.y, centre.y + ring) + gap
+	if not target.has_area():
+		target = car
+	elif _spot != "car":
+		var radius := Vector2.ONE * _spot_ring(target)
+		target = Rect2(target.get_center() - radius, radius * 2.0)
 	var blocks := _taken.duplicate()
+	blocks.append_array(nav_rects())
 	blocks.append(car)
-	if target.has_area():
-		blocks.append(target)
-	for x: float in [centre.x - size_.x * 0.5, car.get_center().x - size_.x * 0.5, bounds.position.x, bounds.end.x - size_.x]:
-		for y: float in [below if centre.y < car.get_center().y else above, above, below, bounds.position.y, bounds.end.y - size_.y]:
-			var box := Rect2(Vector2(clampf(x, bounds.position.x, bounds.end.x - size_.x), y), size_)
-			var down := y < car.get_center().y
-			for i in 12:
-				if not bounds.encloses(box):
+	blocks.append(target)
+	for i in blocks.size():
+		blocks[i] = blocks[i].grow(4.0 * pt)
+	var scale := Access.text_scale
+	while not _fit_coach(bounds, blocks, target, scale):
+		if scale <= 1.0:
+			_coach_ticket.hide()
+			return
+		scale = maxf(1.0, scale - FIT_STEP)
+
+
+## The wider ticket shares a header. In a narrow gap the skip pill goes below the words.
+func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float) -> bool:
+	var pad := ceilf(10.0 * pt)
+	var gap := ceilf(6.0 * pt)
+	var rail := ceilf(8.0 * pt)
+	var fs := _px(UiKit.T_HINT * scale)
+	var meta := _px(UiKit.T_META * scale)
+	_coach_words.add_theme_font_size_override("font_size", fs)
+	_coach_kicker.add_theme_font_size_override("font_size", meta)
+	var kick := _coach_kicker.get_combined_minimum_size().ceil()
+	var skip := Vector2.ZERO
+	if _coach_id != "":
+		var label := _coach_skip_button.get_child(0) as Label
+		label.add_theme_font_size_override("font_size", meta)
+		var w := label.get_theme_font("font").get_string_size(label.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, meta).x
+		_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + 20.0 * pt), TOUCH * pt).ceil()
+		skip = (_coach_skip_button.custom_minimum_size + _coach_skip.get_theme_stylebox("panel").get_minimum_size()).ceil()
+	var font := _coach_words.get_theme_font("font")
+	var min_w := maxf(kick.x, skip.x + rail)
+	for word: String in _spot_words.split(" ", false):
+		min_w = maxf(min_w, ceilf(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 2.0)
+	var header_w := kick.x if skip == Vector2.ZERO else kick.x + gap + skip.x + rail
+	var ideal_w := maxf(header_w, ceilf(font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 2.0)
+	var previous_w := -1.0
+	for cap: float in [340.0, 288.0, 276.0, 248.0, 224.0]:
+		var width := minf(ideal_w, floorf(minf(cap * pt, bounds.size.x)) - 2.0 * pad)
+		if width < min_w or width == previous_w:
+			continue
+		previous_w = width
+		_coach_words.size.x = width
+		var lines := _coach_words.get_line_count()
+		var spacing := maxi(0, _coach_words.get_theme_constant("line_spacing")) * maxi(0, lines - 1)
+		var text_h := font.get_multiline_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y
+		var words_h := ceilf(maxf(text_h, lines * font.get_height(fs)) + spacing + 2.0)
+		var footer := skip != Vector2.ZERO and width < header_w
+		var header := kick.y if footer else maxf(kick.y, skip.y)
+		var words_y := pad + header + gap
+		var size_ := Vector2(width + pad * 2.0, words_y + words_h + pad + (gap + skip.y if footer else 0.0))
+		var box := _coach_slot(size_, bounds, blocks, target)
+		if not box.has_area():
+			continue
+		_coach_ticket.position = box.position
+		_coach_ticket.size = box.size
+		_coach_kicker.position = Vector2(pad, pad + floorf((header - kick.y) * 0.5))
+		_coach_kicker.size = kick
+		_coach_words.position = Vector2(pad, words_y)
+		_coach_words.size = Vector2(width, words_h)
+		_coach_skip.position = Vector2(size_.x - pad - rail - skip.x, words_y + words_h + gap if footer else pad)
+		_coach_skip.size = skip
+		_coach_skip.visible = skip != Vector2.ZERO
+		_coach_ticket.show()
+		_coach_box = _coach_ticket.get_global_rect()
+		return true
+	return false
+
+
+## Try beside the focus first. Every obstacle edge can also start a clear slot.
+func _coach_slot(size_: Vector2, bounds: Rect2, blocks: Array[Rect2], target: Rect2) -> Rect2:
+	var lo := bounds.position.ceil()
+	var hi := (bounds.end - size_).floor()
+	if lo.x > hi.x or lo.y > hi.y:
+		return Rect2()
+	var centre := (target.get_center() - size_ * 0.5).round().clamp(lo, hi)
+	var above := floorf(target.position.y - 8.0 * pt - size_.y)
+	var below := ceilf(target.end.y + 8.0 * pt)
+	var xs := PackedFloat32Array([centre.x])
+	var ys := PackedFloat32Array([below, above] if target.get_center().y < bounds.get_center().y else [above, below])
+	ys.append(centre.y)
+	xs.append_array(PackedFloat32Array([lo.x, hi.x]))
+	ys.append_array(PackedFloat32Array([lo.y, hi.y]))
+	for block in blocks:
+		xs.append(floorf(block.position.x - size_.x))
+		xs.append(ceilf(block.end.x))
+		ys.append(floorf(block.position.y - size_.y))
+		ys.append(ceilf(block.end.y))
+	for x: float in xs:
+		if x < lo.x or x > hi.x:
+			continue
+		for y: float in ys:
+			if y < lo.y or y > hi.y:
+				continue
+			var box := Rect2(Vector2(x, y), size_)
+			var blocked := false
+			for block in blocks:
+				if box.intersects(block):
+					blocked = true
 					break
-				var hit := Rect2()
-				for block: Rect2 in blocks:
-					if box.intersects(block.grow(4.0 * pt)):
-						hit = block
-						break
-				if not hit.has_area():
-					_coach_box = box
-					_coach_ticket.position = box.position
-					_coach_ticket.size = box.size
-					_coach_kicker.position = Vector2(pad, pad + (header - kick.y) * 0.5)
-					_coach_kicker.size = kick
-					_coach_words.position = Vector2(pad, pad + header + gap)
-					_coach_words.size = Vector2(width, words_h)
-					_coach_skip.position = Vector2(size_.x - pad - rail_inset - skip.x, pad)
-					_coach_skip.size = skip
-					_coach_skip.visible = skip != Vector2.ZERO
-					_coach_ticket.show()
-					return
-				box.position.y = hit.end.y + gap if down else hit.position.y - gap - size_.y
+			if not blocked:
+				return box
+	return Rect2()
 
 
 func _cue_car_zone() -> Rect2:

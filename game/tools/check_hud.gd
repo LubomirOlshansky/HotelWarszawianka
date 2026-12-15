@@ -721,7 +721,7 @@ func _run() -> void:
 		print("check_hud: OK (%d screens, %d states; a passing panel waited for room %d times; large text stepped down %d times)" % [SCREENS.size(), states, _waits.size(), _fitted.size()])
 		quit(0)
 	else:
-		for p in problems.slice(0, 30):
+		for p: String in problems.slice(0, 83):
 			print("FAIL: " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
@@ -2419,20 +2419,27 @@ func _check_coach_ticket(hud: CanvasLayer, tag: String) -> void:
 				var taken: Array[Rect2] = hud.panel_rects()
 				var named: Dictionary = hud.named_rects()
 				var targets: Dictionary = hud.touch_targets()
-				if not taken.has(ticket) or named.get(plate.name) != ticket or targets.get("skip_tips") != skip:
-					problems.append("%s: the ticket or its skip action is missing from HUD geometry" % where)
-				if not safe.encloses(ticket) or not box.has_area() or not ticket.encloses(box.merge(skip)):
+				var panel_registered := taken.has(ticket)
+				var name_registered: bool = named.get(plate.name) == ticket
+				var skip_registered: bool = targets.get("skip_tips") == skip
+				if not panel_registered or not name_registered or not skip_registered:
+					problems.append("%s: the ticket or its skip action is missing from HUD geometry (panel %s, name %s, skip %s)" % [
+							where, panel_registered, name_registered, skip_registered])
+				if not safe.encloses(ticket) or not box.has_area() or not ticket.encloses(box.merge(skip)) or box.intersects(skip):
 					problems.append("%s: the cue or skip action escapes its ticket or safe area" % where)
 				_check_touch(where + " skip", skip, hud.pt, safe)
 				var blocks: Array[Rect2] = hud._pedal_rects()
 				blocks.append(car)
+				blocks.append(hud.spotlight_target_rect("minimap"))
 				for block in blocks:
-					if block.intersects(ticket):
-						problems.append("%s: the coach ticket covers the car or a driving control" % where)
+					if block.has_area() and block.intersects(ticket):
+						problems.append("%s: the coach ticket covers the car, a pedal or the minimap" % where)
 				_check_text_fit(plate, where)
 				var label: Label = hud.get("_coach_words")
 				var font := label.get_theme_font("font")
 				var fs := label.get_theme_font_size("font_size")
+				if label.text != words or fs < roundi(UiKit.T_HINT * float(hud.pt)):
+					problems.append("%s: the coach lost words or dropped below its normal size" % where)
 				if expect_wrap and label.get_line_count() < 2:
 					problems.append("%s: the long cue did not wrap" % where)
 				for word: String in label.text.split(" ", false):
