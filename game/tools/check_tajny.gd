@@ -166,8 +166,8 @@ func _initialize() -> void:
 	_stops()
 	_race_words()
 	_reading()
-	for p in problems:
-		print("  PROBLEM " + p)
+	for problem: String in problems:
+		print("FAIL: " + problem)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 
@@ -767,6 +767,7 @@ func _first_call() -> void:
 	hud.press(1)
 	_expect(t.declines == 1 and Tajny.answered_once(w) and later[0] == 1, "only the first explicit NO brings Janusz")
 	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "he promises the three-minute retry")
+	var refused: Dictionary = w.saved.back()
 	_tick_tajny(t, Tajny.RETRY - 1.0)
 	_expect(t.idle(), "no second ring from the first-win clock")
 	_tick_tajny(t, 2.0)
@@ -782,11 +783,12 @@ func _first_call() -> void:
 	guide.free()
 	_win_call_restore(hud, dlg, pending)
 	_early_no(hud, dlg)
-	# Relaunch once with one NO, then with two. Use setup so the actual saved clock runs.
+	# Reopen the write made by each NO, before the later unanswered ring replaces it.
 	var world := Node3D.new()
 	root.add_child(world)
-	for count in [1, 2]:
-		w.intro = w.saved.back()["intro"].duplicate()
+	for count: int in [1, 2]:
+		w.intro = refused["intro"].duplicate()
+		w.keep = refused["keep"].duplicate()
 		t = Tajny.new()
 		world.add_child(t)
 		t.set_process(false)
@@ -797,15 +799,23 @@ func _first_call() -> void:
 		t.on_later = func() -> void: later[0] += 1
 		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 		t.setup(world)
+		var launch_director := Activities.new()
+		launch_director.wallet = w
+		launch_director.opening_caller = t
+		launch_director.add(t)
 		_expect(t.declines == count and t.active and not t.holds_opening(), "reload keeps the opening and releases the hold")
-		_tick_tajny(t, Tajny.RETRY * 3.0)
 		if count == 1:
-			_expect(t.phase == Tajny.Phase.RING, "one saved NO still allows a retry")
+			_tick_tajny(t, Tajny.RETRY - 0.5)
+			_expect(t.idle(), "reopening after one NO waits the full driving retry delay")
+			_tick_tajny(t, 0.5)
+			_expect(t.phase == Tajny.Phase.RING and hud.card_is(t), "one saved NO still shows the retry")
 			hud.press(0)
 			hud.press(1)
 			_expect(t.declines == 2 and later[0] == 1 and t._due == INF, "NO on the offer stops the clock across reload")
 			_expect("QUESTS" in hud.toasts_en.back(), "he explains where to call him back")
+			refused = w.saved.back()
 		else:
+			_tick_tajny(t, Tajny.RETRY * 3.0)
 			_expect(t.idle() and t.call_now() and not t.call_now(), "no auto call after two NOs, QUESTS rings once")
 			hud.press(1)
 	var soft := t.w("retry")
