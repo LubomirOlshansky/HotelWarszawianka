@@ -136,8 +136,10 @@ class FakeWallet extends Node:
 ## Capture each write at the real wallet's save boundary.
 class SaveWallet extends Wallet:
 	var saved: Array = []
+	var written_config := ""
 
-	func _write_config(_cfg: ConfigFile) -> void:
+	func _write_config(cfg: ConfigFile) -> void:
+		written_config = cfg.encode_to_text()
 		saved.append({"intro": intro.duplicate(), "zl": zl, "keep": keep.duplicate()})
 
 
@@ -146,6 +148,7 @@ func _initialize() -> void:
 	_due()
 	_owed()
 	_first_call()
+	_checkpoint_callback()
 	_invitation_restart()
 	_manual_invitation_restart()
 	_malformed_invitation()
@@ -813,7 +816,7 @@ func _first_call() -> void:
 	dlg.free()
 
 
-## Resume a real receipt, a ringing call, and the remaining driving time after a miss.
+## Resume a ringing call and the remaining driving time after a miss from actual write boundaries.
 func _invitation_restart() -> void:
 	var hud := Fakes.Hud.new()
 	var dlg := Dialogue.new()
@@ -829,15 +832,11 @@ func _invitation_restart() -> void:
 	guide.wallet = w
 	guide.setup(false, true, true)
 	guide.link_tajny(t)
-	guide._on_first_receipt(true)
 	w.pay(20, 0, "kebab")
-	_tick_tajny(t, 601.0)
-	_expect(t.idle() and t.holds_opening() and director.inbox().is_empty(), "a long-open receipt cannot age the call or release priority")
 	_expect(w.saved.back()["keep"].has(Tajny.WIN_CALL_KEY) and not First10.heli_available(w),
 			"payment and the pending invitation are saved together with flight locked")
-	guide._on_first_receipt(false)
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
-	_expect(t.idle(), "the invitation waits for the full delay after dismissal")
+	_expect(t.idle(), "the invitation waits for the full delay")
 	_tick_tajny(t, 0.5)
 	_expect(t.phase == Tajny.Phase.RING, "the first ring may come while parked")
 	guide.free()
@@ -853,9 +852,15 @@ func _invitation_restart() -> void:
 	_expect(t.phase == Tajny.Phase.RING and t.declines == 0 and director.inbox().is_empty(),
 			"a restarted ring is presented again with no refusal or fabricated miss")
 	t._process(t.card_life + 0.1)
+	var missed := _opening_reload(w)
+	var missed_state: Dictionary = missed.keep.get(Tajny.INVITATION_KEY, {})
+	_expect(missed_state.get("missed_at") == clock[0] and missed_state.get("remaining") == Tajny.RETRY_MISSED,
+			"missing a ring writes its timestamp and retry immediately")
+	missed.free()
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	_tick_tajny(t, 20.0)
 	_expect(director.inbox().size() == 1, "a real unanswered ring creates one missed entry")
+	w.flush()
 	t.free()
 	clock[0] += 50.0
 	reopened = _opening_reload(w)
@@ -889,6 +894,44 @@ func _invitation_restart() -> void:
 	hud.hide_card()
 	t.free()
 	reopened.free()
+	dlg.free()
+	hud.free()
+
+
+## Use the real acceptance, quit and callback paths with a stand in reach.
+class CallbackProbe extends StopProbe:
+	func _to_shop() -> void:
+		super._to_shop()
+		stage = Stage.TO_SHOP
+
+
+func _checkpoint_callback() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	var t := _opening_install(w, hud, dlg, [1000.0], CallbackProbe.new())
+	var director := Activities.new()
+	director.add(t)
+	_expect(t.call_now(), "Kebabulo can offer his chapter")
+	hud.press(0)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the chapter saves its checkpoint and pays the advance")
+	_expect(director.abort(), "the player can quit at the checkpoint")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY + 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "Kebabulo calls again after quitting the chapter")
+	t._process(t.card_life + 0.1)
+	_expect(director.inbox().size() == 1 and director.take_from_inbox(t.tag), "the missed retry can be called back at an unfinished checkpoint")
+	hud.press(0)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the callback resumes the chapter without another advance")
+	t.free()
+	w.free()
 	dlg.free()
 	hud.free()
 
@@ -938,7 +981,8 @@ func _malformed_invitation() -> void:
 	var dlg := Dialogue.new()
 	root.add_child(hud)
 	root.add_child(dlg)
-	for invalid: Variant in [12, {"remaining": []}]:
+	var fractional_negative := {"remaining": -0.5, "spent": false, "released": false, "unresolved": false, "missed_at": 0.0}
+	for invalid: Variant in [12, {"remaining": []}, {"spent": true}, fractional_negative]:
 		var w := SaveWallet.new()
 		First10.prepare_career(w)
 		w.keep_set(Tajny.INVITATION_KEY, invalid)
@@ -958,8 +1002,8 @@ func _malformed_invitation() -> void:
 	hud.free()
 
 
-func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array) -> Tajny:
-	var t := Tajny.new()
+func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array, activity: Tajny = null) -> Tajny:
+	var t := activity if activity != null else Tajny.new()
 	var ctx := Main.GameCtx.new()
 	ctx.flags = {"tajny_flag": "", "autopilot": false}
 	ctx.settings = Main.Settings.new()
@@ -982,10 +1026,11 @@ func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array) -> T
 	return t
 
 
-func _opening_reload(w: Wallet) -> SaveWallet:
+func _opening_reload(w: SaveWallet) -> SaveWallet:
 	var data := ConfigFile.new()
-	_expect(data.parse(w._save_config().encode_to_text()) == OK, "the invitation snapshot round-trips")
+	_expect(data.parse(w.written_config) == OK, "the last committed invitation snapshot round-trips")
 	var back := SaveWallet.new()
+	back.written_config = w.written_config
 	back.zl = int(data.get_value("wallet", "zl"))
 	for key: String in data.get_section_keys("intro"):
 		back.intro[key] = data.get_value("intro", key)

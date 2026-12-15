@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_reading()
 	_check_opening_reading()
 	_check_discovery_decision()
+	_check_objective_decision()
 	_check_history()
 	_check_requests()
 	_check_identity()
@@ -130,6 +131,29 @@ func _check_discovery_decision() -> void:
 		_expect(resumed.get("id") == "discovery", "%s resumes when the player closes the decision" % channel)
 		m.displayed(resumed)
 		_expect(m.spent == spent and m.history_size() == 1, "%s resumes without a second reading charge or history entry" % channel)
+
+
+## A decision pauses the current leg's instruction until the activity withdraws it.
+func _check_objective_decision() -> void:
+	var m := Messages.new()
+	m.opening_active = true
+	var decision := [false]
+	m.decision_up = func() -> bool: return decision[0]
+	var palm := {"channel": "toast", "priority": Messages.QUEST_LINE, "objective_id": "tajny-palm",
+			"text_en": "Take the kebab to the Palm"}
+	_expect(m.request(palm) == Messages.SHOW, "the current Palm objective starts")
+	decision[0] = true
+	m.tick(0.1, Messages.FREE)
+	_expect(m._active.is_empty() and m.queued("toast") == 1 and m.next_ready().is_empty(), "a decision parks the current objective")
+	decision[0] = false
+	m.tick(0.1, Messages.FREE)
+	_expect(m.next_ready().get("objective_id") == "tajny-palm", "dismissal restores the current leg")
+	decision[0] = true
+	m.tick(0.1, Messages.FREE)
+	m.withdraw("tajny-palm")
+	decision[0] = false
+	m.tick(0.1, Messages.FREE)
+	_expect(m._active.is_empty() and m.next_ready().is_empty(), "ending the leg withdraws the suspended objective")
 
 
 func _check_rules() -> void:

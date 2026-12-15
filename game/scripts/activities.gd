@@ -325,14 +325,29 @@ func outranked(a: Activity, kind := -1) -> bool:
 func foreground_tick(dt: float) -> void:
 	if not _opening_career():
 		return
-	if _foreground < 0.0:
-		_foreground = clampf(float(wallet.keep.get(FOREGROUND_KEY, 0)), 0.0, RESCUE_FOREGROUND)
-	if _foreground >= RESCUE_FOREGROUND:
+	var elapsed := _foreground_seconds()
+	if elapsed >= RESCUE_FOREGROUND:
 		return
-	var before := int(_foreground)
-	_foreground = minf(_foreground + dt, RESCUE_FOREGROUND)
-	if int(_foreground) != before:
+	_foreground = minf(elapsed + dt, RESCUE_FOREGROUND)
+	if int(_foreground) != int(elapsed):
 		wallet.keep_progress(FOREGROUND_KEY, int(_foreground))
+
+
+## The saved clock also seeds the remaining radio grace on launch.
+static func saved_foreground(w: Node) -> float:
+	var value: Variant = w.keep.get(FOREGROUND_KEY, 0)
+	if not (value is int or value is float) or not is_finite(float(value)):
+		return 0.0
+	return clampf(float(value), 0.0, RESCUE_FOREGROUND)
+
+
+func _foreground_seconds() -> float:
+	if _foreground < 0.0:
+		_foreground = saved_foreground(wallet)
+		var stored: Variant = wallet.keep.get(FOREGROUND_KEY, 0)
+		if not (stored is int) or stored != int(_foreground):
+			wallet.keep_progress(FOREGROUND_KEY, int(_foreground))
+	return _foreground
 
 
 func _opening_career() -> bool:
@@ -350,7 +365,7 @@ func automatic_admitted(a: Activity) -> bool:
 		return true
 	var settled := opening_settled()
 	if a != null and a.pill_call:
-		return settled and float(wallet.keep.get(FOREGROUND_KEY, 0)) >= RESCUE_FOREGROUND
+		return settled and _foreground_seconds() >= RESCUE_FOREGROUND
 	return settled or (opening_caller != null and not opening_caller.holds_opening())
 
 

@@ -15,7 +15,7 @@ The opening teaches driving, pays for a short delivery, introduces Kebabulo and 
 | Expired offer | Call manually. Apply any remaining retry entitlement. | No missed badge. Preserve whether the retry was spent. |
 | First explicit refusal | Kebabulo remains callable. Retry after 180 eligible driving seconds. | Preserve the refusal and remaining retry time. |
 | Second explicit refusal | Call Kebabulo manually. Automatic invitations stop. | Preserve the recommendation and refusal count. An unresolved manual invitation can still be presented again. |
-| Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. | Resume the checkpoint before considering any guide spawn. |
+| Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. A missed call after quitting can return to the checkpoint. | Resume the checkpoint before considering any guide spawn. |
 | Chapter settled | Open flight and recommend the next unfinished chapter. | Restore the settlement, flight and any valid next-chapter call debt. |
 | Historical career | Preserve established story completion and earned flight. | Keep the migrated facts on subsequent loads. |
 
@@ -36,7 +36,7 @@ A voluntary activity, accepted reservation or selected destination can hold a ca
 | `wallet.gd` | Serializes career facts and commits payments, progress and migrations. |
 | `main.gd` | Wires the owners and routes driver inputs through the flight rule. Landing remains available. |
 
-One reading slot covers onboarding at rest and in motion. Safety can interrupt a decision. The current decision has priority over a driving cue, followed by the objective or reaction, optional teaching and flavour. The delivery phase withdraws pickup directions before Jobs publishes the destination. A decision takes discoveries off screen. They can return after dismissal if their original deadline still allows it. Automatic track captions and host speech stay quiet for the first 20 playable seconds across launches, including after a quick skip, and throughout the guided lesson and receipt. The existing longer host hold still applies. Music, cinematic narration and deliberate station changes continue to use their own paths.
+One reading slot covers onboarding at rest and in motion. Safety can interrupt a decision. The current decision has priority over a driving cue, followed by the objective or reaction, optional teaching and flavour. The delivery phase withdraws pickup directions before Jobs publishes the destination. A decision temporarily hides persistent objectives and eligible discoveries. An activity withdraws its own objective when the leg changes. Automatic track captions and host speech stay quiet for the first 20 playable seconds across launches and throughout the guided lesson and receipt. Time on the controls card is excluded from the radio and Dispatch clocks, and time parked after gaining control counts. The existing longer host hold still applies. Music, cinematic narration and deliberate station changes continue to use their own paths.
 
 The shared HUD flag currently follows phone eligibility. The gameplay flight gate controls takeoff, flight-dependent starts and coaching. Separate HELI styling and lock copy belong to the HUD package. The phone and map package owns the ordering and display of the active objective, story recommendation, selected destination and optional work. The delivery and invitation packages own the revised approach, express counter interaction and optional nonblocking Janusz challenge.
 
@@ -44,7 +44,7 @@ The shared HUD flag currently follows phone eligibility. The gameplay flight gat
 
 Save version 3 records the opening contract in `intro.opening_rules` and encodes `intro.first_win` as `1` for paid or `2` for skipped. Migration resolves ambiguous old result markers from available payment facts. A historical refusal before any payment counts as a skip for phone access. Migration freezes historical chapter credit and records `intro.legacy_flight` for earned flight on unfinished historical openings. The existing chapter checkpoint and settlement fields remain authoritative. First payout and its pending invitation share a transaction, as do the chapter settlement and chapter payment.
 
-`keep.tajny_invitation` carries unresolved presentation, remaining eligible driving time, consumed entitlement and the original wall-time miss timestamp. Loading restores the remaining life of a missed call. An invalid invitation record is discarded and normal timing takes over. `keep.opening_foreground_s` caps at 600, seeds the radio grace period on restart and is written with normal saves, including a background flush. HUD widgets and caption timers are session-local.
+`keep.tajny_invitation` carries unresolved presentation, remaining eligible driving time, consumed entitlement and the original wall-time miss timestamp. Loading restores the remaining life of a missed call. Invalid or incomplete invitation records fall back to normal timing. `keep.opening_foreground_s` caps at 600, falls back to zero for malformed values, seeds the radio grace period on restart and is written with normal saves, including a background flush. HUD widgets and caption timers are session-local.
 
 ## Regression guards
 

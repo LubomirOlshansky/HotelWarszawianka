@@ -49,22 +49,31 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
+const Activities := preload("res://scripts/activities.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
-const SCRATCH := "user://check_save.cfg"
-const SCRATCH_NEW := "user://check_save_newer.cfg"
-const SCRATCH_OFF := "user://check_save_nosave.cfg"
-const SCRATCH_SET := "user://check_save_settings.cfg"
-const SCRATCH_BAD := "user://check_save_bad.cfg"
-const SCRATCH_FLUSH := "user://check_save_flush.cfg"
+var _scratch_dir := "res://.godot/check-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+var _scratch := _scratch_dir.path_join("check_save.cfg")
+var _scratch_new := _scratch_dir.path_join("check_save_newer.cfg")
+var _scratch_off := _scratch_dir.path_join("check_save_nosave.cfg")
+var _scratch_set := _scratch_dir.path_join("check_save_settings.cfg")
+var _scratch_bad := _scratch_dir.path_join("check_save_bad.cfg")
+var _scratch_flush := _scratch_dir.path_join("check_save_flush.cfg")
 
 var _problems := 0
 
 
 func _initialize() -> void:
-	_clean()
+	var made := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_scratch_dir.get_base_dir()))
+	if made == OK:
+		made = DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_scratch_dir))
+	if made != OK:
+		_expect(false, "could not create the save check's scratch directory")
+		quit(1)
+		return
 	_old_save()
 	_opening_migration()
+	_malformed_foreground()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
@@ -80,7 +89,7 @@ func _initialize() -> void:
 	await process_frame  # the title's _ready runs inside the tree's first frame
 	_title()
 	await _flush()
-	_clean()
+	_clean_preserving_sibling()
 	if _problems == 0:
 		print("check_save: OK")
 		quit(0)
@@ -147,11 +156,11 @@ func _no_choices(w: Wallet, label: String) -> void:
 
 
 func _old_save() -> void:
-	_v1_fixture().save(SCRATCH)
-	var before := FileAccess.get_file_as_string(SCRATCH)
+	_v1_fixture().save(_scratch)
+	var before := FileAccess.get_file_as_string(_scratch)
 	var w := Wallet.new()
 	_no_choices(w, "defaults")
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	_no_choices(w, "older save")
 	_check_v1_values(w, "v1 loaded")
@@ -163,12 +172,12 @@ func _old_save() -> void:
 	# The next save writes the current version and keeps the section this build does not know.
 	w.save()
 	var cfg := ConfigFile.new()
-	_expect(cfg.load(SCRATCH) == OK, "v1 -> v2: the file reads")
+	_expect(cfg.load(_scratch) == OK, "v1 -> v2: the file reads")
 	_expect(int(cfg.get_value("save", "version", 0)) == Wallet.VERSION, "v1 -> v2: version %s" % cfg.get_value("save", "version", "-"))
 	_expect(int(cfg.get_value("from_the_future", "thing", 0)) == 42, "v1 -> v2: the unknown section dropped")
 	_expect(cfg.get_value("eggs", "palma") is int, "v1 -> v2: the egg saved as true is still a bool")
 	var again := Wallet.new()
-	again.path = SCRATCH
+	again.path = _scratch
 	again.load_save()
 	_check_v1_values(again, "current save reloaded")
 	_expect(again.loaded_version == Wallet.VERSION and again.migrated_from == 0, "current save reloaded: version %d, migrated from %d" % [
@@ -201,10 +210,10 @@ func _opening_migration() -> void:
 			cfg.set_value("intro", key, row[1][key])
 		for key: String in row[2]:
 			cfg.set_value("jobs", key, row[2][key])
-		_expect(cfg.save(SCRATCH) == OK, "opening v2 fixture writes")
+		_expect(cfg.save(_scratch) == OK, "opening v2 fixture writes")
 		for expected_version: int in [2, Wallet.VERSION]:
 			var w := Wallet.new()
-			w.path = SCRATCH
+			w.path = _scratch
 			w.load_save()
 			_expect(w.loaded_version == expected_version and First10.StoryArc.next_id(w.intro, w.jobs) == row[3]
 					and First10.phone_available(w) == row[4] and First10.heli_available(w) == row[5]
@@ -216,9 +225,36 @@ func _opening_migration() -> void:
 			w.free()
 
 
+## Invalid foreground time in a structurally valid record falls back to zero after loading.
+func _malformed_foreground() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	cfg.set_value("intro", StoryArc.TAJNY_KEY, StoryArc.TAJNY_DONE)
+	cfg.set_value("keep", Activities.FOREGROUND_KEY, [])
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("foreground.cfg")
+	_expect(cfg.save(w.path) == OK, "malformed foreground fixture writes")
+	w.load_save()
+	var director := Activities.new()
+	director.wallet = w
+	var rescue := Activities.Activity.new()
+	rescue.pill_call = true
+	_expect(director.opening_settled() and not director.automatic_admitted(rescue) and w.keep.get(Activities.FOREGROUND_KEY) == 0,
+			"malformed foreground time is reset once and grants no automatic Dispatch credit")
+	director.foreground_tick(Activities.RESCUE_FOREGROUND - 1.0)
+	_expect(w.keep.get(Activities.FOREGROUND_KEY) == int(Activities.RESCUE_FOREGROUND) - 1
+			and not director.automatic_admitted(rescue), "foreground time advances from a zero fallback")
+	director.foreground_tick(1.0)
+	_expect(director.automatic_admitted(rescue), "Dispatch reaches admission normally after loading the malformed key")
+	rescue.free()
+	w.free()
+
+
 func _round_trip() -> void:
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
@@ -244,7 +280,7 @@ func _round_trip() -> void:
 	_expect(w.district_jobs == {"powisle": 1}, "a job paid in Powiśle: %s" % w.district_jobs)
 	_expect(int(w.jobs.get("kebab", 0)) == 5, "the job counted by kind too: %s" % w.jobs)
 	var b := Wallet.new()
-	b.path = SCRATCH
+	b.path = _scratch
 	b.load_save()
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
@@ -258,7 +294,7 @@ func _round_trip() -> void:
 	_expect(b.seen_count() == 3 and b.seen(0) and b.seen(130) and b.seen(JobPlaces.SEEN_BITS - 1) and not b.seen(131),
 			"round trip of [seen] (discover jobs PR 3): %d squares" % b.seen_count())
 	# Audit #1502: [seen] is written before the seal's end, and a garbage value loads as an empty map.
-	var sealed_text := FileAccess.get_file_as_string(SCRATCH)
+	var sealed_text := FileAccess.get_file_as_string(_scratch)
 	_expect(sealed_text.find("[seen]") >= 0 and sealed_text.find("[seen]") < sealed_text.find("[end]")
 			and sealed_text.ends_with("[end]\n\nok=true\n"), "[seen] is not written before the sealed [end]")
 	var bits_line := sealed_text.substr(sealed_text.find("bits="), sealed_text.find("\n", sealed_text.find("bits=")) - sealed_text.find("bits="))
@@ -267,11 +303,11 @@ func _round_trip() -> void:
 	OS.add_logger(trap)
 	for junk: String in ["bits=\"!!not base64%%\"", "bits=\"abc\"", "bits=42", "bits=\"=AAA\"",
 			"bits=\"A===\"", "bits=\"AA=A\"", "bits=\"%s\"" % "AAAA".repeat(Wallet.SEEN_MAX / 24 + 1)]:
-		var f := FileAccess.open(SCRATCH, FileAccess.WRITE)
+		var f := FileAccess.open(_scratch, FileAccess.WRITE)
 		f.store_string(sealed_text.replace(bits_line, junk))
 		f.close()
 		var g := Wallet.new()
-		g.path = SCRATCH
+		g.path = _scratch
 		var errors := trap.total
 		g.load_save()
 		_expect(trap.total == errors, "a garbage [seen] value emitted an engine error: %s" % junk.left(32))
@@ -279,7 +315,7 @@ func _round_trip() -> void:
 				"a garbage [seen] value (%s) should clear only the visited map" % junk.left(32))
 		g.free()
 	OS.remove_logger(trap)
-	var f2 := FileAccess.open(SCRATCH, FileAccess.WRITE)
+	var f2 := FileAccess.open(_scratch, FileAccess.WRITE)
 	f2.store_string(sealed_text)
 	f2.close()
 	_expect(b.smashed("fence") == 2 and b.smashed("hedge") == 1 and b.smashed("wall") == 0,
@@ -299,43 +335,43 @@ func _round_trip() -> void:
 
 ## Older builds knew [keep] and kept [seen] as an unknown section, even through New Game.
 func _seen_after_downgrade() -> void:
-	_drop(SCRATCH)
+	_drop(_scratch)
 	var old := ConfigFile.new()
 	old.set_value("save", "version", Wallet.VERSION)
 	old.set_value("wallet", "zl", 40)
 	old.set_value("seen", "bits", "AQ==")
-	old.save(SCRATCH)
+	old.save(_scratch)
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	_expect(w.seen(0), "an unstamped visited map from the first [seen] build should still load")
 	w.save()
 	w.free()
-	_expect(old.load(SCRATCH) == OK, "the upgraded save reads")
+	_expect(old.load(_scratch) == OK, "the upgraded save reads")
 	# A normal downgrade save preserves [keep]. New Game wipes it but copies unknown [seen].
 	old.set_value("wallet", "zl", 50)
-	old.save(SCRATCH)
+	old.save(_scratch)
 	var continued := Wallet.new()
-	continued.path = SCRATCH
+	continued.path = _scratch
 	continued.load_save()
 	_expect(continued.seen(0) and continued.zl == 50, "continuing on the older build lost the visited map")
 	continued.free()
 	if old.has_section("keep"):
 		old.erase_section("keep")
 	old.set_value("wallet", "zl", 20)  # the player already earned money in the new career
-	old.save(SCRATCH)
+	old.save(_scratch)
 	var fresh := Wallet.new()
-	fresh.path = SCRATCH
+	fresh.path = _scratch
 	fresh.load_save()
 	_expect(fresh.seen_count() == 0 and fresh.zl == 20, "New Game on an older build inherited the last career's visited map")
 	fresh.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 
 
 ## Astra #9 and #10: a save from before the chapters' done marks (2026-11-25) loads with them
 ## settled from its job counts, so STORY and the call gate agree; the meet's middle race is no finish.
 func _old_story() -> void:
-	_drop(SCRATCH)
+	_drop(_scratch)
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "version", Wallet.VERSION)
 	cfg.set_value("wallet", "zl", 300)
@@ -343,9 +379,9 @@ func _old_story() -> void:
 	cfg.set_value("jobs", "boat_race", 1)
 	cfg.set_value("intro", "tajny", 3)
 	cfg.set_value("intro", "tajny_won", 1)
-	cfg.save(SCRATCH)
+	cfg.save(_scratch)
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	_expect(StoryArc.is_gold("tajny", w.intro), "an old settled Tajny win loads as gold: %s" % w.intro)
 	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
@@ -353,7 +389,7 @@ func _old_story() -> void:
 	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
 	w.free()
 	var b := Wallet.new()
-	b.path = SCRATCH
+	b.path = _scratch
 	b.load_save()
 	_expect(b.intro.has("qdone_meet") and b.intro.has("qdone_boat") and int(b.intro.get("tajny", 0)) == 3,
 			"the settled marks did not survive a save and load: %s" % b.intro)
@@ -361,13 +397,13 @@ func _old_story() -> void:
 	b.free()
 	# Once: the settled save, loaded again, gets nothing more written into it by the load.
 	var file := ConfigFile.new()
-	file.load(SCRATCH)
+	file.load(_scratch)
 	_expect(file.has_section_key("intro", "qgold_tajny"), "the backfilled gold mark is written with the next save")
 	var on_disk := {}
 	for key in file.get_section_keys("intro"):
 		on_disk[key] = int(file.get_value("intro", key))
 	var c := Wallet.new()
-	c.path = SCRATCH
+	c.path = _scratch
 	c.load_save()
 	_expect(c.intro == on_disk and on_disk.has("qdone_meet"), "the second load settled again: %s, the file %s" % [c.intro, on_disk])
 	_expect(not StoryArc.settle_old(c.intro, c.jobs), "a settled save still has something to settle: %s" % c.intro)
@@ -377,12 +413,12 @@ func _old_story() -> void:
 	c.save()
 	c.free()
 	var e := Wallet.new()
-	e.path = SCRATCH
+	e.path = _scratch
 	e.load_save()
 	_expect(int(e.intro.get(QuestBook.RUN_KEY + "boat", 0)) == QuestBook.RUN_REPLAY and QuestBook.cut_short(e.intro, "boat"),
 			"a replay's run mark did not survive a save and load as a replay: %s" % e.intro)
 	e.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 
 
 ## In the six-chapter story, finishing Smoła owed the call for chapter 5 (the meet).
@@ -393,9 +429,9 @@ func _old_story_handoff() -> void:
 	for id: String in ["tajny", "tesla", "padel", "smola"]:
 		cfg.set_value("intro", "qdone_" + id, 1)
 	cfg.set_value("intro", Wallet.OWED_CHAPTER_KEY, 5)
-	cfg.save(SCRATCH)
+	cfg.save(_scratch)
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	_expect(w.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs" and not w.intro.has(Wallet.OWED_CHAPTER_KEY),
 			"a six-chapter save did not migrate the owed call to the next unfinished chapter: %s" % w.intro)
@@ -403,36 +439,36 @@ func _old_story_handoff() -> void:
 	w.free()
 	# The previous v2 build casts every intro value to int and passes keep through unchanged.
 	cfg.clear()
-	_expect(cfg.load(SCRATCH) == OK, "read the save on rollback")
+	_expect(cfg.load(_scratch) == OK, "read the save on rollback")
 	for key in cfg.get_section_keys("intro"):
 		cfg.set_value("intro", key, int(cfg.get_value("intro", key)))
-	cfg.save(SCRATCH)
+	cfg.save(_scratch)
 	var again := Wallet.new()
-	again.path = SCRATCH
+	again.path = _scratch
 	again.load_save()
 	_expect(again.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "chairs", "the owed chapter ID did not survive a rollback save")
 	# A save already written with the string in intro must upgrade too.
 	cfg.set_value("intro", Wallet.OWED_CHAPTER_ID_KEY, "chairs")
 	if cfg.has_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY):
 		cfg.erase_section_key("keep", Wallet.OWED_CHAPTER_ID_KEY)
-	cfg.save(SCRATCH)
+	cfg.save(_scratch)
 	again.free()
 	again = Wallet.new()
-	again.path = SCRATCH
+	again.path = _scratch
 	again.load_save()
 	again.save()
 	cfg.clear()
-	_expect(cfg.load(SCRATCH) == OK and cfg.get_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "") == "chairs"
+	_expect(cfg.load(_scratch) == OK and cfg.get_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "") == "chairs"
 			and not cfg.has_section_key("intro", Wallet.OWED_CHAPTER_ID_KEY), "the intro string was not migrated to keep")
 	again.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 
 
 ## Chair race PR 3a (chair-race.md 13.9, critique-2 items 17 and 18): no new section, no version bump.
 func _chairs() -> void:
-	_drop(SCRATCH)
+	_drop(_scratch)
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	w.district = "wola"
 	var jobs0 := w.jobs_done()
@@ -456,7 +492,7 @@ func _chairs() -> void:
 	w.keep["chair_rev"] = 1
 	w.save()
 	var b := Wallet.new()
-	b.path = SCRATCH
+	b.path = _scratch
 	b.load_save()
 	for k in ["chair_league", "chair_wins", "chair_races", "chair_first_staz", "chair_day", "chair_paid", "chair_rev"]:
 		_expect(b.keep.get(k) == w.keep.get(k), "[keep] %s round trip: %s, want %s" % [k, b.keep.get(k), w.keep.get(k)])
@@ -465,12 +501,12 @@ func _chairs() -> void:
 	_expect(b.best_time("chair_gp_lap_tour_r2") < 0.0, "a record of another rev is read")
 	w.free()
 	b.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 	# An old save (the version-1 fixture: no [keep] chair_*, no rev, a record kept by the old record()):
 	# it loads as before, the chair race starts from nothing, and the old record keeps its value.
-	_v1_fixture().save(SCRATCH)
+	_v1_fixture().save(_scratch)
 	var o := Wallet.new()
-	o.path = SCRATCH
+	o.path = _scratch
 	o.load_save()
 	_expect(not o.keep.has("chair_rev") and not o.keep.has("chair_league"), "an old save has chair values: %s" % o.keep)
 	_expect(o.best_time("chair_gp_lap_tour_r1") < 0.0, "an old save has a chair record")
@@ -483,7 +519,7 @@ func _chairs() -> void:
 	_expect(not ChairRace.invited(o) and ChairRace.ghost_of(o, "tour").is_empty() and ChairRace.skin_of(o) == "office"
 			and ChairRace.medals_of(o) == {"staz": 0, "etat": 0, "zarzad": 0}, "an old save has after-hours values")
 	o.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 	_chairs_3b()
 
 
@@ -491,9 +527,9 @@ func _chairs() -> void:
 ## its best lap in [best], the medals, the picked chair: `keep_set` saves at once and every value round-trips;
 ## another rev's ghost stays in the file, unread.
 func _chairs_3b() -> void:
-	_drop(SCRATCH)
+	_drop(_scratch)
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	var poses := PackedVector3Array()
 	for i in 210:
@@ -508,13 +544,13 @@ func _chairs_3b() -> void:
 	w.keep_set("chair_medal_staz", 3)
 	w.keep_set("chair_medal_etat", 1)
 	w.keep_set("chair_skin", "gaming")
-	var on_disk := FileAccess.get_file_as_string(SCRATCH)
+	var on_disk := FileAccess.get_file_as_string(_scratch)
 	_expect(on_disk.contains("chair_skin") and on_disk.contains(ChairRace.ghost_key("tour")), "keep_set did not save at once")
 	w.keep_set("nothing", 1)
 	w.keep_set("nothing", null)
 	_expect(not w.keep.has("nothing"), "keep_set(null) did not erase the key")
 	var b := Wallet.new()
-	b.path = SCRATCH
+	b.path = _scratch
 	b.load_save()
 	for k in ["tapczan_office_played", "chair_invited", "chair_medal_staz", "chair_medal_etat", "chair_skin", ChairRace.ghost_key("tour")]:
 		_expect(b.keep.get(k) == w.keep.get(k), "[keep] %s round trip: %s" % [k, str(b.keep.get(k)).left(40)])
@@ -525,7 +561,7 @@ func _chairs_3b() -> void:
 	print("check_save: chair race 3b: a ghost of 210 samples is %d bytes, %d characters in the save" % [g.size(), text.length()])
 	w.free()
 	b.free()
-	_drop(SCRATCH)
+	_drop(_scratch)
 
 
 func _newer() -> void:
@@ -536,10 +572,10 @@ func _newer() -> void:
 	cfg.set_value("intro", "tajny_no", 1)
 	cfg.set_value("intro", "janusz_retry", 1)
 	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
-	cfg.save(SCRATCH_NEW)
-	var before := FileAccess.get_file_as_string(SCRATCH_NEW)
+	cfg.save(_scratch_new)
+	var before := FileAccess.get_file_as_string(_scratch_new)
 	var w := Wallet.new()
-	w.path = SCRATCH_NEW
+	w.path = _scratch_new
 	w.load_save()
 	_expect(w.intro.get("tajny_no") == 1 and w.intro.get("janusz_retry") == 1, "newer save reads the pending choice")
 	_expect(w.run_origin("padel") == {"origin_launch": 4, "origin_run": 3}, "read-only origin")
@@ -549,7 +585,7 @@ func _newer() -> void:
 	_expect(notes.has(w.load_note) and str(notes[w.load_note][3]).contains("will not be saved"),
 			"a newer save supplies the player with a read-only session warning")
 	w.pay(100, 1, "kebab")
-	_expect(FileAccess.get_file_as_string(SCRATCH_NEW) == before, "a newer save was overwritten")
+	_expect(FileAccess.get_file_as_string(_scratch_new) == before, "a newer save was overwritten")
 	_expect(not FileAccess.file_exists(w.backup_path(Wallet.VERSION + 1)), "a newer save got a backup")
 	w.free()
 
@@ -557,7 +593,7 @@ func _newer() -> void:
 func _nosave() -> void:
 	var w := Wallet.new()
 	w.persistent = false
-	w.path = SCRATCH_OFF
+	w.path = _scratch_off
 	w.load_save()
 	w.district = "praga"
 	w.pay(50, 2, "race")
@@ -565,12 +601,12 @@ func _nosave() -> void:
 	w.districts["praga"] = 20261031
 	w.save()
 	w.reset()
-	_expect(not FileAccess.file_exists(SCRATCH_OFF), "--nosave wrote %s" % SCRATCH_OFF)
+	_expect(not FileAccess.file_exists(_scratch_off), "--nosave wrote %s" % _scratch_off)
 	# A v1 file under --nosave: not read, not migrated, no backup.
-	_v1_fixture().save(SCRATCH_OFF)
+	_v1_fixture().save(_scratch_off)
 	var off := Wallet.new()
 	off.persistent = false
-	off.path = SCRATCH_OFF
+	off.path = _scratch_off
 	off.load_save()
 	_expect(off.zl == 0 and off.loaded_version == 0 and not FileAccess.file_exists(off.backup_path(1)), "--nosave read or backed up a v1 file")
 	w.free()
@@ -579,7 +615,7 @@ func _nosave() -> void:
 
 func _missing() -> void:
 	var w := Wallet.new()
-	w.path = "user://check_save_missing.cfg"
+	w.path = _scratch_dir.path_join("check_save_missing.cfg")
 	w.load_save()
 	_expect(w.zl == 0 and w.loaded_version == 0 and w.migrated_from == 0 and w.paint == "red" and w.districts.is_empty(),
 			"a missing file: %s" % w.summary())
@@ -591,33 +627,33 @@ func _settings() -> void:
 	cfg.set_value("controls", "scheme", 1)
 	cfg.set_value("world", "traffic", 3)
 	cfg.set_value("world", "quality", 2)  # High before loop G1: Auto, once
-	cfg.save(SCRATCH_SET)
+	cfg.save(_scratch_set)
 	var s := Settings.new()
-	s.path = SCRATCH_SET
+	s.path = _scratch_set
 	s.load_file()
 	_expect(s.loaded_version == 1 and s.controls == 1 and s.traffic == 3 and s.quality == Settings.AUTO,
 			"settings v1: version %d, %s" % [s.loaded_version, s.summary()])
 	s.save()
 	var out := ConfigFile.new()
-	out.load(SCRATCH_SET)
+	out.load(_scratch_set)
 	_expect(int(out.get_value("meta", "version", 0)) == Settings.VERSION, "settings: the save wrote version %s" % out.get_value("meta", "version", "-"))
 	var t := Settings.new()
-	t.path = SCRATCH_SET
+	t.path = _scratch_set
 	t.load_file()
 	_expect(t.loaded_version == Settings.VERSION and t.controls == 1 and t.traffic == 3 and t.quality == Settings.AUTO,
 			"settings v2 reloaded: version %d, %s" % [t.loaded_version, t.summary()])
 	out.set_value("meta", "version", Settings.VERSION + 1)
-	out.save(SCRATCH_SET)
-	var before := FileAccess.get_file_as_string(SCRATCH_SET)
+	out.save(_scratch_set)
+	var before := FileAccess.get_file_as_string(_scratch_set)
 	var n := Settings.new()
-	n.path = SCRATCH_SET
+	n.path = _scratch_set
 	n.load_file()
 	n.controls = 2
 	n.save()
-	_expect(n.newer and FileAccess.get_file_as_string(SCRATCH_SET) == before, "settings: a newer file was overwritten")
+	_expect(n.newer and FileAccess.get_file_as_string(_scratch_set) == before, "settings: a newer file was overwritten")
 	var off := Settings.new()
 	off.persistent = false
-	off.path = "user://check_save_settings_off.cfg"
+	off.path = _scratch_dir.path_join("check_save_settings_off.cfg")
 	off.save()
 	_expect(not FileAccess.file_exists(off.path), "settings: --nosave wrote a file")
 
@@ -633,7 +669,7 @@ class Flyover extends Fakes.FlatMap:
 
 func _resume() -> void:
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.load_save()
 	w.reset()
 	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
@@ -644,7 +680,7 @@ func _resume() -> void:
 	_expect(w.remember_spot(Vector3(-680.0, 31.2, -1279.0), 0.5, true, 1793000010), "a spot 13 m away not written")
 	_expect(w.has_progress(), "a kept spot is not progress")
 	var b := Wallet.new()
-	b.path = SCRATCH
+	b.path = _scratch
 	b.load_save()
 	# Onboarding phase 2 (13 Dec, P4): the save carries when it was last in play; read at load.
 	_expect(b.away_seconds() >= 0 and b.away_seconds() < 60, "a save written just now loads as just played (%d s away)" % b.away_seconds())
@@ -655,7 +691,7 @@ func _resume() -> void:
 	b.session[Wallet.SEEN_AT] = old_stamp
 	b.save()
 	var later := Wallet.new()
-	later.path = SCRATCH
+	later.path = _scratch
 	later.load_save()
 	_expect(later.away_seconds() >= 80 * 3600, "a save before play began moved seen_at (%d s away)" % later.away_seconds())
 	later.free()
@@ -671,9 +707,9 @@ func _resume() -> void:
 	partial.set_value("wallet", "zl", 0)
 	partial.set_value("session", "x", -680.0)
 	partial.set_value("session", "y", 31.2)
-	partial.save(SCRATCH)
+	partial.save(_scratch)
 	var repaired := Wallet.new()
-	repaired.path = SCRATCH
+	repaired.path = _scratch
 	repaired.load_save()
 	var next := Vector3(-680.0, 31.2, -1279.0)
 	_expect(repaired.resume_spot().is_empty() and repaired.remember_spot(next, 0.5, false, 1793000012)
@@ -696,16 +732,16 @@ func _resume() -> void:
 	b.free()
 	w.free()
 	# NOWA GRA: the old file copied to save.prev.cfg, then everything wiped and written.
-	var before := FileAccess.get_file_as_string(SCRATCH)
+	var before := FileAccess.get_file_as_string(_scratch)
 	var c := Wallet.new()
-	c.path = SCRATCH
+	c.path = _scratch
 	c.load_save()
 	_expect(c.zl == 40 and c.has_progress(), "before the new game: %s" % c.summary())
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
-	d.path = SCRATCH
+	d.path = _scratch
 	d.load_save()
 	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty(), "after a new game the file has %s" % d.summary())
 	c.free()
@@ -714,21 +750,21 @@ func _resume() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "version", Wallet.VERSION + 1)
 	cfg.set_value("wallet", "zl", 500)
-	cfg.save(SCRATCH_NEW)
+	cfg.save(_scratch_new)
 	var n := Wallet.new()
-	n.path = SCRATCH_NEW
+	n.path = _scratch_new
 	n.load_save()
 	_expect(not n.start_over() and n.zl == 500 and not FileAccess.file_exists(n.previous_path()), "a newer save was wiped")
 	n.free()
 	# --nosave: start_over writes nothing, remember_spot neither.
 	var off := Wallet.new()
 	off.persistent = false
-	off.path = SCRATCH_OFF
-	if FileAccess.file_exists(SCRATCH_OFF):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OFF))
+	off.path = _scratch_off
+	if FileAccess.file_exists(_scratch_off):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_off))
 	off.remember_spot(Vector3(1.0, 0.0, 2.0), 0.0, false, 1)
 	off.start_over()
-	_expect(not FileAccess.file_exists(SCRATCH_OFF) and not FileAccess.file_exists(off.previous_path()), "--nosave wrote on a new game")
+	_expect(not FileAccess.file_exists(_scratch_off) and not FileAccess.file_exists(off.previous_path()), "--nosave wrote on a new game")
 	off.free()
 
 
@@ -771,14 +807,14 @@ func _title() -> void:
 func _flush() -> void:
 	_clean_flush()
 	var w := Wallet.new()
-	w.path = SCRATCH_FLUSH
+	w.path = _scratch_flush
 	w.load_save()
 	w.save()
-	var saved := _bytes(SCRATCH_FLUSH)
-	var temp := ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp")
+	var saved := _bytes(_scratch_flush)
+	var temp := ProjectSettings.globalize_path(_scratch_flush + ".tmp")
 	DirAccess.make_dir_absolute(temp)
 	w.flush()
-	_expect(w.save_failures == 0 and _bytes(SCRATCH_FLUSH) == saved, "an unchanged same-frame flush attempted another write")
+	_expect(w.save_failures == 0 and _bytes(_scratch_flush) == saved, "an unchanged same-frame flush attempted another write")
 	DirAccess.remove_absolute(temp)
 	# What waits for the next save: the wallet's own counter and another script's direct write.
 	w.count_smash("fence")
@@ -788,33 +824,33 @@ func _flush() -> void:
 	game.notification(NOTIFICATION_APPLICATION_PAUSED)
 	game.free()
 	var cfg := ConfigFile.new()
-	_expect(Wallet.read_whole(SCRATCH_FLUSH, cfg) == "" and int(cfg.get_value("keep", "smash_fence", 0)) == 1
+	_expect(Wallet.read_whole(_scratch_flush, cfg) == "" and int(cfg.get_value("keep", "smash_fence", 0)) == 1
 			and cfg.get_value("keep", "podwozka_stories", []) == ["check_save"],
 			"A22 a same-frame pause loses unsaved changes made after the last save")
 	# The first failed write sends save_failed once, with its error; the later ones do not.
 	var heard := []
 	w.save_failed.connect(func(error: int) -> void: heard.append(error))
-	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp"))
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_scratch_flush + ".tmp"))
 	w.pay(1, 0)
 	w.pay(1, 0)
 	_expect(w.save_failures == 2 and heard.size() == 1 and int(heard[0]) != OK, "save_failed: failures %d, sent %s" % [w.save_failures, heard])
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_flush + ".tmp"))
 	await process_frame
 	w.flush()
 	cfg = ConfigFile.new()
-	_expect(w.save_error == OK and heard.size() == 1 and Wallet.read_whole(SCRATCH_FLUSH, cfg) == "" and int(cfg.get_value("wallet", "zl", 0)) == 2,
+	_expect(w.save_error == OK and heard.size() == 1 and Wallet.read_whole(_scratch_flush, cfg) == "" and int(cfg.get_value("wallet", "zl", 0)) == 2,
 			"the flush after failed writes: error %d, sent %s, %s zł" % [w.save_error, heard, cfg.get_value("wallet", "zl", "-")])
 	# NOWA GRA when the copy cannot be made (a folder in the copy's place: the last rename fails,
 	# quietly, as a full or locked disk would): false, nothing wiped, the file as it was.
-	var before := _bytes(SCRATCH_FLUSH)
+	var before := _bytes(_scratch_flush)
 	var prev_dir := ProjectSettings.globalize_path(w.previous_path())
 	DirAccess.make_dir_absolute(prev_dir)
-	_expect(not w.start_over() and w.zl == 2 and _bytes(SCRATCH_FLUSH) == before and not FileAccess.file_exists(w.previous_path() + ".tmp"),
-			"NOWA GRA with a failed copy: %s, file changed %s" % [w.summary(), _bytes(SCRATCH_FLUSH) != before])
+	_expect(not w.start_over() and w.zl == 2 and _bytes(_scratch_flush) == before and not FileAccess.file_exists(w.previous_path() + ".tmp"),
+			"NOWA GRA with a failed copy: %s, file changed %s" % [w.summary(), _bytes(_scratch_flush) != before])
 	DirAccess.remove_absolute(prev_dir)
-	var primary_tmp := ProjectSettings.globalize_path(SCRATCH_FLUSH + ".tmp")
+	var primary_tmp := ProjectSettings.globalize_path(_scratch_flush + ".tmp")
 	DirAccess.make_dir_absolute(primary_tmp)
-	_expect(not w.start_over() and w.zl == 2 and _bytes(SCRATCH_FLUSH) == before and _bytes(w.previous_path()) == before,
+	_expect(not w.start_over() and w.zl == 2 and _bytes(_scratch_flush) == before and _bytes(w.previous_path()) == before,
 			"A21 New Game reports success or clears progress after the replacement write fails")
 	var title := Title.new()
 	root.add_child(title)
@@ -836,17 +872,17 @@ func _flush() -> void:
 	w.free()
 	# --nosave: flush writes nothing.
 	var off := Wallet.new()
-	off.path = SCRATCH_OFF
+	off.path = _scratch_off
 	off.persistent = false
-	_drop(SCRATCH_OFF)
+	_drop(_scratch_off)
 	off.keep["x"] = 1
 	off.flush()
-	_expect(not FileAccess.file_exists(SCRATCH_OFF), "--nosave: flush wrote %s" % SCRATCH_OFF)
+	_expect(not FileAccess.file_exists(_scratch_off), "--nosave: flush wrote %s" % _scratch_off)
 	off.free()
 	# A v1 file whose copy cannot be made still loads whole and migrates.
-	_v1_fixture().save(SCRATCH_FLUSH)
+	_v1_fixture().save(_scratch_flush)
 	var v1 := Wallet.new()
-	v1.path = SCRATCH_FLUSH
+	v1.path = _scratch_flush
 	var backup_dir := ProjectSettings.globalize_path(v1.backup_path(1))
 	DirAccess.make_dir_absolute(backup_dir)
 	v1.load_save()
@@ -870,8 +906,8 @@ func _flush() -> void:
 
 ## The flush case's scratch file, its copies and any temp folder a case left (a run cut short too).
 func _clean_flush() -> void:
-	var base := SCRATCH_FLUSH.get_basename()
-	for p in [SCRATCH_FLUSH, base + ".prev.cfg", base + ".v1.cfg"]:
+	var base := _scratch_flush.get_basename()
+	for p in [_scratch_flush, base + ".prev.cfg", base + ".v1.cfg"]:
 		for q in [p, p + ".tmp"]:
 			if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(q)):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(q))
@@ -882,7 +918,7 @@ func _clean_flush() -> void:
 ## TD-8: a wallet on the scratch file, loaded as a launch does (the copy kept too).
 func _launch() -> Node:
 	var w := Wallet.new()
-	w.path = SCRATCH_BAD
+	w.path = _scratch_bad
 	w.load_save()
 	w.keep_copy()
 	return w
@@ -905,32 +941,32 @@ func _drop(path: String) -> void:
 
 ## Removes the scratch save, its copy, its temp files and every damaged file kept beside it.
 func _clean_bad() -> void:
-	for f in DirAccess.get_files_at("user://"):
+	for f in DirAccess.get_files_at(_scratch_dir):
 		if f.begins_with("check_save_bad."):
-			_drop("user://" + f)
-	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp")):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+			_drop(_scratch_dir.path_join(f))
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp")):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp"))
 
 
 ## TD-8 (safer saves): the file's seal, the launch copy, every kind of damage, a failed write.
 func _damaged() -> void:
 	_clean_bad()
-	var copy := "user://check_save_bad.bak.cfg"
+	var copy := _scratch_bad.get_basename() + ".bak.cfg"
 	# A record worth losing, written by this build.
 	var w := Wallet.new()
-	w.path = SCRATCH_BAD
+	w.path = _scratch_bad
 	w.notes = {"patelnia": 20261101, "bulwary": 20261102}
 	w.keep = {"podwozka_ratings": [5, 4, 5]}
 	w.ladder = {"halina": 20261103}
 	w.pay(900, 30, "kebab")
 	w.free()
-	var good := _bytes(SCRATCH_BAD)
+	var good := _bytes(_scratch_bad)
 	var text := good.get_string_from_utf8()
 	_expect(text.begins_with("[save]\n\nsealed=true\n") and text.ends_with("[end]\n\nok=true\n"),
 			"a written file is not sealed first and ended last: %s ... %s" % [text.left(24).c_escape(), text.right(18).c_escape()])
-	_expect(not FileAccess.file_exists(SCRATCH_BAD + ".tmp"), "a write left its temp file")
+	_expect(not FileAccess.file_exists(_scratch_bad + ".tmp"), "a write left its temp file")
 	var whole := ConfigFile.new()
-	_expect(Wallet.read_whole(SCRATCH_BAD, whole) == "" and Wallet.damage(whole) == "", "a written file reads as damaged: %s" % Wallet.read_whole(SCRATCH_BAD, whole))
+	_expect(Wallet.read_whole(_scratch_bad, whole) == "" and Wallet.damage(whole) == "", "a written file reads as damaged: %s" % Wallet.read_whole(_scratch_bad, whole))
 	# A launch: the file loads whole and becomes the copy.
 	w = _launch()
 	_expect(w.zl == 900 and w.respect == 30 and w.load_note == "" and w.bad_path == "" and not w.blocked and w._extra.is_empty(),
@@ -954,29 +990,29 @@ func _damaged() -> void:
 	}
 	for kind: String in kinds:
 		var broken: PackedByteArray = kinds[kind][0]
-		_put(SCRATCH_BAD, broken)
+		_put(_scratch_bad, broken)
 		w = _launch()
 		_expect(w.load_note == "restored" and w.bad_why == str(kinds[kind][1]), "%s: note '%s', why '%s'" % [kind, w.load_note, w.bad_why])
 		_expect(w.zl == 900 and w.respect == 30 and w.notes.size() == 2 and w.ladder.has("halina") and w.keep.get("podwozka_ratings") == [5, 4, 5],
 				"%s: the copy's record was not loaded: %s" % [kind, w.summary()])
 		_expect(w.bad_path != "" and _bytes(w.bad_path) == broken, "%s: the damaged file was not kept as it was (%s)" % [kind, w.bad_path])
-		_expect(_bytes(SCRATCH_BAD) == good and _bytes(copy) == good, "%s: the copy was not written back, or was changed" % kind)
+		_expect(_bytes(_scratch_bad) == good and _bytes(copy) == good, "%s: the copy was not written back, or was changed" % kind)
 		w.pay(10, 0)
 		var after := ConfigFile.new()
-		_expect(Wallet.read_whole(SCRATCH_BAD, after) == "" and int(after.get_value("wallet", "zl", 0)) == 910, "%s: the next write: %s" % [kind, after.get_value("wallet", "zl", "-")])
+		_expect(Wallet.read_whole(_scratch_bad, after) == "" and int(after.get_value("wallet", "zl", 0)) == 910, "%s: the next write: %s" % [kind, after.get_value("wallet", "zl", "-")])
 		_drop(w.bad_path)
 		w.free()
-		_put(SCRATCH_BAD, good)
+		_put(_scratch_bad, good)
 	# The primary's temporary name is unavailable throughout the interrupted restore.
 	var interrupted: PackedByteArray = kinds["cut at a line"][0]
-	_put(SCRATCH_BAD, interrupted)
-	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	_put(_scratch_bad, interrupted)
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp"))
 	var print_errors := Engine.print_error_messages
 	Engine.print_error_messages = false  # the deliberately blocked copy prints an engine error
 	w = _launch()
 	Engine.print_error_messages = print_errors
 	w.free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp"))
 	w = _launch()
 	_expect(w.zl == 900 and w.load_note == "restored" and _bytes(copy) == good,
 			"the launch after an interrupted restore recovers the good backup and warns the player")
@@ -985,41 +1021,41 @@ func _damaged() -> void:
 	# No copy: a fresh start, the damaged file kept, and the next write makes a whole file.
 	_drop(copy)
 	var cut: PackedByteArray = kinds["cut at a line"][0]
-	_put(SCRATCH_BAD, cut)
+	_put(_scratch_bad, cut)
 	w = _launch()
 	_expect(w.load_note == "lost" and w.zl == 0 and w.loaded_version == 0 and w.notes.is_empty(), "no copy: note '%s', %s" % [w.load_note, w.summary()])
-	_expect(_bytes(w.bad_path) == cut and not FileAccess.file_exists(SCRATCH_BAD) and not FileAccess.file_exists(copy),
+	_expect(_bytes(w.bad_path) == cut and not FileAccess.file_exists(_scratch_bad) and not FileAccess.file_exists(copy),
 			"no copy: the damaged file not kept, or a file written at load")
 	w.pay(5, 0)
 	var fresh := ConfigFile.new()
-	_expect(Wallet.read_whole(SCRATCH_BAD, fresh) == "" and int(fresh.get_value("wallet", "zl", 0)) == 5, "no copy: the first write after a fresh start")
+	_expect(Wallet.read_whole(_scratch_bad, fresh) == "" and int(fresh.get_value("wallet", "zl", 0)) == 5, "no copy: the first write after a fresh start")
 	_drop(w.bad_path)
 	w.free()
 	# A damaged copy too: a fresh start, and the damaged copy is left where it is.
-	_put(SCRATCH_BAD, cut)
+	_put(_scratch_bad, cut)
 	_put(copy, cut)
 	w = _launch()
 	_expect(w.load_note == "lost" and w.zl == 0 and _bytes(copy) == cut, "a damaged copy: note '%s', %d zł" % [w.load_note, w.zl])
 	_drop(w.bad_path)
 	w.free()
 	# A missing file is a fresh start even with a copy beside it (deleting the save resets).
-	_drop(SCRATCH_BAD)
+	_drop(_scratch_bad)
 	_put(copy, good)
 	w = _launch()
-	_expect(w.zl == 0 and w.load_note == "" and w.loaded_version == 0 and _bytes(copy) == good and not FileAccess.file_exists(SCRATCH_BAD),
+	_expect(w.zl == 0 and w.load_note == "" and w.loaded_version == 0 and _bytes(copy) == good and not FileAccess.file_exists(_scratch_bad),
 			"a missing file with a copy: %d zł, note '%s'" % [w.zl, w.load_note])
 	w.free()
 	# A write that fails (the temp file's name is taken by a folder) leaves the old file as it was.
-	_put(SCRATCH_BAD, good)
+	_put(_scratch_bad, good)
 	w = _launch()
-	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp"))
 	w.pay(1, 0)
-	_expect(w.save_failures == 1 and w.save_error != OK and _bytes(SCRATCH_BAD) == good, "a failed write: failures %d, error %d, file changed %s" % [
-			w.save_failures, w.save_error, _bytes(SCRATCH_BAD) != good])
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_BAD + ".tmp"))
+	_expect(w.save_failures == 1 and w.save_error != OK and _bytes(_scratch_bad) == good, "a failed write: failures %d, error %d, file changed %s" % [
+			w.save_failures, w.save_error, _bytes(_scratch_bad) != good])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_bad + ".tmp"))
 	w.save()
 	var later := ConfigFile.new()
-	_expect(w.save_error == OK and w.save_failures == 1 and Wallet.read_whole(SCRATCH_BAD, later) == "" and int(later.get_value("wallet", "zl", 0)) == 901,
+	_expect(w.save_error == OK and w.save_failures == 1 and Wallet.read_whole(_scratch_bad, later) == "" and int(later.get_value("wallet", "zl", 0)) == 901,
 			"the write after a failed one: error %d, %s zł" % [w.save_error, later.get_value("wallet", "zl", "-")])
 	w.free()
 	# An unsealed file (every save before TD-8, and what an older build writes back): loads whole,
@@ -1028,25 +1064,25 @@ func _damaged() -> void:
 	old.set_value("save", "version", 2)
 	old.set_value("wallet", "zl", 321)
 	old.set_value("end", "ok", true)  # as an older build writes a newer file back: no seal, the end kept
-	old.save(SCRATCH_BAD)
+	old.save(_scratch_bad)
 	w = _launch()
 	_expect(w.zl == 321 and w.load_note == "" and not w._extra.has("end"), "an unsealed file: %d zł, note '%s', extra %s" % [w.zl, w.load_note, w._extra])
 	w.save()
-	_expect(_bytes(SCRATCH_BAD).get_string_from_utf8().begins_with("[save]\n\nsealed=true\n"), "an unsealed file was not sealed by the next write")
+	_expect(_bytes(_scratch_bad).get_string_from_utf8().begins_with("[save]\n\nsealed=true\n"), "an unsealed file was not sealed by the next write")
 	w.free()
 	_drop(copy)
-	_put(SCRATCH_BAD, "[save]\n\nversion=2\n".to_utf8_buffer())
+	_put(_scratch_bad, "[save]\n\nversion=2\n".to_utf8_buffer())
 	w = _launch()
 	_expect(w.load_note == "lost" and w.bad_why == "cut short", "an unsealed file cut before [wallet]: note '%s', why '%s'" % [w.load_note, w.bad_why])
 	_drop(w.bad_path)
 	w.free()
 	# Only the last BAD_KEPT damaged files are kept.
 	for i in Wallet.BAD_KEPT + 2:
-		_put(SCRATCH_BAD, ("plain %d\n" % i).to_utf8_buffer())
+		_put(_scratch_bad, ("plain %d\n" % i).to_utf8_buffer())
 		w = _launch()
 		w.free()
 	var probe := Wallet.new()
-	probe.path = SCRATCH_BAD
+	probe.path = _scratch_bad
 	var kept := probe.bad_files()
 	var last := ""
 	for f in kept:
@@ -1059,31 +1095,46 @@ func _damaged() -> void:
 ## A settlement keeps the old record on disk until all its changes are ready to write.
 func _settlement() -> void:
 	var w := Wallet.new()
-	w.path = SCRATCH
+	w.path = _scratch
 	w.pay(100, 0)
 	var before := w.write_count()
-	var old := _bytes(SCRATCH)
+	var old := _bytes(_scratch)
 	var bought: bool = w.settle(func() -> bool:
 		var paid := w.spend(30)
 		w.keep_set("settled_purchase", true)
-		_expect(_bytes(SCRATCH) == old, "a settlement changed the disk before its callback returned")
+		_expect(_bytes(_scratch) == old, "a settlement changed the disk before its callback returned")
 		return paid
 	)
 	_expect(bought and w.write_count() == before + 1, "a settlement returns its result and writes once")
 	var back := Wallet.new()
-	back.path = SCRATCH
+	back.path = _scratch
 	back.load_save()
 	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
 	back.free()
 	w.free()
 
 
+## Another invocation may have the same fixture names in a sibling directory.
+func _clean_preserving_sibling() -> void:
+	var sibling := _scratch_dir + "-sibling"
+	_expect(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(sibling)) == OK, "the sibling fixture directory is created")
+	var sibling_file := sibling.path_join(_scratch.get_file())
+	var sibling_backup := sibling_file.get_basename() + ".v2.cfg"
+	var fixture := _v1_fixture()
+	_expect(fixture.save(sibling_file) == OK and fixture.save(sibling_backup) == OK, "the sibling writes its save and backup")
+	var old_fixture := _bytes(sibling_file)
+	var old_backup := _bytes(sibling_backup)
+	_clean()
+	_expect(not old_fixture.is_empty() and _bytes(sibling_file) == old_fixture and _bytes(sibling_backup) == old_backup,
+			"save cleanup leaves the sibling's fixture and backup intact")
+	_drop(sibling_file)
+	_drop(sibling_backup)
+	_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(sibling)) == OK, "the sibling fixture is cleaned up")
+
+
 func _clean() -> void:
 	_clean_bad()
 	_clean_flush()
-	_drop(SCRATCH_SET + ".tmp")
-	for p in [SCRATCH, SCRATCH_NEW, SCRATCH_OFF, SCRATCH_SET, "user://check_save.v1.cfg", "user://check_save.v2.cfg", "user://check_save_nosave.v1.cfg",
-			"user://check_save_newer.v3.cfg", "user://check_save_settings_off.cfg", "user://check_save_missing.cfg",
-			"user://check_save.prev.cfg", "user://check_save_newer.prev.cfg", "user://check_save_nosave.prev.cfg"]:
-		if FileAccess.file_exists(p):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	for name: String in DirAccess.get_files_at(_scratch_dir):
+		_drop(_scratch_dir.path_join(name))
+	_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch_dir)) == OK, "the invocation removed its scratch directory")

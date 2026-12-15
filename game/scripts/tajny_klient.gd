@@ -437,13 +437,14 @@ static func _valid_invitation(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
 	for field: String in ["remaining", "missed_at"]:
-		var seconds: Variant = value.get(field, 0.0)
+		var seconds: Variant = value.get(field)
 		if not (seconds is int or seconds is float) or not is_finite(float(seconds)):
 			return false
 	for field: String in ["spent", "released", "unresolved"]:
-		if not (value.get(field, false) is bool):
+		if not (value.get(field) is bool):
 			return false
-	return float(value.get("remaining", -1.0)) >= -1.0 and float(value.get("missed_at", 0.0)) >= 0.0
+	var remaining := float(value["remaining"])
+	return (remaining == -1.0 or remaining >= 0.0) and float(value["missed_at"]) >= 0.0
 
 
 func missed_call_age() -> float:
@@ -658,7 +659,7 @@ func _ring_opening() -> bool:
 
 
 func rings_for(story: String) -> bool:
-	return active and saved == Saved.NONE and super.rings_for(story)
+	return active and saved < Saved.DONE and super.rings_for(story)
 
 
 ## A callback shares the saved invitation lifecycle and is available from the ground.
