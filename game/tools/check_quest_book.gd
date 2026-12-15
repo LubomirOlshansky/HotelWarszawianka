@@ -89,6 +89,11 @@ func _ride_entry() -> void:
 		_expect(hud.full_map_open() and not buttons.is_empty() and buttons[0]["key"] == "start",
 				"QUESTS lost the ride request on %s while the full map is open" % id)
 	_expect(not game.rides.can_request(), "a request outside the directory must wait for the map to close")
+	# Review 15 Dec A21-04: the phone (and so the ride) is locked until the first success; QUESTS offers no row then.
+	hud.vehicle_shown = false
+	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
+			"QUESTS offered a ride while the phone is locked")
+	hud.vehicle_shown = true
 	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
 	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
 			"QUESTS offered a ride over a card")
