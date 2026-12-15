@@ -622,6 +622,13 @@ func _set_action(pl: String, en: String, live: bool) -> void:
 	(_action.get_parent() as Container).queue_sort()  # the row lays the new width out at once
 
 
+## PT-91: the wallet moved while the card is open (a reward paid on `garage.opened`): redraw the
+## money and what it can buy, so the header never shows the wallet from before the payment.
+func wallet_changed(_zl: int, _respect: int, _gained: int) -> void:
+	if visible and _built:
+		_refresh()
+
+
 func _refresh() -> void:
 	var w: Node = garage.wallet
 	_money.text = w.money(int(w.zl)) if w != null else ""

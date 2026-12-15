@@ -44,6 +44,8 @@ const MIN_OPEN := 20
 ## KIOSK_CLEAR m.
 const KIOSK_LANE := 3.0
 const KIOSK_CLEAR := 1.6
+## A stand's kiosk keeps this far off the asphalt's edge (its body is ~1.2 m deep, F 2026-12-14).
+const STAND_ROAD_CLEAR := 0.6
 const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
@@ -139,6 +141,7 @@ func _run() -> void:
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
+	summary["off_road"] = _check_off_road(jobs, data)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
@@ -404,6 +407,70 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not
+## inside a carriageway polygon (`carriage`), not on a street-parking strip, not within a road's half width.
+## The lane graph alone (KIOSK_LANE) misses parking lanes and the outer half of a wide street.
+func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
+	var polys: Array = []
+	for c: Dictionary in data.get("carriage", []):
+		var flat: Array = c["p"]
+		var poly := PackedVector2Array()
+		for j in range(0, flat.size() - 1, 2):
+			poly.append(Vector2(float(flat[j]), float(flat[j + 1])))
+		polys.append([poly, Rect2(poly[0], Vector2.ZERO).expand(poly[0])])
+		for q in poly:
+			polys[-1][1] = (polys[-1][1] as Rect2).expand(q)
+	var lines: Array = []  # [points, half width, what]
+	for sp: Dictionary in data.get("street_parking", []):
+		lines.append([sp["p"], float(sp.get("w", 2.0)) * 0.5, "parking"])
+	for r: Dictionary in data.get("roads", []):
+		if str(r.get("k", "")) != "service" and not bool(r.get("bridge", false)):
+			lines.append([r["p"], float(r.get("w", 6.0)) * 0.5, "road " + str(r.get("name", ""))])
+	var bad: Array[String] = []
+	var n := 0
+	for s: Dictionary in jobs.get("_stands"):
+		if bool(s.get("pav", false)):
+			continue
+		n += 1
+		var at := Vector2(s["at"].x, s["at"].z)
+		var why := ""
+		for pr: Array in polys:
+			if not (pr[1] as Rect2).grow(STAND_ROAD_CLEAR).has_point(at):
+				continue
+			if Geometry2D.is_point_in_polygon(at, pr[0]):
+				why = "inside the carriageway"
+				break
+			var poly: PackedVector2Array = pr[0]
+			for j in poly.size():
+				var e := at.distance_to(Geometry2D.get_closest_point_to_segment(at, poly[j], poly[(j + 1) % poly.size()]))
+				if e < STAND_ROAD_CLEAR:
+					why = "%.2f m off the carriageway's edge" % e
+					break
+			if why != "":
+				break
+		if why == "":
+			for ln: Array in lines:
+				var flat: Array = ln[0]
+				if absf(float(flat[0]) - at.x) > 600.0 or absf(float(flat[1]) - at.y) > 600.0:
+					continue
+				for j in range(0, flat.size() - 3, 2):
+					var a := Vector2(float(flat[j]), float(flat[j + 1]))
+					var b := Vector2(float(flat[j + 2]), float(flat[j + 3]))
+					var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b))
+					if d < float(ln[1]) + STAND_ROAD_CLEAR:
+						why = "%.1f m from the %s's middle (half width %.1f)" % [d, ln[2], float(ln[1])]
+						break
+				if why != "":
+					break
+		if why != "":
+			bad.append("%.1f, %.1f %s" % [at.x, at.y, why])
+	if verbose or not bad.is_empty():
+		for line in bad:
+			print("check_delivery: stand on the road: " + line)
+	_expect(bad.is_empty(), "%d kebab stands stand on the road (see above)" % bad.size())
+	return "%d stands off the asphalt" % n if bad.is_empty() else "%d on the road" % bad.size()
 
 
 ## 6. The picks through the modelled city (job_places.gd), against the same picks unscored.

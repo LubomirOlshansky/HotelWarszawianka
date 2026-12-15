@@ -13,7 +13,7 @@ extends RefCounted
 ## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
 ## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
-## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"story"|"garage"|"trip", "id", "title", "sub", "colour"},
+## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"pickup"|"story"|"garage"|"trip", "id", "title", "sub", "colour"},
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
 ## One destination above the missed calls and apps. The inbox never competes for this row.
@@ -59,6 +59,8 @@ static func words(key: String) -> Array:
 static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
+			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
+			"chapter_pending", "chapter_callback", "chapter_call", "chapter_later", "chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub",
 			"k_story", "k_pin", "k_garage", "k_trip", "b_guide", "b_callback"]
@@ -86,7 +88,7 @@ static func model(facts: Dictionary) -> Dictionary:
 		if key == "luber":
 			enabled = bool(facts.get("can_ride", false))
 		elif key == "glodno":
-			enabled = not busy
+			enabled = not busy and not bool(facts.get("pin", {}).get("order", false))
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
 	return {"title": words("title"), "next": {} if busy else next_of(facts), "missed": [] if busy else missed_of(facts),
@@ -97,13 +99,21 @@ static func model(facts: Dictionary) -> Dictionary:
 static func next_of(facts: Dictionary) -> Dictionary:
 	var pin: Dictionary = facts.get("pin", {})
 	if not pin.is_empty():
-		var w := words("next_pin")
 		var far: Array = pin.get("far", words("b_route"))
+		if pin.get("order", false):
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"),
+					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
+		var w := words("next_pin")
 		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]],
 				"sub": [w[0] % far[0], w[1] % far[1]]}
 	var st: Dictionary = facts.get("story", {})
 	if not st.is_empty():
-		var t: Array = st["title"]
+		var t: Array = words("next_tow") if st.id == "tesla" else st.title
+		var action := str(st.get("action", "play"))
+		if action != "play":
+			return {"kind": "story", "id": st.id, "colour": STORY_COLOUR,
+					"title": ["%s · %d/%d" % [t[0], st.n, st.of], "%s · %d/%d" % [t[1], st.n, st.of]],
+					"sub": words("chapter_" + action)}
 		var f: Array = st["friend"]
 		var w := words("next_story")
 		var sw := words("next_story_sub")
@@ -122,6 +132,15 @@ static func next_of(facts: Dictionary) -> Dictionary:
 		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en],
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
 	return {}
+
+
+## NOW is a view of the exact reservation, never another search for the closest stand.
+static func pickup_entry(pin: Dictionary, flying: bool) -> Dictionary:
+	var label := words("pickup_now")
+	var e := Lines.entry("now", "now", Lines.Line.HELI if flying else Lines.Line.CAR,
+			label[0] % pin.pl, label[1] % pin.en, pin.at, pin.colour, Lines.NOW)
+	e["order"] = true
+	return e
 
 
 ## Shared by the receipt and the route toast. Distances here are road metres.

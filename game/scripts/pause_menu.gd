@@ -85,7 +85,7 @@ static func model_of(m: Node) -> Dictionary:
 				done += 1
 		out["lines"] = [done, ids.size()]
 		if stories != null:
-			out["chapter"] = stories.star_facts(wallet.intro, wallet.jobs, false).get("story_line", [])
+			out["chapter"] = stories.star_facts(false).get("story_line", [])
 	if hud != null:
 		out["now"] = hud.status_now()
 		if hud.full_map != null:
@@ -99,7 +99,13 @@ static func model_of(m: Node) -> Dictionary:
 ## Wires the rows to main.gd (`host`): each closes this screen and lets go of its pause
 ## (`release`, main.gd's PauseReasons.MENU), then opens what it names. The map, the quests and the
 ## settings hold their own pause (main.gd `_open_full_map`, `_open_settings`).
+var _bound := false
+
+
 func bind(host: Node, release: Callable) -> void:
+	if _bound:
+		return  # main.gd binds on each open (its _build_world band has no room): once is enough
+	_bound = true
 	var leave := func() -> void:
 		close()
 		release.call()

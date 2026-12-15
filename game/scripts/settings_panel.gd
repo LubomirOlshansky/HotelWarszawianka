@@ -111,6 +111,8 @@ const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na �
 ## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
 ## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
 const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
+## The season (weather.gd SEASON_*, F 2026-12-14): Lato · Summer (the default), Zima · Winter.
+const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -380,10 +382,12 @@ func _build() -> void:
 	# on DEV, so every tester drives the same car; the player's own preferences stay on the tabs.
 	# F 2026-11-22: the lane assist is a player setting, not a DEV one (key "lane_assist", settings.gd),
 	# at the top of the second column (the first is full on a 375 pt phone).
-	_heading(drive[1], "Asysta pasa", "Lane assist")
-	_segments(drive[1], "lane_assist", ON_OFF)
-	for b: Button in _groups["lane_assist"]:
-		b.custom_minimum_size.x = touch * 1.05
+	# F 2026-12-14 (for testing, Lato stays the default): „Pora roku", Zima puts snow on the city and
+	# on the road (weather.gd set_season, key "season"). Screens v3: a row of its own under the lane
+	# assist (a heading with its pill at the right, like every row).
+	for row: Array in [["Asysta pasa", "Lane assist", "lane_assist", ON_OFF], ["Pora roku", "Season", "season", SEASON]]:
+		_heading(drive[1], row[0], row[1])
+		_segments(drive[1], row[2], row[3])
 	# The weather and the traffic (was ŚWIAT; the time of day went to DEV in step 3: the game runs
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")

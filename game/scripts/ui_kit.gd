@@ -286,6 +286,22 @@ static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := tru
 	ci.draw_polyline(poly, EDGE_STRONG, maxf(pt * 0.75, 1.0), true)
 
 
+## Map hub v3 (14 Dec): the side sheet's corner radius, the rail along its top.
+const R_SHEET := 16.0
+
+
+## The side sheet (map hub v3): a solid card with R_SHEET corners, the thin EDGE, and the RAIL from
+## NEON_PINK to NEON_CYAN across its top when `rail` (a place, a quest, an offer).
+static func draw_sheet(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:
+	var b := box(fill, EDGE, pt, R_SHEET)
+	ci.draw_style_box(b, Rect2(Vector2.ZERO, size))
+	if rail:
+		var r := (RAIL + 1.0) * pt
+		var x0 := R_SHEET * pt * 0.7
+		ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(size.x - x0, 0), Vector2(size.x - x0, r), Vector2(x0, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
 ## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
 ## to pixels), as drawn, so a layout never measures one string or font and draws another (UI-F19).
 static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:
