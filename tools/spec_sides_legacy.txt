@@ -62,7 +62,6 @@ brain_embassy.md
 brama_uw.md
 breslauer.md
 bridge.md
-bristol.md
 browary.md
 bruhl_dig.md
 brzeska_east_north.md
@@ -245,7 +244,6 @@ krakowiacy.md
 krasinski.md
 krolewska_1930.md
 krongold.md
-krzyz.md
 lawrynowicz.md
 legia.md
 level26.md

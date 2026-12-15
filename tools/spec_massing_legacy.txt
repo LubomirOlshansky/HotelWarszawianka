@@ -24,7 +24,6 @@ bgk.md
 blekitny.md
 brama_uw.md
 bridge.md
-bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
@@ -88,7 +87,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 level26.md
 lim-podium.md
