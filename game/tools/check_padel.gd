@@ -554,6 +554,10 @@ func _expect(sim: PadelSim, team: int, what: String) -> void:
 
 
 func _lines() -> void:
+	const PixelFont := preload("res://scripts/pixel_font.gd")
+	var confirm: Array = PadelMatch.lines_of("quit_confirm")
+	if confirm.is_empty() or "=" not in str(confirm[0][1]) or PixelFont.pixels("=").is_empty() or PixelFont.pixels("\"").is_empty():
+		_fail("PT-100: the quit confirmation's equals sign and the pixel font's double quote must have glyphs")
 	for key: String in PadelMatch.KEYS:
 		var row: Array = PadelMatch.lines_of(key)
 		if row.is_empty():

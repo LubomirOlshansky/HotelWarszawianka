@@ -40,10 +40,13 @@ const Activities := preload("res://scripts/activities.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
 const BUBBLE := 90
 ## The story chapter's card words (dialogue.json ev_tow tags story_*): a card, not a bubble.
 const CARD_LINE := 320
 const DT := 1.0 / 60.0
+var _offered: PackedStringArray
 
 
 ## The helicopter as the tow reads it: where it is, how fast, and the load on its sling.
@@ -120,6 +123,8 @@ func _run() -> void:
 	_check_map(g, map, digest)
 	var sp: Dictionary = data.get("spawn", {})
 	_check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
+	if not _offered.is_empty():
+		await _check_offer_layout()
 	if problems.is_empty():
 		print("check_ev_tow: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -128,6 +133,33 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_ev_tow: %d problems" % problems.size())
 		quit(1)
+
+
+## The answered call's real offer and both touch targets fit the phone in each language.
+func _check_offer_layout() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var old := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		hud.show_call(EvTow.CALLER, "", EvTow.COLOUR)
+		hud.show_side_card(_offered[0], _offered[1], PackedStringArray(Activity.OFFER_BUTTONS), EvTow.COLOUR,
+				_offered[2], _offered[3], false, EvTow.CALLER)
+		await process_frame
+		await process_frame
+		hud.panel_rects()
+		var screen := Rect2(Vector2.ZERO, Vector2(vp.size))
+		var card := hud._card.get_global_rect()
+		_ok(hud._card.visible and screen.encloses(card), "PT-98: Bartek's offer fits the screen in %s" % lang)
+		for b: Button in hud._card_buttons.get_children():
+			_ok(card.encloses(b.get_global_rect()), "PT-98: %s is inside Bartek's offer" % b.name)
+		hud.hide_card()
+	Lang.set_code(old)
+	vp.free()
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -156,7 +188,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for l: Array in all.get("ev_tow", []):
 		var only: String = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
 		by_tag[only] = int(by_tag.get(only, 0)) + 1
-		_line_ok("ev_tow", l, banned, CARD_LINE if only.begins_with("story_") else BUBBLE)  # story_*: card words, not bubbles
+		_line_ok("ev_tow", l, banned, CARD_LINE if only == "offer" or only.begins_with("story_") else BUBBLE)
 	for tag: String in ["hello", "hook", "carry", "swing", "drop", "stranger", "roof_blocked"]:
 		var want := 12 if tag == "carry" else 1
 		if int(by_tag.get(tag, 0)) < want:
@@ -557,6 +589,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.ring()
 	_hud.press(0)
 	_ok(t.phase == Activity.Phase.OFFER and "BARTEK" in _hud.card and _hud.buttons == 2, "answered: the offer card, LECĘ! / NIE TERAZ")
+	_offered = PackedStringArray([_hud.card, _hud.body, _hud.card_en, _hud.body_en])
 	_ok(not t.job.is_empty() and t.target >= 0 and str(t.chargers[t.target]["place"]) in _hud.body and EvTow.NAME in _hud.body,
 			"the offer names his car and the charger's place")
 	if t.job.is_empty():

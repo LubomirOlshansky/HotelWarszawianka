@@ -110,6 +110,7 @@ func _go() -> void:
 	_e2_drive()
 	_e3_qualifying()
 	_e4_final()
+	await _check_live_hud()
 	_e5_quit()
 	_e6_holds()
 	_warmup()
@@ -484,6 +485,8 @@ func _e4_final() -> void:
 	ev._open_final()
 	ev._card_button("start")
 	_expect(ev.duel != null and ev.duel.run == 1 and ev._him_car != null and ev._him_car.visible, "E4: the final's run 1 with Hrabia's car")
+	ev._frame_visuals(DT)
+	_expect(ev._ui.bar_on and not ev._ui.show_total, "PT-105: the final uses the battle totals instead of the qualifying score")
 	var saves := (ev.wallet as EventWallet).saves
 	ev.final_result(30000, 20000)
 	var w := ev.wallet as EventWallet
@@ -556,6 +559,35 @@ func _e4_final() -> void:
 	ev._run_tick(DT)
 	_expect(ev.inside() and ev.stage == DriftEvent.Stage.FINAL, "E4: a rematch starts at the final (stage %d)" % ev.stage)
 	_free(ev)
+
+
+func _check_live_hud() -> void:
+	const DriftUi := preload("res://scripts/drift_ui.gd")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var ui := DriftUi.new()
+	vp.add_child(ui)
+	ui.build(1.5)
+	ui.pile = 3420
+	ui.chain = 3
+	ui.pile_at = Vector2(630.0, 164.0)
+	for tandem: bool in [false, true]:
+		ui.stage = DriftUi.w("final") if tandem else DriftUi.w("quali")
+		ui.bar_on = tandem
+		ui.show_total = not tandem
+		ui.bar_you = ui.pile
+		await process_frame
+		await process_frame
+		var pile := ui._pile.get_rect().merge(ui._chip.get_rect()).grow(6.0)
+		_expect(Rect2(Vector2.ZERO, Vector2(vp.size)).encloses(pile) and not pile.intersects(ui._strip.get_rect()),
+				"PT-104: the score and multiplier stay on screen and clear of TIME and TOP VIEW")
+		if tandem:
+			_expect(not pile.intersects(ui._bar.get_rect()), "PT-104: the floating score clears the battle totals")
+			_expect(DriftUi.num(ui.bar_you) in ui._bar.text and DriftUi.w("score") not in ui._total.text,
+					"PT-105: the final reads its live battle totals")
+	vp.free()
 
 
 func _e5_quit() -> void:

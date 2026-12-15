@@ -487,6 +487,12 @@ var _guide_ok := false
 var _guide_angle := 0.0
 var _guide_quiet := 0.0
 var _guide_road_m := -1.0
+var _guide_generation := -1
+var _target_owner: Object
+var _target_words := ""
+var _status_route_owner: Object
+var _status_time := ""
+var _status_distance := ""
 var _guide_on_road := false
 var _car_screen := Vector2.INF
 ## Last visible cue, kept while its ink fades. The radio hold follows the manoeuvre independently.
@@ -1228,6 +1234,13 @@ func _force_card() -> int:
 		_card_back_wide()
 	_forced.append(String(_card.name))
 	var s := _card.get_combined_minimum_size()
+	if _card_side and not _call_mode and s.y > _bounds.size.y and _card.custom_minimum_size.x < CARD_W * pt:
+		# A long offer can overflow the safe height at the side width. Give its words the full
+		# card width before placing it, then retry the side width on the next layout.
+		_card_wide = [_card.custom_minimum_size.x, _card_body.custom_minimum_size.x, _card_body_en.custom_minimum_size.x]
+		_set_card_width(CARD_W)
+		_card_wide.append(_card.custom_minimum_size.x)
+		s = _card.get_combined_minimum_size()
 	if _placed.has(_status):
 		_taken.erase(_placed[_status])
 		_placed.erase(_status)
@@ -1465,6 +1478,7 @@ func waiting() -> Array[String]:
 func clear_all() -> void:
 	for c in _floating:
 		_show(c, false)
+	_status_route_owner = null
 	_toast_left = 0.0
 	messages.clear()
 	_ticker_left = 0.0
@@ -2925,8 +2939,9 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 ## The running mission or race: where to, the clock, the distance, a hint, how much of the
 ## hold-still is done (0..1), and an optional badge (race position). Loop 2e: the hint in
 ## Polish, `hint_en` under it in English. `chase` selects the race/chase message rules.
+## `route_owner` shares the active target's road distance when it belongs to that activity.
 func show_status(title: String, clock: String, distance: String, hint: String, progress: float, accent: Color,
-		badge := "", icons := {}, hint_en := "", chase := false) -> void:
+		badge := "", icons := {}, hint_en := "", chase := false, route_owner: Object = null) -> void:
 	_status_chase = chase
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	hint = Lang.pick(hint, hint_en)
@@ -2943,7 +2958,14 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if Lang.badge_place(badge) == 1 else ACCENT)
 	_status_title.text = title
 	_status_title.add_theme_color_override("font_color", accent)
-	_status_clock.text = clock + "   " + distance if clock != "" and distance != "" else clock + distance
+	var route_changed := route_owner != _status_route_owner
+	_status_route_owner = route_owner
+	_status_time = clock
+	_status_distance = distance
+	_label_status_distance()
+	if route_changed:
+		_label_target_distance()
+		_overlay.queue_redraw()
 	if _status_hint.text != hint:
 		_status_hint.text = hint
 		# The compact quest card: a new hint shows for its reading time, then folds away; one that
@@ -2960,6 +2982,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 
 func hide_status() -> void:
 	_show(_status, false)
+	_status_route_owner = null
 	_hint_key = ""  # the next quest's first hint shows
 	_arm_abort(0.0)  # a ✕ armed for one run never drops the next
 
@@ -3214,19 +3237,45 @@ func add_speech(b: Bubbles) -> void:
 ## The mission target as seen on screen (`at` in screen pixels); an arrow on the screen edge
 ## points to it when it's off screen. The road arrow (2026-12-03): the label's metres become the
 ## road's while the guide has a route.
-func set_target(at: Vector2, label: String, colour: Color, show: bool) -> void:
+func set_target(at: Vector2, label: String, colour: Color, show: bool, owner: Object = null) -> void:
 	colour = Access.tint(colour)  # colour-safe (access.gd)
-	if _road_arrow() and _guide_road_m >= 0.0:
-		var m := _label_metres.search_all(label)
-		if not m.is_empty():
-			var last: RegExMatch = m[m.size() - 1]
-			label = label.substr(0, last.get_start()) + "%d m" % roundi(_guide_road_m) + label.substr(last.get_end())
 	if show or _target_visible:
 		_overlay.queue_redraw()
 	_target_visible = show
 	_target_at = at
-	_target_label = label
+	_target_words = label
+	_target_owner = owner
 	_target_colour = colour
+	_label_target_distance()
+
+
+## Both labels use the guide's sample for the current leg, with their original words as fallback.
+func _has_road_metres() -> bool:
+	return not flying and _guide_road_m >= 0.0 and _guide_generation == markers.target_generation
+
+
+func _road_metres(words: String) -> String:
+	if not _has_road_metres():
+		return words
+	var matches := _label_metres.search_all(words)
+	if matches.is_empty():
+		return words
+	var last: RegExMatch = matches[-1]
+	return words.substr(0, last.get_start()) + "%d m" % roundi(_guide_road_m) + words.substr(last.get_end())
+
+
+func _label_status_distance() -> void:
+	var distance := _status_distance
+	if is_instance_valid(_status_route_owner) and _status_route_owner == _target_owner and _has_road_metres() and distance != "":
+		distance = "%d m" % roundi(_guide_road_m)
+	_status_clock.text = _status_time + "   " + distance if _status_time != "" and distance != "" else _status_time + distance
+
+
+func _label_target_distance() -> void:
+	var shared := is_instance_valid(_target_owner) and _target_owner == _status_route_owner
+	_target_label = _road_metres(_target_words) if shared or _road_arrow() else _target_words
+	if is_instance_valid(_status_route_owner):
+		_label_status_distance()
 
 
 ## The slowest turn of the road arrow (rad/s): it swings, it never jumps (but for a new goal or a tow).
@@ -3252,7 +3301,9 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		_guide_angle = rotate_toward(_guide_angle, want, GUIDE_SLEW * dt)
 	_guide_ok = ok
 	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
-	_guide_road_m = road_m if ok else -1.0
+	_guide_road_m = road_m
+	_guide_generation = markers.target_generation
+	_label_target_distance()
 	_guide_on_road = on_route and near_lane
 	if car_screen.is_finite():
 		_car_screen = car_screen
@@ -5895,7 +5946,7 @@ func _draw_target() -> void:
 	var inside := _target_inside()
 	if inside.size.x <= 0.0 or inside.size.y <= 0.0:
 		return  # no room to point (a headless run's tiny window)
-	var pin := inside.has_point(_target_at)
+	var pin := _target_on_screen(inside)
 	var e := {} if pin else edge_pointer()
 	if not pin and e.is_empty():
 		return
@@ -5908,6 +5959,7 @@ func _draw_target() -> void:
 		var bob := sin(Time.get_ticks_msec() * 0.006) * 2.0 * pt
 		var m := _target_at - Vector2(0, 16.0 * pt + bob)
 		var at := m + Vector2(-w * 0.5, -15.0 * pt)
+		at.x = clampf(at.x, _safe.position.x + outline, maxf(_safe.position.x + outline, _safe.end.x - w - outline))
 		# PT-10: under a bubble or the banner the pointer goes faint, so their words read clean.
 		var box := Rect2(at - Vector2(0, fs), Vector2(w, fs)).merge(Rect2(m - Vector2(8, 11) * pt, Vector2(16, 14) * pt))
 		var fade := 0.3 if _blocks(true).any(func(r: Rect2) -> bool: return r.intersects(box)) else 1.0
@@ -6135,22 +6187,23 @@ func _route_cue_up() -> bool:
 const EDGE_ARROW := 13.5
 
 
-## Where the target pointer may stand: the safe area inset 28 pt, below the top row and the
-## status panel.
+## Where the target pointer may stand: the safe area inset 28 pt, below the top row.
 func _target_inside() -> Rect2:
 	var margin := 28.0 * pt
 	var top := _row_bottom() + 24.0 * pt
-	if _status.visible:
-		# Keep the edge arrow off the status panel in the top right.
-		top = maxf(top, _status.get_global_rect().end.y + 8.0 * pt)
 	return Rect2(_safe.position.x + margin, top, _safe.size.x - margin * 2.0, _safe.end.y - margin - top)
+
+
+## A target under the actual status card still needs the edge pointer.
+func _target_on_screen(inside: Rect2) -> bool:
+	return inside.has_point(_target_at) and (not _status.visible or not _status.get_global_rect().has_point(_target_at))
 
 
 ## The edge arrow for an off-screen target, as drawn (also for tools/check_hud.gd): {"tip",
 ## "dir" (the way it points), "label" (the distance's box)}; empty while the target is on screen.
 func edge_pointer() -> Dictionary:
 	var inside := _target_inside()
-	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(_target_at):
+	if not _target_visible or inside.size.x <= 0.0 or inside.size.y <= 0.0 or _target_on_screen(inside):
 		return {}
 	if Access.arrow == Access.ARROW_OFF or (_road_arrow() and _guide_on_road and _route_cue_up()):
 		return {}  # A turn cue or street name takes over on the road. The on-screen target pin stays.
@@ -6165,6 +6218,8 @@ func edge_pointer() -> Dictionary:
 	# Scale the line from the centre so it ends on the inset screen edge.
 	var t := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
 	var tip := _edge_spot(centre + d * t, inside, w, h, a)
+	if not tip.is_finite():
+		return {}
 	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return {"tip": tip, "dir": dir, "label": Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))}
@@ -6201,7 +6256,10 @@ func _blocks(banner_only: bool, with_speech := true) -> Array[Rect2]:
 func _edge_box(tip: Vector2, w: float, h: float, a: float) -> Rect2:
 	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
-	return Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)).merge(Rect2(tip, Vector2.ZERO).grow(a + 3.0 * pt))
+	var label := Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)).grow(_px(2.5))
+	var tail := tip - dir * (a * (1.3 if _road_arrow() else 1.0) + 2.5 * pt)
+	var wing := Vector2(-dir.y, dir.x) * (a * (0.52 if _road_arrow() else 0.7) + 2.0 * pt)
+	return label.expand(tip + dir * 2.5 * pt).expand(tail + wing).expand(tail - wing)
 
 
 ## PT-10: the edge arrow's tip, moved along the edge of `inside` to the nearest spot where the
@@ -6211,13 +6269,16 @@ func _edge_box(tip: Vector2, w: float, h: float, a: float) -> Rect2:
 ## never one on a pedal or button the thumb needs while another spot keeps off them.
 func _edge_spot(tip: Vector2, inside: Rect2, w: float, h: float, a: float) -> Vector2:
 	var blocks := _blocks(false)
-	if blocks.is_empty():
-		return tip
 	var hard := _pedal_rects()
+	var car := car_zone()
+	if _guide_ok and _car_screen.is_finite():
+		car.position = _car_screen - car.size * 0.5
+	if _status.visible:
+		hard.append(_status.get_global_rect())
 	# Along the left and right edges the tip moves up and down; along the top and bottom, sideways.
 	var along := Vector2(0, 1) if absf(tip.x - inside.position.x) < 0.5 or absf(tip.x - inside.end.x) < 0.5 else Vector2(1, 0)
 	var step := 12.0 * pt
-	var best := tip
+	var best := Vector2.INF
 	var best_cost := INF
 	for k in 25:
 		for sgn: float in ([1.0] if k == 0 else [1.0, -1.0]):
@@ -6225,15 +6286,14 @@ func _edge_spot(tip: Vector2, inside: Rect2, w: float, h: float, a: float) -> Ve
 			if not inside.grow(0.5).has_point(p):
 				continue
 			var box := _edge_box(p, w, h, a)
+			if not _safe.encloses(box) or car.intersects(box) or hard.any(func(r: Rect2) -> bool: return r.intersects(box)):
+				continue
 			var cost := 0.0
 			for r in blocks:
 				if r.intersects(box):
 					cost += r.intersection(box).get_area() + 1.0
 			if cost == 0.0:
 				return p
-			for r in hard:
-				if r.intersects(box):
-					cost += 1e9
 			# Nearer spots win a tie, so the arrow still points roughly the right way.
 			cost += k * 0.01
 			if cost < best_cost:

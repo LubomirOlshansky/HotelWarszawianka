@@ -351,6 +351,7 @@ func _build() -> void:
 	var mw: Array = QuestBook.words("tab_map")
 	_map_tab = _tab_button(Lang.pick(str(mw[0]), str(mw[1])), true)
 	_map_tab.name = "tab_map"
+	_map_tab.pressed.connect(close_screen)
 	row.add_child(_map_tab)
 	var qw: Array = QuestBook.words("quests")
 	_quests_btn = _tab_button(Lang.pick(str(qw[0]), str(qw[1])), false)
@@ -503,9 +504,11 @@ func _build() -> void:
 	_screen.safe = safe
 	_screen.acted.connect(_on_acted)
 	_screen.back.connect(close_screen)
+	_screen.tab_changed.connect(_style_tabs)
 	_screen.quit_quest.connect(_quit_tapped)
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
+	move_child(_tabs, -1)  # the hub's same tabs stay above either page
 	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
 	apply_look(night_look, false)
 
@@ -862,7 +865,7 @@ func close() -> void:
 	_hold_index = -1
 	_coach.visible = false
 	if _screen != null:
-		_screen.close()
+		close_screen()
 	if hints != null:
 		hints.map_reset()
 	closed.emit()
@@ -974,6 +977,7 @@ func _fit() -> void:
 			bx += b.size.x + m
 	_screen.pt = pt
 	_screen.safe = s
+	_screen.hub_bottom = _tabs.get_rect().end.y
 	_screen._fit()
 	_place_coach()
 	_place()
@@ -1337,7 +1341,16 @@ func open_screen(on := "", item_id := "") -> void:
 ## Back from the QUESTS screen to the map.
 func close_screen() -> void:
 	_screen.close()
+	_style_tabs()
 	print("full map: QUESTS closed")
+
+
+## The hub tabs share a fixed layout and reflect the page underneath them.
+func _style_tabs() -> void:
+	var on := _map_tab if not _screen.visible else (_coll_btn if _screen.tab == "collection" else _quests_btn)
+	for b: Button in [_map_tab, _quests_btn, _coll_btn]:
+		UiKit.style_button(b, UiKit.Kind.SELECTED if b == on else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+		b.add_theme_font_override("font", UiKit.font_for(600))
 
 
 ## A button of the QUESTS screen: SHOW ON MAP pins the place and the map looks at it, STOP TRACKING
@@ -1345,6 +1358,8 @@ func close_screen() -> void:
 ## go to main.gd, the NOW line's SHOW looks at the target.
 func _on_acted(key: String, e: Dictionary) -> void:
 	match key:
+		"district_map":
+			close_screen()
 		"map":
 			close_screen()
 			_pin(e)

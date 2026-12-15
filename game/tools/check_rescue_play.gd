@@ -137,8 +137,9 @@ class RescueHud extends Fakes.Hud:
 		super.hide_card()
 		record.append("card down | " + snap())
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
-		super.show_status(t, c, d, h, p, a, b, i, he, chase)
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false,
+			route_owner: Object = null) -> void:
+		super.show_status(t, c, d, h, p, a, b, i, he, chase, route_owner)
 		record.append("status %s | %s | %s | %s | %.3f | %s | %s | %s" % [t, c, d, h, p, a.to_html(), he, snap()])
 
 	func hide_status() -> void:
@@ -572,7 +573,7 @@ func _one_at_a_time() -> void:
 	_expect(ended == 1, "Q 3 one ✕ ends one thing, not %d (the other's phase %d, the line %d)" % [ended, int(other.phase), int(m.state)])
 	_expect(other.phase != Activity.Phase.RUN and int(m.state) == Missions.State.PICKUP, "Q 3 the ✕ went to the first in the director's order (the other)")
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO", "Q 3 the next ✕ ends the rescue: %d %s" % [int(m.state), hud.card])
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA", "Q 3 the next ✕ ends the rescue: %d %s" % [int(m.state), hud.card])
 	hud.press(2)
 	_expect(int(m.state) == Missions.State.CLOSED, "Q 3 the ✕ with one thing up is as before: FREE ROAM closes")
 	# 4. A failed rescue and TRY AGAIN: the director hears the first run end before the second starts.
@@ -927,7 +928,8 @@ func _ends() -> void:
 	m.tick(DT, PLAYER, 0.0, false)
 	_expect(hud.count == _clock(limit - DT), "G timed from here: the full time again: %s" % hud.count)
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO" and hud.body.begins_with("Akcja odwołana.") and hud.body_en.begins_with("You called the rescue off."),
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA" and hud.card_en == "Rescue cancelled"
+			and hud.body.begins_with("Akcja odwołana.") and hud.body_en.begins_with("You called the rescue off."),
 			"G the ✕: called off: %s" % hud.body)
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "G NEXT CALL: call 2 on the card")
@@ -1275,7 +1277,7 @@ func _word_lab(city: Dictionary, roofs: Array, n: int, pl: String, gloss: String
 	var kid := tag == "child"
 	_expect((dialogue.speakers[-1] in KIDS) == kid and (dialogue.speakers[-1] in NAMES) != kid, "L %s: said by a %s's name: %s" % [tag, "child" if kid else "grown-up", dialogue.speakers[-1]])
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO" and hud.body.begins_with("Akcja odwołana."), "L %s: called off on the way to the hospital: the failure card: %s" % [tag, hud.card])
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA" and hud.body.begins_with("Akcja odwołana."), "L %s: called off on the way to the hospital: the cancelled card: %s" % [tag, hud.card])
 
 
 func _words() -> void:
@@ -1614,7 +1616,7 @@ func _rest() -> void:
 	hud.press(0)
 	m.board()
 	hud.abort_pressed.emit()
-	_expect(not _pickup().visible and not _dropoff().visible and hud.card == "ZA PÓŹNO", "N called off while aboard: both beacons go, the failure card")
+	_expect(not _pickup().visible and not _dropoff().visible and hud.card == "AKCJA ODWOŁANA", "N called off while aboard: both beacons go, the cancelled card")
 	hud.press(0)
 	m.board()
 	m.accept()

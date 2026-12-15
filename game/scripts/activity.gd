@@ -249,6 +249,8 @@ func flies_to_target() -> bool:
 ## target is the main line's (the first job is the guide's goal: main.gd `_show_target`), and the
 ## other jobs are not told the player is away on a tour (main.gd's "touring").
 var is_job := false
+## Share the active target's road metres with the run's status line.
+var route_status_distance := false
 ## The cards of the run sit at the bottom of the screen (hud.gd `show_card`'s `bottom`), as a
 ## job's cards do: the road ahead stays in view.
 var cards_low := false
@@ -1009,7 +1011,8 @@ func card_pressed(index: int) -> void:
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
 		icons := {}, chase := false) -> void:
 	_status_up = true
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons,
+			str(hint[1]), chase, self if route_status_distance else null)
 
 
 func hide_status() -> void:

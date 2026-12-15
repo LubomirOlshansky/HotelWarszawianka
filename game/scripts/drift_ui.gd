@@ -58,6 +58,8 @@ var cue_perfect := 0.15
 ## final's live bar (on, your total, Hrabia's).
 var stage := ""
 var scored := true
+## The battle's running total is shown by its own bar, including when the stage card is open.
+var show_total := true
 ## PR 3 (Fable's review): PONÓW in the strip; drift_event.gd hides it in the final and on the podium.
 var retry_on := true
 var bar_on := false
@@ -77,6 +79,7 @@ var _card_text: Label
 var _flash_t := 0.0
 var _tip_t := 0.0
 var _row: HBoxContainer
+var _strip: HBoxContainer
 var _bar: Label
 var _retry_b: Button
 
@@ -101,6 +104,7 @@ func build(points: float) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var strip := HBoxContainer.new()
+	_strip = strip
 	strip.name = "TopStrip"
 	strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	strip.offset_left = UiKit.px(UiKit.PAD + 40.0, pt)
@@ -316,19 +320,23 @@ func result_up() -> bool:
 
 func _process(dt: float) -> void:
 	size = get_viewport_rect().size  # a Control under a CanvasLayer: its rect is the screen's
-	_total.text = ("%s   " % stage if stage != "" else "") + ("%s %s" % [w("score"), num(total)] + ("" if best <= 0 else "   %s %s" % [w("best"), num(best)]) if scored else "")
+	_total.text = ("%s   " % stage if stage != "" else "") + ("%s %s" % [w("score"), num(total)] + ("" if best <= 0 else "   %s %s" % [w("best"), num(best)]) if scored and show_total else "")
 	_clock.text = "%s %.1f" % [w("time"), clock]
 	_retry_b.visible = retry_on
+	_bar.visible = bar_on
+	if bar_on:
+		_bar.text = "%s %s  ·  %s %s" % [w("you"), num(bar_you), w("hrabia"), num(bar_him)]
+		_bar.reset_size()
+		_bar.position = Vector2(size.x * 0.5 - _bar.size.x * 0.5, size.y * TOP_SHARE + UiKit.px(18.0, pt))
 	var show_pile := pile > 0 and pile_at.x > -500.0 and scored  # the unscored warm-up shows no number
 	_pile.visible = show_pile
 	_chip.visible = show_pile and chain > 1
 	if show_pile:
 		_pile.text = num(pile)
 		_pile.reset_size()
-		_pile.position = pile_at - Vector2(_pile.size.x * 0.5, _pile.size.y + UiKit.px(24.0, pt))
 		_chip.text = "×%d" % chain
 		_chip.reset_size()
-		_chip.position = _pile.position + Vector2(_pile.size.x + UiKit.px(6.0, pt), _pile.size.y * 0.5 - _chip.size.y * 0.5)
+		_place_pile()
 	if _card.visible:
 		_card.reset_size()
 		_card.position = (size - _card.size) * 0.5
@@ -351,18 +359,30 @@ func _process(dt: float) -> void:
 		_tip.reset_size()
 		_tip.size.x = minf(size.x * 0.6, UiKit.px(520.0, pt))
 		_tip.position = Vector2(size.x * 0.5 - _tip.size.x * 0.5, size.y - _tip.size.y - UiKit.px(28.0, pt))
-	_bar.visible = bar_on
-	if bar_on:
-		_bar.text = "%s %s  ·  %s %s" % [w("you"), num(bar_you), w("hrabia"), num(bar_him)]
-		_bar.reset_size()
-		# Under the bar (which sits just below the top strip): the strip's TIME has the line above.
-		_bar.position = Vector2(size.x * 0.5 - _bar.size.x * 0.5, size.y * TOP_SHARE + UiKit.px(18.0, pt))
 	_now.visible = cue_open() and car_at.x > -500.0
 	if _now.visible:
 		_now.add_theme_color_override("font_color", UiKit.GOLD if absf(cue_dt) <= cue_perfect else UiKit.GO)
 		_now.reset_size()
 		_now.position = car_at + Vector2(-_now.size.x * 0.5, _ring_r() + UiKit.px(4.0, pt))  # under the ring: the pile is over the car
 	queue_redraw()
+
+
+## Keep the pile and its chain together below the controls and the tandem totals.
+func _place_pile() -> void:
+	var gap := float(UiKit.px(6.0, pt))
+	var chip_offset := Vector2(_pile.size.x + gap, (_pile.size.y - _chip.size.y) * 0.5)
+	var group := Rect2(Vector2.ZERO, _pile.size)
+	if _chip.visible:
+		group = group.merge(Rect2(chip_offset, _chip.size))
+	var top := maxf(_strip.get_rect().end.y, size.y * TOP_SHARE)
+	if bar_on:
+		top = maxf(top, _bar.get_rect().end.y)
+	var at := pile_at - Vector2(_pile.size.x * 0.5, _pile.size.y + UiKit.px(24.0, pt))
+	var bounds := Rect2(Vector2(gap, top + gap), size - Vector2(gap * 2.0, top + gap * 2.0))
+	at.x = clampf(at.x, bounds.position.x - group.position.x, maxf(bounds.position.x, bounds.end.x - group.end.x))
+	at.y = clampf(at.y, bounds.position.y - group.position.y, maxf(bounds.position.y - group.position.y, bounds.end.y - group.end.y))
+	_pile.position = at
+	_chip.position = at + chip_offset
 
 
 ## The flick window is open now.

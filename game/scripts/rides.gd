@@ -290,6 +290,7 @@ func setup(world: Node3D) -> void:
 	dark = Color(SHIRTS[0])
 	card_life = OFFER_LIFE
 	is_job = true
+	route_status_distance = true
 	offer_busy = false
 	cards_hold = false
 	super.setup(world)

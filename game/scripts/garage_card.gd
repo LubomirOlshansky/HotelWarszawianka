@@ -85,6 +85,8 @@ var _title_en: Label
 var _money: Label
 var _line: Label
 var _line_en: Label
+var _shop_scroll: ScrollContainer
+var _shop_content: VBoxContainer
 var _grid: GridContainer
 var _swatches := {}
 var _items := {}
@@ -167,6 +169,17 @@ func _build() -> void:
 		b.pressed.connect(func() -> void: show_tab(id))
 		tabs.add_child(b)
 		_tab_buttons[id] = b
+	# The greeting and the tiles can scroll together. The title, tabs and actions stay reachable.
+	_shop_scroll = ScrollContainer.new()
+	_shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_shop_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_shop_scroll.follow_focus = true
+	col.add_child(_shop_scroll)
+	_shop_content = VBoxContainer.new()
+	_shop_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_content.add_theme_constant_override("separation", roundi(GAP * pt))
+	_shop_scroll.add_child(_shop_content)
+	_shop_content.minimum_size_changed.connect(func() -> void: _place.call_deferred())
 	# Mirek's line: a raised box with the brand's pink rail on its left.
 	var say := PanelContainer.new()
 	say.name = "mirek"
@@ -175,7 +188,7 @@ func _build() -> void:
 	say_box.border_width_left = UiKit.px(3.0, pt)
 	say_box.content_margin_left = 10.0 * pt
 	say.add_theme_stylebox_override("panel", say_box)
-	col.add_child(say)
+	_shop_content.add_child(say)
 	var width := _inner
 	var say_col := VBoxContainer.new()
 	say_col.add_theme_constant_override("separation", 0)
@@ -195,7 +208,7 @@ func _build() -> void:
 		g.columns = int(t["across"])
 		g.add_theme_constant_override("h_separation", roundi(GAP * 0.75 * pt))
 		g.add_theme_constant_override("v_separation", roundi(GAP * 0.75 * pt))
-		col.add_child(g)
+		_shop_content.add_child(g)
 		_pages[str(t["id"])] = g
 	_grid = _pages["paint"]
 	for p: Dictionary in garage.PAINTS:
@@ -213,6 +226,7 @@ func _build() -> void:
 	_leave.name = "leave"
 	_leave.pressed.connect(func() -> void: closed.emit())
 	_chip_kind(_leave, UiKit.Kind.SECONDARY)
+	_card.minimum_size_changed.connect(_place)
 
 
 ## A tile's look: picked (SELECTED), on the car (a green edge), or plain (RAISED). The focus box is
@@ -253,6 +267,7 @@ func _swatch(p: Dictionary) -> Button:
 	box.offset_left = 4.0 * pt
 	box.offset_right = -4.0 * pt
 	box.offset_top = 4.0 * pt
+	box.offset_bottom = -4.0 * pt
 	box.add_theme_constant_override("separation", roundi(2.0 * pt))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
@@ -269,14 +284,15 @@ func _swatch(p: Dictionary) -> Button:
 	var name_l: Label = hud._label(hud.T_LABEL, hud.INK)
 	name_l.text = Lang.pick(str(p["name"][0]), str(p["name"][1]))
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.clip_text = true
-	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_l)
 	var price: Label = hud._label(hud.T_LABEL, hud.SUB)
 	price.name = "price"
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	price.clip_text = true
+	price.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(price)
+	box.minimum_size_changed.connect(func() -> void:
+		b.custom_minimum_size.y = maxf(SWATCH_G1_H * pt, box.get_combined_minimum_size().y + 8.0 * pt))
 	b.pressed.connect(func() -> void: pick(str(p["id"])))
 	_grid.add_child(b)
 	return b
@@ -348,6 +364,7 @@ func show_tab(t: String) -> void:
 	if garage.mode == "mine" and t == "tune":
 		t = "cars"
 	tab = t
+	_shop_scroll.scroll_vertical = 0
 	if t != "paint" and tab_of(picked_item) != t:
 		picked_item = _first_on(t)
 	_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
@@ -720,10 +737,12 @@ func _place() -> void:
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
 	queue_redraw()
-	_card.reset_size()
+	var r := safe if safe.has_area() else get_viewport_rect()
+	var fixed := _card.get_combined_minimum_size().y - _shop_scroll.get_combined_minimum_size().y
+	var room := maxf(0.0, floorf(r.size.y - fixed))
+	_shop_scroll.custom_minimum_size.y = minf(room, _shop_content.get_combined_minimum_size().y)
 	var s := _card.get_combined_minimum_size()
 	_card.size = s
-	var r := safe if safe.has_area() else get_viewport_rect()
 	# G1: the panel on the right, the car on the left in the rest of the safe area.
 	_card.position = Vector2(r.end.x - s.x, r.position.y + (r.size.y - s.y) * 0.5).round()
 	if stage != null:

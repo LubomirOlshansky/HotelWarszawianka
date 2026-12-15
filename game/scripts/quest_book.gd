@@ -662,6 +662,7 @@ static func _collection(f: Dictionary) -> Array:
 		var it := _item("col_districts", "collection", words("col_districts"), COLLECTION_COLOUR, "districts")
 		it["about"] = words("col_districts_about")
 		it["sub"] = ["%d%%" % int(f.get("total", 0)), "%d%%" % int(f.get("total", 0))]
+		it["buttons"].append({"key": "district_map", "words": words("b_map"), "entry": {}, "gold": true})
 		for d: Dictionary in ds:
 			var v := ["%d%%" % int(d["pct"]), "%d%%" % int(d["pct"])] if bool(d["found"]) else ["?", "?"]
 			it["facts"].append([[str(d["name_pl"]), str(d["name_en"])], v])
@@ -676,6 +677,8 @@ static func _collection(f: Dictionary) -> Array:
 		it["sub"] = v
 		it["done"] = int(n[0]) >= int(n[1])
 		it["facts"] = [[words("f_found"), v]]
+		for item: Dictionary in f.get(key + "_found", []):
+			it["facts"].append([item["name"], item["line"]])
 		# Astra bug hunt 2026-12-07 A18: the notebook's Tape chapter covers Warsaw history.
 		if key == "places":
 			it["buttons"].append({"key": "notebook", "words": words("b_notebook"), "gold": true,

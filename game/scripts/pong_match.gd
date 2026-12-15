@@ -37,6 +37,7 @@ const ScreenPoints := preload("res://scripts/screen_points.gd")
 
 const H := 216
 const MIN_W := 384
+const TAP_BOARD_W := 160.0
 ## The table's top row and half its length (canvas px; the sim's frame is 283 px long).
 const TABLE_Y := 152.0
 const TABLE_HALF := 141.5
@@ -782,22 +783,17 @@ func _draw_backdrop() -> void:
 		p.text(word.substr(0, 1), cx + 12, yy, Kit.LINE, 2)
 		p.text(word.substr(1), cx + 14 + Kit.text_w(word.substr(0, 1), 2), yy, Kit.CONCRETE_D, 2)
 	# The chalk tap board on the brick: the first four on tap, their prices.
-	var bx := w * 0.5 - 115.0
-	p.rect(bx - 2, 30, 112, 62, Kit.WOOD_D)
-	p.rect(bx, 32, 108, 58, Kit.BOARD)
-	p.text(_w("taps_head"), bx + 54, 33, Kit.LINE, 1, true)
-	p.rect(bx + 26, 44, 56, 1, Kit.AMBER)
+	var bx := w * 0.5 - 61.0 - TAP_BOARD_W * 0.5
+	p.rect(bx - 2, 30, TAP_BOARD_W + 4.0, 62, Kit.WOOD_D)
+	p.rect(bx, 32, TAP_BOARD_W, 58, Kit.BOARD)
+	p.text(_w("taps_head"), bx + TAP_BOARD_W * 0.5, 33, Kit.LINE, 1, true)
+	p.rect(bx + TAP_BOARD_W * 0.5 - 28.0, 44, 56, 1, Kit.AMBER)
 	var list: Array = Room.taps()
 	for i in mini(4, list.size()):
 		var t: Dictionary = list[i]
-		var nm: Array = t.get("name", ["", ""])
 		var pr := str(int(t.get("price", 0)))
-		# The name cut at a word to fit beside the price.
-		var s := str(nm[0]).to_upper()
-		while Kit.text_w(s) > 92 - Kit.text_w(pr) and s.contains(" "):
-			s = s.substr(0, s.rfind(" ")).trim_suffix(",")
-		p.text(s, bx + 5, 46 + i * 11, Kit.CHALK_D)
-		p.text(pr, bx + 103 - Kit.text_w(pr), 46 + i * 11, Kit.AMBER)
+		p.text(tap_name(t), bx + 5, 46 + i * 11, Kit.CHALK_D)
+		p.text(pr, bx + TAP_BOARD_W - 5.0 - Kit.text_w(pr), 46 + i * 11, Kit.AMBER)
 	# The porthole.
 	var ox := w * 0.5 - 170.0
 	p.disc(ox, 60, 15, 15, Kit.COPPER)
@@ -1090,6 +1086,38 @@ func _draw_strips() -> void:
 	p.chip(right - sw, 4, st, Kit.GOLD)
 
 
+## The names on the board come from the same bilingual tap list as the pub menu.
+static func tap_name(tap: Dictionary) -> String:
+	var names: Array = tap["name"]
+	return Lang.pick(str(names[0]), str(names[1]))
+
+
+## The callout and its follow-up occupy the space above the rival's movable bubble.
+func _callout_rect() -> Rect2:
+	var area := Rect2()
+	if _call_t > 0.0 and _call != "":
+		var y := 24.0 if _call_scale >= 3 else (52.0 if _call_scale >= 2 else 64.0)
+		var width := float(Kit.text_w(_call, _call_scale)) + 9.0
+		area = Rect2(W * 0.5 - width * 0.5, y, width, 10.0 * _call_scale + 2.0)
+	if _sub_t > 0.0 and _sub != "":
+		var width := float(Kit.text_w(_sub)) + 9.0
+		var sub := Rect2(W * 0.5 - width * 0.5, 80.0, width, 12.0)
+		area = area.merge(sub) if area.has_area() else sub
+	return area
+
+
+func _bubble_rect(lines: PackedStringArray) -> Rect2:
+	var bw := 150.0
+	var h := 6.0 + lines.size() * 10.0
+	var bx := clampf(_bub_x - bw * 0.5, 4.0, W - bw - 4.0)
+	var by := 96.0 - h
+	var bubble := Rect2(bx, by - 7.0, bw, h + 10.0)
+	var callout := _callout_rect()
+	if bubble.intersects(callout):
+		by = callout.end.y + 9.0
+	return Rect2(bx, by, bw, h)
+
+
 func _draw_words() -> void:
 	var p := _pen
 	if _call_t > 0.0 and _call != "":
@@ -1106,11 +1134,9 @@ func _draw_words() -> void:
 		p.text(_sub, W * 0.5, 80, Kit.LINE, 1, true, true)
 	if _bub_t > 0.0 and _bub_text != "" and sim.phase != Sim.DONE:
 		var lines := Kit.wrap(_bub_text, 140)
-		var bw := 150.0
-		var h := 6.0 + lines.size() * 10.0
-		var bx := clampf(_bub_x - bw * 0.5, 4.0, W - bw - 4.0)
-		var by := 96.0 - h
-		p.bubble(bx, by, bw, _bub_who, lines, clampf(_bub_x, bx + 6.0, bx + bw - 8.0), _bub_c)
+		var bubble := _bubble_rect(lines)
+		p.bubble(bubble.position.x, bubble.position.y, bubble.size.x, _bub_who, lines,
+				clampf(_bub_x, bubble.position.x + 6.0, bubble.end.x - 8.0), _bub_c)
 	# The hint strip near the bottom: the hold the first two turns, the bounce once on the second,
 	# the flick while the rival's ball spins on your cup.
 	var hint := ""

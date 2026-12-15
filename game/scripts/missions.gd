@@ -667,8 +667,9 @@ func _finish(how: String, why: Array = []) -> void:
 	else:
 		_pickup.visible = false
 		_dropoff.visible = false
-		hud.show_card("ZA PÓŹNO", "%s Punkty razem: %d." % [why[0], total_score],
-				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, "Too late",
+		var title := preload("res://scripts/dialogue.gd").words("rescue_ui", "cancelled" if how == "quit" else "timeout")
+		hud.show_card(str(title[0]), "%s Punkty razem: %d." % [why[0], total_score],
+				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, str(title[1]),
 				"%s Score total %d." % [why[1], total_score])
 		hud.own_card(self)
 		hud.cue("fail")

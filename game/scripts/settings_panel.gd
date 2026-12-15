@@ -375,7 +375,7 @@ func _build() -> void:
 	# rate and Piksel/Pełny (the advanced page, built below).
 	_heading(picture[2], "Jakość obrazu", "Quality")
 	var preset := PRESET.duplicate(true)
-	preset[0] = ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+	preset[0] = _auto_words()
 	_segments(picture[2], "preset", preset)
 	for i in _groups["preset"].size():
 		var pb: Button = _groups["preset"][i]
@@ -420,17 +420,11 @@ func _build() -> void:
 	_segments(access[2], "auto_pour", ON_OFF)
 	_heading(access[2], "Kierunek", "Mission arrow")
 	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
-	for b: Button in _groups["arrow"]:
-		b.custom_minimum_size.x = touch * 1.25  # three in the narrow third column
+	_compact_segments("arrow")
 	var hints: Array = Dialogue.words("settings", "nav_hints")
 	_heading(access[2], str(hints[0]), str(hints[1]))
 	_segments(access[2], "nav_hints", [Dialogue.words("settings", "nav_quiet"), Dialogue.words("settings", "nav_balanced"), Dialogue.words("settings", "nav_clear")])
-	for b: Button in _groups["nav_hints"]:
-		var word := b.get_child(0).get_child(0) as Label
-		var fs := _px(T_SUB)
-		word.add_theme_font_size_override("font_size", fs)
-		var width := ThemeDB.fallback_font.get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
+	_compact_segments("nav_hints")
 
 	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
 	var general := _page(body, 2)
@@ -638,6 +632,9 @@ func set_tab(i: int) -> void:
 	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else ((Lang.pick(howto_word("title")[0], howto_word("title")[1]) if _tab == HOWTO_PAGE else Lang.pick("PORADY", "TIPS")) if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
 	_title.add_theme_font_size_override("font_size", _px(T_NOTES if on_notes else T_HEAD))
 	_subtitle.text = _notes_count() if on_notes else (Lang.pick("licencje i autorzy", "credits and licences") if on_credits else "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()])
+	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if on_notes else TextServer.AUTOWRAP_OFF
+	_subtitle.clip_text = not on_notes
+	_subtitle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if on_notes else TextServer.OVERRUN_TRIM_ELLIPSIS
 	_subtitle_en.text = ""
 	if on_notes:
 		notebook_page.queue_redraw()
@@ -897,7 +894,7 @@ func _advanced_page(body: Control) -> void:
 	page.name = "advanced_page"
 	_heading(adv[0], "Poziom grafiki", "Graphics level")
 	var quality := QUALITY.duplicate(true)
-	quality[0] = ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+	quality[0] = _auto_words()
 	_segments(adv[0], "quality", quality)
 	_heading(adv[1], "Klatki na sekundę", "Frame rate")
 	_segments(adv[1], "fps", FPS)
@@ -1430,18 +1427,26 @@ func _tighten(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch, w)
 
 
-## The Auto button's English line, "auto · High", kept up to date while the panel is open.
+## The live Auto tier uses the same names as the manual quality options.
+func _auto_words() -> Array:
+	for tier: Array in QUALITY:
+		if str(tier[1]).nocasecmp_to(_auto_name) == 0:
+			return ["Auto · %s" % tier[0], "Auto · %s" % tier[1]]
+	return ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+
+
+## Keep both picture pages up to date when Auto changes tier while settings are open.
 func _set_auto_name(name: String) -> void:
 	if name == _auto_name and _built:
 		return
 	_auto_name = name
+	var words := _auto_words()
 	for key: String in ["quality", "preset"]:
 		if not _groups.has(key):
 			continue
 		var b: Button = _groups[key][0]
-		var top: Label = b.get_child(0).get_child(0)
-		top.text = "Auto · %s" % name
-		_fit_words(b, top.text, top.text)
+		_set_word_button(b, words[0], words[1])
+		_fit_words(b, words[0], words[1])
 	_fit()
 
 
@@ -1468,6 +1473,16 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		row.add_child(b)
 		buttons.append(b)
 	_groups[key] = buttons
+
+
+## Fit the actual uppercase option text in a narrow settings column.
+func _compact_segments(key: String) -> void:
+	for b: Button in _groups[key]:
+		var word := b.get_child(0).get_child(0) as Label
+		var fs := _px(T_SUB)
+		word.add_theme_font_size_override("font_size", fs)
+		var width := word.get_theme_font("font").get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
 
 
 ## A slider with one notch per option (tap or drag along the bar), the chosen words beneath.

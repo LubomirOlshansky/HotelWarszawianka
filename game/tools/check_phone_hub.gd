@@ -29,6 +29,8 @@ const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const Lang := preload("res://scripts/lang.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 
 var _problems := 0
 var _got: Array = []
@@ -73,6 +75,7 @@ func _initialize() -> void:
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
+	await _disabled_tiles_fit()
 	await _co_teraz_view()
 	await _co_teraz_facts()
 	await _ride_preview()
@@ -85,6 +88,38 @@ func _initialize() -> void:
 	else:
 		print("check_phone_hub: %d problems" % _problems)
 		quit(1)
+
+
+## A disabled app's title and reason both stay inside its tile when the next row is present.
+func _disabled_tiles_fit() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hub := PhoneHub.new()
+	hub.safe = Rect2(Vector2.ZERO, Vector2(vp.size))
+	hub.pt = ScreenPoints.measure(Vector2(vp.size))["pt"]
+	vp.add_child(hub)
+	var old := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		hub.open(Rules.model({"can_ride": false, "busy": true}))
+		await process_frame
+		await process_frame
+		var grid := hub.find_child("tiles", true, false) as GridContainer
+		for b: Button in grid.get_children():
+			var tile := b.get_global_rect()
+			_expect(hub.safe.encloses(tile), "PT-94: %s sits inside the screen" % b.name)
+			for l: Label in b.find_children("*", "Label", true, false):
+				var shown := l.text.to_upper() if l.uppercase else l.text
+				var width := l.get_theme_font("font").get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				_expect(tile.grow(0.5).encloses(l.get_global_rect()) and width <= l.size.x + 0.5,
+						"PT-94: '%s' fits in %s (%s)" % [l.text, b.name, lang])
+			for other: Button in grid.get_children():
+				if other != b:
+					_expect(not tile.intersects(other.get_global_rect()), "PT-94: app tiles do not overlap")
+		hub.close()
+	Lang.set_code(old)
+	vp.free()
 
 
 ## CO TERAZ? (the one offer model, F 2026-12-10): the title, one suggestion (the story's next chapter

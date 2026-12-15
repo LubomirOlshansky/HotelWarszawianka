@@ -19,6 +19,7 @@ extends Control
 
 signal acted(key: String, entry: Dictionary)
 signal back
+signal tab_changed
 signal quit_quest
 ## An item marked NEW was looked at (its id): main.gd forgets the mark.
 signal seen(id: String)
@@ -54,6 +55,8 @@ const QUIT_ARM := 3.0
 const DRAG_PT := 8.0
 
 var pt := 1.0
+## Pixel position below the map hub's shared header.
+var hub_bottom := 0.0
 var safe := Rect2()
 ## What it shows: quest_book.gd `tabs`, the tab shown (its key) and the item picked in it (-1 none).
 var tabs: Array = []
@@ -187,6 +190,7 @@ func show_book(tabs_list: Array, on := "", item_id := "") -> void:
 	if not _built or not visible:
 		return
 	_fill()
+	tab_changed.emit()
 
 
 func close() -> void:
@@ -257,6 +261,7 @@ func _fill() -> void:
 		_list.add_child(r)
 		_row_buttons.append(r)
 	_fill_detail()
+	_detail_scroll.scroll_vertical = 0
 	_fit()
 	_list_scroll.set_deferred("scroll_vertical", keep)
 	if pick >= 0 and pick < _row_buttons.size():
@@ -398,7 +403,7 @@ func _fit() -> void:
 		return
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	var m := 8.0 * pt
-	var top := s.position.y + m
+	var top := maxf(s.position.y, hub_bottom) + m
 	_back.size = Vector2(_back.get_combined_minimum_size().x, TAB_H * pt)
 	_back.position = Vector2(s.position.x + m, top)
 	var tabs_x := _back.position.x + _back.size.x + m
@@ -415,8 +420,6 @@ func _fit() -> void:
 	var h := maxf(ROW_H * pt, s.end.y - m - y)
 	_list_scroll.position = Vector2(s.position.x + m, y)
 	_list_scroll.size = Vector2(lw, h)
-	for c in _list.get_children():
-		(c as Control).custom_minimum_size.x = lw - 2.0
 	var dx := _list_scroll.position.x + lw + m
 	_detail.position = Vector2(dx, y)
 	_detail.size = Vector2(maxf(120.0 * pt, s.end.x - m - dx), h)
@@ -480,6 +483,7 @@ func _tab_tapped(key: String) -> void:
 	pick = -1
 	print("quests: tab %s" % key)
 	_fill()
+	tab_changed.emit()
 
 
 func _row_tapped(i: int) -> void:
@@ -620,7 +624,7 @@ func _button(text: String, strong: bool, rim: Color, tab := false) -> Button:
 func _row(it: Dictionary, on: bool) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(LIST_MIN, ROW_H) * pt
+	b.custom_minimum_size.y = ROW_H * pt
 	b.clip_contents = true
 	# The kit's row (docs/design/ui-kit.md): raised, the picked one gold on every tab (was the
 	# kind's colour, crimson on QUESTLINES and gold on FIRST STEPS).
@@ -644,8 +648,12 @@ func _row(it: Dictionary, on: bool) -> Button:
 	h.add_child(v)
 	var done := bool(it.get("done", false))
 	var name := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])), T_SUB + 2.0, MUTED if done else CREAM)
-	name.clip_text = true
-	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # a long line ends in "…", not half a letter
+	name.name = "item_name"
+	if tab == "collection":
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(name)
 	var sub := Lang.pick(str(it["sub"][0]), str(it["sub"][1]))
 	if sub != "":

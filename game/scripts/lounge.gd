@@ -90,6 +90,7 @@ const DOOR_S := 1.0
 ## big enough to tap on the phone; Apple's minimum is 44 pt).
 const CHOICE_BTN := Vector2(300, 56)
 const JAR_BTN := Vector2(92, 52)
+const CHART_H := 112.0
 ## The speakers' names in English (one language on screen: Lang.pick).
 const SPEAKER_EN := {"Ty": "You", "Artur": "Artur · door", "Recepcja": "Reception", "Winda": "Lift",
 		"Kelner": "Waiter", "Edik": "Master Edik", "Goście": "Guests", "Oliwka": "Olive tree", "Tima": "The team",
@@ -231,6 +232,7 @@ const FACE_PT := 40.0
 const FACE_GAP_PT := 8.0
 var _line: Label
 var _game: PanelContainer
+var _heading: PanelContainer
 var _game_title: Label
 var _game_hint: Label
 var _chart: Control
@@ -1112,6 +1114,7 @@ func _build_ui() -> void:
 	_ui.layer = 20
 	add_child(_ui)
 	var top := PanelContainer.new()
+	_heading = top
 	top.add_theme_stylebox_override("panel", UiKit.card(pt, 10.0))
 	top.position = Vector2(16, 16) * pt
 	_ui.add_child(top)
@@ -1158,7 +1161,7 @@ func _build_ui() -> void:
 	_game_hint.add_theme_color_override("font_color", Color(0.85, 0.82, 0.76))
 	g.add_child(_game_hint)
 	_chart = Control.new()
-	_chart.custom_minimum_size = Vector2(250, 112) * pt
+	_chart.custom_minimum_size = Vector2(250.0, CHART_H) * pt
 	_chart.draw.connect(_draw_chart)
 	g.add_child(_chart)
 	_bar = Control.new()
@@ -1204,6 +1207,8 @@ func _build_ui() -> void:
 	_terrace_btn.pressed.connect(func() -> void: _start_smoke("terrace"))
 	_out_btn = _button(_buttons, "WYJDŹ", "LEAVE", Color("#e0e0e0"), pt, Vector2(96, 52))
 	_out_btn.pressed.connect(leave)
+	_game.minimum_size_changed.connect(_layout)
+	get_viewport().size_changed.connect(_layout)
 	_layout()
 
 
@@ -1256,10 +1261,16 @@ func _layout() -> void:
 	_talk.size.x = room
 	_talk.reset_size()
 	_talk.position = Vector2(16 * pt, vp.y - _talk.size.y - 16 * pt)
+	if _chart.visible:
+		var fixed := _game.get_combined_minimum_size().y - _chart.get_combined_minimum_size().y
+		_chart.custom_minimum_size.y = clampf(vp.y - 32.0 * pt - fixed, 54.0 * pt, CHART_H * pt)
 	_game.reset_size()
 	_game.position = Vector2(vp.x - _game.size.x - 16 * pt, 16 * pt)
 	_buttons.reset_size()
 	_buttons.position = vp - _buttons.size - Vector2(16, 16) * pt
+	# The mix grid can take the right column all the way down to the last jar.
+	if _game.visible and _game.get_rect().intersects(_buttons.get_rect()):
+		_buttons.position = Vector2(16 * pt, _heading.get_rect().end.y + 8 * pt)
 
 
 ## The chart: sweet → across, cool ↑ up; the friends' pins, the jars, the mix and the hearts.

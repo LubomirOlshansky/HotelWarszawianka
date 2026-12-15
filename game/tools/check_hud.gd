@@ -61,6 +61,7 @@ const RideRules := preload("res://scripts/ride_rules.gd")
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1280, 720), Vector2i(1334, 750),
 		Vector2i(2752, 2064), Vector2i(1600, 1200), Vector2i(1170, 540)]
+const PLAYTEST_SCREEN := Vector2i(1266, 585)
 const MIN_TOUCH := 44.0
 const MIN_LABEL := 11.0
 const MIN_BODY := 13.0
@@ -470,6 +471,7 @@ func _run() -> void:
 	var states := 0
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	await _check_playtest_layout()
 	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
@@ -496,6 +498,107 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
+
+
+## The garage, navigation and collection layouts at the hunt's window size.
+func _check_playtest_layout() -> void:
+	var vp := SubViewport.new()
+	vp.size = PLAYTEST_SCREEN
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	await process_frame
+	var old := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		await _check_garage(vp, hud, "1266x585 " + lang)
+		await process_frame
+	Lang.set_code(Lang.EN)
+	_check_road_distance_layout(hud)
+	hud.clear_all()
+	await _check_playtest_settings(hud)
+	await _check_full_map(hud, "1266x585")
+	Lang.set_code(old)
+	vp.free()
+
+
+## The job or ride's own target supplies both displays and keeps the edge label clear of the car.
+func _check_road_distance_layout(hud: Hud) -> void:
+	var driver := Node.new()
+	var arrow := Access.arrow
+	Access.arrow = Access.ARROW_ROUTE
+	hud.markers.set_target(Vector2(350.0, 900.0), Color.ORANGE, "PT-88")
+	hud.show_status("ŁUBER", "01:00", "626 m", "Drive to the passenger", 0.0, Color.ORANGE, "", {}, "", false, driver)
+	var screen := Rect2(Vector2.ZERO, Vector2(PLAYTEST_SCREEN))
+	var car := screen.get_center()
+	hud.set_guide(true, Vector2.UP, false, 1241.0, 0, 0, "", 0, 0.1, true, -1.0, car)
+	hud.set_target(Vector2(car.x, -500.0), "KEBAB 626 m", Color.ORANGE, true, driver)
+	hud.panel_rects()
+	var status := hud._status.get_global_rect()
+	var e := hud.edge_pointer()
+	if e.is_empty() or not hud._status.visible:
+		problems.append("PT-97: the arrow and status should both show for an off-screen job")
+	else:
+		var box: Rect2 = (e["label"] as Rect2).merge(Rect2(e["tip"], Vector2.ZERO))
+		if box.intersects(status) or box.intersects(hud.car_zone()) or (e["tip"] as Vector2).y >= status.end.y:
+			problems.append("PT-97: the arrow covers the status or the driver's car")
+	if hud._target_label != "KEBAB 1241 m" or not hud._status_clock.text.ends_with("1241 m"):
+		problems.append("PT-88: the arrow and status disagree on the route's distance")
+	hud.set_guide(true, Vector2(1.0, -0.5), false, 1241.0, 0, 0, "", 0, 0.1, true, -1.0, car)
+	e = hud.edge_pointer()
+	if e.is_empty() or not screen.encloses((e["label"] as Rect2).grow(2.5 * hud.pt)):
+		problems.append("PT-95: the full edge label and outline must fit")
+	hud.set_guide(false, Vector2.ZERO, false, -1.0, 0, 0, "", 0, 0.1, true)
+	if hud._target_label != "KEBAB 626 m" or not hud._status_clock.text.ends_with("626 m"):
+		problems.append("PT-88: the arrow and status disagree after the road route is lost")
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+	hud.hide_status()
+	Access.arrow = arrow
+	driver.free()
+
+
+## The access option and notebook header can show every word, and Auto uses the Polish tier.
+func _check_playtest_settings(hud: Hud) -> void:
+	var panel := hud.settings_panel
+	var book := Notebook.new()
+	book.load_places()
+	panel.notebook = book
+	hud.open_settings({"quality": 0, "auto": "High"})
+	panel.set_page("access")
+	await process_frame
+	await process_frame
+	var straight: Button = panel._groups["arrow"][1]
+	var word := straight.get_child(0).get_child(0) as Label
+	var width := word.get_theme_font("font").get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			word.get_theme_font_size("font_size")).x
+	if width > word.size.x or not straight.get_global_rect().encloses(word.get_global_rect()):
+		problems.append("PT-93: STRAIGHT is clipped in settings")
+	panel.show_notebook("")
+	await process_frame
+	await process_frame
+	if panel._subtitle.get_line_count() != panel._subtitle.get_visible_line_count() \
+			or not panel.card_rect().encloses(panel._subtitle.get_global_rect()):
+		problems.append("PT-86: the notebook header is clipped")
+	panel.close()
+	panel.notebook = null
+	panel.notebook_page.book = null
+	book.free()
+
+	Lang.set_code(Lang.PL)
+	var vp := hud.get_viewport()
+	var polish := Hud.new()
+	vp.add_child(polish)
+	polish.open_settings({"quality": 0, "auto": "High"})
+	polish.settings_panel.set_page("picture")
+	await process_frame
+	var auto: Button = polish.settings_panel._groups["preset"][0]
+	var tier := auto.get_child(0).get_child(0) as Label
+	if tier.text != "Auto · Wysoka":
+		problems.append("PT-101: Auto displays the wrong tier name in Polish")
+	polish.free()
+	Lang.set_code(Lang.EN)
 
 
 ## Nav rethink 2026-12-13 (Balanced look): the minimap's route is one solid line cut at the rim,
@@ -1321,7 +1424,9 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 			"stories": [_story_fact("rave", Vector2(200.0, 100.0), true), _story_fact("boat", Vector2.INF)],
 			"rivals": chips, "final": ["Po sześciu wygranych", "locked"], "night": false,
 			"districts": [{"name_pl": "Śródmieście Północne", "name_en": "North City Centre", "found": true, "pct": 40}],
-			"total": 21, "syrenki": [2, 10], "tapes": [1, 5], "places": [3, 40]}
+			"total": 21, "syrenki": [2, 10], "tapes": [1, 5], "places": [3, 40],
+			"syrenki_found": [{"name": ["Syrenka A", "Mermaid A"], "line": ["Przy rzece", "By the river"]}],
+			"tapes_found": [{"name": ["Kaseta A", "Mixtape A"], "line": ["Na dachu", "On the roof"]}]}
 	var picked: Array = []
 	var on_pick := func(x: Dictionary) -> void: picked.append(x)
 	fm.quest_picked.connect(on_pick)
@@ -1338,6 +1443,7 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		hud0.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		fm.set_book(f.duplicate(true), fm.quest_pick)
 	reopen.call()
+	var tabs_on_map: Rect2 = fm.rects()["tabs"]
 	(fm.get("_quests_btn") as Button).pressed.emit()
 	await process_frame
 	await process_frame
@@ -1351,6 +1457,27 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"] or str(scr.tab) != "stories":
 		problems.append("%s: the tabs are %s, open on %s (want stories, jobs, rivals, collection, steps; on stories)" % [where, tab_keys, scr.tab])
 	await _check_screen_layout(scr, where + " stories first", pt, safe)
+	if fm.get_viewport().get_visible_rect().size == Vector2(PLAYTEST_SCREEN):
+		(fm.get("_coll_btn") as Button).pressed.emit()
+		await _check_screen_layout(scr, where + " collection", pt, safe)
+		var tabs_on_collection: Rect2 = fm.rects()["tabs"]
+		if not tabs_on_map.grow(1.0).encloses(tabs_on_collection) or tabs_on_collection.intersects(scr.rects()["tabs"]):
+			problems.append("PT-84: the hub tabs jumped or covered the page's controls")
+		for i in 3:
+			var row := scr.find_child("row_%d" % i, true, false) as Button
+			row.pressed.emit()
+			await process_frame
+			row = scr.find_child("row_%d" % i, true, false) as Button
+			var name_ := row.find_child("item_name", true, false) as Label
+			var item: Dictionary = scr.picked()
+			if str(item.get("id", "")) != ["col_districts", "col_syrenki", "col_tapes"][i] \
+					or (item.get("facts", []) as Array).is_empty() or not row.get_global_rect().encloses(name_.get_global_rect()) \
+					or name_.get_visible_line_count() != name_.get_line_count():
+				problems.append("PT-83: the collection row clips or does not open its details")
+		scr.select(0)
+		(scr.find_child("b_district_map", true, false) as Button).pressed.emit()
+		if scr.visible or not fm.visible:
+			problems.append("PT-83: the districts' action did not return to the district map")
 	fm.open_screen("steps")
 	await process_frame
 	await _check_screen_layout(scr, where + " steps", pt, safe)
@@ -1803,6 +1930,8 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		names.erase("card")
 		for a in names.size():
 			var ra: Rect2 = rects[names[a]]
+			if str(names[a]).begins_with("paint_") and not g.card._shop_scroll.get_global_rect().grow(0.5).encloses(ra):
+				continue  # the scroll clips tiles, while the fixed actions must always fit
 			_check_touch("%s %s" % [where, names[a]], ra, pt, safe)
 			if not card.grow(0.5).encloses(ra):
 				problems.append("%s: %s is outside the card" % [where, names[a]])
@@ -1836,6 +1965,8 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		names2.erase("card")
 		for a in names2.size():
 			var ra2: Rect2 = rects2[names2[a]]
+			if str(names2[a]).begins_with("item_") and not g.card._shop_scroll.get_global_rect().grow(0.5).encloses(ra2):
+				continue
 			_check_touch("%s %s" % [where2, names2[a]], ra2, pt, safe)
 			if not card2.grow(0.5).encloses(ra2):
 				problems.append("%s: %s is outside the card" % [where2, names2[a]])
@@ -1844,6 +1975,32 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 					problems.append("%s: %s overlaps %s" % [where2, names2[a], names2[b]])
 		_check_fonts(g.card, where2, pt)
 		states += 1
+	if vp.size == PLAYTEST_SCREEN:
+		for tab: String in ["paint", "cars"]:
+			g.card.show_tab(tab)
+			g.card._line.text = "Mirek keeps talking while the car is in the workshop. ".repeat(4)
+			for frame in 3:
+				await process_frame
+			var visible_card := g.card.card_rect() as Rect2
+			var scroll := g.card._shop_scroll as ScrollContainer
+			var content := scroll.get_global_rect()
+			var buttons: Dictionary = g.card.ui_rects()
+			if not safe.encloses(visible_card) or not visible_card.encloses(buttons["action"]) \
+					or not visible_card.encloses(buttons["leave"]) or content.intersects(buttons["action"]):
+				problems.append("PT-89: the %s card, buy action or exit is out of reach" % tab)
+			var page: GridContainer = g.card._pages[tab]
+			for tile: Button in page.get_children():
+				if not tile.visible:
+					continue
+				scroll.ensure_control_visible(tile)
+				await process_frame
+				var box := tile.get_global_rect().grow(1.0)
+				if not content.grow(1.0).encloses(tile.get_global_rect()):
+					problems.append("PT-89: %s cannot be scrolled into view" % tile.name)
+				if tab == "paint":
+					for label: Label in tile.find_children("*", "Label", true, false):
+						if not box.encloses(label.get_global_rect()) or label.get_line_count() != label.get_visible_line_count():
+							problems.append("PT-90: %s clips '%s'" % [tile.name, label.text])
 	(g.card.get("_leave") as Button).pressed.emit()
 	await process_frame
 	if g.card.visible or g.is_open():
@@ -2779,7 +2936,7 @@ func _check_fonts(node: Node, where: String, pt: float) -> void:
 				problems.append("%s: '%s' is %.1f pt" % [where, ctl.get("text"), fs / pt])
 			# The words on a button fit inside it (a label that isn't cut short on purpose).
 			var button := _button_of(ctl)
-			if ctl is Label and button != null and not (ctl as Label).clip_text:
+			if ctl is Label and button != null and not (ctl as Label).clip_text and (ctl as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
 				var w := ctl.get_theme_font("font").get_string_size((ctl as Label).text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				if w > button.size.x - 2.0:
 					problems.append("%s: '%s' (%.0f pt) is wider than its button (%.0f pt)" % [where, (ctl as Label).text, w / pt, button.size.x / pt])

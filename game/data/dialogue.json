@@ -1362,6 +1362,10 @@
       }
     ]
   ],
+  "rescue_ui": [
+    ["AKCJA ODWOŁANA", "Rescue cancelled", {"only": "cancelled"}],
+    ["ZA PÓŹNO", "Too late", {"only": "timeout"}]
+  ],
   "rescue_done": [
     [
       "Przekazany. Szpital dziękuje, automat z kawą nadal nie działa.",
@@ -5792,6 +5796,13 @@
     ]
   ],
   "ev_tow": [
+    [
+      "Moje {car} stanęło na {street}. Podwiesisz je pod helikopter i przeniesiesz do ładowarki przy {place}? Stawiam kawę.",
+      "My {car} died on {street}. Can you sling it under the helicopter and fly it to the charger by {place}? Coffee's on me.",
+      {
+        "only": "offer"
+      }
+    ],
     [
       "„Moje {car} ma 0%. Plac Konstytucji. Przenieś je helikopterem do ładowarki przy Stadionie Leguminy. Ludzie już robią zdjęcia.”",
       "\"My {car} hit 0% on Plac Konstytucji. Fly it by helicopter to the Stadion Leguminy charger. People are taking photos.\"",

@@ -88,6 +88,7 @@ func _run() -> void:
 	_check_game(data.get("jars", []), digest)
 	_check_smoke_lines(data)
 	_check_meshes(digest)
+	await _check_jar_layout(data.get("jars", []))
 	await _check_arrival(digest)
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
@@ -392,6 +393,33 @@ func _check_meshes(digest: PackedStringArray) -> void:
 ## The arrival played on a clock (F 2026-11-11, the door quiz 2026-12-11): from the kerb into the
 ## lobby, Artur's two questions (nobody answers: Stas does), our lift's doors open and shut, the ride with the floor number up to
 ## 38, the cabin's doors open, then the room, the waiter and the first choice at the table.
+func _check_jar_layout(jars: Array) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := preload("res://scripts/hud.gd").new()
+	vp.add_child(hud)
+	# The run's jar buttons were 170 px wide at 92 pt.
+	hud.pt = 170.0 / Lounge.JAR_BTN.x
+	var lounge := Lounge.new()
+	lounge.hud = hud
+	lounge._jars = jars
+	vp.add_child(lounge)
+	lounge._build_ui()
+	lounge._set_step(Lounge.Step.JARS)
+	for i in 3:
+		await process_frame
+	var screen := Rect2(Vector2.ZERO, Vector2(vp.size))
+	var leave := lounge._out_btn.get_global_rect()
+	_ok(screen.encloses(leave), "PT-102: LEAVE is inside the screen")
+	for id: String in lounge._jar_btns:
+		var jar := (lounge._jar_btns[id] as Button).get_global_rect()
+		_ok(screen.encloses(jar) and not jar.intersects(leave), "PT-102: %s is visible and clear of LEAVE" % id)
+	vp.free()
+
+
+## The door, lift and first questions of a visit, played without input.
 func _check_arrival(digest: PackedStringArray) -> void:
 	var world := Node3D.new()
 	root.add_child(world)

@@ -190,6 +190,8 @@ func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
 	for a: Dictionary in apps:
 		tiles.add_child(_tile(a))
 	_place()
+	if Gamepad.in_use():
+		_focus_pad()
 
 
 ## The searching screen of app `key`: "looking for…" with moving dots, then `searched(key)`.
@@ -434,13 +436,17 @@ func _tile(a: Dictionary) -> Button:
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", UiKit.px(2.0, pt))
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.offset_left = 3.0 * pt
+	words.offset_right = -3.0 * pt
+	var bezel := _frame.get_theme_stylebox("panel").get_minimum_size().x
+	var width := floorf((_frame_size().x - bezel - UiKit.px(UiKit.GAP, pt)) * 0.5) - 6.0 * pt
 	# The app's icon: a drawn glyph in the app's colour on a round disc.
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2.ONE * (64.0 if ResourceLoader.exists(ICON_DIR % str(a["key"])) else 48.0) * pt * (_tile_h / TILE_H)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var key := str(a["key"])
 	var art := ICON_DIR % key
-	if ResourceLoader.exists(art):
+	var has_art := ResourceLoader.exists(art)
+	if has_art:
 		# Generated art (Codex, art/phone_icons/<key>.png) when the file is in; the drawn glyph otherwise.
 		var tex := TextureRect.new()
 		tex.texture = load(art)
@@ -467,16 +473,34 @@ func _tile(a: Dictionary) -> Button:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_color", col if on else UiKit.FAINT)
 	t.uppercase = true
+	_fit_tile_word(t, width, true)
 	words.add_child(t)
+	var text_h := t.get_minimum_size().y + UiKit.px(2.0, pt)
 	if not on:
 		# A greyed tile says why in a short word (busy / soon).
 		var s := _label(a["sub"], "faint")
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fit_tile_word(s, width, false)
 		words.add_child(s)
+		text_h += s.get_minimum_size().y + UiKit.px(2.0, pt)
+	# Size the icon from what is left after both lines and their gaps have been measured.
+	var art_room := _tile_h * pt - text_h - 4.0 * pt
+	icon.custom_minimum_size = Vector2.ONE * clampf(art_room, 0.0, (64.0 if has_art else 48.0) * pt)
+	holder.visible = art_room >= 8.0 * pt
 	b.add_child(words)
 	b.disabled = not on
 	b.pressed.connect(func() -> void: app_pressed.emit(key))
 	return b
+
+
+## Fit the label's actual glyphs within the grid column, including uppercase app names.
+func _fit_tile_word(label: Label, width: float, caps: bool) -> void:
+	var font := label.get_theme_font("font")
+	var fs := label.get_theme_font_size("font_size")
+	var word := label.text.to_upper() if caps else label.text
+	while fs > UiKit.px(UiKit.T_LABEL, pt) and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	label.add_theme_font_size_override("font_size", fs)
 
 
 ## The four app icons, drawn: ŁUBER a car, GŁODNO a kebab on its spit, ZADANIA a flag, COTAM an envelope.

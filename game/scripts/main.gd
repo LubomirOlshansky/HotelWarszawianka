@@ -4737,8 +4737,11 @@ func _fill_map_list(entries: Array) -> void:
 		f["total"] = districts.percent_total()
 	if syrenki != null:
 		f["syrenki"] = [syrenki.found_count(), syrenki.entries.size()]
+		f["syrenki_found"] = syrenki.entries.filter(func(x: Dictionary) -> bool: return syrenki.is_found(str(x["id"])))
 	if cassettes != null and cassettes.ready_ok:
-		f["tapes"] = [cassettes.entries.filter(func(x: Dictionary) -> bool: return cassettes.is_taken(str(x["id"]))).size(), cassettes.entries.size()]
+		var collected := cassettes.entries.filter(func(x: Dictionary) -> bool: return cassettes.is_taken(str(x["id"])))
+		f["tapes"] = [collected.size(), cassettes.entries.size()]
+		f["tapes_found"] = collected
 	if notes != null:
 		f["places"] = [notes.places.filter(func(x: Dictionary) -> bool: return notes.is_found(str(x["id"]))).size(), notes.places.size()]
 	# The "?" of the First steps not done whose place nothing else shows (map_track.gd).
@@ -6294,11 +6297,11 @@ func _show_target() -> void:
 		var at_a := _vehicle_position()
 		var ma := roundi(Vector2(ap.x - at_a.x, ap.z - at_a.z).length())
 		var on_a := cam.unproject_position(ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow())
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()), false, ap.y)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), act)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):

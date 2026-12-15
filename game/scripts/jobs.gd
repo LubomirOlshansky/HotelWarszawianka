@@ -322,6 +322,7 @@ func setup(world: Node3D) -> void:
 	rescue_calls = RescueCalls.RESTART  # an order puts off a rescue call and counts it again from its end (the director)
 	dark = Color("#2f6fb5")
 	is_job = true
+	route_status_distance = true
 	cards_low = true
 	cards_hold = false
 	_rng.randomize()
