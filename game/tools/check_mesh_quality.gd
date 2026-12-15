@@ -200,7 +200,7 @@ const BUDGET := {
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
-	"bristol": 7500,
+	"bristol": 8500,  # 2026-12-14 v3 rebuild from 3D Tiles and Street View (L3 hero, spec docs/landmarks/specs/bristol.md)
 	"polonia": 1450,
 	"ujazdowski": 1650,
 	"polskie_radio": 3000,
@@ -509,7 +509,7 @@ const BUDGET := {
 	"skysawa": 170,
 	"powstancow_blue": 100,
 	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
-	"zelazna": 1030,
+	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
@@ -635,7 +635,7 @@ const BUDGET := {
 	"port_praski": 25000,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
 	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
-	"sw_krzyz": 1250,  # 2026-11-06 photo pass: the real flat front, balustrade and statue
+	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
 	"sejm": 1400,
 	"staszic": 360,
 	"palac_pod_blacha": 3650,

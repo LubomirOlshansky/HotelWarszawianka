@@ -102,6 +102,8 @@ const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na �
 ## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
 ## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
 const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
+## The season (weather.gd SEASON_*, F 2026-12-14): Lato · Summer (the default), Zima · Winter.
+const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
@@ -165,6 +167,10 @@ var _bars := {}
 var _values := {}
 ## G16: stepped sliders (traffic): key -> bar; the chosen step is in `_values`.
 var _stepbars := {}
+## F 2026-12-14 ("Keep, but say why"): the DEV driving rows (feel_tune.gd) are locked while a mission or
+## race runs (and reset when one starts); this note at the top of DEV → Driving says so then (state
+## key `feel_locked`, main.gd `_settings_state`), so a slider that springs back isn't a mystery.
+var feel_lock_note: Label = null
 var _say_pl: Label
 var _say_en: Label
 var _tabs: Array[Button] = []
@@ -325,10 +331,18 @@ func _build() -> void:
 	# on DEV, so every tester drives the same car; the player's own preferences stay on the tabs.
 	# F 2026-11-22: the lane assist is a player setting, not a DEV one (key "lane_assist", settings.gd),
 	# at the top of the second column (the first is full on a 375 pt phone).
-	_heading(drive[1], "Asysta pasa", "Lane assist")
-	_segments(drive[1], "lane_assist", ON_OFF)
-	for b: Button in _groups["lane_assist"]:
-		b.custom_minimum_size.x = touch * 1.05
+	# F 2026-12-14 (for testing, Lato stays the default): „Pora roku", Zima puts snow on the city and
+	# on the road (weather.gd set_season, key "season"), beside the lane assist so GRA grows no row.
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", _px(16))
+	drive[1].add_child(top)
+	for row: Array in [["Asysta pasa", "Lane assist", "lane_assist", ON_OFF], ["Pora roku", "Season", "season", SEASON]]:
+		var half := VBoxContainer.new()
+		top.add_child(half)
+		_heading(half, row[0], row[1])
+		_segments(half, row[2], row[3])
+		for b: Button in _groups[row[2]]:
+			b.custom_minimum_size.x = touch * 1.05
 	# The weather and the traffic (was ŚWIAT; the time of day went to DEV in step 3: the game runs
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
@@ -744,6 +758,11 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
+	feel_lock_note = _text(Lang.pick("Strojenie i Czucie jazdy: zablokowane w trakcie misji, wracaja do Gry na jej starcie",
+			"Tuning and Driving feel: locked during a mission or race, back to Game when one starts"), T_SUB, ACCENT)
+	feel_lock_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feel_lock_note.visible = false
+	_dev_sections[0].add_child(feel_lock_note)
 	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
@@ -1138,6 +1157,8 @@ func sync(state: Dictionary) -> void:
 		_values[key] = float(state.get(key, 1.0))
 		(_bars[key] as Control).queue_redraw()
 	_say(int(state.get("pads", 1)))
+	if feel_lock_note != null:
+		feel_lock_note.visible = bool(state.get("feel_locked", false))
 
 
 ## F 2026-11-21: the feedback card over the panel (feedback.gd posts it to the author's form).

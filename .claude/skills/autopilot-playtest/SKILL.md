@@ -36,8 +36,9 @@ jobs in headless checks (verify-game skill); it runs in the cloud and needs no M
 | Is there a road route from A to B | **headless** `playtest_route` / lane graph |
 | A spot Autopilot flagged | **headless** repro in a fix thread, never a second Mac pass |
 
-Setup (once per Mac, the user does the account steps; Aura as decision model, runs sharing off):
-reference.md section 0.
+Setup (once per Mac, the user does the account steps; Aura as decision model, run sharing off):
+reference.md section 0. Aura billing, the account checklist (Training Data on, Disable Premium
+Models) and what HTTP 402 NO_CREDITS means: reference.md section 0b.
 
 ## 1. Before every run
 
@@ -56,8 +57,12 @@ reference.md section 0.
   `--race` skip the title and the guide; a row about the guide runs with no start flag.
   Name every start flag and teleport in the report.
 - Pick the next row of docs/TEST_BACKLOG.md, then docs/PLAYTEST.md "The test plan".
-- **Cost:** the decision model bills to the user's Aura account. One row at a time; ask before
-  more than three rows or a run over 15 minutes.
+- **Cost:** only the decision model counts on the user's Aura Indie plan (free Auto Mode with
+  Training Data on; $15 premium credit; reference.md 0b). One row at a time; ask before more
+  than three rows or a run over 15 minutes. After the first runs of a day read the Aura usage
+  page. On HTTP 402 NO_CREDITS stop and report it; never buy credit.
+- **Fresh worktree.** The Mac checkout is often far behind main: run from a clean worktree of
+  origin/main, `--nosave --prebuilt`, one 360 s episode at a time (chain with `restart=False`).
 
 ## 2. The harness
 

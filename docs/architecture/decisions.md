@@ -52,7 +52,8 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0037](decisions/0037-one-offer-slot.md) | One offer slot: every call, offer and challenge waits its turn in one place and says BIORĘ / NIE TERAZ | gameplay | 2026-12-11 | accepted |
 | [ADR-0038](decisions/0038-parody-chain-catalogue.md) | Real brands stay bake-side; the game knows chains only by parody id from one catalogue | pipeline | 2026-12-10 | proposed (lands with #1494) |
 | [ADR-0039](decisions/0039-one-chase-stack.md) | Every chasing or racing AI car drives one chase stack, with bounded help read from data | city | 2026-12-12 | proposed (lands with #1551) |
-| [ADR-0040](decisions/0040-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
+| [ADR-0040](decisions/0040-model-replaces-only-its-zone.md) | A model replaces LoD2 only inside its own zone; a skin house keeps its LoD2 body | map | 2026-12-14 | proposed (lands with #1619) |
+| [ADR-0041](decisions/0041-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

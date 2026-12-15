@@ -2,7 +2,7 @@
 
 - Status: proposed (lands with #1432)
 - Date: 2026-12-07
-- PRs: #1432
+- PRs: #1432, #1613
 - Area: gameplay
 - Owner: game/scripts/heli.gd (`_lift_step`, `_lift_slow`, `_ease_rate`), game/scripts/follow_camera.gd (`heli_yaw`)
 - Guards: game/tools/check_heli_handling.gd (verify step `helihandling`; with `auto_lift` off a tower still stops it), game/tools/check_heli_switch.gd, game/tools/check_landmarks.gd (flies with `auto_lift` off: a guard probing roof solidity is not lifted by the feature it probes)
@@ -45,3 +45,7 @@ low pass between towers.
   camera come round behind a turn at a gentle 0.8/s (`FollowCamera.aims_ahead`); the held way keeps its
   world direction, so the turn ends there. A sideways or backwards hold still waits (the spiral).
   Top speed 35 → 50 m/s with EASE_BRAKE 3.6 and LOAD_SLOW 0.45; the stop check is in seconds of top speed.
+- 2026-12-14 (#1613, F's build 21 test: "it doesn't turn at once when it starts flying"): the body
+  faces the stick at heli.gd TURN_RATE 8/s (was the velocity at 2.2/s, ~1 s to face a 90° stick) and
+  keeps its heading when let go. F was offered a camera that stays put after a release and chose to
+  keep the swing round behind the heading; check_heli_handling guards both.

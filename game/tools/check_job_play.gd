@@ -32,6 +32,7 @@ extends SceneTree
 ## "check_job_play: PROBLEMS" (exit 1).
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_job_play.gd
 
+const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -187,6 +188,21 @@ class PlayTraffic extends Node3D:
 			g.v = sp
 
 
+## A route whose road distance the check sets by hand (PT-87: progress by road, not by the straight line).
+class RoadStub extends RouteLine:
+	var left := INF
+
+	## Aim the line at a place (the ring); road_left only counts for the order when this is its door.
+	func aim(at: Vector3) -> void:
+		_tail = Vector2(at.x, at.z)
+
+	func active() -> bool:
+		return true
+
+	func road_left(_car_at: Vector2, _heading: Vector2) -> float:
+		return left
+
+
 ## Another side job as jobs.gd and the director see it (the ride, the trend job, the round-up).
 class Other extends Activity:
 	const COLOUR := Color("#e8c547")
@@ -327,6 +343,7 @@ func _go() -> void:
 	_s_n_river()
 	_s_n_book()
 	_s_o_ends()
+	_s_o_guided()
 	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
@@ -1358,6 +1375,12 @@ func _s_d_drive() -> void:
 		q._heat = pair[0]
 		_f()
 		_ok(r.hud.count.begins_with(pair[1]), "D: heat %.3f reads %s (%s)" % [pair[0], pair[1], r.hud.count])
+	# Autopilot 14 Dec: in English the heat word is English.
+	Lang.code = Lang.EN
+	q._heat = 0.705
+	_f()
+	_ok(r.hud.count.begins_with("HOT"), "D: in English the heat reads HOT (%s)" % r.hud.count)
+	Lang.code = Lang.PL
 	# the hints
 	var rate := 0.6 / maxf(fair, 1.0)
 	q._heat = 0.9
@@ -1519,10 +1542,22 @@ func _s_e_results() -> void:
 	_find(0, _plain_day(), "a plain order")
 	_deliver()
 	_ok(not r.hud.body.begins_with("„") and not r.hud.body_en.begins_with("A word"), "E: with no line in the bag, no quote")
+	# Explicit directions win, then a pending chapter, then another stand.
+	for tracked in [false, true]:
+		_rig()
+		q = r.q
+		_find(0, _plain_day(), "a plain order")
+		q.story_line = func() -> Array: return ["Kebabulo", "Kebabulo"]
+		if tracked:
+			q.chosen_pin = func() -> Dictionary: return {"pl": "TEST", "en": "TEST"}
+		_deliver()
+		_ok(q._next_offer.is_empty() and r.hud.buttons == 1 and r.hud.body.contains("TEST" if tracked else "Kebabulo"),
+				"E: a chosen route or story replaces another order")
 	# NASTĘPNE and the pointer
 	_rig()
 	q = r.q
 	var handoffs := _result_stats()
+	q.story_line = func() -> Array: return []
 	_find(0, _plain_day(), "a plain order")
 	_deliver()
 	var shown: Dictionary = q._next_offer.duplicate()
@@ -1629,9 +1664,13 @@ func _s_e_results() -> void:
 	_ok(not r.director.secondary(), "E: the K key on a dropped card: nothing")
 	_ok(r.director.primary() and _stage() == 0, "E: the M key closes it")
 	_unpaid_end(stats, "quit", "E: closing the dropped order with M")
-	_ok(not bool(_stand(int(oo["stand"]))["cool"]), "E: after a dropped order the stand is not cool")
 	_f()
-	_ok(_stage() == 1, "E: the car in its ring gets the next order")
+	_ok(_stage() == 0 and _stand(oo.stand).cool, "E: dropping the ticket leaves its stand cool")
+	_by(_stand(oo.stand).ring, 26.0)
+	_f()
+	_by(_stand(oo.stand).ring, 0.0)
+	_f()
+	_ok(_stage() == 1, "E: returning after leaving the ring gets the next order")
 	q.card_pressed(1)
 	_ok(_stage() == 0, "E: NOT NOW on the next order: idle")
 
@@ -2127,7 +2166,7 @@ func _s_j_names() -> void:
 	q.wallet.job_paid.connect(opens)
 	_deliver()
 	q.wallet.job_paid.disconnect(opens)
-	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI and the phone unlocked") and r.hud.body.ends_with("HELI i telefon dostępne"),
+	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI · PHONE: UNLOCKED\nThe city is yours.") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje."),
 			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
 	r.hud.vehicle_shown = true
 	_close_result()
@@ -4585,6 +4624,8 @@ func _attempts() -> void:
 				_press(0)
 				_ok(_rows(stats, "run_commit").is_empty(), "craft waits for GO")
 				_f(600)
+		_ok(_stage() == 2 and r.q.takes_abort() and r.hud.status_title.contains(r.q._order.name),
+				source + " enters DELIVER with a status and ✕")
 		var commits := _rows(stats, "run_commit")
 		_ok(commits.size() == 1 and commits[0].activity == "kebab" and commits[0].source == source and commits[0].deliberate == (source in ["tap", "craft"])
 				and commits[0].run == shown.back().run, source + " joins its order exactly once")
@@ -4602,6 +4643,123 @@ func _attempts() -> void:
 	var drops := _rows(stats, "first_drop")
 	_ok(drops.size() == 1 and drops[0].reason == "not_now" and _rows(stats, "run_commit").is_empty()
 			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
+
+
+## First minute v3 (F 2026-12-14): on a first-win save (first10.gd sets `first_guided`) the guided order
+## has no ticket: the pull-in hands it over and the drive starts (no card, one KURS #001 line); while
+## first10 holds the stands (`first_hold`, steps 1-2) the pinned stand takes no one and shows no ring;
+## the door says "Still warm!" and the receipt ends on the unlock and "The city is yours."; no progress
+## for 45 s still sends it back quietly, and the next pull-in hands it over again.
+func _s_o_guided() -> void:
+	var reasons: Array = []
+	_rig()
+	var q: Node = r.q
+	q.first_dropped.connect(func(why: String) -> void: reasons.append(why))
+	q.first_guided = true
+	var fs: int = q.first_stand()
+	q.pin_first(fs)
+	var ring: Vector3 = _stand(fs)["ring"]
+	q.first_hold = true
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f(30)
+	_ok(_stage() == 0 and int(q.pinned) == fs, "G: held (steps 1-2), the first stand takes no one (stage %d)" % _stage())
+	_ok(not (_stand(fs)["marker"] as Node3D).visible or not q._places_shown, "G: held, the first stand's ring is hidden")
+	_at(FAR)
+	_f()
+	q.first_hold = false
+	var t0: int = r.hud.toasts.size()
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
+	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
+	var said := r.hud.toasts.slice(t0)
+	_ok(said.size() == 1 and str(said[0]).begins_with("KURS #001 · ") and str(r.hud.toasts_en[-1]).begins_with("JOB #001 · "),
+			"G: one line says the job, who and where (%s)" % [said])
+	for line: String in said:
+		_ok(line.split(" ").size() <= 8, "G: the line is short: %s" % line)
+	# Astra review v3 F08: a police pull-over's card (heat_frozen) holds the 45 s clock too.
+	q.heat_frozen = true
+	_o_park(300.0, 50.0)
+	_ok(_stage() == 2, "G: 50 s under a pull-over's card: the order stays (stage %d)" % _stage())
+	q.heat_frozen = false
+	# No progress for 45 s: back to the stand quietly; the next pull-in hands it over again, no ticket.
+	_o_park(300.0, 46.0)
+	_ok(_stage() == 0 and reasons == ["stuck"] and int(q.pinned) == fs, "G: no closer for 45 s: it goes back quietly (%s, pinned %d)" % [reasons, int(q.pinned)])
+	_at(FAR)
+	_f()
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
+	# Review 15 Dec C12: a missed turn. The road left jumps up (a long one-way loop) and then shrinks along the
+	# loop while the straight line grows: the guided order must not be dropped for being "no closer".
+	var loop_stub := RoadStub.new(q.graph)
+	q._route = loop_stub
+	var gdoor: Vector3 = q._order["ring"]
+	loop_stub.aim(gdoor)
+	for k in 8:
+		_by(gdoor, 60.0 - 5.0 * k)
+		loop_stub.left = 70.0 - 6.0 * k
+		_f(60)
+	for k in 70:
+		_by(gdoor, 40.0 + 3.0 * k)  # the straight line grows every second
+		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
+		_f(60)
+	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
+	r.hud.vehicle_shown = false
+	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
+	q.wallet.job_paid.connect(opens)
+	_deliver()
+	q.wallet.job_paid.disconnect(opens)
+	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
+			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
+	_close_result()
+	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
+	var other: int = (fs + 1) % (q._stands as Array).size()
+	while not q.stand_open(other):
+		other = (other + 1) % (q._stands as Array).size()
+	q.first_guided = true
+	q.pin_first(other)
+	var oring: Vector3 = _stand(fs)["ring"]
+	_at(Vector2(oring.x, oring.z), 3.0)
+	_f()
+	_ok(_stage() == 1 and not bool(q._order.get("first", false)), "G: an ordinary order at another stand asks with its ticket (stage %d)" % _stage())
+	_deliver_after_go(true)
+	_ok(int(q.pinned) == -1 and not q.first_guided, "G: an ordinary kebab delivered: no first order kept (pinned %d)" % int(q.pinned))
+	# Two ordinary pull-ins after the first receipt, including the status handover from GŁODNO.
+	var paid: int = r.wallet.money
+	for pickup in [false, true]:
+		if pickup:
+			q.pickup_status(300, false)
+			_ok(not r.hud.status_title.is_empty() and q.idle(), "G: the phone pickup has its own line")
+		_at(Vector2(ring.x, ring.z))
+		_f()
+		_ok(_stage() == 1 and not q.first_on() and r.hud.status_title.is_empty(), "G: ordinary card replaces pickup")
+		if pickup:
+			_by(ring, 60.0, 10.0)
+			_f()
+		else:
+			_press(0)
+		_ok(_stage() == 2 and q.takes_abort() and r.hud.status_title.contains(q._order.name), "G: immediate status and abort on ordinary GO")
+		r.hud.abort_pressed.emit()
+		_ok(_stage() == 3 and r.hud.status_title.is_empty() and r.wallet.money == paid and reasons == ["stuck"],
+				"G: confirmed cancellation drops only the ordinary job")
+		if pickup:
+			_close_result()
+			continue
+		# OK without _close_result: keep the car at the counter past the ticket countdown.
+		var started: int = q.orders_started()
+		_press(0)
+		_f(15 * 60)
+		_ok(q.idle() and not r.hud.card_showing() and q.orders_started() == started,
+				"G: parked after cancellation, no new ticket or automatic GO")
+		_by(ring, 24.0)
+		_f()
+		_by(ring, 0.0)
+		_f()
+		_ok(q.idle() and q.orders_started() == started, "G: 24 m does not rearm the cancelled counter")
+		_by(ring, 26.0)
+		_f()
+		_ok(not _stand(fs).cool, "G: 26 m rearms the counter for the next pull-in")
 
 
 func _unpaid_end(stats: ResultStats, how: String, what: String) -> void:
@@ -4721,6 +4879,47 @@ func _s_o_ends() -> void:
 		_by(door2, 600.0 - 6.0 * k)
 		_f(30 * 60)
 	_ok(_stage() == 2 and float(r.q._heat) < Jobs.COLD, "O: a cold kebab still coming nearer is not dropped (stage %d, heat %.2f)" % [_stage(), float(r.q._heat)])
+	# 4b. PT-87: a long one-way detour. The straight line to the door grows (it is not "closer"), the
+	# road left shrinks: not dropped. The same drive with the road left standing still is dropped.
+	_rig()
+	o = _order_up()
+	_press(0)
+	var stub := RoadStub.new(r.q.graph)
+	r.q._route = stub
+	var door3: Vector3 = o["ring"]
+	stub.aim(door3)
+	var detour_s := ceili(cold_at + 150.0)
+	for k in detour_s:
+		_by(door3, 300.0 + 1.0 * k)  # farther in a straight line every second
+		stub.left = 2200.0 - 8.0 * k  # but 8 m closer by road
+		_f(60)
+	_ok(_stage() == 2 and float(r.q._heat) < Jobs.COLD, "O: PT-87 a cold kebab closer by road is not dropped on a detour (stage %d, heat %.2f)" % [_stage(), float(r.q._heat)])
+	_rig()
+	o = _order_up()
+	_press(0)
+	stub = RoadStub.new(r.q.graph)
+	r.q._route = stub
+	stub.aim(o["ring"])
+	stub.left = 1400.0
+	_o_park(300.0, end_at + 3.0)
+	_ok(_stage() == 3 and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "O: PT-87 no closer by road either: still dropped (stage %d)" % _stage())
+	_press(0)
+	_f()
+	# The minimap's route follows ANOTHER target: its road distance shrinking is not this order's progress.
+	_rig()
+	o = _order_up()
+	_press(0)
+	stub = RoadStub.new(r.q.graph)
+	r.q._route = stub
+	var door4: Vector3 = o["ring"]
+	stub.aim(door4 + Vector3(500.0, 0.0, 0.0))
+	for k in ceili(end_at + 3.0):
+		_by(door4, 300.0 + 1.0 * k)
+		stub.left = 2200.0 - 8.0 * k
+		_f(60)
+	_ok(_stage() == 3 and r.hud.card == "ZAMÓWIENIE PRZEPADŁO", "O: PT-87 road progress to another target does not keep the order (stage %d)" % _stage())
+	_press(0)
+	_f()
 	# 5. The słoiki run: no closer for 120 s ends it with its card; 119 s does not.
 	_rig()
 	stats = _result_stats()

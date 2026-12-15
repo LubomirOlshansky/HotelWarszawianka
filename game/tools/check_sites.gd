@@ -312,7 +312,7 @@ func _initialize() -> void:
 		quit(1)
 
 
-## Modelled houses never get lost (F, 2026-12-14, ADR-0040): game/data/site_keys.txt lists every
+## Modelled houses never get lost (F, 2026-12-14, ADR-0041): game/data/site_keys.txt lists every
 ## site key that has ever been committed; a key that leaves the code must be in site_retired.json
 ## with a reason (replaced by KEY, or removed and who decided). New keys are not a failure; the
 ## note says how many are unlisted. `-- --baseline-add` appends them (run it in the PR that adds sites).

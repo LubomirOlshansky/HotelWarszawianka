@@ -622,19 +622,36 @@ func _unique_plant() -> void:
 
 ## F's ask (2026-11-01): the estate between Żelazna and Aleja Jana Pawła II (Jerzy Skolimowski's,
 ## 1965-72) as a model, as the halls are. Eleven OpenStreetMap blocks, found by a point inside
-## each: five 43.9 m slabs in a row from Żelazna to Sienna, the 60.4 m high block among them, and
-## the five 37-41 m slabs with the saw-toothed long faces along Sienna's east end. Each is built
-## from its own outline and height in the estate's panel skin (S_ESTATE, spec zelazna.md): pale
-## concrete panels, ribbon windows, a coloured loggia stack in every fourth bay; blank end walls
-## with a dark stair slot; a canopy and door at each long face's middle; lift and stair houses.
+## Osiedle Za Żelazną Bramą (Pańska / Prosta / Sienna / Śliska, 1965-72 + infill; spec zelazna.md):
+## eleven residential blocks south of ul. Prosta between ul. Żelazna, Sienna, Twarda and Śliska:
+## five 15-storey large-panel slabs (B00..B03 raw weathered concrete along Prosta, B04 renovated
+## pale grey behind Feniks), the stepped white 60 m Sienna 72A tower with open rooftop pergola
+## crown (B05), four 12-storey painted saw-toothed eastern slabs (B06 sage-green loggias, B07
+## cream-taupe, B08 dusty rose, B09 warm ochre-apricot) and Sienna 65 (B10).
 const ZELAZNA_AT := [Vector2(-2085.6, 304.2), Vector2(-2034.6, 287.2), Vector2(-1979.1, 270.5),
 		Vector2(-1927.2, 255.2), Vector2(-2045.6, 348.6), Vector2(-1995.5, 322.2), Vector2(-1857.0, 316.4),
 		Vector2(-1857.9, 260.4), Vector2(-1843.5, 217.7), Vector2(-1873.1, 382.1), Vector2(-1842.6, 377.0)]
-const ZELAZNA_PANELS := ["#d2cfc6", "#cbcdc6", "#d6cfc0", "#c8cbc9"]
-const ZELAZNA_END := Color("#b9b5aa")
-const ZELAZNA_ROOF := Color("#77777a")
-const ZELAZNA_SLOT := Color("#3b4650")
-const ZELAZNA_CANOPY := Color("#8d8b86")
+## Colours measured from Street View and 3D Tiles (2026-12-14, spec zelazna.md section 5).
+const ZELAZNA_PROSTA_LONG := ["#a69a7e", "#9e978a", "#9a9488", "#a0988a", "#d4d3cd"]
+const ZELAZNA_PROSTA_SOUTH := ["#d2c6a8", "#cdbfa2", "#cbbba0", "#cbbda1", "#d8d7d1"]
+const ZELAZNA_PROSTA_NORTH := ["#a59f93", "#a29c91", "#9f9a90", "#a39d92", "#d8d7d1"]
+const ZELAZNA_PROSTA_RAIL := ["#dcd5c2", "#dad3c2", "#d8d1c0", "#ddd6c4", "#e3e2dc"]
+const ZELAZNA_EAST_WALL := ["#d2d5d0", "#d3cbb9", "#c5b2ac", "#cfab76"]
+const ZELAZNA_EAST_ACCENT := ["#93a588", "#a39282", "#dad2c8", "#bd8d59"]
+const ZELAZNA_ROOF := Color("#525558")
+const ZELAZNA_COPE := Color("#b8b6af")
+const ZELAZNA_WHITE_FRAME := Color("#e5e5e1")
+const ZELAZNA_DARK_FRAME := Color("#323539")
+const ZELAZNA_GLASS := Color("#303942")
+const ZELAZNA_PLINTH := Color("#63605a")
+const ZELAZNA_CANOPY := Color("#9a9790")
+const ZELAZNA_S72_WALL := Color("#e0e0dc")
+const ZELAZNA_S72_GLASS_RAIL := Color("#9bb0aa")
+const ZELAZNA_S72_BASE := Color("#757678")
+const ZELAZNA_S65_WALL := Color("#dcd7cc")
+const ZELAZNA_S65_BAND := Color("#54565a")
+const ZELAZNA_S65_WOOD := Color("#9b5634")
+const ZELAZNA_S65_PLINTH := Color("#c7b89c")
 
 
 func _find_zelazna() -> void:
@@ -656,65 +673,522 @@ func _find_zelazna() -> void:
 
 
 func _build_zelazna(site: Dictionary) -> void:
-	var k := 0
-	for z: PackedVector2Array in site["outlines"]:
-		var poly := _simplify(z, 0.6)
-		var height: float = site["heights"][k]
-		var panel := Color(ZELAZNA_PANELS[k % ZELAZNA_PANELS.size()])
-		if height > 55.0:
-			panel = Color("#bfc4c6")  # the high block: a cooler grey
-		k += 1
+	var outlines: Array = site["outlines"]
+	var heights: Array = site["heights"]
+	for k in outlines.size():
+		var poly := kit_ccw(_simplify(outlines[k], 0.6))
 		if poly.size() < 3:
 			continue
+		var height: float = float(heights[k])
 		_g = _ground_under(poly)
-		var g := _g
-		var top := g + height
-		var axis := Vector2.ZERO
-		for i in poly.size():
-			var e := poly[(i + 1) % poly.size()] - poly[i]
-			if e.length() > axis.length():
-				axis = e
-		axis = axis.normalized()
-		var run := 0.0
-		for i in poly.size():
-			var a := poly[i]
-			var b := poly[(i + 1) % poly.size()]
-			var o := _out(poly, a, b)
-			var len := a.distance_to(b)
-			var end_wall := absf(o.dot(axis)) > 0.8
-			_mode = M_STONE if end_wall else M_SKIN + float(S_ESTATE) / 16.0
-			_wall(a, b, g - 0.4, top, o, ZELAZNA_END if end_wall else panel, run)
-			run += len
-			var d := (b - a) / maxf(len, 0.01)
-			var mid := (a + b) * 0.5
-			if end_wall and len >= 6.0:
-				# the stair slot: a dark glazed strip up the blank end.
-				var p := mid + o * 0.05
-				_mode = M_GLASS
-				_wall(p - d * 0.5, p + d * 0.5, g + 3.2, top - 3.0, o, ZELAZNA_SLOT)
-			elif not end_wall and len >= 14.0:
-				# the entrance: a dark door and a flat canopy over it.
-				var p := mid + o * 0.06
-				_mode = M_GLASS
-				_wall(p - d * 1.3, p + d * 1.3, g, g + 2.4, o, ZELAZNA_SLOT)
-				_mode = M_STONE
-				var f := mid - o * 0.1
-				var c := mid + o * 1.8
-				_prism(PackedVector2Array([f - d * 2.2, f + d * 2.2, c + d * 2.2, c - d * 2.2]), g + 2.7, g + 2.95,
-						ZELAZNA_CANOPY, ZELAZNA_CANOPY.darkened(0.1), M_STONE, M_STONE)
-		_mode = M_STONE
-		_cap(poly, top, ZELAZNA_ROOF)
-		# lift and stair houses at a third and two thirds of the long axis.
-		var c0 := _centre(poly)
-		var span := 0.0
-		for q in poly:
-			span = maxf(span, absf((q - c0).dot(axis)))
-		var across := Vector2(-axis.y, axis.x)
-		for f: float in [-0.4, 0.4]:
-			var p := c0 + axis * span * f
-			_prism(PackedVector2Array([p - axis * 2.8 - across * 2.0, p + axis * 2.8 - across * 2.0, p + axis * 2.8 + across * 2.0,
-					p - axis * 2.8 + across * 2.0]), top, top + 3.0, panel.darkened(0.08), Color("#6a6a6d"), M_STONE, M_STONE)
+		if k <= 4:
+			_zelazna_prosta_slab(poly, height, k)
+		elif k == 5:
+			_zelazna_sienna72a(poly, height)
+		elif k <= 9:
+			_zelazna_east_slab(poly, height, k - 6)
+		else:
+			_zelazna_sienna65(poly, height)
 		_collide(poly)
+	_mode = M_STONE
+
+
+## Dominant long-axis unit vector pointing south-southeast (+Z) for a zelazna slab outline.
+func _zelazna_axis(poly: PackedVector2Array) -> Vector2:
+	var axis := Vector2.ZERO
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > axis.length():
+			axis = e
+	axis = axis.normalized()
+	if axis.y < 0.0:
+		axis = -axis
+	return axis
+
+
+## Roof cap, pale parapet coping rim, lift/stair bulkheads and vent chimneys for one slab.
+func _zelazna_roof_top(poly: PackedVector2Array, top: float, axis: Vector2, lift_col: Color,
+		cope_col: Color, lift_offsets: Array, lift_w: float, lift_d: float, lift_h: float,
+		vent_count: int) -> void:
+	_mode = M_STONE
+	_cap(poly, top, ZELAZNA_ROOF)
+	kit_ledge_ring(poly, top - 0.32, 0.46, cope_col, 0.12)
+	var across := Vector2(-axis.y, axis.x)
+	var min_l := 1e9
+	var max_l := -1e9
+	var min_a := 1e9
+	var max_a := -1e9
+	for q in poly:
+		var l := q.dot(axis)
+		var a := q.dot(across)
+		min_l = minf(min_l, l)
+		max_l = maxf(max_l, l)
+		min_a = minf(min_a, a)
+		max_a = maxf(max_a, a)
+	# across = (-axis.y, axis.x) points WSW, so max_a is the straight west edge and min_a is the
+	# stepped east edge; bias slightly toward max_a on narrow slabs so lift houses sit inside the core.
+	var core_a := lerpf(min_a, max_a, 0.58 if (max_a - min_a) < 14.0 else 0.50)
+	var c0 := axis * ((min_l + max_l) * 0.5) + across * core_a
+	var span := (max_l - min_l) * 0.5
+	for f: float in lift_offsets:
+		var p := c0 + axis * span * f
+		if not Geometry2D.is_point_in_polygon(p, poly):
+			p = c0
+		var box := kit_ccw(PackedVector2Array([
+			p - axis * (lift_d * 0.5) - across * (lift_w * 0.5),
+			p + axis * (lift_d * 0.5) - across * (lift_w * 0.5),
+			p + axis * (lift_d * 0.5) + across * (lift_w * 0.5),
+			p - axis * (lift_d * 0.5) + across * (lift_w * 0.5),
+		]))
+		_prism(box, top, top + lift_h, lift_col, ZELAZNA_ROOF.lightened(0.05), M_STONE, M_STONE)
+	for v in vent_count:
+		var t := lerpf(-0.62, 0.10, float(v) / float(maxi(vent_count - 1, 1)))
+		var vp := c0 + axis * span * t
+		if not Geometry2D.is_point_in_polygon(vp, poly):
+			continue
+		var vbox := kit_ccw(PackedVector2Array([
+			vp - axis * 0.45 - across * 0.55,
+			vp + axis * 0.45 - across * 0.55,
+			vp + axis * 0.45 + across * 0.55,
+			vp - axis * 0.45 + across * 0.55,
+		]))
+		_prism(vbox, top, top + 0.95, cope_col.darkened(0.18), ZELAZNA_ROOF.darkened(0.12), M_STONE, M_STONE)
+
+
+## B00..B04: 15-storey Prosta/Żelazna panel slabs with S_ESTATE long faces, real 3D south end
+## balcony stacks, weathered north end stair strips, Żelazna ground arcade/mezzanine and hero
+## 3D protruding portfenetr boxes.
+func _zelazna_prosta_slab(poly: PackedVector2Array, height: float, idx: int) -> void:
+	var g := _g
+	var top := g + height
+	var axis := _zelazna_axis(poly)
+	var long_col := Color(ZELAZNA_PROSTA_LONG[idx])
+	var south_col := Color(ZELAZNA_PROSTA_SOUTH[idx])
+	var north_col := Color(ZELAZNA_PROSTA_NORTH[idx])
+	var rail_col := Color(ZELAZNA_PROSTA_RAIL[idx])
+	var pf := 2.85
+	var bw := 3.2
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		var length := a.distance_to(b)
+		var end_dot := o.dot(axis)
+		var is_end := absf(end_dot) > 0.72
+		if is_end:
+			var is_south := end_dot > 0.0
+			var wcol := south_col if is_south else north_col
+			_mode = M_STONE
+			_wall(a, b, g - 0.4, top, o, wcol, 0.0)
+			if length < 10.0:
+				continue
+			var fw := kit_front_out(a, b, o)
+			kit_night("panel_estate", height)
+			kit_flat(6.0)
+			var mid := fw * 0.5
+			if is_south:
+				# South end (C-8fVkc...h000.jpg): warm beige wall with central 7.2 m stack of 13
+				# recessed/projecting balconies and a ground-floor shop band under a crisp fascia.
+				var bhw := minf(3.6, fw * 0.24)
+				if mid - bhw - 0.45 > 1.2:
+					kit_joints(0.25, mid - bhw - 0.35, g + 3.6, top - 0.6, 3.6, pf * 2.0, wcol)
+					kit_joints(mid + bhw + 0.35, fw - 0.25, g + 3.6, top - 0.6, 3.6, pf * 2.0, wcol)
+				var fascia := Color("#e2e1dc") if idx == 3 else (wcol.lightened(0.08) if idx == 4 else ZELAZNA_CANOPY.lightened(0.08))
+				kit_shop_band(0.6, fw - 0.6, g + 0.25, g + 3.2, 3.4, ZELAZNA_GLASS, 0.45 if idx == 3 else 0.25)
+				kit_ledge(0.0, fw, g + 3.3, 0.62, fascia, 0.85 if idx == 3 else 0.42)
+				# 1st-floor wide window directly above the shop fascia (C-8fVkc...h000.jpg).
+				kit_ribbon(mid - bhw + 0.25, mid + bhw - 0.25, g + 4.35, 1.38, 2.3, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS)
+				for fl in range(1, 14):
+					var fy := g + 3.6 + float(fl) * pf
+					if fy + 2.3 > top - 0.5:
+						break
+					# Ribbon glazing sits at fy + 0.65..fy + 1.98; upper balcony shade starts at
+					# fy + pf - 0.63 = fy + 2.22, leaving a clean 24 cm gap (zero z-fight).
+					kit_ribbon(mid - bhw + 0.15, mid + bhw - 0.15, fy + 0.65, 1.32, 3.3, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS)
+					kit_balcony_run(mid - bhw, mid + bhw, fy, Rail.SOLID, rail_col, rail_col.darkened(0.1), 0.82, wcol)
+			else:
+				# North end (rlA_tj...h150/h210.jpg): raw concrete with flanking panel joints,
+				# lighter central vertical band and 14-storey stair/corridor window strip.
+				var shw := 0.64
+				if mid - 1.3 > 1.2:
+					kit_joints(0.25, mid - 1.25, g + 3.8, top - 0.6, 3.6, pf * 2.0, wcol)
+					kit_joints(mid + 1.25, fw - 0.25, g + 3.8, top - 0.6, 3.6, pf * 2.0, wcol)
+				var band_col := wcol.lightened(0.11)
+				kit_lesenes(mid - 1.12, mid - shw - 0.10, g + 3.8, top - 0.5, 1, band_col, 0.36)
+				kit_lesenes(mid + shw + 0.10, mid + 1.12, g + 3.8, top - 0.5, 1, band_col, 0.36)
+				kit_stair_strip(mid, g + 3.9, top - 0.6, shw, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS, pf)
+				kit_ledge(0.0, fw, g, 3.6, ZELAZNA_PLINTH if idx < 4 else wcol.darkened(0.14), 0.08)
+		else:
+			# Long face: align _wall's u direction with kit_front_out so S_ESTATE bays match 3D parts.
+			var dir := (b - a).normalized()
+			var flip := Vector2(-dir.y, dir.x).dot(o) < 0.0
+			var wa := b if flip else a
+			var wb := a if flip else b
+			_mode = M_SKIN + float(S_ESTATE) / 16.0
+			_wall(wa, wb, g - 0.4, top, o, long_col, 0.0)
+			if length < 10.0:
+				continue
+			var fw := kit_front(wa, wb)
+			kit_night("panel_estate", height)
+			kit_flat(6.4)
+			var is_zelazna_west := idx == 0 and o.x < -0.5
+			if is_zelazna_west:
+				# B00 west along ul. Żelazna (G2J0c...h065.jpg): dark recessed ground shop arcade
+				# under a continuous 1st-floor white-framed mezzanine ribbon window.
+				kit_arcade(0.4, fw - 0.4, g, g + 3.55, maxi(4, roundi(fw / 4.8)), long_col.darkened(0.12),
+						long_col, ZELAZNA_GLASS, false, true, false)
+				kit_ribbon(0.35, fw - 0.35, g + 3.85, 1.80, 1.55, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS)
+				kit_ledge(0.0, fw, g + 3.55, 0.24, long_col.darkened(0.15), 0.16)
+			else:
+				# Courtyard / side long faces: glazed entrance cleanly below the canopy's shade.
+				var mid := fw * 0.5
+				kit_shop_band(mid - 2.4, mid + 2.4, g + 0.1, g + 2.45, 2.4, ZELAZNA_GLASS, 0.35)
+				kit_canopy(mid, g + 3.05, 2.35, 1.7, ZELAZNA_CANOPY if idx < 4 else Color("#bcbab4"), long_col)
+			if is_zelazna_west:
+				# Real 3D protruding half-width portfenetr parapet boxes on the hero Żelazna front.
+				var pbox_col := Color("#8a8068")
+				var n_bays := floori(fw / bw)
+				for fl in range(2, 14):
+					var by := g + float(fl) * pf + 0.24
+					if by + 1.05 > top - 0.9:
+						break
+					for bay in range(1, n_bays, 2):
+						var u0 := float(bay) * bw + 0.42
+						var u1 := float(bay) * bw + 1.72
+						if u1 < fw - 0.3:
+							kit_ledge(u0, u1, by, 0.98, pbox_col, 0.36)
+	var lift_off: Array = [0.34] if idx < 4 else [-0.15]
+	var lift_w := 7.2 if idx < 4 else 5.2
+	var lift_d := 4.2 if idx < 4 else 3.6
+	var lift_h := 3.0 if idx < 4 else 2.6
+	_zelazna_roof_top(poly, top, axis, south_col.darkened(0.08), ZELAZNA_COPE, lift_off, lift_w, lift_d, lift_h, 3)
+
+
+## B05: Sienna 72A stepped white residential tower (56 m + 3.6 m open rooftop pergola crown)
+## with three stepped horizontal-balcony podium wings (25.5 m north, 19.5/13.5 m east, 16.5 m west)
+## fitted inside the OSM inverted-T outline (verified from all eight 3D Tiles orbits).
+func _zelazna_sienna72a(poly: PackedVector2Array, height: float) -> void:
+	var g := _g
+	# Align local axes (u_east, v_south) to B05's longest edge (the 58.6 m north bar edge).
+	var u_east := Vector2.ZERO
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > u_east.length():
+			u_east = e
+	u_east = u_east.normalized()
+	if u_east.x < 0.0:
+		u_east = -u_east
+	var v_south := Vector2(-u_east.y, u_east.x)
+	var c0 := _centre(poly)
+	var pt := func(ee: float, ss: float) -> Vector2:
+		return c0 + u_east * ee + v_south * ss
+	var mk_rect := func(e0: float, e1: float, s0: float, s1: float) -> PackedVector2Array:
+		return kit_ccw(PackedVector2Array([pt.call(e0, s0), pt.call(e1, s0), pt.call(e1, s1), pt.call(e0, s1)]))
+	# 1. Main central-south tower (E: -17.5..+6.85, S: +2.8..+24.4, h = 56.0 m + 3.6 m pergola).
+	var tw_h := minf(height - 4.4, 56.0)
+	var tw_top := g + tw_h
+	var tw_ring: PackedVector2Array = mk_rect.call(-17.5, 6.85, 2.8, 24.4)
+	_mode = M_STONE
+	_prism(tw_ring, g - 0.4, tw_top, ZELAZNA_S72_WALL, ZELAZNA_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(tw_ring, tw_top - 0.30, 0.44, ZELAZNA_S72_WALL.lightened(0.04), 0.12)
+	var s72_fl := 3.15
+	# Tower east and west faces: 15 floors of horizontal frosted-glass balcony runs between piers.
+	var tw_ew: Array = [
+		[pt.call(6.85, 2.8), pt.call(6.85, 24.4), u_east],
+		[pt.call(-17.5, 24.4), pt.call(-17.5, 2.8), -u_east],
+	]
+	for face: Array in tw_ew:
+		var fw := kit_front_out(face[0], face[1], face[2])
+		kit_night("panel_estate", tw_h)
+		kit_flat(6.0)
+		kit_ledge(0.0, fw, g, 3.6, ZELAZNA_S72_BASE, 0.06)
+		kit_face(0.06)
+		kit_shop_band(0.8, fw - 0.8, g + 0.3, g + 3.2, 3.4, ZELAZNA_GLASS, 0.4)
+		kit_face(0.0)
+		for fl in range(1, 17):
+			var fy := g + 3.8 + float(fl) * 3.12
+			if fy + 2.1 > tw_top - 0.4:
+				break
+			kit_ribbon(1.1, fw - 1.1, fy + 0.65, 1.50, 5.5, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS)
+			kit_balcony_run(0.9, fw - 0.9, fy, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S72_WALL, 1.15)
+	# Tower south and north faces: paired windows in real 3-group rhythm + south central loggia.
+	var tw_ns: Array = [
+		[pt.call(-17.5, 24.4), pt.call(6.85, 24.4), v_south, true],
+		[pt.call(6.85, 2.8), pt.call(-17.5, 2.8), -v_south, false],
+	]
+	for face: Array in tw_ns:
+		var fw := kit_front_out(face[0], face[1], face[2])
+		var is_south: bool = face[3]
+		kit_night("panel_estate", tw_h)
+		kit_flat(6.0)
+		var cols := kit_rhythm(1.2, fw - 1.2, [1.2, 1.2, -0.7, 1.2, 1.2, -0.7, 1.2, 1.2])
+		var start_y := g + 4.4 if is_south else g + 26.5
+		var rows: Array = []
+		var yy := start_y
+		while yy + 1.8 < tw_top - 0.7:
+			rows.append(yy)
+			yy += s72_fl
+		var skip: Array = []
+		if is_south and rows.size() > 11:
+			for r in [9, 10]:
+				skip.append(Vector2i(2, r))
+				skip.append(Vector2i(3, r))
+		kit_casements(cols, rows, 1.62, 0.72, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS, Bars.NONE, false, Color(0, 0, 0, 0), skip)
+		if is_south:
+			kit_ledge(0.0, fw, g, 3.6, ZELAZNA_S72_BASE, 0.06)
+			kit_face(0.06)
+			kit_shop_band(1.0, fw - 1.0, g + 0.3, g + 3.2, 3.8, ZELAZNA_GLASS, 0.35)
+			kit_face(0.0)
+			if rows.size() > 11:
+				var ly: float = float(rows[9]) - 0.55
+				kit_balcony_run(fw * 0.5 - 3.3, fw * 0.5 + 3.3, ly, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S72_WALL, 1.25)
+				kit_ribbon(fw * 0.5 - 3.0, fw * 0.5 + 3.0, ly + 0.7, 2.1, 2.0, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS)
+				kit_balcony_run(fw * 0.5 - 3.3, fw * 0.5 + 3.3, ly + s72_fl, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S72_WALL, 1.25)
+				kit_ribbon(fw * 0.5 - 3.0, fw * 0.5 + 3.0, ly + s72_fl + 0.7, 2.1, 2.0, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS)
+	# Signature open white concrete rooftop pergola crown (zelazna_h000..h315, rlA_tj...h150.jpg).
+	# Columns stop at p_top - 0.9 so the perimeter ring beam rests cleanly on top (zero coplanar overlap).
+	var p_top := tw_top + 3.6
+	var col_s := 1.5
+	for ce: float in [-17.5 + col_s * 0.5, -5.3, 6.85 - col_s * 0.5]:
+		for cs: float in [2.8 + col_s * 0.5, 24.4 - col_s * 0.5]:
+			var pbox: PackedVector2Array = mk_rect.call(ce - col_s * 0.5, ce + col_s * 0.5, cs - col_s * 0.5, cs + col_s * 0.5)
+			_prism(pbox, tw_top, p_top - 0.9, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	# Perimeter top ring beam + two interior pergola cross-beams (non-overlapping segments).
+	var bw_t := 1.4
+	_prism(mk_rect.call(-17.5, 6.85, 2.8, 2.8 + bw_t), p_top - 0.9, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(-17.5, 6.85, 24.4 - bw_t, 24.4), p_top - 0.9, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(-17.5, -17.5 + bw_t, 2.8 + bw_t, 24.4 - bw_t), p_top - 0.9, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(6.85 - bw_t, 6.85, 2.8 + bw_t, 24.4 - bw_t), p_top - 0.9, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(-6.0, -4.6, 2.8 + bw_t, 12.9), p_top - 0.85, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(-6.0, -4.6, 14.3, 24.4 - bw_t), p_top - 0.85, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	_prism(mk_rect.call(-17.5 + bw_t, 6.85 - bw_t, 12.9, 14.3), p_top - 0.85, p_top, ZELAZNA_S72_WALL, ZELAZNA_S72_WALL, M_STONE, M_STONE)
+	# Steady red aviation lamps on opposite tower crown corners (height ~60 m > 55 m).
+	var av_a: Vector2 = pt.call(-16.8, 3.5)
+	var av_b: Vector2 = pt.call(6.1, 23.7)
+	kit_aviation([Vector3(av_a.x, p_top + 0.35, av_a.y), Vector3(av_b.x, p_top + 0.35, av_b.y)], 0.55)
+	# 2. Stepped lower podium wings: North (25.5 m), East inner (19.5 m), East outer (13.5 m), West (16.5 m).
+	var wings: Array = [
+		[-17.5, 6.85, -13.75, 2.8, 25.5, 7],
+		[6.85, 21.5, -13.75, -5.38, 19.5, 5],
+		[21.5, 36.7, -13.75, -5.38, 13.5, 3],
+		[-32.8, -17.5, -13.75, -5.38, 16.5, 4],
+	]
+	for w_idx in wings.size():
+		var wd: Array = wings[w_idx]
+		var e0: float = wd[0]
+		var e1: float = wd[1]
+		var s0: float = wd[2]
+		var s1: float = wd[3]
+		var wh: float = wd[4]
+		var nfl: int = wd[5]
+		var wtop := g + wh
+		var wring: PackedVector2Array = mk_rect.call(e0, e1, s0, s1)
+		_mode = M_STONE
+		_prism(wring, g - 0.4, wtop, ZELAZNA_S72_WALL, ZELAZNA_ROOF, M_STONE, M_STONE)
+		# Dress exposed north and south faces of each wing with frosted-glass balcony runs and granite base.
+		var wfaces: Array = [
+			[pt.call(e1, s0), pt.call(e0, s0), -v_south, true],
+			[pt.call(e0, s1), pt.call(e1, s1), v_south, w_idx > 0],
+		]
+		for wf: Array in wfaces:
+			if not wf[3]:
+				continue
+			var fw := kit_front_out(wf[0], wf[1], wf[2])
+			kit_night("panel_estate", wh)
+			kit_flat(6.0)
+			kit_ledge(0.0, fw, g, 3.4, ZELAZNA_S72_BASE, 0.06)
+			kit_face(0.06)
+			kit_shop_band(0.8, fw - 0.8, g + 0.3, g + 3.0, 3.4, ZELAZNA_GLASS, 0.35)
+			kit_face(0.0)
+			kit_ledge(0.0, fw, wtop - 0.28, 0.42, ZELAZNA_S72_WALL.lightened(0.04), 0.10)
+			for fl in nfl:
+				var fy := g + 3.6 + float(fl) * 3.05
+				if fy + 2.2 > wtop - 0.4:
+					break
+				kit_ribbon(0.9, fw - 0.9, fy + 0.65, 1.45, 3.6, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS)
+				kit_balcony_run(0.7, fw - 0.7, fy, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S72_WALL, 1.0)
+		# North podium wing (w_idx == 0) exposed East and West flanks south of the E/W bars:
+		# horizontal frosted-glass balcony runs (CAoSFk...h000/h090.jpg, zelazna_h090/h270).
+		if w_idx == 0:
+			var np_sides: Array = [
+				[pt.call(e1, -5.38), pt.call(e1, s1), u_east],
+				[pt.call(e0, s1), pt.call(e0, -5.38), -u_east],
+			]
+			for sf: Array in np_sides:
+				var sfw := kit_front_out(sf[0], sf[1], sf[2])
+				kit_night("panel_estate", wh)
+				kit_flat(6.0)
+				kit_ledge(0.0, sfw, g, 3.4, ZELAZNA_S72_BASE, 0.06)
+				kit_face(0.06)
+				kit_shop_band(0.6, sfw - 0.6, g + 0.3, g + 3.0, 3.4, ZELAZNA_GLASS, 0.35)
+				kit_face(0.0)
+				kit_ledge(0.0, sfw, wtop - 0.28, 0.42, ZELAZNA_S72_WALL.lightened(0.04), 0.10)
+				for fl in nfl:
+					var fy := g + 3.6 + float(fl) * 3.05
+					if fy + 2.2 > wtop - 0.4:
+						break
+					kit_ribbon(0.6, sfw - 0.6, fy + 0.65, 1.45, 3.4, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS)
+					kit_balcony_run(0.45, sfw - 0.45, fy, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S72_WALL, 0.95)
+		# West wing west end + east outer wing east end: paired casements.
+		if w_idx == 2 or w_idx == 3:
+			var ea: Vector2 = pt.call(e1, s0) if w_idx == 2 else pt.call(e0, s1)
+			var eb: Vector2 = pt.call(e1, s1) if w_idx == 2 else pt.call(e0, s0)
+			var eo: Vector2 = u_east if w_idx == 2 else -u_east
+			var efw := kit_front_out(ea, eb, eo)
+			kit_night("panel_estate", wh)
+			kit_flat(6.0)
+			var erows: Array = []
+			for fl in nfl:
+				var fy := g + 4.2 + float(fl) * 3.05
+				if fy + 1.6 < wtop - 0.5:
+					erows.append(fy)
+			kit_casements([efw * 0.30, efw * 0.70], erows, 1.5, 0.75, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS, Bars.NONE, false)
+
+
+## B06..B09: four 12-storey painted saw-toothed eastern slabs (sage green, cream-taupe, dusty
+## rose, warm ochre-apricot) with recessed loggia stacks on the straight west face, white-framed
+## casements on the stepped east face, and end-wall stair window columns.
+func _zelazna_east_slab(poly: PackedVector2Array, height: float, idx: int) -> void:
+	var g := _g
+	var top := g + height
+	var axis := _zelazna_axis(poly)
+	var wall_col := Color(ZELAZNA_EAST_WALL[idx])
+	var accent_col := Color(ZELAZNA_EAST_ACCENT[idx])
+	var fl_h := 2.95
+	var n_floors := mini(11, floori((height - 4.0) / fl_h))
+	var rows: Array = []
+	for fl in n_floors:
+		rows.append(g + 4.15 + float(fl) * fl_h)
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		var length := a.distance_to(b)
+		_mode = M_STONE
+		_wall(a, b, g - 0.4, top, o, wall_col, 0.0)
+		var end_dot := o.dot(axis)
+		var is_end := absf(end_dot) > 0.72
+		if is_end:
+			if length < 5.0:
+				continue
+			var fw := kit_front_out(a, b, o)
+			kit_night("panel_estate", height)
+			var stair_u := fw * (0.34 if end_dot < 0.0 else 0.66)
+			if idx == 3:
+				# B09 (SvDeJO...h210.jpg): warm terracotta vertical stripe framing the end stair
+				# windows and a dark brown entrance vestibule on the north end.
+				kit_lesenes(stair_u - 1.55, stair_u - 0.68, g + 3.2, top - 0.4, 1, accent_col, 0.84)
+				kit_lesenes(stair_u + 0.68, stair_u + 1.55, g + 3.2, top - 0.4, 1, accent_col, 0.84)
+				if end_dot < 0.0:
+					kit_canopy(fw * 0.5, g + 2.75, 2.3, 1.5, Color("#5a4232"), wall_col)
+			kit_stair_strip(stair_u, g + 3.6, top - 0.8, 0.55, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS, fl_h)
+			kit_ledge(0.0, fw, g, 0.9, wall_col.darkened(0.22), 0.05)
+		elif o.x < -0.5 and length >= 20.0:
+			# Straight west face (SvDeJO...h020.jpg, C-8fVkc...h090.jpg): 3 recessed loggia stacks
+			# on 31 m slabs (4 on 46 m B09) alternating with white-framed window columns.
+			var fw := kit_front_out(a, b, o)
+			kit_night("panel_estate", height)
+			kit_flat(6.0)
+			var is_long := length > 38.0
+			var rhythm: Array = [1.7, 1.0, 1.15, 1.7, 1.15, 1.0, 1.7, 1.0, 1.15, 1.7] if is_long else [1.7, 1.0, 1.2, 1.7, 1.2, 1.0, 1.7]
+			var loggia_idx: Array = [0, 3, 6, 9] if is_long else [0, 3, 6]
+			var cols := kit_rhythm(0.9, fw - 0.9, rhythm)
+			var win_cols: Array = []
+			for ci in cols.size():
+				if ci in loggia_idx:
+					for fl in n_floors:
+						var ly := g + 3.55 + float(fl) * fl_h
+						kit_loggia(cols[ci], ly, 2.35, 1.75, Rail.SOLID, accent_col, wall_col, ZELAZNA_GLASS)
+				else:
+					win_cols.append(cols[ci])
+			kit_casements(win_cols, rows, 1.48, 0.72, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS,
+					Bars.MULLION if idx != 2 else Bars.NONE, false)
+			var emid := fw * 0.5
+			kit_ledge(0.0, emid - 2.0, g, 0.85, wall_col.darkened(0.22), 0.05)
+			kit_ledge(emid + 2.0, fw, g, 0.85, wall_col.darkened(0.22), 0.05)
+			kit_shop_band(emid - 1.8, emid + 1.8, g + 0.1, g + 2.45, 1.8, ZELAZNA_GLASS, 0.3)
+			kit_canopy(emid, g + 3.05, 2.1, 1.45, Color("#5a4232") if idx == 3 else ZELAZNA_CANOPY, wall_col)
+		elif o.x > 0.5 and length >= 2.6:
+			# Stepped east face (4gD84...h250.jpg): white-framed horizontal windows on risalits
+			# and recesses, including the raised ground-floor row above the plinth.
+			var fw := kit_front_out(a, b, o)
+			kit_night("panel_estate", height)
+			kit_flat(6.0)
+			var nb := maxi(1, roundi(fw / 3.4))
+			var ecols: Array = []
+			for c in nb:
+				ecols.append(fw * (float(c) + 0.5) / float(nb))
+			var erows: Array = [g + 1.55]
+			erows.append_array(rows)
+			var ehw := minf(0.72, (fw / float(nb)) * 0.32)
+			kit_casements(ecols, erows, 1.42, ehw, ZELAZNA_WHITE_FRAME, ZELAZNA_GLASS, Bars.NONE, false)
+			kit_ledge(0.0, fw, g, 0.85, wall_col.darkened(0.22), 0.05)
+	var lift_offs: Array = [-0.36, 0.36] if idx == 3 else [0.0]
+	_zelazna_roof_top(poly, top, axis, wall_col.darkened(0.1), ZELAZNA_COPE, lift_offs, 4.2, 3.4, 2.8, 2)
+
+
+## B10: Sienna 65 (QiXDfe...h270.jpg, SvDeJO...h130.jpg): 13-storey modern cream apartment block
+## with charcoal window-surround strips, projecting glass balconies with warm cedar-wood side
+## screens, sandstone ground plinth, dark corner retail and a continuous 1st-floor terrace rail.
+func _zelazna_sienna65(poly: PackedVector2Array, height: float) -> void:
+	var g := _g
+	var top := g + height
+	var axis := _zelazna_axis(poly)
+	var fl_h := 3.05
+	var n_floors := mini(12, floori((height - 4.2) / fl_h))
+	var rows: Array = []
+	for fl in n_floors:
+		rows.append(g + 4.35 + float(fl) * fl_h)
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		var length := a.distance_to(b)
+		_mode = M_STONE
+		_wall(a, b, g - 0.4, top, o, ZELAZNA_S65_WALL, 0.0)
+		if length < 3.2:
+			continue
+		var fw := kit_front_out(a, b, o)
+		kit_night("panel_estate", height)
+		kit_flat(6.5)
+		var is_end := absf(o.dot(axis)) > 0.72
+		if is_end:
+			var ecols := kit_rhythm(0.8, fw - 0.8, [1.0, 1.0]) if fw > 6.5 else [fw * 0.5]
+			kit_casements(ecols, rows, 1.75, 0.72, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS, Bars.NONE, false)
+			kit_ledge(0.0, fw, g, 3.5, ZELAZNA_S65_PLINTH, 0.06)
+		elif length >= 10.0:
+			# Long east/west faces: sandstone plinth, dark retail glass, continuous 1st-floor
+			# terrace glass railing, charcoal vertical accent bands and stacked glass balconies.
+			kit_ledge(0.0, fw, g, 0.75, ZELAZNA_S65_PLINTH, 0.06)
+			kit_shop_band(0.6, fw - 0.6, g + 0.82, g + 3.55, 3.8, ZELAZNA_GLASS, 0.55)
+			kit_balcony_run(0.3, fw - 0.3, g + 3.8, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S65_BAND, 1.15)
+			var nb := maxi(3, roundi(fw / 4.4))
+			var bstep := (fw - 1.2) / float(nb)
+			var cols: Array = []
+			for c in nb:
+				cols.append(0.6 + bstep * (float(c) + 0.5))
+			kit_casements(cols, rows, 1.78, minf(0.95, bstep * 0.30), ZELAZNA_DARK_FRAME, ZELAZNA_GLASS, Bars.NONE, false)
+			# Vertical charcoal strips placed strictly on piers between window columns.
+			for c in range(1, nb):
+				if c % 2 == 1:
+					var pu := 0.6 + bstep * float(c)
+					kit_lesenes(pu - 0.28, pu + 0.28, g + 4.9, top - 0.6, 1, ZELAZNA_S65_BAND, 0.52)
+			# Stacked projecting glass balconies with warm cedar-wood side accents on 2 stacks on long spans.
+			var b_cols: Array = [0, nb - 1] if fw >= 18.0 and nb >= 4 else [0]
+			for c: int in b_cols:
+				var bu: float = cols[c]
+				var bhw := minf(1.55, bstep * 0.42)
+				for fl in range(1, n_floors):
+					var fy := g + 3.8 + float(fl) * fl_h
+					if fy + 2.2 > top - 0.5:
+						break
+					kit_balcony_run(bu - bhw, bu + bhw, fy, Rail.GLASS, ZELAZNA_S72_GLASS_RAIL, ZELAZNA_S65_BAND, 1.2)
+					kit_ledge(bu - bhw + 0.08, bu - bhw + 0.52, fy + 0.04, 0.88, ZELAZNA_S65_WOOD, 1.28)
+		else:
+			var scols := [fw * 0.5] if fw < 6.0 else [fw * 0.3, fw * 0.7]
+			kit_casements(scols, rows, 1.72, 0.68, ZELAZNA_DARK_FRAME, ZELAZNA_GLASS, Bars.NONE, false)
+			kit_ledge(0.0, fw, g, 3.5, ZELAZNA_S65_PLINTH, 0.06)
+	_zelazna_roof_top(poly, top, axis, ZELAZNA_S65_BAND, ZELAZNA_S65_WALL.lightened(0.04), [0.0], 6.0, 11.0, 2.8, 2)
 
 
 # --- Plac Małachowskiego and the Presidential Palace (2026-10-31) ------------------------------

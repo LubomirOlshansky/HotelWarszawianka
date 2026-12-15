@@ -1,4 +1,4 @@
-# ADR-0040: A modelled site key never leaves the code unless a record says why
+# ADR-0041: A modelled site key never leaves the code unless a record says why
 
 - Status: proposed (lands with #1604)
 - Date: 2026-12-14
