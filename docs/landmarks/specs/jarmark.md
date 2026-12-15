@@ -122,11 +122,3 @@ as one mesh (+0 draw calls over the old site). F asked for it at trailer quality
 - People: crowds.gd `jarmark` sites (up to 360 + 150 standing at counters, round the tree, in the
   queues, in pairs at the aisles' sides) and `jarmark_life.gd` (up to 41 strollers in the aisles).
 - Not done: market sounds (carousel music, the murmur).
-
-## The entrance crystal tree (F, 2026-12-14)
-
-`_jm_entry_tree` at (71.3, 18): on the Palace entrance axis, the museum to its north. F's own photos and
-video (kept in refs/, never committed): about 21 m to the star, base about 11 m, five eight-sided tiers,
-a net of small white and pink lights, iridescent diamonds with gold-rose upper and green lower halves,
-a white six-pointed star. Night: every light is M_LAMP. Not yet modelled: the colours that sweep over it.
-
