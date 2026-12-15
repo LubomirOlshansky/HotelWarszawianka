@@ -2046,7 +2046,8 @@ func _kit() -> void:
 	main.moments = Main.CameraShots.new()
 	var director: Activities = main.activities
 	director.world_free = main._world_free
-	director.player_world_block = main._free_block.bind(false, true, true)
+	director.player_world_block = func(closing: Activity, air_ok: bool) -> String:
+		return main._free_block(false, true, true, closing, air_ok)
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.

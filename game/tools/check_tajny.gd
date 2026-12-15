@@ -711,7 +711,7 @@ func _first_call() -> void:
 	var own_free := [true]  # nothing really in the way (no card, chase, run)
 	guide.link_tajny(t)
 	t.free_now = func() -> bool: return pacing_free[0]
-	director.player_world_block = func() -> String: return "" if own_free[0] else "card"
+	director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "" if own_free[0] else "card"
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
 	var later := [0]
 	t.on_later = func() -> void: later[0] += 1

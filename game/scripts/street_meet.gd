@@ -2826,7 +2826,8 @@ func _drag_end(won: bool, how: String) -> void:
 		var prize: String = wallet.settle(func() -> String:
 			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
 			wallet.set_pending_meet_pot(pot)
-			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag", true, won or story_closed_now(run_story))
+			# A first loss also settles the chapter so REMATCH can save a replay mark.
+			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag")
 			if won:
 				wallet.keep["wnrc_member"] = true
 				wallet.keep["wnrc_wins"] = int(wallet.keep.get("wnrc_wins", 0)) + 1

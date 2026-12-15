@@ -1827,7 +1827,7 @@ func _build_world() -> void:
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
 	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
-	activities.player_world_block = func(closing: Activity = null) -> String: return _free_block(false, true, true, closing)
+	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String: return _free_block(false, true, true, closing, air_ok)
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -3176,8 +3176,8 @@ func _build_stories(world: Node3D) -> void:
 		# Padel at WTS DESKA (docs/design/padel.md): the friend short of a fourth, at the club's gate.
 		stories.add({"id": "padel", "pl": TrendJob.PADEL_NAME[0], "en": TrendJob.PADEL_NAME[1], "who": ["Kuba", "Kuba"],
 				"hello": TrendJob.PADEL_HELLO, "closed": TrendJob.PADEL_CLOSED,
-				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]), "days": [],
-				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]),
+				"call": trend_job.padel_ring, "play": trend_job.padel_play, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
 		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
 	if meet != null and meet.meets.size() >= 2 and bool(meet.strip.get("ok", false)):
@@ -3537,10 +3537,10 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 
 
 ## Why nothing may start now ("" when free): the first gate that holds, for --stories-log.
-## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground.
+## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground by default.
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
-func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null) -> String:
+func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null, air_ok := false) -> String:
 	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
@@ -3567,7 +3567,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 		return activities.busy_tag() + " busy"
 	if not player and activities.automatic_offers_held():
 		return "a taken order is on its way"
-	if flying or car.in_water:
+	if (flying and not air_ok) or car.in_water:
 		return "in the air or in water"
 	return ""
 

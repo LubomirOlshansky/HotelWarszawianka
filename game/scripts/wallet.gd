@@ -345,7 +345,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Older unsealed saves keep their original validation and are sealed on the next write.
+## Job counters in any version must be integers before loading or keeping a backup.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -356,6 +356,12 @@ static func damage(cfg: ConfigFile) -> String:
 			return "cut short"
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
+	for section: String in ["jobs", "district_jobs"]:
+		if not cfg.has_section(section):
+			continue
+		for key: String in cfg.get_section_keys(section):
+			if not cfg.get_value(section, key) is int:
+				return "invalid " + section
 	return ""
 
 

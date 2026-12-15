@@ -821,7 +821,7 @@ func offer_czwarty() -> bool:
 ## The DESKA call (--trend-job=7 too): a friend phones, the club is short of a fourth. It rings
 ## first (the caller and a bio, ODBIERZ / ODRZUĆ, as Szymek's boat race and Mati's rave); an
 ## answered call says what it wants (_deski_offer). Accepting sets the gate as the target at once
-## (no pickup). False in the air or with a job on.
+## (no pickup). Automatic calls use the usual ground and idle gates.
 func offer_deski_call(force := false) -> bool:
 	if phase == Phase.RUN:
 		return false
@@ -2176,7 +2176,12 @@ const PADEL_LEFT := ["Mecz przerwany. Kuba zadzwoni jeszcze raz.", "Match abando
 
 ## The quest map's call (the list's start): the DESKA call rings now, from idle on the ground.
 func padel_ring() -> bool:
-	return not flying and idle() and offer_deski_call(true)
+	return not flying and padel_play()
+
+
+## Explicit PLAY has passed the story's world gate and can send the player straight to DESKA in flight.
+func padel_play() -> bool:
+	return idle() and offer_deski_call(true)
 
 
 ## Met in person at the gate (the friend walks up, the player said yes): no call, no drive,

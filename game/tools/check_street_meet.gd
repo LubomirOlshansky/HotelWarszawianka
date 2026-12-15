@@ -354,8 +354,8 @@ func _initialize() -> void:
 ## The wallet fixtures' scratch saves (pot and rematch cases) go even when a case failed half way:
 ## each case removes its own, and this sweep runs before either quit.
 func _clear_tmp() -> void:
-	for f in ["/tmp/check_street_meet_pot_%d.cfg", "/tmp/check_street_meet_rematch_%d.cfg"]:
-		var path: String = f % OS.get_process_id()
+	for f in ["user://check_street_meet_%d.cfg", "user://check_street_meet_rematch_%d.cfg"]:
+		var path: String = ProjectSettings.globalize_path(f % OS.get_process_id())
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 
@@ -1317,7 +1317,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# false start, off the strip.
 	var finished: Array[String] = []
 	m.invites["meet"] = ["Nocny spot", "Night meet"]
-	m.story_finished = func(id: String) -> void: finished.append(id)
+	m.story_finished = func(id: String) -> void:
+		if id not in finished:
+			finished.append(id)
 	_director.hold_calls("bench", Activity.RescueCalls.HOLD)
 	_park_at(Vector3(400.0, 0.0, 400.0))
 	var shown: int = _hud.shown
@@ -1502,7 +1504,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_hud.broadcast == 0, "no press went unowned in the whole play")
 	_check_takeoff()
 	_check_airborne()
-	_check_lost_replay()
+	_check_lost_replay(false)
+	_check_lost_replay(true)
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
@@ -1640,25 +1643,31 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
-func _check_lost_replay() -> void:
+## Reload during the rematch countdown for both a first loss and a loss on a replay.
+func _check_lost_replay(already_done: bool) -> void:
 	var m := _m
 	var id := "meet"
 	var bank := RealWallet.new()
-	bank.path = "/tmp/check_street_meet_rematch_%d.cfg" % OS.get_process_id()
-	bank.intro[QuestBook.DONE_KEY + id] = true
+	bank.path = "user://check_street_meet_rematch_%d.cfg" % OS.get_process_id()
+	if already_done:
+		QuestBook.mark_done(bank.intro, id)
 	_director.wallet = bank
 	m.wallet = bank
 	m.story_closed = func(chapter: String) -> bool: return QuestBook.is_done(_director.wallet.intro, chapter)
-	m.story_finished = Callable()
+	m.story_finished = func(chapter: String) -> void:
+		if QuestBook.mark_result(_director.wallet.intro, chapter, false):
+			_director.wallet.save()
 	_jump("stage")
-	_ok(QuestBook.cut_short(bank.intro, id), "S3-10 setup: a replay in progress can resume")
+	_ok(QuestBook.cut_short(bank.intro, id), "a drag in progress can resume (previously done: %s)" % already_done)
 	m.pot = 100
 	m._drag_end(false, "line")
 	var saved := ConfigFile.new()
 	_ok(m.stage == Meet.Stage.RESULT and saved.load(bank.path) == OK
+			and saved.has_section_key("intro", QuestBook.DONE_KEY + id)
+			and not saved.has_section_key("intro", QuestBook.GOLD_KEY + id)
 			and not saved.has_section_key("intro", QuestBook.RUN_KEY + id)
 			and int(saved.get_value("keep", RealWallet.MEET_POT_KEY, 0)) == 50,
-			"S3-10: a completed replay loss keeps its owed pot and clears its resume mark with the card still up")
+			"a valid loss banks silver and its owed pot and clears the run mark (previously done: %s)" % already_done)
 	var writes := bank.write_count()
 	_airborne = true
 	_hud.press(0)
@@ -1676,7 +1685,7 @@ func _check_lost_replay() -> void:
 	reboot.path = bank.path
 	reboot.load_save()  # Reload during the countdown, before the run ends or the app flushes.
 	_ok(QuestBook.cut_short(reboot.intro, id) and reboot.zl == bank.zl,
-			"S3-10: reloading the countdown save finds the replay and pays no re-staked pot")
+			"reloading the countdown finds the rematch and pays no re-staked pot (previously done: %s)" % already_done)
 	_director.wallet = null  # Reset the fixture without changing the countdown save on disk.
 	_hud.abort_pressed.emit()
 	_director.wallet = reboot
@@ -1689,6 +1698,6 @@ func _check_lost_replay() -> void:
 	_hud.abort_pressed.emit()
 	_director.wallet = _wallet
 	m.wallet = _wallet
-	DirAccess.remove_absolute(bank.path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
 	reboot.free()
 	bank.free()

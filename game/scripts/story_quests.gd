@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   play: optional Callable() -> bool (put through a PLAY call with its own start requirements),
 ##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
@@ -83,7 +84,7 @@ const OWED_MAX := 300.0
 ## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
 ## instead of OWED_CALL, so "later" is not six seconds.
 const OWED_LATER := 60.0
-## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
 
 var hud: CanvasLayer
@@ -680,8 +681,11 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		var i := find(id)
 		if i < 0 or not shown(defs[i]):
 			return Callable()
-		call = defs[i].get("call", Callable())
-		air_ok = bool(defs[i].get("air_ok", false))
+		var def := defs[i]
+		call = def.get("call", Callable())
+		if playing:
+			call = def.get("play", call)
+			air_ok = bool(def.get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
@@ -695,7 +699,7 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid() and str(play_block.call(act, closing, true)) != "":
+	if playing and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
 		return Callable()
 	return call
 
