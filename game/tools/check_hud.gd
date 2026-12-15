@@ -1209,7 +1209,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var keys := rs.keys()
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
-			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and "quests" in [keys[i], keys[j]]):
+			if "badge" in [keys[i], keys[j]] or ("tabs" in [keys[i], keys[j]] and ("quests" in [keys[i], keys[j]] or "map_tab" in [keys[i], keys[j]])):
 				continue
 			if (rs[keys[i]] as Rect2).intersects(rs[keys[j]]):
 				problems.append("%s: %s and %s overlap" % [where, keys[i], keys[j]])
@@ -1410,6 +1410,46 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		fm.open_screen(k)
 		await process_frame
 		await _check_screen_layout(scr, where + " " + k, pt, safe)
+	# PT-83 (Autopilot 14 Dec): every KOLEKCJA tile with no button of its own opens its sheet when
+	# tapped (every line whole, each district's %), and ‹ KOLEKCJA brings the tiles back.
+	var tiles: Array = (scr.find_child("collection_grid", true, false) as Control).get_children()
+	var opened := 0
+	for ti in tiles.size():
+		var item: Dictionary = scr.items()[ti]
+		if not (item.get("buttons", []) as Array).is_empty():
+			continue
+		(tiles[ti] as Button).pressed.emit()
+		await process_frame
+		await process_frame
+		opened += 1
+		var sheet := scr.rects().get("detail", Rect2()) as Rect2
+		if not sheet.has_area() or not safe.grow(1.0).encloses(sheet) or scr.picked().get("id", "") != item["id"]:
+			problems.append("%s: KOLEKCJA tile %s did not open its sheet inside the safe area (%s)" % [where, item["id"], sheet])
+		var about := scr.find_child("about", true, false) as Label
+		if about != null and about.get_visible_line_count() < about.get_line_count():
+			problems.append("%s: KOLEKCJA %s's sheet cuts its words" % [where, item["id"]])
+		var back_b := scr.find_child("tile_back", true, false) as Button
+		if back_b == null:
+			problems.append("%s: KOLEKCJA %s's sheet has no way back to the tiles" % [where, item["id"]])
+		else:
+			back_b.pressed.emit()
+			await process_frame
+			if not scr.rects().has("grid"):
+				problems.append("%s: ‹ KOLEKCJA did not bring the tiles back" % where)
+			tiles = (scr.find_child("collection_grid", true, false) as Control).get_children()
+	if opened == 0:
+		problems.append("%s: no KOLEKCJA tile without a button to open (the fixture has districts)" % where)
+	# PT-84 (Autopilot 14 Dec): the MAPA / ZADANIA / KOLEKCJA switch stands still between the tabs.
+	var tab_x: Array = []
+	for k in ["", "jobs", "collection"]:
+		if k == "":
+			fm.close_screen()
+		else:
+			fm.open_screen(k)
+		await process_frame
+		tab_x.append((fm.get("_tabs") as Control).position.x)
+	if absf(float(tab_x[0]) - float(tab_x[1])) > 1.0 or absf(float(tab_x[0]) - float(tab_x[2])) > 1.0:
+		problems.append("%s: the hub's tab switch moves between MAPA, ZADANIA and KOLEKCJA (x %s)" % [where, tab_x])
 	# A request (the ride, a side job with no place): emits and closes the map.
 	fm.open_screen("jobs")
 	await process_frame
@@ -1469,10 +1509,13 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 			problems.append("%s: the end of a drag on the list picked a row" % where)
 		scr.touch(_touch_ev(0, Vector2.ZERO, true))  # a fresh touch: no drag any more
 		scr.touch(_touch_ev(0, Vector2.ZERO, false))
-	(scr.find_child("back", true, false) as Button).pressed.emit()
+	if scr.hub():
+		(fm.find_child("tab_map", true, false) as Button).pressed.emit()  # v3: the header's MAPA tab
+	else:
+		(scr.find_child("back", true, false) as Button).pressed.emit()
 	await process_frame
 	if scr.visible or not fm.visible:
-		problems.append("%s: ‹ MAP did not go back to the map" % where)
+		problems.append("%s: ‹ MAP / the MAPA tab did not go back to the map" % where)
 	# The pad: Y opens QUESTS, RB the next tab, D-pad down the next row, A its first button.
 	hud_pad(true)
 	_pad_press(fm, JOY_BUTTON_Y)
@@ -1564,11 +1607,30 @@ func _quests_screen_done(fm: Control, on_pick: Callable, on_rival: Callable, on_
 func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -> void:
 	await process_frame
 	var rs: Dictionary = scr.rects()
-	for k in ["back", "tabs", "list", "detail"]:
+	# Map hub v3 (F 14 Dec): the screen is a tab of the map's hub, under its header: the way back
+	# is the header's MAPA tab, ZADANIA a list and its sheet, KOLEKCJA a grid of tiles.
+	var hubbed: bool = scr.hub()
+	var need := ["back", "tabs", "list", "detail"]
+	if hubbed:
+		need = ["grid"] if scr.tab == "collection" else ["list", "detail"]
+	for k in need:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
 			return
-	_check_touch(where + " back", rs["back"], pt, safe)
+	if hubbed:
+		var fm := scr.get_parent() as Control
+		var fr: Dictionary = fm.rects()
+		_check_touch(where + " MAPA tab", fr["map_tab"], pt, safe)
+		for k in rs:
+			for h in ["tabs", "close", "clock"]:
+				if (rs[k] as Rect2).intersects(fr[h]):
+					problems.append("%s: the %s runs under the hub's %s" % [where, k, h])
+		for h in ["tabs", "close"]:
+			var hn := fm.get_node(NodePath(str(fm.get("_" + h).name))) as Control
+			if hn.get_index() < scr.get_index():
+				problems.append("%s: the hub's %s is drawn under the screen" % [where, h])
+	else:
+		_check_touch(where + " back", rs["back"], pt, safe)
 	for k in rs:
 		if not safe.grow(0.5).encloses(rs[k]):
 			problems.append("%s: the %s %s is outside the safe area %s" % [where, k, _pts(rs[k], pt), _pts(safe, pt)])
@@ -1576,7 +1638,7 @@ func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -
 			_check_touch(where + " " + str(k), rs[k], pt, safe)
 			if not (rs["detail"] as Rect2).grow(0.5).encloses(rs[k]):
 				problems.append("%s: the button %s is outside the detail" % [where, k])
-	var parts := ["back", "tabs", "list", "detail", "now"]
+	var parts := ["back", "tabs", "list", "detail", "now", "grid"]
 	for i in parts.size():
 		for j in range(i + 1, parts.size()):
 			if rs.has(parts[i]) and rs.has(parts[j]) and (rs[parts[i]] as Rect2).intersects(rs[parts[j]]):
@@ -2832,7 +2894,8 @@ func _check_fonts(node: Node, where: String, pt: float) -> void:
 				problems.append("%s: '%s' is %.1f pt" % [where, ctl.get("text"), fs / pt])
 			# The words on a button fit inside it (a label that isn't cut short on purpose).
 			var button := _button_of(ctl)
-			if ctl is Label and button != null and not (ctl as Label).clip_text:
+			# A wrapped label (a KOLEKCJA tile's line) fits by wrapping, so only one-line words are measured.
+			if ctl is Label and button != null and not (ctl as Label).clip_text and (ctl as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
 				var w := ctl.get_theme_font("font").get_string_size((ctl as Label).text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				if w > button.size.x - 2.0:
 					problems.append("%s: '%s' (%.0f pt) is wider than its button (%.0f pt)" % [where, (ctl as Label).text, w / pt, button.size.x / pt])
@@ -2917,8 +2980,17 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		# v2: the place card is a ticket with its buttons inside at its foot, clear of the tabs and MY CAR.
 		if not (rs2["note"] as Rect2).grow(0.5).encloses(rs2["offer"]):
 			problems.append("%s: the TRACK offer is not inside the place card" % where)
+		# Hub v3 (14 Dec side-by-side): the place sheet stays inside the safe area (its words' old
+		# minimum once pushed it 40 pt past the edge), and the chips' fills are solid (a see-through
+		# gold tint washed out to a pale blot on the light map).
+		if not safe.grow(0.5).encloses(rs2["note"]):
+			problems.append("%s: the place sheet %s leaves the safe area" % [where, _pts(rs2["note"], pt)])
+		for c: Button in fm.get("_chips"):
+			var cb := c.get_theme_stylebox("normal") as StyleBoxFlat
+			if cb != null and cb.bg_color.a < 0.9:
+				problems.append("%s: the %s chip's fill is see-through (%.2f)" % [where, c.name, cb.bg_color.a])
 		for k in ["tabs", "my_car", "chips"]:
-			if (rs2["note"] as Rect2).intersects(rs2[k]):
+			if rs2.has(k) and (rs2["note"] as Rect2).intersects(rs2[k]):
 				problems.append("%s: the place card overlaps the %s" % [where, k])
 		(fm.get("_offer") as Button).pressed.emit()
 		await process_frame
@@ -2960,7 +3032,7 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 		var ks := ["note", "tabs", "close", "my_car", "chips"]
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
-				if (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
+				if rs3.has(ks[i]) and rs3.has(ks[j]) and (rs3[ks[i]] as Rect2).intersects(rs3[ks[j]]):
 					problems.append("%s: the dot's %s and %s overlap" % [where, ks[i], ks[j]])
 		if (rs3["offer"] as Rect2).intersects(rs3["details"]):
 			problems.append("%s: the dot's ROUTE and DETAILS overlap" % where)
