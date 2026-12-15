@@ -22,6 +22,7 @@ extends SceneTree
 
 const PadelSim := preload("res://scripts/padel_sim.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
 
 const SEEDS := 24
 const STEP := 1.0 / 60.0
@@ -561,3 +562,8 @@ func _lines() -> void:
 		for pair: Array in row:
 			if pair.size() != 2 or String(pair[0]) == "" or String(pair[1]) == "":
 				_fail("lines: %s has a line without Polish or English" % key)
+			# PT-100: the match draws its words in the city's pixel font, capitals; a sign it lacks vanishes.
+			for t in pair:
+				var gone := PixelFont.missing(String(t).to_upper())
+				if gone != "":
+					_fail("lines: %s '%s' uses %s, which the pixel font has no glyph for" % [key, t, gone])

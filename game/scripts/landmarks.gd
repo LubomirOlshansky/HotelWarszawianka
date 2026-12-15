@@ -1741,6 +1741,9 @@ const INFO := {
 	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
 			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
 			"The former zoology museum and its courtyard at Wilcza 64."],
+	"jamnik": ["Jamnik, Kijowska 11",
+			"Lata 70.: ponad pół kilometra bloku w jednej prostej linii, naprzeciw Dworca Wschodniego.",
+			"The 1970s: more than half a kilometre of flats in one straight line, facing Wschodnia station."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -2244,6 +2247,27 @@ func skin_of(key: String) -> Dictionary:
 	return {}
 
 
+## The skin sites (a photo front's house, a kept building in a landmark's stone) whose box meets
+## `box`, with their zones: [[zone polygons, skin], ...]. map_builder.gd `_build_lod2` asks it
+## once per LoD2 run a modelled block replaces, then `skin_in` per triangle (F 2026-12-14,
+## Emilii Plater 18: the run reached past the block into a photo-front house next door).
+func skins_near(box: Rect2) -> Array:
+	var out: Array = []
+	for s in sites:
+		if s.has("skin") and (s["box"] as Rect2).intersects(box, true):
+			out.append([s["zone"], s["skin"]])
+	return out
+
+
+## The skin of the first of `near` (skins_near's list) whose zone holds `p`, or empty.
+static func skin_in(near: Array, p: Vector2) -> Dictionary:
+	for e: Array in near:
+		for z: PackedVector2Array in e[0]:
+			if Geometry2D.is_point_in_polygon(p, z):
+				return e[1]
+	return {}
+
+
 ## The landmarks loop: how a kept building whose plan spans `box` is drawn instead of its own
 ## look (Muzeum Narodowe's stone): {"mode", "wall", "roof"}, or empty. A building counts when
 ## its centre is inside the site's outline, or its whole box inside the outline's box (the
@@ -2686,6 +2710,7 @@ func _find_sites() -> void:
 	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
 		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
+	_run(&"_find_jamnik", [])
 	_run(&"_find_mlotek", [])
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
@@ -3805,8 +3830,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"arkady":
 				_run(&"_build_arkady", [s])
 			"sw_krzyz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the facade and towers are ours
-				_run(&"_build_krzyz", [s])
+				_run(&"_build_krzyz", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"wszystkich":
 				_run(&"_build_wszystkich", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"archikatedra":
@@ -4343,6 +4367,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_arkada", [s])
 			"mlotek":
 				_run(&"_build_mlotek", [s])
+			"jamnik":
+				_run(&"_build_jamnik", [s])
 			"kozia9":
 				_run(&"_build_kozia9", [s])
 			"cparking":

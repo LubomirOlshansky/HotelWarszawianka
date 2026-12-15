@@ -662,6 +662,7 @@ static func _collection(f: Dictionary) -> Array:
 		var it := _item("col_districts", "collection", words("col_districts"), COLLECTION_COLOUR, "districts")
 		it["about"] = words("col_districts_about")
 		it["sub"] = ["%d%%" % int(f.get("total", 0)), "%d%%" % int(f.get("total", 0))]
+		it["progress"] = float(f.get("total", 0)) / 100.0  # the hub's KOLEKCJA tile bar
 		for d: Dictionary in ds:
 			var v := ["%d%%" % int(d["pct"]), "%d%%" % int(d["pct"])] if bool(d["found"]) else ["?", "?"]
 			it["facts"].append([[str(d["name_pl"]), str(d["name_en"])], v])
@@ -675,6 +676,7 @@ static func _collection(f: Dictionary) -> Array:
 		var v := fmt("v_found", [int(n[0]), int(n[1])])
 		it["sub"] = v
 		it["done"] = int(n[0]) >= int(n[1])
+		it["progress"] = float(n[0]) / float(n[1])
 		it["facts"] = [[words("f_found"), v]]
 		# Astra bug hunt 2026-12-07 A18: the notebook's Tape chapter covers Warsaw history.
 		if key == "places":
