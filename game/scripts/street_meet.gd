@@ -2872,7 +2872,8 @@ func _drag_end(won: bool, how: String) -> void:
 			wallet.clear_meet_rematch()
 			if _pot_halved:
 				wallet.set_pending_meet_pot(pot)
-			bank_result()
+			# Clear the run mark through the kit without issuing a receipt for a void drag.
+			pay_and_bank(0, 0, "", false)
 			wallet.save()
 		)
 	var react := "%.2f s" % _react if _react >= 0.0 else "—"

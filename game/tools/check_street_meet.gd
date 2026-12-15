@@ -1723,6 +1723,14 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 			and m._tree.visible and not m._tree.green and m.tuned(),
 			"reopen after accepting a rematch: the countdown starts at the strip with its %d zł stake" % stake)
 	var resumed_balance := reboot.zl
+	var resumed_respect := reboot.respect
+	var drag_jobs := int(reboot.jobs.get("meet_drag", 0))
+	var resumed_writes := reboot.write_count()
+	var receipts: Array[Dictionary] = []
+	var record_receipt := func(event: String, data: Dictionary) -> void:
+		if event == "bank":
+			receipts.append(data)
+	m.attempt.connect(record_receipt)
 	match rematch_end:
 		"win":
 			m._drag_end(true, "line")
@@ -1739,11 +1747,15 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 			_ok(saved.load(reboot.path) == OK and saved.get_value("keep", RealWallet.MEET_REMATCH_KEY, {}) == {
 				"stake": stake / 2, "earned": true}, "a fine updates the staked pot on disk")
 			_hud.abort_pressed.emit()
+	m.attempt.disconnect(record_receipt)
 	var payout := 0
 	if rematch_end == "win":
 		payout = stake * 2
 	elif rematch_end in ["false", "off"]:
 		payout = stake
+		_ok(reboot.write_count() == resumed_writes + 1 and reboot.zl == resumed_balance
+				and reboot.respect == resumed_respect and int(reboot.jobs.get("meet_drag", 0)) == drag_jobs
+				and receipts.is_empty(), "a void rematch settles once with no payment, job count or race receipt")
 	for launch: int in range(2):
 		var restored := _reload_rematch(bank)
 		_frames(Activity.RESUME_SETTLE + 0.5)
