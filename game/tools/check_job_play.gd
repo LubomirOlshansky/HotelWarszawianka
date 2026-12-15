@@ -4690,6 +4690,21 @@ func _s_o_guided() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
+	# Review 15 Dec C12: a missed turn. The road left jumps up (a long one-way loop) and then shrinks along the
+	# loop while the straight line grows: the guided order must not be dropped for being "no closer".
+	var loop_stub := RoadStub.new(q.graph)
+	q._route = loop_stub
+	var gdoor: Vector3 = q._order["ring"]
+	loop_stub.aim(gdoor)
+	for k in 8:
+		_by(gdoor, 60.0 - 5.0 * k)
+		loop_stub.left = 70.0 - 6.0 * k
+		_f(60)
+	for k in 70:
+		_by(gdoor, 40.0 + 3.0 * k)  # the straight line grows every second
+		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
+		_f(60)
+	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
 	r.hud.vehicle_shown = false
 	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
 	q.wallet.job_paid.connect(opens)

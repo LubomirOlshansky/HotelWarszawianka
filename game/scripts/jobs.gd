@@ -123,6 +123,8 @@ const PROGRESS_STEP := 5.0
 ## PT-87 (14 Dec): progress is also the road distance left on the minimap's route, looked up this
 ## often (s): a long one-way detour leads away from the door in a straight line but closer by road.
 const ROAD_SAMPLE := 1.0
+## The road left that much above the best (m), twice in a row: the route got longer (a missed turn), rebase.
+const REROUTE_M := 40.0
 ## No order stays pending forever: a cold kebab (below COLD) that has come no closer for COLD_STUCK s
 ## ends by itself with its own "Order dropped" card; a słoiki run with no step closer for SLOIK_STUCK
 ## s ends with "Run abandoned". Before, an order left behind kept its status line up for ever and
@@ -273,6 +275,7 @@ var _delivered := false
 ## seconds since it last came PROGRESS_STEP m nearer.
 var _best_d := INF
 var _best_r := INF  # the best road distance left to the door (PT-87), INF until the first sample
+var _reroute_n := 0  # road samples in a row that are REROUTE_M farther than the best
 var _road_t := 0.0
 var _stuck := 0.0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
@@ -1552,6 +1555,7 @@ func _go(source := "tap") -> void:
 	var ring3: Vector3 = _order["ring"]
 	_best_d = INF
 	_best_r = INF
+	_reroute_n = 0
 	_road_t = 0.0
 	_stuck = 0.0
 	_beacon.waving = true
@@ -1650,6 +1654,17 @@ func _progress(d: float, dt: float) -> bool:
 		elif r < _best_r - PROGRESS_STEP:
 			_best_r = r
 			nearer = true
+			_reroute_n = 0
+		elif r > _best_r + REROUTE_M:
+			# A missed turn: the road left jumped up and stays up. The new road is the baseline, or the best
+			# value from before the overshoot could never be beaten and the order would drop (review 15 Dec C12).
+			_reroute_n += 1
+			if _reroute_n >= 2:
+				_best_r = r
+				_best_d = d
+				_reroute_n = 0
+		else:
+			_reroute_n = 0
 	if nearer:
 		_stuck = 0.0
 		return false

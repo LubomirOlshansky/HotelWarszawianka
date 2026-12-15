@@ -52,6 +52,8 @@
 # ground, the catenary feet, real trains for 20 minutes; per 50 m cell against its baseline (~1 min).
 # `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
 # walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
+# `frontbodies` runs game/tools/check_front_bodies.gd (F 2026-12-14, Emilii Plater 18): every photo-front
+# house keeps its LoD2 walls when a modelled block replaces the LoD2 run it shares; skips without lod2.bin.
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
@@ -2192,6 +2194,7 @@ for s in $want; do
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
 		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
+		frontbodies) check frontbodies '^check_front_bodies:' --script res://tools/check_front_bodies.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
 		mixer) check mixer '^mixer:' --script res://tools/check_mixer.gd ;;
