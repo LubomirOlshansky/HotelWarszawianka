@@ -263,7 +263,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zbawiciela.md
-zelazna.md
 zielonoswiatkowy.md
 zlota44.md
 zwycieska.md

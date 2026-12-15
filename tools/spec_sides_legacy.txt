@@ -612,7 +612,6 @@ zaglebie_row.md
 zamek.md
 zbawiciela.md
 zegar.md
-zelazna.md
 zielonoswiatkowy.md
 zlota44.md
 znp.md
