@@ -84,7 +84,7 @@ const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
 ## The opposing carriageway runs close to the pavilion's westbound kerb.
-const FIRST_DOOR_REACH := 5.0
+const FIRST_DOOR_REACH := 4.0
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -661,7 +661,7 @@ func _add_first_customer(p: Dictionary) -> void:
 	var edge: int = hit[0]
 	var s: float = hit[2]
 	var kerb_lane := graph.lane_offset(edge, graph.e_lanes[edge] - 1)
-	var ring := graph.point_at(edge, s, kerb_lane + 0.5)
+	var ring := graph.point_at(edge, s, kerb_lane + 0.75)
 	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
 			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
 			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}

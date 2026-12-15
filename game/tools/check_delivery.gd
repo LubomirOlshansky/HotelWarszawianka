@@ -473,7 +473,8 @@ func _check_first_stop(graph: LaneGraph, edge: int, s: float, goal: Vector2, rea
 			for k in range(steps + 1):
 				var q := graph.point_at(f, lerpf(lo, hi, float(k) / steps), graph.lane_offset(f, lane))
 				nearest = minf(nearest, q.distance_to(goal))
-			_expect(nearest >= reach, "eastbound edge %d lane %d is %.2f m from the guided stop (radius %.1f m)" % [f, lane, nearest, reach])
+			var lane_edge := nearest - graph.e_lw[f] * 0.5
+			_expect(lane_edge >= reach, "eastbound edge %d lane %d starts %.2f m from the stop (radius %.1f m)" % [f, lane, lane_edge, reach])
 
 
 func _check_first_paint(graph: LaneGraph, data: Dictionary, approach: int, left: int) -> void:
