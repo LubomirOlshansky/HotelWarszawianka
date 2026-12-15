@@ -3407,6 +3407,173 @@ func _build_gielda(_site: Dictionary) -> void:
 	_prism(_circle(c, 1.35, 12), y0 + BANK_ROT_RISE, y0 + BANK_ROT_RISE + 0.95, BANK_TRIM, BANK_ROOF.lightened(0.08), M_STONE, M_STONE)
 
 
+# --- Plac Bankowy 4 — East Block (bankowy_east) -----------------------------------------------
+# 1960s modernist 7-storey galeriowiec slab along the tram track (docs/landmarks/specs/bankowy_east.md):
+# recessed continuous ground shopfronts (north pub, central shops, red café, parody supermarket
+# "Kerfik Express" with red/blue/white fascia & blade sign), 6 upper residential floors with 18
+# repeating [2, 1] French-balcony + small-window pairs in warm beige-ochre plaster, two 27.4 m
+# east stair/lift towers, 6 east gallery bands, and the 4-storey Senatorska loggia return wing.
+
+const BE_O := Vector2(-1444.60, -1065.10)
+const BE_A := Vector2(0.5001, 0.8660)    # NNW -> SSE along the 121.4 m slab
+const BE_B := Vector2(-0.8660, 0.5001)   # outward WSW towards tram track and Plac Bankowy
+const BE_LEN := 121.4
+const BE_DEPTH := 12.5
+const BE_WALL := Color("#dfd4b6")
+const BE_TRIM := Color("#e6e0d2")
+const BE_ROOF := Color("#6a655e")
+const BE_DARK := Color("#262a2f")
+const BE_RED := Color("#c8322e")
+const BE_KERFIK_RED := Color("#d22b2b")
+const BE_KERFIK_BLUE := Color("#1d52a8")
+const BE_SHOP_WARM := Color("#ffe2a8")
+const BE_KERFIK_GLOW := Color("#fff5df")
+const BE_LOGGIA_SHADOW := Color("#504c45")
+
+
+func _find_bankowy_east() -> void:
+	# Sample strictly inside the main slab (u=60, v=-6 -> (-1409.4, -1016.1)); the L-shape centroid
+	# and lod2[3684] midpoint (-1397.60, -1019.00) fall in the inner courtyard, so claim both.
+	var outline := _tallest_at(Vector2(-1409.4, -1016.1))
+	if outline.is_empty():
+		return
+	var zone: Array = [outline, _square(Vector2(-1397.60, -1019.00), 1.0)]
+	# Also claim the unnamed OSM sub-parts inside the block (stair towers, overhang, south wing, shed).
+	for bld: Dictionary in _parts_in(outline, func(b: Dictionary) -> bool: return str(b.get("n", "")) == ""):
+		var q := _pts(bld["p"])
+		if q.size() >= 3:
+			zone.append(q)
+	_add_site("bankowy_east", zone)
+
+
+func _build_bankowy_east(_site: Dictionary) -> void:
+	var mid := _bank_pt(BE_O, BE_A, BE_B, 60.0, -6.0)
+	_g = map.terrain_height(mid.x, mid.y)
+	var g := _g
+	_o = BE_O
+	_a = BE_A
+	_b = BE_B
+	var y_shop := g + 4.3
+	var y_top := g + 24.1
+	var y_stair := g + 27.4
+	var y_wing := g + 14.2
+	var y_pent := g + 17.5
+	# --- 1. Massing volumes (verified against 3D Tiles top/h045/h090/h270) ---
+	# Ground floor recessed 0.85 m behind west facade (u 0..121.4, v -12.5..-0.85)
+	_lbox(BE_LEN * 0.5, -6.675, BE_LEN * 0.5, 5.825, g - 0.5, y_shop, BE_DARK, M_STONE, BE_DARK)
+	# Upper 6 residential floors of main slab (u 0..121.4, v -12.5..0.0, y 4.3..24.1)
+	_lbox(BE_LEN * 0.5, -BE_DEPTH * 0.5, BE_LEN * 0.5, BE_DEPTH * 0.5, y_shop, y_top, BE_WALL, M_STONE, BE_ROOF)
+	# Pale concrete perimeter roof coping (corners strictly non-overlapping) + low rooftop ventilation boxes
+	_lbox(BE_LEN * 0.5, -0.25, BE_LEN * 0.5, 0.25, y_top, y_top + 0.42, BE_TRIM, M_STONE, BE_TRIM)
+	_lbox(BE_LEN * 0.5, -BE_DEPTH + 0.25, BE_LEN * 0.5, 0.25, y_top, y_top + 0.42, BE_TRIM, M_STONE, BE_TRIM)
+	_lbox(0.25, -BE_DEPTH * 0.5, 0.25, BE_DEPTH * 0.5 - 0.52, y_top, y_top + 0.42, BE_TRIM, M_STONE, BE_TRIM)
+	_lbox(BE_LEN - 0.25, -BE_DEPTH * 0.5, 0.25, BE_DEPTH * 0.5 - 0.52, y_top, y_top + 0.42, BE_TRIM, M_STONE, BE_TRIM)
+	for vu: float in [24.0, 44.0, 64.0, 84.0, 100.0]:
+		_lbox(vu, -6.2, 1.3, 0.9, y_top, y_top + 0.95, PAL_ROOF_GREY, M_STONE, BE_ROOF)
+	# Continuous west ground-floor dark fascia overhang (v -0.85..+0.58, y 3.45..4.30)
+	_lbox(BE_LEN * 0.5, -0.135, BE_LEN * 0.5, 0.715, g + 3.45, y_shop, BE_DARK, M_STONE, BE_DARK)
+	_collide(_rect(BE_LEN * 0.5, -BE_DEPTH * 0.5, BE_LEN * 0.5, BE_DEPTH * 0.5))
+	# Two projecting white/cream east stair/lift towers (h 27.4 m, b[3990] & b[3991])
+	_lbox(6.9, -9.85, 4.6, 2.95, g - 0.5, y_stair, BE_TRIM, M_STONE, BE_ROOF)
+	_lbox(112.65, -10.35, 3.75, 2.95, g - 0.5, y_stair, BE_TRIM, M_STONE, BE_ROOF)
+	# South 4-storey Senatorska return wing (u 109.1..121.4, v -38.6..-12.5, h 14.2 m) + penthouse (17.5 m)
+	_lbox(115.25, -25.55, 6.15, 13.05, g - 0.5, y_wing, BE_WALL, M_STONE, BE_ROOF)
+	_lbox(113.1, -25.75, 4.0, 12.85, y_wing, y_pent, BE_TRIM, M_STONE, BE_ROOF)
+	_collide(_rect(115.25, -25.55, 6.15, 13.05))
+	# Courtyard low utility shed (b[7092]: u 85.3..91.3, v -27.3..-21.3, h 2.5 m)
+	_lbox(88.3, -24.3, 3.0, 3.0, g - 0.5, g + 2.5, PAL_GREY_STONE, M_STONE, BE_ROOF)
+	# --- 2. Hero West Front (121.4 m facing Plac Bankowy & tram track) ---
+	var fw := kit_front_out(BE_O, _bank_pt(BE_O, BE_A, BE_B, BE_LEN, 0.0), BE_B)
+	kit_night("flats_warm")
+	kit_flat(6.0)  # Profile: flats_warm
+	# Ground-floor recessed shopfronts (at face -0.85 m, under overhang)
+	kit_face(-0.85)
+	# North pub/café (u 1.2..24.2), central shops & bookshop (u 25.0..66.2), south shops (u 95.4..120.2)
+	kit_shop_band(1.2, 24.2, g + 0.15, g + 3.40, 3.3, BE_SHOP_WARM, 0.85)
+	kit_shop_band(25.0, 66.2, g + 0.15, g + 3.40, 3.4, BE_SHOP_WARM, 0.72)
+	kit_shop_band(95.4, 120.2, g + 0.15, g + 3.40, 3.4, BE_SHOP_WARM, 0.72)
+	# Red-framed bistro/café (u 67.0..77.2, CAoSFkNJSE0wb2dLRUlDQWdJREUyUGU0RGc._h060.jpg, unbranded)
+	_kquad(67.0, 77.2, g + 0.15, g + 3.40, -0.81, BE_RED)
+	kit_face(-0.74)
+	kit_shop_band(67.4, 76.8, g + 0.25, g + 3.25, 2.35, BE_SHOP_WARM, 0.92)
+	# KERFIK EXPRESS parody supermarket (u 78.0..94.5): bright warm-white glass front & doors
+	_kquad(78.4, 94.1, g + 0.42, g + 3.22, -0.78, BE_KERFIK_GLOW, M_PAVILION)
+	for mu: float in [78.4, 81.2, 84.0, 86.2, 88.6, 91.4, 94.1]:
+		_kquad(mu - 0.08, mu + 0.08, g + 0.42, g + 3.22, -0.70, BE_DARK)
+	_kquad(78.0, 94.5, g + 0.10, g + 0.42, -0.74, BE_DARK)
+	# Fascia bands along overhang front (v = +0.58; strictly non-overlapping side-by-side panels at 0.64)
+	# Red café fascia (unbranded signal red)
+	_kquad(66.8, 77.4, g + 3.48, g + 4.32, 0.64, BE_RED)
+	# KERFIK EXPRESS fascia: crisp white centre flanked by royal-blue & red panels,
+	# original split-chevron geometric emblem (NOT the real diamond!), and lit KERFIK / EXPRESS letters
+	_kquad(77.8, 80.1, g + 3.46, g + 4.34, 0.64, BE_KERFIK_BLUE)
+	_kquad(80.1, 92.5, g + 3.46, g + 4.34, 0.64, PAL_WHITE_STONE)
+	_kquad(92.5, 94.8, g + 3.46, g + 4.34, 0.64, BE_KERFIK_RED)
+	# Original geometric emblem at u=81.3 (red left bar + blue/red right split bars, 7 cm proud of fascia)
+	_kquad(80.6, 81.2, g + 3.58, g + 4.22, 0.71, BE_KERFIK_RED, M_LAMP)
+	_kquad(81.35, 82.05, g + 3.92, g + 4.22, 0.71, BE_KERFIK_BLUE, M_LAMP)
+	_kquad(81.35, 82.05, g + 3.58, g + 3.84, 0.71, BE_KERFIK_RED, M_LAMP)
+	kit_face(0.67)
+	kit_letters("KERFIK", 84.7, g + 3.66, 0.44, BE_KERFIK_BLUE, M_LAMP)
+	kit_letters("EXPRESS", 89.6, g + 3.62, 0.48, BE_KERFIK_RED, M_LAMP)
+	# Projecting lit Kerfik Express blade sign at u=94.5 (CAoSFkNJSE0wb2dLRUlDQWdJREUyUGU0RGc._h130.jpg)
+	_kbox(94.40, 94.56, 0.65, 1.55, g + 3.48, g + 4.32, BE_DARK)
+	_kbox(94.36, 94.60, 0.78, 1.44, g + 3.60, g + 4.20, BE_KERFIK_RED, M_LAMP)
+	# Upper 6 residential floors: 18 repeating [2, 1] pairs (wide French-balcony + small square window)
+	kit_face(0.0)
+	kit_shade(0.0, fw, y_shop, 0.35, BE_WALL)
+	var pair_step := (fw - 3.2) / 18.0
+	for fl in 6:
+		var fy := y_shop + 0.55 + float(fl) * 3.15
+		for k in 18:
+			var u0 := 1.6 + float(k) * pair_step
+			var u_wide := u0 + pair_step * 0.34
+			var u_small := u0 + pair_step * 0.80
+			kit_french_balcony(u_wide, fy, 2.02, 1.12, PAL_WHITE_STONE, PAL_IRON, PAL_GLASS_DARK)
+			kit_casement(u_small, fy + 0.78, 1.24, 0.52, PAL_WHITE_STONE, PAL_GLASS_DARK, Bars.NONE, false)
+	# --- 3. South Gable & 4-Storey Senatorska Return Wing (hero, Wk8p6lljyKMTKp6t-aJBjA_h350.jpg) ---
+	var sgw := kit_front_out(_bank_pt(BE_O, BE_A, BE_B, BE_LEN, 0.0), _bank_pt(BE_O, BE_A, BE_B, BE_LEN, -BE_DEPTH), BE_A)
+	kit_night("flats_warm")
+	kit_flat(6.0)  # Profile: flats_warm
+	kit_shop_band(1.2, sgw - 1.5, g + 0.15, g + 3.45, 3.2, BE_SHOP_WARM, 0.80)
+	kit_ledge(0.0, sgw, g + 3.45, 0.85, BE_DARK, 0.18)
+	var sww := kit_front_out(_bank_pt(BE_O, BE_A, BE_B, BE_LEN, -BE_DEPTH), _bank_pt(BE_O, BE_A, BE_B, BE_LEN, -38.6), BE_A)
+	kit_night("flats_warm")
+	kit_flat(6.0)  # Profile: flats_warm
+	kit_shop_band(0.8, sww - 0.8, g + 0.15, g + 3.55, 3.5, BE_SHOP_WARM, 0.75)
+	kit_ledge(0.0, sww, g + 3.60, 0.55, BE_DARK, 0.15)
+	for fl in 3:
+		var ly := g + 4.45 + float(fl) * 3.10
+		# Recessed horizontal loggia shadow + window panes behind pale solid parapet
+		_kquad(0.6, sww - 0.6, ly + 1.05, ly + 2.40, 0.04, BE_LOGGIA_SHADOW)
+		var lcols: Array[float] = []
+		for lk in 7:
+			lcols.append(2.0 + (sww - 4.0) * (float(lk) + 0.5) / 7.0)
+		kit_panes(lcols, [ly + 1.15], 1.55, 1.20, PAL_GLASS_DARK, 0.09)
+		kit_balcony_run(0.4, sww - 0.4, ly, Rail.SOLID, BE_TRIM, BE_TRIM, 0.95, BE_WALL)
+	# --- 4. East Courtyard Rear (6 continuous galeriowiec galleries + 2 stair towers, non-hero) ---
+	var ew_back := kit_front_out(_bank_pt(BE_O, BE_A, BE_B, BE_LEN, -BE_DEPTH), _bank_pt(BE_O, BE_A, BE_B, 0.0, -BE_DEPTH), -BE_B)
+	kit_night("flats_warm")
+	kit_flat(6.0)  # Profile: flats_warm
+	# Note: kit_front_out ran from u=121.4 (south) to u=0 (north); gallery runs cleanly between the two stair towers.
+	for fl in 6:
+		var gy := y_shop + 0.55 + float(fl) * 3.15
+		_kquad(13.0, ew_back - 13.0, gy + 1.05, gy + 2.75, 0.04, BE_LOGGIA_SHADOW)
+		_kquad(13.0, ew_back - 13.0, gy, gy + 1.05, 0.12, BE_TRIM)
+	# Vertical stair glazing strips on both east stair towers (protruding past -BE_DEPTH)
+	kit_face(0.84)
+	kit_stair_strip(8.8, g + 4.5, y_stair - 1.2, 0.95, BE_DARK, PAL_GLASS_DARK, 3.15)
+	kit_face(0.34)
+	kit_stair_strip(ew_back - 6.9, g + 4.5, y_stair - 1.2, 0.95, BE_DARK, PAL_GLASS_DARK, 3.15)
+	kit_face(0.0)
+	# --- 5. North Gable End (passage to Błękitny Wieżowiec) ---
+	var ngw := kit_front_out(_bank_pt(BE_O, BE_A, BE_B, 0.0, -BE_DEPTH), BE_O, -BE_A)
+	kit_night("flats_warm")
+	kit_flat(6.0)  # Profile: flats_warm
+	kit_shop_band(ngw - 6.5, ngw - 0.8, g + 0.15, g + 3.45, 2.8, BE_SHOP_WARM, 0.85)
+	kit_ledge(0.0, ngw, g + 3.45, 0.85, BE_DARK, 0.18)
+
+
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
 
 ## Filharmonia Narodowa (Jasna 5; Karol Kozłowski's hall of 1901, rebuilt in 1955; spec

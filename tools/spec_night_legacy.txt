@@ -23,7 +23,6 @@ bazar.md
 bazylianie.md
 bez_kantow.md
 bgk.md
-blekitny.md
 brama_uw.md
 bridge.md
 bristol.md

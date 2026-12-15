@@ -50,7 +50,6 @@ bibl_krasinskich.md
 biblioteka_krolewska.md
 biblioteka_publiczna_sc.md
 biurowiec_sklepienie.md
-blekitny.md
 boduen.md
 bonifraterska_10.md
 bonifraterska_10b.md

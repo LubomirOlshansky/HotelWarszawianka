@@ -85,37 +85,33 @@ def hatch_triangle(apex, b0, b1, step=1.6):
 def build_features():
     """Return (markings, symbols) for Plac Bankowy car park and adjacent junctions."""
     marks = []
-    # 1. West row of diagonal bays (along west side of west aisle road[7665], t = -7.6 .. -3.0)
-    marks += bay_row(2.0, 35.15, -7.5, -2.9, 2.55)
+    # 1. West row of diagonal bays (along west side of west aisle road[7665], t = -7.2 .. -2.8)
+    marks += bay_row(2.5, 33.1, -7.2, -2.8, 2.55)
     # 2. Central double back-to-back rows (between west aisle t=0 and east aisle t=14.8),
-    #    split cleanly at cross-aisle road[7664] (s = 28.5 .. 34.5).
-    #    North double block: s = 0.0 .. 26.5, spine at t = 7.4 (west t 2.8..7.4, east t 7.4..12.0)
-    marks += bay_row(0.0, 26.5, 7.4, 2.8, 2.55)
-    marks += bay_row(0.0, 26.5, 7.4, 12.0, 2.55)
-    #    South double block: s = 35.5 .. 48.25, spine at t = 7.4 (west t 3.0..7.4, east t 7.4..12.0)
-    marks += bay_row(35.5, 48.25, 7.4, 3.0, 2.55)
-    marks += bay_row(35.5, 48.25, 7.4, 12.0, 2.55)
-    # 3. East outer row (east side of east aisle road[7663] t=14.8, bays t = 17.3 .. 21.8, s = 8.0 .. 33.5)
-    marks += bay_row(8.0, 33.5, 21.8, 17.3, 2.55)
-    # 4. Słowacki monument row at north end of car park (s = -17.5 .. -12.8, t = -7.5 .. 7.8)
-    marks.append({"k": "parking_bay", "p": flat([pt(-17.4, -7.2), pt(-17.4, 7.8)]), "src": TAG})
-    for k in range(7):
-        tk = -7.2 + k * 2.5
-        marks.append({"k": "parking_bay", "p": flat([pt(-17.4, tk), pt(-12.8, tk)]), "src": TAG})
+    #    clear of center island areas[9465] and south curved island areas[9466].
+    #    Main double block: s = 0.0 .. 25.5, spine at t = 7.4 (west t 2.8..7.4, east t 7.4..12.0)
+    marks += bay_row(0.0, 25.5, 7.4, 2.8, 2.55)
+    marks += bay_row(0.0, 25.5, 7.4, 12.0, 2.55)
+    #    South-east end bays tucked cleanly on the south asphalt loop around areas[9466]
+    marks += bay_row(36.0, 46.2, 16.5, 12.2, 2.55)
+    # 3. East outer row (east side of east aisle road[7663] t=14.8, cleanly on asphalt s=22..34.75)
+    marks += bay_row(22.0, 34.75, 20.4, 16.2, 2.55)
+    # 4. Słowacki monument row at north end of car park (cleanly on paved apron, s = -16.5..-12.0)
+    marks.append({"k": "parking_bay", "p": flat([pt(-16.5, -3.5), pt(-16.5, 9.0)]), "src": TAG})
+    for k in range(6):
+        tk = -3.5 + k * 2.5
+        marks.append({"k": "parking_bay", "p": flat([pt(-16.5, tk), pt(-12.0, tk)]), "src": TAG})
     # 5. White edge lines & hatched zebra border separating the car park from Plac Bankowy carriageway
-    marks += hatch_strip(pt(-4.0, 22.8), pt(40.0, 23.0), pt(-4.0, 25.0), pt(40.0, 25.4), 1.9)
+    marks += hatch_strip(pt(-4.0, 21.8), pt(39.0, 21.8), pt(-4.0, 23.3), pt(39.0, 23.4), 1.9)
     #    Curved white perimeter edge line around south loop of the car park toward Elektoralna
     marks.append({"k": "edge", "p": flat([
-        pt(40.0, 23.0), pt(47.0, 21.2), pt(51.5, 16.5), pt(52.5, 9.5), pt(49.5, 3.0)
+        pt(39.0, 21.8), pt(46.0, 20.4), pt(50.5, 16.0), pt(51.8, 9.5), pt(49.5, 3.0)
     ]), "src": TAG})
     #    North hatched gore separating car park entry from Plac Bankowy southbound lane
-    marks += hatch_triangle(pt(-18.0, 14.5), pt(-4.0, 22.8), pt(-4.0, 18.2), 1.7)
+    marks += hatch_triangle(pt(-18.0, 14.5), pt(-4.0, 21.8), pt(-4.0, 17.6), 1.7)
     # 6. Hatched triangular islands at the junctions with Senatorska and Elektoralna (bankowy_area_top.png)
-    #    Elektoralna south-west nose between car park exit and southbound carriageway
-    marks += hatch_triangle((-1432.5, -906.8), (-1423.8, -912.0), (-1427.5, -916.2), 1.5)
-    #    Senatorska east junction triangular gore (southbound/eastbound split)
+    marks += hatch_triangle((-1432.5, -909.2), (-1424.0, -914.0), (-1427.8, -918.2), 1.5)
     marks += hatch_triangle((-1414.5, -935.5), (-1403.5, -927.0), (-1408.5, -923.5), 1.5)
-    #    Northbound/southbound median hatched tip south of Bankowy
     marks += hatch_triangle((-1406.0, -915.0), (-1398.5, -907.5), (-1403.5, -904.5), 1.5)
 
     # 7. Turn arrows on Plac Bankowy southbound, northbound and Elektoralna approaches
@@ -123,20 +119,17 @@ def build_features():
     nb = [-0.64, -0.77] # northbound Plac Bankowy direction (towards Solidarności)
     el = [0.87, -0.50]  # eastbound Elektoralna approaching Plac Bankowy
     symbols = [
-        # Southbound lanes approaching Elektoralna / Senatorska
-        {"k": "arrow", "t": "R", "x": -1434.2, "z": -944.0, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "T", "x": -1431.4, "z": -946.2, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "LT", "x": -1428.5, "z": -948.4, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "T", "x": -1447.8, "z": -967.0, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "T", "x": -1445.0, "z": -969.2, "d": sb, "src": TAG},
-        # Northbound lanes along Plac Bankowy east side
+        {"k": "arrow", "t": "R", "x": -1431.8, "z": -945.2, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "T", "x": -1429.0, "z": -947.4, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "LT", "x": -1426.2, "z": -949.6, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "T", "x": -1445.2, "z": -968.2, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "T", "x": -1442.4, "z": -970.4, "d": sb, "src": TAG},
         {"k": "arrow", "t": "L", "x": -1416.2, "z": -955.0, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1413.4, "z": -957.2, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1410.6, "z": -959.4, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1432.0, "z": -976.5, "d": nb, "src": TAG},
-        # Elektoralna eastbound approaching Plac Bankowy
-        {"k": "arrow", "t": "R", "x": -1427.5, "z": -906.2, "d": el, "src": TAG},
-        {"k": "arrow", "t": "LT", "x": -1429.2, "z": -909.0, "d": el, "src": TAG},
+        {"k": "arrow", "t": "R", "x": -1427.0, "z": -904.6, "d": el, "src": TAG},
+        {"k": "arrow", "t": "LT", "x": -1428.8, "z": -907.4, "d": el, "src": TAG},
     ]
     return marks, symbols
 
@@ -146,14 +139,12 @@ def build_parked_cars():
 
     Mix of colours from Models.PARKED_PAINT: mostly dark (3, 6, 2) and white/silver (0, 9, 1),
     a few blues (4, 5), green (8), and a warm yellow-sand vehicle (7) near the south end.
+    All positions sit cleanly on asphalt/paving, outside grass islands and carriageways.
     """
-    # Perpendicular to AXIS_S (+0.500, +0.866): yaw = -1.04 faces WSW, yaw = +2.10 faces ENE.
-    # Słowacki row faces SSE/NNW: yaw = 0.52 / -2.62.
     yaw_w = -1.04
     yaw_e = 2.10
     yaw_s = 0.52
     cars = []
-    # Mix sequence (darks 3,6,2; whites/silvers 0,9,1; blues 4,5; green 8)
     mix = [3, 0, 6, 9, 2, 1, 4, 3, 9, 5, 6, 0, 3, 1, 2, 8, 9, 4, 3, 0, 6, 2, 5, 9]
     idx = 0
 
@@ -164,26 +155,24 @@ def build_parked_cars():
         idx += 1
         cars.append([round(p[0], 1), round(p[1], 1), yaw, c])
 
-    # 1. West row (12 cars along t = -5.2, replacing/expanding the old 8 cars with realistic gaps)
-    for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]:
-        add(2.0 + (k + 0.5) * 2.55, -5.2, yaw_w)
+    # 1. West row (11 cars along t = -5.0, replacing the old 8 cars with realistic fill)
+    for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11]:
+        add(2.5 + (k + 0.5) * 2.55, -5.0, yaw_w)
     # 2a. Central north double row (west side t = 5.1, east side t = 9.7; 9+9 = 18 cars)
     for k in [0, 1, 2, 3, 5, 6, 7, 8, 9]:
         add(0.0 + (k + 0.5) * 2.55, 5.1, yaw_w)
     for k in [0, 1, 3, 4, 5, 6, 7, 8, 9]:
         add(0.0 + (k + 0.5) * 2.55, 9.7, yaw_e)
-    # 2b. Central south double row (west side t = 5.2, east side t = 9.7; 4+5 = 9 cars, yellow van near south end!)
-    for k in [0, 1, 2, 4]:
-        add(35.5 + (k + 0.5) * 2.55, 5.2, yaw_w)
+    # 2b. South-east end row (4 cars cleanly on south asphalt east of areas[9466], yellow van near south end!)
+    for k in [0, 1, 2, 3]:
+        paint = 7 if k == 3 else None  # warm yellow-sand van/car near the south end
+        add(36.0 + (k + 0.5) * 2.55, 14.3, yaw_e, paint)
+    # 3. East outer row (5 cars cleanly on asphalt east of east aisle, s = 22..34.75)
     for k in [0, 1, 2, 3, 4]:
-        paint = 7 if k == 4 else None  # warm yellow-sand van/car near the south end (3D Tiles top view)
-        add(35.5 + (k + 0.5) * 2.55, 9.7, yaw_e, paint)
-    # 3. East outer row (east of east aisle, t = 19.5; 8 cars cleanly inside hatched border)
-    for k in [0, 1, 2, 4, 5, 6, 7, 9]:
-        add(8.0 + (k + 0.5) * 2.55, 19.5, yaw_e)
-    # 4. Słowacki monument row (north end along monument edge, s = -15.1; 5 cars)
-    for k in [0, 1, 2, 4, 5]:
-        add(-15.1, -7.2 + (k + 0.5) * 2.5, yaw_s)
+        add(22.0 + (k + 0.5) * 2.55, 18.3, yaw_e)
+    # 4. Słowacki monument row (5 cars cleanly along monument paved edge)
+    for k in [0, 1, 2, 3, 4]:
+        add(-14.2, -3.5 + (k + 0.5) * 2.5, yaw_s)
     return cars
 
 
