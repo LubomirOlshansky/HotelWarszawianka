@@ -37,7 +37,8 @@
 		"hold_speed": 1
 	},
 	"rescue": {
-		"_note": "The rescue line (WEZWANIE): the first call this long after the start, the next this long after a rescue ends or is skipped.",
+		"_note": "Dispatch 112 (WEZWANIE): opening_foreground is the minimum foreground time for unsolicited calls after chapter one. first_call and next_call are the ordinary countdowns.",
+		"opening_foreground": 600,
 		"first_call": 60,
 		"next_call": 90
 	},

@@ -64,6 +64,7 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
+const MessagesScript := preload("res://scripts/messages.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 
@@ -120,6 +121,10 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## The director's opening admission also applies to callers with their own pacing.
+var auto_admitted: Callable = func() -> bool: return true
+## Flight-dependent offers also ask for the story milestone on manual starts.
+var opening_settled: Callable = func() -> bool: return true
 ## Another activity's call of a kind that goes first (offer_slot.gd: story, friend, rescue, request,
 ## rival) is due and waits (`call_waits`): an offer that comes by itself from the road (a rival's
 ## challenge, the trend job's roadside fares) gives way to it (the director sets this: `outranked`).
@@ -1022,6 +1027,9 @@ func card_pressed(index: int) -> void:
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
 		icons := {}, chase := false) -> void:
 	_status_up = true
+	var director := hud.get("messages") as MessagesScript
+	if director != null and not director.status_instruction_ok():
+		hint = ["", ""]
 	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
 
 

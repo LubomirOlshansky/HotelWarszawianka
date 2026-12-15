@@ -7999,6 +7999,8 @@
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
     ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_unlock"}],
+    ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_phone_unlock"}],
+    ["HELI odblokujesz po rozdziale Kebabula.", "Finish Kebabulo’s chapter to unlock HELI.", {"only": "fm_heli_locked"}],
     ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
     ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],

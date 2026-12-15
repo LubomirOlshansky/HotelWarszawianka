@@ -100,6 +100,7 @@ var why_blocked: Callable
 var start_block: Callable = func() -> String: return ""
 ## Director's player gate for PLAY, including a preview while the previous result is closing.
 var play_block: Callable
+var automatic_call: Callable
 ## The opening owns its checkpoint and call clock. Keep it out of defs and the owed-call queue.
 var _opening: Callable
 var _last_why := ""
@@ -501,6 +502,8 @@ func step() -> void:
 		return
 	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
 		return
+	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
+		return
 	if not bool(free_now.call()):
 		if log_on and why_blocked.is_valid():
 			var why := str(why_blocked.call())
@@ -726,6 +729,8 @@ func _dispatch(id: String, playing: bool, source := "quests") -> bool:
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
+	if source == "call" and automatic_call.is_valid() and not bool(automatic_call.call(act)):
+		return false
 	var h := StoryArc.hour(id)
 	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
 		skip_to.call(h)
@@ -775,9 +780,6 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 	if wallet == null:
 		return {}
 	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if id == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro) and Wallet.first_success(wallet) \
-			and not held and not StoryArc.is_done("tesla", wallet.intro, wallet.jobs) and playable("tesla", closing):
-		id = "tesla"
 	var i := find(id)
 	var at := Vector2.INF
 	if id == StoryArc.TAJNY_KEY:
@@ -794,9 +796,9 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 		action = "call"
 		if missed:
 			action = "callback"
-		elif _opening.get_object().waiting_after_refusal():
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and _opening.get_object().waiting_after_refusal():
 			action = "later"
-		elif wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
 			action = "pending"
 	var c := StoryArc.chapter(id)
 	return {"id": id, "n": StoryArc.number(id), "of": StoryArc.ids().size(), "title": c.title,

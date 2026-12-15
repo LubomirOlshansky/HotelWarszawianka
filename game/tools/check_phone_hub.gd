@@ -565,17 +565,27 @@ func _co_teraz_facts() -> void:
 	_expect(phone._story_next(wallet).id == "tajny", "no helicopter yet: do not promise Bartek")
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["next"]
-	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
-	main.get("stories").set("ok", false)
+	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
+	wallet.intro["tajny"] = 3
+	next = Rules.model(phone.facts())["next"]
+	_expect(next.get("id") == "tesla" and phone._story_next(wallet).action == "play", "the phone showed a playable Bartek row")
+	wallet.intro.erase("tajny")
+	var toasts_before: int = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a displayed Bartek tap rechecks the live chapter and reports the change")
+	wallet.intro["tajny"] = 3
+	phone.facts()
+	main.get("stories").set("ok", false)
+	toasts_before = hud.toasts.size()
+	phone._next("story", "tesla")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a blocked tap rechecks the slot and reports the change")
 	main.get("stories").set("ok", true)
 	phone.facts()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
-			"Bartek plays once without changing the opening's checkpoint")
+	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
+			"Bartek plays once after the opening settles")
 	wallet.intro["qdone_tesla"] = 1
-	_expect(phone._story_next(wallet).id == "tajny", "a completed tow is not suggested again")
+	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()
 	stories.free()
 	wallet.free()

@@ -3,7 +3,7 @@ extends SceneTree
 ## the map. Fixture wallets: "Trzy mosty" won and 9 jobs -> no card; 10 jobs -> the card; seen
 ## (`end_seen`) -> no card; 10 jobs without the final -> none; races and the courier's bonus are
 ## not jobs (wallet.gd `jobs_done`); an old save's totals by kind count (a v2 file without [intro]
-## loads as nothing seen, its jobs counted). The card's words (Polish above English, the credits,
+## migrates with chapter credit and the end card still unseen). The card's words (the credits,
 ## the repo's name) and its button; the card shown on a stand-in HUD, `end_seen` kept, the button
 ## closes it (free roam). The [intro] section round-trips through a scratch file; --nosave writes
 ## nothing.
@@ -11,6 +11,7 @@ extends SceneTree
 
 const First10 := preload("res://scripts/first10.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const SCRATCH := "user://check_end_card_scratch.cfg"
@@ -23,7 +24,7 @@ var _problems := 0
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -38,7 +39,7 @@ func _initialize() -> void:
 		print("end_card: OK (final + 9 jobs no, + 10 yes, seen no, races and couriers aren't jobs, old saves count, the card and free roam, [intro] saved)")
 		quit(0)
 	else:
-		print("check_end_card: %d problem(s)" % _problems)
+		print("end_card: FAIL (%d problems)" % _problems)
 		quit(1)
 
 
@@ -76,7 +77,7 @@ func _fixtures() -> void:
 		w.free()
 
 
-## A save from before slice 4 (v2, no [intro]): its jobs by kind count, nothing seen.
+## The v2 migration preserves earned chapter credit and leaves the end card due.
 func _old_save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "version", 2)
@@ -85,11 +86,13 @@ func _old_save() -> void:
 	cfg.set_value("jobs", "rescue", 3)
 	cfg.set_value("jobs", "race", 8)
 	cfg.set_value("ladder", "trzy_mosty", 20261031)
-	cfg.save(SCRATCH)
+	_expect(cfg.save(SCRATCH) == OK, "the v2 fixture writes")
 	var w := Wallet.new()
 	w.path = SCRATCH
 	w.load_save()
-	_expect(w.intro.is_empty() and w.jobs_done() == 10 and w.zl == 2400, "an old save: intro %s, %d jobs, %d zł" % [w.intro, w.jobs_done(), w.zl])
+	_expect(w.migrated_from == 2 and w.intro.has(StoryArc.DONE_KEY + StoryArc.TAJNY_KEY),
+			"the v2 migration records the earned Tajny chapter: %s" % [w.intro])
+	_expect(w.jobs_done() == 10 and w.zl == 2400, "the v2 migration keeps %d jobs and %d zl" % [w.jobs_done(), w.zl])
 	_expect(First10.end_due(w), "an old save that has done it all gets the card")
 	_expect(not First10.guide_due(w), "an old save with progress never gets the guide")
 	w.free()
@@ -101,14 +104,13 @@ func _card() -> void:
 	var f := First10.new()
 	f.wallet = w
 	f.hud = hud
-	f.hud.card_pressed.connect(f._on_card)
+	f.setup(false)
 	f.show_end_card()
 	_expect(hud.card != "" and hud.card == First10.END_TITLE[0] and First10.REPO in hud.body, "the card is up: %s" % hud.card)
 	_expect(hud.button_words.size() == 1 and hud.button_words[0] == First10.END_BUTTON, "one button, Jedź dalej · Free roam: %s" % [hud.button_words])
 	_expect(w.intro.has("end_seen") and not First10.end_due(w), "end_seen kept")
 	_expect(f.end_card_shown(), "the director knows the card is up")
-	hud.card_pressed.emit(0)
-	_expect(hud.card == "" and not f.end_card_shown(), "the button closes it: free roam")
+	_expect(hud.press_card(0) and hud.card == "" and not f.end_card_shown(), "the button closes it: free roam")
 	var lines := First10.end_words()[1].split("\n")
 	_expect(lines.size() == 2 and lines[0].begins_with(First10.END_BODY[0]) and First10.REPO in lines[1], "the Polish body, line by line: %s" % [lines])
 	f.free()

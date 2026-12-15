@@ -606,7 +606,7 @@ func _idle_tick(dt: float) -> void:
 		_offer_in = maxf(_offer_in, HOLD_GAP)  # a beat comes first; a request a while after it
 	# A request that comes by itself waits for the quiet time after a finish (TD-3); one the player
 	# asks for in the phone's ŁUBER app (peek / take_peeked) does not.
-	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed():
+	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed() and not bool(outranked.call(-1)):
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
 
