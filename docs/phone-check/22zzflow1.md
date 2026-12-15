@@ -1,0 +1,2 @@
+part: 1
+| 22zzflow1 | (1) Install over a build-20 save (one with a skipped chapter, one with a paid first win, one mid-chapter) and open the game. (2) On a fresh install, look at the HELI chip before the first payout | (1) the save loads, chapter credit and money are kept, no chapter replays by itself, the mid-chapter run resumes; (2) HELI shows locked and greyed until the first payout, then opens with the phone | #1637 |
