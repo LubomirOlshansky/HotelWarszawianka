@@ -782,13 +782,21 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		reason_key = "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
 		action = "resume"
-	elif QuestBook.cut_short(wallet.intro, id):
+	elif _cut_short(wallet.intro, id):
 		action = "resume"
 	elif wallet.intro.has(StoryArc.STARTED_KEY + id):
 		action = "retry"
 	return {"id": id, "n": StoryArc.number(id), "of": total, "title": chapter.title, "friend": chapter.friend,
 			"text": text, "reason": blocked, "reason_key": reason_key, "action": action,
 			"missed": missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == id)}
+
+
+## Chapter `id`'s last run was cut short by a closed app (same rule as quest_book.gd `cut_short`,
+## kept here because quest_book.gd preloads this script and a preload cycle would not parse).
+static func _cut_short(intro: Dictionary, id: String) -> bool:
+	if StoryArc.number(id) < 2 or not intro.has(StoryArc.RUN_KEY + id):
+		return false
+	return not intro.has("qdone_" + id) or int(intro[StoryArc.RUN_KEY + id]) == 2
 
 
 ## Cheap visibility gate for optional prompts. Start restrictions never hide a chapter.
