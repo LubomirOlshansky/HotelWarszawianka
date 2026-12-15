@@ -15857,6 +15857,11 @@ static func _bench_rows(list: Array) -> Array:
 	return out
 
 
+## Whether the fine street detail is shown now (storefronts follow it).
+func is_fine_shown() -> bool:
+	return _fine_shown
+
+
 ## Apply once on a change of zoom or budget. Keep the old 10% hysteresis on the way back.
 func update_fine(width: float, detail := -1) -> void:
 	if detail < 0:
