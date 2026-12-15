@@ -129,8 +129,8 @@
 		"hold_gap": 30
 	},
 	"first_steps": {
-		"_note": "The first hour's guide (first10.gd, first hour step 3): after Kebabulo’s first refusal Janusz waits later_delay s, then a free card slot. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
-		"later_delay": 3,
+		"_note": "The first hour's guide (first10.gd, first hour step 3): after Kebabulo’s first refusal Janusz waits later_delay s (25 since first minute v3, F 2026-12-14: was 3, the race card came on the call's heels), then a free card slot. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
+		"later_delay": 25,
 		"choice_after": 20,
 		"choice_latest": 150,
 		"next_gap": 40,

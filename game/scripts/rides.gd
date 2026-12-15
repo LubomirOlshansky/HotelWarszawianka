@@ -185,6 +185,8 @@ var _result_card: Array = []
 ## The preview belongs to the closing receipt, separate from the phone and the live passenger.
 var _next_ride := {}
 var chosen_pin: Callable
+## The outstanding chapter while this receipt closes, before offering repeat work.
+var story_line: Callable
 var _result_in := 0.0
 var _result_at := Vector3.ZERO
 var _rules := Rules.new()
@@ -1579,11 +1581,11 @@ func _result_tick(dt: float) -> void:
 			var text: Array = card[0]
 			var body := [text[1], text[3]]
 			var buttons := PackedStringArray()
-			var line := []
 			var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+			var line: Array = story_line.call() if pin.is_empty() and story_line.is_valid() else []
 			if not pin.is_empty():
 				line = PhoneRules.pin_line(pin)
-			elif not flying and not away and not car.in_water:
+			elif line.is_empty() and not flying and not away and not car.in_water:
 				_next_ride = _nearby(true)
 				if not _next_ride.is_empty():
 					_handoff_pending = "ride"

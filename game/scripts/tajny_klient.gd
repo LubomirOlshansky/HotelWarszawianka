@@ -394,6 +394,12 @@ func holds_opening() -> bool:
 	return active and not _released and holding(answered_once(wallet) and not resume_due, _played)
 
 
+## Only the promised call after NOT NOW warrants "later". Once an offer expires,
+## the phone can call him directly even if a missed-call retry is still scheduled.
+func waiting_after_refusal() -> bool:
+	return declines == 1 and not _retried and is_finite(_due)
+
+
 ## Only explicit answers count. The chapter remains due and can still be called from QUESTS.
 static func calls_stopped(intro: Dictionary) -> bool:
 	return int(intro.get(NO_KEY, 0)) >= NO_STOP

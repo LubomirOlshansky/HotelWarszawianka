@@ -1073,6 +1073,18 @@ func _abort_and_limit() -> void:
 	hud.abort_pressed.emit()
 	_expect(a.idle() and hud.toasts == ["Koniec próby"], "the ✕ drops the run, with the quit words (%s)" % [hud.toasts])
 	_expect(is_equal_approx(a._next_call - a._session, a.call_cool), "then the whole wait")
+	var director := Activities.new()
+	var fallback := [0]
+	director.abort_fallback = func() -> bool:
+		fallback[0] += 1
+		return true
+	director.add(a)
+	a.start()
+	a.may_abort = false
+	_expect(not director.abort() and fallback[0] == 0, "a protected run blocks the fallback")
+	a.may_abort = true
+	_expect(director.abort() and a.idle() and fallback[0] == 0, "one abort goes to the run alone")
+	_expect(director.abort() and fallback[0] == 1, "the idle fallback gets one confirmation")
 	# The play limit: dropped without the words.
 	a.play_limit = 5.0
 	a.meet()

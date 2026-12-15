@@ -55,6 +55,9 @@ func _initialize() -> void:
 	var intro := {}
 	var jobs := {}
 	_expect(StoryArc.done_count(intro, jobs) == 0 and StoryArc.next_id(intro, jobs) == "tajny", "a fresh save is not at chapter 1")
+	for seen: Dictionary in [{"tajny_owed": 1}, {"tajny_no": 1}, {"tajny_no": 2}]:
+		_expect(StoryArc.next_id(seen, {"kebab": 1}) == "tajny", "a payment skipped an owed chapter")
+	_expect(StoryArc.next_id({}, {"kebab": 1}) == "tesla", "legacy payment reopened the opening")
 	# Chapter 1 under way: not done, even with a job paid on the way.
 	intro["tajny"] = 2
 	jobs["kebab"] = 1

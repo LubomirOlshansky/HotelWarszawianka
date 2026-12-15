@@ -107,6 +107,7 @@ fixes                quick
 footroad             quick
 fountainshow         quick
 freecam              quick
+frontbodies          smoke     slow
 fronts               quick
 gamepad              quick
 gametime             quick

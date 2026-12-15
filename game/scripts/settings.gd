@@ -205,6 +205,9 @@ var nav_hints := NAV_HINTS_BALANCED
 ## The weather (weather.gd modes, F 2026-12-05): 0 Zmienna · Showers (random short showers, the
 ## default), 1 Sucho · Dry, 2 Deszcz · Rain. Settings → GRA, key "weather".
 var weather := 0
+## The season (weather.gd set_season, F 2026-12-14, for testing): 0 Lato · Summer (the default),
+## 1 Zima · Winter (snow on the city and the road). Settings → GRA, key "season".
+var season := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
 ## False with --nosave: nothing is read or written.
@@ -221,7 +224,7 @@ var newer := false
 ## (settings_panel.gd rows) for the player's own settings as a fresh file has them; call it on
 ## `Settings.new()`. The language, the stats choice and the DEV switches are left alone.
 func player_defaults() -> Dictionary:
-	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "traffic": traffic,
+	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "season": 0, "traffic": traffic,
 			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
@@ -320,6 +323,7 @@ func load_file() -> void:
 	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
 	nav_hints = clampi(int(cfg.get_value("access", "nav_hints", NAV_HINTS_BALANCED)), 0, 2)
 	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 2)
+	season = clampi(int(cfg.get_value("game", "season", season)), 0, 1)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
@@ -389,6 +393,7 @@ func save() -> void:
 	cfg.set_value("access", "arrow", arrow)
 	cfg.set_value("access", "nav_hints", nav_hints)
 	cfg.set_value("game", "weather", weather)
+	cfg.set_value("game", "season", season)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
 	last_save_ok = SafeFile.write(cfg, path) == OK  # TD-8: a temp file, then one rename, never half a file

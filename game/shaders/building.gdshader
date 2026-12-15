@@ -31,6 +31,8 @@ render_mode cull_disabled;
 
 // Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
+// Winter (Settings → Pora roku, weather.gd set_season): 0..1 snow on what faces up.
+global uniform float snow_cover;
 global uniform float rain;
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
@@ -695,43 +697,74 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		}
 		return deep;
 	} else if (s == S_ESTATE) {
-		// Osiedle Za Żelazną Bramą (2026-11-01, spec zelazna.md): a large-panel slab of the
-		// 1960s-70s, pale concrete panels in 3 m bays, a wide ribbon window in each, and in
-		// every fourth bay a loggia stack with a coloured parapet (blue, ochre or brick, by
-		// stack), dark inside; warm windows and a few lit loggias at night.
-		float pf = 2.8;
+		// Osiedle Za Żelazną Bramą (2026-12-14 photo rebuild, spec zelazna.md): 15-storey
+		// large-panel slabs along ul. Prosta and ul. Żelazna. Straight-line branchless maths
+		// (Adreno 6xx budget): weathered prefab concrete panels with joints, alternating wide
+		// 3-pane white-framed horizontal windows (with dark reveal lip and pale sill) and deep
+		// recessed portfenetr French-balcony bays with ribbed half-width parapet boxes; dark
+		// ground base, attic coping groove, and panel_estate flat-grouped warm night lights.
+		float pf = 2.85;
+		float bw = 3.2;
 		float wy = fract(h / pf);
 		float lvl = floor(h / pf);
-		float bay = floor(u / 3.0);
-		float wx = fract(u / 3.0);
-		vec3 panel = col * mix(0.3, 1.0, daylight);
-		if (any(bvec2(h < pf, h > top - 0.7))) {
-			return panel * (h < pf ? 0.82 : 1.05);
-		}
-		if (any(bvec2(wy < 0.035, wx < 0.025))) {
-			return panel * 0.8;                         // the panel joints
-		}
-		if (mod(bay, 4.0) > 2.5) {
-			float hue = hash12(vec2(floor(bay / 4.0), 1.7));
-			vec3 accent = hue < 0.33 ? vec3(0.27, 0.43, 0.62) : (hue < 0.66 ? vec3(0.78, 0.6, 0.27) : vec3(0.62, 0.3, 0.24));
-			if (wy < 0.4) {
-				return srgb_to_linear(accent) * mix(0.3, 1.0, daylight);   // the coloured parapet
-			}
-			vec3 deep = col * 0.4 * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 5.9) < 0.18 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM * 0.55;
-			}
-			return deep;
-		}
-		if (all(bvec4(wy > 0.3, wy < 0.78, wx > 0.12, wx < 0.88))) {
-			vec3 pane = mix(srgb_to_linear(vec3(0.17, 0.2, 0.24)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 3.3) < 0.4 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM_PALE * 0.9;
-				return pane * 0.3;
-			}
-			return pane;
-		}
-		return panel;
+		float bay = floor(u / bw);
+		float wx = fract(u / bw);
+		float dl = mix(0.3, 1.0, daylight);
+		float pvar = 0.96 + 0.08 * hash12(vec2(bay, lvl));
+		vec3 panel = col * dl * pvar;
+		float joint = max(step(wy, 0.032), step(wx, 0.022));
+		vec3 wall_c = mix(panel, panel * 0.78, joint);
+		// Alternating bays: even = wide 3-pane horizontal window, odd = recessed portfenetr.
+		float is_port = step(0.5, mod(bay, 2.0));
+		float w_open = (1.0 - is_port) * step(0.07, wx) * step(wx, 0.93) * step(0.30, wy) * step(wy, 0.82);
+		float w_sill = (1.0 - is_port) * step(0.05, wx) * step(wx, 0.95) * step(0.25, wy) * step(wy, 0.30);
+		float w_sill_sh = (1.0 - is_port) * step(0.05, wx) * step(wx, 0.95) * step(0.20, wy) * step(wy, 0.25);
+		float w_glass_box = (1.0 - is_port) * step(0.11, wx) * step(wx, 0.89) * step(0.34, wy) * step(wy, 0.78);
+		float w_lip = w_glass_box * max(step(0.72, wy), step(wx, 0.16));
+		float w_mull = w_glass_box * max(step(abs(wx - 0.37), 0.024), step(abs(wx - 0.64), 0.024));
+		float w_glass = w_glass_box * (1.0 - w_lip) * (1.0 - w_mull);
+		// Portfenetr bay: deep shadow recess, recessed white-framed door/window, half-width ribbed box.
+		float p_rec = is_port * step(0.12, wx) * step(wx, 0.88) * step(0.08, wy) * step(wy, 0.82);
+		float p_win_fr = is_port * step(0.18, wx) * step(wx, 0.82) * step(0.40, wy) * step(wy, 0.78);
+		float p_glass_box = is_port * step(0.22, wx) * step(wx, 0.78) * step(0.44, wy) * step(wy, 0.74);
+		float p_mull = p_glass_box * step(abs(wx - 0.50), 0.025);
+		float p_glass = p_glass_box * (1.0 - p_mull);
+		float p_box = is_port * step(0.12, wx) * step(wx, 0.54) * step(0.08, wy) * step(wy, 0.45);
+		float p_rib = 0.88 + 0.16 * step(0.5, fract(wx * 22.0));
+		float p_cap = p_box * step(0.41, wy);
+		vec3 box_col = mix(panel * 0.92 * p_rib, white * 0.88, p_cap);
+		// Glass base with subtle per-room variation and sky reflection.
+		float flat_id = floor(bay * 0.5);
+		float rm_var = hash12(vec2(flat_id, lvl) + 1.9);
+		vec3 dark_pane = mix(srgb_to_linear(vec3(0.14, 0.17, 0.21)), sky * 0.42, 0.28 + 0.14 * rm_var) * mix(0.35, 1.0, daylight);
+		// Compose facade layers cleanly without branches.
+		vec3 fc = wall_c;
+		fc = mix(fc, panel * 0.72, w_sill_sh);
+		fc = mix(fc, white * 0.88, w_sill);
+		fc = mix(fc, white * 0.95, w_open);
+		fc = mix(fc, panel * 0.24, w_lip);
+		fc = mix(fc, dark_pane, w_glass);
+		fc = mix(fc, white * 0.93, w_mull);
+		fc = mix(fc, panel * 0.26, p_rec);
+		fc = mix(fc, white * 0.90, p_win_fr);
+		fc = mix(fc, dark_pane * 0.85, p_glass);
+		fc = mix(fc, white * 0.88, p_mull);
+		fc = mix(fc, box_col, p_box);
+		// Ground floor dark shadow band and top attic parapet coping.
+		float is_grd = step(h, 3.6);
+		float is_att_sh = step(top - 0.68, h) * step(h, top - 0.48);
+		float is_att_top = step(top - 0.48, h);
+		fc = mix(fc, panel * 0.58, is_grd);
+		fc = mix(fc, panel * 0.74, is_att_sh);
+		fc = mix(fc, panel * 1.08, is_att_top);
+		// Night: panel_estate profile (2-bay flats share a light, top two floors stay up later).
+		float top_late = step(top - 6.0, h) * 0.12;
+		float fl_h = hash12(vec2(flat_id, lvl) + 3.7);
+		float any_glass = clamp(w_glass + p_glass, 0.0, 1.0) * (1.0 - is_grd) * (1.0 - is_att_sh) * (1.0 - is_att_top);
+		float n_lit = any_glass * step(0.001, lights_on) * step(fl_h, (0.36 + top_late) * HOUR_SHARE.x * lights_on);
+		vec3 rm_col = mix(WARM, WARM_PALE, hash12(vec2(flat_id, lvl) + 9.1));
+		glow = rm_col * 0.88 * n_lit;
+		return mix(fc, fc * 0.35, n_lit);
 	} else if (s == S_KEYS) {
 		// Piano House on Zajęcza (2026-11-02, spec piano_house.md): white plaster with full-height
 		// dark window strips in a keyboard's rhythm, white keys 1.25 m wide and a black one over
@@ -1511,6 +1544,17 @@ void fragment() {
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
+	}
+	// Winter: roofs, ledges, cornices and statue tops white in world patches; a pitched roof keeps
+	// it (Old Town roofs are about 50 degrees), a wall never. Behind one branch on the global so
+	// Lato pays nothing per fragment (audit 2026-12-14; ground and foliage do the same).
+	if (snow_cover > 0.001) {
+		float s_up = smoothstep(0.3, 0.55, normalize(world_n).y);
+		float s_patch = value_noise(world_pos.xz * 0.22) * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
+		float s_on = s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
+		s_on *= 1.0 - float(mode == M_ICE);  // a rink's ice stays ice (the skaters keep it clear)
+		s_on *= 1.0 - 0.7 * step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);  // a spruce keeps its green under a dusting (teal copper roofs do not)
+		col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	float is_ice = float(mode == M_ICE);
