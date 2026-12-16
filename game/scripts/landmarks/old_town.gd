@@ -3464,7 +3464,7 @@ func _build_bankowy_east(site: Dictionary) -> void:
 	var zone: Array = site["zone"]
 	for zi in zone.size():
 		var zp: PackedVector2Array = zone[zi]
-		if zp.size() >= 3:
+		if zp.size() >= 3 and map.has_method("_roof_polygon"):  # the mesh-quality check's stub map has none
 			map._roof_polygon(zp, y_top if zi == 0 else y_stair)
 	# --- 1. Massing volumes (verified against 3D Tiles top/h045/h090/h270) ---
 	# Ground floor recessed 0.85 m behind west facade (u 0..121.4, v -12.5..-0.85)
