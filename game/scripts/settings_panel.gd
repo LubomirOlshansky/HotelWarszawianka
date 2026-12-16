@@ -516,7 +516,9 @@ func _build() -> void:
 	# Bound the shared viewport before sizing pages. Tall or wide bodies scroll independently.
 	var margins := 2.0 * (UiKit.HUD_EDGE + UiKit.R_TICKET)
 	var reserved := UiKit.TOUCH + UiKit.GAP + UiKit.PAD + UiKit.GAME_FOOT + 2.0 * UiKit.GAP
-	_settings_size = Vector2(safe.size.x - margins * pt, minf(UiKit.GAME_BODY_H * pt, safe.size.y - reserved * pt)).floor()
+	# Never shorter than two rows: a screen too small for the reserved header and footer still scrolls
+	# its pages (and the pad's focus brings each row into view) instead of a page a few pixels tall.
+	_settings_size = Vector2(safe.size.x - margins * pt, maxf(2.0 * UiKit.TOUCH * pt, minf(UiKit.GAME_BODY_H * pt, safe.size.y - reserved * pt))).floor()
 	body.custom_minimum_size = _settings_size
 	for i in _pages.size():
 		if _pages[i] == dev:

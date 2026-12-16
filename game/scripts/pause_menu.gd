@@ -96,6 +96,9 @@ static func model_of(m: Node) -> Dictionary:
 		guidance = phone.story_guidance() if phone != null else (stories.next_guidance() if stories != null else {})
 	if not guidance.is_empty():
 		out["chapter"] = QuestBook.fmt("star_chapter", [guidance.title, guidance.friend])
+	elif stories != null:
+		# No story to point at yet (the first kebab): the line the player is on, as before the polish.
+		out["chapter"] = stories.star_facts(false).get("story_line", [])
 	var pin: Dictionary = facts.get("pin", {})
 	if facts.get("busy", false) and phone != null:
 		pin = phone.current_pin()

@@ -1421,7 +1421,12 @@ func _spots(c: Control, s: Vector2) -> Array:
 	if c == _card and _card_side:
 		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN]]  # loop 2d-1, beside the car
 	if c == _card:
-		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[top, DOWN], [beside, DOWN]]
+		# A wide card that would touch the left column (wallet, minimap and its zoom buttons) moves right
+		# just past it and stays high, rather than sliding down under that column and off the screen.
+		var high := Vector2(maxf(top.x, _col_right), top.y)
+		if high.x + s.x > _safe.end.x - EDGE * pt:
+			high = top
+		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
 		return [[bottom, UP], [beside_low, UP]]
 	if c == _toast_box:
