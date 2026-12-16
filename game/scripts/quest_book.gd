@@ -663,6 +663,7 @@ static func _collection(f: Dictionary) -> Array:
 		it["about"] = words("col_districts_about")
 		it["sub"] = ["%d%%" % int(f.get("total", 0)), "%d%%" % int(f.get("total", 0))]
 		it["progress"] = float(f.get("total", 0)) / 100.0  # the hub's KOLEKCJA tile bar
+		it["fact_rows"] = true
 		for d: Dictionary in ds:
 			var v := ["%d%%" % int(d["pct"]), "%d%%" % int(d["pct"])] if bool(d["found"]) else ["?", "?"]
 			it["facts"].append([[str(d["name_pl"]), str(d["name_en"])], v])

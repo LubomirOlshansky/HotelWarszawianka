@@ -1676,7 +1676,8 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	var f := {"car": Vector2(10.0, 20.0), "entries": e, "jobs": {"kebab": 3}, "now": {}, "friends": true, "steps": steps,
 			"stories": [_story_fact("rave", Vector2(200.0, 100.0), true), _story_fact("boat", Vector2.INF)],
 			"rivals": chips, "final": ["Po sześciu wygranych", "locked"], "night": false,
-			"districts": [{"name_pl": "Śródmieście Północne", "name_en": "North City Centre", "found": true, "pct": 40}],
+			"districts": [{"name_pl": "Śródmieście Północne", "name_en": "North City Centre", "found": true, "pct": 40},
+					{"name_pl": "Śródmieście Południowe", "name_en": "South City Centre", "found": false, "pct": 0}],
 			"total": 21, "syrenki": [2, 10], "tapes": [1, 5], "places": [3, 40]}
 	var picked: Array = []
 	var on_pick := func(x: Dictionary) -> void: picked.append(x)
@@ -1766,15 +1767,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		fm.open_screen(k)
 		await process_frame
 		await _check_screen_layout(scr, where + " " + k, pt, safe)
-	# PT-83 (Autopilot 14 Dec): every KOLEKCJA tile with no button of its own opens its sheet when
-	# tapped (every line whole, each district's %), and ‹ KOLEKCJA brings the tiles back.
+	# Each Collection tile opens a detail sheet and a real tap on Back returns to the grid.
 	var tiles: Array = (scr.find_child("collection_grid", true, false) as Control).get_children()
 	var opened := 0
 	for ti in tiles.size():
 		var item: Dictionary = scr.items()[ti]
-		if not (item.get("buttons", []) as Array).is_empty():
-			continue
-		(tiles[ti] as Button).pressed.emit()
+		_history_tap(scr.get_viewport(), (tiles[ti] as Button).get_global_rect())
 		await process_frame
 		await process_frame
 		opened += 1
@@ -1784,17 +1782,29 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		var about := scr.find_child("about", true, false) as Label
 		if about != null and about.get_visible_line_count() < about.get_line_count():
 			problems.append("%s: KOLEKCJA %s's sheet cuts its words" % [where, item["id"]])
+		if item["id"] == "col_districts":
+			var facts := scr.find_child("facts", true, false) as GridContainer
+			var words: Array[String] = []
+			if facts != null:
+				for l: Label in facts.get_children():
+					words.append(l.text)
+			if words != [Lang.pick("Śródmieście Północne", "North City Centre"), "40%",
+					Lang.pick("Śródmieście Południowe", "South City Centre"), "?"]:
+				problems.append("%s: district detail lost a name, percentage or unknown value (%s)" % [where, words])
+		if item["id"] == "col_places" and scr.find_child("b_notebook", true, false) == null:
+			problems.append("%s: Places detail lost its Notebook action" % where)
 		var back_b := scr.find_child("tile_back", true, false) as Button
-		if back_b == null:
+		if back_b == null or not back_b.is_visible_in_tree():
 			problems.append("%s: KOLEKCJA %s's sheet has no way back to the tiles" % [where, item["id"]])
+			fm.open_screen("collection")
 		else:
-			back_b.pressed.emit()
+			_history_tap(scr.get_viewport(), back_b.get_global_rect())
 			await process_frame
 			if not scr.rects().has("grid"):
 				problems.append("%s: ‹ KOLEKCJA did not bring the tiles back" % where)
-			tiles = (scr.find_child("collection_grid", true, false) as Control).get_children()
-	if opened == 0:
-		problems.append("%s: no KOLEKCJA tile without a button to open (the fixture has districts)" % where)
+		tiles = (scr.find_child("collection_grid", true, false) as Control).get_children()
+	if opened != 4:
+		problems.append("%s: exercised %d of four Collection tiles" % [where, opened])
 	# PT-84 (Autopilot 14 Dec): the MAPA / ZADANIA / KOLEKCJA switch stands still between the tabs.
 	var tab_x: Array = []
 	for k in ["", "jobs", "collection"]:

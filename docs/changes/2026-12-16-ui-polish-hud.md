@@ -1,3 +1,0 @@
-- The mission panel stays put while you drive and shows the same distance as the arrow. Long street names keep the house number visible.
-- The welcome card shows the controls you’re using. How to Play opens directly from Pause, and the helicopter button shows when you can fly.
-- Switching the map between day and night keeps your place selected. The radio stays the same size as you change stations.

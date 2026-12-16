@@ -350,15 +350,15 @@ func _fill_hub() -> void:
 				_fill())
 			_buttons.add_child(back_b)
 			_detail_buttons.append(back_b)
+			_buttons.visible = true
 			_fit()
 			return
 		coll_open = -1
 		for i in list.size():
 			var t := _tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()])
-			if ((list[i] as Dictionary).get("buttons", []) as Array).is_empty():
-				t.pressed.connect(func() -> void:
-					coll_open = i
-					_fill())
+			t.pressed.connect(func() -> void:
+				coll_open = i
+				_fill())
 			_grid.add_child(t)
 		_fit()
 		return
@@ -454,9 +454,6 @@ func _tile(it: Dictionary, tint: Color) -> Button:
 	a.max_lines_visible = 2
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(a)
-	var bs: Array = it.get("buttons", [])
-	if not bs.is_empty():
-		b.pressed.connect(_act.bind(bs[0]))
 	return b
 
 
@@ -571,7 +568,7 @@ func _fill_detail() -> void:
 		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(al)
 	var facts: Array = it.get("facts", [])
-	if not facts.is_empty() and hub():
+	if not facts.is_empty() and hub() and not it.get("fact_rows", false):
 		# v3: the facts as a row of chips (mock 4-zadania: "PALMA · 1,4 KM", "~6 MIN").
 		var flow := HFlowContainer.new()
 		flow.name = "facts"
