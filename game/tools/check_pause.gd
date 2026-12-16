@@ -513,9 +513,15 @@ func _play() -> void:
 	var model: Variant = PauseMenu.model_of(_game)
 	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
 			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
-	# B7: direct help must work before Settings has ever been opened.
+	# B7: direct help must work before Settings has ever been opened. Tapped on a phone-sized window:
+	# the headless run's 64 px window has no room for the five 44 pt rows, so the tap would miss.
+	var small := root.size
+	root.size = Vector2i(1280, 720)
+	await _frames(3)
 	await _key(KEY_ESCAPE)
 	await _help_page(hud, p)
+	root.size = small
+	await _frames(3)
 	# B7a: the settings route: pause, USTAWIENIA (the settings card alone, paused for it), Esc closes it.
 	await _key(KEY_ESCAPE)
 	hud.pause_menu.settings_pressed.emit()
